@@ -95,8 +95,8 @@ function loadMenuFixtures(kind: "page" | "journal", readOnly = false) {
   for (const id of Object.keys(doc.byId)) setDoc("byId", id, "page", name);
 }
 export function measureContextMenus(counts: Record<string, number>, labels: Record<string, string[]>, prefix: string, withButtonRows = true) {
-  const { root, dispose } = mount(() => <ContextMenu />);
-  const menu = () => required(root.querySelector<HTMLElement>(".ctx-menu"), "a context menu");
+  const { dispose } = mount(() => <ContextMenu />);
+  const menu = () => required(activeDocument().querySelector<HTMLElement>(".ctx-menu"), "a context menu");
   const record = (key: string, nestedKey?: string) => {
     const { top, nested } = menuRows(menu());
     counts[key] = top.length;

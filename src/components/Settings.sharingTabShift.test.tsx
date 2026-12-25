@@ -34,7 +34,7 @@ describe("Settings tab list with quick share offered", () => {
     document.body.append(root);
     const dispose = render(() => <Settings />, root);
     openSettings("appearance");
-    const labels = [...root.querySelectorAll(".settings-nav-item")].map((node) => node.textContent?.trim() ?? "");
+    const labels = [...document.querySelectorAll(".settings-nav-item")].map((node) => node.textContent?.trim() ?? "");
     const sharing = labels.findIndex((label) => label.startsWith("Sharing"));
     expect(sharing, labels.join(" | ")).toBeGreaterThanOrEqual(0);
     expect(labels.indexOf("Graph")).toBe(sharing - 1);

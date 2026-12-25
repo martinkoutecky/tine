@@ -112,7 +112,7 @@ function selectPdfText(host: HTMLElement) {
   } as unknown as Selection);
   return span;
 }
-const swatches = (host: HTMLElement) => host.querySelectorAll(".pdf-color-swatch").length;
+const swatches = (host: HTMLElement) => document.querySelectorAll(".pdf-color-swatch").length;
 const selectionChangeListeners = (spy: ReturnType<typeof vi.spyOn>) =>
   spy.mock.calls.filter(([type]) => type === "selectionchange").map(([, fn]) => fn);
 

@@ -51,10 +51,10 @@ function holdPublication() {
 
 async function typeCreate(root: HTMLElement, name: string) {
   openSwitcher();
-  const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+  const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
   input.value = name;
   input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  await vi.waitFor(() => expect([...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+  await vi.waitFor(() => expect([...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
     .some((row) => row.textContent?.includes(`Create page: ${name}`))).toBe(true));
   return input;
 }
@@ -76,7 +76,7 @@ describe("O1 QuickSwitcher create after a graph switch (master QuickSwitcher.tes
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       await typeCreate(root, "Wrong graph page");
-      const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      const create = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .find((row) => row.textContent?.includes("Create page: Wrong graph page"))!;
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
@@ -100,7 +100,7 @@ describe("O1 QuickSwitcher create after a graph switch (master QuickSwitcher.tes
       const input = await typeCreate(root, "Other pane page");
       // select the create row
       for (let i = 0; i < 20; i++) {
-        const sel = root.querySelector<HTMLElement>('.switcher-row[aria-selected="true"]');
+        const sel = document.querySelector<HTMLElement>('.switcher-row[aria-selected="true"]');
         if (sel?.textContent?.includes("Create page: Other pane page")) break;
         input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
       }
@@ -127,12 +127,12 @@ describe("O1 QuickSwitcher create into a new (embryo) pane after a graph switch"
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher({ mode: "embryo", paneId: other });
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "Embryo page";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-      await vi.waitFor(() => expect([...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      await vi.waitFor(() => expect([...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .some((row) => row.textContent?.includes("Create page: Embryo page"))).toBe(true));
-      [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .find((row) => row.textContent?.includes("Create page: Embryo page"))!
         .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
@@ -189,7 +189,7 @@ describe("O6 Backups restore owns busy while confirmation is open (master Settin
     try {
       openSettings("backups");
       await settle();
-      const restore = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Restore") as HTMLButtonElement;
+      const restore = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Restore") as HTMLButtonElement;
       expect(restore).toBeDefined();
       restore.click();
       await settle();

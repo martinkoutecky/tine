@@ -64,7 +64,7 @@ try {
   await browser.waitUntil(async () => await switcher.getAttribute("aria-expanded") === "true", { timeout: 10000 });
   await browser.$("[data-workspace-switcher-sidebar] [role=menu]").waitForDisplayed();
   try { execFileSync("import", ["-window", "root", path.join(out, "workspace-menu.png")], { env }); } catch {}
-  await browser.$("[data-workspace-switcher-sidebar] .workspace-menu-name").click();
+  await browser.$(".workspace-menu-name").click();
   await browser.waitUntil(async () => await switcher.getAttribute("aria-expanded") === "false", { timeout: 10000 });
   proof.regions = regions;
 

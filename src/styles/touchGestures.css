@@ -44,7 +44,7 @@
   bottom: var(--mobile-kb-toolbar-lift, calc(64px + var(--system-inset-bottom)));
   left: max(6px, var(--system-inset-left));
   right: max(6px, var(--system-inset-right));
-  z-index: 81;
+  z-index: var(--layer-dock);
   justify-content: center;
   /* High interface zoom can leave less than one row of essential actions.
      Wrap instead of clipping their touch targets past the viewport edges. */
@@ -64,10 +64,6 @@
 
 /* The dock is already above the keyboard, so its narrow-layout overflow opens
    farther upward rather than covering the keyboard toolbar below. */
-.sel-toolbar-mobile .sel-toolbar-overflow {
-  top: auto;
-  bottom: calc(100% + 4px);
-}
 
 /* Block swipe (GH #501, src/actions/blockSwipe.ts): the row owns horizontal pans, the
    page keeps vertical scrolling and pinch. Rows that contain their own

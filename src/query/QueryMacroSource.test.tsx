@@ -300,7 +300,7 @@ it.each([
     expect(doc.byId.query.raw).toBe(before);
     if (!options.includes("\\q")) {
       refusal()?.querySelector("button")?.click();
-      await vi.waitFor(() => expect(root.querySelector(".query-text-pane-input")).toBeTruthy());
+      await vi.waitFor(() => expect(document.querySelector(".query-text-pane-input")).toBeTruthy());
       expect(doc.byId.query.raw).toBe(before);
     }
   } finally { dispose(); }

@@ -60,7 +60,7 @@ export function takeTextPress(e: MouseEvent,
   // surface was floated through a bare `<Portal>` (Solid walks `_$host`, the
   // LOGICAL parent): the query sheet is exactly that. It landed on the floating
   // surface, never on this block's text, and entering the editor would unmount
-  // the surface before its own click could run (GH #619). `FloatingPortal`
+  // the surface before its own click could run (GH #619). A floating box
   // severs that chain; this is the second line, ported from master 2617ff194.
   if (target && !host.contains(target)) return false;
   if (controlInHost(e)) return false;

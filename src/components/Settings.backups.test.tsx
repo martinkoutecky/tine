@@ -49,9 +49,9 @@ describe("Backups settings", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <Settings />,root);
     openSettings("backups");
-    await vi.waitFor(() => expect(root.textContent).toContain("Made when the graph was at /old/notes"));
-    expect(root.textContent).toContain("moved or unavailable");
-    const button = (text: string) => [...root.querySelectorAll("button")].find(b=>b.textContent === text)!;
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Made when the graph was at /old/notes"));
+    expect(document.body.textContent).toContain("moved or unavailable");
+    const button = (text: string) => [...document.querySelectorAll("button")].find(b=>b.textContent === text)!;
     button("Restore").click();
     await vi.waitFor(() => expect(backupBackend.confirm).toHaveBeenCalled());
     expect(backupBackend.confirm.mock.calls.at(-1)?.[0]).toContain("Made when the graph was at /old/notes");
@@ -78,7 +78,7 @@ describe("Backups settings", () => {
     openSettings("backups");
     await tick();
     await tick();
-    const keep = root.querySelector('input[type="number"]') as HTMLInputElement;
+    const keep = document.querySelector('input[type="number"]') as HTMLInputElement;
     keep.value = "7";
     keep.dispatchEvent(new Event("change", { bubbles: true }));
     expect(backupBackend.setBackupKeep).toHaveBeenCalledWith(7);
@@ -101,9 +101,9 @@ describe("Backups settings", () => {
     openSettings("backups");
     await tick();
 
-    const keep = root.querySelector('input[type="number"]') as HTMLInputElement;
-    const refresh = [...root.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Refresh") as HTMLButtonElement;
-    expect(root.querySelector('[role="status"]')?.textContent).toContain("Loading snapshot settings");
+    const keep = document.querySelector('input[type="number"]') as HTMLInputElement;
+    const refresh = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Refresh") as HTMLButtonElement;
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("Loading snapshot settings");
     expect(keep.disabled).toBe(true);
     expect(refresh.disabled).toBe(true);
 
@@ -111,20 +111,20 @@ describe("Backups settings", () => {
     await tick();
     await tick();
 
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain("Couldn't load backup settings: Error: offline");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Couldn't load backup settings: Error: offline");
     expect(keep.disabled).toBe(true);
     expect(refresh.disabled).toBe(false);
 
-    const retry = [...root.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Retry") as HTMLButtonElement;
+    const retry = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Retry") as HTMLButtonElement;
     retry.click();
     await tick();
     await tick();
 
     expect(root.querySelector('[role="status"]')).toBeNull();
     expect(root.querySelector('[role="alert"]')).toBeNull();
-    expect(root.textContent).toContain("1 files");
+    expect(document.body.textContent).toContain("1 files");
     expect(keep.disabled).toBe(false);
-    const restore = [...root.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Restore") as HTMLButtonElement;
+    const restore = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Restore") as HTMLButtonElement;
     expect(restore.disabled).toBe(false);
     dispose();
   });
@@ -142,7 +142,7 @@ describe("Backups settings", () => {
     await tick();
     await tick();
 
-    const rows = [...root.querySelectorAll(".settings-backup-row")];
+    const rows = [...document.querySelectorAll(".settings-backup-row")];
     expect(rows.map((row) => row.querySelector(".settings-backup-files")?.textContent?.trim())).toEqual([
       "3 files · Made by a newer Tine",
       "2 files · Damaged",

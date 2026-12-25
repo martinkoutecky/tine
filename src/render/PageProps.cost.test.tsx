@@ -33,10 +33,10 @@ it("reads a page's header once, whatever its key count and typing", () => {
   const dispose = render(() => <PageProps />, host);
   reads.opening = 0;
   openPageProps("P", 100, 100);
-  expect(host.querySelectorAll(".pp-field").length).toBeGreaterThan(24);
+  expect(document.querySelectorAll(".pp-field").length).toBeGreaterThan(24);
   const opened = reads.opening;
   expect(opened).toBeLessThanOrEqual(1);
-  const input = host.querySelector<HTMLInputElement>(".pp-add-key")!;
+  const input = document.querySelector<HTMLInputElement>(".pp-add-key")!;
   for (const typed of ["n", "ne", "new", "new-", "new-k"]) {
     input.value = typed;
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -59,7 +59,7 @@ it("sends the core text linear in the properties, opening and at the first typed
     reads.sent = 0;
     openBlockProps("b", 100, 100);
     const opened = reads.sent;
-    const input = [...host.querySelectorAll<HTMLInputElement>(".pp-field .pp-input")].find((el) => el.value === "v7")!;
+    const input = [...document.querySelectorAll<HTMLInputElement>(".pp-field .pp-input")].find((el) => el.value === "v7")!;
     input.value = "v7x";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     const typed = reads.sent - opened;

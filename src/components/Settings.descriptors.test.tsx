@@ -42,17 +42,17 @@ it.each(["en", "zh-CN"].flatMap(locale => ["Orchard dusk", "Apricot paper and in
   try {
     openSettings("themes");
     await tick();
-    expect(root.querySelector(".installed-theme-row")?.textContent).toContain("Orchard dusk");
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    expect(document.querySelector(".installed-theme-row")?.textContent).toContain("Orchard dusk");
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
       search.value = query;
       search.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await tick();
-      const result = [...root.querySelectorAll<HTMLButtonElement>(".settings-search-result")]
+      const result = [...document.querySelectorAll<HTMLButtonElement>(".settings-search-result")]
         .find(button => button.textContent?.includes("Orchard dusk"));
       expect(result, `theme visible in Themes must be found by ${query}`).toBeDefined();
       result!.click();
       await tick();
-      const target = root.querySelector(".installed-theme-row");
+      const target = document.querySelector(".installed-theme-row");
       expect(scroll.mock.contexts).toContain(target);
       expect(search.value).toBe("");
   } finally { dispose(); }
@@ -72,15 +72,15 @@ it.each(["en", "zh-CN"])("every rendered setting row is searchable by its descri
       if (tab === "sharing" && !quickShareOffered()) continue;
       openSettings(tab);
       await tick();
-      if (!root.querySelector(".settings-modal")) continue;
-      const disclosure = root.querySelector<HTMLButtonElement>(".settings-advanced-toggle");
+      if (!document.querySelector(".settings-modal")) continue;
+      const disclosure = document.querySelector<HTMLButtonElement>(".settings-advanced-toggle");
       if (disclosure?.getAttribute("aria-expanded") === "false") disclosure.click();
       await tick();
       const entries = settingEntries();
-      const rows = [...root.querySelectorAll<HTMLElement>("[data-setting-id]")];
+      const rows = [...document.querySelectorAll<HTMLElement>("[data-setting-id]")];
       const rowIds = rows.map(row => row.dataset.settingId!);
       expect(new Set(rowIds).size, "a setting has one mounted navigation target").toBe(rowIds.length);
-      for (const row of root.querySelectorAll<HTMLElement>(".settings-field, .settings-row")) {
+      for (const row of document.querySelectorAll<HTMLElement>(".settings-field, .settings-row")) {
         if (row.querySelector(".settings-label")) expect(row.dataset.settingId, row.textContent ?? "").toBeDefined();
       }
       for (const row of rows) {
@@ -93,17 +93,17 @@ it.each(["en", "zh-CN"])("every rendered setting row is searchable by its descri
         labelNode?.querySelectorAll(".og-badge, .settings-hint").forEach(node => node.remove());
         const label = labelNode?.textContent?.trim() ?? settingLabel(entry!);
         expect(label, `visible label for ${id}`).toBe(settingLabel(entry!));
-        const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+        const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
         search.value = label;
         search.dispatchEvent(new InputEvent("input", { bubbles: true }));
         await tick();
-        const result = [...root.querySelectorAll<HTMLButtonElement>(".settings-search-result")]
+        const result = [...document.querySelectorAll<HTMLButtonElement>(".settings-search-result")]
           .find(button => button.dataset.settingTarget === id);
         expect(result, `${id} findable by ${label}`).toBeDefined();
         scroll.mockClear();
         result!.click();
         await tick();
-        const target = [...root.querySelectorAll<HTMLElement>("[data-setting-id]")].find(row => row.dataset.settingId === id);
+        const target = [...document.querySelectorAll<HTMLElement>("[data-setting-id]")].find(row => row.dataset.settingId === id);
         expect(target, `navigation lands on ${id}`).toBeDefined();
         await vi.waitFor(() => expect(scroll.mock.contexts, `scroll lands on ${id}`).toContain(target));
         visited.add(id);
@@ -129,16 +129,16 @@ it("opens the correct form when plugin versions and a built-in setting share a l
     await tick();
     expect(new Set(settingEntries().filter(entry => entry.pluginKey).map(entry => entry.id)).size).toBe(2);
     for (const entry of settingEntries().filter(entry => entry.pluginKey)) {
-      const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+      const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
       search.value = settingLabel(entry);
       search.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await tick();
-      const result = [...root.querySelectorAll<HTMLButtonElement>(".settings-search-result")].find(row => row.dataset.settingTarget === entry.id);
+      const result = [...document.querySelectorAll<HTMLButtonElement>(".settings-search-result")].find(row => row.dataset.settingTarget === entry.id);
       expect(result).toBeDefined();
       result!.click();
       await tick();
-      const target = [...root.querySelectorAll<HTMLElement>("[data-setting-id]")].find(row => row.dataset.settingId === entry.id);
-      expect(root.querySelector(".plugin-detail-heading h2")?.textContent).toBe(entry.keywords);
+      const target = [...document.querySelectorAll<HTMLElement>("[data-setting-id]")].find(row => row.dataset.settingId === entry.id);
+      expect(document.querySelector(".plugin-detail-heading h2")?.textContent).toBe(entry.keywords);
       expect(scroll.mock.contexts).toContain(target);
     }
   } finally { dispose(); }
@@ -151,19 +151,19 @@ it("updates search when a theme is installed or removed with Settings already op
   try {
     openSettings("appearance");
     await tick();
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "Saffron ink";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    expect(root.querySelector(".settings-search-empty")).not.toBeNull();
+    expect(document.querySelector(".settings-search-empty")).not.toBeNull();
     const installed = await installThemePackage({ schemaVersion: 1, apiVersion: "0.2",
       id: "page.tine.theme.live-discovery", name: "Saffron ink", version: "1.0.0", description: "An installed palette",
       author: "Tine", license: "MIT", source: "https://example.invalid/theme", modes: { light: { "--ls-primary-background-color": "#fffafa" } }, screenshots: [] });
     await tick();
-    expect(root.querySelector(".settings-search-result")?.textContent).toContain("Saffron ink");
+    expect(document.querySelector(".settings-search-result")?.textContent).toContain("Saffron ink");
     await uninstallThemePackage(installed.key);
     await tick();
-    expect(root.querySelector(".settings-search-result")).toBeNull();
-    expect(root.querySelector(".settings-search-empty")).not.toBeNull();
+    expect(document.querySelector(".settings-search-result")).toBeNull();
+    expect(document.querySelector(".settings-search-empty")).not.toBeNull();
   } finally { dispose(); }
 });

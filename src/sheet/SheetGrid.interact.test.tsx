@@ -603,7 +603,7 @@ describe("SheetGrid interaction", () => {
     await tick();
     // Drop active cell selection while the menu is open (F3 path).
     resetCellSelectionForTests();
-    const addChild = [...root.querySelectorAll<HTMLElement>(".ctx-item")].find((el) => /add child/i.test(el.textContent ?? ""));
+    const addChild = [...document.querySelectorAll<HTMLElement>(".ctx-item")].find((el) => /add child/i.test(el.textContent ?? ""));
     expect(addChild).toBeDefined();
     addChild!.click();
     await tick();
@@ -687,7 +687,7 @@ describe("SheetGrid interaction", () => {
     loadEmptyGridDoc();
     const { root, dispose } = mount(() => <Block id="grid" />);
 
-    expect(root.textContent).not.toContain("empty grid");
+    expect(document.body.textContent).not.toContain("empty grid");
     const placeholder = root.querySelector(".sheet-grid-placeholder") as HTMLElement | null;
     expect(placeholder).not.toBeNull();
     expect(placeholder!.tabIndex).toBe(0);

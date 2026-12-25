@@ -67,12 +67,12 @@ it("the audio player gets its stream after the epoch moves under the first strea
     .mockImplementationOnce(() => first.promise)
     .mockResolvedValue("stream:track");
   setAudioPlayer({ source: mediaSource(localTarget({ text: "../assets/track.mp3" }, "md-embed").route), name: "track" });
-  const { root, dispose } = mount(() => <AudioOverlay />);
+  const { dispose } = mount(() => <AudioOverlay />);
   try {
     await vi.waitFor(() => expect(stream).toHaveBeenCalledTimes(1));
     bumpGraphEpoch();
     first.reply("stream:track");
-    await vi.waitFor(() => expect(root.querySelector("audio")?.getAttribute("src")).toBe("stream:track"));
+    await vi.waitFor(() => expect(document.querySelector("audio")?.getAttribute("src")).toBe("stream:track"));
   } finally { dispose(); }
 });
 
@@ -89,6 +89,6 @@ it("the query builder's text pane shows the query after the epoch moves under it
     await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     bumpGraphEpoch();
     first.reply("@block and #todo");
-    await vi.waitFor(() => expect(root.querySelector<HTMLTextAreaElement>(".query-text-pane-input")?.value).toBe("@block and #todo"));
+    await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>(".query-text-pane-input")?.value).toBe("@block and #todo"));
   } finally { dispose(); }
 });

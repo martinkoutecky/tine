@@ -11,7 +11,7 @@ import { loadSingle } from "../document/workingSet";
 import { resetStore, node, setRaw } from "../document";
 import { readSchedule } from "../document/edits/properties";
 import { closeDatePicker, datePicker } from "../ui";
-import { clearTransientLayersForTest } from "../actions/transientLayers";
+import { clearTransientLayersForTest, dismissTopTransient } from "../actions/transientLayers";
 import { onBothEditors, useEditorKind } from "../tests/editorKind";
 
 let mounted: (() => void) | undefined;
@@ -86,7 +86,7 @@ describe("date picker draft commits (GH #30 / #485)", () => {
     it("remeasures model-driven multiline insertion and removal in the same editor (GH #668)", async () => {
       const { textarea } = await slash("Deadline");
       // Native textarea autosize after model-driven writes.
-      key("Escape");
+      dismissTopTransient("escape");
       await measuredEditor(textarea);
       setRaw("task", "Original\nInserted\nThird line");
       await vi.waitFor(() => expect(textarea.element.style.height).toBe("72px"));
@@ -107,7 +107,7 @@ describe("date picker draft commits (GH #30 / #485)", () => {
   });
   it("Escape cancels the entire changed planning draft", async () => {
     await slash("Scheduled", "\nSCHEDULED: <2026-10-12 Mon 09:00 +1d>");
-    clickDay(15); addTime(); key("Escape");
+    clickDay(15); addTime(); dismissTopTransient("escape");
     expect(readSchedule("task", "scheduled")).toMatchObject({ d: 12, time: "09:00", repeater: "+1d" });
   });
   it.each((["md", "org"] as const).flatMap(format => ["done", "outside", "escape"].map(method => [format, method] as const)))("/Date picker in %s inserts a journal link at the slash caret on %s", async (format, method) => {
@@ -116,7 +116,7 @@ describe("date picker draft commits (GH #30 / #485)", () => {
     await vi.waitFor(() => expect(datePicker()).not.toBeNull());
     clickDay(12);
     expect(datePicker()).not.toBeNull();
-    if (method === "escape") key("Escape"); else if (method === "done") done(); else outside();
+    if (method === "escape") dismissTopTransient("escape"); else if (method === "done") done(); else outside();
     expect(datePicker()).toBeNull();
     if (method === "escape") expect(node("task").raw).toBe("TODO Task ");
     else {

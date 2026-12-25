@@ -718,6 +718,9 @@ export interface MessageArgs {
   "document-save-undecodable": { "name": string | number };
   "document-text-set-aside": { "name": string | number };
   "document-transfer-rolled-back": {};
+  "document-unwritten-advice": {};
+  "document-unwritten-page": { "name": string | number; "time": string | number };
+  "document-unwritten-page-earlier": { "name": string | number };
   "document-wiring-changed-meanwhile-choose-again": { "value1": string | number };
   "document-wiring-changed-since-was-added-to-it-copy-the-rest-of": { "value1": string | number; "value2": string | number; "value3": string | number };
   "document-wiring-couldn-t-overwrite": { "value1": string | number };

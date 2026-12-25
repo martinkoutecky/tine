@@ -41,18 +41,18 @@ it("an open Settings dialog updates tab labels, controls and inline prose", asyn
   openSettings("appearance");
   await new Promise((resolve) => setTimeout(resolve, 0));
   try {
-    const tabs = () => [...root.querySelectorAll(".settings-nav-item")].map((node) => node.textContent);
+    const tabs = () => [...document.querySelectorAll(".settings-nav-item")].map((node) => node.textContent);
     expect(tabs()).toContain("Appearance");
-    const prose = () => [...root.querySelectorAll(".settings-hint")].find((node) => node.textContent?.startsWith("Keep the normal"));
+    const prose = () => [...document.querySelectorAll(".settings-hint")].find((node) => node.textContent?.startsWith("Keep the normal"));
     expect(prose()?.textContent).toBe("Keep the normal Enter = new block and Shift + Enter = line break mapping while Document mode is on. Off (the default) swaps them, like Logseq. Saved to :shortcut/doc-mode-enter-for-new-block? in config.edn.");
     expect(prose()?.querySelector("code")?.textContent).toBe(":shortcut/doc-mode-enter-for-new-block?");
     locale.set(true);
     expect(tabs()).toContain("«Appearance»");
-    expect(root.querySelector(".settings-pane-head > span")?.textContent).toBe("«Appearance»");
-    expect(root.querySelector(".settings-search-input")?.getAttribute("placeholder")).toBe("«Search settings…»");
-    expect(root.textContent).toContain("«Mode»");
-    expect(root.textContent).toContain("«Keep the normal Enter = new block");
-    expect([...root.querySelectorAll("code")].some((node) => node.textContent === ":shortcut/doc-mode-enter-for-new-block?")).toBe(true);
+    expect(document.querySelector(".settings-pane-head > span")?.textContent).toBe("«Appearance»");
+    expect(document.querySelector(".settings-search-input")?.getAttribute("placeholder")).toBe("«Search settings…»");
+    expect(document.body.textContent).toContain("«Mode»");
+    expect(document.body.textContent).toContain("«Keep the normal Enter = new block");
+    expect([...document.querySelectorAll("code")].some((node) => node.textContent === ":shortcut/doc-mode-enter-for-new-block?")).toBe(true);
   } finally { dispose(); }
 });
 
@@ -64,12 +64,12 @@ it("an open page menu resolves stored labels after a language switch and retains
   const dispose = render(() => <ContextMenu />, root);
   openPageContextMenu(10, 10, fromRow({ name, pageKind: "page" }), true);
   try {
-    expect(root.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe("Page actions");
-    expect(root.textContent).toContain("Open in new tab");
+    expect(document.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe("Page actions");
+    expect(document.body.textContent).toContain("Open in new tab");
     locale.set(true);
-    expect(root.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe("«Page actions»");
-    expect(root.textContent).toContain("«Open in new tab»");
-    expect(root.textContent).toContain("«Copy page ref»");
+    expect(document.querySelector('[role="menu"]')?.getAttribute("aria-label")).toBe("«Page actions»");
+    expect(document.body.textContent).toContain("«Open in new tab»");
+    expect(document.body.textContent).toContain("«Copy page ref»");
     expect(renderEnglish(msg("context-menu-ui-deleted", { name }))).toBe(`Deleted “${name}”`);
   } finally { dispose(); }
 });

@@ -79,6 +79,12 @@ export function undoTopTag(): string | null {
   return tagOf(undoStack[historyIndex(undoStack)]);
 }
 
+/** The entry Undo or Redo would replay next: its identity says whose edit that is. */
+export const historyStep = (direction: "undo" | "redo"): object | undefined => {
+  const stack = direction === "undo" ? undoStack : redoStack;
+  return stack[historyIndex(stack)];
+};
+
 // Session-scoped and global by default, matching OG's transient app-state flag
 // at `src/main/frontend/state.cljs:304-306` (OG commit 6e7afa8eb).
 let pageOnlyHistoryMode = false;

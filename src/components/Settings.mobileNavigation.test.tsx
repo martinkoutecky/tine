@@ -31,7 +31,7 @@ async function open(platform: "android" | "desktop") {
   return { root, dispose, saved, nav, ui };
 }
 
-const field = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-setting-label="Navigation buttons at the bottom"]');
+const field = (root: HTMLElement) => document.querySelector<HTMLElement>('[data-setting-label="Navigation buttons at the bottom"]');
 
 describe("Settings: Navigation buttons at the bottom (GH #716)", () => {
   afterEach(() => {
@@ -58,13 +58,13 @@ describe("Settings: Navigation buttons at the bottom (GH #716)", () => {
   });
 
   it("android: Settings search finds it", async () => {
-    const { root, dispose } = await open("android");
+    const { dispose } = await open("android");
     try {
-      const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+      const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
       search.value = "thumb";
       search.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await tick();
-      expect(root.querySelector(".settings-search-result")?.textContent).toContain("Navigation buttons at the bottom");
+      expect(document.querySelector(".settings-search-result")?.textContent).toContain("Navigation buttons at the bottom");
     } finally { dispose(); }
   });
 
@@ -72,11 +72,11 @@ describe("Settings: Navigation buttons at the bottom (GH #716)", () => {
     const { root, dispose } = await open("desktop");
     try {
       expect(field(root)).toBeNull();
-      const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+      const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
       search.value = "thumb";
       search.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await tick();
-      expect(root.querySelector(".settings-search-result")).toBeNull();
+      expect(document.querySelector(".settings-search-result")).toBeNull();
     } finally { dispose(); }
   });
 });

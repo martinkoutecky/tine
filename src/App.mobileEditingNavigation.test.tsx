@@ -170,7 +170,7 @@ describe("navigation buttons in the editing toolbar (GH #598)", { timeout: 30_00
       const search = toolbar.querySelector<HTMLButtonElement>(".mobile-keyboard-toolbar-nav [data-search-trigger]")!;
       search.dispatchEvent(pointer("pointerdown"));
       search.dispatchEvent(pointer("pointerup"));
-      await until(host, () => host.querySelector(".switcher-overlay"));
+      await until(host, () => document.querySelector(".switcher-overlay"));
       expect(editingId()).toBeNull();
       expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Tine" });
       await until(host, () => lastSubmit()?.blocks[0].raw === "search me" ? true : null);

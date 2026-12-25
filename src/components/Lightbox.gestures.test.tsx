@@ -30,11 +30,12 @@ afterEach(() => {
 });
 
 function mount(gallery: string[], first = gallery[0]) {
+  dispose?.(); // two viewers of one picture would each take a press in the other for one outside
   openLightbox(first, gallery);
   dispose = render(() => <Lightbox />, root);
 }
-const overlay = () => root.querySelector(".lightbox-overlay") as HTMLElement;
-const img = () => root.querySelector(".lightbox-img") as HTMLElement;
+const overlay = () => document.querySelector(".lightbox-overlay") as HTMLElement;
+const img = () => document.querySelector(".lightbox-img") as HTMLElement;
 
 function ptr(target: Element, type: string, x: number, y: number, t: number, pointerType = "touch", id = 1) {
   const e = new Event(type, { bubbles: true, cancelable: true });
@@ -65,11 +66,11 @@ function click(target: Element, t: number) {
 describe("image viewer gestures in the Lightbox (GH #501)", () => {
   it("a left swipe shows the next image; the badge follows", () => {
     mount([A, B, C]);
-    expect(root.querySelector(".lightbox-count")?.textContent).toBe("1 / 3");
+    expect(document.querySelector(".lightbox-count")?.textContent).toBe("1 / 3");
     swipe(overlay(), -250, 0, 800);
     expect(lightbox()).toBe(B);
     expect(lightboxIndex()).toBe(1);
-    expect(root.querySelector(".lightbox-count")?.textContent).toBe("2 / 3");
+    expect(document.querySelector(".lightbox-count")?.textContent).toBe("2 / 3");
     expect((img() as HTMLImageElement).src).toBe(B);
   });
   it("a right swipe shows the previous image, wrapping past the first with 3+ images", () => {
@@ -92,7 +93,7 @@ describe("image viewer gestures in the Lightbox (GH #501)", () => {
     expect(lightbox()).toBe(B);
     dispose!(); dispose = null; setLightbox(null);
     mount([A]);
-    expect(root.querySelector(".lightbox-count")).toBeNull();
+    expect(document.querySelector(".lightbox-count")).toBeNull();
   });
   it("a vertical swipe closes in either direction past 0.4 of a third of the height; just under does not", () => {
     // 800 px viewport: 0.4 * 800/3 / 0.6 friction = 177.8 px of finger travel.
@@ -130,7 +131,7 @@ describe("image viewer gestures in the Lightbox (GH #501)", () => {
   });
   it("the close button closes (the tap path has no other way out besides drag, pinch and Back)", () => {
     mount([A]);
-    const close = root.querySelector(".lightbox-close") as HTMLElement;
+    const close = document.querySelector(".lightbox-close") as HTMLElement;
     ptr(close, "pointerdown", 380, 30, 0);
     ptr(close, "pointerup", 380, 30, 40);
     click(close, 50);
@@ -183,6 +184,6 @@ describe("image viewer gestures in the Lightbox (GH #501)", () => {
     setLightbox(C);
     dispose = render(() => <Lightbox />, root);
     expect((img() as HTMLImageElement).src).toBe(C);
-    expect(root.querySelector(".lightbox-count")).toBeNull();
+    expect(document.querySelector(".lightbox-count")).toBeNull();
   });
 });

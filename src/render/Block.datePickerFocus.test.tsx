@@ -57,7 +57,7 @@ describe("slash calendar keyboard ownership (GH #596)", () => {
     try {
       await vi.waitFor(() => expect(document.activeElement?.closest(".date-picker")).not.toBeNull());
       const caret = textarea.selection()[0];
-      key("Escape");
+      dismissTopTransient("escape");
       await vi.waitFor(() => expect(document.activeElement).toBe(textarea.element));
       expect(textarea.selection()[0]).toBe(caret);
       expect(readSchedule("task", label.toLowerCase() as "scheduled" | "deadline")).toBeNull();

@@ -481,8 +481,8 @@ describe("GH #621 graph name prompt flow", () => {
       const creating = h.createNewGraph();
       for (let i = 0; i < 25; i++) await Promise.resolve();
       expect(h.api.suggestGraphName).toHaveBeenCalledWith("/tmp");
-      expect(host.querySelector("input")?.value).toBe("notes-3");
-      [...host.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click();
+      expect(document.querySelector("input")?.value).toBe("notes-3");
+      [...document.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click();
       await expect(creating).resolves.toEqual({ kind: "aborted" });
       expect(h.api.createGraph).not.toHaveBeenCalled();
       expect(h.api.loadGraph).not.toHaveBeenCalled();
@@ -499,14 +499,14 @@ describe("GH #621 graph name prompt flow", () => {
     try {
       const creating = h.createNewGraph();
       for (let i = 0; i < 25; i++) await Promise.resolve();
-      expect(host.querySelector("input")?.value).toBe("notes");
-      host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      expect(document.querySelector("input")?.value).toBe("notes");
+      document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       for (let i = 0; i < 25; i++) await Promise.resolve();
-      expect(host.querySelector('[role="alert"]')?.textContent).toBe("Folder is not empty; choose another name.");
+      expect(document.querySelector('[role="alert"]')?.textContent).toBe("Folder is not empty; choose another name.");
       expect(h.api.loadGraph).not.toHaveBeenCalled();
-      const input = host.querySelector("input")!; input.value = "Research";
+      const input = document.querySelector("input")!; input.value = "Research";
       input.dispatchEvent(new Event("input", { bubbles: true }));
-      host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       await expect(creating).resolves.toEqual({ kind: "loaded", root: META.root });
       expect(h.api.createGraph).toHaveBeenLastCalledWith("/tmp", "Research");
     } finally { dispose(); host.remove(); }
@@ -530,13 +530,13 @@ describe("a new graph on Android", () => {
     const result = h.createNewGraph();
     await settle();
     const press = async (label: string) => {
-      const button = [...host.querySelectorAll("button")].find(b => b.textContent === label);
-      if (!button) throw new Error(`no button ${label} in: ${host.textContent}`);
-      if (button.type === "submit") host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      const button = [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      if (!button) throw new Error(`no button ${label} in: ${document.body.textContent}`);
+      if (button.type === "submit") document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       else button.click();
       await settle();
     };
-    return { ...h, host, result, press, toasts, text: () => host.textContent ?? "" };
+    return { ...h, host, result, press, toasts, text: () => document.body.textContent ?? "" };
   }
   const allowed = { path: DOCUMENTS, in_app_storage: false };
   const refused = { path: APP_STORAGE, in_app_storage: true };
@@ -563,7 +563,7 @@ describe("a new graph on Android", () => {
 
   it("keeps a typed name and the folder when the picker is cancelled", async () => {
     const h = await creating(allowed);
-    const input = h.host.querySelector("input")!;
+    const input = document.querySelector("input")!;
     input.value = "Work"; input.dispatchEvent(new Event("input", { bubbles: true }));
     await h.press("Choose another location");
     expect(h.text()).toContain(`${DOCUMENTS}/Work`);
@@ -599,7 +599,7 @@ describe("a new graph on Android", () => {
     if (accepted) await h.press("Use app storage");
     // The first return from Android's settings is another refusal.
     await h.press("Allow file access");
-    expect(h.host.querySelector('[role="alert"]')?.textContent).toContain("File access is still off");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("File access is still off");
     h.api.requestGraphParent.mockResolvedValue(allowed);
     await h.press("Allow file access");
     expect(h.text()).toContain(`${DOCUMENTS}/notes`);
@@ -618,7 +618,7 @@ describe("a new graph on Android", () => {
   it("on Android 10 and older names the permission that exists there", async () => {
     const h = await creating({ ...refused, ordinary_permission: true } as typeof refused);
     await h.press("Allow file access");
-    expect(h.host.querySelector('[role="alert"]')?.textContent).toContain("Apps → Tine → Permissions → Storage");
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Apps → Tine → Permissions → Storage");
   });
 
   it("an unusable Documents folder leads to the folder picker", async () => {
@@ -688,7 +688,7 @@ describe("a graph inside the app on Android", () => {
     await settle();
     const press = async (host: Element, label: string) => {
       const button = [...host.querySelectorAll("button")].find(b => b.textContent === label);
-      if (!button) throw new Error(`no button ${label} in: ${host.textContent}`);
+      if (!button) throw new Error(`no button ${label} in: ${document.body.textContent}`);
       button.click();
       await settle();
     };

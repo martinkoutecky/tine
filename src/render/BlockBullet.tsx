@@ -1,5 +1,5 @@
-import { createEffect, Show } from "solid-js";
-import { fitTooltip } from "./popoverFit";
+import { Show } from "solid-js";
+import { FloatingBox } from "../actions/FloatingBox";
 import { t } from "../i18n";
 import { blockPageReadOnly } from "../document";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
@@ -12,7 +12,8 @@ import { beginDrag, bulletDragMoved, takeBulletPress } from "../actions";
 export function BlockBullet(props: { id: string; owner: string; closed: boolean; order: string | number | null; open: () => void }) {
   const history = createBulletHistory(() => props.id,
     () => t("editor-block-click-to-zoom-shift-click-sidebar-ctrl-cmd-click-or-middle-click-new-tab-alt-click-other-pane-drag-to-move"));
-  return <span class="bullet-container" classList={{ "bullet-closed": props.closed, ordered: !!props.order }}
+  let bullet!: HTMLSpanElement;
+  return <span ref={bullet} class="bullet-container" classList={{ "bullet-closed": props.closed, ordered: !!props.order }}
     title={history.nativeTitle()} onMouseEnter={history.enter} onMouseLeave={history.leave}
     onMouseDown={e => {
       linkMouseDown(e);
@@ -27,13 +28,12 @@ export function BlockBullet(props: { id: string; owner: string; closed: boolean;
     }}
     onAuxClick={e => { if (linkAuxClick(e, () => open(props.id, "background"))) e.stopPropagation(); }}>
     <Show when={props.order} fallback={<span class="bullet" />}><span class="bullet-order">{props.order}.</span></Show>
-    <Show when={history.visible()}><BulletTooltip text={history.text()} /></Show>
+    <Show when={history.visible()}><BulletTooltip at={bullet} text={history.text()} /></Show>
   </span>;
 }
 
 /** The bullet's open hover box; placed again when the history answer changes its size. */
-export function BulletTooltip(props: { text: string }) {
-  let tip!: HTMLSpanElement;
-  createEffect(() => { props.text; queueMicrotask(() => fitTooltip(tip)); });
-  return <span ref={tip} class="clock-tooltip bullet-tooltip" role="tooltip">{props.text}</span>;
+export function BulletTooltip(props: { at: Element; text: string }) {
+  return <Show when={props.text} keyed>{(text) => <FloatingBox id="bullet-tooltip" keys={false} at={props.at} gap={6}
+    class="clock-tooltip bullet-tooltip" role="tooltip">{text}</FloatingBox>}</Show>;
 }

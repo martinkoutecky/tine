@@ -41,7 +41,7 @@ describe("GH #161 P1A1-F2 Settings shortcut recording", () => {
       openSettings("shortcuts");
       await tick();
 
-      const keycap = () => [...root.querySelectorAll<HTMLElement>(".help-shortcut-row")]
+      const keycap = () => [...document.querySelectorAll<HTMLElement>(".help-shortcut-row")]
         .find((candidate) => candidate.querySelector(".help-shortcut-id")?.textContent === "go/find-in-page")
         ?.querySelector<HTMLButtonElement>(".help-keycap-button");
       expect(keycap()).toBeDefined();
@@ -132,7 +132,7 @@ describe("GH #161 P1A1-F2 Settings shortcut recording", () => {
       expect(keycap()!.textContent).toBe("mod+k");
       expect(shortcutOverrides()).toEqual(recorded);
       expect(settingsOpen()).toBe(true);
-      expect(root.querySelector(".settings-modal")).not.toBeNull();
+      expect(document.querySelector(".settings-modal")).not.toBeNull();
     } finally {
       // Dispose Settings before test-only transient cleanup: it owns both the
       // recording listener and its registered Settings Escape rung.

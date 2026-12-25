@@ -1,6 +1,6 @@
 import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { linkSchemeRequest, type LinkSchemeRequest } from "../linkSchemePrompt";
-import { registerModalLayer } from "../actions/transientLayers";
+import { FloatingBox } from "../actions/FloatingBox";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 import "./LinkSchemePrompt.css";
@@ -14,23 +14,19 @@ export function LinkSchemePrompt() {
 function Prompt(props: { request: LinkSchemeRequest }) {
   const request = props.request;
   const [always, setAlways] = createSignal(false);
-  let root!: HTMLFormElement;
   let cancel!: HTMLButtonElement;
   const dismiss = () => request.finish("cancel");
   onMount(() => {
-    const previous = root.ownerDocument.activeElement as HTMLElement | null;
     cancel.focus();
-    onCleanup(registerModalLayer({ id: "link-scheme", root: () => root, dismiss: () => { dismiss(); return true; } }));
-    onCleanup(() => { dismiss(); if (previous?.isConnected) previous.focus(); });
+    onCleanup(dismiss);
   });
   // tine#985: an outside-graph file names its path and offers "allow for this
   // graph" (memory only, this window's binding) instead of a device setting.
   const file = request.file;
   const title = file ? t("links-open-outside-file-title") : t("links-open-custom-scheme-title", { scheme: request.scheme });
-  return <div class="modal-overlay graph-name-overlay" onClick={dismiss}>
-    <form ref={root} class="export-modal graph-name-prompt link-scheme-prompt" role="dialog" aria-modal="true"
-      aria-label={title}
-      onClick={event => event.stopPropagation()}
+  return <FloatingBox id="link-scheme" at="centre" veilClass="modal-overlay" class="export-modal graph-name-prompt link-scheme-prompt"
+    role="dialog" label={title} dismiss={dismiss}>
+    <form class="floating-form"
       onSubmit={event => { event.preventDefault(); request.finish(always() ? "always" : "open"); }}>
       <div class="export-head">{title}</div>
       <p class="link-scheme-target">{file
@@ -46,5 +42,5 @@ function Prompt(props: { request: LinkSchemeRequest }) {
       <DialogActions cancel={<button ref={cancel} type="button" class="export-btn-secondary" onClick={dismiss}>{t("confirm-cancel")}</button>}
         primary={<button type="submit" class="export-btn-primary">{t("confirm-open-link")}</button>} />
     </form>
-  </div>;
+  </FloatingBox>;
 }

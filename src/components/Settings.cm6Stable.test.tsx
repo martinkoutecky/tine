@@ -13,8 +13,8 @@ it("stable exposes the classic-editor alternative and its Settings search entry"
   try {
     openSettings("editor");
     await new Promise(resolve => setTimeout(resolve, 0));
-    root.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!.click();
-    expect(root.querySelector('[data-setting-id="settings-cm6-label"]')?.textContent).toContain("Use classic editor");
+    document.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!.click();
+    expect(document.querySelector('[data-setting-id="settings-cm6-label"]')?.textContent).toContain("Use classic editor");
     expect(settingEntries().some(entry => (typeof entry.label === "string" ? entry.label : message(entry.label)).includes("Use classic editor"))).toBe(true);
   } finally { dispose(); }
 });

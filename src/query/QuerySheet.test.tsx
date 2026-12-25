@@ -129,7 +129,7 @@ describe("a typed property leaf reopens as the row that wrote it", () => {
       // listboxes of their own.
       expect(row.getAttribute("role")).toBe("listitem");
       row.querySelector<HTMLButtonElement>(".qs-op")!.click();
-      const listbox = sheet.querySelector('[role="listbox"]')!;
+      const listbox = document.querySelector('[role="listbox"]')!;
       expect(listbox.getAttribute("aria-label")).toBe("Condition operator");
       expect(
         [...listbox.querySelectorAll(".qs-option")].map((option) => option.textContent),
@@ -252,7 +252,7 @@ describe("switching what the query selects re-validates it and says how much it 
     try {
       const sheet = open();
       sheet.querySelector<HTMLButtonElement>(".qs-anchor-button")!.click();
-      [...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")]
+      [...document.querySelectorAll<HTMLButtonElement>(".qs-option")]
         .find((option) => option.textContent?.startsWith("pages"))!
         .click();
       await settle();
@@ -289,7 +289,7 @@ describe("switching what the query selects re-validates it and says how much it 
     try {
       const sheet = open();
       sheet.querySelector<HTMLButtonElement>(".qs-anchor-button")!.click();
-      [...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")]
+      [...document.querySelectorAll<HTMLButtonElement>(".qs-option")]
         .find((option) => option.textContent?.startsWith("pages"))!
         .click();
       await settle();
@@ -313,7 +313,7 @@ describe("anchor preview belongs to the current open sheet", () => {
     const builder = mountBuilder(propertyFilter("owner", "Ada"));
     const pick = (sheet: HTMLElement, label: string) => {
       sheet.querySelector<HTMLButtonElement>(".qs-anchor-button")!.click();
-      [...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")]
+      [...document.querySelectorAll<HTMLButtonElement>(".qs-option")]
         .find((option) => option.textContent?.startsWith(label))!.click();
     };
     try {
@@ -486,7 +486,7 @@ describe("grouping a selection", () => {
       expect(builder.changes).toHaveLength(0);
 
       sheet.querySelector<HTMLButtonElement>(".qs-group-selected")!.click();
-      const options = [...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")];
+      const options = [...document.querySelectorAll<HTMLButtonElement>(".qs-option")];
       options.find((option) => option.textContent === "Any of")!.click();
 
       // One save, one undoable edit: the group lands where the topmost selected
@@ -523,7 +523,7 @@ describe("grouping a selection", () => {
       nested[1]!.querySelector<HTMLInputElement>(".qs-select")!.click();
       expect(sheet.querySelector<HTMLButtonElement>(".qs-group-selected")!.disabled).toBe(false);
       sheet.querySelector<HTMLButtonElement>(".qs-group-selected")!.click();
-      [...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")]
+      [...document.querySelectorAll<HTMLButtonElement>(".qs-option")]
         .find((option) => option.textContent === "None of")!
         .click();
 
@@ -543,7 +543,7 @@ describe("grouping a selection", () => {
     try {
       const sheet = builder.open();
       rootItems(sheet)[1]!.querySelector<HTMLButtonElement>(".qs-row-menu")!.click();
-      const labels = [...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")].map((o) => o.textContent);
+      const labels = [...document.querySelectorAll<HTMLButtonElement>(".qs-option")].map((o) => o.textContent);
       expect(labels).toEqual([
         "Move up",
         "Move down",
@@ -552,7 +552,7 @@ describe("grouping a selection", () => {
         "Group with row above — none of",
         "Remove",
       ]);
-      [...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")]
+      [...document.querySelectorAll<HTMLButtonElement>(".qs-option")]
         .find((option) => option.textContent === "Group with row above — none of")!
         .click();
       expect(builder.changes).toHaveLength(1);
@@ -570,7 +570,7 @@ describe("grouping a selection", () => {
     try {
       const sheet = builder.open();
       rootItems(sheet)[0]!.querySelector<HTMLButtonElement>(".qs-row-menu")!.click();
-      expect([...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")].map((o) => o.textContent))
+      expect([...document.querySelectorAll<HTMLButtonElement>(".qs-option")].map((o) => o.textContent))
         .toEqual(["Remove"]);
     } finally {
       builder.dispose();
@@ -1061,12 +1061,12 @@ describe("a group that has been switched off is still a group", () => {
       header.querySelector<HTMLButtonElement>(".qs-row-menu")!.click();
       // Ungroup is NOT offered: two rows cannot be spliced into a unary wrapper
       // and rewriting them is not the builder's to decide.
-      expect([...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")].map((o) => o.textContent))
+      expect([...document.querySelectorAll<HTMLButtonElement>(".qs-option")].map((o) => o.textContent))
         .toEqual(["Move down", "Remove none of", "Remove"]);
 
       // "Remove none of" removes the NOT and leaves the Off exactly where it was
       // — the wrapper the action names, not whichever one happens to be outermost.
-      [...sheet.querySelectorAll<HTMLButtonElement>(".qs-option")]
+      [...document.querySelectorAll<HTMLButtonElement>(".qs-option")]
         .find((option) => option.textContent === "Remove none of")!
         .click();
       expect(filterOf(builder)).toEqual({

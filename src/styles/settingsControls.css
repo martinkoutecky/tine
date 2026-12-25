@@ -168,3 +168,6 @@
     max-width: 100%;
   }
 }
+
+/* The CSS editor: one column in the frame of Settings. */
+.settings-modal.css-editor { flex-direction: column; padding: 20px; gap: 12px; }

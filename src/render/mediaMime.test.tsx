@@ -24,8 +24,8 @@ it.each(["inline-audio", "inline-video", "overlay"])("%s fallback uses the share
   if (surface === "overlay") setAudioPlayer({ source: mediaSource(localTarget({ text: url }, "md-embed").route), name: "Track" });
   const dispose = render(() => surface === "overlay" ? <AudioOverlay /> : <AstBody raw={`![Track](${url})`} />, root);
   try {
-    await vi.waitFor(() => expect(root.querySelector("audio, video")?.getAttribute("src")).toBe("asset://stream"));
-    root.querySelector("audio, video")!.dispatchEvent(new Event("error"));
+    await vi.waitFor(() => expect(document.querySelector("audio, video")?.getAttribute("src")).toBe("asset://stream"));
+    document.querySelector("audio, video")!.dispatchEvent(new Event("error"));
     await vi.waitFor(() => expect(blobs).toHaveLength(1));
     expect(blobs[0].type).toBe(shared);
     expect(mime).toHaveBeenCalledWith(`nested/track.${ext}`);

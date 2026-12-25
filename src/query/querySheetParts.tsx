@@ -1,4 +1,4 @@
-import { focusOnMount, dismissOnOutsidePointer, registerTransientLayer, type TransientLayer } from "../actions";
+import { focusOnMount } from "../actions";
 import { t, msg, render, type Msg } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { DialogActions } from "../components/DialogActions";
@@ -24,7 +24,7 @@ import {
 import { backend, readOr } from "../interface";
 import { pinyinMatchingEnabled } from "../prefs/state";
 import type { Anchor, Cardinality, Diagnostic, Filter, ObservedType, Query, RegistryRow } from "./index";
-import { fitPopoverToViewport } from "../render/popoverFit";
+import { FloatingBox } from "../actions/FloatingBox";
 import { Listbox, stop, type ListboxOption } from "./QueryListbox";
 import { QueryVocabularyPicker, type VocabularyChoice } from "./QueryVocabularyPicker";
 import { PropertyType } from "./PropertyType";
@@ -51,7 +51,6 @@ export function QueryFieldPicker(props: {
   onRetry: () => void;
   current?: VocabularyChoice | null;
   placeholder?: string;
-  rootRef?: (element: HTMLDivElement) => void;
   onPick: (choice: VocabularyChoice) => void;
 }): JSX.Element {
   return <QueryVocabularyPicker {...props} />;
@@ -79,26 +78,6 @@ export const locKey = (l: number[]) => l.join(".");
 
 /** `openMenu`'s key for the add-condition chooser. */
 export const ADD_MENU_KEY = "add";
-
-/** Every popover in the sheet — anchor menu, field chooser, operator menu, value
-*  editors, and the sort/summarize pickers in the footer — registers here, so
-*  all of them answer Escape/Back AND "the user pressed somewhere else" the same
-*  way. GH #472 is what happens when they do not: two of the four had
-*  hand-rolled the outside-press effect and two had not, so a menu stayed open
-*  while the user clicked into and edited a different block. The trigger is
-*  passed as inside-the-popover so its own click can toggle. */
-export function registerVisiblePopover(open: () => boolean, layer: TransientLayer) {
-  createEffect(() => {
-    if (!open()) return;
-    const unregister = registerTransientLayer(layer);
-    onCleanup(unregister);
-  });
-  dismissOnOutsidePointer({
-    open,
-    inside: () => [layer.root?.(), layer.trigger?.()],
-    dismiss: () => layer.dismiss("explicit"),
-  });
-}
 
 /** Where a retained leaf sits, and whether an `Off` encloses it. */
 export interface RawLeafSite {
@@ -567,36 +546,17 @@ export function pickMoveOption(
   return true;
 }
 
-/** A popover anchored to a trigger button, registered in the dismissal ladder. */
+/** A picker or menu of the sheet, beside the button that opens it. `room`: how high its list may still grow. */
 export function Popover(props: {
   open: () => boolean;
   close: () => void;
-  parentId?: string;
   trigger: () => HTMLElement | null;
-  children: (rootRef: (element: HTMLDivElement) => void) => JSX.Element;
+  room?: number;
+  children: JSX.Element;
 }): JSX.Element {
-  let rootEl: HTMLDivElement | undefined;
-  const layerId = `query-sheet-menu-${createUniqueId()}`;
-  registerVisiblePopover(props.open, {
-    id: layerId,
-    parentId: props.parentId,
-    root: () => rootEl ?? null,
-    trigger: props.trigger,
-    dismiss: () => {
-      props.close();
-      return true;
-    },
-  });
-  return (
-    <Show when={props.open()}>
-      {props.children((element) => {
-        rootEl = element;
-        // GH #619: every popover fits the viewport (flips or scrolls inside itself) instead of hanging off it.
-        const stopFit = fitPopoverToViewport(element);
-        onCleanup(stopFit);
-      })}
-    </Show>
-  );
+  const id = `query-sheet-menu-${createUniqueId()}`;
+  return <Show when={props.open() && props.trigger()} keyed>{(trigger) =>
+    <FloatingBox id={id} veilClass={null} at={trigger} room={props.room} class="qs-popover" dismiss={() => props.close()}>{props.children}</FloatingBox>}</Show>;
 }
 
 // Value editors — lifted intact from the chip bar into the row's value cell
@@ -894,10 +854,7 @@ export interface QuerySheetProps {
   /** Which menu inside the sheet is open, by row loc + purpose. */
   openMenu: () => string | null;
   setOpenMenu: (key: string | null) => void;
-  /** The layer every menu in here parents to. */
-  layerId?: string;
   footer?: JSX.Element;
-  sheetRef?: (element: HTMLDivElement) => void;
   stale?: boolean;
 }
 
@@ -908,7 +865,6 @@ export function AnchorLine(props: {
   empty: boolean;
   openMenu: () => string | null;
   setOpenMenu: (key: string | null) => void;
-  layerId?: string;
 }): JSX.Element {
   let triggerEl: HTMLButtonElement | undefined;
   const menuId = `qs-anchor-${createUniqueId()}`;
@@ -949,29 +905,25 @@ export function AnchorLine(props: {
         <Popover
           open={open}
           close={() => props.setOpenMenu(null)}
-          parentId={props.layerId}
           trigger={() => triggerEl ?? null}
         >
-          {(rootRef) => (
-            <Listbox
-              id={menuId}
-              label={t("query-prose-what-this-query-selects")}
-              rootRef={rootRef}
-              options={options()}
-              onPick={(key) => {
-                props.setOpenMenu(null);
-                if (key === BOTH_KINDS_OPTION) {
-                  props.both?.set(true);
-                  return;
-                }
-                // Back to ONE family: drop the both-choice. The anchor switch is the
-                // engine's and a no-op for the query's own anchor, but it also cancels
-                // a pending anchor preview, so it is always asked.
-                if (bothOn()) props.both?.set(false);
-                props.onAnchor(key as Anchor);
-              }}
-            />
-          )}
+          <Listbox
+            id={menuId}
+            label={t("query-prose-what-this-query-selects")}
+            options={options()}
+            onPick={(key) => {
+              props.setOpenMenu(null);
+              if (key === BOTH_KINDS_OPTION) {
+                props.both?.set(true);
+                return;
+              }
+              // Back to ONE family: drop the both-choice. The anchor switch is the
+              // engine's and a no-op for the query's own anchor, but it also cancels
+              // a pending anchor preview, so it is always asked.
+              if (bothOn()) props.both?.set(false);
+              props.onAnchor(key as Anchor);
+            }}
+          />
         </Popover>
       </span>
       <Show when={props.empty}>
@@ -1049,18 +1001,14 @@ export function SelectionBar(props: {
         <Popover
           open={open}
           close={() => props.sheet.setOpenMenu(null)}
-          parentId={props.sheet.layerId}
           trigger={() => trigger ?? null}
         >
-          {(rootRef) => (
-            <Listbox
-              id={menuId}
-              label={t("query-prose-group-the-selected-conditions")}
-              rootRef={rootRef}
-              options={GROUP_CHOICES.map((option) => ({ ...option, label: render(option.label) }))}
-              onPick={(key) => props.onGroup(key as GroupChoice)}
-            />
-          )}
+          <Listbox
+            id={menuId}
+            label={t("query-prose-group-the-selected-conditions")}
+            options={GROUP_CHOICES.map((option) => ({ ...option, label: render(option.label) }))}
+            onPick={(key) => props.onGroup(key as GroupChoice)}
+          />
         </Popover>
       </span>
       <button type="button" class="qs-selection-clear" onClick={(e) => {
@@ -1230,136 +1178,133 @@ export function AddCondition(props: {
         }}
       >
         {t("query-query-sheet-parts-add-condition")}</button>
-      <Popover open={props.open} close={close} parentId={props.sheet.layerId} trigger={() => triggerEl ?? null}>
-        {(rootRef) => (
-          <Show
-            when={chosen()}
-            fallback={
-              <QueryFieldPicker
-                id={chooserId}
-                anchor={props.sheet.anchor()}
-                rows={props.sheet.registry.rows}
-                pending={props.sheet.registry.pending}
-                failure={props.sheet.registry.failure}
-                onRetry={props.sheet.registry.retry}
-                placeholder={t("query-query-sheet-parts-type-to-add-a-condition")}
-                rootRef={rootRef}
-                onPick={choose}
-              />
-            }
-          >
-            {(choice) => (
-              <div ref={rootRef} class="qs-menu" onClick={stop}>
-                <Show
-                  when={property()}
-                  fallback={
-                    <ValueEditor
-                      kind={(choice() as VocabularyChoice & { kind: "builtin" }).leaf}
-                      onCommit={(filter) => {
-                        props.onAdd(filter);
-                        reset();
-                        props.setOpen(true);
-                      }}
-                    />
-                  }
-                >
-                  {(pick) => (
-                    <div class="qs-value-editor">
-                      <div class="qs-menu-title">
-                        {pick().key}
-                        <Show when={pick().throughPage}>
-                          <span class="qs-menu-scope"> {t("query-query-sheet-parts-page-property-2")}</span>
-                        </Show>
-                      </div>
-                      {/* Q4b seam: the key\'s type badge + "declare type…" (PropertyType) mounts here. */}
-                      <Show
-                        when={!registryUnavailable()}
-                        fallback={
-                          /* The key and draft stay where the user left them. The
-                             comparison waits because its options come from the
-                             registry; a failed read offers an explicit retry. */
-                          <Show
-                            when={registryFailure()}
-                            fallback={
-                              <div class="qs-registry-pending" role="status">
-                                {t("query-query-sheet-parts-reading-this-graph-s-properties")}</div>
-                            }
-                          >
-                            {(failure) => (
-                              <div class="qs-registry-failure" role="alert">
-                                <span class="qs-registry-failure-message">
-                                  {t("query-registry-failed", { detail: failure().message })}
-                                </span>
-                                <button
-                                  type="button"
-                                  class="qs-registry-retry"
-                                  onClick={(e) => {
-                                    stop(e);
-                                    props.sheet.registry.retry();
-                                  }}
-                                >
-                                  {t("query-query-sheet-parts-try-again")}</button>
-                              </div>
-                            )}
-                          </Show>
-                        }
-                      >
-                        <Listbox
-                          class="qs-inline-list"
-                          id={`${chooserId}-op`}
-                          label={t("query-prose-condition-operator")}
-                          options={propertyOperators(effective()).map((operator) => ({
-                            key: operator.id,
-                            label: operator.label,
-                            active: operator.id === propertyId(),
-                          }))}
-                          onPick={(picked) => {
-                            setPropertyId(picked as PropertyOperatorId);
-                            if (propertyOperatorArity(picked as PropertyOperatorId) === 0) {
-                              queueMicrotask(commitProperty);
-                            }
-                          }}
-                        />
+      <Popover open={props.open} close={close} room={300} trigger={() => triggerEl ?? null}>
+        <Show
+          when={chosen()}
+          fallback={
+            <QueryFieldPicker
+              id={chooserId}
+              anchor={props.sheet.anchor()}
+              rows={props.sheet.registry.rows}
+              pending={props.sheet.registry.pending}
+              failure={props.sheet.registry.failure}
+              onRetry={props.sheet.registry.retry}
+              placeholder={t("query-query-sheet-parts-type-to-add-a-condition")}
+              onPick={choose}
+            />
+          }
+        >
+          {(choice) => (
+            <div class="qs-menu" onClick={stop}>
+              <Show
+                when={property()}
+                fallback={
+                  <ValueEditor
+                    kind={(choice() as VocabularyChoice & { kind: "builtin" }).leaf}
+                    onCommit={(filter) => {
+                      props.onAdd(filter);
+                      reset();
+                      props.setOpen(true);
+                    }}
+                  />
+                }
+              >
+                {(pick) => (
+                  <div class="qs-value-editor">
+                    <div class="qs-menu-title">
+                      {pick().key}
+                      <Show when={pick().throughPage}>
+                        <span class="qs-menu-scope"> {t("query-query-sheet-parts-page-property-2")}</span>
                       </Show>
-                      <Show when={propertyOperatorArity(propertyId()) > 0}>
-                        <input
-                          class="qs-input"
-                          ref={(input) => focusOnMount(input)}
-                          aria-label={propertyOperatorArity(propertyId()) === 2 ? t("query-query-sheet-parts-from") : t("query-query-sheet-parts-value")}
-                          placeholder={propertyOperatorArity(propertyId()) === 2 ? t("query-query-sheet-parts-from") : t("query-query-sheet-parts-value")}
-                          disabled={registryUnavailable()}
-                          value={propertyValues()[0] ?? ""}
-                          onInput={(e) => setPropertyValues([e.currentTarget.value, propertyValues()[1] ?? ""])}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") commitProperty();
-                          }}
-                        />
-                      </Show>
-                      <Show when={propertyOperatorArity(propertyId()) === 2}>
-                        <input
-                          class="qs-input"
-                          aria-label={t("query-query-sheet-parts-to")}
-                          placeholder={t("query-query-sheet-parts-to")}
-                          disabled={registryUnavailable()}
-                          value={propertyValues()[1] ?? ""}
-                          onInput={(e) => setPropertyValues([propertyValues()[0] ?? "", e.currentTarget.value])}
-                          onKeyDown={(e) => { if (e.key === "Enter") commitProperty(); }}
-                        />
-                      </Show>
-                      <button
-                        type="button"
-                        class="qs-commit"
-                        disabled={registryUnavailable()}
-                        onClick={commitProperty}
-                      >
-                        {t("query-query-sheet-parts-add")}</button>
                     </div>
-                  )}
-                </Show>
-              </div>
-            )}
-          </Show>
-        )}
+                    {/* Q4b seam: the key\'s type badge + "declare type…" (PropertyType) mounts here. */}
+                    <Show
+                      when={!registryUnavailable()}
+                      fallback={
+                        /* The key and draft stay where the user left them. The
+                           comparison waits because its options come from the
+                           registry; a failed read offers an explicit retry. */
+                        <Show
+                          when={registryFailure()}
+                          fallback={
+                            <div class="qs-registry-pending" role="status">
+                              {t("query-query-sheet-parts-reading-this-graph-s-properties")}</div>
+                          }
+                        >
+                          {(failure) => (
+                            <div class="qs-registry-failure" role="alert">
+                              <span class="qs-registry-failure-message">
+                                {t("query-registry-failed", { detail: failure().message })}
+                              </span>
+                              <button
+                                type="button"
+                                class="qs-registry-retry"
+                                onClick={(e) => {
+                                  stop(e);
+                                  props.sheet.registry.retry();
+                                }}
+                              >
+                                {t("query-query-sheet-parts-try-again")}</button>
+                            </div>
+                          )}
+                        </Show>
+                      }
+                    >
+                      <Listbox
+                        class="qs-inline-list"
+                        id={`${chooserId}-op`}
+                        label={t("query-prose-condition-operator")}
+                        options={propertyOperators(effective()).map((operator) => ({
+                          key: operator.id,
+                          label: operator.label,
+                          active: operator.id === propertyId(),
+                        }))}
+                        onPick={(picked) => {
+                          setPropertyId(picked as PropertyOperatorId);
+                          if (propertyOperatorArity(picked as PropertyOperatorId) === 0) {
+                            queueMicrotask(commitProperty);
+                          }
+                        }}
+                      />
+                    </Show>
+                    <Show when={propertyOperatorArity(propertyId()) > 0}>
+                      <input
+                        class="qs-input"
+                        ref={(input) => focusOnMount(input)}
+                        aria-label={propertyOperatorArity(propertyId()) === 2 ? t("query-query-sheet-parts-from") : t("query-query-sheet-parts-value")}
+                        placeholder={propertyOperatorArity(propertyId()) === 2 ? t("query-query-sheet-parts-from") : t("query-query-sheet-parts-value")}
+                        disabled={registryUnavailable()}
+                        value={propertyValues()[0] ?? ""}
+                        onInput={(e) => setPropertyValues([e.currentTarget.value, propertyValues()[1] ?? ""])}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") commitProperty();
+                        }}
+                      />
+                    </Show>
+                    <Show when={propertyOperatorArity(propertyId()) === 2}>
+                      <input
+                        class="qs-input"
+                        aria-label={t("query-query-sheet-parts-to")}
+                        placeholder={t("query-query-sheet-parts-to")}
+                        disabled={registryUnavailable()}
+                        value={propertyValues()[1] ?? ""}
+                        onInput={(e) => setPropertyValues([propertyValues()[0] ?? "", e.currentTarget.value])}
+                        onKeyDown={(e) => { if (e.key === "Enter") commitProperty(); }}
+                      />
+                    </Show>
+                    <button
+                      type="button"
+                      class="qs-commit"
+                      disabled={registryUnavailable()}
+                      onClick={commitProperty}
+                    >
+                      {t("query-query-sheet-parts-add")}</button>
+                  </div>
+                )}
+              </Show>
+            </div>
+          )}
+        </Show>
       </Popover>
     </div>
   );

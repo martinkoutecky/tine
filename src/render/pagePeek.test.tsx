@@ -115,7 +115,9 @@ describe("page hover-peek (GH #40)", () => {
       expect(contextMenu()).toMatchObject({ name: "Tine", fileActions: false });
       closeContextMenu();
       expect(popup()).not.toBeNull();
-      popup()!.querySelector<HTMLButtonElement>('[aria-label="Page actions"]')!.click();
+      const actions = popup()!.querySelector<HTMLButtonElement>('[aria-label="Page actions"]')!;
+      actions.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 500 }));
+      actions.click();
       expect(ids()).toEqual(expected);
       expect(contextMenu()).toMatchObject({ name: "Tine", fileActions: false });
       expect(popup()).not.toBeNull();

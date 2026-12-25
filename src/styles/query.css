@@ -75,15 +75,11 @@
 }
 /* --- the editing sheet --- */
 .qs-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
   background: rgba(0, 0, 0, 0.08);
 }
 .qs-sheet-anchor {
-  position: fixed;
-  z-index: 71;
   min-width: 320px;
+  width: max(320px, var(--anchor-width));
 }
 .qs-sheet {
   display: flex;
@@ -576,15 +572,6 @@
 }
 /* --- menus (one listbox pattern, QuickSwitcher's) --- */
 .qs-menu {
-  /* GH #619: a popover is a bounded scroll surface. `popoverFit.ts` clamps `max-height` to the room the
-     viewport leaves; whatever does not fit scrolls INSIDE it (the list below shrinks first), and wheel/touch
-     scrolling stays in the popover rather than chaining to the fixed page. */
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  position: absolute;
-  top: 100%;
-  inset-inline-start: 0;
-  z-index: 60;
   min-width: 200px;
   max-width: 320px;
   /* GH #619 c6: as wide as its rows need (up to the cap), not squeezed to the anchor's containing block. */
@@ -594,16 +581,20 @@
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
   padding: 4px;
-  margin-top: 4px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
+/* What does not fit scrolls inside the list, under its filter field. */
+.qs-popover { display: flex; flex-direction: column; border-radius: 8px; }
+.qs-popover > .qs-menu { min-height: 0; }
+.qs-menu:focus { outline: none; }
 /* Operator choices inside the add editor participate in its layout. */
 .qs-menu.qs-inline-list {
-  position: static;
   min-width: 0;
-  margin-top: 0;
   box-shadow: none;
 }
 .qs-menu-title {
@@ -778,15 +769,7 @@
   .qs-overlay {
     background: rgba(0, 0, 0, 0.28);
   }
-  .qs-sheet-anchor {
-    top: auto !important;
-    left: 0 !important;
-    right: 0;
-    bottom: 0;
-    width: auto !important;
-    min-width: 0;
-  }
-  .qs-sheet {
+    .qs-sheet {
     border-radius: 12px 12px 0 0;
     border-bottom: none;
     /* One system token, never `env()` at the call site (mobileSafeArea). */
@@ -794,11 +777,6 @@
     /* A bottom sheet is expected to scroll; menus inside it scroll with it. */
     max-height: calc(70vh / var(--interface-zoom, 1));
     overflow-y: auto;
-  }
-  .qs-menu {
-    max-width: none;
-    width: auto;
-    inset-inline-end: 0;
   }
 }
 /* The §7.5 crossing notice: an inline region under the block (P4 hosts the same
@@ -987,7 +965,7 @@
 .query-result-section-header h3 { margin: 0; }
 .query-result-section-header .qd-root { margin-inline-start: auto; }
 .qd-trigger { border: 1px solid var(--border-color, #777); border-radius: 6px; padding: .25rem .55rem; background: transparent; color: inherit; }
-.qd-panel { position: relative; z-index: 4; max-height: min(calc(65vh / var(--interface-zoom, 1)), 34rem); overflow: auto; padding: .75rem; border: 1px solid var(--border-color, #777); border-radius: 8px; background: var(--bg-primary, #222); box-shadow: 0 8px 24px #0004; min-width: min(32rem, calc(90vw / var(--interface-zoom, 1))); }
+.qd-panel {max-height: min(calc(65vh / var(--interface-zoom, 1)), 34rem); overflow: auto; padding: .75rem; border: 1px solid var(--border-color, #777); border-radius: 8px; background: var(--bg-primary, #222); box-shadow: 0 8px 24px #0004; min-width: min(32rem, calc(90vw / var(--interface-zoom, 1))); }
 .qd-panel section { margin: .4rem 0 .8rem; border-bottom: 1px solid var(--border-color, #777); padding-bottom: .5rem; }
 .qd-panel h4 { font-size: .85rem; margin: 0 0 .3rem; }
 .qd-panel button { margin: .12rem; }
@@ -1006,7 +984,7 @@
 .qb-prop-type { position: relative; display: inline-flex; gap: .25rem; align-items: center; flex-wrap: wrap; }
 .qb-prop-type-badge { font-size: .75rem; opacity: .8; }
 .qb-prop-type-mismatch { font-size: .75rem; color: var(--color-warning, #c80); }
-.qb-prop-type-menu { position: absolute; z-index: 5; top: 100%; inset-inline-start: 0; min-width: 9rem; display: flex; flex-direction: column; padding: .3rem; background: var(--bg-primary, #222); border: 1px solid var(--border-color, #777); }
+.qb-prop-type-menu {min-width: 9rem; display: flex; flex-direction: column; padding: .3rem; background: var(--bg-primary, #222); border: 1px solid var(--border-color, #777); }
 /* GH #619 item 4: the query text sits behind a toggle. */
 .qs-text-toggle {
   align-self: flex-start;

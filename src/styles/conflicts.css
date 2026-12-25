@@ -414,7 +414,7 @@
   position: fixed;
   inset-inline-end: calc(var(--overlay-inset-inline-end, 0px) + 16px + 34px + 8px);
   bottom: calc(max(calc(var(--overlay-inset-bottom, 0px) + 16px), var(--mobile-kb-toolbar-lift, 16px)) + 3px);
-  z-index: 10020;
+  z-index: var(--layer-toast);
   max-width: calc(100vw - var(--overlay-inset-inline-end, 0px) - 16px - 34px - 8px - 12px);
   padding: 0.3rem 0.62rem;
   /* ~60% dimmed: border and text are 60% of their colour over an OPAQUE pill,
@@ -475,7 +475,7 @@
 }
 .page-conflict-dock {
   position: fixed;
-  z-index: 250;
+  z-index: var(--layer-chrome);
   display: flex;
   flex-direction: column;
   max-height: 78vh;

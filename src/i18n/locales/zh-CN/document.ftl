@@ -1,5 +1,8 @@
 document-review-unsaved = 检查未保存的内容
 document-text-set-aside = “{ $name }”已在别处更改或删除。您在上面输入的内容不在该页面上，已保留在“未保存的更改”中。
+document-unwritten-page = “{ $name }”：自 { $time } 起输入的内容尚未保存到文件。
+document-unwritten-page-earlier = “{ $name }”：此前输入的内容尚未保存到文件。
+document-unwritten-advice = 关闭 Tine 之前请先复制或检查这些内容。
 
 document-create-unreadable = 无法创建“{ $name }”：{ $hasOwner ->
     [1] { $owner }

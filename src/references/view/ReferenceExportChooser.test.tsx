@@ -25,12 +25,12 @@ it("exports the opening selection snapshot in each source page's format", async 
   document.body.append(root);
   const dispose = render(() => <ReferenceExportChooser subject="Linked References" groups={groups()} onClose={() => {}} />, root);
   try {
-    const checks = root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    const checks = document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     checks[1].click();
     setGroups([{ page: "Org Source", kind: "page", blocks: [block("replacement")] }]);
-    expect(root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').length).toBe(2);
-    expect(root.querySelector(".export-count")?.textContent).toBe("1 of 2");
-    root.querySelector<HTMLButtonElement>(".export-btn-primary")!.click();
+    expect(document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').length).toBe(2);
+    expect(document.querySelector(".export-count")?.textContent).toBe("1 of 2");
+    document.querySelector<HTMLButtonElement>(".export-btn-primary")!.click();
     await vi.waitFor(() => {
       const request = exportModal();
       expect(request && "nodes" in request ? request.nodes : null).toEqual([

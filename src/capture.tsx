@@ -180,7 +180,7 @@ function Capture() {
   // window to fit (capped at HALF the screen). Rust resets it to the base size
   // on each show, so this only ever grows from the small base.
   let lastH = 0;
-  const measureHeight = (): number => captureContentHeight(document, !!datePicker());
+  const measureHeight = (): number => captureContentHeight(document);
 
   const fitWindow = async () => {
     try {
@@ -632,17 +632,15 @@ function Capture() {
       }
     }).catch(error => { if (captureAlive) reportUiFailure("capture-preference", error); });
 
-    const root = document.getElementById("capture-root");
-    if (root) {
-      const mo = new MutationObserver(scheduleFit);
-      mo.observe(root, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["style"],
-      });
-      onCleanup(() => mo.disconnect());
-    }
+    // The boxes that float over the capture are at the end of the body.
+    const mo = new MutationObserver(scheduleFit);
+    mo.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style", "data-needs-bottom"],
+    });
+    onCleanup(() => mo.disconnect());
 
     void (async () => {
       try {

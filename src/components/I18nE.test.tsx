@@ -31,10 +31,10 @@ it("open Display controls follow the locale while writes preserve query syntax",
   const dispose = render(() => <QueryDisplay inline view={() => view} apply={apply} rowKind={() => "block"}
     registry={{ rows: () => [], pending: () => false, failure: () => null, unavailable: () => false, request: () => {}, retry: () => {} }} />, root);
   try {
-    expect(root.textContent).toContain("Group by");
+    expect(document.body.textContent).toContain("Group by");
     expect(root.querySelector("input[inputmode=numeric]")?.getAttribute("placeholder")).toBe("No limit");
     locale.set(true);
-    expect(root.textContent).toContain("«Group by»");
+    expect(document.body.textContent).toContain("«Group by»");
     expect(root.querySelector("input[inputmode=numeric]")?.getAttribute("placeholder")).toBe("«No limit»");
     const table = [...root.querySelectorAll("button")].find((button) => button.textContent?.replace(/[«»]/g, "") === "table");
     expect(table).toBeDefined();
@@ -51,10 +51,10 @@ it("stored anchor options and a complete prompt follow the locale and preserve a
     <AnchorPromptPanel prompt={{ anchor: "page", count: 1, total: 2, names: [authored], onRemove: () => {}, onKeep: () => {}, onCancel: () => {} }} />
   </>, root);
   try {
-    expect(root.textContent).toContain("individual bullets, anywhere in the graph");
+    expect(document.body.textContent).toContain("individual bullets, anywhere in the graph");
     expect(root.querySelector(".qs-anchor-prompt-text")?.textContent).toBe(`Switching to pages — 1 of your 2 conditions don't apply to pages (${authored}).`);
     locale.set(true);
-    expect(root.textContent).toContain("«individual bullets, anywhere in the graph»");
+    expect(document.body.textContent).toContain("«individual bullets, anywhere in the graph»");
     expect(root.querySelector(".qs-anchor-prompt-text")?.textContent).toContain("«Switching to");
     expect(root.querySelector(".qs-anchor-prompt-text code")?.textContent).toBe(authored);
     expect(root.querySelector(".qs-anchor-prompt-text em")).toBeNull();
@@ -66,12 +66,12 @@ it("date controls update while their persisted repeat units and clock format sta
   const dispose = render(() => <DatePicker />, root);
   openDatePicker("capture-block", "scheduled", 12, 24);
   try {
-    expect(root.querySelector(".dp-time-add")?.textContent ?? root.textContent).toContain("+ Add time");
-    const units = () => [...root.querySelectorAll("option")].map((option) => option.value);
+    expect(root.querySelector(".dp-time-add")?.textContent ?? document.body.textContent).toContain("+ Add time");
+    const units = () => [...document.querySelectorAll("option")].map((option) => option.value);
     expect(units()).toEqual(["", "d", "w", "m", "y"]);
     locale.set(true);
-    expect(root.querySelector<HTMLButtonElement>("button[title]")?.title).toBe("«Previous month»");
-    expect(root.textContent).toContain("«Daily»");
+    expect(document.querySelector<HTMLButtonElement>("button[title]")?.title).toBe("«Previous month»");
+    expect(document.body.textContent).toContain("«Daily»");
     expect(units()).toEqual(["", "d", "w", "m", "y"]);
   } finally { dispose(); }
 });

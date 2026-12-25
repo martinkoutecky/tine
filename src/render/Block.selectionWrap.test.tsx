@@ -97,11 +97,11 @@ describe("selection wrapping with Alt-modified literal delimiters (GH #83)", () 
 
 describe("selection toolbar actions (GH #142)", () => {
   it("toggles page-link and inline-code wrappers while retaining the selection", async () => {
-    const { editor, root, dispose } = mountEditor("alpha beta");
+    const { editor, dispose } = mountEditor("alpha beta");
     try {
       editor.selectByUser(0, 5);
-      const pageLink = root.querySelector<HTMLButtonElement>('[data-selection-action="page-link"]');
-      const inlineCode = root.querySelector<HTMLButtonElement>('[data-selection-action="inline-code"]');
+      const pageLink = document.querySelector<HTMLButtonElement>('[data-selection-action="page-link"]');
+      const inlineCode = document.querySelector<HTMLButtonElement>('[data-selection-action="inline-code"]');
       expect(pageLink).not.toBeNull();
       expect(inlineCode).not.toBeNull();
 
@@ -121,10 +121,10 @@ describe("selection toolbar actions (GH #142)", () => {
   });
 
   it("records a toolbar edit as one undoable editor change", async () => {
-    const { editor, root, dispose } = mountEditor("alpha beta");
+    const { editor, dispose } = mountEditor("alpha beta");
     try {
       editor.selectByUser(0, 5);
-      root.querySelector<HTMLButtonElement>('[data-selection-action="inline-code"]')!.click();
+      document.querySelector<HTMLButtonElement>('[data-selection-action="inline-code"]')!.click();
       await vi.waitFor(() => expect(doc.byId["selection-wrap"].raw).toBe("`alpha` beta"));
       undo();
       expect(doc.byId["selection-wrap"].raw).toBe("alpha beta");
@@ -143,11 +143,11 @@ describe("selection toolbar actions (GH #142)", () => {
     ["org", "strikethrough", "+"],
     ["org", "highlight", "^^"],
   ] as const)("applies %s %s from the toolbar without wrapping the trailing space", async (format, action, delimiter) => {
-    const { editor, root, dispose } = mountEditor("before selected after", format);
+    const { editor, dispose } = mountEditor("before selected after", format);
     try {
       editor.focus();
       editor.selectByUser(7, 16, "backward");
-      root.querySelector<HTMLButtonElement>(`[data-selection-action="${action}"]`)!.click();
+      document.querySelector<HTMLButtonElement>(`[data-selection-action="${action}"]`)!.click();
       await vi.waitFor(() => expect(editor.value()).toBe(`before ${delimiter}selected${delimiter} after`));
       expect([...editor.selection(), editor.direction()]).toEqual([
         7 + delimiter.length,
@@ -193,10 +193,11 @@ describe("selection formatting keyboard commands (GH #178)", () => {
 function openSelectionOverflow(root: ParentNode, editor: EditorDriver, start: number, end: number) {
   editor.focus();
   editor.selectByUser(start, end);
-  const more = root.querySelector<HTMLButtonElement>('.sel-toolbar-more');
-  expect(more).not.toBeNull();
+  // The toolbar of the editor selected last lies over the others.
+  const more = [...document.querySelectorAll<HTMLButtonElement>('.sel-toolbar-more')].at(-1);
+  expect(more).toBeDefined();
   more!.click();
-  expect(root.querySelector('.sel-toolbar-overflow')).not.toBeNull();
+  expect(document.querySelector('.sel-toolbar-overflow')).not.toBeNull();
 }
 
 function registerLower(id: string) {
@@ -218,7 +219,7 @@ describe("selection toolbar overflow transient ownership", () => {
         openSelectionOverflow(root, editor, 6, 10);
 
         expect(dismissTopTransient(reason)).toBe(true);
-        await vi.waitFor(() => expect(root.querySelector('.sel-toolbar-overflow')).toBeNull());
+        await vi.waitFor(() => expect(document.querySelector('.sel-toolbar-overflow')).toBeNull());
         expect(lower.dismissals()).toBe(0);
         expect(document.activeElement).toBe(editor.element);
         expect(editor.selection()).toEqual([6, 10]);
@@ -241,11 +242,11 @@ describe("selection toolbar overflow transient ownership", () => {
     openSelectionOverflow(root, editor, 0, 5);
 
     editor.selectByUser(5, 5);
-    await vi.waitFor(() => expect(root.querySelector('.sel-toolbar')).toBeNull());
+    await vi.waitFor(() => expect(document.querySelector('.sel-toolbar')).toBeNull());
 
     editor.selectByUser(6, 10);
-    await vi.waitFor(() => expect(root.querySelector('.sel-toolbar')).not.toBeNull());
-    expect(root.querySelector('.sel-toolbar-overflow')).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('.sel-toolbar')).not.toBeNull());
+    expect(document.querySelector('.sel-toolbar-overflow')).toBeNull();
     expect(dismissTopTransient("escape")).toBe(true);
     expect(lower.dismissals()).toBe(1);
 
@@ -269,16 +270,16 @@ describe("selection toolbar overflow transient ownership", () => {
       const wraps = editors.map(editor => editor.element.closest<HTMLElement>(".editor-wrap, .cm6-block-editor")!);
       openSelectionOverflow(wraps[0], editors[0], 0, 5);
       openSelectionOverflow(wraps[1], editors[1], 0, 4);
-      expect(mounted.root.querySelectorAll('.sel-toolbar-overflow')).toHaveLength(2);
+      expect(document.querySelectorAll('.sel-toolbar-overflow')).toHaveLength(2);
 
       expect(dismissTopTransient("escape")).toBe(true);
-      await vi.waitFor(() => expect(mounted.root.querySelectorAll('.sel-toolbar-overflow')).toHaveLength(1));
+      await vi.waitFor(() => expect(document.querySelectorAll('.sel-toolbar-overflow')).toHaveLength(1));
       expect(lower.dismissals()).toBe(0);
       expect(document.activeElement).toBe(editors[1].element);
       expect(editors[1].selection()).toEqual([0, 4]);
 
       expect(dismissTopTransient("back")).toBe(true);
-      await vi.waitFor(() => expect(mounted.root.querySelectorAll('.sel-toolbar-overflow')).toHaveLength(0));
+      await vi.waitFor(() => expect(document.querySelectorAll('.sel-toolbar-overflow')).toHaveLength(0));
       expect(lower.dismissals()).toBe(0);
       expect(document.activeElement).toBe(editors[0].element);
       expect(editors[0].selection()).toEqual([0, 5]);
@@ -298,7 +299,7 @@ describe("selection toolbar overflow transient ownership", () => {
 describe("selected-text toolbar follows native selectionchange (GH #375)", () => {
   useEditorKind("textarea");
   it("tracks native selectionchange without a select or mouseup event", () => {
-    const { root, editor, dispose } = mountEditor();
+    const { editor, dispose } = mountEditor();
     const textarea = editor.element;
     try {
       editor.focus();
@@ -308,17 +309,17 @@ describe("selected-text toolbar follows native selectionchange (GH #375)", () =>
       Object.defineProperty(textarea, "selectionStart", { configurable: true, get: () => start });
       Object.defineProperty(textarea, "selectionEnd", { configurable: true, get: () => end });
       document.dispatchEvent(new Event("selectionchange"));
-      expect(root.querySelector(".sel-toolbar")).not.toBeNull();
+      expect(document.querySelector(".sel-toolbar")).not.toBeNull();
       start = end;
       textarea.dispatchEvent(new Event("selectionchange"));
-      expect(root.querySelector(".sel-toolbar")).toBeNull();
+      expect(document.querySelector(".sel-toolbar")).toBeNull();
     } finally {
       dispose();
     }
   });
 
   it("ignores selection changes owned by another focused control", () => {
-    const { root, editor, dispose } = mountEditor();
+    const { editor, dispose } = mountEditor();
     const textarea = editor.element;
     const other = document.createElement("textarea");
     document.body.append(other);
@@ -327,7 +328,7 @@ describe("selected-text toolbar follows native selectionchange (GH #375)", () =>
       Object.defineProperty(textarea, "selectionStart", { configurable: true, get: () => 7 });
       Object.defineProperty(textarea, "selectionEnd", { configurable: true, get: () => 15 });
       document.dispatchEvent(new Event("selectionchange"));
-      expect(root.querySelector(".sel-toolbar")).toBeNull();
+      expect(document.querySelector(".sel-toolbar")).toBeNull();
     } finally {
       other.remove();
       dispose();

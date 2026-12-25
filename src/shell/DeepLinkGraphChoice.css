@@ -1,5 +1,4 @@
 /* Cold URL launches choose before a graph is bound, above Welcome (9000). */
-.tine-link-overlay { z-index: 9100; }
 .tine-link-choice {
   padding: 24px;
   background: var(--bg-primary);

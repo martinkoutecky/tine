@@ -22,7 +22,7 @@ it("does not scan orphan assets when pending edits fail to flush", async () => {
   const dispose = render(() => <Settings />, root);
   try {
     openSettings("files");
-    const button = [...root.querySelectorAll("button")].find((node) => node.textContent?.includes("Scan for orphans"));
+    const button = [...document.querySelectorAll("button")].find((node) => node.textContent?.includes("Scan for orphans"));
     expect(button).toBeDefined();
     button!.click();
     await vi.waitFor(() => expect(flush).toHaveBeenCalled());
@@ -35,11 +35,11 @@ async function scanOne(root: HTMLElement) {
   vi.spyOn(backend(), "listOrphanAssets").mockResolvedValue([{ name: "shared.png", size: 12, modified: null }]);
   vi.spyOn(backend(), "assetTrashStats").mockResolvedValue({ count: 0, bytes: 0, pages: 0, journals: 0, conflicts: 0, other: 0 });
   openSettings("files");
-  const scan = () => [...root.querySelectorAll("button")].find((node) => node.textContent?.includes("Scan for orphans"));
+  const scan = () => [...document.querySelectorAll("button")].find((node) => node.textContent?.includes("Scan for orphans"));
   await vi.waitFor(() => expect(scan()).toBeDefined());
   scan()!.click();
-  await vi.waitFor(() => expect(root.textContent).toContain("shared.png"));
-  return () => [...root.querySelectorAll("button")].find((node) => node.textContent === "Trash");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("shared.png"));
+  return () => [...document.querySelectorAll("button")].find((node) => node.textContent === "Trash");
 }
 
 it("trashes a scanned orphan in the graph it was scanned in", async () => {
@@ -88,6 +88,6 @@ it("hides a scan once its graph is gone, and refuses a Trash click that outlived
     expect(trash).not.toHaveBeenCalled();
     // A graph switch retires the list from the screen.
     bumpGraphEpoch();
-    await vi.waitFor(() => expect(root.textContent).not.toContain("shared.png"));
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain("shared.png"));
   } finally { dispose(); api.graphBindingGeneration = previous; }
 });

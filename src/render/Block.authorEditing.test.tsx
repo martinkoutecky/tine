@@ -58,7 +58,7 @@ it("the author's chip menu removes attribution, keeps a live draft and supports 
   chip!.dispatchEvent(down);
   expect(down.defaultPrevented).toBe(true);
   (chip as HTMLElement).click();
-  const remove = () => [...root.querySelectorAll<HTMLButtonElement>(".ctx-item")].find(b => b.textContent?.trim() === "Remove author");
+  const remove = () => [...document.querySelectorAll<HTMLButtonElement>(".ctx-item")].find(b => b.textContent?.trim() === "Remove author");
   await vi.waitFor(() => expect(remove()).toBeDefined());
   remove()!.click(); endEdit("page-navigation");
   expect(doc.byId.p.raw).toBe("Revised words\nstatus:: draft");

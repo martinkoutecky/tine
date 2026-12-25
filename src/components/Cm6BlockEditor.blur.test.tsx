@@ -50,12 +50,12 @@ it.each(["shortcut", "search", "commands"])("hands native focus to %s before ret
     else if (entry === "search") openSwitcher();
     else openCommandPalette();
     await Promise.resolve(); await Promise.resolve();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     expect(document.activeElement).toBe(input);
     expect(focusedAtRetirement).toEqual([input]);
     input.value = "Toggle code block wrap";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect(root.querySelector(".switcher-row")?.textContent).toContain("Toggle code block wrap"));
+    await vi.waitFor(() => expect(document.querySelector(".switcher-row")?.textContent).toContain("Toggle code block wrap"));
     expect(input.value).toBe("Toggle code block wrap");
     expect(editingId()).toBeNull();
   } finally { uninstall(); }

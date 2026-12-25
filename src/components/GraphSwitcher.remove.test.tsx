@@ -25,7 +25,7 @@ function mountSwitcher() {
 async function openRows(root: HTMLElement): Promise<HTMLElement[]> {
   root.querySelector<HTMLButtonElement>(".graph-switch-btn")!.click();
   return vi.waitFor(() => {
-    const rows = [...root.querySelectorAll<HTMLElement>(".graph-switch-row")];
+    const rows = [...document.querySelectorAll<HTMLElement>(".graph-switch-row")];
     expect(rows).toHaveLength(2);
     return rows;
   });
@@ -47,7 +47,7 @@ describe("graph switcher rows (GH #1015)", () => {
         expect(row.querySelector("[aria-label]")).toBeNull();
       }
       // The switcher still opens All graphs, where removing lives.
-      expect([...root.querySelectorAll(".graph-switch-menu > button")].map(b => b.textContent)).toContain("All graphs");
+      expect([...document.querySelectorAll(".graph-switch-menu > button")].map(b => b.textContent)).toContain("All graphs");
       // The only control inside a row is the row itself; clicking its last child lands on the row.
       (rows[1]!.lastElementChild as HTMLElement).click();
       await vi.waitFor(() => expect(openKnown).toHaveBeenCalledWith("/home", false));
@@ -87,7 +87,7 @@ describe("graph switcher rows (GH #1015)", () => {
       expect(remove?.danger).toBe(true);
       remove!.run!();
       await vi.waitFor(() => expect(forget).toHaveBeenCalledWith("/home"));
-      await vi.waitFor(() => expect(root.querySelectorAll(".graph-switch-row")).toHaveLength(1));
+      await vi.waitFor(() => expect(document.querySelectorAll(".graph-switch-row")).toHaveLength(1));
       expect(list.mock.calls.length).toBeGreaterThanOrEqual(2);
     } finally { dispose(); }
   });
@@ -101,7 +101,7 @@ describe("graph switcher rows (GH #1015)", () => {
     try {
       await openRows(root);
       expect(dismissTopTransient("escape")).toBe(true);
-      await vi.waitFor(() => expect(root.querySelector(".graph-switch-menu")).toBeNull());
+      await vi.waitFor(() => expect(document.querySelector(".graph-switch-menu")).toBeNull());
     } finally { dispose(); }
   });
 });

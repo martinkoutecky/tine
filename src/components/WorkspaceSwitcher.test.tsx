@@ -45,6 +45,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Whether the menu that is open belongs to this switcher. */
+const opened = (switcher: HTMLElement) => switcher.querySelector("[aria-expanded]")!.getAttribute("aria-expanded") === "true";
+
 describe("WorkspaceSwitcher", () => {
   it("GH #593 keeps the hover menu open across the pointer gap", () => {
     const host = document.createElement("div"); document.body.append(host);
@@ -55,13 +58,13 @@ describe("WorkspaceSwitcher", () => {
       root.dispatchEvent(new MouseEvent("mouseenter"));
       root.dispatchEvent(new MouseEvent("mouseleave"));
       vi.advanceTimersByTime(80);
-      expect(root.querySelector(".workspace-quick-menu")).not.toBeNull();
+      expect(document.querySelector(".workspace-quick-menu")).not.toBeNull();
       root.dispatchEvent(new MouseEvent("mouseenter"));
       vi.advanceTimersByTime(400);
-      expect(root.querySelector(".workspace-quick-menu")).not.toBeNull();
+      expect(document.querySelector(".workspace-quick-menu")).not.toBeNull();
       root.dispatchEvent(new MouseEvent("mouseleave"));
       vi.advanceTimersByTime(400);
-      expect(root.querySelector(".workspace-quick-menu")).toBeNull();
+      expect(document.querySelector(".workspace-quick-menu")).toBeNull();
     } finally { vi.useRealTimers(); }
   });
   it("does not delete the new graph's colliding workspace after an old confirmation", async () => {
@@ -72,7 +75,7 @@ describe("WorkspaceSwitcher", () => {
     let finish!: (confirmed: boolean) => void;
     vi.spyOn(backend(), "confirm").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     host.querySelector<HTMLButtonElement>(".workspace-switcher-btn")!.click();
-    host.querySelector<HTMLButtonElement>('[aria-label="Delete Alpha"]')!.click();
+    document.querySelector<HTMLButtonElement>('[aria-label="Delete Alpha"]')!.click();
     resetStore();
     resetWorkspacesForTest();
     await initializeWorkspaces();
@@ -96,7 +99,7 @@ describe("WorkspaceSwitcher", () => {
     let rejectSave!: (reason: Error) => void;
     vi.mocked(backend().saveWorkspaces).mockImplementationOnce(() => new Promise((_, reject) => { rejectSave = reject; }));
     host.querySelector<HTMLButtonElement>(".workspace-switcher-btn")!.click();
-    host.querySelector<HTMLButtonElement>('[aria-label="Delete Alpha"]')!.click();
+    document.querySelector<HTMLButtonElement>('[aria-label="Delete Alpha"]')!.click();
     await vi.waitFor(() => expect(rejectSave).toBeTypeOf("function"));
     resetStore();
     rejectSave(Object.assign(new Error("workspace disk failed"), { family: "io" }));
@@ -127,13 +130,13 @@ describe("WorkspaceSwitcher", () => {
     const trigger = root.querySelector<HTMLButtonElement>(".workspace-switcher-btn")!;
 
     root.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
-    expect(root.querySelector(".workspace-quick-menu")?.textContent).toContain("Alpha");
-    expect(root.querySelector(".workspace-quick-menu")?.textContent).toContain("Beta");
+    expect(document.querySelector(".workspace-quick-menu")?.textContent).toContain("Alpha");
+    expect(document.querySelector(".workspace-quick-menu")?.textContent).toContain("Beta");
 
     trigger.click();
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(root.querySelector(".workspace-quick-menu")).toBeNull();
-    const menu = root.querySelector<HTMLElement>(".workspace-menu")!;
+    expect(document.querySelector(".workspace-quick-menu")).toBeNull();
+    const menu = document.querySelector<HTMLElement>(".workspace-menu")!;
     expect(menu.textContent).toContain("+ New workspace");
     expect(menu.textContent).toContain("Rename");
     expect(menu.textContent).toContain("Delete");
@@ -156,19 +159,19 @@ describe("WorkspaceSwitcher", () => {
     document.body.appendChild(host);
     dispose = render(() => <WorkspaceSwitcher />, host);
     host.querySelector<HTMLButtonElement>(".workspace-switcher-btn")!.click();
-    host.querySelector<HTMLButtonElement>(".workspace-new-btn")!.click();
+    document.querySelector<HTMLButtonElement>(".workspace-new-btn")!.click();
 
-    const field = host.querySelector<HTMLInputElement>(".workspace-edit-input")!;
+    const field = document.querySelector<HTMLInputElement>(".workspace-edit-input")!;
     expect(field).not.toBeNull();
     field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
     for (const typed of ["工", "工作", "工作区"]) {
       field.value = typed;
       field.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
-      expect(host.querySelector(".workspace-edit-input")).toBe(field);
+      expect(document.querySelector(".workspace-edit-input")).toBe(field);
     }
     field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "工作区" }));
     expect(field.value).toBe("工作区");
-    const submit = host.querySelector<HTMLButtonElement>(".workspace-edit-form button[type=submit]")!;
+    const submit = document.querySelector<HTMLButtonElement>(".workspace-edit-form button[type=submit]")!;
     expect(submit.disabled).toBe(false);
   });
 
@@ -181,8 +184,8 @@ describe("WorkspaceSwitcher", () => {
     dispose = () => { d1(); d2(); };
     try {
       openWorkspaceCreation();
-      expect(sidebar.querySelector("input")).not.toBeNull();
-      expect(bar.querySelector("input")).toBeNull();
+      expect(document.querySelectorAll("input")).toHaveLength(1);
+      expect([opened(sidebar), opened(bar)]).toEqual([true, false]);
     } finally { setLeftSidebarOpen(false); }
   });
 
@@ -196,8 +199,8 @@ describe("WorkspaceSwitcher", () => {
     try {
       openWorkspaceCreation();
       expect(sidebarOpen()).toBe(true);
-      expect(sidebar.querySelector("input")).not.toBeNull();
-      expect(bar.querySelector("input")).toBeNull();
+      expect(document.querySelectorAll("input")).toHaveLength(1);
+      expect([opened(sidebar), opened(bar)]).toEqual([true, false]);
     } finally { setLeftSidebarOpen(false); }
   });
 
@@ -211,9 +214,9 @@ describe("WorkspaceSwitcher", () => {
     try {
       openWorkspaceMenu();
       expect(sidebarOpen()).toBe(true);
-      expect(sidebar.querySelector(".workspace-menu")).not.toBeNull();
-      expect(sidebar.querySelector("input")).toBeNull();
-      expect(bar.querySelector(".workspace-menu")).toBeNull();
+      expect(document.querySelectorAll(".workspace-menu")).toHaveLength(1);
+      expect([opened(sidebar), opened(bar)]).toEqual([true, false]);
+      expect(document.querySelector("input")).toBeNull();
     } finally { setLeftSidebarOpen(false); }
   });
 
@@ -232,8 +235,8 @@ describe("WorkspaceSwitcher", () => {
       openWorkspaceCreation();
       await Promise.resolve();
       expect(sidebarOpen()).toBe(true);
-      expect(drawer.querySelector("input")).not.toBeNull();
-      expect(bar.querySelector("input")).toBeNull();
+      expect(document.querySelectorAll("input")).toHaveLength(1);
+      expect([opened(drawer), opened(bar)]).toEqual([true, false]);
     } finally {
       setLeftSidebarOpen(false);
       disposeMode();
