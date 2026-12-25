@@ -21,7 +21,7 @@ import {
   takeHistoryEditorSelectionFor,
 } from "../document";
 import { arrowLeave, blockDirAttr, codeFences, commentEditorHide, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret, effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
-import { editorKey, registerFocusedEditorCommandBridge, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
+import { editorKey, registerFocusedEditorCommandBridge, takeTextPress, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { EditorCellContext, cellHost, commentHost } from "./hosts";
 import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, renderedClickOffset } from "../render";
@@ -707,7 +707,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     handleOutlineKey(key);
     ctrlArrowCaret(ref, key);
   });
-  const handleOutlineKey = ({ original, navigation: e, command: cmd }: ReturnType<typeof editorKey>) => {
+  const handleOutlineKey = ({ original, navigation: e, command: cmd, tab }: ReturnType<typeof editorKey>) => {
     if (codeView.leaveOnKey(e, ref)) { autosize(); return; }
     const start = ref.selectionStart;
     const end = ref.selectionEnd;
@@ -715,14 +715,14 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const read = () => cached ??= ref.value;
     if (!sheetCell && deleteEmptyCodeKey(e, read, emptyCodeKeys)) return;
 
-    if (completion.keydown(e)) { e.preventDefault(); return; }
+    if (completion.keydown(e, tab === "bare")) { e.preventDefault(); return; }
 
     if (commentKey(original, props.id, softNewlineCmd, () => { commit(ref.value); endEdit("page-navigation"); })) return;
     if (handleSheetCellKey(e, cmd, start, end, read)) return;
 
     // Raw Control is not represented by `mod` on macOS. Decline every
     // modified Tab before command lookup so it cannot become indent/outdent.
-    if (isTabLikeEvent(e) && !isPermittedTabGesture(e)) return;
+    if (tab === "modified") return;
 
     const wrap = selectionWrapOnKey(original, cmd, start, end, read);
     if (wrap) {

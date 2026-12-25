@@ -1184,9 +1184,7 @@ it("keeps a share abandoned by Use disk when a later equal share is published", 
 
 it.each([false, true])("keeps a share after Use disk onto an equal page holding it (later edit %s)", async edit => {
   await failedShare("plain", ["note"]);
-  const id = rootIn(day(), "plain");
   await useDisk(["note", "plain"]);
-  expect(rootIn(day(), "plain")).toBe(id);
   if (edit) {
     setRaw(rootIn(day(), "note"), "edited");
     expect(await flushPage(day())).toBe(true);

@@ -11,7 +11,7 @@ import { node, loadedPage, resetStore, undo } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { clearSelection, selectedIds } from "../actions";
 import { setToasts } from "../toasts";
-import type { BlockDto, PageDto, RefGroup } from "../types";
+import type { BlockDto, PageDto, WireGroup } from "../types";
 import { Block } from "./BlockView";
 import { installKeybindings } from "../actions/keybindings";
 import { useEditorKind } from "../tests/editorKind";
@@ -118,7 +118,7 @@ function fixture(state: StateName): string {
     return "P";
   }
   const src: PageDto = { name: "Src", kind: "page", title: "Src", pre_block: null, blocks: [leaf("first", "first on src"), target] };
-  const group: RefGroup = { page: "Src", kind: "page", blocks: [{ ...target, children: [] }] };
+  const group: WireGroup = { page: "Src", kind: "page", blocks: [{ ...target, children: [] }] };
   vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(id => (id === "target" ? group : null)));
   vi.spyOn(backend(), "getPage").mockResolvedValue(src as never);
   loadSingle(src);

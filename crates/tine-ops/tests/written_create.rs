@@ -278,7 +278,6 @@ fn a_journal_title_creates_the_same_file_as_the_calendars_first_save() {
         .expect("the calendar received the journal open");
     let version = answer["page"]["version"].as_u64().unwrap();
     let dto = PageDto {
-        stamp: None,
         name: title.clone(),
         title: title.clone(),
         kind: PageKind::Journal,
@@ -346,7 +345,6 @@ fn create_refuses_while_recovered_text_for_the_page_is_held() {
     let opened = serde_json::to_value(opened).unwrap();
     let version = answer(next)["page"]["version"].as_u64().unwrap();
     let dto = PageDto {
-        stamp: None,
         name: "Work".into(),
         title: "Work".into(),
         kind: PageKind::Page,

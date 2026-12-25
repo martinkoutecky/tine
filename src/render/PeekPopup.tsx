@@ -80,11 +80,9 @@ export function capBlockTree(blocks: BlockDto[], maxBlocks: number): { blocks: B
 export function PeekPopup(props: {
   anchor: () => HTMLElement | undefined;
   title?: JSX.Element;
-  blocks: () => BlockDto[];
   page?: string;
   pageKind?: "journal" | "page";
   path?: string;
-  stamp?: string;
   blockId?: string;
   properties?: [string, string][];
   format?: "md" | "org";
@@ -101,7 +99,8 @@ export function PeekPopup(props: {
   onDismiss: () => void;
   /** The popup's editor holds the caret: the opener must not close it on a timer. */
   onHold?: (held: boolean) => void;
-}): JSX.Element {
+  /** The preview blocks, and the page clock when they were read; none beside `content`. */
+} & ({ blocks: () => BlockDto[]; readAt: number } | { blocks?: undefined })): JSX.Element {
   let popupEl: HTMLDivElement | undefined;
   const customContent = children(() => props.content);
   const ownerWindow = useOwnerWindow();
@@ -232,12 +231,12 @@ export function PeekPopup(props: {
               <For each={visiblePageProperties(props.properties ?? [])}>{([key, value]) => <div><span class="prop-key"><PropertyKey name={key} /></span>{": "}<PagePropertyValue propertyKey={key} value={value} format={props.format ?? "md"} /></div>}</For>
             </div>
           </Show>
-          <Show when={props.page} fallback={
-            <RefBlocks blocks={props.blocks()} page={props.page} pageKind={props.pageKind} path={props.path} sourceFormat={props.format} readOnly pageBody onOpenBlock={openSource} />
+          <Show when={props.blocks && props}>{(rows) => <Show when={props.page} fallback={
+            <RefBlocks blocks={rows().blocks()} page={props.page} pageKind={props.pageKind} path={props.path} sourceFormat={props.format} readAt={rows().readAt} readOnly pageBody onOpenBlock={openSource} />
           }>
-            {(page) => { const { LiveRefGroup } = slots(); return <LiveRefGroup page={page()} kind={props.pageKind ?? "page"} path={props.path} format={props.format} stamp={props.stamp} blocks={props.blocks()}
+            {(page) => { const { LiveRefGroup } = slots(); return <LiveRefGroup page={page()} kind={props.pageKind ?? "page"} path={props.path} format={props.format} readAt={rows().readAt} blocks={rows().blocks()}
               surface="preview" surfaceKey={surfaceKey} eager onOpenBlock={openSource} />; }}
-          </Show>
+          </Show>}</Show>
           </>}>{customContent()}</Show>
         </PeekContext.Provider>
         <Show when={(props.truncatedCount?.() ?? 0) > 0}>

@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import ts from "typescript";
 
 const rule = "I-12: resolve result locators through resultWriteTarget.ts::resolveResultRow; keep positional lookup at that boundary";
-const consumers = ["query/QueryCollapse.ts", "query/queryResultsCopy.ts", "render/SourceTaskCheckbox.tsx",
+const consumers = ["query/queryResultsCopy.ts", "render/SourceTaskCheckbox.tsx",
   "references/view/LiveRefGroup.tsx", "sheet/formulaEval.ts", "query/QueryResultTask.tsx", "sheet/SheetTable.tsx", "sheet/SheetBoard.tsx"];
 
 it("I-12: result consumers use the shared boundary and never directly look up a result's id", () => {
@@ -20,9 +20,9 @@ it("I-12: result consumers use the shared boundary and never directly look up a 
     };
     visit(source);
     expect(bad, `${rule}: ${file}`).toEqual([]);
-    expect(code, `${rule}: ${file}`).toMatch(/resolveResultRow|liveResultRow|liveFormulaRowNode|SourceTaskCheckbox/);
+    expect(code, `${rule}: ${file}`).toMatch(/resolveResultRow|liveFormulaRowNode|SourceTaskCheckbox/);
   }
   const boundary = readFileSync("src/document/resultWriteTarget.ts", "utf8");
-  expect(boundary, rule).toContain("outlineKnown");
-  expect(boundary, rule).not.toMatch(/contentFingerprint|sameQueryResult/);
+  expect(boundary, rule).toContain("export function resolveResultRow");
+  expect(boundary, rule).not.toMatch(/contentFingerprint|sameQueryResult|stamp/);
 });

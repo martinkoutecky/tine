@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { openCalmQuery } from "../tests/calmQueryActions";
@@ -91,19 +92,19 @@ async function settle(): Promise<void> {
 function page(roots: string[], readOnly = false): FeedPage {
   return {
     name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-    roots, format: "md", readOnly, guide: false,
+    roots, format: "md", readOnly, guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string): StoreNode {
-  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [] };
+  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() };
 }
 
 function groups(): RefGroup[] {
   return [{
     page: "Sheet",
     kind: "page",
-    blocks: [{ id: "todo", raw: "TODO A tracked row", collapsed: false, children: [] }],
+    blocks: [{ id: "todo", raw: "TODO A tracked row", collapsed: false, children: [] }], ...readNow(),
   }];
 }
 

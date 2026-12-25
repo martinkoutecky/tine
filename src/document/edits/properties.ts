@@ -3,7 +3,7 @@ import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
 import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf, propertyKeyIdentities } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../text/parse";
-import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
+import { doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
 import { orgRawWithProperty } from "./identity";
 import { noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
 import { batch, untrack } from "solid-js";
@@ -556,7 +556,6 @@ export function writeCollapsed(id: string, collapsed: boolean, explicit = false)
   const nextRaw = rawWithCollapsed(n.raw, collapsed, formatForBlock(id), explicit);
   setDoc("byId", id, "collapsed", collapsed);
   if (nextRaw !== n.raw) setDoc("byId", id, "raw", nextRaw);
-  bumpCollapseEpochs([id]);
 }
 
 /** Expand every collapsed ancestor of `id` so the block itself renders, as one
@@ -580,11 +579,6 @@ export function expandAncestors(id: string): boolean {
   if (!collapsedAncestors.every((ancestor) => blockWritable(ancestor))) return false;
   commitBlockEdit("reveal-block", target.page, () => collapsedAncestors.forEach(ancestor => writeCollapsed(ancestor, false)));
   return true;
-}
-
-/** Collapse or expand a block and its entire descendant subtree. */
-export function setCollapsedDeep(id: string, collapsed: boolean) {
-  setCollapsedTrees([id], collapsed);
 }
 
 /** Bulk page/subtree fold: one snapshot, one reactive transaction and one dirty
@@ -611,7 +605,6 @@ export function writeFoldBatch(ids: readonly string[], value: boolean, tag: stri
         if (change.raw !== doc.byId[change.id]?.raw) setDoc("byId", change.id, "raw", change.raw);
       }
     });
-    bumpCollapseEpochs(changes.map(change => change.id));
   });
   return true;
 }

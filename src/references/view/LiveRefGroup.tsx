@@ -1,11 +1,11 @@
-import { liveResultRow, resultRow } from "../../query/queryResultIdentity";
+import { resultRow } from "../../query/queryResultIdentity";
 import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, onMount, untrack, useContext, type JSX, type Signal } from "solid-js";
 import { nearestAncestors } from "../../render/blockTrail";
 import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, clearResultFolds, copiesIn, embedView, fileView, folded, resultView, type FoldView, registerQueryResultFold, type QueryResultList } from "../../actions";
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, outlineKnown, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, pageInstanceGeneration, noticeChangedResults, editingId, startEditing } from "../../document";
+import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, ensurePageLoaded, formatForBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, noticeChangedResults, resolveResultRow, type ResultRow, type Node, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
@@ -43,7 +43,7 @@ export const __livRefGroupInternals = { pruneRuns: 0, foldSnapshots: 0, resultFo
 // GH #746: a refresh answers with new objects even for unchanged blocks, and
 // rows keyed by object would remount and render their text again after every
 // save. Keep the previous object while its content is the same. Query rows
-// carry their answer's results ticket on the object, so they are left as is.
+// carry the time of their read, so they are left as is.
 const contentOf = new WeakMap<object, string>();
 const content = (value: object) => {
   let text = contentOf.get(value);
@@ -75,9 +75,8 @@ interface LiveRefGroupProps {
   kind: PageKind;
   path?: string;
   format?: Format;
-  /** The outline the shown blocks were read from. */
-  stamp?: string;
   blocks: BlockDto[];
+  readAt: number;
   embedId?: string;
   /** A page transclusion renders the loaded page's current roots, rather than
    * retaining a reference result's membership list across editor sessions. */
@@ -102,8 +101,6 @@ interface LiveRefGroupProps {
    *  rows with it. A second, independent IntersectionObserver gate would let the header render with no rows
    *  whenever the two observers disagree (the header gate fires, the row gate never does). */
   eager?: boolean;
-  /** Query-owned bulk action; never supplied by reference or embed callers. */
-  bulkFold?: { n: number; collapsed: boolean; epochs: ReadonlyMap<string, number> };
   /** Query only: the result list this group belongs to (GH #1004). */
   resultList?: QueryResultList;
 }
@@ -120,9 +117,8 @@ interface LiveRefGroupProps {
 interface RefOccurrence {
   surface: string;
   initialCollapsed: Map<string, boolean>;
-  bulkFold: Signal<Record<string, true>>;
   resultView?: FoldView;
-  setDefaultFold: (fn: (id: string, stored: boolean) => boolean) => void;
+  setFolds: (defaultFold: (id: string, stored: boolean) => boolean, readOnlyFold: (id: string) => boolean | undefined) => void;
   contextRoots: Signal<Record<string, string>>;
   excerptFull: Signal<Record<string, boolean>>;
   pendingEdits: Signal<number>;
@@ -144,20 +140,27 @@ export function LiveRefGroup(props: LiveRefGroupProps): JSX.Element {
   // Only reference surfaces retire. Queries, embeds and previews keep their
   // existing owners; this state also stays stable across reference retirement.
   let defaultFoldFn: (id: string, stored: boolean) => boolean = (_id, stored) => stored;
+  let readOnlyFoldFn: (id: string) => boolean | undefined = () => undefined;
   const resultFoldView = props.surface === "ref" || props.surface === "query"
-    ? resultView({ defaultFold: (id, stored) => defaultFoldFn(id, stored) })
+    ? resultView({ defaultFold: (id, stored) => defaultFoldFn(id, stored), readOnlyFold: id => readOnlyFoldFn(id) })
     : undefined;
   const occurrence: RefOccurrence = {
     surface: props.surfaceKey ?? `${props.surface === "embed" ? "embed" : "ref"}:` + createUniqueId(),
-    initialCollapsed: new Map(), bulkFold: createSignal<Record<string, true>>({}), resultView: resultFoldView,
-    setDefaultFold: (fn) => { defaultFoldFn = fn; },
+    initialCollapsed: new Map(), resultView: resultFoldView,
+    setFolds: (defaultFold, readOnlyFold) => { defaultFoldFn = defaultFold; readOnlyFoldFn = readOnlyFold; },
     contextRoots: createSignal({}),
     excerptFull: createSignal({}), pendingEdits: createSignal(0), geometry: new Map(),
   };
   ownSelectionSurface(occurrence.surface, undefined, ownerSurface, { embed: props.embed });
   let alive = true;
   const [hasViewport, setHasViewport] = createSignal(false);
-  onCleanup(() => { alive = false; if (resultFoldView) clearResultFolds(resultFoldView); });
+  const resultList = untrack(() => props.resultList);
+  onCleanup(() => {
+    alive = false;
+    if (!resultFoldView) return;
+    resultList?.keep(resultFoldView);
+    clearResultFolds(resultFoldView);
+  });
   const windowed = () => props.surface === "ref" && !props.eager;
   const pinned = () => interaction() || occurrence.pendingEdits[0]() > 0 || (!!editingId() && docNode(editingId()!)?.page === props.page)
     || topSelected().some(id => docNode(id)?.page === props.page);
@@ -329,12 +332,12 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       const source = docNode(id);
       return source?.page === props.page ? source : undefined;
     }
-    // A row that no longer names its block stays on its DTO: passing its old key
-    // to Block or outline navigation would expose a different block (GH #748).
+    // A row whose key is gone stays on its DTO; one whose text changed shows the block (GH #748).
     // Hydration needs source identity, not write permission. Published pages
     // are read-only too: Block guards edits and uses presentation-only folds,
     // while the shallow membership DTO has no descendants to render.
-    return liveResultRow({ ...resultRow(props, dto), embed: props.surface === "embed" }) ?? undefined;
+    const embed = props.surface === "embed";
+    return resolveResultRow(embed ? { ...resultRow(props, dto), embed } : { id, page: props.page, kind: props.kind, path: props.path }, "block") as Node | null ?? undefined;
   };
   const ready = () => readOr(readyResource, undefined, "reference group source page") && queryReady();
   createEffect(() => props.onSourceMounted(!!ready() && !!loadedPage(props.page)));
@@ -347,10 +350,10 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const evidenceById = createMemo<Map<string, ReferenceBlockEvidence>>((previous) =>
     keepUnchanged(previous, (props.evidence ?? []).map((item) => [item.block_id, item])));
   const dtoById = (id: string) => byId().get(id);
-  const [promotedPreamble, setPromotedPreamble] = createSignal<{ id: string; node: ReturnType<typeof docNode>; instance: number | null } | null>(null);
+  const [promotedPreamble, setPromotedPreamble] = createSignal<string | null>(null);
   const promotedPreambleId = () => {
-    const promoted = promotedPreamble();
-    return promoted && docNode(promoted.id) === promoted.node && promoted.instance === pageInstanceGeneration(props.page) ? promoted.id : null;
+    const id = promotedPreamble();
+    return id && docNode(id)?.page === props.page ? id : null;
   };
   let releasePreambleDraft: (() => void) | undefined;
   const releasePreamble = () => { releasePreambleDraft?.(); releasePreambleDraft = undefined; };
@@ -368,7 +371,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     // A synthetic row (a page's properties, or the prose before its first block)
     // has no live block of its own; the page's outline answers for it.
     || props.blocks.every(block => block.page_property || block.page_preamble
-      ? (block.page_preamble && !!promotedPreambleId()) || outlineKnown(props.page, props.stamp)
+      ? (block.page_preamble && !!promotedPreambleId()) || !!loadedPage(props.page)
       : !!liveNode(block.id))
     // The row that kept its editor through an outside text; the others stay on their DTO, as in a reference group.
     || props.blocks.some(block => liveNode(block.id) && holdsEditor(block.id)));
@@ -460,7 +463,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       try {
         const id = promotePagePreamble(props.page);
         if (!id) { releasePreamble(); return; }
-        setPromotedPreamble({ id, node: docNode(id), instance: pageInstanceGeneration(props.page) });
+        setPromotedPreamble(id);
         startEditing(id, docNode(id).raw.length, null, surface);
       } catch (error) { releasePreamble(); throw error; }
     });
@@ -469,10 +472,10 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   // on it opens the live row that takes the copy's place, unless the user has
   // pressed, typed, scrolled or selected text since. The browser keeps the press:
   // it ends the editing the press leaves, whether or not the row opens.
-  const [heldPress, setHeldPress] = createSignal<{ row: string; block: BlockDto; openIn: (row: Element) => void; current: () => boolean }>();
+  const [heldPress, setHeldPress] = createSignal<{ row: string; result: ResultRow; openIn: (row: Element) => void; current: () => boolean }>();
   const holdPress = (row: string, block: BlockDto, openIn: (row: Element) => void): void => {
     const left = captureEditInstance(); // find in page keeps that edit through the blur
-    setHeldPress({ row, block, openIn, current: () => editingId() === null || left() });
+    setHeldPress({ row, result: resultRow(props, block), openIn, current: () => editingId() === null || left() });
   };
   createEffect(() => {
     const press = heldPress(), host = props.geometryHost();
@@ -489,15 +492,15 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     if (readyResource.loading) return;
     untrack(() => {
       drop();
-      const { row, block, openIn, current } = press;
-      if (!current() || !liveRow(row) || !liveResultRow(resultRow(props, block)) || blockPageReadOnly(block.id)) return;
+      const { row, result, openIn, current } = press;
+      if (!current() || !liveRow(row) || !resolveResultRow(result, "block") || blockPageReadOnly(result.id)) return;
       // A block can stand twice in one group (a match under another match): open the pressed row's copy.
       const outermost = (el: Element): Element => {
         const above = el.parentElement?.closest(".ls-block");
         return above && host.contains(above) ? outermost(above) : el;
       };
       const pressed = [...host.querySelectorAll<HTMLElement>(".ls-block")].find(el =>
-        el.dataset.blockId === block.id && (outermost(el) as HTMLElement).dataset.blockId === row);
+        el.dataset.blockId === result.id && (outermost(el) as HTMLElement).dataset.blockId === row);
       if (pressed) openIn(pressed);
     });
   });
@@ -594,7 +597,6 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const initialCollapsed = props.occurrence.initialCollapsed;
   // Only ref/query results own local disclosure here. Writable inner embed folds
   // belong to the source; a block embed's root keeps its host override (GH #360).
-  const [bulkFold, setBulkFold] = props.occurrence.bulkFold;
   const isEmbed = () => props.surface === "embed";
   const relativeDepth = (id: string): number | null => {
     const roots = resultRootIds();
@@ -630,18 +632,24 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
    *  reader (a stand-in's layout) gets the default and leaves no snapshot.
    *  Every occurrence of the id, as a hit or as another hit's descendant,
    *  and every reader (row, border, layout, traversal, commands) reads this
-   *  one snapshot. The press is a plain field, so no reader subscribes to it. */
+   *  one snapshot. The press is a plain field, so no reader subscribes to it.
+   *  After the menu's Expand all (`all`) everything under a result opens too. */
   const defaultCollapsed = (id: string, stored: boolean): boolean => {
     // Embeds are live and source-authoritative (GH #360): never snapshot.
     if (isEmbed() || inPulledContext(id)) return stored;
     const previous = initialCollapsed.get(id);
     if (previous !== undefined) return previous;
-    const press = resultRootIds().has(id) ? props.resultList?.resultFold : undefined;
-    if (press === undefined) return snapshot(id, initialFold(id, stored));
+    const list = props.resultList;
+    if (!list?.fold && !list?.kept.size) return snapshot(id, initialFold(id, stored));
     if (!ready() || !liveNode(id)) return initialFold(id, stored);
-    __livRefGroupInternals.resultFoldSnapshots += 1;
-    const pressed = !blockPageReadOnly(id) && (liveNode(id)?.children.length ?? 0) > 0;
-    return snapshot(id, pressed ? press : initialFold(id, stored));
+    if (list.fold && resultRootIds().has(id)) __livRefGroupInternals.resultFoldSnapshots += 1;
+    return snapshot(id, list.kept.get(id) ?? (blockPageReadOnly(id) ? undefined : commandedFold(id)) ?? initialFold(id, stored));
+  };
+  /** What the list's last fold command says of a live row: a result with children, or after Expand all any row below one. */
+  const commandedFold = (id: string): boolean | undefined => {
+    const fold = props.resultList?.fold;
+    if (!fold) return undefined;
+    return resultRootIds().has(id) ? (liveNode(id)!.children.length > 0 ? fold.rows : undefined) : fold.all ? false : undefined;
   };
   const initialFold = (id: string, stored: boolean): boolean => {
     const depth = relativeDepth(id);
@@ -658,7 +666,8 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     initialCollapsed.set(id, value);
     return value;
   };
-  props.occurrence.setDefaultFold((id, stored) => bulkFold()[id] ? stored : defaultCollapsed(id, stored));
+  props.occurrence.setFolds(defaultCollapsed,
+    id => props.resultList?.fold?.readOnly && ready() && liveNode(id) && !inPulledContext(id) ? commandedFold(id) : undefined);
   const foldView: FoldView | null = props.surface === "preview" ? null
     : props.surface === "embed" ? (props.hostBlockId && props.embedId ? embedView(props.hostBlockId, props.embedId) : fileView)
     : props.occurrence.resultView!;
@@ -670,32 +679,19 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     collapsed: (id) => contextRootIds().has(id) ? false : folded(foldCopies(id)),
     splitAsChild: props.surface === "query" || props.surface === "ref" ? id => resultRootIds().has(id) : undefined,
   } });
+  const forgetFolds = (keep: (id: string) => boolean) => {
+    for (const id of initialCollapsed.keys()) if (!keep(id)) initialCollapsed.delete(id);
+    if (props.occurrence.resultView) clearResultFolds(props.occurrence.resultView, keep);
+  };
   // GH #792: the one-level fold commands treat a query block's result rows as its children.
   if (props.surface === "query") onCleanup(registerQueryResultFold({
     hostId: () => props.hostBlockId,
     roots: liveRoots,
     surface: foldView!,
+    list: props.resultList,
+    hits: () => ready() ? props.blocks.filter(block => !block.page_property && !block.page_preamble && liveRow(block.id)).map(block => block.id) : [],
+    forget: forgetFolds,
   }));
-  let lastBulkVersion: number | undefined;
-  createEffect(() => {
-    const request = props.bulkFold;
-    if (props.surface !== "query" || !request || !ready() || lastBulkVersion === request.n) return;
-    lastBulkVersion = request.n;
-    untrack(() => {
-      const ids = new Set<string>();
-      const visit = (id: string) => { if (ids.has(id)) return; ids.add(id); for (const child of liveNode(id)?.children ?? []) visit(child); };
-      for (const id of groupedIds()) if (request.epochs.has(id)) visit(id);
-      const bulked = new Set<string>();
-      for (const id of ids) if (request.epochs.get(id) === collapseEpochOf(id)) bulked.add(id);
-      if (!bulked.size) return;
-      if (props.occurrence.resultView) clearResultFolds(props.occurrence.resultView, (id) => !bulked.has(id));
-      setBulkFold(state => {
-        const next = { ...state };
-        for (const id of bulked) next[id] = true;
-        return next;
-      });
-    });
-  });
   // Result DTOs are replaced during filter/query refresh. Retain local choices
   // for stable roots and their live descendants, but discard state once a root
   // leaves this group so an old choice cannot leak into a later membership.
@@ -725,19 +721,8 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
         for (const child of liveNode(id)?.children ?? []) visit(child);
       };
       for (const root of roots) visit(root);
-      for (const id of initialCollapsed.keys()) {
-        if (!present.has(id)) initialCollapsed.delete(id);
-      }
-      if (props.occurrence.resultView) clearResultFolds(props.occurrence.resultView, (id) => present.has(id));
-      setBulkFold((state) => {
-        let changed = false;
-        const next: Record<string, true> = {};
-        for (const id of Object.keys(state)) {
-          if (present.has(id)) next[id] = true;
-          else changed = true;
-        }
-        return changed ? next : state;
-      });
+      forgetFolds((id) => present.has(id));
+      if (props.occurrence.resultView) props.resultList?.take(props.occurrence.resultView, present);
     });
   });
   return (
@@ -816,12 +801,11 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
                           // Until the source page is loaded the preview shows its
                           // capped copy; edits only ever reach the live block.
                           ? <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
-                              sourceFormat={sourceFormat()} readOnly pageBody onOpenBlock={props.onOpenBlock}
+                              sourceFormat={sourceFormat()} readAt={props.readAt} readOnly pageBody onOpenBlock={props.onOpenBlock}
                               onPress={readyResource.loading ? (block, openIn) => holdPress(id, block, openIn) : undefined} />
                           : <RefBlocks blocks={[readOnlyRow(d())]} page={props.page} pageKind={props.kind} path={props.path}
-                              sourceFormat={sourceFormat()} pageBody={props.surface === "embed"} localFolds={props.surface === "embed"}
+                              sourceFormat={sourceFormat()} readAt={props.readAt} pageBody={props.surface === "embed"} localFolds={props.surface === "embed"}
                               readOnly={!d().page_property && !liveNode(id)}
-                              stamp={props.stamp}
                               onPress={readyResource.loading ? (block, openIn) => holdPress(id, block, openIn) : undefined}
                               onEditPreamble={d().page_preamble ? () => { void editPreamble(d()); } : undefined}
                               onEditPageProperties={(event) => { void editPageProperties(event); }} />}

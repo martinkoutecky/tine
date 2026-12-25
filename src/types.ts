@@ -38,11 +38,13 @@ export type PageEntry = Omit<CompletionPageEntry, "match_class"> & Partial<Pick<
 /** Row choices the conflict resolver offers for manual confirmation. */
 export type MergeDecision = NonNullable<DiffRow["suggestion"]> | "both";
 
-/** A window result group can carry the exact owner from a path-bearing search hit. */
-export type RefGroup = Omit<NativeRefGroup, "blocks"> & {
+/** A result group as the host sends it; it can carry the exact owner from a path-bearing search hit. */
+export type WireGroup = Omit<NativeRefGroup, "blocks"> & {
   path?: string;
   blocks: BlockDto[];
 };
+/** A result group the window shows. `readAt`: the page clock when its answer was asked for (`answerRead`). */
+export type RefGroup = WireGroup & { readAt: number };
 export type BlockPreview = WindowRead<NativeBlockPreview>;
 export type TemplateDto = WindowRead<NativeTemplateDto>;
 
@@ -50,7 +52,7 @@ export type TemplateDto = WindowRead<NativeTemplateDto>;
 export type WindowRead<T> = T extends PageWire ? PageRead
   : T extends NativeBlockDto ? BlockDto
   : T extends NativeTemplateDto ? { [K in keyof T]: WindowRead<T[K]> }
-  : T extends NativeRefGroup ? Omit<T, keyof NativeRefGroup> & RefGroup
+  : T extends NativeRefGroup ? Omit<T, keyof NativeRefGroup> & WireGroup
   : T extends object ? { [K in keyof T]: WindowRead<T[K]> }
   : T;
 
@@ -61,7 +63,7 @@ export type { ExplainNode as QueryExplainNode } from "./interface/ipc.gen";
 type SearchHitFields<T> = "is_comment" | "match_class" | (T extends { entity: "block" } ? "score" | "path" : never);
 type WorkspaceHit<T> = T extends unknown
   ? Omit<T, SearchHitFields<T> | "block"> & Partial<Pick<T, Extract<SearchHitFields<T>, keyof T>>>
-    & (T extends { entity: "block" } ? { block: BlockDto } : unknown)
+    & (T extends { entity: "block" } ? { block: BlockDto; readAt: number } : unknown)
   : never;
 /** A native search hit or a row built by the query workspace from a query answer. */
 export type QueryHit = WorkspaceHit<import("./interface/ipc.gen").QueryHit>;

@@ -21,7 +21,7 @@ export function embedHostSource(hostId: string): string | null {
   const uuid = isBlockEmbedMacro(macro) ? embedBlockTarget(embedMacroArg(macro!.inner)) : null;
   const group = uuid ? resolvedBlockRefSync(uuid) : null;
   const dto = group?.blocks[0];
-  const source = dto ? resolveResultRow({ id: dto.id, page: group.page, kind: group.kind, path: group.path, stamp: group.stamp, dto, embed: true })?.id : null;
+  const source = dto ? resolveResultRow({ id: dto.id, page: group.page, kind: group.kind, path: group.path, dto, readAt: group.readAt, embed: true }, "block")?.id : null;
   if (!source || !blockWritable(source)) return null;
   return isBlockEmbedMacro(detectMacro(docNode(source)!.raw, formatForBlock(source))) ? null : source;
 }

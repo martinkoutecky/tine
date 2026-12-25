@@ -58,14 +58,14 @@ export async function openReferenceResultsCopy(groups: RefGroup[], current: Owne
       const children = blockDtosToExportNodes(headers, format);
       if (loaded) {
         const ids = outline.map(block => {
-          const id = resolveResultRow(resultRow(group, block))?.id;
+          const id = resolveResultRow(resultRow(group, block), "block")?.id;
           if (!id) throw new Error("reference moved");
           return id;
         });
         children.push(...exportNodesFor([...new Set(ids)], true));
       } else if (source) {
         const roots = outline.map(block => {
-          const row = resolveResultRow(resultRow(group, block), source);
+          const row = resolveResultRow(resultRow(group, block), "block", source);
           if (!row) throw new Error("reference moved");
           return row;
         });
@@ -108,7 +108,7 @@ export async function openQueryResultsCopy(groups: RefGroup[], pages: Pick<PageE
       const format = (loaded ?? cold)?.format ?? "md";
       const coldOpening = cold && splitPagePreamble(cold.pre_block, format);
       const isHeader = (block: BlockDto) => block.page_property || block.page_preamble;
-      const find = (block: BlockDto) => !isHeader(block) ? cold ? resolveResultRow(resultRow(group, block), cold) : resolveResultRow(resultRow(group, block))
+      const find = (block: BlockDto) => !isHeader(block) ? cold ? resolveResultRow(resultRow(group, block), "block", cold) : resolveResultRow(resultRow(group, block), "block")
         : samePreBlockResult(block, coldOpening ?? pageOpening(loaded!), format) ? block : null;
       const headers: BlockDto[] = [], rows: BlockDto[] = [];
       for (const block of group.blocks) {

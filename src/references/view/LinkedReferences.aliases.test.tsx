@@ -9,7 +9,7 @@ import { initParser } from "../../text/parse";
 import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";
-import type { BacklinkFilterContext, GraphMeta, RefGroup } from "../../types";
+import type { BacklinkFilterContext, GraphMeta, WireGroup } from "../../types";
 
 vi.mock("./LiveRefGroup", () => ({ LiveRefGroup: (p: { blocks: { id: string }[] }) =>
   <div class="test-ref-group">{p.blocks.map(b => b.id).join(",")}</div> }));
@@ -24,7 +24,7 @@ async function setup(pre: string | null = null, overlap = false, unlinked = fals
   await refreshPageIndex();
   loadSingle({ name: "Target", kind: "page", title: "Target", pre_block: pre, format, blocks: [] });
   const names = [...Array(8).fill("Germany"), ...Array(3).fill("Deutschland"), ...Array(15).fill("DE"), "Zebra"];
-  const groups: RefGroup[] = [{ page: "Source", kind: "page", blocks: names.map((name, i) => ({ id: `r${i}`, raw: `[[Target]] [[${name}]]`, tags: [name], children: [], collapsed: false })) }];
+  const groups: WireGroup[] = [{ page: "Source", kind: "page", blocks: names.map((name, i) => ({ id: `r${i}`, raw: `[[Target]] [[${name}]]`, tags: [name], children: [], collapsed: false })) }];
   const context: BacklinkFilterContext = { entries: names.map((name, i) => ({ page: "Source", kind: "page", block_id: `r${i}`, text: name, facets: overlap && i === 0 ? ["Germany", "DE", "Deutschland"] : [name] })) };
   vi.spyOn(backend(), unlinked ? "getUnlinkedRefs" : "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
   vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue(context);
@@ -134,7 +134,7 @@ it("re-resolves a saved date filter when that day's alias owner changes", async 
   await refreshPageIndex();
   loadSingle({ name: "Target", kind: "page", title: "Target", pre_block: 'filters:: {"2026-10-23" true}', format: "md", blocks: [] });
   const names = [...Array(5).fill("Alpha"), ...Array(2).fill("Beta")];
-  const groups: RefGroup[] = [{ page: "Source", kind: "page", blocks: names.map((name, i) => ({ id: `r${i}`, raw: `[[Target]] [[${name}]]`, tags: [name], children: [], collapsed: false })) }];
+  const groups: WireGroup[] = [{ page: "Source", kind: "page", blocks: names.map((name, i) => ({ id: `r${i}`, raw: `[[Target]] [[${name}]]`, tags: [name], children: [], collapsed: false })) }];
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
   vi.spyOn(backend(), "getBacklinkFilterContext").mockResolvedValue({ entries: names.map((name, i) => ({ page: "Source", kind: "page", block_id: `r${i}`, text: name, facets: [name] })) });
   const root = document.createElement("div"); document.body.append(root);

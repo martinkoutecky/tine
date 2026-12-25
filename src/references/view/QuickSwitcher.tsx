@@ -3,7 +3,7 @@ import { msg, t } from "../../i18n";
 import { For, Show, createSignal, createEffect, createMemo, onCleanup, type JSX } from "solid-js";
 import { backend, coalescedRead, readOr } from "../../interface";
 import { bindingIdentity, captureBinding } from "../../binding";
-import { createPage } from "../../document";
+import { answerRead, createPage } from "../../document";
 import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owned } from "../../owned";
 import { switcherOpen, closeSwitcher, switcherMode, switcherEmbryo, switcherPrefill, switcherPluginBlock, recentPages, isFavorite, openPageContextMenu } from "../../ui";
 import {
@@ -128,11 +128,11 @@ export function QuickSwitcher(): JSX.Element {
       if (!s.q.trim()) return undefined;
       const requestOwner = latestOwner(searchScope, target, graphOwner(() => searchLive && switcherOpen()
         && s.q === (target === "pages" ? query() : debouncedQuery())));
-      const read = () => readOwned(requestOwner, backend().runGraphSearch(
+      const read = () => readOwned(requestOwner, answerRead(() => backend().runGraphSearch(
         s.q, target === "pages" ? PAGE_POOL : 0, target === "blocks" ? BLOCK_POOL : 0,
         `${s.scope ? "quick-switch:current-page" : "quick-switch"}:${target}`,
         false, s.scope ?? undefined, undefined, undefined, s.transliteration,
-      ));
+      )));
       const answer = target === "pages" ? await pageReads.run(requestOwner, read) : await read();
       return answer?.kind === "current" ? answer.value.answer : undefined;
     },

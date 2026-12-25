@@ -1,6 +1,6 @@
 import displayKeys from "../../docs/contracts/query-display-keys.json";
 import { dslBlockHits } from "./blockHits";
-import { focusOnMount, ownSelectionSurface, querySurfaceKey } from "../actions";
+import { createQueryResultList, focusOnMount, ownSelectionSurface, querySurfaceKey } from "../actions";
 import { FailureBoundary } from "../components/FailureBoundary";
 import { msg, t, rawText, render as renderMessage, type UiText } from "../i18n";
 import { Rich } from "../i18n/Rich";
@@ -17,11 +17,10 @@ import { createQuerySubscription } from "./querySubscription";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "./resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";
-import { blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode, ResultsTicket, startEditing } from "../document";
+import { answerRead, blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode, ResultsTicket, startEditing } from "../document";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryBlockColumns } from "./queryResultColumns";
-import { collapseQueryResults } from "./QueryCollapse";
 import { QueryBuilder, createQueryRegistryAccess, type BuilderSession } from "./QueryBuilderView";
 import { CrossingNotice } from "./CrossingNotice";
 import { SearchResultRow } from "../references";
@@ -403,7 +402,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   }, () => runRequest()?.context.day ?? answerDay.day(), () => {
     const request = runRequest();
     return !request ? [] : request.twinKey ? [request.key, `ir-twin\0${request.twinKey}`] : [request.key];
-  }, () => groups());
+  });
   const runOwners = {};
   const [operation] = createMembershipResource(runRequest, () => runRequest()?.displayKey ?? "", async (request): Promise<Served<QueryOperation> | undefined> => {
     if (!await subscription.ready()) return undefined;
@@ -416,9 +415,9 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       const landed = await readOwned(owner, sharedQueryResult(
         scope,
         request.key, floor,
-        () => request.query.page_match_scope
+        () => answerRead(() => request.query.page_match_scope
           ? backend().runGraphSearch(searchSource, 500, 5_000, lane, false, undefined, request.query.page_match_scope)
-          : backend().runGraphSearch(searchSource, 500, 5_000, lane, false),
+          : backend().runGraphSearch(searchSource, 500, 5_000, lane, false)),
       ));
       if (landed.kind === "stale") return undefined;
       // The Search presentation renders these hits directly, so the host block
@@ -429,7 +428,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       for (const hit of hits) {
         if (hit.entity !== "block") continue;
         const key = `${hit.kind}\0${hit.page}\0${hit.path ?? ""}`;
-        const group = grouped.get(key) ?? { page: hit.page, kind: hit.kind, path: hit.path, stamp: hit.stamp, blocks: [] };
+        const group = grouped.get(key) ?? { page: hit.page, kind: hit.kind, path: hit.path, blocks: [], readAt: hit.readAt };
         group.blocks.push(hit.block);
         grouped.set(key, group);
       }
@@ -443,7 +442,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     const landed = await readOwned(owner, sharedQueryResult(
       scope,
       request.key, floor,
-      () => backend().queryRun(request.query.query, request.query.view, request.context),
+      () => answerRead(() => backend().queryRun(request.query.query, request.query.view, request.context)),
     ));
     if (landed.kind === "stale") return undefined;
     const result = landed.value.answer;
@@ -763,7 +762,10 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   const [noticeFocused, setNoticeFocused] = createSignal(false);
   const [sheetOpen, setSheetOpen] = createSignal(false);
   const [editRequest, setEditRequest] = createSignal<{ n: number; tab: "filter" | "display" | "text"; close?: boolean } | null>(null);
-  const [bulkFold, setBulkFold] = createSignal<{ n: number; collapsed: boolean; epochs: ReadonlyMap<string, number> }>();
+  // What the results' folds are kept under while this query is not shown.
+  const foldKey = createMemo(() => JSON.stringify([props.blockId ?? currentPage() ?? "global", sourceStart(), props.body]));
+  const resultList = createQueryResultList(foldKey, () => groups().flatMap(group =>
+    group.blocks.filter(block => !block.page_property && !block.page_preamble).map(block => block.id)));
   const advancedRegistry = createQueryRegistryAccess(() => isAdvanced() && editRequest()?.tab === "display");
   let queryEl: HTMLDivElement | undefined;
   // The query itself remounts before parsing/execution can produce group shells.
@@ -874,11 +876,11 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   // use the same presentation options (GH #881).
   const listResults = () => (
     <Show when={globalSort() || listOptions().groupByPage === false} fallback={
-      <QueryGroups groups={groupedQueryByKey} showBreadcrumb={listOptions().breadcrumb} showPage={isAdvanced() || listOptions().breadcrumb !== false} paused={switcherOpen()} hostBlockId={props.blockId} bulkFold={bulkFold()} />
+      <QueryGroups groups={groupedQueryByKey} showBreadcrumb={listOptions().breadcrumb} showPage={isAdvanced() || listOptions().breadcrumb !== false} paused={switcherOpen()} hostBlockId={props.blockId} resultList={resultList} />
     }>
       {/* OG ungrouped lists have no page heading. Tine keeps its existing
           sorted page crumbs when breadcrumbs are enabled (GH #881). */}
-      <QueryGroups groups={flatQueryByKey} flat showBreadcrumb={listOptions().breadcrumb} showPage={listOptions().groupByPage === false || listOptions().breadcrumb === false ? false : undefined} paused={switcherOpen()} hostBlockId={props.blockId} bulkFold={bulkFold()} />
+      <QueryGroups groups={flatQueryByKey} flat showBreadcrumb={listOptions().breadcrumb} showPage={listOptions().groupByPage === false || listOptions().breadcrumb === false ? false : undefined} paused={switcherOpen()} hostBlockId={props.blockId} resultList={resultList} />
     </Show>
   );
   // The legacy table's columns and initial sort come from the HOST block's own
@@ -1085,11 +1087,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                 <QueryMacroActions current={runnable} hostBlockId={props.blockId} groups={groups} pages={() => pageRows() ?? []}
                   editable={!!props.blockId && blockWritable(props.blockId)} results={!!displayed() && total() > 0}
                   edit={requestEdit} editOpen={() => sheetOpen() && showBuilder()} closeEdit={closeEdit} both={bothKinds}
-                  fold={blockFace() === "list" ? (collapsed) => {
-                    void collapseQueryResults(groups(), collapsed).then(epochs => {
-                      if (epochs) setBulkFold({ n: (bulkFold()?.n ?? 0) + 1, collapsed, epochs });
-                    });
-                  } : undefined}
+                  fold={blockFace() === "list" ? { offered: () => resultList.offered(), run: collapsed => resultList.foldAll(collapsed) } : undefined}
                   export={() => openQueryExport(exportRequest())}
                   exportRequest={exportRequest}
                   share={() => openShareDialog({ query: exportRequest(), macro: formatMacroLiteral(macroName(), arg()) })} />

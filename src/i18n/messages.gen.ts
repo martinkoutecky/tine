@@ -1825,7 +1825,6 @@ export interface MessageArgs {
   "query-calm-edit-query": {};
   "query-calm-expand": {};
   "query-calm-export": {};
-  "query-calm-fold-failed": {};
   "query-calm-is-not-set": {};
   "query-calm-is-set": {};
   "query-calm-negated-operator": { "operator": string | number };

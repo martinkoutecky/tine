@@ -8,8 +8,8 @@
 //! half ([`DerivedState`]: referenced names, alias tables, the
 //! query index and both memos) in whatever state it is at capture: built
 //! parts are written, unbuilt parts stay unbuilt. One exception: memo answers
-//! from a page whose runtime ids a restart would not reproduce are dropped
-//! before writing (`prepare_launch_memos`). A loaded generation is then
+//! name their blocks by the keys the next launch gives them
+//! (`prepare_launch_memos`). A loaded generation is then
 //! carried across the launch diff by the same rules as any published one
 //! (`ReadSnapshot::capture`, `carry_memos_from`). The graph-level
 //! `find_entry_cache` is not part of the published generation and is not
@@ -17,6 +17,7 @@
 use super::*;
 use persistent::EntryListParts;
 use tine_base::format::Format;
+use tine_index::projection::visit_doc_runtime_ids;
 use tine_text::doc::{CheckpointBlock, CheckpointBlocks};
 mod block_index;
 use block_index::BlockIndexState;
@@ -109,34 +110,66 @@ pub(crate) struct GraphState<P> {
 }
 
 impl GraphState<PagesOut> {
-    /// Off the writer. A restart regenerates positional keys for every page.
-    /// Only answers whose sources keep their keys may cross that boundary.
+    /// Off the writer. A restart keys every page as a first load does, so the
+    /// kept answers name their blocks by those keys. O(blocks of the pages) and
+    /// the answers that hold a block whose key differs.
     pub(crate) fn prepare_launch_memos(&mut self) {
         let derived = &mut self.derived;
         if derived.query_memo.is_none() && derived.derived_cache.is_none() {
             return;
         }
-        let mut changed = HashSet::new();
+        let (mut pages, mut keys) = (HashSet::new(), LaunchKeys::new());
         for (entry, doc) in self.pages.0.iter() {
-            if super::derived::non_positional(entry.rel_path_str(), doc) {
-                changed.insert(tine_names::page_key(&entry.name).into_string());
+            let before = keys.len();
+            visit_doc_runtime_ids(&doc.roots, entry.rel_path_str(), |block, id| {
+                if block.uuid.as_uuid() != Some(id) {
+                    keys.insert(block.uuid.to_string(), id.to_string());
+                }
+                true
+            });
+            if keys.len() > before {
+                pages.insert(tine_names::page_key(&entry.name).into_string());
             }
         }
-        if changed.is_empty() {
+        if keys.is_empty() {
             return;
         }
         if let Some(memo) = &mut derived.query_memo {
-            memo.exclude_sources(&changed);
+            memo.rekey(&pages, &keys);
         }
         if let Some(DerivedCacheState(cache)) = &mut derived.derived_cache {
-            cache.results.retain(|_, (answer, _)| {
-                !answer
-                    .groups
-                    .iter()
-                    .any(|g| changed.contains(tine_names::page_key(&g.page).as_str()))
-            });
-            cache.lru.retain(|key| cache.results.contains_key(key));
-            cache.bytes = cache.results.values().map(|(_, bytes)| bytes).sum();
+            for (answer, _) in cache.results.values_mut() {
+                let held = |g: &tine_index::model::RefGroup| {
+                    pages.contains(tine_names::page_key(&g.page).as_str())
+                };
+                if answer.groups.iter().any(held) {
+                    rekey_groups(Arc::make_mut(&mut answer.groups).as_mut_slice(), &keys);
+                }
+            }
+        }
+    }
+}
+
+/// The key a first load gives each block whose live key is another.
+pub(crate) type LaunchKeys = HashMap<String, String>;
+
+/// Name the blocks of `groups` by their launch keys.
+pub(crate) fn rekey_groups(groups: &mut [tine_index::model::RefGroup], keys: &LaunchKeys) {
+    fn rekey(id: &mut String, keys: &LaunchKeys) {
+        if let Some(key) = keys.get(id) {
+            id.clone_from(key);
+        }
+    }
+    fn walk(blocks: &mut [tine_index::model::BlockDto], keys: &LaunchKeys) {
+        for block in blocks {
+            rekey(&mut block.id, keys);
+            walk(&mut block.children, keys);
+        }
+    }
+    for group in groups {
+        walk(&mut group.blocks, keys);
+        for evidence in &mut group.evidence {
+            rekey(&mut evidence.block_id, keys);
         }
     }
 }

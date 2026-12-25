@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { loadedPage, setDoc } from "../document/model";
@@ -30,7 +31,7 @@ it.each(["ref", "query"] as const)("renders both source formats on first display
   vi.spyOn(backend(), "getPage").mockImplementation(() => new Promise(() => {}));
   vi.spyOn(backend(), "pageInventory").mockImplementation(() => new Promise(() => {}));
   const host = document.createElement("div");
-  const dispose = render(() => <>{sources.map(({ page, format, raw }) => <LiveRefGroup page={page} kind="page" format={format} surface={surface}
+  const dispose = render(() => <>{sources.map(({ page, format, raw }) => <LiveRefGroup readAt={readNow().readAt} page={page} kind="page" format={format} surface={surface}
     eager blocks={[{ id: page, raw, children: [], collapsed: false }]} />)}</>, host);
   try {
     expect([...host.querySelectorAll("em")].map(el => el.textContent)).toEqual(sources.map(source => source.label));
@@ -61,7 +62,7 @@ it.each(["ref", "query"] as const)("keeps %s bodies and breadcrumbs mounted acro
     renamed: [{ from: "Other", to: "Renamed", path: null }], touched: [] });
   const host = document.createElement("div");
   const dispose = render(() => <>{sources.flatMap(({ page, kind }) => (["org", undefined] as const).map((format, i) =>
-    <LiveRefGroup page={page} kind={kind} format={format} surface={surface} eager showBreadcrumb
+    <LiveRefGroup readAt={readNow().readAt} page={page} kind={kind} format={format} surface={surface} eager showBreadcrumb
       blocks={[{ id: `${page}-${i}`, raw: "/Body/", breadcrumb: ["/Parent/"], children: [], collapsed: false }]} />
   ))}</>, host);
   try {
@@ -114,7 +115,7 @@ it("renders a cold result whose physical path already gives its format", () => {
   setGraphMeta({ root: "/synthetic", preferred_format: "md" } as NonNullable<Parameters<typeof setGraphMeta>[0]>);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(() => new Promise(() => {}));
   const host = document.createElement("div");
-  const dispose = render(() => <LiveRefGroup page="Org source" kind="page" surface="query" eager path="pages/Org source.ORG"
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page="Org source" kind="page" surface="query" eager path="pages/Org source.ORG"
     blocks={[{ id: "org-note", raw: "/Org emphasis/", children: [], collapsed: false }]} />, host);
   try {
     expect(host.querySelector("em")?.textContent).toBe("Org emphasis");
@@ -124,9 +125,9 @@ it("renders a cold result whose physical path already gives its format", () => {
 
 it("shows an Org backlink's body", () => {
   setDoc("pages", [{ name: "Org notes", title: "Org notes", kind: "page", preBlock: null,
-    roots: [], format: "org", readOnly: false, guide: false }]);
+    roots: [], format: "org", readOnly: false, guide: false, ...pageNow() }]);
   const host = document.createElement("div");
-  const dispose = render(() => <RefBlocks page="Org notes" blocks={[{
+  const dispose = render(() => <RefBlocks readAt={readNow().readAt} page="Org notes" blocks={[{
     id: "org-note", raw: "Note:: see [[Foo]]", children: [], collapsed: false,
   }]} />, host);
   try { expect(host.textContent).toContain("Note:: see [[Foo]]"); }
@@ -137,11 +138,11 @@ it.each([false, true])("shows an Org block reference and exports its body (loade
   const id = loaded ? "11111111-1111-4111-8111-111111111111" : "22222222-2222-4222-8222-222222222222";
   const raw = "Note:: see [[Foo]]";
   setDoc({
-    byId: { host: { id: "host", raw: `((${id}))`, children: [], parent: null, page: "Host", collapsed: false },
-      ...(loaded ? { [id]: { id, raw, children: [], parent: null, page: "Org notes", collapsed: false } } : {}) },
+    byId: { host: { id: "host", raw: `((${id}))`, children: [], parent: null, page: "Host", collapsed: false, ...blockNow() },
+      ...(loaded ? { [id]: { id, raw, children: [], parent: null, page: "Org notes", collapsed: false, ...blockNow() } } : {}) },
     pages: [
-      { name: "Host", title: "Host", kind: "page", preBlock: null, roots: ["host"], format: "md", readOnly: false, guide: false },
-      ...(loaded ? [{ name: "Org notes", title: "Org notes", kind: "page" as const, preBlock: null, roots: [id], format: "org" as const, readOnly: false, guide: false }] : []),
+      { name: "Host", title: "Host", kind: "page", preBlock: null, roots: ["host"], format: "md", readOnly: false, guide: false, ...pageNow() },
+      ...(loaded ? [{ name: "Org notes", title: "Org notes", kind: "page" as const, preBlock: null, roots: [id], format: "org" as const, readOnly: false, guide: false, ...pageNow() }] : []),
     ], feed: ["Host"], loaded: true,
   });
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [{

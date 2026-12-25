@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For } from "solid-js";
@@ -80,8 +81,8 @@ it("an open PDF export dialog updates its labels and emphasis without changing t
 
 it("a column resize control translates its accessible instructions while retaining the authored field label", () => {
   setDoc({
-    byId: { table: { id: "table", raw: "Table", collapsed: false, parent: null, page: "Sheet", children: [] } },
-    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["table"], format: "md", readOnly: false, guide: false }],
+    byId: { table: { id: "table", raw: "Table", collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() } },
+    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["table"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Sheet"], loaded: true,
   });
   const root = document.createElement("div");

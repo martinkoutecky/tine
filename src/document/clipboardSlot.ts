@@ -13,6 +13,8 @@ export interface ClipboardBlock {
   raw: string;
   children: ClipboardBlock[];
   sourceFormat: Format;
+  /** With `key`: the block's marks, which its paste keeps. */
+  marks: { givenAt: number; underAt: number };
 }
 
 export interface ClipboardSourcePage {

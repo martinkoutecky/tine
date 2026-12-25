@@ -1190,7 +1190,6 @@ pub(crate) fn block_hits_to_groups(hits: Vec<QueryHit>) -> Vec<tine_index::model
             page,
             kind,
             path,
-            stamp,
             block,
             ..
         } = hit
@@ -1207,7 +1206,6 @@ pub(crate) fn block_hits_to_groups(hits: Vec<QueryHit>) -> Vec<tine_index::model
             page,
             kind,
             format: Some(Format::from_path(path.as_str().as_ref())),
-            stamp,
             blocks: vec![block],
             evidence: Vec::new(),
         });

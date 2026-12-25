@@ -609,7 +609,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 62)
+## Page host (ceiling: 63)
 # PageHost, page_state and host_write moved to crates/tine-pagehost (step-pagehost-move,
 # D-20261219-HMU); HostOp and the engine's host-check/case-move verbs moved to crates/tine-engine
 # (finish-17a split, 92 -> 65). This section budgets the narrow store-to-host seam
@@ -643,6 +643,9 @@ struct store::NoSection
 fn store::NoSection::panic_if_poisoned
 fn store::Writing::contain
 fn store::Writing::land_held
+# A text an operation makes gets its block keys once, from the text it was made from, before any save; only the
+# index has the keys of that earlier text (62 -> 63).
+fn model::HostStore::rewritten_document
 fn store::Writing::publish_retired
 fn store::Writing::rev
 fn model::Writing::hold_current

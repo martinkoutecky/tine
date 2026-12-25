@@ -269,7 +269,7 @@ async function mirrors(order: number): Promise<void> {
   expect(mountedCount(), "mounted count mirror vs cold native window").toBe(cold.counts[TARGET] ?? 0);
   // A separate frontend document assembled only from the cold native DTOs.
   const freshNodes = {};
-  const freshPages = cold.pages.map(p => ({ ...toFeedPage(p.dto, freshNodes), id: p.path }));
+  const freshPages = cold.pages.map(p => ({ ...toFeedPage(p.dto, freshNodes, 0), id: p.path }));
   const names = freshPages.map(p => [p.name, p.id]).sort();
   expect(doc.pages.map(p => [p.name, p.id]).sort(), "working-set name slots vs fresh window").toEqual(names);
   const authored = (dto: PageDto) => {

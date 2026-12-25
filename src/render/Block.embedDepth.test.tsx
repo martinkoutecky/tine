@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -80,7 +81,7 @@ function mockBlockEmbeds(sourcePage: PageDto, roots: BlockDto[]): void {
   const groups = new Map<string, RefGroup>(roots.map((block) => [block.id, {
     page: sourcePage.name,
     kind: sourcePage.kind,
-    blocks: [{ ...block, children: [] }],
+    blocks: [{ ...block, children: [] }], ...readNow(),
   }]));
   vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) =>
     ids.map((id) => groups.get(id) ?? null)
@@ -231,7 +232,7 @@ describe("shared embed/ref render depth (GH #206)", () => {
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: sourcePage.name,
       kind: sourcePage.kind,
-      blocks: [{ ...mirror }],
+      blocks: [{ ...mirror }], ...readNow(),
     }]) });
     liveGroupBudget = 8;
 
@@ -258,7 +259,7 @@ describe("shared embed/ref render depth (GH #206)", () => {
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: sourcePage.name,
       kind: sourcePage.kind,
-      blocks: [{ ...queryBlock }],
+      blocks: [{ ...queryBlock }], ...readNow(),
     }]) });
     liveGroupBudget = 8;
 

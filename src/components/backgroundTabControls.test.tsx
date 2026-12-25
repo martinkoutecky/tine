@@ -1,4 +1,5 @@
 // Ctrl or Cmd with a click opens a background tab on these controls, as on a link.
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -62,7 +63,7 @@ const controls: { control: string; show: () => Promise<HTMLElement>; opens: () =
       const hit = leaf("hit", "Hit [[Target]]");
       loadSingle(page("Context", [leaf("parent", "Parent", [hit, leaf("sibling", "Nonmatching sibling")])]));
       await bindTestHost();
-      const root = mount(() => <LiveRefGroup page="Context" kind="page" blocks={[hit]} surface="ref" showBreadcrumb eager />);
+      const root = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Context" kind="page" blocks={[hit]} surface="ref" showBreadcrumb eager />);
       return vi.waitFor(() => {
         const crumb = root.querySelector<HTMLElement>('.ref-crumb[role="button"]');
         expect(crumb?.textContent).toBe("Parent");

@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { maybeEditorIn, type EditorDriver } from "../../tests/editorDriver";
 import { mockCm6VisualRows } from "../../tests/editorGeometry";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -74,7 +75,7 @@ async function mountAndEdit(id: string, surface: "ref" | "embed" = "ref") {
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => (
-    <LiveRefGroup
+    <LiveRefGroup readAt={readNow().readAt}
       page={dto.name}
       kind={dto.kind}
       blocks={[rootA, rootB]}

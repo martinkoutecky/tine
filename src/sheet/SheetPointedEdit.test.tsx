@@ -1,4 +1,5 @@
 // An edit in a sheet or on a board changes what the user pointed at, and nothing else.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -31,9 +32,9 @@ afterEach(() => {
 });
 
 function load(host: string, rows: Record<string, string>) {
-  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["host"], format: "md", readOnly: false, guide: false };
+  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["host"], format: "md", readOnly: false, guide: false, ...pageNow() };
   const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode =>
-    ({ id, raw, collapsed: false, parent, page: "Sheet", children });
+    ({ id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() });
   const ids = Object.keys(rows);
   setDoc({
     byId: { host: node("host", host, null, ids), ...Object.fromEntries(ids.map((id) => [id, node(id, rows[id], "host")])) },

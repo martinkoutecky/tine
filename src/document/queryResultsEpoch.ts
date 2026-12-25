@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import type { BlockDto } from "../types";
 
 /** Frontend invalidation, not a backend revision or persisted identity. */
 const [epoch, setResultsEpoch] = createSignal(0);
@@ -29,6 +30,27 @@ export function beginResultsChange(): () => void {
 export function resetResultsEpoch(): void { generation++; advanceResultsEpoch(); setPending(0); }
 
 const adopted = new WeakMap<object, number>();
+
+/** The page clock: it moves with every text a page takes from outside, and with every page let go. */
+let clock = 0;
+export const pageClock = (): number => clock;
+export const advancePageClock = (): number => ++clock;
+/** An answer as the host gives it, with the page clock of its read in everything that holds block rows: a group, a page
+ * and a block hit. */
+type Read<T> = T extends { blocks: readonly BlockDto[] } | { entity: "block" } ? T & { readAt: number }
+  : T extends object ? { [K in keyof T]: Read<T[K]> } : T;
+/** Asks for an answer of block rows: the one place their read time is written, on a new group, page or hit around the
+ * answer's own blocks. O(groups + hits). */
+export async function answerRead<T>(ask: () => Promise<T>): Promise<Read<T>> {
+  const readAt = pageClock();
+  const note = (part: unknown): unknown => {
+    if (!part || typeof part !== "object") return part;
+    if (Array.isArray(part)) return part.map(note);
+    if ("blocks" in part || "entity" in part && part.entity === "block") return { ...part, readAt };
+    return Object.fromEntries(Object.entries(part).map(([key, value]) => [key, note(value)]));
+  };
+  return note(await ask()) as Read<T>;
+}
 
 /** One document generation at read start; an answer is adopted only while it lasts. */
 export class ResultsTicket {
