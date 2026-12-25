@@ -1,3 +1,5 @@
+import { PDF_VIEW } from "../../navigation/leaf";
+
 export type PinchPoint = { identifier: number; clientX: number; clientY: number };
 export type PinchPreview = { scale: number; factor: number; origin: { x: number; y: number }; midpoint: { x: number; y: number } };
 
@@ -51,7 +53,7 @@ export function createPdfPinch(options: {
         else if (!a || !b) finish(true);
         else if (phase === "move") {
           const { distance, midpoint } = geometry(a, b);
-          const scale = Math.min(4, Math.max(0.4, gesture.scale * distance / gesture.distance));
+          const scale = PDF_VIEW.zoom(gesture.scale * distance / gesture.distance);
           value = { scale, factor: scale / gesture.scale, origin: gesture.origin, midpoint };
           options.preview(value);
         }

@@ -12,6 +12,9 @@ export const PDF_FIND_MATCH_CAP = 10_000;
 /** The CSS highlight that paints the current match (`::highlight(tine-pdf-find)`). */
 const PDF_FIND_HIGHLIGHT = "tine-pdf-find";
 
+/** Lower case that keeps every offset: `İ` is the one letter whose lower case is longer. */
+const fold = (text: string) => text.replaceAll("\u0130", "i").toLowerCase();
+
 type HighlightRealm = Window & {
   CSS?: { highlights?: Map<string, unknown> };
   Highlight?: new (...ranges: Range[]) => unknown;
@@ -131,7 +134,7 @@ export function createPdfFind(ctx: {
     const current = latestOwner(ctx.requests, "find", ctx.owner);
     retireNavigation();
     if (!current()) return;
-    const q = query.trim().toLowerCase();
+    const q = fold(query.trim());
     const doc = ctx.document();
     if (!q || !doc) {
       clearResults();
@@ -149,7 +152,7 @@ export function createPdfFind(ctx: {
         return;
       }
       if (loaded === null) return;
-      const text = loaded.toLowerCase();
+      const text = fold(loaded);
       if (!current()) return;
       let index = text.indexOf(q);
       while (index >= 0) {
@@ -205,7 +208,7 @@ export function createPdfFind(ctx: {
   function selectOccurrence(page: number, occurrence: number) {
     const layer = ctx.textLayer(page);
     if (!layer || occurrence < 0) return;
-    const q = findQuery().trim().toLowerCase();
+    const q = fold(findQuery().trim());
     if (!q) return;
     const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
     const nodes: Text[] = [], starts: number[] = [];
@@ -215,7 +218,7 @@ export function createPdfFind(ctx: {
       nodes.push(node as Text);
       combined += node.textContent ?? "";
     }
-    const hay = combined.toLowerCase();
+    const hay = fold(combined);
     let from = hay.indexOf(q), count = 0;
     while (from >= 0 && count < occurrence) { from = hay.indexOf(q, from + q.length); count++; }
     if (from < 0) return;

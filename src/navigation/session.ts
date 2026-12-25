@@ -3,7 +3,7 @@ import { isGuide } from "../names";
 import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { backend } from "../interface";
-import { parseBlockPos, routeStateHandler } from "./routeTypes";
+import { PDF_VIEW, parseBlockPos, routeStateHandler } from "./routeTypes";
 import { blockPositionRef } from "../document";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../owned";
 import { dismissToast, pushToastUnique } from "../toasts";
@@ -170,17 +170,13 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   if (o.kind === "pdf") {
     const malformed = !(typeof o.viewId === "string" && o.viewId.length > 0 && o.viewId.length <= 128
       && typeof o.filename === "string" && o.filename.length > 0 && o.filename.length <= 4096
-      && typeof o.label === "string" && o.label.length <= 4096
-      && (o.page === undefined || (Number.isSafeInteger(o.page) && Number(o.page) > 0 && Number(o.page) <= 5000))
-      && (o.scale === undefined || (typeof o.scale === "number" && Number.isFinite(o.scale)
-        && o.scale >= 0.05 && o.scale <= 20)));
+      && typeof o.label === "string" && o.label.length <= 4096);
     if (malformed) return { kind: "invalid", get title() { return t("session-unavailable-pdf"); },
       message: "This saved PDF tab is malformed and was not opened." };
     const viewId = seenViewIds.has(o.viewId as string) ? mintPdfViewId(seenViewIds) : o.viewId as string;
     seenViewIds.add(viewId);
     return { kind: "pdf", viewId, filename: o.filename as string, label: o.label as string,
-      ...(o.page !== undefined ? { page: Number(o.page) } : {}),
-      ...(o.scale !== undefined ? { scale: Number(o.scale) } : {}) };
+      ...PDF_VIEW.place(o) };
   }
   if (o.kind === "written") {
     if (typeof o.text !== "string" || !o.text.trim() || o.text.length > 4096 || isGuide(o.text)
