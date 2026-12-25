@@ -31,7 +31,7 @@ import {
 } from "./pointerSelection";
 import { setColumnWidth } from "./mutations";
 import { SHEET_CELL_HIDE, splitProps } from "../text";
-import { openSheetContextMenu } from "../ui";
+import { sheetMenuOpener } from "./SheetMenu";
 import { open } from "../navigation";
 import { blockBackgroundColor } from "../blockColors";
 import { Editor } from "../editor/ClassicBlockEditor";
@@ -455,11 +455,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
     setColumnWidth(props.id, hit.at - 1, null);
   };
 
-  const openSheetMenu = (e: MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    openSheetContextMenu(e.clientX, e.clientY, props.id, "grid", "children");
-  };
+  const openSheetMenu = sheetMenuOpener(() => props.id, "grid", () => ({ rowSource: "children" }));
 
   const stopSheetMouseDown = (e: MouseEvent) => {
     if (e.button === 0) e.stopPropagation();
