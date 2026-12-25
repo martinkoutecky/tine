@@ -1,3 +1,4 @@
+import { ancestorsOf, copyIn, folded as copyFolded, registerFoldHold } from "./fold";
 import { msg } from "../i18n";
 import { onNavigationNotice, revealOutlineBlock } from "../navigation/leaf";
 import { heldBlocks, installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit, endEditForSurface } from "../document";
@@ -17,6 +18,12 @@ installEditEffects(checkEditorFocus, owner => owner?.startsWith("sheet:") ? clea
 clearOnBindingInvalidated(retireSelection);
 // Eviction keeps the pages of selected blocks loaded.
 registerSelectedRootsProvider(selectionHold);
+// A fold opened only to show something stays where folding it again would hide what is selected: the
+// blocks selected in their own right (what lies inside one is hidden with it) and the sheet of selected cells.
+registerFoldHold(() => {
+  const sheet = untrack(cellSel)?.gridId;
+  return [...topSelected().flatMap(ancestorsOf), ...(sheet ? [...ancestorsOf(sheet), sheet] : [])];
+});
 onNavigationNotice(notice => {
   if (notice.kind === "pane-focus-changed") retireSelection();
   // The pane scrolls back to today: the edit is saved as when the view is left.
@@ -134,7 +141,7 @@ function nestedGridRoot(id: string, index: ReadonlyMap<string, number>, scope: O
   if (!blockIsGridView(id)) return false;
   for (let p = node(id)?.parent; p; p = node(p)?.parent) {
     if (!index.has(p)) continue;
-    const folded = p !== scope?.forceExpandedRoot && (scope?.collapsed?.(p, !!node(p)?.collapsed) ?? !!node(p)?.collapsed);
+    const folded = p !== scope?.forceExpandedRoot && (scope?.collapsed?.(p, !!node(p)?.collapsed) ?? copyFolded(copyIn(null, p)));
     return !folded && blockIsOpaqueSheetView(p);
   }
   return false;

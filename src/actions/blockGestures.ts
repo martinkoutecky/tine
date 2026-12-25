@@ -9,22 +9,19 @@
  *   during the drag (binding check), when another program changed a block it
  *   takes since that was chosen, or when the target is inside a moved subtree.
  * - `beginEditGesture(...)` starts editing at the captured offset on mousedown
- *   (OG, GH #368); a drag inside the block selects editor text, and one that
- *   crosses into another block escalates to block selection. Callers need not
- *   know the listeners. */
+ *   (OG, GH #368) and hands the press to the editor it opens. */
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
-import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope, bodyScopeOf, editingId, endEdit, startEditing } from "../document";
+import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, bodyScopeOf, editingId, endEdit, startEditing } from "../document";
 import { canExtendSelection, clearSelection, extendSelectionTo, dragTargets, selectionScope } from "./selection";
-import { movedPastOutlinePress } from "./press";
 import { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
-import { EDGE_ZONE_PX, PRESS_ZONE_PX, scrollHome, startEdgeAutoscroll, type EdgeAutoscroll } from "./edgeAutoscroll";
+import { scrollHome, startEdgeAutoscroll, type EdgeAutoscroll } from "./edgeAutoscroll";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import { blockDropPosition, type BlockDropPosition } from "./blockDropPosition";
 import { isRtlContext } from "../base/dom";
-import { textareaCaretPoints } from "../base/caretGeometry";
-import { documentOf, isElementTag } from "../windowRealm";
+import { documentOf } from "../windowRealm";
+import { movedPastOutlinePress } from "./press";
 import { rowHostOf, rowPositionOf, selectAtPosition } from "./embedRowHost";
 
 // Pointer-based drag reorder (HTML5 DnD is unreliable in WebKitGTK).
@@ -144,43 +141,57 @@ async function referenceDrop(sourceId: string, targetId: string, position: Block
   }
 }
 
+/** A row held in place where the page could not scroll: `by` pixels further down by a margin, or further up by room to
+ *  scroll at the end of `home`, so it never covers the row above. It stays through all clicks of a double or triple
+ *  click and goes with the next press elsewhere or the next key. */
+let heldRow: { release(): void } | undefined;
+function holdRow(row: HTMLElement, home: HTMLElement | null, by: number) {
+  const doc = row.ownerDocument;
+  const next = (e: MouseEvent) => {
+    if (e.detail < 2 && !row.contains(e.target as Node)) doc.addEventListener("mouseup", held.release, { once: true, capture: true });
+  };
+  const key = (e: KeyboardEvent) => { if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) held.release(); };
+  const held = { release() {
+    row.style.marginTop = "";
+    if (home) home.style.paddingBottom = home.style.scrollbarWidth = "";
+    doc.removeEventListener("mousedown", next, true);
+    doc.removeEventListener("keydown", key, true);
+    doc.removeEventListener("mouseup", held.release, true);
+    if (heldRow === held) heldRow = undefined;
+  } };
+  if (by > 0) row.style.marginTop = `${by}px`;
+  else if (home) {
+    // A scroll bar that comes with the room would take width from the text.
+    if (home.scrollHeight <= home.clientHeight) home.style.scrollbarWidth = "none";
+    const room = home.clientHeight - by;
+    home.style.paddingBottom = `${room}px`;
+    home.scrollTop -= by;
+    home.style.paddingBottom = `${room - (home.scrollHeight - home.clientHeight - home.scrollTop)}px`;
+  }
+  doc.addEventListener("mousedown", next, true);
+  doc.addEventListener("keydown", key, true);
+  heldRow = held;
+}
+
 // --- Click / drag gesture on rendered block content -------------------------
 //
 // OG enters edit mode from block-content-on-mouse-down (GH #368), not from
 // mouseup: a held click must show the caret immediately instead of making the
-// app feel one click behind. The caret offset is captured at MOUSEDOWN (before
-// the previously-edited block's blur reflows the layout), and editing starts at
-// once. The document-level drag escalation stays: a drag inside the block
-// selects raw text in the editor, and the moment the pointer enters a different
-// block the gesture escalates to Tine's block selection (deterministic: purely
-// "did the pointer enter a different block", never timing).
-interface EditGesture {
-  blockId: string;
-  offset: number;
-  owner: string | null;
-  startX: number;
-  startY: number;
-  escalated: boolean;
-  /** Caret stops of the mounted textarea, measured lazily on the first in-block
-   *  drag move (undefined = not yet measured, null = no layout available). */
-  caretPoints: Array<{ x: number; y: number }> | null | undefined;
-}
-
-function rowAtPoint(doc: Document, x: number, y: number): Element | null {
-  return doc.elementFromPoint(x, y)?.closest?.(".ls-block") ?? null;
-}
-
+// app feel one click behind. The press opens the editor and is the editor's own
+// from then on: it reads both ends of a drag and shows the markup on release.
+// A drag into another block is blockDrag.ts's, for every editor.
 export function beginEditGesture(
   e: MouseEvent,
   blockId: string,
-  offset: number,
+  /** Null for a press that names no character: the editor opens at the end. `top`: where that character is drawn. */
+  place: { at: number; side: 1 | -1; top?: number } | null,
   owner: string | null,
-  _outlineScope: OutlineScope | null,
+  /** False for a press on a block another component draws whole (a query, an embed): it opens as source at once. */
+  namesText: boolean,
 ): void {
   // A selection over a whole-block embed's root row selects its host, and never
   // extends from there into the source rows inside it (D-20261030-EMB).
   const startRow = (e.target as Element | null)?.closest?.(".ls-block");
-  const startHost = rowHostOf(startRow);
   const anchor = rowPositionOf(startRow);
   if (e.shiftKey) {
     const editing = editingId();
@@ -202,97 +213,27 @@ export function beginEditGesture(
     extendSelectionTo(anchor.id, anchor.scope);
     return;
   }
-  const home = scrollHome(e.target); // before the press re-renders its target
+  // Measured before the press draws anything again.
+  const doc = documentOf(e), home = scrollHome(e.target), row = startRow as HTMLElement | null, rowTop = row?.getBoundingClientRect().top ?? 0;
+  let across = 0;
+  for (let el = e.target as Element | null; el && el !== row && !across; el = el.parentElement) across = el.scrollLeft;
   clearSelection(); // a plain gesture replaces any active block selection (shift-click returns before this)
-  const g: EditGesture = {
-    blockId,
-    offset,
-    owner,
-    startX: e.clientX,
-    startY: e.clientY,
-    escalated: false,
-    caretPoints: undefined,
-  };
   // The old rendered target is replaced synchronously. Prevent its native
   // focus default from blurring the newly mounted textarea back out, then enter
   // edit before mouseup exactly like OG's mousedown path.
   e.preventDefault();
-  startEditing(g.blockId, g.offset, g.owner);
-  // The gesture's own window: listeners and hit tests follow the pointer's document.
-  const doc = documentOf(e);
-  // Edge autoscroll (GH #731): this press was preventDefault-ed, so there is no
-  // native selection to scroll the page. `step` runs at the pointer's hit
-  // point, or at the one the autoscroll reports after it scrolled the content
-  // under a still pointer.
-  let autoscroll: EdgeAutoscroll | null = null;
-  const step = (px: number, py: number) => {
-    const row = rowAtPoint(doc, px, py);
-    const over = row?.getAttribute("data-block-id") ?? null;
-    const overSelection = startHost && row !== startRow && startRow?.contains(row) ? null : rowHostOf(row)?.id ?? over;
-    if (g.escalated) {
-      if (overSelection && anchor) extendSelectionTo(overSelection, anchor.scope);
-      return;
-    }
-    if (over === g.blockId) {
-      const active = doc.activeElement;
-      if (isElementTag(active, "textarea") && active.classList.contains("block-editor")) {
-        if (g.caretPoints === undefined) {
-          // Edit entry maps raw source offsets into the actual textarea (code
-          // wrappers, for example, are hidden). Continue from that native
-          // anchor rather than mixing raw-block and editor coordinates.
-          g.offset = active.selectionStart;
-          g.caretPoints = textareaCaretPoints(active);
-        }
-        const points = g.caretPoints;
-        if (points?.length) {
-          const rect = active.getBoundingClientRect();
-          const x = px - rect.left + active.scrollLeft;
-          const y = py - rect.top + active.scrollTop;
-          const lineHeight = parseFloat(getComputedStyle(active).lineHeight) || 26;
-          let best = 0;
-          let bestScore = Infinity;
-          for (let i = 0; i < points.length; i++) {
-            // Prefer the correct visual row overwhelmingly, then the nearest
-            // horizontal caret stop on that row.
-            const score = Math.abs(points[i].y + lineHeight / 2 - y) * 10_000 + Math.abs(points[i].x - x);
-            if (score < bestScore) {
-              best = i;
-              bestScore = score;
-            }
-          }
-          active.setSelectionRange(
-            Math.min(g.offset, best),
-            Math.max(g.offset, best),
-            best < g.offset ? "backward" : "forward",
-          );
-        }
-      }
-      return;
-    }
-    if (anchor && over && over !== g.blockId && overSelection) {
-      // Crossed into another block: escalate to block selection for the rest of
-      // the gesture (never de-escalate — flipping modes mid-drag is jarring).
-      g.escalated = true;
-      endEdit("select-block");
-      doc.getSelection()?.removeAllRanges();
-      selectAtPosition(anchor);
-      extendSelectionTo(overSelection, anchor.scope);
-    }
+  /** The editor this press closes may leave a shorter or taller block above, and this one shows blank lines and
+   *  properties where the view does not. The text under the pointer stays there: `top` says where its top has gone. */
+  const settle = (top?: () => number | undefined) => {
+    heldRow?.release();
+    if (!row) return;
+    const now = top?.();
+    const at = () => row.getBoundingClientRect().top, goal = at() + (now !== undefined && place?.top !== undefined ? place.top - now : rowTop - at());
+    if (home) home.scrollTop += at() - goal;
+    if (Math.abs(at() - goal) < 1) return; // else there is nothing left to scroll
+    holdRow(row, home ?? row.closest<HTMLElement>(".main-content, .right-sidebar"), goal - at());
   };
-  const onMove = (ev: MouseEvent) => {
-    if (!movedPastOutlinePress(ev, g.startX, g.startY)) return;
-    autoscroll ??= startEdgeAutoscroll(doc, step, home);
-    // A press that may still be a click or an in-block selection only scrolls
-    // when pushed against the edge; once it is a block selection, the full zone.
-    const hit = autoscroll.update(ev.clientX, ev.clientY, undefined, g.escalated ? EDGE_ZONE_PX : PRESS_ZONE_PX);
-    step(hit.x, hit.y);
-  };
-  const onUp = (ev: MouseEvent) => {
-    doc.removeEventListener("mousemove", onMove, true);
-    doc.removeEventListener("mouseup", onUp, true);
-    autoscroll?.stop();
-    if (g.escalated) return; // block selection stands
-  };
-  doc.addEventListener("mousemove", onMove, true);
-  doc.addEventListener("mouseup", onUp, true);
+  let over = false; // the editor itself may load after the release
+  doc.addEventListener("mouseup", () => { over = true; }, { once: true, capture: true });
+  startEditing(blockId, namesText ? { press: e, offset: place?.at ?? null, side: place?.side ?? -1, settle, over: () => over, across, moved: to => movedPastOutlinePress(to, e.clientX, e.clientY) } : place?.at ?? null, owner);
 }

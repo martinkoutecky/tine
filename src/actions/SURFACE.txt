@@ -68,6 +68,7 @@ editorCommandFor  # why: which editor command a key names, for the two editors a
 editorKey  # why: resolve bound editor command before Ctrl+P/N navigation aliasing; batch-unit-wactions-home
 embedView  # why: whole-block embed fold view for the fold owner; batch-unit-wactions
 enclosingSheetSurface  # why: Escape returns a nested selection to its enclosing surface; batch-crate-wactions-4k
+endTextDrag  # why: only the editor knows that its press has ended before the button came up; batch/press
 essentialSelectionActions  # why: moved with selectionActions.ts to its owner, named by editor; batch/unit-finish-19a-moves
 eventToBindingString  # why: names a key event as a binding string for the shortcut recorder; moved from src/keybindings.ts; batch-crate-wactions-3
 exitPaneSelect  # why: leave pane selection; batch-crate-wactions-7b
@@ -83,7 +84,6 @@ followBlockSwipe  # why: attach block swipe listener to a block row; batch-unit-
 hasSelection
 hasTextCaret  # why: whether the focused target has a text caret, for history keys and routed keyboard focus; batch-crate-wactions-K
 indentSelection
-installBlockSelectionDrag  # why: install cross-block pointer drag selection across windows; batch-unit-wactions-home
 installEdgeSwipe  # why: bind back and drawer gestures; batch-crate-wactions-7b
 installMiddleClickPasteGuard  # why: guard paste after a middle press outside the editor; batch-crate-wactions-7a
 isLongPressContextMenu  # why: distinguish synthetic long-press contextmenu events; batch-unit-wrender-home
@@ -92,6 +92,7 @@ isSelected
 mergeSelection
 moveSelection
 moveSelectionItems
+movedPastOutlinePress  # why: how far a press may move and stay a click, the same in the editor as on a finished block; batch/press
 normalizeClipboardText  # why: normalize native clipboard CRLF and trailing newline for payload matching; batch-unit-wactions-home
 opensRowContextMenu  # why: actions owns the single row block-menu predicate; batch/unit-finish-20-window
 outdentSelection
@@ -137,6 +138,7 @@ shortcutBindingsConflict  # why: whether two bindings collide under the dispatch
 shortcutValue  # why: store recorded shortcut choices; batch-crate-wactions-7b
 shouldOpenBlockContextMenu  # why: single answer to whether right-click opens the block context menu; batch-unit-wactions-home
 shouldOpenTextContextMenu  # why: single answer to whether right-click opens the text selection context menu; batch-unit-wactions-home
+shownFolds  # why: folds Find or Seen open in memory and drop when they end; batch/find-folds
 sidebarControlAt  # why: says when a sidebar control keeps the pointer; batch-crate-wactions-G
 singleSelectedId
 surfacePane  # why: pure inverse of paneSurface for pane outline keys; batch-unit-wactions

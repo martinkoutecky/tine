@@ -1,8 +1,8 @@
-import { registerCommands } from "./actions";
+import { shownFolds, registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
+import { mainPages, loadedPage, feedNames, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
 import { selectionText } from "./render";
 import { graphConfig } from "./graphSession";
@@ -33,6 +33,7 @@ export interface InPageFindMatch {
 type FindOccurrence = InPageFindMatch & { findScope: string; raw?: string };
 type FindPub = { readonly brand: unique symbol; intent: number; active: FindOccurrence | null; drawn: boolean };
 
+const findFolds = shownFolds();
 const FIND_HIGHLIGHT = "tine-find";
 const FIND_ACTIVE_HIGHLIGHT = "tine-find-active";
 const HIGHLIGHT_BLOCK_CHUNK_SIZE = 40;
@@ -453,6 +454,9 @@ export function openInPageFind() {
 
 export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   revealToken++;
+  const stopped = inPageFindMatches()[state.activeIndex()];
+  if (stopped) findFolds.end(stopped.surfaceId ? null : stopped.blockId, activeDrawing(stopped)?.element ?? matchElements(stopped)[0]);
+  else findFolds.end(null);
   const restoreFocus = opts.restoreFocus !== false;
   const target = restoreFocusEl;
   restoreFocusEl = null;
@@ -515,16 +519,6 @@ export function activateInPageFindIndex(index: number, matches = inPageFindMatch
       && sameRoute(paneRouter(paneId).route(), route))
       refreshInPageFindHighlights();
   });
-}
-
-function expandAncestorsForFind(blockId: string) {
-  let parent = docNode(blockId)?.parent ?? null;
-  while (parent !== null) {
-    const n = docNode(parent);
-    if (!n) return;
-    if (n.collapsed) revealNode(parent);
-    parent = n.parent;
-  }
 }
 
 function blockSelector(id?: string): string {
@@ -655,7 +649,7 @@ function observeCurrentFindSurfaces() {
     });
   });
   surfaceObserver.observe(pane, { childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: [FIND_REFERENCES_EMPTY_ATTR, "data-find-answered", "data-find-source-mounted"] });
+    attributeFilter: [FIND_REFERENCES_EMPTY_ATTR, "data-find-answered", "data-find-source-mounted", "data-find-folded"] });
   state.setScopeRevision(revision => revision + 1);
   state.setSurfaceRevision((revision) => revision + 1);
   state.setPanelRevision(revision => revision + 1);
@@ -683,7 +677,7 @@ export async function revealInPageFindMatch(match: InPageFindMatch): Promise<boo
   if (!match.surfaceId && !node && !inPageFindBlockElement(match.blockId, scopeId)) return false;
   if (node) {
     renderedBlocks.add(match.blockId);
-    expandAncestorsForFind(match.blockId);
+    findFolds.openAbove(match.blockId, findScopes().filter(s => s.id === scopeId).flatMap(s => s.roots));
   }
   for (let i = 0; i < 20; i++) {
     await animationFrame();

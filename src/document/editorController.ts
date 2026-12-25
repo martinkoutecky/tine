@@ -18,7 +18,12 @@ export type EditorSelection = {
   /** Visible-source body start, retaining code mode across a structural remount. */
   codeBodyStart?: number;
 };
-export type CaretPos = number | { col: number; edge: "first" | "last" } | EditorSelection;
+/** The mouse press that opens the editor. The editor takes it over as its own press; `offset` names the text to open
+ *  (a code block's own body or the source around it), and the caret where the editor has no layout; null when the press
+ *  names no character. `side`: of that place, the one the pressed character is on. `settle` puts the row back under the pointer once the editor that was open is gone; `top` tells
+ *  where the new editor draws the pressed character. `moved`: far enough from the press to be a drag. */
+type OpeningPress = { press: MouseEvent; offset: number | null; side: 1 | -1; settle: (top?: () => number | undefined) => void; over: () => boolean; moved: (to: MouseEvent) => boolean; /** How far what was pressed is scrolled sideways. */ across: number };
+export type CaretPos = number | { col: number; edge: "first" | "last" } | EditorSelection | OpeningPress;
 
 type EndEditReason =
   | "blur"
@@ -137,6 +142,7 @@ interface HistoryEditorTarget {
   blockId: string;
   owner: string | null;
   surface: string;
+  element: () => Element;
   selection: () => { start: number; end: number; codeBodyStart?: number };
   focused?: () => boolean;
 }
@@ -152,6 +158,9 @@ export function registerHistoryEditorTarget(target: HistoryEditorTarget): () => 
   historyEditorTargets.add(target);
   return () => historyEditorTargets.delete(target);
 }
+
+/** The block editors that are open now, each with the block it edits and where it is drawn. */
+export const openEditors = (): readonly { blockId: string; element: () => Element }[] => [...historyEditorTargets];
 
 /** Capture the active textarea's exact selection when available. The controller
  * owns this bridge because a block can have several mounted surface instances. */
@@ -269,7 +278,8 @@ export function installEditEffects(check: FocusCheck, started: NonNullable<typeo
   editingStarted = started;
 }
 
-export function startEditing(id: string, offset: CaretPos = 0, owner: string | null = null, surface: string | null = null,
+/** `offset` null, from a press that names no character of the block: at its end. */
+export function startEditing(id: string, offset: CaretPos | null = 0, owner: string | null = null, surface: string | null = null,
   preserve = false, entry: EditorFocusMissed["entry"] = "other") {
   requestEditing(id, offset, owner, surface, preserve, entry)?.();
 }
@@ -281,7 +291,7 @@ export function admitEditing(id: string, offset: CaretPos, surface: string | nul
 
 function requestEditing(
   id: string,
-  offset: CaretPos = 0,
+  offset: CaretPos | null = 0,
   owner: string | null = null,
   surface: string | null = null,
   preserveHistoryRestore = false,
@@ -314,7 +324,7 @@ function requestEditing(
     // a scheduled block lost the caret. batch() collapses the setters into one flush so
     // the target goes Rendered->Editor directly, matching the working direct-click path.
     batch(() => {
-      setCaretTarget({ id, offset });
+      setCaretTarget({ id, offset: offset ?? Infinity });
       if (owner === null) {
         // Unscoped: pin the caret to the surface that currently has it, so the new
         // block doesn't get its focus stolen by another surface rendering the same id.

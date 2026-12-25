@@ -3,10 +3,11 @@ import { stickyParents } from "../stickyParents";
 import { StickyAncestor } from "./StickyAncestor";
 import { splitProps, BUILTIN_HIDE, childrenSheetConfig, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
-import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
+import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, blockNodeBinding, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
 import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, opensRowContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { Rendered, detectMacro } from "./Rendered";
+import { drawingOf } from "./pressedPlace";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
 import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecorationStyle, threadLineSettings, type ThreadLineDecoration } from "./block/rowChrome";
 import { openContextMenu, blockReferencesRequest } from "../ui";
@@ -188,6 +189,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
       data-block-id={props.id} data-author={storedAuthor() ?? undefined}
       ref={(el) => { registerOutlineBlankZone(el); if (embedRow) bindRowHost(el, rowHost); bindRowPosition(el, position); }}
       data-sticky-parent={stickyParent() ? "" : undefined}
+      data-find-folded={collapsed() && !props.forceExpanded && hasFoldableBody() ? "" : undefined}
       data-block-ref={parserReady() ? blockExternalId(props.id, propertySession.identity(node().raw, fmt())) ?? props.id : undefined}
     >
       <Show when={stickyParent() ? macro()?.kind ?? "outline" : false} keyed><StickyAncestor id={props.id} raw={macro()?.kind === "embed" ? macro()!.inner.slice("embed ".length) : node().raw} /></Show>
@@ -249,10 +251,9 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           title={authorTinted() && !editing() ? translate("comment-written-by", { author: author()! }) : undefined}
           onMouseDown={(e) => {
             // Mousedown anywhere in the row (not on a link/chip) arms the same
-            // click-or-drag gesture as block content, with an end-of-block caret
-            // (the row padding has no text to map). Read-only org pages don't edit.
+            // click-or-drag gesture as block content. Read-only org pages don't edit.
             if (!editing() && !readOnly() && takeTextPress(e, "row-padding"))
-              beginEditGesture(e, props.id, docNode(props.id).raw.length, instanceId, outlineScope);
+              beginEditGesture(e, props.id, macro() ? null : drawingOf(e.currentTarget.querySelector(".block-content")!, node().raw, fmt()).press(e), instanceId, !macro());
           }}
         >
           <Show
@@ -267,7 +268,6 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
                   headingLevel={headingLevel}
                   macro={macro}
                   owner={instanceId}
-                  outlineScope={outlineScope}
                   refCountBadge={[
                     authorChip(),
                     <BlockRefCountBadge id={props.id} hidden={props.hideRefCount} open={showRefs()} toggle={() => setShowRefs((v) => !v)} />,

@@ -16,7 +16,6 @@ import { closeContextMenu, closeFormulaEditor, contextMenu as openedMenu, formul
 import { setToasts, toasts } from "../toasts";
 import { msg } from "../i18n";
 import { cellForBlockId, handleCellSelectionKey, resetCellSelectionForTests, setCellSel, startCellEditing } from "./selection";
-import { installBlockSelectionDrag } from "../actions/blockDrag";
 import type { BlockDto, RefGroup } from "../types";
 import { loadSingle } from "../document/workingSet";
 import { facetsOf } from "../text";
@@ -1126,7 +1125,6 @@ describe("SheetBoard", () => {
   it("does not start outline multi-block selection from a board card drag origin", () => {
     loadBoardDoc();
     const { root, dispose } = mount(() => <Block id="board" />);
-    const uninstall = installBlockSelectionDrag();
     const card = root.querySelector('[data-block-id="todo"]') as HTMLElement;
     const over = document.createElement("div");
     over.className = "ls-block";
@@ -1143,7 +1141,6 @@ describe("SheetBoard", () => {
       expect(hasSelection()).toBe(false);
     } finally {
       document.elementFromPoint = prevElementFromPoint;
-      uninstall();
       dispose();
     }
   });
@@ -1451,11 +1448,11 @@ describe("SheetBoard", () => {
       }
       expect(doc.byId.todo.raw).toBe(raw);
       expect(saveFixture.markDirty).not.toHaveBeenCalled();
-      expect(toasts().map((toast) => toast.message)).toEqual(["Properties drawer has no parser-owned closer"]);
+      expect(toasts().map((toast) => toast.message)).toEqual(["This block has text after :END:. Put :END: on its own line, then try again."]);
       refresh();
       await tick();
       expect(toasts().map((toast) => [toast.message, toast.kind, toast.count ?? 1]))
-        .toEqual([["Properties drawer has no parser-owned closer", "error", 1]]);
+        .toEqual([["This block has text after :END:. Put :END: on its own line, then try again.", "error", 1]]);
     } finally { dispose(); }
   });
 

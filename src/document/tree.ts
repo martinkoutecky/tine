@@ -1,3 +1,4 @@
+import { fileFold } from "../modeHooks";
 import { doc, blockIsOpaqueSheetView, mainPages, formatForBlock } from "./model";
 import { createRoot, createMemo, createComputed, createSignal, mapArray, untrack } from "solid-js";
 import { isEditorEmpty, BUILTIN_HIDE } from "../text";
@@ -22,7 +23,7 @@ export function rootsOf(id: string): string[] {
 export function hidesChildrenInView(id: string, scope?: OutlineScope | null): boolean {
   const node = doc.byId[id];
   if (!node?.children.length) return false;
-  const folded = id !== scope?.forceExpandedRoot && (scope?.collapsed?.(id, node.collapsed) ?? node.collapsed);
+  const folded = id !== scope?.forceExpandedRoot && (scope?.collapsed?.(id, node.collapsed) ?? fileFold.drawn(id, node.collapsed));
   return folded || blockIsOpaqueSheetView(id);
 }
 
@@ -82,7 +83,7 @@ export function visibleOrder(outline?: string | OutlineScope, revealId?: string)
   if (!revealId) return collect(roots);
   const ancestors = new Set<string>();
   for (let at = doc.byId[revealId]?.parent; at && !ancestors.has(at); at = doc.byId[at]?.parent) ancestors.add(at);
-  return collect(roots, { roots, collapsed: (id, stored) => !ancestors.has(id) && stored });
+  return collect(roots, { roots, collapsed: (id, stored) => !ancestors.has(id) && fileFold.drawn(id, stored) });
 }
 
 /** Model-only description of the outline currently rendered around a block.
