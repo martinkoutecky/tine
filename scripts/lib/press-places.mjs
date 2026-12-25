@@ -29,6 +29,7 @@ const table = [
   ["fnref", "Text[^1] more\nlast", ["[.footnote-ref 0.1", "Text¦[^1]"], ["[.footnote-ref 0.95", "[^1]¦ more"], ["more:1", "m¦ore"]],
   ["footnote_def", "[^1]: the note\nlast", ["note:2", "no¦te"], ["<note", "¦[^1]:"]],
   ["inline_html", "a <u>under</u> b\nlast", ["b:0", "¦b\n"], [">under", "b¦\n"]],
+  ["inline_html", 'Some <span class="katex">words of the user</span> after\nlast', ["words:1", "Some ¦<span"], ["user:3", "</span>¦ after"], ["after:2", "af¦ter"]],
   ["email", "write <someone@example.org> now\nlast", ["now:1", "n¦ow"], [">now", "now¦"], ["write:2", "wr¦ite"]],
   ["entity", "a &amp; b &alpha; c\nlast", ["c:0", "¦c\n"], [">c", "c¦\n"]],
   ["hardbreak", "one  \ntwo  \nthree", ["<two", "¦two"], ["two:1", "t¦wo"], [">three", "end"]],
@@ -57,6 +58,8 @@ const table = [
   ["macro", "Some **bold** {{grow a}} after\nlast", ["grown:1", "¦{{grow"], ["phrase:5", "a}}¦ after"], ["after:2", "af¦ter"], ["bold:2", "bo¦ld"], { macros: { grow: "a long grown inline phrase" } }],
   ["macro", "Text before\n{{query (page-property nothing-has-this)}}\ntext after", ["before:2", "be¦fore"], ["after:2", "af¦ter"], ["[.query-block 0.02 0.9", "end"]],
   ["macro", "{{query (page-property nothing-has-this)}}", ["[.query-block 0.02 0.9", "end"]],
+  ["macro", "Some {{share}} after\nlast", ["[.katex 0.2 0.2", "Some ¦{{"], ["[.katex 0.8 0.2", "}}¦ after"], ["[.katex 0.2 0.8", "Some ¦{{"], ["[.katex 0.8 0.8", "}}¦ after"], { macros: { share: "$\\frac{ab}{cd}$" } }],
+  ["macro", "Some {{share}} after\nlast", ["part:1", "Some ¦{{"], ["[.katex 0.2 0.2", "}}¦ after"], ["[.katex 0.8 0.8", "}}¦ after"], { macros: { share: "a part of it $\\frac{ab}{cd}$" } }],
   // Right to left: the line begins at its right edge.
   ["paragraph", `${he} ${he2} ${he3}\n${he2} ${he3}\n${he3} **${he}**`, [`>${he2} ${he3}`, `¦${he} ${he2}`], [`<${he2} ${he3}`, `${he} ${he2} ${he3}¦`], [`${he2} ${he3}:2`, `${he} ${he2.slice(0, 2)}¦`], [`<${he}`, `${he3}¦\n`]],
   ["list", `${he}\n* ${he2} ${he3}\n* ${he3} ${he}`, [`>${he2}`, `* ¦${he2}`], [`<${he2}`, `${he2} ${he3}¦`], [`<${he3} ${he}`, "end"]],
@@ -140,6 +143,94 @@ const pressAll = async (p, raw, presses, press) => {
   return { ok: !wrong.length, seen: wrong };
 };
 
+const [RLO, LRO, RLI, LRI, FSI, PDF, PDI] = ["\u202e", "\u202d", "\u2067", "\u2066", "\u2068", "\u202c", "\u2069"], persian = "\u06f1\u06f2\u06f3\u06f4\u06f5", nko = "\u07c1\u07c2\u07c3", adlam = "\u{1E951}\u{1E952}\u{1E953}";
+/** Text of two directions: what stands before the first run and after the last says the block's. "L", "R": how a run is drawn, by the Unicode rules; "": not looked at. */
+const inLtr = (...runs) => ["ltr", ["Latin ", "L"], ...runs, [" end", "L"]], inRtl = (...runs) => ["rtl", [`${he} `, "R"], ...runs, [` ${he3}`, "R"]];
+const directions = {
+  "Latin words and what is between them, right to left": inRtl(["abc d-e, f!g", "L"]), "Hebrew words and what is between them, left to right": inLtr([`${he} ${he2}, ${he3}-${he}!${he2}`, "R"]),
+  "one Latin letter, right to left": inRtl(["a", "L"]), "one Hebrew letter, left to right": inLtr([he[0], "R"]), "one digit, right to left": inRtl(["5", "L"]), "digits, right to left": inRtl(["123", "L"]), "Persian digits, right to left": inRtl([persian, "L"]),
+  "N'Ko digits, left to right": inLtr([nko, "R"]), "N'Ko digits, right to left": inRtl([nko, "R"]), "Adlam digits, left to right": inLtr([adlam, "R"]), "Adlam digits, right to left": inRtl([adlam, "R"]),
+  "letters with marks, left to right": inLtr(["\u0645\u064e\u0631\u0652\u062d\u064e\u0628", "R"]), "letters with marks, right to left": inRtl(["e\u0301a\u0302", "L"]),
+  ...Object.fromEntries([["left to right", inLtr], ["right to left", inRtl]].flatMap(([block, within]) => [["digits", "123"], ["Persian digits", persian], ["Latin letters", "abc"], ["Hebrew letters", he], ["one letter", "a"], ["one Hebrew letter", he[0]]].flatMap(([what, text]) => [
+    [`${what} in a right-to-left override, ${block}`, within([RLO, ""], [text, "R"], [PDF, ""])], [`${what} in a left-to-right override, ${block}`, within([LRO, ""], [text, "L"], [PDF, ""])],
+    ...[["a right-to-left", RLI], ["a left-to-right", LRI], ["a first-strong", FSI]].map(([name, mark]) => [`${what} in ${name} isolate, ${block}`, within([mark, ""], [text, /Hebrew/.test(what) ? "R" : "L"], [PDI, ""])]),
+  ]))),
+};
+/** Each half of each character names the side of it that was pressed, and a caret for that place is drawn there; and with the
+ *  mouse, a letter typed after a press on the first, a middle and the last character of a run goes there. */
+const directionCases = [...Object.keys(directions).map(name => [name, false]), ...["Hebrew words and what is between them, left to right", "Persian digits in a right-to-left override, right to left", "Adlam digits, left to right", "letters with marks, left to right", "letters with marks, right to left"].map(name => [name, true])].map(([name, plain]) => ({ plain, name: `two directions, ${name}${plain ? ", without Intl.Segmenter" : ""}`, async test(p) {
+  const [block, ...runs] = directions[name], split = runs.map(([text, way]) => [text, way, way ? [...new Intl.Segmenter().segment(text)].map(({ index, segment }) => ({ index, segment })) : []]);
+  const raw = runs.map(([text]) => text).join(""), wrong = [];
+  await p.show({ first: "The block above", it: raw, last: "The block below" });
+  const { direction, places } = await p.eval(runs => {
+    const { content, press, caret } = window.T.drawing("it"), walk = document.createTreeWalker(content, 4), range = document.createRange(), places = [];
+    let node = walk.nextNode(), from = 0;
+    while (node.length < 6) node = walk.nextNode();
+    for (const [text, way, all] of runs) {
+      for (const [nth, { index, segment }] of all.entries()) {
+        const start = from + index, end = start + segment.length;
+        range.setStart(node, start); range.setEnd(node, end);
+        const box = [...range.getClientRects()].filter(box => box.width).at(-1), y = box.top + box.height / 2;
+        for (const left of [true, false]) {
+          const x = left ? box.left + box.width / 4 : box.right - box.width / 4, named = press({ clientX: x, clientY: y, target: document.elementFromPoint(x, y) });
+          places.push({ x, y, segment, left, want: left === (way === "L") ? start : end, at: named?.at, off: named && Math.abs(caret(named).left - (left ? box.left : box.right)), mouse: [0, all.length >> 1, all.length - 1].includes(nth) });
+        }
+      }
+      from += text.length;
+    }
+    return { direction: getComputedStyle(node.parentElement).direction, places };
+  }, split);
+  // Without it a mark is a character of its own: a place between the two is accepted, which the editor moves past the mark.
+  const cut = ({ at, want, segment }) => plain && /\p{M}/u.test(segment) && Math.abs(at - want) <= segment.length;
+  for (const place of places) { const { segment, left, want, at, off } = place; if (!cut(place) && (at !== want || off > 1.6)) wrong.push([segment, left ? "left" : "right", want, at, off]); }
+  for (const { x, y, segment, left, want } of places.filter(({ mouse }, i) => mouse && i >= 2 && i < places.length - 2)) {
+    await p.show({ first: "The block above", it: raw, last: "The block below" });
+    await p.settled();
+    await p.click({ x: /\s/.test(segment) ? x : left ? Math.ceil(x) : Math.floor(x), y }); // WebKit's boxes of two letters share a pixel
+    await p.type("x");
+    const { doc } = await p.state();
+    if (doc !== `${raw.slice(0, want)}x${raw.slice(want)}` && !cut({ at: doc.indexOf("x"), want, segment })) wrong.push(["typed", segment, left ? "left" : "right", want, doc]);
+  }
+  return { ok: direction === block && places.length > 8 && !wrong.length, seen: [direction, wrong.length, ...wrong.slice(0, 4)] };
+} }));
+
+/** A press on a character at the end of a text asks the browser for boxes a few times, not once for each character: the most is a halving of the text. */
+const askedCase = { name: "a press at the end of a long text asks the browser a few times only", async test(p) {
+  const most = [];
+  for (const times of [20, 640]) {
+    await p.show({ it: `Latin ${he} ${he2} 12 words `.repeat(times).trim() });
+    most.push(await p.eval(() => {
+      const { content, press } = window.T.drawing("it"), walk = document.createTreeWalker(content, 4), range = document.createRange(), rects = Range.prototype.getClientRects, points = [];
+      let node = walk.nextNode();
+      while (node.length < 120) node = walk.nextNode();
+      document.querySelector("main").scrollTop = 1e6;
+      for (let i = node.length - 30; i < node.length; i++) { range.setStart(node, i); range.setEnd(node, i + 1); const box = [...range.getClientRects()].findLast(box => box.width); if (box) for (const x of [box.left + 0.5, box.right - 0.5]) points.push([x, box.top + box.height / 2]); }
+      let asked = 0;
+      Range.prototype.getClientRects = function () { asked++; return rects.call(this); };
+      try { return Math.max(...points.map(([clientX, clientY]) => { asked = 0; press({ clientX, clientY, target: document.elementFromPoint(clientX, clientY) }); return asked; })); } finally { Range.prototype.getClientRects = rects; }
+    }));
+  }
+  return { ok: most.every(asked => asked > 0 && asked <= 30), seen: most };
+} };
+
+/** What the view draws elsewhere or not at all above a formula does not move the formula from under the pointer. */
+const heldFormulas = Object.entries({ "a property": "owner:: Ada", "two properties": "owner:: Ada\nstatus:: Open", "a hidden property": `id:: ${ref}`, "a blank line": "", "three blank lines": "\n\n" }).flatMap(([name, above]) => [["left", 0.2, "¦$a+b$"], ["right", 0.85, "$a+b$¦"]].map(([half, part, place]) => ({
+  name: `the ${half} half of a formula below ${name} stays under the pointer`, async test(p) {
+    const raw = `First line\n${above}\n$a+b$ and words`, top = async () => (await p.at("it", "words", 1)).top;
+    await p.show({ first: "The block above", it: raw, last: "The block below" });
+    await p.settled();
+    const before = await top(), at = await pointOf(p, `[.katex ${part}`);
+    await p.drag(at);
+    await sleep(120);
+    const moved = [await top() - before];
+    await p.up();
+    await sleep(120);
+    moved.push(await top() - before);
+    await p.type("x");
+    const { doc } = await p.state();
+    return { ok: moved.every(by => Math.abs(by) <= 1.6) && doc.endsWith(`${place.replace("¦", "x")} and words`), seen: [moved, doc] };
+  } })));
+
 /** Every kind of construct in the parser's contract; a new one must get a row here. */
 const kinds = [...readFileSync(new URL("../../src/text/ast.ts", import.meta.url), "utf8").matchAll(/^  k(?:ind)?: "(\w+)";/gm)].map(([, kind]) => kind);
 
@@ -153,6 +244,7 @@ export const places = () => [
       return pressAll(p, raw, presses, async at => { await p.click(at); return caretIn(p, raw); });
     } };
   })),
+  ...directionCases, askedCase, ...heldFormulas,
   { name: "a reference's copy names the same characters as its block", async test(p) {
     const raw = "## Some **bold** words\nowner:: Ada";
     await p.show({ it: raw, last: "The block below" }, { facets: { it: { heading_level: 2 } } });

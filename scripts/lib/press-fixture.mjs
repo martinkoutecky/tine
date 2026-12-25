@@ -128,7 +128,7 @@ export async function serve(ref) {
           }
           if (!["/press", "/press?plain"].includes(request.url)) return next();
           response.setHeader("content-type", "text/html");
-          response.end(await server.transformIndexHtml("/press", '<!doctype html><html data-theme="light"><body style="margin:0"><div id="root"></div>' + (request.url === "/press" ? "" : "<script>delete window.Highlight</script>") + '<script type="module" src="/press-fixture.tsx"></script></body></html>'));
+          response.end(await server.transformIndexHtml("/press", '<!doctype html><html data-theme="light"><body style="margin:0"><div id="root"></div>' + (request.url === "/press" ? "" : "<script>delete window.Highlight; delete Intl.Segmenter</script>") + '<script type="module" src="/press-fixture.tsx"></script></body></html>'));
         });
       },
     }],

@@ -11,7 +11,7 @@ function read([id, format, across]) {
   for (const el of content.querySelectorAll("*")) if (el.scrollWidth > el.clientWidth + 1) el.scrollLeft = (el.scrollWidth - el.clientWidth) * across;
   const hebrew = /[\u0590-\u05ff]/, range = document.createRange(), skipped = ".katex-mathml, button, style, .code-gutter";
   /** Drawn from a piece of the source that has no places inside. */
-  const pieceOf = el => el.closest(".katex") ?? el.closest(".prop-key, .prop-value, .date-chip, .block-priority, .macro-blocks, .macro")
+  const pieceOf = el => el.closest("[data-macro]") ?? el.closest(".katex") ?? el.closest(".prop-key, .prop-value, .date-chip, .block-priority, .macro-blocks, .macro")
     ?? el.closest(".callout-title") ?? (el.closest(".block-task-checkbox, .block-marker") ? "marker" : null) ?? el.closest("[data-so]:not([data-se]):not(.callout, .md-list, .md-table, .md-quote, .heading-text, .v2-table-container, .footnote-def)") ?? el;
   /** A space goes the way of its paragraph; no case puts one between two directions the other way. */
   const back = (node, i) => hebrew.test(node.data[i]) || node.data[i] === " " && getComputedStyle(node.parentElement).direction === "rtl" && hebrew.test(node.data[i - 1] ?? node.data[i + 1]);
@@ -54,11 +54,19 @@ function read([id, format, across]) {
   const same = (a, b) => !!a && Math.abs(a.x - b.x) <= 1.6 && Math.abs(a.y - b.y) <= 9;
   const groups = new Map();
   for (const item of items) if (item.piece) groups.set(item.piece, [...groups.get(item.piece) ?? [], item]);
+  const formulaOf = ({ node }) => (node.nodeType === 3 ? node.parentElement : node).closest(".katex");
+  /** Which end of what one macro drew on one line is nearer; null in its middle, and when it drew more lines. */
+  const nearer = (item, x) => {
+    if (!item.piece?.matches?.("[data-macro]")) return null;
+    const boxes = groups.get(item.piece).map(item => formulaOf(item)?.getBoundingClientRect() ?? item.box), left = Math.min(...boxes.map(b => b.left)), right = Math.max(...boxes.map(b => b.right)), part = (x - left) / (right - left);
+    if (Math.max(...boxes.map(b => b.top)) > Math.min(...boxes.map(b => b.bottom)) || Math.abs(part - 0.5) < 0.05) return null;
+    return part < 0.5 === (getComputedStyle(item.piece).direction === "ltr") ? "start" : "end";
+  };
   /** The edges of what `item` belongs to. A formula is a box; the first and the last of its characters are elsewhere in it. */
   const atEdge = (where, item, edge) => {
     if (item.exact) return same(spot(where, edge), edgeOf(item, edge));
     const group = groups.get(item.piece), end = edge === "start" ? group[0] : group.at(-1);
-    return item.piece.matches?.(".katex") ? item.piece.contains(where.node) || item.piece.closest("[data-so]").contains(where.node) : same(spot(where, edge), edgeOf(end, edge));
+    return formulaOf(end) ? formulaOf(end).contains(where.node) || !!formulaOf(end).closest("[data-so], [data-macro]").contains(where.node) : same(spot(where, edge), edgeOf(end, edge));
   };
   const kindOf = item => item.exact ? "text" : item.piece === "marker" ? "marker" : (item.piece.className || item.piece.tagName).split?.(" ")[0] ?? "piece";
   let tried = 0;
@@ -79,6 +87,7 @@ function read([id, format, across]) {
         const line = result.closest(".calc-lineno") ? result.nextElementSibling : result.previousElementSibling;
         if (!line.contains(where.node) || edge !== (line === result.nextElementSibling ? "start" : "end")) note("result: not its line", item.text, show(named.at));
       } else if (item.exact ? edge !== half : item === groups.get(item.piece)[0] && half === "start" && edge !== "start" && groups.get(item.piece).length > 1) note(`${kindOf(item)}: the other side`, item.text, half, show(named.at));
+      else if (!item.exact && (nearer(item, x) ?? edge) !== edge) note(`${kindOf(item)}: the farther end`, item.text, half, show(named.at));
       else if (!atEdge(where, item, edge)) note(`${kindOf(item)}: drawn elsewhere`, item.text, half, show(named.at), spot(where, edge), edgeOf(item, edge));
     }
   }

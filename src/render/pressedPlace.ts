@@ -1,12 +1,12 @@
 import { propertyKeyNorm } from "../propertyKey";
-import { BUILTIN_HIDE, firstStrongDirection, type HidePolicy } from "../text";
+import { BUILTIN_HIDE, type HidePolicy } from "../text";
 import { blockRegions } from "../text/parse";
 import type { Span } from "../text/ast";
 import { claimedSpan, type Boundary } from "./shown";
 import { beyondFinalGlyph, editorProjection, FOREIGN_SOURCE_ATTR, onLineOf, type LineBox } from "./spans";
 
 type Edge = "start" | "end";
-/** One drawn leaf: a run of text, an image, a rule, a break, an empty cell. */
+/** One drawn leaf: a run of text, an image, a formula, a rule, a break, an empty cell. */
 interface Leaf { node: Node; readonly rects: DOMRect[] }
 /** The source a leaf was drawn from, in bytes: character by character (`exact`), or as a whole, where only its two edges
  *  are places. `guessed`: the drawing does not say it, so it is what lies between its neighbours. */
@@ -20,6 +20,8 @@ const outside = (at: number, from: number, to: number) => Math.max(from - at, at
 const width = (boxes: readonly DOMRect[]) => boxes.reduce((sum, box) => sum + box.width, 0);
 /** Attributes, not classes: a custom block (`#+BEGIN_name`) or HTML in the text can have any class. */
 const CELL = "td, th, [role=gridcell], [role=columnheader]";
+/** What KaTeX drew: the user's HTML can have its class, but no `math`. */
+const isFormula = (el: Element) => el.matches(".katex") && !!el.querySelector(":scope > .katex-mathml > math");
 
 /** `content` as the drawing of `raw`, asked both ways from one table of its pieces: which character a press names, and
  *  where a range that starts or ends at a character does so in the drawing. Offsets are those of the editor that opens on
@@ -28,21 +30,18 @@ export function drawingOf(content: HTMLElement, raw: string, fmt: "md" | "org", 
   const table = piecesOf(content, raw, fmt, hidden, from), pressed = (at: Press) => pressedPlace(content, table, at);
   /** The character, the formula or the element that a place belongs to, and whether it runs from right to left. */
   const beside = ({ at, side }: Pressed) => {
-    const { node, offset } = table.point(at, side > 0 ? "start" : "end"), formula = table.formulaOf(elementOf(node)), first = side > 0 ? offset : offset - 1;
-    const el = formula ?? node.childNodes[first] as Element | undefined;
+    const { node, offset } = table.point(at, side > 0 ? "start" : "end"), first = side > 0 ? offset : offset - 1;
+    const el = node.childNodes[first] as Element | undefined;
     if (el?.nodeType === 1) {
       const box = el.getBoundingClientRect(), back = isRtl(el.parentElement!);
-      if (!el.matches(CELL)) return { box, back };
+      if (!el.matches(CELL)) return { box, back, text: isFormula(el) };
       const inset = parseFloat(getComputedStyle(el).paddingInlineStart) || 0; // an empty cell: both its places are where its text begins
       return { box: new DOMRect(back ? box.right - inset : box.left + inset, box.top, 0, box.height), back };
     }
-    if (node.nodeType !== 3 || first < 0 || first >= (node as Text).length) return undefined;
-    const range = node.ownerDocument!.createRange(), char = charAt((node as Text).data, first);
-    range.setStart(node, char.start); range.setEnd(node, char.end);
-    const box = [...range.getClientRects()].filter(box => box.height).pop(); // WebKit adds an empty box at the end of the line before
-    return box && { box, back: runsBack(char.text, elementOf(node)), text: true };
+    const drawn = characterAt(node, first), box = drawn?.boxes.pop();
+    return box && { box, back: drawn!.back(box), text: true };
   };
-  /** The top of the character that a place belongs to; none beside an image. */
+  /** The top of the character or the formula that a place belongs to; none beside an image. */
   const top = (place: Pressed) => { const found = beside(place); return found?.text ? found.box.top : undefined; };
   /** Where a caret at a place stands. */
   const caret = (place: Pressed) => { const found = beside(place); return found && { left: place.side > 0 === found.back ? found.box.right : found.box.left, top: found.box.top, height: found.box.height }; };
@@ -63,8 +62,6 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
   const spanOf = (el: Element) => claimedSpan(el)!.span, macroOf = (el: Element) => up(foreignRoot(el) ?? el, "[data-macro]");
   /** Another block, page or file is drawn there. */
   const isForeign = (el: Element) => { const root = foreignRoot(el); return !!root && !root.hasAttribute("data-so") && !macroOf(el); };
-  /** The formula that is all that was drawn from its piece. */
-  const formulaOf = (el: Element) => { const formula = up(el, ".katex"), claim = claimOf(el); return formula && !macroOf(el) && !(claim && formula.contains(claim)) ? formula : null; };
   const cards = new Map<Element, ReturnType<typeof view.card>>();
   /** The code or the calculator that draws `el`. */
   const card = (el: Element) => {
@@ -189,7 +186,7 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
     const { node } = side === "start" ? group[0] : group[group.length - 1], [host, i] = boundary(node, side === "start" ? 0 : null);
     return { node: host, offset: i };
   }
-  return { view, leaves, foreignRoot, isForeign, claimOf, cellOf, spanOf, formulaOf, card, piece, whole, point };
+  return { view, leaves, foreignRoot, isForeign, claimOf, cellOf, spanOf, card, piece, whole, point };
 }
 
 /** The one answer to "which character does this press name?", as an offset in the editor that opens on the drawing. The
@@ -255,9 +252,9 @@ function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, 
     const named = hit && leaf.node.parentNode!.contains(hit.startContainer) ? boundaryAt(leaf.node.nodeType === 3 ? pressed : leaf.node as Element, hit, inX, inY) : null, at = named && source.exact.at(named, named.edge);
     return at === null ? nearer(inX < (rect.left + rect.right) / 2 === rtl ? 1 : 0) : sided(at, named!.edge);
   }
-  // The nearer edge of all that was drawn from the same piece, in reading order; a formula is not drawn in one.
-  const whole = table.whole(i).flatMap(other => other.rects), formula = table.formulaOf(elementOf(leaf.node))?.getBoundingClientRect(), passed = whole.slice(0, whole.indexOf(rect));
-  return nearer(formula ? (rtl ? formula.right - inX : inX - formula.left) / formula.width : (width(passed) + (rtl ? rect.right - inX : inX - rect.left)) / (width(whole) || 1));
+  // The nearer edge of all that was drawn from the same piece, in reading order.
+  const whole = table.whole(i).flatMap(other => other.rects);
+  return nearer((width(whole.slice(0, whole.indexOf(rect))) + (rtl ? rect.right - inX : inX - rect.left)) / (width(whole) || 1));
 
   /** After the last line: the end of its code, whose closing fence is a line that is not drawn, else of the block.
    *  Below everything: the end of the block. */
@@ -306,13 +303,31 @@ function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, 
 }
 
 const isRtl = (el: Element) => el.ownerDocument.defaultView!.getComputedStyle(el).direction === "rtl";
-/** Whether a character is drawn from right to left. Numbers run from left to right in every script but N'Ko and Adlam. */
-const runsBack = (char: string, el: Element) => /[\p{Script=Nko}\p{Script=Adlam}]/u.test(char)
-  || !/\p{Nd}/u.test(char) && (firstStrongDirection(char) ?? (isRtl(el) ? "rtl" : "ltr")) === "rtl";
-/** The whole character that holds code unit `i`. */
-function charAt(data: string, i: number) {
-  const start = i && data.codePointAt(i - 1)! > 0xffff ? i - 1 : i, end = start + (data.codePointAt(start)! > 0xffff ? 2 : 1);
-  return { start, end, text: data.slice(start, end) };
+/** None in an old Android WebView: there a mark is a character of its own. */
+const characters = Intl.Segmenter && new Intl.Segmenter();
+/** Where a part of a text is drawn. WebKit adds an empty box where a line or a direction ends. */
+function boxesIn(node: Node, from: number, to: number) {
+  const range = node.ownerDocument!.createRange();
+  range.setStart(node, from); range.setEnd(node, to);
+  const all = [...range.getClientRects()].filter(box => box.height), wide = all.filter(box => box.width);
+  return wide.length ? wide : all;
+}
+/** The character that holds code unit `i` of a text, as the browser drew it: its ends, its boxes, and whether it runs from
+ *  right to left in one of them, which is where a caret before it stands: at the right edge. */
+function characterAt(node: Node | null, i: number) {
+  const data = node?.nodeType === 3 ? (node as Text).data : "";
+  if (!node || i < 0 || i >= data.length) return undefined;
+  const first = i && data.codePointAt(i - 1)! > 0xffff ? i - 1 : i, last = data.codePointAt(first)! > 0xffff ? first + 1 : first;
+  // Asked at the first half of a pair, WebKit names the character before.
+  const whole = characters?.segment(data).containing(last), start = whole?.index ?? first, end = whole ? start + whole.segment.length : last + 1;
+  const back = (box: DOMRect) => {
+    const beside = (from: number) => boxesIn(node, from, start).filter(at => !outside((box.top + box.bottom) / 2, at.top, at.bottom)), carets = beside(start);
+    const [left, right] = [box.left, box.right].map(edge => Math.min(...carets.map(at => Math.abs(at.left - edge))));
+    if (Math.abs(left - right) >= 1) return right < left;
+    // Where two directions meet, the caret stands at the end of the character before as well: at the edge the two share.
+    return (beside(Math.max(start - 1, 0)).pop()?.left ?? Infinity) < (box.left + box.right) / 2;
+  };
+  return { start, end, boxes: boxesIn(node, start, end), back };
 }
 
 /** The character or image drawn at a point, as the boundary at the half that was pressed. The browser names another one
@@ -324,22 +339,24 @@ function boundaryAt(target: Element, { startContainer: node, startOffset: at }: 
     return { startContainer, startOffset, edge };
   }
   if (node.nodeType !== 3) return { startContainer: node, startOffset: at, edge: at ? "end" : "start" };
-  const doc = node.ownerDocument!, range = doc.createRange();
+  const under = (box: DOMRect) => box.width && x >= box.left && x <= box.right && outside(y, box.top, box.bottom) < box.height / 2;
   const pressed = (node: Node | null, i: number): Boundary & { edge: Edge; off: number } | undefined => {
-    const data = (node as Text | null)?.data ?? "";
-    if (!node || i < 0 || i >= data.length) return;
-    const { start, end, text } = charAt(data, i);
-    range.setStart(node, start); range.setEnd(node, end);
-    const box = [...range.getClientRects()].find(box => x >= box.left && x <= box.right && outside(y, box.top, box.bottom) < box.height / 2);
-    if (!box) return;
-    const edge = half(box, runsBack(text, elementOf(node)));
+    const drawn = characterAt(node, i), box = drawn?.boxes.find(under);
+    if (!node || !drawn || !box) return;
+    const { start, end } = drawn, edge = half(box, drawn.back(box));
     return { startContainer: node, startOffset: edge === "start" ? start : end, edge, off: Math.abs(x - (box.left + box.right) / 2) / box.width };
   };
   // The characters on both sides, also in the next text of the same code. WebKit rounds the boxes of two neighbours into each other.
-  const { length } = node as Text, walker = doc.createTreeWalker(elementOf(node).closest("[data-so], pre") ?? node, 4);
+  const { length } = node as Text, walker = node.ownerDocument!.createTreeWalker(elementOf(node).closest("[data-so], pre") ?? node, 4);
   walker.currentNode = node;
   let found = [pressed(node, at), pressed(node, at - 1), at === length ? pressed(walker.nextNode(), 0) : undefined].reduce((a, b) => !a || b && b.off < a.off ? b : a);
-  for (let i = 0; !found && i < length; i++) found = pressed(node, i);
+  // Where two directions meet WebKit names the other end of the run: halve the text down to the character that lies there.
+  const covers = (from: number, to: number) => boxesIn(node, from, to).some(under);
+  if (!found && covers(0, length)) {
+    let [lo, hi] = [0, length];
+    while (hi - lo > 1) { const middle = lo + hi >> 1; if (covers(lo, middle)) hi = middle; else lo = middle; }
+    found = pressed(node, lo);
+  }
   return found ?? { startContainer: node, startOffset: at, edge: at ? "end" : "start" };
 }
 
@@ -380,10 +397,12 @@ function* leavesOf(root: Element): Generator<Leaf, undefined> {
       // Positive tests: an environment without a stylesheet answers "" for everything.
       if (style?.float === "left" || style?.float === "right" || style?.position === "absolute" || style?.position === "fixed") return;
       if (el.tagName === "BUTTON") return;
-      if (el.firstChild && el.nodeName !== "svg") { for (const child of el.childNodes) yield* walk(child); return; }
+      if (el.firstChild && el.nodeName !== "svg" && !isFormula(el)) { for (const child of el.childNodes) yield* walk(child); return; }
     } else if (node.nodeType !== 3) return;
     let rects: DOMRect[] | undefined;
-    yield { node, get rects() { if (!rects) { range.selectNode(node); rects = [...range.getClientRects()].filter(rect => rect.height); } return rects; } };
+    // KaTeX draws a formula in parts that a line can be broken between; each is as high as what it holds.
+    const parts = node.nodeType === 1 && isFormula(node as Element) ? [...(node as Element).querySelectorAll(".base")] : [node];
+    yield { node, get rects() { return rects ??= parts.flatMap(part => { range.selectNode(part); return part === node ? [...range.getClientRects()] : [(part as Element).getBoundingClientRect()]; }).filter(rect => rect.height); } };
   }
   for (const child of root.childNodes) yield* walk(child);
 }
