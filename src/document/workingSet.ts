@@ -7,7 +7,7 @@ import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChan
 import { doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { pageClock } from "./queryResultsEpoch";
-import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
+import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, lonePlaceholder, type WorkingPage } from "./convert";
 import { notifyDocumentChange } from "./changeNotice";
 import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./history";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, invalidateBinding } from "../binding";
@@ -179,7 +179,7 @@ function hostPageText(name: string, dto: PageDto | null, path?: string | null): 
   // created page is (ORG-CREATED-FORMAT): on an Org graph the host resolves a
   // new page to `.org`, so its first edits must be spelled as Org.
   const file = page?.id ?? path ?? null;
-  const text = dto ?? emptyPage(name, page?.kind ?? "page", file ? formatOfFile(file) : page?.format);
+  const text = dto ?? { format: page?.format, ...emptyPage(name, page?.kind ?? "page", file) };
   return { ...text, name, kind: dto?.kind ?? page?.kind ?? text.kind, title: page?.title ?? text.title,
     id: page?.id ?? (dto ? path ?? undefined : undefined), rev: dto ? dto.rev : null,
     day: page?.day, proposalPath: page?.proposalPath };

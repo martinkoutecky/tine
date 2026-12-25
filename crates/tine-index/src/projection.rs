@@ -370,7 +370,7 @@ pub fn block_to_shallow_dto(b: &DocBlock) -> BlockDto {
 
 /// Count all nodes in a borrowed subtree, including the root. O(subtree nodes)
 /// work with an explicit traversal stack; does not construct DTOs.
-pub fn subtree_node_count(root: &DocBlock) -> usize {
+fn subtree_node_count(root: &DocBlock) -> usize {
     let mut count = 0usize;
     let mut stack = vec![root];
     while let Some(block) = stack.pop() {
@@ -385,8 +385,18 @@ pub fn subtree_node_count(root: &DocBlock) -> usize {
 /// Stops each sibling list at its first child that cannot fit; later siblings
 /// of an ancestor may still fit. O(admitted nodes + their facets),
 /// DTO allocation is bounded by admitted nodes plus rejected shallow candidates.
-/// Callers own limit clamping and use [`subtree_node_count`] for omitted counts.
+/// Also answers how many nodes of the subtree were left out. Callers own limit clamping.
 pub fn block_to_bounded_dto(
+    block: &DocBlock,
+    remaining_nodes: &mut usize,
+    remaining_bytes: &mut usize,
+) -> (Option<BlockDto>, usize) {
+    let before = *remaining_nodes;
+    let dto = admitted_dto(block, remaining_nodes, remaining_bytes);
+    (dto, subtree_node_count(block) - (before - *remaining_nodes))
+}
+
+fn admitted_dto(
     block: &DocBlock,
     remaining_nodes: &mut usize,
     remaining_bytes: &mut usize,
@@ -414,7 +424,7 @@ pub fn block_to_bounded_dto(
     *remaining_nodes -= 1;
     *remaining_bytes -= dto_bytes;
     for child in &block.children {
-        let Some(child_dto) = block_to_bounded_dto(child, remaining_nodes, remaining_bytes) else {
+        let Some(child_dto) = admitted_dto(child, remaining_nodes, remaining_bytes) else {
             break;
         };
         dto.children.push(child_dto);

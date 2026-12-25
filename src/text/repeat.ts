@@ -4,7 +4,7 @@
 // occurrence and resets the marker to the workflow's open state. Pure + tested.
 
 import { leadingMarker, nextMarker, cycleMarker, setMarker, type Workflow } from "./marker";
-import { WORKFLOW_CHAIN, chainStep, matchLeadingMarker, taskCheckboxState } from "../markers";
+import { WORKFLOW_CHAIN, chainStep, taskCheckboxState } from "../markers";
 import { applyMarkerTransition } from "../logbook";
 import { blockRegions, editBlock } from "./parse";
 import type { TimestampPoint } from "./ast";
@@ -141,13 +141,6 @@ export function toggleTaskDone(raw: string, workflow: Workflow, format: Format, 
   return time ? applyMarkerTransition(raw, next, time.format, time.enabled, time.withSeconds) : next;
 }
 
-/** Offset just past the leading marker and its one separating space (0 with no
- *  marker): the same prefix `cycleMarker` measures its caret delta over. */
-function markerPrefixEnd(raw: string): number {
-  const m = matchLeadingMarker(raw);
-  return m ? m.end + (raw[m.end] === " " ? 1 : 0) : 0;
-}
-
 /** Cycle the marker, but if the step would mark a *repeating* task DONE, roll it
  *  forward instead. Returns the new raw + caret delta on the first line. */
 export function cycleMarkerSmart(raw: string, workflow: Workflow, format: Format, time?: MarkerTimeOptions): { raw: string; delta: number } {
@@ -157,7 +150,7 @@ export function cycleMarkerSmart(raw: string, workflow: Workflow, format: Format
     if (rolled) {
       return {
         raw: time ? applyMarkerTransition(raw, rolled, time.format, time.enabled, time.withSeconds) : rolled,
-        delta: markerPrefixEnd(rolled) - markerPrefixEnd(raw),
+        delta: setMarker(raw, WORKFLOW_CHAIN[workflow][0]).length - raw.length,
       };
     }
   }

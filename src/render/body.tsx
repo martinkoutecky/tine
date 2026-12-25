@@ -389,6 +389,13 @@ function renderBody(raw: string, format: Format, blockId?: string, headingLevel?
       </BodySourceContext.Provider>;
 }
 
+/** One parsed construct as the view draws it, where the editor shows it; `codeEditAction` edits a code card there. */
+export function renderPreviewBlock(block: AstBlock, blockId: string, format: Format, codeEditAction: CodeEditAction): JSX.Element {
+  return <BodySourceContext.Provider value={{ codeEditAction }}>
+    {renderBlocks([block], blockId, block.kind === "bullet" ? block.size : undefined, false, format)}
+  </BodySourceContext.Provider>;
+}
+
 /** Render a block's body. Parses the WHOLE block's `raw` (re-bulleted like OG, via
  *  `parseBody`) SYNCHRONOUSLY into lsdoc's AST and renders it (`bodyBlocks` →
  *  `renderBlocks`), skipping the property/planning nodes that Block.tsx renders as

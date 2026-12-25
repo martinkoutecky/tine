@@ -12,8 +12,7 @@ import type { ConflictObject, DiffRow } from "../interface/ipc.gen";
 
 vi.mock("../document", async (importOriginal) => ({
   ...await importOriginal<typeof import("../document")>(),
-  isDirty: () => false,
-  isSaving: () => false,
+  hasUnsavedText: () => false,
   isConflicted: () => false,
 }));
 import { PageConflictResolution } from "../render/ConflictResolution";

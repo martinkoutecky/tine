@@ -1,7 +1,7 @@
 import { runWithOwner, type Owner } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView, WidgetType } from "@codemirror/view";
-import { BodySourceContext, PageRef, renderBlocks, renderInlines, drawingOf } from "../render";
+import { PageRef, renderInlines, renderPreviewBlock, drawingOf } from "../render";
 import { CalGlyph } from "../render/blockParts";
 import { taskCheckboxState } from "../markers";
 import type { PreviewSpan } from "./cm6Preview";
@@ -91,14 +91,12 @@ export class PreviewWidget extends WidgetType {
         return <>
           {header?.marker && <TaskMarker label={header.marker} />}
           {header?.priority && <PriorityChip label={header.priority} />}
-          <BodySourceContext.Provider value={{ codeEditAction: () => view.state.readOnly ? undefined : byte => {
+          {renderPreviewBlock(span.block, blockId, format, () => view.state.readOnly ? undefined : byte => {
             const caret = codeSourceCaret(view.state.doc.toString(), format, byte);
             if (caret === null) return;
             view.dispatch({ selection: { anchor: caret }, scrollIntoView: true });
             view.focus();
-          } }}>
-            {renderBlocks([span.block], blockId, span.block.kind === "bullet" ? span.block.size : undefined, false, format)}
-          </BodySourceContext.Provider>
+          })}
           {header?.htags?.map(name => <PageRef origin="written" name={name} blockId={blockId} tag />)}
         </>;
       }
