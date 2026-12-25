@@ -6761,6 +6761,10 @@ ol.md-list { list-style: decimal; }
 .calc-wrap .calc-results {
   grid-column: 3;
 }
+/* A line with no result keeps its row, so each result stays beside its own line. */
+.calc-wrap .calc-out {
+  min-height: 1.6em;
+}
 
 /* Sidebar namespace tree */
 .ns-node-row {

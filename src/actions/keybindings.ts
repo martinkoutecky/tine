@@ -388,6 +388,8 @@ const COMMANDS: CommandDef[] = [
   { id: "editor/clear-block", binding: isMac ? "ctrl+l" : "alt+l", label: msg("command-editor-clear-block"), scope: "editor" },
   { id: "editor/kill-line-before", binding: isMac ? "ctrl+u" : "alt+u", label: msg("command-editor-kill-line-before"), scope: "editor" },
   { id: "editor/kill-line-after", binding: isMac ? "" : "alt+k", label: msg("command-editor-kill-line-after"), scope: "editor" },
+  { id: "editor/beginning-of-block", binding: isMac ? "" : "alt+a", label: msg("command-editor-beginning-of-block"), scope: "editor" },
+  { id: "editor/end-of-block", binding: isMac ? "" : "alt+e", label: msg("command-editor-end-of-block"), scope: "editor" },
   { id: "editor/backward-word", binding: isMac ? "ctrl+shift+b" : "alt+b", label: msg("command-editor-backward-word"), scope: "editor" },
   { id: "editor/forward-word", binding: isMac ? "ctrl+shift+f" : "alt+f", label: msg("command-editor-forward-word"), scope: "editor" },
   { id: "editor/backward-kill-word", binding: isMac ? "" : "alt+w", label: msg("command-editor-backward-kill-word"), scope: "editor" },
