@@ -38,6 +38,7 @@ import { endEdit, editingId, startEditing } from "/src/document/editorController
 import { node, insertOutlineBefore, pageRoots, resetStore, setRaw } from "/src/document/index.ts";
 import { registerYoutubePlayer } from "/src/youtubePlayer.ts";
 import { graphMeta, setGraphMeta } from "/src/graphSession.ts";
+import { refreshPageIndex, resetPageIndex } from "/src/pageIndex.ts";
 import { preloadCm6Editor } from "/src/editor/EditorGate.tsx";
 import { drawingOf } from "/src/render/pressedPlace.ts";
 import * as press from "/src/editor/cm6Press.ts";
@@ -48,6 +49,7 @@ mock.resolveBlocks = async ids => ids.map(id => node(id) ? { page: "Press " + pa
 await preloadCm6Editor();
 actions.installBlockSelectionDrag?.(); // an older commit leaves it to the caller
 const [ids, setIds] = createSignal([]), [copies, setCopies] = createSignal([]);
+const inventory = mock.pageInventory;
 let page = 0, drawn = {}, removeKeys;
 window.T = {
   show(blocks, facets = {}, format = "md") {
@@ -67,6 +69,13 @@ window.T = {
   /** Pages with one block each, which the backend knows. */
   pages: names => { const read = mock.getPage.bind(mock); mock.getPage = async (name, ...rest) => { const own = names.find(n => n.toLowerCase() === name.toLowerCase());
     return own ? { name: own, title: own, kind: "page", id: "pages/" + own + ".md", pre_block: null, format: "md", stamp: "1", blocks: [{ id: "on " + own, raw: "On " + own, collapsed: false, children: [], properties: [] }] } : read(name, ...rest); }; },
+  /** The page names the graph has; none given: the mock's own. */
+  names: async names => {
+    const entry = name => ({ key: name.toLowerCase(), name, is_journal: false, day: null, target: { kind: "existing", id: "pages/" + name.replaceAll("/", "___") + ".md", others: [] },
+      ...(name.includes("/") && { parent: { name: name.slice(0, name.lastIndexOf("/")), kind: "page" } }) });
+    mock.pageInventory = names ? async () => ({ rev: "1", answer: { entries: names.map(entry), unreadable: [] } }) : inventory;
+    resetPageIndex(); await refreshPageIndex();
+  },
   macros: macros => setGraphMeta({ ...graphMeta(), macros }),
   /** Another window of the app that draws one block, as workspaceWindows.ts makes them: one script, another document. */
   second(id) {

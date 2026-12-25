@@ -101,23 +101,24 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   const unknown = () => <span class="macro" {...(coarseSpanAttrs(span) ?? {})}>{shown()}</span>;
   if (!um) return unknown();
   const name = um[1];
+  const drawn = (macro: JSX.Element) => <span data-macro={span?.join()}>{macro}</span>;
   switch (builtin_macro(name)) {
     case "query": { const { QueryMacro } = slots(); return <QueryMacro body={body} blockId={blockId} sourceOffset={sourceOffset} />; }
     case "embed": return <EmbedMacro body={body} blockId={blockId} span={span} written={written} />;
-    case "youtube-timestamp": return <YoutubeTimestamp body={body} />;
-    case "video": return <VideoMacro body={body} />;
-    case "tweet": return <TweetMacro body={body} />;
+    case "youtube-timestamp": return drawn(<YoutubeTimestamp body={body} />);
+    case "video": return drawn(<VideoMacro body={body} />);
+    case "tweet": return drawn(<TweetMacro body={body} />);
     case "img": {
       const target = localTarget({ text: userArgs?.[0] ?? "" }, "img-macro");
-      return drawImage(body, mediaSource(target.route), blockId);
+      return drawn(drawImage(body, mediaSource(target.route), blockId));
     }
-    case "cloze": return <ClozeMacro body={body} />;
-    case "zotero": return <ZoteroMacro body={body} />;
+    case "cloze": return drawn(<ClozeMacro body={body} />);
+    case "zotero": return drawn(<ZoteroMacro body={body} />);
     case "namespace": {
       const root = body.replace(/^namespace\s+/i, "").trim();
       if (!root) return unknown();
       const { NamespaceMacro } = slots();
-      return <NamespaceMacro root={root} />;
+      return drawn(<NamespaceMacro root={root} />);
     }
   }
   const args = userArgs ?? (um[2].trim() ? um[2].split(",").map((a) => a.trim()) : []);
@@ -130,7 +131,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   return (
     <Show when={template() !== undefined ? { text: template()! } : undefined} keyed fallback={unknown()}>
       {(macro) => <Invocation.Provider value={written}>
-        <span data-macro={span?.join()}><UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} /></span>
+        {drawn(<UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} />)}
       </Invocation.Provider>}
     </Show>
   );

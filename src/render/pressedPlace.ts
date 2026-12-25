@@ -102,7 +102,8 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
     return up(el, ".block-task-checkbox, .block-marker") ? header.marker_range : up(el, ".block-priority") ? header.priority_range
       : chip && planning.find(p => chip.classList.contains(p.kind.toLowerCase()))?.line;
   }
-  /** Between which bars of its line an empty cell stands. The nearest drawn cell before it says where to count from. */
+  /** Between which bars of its line an empty cell stands. The nearest leaf before it that names its source says where to
+   *  count from; a guess does not, because guesses are made from cells. */
   function emptyCell(cell: Element, i: number): [number, number] | null {
     const row = cell.closest("tr"), table = claimOf(cell);
     if (!row || !table) return null;
@@ -112,8 +113,8 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
     if (ruled !== (row.parentElement!.tagName === "THEAD" || rows[0].parentElement!.tagName === "THEAD" ? 1 : 0)) return null;
     let at = starts[index && index + ruled], bars = nth + 1;
     for (let j = i - 1; j >= 0 && row.contains(leaf(j)!.node); j--) {
-      const { node, rects } = leaf(j)!, other = cells.findIndex(cell => cell.contains(node)), near = node !== cells[other] && rects.length && piece(j);
-      if (near) { at = near.hi; bars = nth - other; break; }
+      const { node, rects } = leaf(j)!, other = cells.findIndex(cell => cell.contains(node)), near = node !== cells[other] && rects.length && ask(j);
+      if (near && near !== "none") { at = near.hi; bars = nth - other; break; }
     }
     const end = line(at);
     while (bars--) { at = bytes().indexOf(124, at) + 1; if (!at || at > end) return null; }

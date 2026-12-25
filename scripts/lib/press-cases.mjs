@@ -427,6 +427,23 @@ const faultCases = ({ engine }) => [
     const seen = await p.eval(() => window.T.raw("it"));
     return { ok: seen === "Words above\n```js\nx\n```", seen };
   }),
+  // A macro names its source, so what follows it in the row does not ask it for a guess.
+  ...["cloze answer", "video https://example.org/a.mp4", "img https://example.org/a.png", "tweet https://twitter.com/a/status/1", "youtube-timestamp 10", "zotero abc", "namespace Foo", "unknown a", "query [[a]]", "embed [[a]]"].flatMap(macro => [["", 1], ["first {{" + macro + "}} ", 2]].map(([lead, k]) => fault(`an empty cell after {{${macro.split(" ")[0]}}}${lead && ", twice"}`, async p => {
+    const raw = `| a | b |\n|---|---|\n| ${lead}{{${macro}}} | |`;
+    const list = macro.startsWith("namespace");
+    if (list) await p.eval(() => window.T.names(["Foo", "Foo/Bar"]));
+    await p.show({ it: raw });
+    await new Promise(done => setTimeout(done, 300)); // a video that does not load changes its size
+    const drawn = !list || await p.eval(() => !!document.querySelector("td .ns-macro"));
+    const cells = await p.eval(() => [...document.querySelectorAll("td")].map(td => { const { left, top, width, height } = td.getBoundingClientRect(); return { x: Math.round(left + width / 2), y: Math.round(top + height / 2) }; }));
+    await p.click(cells[cells.length - 1]);
+    await p.type("x");
+    await p.key("Escape");
+    await p.eval(() => window.T.close());
+    const seen = await p.eval(() => window.T.raw("it"));
+    if (list) await p.eval(() => window.T.names());
+    return { ok: drawn && seen === raw.replace(/\| \|$/, "| x|"), seen };
+  }))),
   // The end of a line after hidden markup: the highlight stops at the last letter drawn before it.
   ...[["a list", "Groceries\n* first **bold**\n* second item\n* third item"], ["a quote", "Groceries\n> first **bold**\n> second item\n> third item"], ["a link in a list", "Groceries\n* first [bold](https://example.org)\n* second item"],
     ["a formula in a list", "Groceries\n* first bold $x$\n* second item"]].flatMap(([name, raw]) => [false, true].map(back => fault(`the highlight ends with the line, ${name}${back ? ", from the next line back" : ""}`, async p => {
