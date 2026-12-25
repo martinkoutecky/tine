@@ -375,17 +375,7 @@ mutations = ".create=1"
 
 [[site]]
 file = "crates/tine-render/src/publish_query.rs"
-fn = "commit"
-domain = "graph"
-guard = "crates/tine-store/src/publish.rs#Store::publish_site_at"
-test = "crates/tine-store/tests/publish_site.rs#staged_writer_publishes_files_and_retires_previous_site"
-oracle = false
-note = "SiteWriter/Store publication (graph site or user-selected external output); stage handles and graph setup contain the writes. Outside HostIo oracle."
-mutations = ".publish=1, .write=1"
-
-[[site]]
-file = "crates/tine-render/src/publish_query.rs"
-fn = "publish_at"
+fn = "publish_site"
 domain = "graph"
 guard = "crates/tine-store/src/publish.rs#Store::publish_site_at"
 test = "crates/tine-store/tests/publish_site.rs#staged_writer_publishes_files_and_retires_previous_site"
@@ -1101,7 +1091,7 @@ guard = "crates/tine-store/src/publish.rs#reserve_publish_stage_at"
 test = "crates/tine-store/tests/publish_site.rs#staged_writer_publishes_files_and_retires_previous_site"
 oracle = false
 note = "Graph publish stages/recovery (also used for external exports); cap-std directory handles contain stage mutations. Outside HostIo oracle; ambient directory sync/root binding remains an assumption."
-mutations = ".create_dir_all=1, .create_new=1, .sync_all=1, .write=1, .write_all=1, OpenOptions::new=1, directory_durability::sync_directory_entry=1"
+mutations = ".create_dir_all=1, .create_new=1, .sync_all=1, .write=1, OpenOptions::new=1, directory_durability::sync_directory_entry=1"
 
 [[site]]
 file = "crates/tine-store/src/store/restore.rs"

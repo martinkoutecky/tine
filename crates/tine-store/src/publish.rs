@@ -5,12 +5,14 @@
 //! Create refuses a concurrent winner. Replace retires the current directory
 //! into logseq/.recycle and reports it on success or later failure.
 //! Missing assets warn, copied bytes are caller-budgeted, and TooLarge refuses
-//! before commit. I/O errors may follow a completed rename: inspect named output
+//! before commit. Graph files are streamed into the stage
+//! ([`SiteWriter::copy`]), never held whole. I/O errors may follow a completed rename: inspect named output
 //! and recovery before retrying. Windows directory sync is filesystem-dependent;
 //! Linux/macOS/iOS/Android sync output entries. Callers need no staging knowledge.
 
 use crate::model::{Graph, WriteTarget};
 use crate::store::Store;
+use crate::StoreError;
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, OpenOptions};
 #[cfg(not(target_os = "windows"))]
@@ -18,13 +20,13 @@ use same_file::Handle as FileIdentity;
 #[cfg(test)]
 use std::cell::RefCell;
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tine_base::format::Format;
 use tine_base::io_error::IoError;
 use tine_config::Config;
-use tine_names::PageKind;
+use tine_names::{FileId, PageKind};
 use tine_text::doc::Document;
 
 type PageIdentity = (String, String, PageKind);
@@ -207,19 +209,48 @@ pub enum PublishDest<'a> {
 }
 
 /// A staged site file writer. Each call writes and fsyncs one new file.
-pub struct SiteWriter {
+pub struct SiteWriter<'a> {
+    store: &'a Store,
     stage: PublishStage,
     files: u64,
 }
 
-impl SiteWriter {
+impl SiteWriter<'_> {
     /// Write a unique relative file name. Empty or absolute names, backslashes,
     /// empty components, `.`, and `..` are refused; writing the same name
     /// twice returns `AlreadyExists`. Cost O(bytes).
-    pub fn write(&mut self, rel: &str, bytes: &[u8]) -> Result<(), IoError> {
-        write_publish_stage_file(&self.stage, rel, bytes).map_err(IoError::from)?;
+    pub fn write(&mut self, rel: &str, mut bytes: &[u8]) -> Result<(), IoError> {
+        write_publish_stage_file(&self.stage, rel, &mut bytes).map_err(IoError::from)?;
         self.files += 1;
         Ok(())
+    }
+
+    /// Copy the graph file `source` to a new site file `rel` (named as for
+    /// [`Self::write`]) through a fixed buffer, and return its length. The
+    /// copy is of the file opened here: one renamed over or deleted meanwhile
+    /// is still copied whole. One whose length or modification time changes
+    /// during the copy fails, as does one longer than `max_bytes`
+    /// (`TooLarge`, before anything is written). Cost O(bytes).
+    pub fn copy(&mut self, rel: &str, source: &FileId, max_bytes: u64) -> Result<u64, StoreError> {
+        let (input, before) = self.store.open_within(source, Some(max_bytes))?;
+        #[cfg(test)]
+        if let Some(change) = DURING_COPY.take() {
+            change();
+        }
+        let mut bounded = (&input).take(before.len().saturating_add(1));
+        let copied = write_publish_stage_file(&self.stage, rel, &mut bounded)
+            .map_err(StoreError::from_io)?;
+        let after = input.metadata().map_err(StoreError::from_io)?;
+        if copied != before.len()
+            || after.len() != before.len()
+            || after.modified().ok() != before.modified().ok()
+        {
+            return Err(StoreError::Io(
+                io::Error::other("it changed while it was being copied").into(),
+            ));
+        }
+        self.files += 1;
+        Ok(copied)
     }
 }
 
@@ -271,7 +302,7 @@ impl Store {
         &self,
         parent: &Path,
         leaf: &str,
-        emit: &mut dyn FnMut(&mut SiteWriter) -> Result<(), IoError>,
+        emit: &mut dyn FnMut(&mut SiteWriter<'_>) -> Result<(), IoError>,
     ) -> Result<PublishReceipt, PublishFailed> {
         let failed = |error: io::Error| PublishFailed {
             cause: error.into(),
@@ -295,7 +326,11 @@ impl Store {
         }
         let stage = reserve_publish_stage_at(StageParent::External(&parent)).map_err(failed)?;
         let _cleanup = StageCleanup::new(&stage).map_err(failed)?;
-        let mut writer = SiteWriter { stage, files: 0 };
+        let mut writer = SiteWriter {
+            store: self,
+            stage,
+            files: 0,
+        };
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| emit(&mut writer))) {
             Ok(Ok(())) => {}
             Ok(Err(error)) => {
@@ -351,7 +386,8 @@ impl Store {
     /// Cost O(emitted bytes + previous-site retirement); a graph destination
     /// blocks page saves and other writes for the full operation, including
     /// the caller's `emit` closure and each output file's fsync. Prepare
-    /// expensive content before calling and keep `emit` bounded. `emit` must
+    /// expensive content before calling and keep `emit` bounded; graph files go
+    /// through [`SiteWriter::copy`], not through memory. `emit` must
     /// not call methods on this store: they can wait for the writer lock held
     /// here. A callback panic is returned as a failure after stage cleanup,
     /// so later store calls remain usable. Failure attempts to remove the
@@ -375,7 +411,7 @@ impl Store {
     pub fn publish(
         &self,
         dest: PublishDest<'_>,
-        emit: &mut dyn FnMut(&mut SiteWriter) -> Result<(), IoError>,
+        emit: &mut dyn FnMut(&mut SiteWriter<'_>) -> Result<(), IoError>,
     ) -> Result<PublishReceipt, PublishFailed> {
         match dest {
             PublishDest::GraphSite => self.publish_site_at(None, true, emit),
@@ -392,7 +428,7 @@ impl Store {
         &self,
         query_folder: Option<&str>,
         replace: bool,
-        emit: &mut dyn FnMut(&mut SiteWriter) -> Result<(), IoError>,
+        emit: &mut dyn FnMut(&mut SiteWriter<'_>) -> Result<(), IoError>,
     ) -> Result<PublishReceipt, PublishFailed> {
         let _writing = self.writing();
         if self.is_closed() {
@@ -429,7 +465,11 @@ impl Store {
             cause: cause.into(),
             previous_kept: None,
         })?;
-        let mut writer = SiteWriter { stage, files: 0 };
+        let mut writer = SiteWriter {
+            store: self,
+            stage,
+            files: 0,
+        };
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| emit(&mut writer))) {
             Ok(Ok(())) => {}
             Ok(Err(cause)) => {
@@ -630,7 +670,13 @@ fn reserve_publish_stage_at(parent: StageParent<'_>) -> io::Result<PublishStage>
     ))
 }
 
-fn write_publish_stage_file(stage: &PublishStage, name: &str, bytes: &[u8]) -> io::Result<()> {
+/// Create `name` in the stage from `source`, make it durable and return its
+/// length. A file source is copied by the kernel where it can be.
+fn write_publish_stage_file(
+    stage: &PublishStage,
+    name: &str,
+    source: &mut impl Read,
+) -> io::Result<u64> {
     let relative = Path::new(name);
     if name.is_empty()
         || name.contains('\\')
@@ -656,8 +702,8 @@ fn write_publish_stage_file(stage: &PublishStage, name: &str, bytes: &[u8]) -> i
     {
         stage.dir.create_dir_all(parent)?;
     }
-    let mut file = stage.dir.open_with(relative, &options)?;
-    file.write_all(bytes)?;
+    let mut file = stage.dir.open_with(relative, &options)?.into_std();
+    let written = io::copy(source, &mut file)?;
     file.sync_all()?;
     // Directory entries for nested app/asset paths must be durable before the
     // leaf is installed (crash/power-loss boundary, storage-contract.md).
@@ -666,7 +712,7 @@ fn write_publish_stage_file(stage: &PublishStage, name: &str, bytes: &[u8]) -> i
         tine_files::directory_durability::sync_directory_entry(&stage.path.join(dir))?;
         parent = dir.parent();
     }
-    Ok(())
+    Ok(written)
 }
 
 fn remove_publish_stage(root: &Dir, name: &std::ffi::OsStr) -> io::Result<()> {
@@ -678,6 +724,8 @@ thread_local! {
     static STAGES_CREATED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static PUBLISH_STAGE_WRITE_SWAP: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
     static PUBLISH_RECOVERY_SWAP: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    static DURING_COPY: std::cell::Cell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::Cell::new(None) };
 }
 
 #[cfg(test)]
@@ -955,6 +1003,7 @@ fn publication_pause(point: &str) {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use std::io::Write as _;
     use std::os::unix::fs::symlink;
 
     fn stage_names(root: &Path) -> Vec<String> {
@@ -1008,6 +1057,66 @@ mod tests {
         store.close();
     }
 
+    /// Copy `assets/a.bin`, running `change` on it between its opening and the
+    /// copy: what the copy answered and what the site then holds.
+    fn copy_while(change: fn(&Path)) -> (Result<u64, String>, Option<Vec<u8>>) {
+        let (base, _) = roots("copy-while");
+        fs::create_dir_all(base.join("assets")).unwrap();
+        let source = base.join("assets/a.bin");
+        fs::write(&source, b"old bytes").unwrap();
+        let store = Store::open(&base, Default::default()).unwrap().0;
+        let id = store.file_id(crate::Area::Assets, "a.bin").unwrap();
+        DURING_COPY.set(Some(Box::new(move || change(&source))));
+        let mut copied = None;
+        let published = store.publish(crate::publish::PublishDest::GraphSite, &mut |writer| {
+            let result = writer.copy("a.bin", &id, 100);
+            let failed = result.is_err();
+            copied = Some(result.map_err(|e| io::Error::from(e).to_string()));
+            match failed {
+                true => Err(io::Error::other("stopped").into()),
+                false => Ok(()),
+            }
+        });
+        assert!(stage_names(&base).is_empty());
+        let site = published
+            .ok()
+            .map(|r| fs::read(r.site.join("a.bin")).unwrap());
+        (copied.unwrap(), site)
+    }
+
+    #[test]
+    fn a_file_written_in_place_during_its_copy_is_not_published() {
+        for change in [
+            (|path: &Path| fs::write(path, b"new bytes, longer").unwrap()) as fn(&Path),
+            |path| {
+                let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+                (&file).write_all(b"NEW").unwrap();
+                let past = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1);
+                file.set_modified(past).unwrap();
+            },
+        ] {
+            let (copied, site) = copy_while(change);
+            assert!(copied.unwrap_err().contains("changed while"));
+            assert_eq!(site, None);
+        }
+    }
+
+    #[test]
+    fn a_file_renamed_over_or_removed_during_its_copy_is_copied_whole() {
+        for change in [
+            (|path: &Path| {
+                let next = path.with_file_name("next");
+                fs::write(&next, b"replacement").unwrap();
+                fs::rename(next, path).unwrap();
+            }) as fn(&Path),
+            |path| fs::rename(path, path.with_file_name("gone")).unwrap(),
+        ] {
+            let (copied, site) = copy_while(change);
+            assert_eq!(copied, Ok(9));
+            assert_eq!(site.as_deref(), Some(&b"old bytes"[..]));
+        }
+    }
+
     fn roots(label: &str) -> (PathBuf, PathBuf) {
         let base = crate::test_support::fresh_dir(&format!("tine-publish-{label}-"));
         let outside = crate::test_support::fresh_dir(&format!("tine-publish-{label}-outside-"));
@@ -1055,7 +1164,7 @@ mod tests {
         fs::write(outside.join("index.html"), "outside sentinel").unwrap();
         let graph = Graph::open(&base);
         let stage = reserve_publish_stage(&graph).unwrap();
-        write_publish_stage_file(&stage, "index.html", b"generated").unwrap();
+        write_publish_stage_file(&stage, "index.html", &mut &b"generated"[..]).unwrap();
         symlink(&outside, base.join("publish")).unwrap();
         assert!(commit_publish_stage_report(&graph, stage, &base.join("publish"), true).is_err());
         assert_eq!(

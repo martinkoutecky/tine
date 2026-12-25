@@ -239,6 +239,55 @@ fn folded_alias_refusal_uses_atomic_rename_and_checks_the_result() {
     }
 }
 
+/// The second half of a case move failed and the file went back, but its
+/// folders could not be synced (a full or failing disk): the error says that
+/// the way back is unconfirmed, and the move is still not done.
+#[test]
+fn an_unconfirmed_way_back_of_a_case_move_is_told_and_is_no_move() {
+    let _integration_guard = crate::test_transactions::integration_lock();
+    use tine_engine::TxOutcome;
+    use tine_store::{Area, FaultPoint};
+    for unconfirmed in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("assets")).unwrap();
+        fs::write(dir.path().join("assets/old.md"), "- original\n").unwrap();
+        let store = Store::open(dir.path(), Default::default()).unwrap().0;
+        let src = store.file_id(Area::Assets, "old.md").unwrap();
+        let dst = store.file_id(Area::Assets, "Old.md").unwrap();
+        let rev = store.read(&src, None).unwrap().1;
+        store.inject_fault(FaultPoint::CaseMoveAliasRefusal);
+        store.inject_fault(FaultPoint::CaseMoveAliasNoop);
+        store.inject_fault(FaultPoint::CaseMoveTemporaryIo);
+        if unconfirmed {
+            store.inject_fault(FaultPoint::CaseMoveUndoSyncIo);
+        }
+        let tx = store.transaction(None).move_file(&src, rev, &dst, None);
+        let TxOutcome::NotCommitted { why, .. } = tx.commit() else {
+            panic!("the move is not done");
+        };
+        let Why::Failed(error) = why else {
+            panic!("{why:?}");
+        };
+        let message = error.to_string();
+        assert!(message.contains("injected case move temporary failure"));
+        assert_eq!(
+            message.contains("could not confirm on disk that the file is back under its old name"),
+            unconfirmed,
+            "{message}"
+        );
+        let names: Vec<_> = fs::read_dir(dir.path().join("assets"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["old.md"]);
+        assert_eq!(
+            fs::read(dir.path().join("assets/old.md")).unwrap(),
+            b"- original\n"
+        );
+        store.close();
+    }
+}
+
 #[test]
 fn failed_case_move_undo_keeps_live_bytes_and_recovers_the_baseline() {
     let _integration_guard = crate::test_transactions::integration_lock();
