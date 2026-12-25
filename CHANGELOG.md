@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
-- Text you typed that is still not in the file after a minute is now named in a strip at the bottom of every Tine window, with the time and a way to review it, whatever kept it from being saved (#1146).
+- Text you typed that is still not in the file after a minute is now named in a strip at the bottom of every Tine window, with the time you typed it (or "earlier" for text kept from before) and a way to review it, whatever kept it from being saved (#1146).
 
 ### Changed
 - Tine's own tests and release checks now use the CodeMirror editor, the default, unless they name the old one.

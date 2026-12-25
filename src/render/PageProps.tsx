@@ -132,7 +132,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
   const unwritten = (): Draft[] => [...Object.values(drafts), ...(added.submitted ? [added] : [])];
   const untaken = () => {
     const rows = unwritten();
-    return name && rows.length ? { page: name, text: rows.map((row) => `${row.key}:: ${row.value}`).join("\n") } : null;
+    return name && rows.length ? { page: name, text: rows.map((row) => `${row.key}:: ${row.value}`).join("\n"), parts: rows } : null;
   };
   onCleanup(pinPageWhileDrafting(() => null, untaken));
   const viewport = typeof window !== "undefined" ? viewportOf() : { width: 1280, height: 800 };

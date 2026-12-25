@@ -8,8 +8,9 @@ import { DialogActions } from "./DialogActions";
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { flushAll, loadedPage, readUnsavedReport, type UnsavedReport } from "../document";
 import { fromFile as file, fromRow } from "../names";
-import { open, paneRouter } from "../navigation";
+import { current, open, paneRouter } from "../navigation";
 import { writeClipboardText, registerModalLayer } from "../actions";
+import { MAIN_WINDOW_ID, useWindowId } from "../windowRealm";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
 import type { PageDto } from "../types";
@@ -43,11 +44,12 @@ function RecoveryDraft(props: { page: PageDto | null; refused?: string[] }): JSX
   </div>;
 }
 
-export function UnsavedRecovery(props: { windowId?: string }): JSX.Element {
-  return <Show when={unsavedRecoveryOpen(props.windowId)}><RecoveryPanel /></Show>;
+export function UnsavedRecovery(): JSX.Element {
+  const windowId = useWindowId();
+  return <Show when={unsavedRecoveryOpen(windowId)}><RecoveryPanel windowId={windowId} /></Show>;
 }
 
-function RecoveryPanel(): JSX.Element {
+function RecoveryPanel(props: { windowId: string }): JSX.Element {
   const [report, setReport] = createSignal<UnsavedReport>({ complete: true, entries: [], loadedPages: [] });
   const [looking, setLooking] = createSignal(true);
   const [busy, setBusy] = createSignal(false);
@@ -94,7 +96,7 @@ function RecoveryPanel(): JSX.Element {
         <button class="settings-btn" type="button" onClick={() => {
           const kind = loadedPage(entry.name)?.kind ?? "page";
           closeUnsavedRecovery();
-          open(entry.path ? file(entry.path, entry.name, kind) : fromRow({ name: entry.name, pageKind: kind }), "here", { router: paneRouter("main"), inPlace: true });
+          open(entry.path ? file(entry.path, entry.name, kind) : fromRow({ name: entry.name, pageKind: kind }), "here", { router: props.windowId === MAIN_WINDOW_ID ? paneRouter("main") : current(props.windowId), inPlace: true });
         }}>{entry.state === "Conflict" ? t("unsaved-recovery-open-page-to-resolve-the-conflict") : t("unsaved-recovery-open-page")}</button>
         <Show when={entry.page || entry.refused} fallback={<p>{t("unsaved-recovery-no-page-draft-is-available-in-this-window")}</p>}>
           <RecoveryDraft page={entry.page} refused={entry.refused} />

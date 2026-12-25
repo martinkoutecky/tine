@@ -3,11 +3,12 @@
 
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
+import { readFileSync } from "node:fs";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
 import { resetStore } from "../document";
 import { bindTestHost } from "../document/host/wiring.test.support";
-import { createWindowLayout, dropWindowLayout } from "../navigation";
+import { createWindowLayout, current, dropWindowLayout } from "../navigation";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { UnsavedSign } from "./UnsavedSign";
 import { WorkspaceWindowShell } from "./WorkspaceWindowShell";
@@ -48,7 +49,9 @@ it("names a recovered page nobody has opened, in the main window and a separate 
   await vi.advanceTimersByTimeAsync(75_000);
   for (const root of [main, other]) {
     expect(sign(root).textContent).toContain(`“${KEY}”`);
-    expect(sign(root).textContent).toContain("is not saved to its file");
+    // Recovered text was typed before this window looked: no time is claimed.
+    expect(sign(root).textContent).toContain("text typed earlier is not saved to its file");
+    expect(sign(root).textContent).not.toContain("since");
   }
   const said = sign(main).querySelector("li")!;
   await vi.advanceTimersByTimeAsync(180_000);
@@ -58,6 +61,33 @@ it("names a recovered page nobody has opened, in the main window and a separate 
   sign(other).querySelector("button")!.click();
   expect(unsavedRecoveryOpen("w-sign")).toBe(true);
   expect(unsavedRecoveryOpen()).toBe(false);
+
+  // Its "Open page" acts in that window, not in the main one.
+  vi.useRealTimers();
+  const openPage = await vi.waitFor(() => {
+    const button = [...other.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Open page"));
+    expect(button).toBeTruthy();
+    return button!;
+  });
+  const mainRoute = JSON.stringify(current("main").route());
+  openPage.click();
+  expect(current("w-sign").route()).toMatchObject({ name: KEY });
+  expect(JSON.stringify(current("main").route())).toBe(mainRoute);
+});
+
+it("sits above the editing dock while it is up", async () => {
+  await bindTestHost();
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: true, failing: false }]);
+  vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 3 }]);
+  vi.spyOn(backend(), "pageWait").mockResolvedValue({ refused: [KEY] });
+  vi.useFakeTimers();
+  const main = mount(() => <UnsavedSign />);
+  await vi.advanceTimersByTimeAsync(75_000);
+  const style = document.head.appendChild(document.createElement("style"));
+  style.textContent = readFileSync("src/styles/unsavedSign.css", "utf8");
+  // The dock is fixed over the bottom of the window and publishes how much it covers.
+  expect(getComputedStyle(sign(main)).marginBottom).toContain("--mobile-kb-toolbar-lift");
+  style.remove();
 });
 
 it("does not name a recovered page whose text the host saves", async () => {

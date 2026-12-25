@@ -75,7 +75,7 @@ export function WorkspaceWindowShell(props: { windowId: string }): JSX.Element {
           <FailureBoundary region="The unsaved notice"><UnsavedSign /></FailureBoundary>
         </div>
         <WindowOverlays windowId={id}
-          recovery={<FailureBoundary region="Unsaved recovery"><UnsavedRecovery windowId={id} /></FailureBoundary>} />
+          recovery={<FailureBoundary region="Unsaved recovery"><UnsavedRecovery /></FailureBoundary>} />
       </div>
     </WindowContext.Provider>
   );

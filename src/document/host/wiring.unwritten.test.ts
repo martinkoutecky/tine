@@ -5,7 +5,7 @@ import { createRoot } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "../../interface/backend";
 import { resetStore, setRaw } from "../index";
-import { loadRoutedPage } from "../workingSet";
+import { loadRoutedPage, pinPageWhileDrafting } from "../workingSet";
 import { flushPage, resolveConflict, watchUnwritten } from "./wiring";
 import { bindTestHost, mailPage, type TestHost } from "./wiring.test.support";
 
@@ -47,7 +47,7 @@ async function expectNamedAfterAMinute() {
   expect(names()).toEqual([]);
   await wait(15_000);
   expect(names()).toEqual(["Notes"]);
-  expect(Math.abs(unwrittenPages()[0].since - at)).toBeLessThan(1000);
+  expect(Math.abs(unwrittenPages()[0].since! - at)).toBeLessThan(1000);
 }
 
 it("says nothing when the text reaches the file", async () => {
@@ -137,4 +137,32 @@ it("says nothing about a page that is only read", async () => {
   await start();
   await wait(5 * 60_000);
   expect(names()).toEqual([]);
+});
+
+it("does not give a draft the age of an earlier draft on the same page", async () => {
+  await start();
+  // Cell after cell, each committed before the next: every check meets one.
+  let draft = {};
+  const unpin = pinPageWhileDrafting(() => null, () => ({ page: "Notes", text: "12", parts: [draft] }));
+  for (let cell = 0; cell < 24; cell += 1) {
+    draft = {};
+    await wait(5_000);
+    expect(names()).toEqual([]);
+  }
+  await wait(70_000);
+  expect(names()).toEqual(["Notes"]);
+  unpin();
+});
+
+it("keeps the oldest age of a draft made of several parts", async () => {
+  await start();
+  const first = {}, second = {};
+  let parts: object[] = [first, second];
+  const at = Date.now();
+  const unpin = pinPageWhileDrafting(() => null, () => ({ page: "Notes", text: "a", parts }));
+  await wait(70_000);
+  parts = [second];
+  await wait(5_000);
+  expect(Math.abs(unwrittenPages()[0].since! - at)).toBeLessThan(6_000);
+  unpin();
 });

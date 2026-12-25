@@ -12,8 +12,10 @@ const AWAKE_STEP_MS = 10_000;
  * whose sends keep going unanswered for hours gets near it. */
 const RECORDS_MAX = 200;
 
-/** A page with text not proved on disk, and the wall-clock time it was typed. */
-export interface Unwritten { name: string; since: number }
+/** A page with text not proved on disk, and the wall-clock time it was typed;
+ * null when some of it was typed before this window could see it (a recovered
+ * page, a window reload), so no time can be claimed. */
+export interface Unwritten { name: string; since: number | null }
 
 interface Record {
   /** The window's edit clock at the record's first edit: rises across page reopens. */
@@ -31,9 +33,10 @@ interface Record {
 export class Unproved {
   private readonly pages = new Map<string, Record[]>();
   /** Text no window edit explains: what the host already held unsaved when
-   * this window asked (by key), and drafts a page refused (by name). */
-  private readonly held = new Map<string, { name: string; born: number; at: number; version: number; key: string }>();
-  private drafts = new Map<string, { born: number; at: number }>();
+   * this window asked (by key; when it was typed is unknown), and drafts a page
+   * refused (by the piece of typing, so a new draft starts its own age). */
+  private readonly held = new Map<string, { name: string; born: number; version: number; key: string }>();
+  private drafts = new Map<object, { name: string; born: number; at: number }>();
   private awake = 0;
   private seen = Date.now();
 
@@ -98,7 +101,7 @@ export class Unproved {
   /** The text of `name` (at `key`) was given up: nothing is waiting. */
   forget(name: string, key: string | null): void {
     this.pages.delete(name);
-    this.drafts.delete(name);
+    for (const [part, draft] of this.drafts) if (draft.name === name) this.drafts.delete(part);
     if (key !== null) this.held.delete(key);
   }
 
@@ -118,13 +121,17 @@ export class Unproved {
   /** The host already holds `version` of `key`, unsaved, shown as `name`. */
   hold(key: string, name: string, version: number): void {
     const born = this.tick();
-    if (!this.held.has(key)) this.held.set(key, { name, born, at: this.seen, version, key });
+    if (!this.held.has(key)) this.held.set(key, { name, born, version, key });
   }
 
-  /** The pages holding text they refused, now. O(pages with drafts). */
-  refused(names: readonly string[]): void {
+  /** The drafts pages hold that they refused, or were not given yet, now.
+   * O(drafts). */
+  refused(drafts: readonly { page: string; parts: readonly object[] }[]): void {
     const born = this.tick();
-    this.drafts = new Map(names.map((name) => [name, this.drafts.get(name) ?? { born, at: this.seen }]));
+    this.drafts = new Map(drafts.flatMap(({ page, parts }) => parts.map((part) => {
+      const known = this.drafts.get(part);
+      return [part, { name: page, born: known?.born ?? born, at: known?.at ?? this.seen }] as const;
+    })));
   }
 
   /** Versions worth asking the host about: per page, the newest taken record
@@ -145,13 +152,16 @@ export class Unproved {
    * page, oldest first. `nameOfKey` names a host-held page this window loaded. */
   list(age: number, nameOfKey: (key: string) => string | null): Unwritten[] {
     const limit = this.tick() - age;
-    const since = new Map<string, number>();
-    const add = (name: string, born: number, at: number) => {
-      if (born <= limit) since.set(name, Math.min(at, since.get(name) ?? at));
+    const since = new Map<string, number | null>();
+    const add = (name: string, born: number, at: number | null) => {
+      if (born > limit) return;
+      const known = since.get(name);
+      since.set(name, known === undefined ? at : known === null || at === null ? null : Math.min(known, at));
     };
     for (const [name, records] of this.pages) add(name, records[0].born, records[0].at);
-    for (const [name, draft] of this.drafts) add(name, draft.born, draft.at);
-    for (const held of this.held.values()) add(nameOfKey(held.key) ?? held.name, held.born, held.at);
-    return [...since].map(([name, at]) => ({ name, since: at })).sort((a, b) => a.since - b.since);
+    for (const draft of this.drafts.values()) add(draft.name, draft.born, draft.at);
+    for (const held of this.held.values()) add(nameOfKey(held.key) ?? held.name, held.born, null);
+    // Unknown times are the oldest.
+    return [...since].map(([name, at]) => ({ name, since: at })).sort((a, b) => (a.since ?? 0) - (b.since ?? 0));
   }
 }

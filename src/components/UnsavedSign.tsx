@@ -23,13 +23,17 @@ export function UnsavedSign(): JSX.Element {
   const names = createMemo(() => unwrittenPages().map((page) => page.name), [], {
     equals: (a, b) => a.length === b.length && a.every((name, i) => name === b[i]),
   });
-  const since = (name: string) => unwrittenPages().find((page) => page.name === name)?.since;
+  const line = (name: string) => {
+    const since = unwrittenPages().find((page) => page.name === name)?.since;
+    return typeof since === "number" ? t("document-unwritten-page", { name, time: sinceText(since) })
+      : t("document-unwritten-page-earlier", { name });
+  };
   return (
     <div class="unsaved-sign" role="status" aria-live="polite">
       <Show when={names().length > 0}>
         <ul class="unsaved-sign-pages">
           <For each={names()}>
-            {(name) => <li>{t("document-unwritten-page", { name, time: sinceText(since(name) ?? 0) })}</li>}
+            {(name) => <li>{line(name)}</li>}
           </For>
         </ul>
         <span class="unsaved-sign-advice">{t("document-unwritten-advice")}</span>

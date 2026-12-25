@@ -99,7 +99,7 @@ it("text the page takes after a refusal is no longer unsaved", async () => {
 });
 
 const drafts = (list: [string, string][]) => {
-  const pins = list.map(([page, text]) => pinPageWhileDrafting(() => null, () => ({ page, text })));
+  const pins = list.map(([page, text]) => pinPageWhileDrafting(() => null, () => ({ page, text, parts: [] })));
   return () => pins.forEach(unpin => unpin());
 };
 

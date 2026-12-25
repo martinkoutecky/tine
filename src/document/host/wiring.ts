@@ -443,7 +443,7 @@ function watchTick(): void {
         if (!read && heldRead === session) heldRead = null;
       });
     }
-    c.unproved.refused(untakenTexts().map(({ page }) => page));
+    c.unproved.refused(untakenTexts());
     c.prove(UNWRITTEN_ASK_MS);
   }
   refreshUnwritten();
