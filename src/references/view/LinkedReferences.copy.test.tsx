@@ -1085,7 +1085,7 @@ it.each(["keyboard", "Shift-click", "drag"])("keeps the full reference range aft
     pressRow(first.id);
     Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => liveRow("beta-tail") });
     try {
-      document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 30, clientY: 90 }));
+      document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1, clientX: 30, clientY: 90 }));
     } finally {
       document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
       Reflect.deleteProperty(document, "elementFromPoint");
@@ -1096,6 +1096,7 @@ it.each(["keyboard", "Shift-click", "drag"])("keeps the full reference range aft
     pressRow("beta-tail", true);
   }
   expect(selectedIds()).toEqual([first.id, coldHit.id, "beta-child", "beta-grandchild", "beta-tail"]);
+  await new Promise(done => setTimeout(done)); // the click that ends a drag is swallowed until then
   press("a", { ctrlKey: true });
   liveRow(coldHit.id)!.querySelector<HTMLElement>(".collapse-toggle.has-children")!.click();
   expect(liveRow("beta-child")).toBeNull();

@@ -1,5 +1,5 @@
 import { createMemo, createResource, createSignal, onCleanup, untrack, type Accessor, type Resource } from "solid-js";
-import { editingId, node as docNode, isConflicted, isDirty, isSaving, ResultsTicket } from "../document";
+import { editingId, hasUnsavedText, node as docNode, ResultsTicket } from "../document";
 import { graphEpoch } from "../graphSession";
 import { answerCurrent, changed, pendingDataRevision, tick, type Stamp } from "../changeKeys";
 import { changeSummary } from "../changeSummary";
@@ -89,7 +89,7 @@ export function createMembershipResource<S, T>(
     }
     if (retained) {
       const page = retained.page;
-      const unsettled = page && (isDirty(page) || isSaving(page) || isConflicted(page) || pendingDataRevision());
+      const unsettled = page && (hasUnsavedText(page) || pendingDataRevision());
       if (id === retained.id || unsettled) return { input, scope, revision, epoch, settled, guarded, release, held: true };
       retained = undefined;
       release++;

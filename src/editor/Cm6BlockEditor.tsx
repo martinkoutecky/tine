@@ -1,6 +1,7 @@
 // Experimental editor. lsdoc owns structural spans; highlight.js supplies code tokens.
-import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
+import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup, onMount, runWithOwner, untrack, useContext, type JSX } from "solid-js";
+import { render } from "solid-js/web";
+import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Range, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
 import { annotationInfo, depthOf, finishPageHeaderEdit, historyReplaying, isBlockMoving, nextVisible, node, loadedPage, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
@@ -12,12 +13,13 @@ import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource,
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { LENT_FOCUS, editorWindowFocus } from "./windowFocus";
 import { glyphsShown, inPageFindPreservesEditorBlur, openContextMenu } from "../ui";
-import { concealedSpans, glyphDecorations, glyphRevealChanges, type PreviewSpan } from "./cm6Preview";
+import { concealedSpans, glyphDecorations, glyphRevealChanges, type InlineLook, type PreviewSpan } from "./cm6Preview";
 import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
 import { cm6Formatting } from "./cm6Formatting";
 import { cm6Structure } from "./cm6Structure";
+import { cm6Press, drawnAsPressed, markupShownAt, openedByPress, release } from "./cm6Press";
 import { commentKey } from "./commentKeys";
-import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, renderedClickOffset } from "../render";
+import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, drawingOf } from "../render";
 import { cm6Emoji } from "./cm6Emoji";
 import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
@@ -42,6 +44,8 @@ import { t as translate } from "../i18n";
 import { touchPrimary } from "../inputCapability";
 import { parserReady } from "../text/parse";
 import "../components/cm6-editor.css";
+
+const HIDDEN = Decoration.replace({});
 
 export function Cm6BlockEditor(props: { id: string; surface: string; scope: OutlineScope | null; propertySession?: ReturnType<typeof propertyEditorSession> }): JSX.Element {
   const owner = getOwner();
@@ -120,8 +124,8 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     const context = mixedContext();
     if (!view || !context || !takeTextPress(event, "mixed-code")) return;
     const raw = context[side];
-    const offset = (side === "after" ? visible().length - raw.length : 0)
-      + (renderedClickOffset(event.currentTarget as HTMLElement, raw, format, event) ?? raw.length);
+    const place = drawingOf(event.currentTarget as HTMLElement, raw, format).pressed(event);
+    const offset = place === null ? visible().length : place + (side === "after" ? visible().length - raw.length : 0);
     codeView.enter(offset);
     showText(view, shown(), offset - (code()?.open.length ?? 0));
     view.focus();
@@ -267,11 +271,24 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const headingLevel = createMemo(() => effectiveHeadingLevel(propertySession.facets(source(), format), depthOf(props.id)));
   // The layout-changing previews (constructs, block widgets) are this field's; glyphs come from `glyphLayer`, built
   // only for what is in view. `concealed` is null when nothing is drawn (literal, parser not ready).
-  type Preview = { decorations: DecorationSet; raw: string; spans: readonly PreviewSpan[]; glyphs: readonly PreviewSpan[]; concealed: readonly PreviewSpan[] | null };
+  type Preview = { decorations: DecorationSet; raw: string; spans: readonly PreviewSpan[]; glyphs: readonly PreviewSpan[]; concealed: readonly PreviewSpan[] | null;
+    /** How each construct is drawn while concealed, made once per text; and those a widget draws, with all inside them. */
+    drawn: Map<PreviewSpan, readonly Range<Decoration>[]>; widgets: readonly PreviewSpan[] };
   const NOTHING_CONCEALED: readonly PreviewSpan[] = [];
   /* What the view draws as typed, with no emoji images: code, math and raw markup. */
   const DRAWN_AS_TYPED = new Set(["code", "latex", "inline_html", "hiccup", "src", "example", "raw_html", "displayed_math", "latex_env", "export"]);
-  const NO_PREVIEW: Preview = { decorations: Decoration.none, raw: "", spans: [], glyphs: [], concealed: null };
+  const NO_PREVIEW: Preview = { decorations: Decoration.none, raw: "", spans: [], glyphs: [], concealed: null, drawn: new Map(), widgets: [] };
+  /** A construct's own text stays the editor's text, in the view's element, with the markup around it hidden. `inclusive`
+   *  puts that element around a widget that draws all of the text (one with an escape in it). */
+  const asText = (span: PreviewSpan): readonly Range<Decoration>[] | null => {
+    const { text } = span, look = text && (text.look ? text.look() : { tagName: "" });
+    if (!text || !look) return null;
+    const { tagName, brackets } = look, inner = brackets ? span : text, own: Range<Decoration>[] = [];
+    if (tagName) own.push(Decoration.mark({ ...look, inclusive: true, attributes: { ...look.attributes, "data-cm6-construct": span.kind } }).range(inner.from, inner.to));
+    for (const [from, to] of [[span.from, text.from], [text.to, span.to]])
+      if (from < to) own.push((brackets ? Decoration.mark({ class: brackets }) : HIDDEN).range(from, to));
+    return own;
+  };
   /** `prev` is passed on a selection-only change: the document (and so its parse) is the same, and when the same
    *  constructs stay concealed the previous decorations are kept as they are. */
   const buildPreview = (state: EditorState, prev?: Preview): Preview => {
@@ -282,18 +299,40 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     // Explicit source mode keeps every construct of a fenced block raw, wherever the caret is. Plain runs keep their
     // glyphs, as the view draws them per run (render/plainText.tsx).
     const sourceMode = spans.some(span => span.kind === "src" || span.kind === "example");
-    const concealed = sourceMode ? NOTHING_CONCEALED : concealedSpans(spans, state.selection.ranges);
+    // A press that opened the editor keeps even that block as it was drawn until the release.
+    const drawn = same?.drawn ?? new Map<PreviewSpan, readonly Range<Decoration>[]>();
+    const concealed = sourceMode && !drawnAsPressed(state) ? NOTHING_CONCEALED : concealedSpans(spans, markupShownAt(state), span => {
+      if (!drawn.has(span)) drawn.set(span, asText(span)
+        ?? [Decoration.replace({ widget: new PreviewWidget(span, raw, format, owner, props.id), block: !!span.block }).range(span.from, span.to)]);
+      return !drawn.get(span)!.some(range => range.value.spec.widget);
+    });
     if (same && same.concealed!.length === concealed.length && concealed.every((span, i) => span === same.concealed![i])) return same;
-    const ranges = concealed.map(span => Decoration.replace({ widget: new PreviewWidget(span, raw, format, owner, props.id), block: !!span.block }).range(span.from, span.to));
+    const ranges: Range<Decoration>[] = [];
     const level = sourceMode ? null : headingLevel();
     const headerEnd = state.doc.line(1).to;
-    if (level !== null && headerEnd > 0) ranges.push(Decoration.mark({ class: `heading-text h${level}` }).range(0, headerEnd));
-    return { decorations: Decoration.set(ranges, true), raw, spans, glyphs, concealed };
+    // The view keeps a drawn marker and priority outside the heading's letters.
+    const chips = concealed.filter(span => span.to <= headerEnd && (span.kind === "task" || span.kind === "priority")), title = Math.max(0, ...chips.map(span => span.to));
+    if (level !== null && headerEnd > title) ranges.push(Decoration.mark({ class: `heading-text h${level}` }).range(title, headerEnd));
+    for (const span of concealed) ranges.push(...drawn.get(span)!);
+    return { decorations: Decoration.set(ranges, true), raw, spans, glyphs, concealed, drawn,
+      widgets: concealed.filter(span => drawn.get(span)!.some(range => range.value.spec.widget)) };
   };
+  /** The references kept as text that the pointer has met: each does what the view's link does beside its click. */
+  const references = new Map<HTMLElement, () => void>();
+  const meetReference = (event: PointerEvent, v: EditorView) => {
+    const el = (event.target as Element).closest?.<HTMLElement>(".cm-line [data-ref][data-cm6-construct]");
+    if (!el || references.has(el)) return false;
+    const pos = v.posAtDOM(el), { concealed, drawn } = v.state.field(decorations);
+    const reference = concealed?.flatMap(span => span.from <= pos && pos <= span.to ? drawn.get(span)! : [])
+      .map(range => range.value.spec.reference as InlineLook["reference"]).filter(Boolean).pop();
+    if (reference) references.set(el, runWithOwner(owner, () => render(() => reference(el, props.id, event), v.dom.ownerDocument.createElement("span")))!);
+    return false;
+  };
+  const leaveReferences = (all = false) => { for (const [el, dispose] of references) if (all || !el.isConnected) { references.delete(el); dispose(); } };
   const refreshes = (tr: Transaction) => tr.effects.some(effect => effect.is(refreshPreview));
   const decorations = StateField.define<Preview>({
     create: state => buildPreview(state),
-    update: (value, tr) => tr.docChanged || refreshes(tr) ? buildPreview(tr.state) : tr.selection ? buildPreview(tr.state, value) : value,
+    update: (value, tr) => tr.docChanged || refreshes(tr) ? buildPreview(tr.state) : markupShownAt(tr.state) !== markupShownAt(tr.startState) ? buildPreview(tr.state, value) : value,
     provide: field => EditorView.decorations.from(field, value => value.decorations),
   });
   // The glyphs the view substitutes in plain text (render/plainText.tsx), drawn over the ASCII the file keeps, only
@@ -307,13 +346,13 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       if (!glyphsShown()) { this.decorations = Decoration.none; return; }
       const now = u.state.field(decorations);
       if (u.docChanged || u.viewportChanged || now !== u.startState.field(decorations) || u.transactions.some(refreshes)
-        || (u.selectionSet && glyphRevealChanges(now.glyphs, u.startState.selection.ranges, u.state.selection.ranges, u.view.visibleRanges)))
+        || (markupShownAt(u.startState) !== markupShownAt(u.state) && glyphRevealChanges(now.glyphs, markupShownAt(u.startState), markupShownAt(u.state), u.view.visibleRanges)))
         this.decorations = this.build(u.view);
     }
     build(v: EditorView): DecorationSet {
-      const { glyphs, concealed } = v.state.field(decorations);
+      const { glyphs, concealed, widgets } = v.state.field(decorations);
       if (!concealed || !glyphs.length || !glyphsShown()) return Decoration.none;
-      return Decoration.set(glyphDecorations(glyphs, v.visibleRanges, concealed, v.state.selection.ranges,
+      return Decoration.set(glyphDecorations(glyphs, v.visibleRanges, widgets, markupShownAt(v.state),
         glyph => Decoration.replace({ widget: new GlyphWidget(glyph.glyph!) }).range(glyph.from, glyph.to)));
     }
   }, { decorations: plugin => plugin.decorations });
@@ -340,7 +379,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           return codeFences(state.doc.toString(), format).filter(f => !f.calc && f.openEnd < f.closeStart)
             .map(f => ({ from: f.openEnd, to: Math.min(f.closeStart, state.doc.length), lang: f.kind === "example" ? "" : f.lang }));
         }),
-        decorations, glyphLayer, emojiLayer, wrapping.of(!codeEditing() || codeWrapping() ? EditorView.lineWrapping : []),
+        cm6Press, decorations, glyphLayer, emojiLayer, wrapping.of(!codeEditing() || codeWrapping() ? EditorView.lineWrapping : []),
         editability.of([EditorState.readOnly.of(!current()), EditorView.editable.of(current())]), typing.filter,
         spellcheck.of(EditorView.contentAttributes.of({ spellcheck: String(spellcheckEnabled()) })),
         EditorView.editorAttributes.of({ "data-block-editor": "cm6" }),
@@ -390,6 +429,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           compositionstart: () => { typing.begin(); return false; },
           compositionend: event => { typing.end(event); return false; },
           paste: event => clipboard.paste(event),
+          pointerover: meetReference,
           contextmenu: (event, v) => {
             if (!codeEditing() || touchPrimary() || !v.state.selection.main.empty) return false;
             event.preventDefault(); event.stopPropagation();
@@ -399,12 +439,13 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           // CM defaults to copying/cutting a whole line without a selection.
           // Tine's empty-selection Mod+C is the durable block-ref command;
           // other empty-selection clipboard events keep the source unchanged.
-          copy: (_event, v) => v.state.selection.main.empty,
+          copy: (_event, v) => (release(v), v.state.selection.main.empty),
           cut: (_event, v) => !current() || v.state.selection.main.empty,
           keyup: event => { if (event.key.toLowerCase() === "v") clipboard.clearRaw(); return false; },
         }),
         EditorView.updateListener.of(update => {
           formatting.changed(update);
+          leaveReferences();
           if (isCalc() && (update.geometryChanged || update.docChanged)) update.view.requestMeasure(calcRowMeasure);
           if (update.transactions.every(tr => tr.annotation(projection))) return;
           if (typing.changed(update) && !typing.active()) completion.changed(update);
@@ -499,7 +540,9 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       // After its block took a calculator's text (a template in the empty block) the view enters calc
       // mode, as a fresh mount would.
       if (!isCalc() && calcSource(visible()) !== null) setCalc(true);
-      const want = again ? again.offset : takeCaretFor(props.id);
+      const request = again ? again.offset : takeCaretFor(props.id);
+      const pressed = request && typeof request === "object" && "press" in request ? request : null;
+      const want = pressed ? pressed.offset ?? Infinity : request;
       const historySelection = again ? null : takeHistoryEditorSelectionFor(props.id, props.surface);
       // Numeric and history targets use visible-source coordinates; structural
       // remounts carry their body start separately from editor coordinates.
@@ -509,9 +552,12 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         else codeView.enter(want && "start" in want ? want.codeBodyStart ?? 0 : 0);
         syncView();
       }
+      // A numeric target counts from the start of the block; the view of a code body or a calculator begins below the opener.
+      const opener = code()?.open.length ?? (isCalc() ? visible().indexOf("\n") + 1 : 0);
+      if (pressed && !pressed.over() && openedByPress(view, { ...pressed, offset: pressed.offset && Math.max(0, pressed.offset - opener) })) return;
       let anchor = view.state.doc.length, head = anchor;
       if (historySelection) { anchor = historySelection.start; head = historySelection.end; }
-      else if (typeof want === "number") anchor = head = Math.max(0, want - (code()?.open.length ?? 0));
+      else if (typeof want === "number") anchor = head = Math.max(0, want - opener);
       else if (want && "start" in want) {
         anchor = want.direction === "backward" ? want.end : want.start;
         head = want.direction === "backward" ? want.start : want.end;
@@ -577,6 +623,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   onCleanup(() => {
     removeKeys?.(); // first: the last flush below must not run an Enter as a split
     typing.dispose(); // needs the live editor
+    leaveReferences(true);
     alive = false; clipboard.dispose(); removeCommandBridge?.();
     // Detaching Android's EditContext during blur blocks typing in the next
     // input. Let native focus finish moving before CM clears that context.

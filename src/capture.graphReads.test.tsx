@@ -45,7 +45,7 @@ it("UI-CAPTURE-NO-GRAPH-READ-TOASTS: references rendered in the capture editor a
   // What completing a page link, a tag and a block reference, and pasting an
   // image, leave; the caret after the last space keeps every one rendered.
   editorIn(root).input(`[[Fuzzy Existing]] #tag ((${UUID})) ![shot](../assets/shot.png) `);
-  await vi.waitFor(() => expect(root.querySelectorAll("[data-cm6-construct] a.page-ref, [data-cm6-construct] a.tag")).toHaveLength(2));
+  await vi.waitFor(() => expect(root.querySelectorAll("[data-cm6-construct].page-ref, [data-cm6-construct].tag")).toHaveLength(2));
   for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0));
 
   expect.soft(root.querySelector(".page-ref-icon")).toBeNull();

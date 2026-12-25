@@ -2,11 +2,10 @@ import { msg } from "../i18n";
 import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pushToast } from "../toasts";
-import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, formatForBlock, node as docNode, editingId, endEdit, prepareEditEntry, startEditing } from "../document";
+import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, editingId, endEdit, prepareEditEntry, startEditing } from "../document";
 import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, focusedEditorCommandBridge, replaceCellSelection, selectBlock, selectCells, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
 import { graphOwner } from "../owned";
-import { SHEET_CELL_HIDE, splitProps } from "../text";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
 import { blockAt, containingGridCell } from "./gridNeighbour";
@@ -75,7 +74,7 @@ export interface SheetViewAdapter {
   rowIdAt?: (row: number, col?: number) => string | null;
   columnIdAt?: (row: number, col: number) => string | null;
   cellForBlock?: (blockId: string) => CellSel | null;
-  startEditing?: (sel: CellSelInput, offset?: number) => boolean;
+  startEditing?: (sel: CellSelInput, offset?: number | null) => boolean;
   activate?: (sel: CellSel) => boolean;
   overtype?: (sel: CellSel, text: string) => boolean;
   moveWithMod?: (sel: CellSel, dir: CellDirection) => boolean;
@@ -440,7 +439,7 @@ export function enterGridSelection(gridId: string, surfaceId: string): boolean {
   return true;
 }
 
-export function startCellEditing(sel: CellSelInput, offset?: number): boolean {
+export function startCellEditing(sel: CellSelInput, offset?: number | null): boolean {
   const adapter = adapterFor(sel.gridId, sel.surfaceId);
   if (adapter?.startEditing) return adapter.startEditing(sel, offset);
   const blockId = cellBlockId(sel);
@@ -448,10 +447,9 @@ export function startCellEditing(sel: CellSelInput, offset?: number): boolean {
   if (blockPageReadOnly(blockId)) return false; // org round-trip gate (review finding)
   const node = docNode(blockId);
   if (!node) return false;
-  const visibleLen = splitProps(node.raw, SHEET_CELL_HIDE, formatForBlock(blockId)).visible.length;
   if (!prepareEditEntry()) return false;
   setCellSel(sel);
-  startEditing(blockId, offset ?? visibleLen, cellOwner(sel));
+  startEditing(blockId, offset ?? null, cellOwner(sel));
   return true;
 }
 

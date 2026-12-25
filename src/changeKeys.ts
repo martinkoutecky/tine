@@ -147,6 +147,9 @@ export function changed(key: string): string {
   return `${current}:${tick()}:${fullFloor()}:${instance}:${revision}`;
 }
 
+/** Reactive revision of one page. */
+export const pageRevision = (name: string): string => changed(pageChangeKey(name));
+
 /** One token for a dynamic set of dependencies. Adding a freshly shown member
  * at revision zero establishes its subscription without causing another read. */
 export function changedAny(dependencies: readonly string[]): string {
