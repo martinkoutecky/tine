@@ -34,7 +34,7 @@ import { openSheetContextMenu } from "../ui";
 import { open } from "../navigation";
 import { blockBackgroundColor } from "../blockColors";
 import { Editor } from "../editor/ClassicBlockEditor";
-import { Rendered, SurfaceContext, detectMacro, pressedPlace } from "../render";
+import { Rendered, SurfaceContext, detectMacro, drawingOf } from "../render";
 import { SheetTable } from "./SheetTable";
 import { SheetBoard } from "./SheetBoard";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";
@@ -391,7 +391,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
         if (!n) return;
         const body = clickedBody ?? el?.querySelector<HTMLDivElement>(".sheet-cell-body") ?? undefined;
         captureStableColumns();
-        const offset = body ? pressedPlace(body, n.raw, formatForBlock(blockId), e, SHEET_CELL_HIDE) : null;
+        const offset = body ? drawingOf(body, n.raw, formatForBlock(blockId), SHEET_CELL_HIDE).pressed(e) : null;
         setCellSel(cell);
         startEditing(blockId, offset, cellOwner(cell));
       });
@@ -693,7 +693,7 @@ function SheetGridCell(props: { gridId: string; surfaceId: string; cell: MatrixC
     const blockId = props.cell.blockId;
     if (!blockId) return;
     const node = docNode(blockId);
-    startCellEditing(sel(), node && contentRef ? pressedPlace(contentRef, node.raw, formatForBlock(blockId), e, SHEET_CELL_HIDE) : null);
+    startCellEditing(sel(), node && contentRef ? drawingOf(contentRef, node.raw, formatForBlock(blockId), SHEET_CELL_HIDE).pressed(e) : null);
   };
   const removeCtx = () => ({
     rowId: docNode(props.gridId)?.children[props.cell.row],
@@ -800,7 +800,7 @@ function SheetBlock(props: {
     const n = node();
     if (!n) return;
     setCellSel(props.cell);
-    startEditing(props.id, contentRef ? pressedPlace(contentRef, n.raw, fmt(), e, SHEET_CELL_HIDE) : null, cellOwner(props.cell));
+    startEditing(props.id, contentRef ? drawingOf(contentRef, n.raw, fmt(), SHEET_CELL_HIDE).pressed(e) : null, cellOwner(props.cell));
   };
 
   return (

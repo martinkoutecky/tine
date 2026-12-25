@@ -18,7 +18,7 @@ import { cm6Formatting } from "./cm6Formatting";
 import { cm6Structure } from "./cm6Structure";
 import { cm6Press, drawnAsPressed, markupShownAt, openedByPress } from "./cm6Press";
 import { commentKey } from "./commentKeys";
-import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, pressedPlace } from "../render";
+import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, drawingOf } from "../render";
 import { cm6Emoji } from "./cm6Emoji";
 import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
@@ -123,7 +123,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     const context = mixedContext();
     if (!view || !context || !takeTextPress(event, "mixed-code")) return;
     const raw = context[side];
-    const place = pressedPlace(event.currentTarget as HTMLElement, raw, format, event);
+    const place = drawingOf(event.currentTarget as HTMLElement, raw, format).pressed(event);
     const offset = place === null ? visible().length : place + (side === "after" ? visible().length - raw.length : 0);
     codeView.enter(offset);
     showText(view, shown(), offset - (code()?.open.length ?? 0));

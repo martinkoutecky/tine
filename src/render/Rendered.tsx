@@ -16,7 +16,7 @@ import { AnnotationBody } from "./AnnotationBody";
 import { takeTextPress, flashTaskToggle, beginEditGesture } from "../actions";
 import { blockBackgroundColor } from "../blockColors";
 import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "../text/parse";
-import { pressedPlace } from "./pressedPlace";
+import { drawingOf } from "./pressedPlace";
 import { CalGlyph, ClockBadge, toggleBlockMarkerLabel, toggleBlockCheckbox } from "./blockParts";
 import { slots } from "./slots";
 import type { Span } from "../text/ast";
@@ -114,7 +114,7 @@ function RenderedContent(props: {
     beginEditGesture(
       e,
       props.id,
-      contentRef && !e.shiftKey ? pressedPlace(contentRef, node().raw, fmt(), e) : null,
+      contentRef && !e.shiftKey ? drawingOf(contentRef, node().raw, fmt()).pressed(e) : null,
       props.owner ?? null,
       !macro(),
     );

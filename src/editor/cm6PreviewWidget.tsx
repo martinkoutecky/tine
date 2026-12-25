@@ -1,7 +1,7 @@
 import { runWithOwner, type Owner } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView, WidgetType } from "@codemirror/view";
-import { BodySourceContext, PageRef, renderBlocks, renderInlines, drawnPoint, pressedPlace } from "../render";
+import { BodySourceContext, PageRef, renderBlocks, renderInlines, drawingOf } from "../render";
 import { CalGlyph } from "../render/blockParts";
 import { taskCheckboxState } from "../markers";
 import type { PreviewSpan } from "./cm6Preview";
@@ -91,17 +91,18 @@ export class PreviewWidget extends WidgetType {
       return <PriorityChip label={span.label!} />;
     }, el));
     if (dispose) roots.set(el, dispose);
+    const drawing = () => drawingOf(el, this.raw, format);
     presses.set(el, at => {
       const lo = span.revealFrom ?? span.from;
       // The widget outlives edits before it.
-      const moved = view.posAtDOM(el) - span.from, offset = pressedPlace(el, this.raw, format, at) ?? lo;
+      const moved = view.posAtDOM(el) - span.from, offset = drawing().pressed(at) ?? lo;
       const pos = Math.max(lo, Math.min(span.to, offset));
       return pos > lo && pos < span.to ? { pos: pos + moved } : { pos: pos + moved, within: el };
     });
     points.set(el, (pos, edge) => {
       const at = pos - view.posAtDOM(el) + span.from;
       if (at <= span.from || at >= span.to) return null;
-      return drawnPoint(el, this.raw, format, at, edge) ?? { node: el, offset: edge === "start" ? 0 : el.childNodes.length };
+      return drawing().point(at, edge) ?? { node: el, offset: edge === "start" ? 0 : el.childNodes.length };
     });
     el.addEventListener("pointerdown", event => {
       if (!takePreviewPress(event)) return;

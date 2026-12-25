@@ -54,7 +54,7 @@ import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
 import { Editor } from "../editor/ClassicBlockEditor";
-import { pressedPlace, SurfaceContext } from "../render";
+import { drawingOf, SurfaceContext } from "../render";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";
 import { SheetContainerOverlayContext } from "./SheetContainerOverlay";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
@@ -1123,7 +1123,7 @@ function TitleCell(props: {
       setCellSel(cell());
       return;
     }
-    startCellEditing(cell(), contentRef ? pressedPlace(contentRef, raw(), formatForBlock(props.row.id), e, BUILTIN_HIDE) : null);
+    startCellEditing(cell(), contentRef ? drawingOf(contentRef, raw(), formatForBlock(props.row.id), BUILTIN_HIDE).pressed(e) : null);
   };
   const openCellMenu = (e: MouseEvent) => {
     if (!liveFormulaRowNode(props.row)) return;

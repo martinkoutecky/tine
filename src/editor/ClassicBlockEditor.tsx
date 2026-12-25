@@ -24,7 +24,7 @@ import { arrowLeave, blockDirAttr, codeFences, commentEditorHide, type Edit, SHE
 import { editorKey, registerFocusedEditorCommandBridge, registerTransientLayer, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { EditorCellContext, cellHost, commentHost } from "./hosts";
-import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, pressedPlace } from "../render";
+import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, drawingOf } from "../render";
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
@@ -417,7 +417,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const context = mixedCodeContext();
     if (!context || !takeTextPress(event, "mixed-code")) return;
     const raw = context[side];
-    const place = pressedPlace(event.currentTarget as HTMLElement, raw, pageFmt(), event);
+    const place = drawingOf(event.currentTarget as HTMLElement, raw, pageFmt()).pressed(event);
     const offset = place === null ? editorValue().length : place + (side === "after" ? editorValue().length - raw.length : 0);
     // Parser-owned entry selects another code body or the surrounding source.
     codeView.enter(offset);

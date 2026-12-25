@@ -22,7 +22,7 @@ import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
 import { PropertyRows } from "./PropertyRows";
 import { instanceOwnerOf } from "./renderedSelection";
-import { pressedPlace } from "./pressedPlace";
+import { drawingOf } from "./pressedPlace";
 import { slots } from "./slots";
 import { inspectBeginQuery } from "./beginQuery";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
@@ -289,7 +289,7 @@ function RefBlock(props: {
           const { block, sourceFormat: format, onPress } = props;
           if (!onPress || block.page_property || block.page_preamble || !takeTextPress(event, "copy")) return;
           const content = event.currentTarget.querySelector<HTMLElement>(".block-content");
-          const offset = content && format ? pressedPlace(content, block.raw, format, event) : null;
+          const offset = content && format ? drawingOf(content, block.raw, format).pressed(event) : null;
           onPress(block, row => {
             const owner = instanceOwnerOf(row);
             if (owner) startEditing(block.id, offset, owner);

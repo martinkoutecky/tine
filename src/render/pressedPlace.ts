@@ -15,16 +15,23 @@ const elementOf = (node: Node) => node.nodeType === 1 ? node as Element : node.p
 const outside = (at: number, from: number, to: number) => Math.max(from - at, at - to, 0);
 const width = (boxes: readonly DOMRect[]) => boxes.reduce((sum, box) => sum + box.width, 0);
 
+/** `content` as the drawing of `raw`, asked both ways: which character a press names, and where a character is drawn
+ *  (null for one that is not). Offsets are those of the editor that opens on it. */
+export function drawingOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: HidePolicy = BUILTIN_HIDE) {
+  const view = editorProjection(content, raw, hidden, fmt);
+  return { pressed: (press: Press) => pressedPlace(content, raw, fmt, view, press), point: view.point };
+}
+
 /** The one answer to "which character of `raw` does this press name?", as an offset in the editor that opens on it.
  *  `content` draws `raw`; the press may lie beside it. A press beside a line names that end of the line, one below
  *  everything the end. What is drawn without a place of its own (a property's value, a macro's text) stands for the piece
  *  of source it was drawn from, and the press names the nearer edge of that piece. Null: it names none, because
  *  another block, page or file is drawn there. The caller fills in nothing.
  *  Reads the layout of the whole block once for each press. */
-export function pressedPlace(content: HTMLElement, raw: string, fmt: "md" | "org", { clientX: x, clientY: y, target }: Press, hidden: HidePolicy = BUILTIN_HIDE): number | null {
+function pressedPlace(content: HTMLElement, raw: string, fmt: "md" | "org", view: ReturnType<typeof editorProjection>, { clientX: x, clientY: y, target }: Press): number | null {
   // The text's own window: a workspace window is another document.
   const doc = content.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }, win = doc.defaultView!;
-  const view = editorProjection(content, raw, hidden, fmt), end = view.buffer().length;
+  const end = view.buffer().length;
   const pressed = content.contains(target as Node) ? elementOf(target as Node) : content;
   const up = (from: Element | null, selector: string) => { const el = from?.closest(selector); return el && content.contains(el) ? el : null; };
   /** The whole drawing of another source that holds `el`, and the element that carries this source's span for it. */

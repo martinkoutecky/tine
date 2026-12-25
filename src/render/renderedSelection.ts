@@ -109,7 +109,3 @@ function codeCardOf(contentRef: Element, node: Node): { card: Element; own: bool
   const parent = card.parentElement;
   return { card, own: !parent || !hasForeignSourceWithin(contentRef, parent) };
 }
-
-/** Where `root` draws a place of its source: the inverse of `pressedPlace`. Null for one it does not draw. */
-export const drawnPoint = (root: HTMLElement, raw: string, fmt: "md" | "org", offset: number, edge: "start" | "end") =>
-  editorProjection(root, raw, BUILTIN_HIDE, fmt).point(offset, edge);

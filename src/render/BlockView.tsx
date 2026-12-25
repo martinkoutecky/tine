@@ -7,7 +7,7 @@ import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarke
 import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, opensRowContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { Rendered, detectMacro } from "./Rendered";
-import { pressedPlace } from "./pressedPlace";
+import { drawingOf } from "./pressedPlace";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
 import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecorationStyle, threadLineSettings, type ThreadLineDecoration } from "./block/rowChrome";
 import { openContextMenu, blockReferencesRequest } from "../ui";
@@ -252,7 +252,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
             // Mousedown anywhere in the row (not on a link/chip) arms the same
             // click-or-drag gesture as block content. Read-only org pages don't edit.
             if (!editing() && !readOnly() && takeTextPress(e, "row-padding"))
-              beginEditGesture(e, props.id, macro() ? null : pressedPlace(e.currentTarget.querySelector(".block-content")!, node().raw, fmt(), e), instanceId, !macro());
+              beginEditGesture(e, props.id, macro() ? null : drawingOf(e.currentTarget.querySelector(".block-content")!, node().raw, fmt()).pressed(e), instanceId, !macro());
           }}
         >
           <Show
