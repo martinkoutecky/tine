@@ -1,3 +1,4 @@
+import { fileFold } from "../../modeHooks";
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
@@ -553,6 +554,7 @@ export function rawWithCollapsed(raw: string, collapsed: boolean, format: Format
 export function writeCollapsed(id: string, collapsed: boolean, explicit = false) {
   const n = doc.byId[id];
   if (!n || !blockWritable(id)) return;
+  fileFold.chosen([id]);
   const nextRaw = rawWithCollapsed(n.raw, collapsed, formatForBlock(id), explicit);
   setDoc("byId", id, "collapsed", collapsed);
   if (nextRaw !== n.raw) setDoc("byId", id, "raw", nextRaw);
@@ -585,6 +587,7 @@ export function expandAncestors(id: string): boolean {
  * notification per affected page, irrespective of block count (GH #785).
  * An omitted value follows OG toggle-open!: any fold => expand all. */
 export function writeFoldBatch(ids: readonly string[], value: boolean, tag: string): boolean {
+  fileFold.chosen(ids);
   const seen = new Set<string>();
   const changes: { id: string; raw: string; page: string }[] = [];
   for (const id of ids) {
