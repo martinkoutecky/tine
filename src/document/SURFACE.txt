@@ -273,6 +273,7 @@ undo
 undoTopTag  # why: the query crossing notice offers Undo only while its own save is still the top undo step; batch14q4a
 visibleOrder
 watchCapture  # why: a retried Quick Capture acknowledges only what a save of Tine's own is known to have written; batch-fix-capture-landed-witness
+watchUnwritten  # why: the one answer to which pages hold typed text not in their file, read by the sign in every window shell (GH #1146); batch-say-unsaved
 withBlockMoving
 withUndoUnit
 writeFoldBatch  # why: shared batch file fold commit used by setCollapsedTrees, setCollapsed and fold owner; batch-unit-wactions

@@ -1,6 +1,9 @@
 
 # Query and supporting controls (GH #107). Variables carry authored text or syntax verbatim.
 document-review-unsaved = Review unsaved
+# The "not saved" sign. $time is a clock time, with a date when it is not today.
+document-unwritten-page = “{ $name }”: what you typed since { $time } is not saved to its file.
+document-unwritten-advice = Copy it or check it before you close Tine.
 document-create-unreadable = Couldn't create “{ $name }”: { $hasOwner ->
         [1] { $owner }
        *[other] a page file

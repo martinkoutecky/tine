@@ -1,0 +1,24 @@
+/* A row of the window's column, below the page: empty it takes no room. */
+.unsaved-sign:not(:empty) {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 16px;
+  max-height: 25%;
+  overflow-y: auto;
+  border-top: 1px solid var(--marker-todo, #e5484d);
+  background: var(--bg-primary);
+  font-size: 0.85em;
+}
+
+.unsaved-sign-pages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.unsaved-sign-advice {
+  color: var(--text-secondary, inherit);
+}

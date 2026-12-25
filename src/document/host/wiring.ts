@@ -5,7 +5,7 @@
 // module that issues `page_*` commands (guard: boundary.guard.test.ts); every
 // page write is the host's (the audited save path).
 
-import { createComputed, createEffect, createRoot, createSignal, on, untrack } from "solid-js";
+import { createComputed, createEffect, createRoot, createSignal, on, onCleanup, untrack, type Accessor } from "solid-js";
 import { backend, resetRefreshReads } from "../../interface";
 import type { AliasOpenRefusal } from "../../interface";
 import { captureTransferRollback } from "../history";
@@ -43,6 +43,7 @@ import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
 import type { HostPort } from "./protocol";
 import type { MailNotice, PageMail } from "../../interface/ipc.gen";
+import type { Unwritten } from "./unproved";
 import { settle, UNBOUND, unpublishedAfterDrain, unsettled, type Unsettled } from "./settle";
 import { beginResultsChange, installResultsPendingGate, resetResultsEpoch } from "../queryResultsEpoch";
 
@@ -258,6 +259,8 @@ clearOnBindingInvalidated(() => {
   const old = client;
   client = null;
   old?.retire();
+  heldRead = null;
+  setUnwritten([]);
   bound = false;
   early.clear();
   baseRev.clear();
@@ -405,6 +408,61 @@ function hostChanged(): void {
     setHostRevision((n) => n + 1);
   }
   reportProblems(bound ? c : null, bound ? names : []);
+  // A sign that is up goes as soon as its text is proved.
+  if (untrack(unwritten).length) refreshUnwritten();
+}
+
+// ------------------------------------------------------------------ typed, not in the file
+
+/** Text is named after it has waited this long for its file. */
+const UNWRITTEN_AFTER_MS = 60_000;
+/** The host is asked for proof from this age, so a save that lands is never named. */
+const UNWRITTEN_ASK_MS = 45_000;
+const UNWRITTEN_TICK_MS = 5_000;
+
+const [unwritten, setUnwritten] = createSignal<Unwritten[]>([], {
+  equals: (a, b) => a.length === b.length && a.every((page, i) => page.name === b[i].name && page.since === b[i].since),
+});
+function refreshUnwritten(): void {
+  const c = client;
+  setUnwritten(c ? c.unproved.list(UNWRITTEN_AFTER_MS, (key) => c.nameOfKey(key)) : []);
+}
+
+let watchers = 0;
+let unwrittenTimer: ReturnType<typeof setInterval> | undefined;
+/** The session whose already-held text was read. */
+let heldRead: number | null = null;
+
+function watchTick(): void {
+  const c = host();
+  if (c) {
+    if (heldRead !== c.session) {
+      heldRead = c.session;
+      const session = c.session;
+      void c.holdUnsaved((path) => loadedPageByPath(path)?.name ?? path).then((read) => {
+        if (!read && heldRead === session) heldRead = null;
+      });
+    }
+    c.unproved.refused(untakenTexts().map(({ page }) => page));
+    c.prove(UNWRITTEN_ASK_MS);
+  }
+  refreshUnwritten();
+}
+
+/** The pages with typed text that is not proved to be in their file after a
+ * minute, and since when: the one answer to that question. Kept current while
+ * the calling component or root lives, at O(pages with unproved or held text)
+ * every few seconds and nothing per key press. */
+export function watchUnwritten(): Accessor<Unwritten[]> {
+  watchers += 1;
+  unwrittenTimer ??= setInterval(watchTick, UNWRITTEN_TICK_MS);
+  onCleanup(() => {
+    watchers -= 1;
+    if (watchers || unwrittenTimer === undefined) return;
+    clearInterval(unwrittenTimer);
+    unwrittenTimer = undefined;
+  });
+  return unwritten;
 }
 
 export function isDirty(name: string): boolean {
@@ -641,7 +699,7 @@ function reportProblems(c: HostClient | null, names: string[]): void {
     if (shown?.said === key) continue;
     if (shown) dismissToast(shown.id);
     problemToasts.set(name, { said: key, id: pushToast(text, "error",
-      { sticky: true, action: { label: msg("document-review-unsaved"), run: openUnsavedRecovery } }) });
+      { sticky: true, action: { label: msg("document-review-unsaved"), run: () => openUnsavedRecovery() } }) });
   }
   for (const [name, shown] of [...problemToasts]) {
     if (seen.has(name)) continue;
@@ -659,6 +717,8 @@ export function markDirty(name: SlotName, kinds: EditKind | EditKinds): void {
   notifyDocumentChange({ kind: "input", page: name });
   const c = host();
   if (!c) {
+    // Typed before the binding: recorded now, so the sign covers a bind that never comes.
+    ensureClient().unproved.edited(name, 0);
     const pending = early.get(name) ?? [];
     for (const kind of typeof kinds === "string" ? [kinds] : kinds) if (!pending.includes(kind)) pending.push(kind);
     early.set(name, pending);
@@ -1065,6 +1125,7 @@ export async function deletePageOnDisk(name: string, kind: PageKind, path: strin
   } finally { finish(); }
   if (operation === "applied") {
     if (conflicted && host() === c) await c.discard(name);
+    c.unproved.forget(name, c.keyOf(name));
     return true;
   }
   if (host() === c) untombstone(name);

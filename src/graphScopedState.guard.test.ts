@@ -39,6 +39,7 @@ const CLASSIFIED: Record<string, string> = {
   "src/actions/selection.ts#selAnchor": "cleared by clearOnBindingInvalidated",
   "src/actions/selection.ts#selFocus": "cleared by clearOnBindingInvalidated",
   "src/actions/selection.ts#selectionView": "clearSelection, registered with clearOnBindingInvalidated, releases the scope, topology and keyboard history on reset",
+  "src/document/host/wiring.ts#unwritten": "the pages with typed text not in their file; read from the bound client's record, emptied when the binding ends; a name only, no graph write",
   "src/document/editorController.ts#editingId": "resetStore ends the edit (endEdit \"graph-switch\")",
   "src/document/editorController.ts#editingOwner": "resetStore ends the edit",
   "src/document/editorController.ts#editingSurface": "resetStore ends the edit",

@@ -43,8 +43,8 @@ function RecoveryDraft(props: { page: PageDto | null; refused?: string[] }): JSX
   </div>;
 }
 
-export function UnsavedRecovery(): JSX.Element {
-  return <Show when={unsavedRecoveryOpen()}><RecoveryPanel /></Show>;
+export function UnsavedRecovery(props: { windowId?: string }): JSX.Element {
+  return <Show when={unsavedRecoveryOpen(props.windowId)}><RecoveryPanel /></Show>;
 }
 
 function RecoveryPanel(): JSX.Element {

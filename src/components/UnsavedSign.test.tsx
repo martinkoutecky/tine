@@ -1,0 +1,74 @@
+// The "not saved" sign as a window shows it (GH #1146): a separate Tine window
+// has it too, and a recovered page nobody opened is named.
+
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { render } from "solid-js/web";
+import { backend } from "../interface/backend";
+import { initParser } from "../text/parse";
+import { resetStore } from "../document";
+import { bindTestHost } from "../document/host/wiring.test.support";
+import { createWindowLayout, dropWindowLayout } from "../navigation";
+import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
+import { UnsavedSign } from "./UnsavedSign";
+import { WorkspaceWindowShell } from "./WorkspaceWindowShell";
+
+const KEY = "pages/Lost.md";
+beforeAll(async () => { await initParser(); });
+let dispose: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of dispose.splice(0)) stop();
+  closeUnsavedRecovery();
+  vi.useRealTimers();
+  resetStore();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+function mount(node: () => Parameters<typeof render>[0] extends () => infer R ? R : never): HTMLElement {
+  const root = document.body.appendChild(document.createElement("div"));
+  dispose.push(render(node, root));
+  return root;
+}
+const sign = (root: HTMLElement) => root.querySelector(".unsaved-sign")!;
+
+it("names a recovered page nobody has opened, in the main window and a separate one", async () => {
+  await bindTestHost();
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: true, failing: false }]);
+  vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 3 }]);
+  vi.spyOn(backend(), "pageWait").mockResolvedValue({ refused: [KEY] });
+  vi.useFakeTimers();
+  createWindowLayout("w-sign", { tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
+  dispose.push(() => dropWindowLayout("w-sign"));
+  const main = mount(() => <UnsavedSign />);
+  const other = mount(() => <WorkspaceWindowShell windowId="w-sign" />);
+
+  // The region is there before its text, so a screen reader reads what is added.
+  expect(sign(main).getAttribute("role")).toBe("status");
+  expect(sign(main).textContent).toBe("");
+  await vi.advanceTimersByTimeAsync(75_000);
+  for (const root of [main, other]) {
+    expect(sign(root).textContent).toContain(`“${KEY}”`);
+    expect(sign(root).textContent).toContain("is not saved to its file");
+  }
+  const said = sign(main).querySelector("li")!;
+  await vi.advanceTimersByTimeAsync(180_000);
+  expect(sign(main).querySelector("li")).toBe(said);
+
+  // The button opens the recovery panel in the window it was pressed in.
+  sign(other).querySelector("button")!.click();
+  expect(unsavedRecoveryOpen("w-sign")).toBe(true);
+  expect(unsavedRecoveryOpen()).toBe(false);
+});
+
+it("does not name a recovered page whose text the host saves", async () => {
+  await bindTestHost();
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: false, failing: false }]);
+  vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 3 }]);
+  vi.spyOn(backend(), "pageWait").mockResolvedValue([{ key: KEY, path: KEY, version: 3, rev: "r" }]);
+  vi.useFakeTimers();
+  const main = mount(() => <UnsavedSign />);
+  for (let i = 0; i < 24; i += 1) {
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(sign(main).textContent).toBe("");
+  }
+});
