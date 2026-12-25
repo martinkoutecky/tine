@@ -38,7 +38,7 @@ import { ownerFileOf } from "../../names";
 import { alwaysAskHolds, untakenTexts, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
-import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
+import { HostClient, reviewedDiskToken, type Answered, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
 import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
 import type { HostPort } from "./protocol";
@@ -133,7 +133,7 @@ function hostPort(): HostPort {
       return refusal;
     },
     move: (session, id, source, receiver, kinds) => backend().pageMove(session, id, source, receiver, kinds).catch(failed),
-    discard: (session, id, key) => backend().pageDiscard(session, id, key).catch(failed),
+    discard: (session, id, key, version) => backend().pageDiscard(session, id, key, version).catch(failed),
     close: (session, id, key) => backend().pageClose(session, id, key).catch(failed),
     saveNow: (session, keys) => backend().pageSaveNow(session, keys).catch(ignoreSaveHintFailure),
     // One bounded wait (F1); a failed call is a failed barrier, never success.
@@ -462,6 +462,13 @@ function refreshUnwritten(): void {
   setUnwritten(c ? c.unproved.list(UNWRITTEN_AFTER_MS, (key) => c.nameOfKey(key)) : []);
 }
 
+/** The kept texts that are not on disk yet, as last listed, by entry: the sign
+ * names them for as long as they are in the running Tine only. One object an
+ * entry for as long, by which the sign ages it. */
+const unwrittenKept = new Map<string, { page: string }>();
+clearOnBindingInvalidated(() => { unwrittenKept.clear(); });
+const keptName = (path: string) => loadedPageByPath(path)?.name ?? path;
+
 let watchers = 0;
 let unwrittenTimer: ReturnType<typeof setInterval> | undefined;
 /** The session whose already-held text was read. */
@@ -470,6 +477,7 @@ let heldRead: number | null = null;
 function watchTick(): void {
   const c = host();
   if (c) {
+    if (heldRead !== c.session || unwrittenKept.size) void keptReport();
     if (heldRead !== c.session) {
       heldRead = c.session;
       const session = c.session;
@@ -477,7 +485,7 @@ function watchTick(): void {
         if (!read && heldRead === session) heldRead = null;
       });
     }
-    c.unproved.refused(untakenTexts());
+    c.unproved.refused([...untakenTexts(), ...[...unwrittenKept.values()].map((kept) => ({ page: keptName(kept.page), parts: [kept] }))]);
     c.prove(UNWRITTEN_ASK_MS);
   }
   refreshUnwritten();
@@ -586,8 +594,9 @@ export interface UnsavedReport {
   entries: UnsavedEntry[];
   loadedPages: { name: string; path: string | null; page: PageDto }[];
   /** Texts that are on no page. They are safe on the device: nothing waits
-   * for them, and closing loses none of them. */
-  kept: { page: string; text: string; id: string; throwAway: () => Promise<boolean> }[];
+   * for them, and closing loses none of them. Except `memory`: only the
+   * running Tine has that one, since its folder can't be written. */
+  kept: { page: string; text: string; id: string; memory: boolean; throwAway: () => Promise<boolean> }[];
   /** Files of such texts that could not be read, or why the list could not. */
   keptUnreadable: string[];
 }
@@ -641,13 +650,20 @@ export async function readUnsavedReport(): Promise<UnsavedReport> {
   return report;
 }
 
-/** The kept texts; `throwAway` is false when the text is there still. */
-async function keptReport(): Promise<Pick<UnsavedReport, "kept" | "keptUnreadable">> {
+/** The kept texts; `throwAway` is false when the text is there still. Asking
+ * also makes the host try to write the ones that are not on disk. */
+async function keptReport(): Promise<Pick<UnsavedReport, "kept" | "keptUnreadable"> & { asked: boolean }> {
   const owner = bindingOwner();
   const read = await writeOwned(owner, backend().pageKept(null)).catch((error) => String(error));
-  if (typeof read === "string") return { kept: [], keptUnreadable: [read] };
+  if (typeof read === "string") return { asked: false, kept: [], keptUnreadable: [read] };
   const list = read.kind === "current" ? read.value : null;
+  if (list) {
+    const waits = list.texts.filter((entry) => entry.memory);
+    for (const id of unwrittenKept.keys()) if (!waits.some((entry) => entry.id === id)) unwrittenKept.delete(id);
+    for (const { id, page } of waits) if (!unwrittenKept.has(id)) unwrittenKept.set(id, { page });
+  }
   return {
+    asked: true,
     kept: (list?.texts ?? []).map((entry) => ({ ...entry, throwAway: async () => {
       const left = await writeOwned(owner, backend().pageKept({ texts: [entry], unreadable: [] }));
       return left.kind === "current" && !left.value.texts.some(({ id }) => id === entry.id);
@@ -743,6 +759,7 @@ function reportProblems(c: HostClient | null, names: string[]): void {
     const notice = c!.notice(name);
     if (notice?.setAside && !toldAside.has(notice.setAside)) {
       toldAside.add(notice.setAside);
+      void keptReport(); // the sign names it if it is not on disk
       pushToast(msg("document-text-set-aside", { name }), "info",
         { sticky: true, action: { label: msg("document-review-unsaved"), run: openUnsavedRecovery } });
     }
@@ -931,17 +948,36 @@ export async function flushPage(name: SlotName): Promise<boolean> {
 
 const FLUSH_ALL = { assets: true, noConflict: true } as const;
 
-/** Every page's input and the tracked asset writes, published (switch, restore, print). */
+/** Every page's input and the tracked asset writes, published (rename, print, Git). */
 export async function flushAll(): Promise<boolean> {
-  return await flushAllUnsettled(false) === null;
+  return await flushPages(false) === null;
 }
 
-/** `flushAll`'s barrier with its reason (a graph switch names what it refused
- * for): null when everything published, else why not. Edits typed before any
- * client bound wait for one (unbound). Text its page refused (`untakenTexts`) is
- * in no save, so its files are stuck. `departure`: the caller is leaving this
- * graph for another (`SettleOptions.departure`). */
+/** `flushAll`'s barrier with its reason, for whoever ends this Tine's hold on
+ * the graph (a switch, closing, a restore, a move of its folder): null when
+ * everything published, else why not. A typed text that no page has and the
+ * disk could not take either stops it too, by the file it was typed on.
+ * `departure`: the caller is leaving this graph for another
+ * (`SettleOptions.departure`). */
 export async function flushAllUnsettled(departure: boolean): Promise<Unsettled | null> {
+  const c = host();
+  for (let round = 0; round < 4; round += 1) {
+    const why = await flushPages(departure);
+    if (!c || why && why.kind !== "stuck") return why;
+    const typed = c.editClock;
+    const { kept, asked } = await keptReport();
+    // Typed while that was read: the pages are asked again.
+    if (c.editClock !== typed) continue;
+    if (!asked) return { kind: "no-answer" };
+    const files = new Set([...(why?.files ?? []), ...kept.filter((text) => text.memory).map((text) => text.page)]);
+    return files.size ? { kind: "stuck", files: [...files] } : null;
+  }
+  return { kind: "busy" };
+}
+
+/** Edits typed before any client bound wait for one (unbound). Text its page
+ * refused (`untakenTexts`) is in no save, so its files are stuck. */
+async function flushPages(departure: boolean): Promise<Unsettled | null> {
   const c = host();
   const why = c ? await unsettled(c, "all", departure ? { ...FLUSH_ALL, departure } : FLUSH_ALL)
     : early.size === 0 ? null : UNBOUND;
@@ -998,7 +1034,7 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
   };
   if (choice === "disk") {
     const given = await c.discard(name);
-    return given === "review-stale" ? chooseAgain() : given.refusal === null;
+    return given === "review-stale" || given.refusal === "stale" ? chooseAgain() : given.refusal === null;
   }
   const disk = c.disk(name);
   const ticket = disk && c.reviewTicket(name, disk.kind === "no-file" ? "absent" : disk.rev);
@@ -1006,10 +1042,15 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
   if (!text) sayWhyNoText(name);
   if (!ticket || !text) return false;
   const answer = await c.submitReviewed(ticket, async () => text.dto, text.fold);
-  // Taken over a file that had changed again: the host kept both, nothing was decided.
-  if (answer === "review-stale" || (answer.took && c.conflicted(name))) return chooseAgain();
+  if (answer === "review-stale" || undecided(c, name, answer)) return chooseAgain();
   if (!answer.took) pushToast(msg("document-wiring-couldn-t-overwrite", { value1: name }), "error");
   return answer.took;
+}
+
+/** The host took the answer to a conflict, but it decided nothing: the file or
+ * the host's text was another by then, and the question stands. */
+function undecided(c: HostClient, name: string, answer: Answered): boolean {
+  return answer.refusal === null && (!answer.took || c.conflicted(name));
 }
 
 /** The live-conflict draft of `name`: its text, the revision it was installed
@@ -1044,7 +1085,7 @@ export async function applyLiveResolution(name: string, generation: number, revi
   const answer = await c.submitReviewed(ticket,
     () => backend().mergeLiveConflict(path, reviewed, conflictRev, mergeBaseRev, decisions, preChoice),
     preChoice === "theirs" ? null : now.fold);
-  if (answer === "review-stale") return "kept";
+  if (answer === "review-stale" || undecided(c, name, answer)) return "kept";
   if (!answer.took) return "gone";
   // Taken: the page now holds the resolution. A false barrier only means its
   // publication is not proved yet (a save backoff, REVIEW-3b-P2b F2).
@@ -1104,7 +1145,8 @@ export async function createPage(name: string, dto: PageDto,
     if (typeof refusal === "object" && refusal?.reason === "alias") throw new CreatePageRefusal("alias");
     const message = refusal ? refusalMessage(name, refusal) : null;
     throw new Error(refusal ? (message ? renderEnglish(message) : (typeof refusal === "string" ? refusal : refusal.reason))
-      : `Couldn't save “${name}”.`);
+      // The host took the text, but not as the page's.
+      : renderEnglish(msg("document-text-set-aside", { name })));
   }
   if (pageInstanceGeneration(name) === generation && loadedPage(name) && !loadedPage(name)!.id) setPageId(name, created.path);
   // Readers follow the create's precise publication summary through the

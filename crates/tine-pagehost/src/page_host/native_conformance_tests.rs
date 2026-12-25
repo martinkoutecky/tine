@@ -313,6 +313,9 @@ impl ConformanceIo for NativeFs {
 }
 
 impl HostIo for NativeFs {
+    fn take(&mut self, from: Option<&str>, page: &str, text: &[u8]) -> String {
+        self.native.take(from, page, text)
+    }
     fn spelling(&self, key: &str) -> String {
         self.native.spelling(key)
     }

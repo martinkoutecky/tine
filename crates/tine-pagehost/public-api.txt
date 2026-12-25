@@ -590,7 +590,7 @@ pub struct tine_pagehost::PageHost
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::admitted(&self, u64, &str) -> core::result::Result<tine_pagehost::Admission, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::close(&self, u64, u64, &str) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
-pub fn tine_pagehost::PageHost::discard(&self, u64, u64, &str) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::discard(&self, u64, u64, &str, u64) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::move_blocks(&self, u64, u64, (&str, &tine_index::model::PageDto, u64), (&str, &tine_index::model::PageDto, u64), &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::open(&self, u64, u64, &tine_names::identity::PageId, &str) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::open_journal_proposal(&self, u64, u64, &tine_names::identity::PageId, tine_names::identity::Day) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>

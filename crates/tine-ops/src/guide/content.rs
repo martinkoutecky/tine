@@ -2801,6 +2801,13 @@ mod og_20d_guide_tests {
         assert!(recovery.contains("offers only **Review**"));
     }
 
+    #[test]
+    fn guide_says_where_text_waits_while_the_disk_is_full() {
+        let files = include_str!("templates/files-external-edits-backups.md");
+        assert!(files
+            .contains("**Unsaved changes** says that only the running Tine has it. Tine goes on"));
+    }
+
     /// og 22c: sheets in an export are computed by the app; the command-line
     /// export keeps the plain outline (a named divergence) and a sheet that
     /// cannot be computed degrades to the outline with a note.

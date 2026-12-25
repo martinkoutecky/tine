@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
-import { flushPage, loadFeed, loadedPage, readUnsavedReport, resetStore, setRaw } from "./document";
+import { flushAll, flushAllUnsettled, flushPage, loadFeed, loadedPage, readUnsavedReport, resetStore, setRaw } from "./document";
 import { bindTestHost, submittedPages, type TestHost } from "./document/host/wiring.test.support";
 import { startEditing } from "./document/editorController";
 import { safeClose } from "./App";
@@ -153,7 +153,7 @@ describe("unsaved-changes recovery (GH #540)", () => {
   });
 
   it("lists the texts that are on no page, and throws away only the one shown", async () => {
-    let texts = [{ id: "a1", page: "pages/Gone.md", text: "- first\n" }, { id: "b2", page: "pages/Gone.md", text: "- second\n" }];
+    let texts = [{ id: "a1", page: "pages/Gone.md", text: "- first\n", memory: false }, { id: "b2", page: "pages/Gone.md", text: "- second\n", memory: false }];
     let stays = true;
     const kept = vi.spyOn(backend(), "pageKept").mockImplementation(async (gone) => {
       if (gone && !stays) texts = texts.filter(({ id, text }) => !gone.texts.some((shown) => shown.id === id && shown.text === text));
@@ -181,6 +181,33 @@ describe("unsaved-changes recovery (GH #540)", () => {
       await vi.waitFor(() => expect(shown()).toEqual(["- second\n"]));
       expect(kept).toHaveBeenLastCalledWith(null);
     } finally { dispose(); }
+  });
+
+  // REG-TYPED-TEXT-ALWAYS-TAKEN
+  it("a kept text only in the running Tine says so, and closing, switching and a restore stop for it", async () => {
+    failing = false;
+    host.notice(PATH, {}, { version: 2 });
+    let texts = [{ id: "a1", page: "pages/Gone.md", text: "- first\n", memory: true }];
+    vi.spyOn(backend(), "pageKept").mockImplementation(async () => ({ texts, unreadable: [] }));
+    expect(await flushAllUnsettled(false)).toEqual({ kind: "stuck", files: ["pages/Gone.md"] });
+    // Not a rename, printing or the Git step.
+    expect(await flushAll()).toBe(true);
+    const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(false);
+    expect(await safeClose.prepare()).toBe("rejected");
+    expect(confirm.mock.calls[0][0]).toContain("• pages/Gone.md — This text couldn't be written to the disk.");
+    expect(unsavedRecoveryOpen()).toBe(true);
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <UnsavedRecovery />, root);
+    const says = () => document.body.textContent!.includes("Only the running Tine has it");
+    try {
+      await vi.waitFor(() => expect(says()).toBe(true));
+      texts = [{ ...texts[0], memory: false }];
+      await vi.waitFor(() => expect(says()).toBe(false));
+      expect(document.body.textContent).toContain("- first");
+    } finally { dispose(); }
+    expect(await safeClose.prepare()).toBe("accepted");
+    safeClose.reset();
   });
 
   it("says so when the list of kept texts can't be read, instead of showing none", async () => {

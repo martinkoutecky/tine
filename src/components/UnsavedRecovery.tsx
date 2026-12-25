@@ -6,7 +6,7 @@ import { DialogActions } from "./DialogActions";
 // retry the ordinary save, open the page (its conflict bar resolves it), or copy
 // the draft. Copying is read-only and never acknowledges a save.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { flushAll, loadedPage, readUnsavedReport, type UnsavedReport } from "../document";
+import { flushAllUnsettled, loadedPage, readUnsavedReport, type UnsavedReport } from "../document";
 import { fromFile as file, fromRow } from "../names";
 import { current, open, paneRouter } from "../navigation";
 import { writeClipboardText } from "../actions";
@@ -68,7 +68,7 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
     if (busy()) return;
     setBusy(true);
     try {
-      setMessage((await flushAll()) ? "All pending changes saved. You can close the window now." : "Some changes still need attention. Review the pages below.");
+      setMessage((await flushAllUnsettled(false)) ? "Some changes still need attention. Review the pages below." : "All pending changes saved. You can close the window now.");
     } catch {
       setMessage("Saving failed. Your drafts remain available below.");
     } finally {
@@ -108,6 +108,7 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
         <h3>{t("unsaved-recovery-kept-texts")}</h3>
         <For each={report().kept}>{(kept) => <section class="unsaved-recovery-entry">
           <h4>{kept.page}</h4>
+          <Show when={kept.memory}><p role="alert">{t("unsaved-recovery-kept-memory")}</p></Show>
           <button class="settings-btn" type="button" onClick={() => void throwAway(kept)}>{t("unsaved-recovery-throw-away")}</button>
           <RecoveryDraft page={null} refused={[kept.text]} />
         </section>}</For>

@@ -103,7 +103,7 @@ fn review_r1_failed_move_cannot_clear_unrecovered_source_refresh_error() {
 fn review_r1_discard_clears_obsolete_terminal_refresh_error() {
     let mut p = timed();
     failed_refresh(&mut p);
-    p.with_host(|h| assert_eq!(send(h, "a.md", RequestKind::Discard), Disposition::Applied));
+    p.with_host(|h| assert_eq!(use_disk(h, "a.md"), Disposition::Applied));
     time(&p, 100_000);
     pump(&mut p);
     assert!(p.host.pages["a.md"].clean());
@@ -972,7 +972,7 @@ fn at_risk_refreshes_coalesce_for_500_ms_and_capture_the_latest_edit() {
                 RequestKind::Submit {
                     bytes: text("resolved"),
                     version: h.pages["a.md"].version,
-                    resolve: Some(text("theirs"))
+                    resolve: Some(Reviewed::Over(text("theirs")))
                 }
             ),
             Disposition::Applied
@@ -1414,7 +1414,7 @@ fn r2_escaped_custody_has_a_sticky_progress_notice() {
     assert_eq!(p.notice("a.md").custody_error, sticky, "after a later save");
     p.with_host(|h| {
         edit(h, "a.md", "E");
-        send(h, "a.md", RequestKind::Discard);
+        use_disk(h, "a.md");
     });
     run_for(&mut p, 10_000);
     assert_eq!(p.notice("a.md").custody_error, sticky, "after Discard");
@@ -1960,10 +1960,7 @@ fn rename_cost_removal_copy_failure_keeps_the_sibling_through_progress() {
     saved(&mut h, "c.md");
     h.fs.external("b.md", text("foreign b"), true);
     assert_eq!(h.observe("b.md"), Disposition::Applied);
-    assert_eq!(
-        send(&mut h, "a.md", RequestKind::Discard),
-        Disposition::Applied
-    );
+    assert_eq!(use_disk(&mut h, "a.md"), Disposition::Applied);
     h.receive("a.md");
     let mut p = Progress::new(h, ManualClock(Cell::new(0)));
     p.host.fs.inject(Phase::DraftTemp, [Fault::Before]);
@@ -1988,10 +1985,7 @@ fn rename_cost_removal_copy_failure_keeps_the_sibling_through_progress() {
     saved(&mut h, "c.md");
     h.fs.external("b.md", text("foreign b"), true);
     assert_eq!(h.observe("b.md"), Disposition::Applied);
-    assert_eq!(
-        send(&mut h, "a.md", RequestKind::Discard),
-        Disposition::Applied
-    );
+    assert_eq!(use_disk(&mut h, "a.md"), Disposition::Applied);
     h.receive("a.md");
     let mut p = Progress::new(h, ManualClock(Cell::new(0)));
     assert_eq!(poll(&mut p), Disposition::Pending);

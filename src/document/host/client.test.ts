@@ -7,7 +7,7 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 const KEY = "pages/P.md";
-const refused = (id: number, version: number, reason: "draft-failed" | "not-held") =>
+const refused = (id: number, version: number, reason: "stale") =>
   ({ id, version, took: false, outcome: { kind: "refused" as const, reason } });
 
 describe("§4.2 send and answer (model wSend/wRecv)", () => {
@@ -97,24 +97,26 @@ describe("S4 installation gate and the took-answer rule", () => {
     expect(host.last("submit").version).toBe(4);
   });
 
-  // The host could not keep it beside the text it holds, or holds no page: it has it nowhere.
-  it.each(["draft-failed", "not-held"] as const)("a submit refused after its admission (%s) stays unsent input", async (reason) => {
+  it("a text for a page the host let go is taken: the page is opened again and shows its own text", async () => {
     const { host, doc, client, id } = await sending();
-    const older = reason === "not-held" ? null
-      : mailPage(5, { kind: "page", dto: page("P", "recovered") }, { conflict: true, risk: true });
-    client.receive(mail(7, KEY, older, refused(id, 5, reason)));
-    expect([doc.text("P"), client.isDirty("P"), client.busy("P")]).toEqual(["ab", true, true]);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(host.count("submit")).toBe(1);
-    if (reason === "not-held") return;
-    expect([client.conflicted("P"), versionOf(client, "P")]).toEqual([true, 3]);
-    client.sendNow("P");
+    const release = client.acquire("P");
+    client.receive(mail(7, KEY, null, applied(id, 5)));
     await tick();
-    const again = host.last("submit");
-    expect([textOf(again.dto), again.version, again.kinds]).toEqual(["ab", 3, ["save-block"]]);
-    expect(client.refusal("P")).toBe("draft-failed");
-    client.receive(mail(7, KEY, mailPage(6, { kind: "unchanged" }), took(again.id, 6)));
-    expect([client.refusal("P"), client.isDirty("P")]).toEqual([null, false]);
+    expect(client.isDirty("P")).toBe(false);
+    client.receive(mail(7, KEY, mailPage(6, { kind: "page", dto: page("P", "in the file") }), applied(host.last("open").id, 6)));
+    expect([doc.text("P"), versionOf(client, "P"), host.count("submit")]).toEqual(["in the file", 6, 1]);
+    release();
+  });
+
+  it("a text set aside is no longer the page's in the not-saved sign; what the page still owes is", async () => {
+    const { host, client, id } = await sending();
+    const names = () => client.unproved.list(0, () => null).map(({ name }) => name);
+    expect(names()).toEqual(["P"]);
+    client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "recovered") }, { conflict: true, risk: true }), applied(id, 8)));
+    expect(names()).toEqual([]);
+    // Nothing is left to send, whoever drains the page (a removed title does).
+    await client.drain(["P"]);
+    expect(host.count("submit")).toBe(1);
   });
 
   it("text typed on from one the host set aside goes on that text's version; without any the host's text installs", async () => {
@@ -148,6 +150,47 @@ describe("S4 installation gate and the took-answer rule", () => {
     client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "disk") }), applied(discard.id, 5)));
     expect(await answer).toMatchObject({ took: false });
     expect([versionOf(client, "P"), doc.text("P"), client.isDirty("P")]).toEqual([3, "typed", true]);
+  });
+
+  it("Use disk names the version the shown text was typed on; refused, it gives up nothing and the text is sent", async () => {
+    const { host, doc, client, id } = await sending();
+    doc.type("P", "abc");
+    client.noteEdit("P", "save-block");
+    const older = mailPage(5, { kind: "page", dto: page("P", "recovered") }, { conflict: true, risk: true });
+    client.receive(mail(7, KEY, older, applied(id, 8)));
+    const answer = client.discard("P");
+    await tick();
+    const discard = host.last("discard");
+    expect(discard.version).toBe(8);
+    client.receive(mail(7, KEY, older, refused(discard.id, 5, "stale")));
+    expect(await answer).toEqual({ took: false, refusal: "stale" });
+    expect([doc.text("P"), client.isDirty("P")]).toEqual(["abc", true]);
+    await vi.advanceTimersByTimeAsync(1000);
+    const submit = host.last("submit");
+    expect([textOf(submit.dto), submit.version, submit.kinds]).toEqual(["abc", 8, ["save-block"]]);
+    client.receive(mail(7, KEY, older, applied(submit.id, 8)));
+    expect([doc.text("P"), versionOf(client, "P"), client.conflicted("P")]).toEqual(["recovered", 5, true]);
+    // The box asks again, now about the text shown.
+    void client.discard("P");
+    await tick();
+    expect(host.last("discard").version).toBe(5);
+  });
+
+  it("Use disk in a plain conflict gives up a letter not sent yet in one click", async () => {
+    const { host, doc, client, id } = await sending();
+    client.receive(mail(7, KEY, mailPage(4, { kind: "unchanged" }, { conflict: true, risk: true }), took(id, 4)));
+    doc.type("P", "abc");
+    client.noteEdit("P", "save-block");
+    const answer = client.discard("P");
+    await tick();
+    const discard = host.last("discard");
+    expect(discard.version).toBe(4);
+    client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "disk") }), applied(discard.id, 5)));
+    expect((await answer) as object).toMatchObject({ refusal: null });
+    expect([doc.text("P"), client.isDirty("P")]).toEqual(["disk", false]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(host.count("submit")).toBe(1);
+    expect(client.unproved.list(0, () => null)).toEqual([]);
   });
 
   it("a push held under a pin keeps the pin's start version for its commit; unpinned without input, it installs", async () => {

@@ -10,7 +10,7 @@ import { sharedQueryResult } from "../../query/queryResultCache";
 import { doc, loadedPage, setDoc } from "../model";
 import { pageToDto, toFeedPage } from "../convert";
 import { ensurePageLoaded, installPageIdentityNavigation, reloadPageIfStillSafe, resetStore } from "../workingSet";
-import { bindHost, conflicts, flushAllUnsettled, markDirty, readUnsavedReport } from "./wiring";
+import { bindHost, conflicts, flushAllUnsettled, markDirty, readUnsavedReport, resolveConflict } from "./wiring";
 import { HostClient } from "./client";
 import { settle } from "./settle";
 import { beginPageHeaderEdit, finishPageHeaderEdit } from "../edits/properties";
@@ -83,7 +83,7 @@ beforeAll(async () => {
   vi.spyOn(b, "pageSubmit").mockImplementation((session, id, key, dto, version, resolve, kinds) =>
     enqueue({ op: "submit", session, id, key, dto, version, resolve, kinds }));
   vi.spyOn(b, "pageClose").mockImplementation((session, id, key) => enqueue({ op: "close", session, id, key }));
-  vi.spyOn(b, "pageDiscard").mockImplementation((session, id, key) => enqueue({ op: "discard", session, id, key }));
+  vi.spyOn(b, "pageDiscard").mockImplementation((session, id, key, version) => enqueue({ op: "discard", session, id, key, version }));
   vi.spyOn(b, "pageSaveNow").mockImplementation(async (session, keys) => { await peer.rpc({ op: "save", session, keys }); });
   vi.spyOn(b, "pageWait").mockImplementation((session, needs, _bound, departure) => new Promise(resolve => {
     const start = () => { void peer.rpc<PublishedRevision[] | false | null>({ op: "wait", session, needs, departure }).then(resolve); };
@@ -172,26 +172,72 @@ it("a key typed before the recovered text arrives replaces neither it nor its re
   expect((await readUnsavedReport()).kept).toEqual([]);
 }, 60_000);
 
-// REG-RECOVERED-TEXT-EARLY-KEY: the same while nothing can be kept beside the
-// recovered text (a full disk): the typed text stays in the editor.
-it("a key typed before the recovered text arrives stays in the editor while it can be kept nowhere", async () => {
+const bytes = async () => (await peer.rpc<{ buffers: Record<string, { bytes: string }> }>({ op: "inspect" })).buffers["pages/Foo.md"].bytes;
+/** `run`, with the host's mail delivered while it waits. */
+async function during<T>(run: Promise<T>): Promise<T> {
+  let done = false;
+  void run.finally(() => { done = true; }).catch(() => {});
+  for (let n = 0; n < 40 && !done; n++) { await vi.advanceTimersByTimeAsync(100); await pump(1); }
+  expect(done).toBe(true);
+  return run;
+}
+const keptNow = async () => (await readUnsavedReport()).kept.map(({ text, memory }) => [text, memory]);
+
+// REG-TYPED-TEXT-ALWAYS-TAKEN: the same while the kept texts' folder cannot be
+// written (a full disk). The running Tine has the text, and says so.
+it("a key typed too early while nothing can be kept is in the running Tine, and holds up leaving", async () => {
   const name = await openRecovered();
   await peer.rpc({ op: "block_kept", blocked: true });
   setRaw(loadedPage(name)!.roots[0], "base, k");
   await bindHost(); await pump(1);
   await vi.advanceTimersByTimeAsync(2000); await pump(1);
-  expect(shown(name)).toEqual(["base, k"]);
-  expect(client.isDirty(name)).toBe(true);
-  expect(toasts().filter(toast => toast.message.includes("your edits stay in the editor"))).toHaveLength(1);
-  const held = await peer.rpc<{ buffers: Record<string, { bytes: string }> }>({ op: "inspect" });
-  expect(held.buffers["pages/Foo.md"].bytes).toBe("- typed in Tine\n");
-  // Room again: the next key keeps both.
-  await peer.rpc({ op: "block_kept", blocked: false });
-  setRaw(loadedPage(name)!.roots[0], "base, key");
-  await vi.advanceTimersByTimeAsync(2000); await pump(1);
-  expect((await readUnsavedReport()).kept.map(({ text }) => text)).toEqual(["- base, key\n"]);
-  expect(toasts().filter(toast => toast.message.includes("your edits stay in the editor"))).toEqual([]);
   expect(shown(name)).toEqual(["typed in Tine"]);
+  expect(client.isDirty(name)).toBe(false);
+  expect(await bytes()).toBe("- typed in Tine\n");
+  expect(await keptNow()).toEqual([["- base, k\n", true]]);
+  // Leaving names it beside the page's own text.
+  expect(await during(flushAllUnsettled(true))).toEqual({ kind: "stuck", files: ["pages/Foo.md"] });
+  // Undo of the early key brings nothing back over the host's text.
+  undo(); redo();
+  await vi.advanceTimersByTimeAsync(2000); await pump(1);
+  expect(await bytes()).toBe("- typed in Tine\n");
+  // The window reloads: the text is still there, and still says so.
+  resetStore(); await bindHost(); await pump(1);
+  expect(await keptNow()).toEqual([["- base, k\n", true]]);
+  // Room again: asking writes it.
+  await peer.rpc({ op: "block_kept", blocked: false });
+  expect(await keptNow()).toEqual([["- base, k\n", false]]);
+  const [kept] = (await readUnsavedReport()).kept;
+  expect(await kept.throwAway()).toBe(true);
+  expect(await keptNow()).toEqual([]);
+}, 60_000);
+
+// REG-CONFLICT-ANSWER-NAMES-ITS-TEXT: the box is answered while the window
+// still shows the early text.
+it.each(["disk", "mine"] as const)("%s, given for the text typed too early, leaves the recovered one", async (choice) => {
+  const name = await openRecovered();
+  await peer.rpc({ op: "block_kept", blocked: true });
+  await peer.rpc({ op: "external", path: "pages/Foo.md", bytes: "- theirs\n" });
+  setRaw(loadedPage(name)!.roots[0], "base, k");
+  await bindHost();
+  // The user types on through every answer, so the window never shows the host's text.
+  for (let n = 0; n < 12 && !conflicts().length; n++) {
+    await ticks();
+    if (queued.length) await step(1, () => setRaw(loadedPage(name)!.roots[0], "base, ke" + "y".repeat(n)));
+    else { await peer.rpc({ op: "resume" }); deliver(await peer.mail()); }
+  }
+  expect(conflicts()).toEqual([name]);
+  setRaw(loadedPage(name)!.roots[0], "base, key");
+  expect(shown(name)).toEqual(["base, key"]);
+  expect(await during(resolveConflict(name, choice))).toBe(false);
+  await vi.advanceTimersByTimeAsync(2000); await pump(1);
+  expect(await bytes()).toBe("- typed in Tine\n");
+  expect(shown(name)).toEqual(["typed in Tine"]);
+  expect(conflicts()).toEqual([name]);
+  expect(await keptNow()).toEqual([["- base, key\n", true]]);
+  // Asked again about the text now shown, one click decides.
+  expect(await during(resolveConflict(name, "mine"))).toBe(true);
+  expect(await bytes()).toBe("- typed in Tine\n");
 }, 60_000);
 
 // REG-RECOVERED-PAGE-HOLDS-SWITCH: the window opened the page by itself.

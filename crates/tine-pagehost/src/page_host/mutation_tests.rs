@@ -208,8 +208,9 @@ fn review_f7_missing_backend_refusal_guards_are_called_directly() {
                 resolve: None
             }
         ),
-        Disposition::Refused
+        Disposition::Applied
     );
+    assert_eq!(h.fs.kept.len(), 1, "the text is taken, for no page");
     assert!(!h.receive("a.md").unwrap().answer.unwrap().took);
     assert!(h.pages.is_empty());
 

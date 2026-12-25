@@ -535,7 +535,7 @@ impl<F: ConformanceIo> Driver<F> {
                 self.windows[p].pend = false;
                 self.windows[p].sent = true;
                 let version = self.raw(self.windows[p].bv);
-                let id = self.admit(p, RequestKind::Discard);
+                let id = self.admit(p, RequestKind::Discard { version: 0 });
                 (self.discard_versions).insert((self.host.generation, id), version);
             }
             "wClose" => {

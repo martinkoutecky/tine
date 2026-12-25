@@ -71,6 +71,12 @@ impl Fixture {
         }
     }
 
+    /// Use disk, for the text the host holds now.
+    fn use_disk(&mut self, page: &str) {
+        let version = self.host.pages.get(page).map_or(0, |page| page.version);
+        self.send(page, RequestKind::Discard { version });
+    }
+
     fn send(&mut self, page: &str, kind: RequestKind) {
         let request = Request {
             id: self.host.last_admitted + 1,
@@ -1818,7 +1824,7 @@ fn unsyncable_trash_escapes_after_three_failures_and_never_blocks_discard() {
         assert_eq!(f.host.observe("a.md"), Disposition::Applied);
         f.edit("a.md", "recreated");
         if discard {
-            f.send("a.md", RequestKind::Discard);
+            f.use_disk("a.md");
             assert!(!f.host.pages["a.md"].typed && f.host.pages["a.md"].buf.is_none());
             f.host
                 .fs
@@ -1912,7 +1918,7 @@ fn discard_has_no_trash_barrier_and_launch_completes_custody() {
         .with(|error| error.set(Some(io::ErrorKind::Other)));
     f.host.advance_save();
     fs::write(f.graph.join("a.md"), b"externally recreated").unwrap();
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert!(f.host.pages["a.md"].clean());
     f.host
         .fs
@@ -1967,7 +1973,7 @@ fn second_deletion_with_owed_custody_keeps_both_payloads() {
             RequestKind::Submit {
                 bytes: None,
                 version,
-                resolve: Some(Some(Arc::from(b"second".as_slice()))),
+                resolve: Some(Reviewed::Over(Some(Arc::from(b"second".as_slice())))),
             },
         );
         assert_eq!(f.host.observe("a.md"), Disposition::Applied);

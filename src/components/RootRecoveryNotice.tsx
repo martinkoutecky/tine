@@ -5,7 +5,7 @@ import { rootRecoveryOffers, setRootRecoveryOffers, refreshRootRecovery } from "
 import type { Orphan } from "../interface/ipc.gen";
 import { refuseStaleWrite } from "../binding";
 import { bindingOwner, writeOwned } from "../owned";
-import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "../document";
+import { bindHost, consumedAnswer, flushAllUnsettled, tryFreezeGraphRewrite } from "../document";
 import { graphMeta, graphTransitioning, setGraphTransitioning } from "../graphSession";
 import { pushToast } from "../toasts";
 
@@ -23,7 +23,7 @@ export function RootRecoveryNotice() {
     let unfreeze = tryFreezeGraphRewrite();
     if (!unfreeze) { setBusy(false); setGraphTransitioning(false); return; }
     try {
-      if (!(await flushAll()) || !owner()) {
+      if (await flushAllUnsettled(false) || !owner()) {
         if (owner()) pushToast(msg("root-recovery-current-unsaved"),"error");
         return;
       }

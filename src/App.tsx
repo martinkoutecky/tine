@@ -55,7 +55,7 @@ import { mobileDrawerMode, pdfTakesOverPane, tabStripFits, type InvalidRoute, ty
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen, restoreDrawerFocus } from "./ui";
 import { setGraphTransitioning, graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { openShareDialog } from "./shareState";
-import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, loadedPage, endEdit } from "./document";
+import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, flushAllUnsettled, readUnsavedReport, subscribeOwnerFlush, loadedPage, endEdit } from "./document";
 
 installAliasDraftRouteHandler((name, kind) => open(fromRow({ name, pageKind: kind })));
 import { pushToast } from "./toasts";
@@ -116,21 +116,24 @@ export const safeClose = createSafeCloseCoordinator({
   flushPdfWork: drainPdfWork,
   flushAll: async () => {
     const cssSaved = await flushCssEditor();
-    const pagesSaved = await flushAll();
-    return cssSaved && pagesSaved;
+    const unsettled = await flushAllUnsettled(false);
+    return cssSaved && !unsettled;
   },
   // GH #540: name the pages at risk; "Go back" opens the recovery panel (D-20261018-UI2c).
   // Single host-authoritative ask (`readUnsavedReport`): cached count feeds `recordDiscard`
   // without a second ask; when host IPC fails (`!complete`), title omits count (R7) and body warns.
   confirmDiscard: async (reason) => {
     const report = await readUnsavedReport();
-    lastDiscardPages = report.complete ? report.entries.length : -1;
-    const list = report.entries.map((p) => `• ${p.name} — ${t("unsaved-recovery-state", { state: p.state })}`).join("\n");
+    // A kept text on disk is safe; one in memory goes with this Tine.
+    const lost = [...report.entries.map((p) => `• ${p.name} — ${t("unsaved-recovery-state", { state: p.state })}`),
+      ...report.kept.filter((text) => text.memory).map((text) => `• ${text.page} — ${t("unsaved-recovery-kept-memory")}`)];
+    lastDiscardPages = report.complete ? lost.length : -1;
+    const list = lost.join("\n");
     const inventory = report.complete ? (list || "empty")
       : [t("app-quit-host-unreachable"), list].filter(Boolean).join("\n");
     return backend().confirm(
       t("app-quit-without-saving-body", { reason, inventory }),
-      { title: t("app-quit-without-saving-title", { count: report.complete ? report.entries.length : 0 }), okLabel: t("confirm-discard-and-quit"), cancelLabel: t("confirm-go-back") },
+      { title: t("app-quit-without-saving-title", { count: report.complete ? lost.length : 0 }), okLabel: t("confirm-discard-and-quit"), cancelLabel: t("confirm-go-back") },
     );
   },
   onDiscardDeclined: () => openUnsavedRecovery(),
@@ -582,7 +585,11 @@ export function App(): JSX.Element {
   };
   onMount(() => onCleanup(installBackgroundFlush({
     endEdit: () => endEdit("graph-switch"),
-    flushAll: flushEverything,
+    // Tine may be ended from here: the kept texts not on disk are tried too.
+    flushAll: async () => {
+      const [unsettled, cssSaved] = await Promise.all([flushAllUnsettled(false), flushCssEditor()]);
+      return !unsettled && cssSaved;
+    },
     closeInFlight: safeClose.inFlight,
   })));
   // GH #426: on mobile an OS reap of a hidden app is not an unclean exit.

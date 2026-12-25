@@ -844,7 +844,11 @@ error: string | null,
 seed: string | null, };
 export type JournalTitleFormatRefusal = "missing-year" | "short-year" | "missing-month-or-day" | "ambiguous-day";
 export type JournalTitleSetting = { journal_page_title_format: string, journal_title_format_refusal: JournalTitleFormatRefusal | null, journal_config_diagnostics: Array<string>, };
-export type KeptEntry = { id: string, page: string, text: string, };
+export type KeptEntry = { id: string, page: string, text: string, 
+/**
+ * Only this running Tine has it: it is gone once Tine ends.
+ */
+memory: boolean, };
 export type KeptTexts = { texts: Array<KeptEntry>, 
 /**
  * Files of kept texts that could not be read.
@@ -2491,7 +2495,7 @@ export interface Commands {
   page_close: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
   page_delete: { args: { session: number; name: string; kind: PageKind; expectedPath?: string | null }; result: PageOperation };
   page_delete_file: { args: { session: number; path: string; baseRev: string }; result: PageOperation };
-  page_discard: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
+  page_discard: { args: { session: number; id: number; key: string; version: number }; result: PageRefusal | null };
   page_drafts_retry: { args: Record<string, never>; result: void };
   page_icons: { args: { names: Array<string> }; result: { [key in string]: string } };
   page_inventory: { args: Record<string, never>; result: Served<PageInventoryWire> };
@@ -2746,7 +2750,7 @@ export abstract class NativePassThrough {
   pageAliasGroup(name: IpcPayload<"page_alias_group">["name"]) { return this.call("page_alias_group", { name }); }
   pageBacklinkCounts() { return this.call("page_backlink_counts"); }
   pageClose(session: IpcPayload<"page_close">["session"], id: IpcPayload<"page_close">["id"], key: IpcPayload<"page_close">["key"]) { return this.call("page_close", { session, id, key }); }
-  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"]) { return this.call("page_discard", { session, id, key }); }
+  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"], version: IpcPayload<"page_discard">["version"]) { return this.call("page_discard", { session, id, key, version }); }
   pageDraftsRetry() { return this.call("page_drafts_retry"); }
   pageIcons(names: IpcPayload<"page_icons">["names"]) { return this.call("page_icons", { names }); }
   pageInventory() { return this.call("page_inventory"); }

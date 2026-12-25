@@ -149,6 +149,12 @@ pub(super) fn send(host: &mut Host<ModelFs>, key: &str, kind: RequestKind) -> Di
     host.apply_request()
 }
 
+/// Use disk, for the text the host holds now.
+pub(super) fn use_disk(host: &mut Host<ModelFs>, key: &str) -> Disposition {
+    let version = host.pages.get(key).map_or(0, |page| page.version);
+    send(host, key, RequestKind::Discard { version })
+}
+
 pub(super) fn open(host: &mut Host<ModelFs>, key: &str) {
     assert_eq!(send(host, key, RequestKind::Open), Disposition::Applied);
     host.receive(key);
@@ -509,7 +515,7 @@ fn oldest_first_removal_never_uncovers_older_record_and_abs_retains_newest() {
         }
         // User discard ends the current draft obligation when disk differs.
         h.fs.external("a.md", text("different"), true);
-        send(&mut h, "a.md", RequestKind::Discard);
+        use_disk(&mut h, "a.md");
         assert!(!h.pages["a.md"].risk);
         h.begin_draft("a.md");
         for _ in 0..cut {
@@ -543,7 +549,7 @@ fn save_guard_mismatch_and_uncertain_never_report_clean() {
         RequestKind::Submit {
             bytes: text("mine"),
             version,
-            resolve: Some(text("external")),
+            resolve: Some(Reviewed::Over(text("external"))),
         },
     );
     h.start_save("a.md");
@@ -1582,10 +1588,7 @@ fn rename_cost_removal_first_copy_failure_preserves_sibling_after_crash() {
             h.fs.external("b.md", text("foreign b"), true);
             assert_eq!(h.observe("b.md"), Disposition::Applied);
             assert!(h.pages["b.md"].conflict);
-            assert_eq!(
-                send(&mut h, "a.md", RequestKind::Discard),
-                Disposition::Applied
-            );
+            assert_eq!(use_disk(&mut h, "a.md"), Disposition::Applied);
             h.receive("a.md");
             assert!(!h.op_waits("a.md"));
             assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Pending);
@@ -1617,10 +1620,7 @@ fn a_paired_removal_copies_nothing_and_keeps_the_sibling_after_crash() {
             h.fs.external("b.md", text("foreign b"), true);
             assert_eq!(h.observe("b.md"), Disposition::Applied);
             assert!(h.pages["b.md"].conflict);
-            assert_eq!(
-                send(&mut h, "a.md", RequestKind::Discard),
-                Disposition::Applied
-            );
+            assert_eq!(use_disk(&mut h, "a.md"), Disposition::Applied);
             h.receive("a.md");
             // Use Disk on the source decided its pair (`sourceDisk`, model
             // `decideDisk`): a's removal is no longer owed, but its records
@@ -1646,20 +1646,14 @@ fn a_paired_removal_copies_nothing_and_keeps_the_sibling_after_crash() {
 fn rename_cost_removal_first_copy_requires_sibling_path_lock() {
     let mut h = lazy_operation_group();
     saved(&mut h, "c.md");
-    assert_eq!(
-        send(&mut h, "a.md", RequestKind::Discard),
-        Disposition::Applied
-    );
+    assert_eq!(use_disk(&mut h, "a.md"), Disposition::Applied);
     h.held = Some(BTreeSet::from(["a.md".into()]));
     let calls = h.fs.calls.len();
     assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Waiting);
     assert_eq!(h.fs.calls.len(), calls, "paired: no copy, no I/O");
     let mut h = lazy_unpaired_group();
     saved(&mut h, "c.md");
-    assert_eq!(
-        send(&mut h, "a.md", RequestKind::Discard),
-        Disposition::Applied
-    );
+    assert_eq!(use_disk(&mut h, "a.md"), Disposition::Applied);
     h.held = Some(BTreeSet::from(["a.md".into()]));
     assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Pending);
     h.held = Some(BTreeSet::new());

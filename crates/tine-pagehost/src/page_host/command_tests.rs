@@ -1,7 +1,7 @@
 //! STEP3 §3: typed outcomes and the save's twin checks (Q9).
 use super::io::Phase;
 use super::model_fs::Fault;
-use super::tests::{draft, drain, edit, host, open, restart, send, text};
+use super::tests::{draft, drain, edit, host, open, restart, send, text, use_disk};
 use super::*;
 
 fn refusals(h: &Host<model_fs::ModelFs>) -> Vec<(PageKey, Refusal)> {
@@ -23,27 +23,25 @@ fn an_answer_that_did_not_take_its_request_names_why() {
     open(&mut h, "a.md");
     edit(&mut h, "a.md", "mine");
     h.fs.inject(Phase::Read, [Fault::Before]);
-    send(&mut h, "a.md", RequestKind::Discard);
+    use_disk(&mut h, "a.md");
     assert!(!h.outbox["a.md"].answer.as_ref().unwrap().took);
     assert_eq!(refusals(&h), vec![("a.md".into(), Refusal::ReadFailed)]);
     assert_eq!(h.pages["a.md"].buf, text("mine"));
 
-    // A submit or discard for a page the host does not hold.
+    // A page the host does not hold: a discard has nothing to give up; a
+    // typed text is taken all the same, among the kept texts.
     let mut h = host();
     let submit = RequestKind::Submit {
         bytes: text("x"),
         version: 0,
         resolve: None,
     };
-    assert_eq!(send(&mut h, "a.md", submit), Disposition::Refused);
-    send(&mut h, "b.md", RequestKind::Discard);
-    assert_eq!(
-        refusals(&h),
-        vec![
-            ("a.md".into(), Refusal::NotHeld),
-            ("b.md".into(), Refusal::NotHeld)
-        ]
-    );
+    assert_eq!(send(&mut h, "a.md", submit), Disposition::Applied);
+    assert!(!h.outbox["a.md"].answer.as_ref().unwrap().took);
+    let kept: Vec<_> = h.fs.kept.values().cloned().collect();
+    assert_eq!(kept, [("a.md".to_string(), b"x".to_vec())]);
+    use_disk(&mut h, "b.md");
+    assert_eq!(refusals(&h), vec![("b.md".into(), Refusal::NotHeld)]);
 
     // A move whose versions are no longer current.
     let mut h = host();
@@ -273,7 +271,7 @@ fn a_discard_whose_partner_source_read_fails_changes_nothing() {
     assert_eq!(h.order.partner("c.md").map(String::as_str), Some("a.md"));
     let before = (h.pages["a.md"].clone(), h.pages["c.md"].clone());
     h.fs.inject(Phase::Read, [Fault::Before]);
-    send(&mut h, "c.md", RequestKind::Discard);
+    use_disk(&mut h, "c.md");
     assert_eq!(refusals(&h), vec![("c.md".into(), Refusal::ReadFailed)]);
     assert_eq!((h.pages["a.md"].clone(), h.pages["c.md"].clone()), before);
     assert_eq!(h.order.partner("c.md").map(String::as_str), Some("a.md"));

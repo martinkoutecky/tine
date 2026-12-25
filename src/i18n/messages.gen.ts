@@ -3404,6 +3404,7 @@ export interface MessageArgs {
   "unsaved-recovery-copy-draft": {};
   "unsaved-recovery-host-unreachable": {};
   "unsaved-recovery-keep-working": {};
+  "unsaved-recovery-kept-memory": {};
   "unsaved-recovery-kept-texts": {};
   "unsaved-recovery-kept-unreadable": { "files": string | number };
   "unsaved-recovery-loaded-fallback": {};

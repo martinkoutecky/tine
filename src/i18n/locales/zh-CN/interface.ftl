@@ -237,6 +237,8 @@ unsaved-recovery-loaded-fallback = 此窗口中已打开的页面（保存主机
 
 unsaved-recovery-kept-texts = 不在任何页面上的内容
 
+unsaved-recovery-kept-memory = 无法将这段内容写入磁盘。它只存在于正在运行的 Tine 中，Tine 退出后就会丢失。
+
 unsaved-recovery-throw-away = 丢弃
 
 unsaved-recovery-not-thrown-away = 暂时无法丢弃这段内容。请重新查看，或稍后再试。

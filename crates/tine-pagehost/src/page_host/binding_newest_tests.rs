@@ -4,6 +4,8 @@
 use super::*;
 use crate::page_host::kept::{Kept, KeptTexts};
 
+#[path = "binding_newest_held_tests.rs"]
+mod held;
 #[path = "binding_newest_order_tests.rs"]
 mod order;
 pub(super) fn start_and_die(page: &str) {
@@ -131,6 +133,7 @@ pub(super) fn worker(live: &Live, action: &str) {
                 live.host.driver.shared.with_state_for_tests(kept)
             });
         }
+        "newest-held" => held::hold_and_die(live),
         _ => panic!("unknown action {action}"),
     }
     std::process::abort();

@@ -905,10 +905,6 @@ impl Stopped {
     }
 }
 
-/// The version a request carries when it was typed on no version the host
-/// holds: host versions start at 1, so it is always stale.
-const STALE: u64 = 0;
-
 /// A request to a driver that ended: nothing answers (a host that panicked).
 const ENDED: &str = "page host driver ended";
 
@@ -1139,24 +1135,24 @@ impl PageHost {
     }
 
     /// The comparison source for a page DTO typed on `version` (§3.2, Q1),
-    /// the resolve base, and the version the request carries. An ordinary
+    /// and what the resolve decides about. An ordinary
     /// submit on the current version compares with the host buffer at that
     /// version. A resolve compares with exactly the bytes its token names,
     /// which become its base: one snapshot, so the bytes checked are the
     /// bytes the resolve installs and replaces, whatever is observed later.
     /// A stale submit has no trustworthy source. So has a resolve whose token
     /// no longer names the observed disk state: the host no longer holds the
-    /// bytes the user chose to overwrite, so it is admitted as stale input
-    /// (`STALE`; the model's `submitTo` makes it a conflict with an unknown
-    /// base) and the window is shown the newer disk to resolve again.
+    /// bytes the user chose to overwrite, so the request says that the review
+    /// has passed (`Reviewed::Passed`) and the window is shown the newer disk
+    /// to resolve again.
     fn source(
         &self,
         key: &str,
         version: u64,
         resolve: Option<&DiskToken>,
-    ) -> (String, Option<Source>, Option<Text>, u64) {
+    ) -> (String, Option<Source>, Option<Reviewed>) {
         let (key, resolve) = (key.to_owned(), resolve.cloned());
-        let unknown = (key.clone(), None, None, STALE);
+        let unknown = (key.clone(), None, None);
         let read = move |state: &State<ProductionIo, SystemClock>| {
             let host = &state.progress.host;
             let spelling = if host.keys.contains(&key) {
@@ -1169,22 +1165,21 @@ impl PageHost {
                     Some(obs) if DiskToken::of(obs) == *token => (
                         spelling,
                         Some((obs.clone(), None)),
-                        Some(obs.clone()),
-                        version,
+                        Some(Reviewed::Over(obs.clone())),
                     ),
-                    _ => (spelling, None, None, STALE),
+                    _ => (spelling, None, Some(Reviewed::Passed)),
                 },
-                (Some(_), None) => (spelling, None, None, STALE),
+                (Some(_), None) => (spelling, None, Some(Reviewed::Passed)),
                 (None, Some(page)) if page.version == version => {
                     let sent = state.book.versions.get(&key).and_then(|v| v.get(&version));
                     let sent = sent.filter(|h| h.bytes == page.buf);
                     let source = (page.buf.clone(), sent.map(|h| h.document.clone()));
-                    (spelling, Some(source), None, version)
+                    (spelling, Some(source), None)
                 }
-                (None, _) => (spelling, None, None, version),
+                (None, _) => (spelling, None, None),
             }
         };
-        // A host that ended admits nothing: the request is stale.
+        // A host that ended admits nothing.
         self.driver.shared.read(read).unwrap_or(unknown)
     }
 
@@ -1241,11 +1236,11 @@ impl PageHost {
         resolve: Option<&DiskToken>,
         kinds: &[EditKind],
     ) -> Result<(), PageRefusal> {
-        let (spelling, source, base, version) = self.source(key, version, resolve);
+        let (spelling, source, resolve) = self.source(key, version, resolve);
         let (bytes, handoff) = self.serialize(session, &spelling, dto, source.as_ref(), kinds)?;
         // L9-04: every live resolution, including whole-page Keep mine, keeps
         // the reviewed disk bytes before any submit can publish over them.
-        if let Some(Some(old)) = &base {
+        if let Some(Reviewed::Over(Some(old))) = &resolve {
             self.store
                 .stage_marker_copy(&PageId::from(spelling).file(), old)?;
         }
@@ -1256,7 +1251,7 @@ impl PageHost {
             kind: RequestKind::Submit {
                 bytes,
                 version,
-                resolve: base,
+                resolve,
             },
         };
         self.admit(session, request, vec![(key.into(), handoff)])
@@ -1326,13 +1321,20 @@ impl PageHost {
         )
     }
 
-    /// `page_discard` (§3.1): the window consumed its unsent input first.
-    pub fn discard(&self, session: u64, id: u64, key: &str) -> Result<(), PageRefusal> {
+    /// `page_discard` (§3.1): "Use disk" for the text the window shows, typed
+    /// on `version`. It decides nothing about unsaved text of another version.
+    pub fn discard(
+        &self,
+        session: u64,
+        id: u64,
+        key: &str,
+        version: u64,
+    ) -> Result<(), PageRefusal> {
         let request = Request {
             id,
             generation: 0,
             page: key.into(),
-            kind: RequestKind::Discard,
+            kind: RequestKind::Discard { version },
         };
         self.admit(session, request, vec![])
     }

@@ -2025,7 +2025,7 @@ host reads each recovered page's file once at launch, before any save of it:
 a page whose file holds the recovered text already is not in `unsaved` (it is
 saved again all the same, which finishes what the crash interrupted), and one
 whose file changed since is in conflict there. `kept` names the pages of the
-kept texts, which are safe and hold up no closing. The window opens every loaded
+kept texts, which hold up no closing unless one is in the running Tine only. The window opens every loaded
 copy of a page in `unsaved` as soon as it is bound, and each copy loaded later,
 so the page shows the host's text, or its question, before the first click. It
 names recovered pages in a sticky notice ("Recovered unsaved edits …
@@ -2060,9 +2060,17 @@ question. One function answers it, at a start (`page_host/newest.rs`):
   record while the file does not have it. It is kept beside it, and the page is
   asked about. The answer gives the kept text a version of its own; only what is
   typed on from it goes on that version and replaces it. A text the user made in
-  the conflict review never does. When it cannot be kept, the host refuses it:
-  in the window it is unsent input again, nothing is shown over it, and the next
-  key or a flush sends it once more.
+  the conflict review never does.
+- *A typed text is always taken.* The host has no answer that gives one back: a
+  submit for a page it does not hold is kept as well, and the window then opens
+  the page again to show its own text. Where the kept texts' folder cannot be
+  written, the running Tine holds the text (below) and says so.
+- *An answer to the conflict question names the version* its text was typed on,
+  "Use disk" (`page_discard`) as well as "Keep mine" (`page_submit`). Given for
+  another version than the host holds it decides nothing: the page, its record
+  and the question stay, and the text it came with is kept. A file that changed
+  again since the review is a fact of its own: the page is asked about again,
+  and the reviewed text stays the page's.
 - *A block move cut off by a crash* is asked about on the receiving page, unless
   the page the blocks came from has let them go, in its file or in a newer record.
 - *A rename cut off by a crash* removes the old page only while it is the very
@@ -2096,12 +2104,25 @@ processes; only text typed on from an entry replaces it. The folder has its own
 lock and needs no step of the page host. `page_kept` lists the entries and throws
 one away: only the text the user saw, and only when no recovery record still
 holds it, since the next start would offer it again. An entry that cannot be read
-stays in place and is named. A text that cannot be kept is not passed over: at a
-start its record stays and the page is held in conflict. A graph that moves takes
+stays in place and is named.
+
+A text that cannot be written there (a full disk) is held by the running Tine,
+one list per graph for all its windows, under the id its file will have. It is
+listed first, marked `memory`, and the "Not saved" sign names it after a minute.
+It is written there by its own retry, at the latest every minute, and whenever
+the list is read: when the window goes to the background, closes or
+switches. Closing, switching graphs, restoring a backup and moving the graph's
+folder ask while there is one, and name it; a rename, printing and Git do not. An
+older form of it stays on the disk until the new one is there; throwing it away
+removes both, or neither. The same text of a page is held once. A process that
+is killed loses the texts it held only itself, and no other text: such a text
+never lets a recovery record go, so at a start, and when a page is deleted
+elsewhere, the record then stays and the page is held in conflict. A graph that moves takes
 its kept texts along, beside those of its new place
 (`src-tauri/src/root_identity.rs`), and a folder with a kept text counts as user
 data (`migrate_identifier.rs`). A host without the graph's owner lock keeps
-nothing, since the text can be the one another Tine is about to save. In
+what is typed in its own windows, but none of the records it finds, since that text can be
+the one another Tine is about to save. In
 ordinary typing nothing is written there. A start flushes the entries' folder and
 the two above it before a record goes, also when the entry was there already: the
 Tine that wrote it may have died before its flush. Unit cost: one file written,
@@ -2130,7 +2151,7 @@ start if the user then took the same block out of its page (on disk that is a
 move cut off between its two saves); a cut-off move whose page of origin was
 typed on after it was saved is asked about, a program that only changes a file's rights between the crash and the
 start causes a needless question, and with neither a record nor the kept folder
-writable the text is in the window only. Proof `page_host/binding_crash_tests.rs`
+writable the text is in the running Tine only. Proof `page_host/binding_crash_tests.rs`
 `only_text_that_waited_behind_a_slow_save_is_recorded_first`,
 `text_typed_during_a_slow_first_save_is_offered_again`,
 `a_recovery_copy_older_than_the_page_is_not_offered`,
@@ -2142,6 +2163,7 @@ writable the text is in the window only. Proof `page_host/binding_crash_tests.rs
 `page_host/binding_attack_tests.rs`
 `a_page_with_a_record_still_saves_when_records_cannot_be_written`;
 `page_host/binding_newest_tests.rs`; `page_host/binding_newest_order_tests.rs`;
+`page_host/binding_newest_held_tests.rs`;
 `src/document/host/nativeConformance.test.ts`;
 the state models `docs/storage-model/quint/newest-text.qnt` (one page) and
 `newest-text-pairs.qnt` (renames and block moves).
@@ -2616,7 +2638,7 @@ by I-9's typed failure paths.
 | `tine-store::store` read, scan and handoff | Graph close revokes queued requests; a symlink, non-file (for the asset opener: neither file nor directory), or escaped path appears after the caller selected it, or sync retargets `assets/`; refuse stale bytes and OS handoff. A failed initial parse withholds an unpublished view. |
 | `src::components::Page` pinned-route refusal (GH #863) | Sync delivery (a temporary file renamed onto the page, carrying its source's modification time), an external editor's rename, a missed or late OS notification, a same-name twin. A path-pinned route opens only the file it names. It refuses ("no longer available at that path") only when a fresh read of that path (A-H1) finds no file, or a different path or name. Whether the file is a journal day is the store's answer for its path, carried on every read: a route or loaded page that guessed another kind takes the file's kind and opens it (GH #863: a template-created day held as an ordinary page). It keeps the route, retries on the page's publication and probes. A sibling is never substituted. A file that exists but cannot be read (a disk error, a Windows sharing violation) shows that error and is retried the same way. Proof: `crates/tine-pagehost/src/page_host/binding_path_tests.rs`, `src/components/Page.pathRecovery.test.tsx`, `src/components/Page.templateJournalKind.test.tsx`. |
 | `tine-store::model::configured_hidden` scope (og T2, master `hidden_parse_failed_closed`) | A torn or hand-broken `config.edn` (sync-service delivery, an external-editor race or crash) can make an authored exclusion unreadable. The config reader also classifies input exceeding 64 MiB as an unreadable exclusion. In either case graph-text scope hides all graph text, protecting the owner's exclusions during listing, indexing, snapshots and exports. Repairing `config.edn` lets the watcher reload the scope. A snapshot taken meanwhile holds no graph text and records `hidden_parse_failed_closed`, so its restore retires none (proof `crates/tine-store/tests/store_read.rs` `malformed_hidden_value_hides_all_graph_text`, `src-tauri/src/backup/restore.rs` `failed_closed_hidden_snapshot_records_scope_and_retires_nothing`). A readable config with a missing `:hidden` or a non-vector value hides nothing (OG). [Config recovery rules](contracts/config-live-reload.md) |
-| `tine-pagehost::page_host` request answers (step 3b, `Refusal`) | A submit or Discard for a page the host does not hold (`NotHeld`; a frontend or plugin defect, or a request from an earlier window state): refuse and change nothing. A Discard whose disk read fails (`ReadFailed`, SPEC-s2 §4.11 "discard failed"; a disk error), including the read of a running rename's source that the Discard would revert: refuse whole, change neither page, keep the rename's order (proof `crates/tine-pagehost/src/page_host/command_tests.rs` `an_answer_that_did_not_take_its_request_names_why`, `a_discard_whose_partner_source_read_fails_changes_nothing`). A move whose versions are no longer current (`Stale`; newer input in this window raced it): refuse both pages. A move whose receiver draft cannot be written (`DraftFailed`; a full disk or an app-data disk error): refuse and change nothing. |
+| `tine-pagehost::page_host` request answers (step 3b, `Refusal`) | A Discard for a page the host does not hold (`NotHeld`; a frontend or plugin defect, or a request from an earlier window state): refuse and change nothing; a submit there is kept instead ("A typed text is always taken"). A Discard given for another version than the held unsaved text (`Stale`; honest input that arrived first, or a window that did not show the recovered text yet): refuse and change nothing. A Discard whose disk read fails (`ReadFailed`, SPEC-s2 §4.11 "discard failed"; a disk error), including the read of a running rename's source that the Discard would revert: refuse whole, change neither page, keep the rename's order (proof `crates/tine-pagehost/src/page_host/command_tests.rs` `an_answer_that_did_not_take_its_request_names_why`, `a_discard_whose_partner_source_read_fails_changes_nothing`). A move whose versions are no longer current (`Stale`; newer input in this window raced it): refuse both pages. A move whose receiver draft cannot be written (`DraftFailed`; a full disk or an app-data disk error): refuse and change nothing. |
 | `tine-pagehost::page_host` operations (step 3b P2b, `ApplyRefusal`, `PageOperation`) | An operation's draft cannot be written (a full disk or an app-data disk error): the rename, merge move or deletion answers `DraftFailed`, nothing changed on disk or in memory, no order is installed and no reply slot is left (proof `binding_order_tests.rs` `a_rename_whose_draft_fails_changes_nothing`). An operation over a running rename's pages is `Waiting` or `Busy` (above, "Rename order"). A page the rename would rewrite has unsaved input (`Unsaved`; an honest edit in this window races it) or cannot be rewritten (`Unwritable`; malformed imported Org or non-UTF-8 bytes): refuse before anything changes. |
 | `tine-pagehost::page_host` trash custody (A4, `HostIo::trash_sync`) | A deleted page's trash name cannot be made durable: the payload's stat or a trash-chain directory sync fails (a disk error, R-STORAGE-ERROR). The next saves of that page fail while its custody is owed, so a recreation never lands before the deletion's trash name is durable. The third consecutive failure escapes: the save goes ahead with a sticky error, and the unfinished custody stays as debt that launch retries. Discard never waits for custody (proof `crates/tine-pagehost/src/page_host/production_tests.rs` `unsyncable_trash_escapes_after_three_failures_and_never_blocks_discard`, `scheduler.rs` `failing_custody_fails_saves_until_the_three_failure_escape`). |
 | `tine-pagehost::page_host::delete` target & protection refusals (step 3b + C2753, `page_host/binding_delete.rs`, `store/memory.rs`) | Web content, a plugin or a frontend defect passes `page_delete` a path that is not a page file of this graph (outside the root, not a graph text file): refuse before the deletion is registered or anything is written, as `check_admission::InvalidTarget` does for an open (proof `crates/tine-ops/tests/page_delete_missing.rs` `a_delete_outside_the_graph_refuses_without_writes`). Every delete door (`PageHost::delete`, `pages::delete_page_expected`, `pages::delete_page_file`, CLI `page.delete`, and browser `BrowserGraph::{delete_page_json, delete_file_json}`) shares the single storage read-only predicate (`WholeGraph::page_bytes_read_only`, shared with `WholeGraph::page_read_only`) and by-name Guide check (`pages::delete_target`) and refuses `ReadOnly` (browser `"read-only"`) for unreadable `config.edn`, non-round-tripping `.org` files (including after an external Org edit race), read-only browser views, or bundled Guide pages (`Tine-guide/`, case-insensitively by resolved `page_key` while keeping `tine-guide/` user copies deletable; a user's own page with a non-lowercase `Tine-Guide/` prefix refuses by name and remains deletable by exact file); `PageHost::delete` and the window doors (`pages::delete_page_expected`, `pages::delete_page_file`) also refuse `ReadOnly` for non-UTF-8 bytes. When the host lacks the graph owner lock (`DraftOwnership::Unowned`), `PageHost::delete` refuses `NoOwnerLock` (CLI `refused:owner-lock`, window `delete-reason-owner-lock`) before staging any recovery copy. Every refusal leaves disk bytes and held drafts untouched. |

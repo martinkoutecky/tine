@@ -81,6 +81,12 @@ fn no_link_is_rewritten_while_the_new_page_is_asked_about() {
     std::thread::sleep(Duration::from_millis(1500));
     assert!(asked(&reopened, NEW));
     assert_eq!(live.disk(REF), "- see [[Old]]\n");
+    // Leaving the graph names the page that holds the link's page up.
+    let (linking, page) = live.open(REF);
+    let needs = [(linking, page.version, None)];
+    let bound = Duration::from_secs(5);
+    let (left, _, by) = (live.host).wait_departure(live.host.session(), &needs, bound);
+    assert_eq!((left, by), (PageOperation::Refused, vec![NEW.to_string()]));
     let (key, page) = live.open(NEW);
     let theirs = token("- unrelated\n");
     (live.submit(&key, "- old\n", page.version, Some(&theirs))).unwrap();
@@ -187,9 +193,7 @@ fn a_merge_asks_when_its_page_is_deleted_elsewhere() {
                 live.until_disk(NEW, merged);
                 until("the old page goes", || !live.root.join(OLD).exists());
             } else {
-                (live.host)
-                    .discard(live.host.session(), live.id(), &key)
-                    .unwrap();
+                live.use_disk(&key);
             }
             live.until_disk(REF, "- see [[New]]\n");
             ended(&live);

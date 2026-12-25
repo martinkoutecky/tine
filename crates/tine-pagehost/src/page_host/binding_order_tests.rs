@@ -304,9 +304,7 @@ fn a_discard_of_the_unwitnessed_destination_cancels_the_rename() {
         let caller = scope.spawn(|| rename(&live.host, &live.store));
         until("the rename is admitted", || census(&live.host).0 == 1);
         let (key, _) = live.open(NEW);
-        let id = live.id();
-        live.host.discard(live.host.session(), id, &key).unwrap();
-        live.answer(&key, id);
+        live.use_disk(&key);
         caller.join().unwrap()
     });
     assert_eq!(renamed, Err(RenameRefusal::Superseded(PageId::from(NEW))));

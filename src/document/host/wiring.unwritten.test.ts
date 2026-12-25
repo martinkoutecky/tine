@@ -121,6 +121,27 @@ it("names a page in conflict until the file takes the text, and not after Use di
   expect(names()).toEqual([]);
 });
 
+// REG-TYPED-TEXT-ALWAYS-TAKEN: the sign follows the text, not its page.
+it("names a text only the running Tine has until it is on the disk, whatever its page does", async () => {
+  await start();
+  let memory = true;
+  vi.spyOn(backend(), "pageKept").mockImplementation(async () =>
+    ({ texts: [{ id: "a1", page: PATH, text: "- early\n", memory }], unreadable: [] }));
+  host.deliver({ key: PATH, answer: null, page: mailPage(9, page("r2")), notice: { setAside: "a1" } });
+  await wait(55_000);
+  expect(names()).toEqual([]);
+  await wait(15_000);
+  expect(names()).toEqual(["Notes"]);
+  // The page's own text is saved: the other one still is not.
+  type("typed");
+  expect(await Promise.all([flushPage("Notes"), wait(5_000)])).toEqual([true, expect.anything()]);
+  await wait(10_000);
+  expect(names()).toEqual(["Notes"]);
+  memory = false;
+  await wait(10_000);
+  expect(names()).toEqual([]);
+});
+
 it("does not count the time the computer slept", async () => {
   await start();
   vi.spyOn(backend(), "pageSubmit").mockImplementation(never);

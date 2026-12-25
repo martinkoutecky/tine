@@ -64,6 +64,16 @@ describe("createPage refusal families", () => {
     expect((error as Error).message).toContain("pages/new.md is already this page");
   });
 
+  // REG-TYPED-TEXT-ALWAYS-TAKEN: also where the running Tine only has it.
+  it("a create the host kept beside the page says where the text is", async () => {
+    vi.spyOn(backend(), "pageSubmit").mockImplementationOnce(async (_session, id, key) => {
+      host.deliver({ key, answer: { id, version: 2, took: false, outcome: { kind: "applied" } }, notice: { setAside: "a1" },
+        page: { version: 1, conflict: true, risk: false, disk: { kind: "file", rev: "external" }, text: { kind: "unchanged" } } });
+      return null;
+    });
+    await expect(createPage("New", dto())).rejects.toThrow("Unsaved changes");
+  });
+
   it("keeps name, conflict, dirty and stale-binding refusals distinct from disk conflict", async () => {
     await expectLocalRefusal(createPage("Different", dto()), "name-mismatch");
     const admitted = holdAnswers();

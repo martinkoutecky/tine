@@ -470,7 +470,7 @@ impl<F: ConformanceIo> Driver<F> {
                 match &r.kind {
                     RequestKind::Open => {}
                     RequestKind::Close => u["kind"] = json!("close"),
-                    RequestKind::Discard => {
+                    RequestKind::Discard { .. } => {
                         u["kind"] = json!("discard");
                         let version = self.discard_versions[&(r.generation, r.id)];
                         u["bv"] = json!(self.version(version));
@@ -483,7 +483,10 @@ impl<F: ConformanceIo> Driver<F> {
                         u["kind"] = json!("submit");
                         u["t"] = json!(label(bytes));
                         u["bv"] = json!(self.version(*version));
-                        u["ro"] = json!(resolve.as_ref().map_or(NONE, label));
+                        u["ro"] = json!(match resolve {
+                            Some(Reviewed::Over(base)) => label(base),
+                            _ => NONE,
+                        });
                     }
                     RequestKind::Move {
                         receiver,
@@ -1139,7 +1142,7 @@ impl<F: ConformanceIo> Driver<F> {
                 bytes: text(t),
                 version: self.raw(w.bv),
                 // NONE is the model's absent resolution token, not bytes.
-                resolve: resolve.and_then(|_| (w.obs != NONE).then(|| text(w.obs))),
+                resolve: (resolve.filter(|_| w.obs != NONE)).map(|_| Reviewed::Over(text(w.obs))),
             },
         );
         true

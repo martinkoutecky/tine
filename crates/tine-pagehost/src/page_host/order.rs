@@ -86,11 +86,16 @@ impl Gates {
         self.moves.iter().any(|(_, src)| src == key)
     }
 
+    /// The pages whose witness `key`'s save waits for.
+    fn before<'a>(&'a self, key: &str) -> impl Iterator<Item = &'a PageKey> {
+        let waits = self.open.contains(key) && !self.receiver(key);
+        let source = self.source(key);
+        (self.open.iter())
+            .filter(move |k| waits && (self.receiver(k) || (source && !self.source(k))))
+    }
+
     fn gates(&self, key: &str) -> bool {
-        self.open.contains(key)
-            && !self.receiver(key)
-            && (self.moves.iter().any(|(dst, _)| self.open.contains(dst))
-                || (self.source(key) && self.open.iter().any(|k| !self.source(k))))
+        self.before(key).next().is_some()
     }
 }
 
@@ -419,6 +424,11 @@ impl Order {
     /// Whether `key`'s save waits for another page's witness.
     pub fn gated(&self, key: &str) -> bool {
         self.gates.iter().any(|g| g.gates(key))
+    }
+
+    /// The pages `key`'s save waits for.
+    pub fn before<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a PageKey> {
+        self.gates.iter().flat_map(move |g| g.before(key))
     }
 
     /// D4 with no chaining: an operation over any page of a running order,
@@ -1179,12 +1189,20 @@ impl<F: HostIo> Host<F> {
     /// still the operation's deletion: the source keeps its disk bytes, so a
     /// cancelled rename never trashes it; newer input typed into the source
     /// stays. Refused when a read fails (SPEC-s2 §4.11 "discard failed"), the
-    /// source's included. In-scope scenario: a disk error.
-    pub(super) fn discard(&mut self, request: &Request) {
+    /// source's included. In-scope scenario: a disk error. Refused too when
+    /// the page holds unsaved text of another version than the user answered
+    /// about: nobody saw that text go.
+    pub(super) fn discard(&mut self, request: &Request, version: u64) {
         let key = &request.page;
         let Some(page) = self.pages.get(key).cloned() else {
             return self.refused(request, key, Refusal::NotHeld);
         };
+        let other = page.version != version && !page.clean();
+        #[cfg(test)]
+        let other = other && !self.test.no_kept_texts;
+        if other {
+            return self.refused(request, key, Refusal::Stale);
+        }
         let Ok(bytes) = self.fs.read_page(key) else {
             return self.refused(request, key, Refusal::ReadFailed);
         };

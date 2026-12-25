@@ -1305,14 +1305,26 @@ impl HostIo for ProductionIo {
         over(&self.page_path(page))
     }
 
-    fn keep(&mut self, from: Option<&str>, page: &str, text: &[u8]) -> Option<String> {
+    fn keep(&mut self, page: &str, text: &[u8]) -> Option<String> {
         // The text can be the one a Tine that runs is about to save.
         if matches!(self.down, Some(Down::Unowned)) {
             return None;
         }
-        let id = from.map_or_else(super::kept::Kept::stretch, str::to_owned);
+        let id = super::kept::Kept::stretch();
         let page = self.spellings.spelling(page);
         self.kept.put(&id, &page, text).ok().map(|()| id)
+    }
+
+    fn take(&mut self, from: Option<&str>, page: &str, text: &[u8]) -> String {
+        (self.kept).take(from, &self.spellings.spelling(page), text)
+    }
+
+    fn kept_waits(&self) -> bool {
+        self.kept.waits()
+    }
+
+    fn write_kept(&mut self) {
+        self.kept.write();
     }
 
     fn keep_all(&mut self, texts: &[(super::PageKey, std::sync::Arc<[u8]>)]) -> bool {

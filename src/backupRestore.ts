@@ -9,7 +9,7 @@ import { msg, t } from "./i18n";
  * snapshot file counts and bytes, and graph reload. */
 import { backend, type BackupInfo } from "./interface";
 import { bindingOwner, ownedWhen, readOwned, writeOwned } from "./owned";
-import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "./document";
+import { bindHost, consumedAnswer, flushAllUnsettled, tryFreezeGraphRewrite } from "./document";
 import { loadGraphPath } from "./graph";
 import { graphMeta, setGraphTransitioning } from "./graphSession";
 import { pushToast } from "./toasts";
@@ -48,7 +48,7 @@ export async function restoreBackupFromSettings(
       pushToast(msg("graph-a-rename-is-still-running-switch"), "error");
       return;
     }
-    if (!(await flushAll())) {
+    if (await flushAllUnsettled(false)) {
       if (owner()) pushToast(msg("backup-restore-some-pages-couldn-t-be-saved-resolve-conflicts"), "error");
       return;
     }

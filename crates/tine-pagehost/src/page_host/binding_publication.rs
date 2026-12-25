@@ -59,7 +59,8 @@ fn left_to_its_draft(
 enum Barrier {
     /// Published, once these witnesses hold.
     Check(Witnesses, Vec<PublishedRevision>),
-    /// The files of the needed keys that cannot publish without the user;
+    /// The files that cannot publish without the user, of the needed keys and
+    /// of the pages these wait for (a rename's order);
     /// none when the session is not current or the host is down.
     Refused(Vec<String>),
     Pending,
@@ -139,8 +140,8 @@ impl PageHost {
     /// call's whole length is not promised to be `bound`.
     /// Success returns the indexed own revision, version and current path for each
     /// need that has an own publication, captured with the publication check. On `Refused`,
-    /// also returns the files of the needed keys whose own state refused
-    /// (the third part): each key's current spelling, read from the host's
+    /// also returns the files of the keys whose own state refused, needed or
+    /// waited for by a needed one (the third part): each key's current spelling, read from the host's
     /// table in the step that refused, sorted and without duplicates (a key
     /// is opaque and need not be its file's path). None for a session that
     /// is not current, a host that is down or a driver that ended. O(needs)
@@ -218,13 +219,17 @@ impl PageHost {
                         return Wait::Ready(Barrier::Check(witnesses, revisions));
                     }
                     let progress = &state.progress;
+                    let host = &progress.host;
+                    // A page left behind above still holds up those that
+                    // wait for its save.
                     let stuck: BTreeSet<String> = (needs.iter())
-                        .filter(|(key, ..)| {
-                            progress.host.holding(key).in_conflict()
+                        .flat_map(|(key, ..)| std::iter::once(key).chain(host.order.before(key)))
+                        .filter(|key| {
+                            host.holding(key).in_conflict()
                                 || progress.notice(key).save_error
                                 || state.book.index_error(key)
                         })
-                        .map(|(key, ..)| progress.host.fs.spelling(key))
+                        .map(|key| host.fs.spelling(key))
                         .collect();
                     if !stuck.is_empty() {
                         return Wait::Ready(Barrier::Refused(stuck.into_iter().collect()));

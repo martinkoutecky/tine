@@ -212,7 +212,7 @@ fn refused_draft(f: &Fixture, key: &str) -> bool {
 #[test]
 fn a_discard_of_a_recovered_receiver_keeps_the_source_across_relaunches() {
     let mut f = relaunched_after_a_crash_before_the_receiver_published();
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert!(f.host.pages["c.md"].clean(), "C took its disk state");
     assert_eq!(f.host.pages["c.md"].buf, None, "C: no file");
     assert_eq!(
@@ -257,7 +257,7 @@ fn a_take_disk_on_a_recovered_receiver_conflicted_by_sync_keeps_the_source() {
         Disposition::Waiting,
         "A's removal waits for C after the relaunch"
     );
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert_eq!(f.save("b.md"), Outcome::Published);
     retire_drafts(&mut f);
     assert_eq!(on_disk(&f, "a.md").as_deref(), Some(OLD), "A stays");
@@ -278,7 +278,7 @@ fn a_take_disk_on_a_recovered_receiver_conflicted_by_sync_keeps_the_source() {
 #[test]
 fn a_durable_use_disk_is_not_replayed_as_a_removal_after_a_crash() {
     let mut f = relaunched_after_a_crash_before_the_receiver_published();
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     let mut f = reopen(f);
     assert!(!f.host.pages.contains_key("a.md"), "A is not recovered");
     assert!(!f.host.pages.contains_key("c.md"), "C is not recovered");
@@ -432,7 +432,7 @@ fn a_cancelled_pair_leaves_its_sibling_pair_able_to_finish() {
     assert_eq!(f.host.apply(&effects, &moves), Disposition::Pending);
     f.drain();
     let mut f = reopen(f);
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert_eq!(f.host.pages["a.md"].buf.as_deref(), Some(OLD.as_bytes()));
     settle_all(&mut f);
     assert_eq!(on_disk(&f, "a.md").as_deref(), Some(OLD), "A stays");
@@ -536,13 +536,13 @@ fn a_failed_decision_write_refuses_the_use_disk() {
         .fs
         .faults
         .insert(Phase::DraftTemp, [io::ErrorKind::Other].into());
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert!(refused_draft(&f, "c.md"));
     assert_eq!(f.host.pages["c.md"].buf.as_deref(), Some(OLD.as_bytes()));
     assert_eq!(f.host.pages["a.md"].buf, None);
     assert_eq!(f.host.start_save("a.md"), Disposition::Waiting);
     f.host.fs.faults.clear();
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert_eq!(f.host.pages["a.md"].buf.as_deref(), Some(OLD.as_bytes()));
 }
 
@@ -657,7 +657,7 @@ fn a_use_disk_after_a_cut_never_removes_the_source() {
         if !receiver_pending {
             continue;
         }
-        f.send("c.md", RequestKind::Discard);
+        f.use_disk("c.md");
         let mut f = reopen(f);
         while step(&mut f) {}
         assert_eq!(on_disk(&f, "a.md").as_deref(), Some(OLD), "cut {cut}");
@@ -675,7 +675,7 @@ fn a_use_disk_on_a_held_receiver_cancels_the_pair_and_releases_its_pages() {
     let mut f = held_before_the_trash_step();
     assert!(blocked(&f, "a.md") && blocked(&f, "b.md") && blocked(&f, "c.md"));
     assert_eq!(rename_a_to_d(&mut f), Disposition::Waiting);
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert!(
         !blocked(&f, "a.md") && !blocked(&f, "b.md") && !blocked(&f, "c.md"),
         "released at once, before the draft retires"
@@ -707,7 +707,7 @@ fn a_use_disk_on_a_held_receiver_cancels_the_pair_and_releases_its_pages() {
 #[test]
 fn a_use_disk_on_a_held_receiver_survives_a_crash() {
     let mut f = held_before_the_trash_step();
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     let mut f = reopen(f);
     assert!(!f.host.pages.contains_key("a.md"), "A is not recovered");
     assert!(!blocked(&f, "a.md"));
@@ -766,7 +766,7 @@ fn a_use_disk_on_a_blocked_receiver_releases_its_pages() {
     assert_eq!(f.save("b.md"), Outcome::Published);
     assert_eq!(f.host.start_save("a.md"), Disposition::Disabled, "blocked");
     assert!(blocked(&f, "a.md"));
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert!(!blocked(&f, "a.md") && !blocked(&f, "c.md"));
     assert_eq!(f.host.pages["a.md"].buf.as_deref(), Some(OLD.as_bytes()));
     retire_drafts(&mut f);
@@ -834,7 +834,7 @@ fn a_launch_time_byte_match_keeps_the_source_text_until_restored() {
         }
     }
     assert_eq!(trashed(&f), vec![OLD.to_string()]);
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert!(f.host.order.restorable("a.md").is_some(), "Restore");
     replace_outside(&f, "c.md", OLD);
     let mut f = reopen(f);
@@ -864,7 +864,7 @@ fn a_use_disk_on_a_matching_receiver_without_a_witness_cancels_the_pair() {
     assert_eq!(f.save("c.md"), Outcome::Published);
     assert_eq!(f.save("b.md"), Outcome::Published);
     replace_outside(&f, "c.md", OLD);
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert_eq!(pending_drafts(&f), 2, "the operation and its decision");
     assert_eq!(
         f.host.pages["a.md"].buf.as_deref(),
@@ -959,7 +959,7 @@ fn restoring(src: &str) -> Fixture {
         }
     }
     assert_eq!(trashed(&f), vec![OLD.to_string()]);
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert!(f.host.order.restorable(src).is_some(), "Restore");
     assert_eq!(f.host.restore_source(src), Disposition::Applied);
     f
@@ -1051,7 +1051,7 @@ fn a_use_disk_whose_source_directory_sync_fails_keeps_custody() {
     replace_outside(&f, "c.md", OLD);
     let root = f.graph.clone();
     f.host.fs.sync_faults.insert(root, io::ErrorKind::Other);
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert_eq!(
         f.host.pages["a.md"].buf.as_deref(),
         Some(OLD.as_bytes()),
@@ -1078,7 +1078,7 @@ fn a_use_disk_whose_source_file_sync_fails_keeps_custody() {
     assert_eq!(f.save("b.md"), Outcome::Published);
     replace_outside(&f, "c.md", OLD);
     tine_files::atomic_file::FAIL_FILE_SYNC.with(|fail| fail.set(true));
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert!(f.host.order.restorable("a.md").is_some(), "retained");
     retire_drafts(&mut f);
     assert!(drafted(&f, OLD));
@@ -1095,7 +1095,7 @@ fn a_use_disk_on_the_source_with_an_unreadable_receiver_keeps_custody() {
     let c = f.graph.join("c.md");
     let _ = std::fs::remove_file(&c);
     std::fs::create_dir(&c).unwrap();
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert_eq!(
         f.host.pages["a.md"].buf.as_deref(),
         Some(OLD.as_bytes()),
@@ -1141,7 +1141,7 @@ fn a_released_pair_does_not_offer_its_old_text_over_the_receivers_newer_text() {
     let mut f = relaunched_after_a_crash_before_the_receiver_published();
     f.edit("c.md", NEWER);
     recorded_then_saved(&mut f, "c.md");
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     f.drain();
     let mut f = reopen(f);
     let held = |f: &Fixture| {

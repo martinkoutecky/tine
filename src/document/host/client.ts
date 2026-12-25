@@ -79,8 +79,7 @@ export interface AssetWrites {
 type Request = "open" | "submit" | "move" | "discard" | "close";
 type Phase =
   | { kind: "idle" }
-  | { kind: "sending" | "inFlight"; id: number; request: Request; editSeq: number; instance: number | null; clock: number;
-    kinds?: readonly EditKind[] };
+  | { kind: "sending" | "inFlight"; id: number; request: Request; editSeq: number; instance: number | null; clock: number };
 
 type Refusal = PageRefusal | AliasOpenRefusal | string;
 
@@ -547,9 +546,12 @@ export class HostClient {
     }));
   }
 
-  /** Take disk (R4): wait for the outstanding request, consume the unsent input
-   * (as the user asked), then discard. Input typed during that wait is not what
-   * the user gave up: "review-stale", and nothing is discarded. */
+  /** Take disk (R4): wait for the outstanding request, then discard, naming the
+   * version the shown text was typed on. The unsent input goes with the host's
+   * text once it is answered. When the host holds another text (or refuses for
+   * any reason) nothing is given up: the unsent input stays, and is sent as
+   * ever. Input typed during the wait is not what the user gave up:
+   * "review-stale", and nothing is discarded. */
   async discard(name: string): Promise<Answered | "review-stale"> {
     const page = this.pages.get(name);
     if (!page?.on) return { took: false, refusal: "not-open" };
@@ -557,10 +559,8 @@ export class HostClient {
     await this.whenIdle(name);
     if (!page.on || this.pages.get(name) !== page) return { took: false, refusal: "not-open" };
     if (page.editSeq !== editSeq) return "review-stale";
-    page.sentSeq = page.editSeq;
-    page.kinds = [];
     this.unproved.sent(name); // text typed from here on is not what is given up
-    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!));
+    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!, page.version ?? STALE_VERSION));
   }
 
   /** A two-page move (model `wOpTo`): both endpoints open, idle and clean. The
@@ -949,18 +949,17 @@ export class HostClient {
   private answer(page: Page, mail: PageMail): void {
     const answer = mail.answer!;
     this.consumed = Math.max(this.consumed, answer.id);
-    const { request, instance, clock, editSeq, kinds } = page.phase as Exclude<Phase, { kind: "idle" }>;
+    const { request, instance, clock, editSeq } = page.phase as Exclude<Phase, { kind: "idle" }>;
     page.phase = { kind: "idle" };
-    // The host has this text nowhere: it is unsent input again, as when the
-    // command is not admitted, and nothing is installed over it.
-    const untaken = request === "submit" && answer.outcome.kind === "refused";
-    if (untaken) {
-      page.sentSeq = Math.min(page.sentSeq, editSeq - 1);
-      this.unsend(page, kinds);
-    }
+    // A submitted text the page did not take is among the kept texts.
+    if (request === "submit" && !answer.took) this.unproved.setAside(page.name, clock);
     if (answer.took && (request === "submit" || request === "move") && page.key) this.unproved.took(page.name, clock, answer.version, page.key);
     // Use disk gave up what was typed before it.
-    if (request === "discard" && answer.outcome.kind !== "refused") this.unproved.gaveUp(page.name, clock, page.key);
+    if (request === "discard" && answer.outcome.kind !== "refused") {
+      this.unproved.gaveUp(page.name, clock, page.key);
+      if (page.editSeq === editSeq) page.kinds = [];
+      page.sentSeq = Math.max(page.sentSeq, editSeq);
+    }
     page.notice = mail.notice;
     page.refusal = answer.outcome.kind === "refused" ? answer.outcome.reason : null;
     const result: Answered = { took: answer.took, refusal: answer.outcome.kind === "refused" ? answer.outcome.reason : null };
@@ -981,7 +980,9 @@ export class HostClient {
       // nothing): a failed Open keeps the text and shows the refusal.
       this.unbind(page);
       this.settled(page, result);
-      if (!page.refs.size && page.editSeq === page.sentSeq && !this.hasPending(page)) this.drop(page);
+      // Text for a page the host no longer held is kept: show the page's own.
+      if (request === "submit") this.open(page);
+      else if (!page.refs.size && page.editSeq === page.sentSeq && !this.hasPending(page)) this.drop(page);
       return;
     }
     if (request === "open") page.on = true;
@@ -1016,7 +1017,7 @@ export class HostClient {
       // never to text kept instead of the answer's ("always ask"); otherwise it
       // keeps the version it was typed on.
       // Text the host set aside has a version of its own, on which it is typed on.
-      if (answer.took || (request === "submit" && !untaken)) page.version = answer.version;
+      if (answer.took || request === "submit") page.version = answer.version;
       else if (!asked && request === "open" && this.openGrants(page, mail.page)) page.version = mail.page.version;
       if (!newer && content) page.delivery = { kind: "mail", content, version: mail.page.version, asks };
       else if (page.delivery?.kind === "mail" || (content?.kind === "page" && page.delivery?.kind === "removed")) page.delivery = null;
@@ -1028,15 +1029,9 @@ export class HostClient {
     // Observers see the answer together with the close it may start: a
     // settled page that is closing is still busy, never briefly idle.
     this.settled(page, result, false);
-    // A refused text goes again with the next key or barrier, not by itself.
-    if (page.editSeq > (untaken ? editSeq : page.sentSeq)) this.schedule(page);
+    if (page.editSeq > page.sentSeq) this.schedule(page);
     this.maybeClose(page);
     this.onChange();
-  }
-
-  /** The kinds of edits a request did not hand over go with the next one. */
-  private unsend(page: Page, kinds: readonly EditKind[] = []): void {
-    for (const kind of kinds) if (!page.kinds.includes(kind)) page.kinds.push(kind);
   }
 
   /** Mail without an answer for this page: observation always; text only for an
@@ -1248,10 +1243,11 @@ export class HostClient {
     kinds: readonly EditKind[] = [], dto?: PageDto, fold: Fold | null = null): Promise<Answered> {
     const id = this.nextId++;
     if (dto) this.sent(page, id, dto, fold);
-    page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock, kinds };
+    page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock };
     const answered = new Promise<Answered>((resolve) => page.answered.push(resolve));
     void call(id).then((refusal) => {
-      if (refusal) this.unsend(page, kinds);
+      // The kinds of edits a request did not hand over go with the next one.
+      if (refusal) for (const kind of kinds) if (!page.kinds.includes(kind)) page.kinds.push(kind);
       this.admitted(page, id, refusal);
     });
     // A clean page (a close, a discard) turns busy here: say so, or the

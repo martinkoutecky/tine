@@ -10,6 +10,38 @@
 //! | is not there | the text is kept (`kept.rs`), the page does not come back |
 use super::*;
 
+/// The version of a text typed on none the host holds: host versions start at
+/// 1, so it is always stale.
+pub(super) const STALE: u64 = 0;
+
+/// What the user answered to the question about a page, with the text for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Reviewed {
+    /// The text goes over the file with these bytes, the ones the user saw.
+    Over(Text),
+    /// The file changed again since: the answer decides nothing.
+    Passed,
+}
+
+/// `text`, typed on `version`, becomes the page's at version `next`: by itself
+/// or as the answer to its question. One that came too late is typed on nothing
+/// known.
+pub(super) fn submit(
+    page: &mut Page,
+    text: &Text,
+    version: u64,
+    reviewed: Option<&Reviewed>,
+    next: u64,
+) {
+    match reviewed {
+        Some(Reviewed::Over(base)) if page.version == version => {
+            page.resolve(text.clone(), base.clone(), next);
+        }
+        Some(_) => page.submit(text.clone(), STALE, next),
+        None => page.submit(text.clone(), version, next),
+    }
+}
+
 /// The text of a page's window that was put among the kept texts: typed on
 /// version `version`, as stretch `id`. What the window types on from it
 /// replaces it there: only that text is sent on the same version, since a
@@ -210,7 +242,7 @@ impl<F: HostIo> Host<F> {
             return false;
         }
         let version = page.version;
-        let Some(id) = self.fs.keep(None, key, &text) else {
+        let Some(id) = self.fs.keep(key, &text) else {
             return false;
         };
         self.aside.insert(key.into(), Aside { version, id });
@@ -220,67 +252,63 @@ impl<F: HostIo> Host<F> {
         true
     }
 
-    /// Whether `request`'s text was set aside: it is answered with the version
-    /// that text has now, or refused when it could not be kept.
+    /// Answer a submit whose text does not become the page's. A text typed on
+    /// another version of `key` than the host holds never replaces a text the
+    /// file does not have, nor that text's record: it is taken among the kept
+    /// texts, and the user is asked about the page. So is what the user made
+    /// of a conflict the host does not hold any more, and a text for a page it
+    /// does not hold. The answer's version is the one the window types on from
+    /// it, so what follows goes on the same kept text. False when the submit
+    /// goes on as the page's own, or has no text and no page.
     pub(super) fn answers_aside(
         &mut self,
         request: &Request,
-        bytes: &Text,
+        text: &Text,
         version: u64,
-        reviewed: bool,
+        reviewed: Option<&Reviewed>,
     ) -> bool {
-        let key = &request.page;
-        match self.set_aside(key, bytes, version, reviewed) {
-            None => return false,
-            Some(Some(version)) => self.answer_at(request, key, false, version),
-            Some(None) => self.refused(request, key, Refusal::DraftFailed),
-        }
-        true
-    }
-
-    /// A text typed on an older version of `key` never replaces a text the
-    /// host holds and the file does not have, nor that text's record: it is
-    /// kept beside it, and the user is asked about the page. None when
-    /// nothing is replaced; else the version of the text kept, on which the
-    /// window types on, or None when it could not be kept. A `reviewed` text
-    /// is typed on from none.
-    fn set_aside(
-        &mut self,
-        key: &str,
-        bytes: &Text,
-        version: u64,
-        reviewed: bool,
-    ) -> Option<Option<u64>> {
         #[cfg(test)]
         if self.test.no_kept_texts {
-            return None;
+            return false;
         }
-        let mut page = self
-            .pages
-            .get(key)
-            .filter(|p| p.version != version)?
-            .clone();
-        let text = bytes.as_ref().filter(|_| page.buf != *bytes)?;
+        let (key, Some(typed)) = (&request.page, text) else {
+            return false;
+        };
         let from = (self.aside.get(key))
-            .filter(|aside| aside.version == version && !reviewed)
+            .filter(|aside| aside.version == version && reviewed.is_none())
             .cloned();
-        let holds = !page.clean() && page.buf.is_some();
-        if from.is_none() && !holds {
-            return None;
+        let mut holding = None;
+        if let Some(page) = self.pages.get(key) {
+            let late = match reviewed {
+                None => page.version != version,
+                Some(Reviewed::Over(base)) => {
+                    page.version != version || page.obs.as_ref() != Some(base)
+                }
+                Some(Reviewed::Passed) => true,
+            };
+            let same = page.buf == *text;
+            if late && same && reviewed.is_some() {
+                self.answer(request, key, true);
+                return true;
+            }
+            let holds = !page.clean() && page.buf.is_some();
+            if !late || same || (from.is_none() && !holds) {
+                return false;
+            }
+            holding = holds.then(|| page.clone());
         }
         let of = from.as_ref().map(|aside| aside.id.as_str());
-        let Some(id) = self.fs.keep(of, key, text) else {
-            return Some(None);
-        };
+        let id = self.fs.take(of, key, typed);
         let version = from.map_or_else(|| self.next_version(), |aside| aside.version);
         self.version = self.version.max(version);
-        self.aside.insert(key.into(), Aside { version, id });
-        if holds {
+        self.aside.insert(key.clone(), Aside { version, id });
+        if let Some(mut page) = holding {
             page.base = Base::Unknown;
             page.conflict = true;
             page.hold();
             self.set_page(key, Some(page));
         }
-        Some(Some(version))
+        self.answer_at(request, key, false, version);
+        true
     }
 }

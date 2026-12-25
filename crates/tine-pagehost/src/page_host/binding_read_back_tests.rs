@@ -42,9 +42,8 @@ fn answer_conflict(live: &Live, page: &str, keep_mine: bool, theirs: &str) {
         live.submit(&key, &mine, held.version, Some(&token(theirs)))
             .unwrap()
     } else {
-        let id = live.id();
-        live.host.discard(live.host.session(), id, &key).unwrap();
-        id
+        live.use_disk(&key);
+        return;
     };
     live.answer(&key, id);
 }

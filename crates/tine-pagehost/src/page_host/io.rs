@@ -295,12 +295,21 @@ pub(super) trait HostIo {
     fn draft_changes(&mut self) -> Vec<(String, Option<Vec<u8>>)>;
     /// Which file `page` has now (`Record::over`): one metadata call.
     fn over(&self, page: &str) -> Over;
-    /// Put `text`, typed on `page`, among the kept texts: offered to the user,
-    /// never a page by itself. It replaces the one it was typed on `from`.
-    /// Its name, or None when it is not durable there.
-    fn keep(&mut self, _from: Option<&str>, _page: &str, _text: &[u8]) -> Option<String> {
+    /// Put `text` of `page` among the kept texts: offered to the user, never a
+    /// page by itself. Its name, or None when it is not durable there.
+    fn keep(&mut self, _page: &str, _text: &[u8]) -> Option<String> {
         None
     }
+    /// Take a text typed on `page` among the kept texts, in place of the one
+    /// it was typed on `from`: its name. It never fails, so it says nothing
+    /// about the text being durable (`Kept::take`). What was typed here is
+    /// this Tine's own, also without the graph's lock.
+    fn take(&mut self, from: Option<&str>, page: &str, text: &[u8]) -> String;
+    /// Whether a text taken waits for its folder, and one try to write it.
+    fn kept_waits(&self) -> bool {
+        false
+    }
+    fn write_kept(&mut self) {}
     /// Put each `(page, text)` among the kept texts that is not there yet.
     /// False unless all of them are durable there.
     fn keep_all(&mut self, _texts: &[(super::PageKey, std::sync::Arc<[u8]>)]) -> bool {

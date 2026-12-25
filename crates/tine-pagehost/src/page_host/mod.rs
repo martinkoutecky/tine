@@ -61,6 +61,7 @@ use drafts::{Over, Record, Stage, Vehicle};
 use holding::Logical;
 use io::{ErrorKind, HostIo, IoFailure, SourceWitness, Witness, WitnessStep};
 use logical::LiveOp;
+use newest::Reviewed;
 use order::{Gates, OperationReply, Removal, Reply, ReplyId};
 use save::SaveJob;
 use serde::{Deserialize, Serialize};
@@ -250,9 +251,12 @@ enum RequestKind {
     Submit {
         bytes: Text,
         version: u64,
-        resolve: Option<Text>,
+        resolve: Option<Reviewed>,
     },
-    Discard,
+    /// "Use disk", for the text of `version`.
+    Discard {
+        version: u64,
+    },
     Move {
         receiver: PageKey,
         source_text: Text,
@@ -418,11 +422,12 @@ enum Event {
 #[cfg_attr(feature = "ts", ts(rename = "AnswerRefusal"))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Refusal {
-    /// A submit or discard for a page the host does not hold.
+    /// A discard for a page the host does not hold.
     NotHeld,
     /// A discard whose disk read failed (SPEC-s2 §4.11 "discard failed").
     ReadFailed,
-    /// A move whose versions were no longer current.
+    /// A move whose versions were no longer current, or a discard given for
+    /// another text than the one the host holds unsaved.
     Stale,
     /// A move whose receiver draft could not be written.
     DraftFailed,
@@ -1079,7 +1084,7 @@ impl<F: HostIo> Host<F> {
         let mut keys = BTreeSet::from([request.page.clone()]);
         // A Discard of a running rename's destination reverts its source too,
         // as does a Use Disk that cancels a durable pair.
-        if let (RequestKind::Discard, Some(src)) =
+        if let (RequestKind::Discard { .. }, Some(src)) =
             (&request.kind, self.order.reverts(&request.page))
         {
             if self.holds_up(&src) {
@@ -1128,22 +1133,18 @@ impl<F: HostIo> Host<F> {
                 version,
                 resolve,
             } => {
+                if self.answers_aside(request, bytes, *version, resolve.as_ref()) {
+                    self.finish_request(request);
+                    return Disposition::Applied;
+                }
                 let Some(mut page) = self.pages.get(key).cloned() else {
                     self.refused(request, key, Refusal::NotHeld);
                     self.finish_request(request);
                     return Disposition::Refused;
                 };
-                if self.answers_aside(request, bytes, *version, resolve.is_some()) {
-                    self.finish_request(request);
-                    return Disposition::Applied;
-                }
                 self.aside.remove(key);
                 let next = self.next_version();
-                if let Some(base) = resolve {
-                    page.resolve(bytes.clone(), base.clone(), next);
-                } else {
-                    page.submit(bytes.clone(), *version, next);
-                }
+                newest::submit(&mut page, bytes, *version, resolve.as_ref(), next);
                 if page.buf.is_some() && self.pages[key].buf.is_none() {
                     self.order.supersede(key);
                 }
@@ -1151,7 +1152,7 @@ impl<F: HostIo> Host<F> {
                 self.set_submitted(key, page);
                 self.answer(request, key, true);
             }
-            RequestKind::Discard => self.discard(request),
+            RequestKind::Discard { version } => self.discard(request, *version),
             RequestKind::Move {
                 receiver,
                 source_text,

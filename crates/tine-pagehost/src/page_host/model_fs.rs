@@ -99,6 +99,8 @@ pub(super) struct ModelFs {
     /// Another program's writes `(page, bytes, durable)` that land inside the
     /// next page publication, after its comparison and before its rename.
     pub(super) in_publish: Vec<(String, Text, bool)>,
+    /// The typed texts taken (`HostIo::take`), by name: (page, text).
+    pub(super) kept: BTreeMap<String, (String, Vec<u8>)>,
     /// When each `graph/` and `draft/` file was made, in write order
     /// (its identity for `HostIo::over`), and the one a power cut leaves a page.
     pub(super) dates: BTreeMap<String, u64>,
@@ -633,6 +635,11 @@ fn set(files: &mut BTreeMap<String, Arc<[u8]>>, key: &str, bytes: Text) {
 }
 
 impl HostIo for ModelFs {
+    fn take(&mut self, from: Option<&str>, page: &str, text: &[u8]) -> String {
+        let id = from.map_or_else(|| format!("kept{}", self.kept.len()), str::to_owned);
+        self.kept.insert(id.clone(), (page.into(), text.to_vec()));
+        id
+    }
     fn spelling(&self, key: &str) -> String {
         self.spellings
             .get(key)

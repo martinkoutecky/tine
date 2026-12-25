@@ -26,10 +26,8 @@ fn dircreate_failed_mkdir_discard_close_releases_graph_handles() {
     );
     assert!(!pages.join("sub").exists());
     let key = "pages/sub/New.md";
-    let id = live.id();
-    live.host.discard(live.host.session(), id, key).unwrap();
     assert_eq!(
-        live.answer(key, id).answer.unwrap().outcome,
+        live.use_disk(key).answer.unwrap().outcome,
         AnswerOutcome::Applied
     );
     live.close(key);

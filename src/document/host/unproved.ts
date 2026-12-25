@@ -72,6 +72,14 @@ export class Unproved {
     }
   }
 
+  /** The host put the text of `name` as of edit clock `seq` among the kept
+   * texts: it is not the page's any more. One not on disk yet is reported with
+   * the kept texts (`refused`), whatever the page saves meanwhile. */
+  setAside(name: string, seq: number): void {
+    const rest = this.pages.get(name)?.filter((record) => record.seq > seq || record.version !== null) ?? [];
+    if (rest.length) this.pages.set(name, rest); else this.pages.delete(name);
+  }
+
   /** An edit after clock `before` was put back before the host saw it (a refused move). */
   cancel(name: string, before: number): void {
     const records = this.pages.get(name);
@@ -124,8 +132,8 @@ export class Unproved {
     if (!this.held.has(key)) this.held.set(key, { name, born, version, key });
   }
 
-  /** The drafts pages hold that they refused, or were not given yet, now.
-   * O(drafts). */
+  /** The drafts pages hold that they refused, or were not given yet, and the
+   * kept texts that only the running Tine has, now. O(drafts). */
   refused(drafts: readonly { page: string; parts: readonly object[] }[]): void {
     const born = this.tick();
     this.drafts = new Map(drafts.flatMap(({ page, parts }) => parts.map((part) => {

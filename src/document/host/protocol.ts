@@ -2,9 +2,9 @@
 import type { Backend } from "../../interface";
 import type { OwedPage, PublishedNeed, PublishedWait, UnsavedPage } from "../../interface/ipc.gen";
 
-/** The host's "this request carries no current version" (`binding.rs` `STALE`):
- * input sent on it is admitted as stale and becomes a conflict, never a write
- * over text it did not see. Host versions start at 1. */
+/** The host's "this request carries no current version" (`newest.rs` `STALE`):
+ * input sent on it is admitted as stale and becomes a conflict or a kept text,
+ * never a write over text it did not see. Host versions start at 1. */
 export const STALE_VERSION = 0;
 
 /** The commands the client issues (P1 supplies them as Tauri commands). Every

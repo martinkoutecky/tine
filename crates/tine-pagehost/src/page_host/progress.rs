@@ -67,6 +67,32 @@ pub(super) fn backoff(failures: u32) -> u64 {
     delays[(failures as usize - 1).min(delays.len() - 1)]
 }
 
+/// Something done again after a growing pause, for as long as it is owed.
+#[derive(Default)]
+struct Retry {
+    due: Option<u64>,
+    tries: u32,
+}
+
+impl Retry {
+    /// Whether to do it now.
+    fn now(&mut self, owed: bool, now: u64) -> bool {
+        if !owed {
+            *self = Self::default();
+        } else if self.due.is_none() {
+            self.tries = self.tries.checked_add(1).expect("retry count exhausted");
+            self.due = Some(
+                now.checked_add(backoff(self.tries))
+                    .expect("clock exhausted"),
+            );
+        } else if self.due.is_some_and(|due| now >= due) {
+            self.due = None;
+            return true;
+        }
+        false
+    }
+}
+
 impl Timing {
     fn new(page: &Page, now: u64) -> Self {
         Self {
@@ -299,8 +325,9 @@ pub(super) struct Progress<F: HostIo, C: Clock> {
     draft_retries: u32,
     draft_errors: BTreeMap<String, DraftFailure>,
     /// Backoff for the custody listing and retire-only markers (V1, V2).
-    custody_retry: Option<u64>,
-    custody_retries: u32,
+    custody_retry: Retry,
+    /// The same for the kept texts that wait for their folder.
+    kept_retry: Retry,
     /// Round-robin among due saves (STEP3 §1): the page started last.
     save_cursor: Option<PageKey>,
     /// A step of the running save took longer than [`SLOW_STEP_MS`].
@@ -346,8 +373,8 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             draft_retry: None,
             draft_retries: 0,
             draft_errors: BTreeMap::new(),
-            custody_retry: None,
-            custody_retries: 0,
+            custody_retry: Retry::default(),
+            kept_retry: Retry::default(),
             save_cursor: None,
             slow: false,
             waited_until: 0,
@@ -428,7 +455,9 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
     /// polls stutter.
     #[cfg(test)]
     pub fn draft_retry_at(&self) -> Option<u64> {
-        self.draft_retry.into_iter().chain(self.custody_retry).min()
+        (self.draft_retry.into_iter())
+            .chain(self.custody_retry.due)
+            .min()
     }
 
     /// The earliest time an idle host has timed work: a save or draft
@@ -459,7 +488,8 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
         saves
             .chain(refreshes)
             .chain(self.draft_retry.filter(|_| host.worker.is_some()))
-            .chain(self.custody_retry)
+            .chain(self.custody_retry.due)
+            .chain(self.kept_retry.due)
             .min()
     }
 
@@ -525,8 +555,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
                 self.draft_retry = None;
                 self.draft_retries = 0;
                 self.draft_errors.clear();
-                self.custody_retry = None;
-                self.custody_retries = 0;
+                self.custody_retry = Retry::default();
             }
             self.seen = Some(current);
             let host = &self.host;
@@ -712,21 +741,15 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             self.reconcile();
             return result;
         }
-        if self.host.custody_unknown.is_none() && self.host.retire.is_empty() {
-            self.custody_retry = None;
-            self.custody_retries = 0;
-        } else if self.custody_retry.is_some_and(|due| now >= due) {
-            self.custody_retry = None;
+        let owed = self.host.custody_unknown.is_some() || !self.host.retire.is_empty();
+        if self.custody_retry.now(owed, now) {
             self.host.recover_custody();
             self.reconcile();
             return Disposition::Applied;
-        } else if self.custody_retry.is_none() {
-            self.custody_retries = self
-                .custody_retries
-                .checked_add(1)
-                .expect("retry count exhausted");
-            let delay = backoff(self.custody_retries);
-            self.custody_retry = Some(now.checked_add(delay).expect("clock exhausted"));
+        }
+        if self.kept_retry.now(self.host.fs.kept_waits(), now) {
+            self.host.fs.write_kept();
+            return Disposition::Applied;
         }
         let now = self.clock.now_ms();
         // Draft candidates, held or with draft vehicles only (D-10), in key

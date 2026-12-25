@@ -114,13 +114,13 @@ fn take_disk_for_two(f: &Fixture) {
         .as_str()
         .unwrap()
         .to_owned();
-    loop {
+    let version = loop {
         let m = f.mail.recv_timeout(Duration::from_secs(20)).unwrap();
         if m["key"] == key.as_str() && m["answer"]["id"] == id {
-            break;
+            break m["page"]["version"].as_u64().unwrap();
         }
-    }
-    f.host.discard(session, id + 1, &key).unwrap();
+    };
+    f.host.discard(session, id + 1, &key, version).unwrap();
 }
 
 #[test]

@@ -19,6 +19,7 @@ fn m4_b2_a_blocked_orphan_is_evicted_when_its_obligation_ends() {
 }
 use crate::page_host::io::Phase;
 use crate::page_host::model_fs::{Fault, ModelFs};
+use crate::page_host::newest::STALE;
 use crate::page_host::tests::{edit, open as open_page, risk, saved, send, text};
 use std::fs;
 use std::path::PathBuf;
@@ -85,7 +86,7 @@ impl Unit {
         let kind = RequestKind::Submit {
             bytes: text(bytes),
             version,
-            resolve,
+            resolve: resolve.map(Reviewed::Over),
         };
         self.progress.with_host(|h| send(h, &key, kind));
         self.collect()
@@ -198,11 +199,7 @@ fn r3_an_answer_carries_text_only_when_the_page_moved_past_the_submit() {
 #[test]
 fn a_refused_answer_is_typed_in_its_mail() {
     let mut u = Unit::new();
-    let kind = RequestKind::Submit {
-        bytes: text("x"),
-        version: 1,
-        resolve: None,
-    };
+    let kind = RequestKind::Discard { version: 1 };
     u.progress.with_host(|h| {
         h.subscriptions.insert("b.md".into());
         send(h, "b.md", kind)
@@ -411,6 +408,27 @@ impl Live {
     fn answer(&self, key: &str, id: u64) -> PageMail {
         self.wait(key, "answer", |mail| {
             mail.answer.as_ref().is_some_and(|a| a.id == id)
+        })
+    }
+
+    /// The window's Use disk, given for the text of `version`.
+    fn discard(&self, key: &str, version: u64) -> PageMail {
+        let id = self.id();
+        (self.host)
+            .discard(self.host.session(), id, key, version)
+            .unwrap();
+        self.answer(key, id)
+    }
+
+    /// Use disk, for the text the host holds now.
+    fn use_disk(&self, key: &str) -> PageMail {
+        self.discard(key, self.held_version(key))
+    }
+
+    fn held_version(&self, key: &str) -> u64 {
+        (self.host.driver.shared).with_state_for_tests(|state| {
+            let page = state.progress.host.pages.get(key);
+            page.map_or(0, |page| page.version)
         })
     }
 
@@ -1329,7 +1347,8 @@ impl Live {
         self._dir.path().join("app")
     }
 
-    /// Texts cannot be kept: a page deleted elsewhere is held in conflict.
+    /// The kept texts' folder cannot be written: a page deleted elsewhere is
+    /// held in conflict, a typed text is held by the running Tine.
     fn cannot_keep(&self) {
         fs::write(self.app().join("kept"), b"in the way").unwrap();
     }
@@ -2347,20 +2366,25 @@ fn f1_publication_queries_never_answer_for_another_session() {
     host.stop();
 }
 
-/// P7: a Discard carries no version. One sent after the page's version moved
-/// past the window's view still takes the current disk, and one from an
-/// earlier window session is not admitted.
+/// P7: a Discard names the version of the text it gives up. One given for
+/// another text than the host holds unsaved decides nothing. One for the held
+/// text takes the current disk, also from a page that has nothing unsaved, and
+/// one from an earlier window session is not admitted.
 #[test]
-fn a_discard_takes_the_current_disk_and_an_old_session_discard_is_not_admitted() {
+fn a_discard_takes_the_disk_only_over_the_text_it_was_given_for() {
     let live = Live::new(&[("pages/a.md", "- one\n")]);
     live.submits_wait();
     let (key, page) = live.open("pages/a.md");
     let id = live.submit(&key, "- typed\n", page.version, None).unwrap();
     let typed = live.answer(&key, id).page.unwrap().version;
     assert!(typed > page.version, "the submit moved the page's version");
-    let id = live.id();
-    live.host.discard(live.host.session(), id, &key).unwrap();
-    let mail = live.answer(&key, id);
+    let mail = live.discard(&key, page.version);
+    let refused = AnswerOutcome::Refused {
+        reason: Refusal::Stale,
+    };
+    assert_eq!(mail.answer.unwrap().outcome, refused);
+    assert_eq!(mail.page.unwrap().version, typed);
+    let mail = live.discard(&key, typed);
     assert_eq!(mail.answer.unwrap().outcome, AnswerOutcome::Applied);
     let MailText::Page { dto } = &mail.page.unwrap().text else {
         panic!("a discard that changed the buffer carries the disk's text");
@@ -2374,7 +2398,7 @@ fn a_discard_takes_the_current_disk_and_an_old_session_discard_is_not_admitted()
     let old = live.host.session();
     live.host.window_reloaded();
     assert_eq!(
-        live.host.discard(old, live.id(), &key),
+        live.host.discard(old, live.id(), &key, typed),
         Err(PageRefusal::NotAdmitted)
     );
     assert_eq!(live.disk(&key), "- one\n");
@@ -2405,9 +2429,7 @@ fn wait_published_reports_a_conflicted_text_only_when_keep_mine_wrote_it() {
             let id = live.submit(&key, mine, page.version, Some(&token(theirs)));
             live.answer(&key, id.unwrap()).answer.unwrap().version
         } else {
-            let id = live.id();
-            live.host.discard(live.host.session(), id, &key).unwrap();
-            live.answer(&key, id).page.unwrap().version
+            live.discard(&key, taken).page.unwrap().version
         };
         let (operation, written, _) = live.host.wait_published(
             live.host.session(),

@@ -109,7 +109,7 @@ fn gh1033_a_source_replaced_at_the_end_of_its_witness_keeps_its_draft() {
         before_witness_step(WitnessStep::Replaced, move || {
             replace_keeping_time(&path, b"- 0ld\n");
         });
-        f.send("c.md", RequestKind::Discard);
+        f.use_disk("c.md");
         assert_eq!(on_disk(&f, "a.md").as_deref(), Some("- 0ld\n"));
         for key in KEYS {
             f.host.observe(key);
@@ -146,7 +146,7 @@ fn a_use_disk_on_the_source_with_a_failed_witness_cancels_on_a_certified_receive
     assert_eq!(f.save("c.md"), Outcome::Published);
     assert_eq!(f.save("b.md"), Outcome::Published);
     fail_root(&mut f);
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert_eq!(
         state(&f, "a.md"),
         (PairPhase::Cancelled, PairChoice::SourceDisk)
@@ -163,7 +163,7 @@ fn a_use_disk_on_the_source_with_a_failed_witness_and_an_unreadable_receiver_is_
     let mut f = relaunched_after_a_crash_before_the_receiver_published();
     fail_root(&mut f);
     unreadable(&f, "c.md");
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert!(!refused(&f, "a.md", Refusal::ReadFailed));
     assert_eq!(
         state(&f, "a.md"),
@@ -181,7 +181,7 @@ fn a_use_disk_on_a_source_with_other_bytes_and_an_unreadable_receiver_is_refused
     let mut f = relaunched_after_a_crash_before_the_receiver_published();
     fs::write(f.graph.join("a.md"), "- edited\n").unwrap();
     unreadable(&f, "c.md");
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert!(refused(&f, "a.md", Refusal::ReadFailed));
     assert_eq!(state(&f, "a.md").1, PairChoice::None);
 }
@@ -192,7 +192,7 @@ fn a_use_disk_on_a_source_with_other_bytes_and_an_unreadable_receiver_is_refused
 fn a_use_disk_on_a_durably_witnessed_source_needs_no_receiver_read() {
     let mut f = relaunched_after_a_crash_before_the_receiver_published();
     unreadable(&f, "c.md");
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert_eq!(
         state(&f, "a.md"),
         (PairPhase::Cancelled, PairChoice::SourceDisk)
@@ -240,7 +240,7 @@ fn a_disarm_whose_witness_fails_retains_until_use_disk_on_the_receiver() {
     retire_drafts(&mut f);
     assert!(drafted(&f, OLD));
     heal_root(&mut f);
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert_eq!(
         state(&f, "sub/a.md"),
         (PairPhase::Cancelled, PairChoice::ReceiverDisk)
@@ -267,7 +267,7 @@ fn a_launch_with_an_unreadable_receiver_keeps_custody_until_it_reads() {
     assert_eq!(f.save("b.md"), Outcome::Published);
     replace_outside(&f, "c.md", OLD);
     fail_root(&mut f);
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert_eq!(
         state(&f, "a.md"),
         (PairPhase::Retained, PairChoice::SourceDisk)
@@ -300,7 +300,7 @@ fn a_receiver_read_error_at_the_pre_check_fails_the_save_and_keeps_the_pair_arme
     assert_eq!(state(&f, "a.md").0, PairPhase::Armed);
     assert_eq!(on_disk(&f, "a.md").as_deref(), Some(OLD));
     unreadable(&f, "a.md");
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert!(!refused(&f, "c.md", Refusal::ReadFailed));
     assert_eq!(state(&f, "a.md"), (PairPhase::Armed, PairChoice::None));
 }
@@ -326,7 +326,7 @@ fn a_source_overwritten_in_place_during_its_witness_keeps_custody() {
     before_witness_step(WitnessStep::FileSync, move || {
         fs::write(&path, "- 0ld\n").unwrap();
     });
-    f.send("c.md", RequestKind::Discard);
+    f.use_disk("c.md");
     assert_eq!(state(&f, "a.md").0, PairPhase::Retained);
     assert_eq!(witness_failures(&f, "changed"), 1);
     retire_drafts(&mut f);
@@ -442,7 +442,7 @@ fn a_weak_launch_does_not_certify_a_matching_receiver() {
     assert_eq!(f.save("b.md"), Outcome::Published);
     replace_outside(&f, "c.md", OLD);
     fs::write(f.graph.join("a.md"), "- edited\n").unwrap();
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert_eq!(
         state(&f, "a.md"),
         (PairPhase::Retained, PairChoice::SourceDisk)
@@ -466,7 +466,7 @@ fn a_source_deleted_outside_without_a_trash_copy_restores_from_the_draft() {
     assert_eq!(f.save("b.md"), Outcome::Published);
     replace_outside(&f, "c.md", "- other\n");
     fail_root(&mut f);
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert_eq!(state(&f, "a.md").0, PairPhase::Retained);
     fs::remove_file(f.graph.join("a.md")).unwrap();
     assert!(trashed(&f).is_empty(), "no trash copy");
@@ -581,7 +581,7 @@ fn decided_retained() -> Fixture {
     assert_eq!(f.save("b.md"), Outcome::Published);
     replace_outside(&f, "c.md", OLD);
     fail_root(&mut f);
-    f.send("a.md", RequestKind::Discard);
+    f.use_disk("a.md");
     assert_eq!(
         state(&f, "a.md"),
         (PairPhase::Retained, PairChoice::SourceDisk)

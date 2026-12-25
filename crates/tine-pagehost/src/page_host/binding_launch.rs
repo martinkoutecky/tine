@@ -202,14 +202,18 @@ impl PageHost {
         Kept::beside(&app_data.join("drafts-v2").join(graph_id))
     }
 
-    /// The texts no page holds. Only their folder is read, so a stuck disk
-    /// step of the host does not hold this up.
+    /// The texts no page holds. What waits for their folder is tried first:
+    /// who asks may be about to leave this graph. No step of the host is
+    /// waited for, so a stuck one does not hold this up.
     pub fn kept(&self) -> KeptTexts {
-        let list = self.kept_store().list();
+        let store = self.kept_store();
+        store.write();
+        let list = store.list();
         let texts = list.texts.into_iter().map(|kept| KeptEntry {
             id: kept.id,
             page: kept.page,
             text: String::from_utf8_lossy(&kept.text).into_owned(),
+            memory: kept.memory,
         });
         KeptTexts {
             texts: texts.collect(),
@@ -223,7 +227,7 @@ impl PageHost {
     pub fn throw_away(&self, shown: KeptTexts, bound: std::time::Duration) -> Result<bool, String> {
         let end = tine_base::clock::Instant::now() + bound;
         let mut all = true;
-        for KeptEntry { id, page, text } in shown.texts {
+        for KeptEntry { id, page, text, .. } in shown.texts {
             let shown = text.clone();
             let recorded = (self.driver.shared)
                 .read_by(Deadline::At(end), move |state| {

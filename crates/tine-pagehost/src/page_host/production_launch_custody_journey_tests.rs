@@ -82,7 +82,7 @@ fn launch_custody_journey_setup() {
     );
     f.edit(RECEIVER, RECEIVER_TEXT);
     assert_eq!(f.save(RECEIVER), Outcome::Published);
-    f.send(SOURCE, RequestKind::Discard);
+    f.use_disk(SOURCE);
     f.drain();
     assert_eq!(fs::read_to_string(graph.join(SOURCE)).unwrap(), source_text);
     assert_eq!(

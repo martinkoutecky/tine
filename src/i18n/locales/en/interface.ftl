@@ -243,6 +243,8 @@ unsaved-recovery-loaded-fallback = Open pages in this window (copyable while the
 
 unsaved-recovery-kept-texts = Texts that are on no page
 
+unsaved-recovery-kept-memory = This text couldn't be written to the disk. Only the running Tine has it, and it is gone when Tine ends.
+
 unsaved-recovery-throw-away = Throw away
 
 unsaved-recovery-not-thrown-away = This text could not be thrown away yet. Look at it again, or try later.
