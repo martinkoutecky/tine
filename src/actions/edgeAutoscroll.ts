@@ -32,10 +32,6 @@ type RealmTarget = Parameters<typeof windowOf>[0];
 
 /** Height of the zone, inside each scroller edge, that scrolls. */
 export const EDGE_ZONE_PX = 48;
-/** The narrow zone for a gesture that has not committed yet (a press that may
- * still be a click or an in-block text selection): a jittery click near an edge
- * must not scroll the page, but pushing against the edge still does. */
-export const PRESS_ZONE_PX = 12;
 /** Scroll speed at the zone's inner boundary and at/after the edge (px/s). */
 export const MIN_SPEED_PX_PER_S = 120;
 export const MAX_SPEED_PX_PER_S = 1200;
@@ -63,7 +59,7 @@ export interface EdgeAutoscroll {
    * Returns the point to hit-test: the pointer clamped into the scroller it is
    * pushing on, else into the viewport. A move reporting `buttons === 0` stops
    * the autoscroll (the release never reached us). */
-  update(x: number, y: number, buttons?: number, zonePx?: number): EdgeHit;
+  update(x: number, y: number, buttons?: number): EdgeHit;
   /** End this gesture's autoscroll. Idempotent; later `update`s only clamp. */
   stop(): void;
 }
@@ -80,7 +76,6 @@ interface Pick {
 interface Member {
   onScrolled: (x: number, y: number) => void;
   stopped: boolean;
-  zone: number;
   /** The pane the gesture started in: the fallback scroller (see pickScroller). */
   home: HTMLElement | null;
 }
@@ -138,20 +133,20 @@ function canScroll(n: HTMLElement, dir: -1 | 1): boolean {
 
 /** Zone depth (0 outside, up to 1 at/after the edge) for the pointer and a
  * scroller's visible rect, with the direction it pushes. */
-function zoneOf(y: number, top: number, bottom: number, zonePx: number): { dir: -1 | 1 | 0; depth: number } {
-  const zone = Math.min(zonePx, (bottom - top) / 2);
+function zoneOf(y: number, top: number, bottom: number): { dir: -1 | 1 | 0; depth: number } {
+  const zone = Math.min(EDGE_ZONE_PX, (bottom - top) / 2);
   if (zone <= 0) return { dir: 0, depth: 0 };
   if (y < top + zone) return { dir: -1, depth: Math.min(1, (top + zone - y) / zone) };
   if (y > bottom - zone) return { dir: 1, depth: Math.min(1, (y - (bottom - zone)) / zone) };
   return { dir: 0, depth: 0 };
 }
 
-function pickScroller(doc: Document, x: number, y: number, zonePx: number, homes: HTMLElement[]): Pick | null {
+function pickScroller(doc: Document, x: number, y: number, homes: HTMLElement[]): Pick | null {
   const vp = viewportOf(doc);
   const at = viewportPoint(doc, x, y);
   let fallback: Pick | null = null;
   const consider = (n: HTMLElement, rect: Pick["rect"]): Pick | null => {
-    const { dir, depth } = zoneOf(y, rect.top, rect.bottom, zonePx);
+    const { dir, depth } = zoneOf(y, rect.top, rect.bottom);
     if (dir === 0) return null;
     if (canScroll(n, dir)) return { el: n, rect, dir, depth };
     fallback ??= { el: n, rect, dir: 0, depth };
@@ -196,13 +191,6 @@ function homesOf(c: Controller): HTMLElement[] {
   return out;
 }
 
-/** The widest zone any live gesture asks for. */
-function zoneFor(c: Controller): number {
-  let zone = 0;
-  for (const m of c.members) zone = Math.max(zone, m.zone);
-  return zone;
-}
-
 function hitPointFor(c: Controller): HitPoint {
   const r = c.pick?.rect;
   if (!r) return viewportPoint(c.doc, c.x, c.y);
@@ -219,7 +207,7 @@ function tick(c: Controller, now: number) {
   c.lastFrame = now;
   let scrolled = false;
   if (c.dirty || c.pick) {
-    c.pick = pickScroller(c.doc, c.x, c.y, zoneFor(c), homesOf(c));
+    c.pick = pickScroller(c.doc, c.x, c.y, homesOf(c));
     c.dirty = false;
     const p = c.pick;
     if (p && p.dir !== 0) {
@@ -302,8 +290,7 @@ function release(c: Controller, m: Member) {
 }
 
 /** Start edge autoscroll for one gesture in `realm`'s window. Several gestures
- * live at once (a press arms both the edit gesture and the document-level
- * selection drag): they share one scroll loop, so the speed never adds up, and
+ * may live at once: they share one scroll loop, so the speed never adds up, and
  * each is told when the content moved. `home` is the pane the gesture started
  * in (`scrollHome` at mousedown). Always `stop()` it when the gesture ends. */
 export function startEdgeAutoscroll(
@@ -313,19 +300,18 @@ export function startEdgeAutoscroll(
 ): EdgeAutoscroll {
   const doc = documentOf(realm);
   const c = controllerFor(doc);
-  const member: Member = { onScrolled, stopped: false, zone: EDGE_ZONE_PX, home };
+  const member: Member = { onScrolled, stopped: false, home };
   c.members.add(member);
   return {
-    update(x, y, buttons, zonePx = EDGE_ZONE_PX) {
+    update(x, y, buttons) {
       if (member.stopped) return { ...viewportPoint(doc, x, y), edge: false };
       if (buttons === 0) {
         release(c, member);
         return { ...viewportPoint(doc, x, y), edge: false };
       }
-      member.zone = zonePx;
       c.x = x;
       c.y = y;
-      c.pick = pickScroller(doc, x, y, zoneFor(c), homesOf(c));
+      c.pick = pickScroller(doc, x, y, homesOf(c));
       c.dirty = false;
       if (c.pick) schedule(c);
       return { ...hitPointFor(c), edge: c.pick !== null };

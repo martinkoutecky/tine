@@ -110,8 +110,12 @@ function sessionSnapshotToken(): string {
     key === "scrolls" ? value.map((offset: number | null) => offset ?? 0) : value);
 }
 
-export function setSessionWorkspaceId(id: string | null): void { currentWorkspaceId = id; }
-export function discardWorkspaceRestoreEvidence(): void { restoreEvidence = null; restoredWorkspaceId = null; restoredSessionPresent = null; }
+/** Null: no workspace is active, and the evidence for restoring one is gone too. */
+export function setSessionWorkspaceId(id: string | null): void {
+  currentWorkspaceId = id;
+  if (id === null) discardWorkspaceRestoreEvidence();
+}
+function discardWorkspaceRestoreEvidence(): void { restoreEvidence = null; restoredWorkspaceId = null; restoredSessionPresent = null; }
 
 /** Capture one startup recovery decision before the registry read and clear the
  * session's workspace ID until a registry is installed. On landing,
@@ -121,7 +125,6 @@ export function discardWorkspaceRestoreEvidence(): void { restoreEvidence = null
  * malformed parked sessions reject. */
 export function prepareWorkspaceRecovery(): (activeId: string, parked: PersistedSession) => PersistedSession {
   const evidence = restoreEvidence;
-  restoreEvidence = null;
   const beforeClear = sessionSnapshotToken();
   const beforeClearIntent = intentToken();
   const intervened = !!evidence && (!evidence.owner() || evidence.snapshot !== beforeClear || evidence.intent !== beforeClearIntent);

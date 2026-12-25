@@ -54,7 +54,7 @@ describe("subtree gestures in both editors (GH #941)", () => {
       try {
         content("A").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, clientX: 30, clientY: 30 }));
         Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => content("B") });
-        document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 30, clientY: 90 }));
+        document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1, clientX: 30, clientY: 90 }));
         expect(selectedIds()).toEqual(["A", "B", "B1", "B1a"]);
         document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
       } finally { Reflect.deleteProperty(document, "elementFromPoint"); dispose(); }

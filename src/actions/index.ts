@@ -68,7 +68,7 @@ export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from ".
 export { sheetSurfaceKey, querySurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
 export { commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict,
   isPermittedTabGesture, setKeybindingsSuspended, textFieldOf, hasTextCaret } from "./keys";
-export { primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takeTextPress } from "./press";
+export { movedPastOutlinePress, primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takeTextPress } from "./press";
 export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";
 export { installMiddleClickPasteGuard } from "./middleClickPaste";
 export { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
@@ -87,7 +87,7 @@ export { beginDrag, beginEditGesture, bulletDragMoved, dragId, dropInd } from ".
 export { followBlockSwipe } from "./blockSwipeWiring";
 export { LONG_PRESS_DELAY, createLongPress, isLongPressContextMenu } from "./longPress";
 export { bindRowHost, bindRowPosition, rowPosition, rowPositionOf, selectAtPosition, type RowHost } from "./embedRowHost";
-export { installBlockSelectionDrag } from "./blockDrag";
+export { endTextDrag } from "./blockDrag";
 export { copyRich, normalizeClipboardText, readClipboardText, writeClipboardAssetFile, writeClipboardImage, writeClipboardText, writeClipboardTextStrict } from "./clipboard";
 export { bindCollapseCommandSurface, collapseCommandRow, createQueryResultList, queryResultFolds, queryResultLists, registerQueryResultFold, registerQueryResultList, type QueryResultList } from "./collapseCommandSurface";
 export { opensRowContextMenu, shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "./contextMenuPolicy";

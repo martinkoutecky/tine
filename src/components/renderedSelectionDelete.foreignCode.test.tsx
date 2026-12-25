@@ -25,7 +25,7 @@ import { useEditorKind } from "../tests/editorKind";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "../render/BlockView";
 import { AstBody } from "../render/body";
-import { renderedClickOffset } from "../render";
+import { drawingOf } from "../render";
 
 class AllNearObserver implements IntersectionObserver {
   readonly root = null;
@@ -133,12 +133,12 @@ function hitTestAt(t: Text, offset: number) {
   cleanup.push(() => { delete (document as unknown as { caretRangeFromPoint?: unknown }).caretRangeFromPoint; });
 }
 
-/** A click on `t` at `offset`, as `renderedClickOffset` reads it. */
+/** A click on `t` at `offset`, as `drawingOf` reads it. */
 function clickAt(t: Text, offset: number): number | null {
   hitTestAt(t, offset);
   const e = new MouseEvent("click", { clientX: 1, clientY: 1 });
   Object.defineProperty(e, "target", { value: t.parentElement });
-  return renderedClickOffset(content() as HTMLElement, doc.byId.host.raw, "md", e);
+  return drawingOf(content() as HTMLElement, doc.byId.host.raw, "md").pressed(e);
 }
 
 describe.each<EditorKind>(["textarea", "cm6"])("%s editor", kind => {
@@ -290,7 +290,7 @@ describe("the card lookup inspects only the host's own cards", () => {
       (document as unknown as { caretRangeFromPoint: () => Range }).caretRangeFromPoint = () => range;
       const e = new MouseEvent("click");
       Object.defineProperty(e, "target", { value: body.parentElement });
-      const got = renderedClickOffset(root, raw, "md", e);
+      const got = drawingOf(root, raw, "md").pressed(e);
       for (const spy of spies) spy.mockRestore();
       delete (document as unknown as { caretRangeFromPoint?: unknown }).caretRangeFromPoint;
       expect(seen.filter(el => el.parentElement?.closest(`[${FOREIGN_SOURCE_ATTR}]`)).length).toBe(0);
@@ -414,7 +414,7 @@ describe("a click on another source's code card", () => {
         const e = new MouseEvent("click", { clientX: 1, clientY: 1 });
         Object.defineProperty(e, "target", { value: code.parentElement });
         reads = 0;
-        expect(renderedClickOffset(root, raw, "md", e)).toBe(raw.length);
+        expect(drawingOf(root, raw, "md").pressed(e)).toBeNull(); // no character of this block: it opens at its end
         rectReads.push(reads);
         delete (document as unknown as { caretRangeFromPoint?: unknown }).caretRangeFromPoint;
         root.remove();

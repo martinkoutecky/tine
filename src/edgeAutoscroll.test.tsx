@@ -4,7 +4,6 @@ import {
   HIT_INSET_PX,
   MAX_SPEED_PX_PER_S,
   MIN_SPEED_PX_PER_S,
-  PRESS_ZONE_PX,
   scrollHome,
   startEdgeAutoscroll,
   viewportPoint,
@@ -222,19 +221,6 @@ describe("edge autoscroll (GH #731)", () => {
     const done = two.top();
     f.run(5);
     expect(two.top()).toBe(done);
-  });
-
-  it("a press that may still be a click only scrolls when pushed against the edge", () => {
-    const s = scroller({ content: 4000 });
-    under = s.el;
-    const a = startEdgeAutoscroll(document, () => {});
-    a.update(100, VIEW_H - PRESS_ZONE_PX - 6, undefined, PRESS_ZONE_PX);
-    f.run(20);
-    expect(s.top()).toBe(0);
-    a.update(100, VIEW_H - 3, undefined, PRESS_ZONE_PX);
-    f.run(20);
-    expect(s.top()).toBeGreaterThan(0);
-    a.stop();
   });
 
   it("scrolls the scroller that contains the pointer: a split pane, not the one beside it", () => {

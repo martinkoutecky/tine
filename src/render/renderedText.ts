@@ -14,6 +14,7 @@ import type { JSX } from "solid-js";
 
 import { blockRegions, isQuarantined, parseBlock, parsedPropertiesOf, parseShown, type BlockRegions } from "../text/parse";
 import { calloutParts } from "./previewItems";
+import { literalBodySpan } from "./literalBody";
 import { hiccupToHtml } from "./hiccup";
 import { createExpansionGate, expandTemplate, templateExpansionSize, MACRO_EXPANSION_LIMIT_LABEL, MAX_MACRO_EXPANSION_DEPTH } from "../text/expansionBudget";
 import { nestedRef, typographic } from "../text";
@@ -23,14 +24,6 @@ import type { Block, Format, Inline, ListItem, Span, SpanMap, TimestampInline, T
 
 const UTF8 = new TextEncoder();
 
-/** Symmetric delimiter body span for inline code/verbatim; shared with spans.ts. */
-export function literalBodySpan(text: string, span: Span | undefined): Span | undefined {
-  if (!span) return undefined;
-  const extra = span[1] - span[0] - UTF8.encode(text).length;
-  if (extra < 2 || extra % 2 !== 0) return undefined;
-  const delimiter = extra / 2;
-  return [span[0] + delimiter, span[1] - delimiter];
-}
 
 /** Which Replace may write a piece: any; only a single one, at the drawn place ("html": when the HTML drawn again
  *  changes there alone, `BlockFindModel.redraws`); only Replace All; none. */
