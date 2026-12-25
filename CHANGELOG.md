@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Settings: the caret starts in the search box (not on a touch screen), Up, Down and Enter work in the results, and "System" in the Mode switch stays on one line. The spelling section says which system does the checking and offers dictionaries only on Linux. Tine now says so when it cannot read its settings file, and the graph menu (on macOS also the File menu) has New window for this graph and Open another graph in a new window. (GH #996, #1007, #1114, #1115, #1042, #1108)
 
 ### Fixed
+- Exporting a static site, a published app or a query no longer holds the attachments in memory while it writes them, so their size no longer adds to the memory an export needs. An attachment that disappears or can no longer be read during the export stops it and is named, and the previous export stays ([#1098](https://github.com/martinkoutecky/tine/issues/1098)).
 - On a tablet, the line beside a sidebar can be dragged with a finger or a pen ([#1092](https://github.com/martinkoutecky/tine/issues/1092)).
 - A right sidebar you closed stays closed at the next start, also when it still has items in it; before, it showed at the start and could slide away again ([#1123](https://github.com/martinkoutecky/tine/issues/1123)).
 - On a phone, at most three parent rows now stay at the top, the nearest ones ([#1128](https://github.com/martinkoutecky/tine/issues/1128)).

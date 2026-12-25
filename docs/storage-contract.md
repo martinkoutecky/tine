@@ -3027,10 +3027,14 @@ An interruption may leave an unpublished hidden stage; it never exposes a partia
 leaf. After retirement the previous leaf remains in recovery, even if installation
 has not happened. Callers inspect output/recovery on any post-rename I/O failure.
 
-`tine-render`'s `publish_query::read_export_assets` takes names from
-`tine_index::Corpus::asset_refs` (the orphan detector's collector), reads each
-through `Store::file_id(Area::Assets)` + `Store::read`, and bounds reads during
-copying. Static, live and query exports share one Rust default of 1 GiB, which
+`tine-render`'s `publish_query` takes attachment names from
+`tine_index::Corpus::asset_refs` (the orphan detector's collector), checks each
+size through `Store::path_for_os_handoff` before any output exists, and streams
+each into the stage with `SiteWriter::copy`, which bounds the copy again. No
+attachment is held whole. A file renamed over or removed while it is being
+copied is copied whole as opened; one whose length or modification time changes
+during its copy, or that is gone or unreadable when its turn comes, stops the
+export by name and nothing is published. Static, live and query exports share one Rust default of 1 GiB, which
 the app replaces with the device-local Settings limit and the command line with
 `--attachment-limit-mib`. A file that does not fit becomes the typed
 `AssetBudgetExceeded` naming it (IPC `assetBudget` for query exports); no leaf or

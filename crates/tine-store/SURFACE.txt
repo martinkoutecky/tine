@@ -449,13 +449,16 @@ struct store::FileEntry
 struct store::FileMeta
 struct store::Listing
 
-## Publication (ceiling: 15)
+## Publication (ceiling: 16)
 # R3C2: two bounded publication verbs over existing staged door, no new Store methods/types.
 fn publish::query_publication_destination
 # Publication closure and prior membership read identities from held source preambles, without building an index.
 fn publish::publication_page_identities
 fn publish::Store::publish
 fn publish::SiteWriter::write
+# 15 -> 16: `write` takes the bytes whole, and no parameter lets it take them from a graph
+# file a piece at a time; an export's memory would grow with the sum of its attachments.
+fn publish::SiteWriter::copy
 enum publish::PublishDest
 struct publish::PublishFailed
 # 13 -> 15. PublishFailed reports a failed publication. The CLI needs the same
