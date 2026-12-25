@@ -824,6 +824,7 @@ export interface MessageArgs {
   "editor-completion-lua": {};
   "editor-completion-makefile": {};
   "editor-completion-markdown": {};
+  "editor-completion-markdown-table": {};
   "editor-completion-math-block": {};
   "editor-completion-note": {};
   "editor-completion-now": {};

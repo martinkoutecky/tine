@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Text you typed that is still not in the file after a minute is now named in a strip at the bottom of every Tine window, with the time you typed it (or "earlier" for text kept from before) and a way to review it, whatever kept it from being saved (#1146).
 
 ### Changed
+- The `/` menu offers a **Markdown table** beside **Tine table**, the new name of its "Table" ([#1046](https://github.com/martinkoutecky/tine/issues/1046)).
 - Tine's own tests and release checks now use the CodeMirror editor, the default, unless they name the old one.
 - Both block editors now ask one place what kind of key was pressed; Tab, Shift+Tab and the reload keys do what they did.
 - Several questions that one part of Tine's code asked another in pieces are now answered in one place, such as whether a page's text still waits to be saved. Nothing looks or works differently.
