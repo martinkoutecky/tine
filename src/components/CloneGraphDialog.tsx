@@ -2,7 +2,7 @@ import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { backend } from "../interface";
 import { chooseNewGraphParent, loadGraphPath } from "../graph";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
-import { registerModalLayer } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
 
@@ -18,12 +18,9 @@ export function CloneGraphDialog(props: { onClose: () => void; onOpened?: () => 
   const [auth, setAuth] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
-  let root!: HTMLFormElement, input!: HTMLInputElement, username!: HTMLInputElement, token!: HTMLInputElement;
+  let input!: HTMLInputElement, username!: HTMLInputElement, token!: HTMLInputElement;
   const close = () => { if (!busy()) props.onClose(); };
-  onMount(() => {
-    input.focus();
-    onCleanup(registerModalLayer({ id: "git-clone", root: () => root, dismiss: () => { close(); return true; } }));
-  });
+  onMount(() => input.focus());
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy() || !owner()) return;
@@ -58,9 +55,8 @@ export function CloneGraphDialog(props: { onClose: () => void; onOpened?: () => 
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally { if (alive) setBusy(false); }
   };
-  return <div class="modal-overlay" onClick={close}>
-    <form ref={root} class="export-modal" role="dialog" aria-modal="true" aria-label={t("git-clone-label")}
-      onClick={e => e.stopPropagation()} onSubmit={submit}>
+  return <FloatingBox id="git-clone" at="centre" veilClass="modal-overlay" class="export-modal" role="dialog" label={t("git-clone-label")} dismiss={close}>
+    <form class="floating-form" onSubmit={submit}>
       <div class="export-head">{t("git-clone-label")}</div>
       <p>{t("git-setup-off")}</p>
       <label>{t("git-setup-url")}<input ref={input} class="settings-input" type="url" required value={url()}
@@ -78,5 +74,5 @@ export function CloneGraphDialog(props: { onClose: () => void; onOpened?: () => 
       <DialogActions cancel={<button type="button" class="export-btn-secondary" disabled={busy()} onClick={close}>{t("git-settings-sign-in-cancel")}</button>}
         primary={<button type="submit" class="export-btn-primary" disabled={busy()}>{cloned() ? t("git-clone-open") : auth() ? t("git-clone-sign-in") : t("git-clone-label")}</button>} />
     </form>
-  </div>;
+  </FloatingBox>;
 }

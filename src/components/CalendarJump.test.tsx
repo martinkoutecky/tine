@@ -84,18 +84,18 @@ it("opens the selected file without a save and writes November 9 only after typi
   document.body.append(root);
   const dispose = render(() => <><CalendarJump /><PageView /></>, root);
   const calendar = () => root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!;
-  const day = (number: string) => [...root.querySelectorAll<HTMLButtonElement>(".dp-cell")]
+  const day = (number: string) => [...document.querySelectorAll<HTMLButtonElement>(".dp-cell")]
     .find(button => button.textContent === number)!;
   const readsVisible = () => vi.waitFor(async () => {
     const route = current().route();
     const page = (await read.mock.results.at(-1)?.value)?.page;
     expect(page?.name).toBe(route.kind === "page" ? route.name : null);
     expect(page?.blocks[0]?.raw).toBeTruthy();
-    expect(root.textContent).toContain(page!.blocks[0].raw);
+    expect(document.body.textContent).toContain(page!.blocks[0].raw);
   });
   try {
     calendar().click();
-    root.querySelector<HTMLButtonElement>(".dp-today")!.click();
+    document.querySelector<HTMLButtonElement>(".dp-today")!.click();
     await readsVisible();
     const todayRead = (await read.mock.results.at(-1)?.value)?.page;
     expect.soft(todayRead?.id).toBe(ninth);
@@ -104,11 +104,11 @@ it("opens the selected file without a save and writes November 9 only after typi
 
     calendar().click();
     day("3").click();
-    await vi.waitFor(() => expect(root.textContent).toContain("November 3 entry"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("November 3 entry"));
     calendar().click();
     day("9").click();
     await readsVisible();
-    expect.soft(root.textContent).toContain("November 9 entry");
+    expect.soft(document.body.textContent).toContain("November 9 entry");
     expect(await snapshot()).toEqual(before);
     expect(submit).not.toHaveBeenCalled();
     root.querySelector<HTMLButtonElement>(".page-trailing-block-target")!.click();
@@ -145,11 +145,11 @@ describe("CalendarJump transient ownership", () => {
     try {
       const trigger = root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!;
       if (target !== "trigger") trigger.click();
-      const button = target === "trigger" ? trigger : root.querySelector<HTMLButtonElement>(target === "today" ? ".dp-today" : ".dp-cell.today")!;
+      const button = target === "trigger" ? trigger : document.querySelector<HTMLButtonElement>(target === "today" ? ".dp-today" : ".dp-cell.today")!;
       button.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
       await vi.waitFor(() => expect(rightSidebar()).toContainEqual(expect.objectContaining({ kind: "page", name: journalTitle(journalClock.now()), pageKind: "journal" })));
       expect(current().route()).toEqual(before);
-      expect(root.querySelector(".calendar-jump-pop")).toBeNull();
+      expect(document.querySelector(".calendar-jump-pop")).toBeNull();
     } finally { dispose(); }
   });
   it("keeps calendar dots on unrelated saves and reloads journal edits, full and gaps", async () => {
@@ -202,7 +202,7 @@ describe("CalendarJump transient ownership", () => {
     try {
       await vi.waitFor(() => expect(openFromOverflow).toBeTypeOf("function"));
       openFromOverflow!();
-      await vi.waitFor(() => expect(root.querySelector(".calendar-jump-pop")).not.toBeNull());
+      await vi.waitFor(() => expect(document.querySelector(".calendar-jump-pop")).not.toBeNull());
     } finally {
       dispose();
     }
@@ -214,10 +214,10 @@ describe("CalendarJump transient ownership", () => {
     try {
       const trigger = root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!;
       trigger.click();
-      await vi.waitFor(() => expect(root.querySelector(".calendar-jump-pop")).not.toBeNull());
+      await vi.waitFor(() => expect(document.querySelector(".calendar-jump-pop")).not.toBeNull());
 
       expect(dismissTopTransient(reason)).toBe(true);
-      await vi.waitFor(() => expect(root.querySelector(".calendar-jump-pop")).toBeNull());
+      await vi.waitFor(() => expect(document.querySelector(".calendar-jump-pop")).toBeNull());
       expect(lower.dismissals()).toBe(0);
       expect(document.activeElement).toBe(trigger);
 
@@ -234,14 +234,14 @@ describe("CalendarJump transient ownership", () => {
     const first = mountCalendar();
     const trigger = first.root.querySelector<HTMLButtonElement>('button[title="Go to date"]')!;
     trigger.click();
-    await vi.waitFor(() => expect(first.root.querySelector(".dp-overlay")).not.toBeNull());
-    first.root.querySelector<HTMLElement>(".dp-overlay")!.click();
-    await vi.waitFor(() => expect(first.root.querySelector(".calendar-jump-pop")).toBeNull());
+    await vi.waitFor(() => expect(document.querySelector(".calendar-jump-pop")).not.toBeNull());
+    document.querySelector(".calendar-jump-pop")!.parentElement!.click();
+    await vi.waitFor(() => expect(document.querySelector(".calendar-jump-pop")).toBeNull());
     expect(dismissTopTransient("escape")).toBe(true);
     expect(lower.dismissals()).toBe(1);
 
     trigger.click();
-    await vi.waitFor(() => expect(first.root.querySelector(".calendar-jump-pop")).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector(".calendar-jump-pop")).not.toBeNull());
     first.dispose();
     expect(dismissTopTransient("back")).toBe(true);
     expect(lower.dismissals()).toBe(2);
@@ -255,17 +255,17 @@ describe("CalendarJump transient ownership", () => {
       const triggers = Array.from(root.querySelectorAll<HTMLButtonElement>('button[title="Go to date"]'));
       triggers[0].click();
       triggers[1].click();
-      await vi.waitFor(() => expect(root.querySelectorAll(".calendar-jump-pop")).toHaveLength(2));
+      await vi.waitFor(() => expect(document.querySelectorAll(".calendar-jump-pop")).toHaveLength(2));
 
       expect(dismissTopTransient("escape")).toBe(true);
-      await vi.waitFor(() => expect(root.querySelectorAll(".calendar-jump-pop")).toHaveLength(1));
+      await vi.waitFor(() => expect(document.querySelectorAll(".calendar-jump-pop")).toHaveLength(1));
       expect(lower.dismissals()).toBe(0);
       expect(document.activeElement).toBe(triggers[1]);
 
       expect(dismissTopTransient("back")).toBe(true);
-      await vi.waitFor(() => expect(root.querySelectorAll(".calendar-jump-pop")).toHaveLength(0));
+      await vi.waitFor(() => expect(document.querySelectorAll(".calendar-jump-pop")).toHaveLength(0));
       expect(lower.dismissals()).toBe(0);
-      expect(document.activeElement).toBe(triggers[0]);
+      expect(document.activeElement).toBe(triggers[1]); // the focus had left the box: it stays where it is
 
       expect(dismissTopTransient("escape")).toBe(true);
       expect(lower.dismissals()).toBe(1);

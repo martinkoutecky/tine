@@ -157,6 +157,6 @@ it.each([false, true])("shows an Org block reference and exports its body (loade
   try {
     await vi.waitFor(() => expect(host.querySelector(".block-ref")?.textContent).toContain(raw));
     openExportModal(["host"]);
-    await vi.waitFor(() => expect(host.querySelector<HTMLTextAreaElement>(".export-preview")?.value).toContain("Note:: see"));
+    await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>(".export-preview")?.value).toContain("Note:: see"));
   } finally { dispose(); }
 });

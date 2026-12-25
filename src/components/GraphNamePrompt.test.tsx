@@ -68,11 +68,12 @@ it("aborts a pending prompt when its graph binding changes", async () => {
 });
 
 it("places the name prompt above mandatory Welcome", async () => {
-  const css = readFileSync("src/styles/app.css", "utf8") + readFileSync("src/styles/pdf-workspace.css", "utf8");
+  const list = readFileSync("src/styles/floating.css", "utf8");
+  const css = list + readFileSync("src/styles/pdf-workspace.css", "utf8");
   const style = document.createElement("style");
-  // Use the actual layer declarations; no pixel or incidental z-index oracle.
-  style.textContent = [...css.matchAll(/\.(?:modal-overlay(?:\.graph-name-overlay)?|welcome-overlay)\s*\{[^}]+\}/g)]
-    .map(match => match[0]).join("\n");
+  // The actual layer declarations, with the names of the list filled in.
+  style.textContent = [...css.matchAll(/\.(?:floating-veil|welcome-overlay)\s*\{[^}]+\}/g)]
+    .map(match => match[0].replace(/var\((--layer-[a-z]+)\)/g, (_, name) => list.match(new RegExp(`${name}: (\\d+)`))![1])).join("\n");
   document.head.append(style);
   const welcome = document.createElement("div"); welcome.className = "welcome-overlay";
   document.body.append(welcome);
@@ -80,7 +81,7 @@ it("places the name prompt above mandatory Welcome", async () => {
   const result = askGraphName({ dir: "/parent", inApp: false, suggestion: "notes" }, vi.fn(async () => "/parent/notes"));
   await tick();
   try {
-    const overlay = document.querySelector<HTMLElement>(".graph-name-overlay")!;
+    const overlay = document.querySelector<HTMLElement>(".graph-name-prompt")!.closest(".floating-veil")!;
     expect(Number(getComputedStyle(overlay).zIndex)).toBeGreaterThan(Number(getComputedStyle(welcome).zIndex));
   } finally {
     [...document.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click();

@@ -18,8 +18,8 @@ it.each(["mouse", "touch", "pen"].flatMap(pointerType =>
     const select = vi.fn();
     const item = { label };
     const root = document.createElement("div"); document.body.append(root);
-    const dispose = render(() => <EditorAutocomplete items={[item]} index={0} style={{}}
-      listRef={() => {}} select={select} blockState={null} retry={() => {}} />, root);
+    const dispose = render(() => <EditorAutocomplete items={[item]} index={0} id="completions" at={() => ({ left: 0, top: 0, bottom: 20 })}
+      dismiss={() => {}} select={select} blockState={null} retry={() => {}} />, root);
     try {
       const row = document.querySelector(".ac-item")!;
       row.dispatchEvent(new PointerEvent("pointerdown", {

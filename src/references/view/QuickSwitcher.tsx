@@ -11,7 +11,8 @@ import {
   type Where,
 } from "../../navigation";
 import { authored, fromFile as file, fromRow, sameDestination } from "../../names";
-import { createLongPress, dismissTopTransient, registerTransientLayer, shouldOpenTextContextMenu } from "../../actions";
+import { createLongPress, dismissTopTransient, shouldOpenTextContextMenu } from "../../actions";
+import { FloatingBox, type FloatingBoxProps } from "../../actions/FloatingBox";
 import { imeOwnsKey, shortcutKey } from "../../base/shortcutKey";
 import { graphMeta } from "../../graphSession";
 import { pushToast } from "../../toasts";
@@ -26,7 +27,6 @@ import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } fr
 import { createNamedResolution } from "../../nameIndex";
 import type { QueryPageScope } from "../../types";
 import { ResourceFailure } from "../../components/ResourceFailure";
-import { queryAllWindows } from "../../windowRealm";
 import { createGraphResource } from "../../graphResource";
 
 // One selectable result row.
@@ -481,20 +481,16 @@ export function QuickSwitcher(): JSX.Element {
     closeSwitcher();
     if (embryo) closePane(embryo.paneId);
   };
-  createEffect(() => {
-    if (!switcherOpen()) return;
-    const unregister = registerTransientLayer({
-      id: "quick-switcher",
-      root: () => queryAllWindows<HTMLElement>(".switcher"),
-      trigger: () => inputRef ?? null,
-      dismiss: () => {
-        if (syntaxOpen()) { setSyntaxOpen(false); queueMicrotask(() => inputRef?.focus()); return true; }
-        cancelSwitcher();
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
+  // Its own keys change what an open one searches.
+  const runs = (command: string, run: () => void) => {
+    const own = command.startsWith("go/search") || command === "command-palette/toggle";
+    if (own) run();
+    return own;
+  };
+  const dismiss: FloatingBoxProps["dismiss"] = (reason) => {
+    if (syntaxOpen() && reason !== "explicit") { setSyntaxOpen(false); queueMicrotask(() => inputRef?.focus()); }
+    else cancelSwitcher();
+  };
 
   // Running flat index for a given (section, itemIndex), to match the cursor.
   const flatIndex = (sIdx: number, iIdx: number): number => {
@@ -506,8 +502,8 @@ export function QuickSwitcher(): JSX.Element {
 
   return (
     <Show when={switcherOpen()}>
-      <div class="switcher-overlay" data-pane-focus-neutral onClick={cancelSwitcher}>
-        <div class="switcher" onClick={(e) => e.stopPropagation()}>
+        <FloatingBox id="quick-switcher" at="centre" veilClass="switcher-overlay" class="switcher" role="dialog" label={t("quick-switcher-jump-to-page-search-or-run-a-command")}
+          runs={runs} dismiss={dismiss}>
           <input
             ref={inputRef}
             class="switcher-input"
@@ -662,8 +658,7 @@ export function QuickSwitcher(): JSX.Element {
               </Show>
             </Show>
           </div>
-        </div>
-      </div>
+        </FloatingBox>
     </Show>
   );
 }

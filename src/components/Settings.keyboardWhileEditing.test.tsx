@@ -20,6 +20,7 @@ let dispose = () => {};
 let keys = () => {};
 
 beforeAll(() => initParser());
+beforeAll(() => import("../settings/Settings")); // its first transform can outlast a wait
 afterEach(() => {
   dispose(); keys(); closeSettings(); endEdit("page-navigation"); resetStore(); vi.restoreAllMocks(); document.body.replaceChildren();
 });
@@ -40,7 +41,7 @@ it("keeps the typed text when Settings opens over an edit, and Escape clears the
   editor.input("before and after");
 
   openSettings();
-  const box = () => root.querySelector<HTMLInputElement>(".settings-search-input")!;
+  const box = () => document.querySelector<HTMLInputElement>(".settings-search-input")!;
   await vi.waitFor(() => expect(box()).not.toBeNull());
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(document.activeElement).toBe(box());

@@ -98,7 +98,7 @@ it("an open lightbox keeps graph file copy after refresh revokes its preview", a
   try {
     await vi.waitFor(() => expect(host.querySelector("img.inline-image")).not.toBeNull());
     host.querySelector<HTMLImageElement>("img.inline-image")!.click();
-    host.querySelector<HTMLButtonElement>(".lightbox-copy")!.click();
+    document.querySelector<HTMLButtonElement>(".lightbox-copy")!.click();
     await vi.waitFor(() => expect(copy).toHaveBeenCalledTimes(1));
     read.mockRejectedValue(new Error("asset-too-large"));
     refreshAsset("photo.jpg");
@@ -106,14 +106,14 @@ it("an open lightbox keeps graph file copy after refresh revokes its preview", a
     expect(assetNameForBlobUrl("blob:lightbox-old")).toBeUndefined();
     // Preview refusal has its own asset-read error; isolate the copy outcome.
     setToasts([]);
-    host.querySelector<HTMLButtonElement>(".lightbox-copy")!.click();
+    document.querySelector<HTMLButtonElement>(".lightbox-copy")!.click();
     await vi.waitFor(() => expect(copy).toHaveBeenCalledTimes(2));
     expect(copy).toHaveBeenLastCalledWith("photo.jpg");
     expect(fetch).not.toHaveBeenCalled();
     expect(toasts().some(t => t.kind === "error")).toBe(false);
     // Retaining a file name must never make an old viewer target another graph.
     invalidateBinding();
-    host.querySelector<HTMLButtonElement>(".lightbox-copy")!.click();
+    document.querySelector<HTMLButtonElement>(".lightbox-copy")!.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(copy).toHaveBeenCalledTimes(2);
     expect(fetch).not.toHaveBeenCalled();
@@ -138,7 +138,7 @@ it.each([null, "asset-too-large", "io:PermissionDenied", "empty"])("copies the o
     host.querySelector<HTMLButtonElement>('button[title="Copy image"]')!.click();
     await vi.waitFor(() => expect(copy).toHaveBeenCalledWith("photo.jpg"));
     expect(host.querySelector(".inline-image-missing")).toBeNull();
-    if (failure) expect(host.textContent).toContain("Preview unavailable");
+    if (failure) expect(document.body.textContent).toContain("Preview unavailable");
   } finally { dispose(); }
 });
 

@@ -1,6 +1,6 @@
-import { Show, createSignal, onCleanup, onMount } from "solid-js";
+import { Show, createSignal, onMount } from "solid-js";
 import { commentNameRequest, type CommentNameRequest } from "../commentNamePrompt";
-import { registerModalLayer } from "../../actions";
+import { FloatingBox } from "../../actions/FloatingBox";
 import { refuseStaleWrite } from "../../binding";
 import { t } from "../../i18n";
 import { DialogActions } from "../../components/DialogActions";
@@ -16,7 +16,6 @@ export function CommentNamePrompt() {
 function NameForm(props: { request: CommentNameRequest }) {
   const request = props.request;
   const [name, setName] = createSignal("");
-  let root!: HTMLFormElement;
   let input!: HTMLInputElement;
   // A graph switch clears the request (and says so); a late click must not write into the new graph.
   const finish = (name: string | null) => {
@@ -24,17 +23,14 @@ function NameForm(props: { request: CommentNameRequest }) {
     request.finish(name);
   };
   const dismiss = () => finish(null);
-  onMount(() => {
-    input.focus();
-    onCleanup(registerModalLayer({ id: "comment-name", root: () => root, dismiss: () => { dismiss(); return true; } }));
-  });
+  onMount(() => input.focus());
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     finish(name());
   };
-  return <div class="modal-overlay graph-name-overlay" onClick={dismiss}>
-    <form ref={root} class="export-modal graph-name-prompt comment-name-prompt" role="dialog" aria-modal="true"
-      aria-label={t("comment-name-prompt-title")} onClick={event => event.stopPropagation()} onSubmit={submit}>
+  return <FloatingBox id="comment-name" at="centre" veilClass="modal-overlay" class="export-modal graph-name-prompt comment-name-prompt"
+    role="dialog" label={t("comment-name-prompt-title")} dismiss={dismiss}>
+    <form class="floating-form" onSubmit={submit}>
       <div class="export-head">{t("comment-name-prompt-title")}</div>
       <p class="comment-name-prompt-body">{t("comment-name-prompt-body")}</p>
       <label class="graph-name-field">{t("comment-name-label")}<input ref={input} value={name()} maxLength={80}
@@ -46,5 +42,5 @@ function NameForm(props: { request: CommentNameRequest }) {
         cancel={<button type="button" class="export-btn-secondary" onClick={dismiss}>{t("comment-name-prompt-dismiss")}</button>}
         primary={<button type="submit" class="export-btn-primary" disabled={!name().trim()}>{t("comment-name-prompt-save")}</button>} />
     </form>
-  </div>;
+  </FloatingBox>;
 }

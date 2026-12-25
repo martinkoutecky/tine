@@ -78,7 +78,6 @@ export function Listbox(props: {
   onQuery?: (query: string) => void;
   onPick: (key: string) => void;
   onEmptyBackspace?: () => void;
-  rootRef?: (element: HTMLDivElement) => void;
   /** An extra class on the popover root, for a caller whose list needs a different width. */
   class?: string;
   /** Drawn between the filter and the list: a compact line about the LIST
@@ -151,7 +150,8 @@ export function Listbox(props: {
   };
   return (
     <div
-      ref={(element) => props.rootRef?.(element)}
+      ref={(element) => { if (!props.filterable) queueMicrotask(() => element.focus()); }}
+      tabIndex={props.filterable ? undefined : -1}
       class="qs-menu"
       classList={{ [props.class ?? ""]: !!props.class }}
       onClick={stop}

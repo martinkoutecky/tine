@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Fixed
 - Exporting a static site, a published app or a query no longer holds the attachments in memory while it writes them, so their size no longer adds to the memory an export needs. An attachment that disappears or can no longer be read during the export stops it and is named, and the previous export stays ([#1098](https://github.com/martinkoutecky/tine/issues/1098)).
+- Menus, pickers, hover previews, panels and dialogs stand whole in the window, also a small one or with a phone's keyboard up, and scroll inside when they do not fit; the one opened last lies on top. While one is open it stays where it is: a double-click on **Remove** in the properties panel removes one property, and the row stays, empty, until you close the panel. Keys pressed in a menu, picker or panel no longer change the notes behind it, Escape closes only the topmost one, and the focus then returns to where it was.
 - On a tablet, the line beside a sidebar can be dragged with a finger or a pen ([#1092](https://github.com/martinkoutecky/tine/issues/1092)).
 - A right sidebar you closed stays closed at the next start, also when it still has items in it; before, it showed at the start and could slide away again ([#1123](https://github.com/martinkoutecky/tine/issues/1123)).
 - On a phone, at most three parent rows now stay at the top, the nearest ones ([#1128](https://github.com/martinkoutecky/tine/issues/1128)).

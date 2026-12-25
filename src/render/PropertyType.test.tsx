@@ -19,9 +19,9 @@ describe("property type declaration", () => {
     const dispose = render(() => <PropertyType propertyKey="due date" rows={() => [row]}
       onDeclarationWritten={refresh} />, host);
     try {
-      expect(host.textContent).toContain("text (observed)");
+      expect(document.body.textContent).toContain("text (observed)");
       host.querySelector<HTMLButtonElement>("button")!.click();
-      const date = [...host.querySelectorAll<HTMLButtonElement>("button")]
+      const date = [...document.querySelectorAll<HTMLButtonElement>("button")]
         .find((button) => button.textContent === "date");
       date!.click();
       await vi.waitFor(() => expect(readPageProperty("due-date", "tine.type")).toBe("date"));

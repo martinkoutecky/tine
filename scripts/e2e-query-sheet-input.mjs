@@ -148,10 +148,10 @@ try {
   if (ml < 0 || mt < 0 || mr > layout.view[0] || mb > layout.view[1]) throw new Error(`the chooser runs off screen: ${JSON.stringify(layout)}`);
 
   // 3. Keys typed with the chooser open reach its filter, not the block behind.
-  await press(".qs-sheet .qs-menu-filter");
+  await press(".qs-menu-filter");
   await browser.keys(["t", "y", "p", "e"]);
   await sleep(300);
-  const typed = await browser.execute(() => document.querySelector(".qs-sheet .qs-menu-filter")?.value ?? null);
+  const typed = await browser.execute(() => document.querySelector(".qs-menu-filter")?.value ?? null);
   if (typed !== "type") throw new Error(`keystrokes did not reach the chooser filter (it holds ${JSON.stringify(typed)})`);
   await expectState("after typing in the filter", { sheet: true, chooser: true, editing: false });
 

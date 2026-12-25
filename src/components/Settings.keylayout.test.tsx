@@ -33,12 +33,12 @@ it("records a Latin binding in Settings while a Cyrillic layout is selected (GH 
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => <Settings />, root);
   openSettings("shortcuts"); await tick();
-  const row = [...root.querySelectorAll<HTMLElement>(".help-shortcut-row")]
+  const row = [...document.querySelectorAll<HTMLElement>(".help-shortcut-row")]
     .find((element) => element.querySelector(".help-shortcut-id")?.textContent === "go/find-in-page")!;
   (row.querySelector(".help-keycap-button") as HTMLButtonElement).click(); await tick();
   window.dispatchEvent(key({ key: "л", code: "KeyK", ctrlKey: true })); await tick();
   expect(shortcutOverrides()["go/find-in-page"]).toBe("mod+k");
-  const updatedRow = [...root.querySelectorAll<HTMLElement>(".help-shortcut-row")]
+  const updatedRow = [...document.querySelectorAll<HTMLElement>(".help-shortcut-row")]
     .find((element) => element.querySelector(".help-shortcut-id")?.textContent === "go/find-in-page")!;
   expect(updatedRow.textContent?.toLowerCase()).toContain("k");
   expect(updatedRow.querySelector(".recording")).toBeNull();

@@ -38,7 +38,7 @@ afterEach(() => { dispose(); closeSettings(); document.body.replaceChildren(); v
 async function prompt(url = "shortcuts://run-shortcut?name=abc") {
   const pending = openOutboundLink(url);
   await tick();
-  return { pending, form: document.querySelector<HTMLFormElement>('.link-scheme-prompt')! };
+  return { pending, form: document.querySelector<HTMLFormElement>('.link-scheme-prompt form')! };
 }
 
 function chooseAlways(form: HTMLFormElement) {
@@ -91,7 +91,7 @@ it("Escape and outside dismissal never save checked consent", async () => {
   const escape = await prompt(); escape.form.querySelector<HTMLInputElement>('input')!.click();
   dismissTopTransient("escape"); await escape.pending;
   const outside = await prompt(); outside.form.querySelector<HTMLInputElement>('input')!.click();
-  (outside.form.parentElement as HTMLElement).click(); await outside.pending;
+  outside.form.closest<HTMLElement>(".floating-veil")!.click(); await outside.pending;
   expect(backend().openExternal).not.toHaveBeenCalled();
   expect(backend().setAppString).not.toHaveBeenCalled();
 });

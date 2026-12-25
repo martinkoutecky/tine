@@ -86,15 +86,15 @@ describe("GH #161 P1 capture transient dispatch", () => {
     document.body.append(host);
     const dispose = render(() => <ContextMenu />, host);
     openContextMenu(12, 24, "template-block");
-    const start = [...host.querySelectorAll<HTMLElement>(".ctx-item")].find((el) => el.textContent?.includes("Make a template"));
+    const start = [...document.querySelectorAll<HTMLElement>(".ctx-item")].find((el) => el.textContent?.includes("Make a template"));
     expect(start).toBeTruthy();
     start!.click();
-    expect(host.querySelector(".ctx-template-name")).not.toBeNull();
+    expect(document.querySelector(".ctx-template-name")).not.toBeNull();
 
     const uninstall = installKeybindings();
     window.dispatchEvent(escape());
 
-    expect(host.querySelector(".ctx-template-name")).toBeNull();
+    expect(document.querySelector(".ctx-template-name")).toBeNull();
     expect(contextMenu()).not.toBeNull();
     uninstall();
     dispose();

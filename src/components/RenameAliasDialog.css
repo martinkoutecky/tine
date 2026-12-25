@@ -1,5 +1,4 @@
 /* Above page content and menus, like the graph chooser below Welcome. */
-.tine-rename-alias-overlay { z-index: 9050; }
 .tine-rename-alias-dialog {
   padding: 24px;
   background: var(--bg-primary);

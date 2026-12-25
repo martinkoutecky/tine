@@ -50,9 +50,9 @@ it("stored editor labels follow a language switch while English triggers and ins
     <For each={SEARCH_SYNTAX}>{(syntax) => <span>{syntax.description}</span>}</For>
   </>, root);
   try {
-    expect(root.textContent).toContain("Upload an assetSrcLinkMarkdown linkTodayLast 7 days");
+    expect(document.body.textContent).toContain("Upload an assetSrcLinkMarkdown linkTodayLast 7 days");
     locale.set(true);
-    expect(root.textContent).toContain("«Upload an asset»«Src»«Link»«Markdown link»«Today»«Last 7 days»");
+    expect(document.body.textContent).toContain("«Upload an asset»«Src»«Link»«Markdown link»«Today»«Last 7 days»");
     expect(root.querySelector("[title]")?.getAttribute("title")).toBe("«Other names this page answers to in [[links]] (comma-separated)»");
     expect(filterCommands("upload")).toEqual(matching);
     expect(advancedBlockInsertion(src, "md")).toEqual({ insert: "```\n\n```", caret: 3 });
@@ -66,15 +66,15 @@ it("an open PDF export dialog updates its labels and emphasis without changing t
   document.body.append(root);
   const dispose = render(() => <PdfExportDialog />, root);
   try {
-    expect(root.querySelector(".pdf-export-note")?.textContent).toBe("Opens your system print dialog — choose Save as PDF (or a printer). The document always prints on a light background, whatever your theme.");
-    expect(root.querySelector(".pdf-export-note b")?.textContent).toBe("Save as PDF");
-    expect(root.querySelector("[title]")?.getAttribute("title")).toBe("print every block, even folded ones");
+    expect(document.querySelector(".pdf-export-note")?.textContent).toBe("Opens your system print dialog — choose Save as PDF (or a printer). The document always prints on a light background, whatever your theme.");
+    expect(document.querySelector(".pdf-export-note b")?.textContent).toBe("Save as PDF");
+    expect(document.querySelector("[title]")?.getAttribute("title")).toBe("print every block, even folded ones");
     locale.set(true);
-    expect(root.textContent).toContain("«Collapsed blocks»");
-    expect(root.textContent).toContain("«Expand all»");
-    expect(root.querySelector("[title]")?.getAttribute("title")).toBe("«print every block, even folded ones»");
-    expect(root.querySelector(".export-count")?.textContent).toBe("Graph page 中文");
-    expect(root.querySelector(".pdf-export-note b")?.textContent).toBe("Save as PDF");
+    expect(document.body.textContent).toContain("«Collapsed blocks»");
+    expect(document.body.textContent).toContain("«Expand all»");
+    expect(document.querySelector("[title]")?.getAttribute("title")).toBe("«print every block, even folded ones»");
+    expect(document.querySelector(".export-count")?.textContent).toBe("Graph page 中文");
+    expect(document.querySelector(".pdf-export-note b")?.textContent).toBe("Save as PDF");
   } finally { dispose(); }
 });
 

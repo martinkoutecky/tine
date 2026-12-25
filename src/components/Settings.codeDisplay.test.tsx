@@ -149,7 +149,7 @@ onBothEditors(() => {
     startEditing("code", "```python\n".length); await tick();
   const ta = maybeEditorIn(root)!;
   expectWrap(ta, false);
-  const toggle = root.querySelector<HTMLButtonElement>('[data-setting-label="Wrap code lines"] [role="switch"]')!;
+  const toggle = document.querySelector<HTMLButtonElement>('[data-setting-label="Wrap code lines"] [role="switch"]')!;
   runGlobalCommand("ui/toggle-code-block-wrap"); await tick();
   expect(toggle.getAttribute("aria-checked")).toBe("true");
   expectWrap(ta, true);

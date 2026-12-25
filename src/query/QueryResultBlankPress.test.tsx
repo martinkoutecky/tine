@@ -331,7 +331,7 @@ describe.each(["textarea", "cm6"] as const)("a press on the formatting toolbar o
       const editor = await vi.waitFor(() => editorIn(root, "hit2"));
       editor.focus();
       editor.selectByUser(0, 4);
-      const toolbar = await find(root, `${Q} [data-block-id="hit2"] .sel-toolbar`);
+      const toolbar = await find(document, ".sel-toolbar");
       press(toolbar);
       await settle();
       expect(editingId()).toBe("hit2");

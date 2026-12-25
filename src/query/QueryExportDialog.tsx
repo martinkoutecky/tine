@@ -1,7 +1,7 @@
 import { Rich } from "../i18n/Rich";
 import { t, msg, rawText } from "../i18n";
 import { DialogActions } from "../components/DialogActions";
-import { For, Show, createResource, createSignal, onCleanup, onMount, type Accessor, type JSX } from "solid-js";
+import { For, Show, createResource, createSignal, onCleanup, type Accessor, type JSX } from "solid-js";
 import { backend } from "../interface";
 import { exportSheets } from "../sheet";
 import { closeQueryExport, openSettings } from "../ui";
@@ -11,8 +11,7 @@ import { bindingOwner, writeOwned } from "../owned";
 import type { QueryPublicationRequest } from "../types";
 import { readOr } from "../interface";
 import { initQueryExportBudget, queryExportBudgetBytes } from "./queryExportBudget";
-import { activeWindow, listen } from "../windowRealm";
-import { registerModalLayer } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { FolderExportMembership } from "../references";
 import { saveExportComments } from "../comments";
 
@@ -77,24 +76,9 @@ function Dialog(props: { request: QueryPublicationRequest }): JSX.Element {
       if (owner()) setBusy(false);
     }
   };
-  onMount(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); closeQueryExport(); }
-    };
-    onCleanup(listen(activeWindow(), "keydown", key, true));
-    // An open app-level layer pins the overlay window (overlayWindowId), so
-    // focusing another Tine window does not remount the dialog there and
-    // discard its form (review F10).
-    onCleanup(registerModalLayer({
-      id: "query-export",
-      root: () => overlay ?? null,
-      dismiss: () => { closeQueryExport(); return true; },
-    }));
-  });
-  let overlay: HTMLDivElement | undefined;
   return (
-    <div class="modal-overlay" ref={overlay} onClick={closeQueryExport}>
-      <div class="export-modal query-export-modal" role="dialog" aria-label={t("query-export-dialog-export-query-results")} onClick={(event) => event.stopPropagation()}>
+      <FloatingBox id="query-export" at="centre" veilClass="modal-overlay" class="export-modal query-export-modal" role="dialog"
+        label={t("query-export-dialog-export-query-results")} dismiss={closeQueryExport}>
         <div class="export-head">{t("query-export-dialog-export-query-results")}</div>
         <div class="export-opts">
           <label class="export-opt-row"><span class="export-opt-label">{t("query-export-dialog-name")}</span>
@@ -149,7 +133,6 @@ function Dialog(props: { request: QueryPublicationRequest }): JSX.Element {
           cancel={<button class="export-btn-secondary" onClick={closeQueryExport}>{t("query-export-dialog-cancel")}</button>}
           primary={<button class="export-btn-primary" disabled={!canExport()}
             onClick={() => void publish()}>{busy() ? t("query-export-dialog-exporting") : t("query-export-dialog-export")}</button>} />
-      </div>
-    </div>
+      </FloatingBox>
   );
 }

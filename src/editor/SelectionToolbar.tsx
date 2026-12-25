@@ -1,5 +1,7 @@
-import { createEffect, createUniqueId, For, onCleanup, Show, type Accessor, type JSX } from "solid-js";
-import { essentialSelectionActions, secondarySelectionActions, type SelectionAction, selectionActionLabel, registerTransientLayer } from "../actions";
+import { createUniqueId, For, Show, type Accessor, type JSX } from "solid-js";
+import { essentialSelectionActions, secondarySelectionActions, type SelectionAction, selectionActionLabel } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
+import { trackSelectionToolbarHeight } from "../base/dom";
 import { touchPrimary } from "../inputCapability";
 import { t } from "../i18n";
 
@@ -7,7 +9,8 @@ export interface SelectionToolbarProps {
   shown: Accessor<boolean>;
   overflow: Accessor<boolean>;
   setOverflow: (next: boolean | ((prev: boolean) => boolean)) => void;
-  toolbarRef: (el: HTMLDivElement) => void;
+  /** The marked lines; it stands over them. A touch screen has it on the editing dock instead. */
+  at: () => { left: number; right: number; top: number; bottom: number } | null;
   trigger: () => HTMLElement | null;
   capture: boolean;
   onAction: (action: SelectionAction) => void;
@@ -17,17 +20,8 @@ export interface SelectionToolbarProps {
 
 /** Floating selection formatting bar shared by both block editors (UI-SEL-TOOLBAR). */
 export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
-  let overflowRef: HTMLDivElement | undefined;
+  let more!: HTMLButtonElement;
   const layerId = `editor-selection-overflow-${createUniqueId()}`;
-  createEffect(() => {
-    if (!props.overflow() || !props.shown()) return;
-    onCleanup(registerTransientLayer({
-      id: layerId,
-      root: () => overflowRef ?? null,
-      trigger: props.trigger,
-      dismiss: () => { props.onDismissOverflow(); return true; },
-    }));
-  });
   const button = (item: SelectionAction, menu = false) => (
     <button
       type="button"
@@ -39,21 +33,16 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
       onClick={() => props.onAction(item)}
     >{selectionActionLabel(item)}</button>
   );
-  return (
-    <Show when={props.shown()}>
-      <div
-        ref={props.toolbarRef}
-        class="sel-toolbar"
-        classList={{ "sel-toolbar-mobile": touchPrimary() }}
-        data-mobile-selection-toolbar={touchPrimary() ? "" : undefined}
-        onPointerDown={event => event.preventDefault()}
-        onMouseDown={event => event.preventDefault()}
-      >
+  // A press on it leaves the caret and the selection in the editor.
+  const hold = (event: Event) => event.preventDefault();
+  const attrs = { onPointerDown: hold, onMouseDown: hold };
+  const tools = () => <>
         <For each={essentialSelectionActions}>{item => button(item)}</For>
         <div class="sel-toolbar-secondary">
           <For each={secondarySelectionActions}>{item => button(item)}</For>
         </div>
         <button
+          ref={more}
           type="button"
           class="sel-toolbar-more"
           title={t("editor-block-more-formatting")}
@@ -74,11 +63,21 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
           </button>
         </Show>
         <Show when={props.overflow()}>
-          <div ref={overflowRef} class="sel-toolbar-overflow" role="menu" aria-label={t("editor-block-more-formatting")}>
+          <FloatingBox id={layerId} keys={false} at={more} side={props.capture ? "below" : "above"} align="end" class="sel-toolbar-overflow" role="menu"
+            label={t("editor-block-more-formatting")} attrs={attrs} dismiss={() => props.onDismissOverflow()}>
             <For each={secondarySelectionActions}>{item => button(item, true)}</For>
-          </div>
+          </FloatingBox>
         </Show>
-      </div>
+  </>;
+  return (
+    <Show when={props.shown()}>
+      <Show when={touchPrimary()} fallback={
+        <FloatingBox id={`${layerId}-toolbar`} keys={false} at={props.at} side={props.capture ? "below" : "above"} class="sel-toolbar"
+          attrs={attrs}>{tools()}</FloatingBox>
+      }>
+        <div ref={trackSelectionToolbarHeight} class="sel-toolbar sel-toolbar-mobile" data-mobile-selection-toolbar=""
+          onPointerDown={hold} onMouseDown={hold}>{tools()}</div>
+      </Show>
     </Show>
   );
 }

@@ -33,16 +33,16 @@ describe("Settings page width (GH #382)", () => {
     openSettings("appearance");
     await tick();
 
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "standard page width";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    const result = root.querySelector<HTMLButtonElement>(".settings-search-result")!;
+    const result = document.querySelector<HTMLButtonElement>(".settings-search-result")!;
     expect(result.textContent).toContain("Appearance › Advanced");
     result.click();
     await tick();
 
-    const standard = root.querySelector<HTMLInputElement>('input[aria-label="Standard page width in pixels"]')!;
+    const standard = document.querySelector<HTMLInputElement>('input[aria-label="Standard page width in pixels"]')!;
     standard.value = "960";
     standard.dispatchEvent(new Event("change", { bubbles: true }));
     await tick();
@@ -50,12 +50,12 @@ describe("Settings page width (GH #382)", () => {
     expect(saved).toHaveBeenCalledWith("content_width_standard", "960");
     expect(document.documentElement.style.getPropertyValue("--tine-main-content-max-width")).toBe("960px");
 
-    const wideMode = root.querySelector<HTMLSelectElement>('select[aria-label="Wide page width mode"]')!;
+    const wideMode = document.querySelector<HTMLSelectElement>('select[aria-label="Wide page width mode"]')!;
     wideMode.value = "custom";
     wideMode.dispatchEvent(new Event("change", { bubbles: true }));
     await tick();
     expect(wideContentWidth()).toBe(1280);
-    expect(root.querySelector('input[aria-label="Wide page width in pixels"]')).not.toBeNull();
+    expect(document.querySelector('input[aria-label="Wide page width in pixels"]')).not.toBeNull();
 
     wideMode.value = "fill";
     wideMode.dispatchEvent(new Event("change", { bubbles: true }));

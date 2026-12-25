@@ -69,11 +69,11 @@ try {
     }));
     assert.ok(reveal.sidebarScroll > 0 && reveal.mainUnchanged && reveal.bottom <= reveal.toolbarTop - 7, JSON.stringify(reveal));
 
-    // Force overlap to test actual hit-testing of every body-level popup family.
+    // Force overlap to test actual hit-testing of the layer every popup lies in.
     const layers = await page.evaluate(() => {
       const toolbar = document.querySelector("[data-mobile-keyboard-toolbar]");
       const r = toolbar.getBoundingClientRect();
-      return ["autocomplete", "peek-popup", "dp-overlay", "pp-overlay", "formula-editor-overlay", "rs-actions-menu rs-item-menu", "tab-overview", "switcher-overlay", "modal-overlay", "ctx-overlay", "audio-overlay", "lightbox-overlay"].map(className => {
+      return ["floating-veil", "floating-box"].map(className => {
         const popup = document.createElement("div");
         popup.className = className;
         Object.assign(popup.style, { position: "fixed", inset: "0", width: "auto", height: "auto", maxHeight: "none", margin: "0" });

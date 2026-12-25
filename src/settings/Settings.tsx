@@ -40,7 +40,8 @@ import { MEDIA_EDITORS, type MediaEditor } from "../mediaEditors";
 import { formatAssetName } from "../media";
 import { open } from "../navigation";
 import { commandDefaults } from "../actions/keybindings";
-import { eventToBindingString, bindingAlternatives, registerModalLayer, registerTransientLayer, shortcutValue, setKeybindingsSuspended, focusOnMount } from "../actions";
+import { eventToBindingString, bindingAlternatives, registerTransientLayer, shortcutValue, setKeybindingsSuspended, focusOnMount } from "../actions";
+import { FloatingBox, type FloatingBoxProps } from "../actions/FloatingBox";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { ShortcutsSettingsPane } from "./HelpShortcuts";
 import { Field, Toggle, settingLabel, settingAttributes, settingDescription, settingHint } from "../prefs/settingsForm";
@@ -229,21 +230,13 @@ export function Settings(): JSX.Element {
   // Settings owns its semantic Escape rungs.  Registering here (rather than in
   // App) keeps shortcut recording/search/disclosures from being skipped by a
   // blanket modal close and ensures disposal follows this component lifetime.
-  createEffect(() => {
-    if (!settingsOpen()) return;
-    const unregister = registerModalLayer({
-      id: "settings",
-      root: () => modalRoot ?? null,
-      dismiss: (reason) => {
-        if (recording()) { setRecording(null); return true; }
-        if (settingsQuery()) { setSettingsQuery(""); return true; }
-        if (reason === "back" && phone() && paneOpen()) { backToCategories(); return true; }
-        closeSettings();
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
+  const dismiss: FloatingBoxProps["dismiss"] = (reason) => {
+    if (reason === "explicit") closeSettings();
+    else if (recording()) setRecording(null);
+    else if (settingsQuery()) setSettingsQuery("");
+    else if (reason === "back" && phone() && paneOpen()) backToCategories();
+    else closeSettings();
+  };
   createEffect(() => {
     const id = recording();
     if (!id) {
@@ -273,8 +266,9 @@ export function Settings(): JSX.Element {
 
   return (
     <Show when={settingsOpen()}>
-      <div class="modal-overlay" classList={{ "settings-maximized": settingsMaximized(), "settings-phone": phone() }} onClick={closeSettings}>
-        <div ref={modalRoot} class="settings-modal" onClick={(e) => e.stopPropagation()}>
+        <FloatingBox id="settings" at="centre" class="settings-modal" role="dialog" label={t("settings-ui-settings")}
+          veilClass={`modal-overlay${settingsMaximized() ? " settings-maximized" : ""}${phone() ? " settings-phone" : ""}`}
+          box={(el) => { modalRoot = el; }} dismiss={dismiss}>
           <Show when={!phone() || (!paneOpen() && !searching())}>
           <aside class="settings-nav">
             <div class="settings-nav-title">{t("settings-ui-settings")}</div>
@@ -419,8 +413,7 @@ export function Settings(): JSX.Element {
               </Suspense>
             </div></Show>
           </div>
-        </div>
-      </div>
+        </FloatingBox>
     </Show>
   );
 }

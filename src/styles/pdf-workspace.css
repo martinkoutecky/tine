@@ -40,7 +40,7 @@
 .pdf-pane-mobile {
   position: absolute;
   inset: 0;
-  z-index: 30;
+  z-index: calc(var(--layer-pane) + 2);
   border-left: 0;
 }
 
@@ -71,7 +71,7 @@
   background: var(--pdf-container-bg);
 }
 
-.pdf-viewer[data-theme="light"] {
+.pdf-viewer[data-theme="light"], .pdf-settings-menu[data-theme="light"], .pdf-outline-panel[data-theme="light"] {
   --pdf-container-bg: #fff;
   --pdf-toolbar-bg: #fff;
   --pdf-page-bg: #fff;
@@ -80,7 +80,7 @@
   --pdf-local-text: #242424;
 }
 
-.pdf-viewer[data-theme="warm"] {
+.pdf-viewer[data-theme="warm"], .pdf-settings-menu[data-theme="warm"], .pdf-outline-panel[data-theme="warm"] {
   --pdf-container-bg: #f6efdf;
   --pdf-toolbar-bg: #f6efdf;
   --pdf-page-bg: #f8eeda;
@@ -89,7 +89,7 @@
   --pdf-local-text: #493e2e;
 }
 
-.pdf-viewer[data-theme="dark"] {
+.pdf-viewer[data-theme="dark"], .pdf-settings-menu[data-theme="dark"], .pdf-outline-panel[data-theme="dark"] {
   --pdf-container-bg: #202124;
   --pdf-toolbar-bg: #292a2d;
   --pdf-page-bg: #15171a;
@@ -280,10 +280,6 @@
 
 .pdf-settings-menu,
 .pdf-outline-panel {
-  position: absolute;
-  top: 44px;
-  right: 8px;
-  z-index: 210;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   color: var(--pdf-local-text);
@@ -339,11 +335,10 @@
     justify-content: space-between;
     gap: 2px;
   }
-  .pdf-settings-menu, .pdf-outline-panel { top: 68px; }
   .pdf-toolbar .pdf-overflow-action { display: none; }
   .pdf-toolbar .pdf-read-only { display: none; }
-  .pdf-settings-overflow { display: grid; }
 }
+.pdf-settings-menu.narrow .pdf-settings-overflow { display: grid; }
 
 .pdf-settings-heading,
 .pdf-outline-heading {
@@ -375,8 +370,8 @@
 }
 
 .pdf-outline-panel {
-  width: min(300px, calc(100% - 16px));
-  max-height: min(480px, calc(100% - 56px));
+  width: 300px;
+  max-height: 480px;
   padding: 10px 8px;
   overflow: auto;
 }
@@ -580,8 +575,6 @@
 }
 
 .pdf-color-menu {
-  position: fixed;
-  z-index: 200;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -593,18 +586,18 @@
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
 }
 
-.pdf-pane-mobile .pdf-color-menu {
+.pdf-color-menu.mobile {
   left: 12px !important;
   right: 12px;
   max-width: calc(100vw - 24px);
 }
 /* Finger-sized targets follow the input, not the pane layout (a tablet with
    split panes has fingers too). */
-.pdf-pane-touch .pdf-color-menu :is(.pdf-color-swatch, .pdf-hl-remove) {
+.pdf-color-menu.touch :is(.pdf-color-swatch, .pdf-hl-remove) {
   width: 36px;
   height: 36px;
 }
-.pdf-pane-touch .pdf-hl-action { min-height: 36px; }
+.pdf-color-menu.touch .pdf-hl-action { min-height: 36px; }
 
 .pdf-hl-action {
   min-height: 24px;
@@ -655,7 +648,7 @@
 .welcome-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9000;
+  z-index: var(--layer-cover);
   display: flex;
   align-items: center;
   justify-content: center;

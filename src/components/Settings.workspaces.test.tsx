@@ -32,16 +32,16 @@ it.each([false, true])("GH #927: Settings hides Workspaces and restores their st
   const disposeSettings = render(() => <Settings />, settingsHost);
   ui.openSettings("appearance");
   try {
-    const search = settingsHost.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "workspaces";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     const result = await vi.waitFor(() => {
-      const found = settingsHost.querySelector<HTMLButtonElement>('[data-setting-target="settings-show-workspaces"]');
+      const found = document.querySelector<HTMLButtonElement>('[data-setting-target="settings-show-workspaces"]');
       expect(found).not.toBeNull(); return found!;
     });
     result.click();
     const field = await vi.waitFor(() => {
-      const found = settingsHost.querySelector('[data-setting-id="settings-show-workspaces"]');
+      const found = document.querySelector('[data-setting-id="settings-show-workspaces"]');
       expect(found).not.toBeNull(); return found!;
     });
     const toggle = field.querySelector<HTMLButtonElement>('[role="switch"]')!;

@@ -109,7 +109,7 @@ async function startShare() {
   load(notes);
   openQuickShare(REQUEST, { hostBlockId: idOf("Notes", QUERY), macro: QUERY });
   const root = await mount(() => <QuickShareDialog request={quickShareRequest} />);
-  root.querySelector<HTMLButtonElement>(".quick-share-create")!.click();
+  document.querySelector<HTMLButtonElement>(".quick-share-create")!.click();
   await settle();
   return root;
 }
@@ -170,23 +170,23 @@ it("Settings → Check on the pending markers finishes a share this device recor
 
 it("a definite failure removes the marker; a success replaces it; a deleted block is said, not written", async () => {
   vi.spyOn(backend(), "quickShareCreate").mockRejectedValueOnce({ kind: "network" });
-  let root = await startShare();
+  await startShare();
   expect(await flushAll()).toBe(true);
   expect(raws("pages/Notes.md"), "no gist was made: no marker").toEqual(["intro", QUERY]);
-  expect(root.querySelector("[role=alert]")!.textContent).toContain("Tine could not reach GitHub");
+  expect(document.querySelector("[role=alert]")!.textContent).toContain("Tine could not reach GitHub");
   unmount(); closeQuickShare(); resetStore();
 
   vi.spyOn(backend(), "quickShareCreate").mockResolvedValueOnce({ shareId: RECORD, gistId: GIST, login: "octo", copied: true });
-  root = await startShare();
+  await startShare();
   expect(await flushAll()).toBe(true);
   expect(raws("pages/Notes.md")).toEqual(["intro", `${QUERY}\ntine.share:: octo/${GIST}`]);
-  expect(root.textContent).toContain("Listed on Notes");
+  expect(document.body.textContent).toContain("Listed on Notes");
   unmount(); closeQuickShare(); resetStore();
 
   // The block is deleted while the upload runs.
   let finish!: (value: { shareId: string; gistId: string; login: string; copied: boolean }) => void;
   vi.spyOn(backend(), "quickShareCreate").mockReturnValueOnce(new Promise((r) => { finish = r; }));
-  root = await startShare();
+  await startShare();
   const { deleteBlock } = await import("../../document");
   deleteBlock(Object.values(doc.byId).find((n) => n.raw.includes("pending/"))!.id);
   expect(await flushAll()).toBe(true);
@@ -194,20 +194,20 @@ it("a definite failure removes the marker; a success replaces it; a deleted bloc
   await settle();
   expect(await flushAll()).toBe(true);
   expect(raws("pages/Notes.md")).toEqual(["intro"]);
-  expect(root.querySelector("[role=alert]")!.textContent).toContain("no block carries its pending marker any more");
+  expect(document.querySelector("[role=alert]")!.textContent).toContain("no block carries its pending marker any more");
 });
 
 it("a marker that cannot be saved starts no upload and leaves no marker behind", async () => {
   const create = vi.spyOn(backend(), "quickShareCreate");
   const documentLayer = await import("../../document");
   vi.spyOn(documentLayer, "flushPage").mockResolvedValueOnce(false);
-  const root = await startShare();
+  await startShare();
   expect(create, "the share does not start without its marker").not.toHaveBeenCalled();
-  expect(root.querySelector("[role=alert]")!.textContent).toContain("Tine could not mark the query block before the upload, so nothing was sent");
+  expect(document.querySelector("[role=alert]")!.textContent).toContain("Tine could not mark the query block before the upload, so nothing was sent");
   expect(Object.values(doc.byId).some((n) => n.raw.includes("pending/")), "taken back out of the working set").toBe(false);
   expect(await flushAll()).toBe(true);
   expect(raws("pages/Notes.md")).toEqual(["intro", QUERY]);
-  expect(root.querySelector<HTMLButtonElement>(".quick-share-create")!.disabled, "the preview stays for another try").toBe(false);
+  expect(document.querySelector<HTMLButtonElement>(".quick-share-create")!.disabled, "the preview stays for another try").toBe(false);
 });
 
 it("closing the dialog while the marker is saved cancels the share before its upload and removes the marker", async () => {
@@ -220,8 +220,8 @@ it("closing the dialog while the marker is saved cancels the share before its up
   await bindDisk([notes]);
   load(notes);
   openQuickShare(REQUEST, { hostBlockId: idOf("Notes", QUERY), macro: QUERY });
-  const root = await mount(() => <QuickShareDialog request={quickShareRequest} />);
-  root.querySelector<HTMLButtonElement>(".quick-share-create")!.click();
+  await mount(() => <QuickShareDialog request={quickShareRequest} />);
+  document.querySelector<HTMLButtonElement>(".quick-share-create")!.click();
   await settle();
   closeQuickShare();
   await settle();

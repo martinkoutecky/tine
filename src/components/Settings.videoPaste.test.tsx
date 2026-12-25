@@ -23,7 +23,7 @@ it.each(["en", "zh-CN"])("offers a searchable Editor preference and persists the
   const dispose = render(() => <Settings />, root);
   openSettings("editor"); await tick();
   try {
-    const row = root.querySelector('[data-setting-id="settings-auto-embed-video-links"]');
+    const row = document.querySelector('[data-setting-id="settings-auto-embed-video-links"]');
     expect(row).not.toBeNull();
     const toggle = row!.querySelector<HTMLButtonElement>('[role="switch"]')!;
     expect(toggle.getAttribute("aria-checked")).toBe("true");
@@ -31,10 +31,10 @@ it.each(["en", "zh-CN"])("offers a searchable Editor preference and persists the
     expect(autoEmbedVideoLinks()).toBe(false);
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(saved).toHaveBeenCalledWith("auto_embed_video_links", false);
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "YouTube"; search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    expect([...root.querySelectorAll(".settings-search-result")].some(result => result.textContent?.includes(row!.querySelector(".settings-label")!.textContent!))).toBe(true);
+    expect([...document.querySelectorAll(".settings-search-result")].some(result => result.textContent?.includes(row!.querySelector(".settings-label")!.textContent!))).toBe(true);
   } finally { dispose(); }
 });
 

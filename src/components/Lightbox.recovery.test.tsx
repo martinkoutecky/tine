@@ -26,11 +26,11 @@ describe("GH #566 image viewer recovery at the inline-image entry", () => {
     try {
       root.querySelector<HTMLImageElement>(".inline-image")!.click();
       expect(lightbox()).toBe("https://example.test/missing.png");
-      root.querySelector(".lightbox-img")!.dispatchEvent(new Event("error"));
+      document.querySelector(".lightbox-img")!.dispatchEvent(new Event("error"));
       if (exit === "escape" || exit === "back") dismissTopTransient(exit);
-      else root.querySelector<HTMLElement>(exit === "close" ? ".lightbox-close" : ".lightbox-overlay")!.click();
+      else document.querySelector<HTMLElement>(exit === "close" ? ".lightbox-close" : ".lightbox-overlay")!.click();
       expect(lightbox()).toBeNull();
-      expect(root.querySelector(".lightbox-overlay")).toBeNull();
+      expect(document.querySelector(".lightbox-overlay")).toBeNull();
       expect(topTransientLayer()?.id).not.toBe("image-lightbox");
       root.querySelector<HTMLButtonElement>("button")!.click();
       expect(action).toHaveBeenCalledOnce();
@@ -44,11 +44,11 @@ describe("GH #566 image viewer recovery at the inline-image entry", () => {
     try {
       const inline = root.querySelector<HTMLImageElement>(".inline-image")!;
       inline.click(); inline.click();
-      root.querySelector<HTMLElement>(".lightbox-close")!.click();
+      document.querySelector<HTMLElement>(".lightbox-close")!.click();
       inline.click();
-      expect(root.querySelector(".lightbox-overlay")).not.toBeNull();
+      expect(document.querySelector(".lightbox-overlay")).not.toBeNull();
       dismissTopTransient("escape");
-      expect(root.querySelector(".lightbox-overlay")).toBeNull();
+      expect(document.querySelector(".lightbox-overlay")).toBeNull();
     } finally { dispose(); }
   });
 });

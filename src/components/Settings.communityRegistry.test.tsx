@@ -10,7 +10,7 @@ import { closeSettings, openSettings } from "../ui";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const sectionHeadings = (root: HTMLElement) =>
-  [...root.querySelectorAll(".settings-section")].map((el) => el.textContent);
+  [...document.querySelectorAll(".settings-section")].map((el) => el.textContent);
 
 afterEach(() => {
   closeSettings();
@@ -26,7 +26,7 @@ describe("community registry — enabled (default build)", () => {
     openSettings("plugins");
     await tick();
     expect(sectionHeadings(root)).toContain("Community catalogue");
-    expect(root.textContent).toContain("Install a local package");
+    expect(document.body.textContent).toContain("Install a local package");
     dispose();
   });
 

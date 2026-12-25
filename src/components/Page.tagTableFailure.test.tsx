@@ -34,9 +34,9 @@ describe("tag table resources never throw into render", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <TagPageTable pageName="Tag" />, root);
-    await vi.waitFor(() => expect(root.querySelector(".resource-failure")).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector(".resource-failure")).not.toBeNull());
     expect(root.textContent).toContain("Couldn’t load the tag table.");
-    expect(root.querySelector(".resource-failure-retry")).not.toBeNull();
+    expect(document.querySelector(".resource-failure-retry")).not.toBeNull();
     dispose();
   });
 });

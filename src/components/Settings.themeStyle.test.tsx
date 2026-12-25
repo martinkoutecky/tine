@@ -43,22 +43,22 @@ describe("Settings → Themes: Style and Color scheme (master 670cf75bb)", () =>
   it("selects a style without changing the color scheme", async () => {
     const installed = await installPresentationTheme();
     applyThemeColors("gruvbox");
-    const { root, dispose } = await mountThemes();
-    const select = root.querySelector<HTMLSelectElement>('select[aria-label="Theme style"]');
+    const { dispose } = await mountThemes();
+    const select = document.querySelector<HTMLSelectElement>('select[aria-label="Theme style"]');
     expect(select).not.toBeNull();
     expect([...select!.options].map((option) => option.value)).toEqual(["", installed.key]);
     select!.value = installed.key;
     select!.dispatchEvent(new Event("change", { bubbles: true }));
     expect(selectedThemeStyle()).toBe(installed.key);
     expect(selectedThemeColors()).toBe("gruvbox");
-    expect([...root.querySelectorAll(".settings-section")].map((el) => el.textContent)).toContain("Color scheme");
+    expect([...document.querySelectorAll(".settings-section")].map((el) => el.textContent)).toContain("Color scheme");
     dispose();
   });
 
   it("offers Use colors and Use style separately for an installed presentation package", async () => {
     const installed = await installPresentationTheme();
-    const { root, dispose } = await mountThemes();
-    const buttons = [...root.querySelectorAll<HTMLButtonElement>(".installed-theme-row button")];
+    const { dispose } = await mountThemes();
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>(".installed-theme-row button")];
     const useStyle = buttons.find((button) => button.textContent === "Use style");
     const useColors = buttons.find((button) => button.textContent === "Use colors");
     expect(useStyle).toBeDefined();
@@ -72,11 +72,11 @@ describe("Settings → Themes: Style and Color scheme (master 670cf75bb)", () =>
   it("uninstalling a package clears only the roles it fills", async () => {
     const installed = await installPresentationTheme();
     applyThemeColors("gruvbox");
-    const { root, dispose } = await mountThemes();
-    root.querySelector<HTMLSelectElement>('select[aria-label="Theme style"]')!.value = installed.key;
-    root.querySelector<HTMLSelectElement>('select[aria-label="Theme style"]')!.dispatchEvent(new Event("change", { bubbles: true }));
+    const { dispose } = await mountThemes();
+    document.querySelector<HTMLSelectElement>('select[aria-label="Theme style"]')!.value = installed.key;
+    document.querySelector<HTMLSelectElement>('select[aria-label="Theme style"]')!.dispatchEvent(new Event("change", { bubbles: true }));
     vi.spyOn(backend(), "confirm").mockResolvedValue(true);
-    [...root.querySelectorAll<HTMLButtonElement>(".installed-theme-row button")]
+    [...document.querySelectorAll<HTMLButtonElement>(".installed-theme-row button")]
       .find((button) => button.textContent === "Uninstall…")!.click();
     await tick(); await tick();
     expect(installedThemes()).toEqual([]);

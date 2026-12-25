@@ -6,12 +6,20 @@ import type { BlockDto } from "../types";
 
 afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren(); });
 
+/** jsdom has no layout: the preview is 600 px wide and as high as `natural` says, up to its cap. */
+function laidOut(natural: () => number) {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (!this.classList.contains("peek-popup")) return new DOMRect();
+    return new DOMRect(0, 0, 600, Math.min(natural(), parseFloat(this.style.maxHeight) || Infinity));
+  });
+}
+
 describe("GH #750: preview placement", () => {
   it.each([720, 1080].flatMap(vh => [24, vh / 2, vh - 44].flatMap(y =>
     ["main-content", "right-sidebar"].map(pane => ({ vh, y, pane })))))(
     "clears the anchor at $y in $vh ($pane)", async ({ vh, y, pane }) => {
       vi.spyOn(window, "innerHeight", "get").mockReturnValue(vh);
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(600);
+      laidOut(() => 600);
       const host = document.createElement("div");
       host.className = pane;
       const anchor = document.createElement("a");
@@ -24,12 +32,12 @@ describe("GH #750: preview placement", () => {
         const popup = document.querySelector<HTMLElement>(".peek-popup")!;
         const cap = parseFloat(popup.style.maxHeight);
         const height = Math.min(600, cap);
-        const top = popup.style.top ? parseFloat(popup.style.top) : vh - parseFloat(popup.style.bottom) - height;
+        const top = popup.style.top !== "auto" ? parseFloat(popup.style.top) : vh - parseFloat(popup.style.bottom) - height;
         expect(top >= y + 20 + 6 || top + height <= y - 6).toBe(true);
-        expect(top).toBeGreaterThanOrEqual(8);
-        expect(top + height).toBeLessThanOrEqual(vh - 8);
+        expect(top).toBeGreaterThanOrEqual(6);
+        expect(top + height).toBeLessThanOrEqual(vh - 6);
         expect(cap).toBeGreaterThanOrEqual(100);
-        expect(parseFloat(popup.style.left)).toBeLessThanOrEqual(window.innerWidth - 600 - 8);
+        expect(parseFloat(popup.style.left)).toBeLessThanOrEqual(window.innerWidth - 600 - 6);
       } finally { dispose(); }
     });
 
@@ -38,7 +46,7 @@ describe("GH #750: preview placement", () => {
     const anchor = document.createElement("a"); host.append(anchor);
     anchor.getBoundingClientRect = () => ({ top: 600, bottom: 620, left: 100 }) as DOMRect;
     let height = 120;
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
+    laidOut(() => height);
     const [blocks, setBlocks] = createSignal<BlockDto[]>([]);
     const dispose = render(() => <PeekPopup anchor={() => anchor} blocks={blocks}
       onPointerEnter={() => {}} onPointerLeave={() => {}} onDismiss={() => {}} />, host);
@@ -56,7 +64,7 @@ describe("GH #750: preview placement", () => {
   it("an above preview reserves the room above, so later growth scrolls instead of shrinking it", async () => {
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(720);
     let height = 120;
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
+    laidOut(() => height);
     const host = document.createElement("div"); document.body.append(host);
     const anchor = document.createElement("a"); host.append(anchor);
     anchor.getBoundingClientRect = () => ({ top: 650, bottom: 670, left: 100 }) as DOMRect;
@@ -67,7 +75,7 @@ describe("GH #750: preview placement", () => {
       await Promise.resolve();
       const popup = document.querySelector<HTMLElement>(".peek-popup")!;
       expect(parseFloat(popup.style.bottom)).toBe(720 - 650 + 6);
-      expect(parseFloat(popup.style.maxHeight)).toBe(600); // min(cap, room above = 636)
+      expect(parseFloat(popup.style.maxHeight)).toBe(638); // the room above; the style sheet asks for less
       const before = popup.style.cssText;
       height = 500;
       setBlocks([{ id: "growth", raw: "More content", children: [], collapsed: false }]);
@@ -82,7 +90,7 @@ describe("GH #750: preview placement", () => {
     { y: 340, natural: 600, side: "below" },
   ])("uses $side for a $natural px preview at $y", async ({ y, natural, side }) => {
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(720);
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(natural);
+    laidOut(() => natural);
     const host = document.createElement("div"); document.body.append(host);
     const anchor = document.createElement("a"); host.append(anchor);
     anchor.getBoundingClientRect = () => ({ top: y, bottom: y + 20, left: 100 }) as DOMRect;

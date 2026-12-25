@@ -1,18 +1,18 @@
-/** The controls Tab can reach inside a dialog, for its focus trap (shared by the modals that trap focus). */
+/** The controls Tab can reach inside `root`, in its order. */
 export function focusableElements(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), summary, [href], [tabindex]:not([tabindex="-1"])'
-  )].filter((element) => !element.hasAttribute("hidden") && !element.closest("details:not([open])"));
+  return [...root.querySelectorAll<HTMLElement>("button, input, textarea, select, summary, [href], [tabindex]")]
+    .filter((element) => element.tabIndex >= 0 && !element.matches(":disabled") && !folded(element) && visible(element));
 }
 
-/** Keep Tab and Shift+Tab inside `root` (a modal's focus trap). */
-export function trapTab(event: KeyboardEvent, root: HTMLElement): void {
-  if (event.key !== "Tab") return;
-  const focusable = focusableElements(root);
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (!first || !last) return;
-  const active = root.ownerDocument.activeElement;
-  if (event.shiftKey && active === first) { event.preventDefault(); last.focus(); }
-  else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
+/** In a closed disclosure: all of it but its heading. */
+function folded(element: Element): boolean {
+  for (let around = element.closest("details:not([open])"); around; around = around.parentElement!.closest("details:not([open])"))
+    if (!around.querySelector(":scope > summary")?.contains(element)) return true;
+  return false;
+}
+
+function visible(element: Element): boolean {
+  const styleOf = (at: Element) => at.ownerDocument.defaultView!.getComputedStyle(at);
+  for (let at: Element | null = element; at; at = at.parentElement) if (styleOf(at).display === "none") return false;
+  return styleOf(element).visibility !== "hidden";
 }

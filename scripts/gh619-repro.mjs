@@ -79,7 +79,7 @@ try {
   // Hit-test: element at the centre of several sheet controls
   report.hit = await browser.execute(() => {
     const out = {};
-    for (const sel of [".qs-sheet .qs-add", ".qs-sheet .qs-menu-filter", ".qs-vocab-option", ".qs-sheet .query-text-pane-input", ".qs-sheet"]) {
+    for (const sel of [".qs-sheet .qs-add", ".qs-menu-filter", ".qs-vocab-option", ".qs-sheet .query-text-pane-input", ".qs-sheet"]) {
       const e = document.querySelector(sel); if (!e) { out[sel] = null; continue; }
       const r = e.getBoundingClientRect(); const x = r.x + r.width/2, y = r.y + Math.min(r.height/2, 10);
       const top = document.elementFromPoint(x, y);

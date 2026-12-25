@@ -38,7 +38,7 @@ function load(preBlock: string | null, raw = "body") {
 }
 
 function field(host: HTMLElement, label: string): HTMLInputElement {
-  return Array.from(host.querySelectorAll<HTMLElement>(".pp-field"))
+  return Array.from(document.querySelectorAll<HTMLElement>(".pp-field"))
     .find((f) => f.querySelector(".pp-label")?.textContent === label)!
     .querySelector<HTMLInputElement>("input.pp-input")!;
 }
@@ -85,12 +85,12 @@ describe("properties panel binding (og 14 Q5 follow-up)", () => {
   it("an unknown block id opens a panel with nothing writable", async () => {
     load(null, "task");
     openBlockProps("no-such-block", 20, 20);
-    const { host, dispose } = mount(() => <PageProps />);
+    const { dispose } = mount(() => <PageProps />);
     try {
       await tick();
-      expect(host.querySelector(".page-props-panel")).not.toBeNull();
-      expect(host.querySelectorAll("input.pp-input").length).toBe(0);
-      expect(host.querySelector("button.pp-add-commit")).toBeNull();
+      expect(document.querySelector(".page-props-panel")).not.toBeNull();
+      expect(document.querySelectorAll("input.pp-input").length).toBe(0);
+      expect(document.querySelector("button.pp-add-commit")).toBeNull();
     } finally {
       dispose();
     }
@@ -139,18 +139,18 @@ describe("properties panel binding (og 14 Q5 follow-up)", () => {
     const { host, dispose } = mount(() => <PageProps />);
     try {
       await tick();
-      const key = host.querySelector<HTMLInputElement>("input.pp-add-key")!;
+      const key = document.querySelector<HTMLInputElement>("input.pp-add-key")!;
       key.focus();
       key.value = "nový";
       key.dispatchEvent(new InputEvent("input", { bubbles: true, cancelable: true }));
       await tick();
-      expect(host.querySelector<HTMLButtonElement>("button.pp-add-commit")!.disabled).toBe(false);
+      expect(document.querySelector<HTMLButtonElement>("button.pp-add-commit")!.disabled).toBe(false);
       expect(field(host, "klíč").disabled).toBe(false);
-      const value = host.querySelector<HTMLInputElement>("input.pp-add-value")!;
+      const value = document.querySelector<HTMLInputElement>("input.pp-add-value")!;
       value.value = "value";
       value.dispatchEvent(new InputEvent("input", { bubbles: true, cancelable: true }));
       await tick();
-      host.querySelector<HTMLButtonElement>("button.pp-add-commit")!.click();
+      document.querySelector<HTMLButtonElement>("button.pp-add-commit")!.click();
       await tick();
       expect(readPageProperty("Notes", "nový")).toBe("value");
       expect(readPageProperty("Notes", "klíč")).toBe("hodnota");
