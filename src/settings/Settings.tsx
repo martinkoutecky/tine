@@ -28,16 +28,19 @@ import { JOURNAL_SECTIONS_MARKER } from "../graphConfigDefaults.gen";
 import { markerChangeKeys } from "../tineKeys";
 import { locateSectionsPages } from "../journalSections";
 import { pushToast } from "../toasts";
-import { interfaceZoom, zoomIn, zoomOut, zoomReset, copyStripCollapsed, setCopyStripCollapsed, refClickZoom, setRefClickZoom, mobileNavigationAtBottom, navReuseTabs, searchResultsOpenInThisTab, setMobileNavigationAtBottom, setNavReuseTabs, setSearchResultsOpenInThisTab, showWorkspaces, setShowWorkspaces, showHelpButton, setShowHelpButton, spaceAfterRefCompletion, setSpaceAfterRefCompletion, autoEmbedVideoLinks, setAutoEmbedVideoLinks, hoverPreviewDelaySeconds, setHoverPreviewDelaySeconds, previewsEnabled, changePreviewsEnabled, allowLocalFileImages, setAllowLocalFileImages, linkAutocompletePolicy, setLinkAutocompletePolicy, type LinkAutocompletePolicy, spellcheckEnabled, setSpellcheckEnabled, spellcheckLanguages, spellcheckDictionaries, toggleSpellcheckLanguage, languageDisplayName, loadDictionaries, noteLayoutRtl, setNoteLayoutRtl, assetNameFormat, setAssetNameFormat, DEFAULT_ASSET_NAME_FORMAT, STAMPED_ASSET_NAME_FORMAT, detectMediaEditorCommand, mediaEditorCommand, setMediaEditorCommand, settingsMaximized, setSettingsMaximized, writePreference, loadPreference } from "../prefs/state";
+import { interfaceZoom, zoomIn, zoomOut, zoomReset, copyStripCollapsed, setCopyStripCollapsed, refClickZoom, setRefClickZoom, mobileNavigationAtBottom, navReuseTabs, searchResultsOpenInThisTab, setMobileNavigationAtBottom, setNavReuseTabs, setSearchResultsOpenInThisTab, showWorkspaces, setShowWorkspaces, showHelpButton, setShowHelpButton, spaceAfterRefCompletion, setSpaceAfterRefCompletion, autoEmbedVideoLinks, setAutoEmbedVideoLinks, hoverPreviewDelaySeconds, setHoverPreviewDelaySeconds, previewsEnabled, changePreviewsEnabled, allowLocalFileImages, setAllowLocalFileImages, linkAutocompletePolicy, setLinkAutocompletePolicy, type LinkAutocompletePolicy, spellcheckEnabled, setSpellcheckEnabled, noteLayoutRtl, setNoteLayoutRtl, assetNameFormat, setAssetNameFormat, DEFAULT_ASSET_NAME_FORMAT, STAMPED_ASSET_NAME_FORMAT, detectMediaEditorCommand, mediaEditorCommand, setMediaEditorCommand, settingsMaximized, setSettingsMaximized, writePreference, loadPreference } from "../prefs/state";
 import { smoothScrollEnabled, setSmoothScroll } from "../prefs/smoothScroll";
 import { isMac, nativeFrameEnabled, setNativeFrame } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
+import { nextResultIndex } from "../query";
+import { spellingSetting } from "./spelling";
+import { SpellcheckLanguagesSetting } from "./SpellcheckLanguagesSetting";
 import { cm6EditorEnabled, setCm6EditorEnabled } from "../editor";
 import { MEDIA_EDITORS, type MediaEditor } from "../mediaEditors";
 import { formatAssetName } from "../media";
 import { open } from "../navigation";
 import { commandDefaults } from "../actions/keybindings";
-import { eventToBindingString, bindingAlternatives, registerTransientLayer, shortcutValue, setKeybindingsSuspended } from "../actions";
+import { eventToBindingString, bindingAlternatives, registerTransientLayer, shortcutValue, setKeybindingsSuspended, focusOnMount } from "../actions";
 import { FloatingBox, type FloatingBoxProps } from "../actions/FloatingBox";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { ShortcutsSettingsPane } from "./HelpShortcuts";
@@ -108,11 +111,27 @@ export function Settings(): JSX.Element {
   const shortcutSearch = () => tab() === "shortcuts" && (!phone() || paneOpen());
   const searching = () => !!settingsQuery().trim() && !shortcutSearch();
   let searchInput: HTMLInputElement | undefined;
+  // The search result that Up and Down have chosen, and that Enter opens.
+  const [picked, setPicked] = createSignal(0);
+  const chosen = () => Math.min(picked(), matches().length - 1);
+  const listed = () => searching() && matches().length > 0;
+  const listboxId = createUniqueId();
+  const searchKey = (event: KeyboardEvent) => {
+    if (!listed() || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (!step && event.key !== "Enter") return;
+    event.preventDefault();
+    if (!step) return openSearchResult(matches()[chosen()]);
+    setPicked(nextResultIndex(chosen(), step, matches().length));
+    modalRoot?.querySelector('[role="option"][aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+  };
   let modalRoot: HTMLDivElement | undefined;
   const [settingsPlatform] = createResource(platformKind);
   // Unknown native platforms fail closed: do not reveal a package host whose
   // platform policy could not be established (ADR 0052; master b89a9e77f).
-  const hostPlatform = () => readOr(settingsPlatform, undefined, "settings-platform");
+  // Never read it while pending: that suspends the whole dialog, which then is not in the
+  // document when the search box takes the caret (GH #1007).
+  const hostPlatform = () => settingsPlatform.loading ? undefined : readOr(settingsPlatform, undefined, "settings-platform");
   const onDesktop = () => hostPlatform() === "desktop";
   const pluginsAvailable = () => onDesktop() || hostPlatform() === "android";
   // Sharing appears where quick share is on (DESIGN §5: off in shipped builds until its viewer is deployed).
@@ -274,20 +293,37 @@ export function Settings(): JSX.Element {
               <Show when={phone() && (paneOpen() || searching())}><button type="button" class="icon-btn settings-back" aria-label={t("settings-back-to-list")} onClick={backToCategories}>‹</button></Show>
               <span class="settings-pane-title">{phone() && !paneOpen() ? t("settings-ui-settings") : render(availableTabs().find((t) => t.id === tab())!.label)}</span>
               <input
-                ref={searchInput}
+                ref={(input) => {
+                  searchInput = input;
+                  // Typing searches at once (GH #1007); a touch screen would raise its keyboard.
+                  if (touchPrimary()) return;
+                  // Closing gives the focus back to what had it, unless that is gone or something else took over.
+                  const opener = activeWindow().document.activeElement as HTMLElement | null;
+                  onCleanup(() => queueMicrotask(() => {
+                    if (opener?.isConnected && opener.ownerDocument.activeElement === opener.ownerDocument.body) opener.focus({ preventScroll: true });
+                  }));
+                  focusOnMount(input);
+                }}
                 class="settings-search-input"
                 type="search"
                 placeholder={shortcutSearch() ? t("settings-ui-search-shortcuts") : t("settings-ui-search-settings")}
                 aria-label={shortcutSearch() ? t("settings-ui-search-shortcuts-2") : t("settings-ui-search-settings-2")}
                 value={settingsQuery()}
-                onInput={(event) => { setRevealedQuery(""); setSettingsQuery(event.currentTarget.value); }}
+                role={shortcutSearch() ? undefined : "combobox"}
+                aria-autocomplete={shortcutSearch() ? undefined : "list"}
+                aria-expanded={shortcutSearch() ? undefined : listed()}
+                aria-controls={listed() ? listboxId : undefined}
+                aria-activedescendant={listed() ? `${listboxId}-${chosen()}` : undefined}
+                onInput={(event) => { setRevealedQuery(""); setPicked(0); setSettingsQuery(event.currentTarget.value); }}
                 onKeyDown={(event) => {
                   if (imeOwnsKey(event)) return;
                   if (event.key === "Escape" && settingsQuery()) {
                     event.preventDefault();
                     setSettingsQuery("");
                     setRevealedQuery("");
+                    return;
                   }
+                  searchKey(event);
                 }}
               />
               <button class="icon-btn settings-maximize" type="button"
@@ -306,9 +342,10 @@ export function Settings(): JSX.Element {
               <Show when={searching()}>
                 <div class="settings-search-results" aria-live="polite">
                   <Show when={matches().length} fallback={<div class="settings-search-empty">{t("settings-ui-no-matching-settings")}</div>}>
+                    <div class="settings-search-list" id={listboxId} role="listbox" aria-label={t("settings-ui-search-settings-2")}>
                     <For each={matches()}>
-                      {(entry) => (
-                        <button type="button" class="settings-search-result" data-setting-target={entry.id} onClick={() => openSearchResult(entry)}>
+                      {(entry, index) => (
+                        <button type="button" class="settings-search-result" role="option" id={`${listboxId}-${index()}`} aria-selected={chosen() === index()} data-setting-target={entry.id} onClick={() => openSearchResult(entry)}>
                           <span><For each={settingHighlight(typeof entry.label === "string" ? entry.label : render(entry.label), settingsQuery())}>
                             {(part) => part.marked ? <mark>{part.text}</mark> : part.text}
                           </For><Show when={matchedDescription(entry, settingsQuery())}>{(description) => (
@@ -320,6 +357,7 @@ export function Settings(): JSX.Element {
                         </button>
                       )}
                     </For>
+                    </div>
                   </Show>
                 </div>
               </Show>
@@ -687,24 +725,6 @@ function DateFormatSelect(): JSX.Element {
 }
 
 function EditorTab(props: { search: string }): JSX.Element {
-  // Re-scan installed dictionaries each time Settings opens (the user may have
-  // just installed one). The rows are the union of installed ∪ already-selected,
-  // so a selected-but-uninstalled language still shows (flagged) instead of
-  // silently vanishing.
-  onMount(() => void loadDictionaries());
-  const dictRows = createMemo(() => {
-    const installed = new Set(spellcheckDictionaries());
-    const selected = new Set(spellcheckLanguages());
-    const codes = [...new Set([...installed, ...selected])].sort((a, b) =>
-      languageDisplayName(a).localeCompare(languageDisplayName(b)),
-    );
-    return codes.map((code) => ({
-      code,
-      name: languageDisplayName(code),
-      selected: selected.has(code),
-      installed: installed.has(code),
-    }));
-  });
   return (
     <>
       <CommentNameSetting />
@@ -731,9 +751,9 @@ function EditorTab(props: { search: string }): JSX.Element {
       </Field>
 
       <Field
-        setting={settings["settings-ui-spell-checker"]}
+        setting={spellingSetting(settings["settings-ui-spell-checker"])}
         hint={
-          <><Rich message={settingHint(settings["settings-ui-spell-checker"])} /></>
+          <><Rich message={settingHint(spellingSetting(settings["settings-ui-spell-checker"]))} /></>
         }
       >
         <Toggle on={spellcheckEnabled()} onClick={() => setSpellcheckEnabled(!spellcheckEnabled())} />
@@ -747,35 +767,7 @@ function EditorTab(props: { search: string }): JSX.Element {
       </Field>
 
       <Show when={spellcheckEnabled()}>
-        <Field
-          setting={settings["settings-ui-spellcheck-languages"]}
-          hint={
-            <><Rich message={settingHint(settings["settings-ui-spellcheck-languages"])} /></>
-          }
-        >
-          <div class="spellcheck-dicts">
-            <For each={dictRows()}>
-              {(row) => (
-                <label class="spellcheck-dict">
-                  <input
-                    type="checkbox"
-                    checked={row.selected}
-                    onChange={(e) => toggleSpellcheckLanguage(row.code, e.currentTarget.checked)}
-                  />
-                  <span class="spellcheck-dict-name">{row.name}</span>
-                  <code>{row.code}</code>
-                  <Show when={!row.installed}>
-                    <span class="spellcheck-dict-missing">{t("settings-ui-not-installed")}</span>
-                  </Show>
-                </label>
-              )}
-            </For>
-            <Show when={dictRows().length === 0}>
-              <div class="spellcheck-empty"><Rich message={msg("settings-ui-no-dictionaries-found-install-one-e-g-hunspell-en")} /></div>
-            </Show>
-            <button class="spellcheck-rescan" type="button" onClick={() => void loadDictionaries()}>{t("settings-ui-rescan")}</button>
-          </div>
-        </Field>
+        <SpellcheckLanguagesSetting />
       </Show>
 
       <AdvancedSection tab="editor" forceOpen={advancedMatch("editor", props.search)}>

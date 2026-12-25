@@ -31,6 +31,7 @@ import { FloatingBox } from "../actions/FloatingBox";
 import { canRevealInFileManager } from "../nativeChrome";
 import { readOr } from "../interface";
 import { ResourceFailure } from "../components/ResourceFailure";
+import { openCurrentPageInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 
 
 export interface GraphNavigationActions {
@@ -301,9 +302,12 @@ export function GraphSwitcher(props: {
   };
   return (
     <div class="graph-switch">
+      {/* Neutral here and on "New window for this graph": that entry opens the
+          page of the pane in use, and a press outside the panes selects main. */}
       <button
         ref={button}
         class="graph-switch-btn"
+        data-pane-focus-neutral
         title={graphMeta()?.display_root ?? graphMeta()?.root ?? undefined}
         onClick={() => setMenuOpen(!menuOpen())}
       >
@@ -386,6 +390,11 @@ export function GraphSwitcher(props: {
             }}
           >{t("sidebar-new-graph")}</div>
           <div class="ctx-item" onClick={() => { close(); setCloning(true); }}>{t("git-clone-label")}</div>
+          <Show when={workspaceWindowsSupported()}>
+            <div class="ctx-separator" />
+            <button class="ctx-item" data-graph-menu-new-window data-pane-focus-neutral onClick={() => { close(); openCurrentPageInNewWindow(); }}>{t("sidebar-new-window")}</button>
+            <button class="ctx-item" data-graph-menu-other-graph-window onClick={() => { close(); open({ kind: "all-graphs" }); props.onActiveNavigationComplete?.(); }}>{t("sidebar-other-graph-window")}</button>
+          </Show>
         </FloatingBox>
       </Show>
       <Show when={cloning()}><CloneGraphDialog onClose={() => setCloning(false)} onOpened={props.onActiveNavigationComplete} /></Show>

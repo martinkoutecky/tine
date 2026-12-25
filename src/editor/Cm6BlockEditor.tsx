@@ -18,6 +18,7 @@ import { cm6Formatting } from "./cm6Formatting";
 import { cm6Structure } from "./cm6Structure";
 import { commentKey } from "./commentKeys";
 import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, renderedClickOffset } from "../render";
+import { cm6Emoji } from "./cm6Emoji";
 import { captureKeyIntent } from "./captureKeys";
 import { cm6CommandHandlers } from "./cm6Commands";
 import { EditorCellContext, cellHost, commentHost } from "./hosts";
@@ -67,7 +68,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const visible = () => parts().visible;
   const [isCalc, setCalc] = createSignal(calcSource(visible()) !== null);
   const [pickingLanguage, setPickingLanguage] = createSignal(false);
-  const codeView = createCodeBodyEditor(visible, () => format, () => !cell && !isCalc() && !pickingLanguage(), source);
+  const codeView = createCodeBodyEditor(visible, () => format, () => !cell && !isCalc() && !pickingLanguage(), source, () => edit.recovery.held());
   const code = codeView.shown;
   const literal = () => isCalc() || code() !== null;
   const shown = () => isCalc() ? calcSource(visible()) ?? visible() : code()?.body ?? visible();
@@ -208,6 +209,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           selection: { anchor: edit.start, head: edit.end }, scrollIntoView: true, userEvent: "input" });
       },
       move: pos => view!.dispatch({ selection: { anchor: pos }, scrollIntoView: true }),
+      showWholeBlock: () => { const raw = codeView.leaveMixed(); if (raw !== null) showText(view!, raw, 0); },
     },
     table: structure.commands, completion: completion.commands, clipboard: clipboard.commands,
     capture: submitCapture, upload: () => { void assets.uploadAsset(); },
@@ -267,6 +269,8 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   // only for what is in view. `concealed` is null when nothing is drawn (literal, parser not ready).
   type Preview = { decorations: DecorationSet; raw: string; spans: readonly PreviewSpan[]; glyphs: readonly PreviewSpan[]; concealed: readonly PreviewSpan[] | null };
   const NOTHING_CONCEALED: readonly PreviewSpan[] = [];
+  /* What the view draws as typed, with no emoji images: code, math and raw markup. */
+  const DRAWN_AS_TYPED = new Set(["code", "latex", "inline_html", "hiccup", "src", "example", "raw_html", "displayed_math", "latex_env", "export"]);
   const NO_PREVIEW: Preview = { decorations: Decoration.none, raw: "", spans: [], glyphs: [], concealed: null };
   /** `prev` is passed on a selection-only change: the document (and so its parse) is the same, and when the same
    *  constructs stay concealed the previous decorations are kept as they are. */
@@ -313,6 +317,13 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         glyph => Decoration.replace({ widget: new GlyphWidget(glyph.glyph!) }).range(glyph.from, glyph.to)));
     }
   }, { decorations: plugin => plugin.decorations });
+  const emojiLayer = cm6Emoji(state => literal() ? null
+    : state.field(decorations).spans.filter(span => DRAWN_AS_TYPED.has(span.kind)));
+  // A calculator line wraps as it does in the view; its number and result take that line's height.
+  const [calcHeights, setCalcHeights] = createSignal<number[]>([], { equals: (a, b) => a.join() === b.join() });
+  const calcRowMeasure = { key: "calc-rows", read: (v: EditorView) =>
+    Array.from({ length: v.state.doc.lines }, (_, i) => v.lineBlockAt(v.state.doc.line(i + 1).from).height),
+    write: (heights: number[]) => setCalcHeights(heights) };
   onMount(() => {
     view = new EditorView({
       parent: editorHost,
@@ -329,7 +340,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           return codeFences(state.doc.toString(), format).filter(f => !f.calc && f.openEnd < f.closeStart)
             .map(f => ({ from: f.openEnd, to: Math.min(f.closeStart, state.doc.length), lang: f.kind === "example" ? "" : f.lang }));
         }),
-        decorations, glyphLayer, wrapping.of(!isCalc() && (!codeEditing() || codeWrapping()) ? EditorView.lineWrapping : []),
+        decorations, glyphLayer, emojiLayer, wrapping.of(!codeEditing() || codeWrapping() ? EditorView.lineWrapping : []),
         editability.of([EditorState.readOnly.of(!current()), EditorView.editable.of(current())]), typing.filter,
         spellcheck.of(EditorView.contentAttributes.of({ spellcheck: String(spellcheckEnabled()) })),
         EditorView.editorAttributes.of({ "data-block-editor": "cm6" }),
@@ -394,6 +405,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         }),
         EditorView.updateListener.of(update => {
           formatting.changed(update);
+          if (isCalc() && (update.geometryChanged || update.docChanged)) update.view.requestMeasure(calcRowMeasure);
           if (update.transactions.every(tr => tr.annotation(projection))) return;
           if (typing.changed(update) && !typing.active()) completion.changed(update);
         }),
@@ -450,7 +462,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       }
       const s = view.state.selection.main;
       const leave = code() && codeView.leaveRange(navigation, view.state.doc.toString(), s.from, s.to);
-      if (leave) showText(view, visible(), leave.anchor, leave.head);
+      if (leave && leave !== "stay") showText(view, visible(), leave.anchor, leave.head);
       let handled: boolean;
       try {
         handled = !!cellHost().runGridOutline(cell, () => leave || clipboard.keydown(original) || sheet?.keydown(navigation, view!, id)
@@ -536,7 +548,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   // Raw text invalidates these policies, but usually leaves their values
   // unchanged. Reconfigure only when the policy changes, and keep reads made
   // by CM's synchronous listeners outside the reactive subscription.
-  const wrapPolicy = createMemo(() => !isCalc() && (!codeEditing() || codeWrapping()));
+  const wrapPolicy = createMemo(() => !codeEditing() || codeWrapping());
   const writablePolicy = createMemo(current);
   createEffect(() => {
     const wrap = wrapPolicy();
@@ -587,12 +599,12 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         </Show>
         <LineGutter lines={codeLines()} code />
       </Show>
-      <Show when={isCalc()}><LineGutter lines={calcRows().map(row => row.input)} /></Show>
+      <Show when={isCalc()}><LineGutter lines={calcRows().map(row => row.input)} heights={calcHeights()} /></Show>
       <div ref={editorHost} />
     </div>
     <Show when={mixedContext()?.after}>{after => <div data-code-fragment="" class="block-content mixed-code-after" onMouseDown={event => editMixedContext(event, "after")}><AstBody raw={after()} format={format} codeEditAction={() => !current() ? undefined : byte => { const caret = codeSourceCaret(after(), format, byte); if (caret !== null) revealCodeLanguage(visible().length - after().length + caret); }} /></div>}</Show>
-    <Show when={isCalc()}><div class="calc-results"><For each={calcRows()}>{row =>
-      <div class="calc-out" classList={{ "calc-error": !!row.error }}>{row.output ?? ""}
+    <Show when={isCalc()}><div class="calc-results"><For each={calcRows()}>{(row, i) =>
+      <div class="calc-out" style={{ height: calcHeights()[i()] ? `${calcHeights()[i()]}px` : undefined }} classList={{ "calc-error": !!row.error }}>{row.output ?? ""}
         <Show when={row.output !== null && !row.error}><CopyButton text={row.output!} title={translate("editor-block-copy-result")} class="calc-copy" /></Show>
       </div>
     }</For></div></Show>

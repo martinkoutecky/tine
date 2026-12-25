@@ -224,7 +224,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   });
   const { ac, acItems, acBlockState, acIndex, acVisible, closeAc,
     selectAc, updateAutocomplete, refresh: refreshAutocompleteAfterInput } = completion;
-  const codeView = createCodeBodyEditor(editorValue, pageFmt, () => !sheetCell && !isCalc() && ac()?.kind !== "code-language", () => node().raw);
+  const codeView = createCodeBodyEditor(editorValue, pageFmt, () => !sheetCell && !isCalc() && ac()?.kind !== "code-language", () => node().raw, () => edit.recovery.held());
   const codeShown = codeView.shown;
   const mixedCodeContext = createMemo(() => {
     const p = codeShown();
@@ -604,7 +604,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   // Editor commands keyed by command id (see keybindings.ts). A command returns
   // whether it handled the key (false → native handling). Read ref at call time.
   const runEditorCmd = cm6CommandHandlers({
-    text: { text: () => ref.value, start: () => ref.selectionStart, apply: applyEdit, move: moveCaret },
+    text: { text: () => ref.value, start: () => ref.selectionStart, apply: applyEdit, move: moveCaret,
+      showWholeBlock: () => { const raw = codeView.leaveMixed(); if (raw !== null) { ref.value = raw; autosize(); } } },
     table: editorCommandTable({
       ...keyMode, ...keyRow, cell: sheetCell, surface: surfaceKey, embedExit: embedNavExit, collapse: collapseSurface, capture: !!cap,
       ready: () => !compositionActive(), current: () => binding.current() && edit.writable(), element: () => ref, text: () => ref.value,

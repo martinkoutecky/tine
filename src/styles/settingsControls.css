@@ -72,8 +72,13 @@
 
 .theme-switch {
   position: relative;
-  display: inline-flex;
-  align-items: stretch;
+  /* Three equal columns as wide as the widest word, so no translation breaks
+     inside a word (GH #1114); the knob is a third. Unshrinkable: a row too
+     narrow for label and switch puts the switch on its own line. */
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  flex-shrink: 0;
   padding: 2px;
   border: 1px solid var(--border-color);
   border-radius: 999px;
@@ -82,7 +87,7 @@
 .theme-opt {
   position: relative;
   z-index: 1;
-  flex: 1;
+  white-space: nowrap;
   min-width: 68px;
   display: inline-flex;
   align-items: center;
@@ -98,6 +103,13 @@
   transition: color 0.15s ease;
 }
 .theme-ico { display: inline-block; width: 13px; text-align: center; }
+/* A pane narrower than the three words with their icons (a phone, or a small
+   window at large interface size): the words alone, closer together. */
+.settings-row:has(> .theme-switch) { container-type: inline-size; }
+@container (max-width: 18em) {
+  .theme-ico { display: none; }
+  .theme-opt { min-width: 0; padding-inline: 6px; }
+}
 .theme-switch .theme-opt[aria-checked="true"] { color: var(--text-primary); font-weight: 600; }
 .theme-knob {
   position: absolute;

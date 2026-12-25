@@ -1981,7 +1981,8 @@ html[data-system-insets="native-viewport"] {
   text-align: start;
   cursor: pointer;
 }
-.settings-search-result:hover,.settings-search-result:focus-visible { background: var(--bg-tertiary); }
+.settings-search-list { display: grid; gap: 3px; }
+.settings-search-result:hover,.settings-search-result:focus-visible,.settings-search-result[aria-selected="true"] { background: var(--bg-tertiary); }
 .settings-search-result small { color: var(--text-muted); }
 .settings-search-description { display: block; margin-top: 2px; color: var(--text-muted); font-size: 0.85em; }
 .settings-search-empty { padding: 8px; color: var(--text-muted); font-size: 13px; }
@@ -6638,6 +6639,10 @@ ol.md-list { list-style: decimal; }
 }
 .calc-wrap .calc-results {
   grid-column: 3;
+}
+/* A line with no result keeps its row, so each result stays beside its own line. */
+.calc-wrap .calc-out {
+  min-height: 1.6em;
 }
 
 /* Sidebar namespace tree */

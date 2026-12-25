@@ -11,6 +11,9 @@
  * `enter` takes a visible-source UTF-16 range and selects a body only if it contains the range.
  * `leaveOnKey` consumes boundary arrows/Backspace and restores raw coordinates.
  * `leaveRange` supplies that same transition to editors with state-owned selections.
+ * `leaveMixed` returns a block that is more than the body to its source, for a motion to the block's own edge.
+ * While the editor holds a text it could not save (`held`), no motion leaves the body: it would replace that text
+ * with the stored one. `leaveRange` then answers "stay" for a boundary key and `leaveMixed` answers null.
  * `selection` maps editor coordinates to source and carries the chosen body into restores, in O(1).
  * `revealRaw` alone calls the editor's guarded
  * commit before disabling projection and returning visible source, or null if
@@ -20,7 +23,7 @@ import type { EditorNavigationKey } from "../actions";
 import { codeFences } from "../text";
 import { codeBodyJoin, codeBodyProjection, type CodeBodyProjection } from "./codeFence";
 
-export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Accessor<"md" | "org">, enabled: Accessor<boolean>, source: Accessor<string> = visibleRaw) {
+export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Accessor<"md" | "org">, enabled: Accessor<boolean>, source: Accessor<string>, held: () => boolean) {
   const capture = (p: CodeBodyProjection) => {
     const index = codeFences(visibleRaw(), format()).findIndex(f => f.openEnd === p.open.length);
     const original = codeFences(source(), format())[index];
@@ -73,6 +76,7 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
     const after = e.key === "ArrowRight" && end === value.length
       || e.key === "ArrowDown" && !value.slice(end).includes("\n");
     if ((!before && !after) || (!e.shiftKey && start !== end)) return null;
+    if (held()) return "stay" as const;
     const anchor = p.open.length + (before ? end : start);
     // Boundary arrows expose the adjacent fence; Escape uses revealRaw below.
     const caret = before ? p.open.length - 1 : p.open.length + p.body.length + 1;
@@ -84,11 +88,18 @@ export function createCodeBodyEditor(visibleRaw: Accessor<string>, format: Acces
     const range = leaveRange(e, ta.value, ta.selectionStart, ta.selectionEnd);
     if (!range) return false;
     e.preventDefault();
+    if (range === "stay") return true;
     ta.value = visibleRaw();
     ta.setSelectionRange(Math.min(range.anchor, range.head), Math.max(range.anchor, range.head), range.direction);
     return true;
   };
-  return { shown, mixed, enter, leaveOnKey, leaveRange,
+  const leaveMixed = () => {
+    if (held() || !mixed()) return null;
+    setRegion(null);
+    setRawMode(true);
+    return visibleRaw();
+  };
+  return { shown, mixed, enter, leaveOnKey, leaveRange, leaveMixed,
     redrawn: () => { if (!shown()) onScreen = null; },
     // OG extensions/code.cljs render!: Esc saves the code editor and calls
     // edit-block! with :max. Stay raw for this editing session so native

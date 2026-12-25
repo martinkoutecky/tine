@@ -12,6 +12,7 @@ export { RefBlocks } from "./RefBlocks";
 export { detectMacro, Rendered } from "./Rendered";
 export { locateRenderedSelection, renderedClickOffset, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "./renderedSelection";
 export { previewItems } from "./previewItems";
+export { emojiRuns, selectionText } from "./emoji";
 export { RenderedSelectionToolbar } from "./RenderedSelectionToolbar";
 export { createQueryFold, embedHostSource } from "./macroFold";
 export { installRenderSlots, type RenderSlots } from "./slots";

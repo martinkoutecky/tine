@@ -67,3 +67,20 @@ it("focuses graphs, moves with arrows/Home/End and opens with Enter or Shift+Ent
     expect(openKnown).toHaveBeenLastCalledWith("/personal", true);
   } finally { dispose(); }
 });
+
+it("with one known graph, is where a second one is opened or made (GH #1108)", async () => {
+  vi.spyOn(backend(), "listKnownGraphs").mockResolvedValue([{ name: "Work", path: "/work", display_path: "/work" }]);
+  const done = async () => ({ kind: "aborted" as const });
+  const openPicked = vi.fn(done), createNew = vi.fn(done);
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <AllGraphs actions={{ openKnown: done, openPicked, createNew }} />, root);
+  try {
+    await vi.waitFor(() => expect(root.querySelector("[data-graph-open]")).not.toBeNull());
+    const button = (label: string) => [...root.querySelectorAll("button")].find(b => b.textContent?.startsWith(label))!;
+    button("Open graph").click();
+    button("New graph").click();
+    expect(openPicked).toHaveBeenCalledTimes(1);
+    expect(createNew).toHaveBeenCalledTimes(1);
+  } finally { dispose(); }
+});

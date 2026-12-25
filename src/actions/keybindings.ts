@@ -8,7 +8,7 @@ import { showWorkspaces, zoomReset, toggleAuthorMarks } from "../prefs/state";
 import { adjustSidebarWidth } from "../sidebarSizing";
 import { openCssEditor, openCssInDefaultApp } from "../prefs/cssEditor";
 import { isMobilePlatform } from "../nativeChrome";
-import { openWorkspaceWindow, workspaceWindowsSupported } from "../workspaceWindows";
+import { openCurrentPageInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 // Configurable keyboard shortcuts. Defaults mirror OG Logseq command ids and
 // bindings; users override them via config.edn `:shortcuts {:cmd "binding"}`
 // or OG vectors such as `:shortcuts {:cmd ["mod+k" "mod+j"]}`.
@@ -218,7 +218,7 @@ const COMMANDS: CommandDef[] = [
   { id: "pane/split-down", binding: "mod+alt+shift+\\", label: msg("command-pane-split-down"), scope: "global", run: () => void splitPane(focusedPaneId(), "col"), global: true },
   { id: "pane/close", binding: "", label: msg("command-pane-close"), scope: "global", run: () => void closePane(focusedPaneId()), global: true },
   { id: "pane/toggle-maximize", binding: "mod+alt+m", label: msg("command-pane-toggle-maximize"), scope: "global", run: () => { togglePaneMaximize(); }, global: true },
-  { id: "window/open-in-new-window", binding: "", label: msg("command-window-open-in-new-window"), scope: "global", available: () => workspaceWindowsSupported(), run: () => { if (workspaceWindowsSupported()) openWorkspaceWindow({ snapshot: currentRouter().duplicateActiveSnapshot() }); }, global: true },
+  { id: "window/open-in-new-window", binding: "", label: msg("command-window-open-in-new-window"), scope: "global", available: () => workspaceWindowsSupported(), run: openCurrentPageInNewWindow, global: true },
   { id: "sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-sidebar-grow-width"), scope: "global", run: () => adjustSidebarWidth("left", true), global: true },
   { id: "sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-sidebar-shrink-width"), scope: "global", run: () => adjustSidebarWidth("left", false), global: true },
   { id: "right-sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-grow-width"), scope: "global", run: () => adjustSidebarWidth("right", true), global: true },
@@ -388,6 +388,8 @@ const COMMANDS: CommandDef[] = [
   { id: "editor/clear-block", binding: isMac ? "ctrl+l" : "alt+l", label: msg("command-editor-clear-block"), scope: "editor" },
   { id: "editor/kill-line-before", binding: isMac ? "ctrl+u" : "alt+u", label: msg("command-editor-kill-line-before"), scope: "editor" },
   { id: "editor/kill-line-after", binding: isMac ? "" : "alt+k", label: msg("command-editor-kill-line-after"), scope: "editor" },
+  { id: "editor/beginning-of-block", binding: isMac ? "" : "alt+a", label: msg("command-editor-beginning-of-block"), scope: "editor" },
+  { id: "editor/end-of-block", binding: isMac ? "" : "alt+e", label: msg("command-editor-end-of-block"), scope: "editor" },
   { id: "editor/backward-word", binding: isMac ? "ctrl+shift+b" : "alt+b", label: msg("command-editor-backward-word"), scope: "editor" },
   { id: "editor/forward-word", binding: isMac ? "ctrl+shift+f" : "alt+f", label: msg("command-editor-forward-word"), scope: "editor" },
   { id: "editor/backward-kill-word", binding: isMac ? "" : "alt+w", label: msg("command-editor-backward-kill-word"), scope: "editor" },

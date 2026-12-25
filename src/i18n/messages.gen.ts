@@ -58,6 +58,7 @@ export interface MessageArgs {
   "app-quit-without-saving-body": { "inventory": string | number; "reason": string | number };
   "app-quit-without-saving-title": { "count": number };
   "app-refreshing-changes-from-disk": {};
+  "app-settings-file-unreadable": { "path": string | number };
   "app-settings-t-s": {};
   "app-still-saving-your-changes-closing-in": {};
   "app-the-block-renderer-failed-to-load": {};
@@ -176,6 +177,7 @@ export interface MessageArgs {
   "command-comment-review-graph": {};
   "command-editor-backward-kill-word": {};
   "command-editor-backward-word": {};
+  "command-editor-beginning-of-block": {};
   "command-editor-bold": {};
   "command-editor-clear-block": {};
   "command-editor-collapse": {};
@@ -187,6 +189,7 @@ export interface MessageArgs {
   "command-editor-duplicate-block": {};
   "command-editor-duplicate-block-above": {};
   "command-editor-edit-selected-block": {};
+  "command-editor-end-of-block": {};
   "command-editor-expand": {};
   "command-editor-expand-all": {};
   "command-editor-expand-children": {};
@@ -2836,6 +2839,8 @@ export interface MessageArgs {
   "settings-show-workspaces-hint": {};
   "settings-small-visual-details-saved-on-this-device": {};
   "settings-solid-underline": {};
+  "settings-spelling-checked-by-system": { "system": string | number };
+  "settings-spelling-underline-on-a-phone": {};
   "settings-stronger": {};
   "settings-the-line-under-a-link-that-leaves": {};
   "settings-theme-dark": {};
@@ -3157,6 +3162,8 @@ export interface MessageArgs {
   "shell-cli-delete-truncated": {};
   "shell-cli-page-properties-refusal": {};
   "shell-edit-paste-match-style": {};
+  "shell-file-new-window": {};
+  "shell-file-other-graph-window": {};
   "shell-tray-capture": {};
   "shell-tray-open": {};
   "shell-tray-quit": {};
@@ -3175,7 +3182,9 @@ export interface MessageArgs {
   "sidebar-namespaces-title": {};
   "sidebar-new-graph": {};
   "sidebar-new-page": {};
+  "sidebar-new-window": {};
   "sidebar-open-graph": {};
+  "sidebar-other-graph-window": {};
   "sidebar-recent": {};
   "sidebar-review-the-pages-that-need-a-decision": {};
   "sidebar-tine": {};

@@ -44,31 +44,56 @@ export function emojiSplit(text: string): EmojiPart[] {
   return out.length ? out : [{ t: "text", v: text }];
 }
 
+/** One emoji sequence as the installed platform policy draws it. */
+function drawEmoji(emoji: string): HTMLElement {
+  if (usesNativeEmojiDisplay()) {
+    const span = document.createElement("span");
+    span.className = "emoji-native";
+    span.textContent = emoji;
+    return span;
+  }
+  const img = document.createElement("img");
+  img.className = "emoji";
+  img.draggable = false;
+  img.alt = emoji;
+  img.src = `/twemoji/${twemojiName(emoji)}.svg`;
+  img.addEventListener("error", () => {
+    // No bundled SVG (a very new emoji) → fall back to the raw glyph.
+    const span = document.createElement("span");
+    span.textContent = emoji;
+    img.replaceWith(span);
+  });
+  return img;
+}
+
+/** Where the emoji of a text are and how each is drawn, for an editor that draws over its buffer. */
+export function emojiRuns(text: string): { from: number; to: number; emoji: string; draw(): HTMLElement }[] {
+  let from = 0;
+  return emojiSplit(text).flatMap(part => {
+    const start = from, to = from += part.v.length;
+    return part.t === "emoji" ? [{ from: start, to, emoji: part.v, draw: () => drawEmoji(part.v) }] : [];
+  });
+}
+
+/** The text of a DOM selection with each drawn emoji as its characters: Selection.toString() leaves images out.
+ *  Without one in the selection it is the browser's own answer. O(selection). */
+export function selectionText(selection: Selection | null): string {
+  if (!selection?.rangeCount) return "";
+  const picked = selection.getRangeAt(0).cloneContents();
+  if (!picked.querySelector("img.emoji")) return selection.toString();
+  let text = "";
+  const read = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) { text += node.nodeValue; return; }
+    const element = node as Element;
+    if (element.matches?.("img.emoji")) { text += element.getAttribute("alt"); return; }
+    if (element.matches?.("br, div, p, li, tr, pre, blockquote, h1, h2, h3, h4, h5, h6") && text && !text.endsWith("\n")) text += "\n";
+    node.childNodes.forEach(read);
+  };
+  read(picked);
+  return text;
+}
+
 /** Keep complete emoji sequences together, using the installed platform policy. */
 export function EmojiText(props: { text: string }): JSX.Element {
-  const native = usesNativeEmojiDisplay();
-  return (
-    <For each={emojiSplit(props.text)}>
-      {(p) =>
-        p.t === "text" ? (
-          <>{p.v}</>
-        ) : native ? (
-          <span class="emoji-native">{p.v}</span>
-        ) : (
-          <img
-            class="emoji"
-            draggable={false}
-            alt={p.v}
-            src={`/twemoji/${twemojiName(p.v)}.svg`}
-            onError={(e) => {
-              // No bundled SVG (a very new emoji) → fall back to the raw glyph.
-              const span = document.createElement("span");
-              span.textContent = p.v;
-              e.currentTarget.replaceWith(span);
-            }}
-          />
-        )
-      }
-    </For>
-  );
+  return <For each={emojiSplit(props.text)}>{(p) => p.t === "text" ? <>{p.v}</> : drawEmoji(p.v)}</For>;
 }
