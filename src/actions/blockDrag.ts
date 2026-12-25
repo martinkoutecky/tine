@@ -27,13 +27,18 @@ function blockRowAt(doc: Document, x: number, y: number, paneId: string | null):
   return rowOf(el);
 }
 
+let armed = false; // a potential drag started inside a block's content
+let converting = false; // crossed a boundary → now in block-selection mode
+
+/** The editor's press ended before the button came up: something was typed or changed. The text may have moved under a
+ *  pointer that has not, so what is under it now says nothing. A drag that selects blocks already goes on. */
+export function endTextDrag(): void { if (!converting) armed = false; }
+
 function installBlockSelectionDrag(): void {
-  let armed = false; // a potential drag started inside a block's content
   let startId: string | null = null;
   let startRow: Element | null = null;
   let startPaneId: string | null = null;
   let startHome: HTMLElement | null = null;
-  let converting = false; // crossed a boundary → now in block-selection mode
   // Edge autoscroll (GH #731): only once converted. Until then the drag is a
   // native text selection and the browser scrolls it itself.
   let autoscroll: EdgeAutoscroll | null = null;

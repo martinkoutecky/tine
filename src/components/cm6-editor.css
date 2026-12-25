@@ -71,5 +71,6 @@
 .cm6-held-caret { position: absolute; border-left: 1px solid currentColor; pointer-events: none; }
 
 /* While the button is down the selection is painted by cm6Press.ts. */
+.cm6-press-box { position: absolute; background: Highlight; opacity: .35; pointer-events: none; }
 .cm6-press-painted ::selection { background: transparent; }
 ::highlight(tine-press) { background: color-mix(in srgb, var(--selection-bg) 99.6%, transparent); }

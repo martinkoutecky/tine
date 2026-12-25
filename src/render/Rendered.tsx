@@ -114,7 +114,7 @@ function RenderedContent(props: {
     beginEditGesture(
       e,
       props.id,
-      contentRef && !e.shiftKey ? drawingOf(contentRef, node().raw, fmt()).pressed(e) : null,
+      contentRef && !e.shiftKey ? drawingOf(contentRef, node().raw, fmt()).press(e) : null,
       props.owner ?? null,
       !macro(),
     );

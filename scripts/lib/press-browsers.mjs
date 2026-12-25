@@ -53,7 +53,7 @@ export async function webkitPage(url, size, { ready = () => !!window.ready } = {
     await call("POST", `${session}/url`, { url });
     const evaluate = async (f, a) => {
       const { v, e } = await call("POST", `${session}/execute/async`, { args: [a ?? null],
-        script: `const cb = arguments[arguments.length-1]; Promise.resolve().then(() => (${f})(arguments[0])).then(v => cb({ v: v === undefined ? null : v }), e => cb({ e: String(e && e.stack || e) }));` });
+        script: `const cb = arguments[arguments.length-1]; Promise.resolve().then(() => (${f})(arguments[0])).then(v => cb({ v: v === undefined ? null : v }), e => cb({ e: String(e) + " " + (e && e.stack) }));` });
       if (e) throw new Error(e);
       return v;
     };
@@ -70,6 +70,8 @@ export async function webkitPage(url, size, { ready = () => !!window.ready } = {
     const press = key => act("keys", "key", [{ type: "keyDown", value: code(key) }, { type: "keyUp", value: code(key) }]);
     return {
       name: "webkit", errors: [], eval: evaluate, move: (x, y) => mouse({ type: "pointerMove", duration: 0, x: Math.round(x), y: Math.round(y) }),
+      // In one request: WebKit counts clicks by the clock, and a busy machine takes too long between two requests.
+      clicks: n => act("mouse", "pointer", Array.from({ length: 2 * n - 1 }, (_, i) => ({ type: i % 2 ? "pointerUp" : "pointerDown", button: 0 })), { pointerType: "mouse" }),
       down: (_, which = "left") => mouse({ type: "pointerDown", button: button[which] }), up: (_, which = "left") => mouse({ type: "pointerUp", button: button[which] }),
       key: press, keydown: key => act("keys", "key", [{ type: "keyDown", value: code(key) }]), keyup: key => act("keys", "key", [{ type: "keyUp", value: code(key) }]),
       type: async text => { for (const key of text) await press(key); },

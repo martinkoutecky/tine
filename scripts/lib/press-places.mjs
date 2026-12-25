@@ -4,6 +4,7 @@
 // presses inside the drawn links of the open block are the "presses" group. What a press names is written as a piece of the source with ¦ at the caret, or as "end".
 import { readFileSync } from "node:fs";
 import { sleep } from "./press-browsers.mjs";
+import { mouseTrip, roundTrip } from "./press-trips.mjs";
 
 const he = "\u05e9\u05dc\u05d5\u05dd", he2 = "\u05e2\u05d5\u05dc\u05dd", he3 = "\u05d8\u05d5\u05d1";
 const long = "Words that go on and on until the row is full and the rest of them has to continue on the next row, which is also quite long, and then on one more";
@@ -60,6 +61,30 @@ const table = [
   ["paragraph", `${he} ${he2} ${he3}\n${he2} ${he3}\n${he3} **${he}**`, [`>${he2} ${he3}`, `¦${he} ${he2}`], [`<${he2} ${he3}`, `${he} ${he2} ${he3}¦`], [`${he2} ${he3}:2`, `${he} ${he2.slice(0, 2)}¦`], [`<${he}`, `${he3}¦\n`]],
   ["list", `${he}\n* ${he2} ${he3}\n* ${he3} ${he}`, [`>${he2}`, `* ¦${he2}`], [`<${he2}`, `${he2} ${he3}¦`], [`<${he3} ${he}`, "end"]],
   ["paragraph", `Latin ${he}\n${he2} latin`, ["<Latin", "¦Latin"], [">Latin", `Latin ${he}¦`]],
+];
+// What the round trip adds: the same constructs one inside another, empty cells, marks the view draws otherwise, and what scrolls sideways.
+const more = [
+  ["quote", "> one **two** three\n> four `five`\n\nafter"], ["list", "intro\n* one **two**\n* [three](https://example.org) four\n  * nested `five`\nafter"], ["quote", `> ${he} **${he2}**\n> ${he3} ${he}`],
+  ["table", `| ${he} | ${he2} |\n|---|---|\n| ${he3} | ${he} ${he2} |\n| aa | **bb** |`], ["table", "| aa | `bb` |\n|---|---|\n| **cc** | [dd](https://example.org) |\n| *ee* | `ff` |\nafter it"], ["table in a quote", "> | aa | bb |\n> |---|---|\n> | cc | dd |\n> | ee | ff |"],
+  ["src", "See `const a` and [[Page]] #tag\n```js\nlet a = 1;\n\tlet b;\n```\nend"], ["glyph", "* from a -> b -- and => c ... d\n* it\\*s **x -> y**"], ["emoji", "* party \u{1F389} time \u{1F600}\n* end"], ["quote", "> [!TIP]\n> the body **here**"],
+  ["custom", "#+BEGIN_NOTE\nfirst **line**\n#+END_NOTE\nafter it"], ["quote", "> " + long], ["list", `* ${long}\n* [ ] ${long}`], ["table", `| aa | bb |\n|---|---|\n| ${long} | short |\n| ee | ff |`], ["properties", "owner:: Ada Lovelace\nstatus:: Open now"],
+  ["hiccup", "[:p \"one\"]"], ["directive", "Seen #+x: y"], ["heading", "### TODO [#A] a **heading** here\nand more", { facets: { heading_level: 3, marker: "TODO", priority: "A" } }], ["paragraph", "Due **soon**\nDEADLINE: <2026-12-24 Thu>\nand more", { facets: { deadline: "2026-12-24" } }],
+];
+const wide = [["src", "Words\n```js\nconst first = 'a line of code that is much longer than the card it is drawn in, so that the card scrolls sideways to its end';\nshort();\n```", {}],
+  ["src", "```js\nconst first = 'a line of code that is much longer than the card it is drawn in, so that the card scrolls sideways to its end';\nshort();\n```", {}],
+  ["table", `| ${Array.from({ length: 14 }, (_, i) => `column${i}`).join(" | ")} |\n|${"---|".repeat(14)}\n| ${Array.from({ length: 14 }, (_, i) => `entry${i} **b${i}**`).join(" | ")} |`, {}]];
+const named = ([covers, raw], kind) => `${kind}, ${covers}: ${raw.slice(0, 28).replaceAll("\n", " / ")}`;
+const shown = async (p, [, raw, ...rest], extra = {}) => {
+  const options = Array.isArray(rest.at(-1)) ? {} : rest.at(-1) ?? {};
+  if (options.macros) await p.eval(macros => window.T.macros(macros), options.macros);
+  await p.show({ first: "The block above", it: raw, last: "The block below" }, { facets: facetsOf(options), format: options.format, ...extra });
+  return options.format ?? "md";
+};
+export const trips = ({ painting }) => [
+  ...[...table, ...more].map(row => ({ name: named(row, "round trip"), async test(p) { const { tried, wrong } = await roundTrip(p, "it", await shown(p, row)); return { ok: tried > 0 && !Object.keys(wrong).length, seen: { tried, ...wrong } }; } })),
+  ...wide.flatMap(row => [0, 0.4, 1].map(across => ({ name: `${named(row, "round trip")}, scrolled ${across}`, async test(p) { const { tried, wrong } = await roundTrip(p, "it", await shown(p, row), across); return { ok: tried > 20 && !Object.keys(wrong).length, seen: { tried, ...wrong } }; } }))),
+  // The editor draws a date at the end of its own line, the finished block after the last one.
+  ...[...table, ...more].filter(([, raw]) => !/DEADLINE.*\n/.test(raw)).map(row => ({ name: named(row, "mouse"), async test(p) { return mouseTrip(p, "it", await shown(p, row), painting); } })),
 ];
 const facetsOf = options => ({ it: options.facets ?? {} });
 

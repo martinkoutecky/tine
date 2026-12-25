@@ -32,11 +32,15 @@ import { openRenderedSelectionInEditor } from "/src/render/renderedSelectionDele
 import { RefBlocks } from "/src/render/RefBlocks.tsx";
 const { mock } = window;
 import * as actions from "/src/actions/index.ts";
+import { installKeybindings } from "/src/actions/keybindings.ts";
 import { topSelected, clearSelection } from "/src/actions/selection.ts";
 import { endEdit, editingId, startEditing } from "/src/document/editorController.ts";
-import { node, insertOutlineBefore, resetStore } from "/src/document/index.ts";
+import { node, insertOutlineBefore, pageRoots, resetStore, setRaw } from "/src/document/index.ts";
+import { registerYoutubePlayer } from "/src/youtubePlayer.ts";
 import { graphMeta, setGraphMeta } from "/src/graphSession.ts";
 import { preloadCm6Editor } from "/src/editor/EditorGate.tsx";
+import { drawingOf } from "/src/render/pressedPlace.ts";
+import * as press from "/src/editor/cm6Press.ts";
 import { setCm6EditorEnabled } from "/src/editor/cm6Setting.ts";
 await initParser();
 // The backend knows the blocks on the page by their uuid.
@@ -73,6 +77,23 @@ window.T = {
     delegateEvents([...DelegatedEvents], win.document);
     render(() => <Block id={id} />, win.document.body);
   },
+  /** The range the pointer has passed over; an older commit has it as the selection. */
+  range: view => press.rangeUnderWay?.(view.state) ?? view.state.selection.main,
+  /** A finished block and its drawing, asked both ways. */
+  drawing(id, format) { const content = document.querySelector('[data-block-id="' + id + '"] .block-content'), raw = node(id).raw; return { content, raw, ...drawingOf(content, raw, format) }; },
+  /** The text changes in another pane. */
+  write: (id, raw) => setRaw(id, raw),
+  texts: () => pageRoots("Press " + page).map(id => node(id).raw),
+  /** A YouTube player at 42 seconds, before the blocks, and the app's keys. */
+  player() {
+    if (!document.getElementById("video")) {
+      installKeybindings();
+      const video = document.createElement("iframe");
+      video.id = "video"; video.src = "about:blank#youtube.com"; video.style.display = "none";
+      document.body.prepend(video);
+    }
+    registerYoutubePlayer("video", { seekTo() {}, getCurrentTime: () => 42 });
+  },
   openSelection: () => openRenderedSelectionInEditor(() => {}),
   engine: setCm6EditorEnabled, close: () => { endEdit("page-navigation"); clearSelection(); },
   selected: () => [...topSelected()], editing: editingId, raw: id => node(id)?.raw, start: startEditing, insertBefore: insertOutlineBefore,
@@ -105,9 +126,9 @@ export async function serve(ref) {
             response.setHeader("cache-control", "max-age=600");
             return response.end(picture);
           }
-          if (request.url !== "/press") return next();
+          if (!["/press", "/press?plain"].includes(request.url)) return next();
           response.setHeader("content-type", "text/html");
-          response.end(await server.transformIndexHtml("/press", '<!doctype html><html data-theme="light"><body style="margin:0"><div id="root"></div><script type="module" src="/press-fixture.tsx"></script></body></html>'));
+          response.end(await server.transformIndexHtml("/press", '<!doctype html><html data-theme="light"><body style="margin:0"><div id="root"></div>' + (request.url === "/press" ? "" : "<script>delete window.Highlight</script>") + '<script type="module" src="/press-fixture.tsx"></script></body></html>'));
         });
       },
     }],

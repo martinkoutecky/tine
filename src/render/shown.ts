@@ -252,7 +252,7 @@ function shownCard(root: Element, within: Element, buffer: () => string, format:
     if (!point || !text.contains(point.startContainer)) return length;
     return Math.min(ShownText.read(text, point).caret ?? length, length);
   }
-  return { bodyStart, offset, text, point: (at: number, edge: "start" | "end") => ShownText.read(text, "inverse").point(clamp(at - bodyStart, length), edge) };
+  return { bodyStart, offset, text, computed: undefined, point: (at: number, edge: "start" | "end") => ShownText.read(text, "inverse").point(clamp(at - bodyStart, length), edge) };
 }
 const clamp = (at: number, max: number) => Math.max(0, Math.min(at, max));
 
@@ -272,7 +272,9 @@ function shownCalc(root: Element, within: Element, fenceAt: (byte: number) => { 
     const before = body.slice(0, clamp(at - bodyStart, body.length)).split("\n"), row = before.length - 1;
     return cells[3 * row + 1] ? ShownText.read(cells[3 * row + 1], "inverse").point(before[row].length, edge) : null;
   }
-  return { bodyStart, offset, text: calc, point };
+  /** The side of its line that a number or a result stands for. */
+  function computed(el: Element): "start" | "end" | null { return el.closest(".calc-lineno") ? "start" : el.closest(".calc-out") ? "end" : null; }
+  return { bodyStart, offset, text: calc, point, computed };
 }
 
 export type SpanDomData = PlainClaim | { kind: "coarse"; start: number; end: number | null };
@@ -368,6 +370,7 @@ export function mountedEditor(
     const bytes = () => encoded ??= UTF8.encode(raw);
     const buffer = () => visible ??= splitProps(raw, hide, format).visible;
     const toVisible = (offset: number) => rawOffsetToVisibleOffset(raw, offset, hide, format);
+    const visibleAt = (byte: number) => toVisible(decode(bytes(), byte));
 
     function at(range: Boundary, mode: "click" | "handoff" | Exact["edge"]): number | null {
       const el = closest(root, range.startContainer);
@@ -386,14 +389,15 @@ export function mountedEditor(
           if (text.length && caret != null && caret * 2 >= text.length) byte = data.end;
         }
       }
-      const offset = toVisible(decode(bytes(), byte));
+      const offset = visibleAt(byte);
       return mode === "handoff" ? Math.min(offset, buffer().length) : offset;
     }
 
-    function point(offset: number, edge: Exact["edge"]) {
+    /** `within`: only in this claim, and there also beside an emoji drawn as an image. */
+    function point(offset: number, edge: Exact["edge"], within?: Element) {
       const sourceByte = visibleOffsetToRawByte(raw, offset, hide, format);
       const candidates: { shown: ShownText; text: Uint8Array; hit: number; defer: boolean }[] = [];
-      for (const el of root.querySelectorAll("[data-so]")) {
+      for (const el of within ? [within] : root.querySelectorAll("[data-so]")) {
         if (el.querySelector("[data-so]")) continue;
         const data = spanDataFromElement(el);
         if (data?.kind !== "plain") continue;
@@ -404,40 +408,18 @@ export function mountedEditor(
       }
       candidates.sort((a, b) => Number(a.defer) - Number(b.defer));
       for (const { shown, text, hit } of candidates) {
-        const p = shown.point(decode(text, hit));
+        const p = within ? shown.imagePoint(decode(text, hit), edge) ?? shown.point(decode(text, hit), edge) : shown.point(decode(text, hit));
         if (p && at({ startContainer: p.node, startOffset: p.offset }, edge) === offset) return p;
       }
       return null;
     }
     /** The code or the calculator that draws `within`. */
     const card = (within: Element) => shownCard(root, within, buffer, format, from) ?? shownCalc(root, within, byte => {
-      const start = toVisible(decode(bytes(), byte)), fence = codeFences(buffer(), format).find(f => f.calc && f.closed && f.start === start);
+      const start = visibleAt(byte), fence = codeFences(buffer(), format).find(f => f.calc && f.closed && f.start === start);
       return fence ? { bodyStart: fence.openEnd, body: buffer().slice(fence.openEnd, codeBodyEnd(buffer(), fence)) } : null;
     });
 
-    /** Where a range that starts or ends at `offset` starts or ends in the drawing. A place that is not drawn (hidden
-     *  markup) is the end of what is drawn before it, or the start of what comes after: on its own line, unless that line
-     *  draws nothing. One inside a construct without places of its own (a formula) is that side of the construct. */
-    function nearest(offset: number, edge: Exact["edge"]): { node: Node; offset: number } {
-      const exact = point(offset, edge);
-      if (exact) return exact;
-      const byteOf = (at: number) => visibleOffsetToRawByte(raw, at, hide, format), text = buffer(), newline = text.indexOf("\n", offset);
-      const byte = byteOf(offset), lineStart = byteOf(text.slice(0, offset).lastIndexOf("\n") + 1), lineEnd = byteOf(newline < 0 ? text.length : newline);
-      const own = (el: Element) => !el.parentElement || el === root || !hasForeignSourceWithin(root, el.parentElement, true);
-      let before: { el: Element; span: Span } | undefined, after: typeof before;
-      for (const el of root.querySelectorAll("[data-so]")) {
-        const span = own(el) && claimedSpan(el)?.span;
-        if (!span || [...el.querySelectorAll("[data-so]")].some(own)) continue;
-        if (span[0] < byte && (!before || span[0] >= before.span[0])) before = { el, span };
-        if (span[1] > byte && (!after || span[1] < after.span[1])) after = { el, span };
-      }
-      const last = !!before && before.span[1] > lineStart, first = !!after && after.span[0] < lineEnd;
-      const end = last === first ? edge === "end" : last, side = end ? "end" : "start", piece = end ? before : after;
-      if (!piece) return { node: root, offset: end === !!(before ?? after) ? 0 : root.childNodes.length };
-      const { el, span } = piece, at = end ? Math.min(byte, span[1]) : Math.max(byte, span[0]);
-      return card(el)?.point(offset, side) ?? point(toVisible(decode(bytes(), at)), side) ?? { node: el, offset: end ? el.childNodes.length : 0 };
-    }
-    return { at, point, nearest, buffer, toVisible, card };
+    return { at, point, buffer, toVisible, card, bytes, visibleAt, byteOf: (offset: number) => visibleOffsetToRawByte(raw, offset, hide, format) };
   };
 }
 

@@ -1,7 +1,7 @@
 import { blockWritable, formatForBlock, node as docNode } from "../document";
 import { calcSource, BUILTIN_HIDE } from "../text";
 import {
-  editorProjection,
+  selectionProjection,
   hasForeignSourceWithin, renderedRangeEndIsOwned,
 } from "./spans";
 
@@ -79,7 +79,7 @@ export function locateRenderedSelection(
   const direction = selection.anchorNode === startContainer && selection.anchorOffset === startOffset ? "forward" : "backward";
   const endPoint = { startContainer: endContainer, startOffset: endOffset };
   const answer = { root, blockId, raw, format, direction } as const;
-  const view = editorProjection(root, raw, BUILTIN_HIDE, format);
+  const view = selectionProjection(root, raw, BUILTIN_HIDE, format);
   if (instanceOwner === undefined) {
     const start = view.at(range, "start");
     const end = view.at(endPoint, "end");

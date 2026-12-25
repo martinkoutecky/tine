@@ -21,6 +21,8 @@ export interface SpanDomAttrs {
 
 /** Bind mounted editor positions for one synchronous click, selection or restoration. */
 export const editorProjection = mountedEditor(closestSpanElement, decodedPrefixLength);
+/** The same for a range selected in a finished block: it takes a callout's title only as a part of the callout. */
+export const selectionProjection = mountedEditor(selectionSpanElement, decodedPrefixLength);
 
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -72,11 +74,16 @@ function closestSpanElement(root: Element, node: Node): Element | null {
   return null;
 }
 
+function selectionSpanElement(root: Element, node: Node): Element | null {
+  const el = closestSpanElement(root, node);
+  return el?.matches(".callout-label") ? closestSpanElement(root, el.parentElement!) : el;
+}
+
 /** An endpoint must belong to this source. A snapping endpoint also refuses a
  * construct whose rendered length would count generated output. */
 export function renderedRangeEndIsOwned(root: Element, node: Node, snap: boolean): boolean {
   return !hasForeignSourceWithin(root, node, true)
-    && (!snap || !closestSpanElement(root, node)?.querySelector(GENERATED_OUTPUT));
+    && (!snap || !selectionSpanElement(root, node)?.querySelector(GENERATED_OUTPUT));
 }
 
 /** Rectangles of one rendered block's content, one per visual line box.

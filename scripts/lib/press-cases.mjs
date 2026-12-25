@@ -1,6 +1,7 @@
 // The cases of scripts/check-press.mjs, by group. A case answers whether it holds and what it saw.
 import { sleep } from "./press-browsers.mjs";
-import { places } from "./press-places.mjs";
+import { places, trips } from "./press-places.mjs";
+import { boxes, text } from "./press-text.mjs";
 import { windows } from "./press-windows.mjs";
 
 const olam = "\u05e2\u05d5\u05dc\u05dd", meod = "\u05de\u05d0\u05d5\u05d3";
@@ -109,7 +110,7 @@ const paints = [["quote", "quoted", 1, "bold", 2, "a quoted line with bold"], ["
 const letters = text => (text ?? "").replace(/[^\p{L}\p{N}]/gu, "");
 /** What is selected in the open editor and what is painted as selected. */
 const painting = p => p.eval(() => {
-  const view = document.querySelector('[data-block-editor="cm6"] .cm-content')?.cmTile?.root?.view, { from, to } = view.state.selection.main;
+  const view = document.querySelector('[data-block-editor="cm6"] .cm-content')?.cmTile?.root?.view, { from, to } = window.T.range(view);
   const own = window.CSS?.highlights?.get("tine-press"), visible = range => { const f = range.cloneContents(); f.querySelectorAll(".katex-mathml, .code-gutter, .calc-lineno, .calc-out, button").forEach(el => el.remove()); return f.textContent; };
   return { text: view.state.sliceDoc(from, to), painted: own ? [...own].map(visible).join("\n") : getSelection().toString() };
 });
@@ -198,7 +199,7 @@ const edgeCases = ({ engine, picture }) => [
     texts.push((await p.state()).text);
     await p.up();
     texts.push((await p.state()).text);
-    return { ok: !!texts[0] && texts.every(text => text === texts[0]), seen: texts };
+    return { ok: !!texts[0] && texts.slice(1).every(text => text === ""), seen: texts };
   })),
   edge("a click shows the markup on the release and keeps the caret", async p => { const [now, end] = await held(p, await p.at("bold", "emphasised", 3)); return { ok: now.head === 10 && end.head === 10 && !now.shown.includes("**") && end.shown.includes("**emph"), seen: [now.head, end.head, now.shown, end.shown] }; }),
   edge("a drag into other blocks selects blocks, also back over the text", async p => {
@@ -466,35 +467,6 @@ const faultCases = ({ engine }) => [
     }
     return { ok: rows.length > 1 && !wrong.length, seen: [rows, wrong] };
   }))),
-  // A key while the button is down never takes markup nobody saw selected; it shows it, and the next one acts.
-  ...[["Backspace", p => p.key("Backspace")], ["Delete", p => p.key("Delete")], ["a letter", p => p.type("x")], ...(engine === "chromium" ? [["cutting", p => p.key("Control+x")]] : [])].map(([name, how]) => fault(`${name} during a drag back into a link keeps the address`, async p => {
-    const raw = "Some [labelled text](https://example.org/a) words after it";
-    await p.show({ it: raw });
-    await p.drag(await p.at("it", "words", 2), await p.at("it", "labelled", 3));
-    const down = await p.state();
-    await how(p);
-    const { doc, text, shown } = await p.state();
-    await p.up();
-    const released = await p.state();
-    await how(p);
-    const after = await p.state();
-    return { ok: doc === raw && text === down.text && shown.includes("example.org") && released.text === text && !after.doc.includes("example.org"), seen: [doc, text, shown, after.doc] };
-  })),
-  // Nothing is hidden in a block shown as source, nor in a reference drawn with its brackets: the first key acts.
-  ...[["from the text into the code", "fenced", "Words", 2, "first", 2], ["from the code past its closing fence", "fenced", "first", 2, "below", 2], ["back into a link", "fenced", "after", 2, "label", 2],
-    ["back into a reference with its brackets", "brackets", "words", 2, "Page", 2]].flatMap(([name, id, from, o1, to, o2]) =>
-    [["Backspace", "", p => p.key("Backspace")], ["a letter", "x", p => p.type("x")]].map(([key, put, how]) => fault(`${key} during a drag ${name} acts at once where nothing is hidden`, async p => {
-      const raws = { fenced: "Words above\n```js\nconst first = 1;\n```\nWords below [label](https://example.org/a) after", brackets: "See [[Some Page]] words after it" }, raw = raws[id];
-      await p.show(raws);
-      await p.open(id, 0);
-      await p.drag(await p.at(id, from, o1), await p.at(id, to, o2));
-      const { text } = await p.state();
-      await how(p);
-      const { doc } = await p.state();
-      await p.up();
-      const [a, b] = [raw.indexOf(from) + o1, raw.indexOf(to) + o2].sort((x, y) => x - y);
-      return { ok: text === raw.slice(a, b) && doc === raw.slice(0, a) + put + raw.slice(b), seen: [text, doc] };
-    }))),
   // A key that writes nothing does what it does without a drag.
   ...[["ArrowRight", at => at], ["F4", () => null]].map(([key, caret]) => fault(`${key} during a drag back into a link acts at once`, async p => {
     const raw = "Some [labelled text](https://example.org/a) words after it", end = raw.indexOf("words") + 2;
@@ -506,30 +478,8 @@ const faultCases = ({ engine }) => [
     const now = await p.state(), reached = await p.eval(() => window.keys);
     await p.up();
     const { text, head } = await p.state();
-    return { ok: !!down.text && reached.includes(key) && (caret(end) === null ? now.text === down.text && now.shown === down.shown : now.text === "" && text === "" && head === end), seen: [reached, now.text, text, head] };
+    return { ok: !!down.text && reached.includes(key) && (caret(end) === null ? now.text === "" : now.text === "" && text === "" && head === end + 1), seen: [reached, now.text, text, head] };
   })),
-  fault("a letter during a drag in plain text or over a whole link replaces what is selected", async p => {
-    const seen = [];
-    for (const [from, o1, to, o2] of [["words", 2, "after", 1], ["Some", 2, "words", 2]]) {
-      await p.show({ it: "Some [labelled text](https://example.org/a) words after it" });
-      await p.settled();
-      await p.drag(await p.at("it", from, o1), await p.at("it", to, o2));
-      await p.type("x");
-      await p.up();
-      seen.push((await p.state()).doc);
-    }
-    return { ok: seen[0] === "Some [labelled text](https://example.org/a) woxfter it" && seen[1] === "Soxrds after it", seen };
-  }),
-  ...(engine === "chromium" ? [fault("a word composed during a drag back into a link keeps the address", async p => {
-    await p.show({ it: "Some [labelled text](https://example.org/a) words after it" });
-    await p.drag(await p.at("it", "words", 2), await p.at("it", "labelled", 3));
-    await p.raw.context().newCDPSession(p.raw).then(input => input.send("Input.dispatchKeyEvent", { type: "rawKeyDown", windowsVirtualKeyCode: 229, key: "Process" }));
-    await compose(p);
-    await sleep(60);
-    const { doc } = await p.state();
-    await p.up();
-    return { ok: doc === "Some [lab\u4f60\u597delled text](https://example.org/a) words after it", seen: doc };
-  })] : []),
   fault("a move over a list of 1,000 items takes less than 50 ms", async p => {
     await p.show({ many: Array.from({ length: 1000 }, (_, i) => `* item ${i} with **bold**`).join("\n") });
     const from = await p.at("many", "item 1 ", 1), to = await p.at("many", "item 20 ", 3);
@@ -550,4 +500,4 @@ const faultCases = ({ engine }) => [
   }),
 ];
 
-export const groups = { drags: dragCases, presses: pressCases, painted: paintCases, same: sameCases, edges: edgeCases, faults: faultCases, places, windows };
+export const groups = { text: args => text({ ...args, fault, painting, compose }), trips: args => trips({ ...args, painting }), drags: dragCases, presses: pressCases, painted: paintCases, same: sameCases, edges: edgeCases, faults: faultCases, places, windows, boxes: () => boxes({ fault }) };

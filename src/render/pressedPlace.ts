@@ -1,173 +1,318 @@
 import { propertyKeyNorm } from "../propertyKey";
-import { BUILTIN_HIDE, type HidePolicy } from "../text";
+import { BUILTIN_HIDE, firstStrongDirection, type HidePolicy } from "../text";
 import { blockRegions } from "../text/parse";
 import type { Span } from "../text/ast";
-import { claimedSpan } from "./shown";
-import { beyondFinalGlyph, editorProjection, FOREIGN_SOURCE_ATTR, onLineOf, utf8ByteToUtf16Offset, type LineBox } from "./spans";
+import { claimedSpan, type Boundary } from "./shown";
+import { beyondFinalGlyph, editorProjection, FOREIGN_SOURCE_ATTR, onLineOf, type LineBox } from "./spans";
 
-/** One drawn leaf (a run of text, an image, a rule, a break) and its boxes in document order. */
-interface Leaf { node: Node; rects: DOMRect[] }
-/** Where a leaf's text comes from, in the offsets the editor shows: character by character (`exact`), or as a whole. */
-interface Source { lo: number; hi: number; exact?: (node: Node, offset: number) => number | null }
+type Edge = "start" | "end";
+/** One drawn leaf: a run of text, an image, a rule, a break, an empty cell. */
+interface Leaf { node: Node; readonly rects: DOMRect[] }
+/** The source a leaf was drawn from, in bytes: character by character (`exact`), or as a whole, where only its two edges
+ *  are places. `guessed`: the drawing does not say it, so it is what lies between its neighbours. */
+interface Piece { lo: number; hi: number; guessed?: true; exact?: { at(point: Boundary, edge: Edge): number | null; point(offset: number, edge: Edge): { node: Node; offset: number } | null } }
 type Press = Pick<MouseEvent, "clientX" | "clientY" | "target">;
+/** A place that a press names, and the character it belongs to: the one after it (1) or before it (-1). */
+interface Pressed { at: number; side: 1 | -1 }
 
 const elementOf = (node: Node) => node.nodeType === 1 ? node as Element : node.parentElement!;
 const outside = (at: number, from: number, to: number) => Math.max(from - at, at - to, 0);
 const width = (boxes: readonly DOMRect[]) => boxes.reduce((sum, box) => sum + box.width, 0);
+const CELL = "td, th, .v2-table-cell";
 
-/** `content` as the drawing of `raw`, asked both ways: which character a press names, and where a range that starts or
- *  ends at a character does so in the drawing. Offsets are those of the editor that opens on it; `from` is where the
- *  drawing begins when it draws a part of `raw`. */
+/** `content` as the drawing of `raw`, asked both ways from one table of its pieces: which character a press names, and
+ *  where a range that starts or ends at a character does so in the drawing. Offsets are those of the editor that opens on
+ *  it; `from` is where the drawing begins when it draws a part of `raw`. */
 export function drawingOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: HidePolicy = BUILTIN_HIDE, from = 0) {
-  const view = editorProjection(content, raw, hidden, fmt, from);
-  return { pressed: (press: Press) => pressedPlace(content, raw, fmt, view, press), point: view.nearest };
+  const table = piecesOf(content, raw, fmt, hidden, from), pressed = (at: Press) => pressedPlace(content, table, at);
+  /** The top of the character that a place belongs to; none beside an image. */
+  const top = ({ at, side }: Pressed) => {
+    const { node, offset } = table.point(at, side > 0 ? "start" : "end"), range = node.ownerDocument!.createRange(), first = side > 0 ? offset : offset - 1;
+    if (node.nodeType !== 3 || first < 0 || first >= (node as Text).length) return undefined;
+    range.setStart(node, first); range.setEnd(node, first + 1);
+    return [...range.getClientRects()].filter(box => box.height).pop()?.top; // WebKit adds an empty box at the end of the line before
+  };
+  return { top, point: table.point, pressed: (at: Press) => pressed(at)?.at ?? null, press: (at: Press) => { const place = pressed(at); return place && { ...place, top: top(place) }; } };
 }
 
-/** The one answer to "which character of `raw` does this press name?", as an offset in the editor that opens on it.
- *  `content` draws `raw`; the press may lie beside it. A press beside a line names that end of the line, one below
- *  everything the end. What is drawn without a place of its own (a property's value, a macro's text) stands for the piece
- *  of source it was drawn from, and the press names the nearer edge of that piece. Null: it names none, because
- *  another block, page or file is drawn there. The caller fills in nothing.
- *  Reads the layout of the whole block once for each press. */
-function pressedPlace(content: HTMLElement, raw: string, fmt: "md" | "org", view: ReturnType<typeof editorProjection>, { clientX: x, clientY: y, target }: Press): number | null {
-  // The text's own window: a workspace window is another document.
-  const doc = content.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }, win = doc.defaultView!;
-  const end = view.buffer().length;
-  const pressed = content.contains(target as Node) ? elementOf(target as Node) : content;
+/** The table: each drawn leaf and the source it stands for. A leaf is read when it is asked for, and once. */
+function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: HidePolicy, from: number) {
+  const view = editorProjection(content, raw, hidden, fmt, from), { bytes, byteOf, visibleAt } = view;
+  const found: Leaf[] = [], walk = leavesOf(content);
+  /** Leaf `i`; the drawing is read no further than that. */
+  const leaf = (i: number): Leaf | undefined => { while (i >= found.length) { const { value } = walk.next(); if (!value) break; found.push(value); } return found[i]; };
+  const leaves = () => { leaf(Infinity); return found; };
   const up = (from: Element | null, selector: string) => { const el = from?.closest(selector); return el && content.contains(el) ? el : null; };
   /** The whole drawing of another source that holds `el`, and the element that carries this source's span for it. */
   const foreignRoot = (el: Element) => { let root: Element | null = null; for (let at = up(el, `[${FOREIGN_SOURCE_ATTR}]`); at && at !== content; at = up(at.parentElement, `[${FOREIGN_SOURCE_ATTR}]`)) root = at; return root; };
-  const claimOf = (el: Element) => up(foreignRoot(el) ?? el, "[data-so]");
-  if (foreignRoot(pressed) && !claimOf(pressed)) return null;
-  const hit = doc.caretRangeFromPoint?.(x, y), range = hit && content.contains(hit.startContainer) ? hit : null;
-  const card = (el: Element) => foreignRoot(el) ? null : view.card(el);
-
-  // On the text itself nothing else has to be measured: every move of a drag asks this.
-  const own = card(pressed);
-  if (own && range && own.text.contains(pressed) && own.text.contains(range.startContainer)) return own.bodyStart + own.offset(range);
-  const over = range && pressed !== content && elementOf(range.startContainer), claimed = over && !foreignRoot(over) && claimOf(over);
-  if (claimed && claimedSpan(claimed)?.exact && claimed.contains(pressed)
-    && [...claimed.getClientRects()].some(box => x > box.left && x < box.right && y >= box.top && y <= box.bottom)) return view.at(range!, "click");
-
-  const leaves = drawnLeaves(content);
-  // Code names a place of its body, also when it draws none.
-  if (own && !leaves.some(leaf => own.text.contains(leaf.node))) return own.bodyStart + own.offset(range);
-  if (!leaves.length) { // no layout (a test's document)
-    return range && !foreignRoot(elementOf(range.startContainer)) ? view.at(range, "click") : null;
-  }
-
-  const edges = ([lo, hi]: Span | readonly [number, number]) => [lo, hi].map(byte => view.toVisible(utf8ByteToUtf16Offset(raw, byte)));
-  const spanOf = (el: Element) => edges(claimedSpan(el)!.span);
-  /** What a leaf says of its source by itself: null for nothing, "none" for another source's. */
-  const said = (leaf: Leaf): Source | "none" | null => {
-    const el = elementOf(leaf.node), claim = claimOf(el);
-    if (foreignRoot(el)) return claim ? { lo: spanOf(claim)[0], hi: spanOf(claim)[1] } : "none";
-    const own = card(el);
-    if (own) return { lo: own.bodyStart, hi: own.bodyStart + own.offset(null), exact: (startContainer, startOffset) => own.bodyStart + own.offset({ startContainer, startOffset }) };
-    if (claim && claimedSpan(claim)?.exact) return { lo: spanOf(claim)[0], hi: spanOf(claim)[1], exact: (startContainer, startOffset) => view.at({ startContainer, startOffset }, "click") };
-    const piece = pieceOf(el, claim);
-    if (piece) return { lo: edges(piece)[0], hi: edges(piece)[1] };
-    if (!claim || claim.querySelector("[data-so]")) return null;
-    const [lo, hi] = spanOf(claim);
-    return { lo, hi: lo + view.buffer().slice(lo, hi).trimEnd().length };
+  const claimOf = (el: Element) => up(foreignRoot(el) ?? el, "[data-so]"), cellOf = (el: Element) => up(foreignRoot(el) ?? el, CELL);
+  const spanOf = (el: Element) => claimedSpan(el)!.span;
+  const cards = new Map<Element, ReturnType<typeof view.card>>();
+  /** The code or the calculator that draws `el`. */
+  const card = (el: Element) => {
+    const host = foreignRoot(el) ? null : up(el, "pre, .calc-block");
+    if (host && !cards.has(host)) cards.set(host, view.card(el));
+    return host ? cards.get(host)! : null;
   };
-  /** A property row and a header chip: the parser knows which text they were drawn from. */
-  const pieceOf = (el: Element, claim: Element | null): readonly [number, number] | null | undefined => {
+  const line = (byte: number) => { const end = bytes().indexOf(10, byte); return end < 0 ? bytes().length : end; };
+
+  /** What the drawing says of a leaf's source: null for nothing, "none" for another source's. */
+  function said(i: number): Piece | "none" | null {
+    const el = elementOf(leaf(i)!.node), claim = claimOf(el), whole = ([lo, hi]: Span | readonly [number, number]) => ({ lo, hi });
+    if (foreignRoot(el)) return claim ? whole(spanOf(claim)) : "none";
+    const own = card(el);
+    if (own) return { lo: byteOf(own.bodyStart), hi: byteOf(own.bodyStart + own.offset(null)),
+      exact: { at: ({ startContainer, startOffset }) => own.bodyStart + own.offset({ startContainer, startOffset }), point: own.point } };
+    if (claim && claimedSpan(claim)!.exact) return { ...whole(spanOf(claim)), exact: { at: (point, edge) => view.at(point, edge) ?? view.at(point, "click"), point: (offset, edge) => view.point(offset, edge, claim) } };
+    const piece = named(el, claim, i);
+    if (piece) return whole(piece);
+    if (!claim || claim.querySelector("[data-so]")) return null;
+    let [lo, hi] = spanOf(claim);
+    while (hi > lo && bytes()[hi - 1] <= 32) hi--;
+    return { lo, hi };
+  }
+  /** A property row, a header chip and an empty cell: the parser knows which text they were drawn from. */
+  function named(el: Element, claim: Element | null, i: number): readonly [number, number] | null | undefined {
     if (up(el, ".macro-blocks")) return null;
     const row = up(el, ".block-property"), regions = () => blockRegions(raw, fmt);
     if (row) {
       const field = regions().properties.filter(p => propertyKeyNorm(p.key) === row.getAttribute("data-property")).pop();
-      return field && (up(el, ".prop-key") ? field.key_range : up(el, ".prop-value") ? field.value_range : [field.value_range[0], field.value_range[0]]);
+      return field && (up(el, ".prop-key") ? field.key_range : up(el, ".prop-value") ? field.value_range : [field.key_range[1], field.value_range[0]]);
     }
+    if (el.matches(CELL) && !el.firstChild) return emptyCell(el, i);
     if (claim) return null;
     const { header, planning } = regions(), chip = up(el, ".date-chip");
     return up(el, ".block-task-checkbox, .block-marker") ? header.marker_range : up(el, ".block-priority") ? header.priority_range
       : chip && planning.find(p => chip.classList.contains(p.kind.toLowerCase()))?.line;
-  };
-  const known = new Map<number, Source | "none" | null>(), ask = (i: number) => { if (!known.has(i)) known.set(i, said(leaves[i])); return known.get(i)!; };
-  /** The source of leaf `i`: what it says, else the source between its neighbours', within one line. */
-  const sourceOf = (i: number): Source | null => {
+  }
+  /** Between which bars of its line an empty cell stands. The nearest drawn cell before it says where to count from. */
+  function emptyCell(cell: Element, i: number): [number, number] | null {
+    const row = cell.closest("tr"), table = claimOf(cell);
+    if (!row || !table) return null;
+    const rows = [...table.querySelectorAll("tr")], cells = [...row.children], nth = cells.indexOf(cell), [from, to] = spanOf(table), starts = [from];
+    for (let at = line(from) + 1; at < to; at = line(at) + 1) starts.push(at);
+    const ruled = starts.length - rows.length, index = rows.indexOf(row);
+    if (ruled !== (row.parentElement!.tagName === "THEAD" || rows[0].parentElement!.tagName === "THEAD" ? 1 : 0)) return null;
+    let at = starts[index && index + ruled], bars = nth + 1;
+    for (let j = i - 1; j >= 0 && row.contains(leaf(j)!.node); j--) {
+      const { node, rects } = leaf(j)!, other = cells.findIndex(cell => cell.contains(node)), near = node !== cells[other] && rects.length && piece(j);
+      if (near) { at = near.hi; bars = nth - other; break; }
+    }
+    const end = line(at);
+    while (bars--) { at = bytes().indexOf(124, at) + 1; if (!at || at > end) return null; }
+    if (bytes()[at] === 32) at++;
+    return [at, at];
+  }
+  const known = new Map<number, Piece | "none" | null>(), guesses = new Map<number, Piece>();
+  const ask = (i: number) => { if (!known.has(i)) known.set(i, said(i)); return known.get(i)!; };
+  /** The source of leaf `i`: what the drawing says, else what lies between its neighbours, within one line. */
+  function piece(i: number): Piece | null {
     const own = ask(i);
     if (own) return own === "none" ? null : own;
-    const claim = claimOf(elementOf(leaves[i].node));
-    let [lo, hi] = claim ? spanOf(claim) : [0, end], alone = true;
-    for (const step of [-1, 1]) for (let j = i + step; j >= 0 && j < leaves.length && (!claim || claim.contains(leaves[j].node)); j += step) {
-      let near = ask(j);
+    if (guesses.has(i)) return guesses.get(i)!;
+    const { node } = leaf(i)!, claim = claimOf(elementOf(node));
+    let [lo, hi] = claim ? spanOf(claim) : [0, bytes().length], alone = true;
+    for (const step of [-1, 1]) for (let j = i + step; j >= 0 && leaf(j) && (!claim || claim.contains(leaf(j)!.node)); j += step) {
+      const near = ask(j);
       if (!near || near === "none") continue;
+      let { lo: a, hi: b } = near;
       // The neighbour's outermost construct that does not hold this leaf.
-      for (let el = claimOf(elementOf(leaves[j].node)); el && !el.contains(leaves[i].node); el = claimOf(el.parentElement ?? content)) near = { lo: Math.min(near.lo, spanOf(el)[0]), hi: Math.max(near.hi, spanOf(el)[1]) };
-      if (step < 0) lo = Math.max(lo, near.hi); else hi = Math.min(hi, near.lo);
+      for (let el = claimOf(elementOf(leaf(j)!.node)); el && !el.contains(node); el = claimOf(el.parentElement ?? content)) { a = Math.min(a, spanOf(el)[0]); b = Math.max(b, spanOf(el)[1]); }
+      if (step < 0) lo = Math.max(lo, b); else hi = Math.min(hi, a);
       alone = false;
       break;
     }
-    if (alone) return { lo, hi };
-    const text = view.buffer().slice(lo, hi), from = lo + text.search(/[^\n]|$/), line = view.buffer().indexOf("\n", from);
-    return { lo: from, hi: Math.max(from, line < 0 ? hi : Math.min(hi, line)) };
-  };
+    if (!alone) {
+      while (lo < hi && bytes()[lo] === 10) lo++;
+      hi = Math.max(lo, Math.min(hi, line(lo)));
+    }
+    const answer: Piece = { lo, hi, guessed: true };
+    guesses.set(i, answer);
+    return answer;
+  }
+  /** The leaves drawn from the same piece as leaf `i`, which has no places of its own inside. */
+  function whole(i: number): Leaf[] {
+    const own = piece(i)!, same = (j: number) => { const other = piece(j); return other && !other.exact && other.lo === own.lo && other.hi === own.hi; };
+    // A space the view puts between two of them belongs to them.
+    const reach = (step: 1 | -1) => { let end = i; for (let j = i + step; leaf(j) && (same(j) || !own.guessed && !ask(j)); j += step) if (same(j) && (leaf(j)!.node.nodeType !== 3 || leaf(j)!.node.textContent!.trim())) end = j; return end; };
+    const end = reach(1);
+    return found.slice(reach(-1), end + 1).filter(leaf => leaf.rects.length);
+  }
+
+  /** Where a range that starts or ends at `offset` starts or ends in the drawing: at the character before or after it.
+   *  A place that is not drawn (hidden markup) is the nearest drawn edge on its line, in its cell; on another line only if
+   *  its own draws nothing. */
+  function point(offset: number, edge: Edge): { node: Node; offset: number } {
+    const byte = byteOf(offset), start = bytes().subarray(0, byte).lastIndexOf(10) + 1, end = line(byte);
+    let best = -1, side = edge, before = -1, after = -1, gap = -1;
+    for (let i = 0; leaf(i); i++) {
+      const own = piece(i), { node, rects } = leaf(i)!;
+      if (!own || !rects.length || own.guessed && own.lo === own.hi) continue;
+      const { lo, hi } = own;
+      if (node.nodeName === "BR") { if (gap < 0 && lo <= byte && byte <= hi) gap = i; continue; }
+      if (edge === "start" ? lo <= byte && byte < hi : lo < byte && byte <= hi) { if (best < 0 || !own.guessed) best = i; if (!own.guessed) break; }
+      if (hi <= byte && (before < 0 || hi >= piece(before)!.hi)) before = i;
+      if (lo >= byte && (after < 0 || lo < piece(after)!.lo)) after = i;
+    }
+    if (best < 0) {
+      const last = before >= 0 && piece(before)!.hi >= start, first = after >= 0 && piece(after)!.lo <= end;
+      if (last !== first) side = last ? "end" : "start";
+      // Between two cells the bar tells whose place it is.
+      else if (last && cellOf(elementOf(leaf(before)!.node)) !== cellOf(elementOf(leaf(after)!.node))) side = bytes().subarray(piece(before)!.hi, byte).includes(124) ? "start" : "end";
+      else if (!last && gap >= 0) { best = gap; side = piece(gap)!.lo === byte ? "start" : "end"; }
+      else if ((side === "end" ? before : after) < 0) side = side === "end" ? "start" : "end";
+      if (best < 0) best = side === "end" ? before : after;
+      if (best < 0) return { node: content, offset: edge === "start" ? 0 : content.childNodes.length };
+    }
+    const { exact } = piece(best)!, group = exact ? [leaf(best)!] : whole(best), at = exact && (exact.point(offset, side) ?? exact.point(visibleAt(side === "end" ? piece(best)!.hi : piece(best)!.lo), side));
+    if (at) return at;
+    const { node } = side === "start" ? group[0] : group[group.length - 1], [host, i] = boundary(node, side === "start" ? 0 : null);
+    return { node: host, offset: i };
+  }
+  return { view, leaves, up, foreignRoot, claimOf, cellOf, spanOf, card, piece, whole, point };
+}
+
+/** The one answer to "which character does this press name?", as an offset in the editor that opens on the drawing. The
+ *  press may lie beside it. A press beside a line names that end of the line, in its cell; one below everything the end.
+ *  What is drawn without a place of its own (a property's value, a macro's text) stands for the piece of source it was
+ *  drawn from, and the press names the nearer edge of that piece. Null: it names none, because another block, page or
+ *  file is drawn there. The caller fills in nothing.
+ *  Reads the layout of the whole block once for each press. */
+function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, { clientX: x, clientY: y, target }: Press): Pressed | null {
+  const { view, up, foreignRoot, claimOf, cellOf, spanOf, card, piece } = table, { visibleAt } = view;
+  // The text's own window: a workspace window is another document.
+  const doc = content.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }, win = doc.defaultView!;
+  const pressed = content.contains(target as Node) ? elementOf(target as Node) : content;
+  const before = (at: number): Pressed => ({ at, side: 1 }), after = (at: number): Pressed => ({ at, side: -1 });
+  const sided = (at: number, edge: Edge) => edge === "start" ? before(at) : after(at);
+  if (foreignRoot(pressed) && !claimOf(pressed)) return null;
+  const hit = doc.caretRangeFromPoint?.(x, y), range = hit && content.contains(hit.startContainer) ? hit : null;
+
+  // On the text itself nothing else has to be measured: every move of a drag asks this.
+  const own = card(pressed);
+  if (own && range && own.text.contains(pressed) && own.text.contains(range.startContainer)) {
+    const named = boundaryAt(pressed, range, x, y);
+    return sided(own.bodyStart + own.offset(named), own.computed?.(pressed) ?? named.edge);
+  }
+  const over = range && pressed !== content && elementOf(range.startContainer), claimed = over && !foreignRoot(over) && claimOf(over);
+  if (claimed && claimedSpan(claimed)?.exact && claimed.contains(pressed)
+    && [...claimed.getClientRects()].some(box => x > box.left && x < box.right && y >= box.top && y <= box.bottom)) {
+    const named = boundaryAt(pressed, range!, x, y), at = view.at(named, named.edge) ?? view.at(named, "click");
+    return at === null ? null : sided(at, named.edge);
+  }
+
+  const drawn = table.leaves().map((leaf, i) => ({ leaf, i })).filter(({ leaf }) => leaf.rects.length);
+  // Code names a place of its body, also when it draws none.
+  if (own && !drawn.some(({ leaf }) => own.text.contains(leaf.node))) return after(own.bodyStart + own.offset(range));
+  if (!drawn.length) { // no layout (a test's document)
+    const at = range && !foreignRoot(elementOf(range.startContainer)) ? view.at(range, "click") : null;
+    return at === null ? null : before(at);
+  }
 
   const style = (el: Element) => win.getComputedStyle(el), inline = (el: Element) => /^(inline|contents)/.test(style(el).display);
-  const all = leaves.flatMap(leaf => leaf.rects), last = leaves[leaves.length - 1];
+  const last = drawn[drawn.length - 1];
   const blockOf = (el: Element) => { while (el !== content && inline(el)) el = el.parentElement!; return el; };
   const rtlAt = (node: Node) => style(blockOf(elementOf(node))).direction === "rtl";
   // The box that was pressed: a cell, a list item, or everything.
   let box = blockOf(pressed);
-  while (box !== content && !leaves.some(leaf => box.contains(leaf.node))) box = blockOf(box.parentElement!);
+  while (box !== content && !drawn.some(({ leaf }) => box.contains(leaf.node))) box = blockOf(box.parentElement!);
   if (box === content && y > content.getBoundingClientRect().bottom) return finalEnd(true);
-  if (beyondFinalGlyph(all, x, y, rtlAt(last.node))) return finalEnd();
+  if (beyondFinalGlyph(drawn.flatMap(({ leaf }) => leaf.rects), x, y, rtlAt(last.leaf.node))) return lineEnd(last.i, last.leaf.rects[last.leaf.rects.length - 1]);
 
-  const mine = leaves.flatMap((leaf, i) => box.contains(leaf.node) ? leaf.rects.map(rect => ({ leaf, i, rect })) : []);
+  const mine = drawn.flatMap(({ leaf, i }) => box.contains(leaf.node) ? leaf.rects.map(rect => ({ leaf, i, rect })) : []);
   const near = mine.reduce((a, b) => (outside(y, b.rect.top, b.rect.bottom) - outside(y, a.rect.top, a.rect.bottom) || outside(x, b.rect.left, b.rect.right) - outside(x, a.rect.left, a.rect.right)) < 0 ? b : a);
-  const drawn = mine.filter(({ rect }) => onLineOf(rect, near.rect)), text = drawn.filter(({ leaf }) => leaf.node.nodeName !== "BR"), line = text.length ? text : drawn;
+  const row = mine.filter(({ rect }) => onLineOf(rect, near.rect)), text = row.filter(({ leaf }) => leaf.node.nodeName !== "BR"), line = text.length ? text : row;
   const left = Math.min(...line.map(({ rect }) => rect.left)), right = Math.max(...line.map(({ rect }) => rect.right)), rtl = rtlAt(near.leaf.node);
-  if (x < left || x > right) return x < left === rtl ? lineEnd() : lineStart();
+  if (x < left || x > right) return x < left === rtl ? lineEnd(line[line.length - 1].i, near.rect) : lineStart(line[0].i, near.rect);
 
   const { leaf, i, rect } = line.reduce((a, b) => outside(x, b.rect.left, b.rect.right) < outside(x, a.rect.left, a.rect.right) ? b : a);
-  const source = sourceOf(i);
+  const source = piece(i);
   if (!source) return null;
   const inX = Math.max(rect.left + 0.5, Math.min(rect.right - 0.5, x)), inY = Math.max(rect.top + 1, Math.min(rect.bottom - 1, y));
+  const nearer = (part: number) => part <= 0.5 ? before(visibleAt(source.lo)) : after(visibleAt(source.hi));
   if (source.exact) {
-    const at = inX === x && inY === y ? range : doc.caretRangeFromPoint?.(inX, inY);
-    const named = at && leaf.node.parentNode!.contains(at.startContainer) ? source.exact(at.startContainer, at.startOffset) : null;
-    return named ?? (inX < (rect.left + rect.right) / 2 === rtl ? source.hi : source.lo);
+    const hit = inX === x && inY === y ? range : doc.caretRangeFromPoint?.(inX, inY);
+    const named = hit && leaf.node.parentNode!.contains(hit.startContainer) ? boundaryAt(leaf.node.nodeType === 3 ? pressed : leaf.node as Element, hit, inX, inY) : null, at = named && source.exact.at(named, named.edge);
+    return at === null ? nearer(inX < (rect.left + rect.right) / 2 === rtl ? 1 : 0) : sided(at, named!.edge);
   }
   // The nearer edge of all that was drawn from the same piece, in reading order; a formula is not drawn in one.
-  const whole = leaves.filter((_, j) => { const other = j === i ? source : sourceOf(j); return other && !other.exact && other.lo === source.lo && other.hi === source.hi; }).flatMap(other => other.rects);
-  const formula = up(elementOf(leaf.node), ".katex")?.getBoundingClientRect(), before = whole.slice(0, whole.indexOf(rect));
-  const part = formula ? (rtl ? formula.right - inX : inX - formula.left) / formula.width : (width(before) + (rtl ? rect.right - inX : inX - rect.left)) / (width(whole) || 1);
-  return part <= 0.5 ? source.lo : source.hi;
+  const whole = table.whole(i).flatMap(other => other.rects), formula = up(elementOf(leaf.node), ".katex")?.getBoundingClientRect(), passed = whole.slice(0, whole.indexOf(rect));
+  return nearer(formula ? (rtl ? formula.right - inX : inX - formula.left) / formula.width : (width(passed) + (rtl ? rect.right - inX : inX - rect.left)) / (width(whole) || 1));
 
   /** After the last line: the end of its code, whose closing fence is a line that is not drawn, else of the block.
    *  Below everything: the end of the block. */
-  function finalEnd(below = false) {
-    const el = elementOf(last.node), code = below ? null : card(el);
+  function finalEnd(below = false): Pressed | null {
+    const el = elementOf(last.leaf.node), code = below ? null : card(el);
     if (foreignRoot(el) && !claimOf(el)) return null;
-    return code ? code.bodyStart + code.offset(null) : end;
+    return after(code ? code.bodyStart + code.offset(null) : view.buffer().length);
   }
-  function lineStart() {
-    const { leaf: { node }, i } = line[0], source = sourceOf(i);
+  function lineStart(i: number, rect: DOMRect): Pressed | null {
+    const { node } = table.leaves()[i], source = piece(i);
     if (!source) return null;
-    const at = textAt(node, near.rect, "start");
-    if (at) return source.exact?.(node, at) ?? source.lo;
-    let start = source.exact?.(...boundary(node, 0)) ?? source.lo;
+    const at = textAt(node, rect, "start"), [startContainer, startOffset] = boundary(node, at ?? 0);
+    let start = source.exact?.at({ startContainer, startOffset }, "start") ?? visibleAt(source.lo);
+    if (at) {
+      while (!card(elementOf(node)) && view.buffer()[start] === " ") start++; // the space the line was broken at
+      return before(start);
+    }
     // A line that begins with a link begins before its bracket.
-    for (let el = elementOf(node); el !== content && inline(el) && !leaves.slice(0, i).some(leaf => el.contains(leaf.node)); el = el.parentElement!)
-      if (el.hasAttribute("data-so") && !foreignRoot(el)) start = Math.min(start, spanOf(el)[0]);
-    return start;
+    let lo = start;
+    for (let el = elementOf(node); el !== content && inline(el) && !table.leaves().slice(0, i).some(leaf => el.contains(leaf.node)); el = el.parentElement!)
+      if (el.hasAttribute("data-so") && !foreignRoot(el)) lo = Math.min(lo, visibleAt(spanOf(el)[0]));
+    return before(lo);
   }
-  function lineEnd() {
-    const { leaf: { node }, i } = line[line.length - 1], source = sourceOf(i), shown = view.buffer();
+  function lineEnd(i: number, rect: DOMRect): Pressed | null {
+    const { node } = table.leaves()[i], source = piece(i), shown = view.buffer(), cell = cellOf(elementOf(node));
     if (!source) return null;
-    if (node.nodeName === "BR") return source.lo;
-    const at = textAt(node, near.rect, "end");
-    let stop = source.exact?.(...boundary(node, at)) ?? source.hi;
-    // What is drawn next begins on a later line of the source: only markup is left on this one.
-    const next = at === null || at === (node as Text).length ? leaves.findIndex((leaf, j) => j > i && leaf.node.nodeName !== "BR") : i;
-    if (next < 0) return finalEnd();
-    const after = next === i ? null : sourceOf(next), newline = shown.indexOf("\n", stop);
-    if (after && newline >= 0 && newline < after.lo) return newline;
+    if (node.nodeName === "BR") return i === last.i ? finalEnd() : before(visibleAt(source.lo));
+    const at = textAt(node, rect, "end"), [startContainer, startOffset] = boundary(node, at);
+    let stop = source.exact?.at({ startContainer, startOffset }, "end") ?? visibleAt(source.hi);
+    if (at === null || at === (node as Text).length) {
+      // What is drawn next begins past the end of this line of the source, or of the cell: only markup is left before it.
+      const next = drawn.find(({ i: j, leaf }) => j > i && leaf.node.nodeName !== "BR"), newline = shown.indexOf("\n", stop), end = newline < 0 ? shown.length : newline;
+      if (cell && (!next || cellOf(elementOf(next.leaf.node)) !== cell)) {
+        const bar = shown.indexOf("|", stop);
+        let to = bar < 0 ? end : Math.min(bar, end);
+        while (to > stop && shown[to - 1] === " ") to--;
+        return after(to);
+      }
+      if (!next) return finalEnd();
+      const following = piece(next.i);
+      if (following && end < visibleAt(following.lo)) return after(end);
+    }
     while (shown[stop] !== "\n" && shown[stop - 1] === " ") stop--; // the space the line was broken at
-    return stop;
+    return after(stop);
   }
+}
+
+/** The character or image drawn at a point, as the boundary at the half that was pressed. The browser names another one
+ *  beside an image and where text of two directions meets. */
+function boundaryAt(target: Element, { startContainer: node, startOffset: at }: Boundary, x: number, y: number): Boundary & { edge: Edge } {
+  const rtl = (el: Element) => el.ownerDocument.defaultView!.getComputedStyle(el).direction === "rtl";
+  const half = (box: DOMRect, back: boolean): Edge => x > (box.left + box.right) / 2 === back ? "start" : "end";
+  if (target.nodeName === "IMG") {
+    const edge = half(target.getBoundingClientRect(), rtl(target)), [startContainer, startOffset] = boundary(target, edge === "start" ? 0 : null);
+    return { startContainer, startOffset, edge };
+  }
+  if (node.nodeType !== 3) return { startContainer: node, startOffset: at, edge: at ? "end" : "start" };
+  const doc = node.ownerDocument!, range = doc.createRange(), size = (data: string, i: number) => data.codePointAt(i)! > 0xffff ? 2 : 1;
+  const pressed = (node: Node | null, i: number): Boundary & { edge: Edge; off: number } | undefined => {
+    const data = (node as Text | null)?.data ?? "";
+    if (!node || i < 0 || i >= data.length) return;
+    if (i && size(data, i - 1) === 2) i--;
+    const end = i + size(data, i);
+    range.setStart(node, i); range.setEnd(node, end);
+    const box = [...range.getClientRects()].find(box => x >= box.left && x <= box.right && outside(y, box.top, box.bottom) < box.height / 2);
+    if (!box) return;
+    const char = data.slice(i, end), edge = half(box, /\d/.test(char) ? false : (firstStrongDirection(char) ?? (rtl(elementOf(node)) ? "rtl" : "ltr")) === "rtl");
+    return { startContainer: node, startOffset: edge === "start" ? i : end, edge, off: Math.abs(x - (box.left + box.right) / 2) / box.width };
+  };
+  // The characters on both sides, also in the next text of the same code. WebKit rounds the boxes of two neighbours into each other.
+  const { length } = node as Text, walker = doc.createTreeWalker(elementOf(node).closest("[data-so], pre") ?? node, 4);
+  walker.currentNode = node;
+  let found = [pressed(node, at), pressed(node, at - 1), at === length ? pressed(walker.nextNode(), 0) : undefined].reduce((a, b) => !a || b && b.off < a.off ? b : a);
+  for (let i = 0; !found && i < length; i++) found = pressed(node, i);
+  return found ?? { startContainer: node, startOffset: at, edge: at ? "end" : "start" };
 }
 
 /** A place in a leaf: a character of its text, or a side of an element that has none. */
@@ -175,7 +320,7 @@ const boundary = (node: Node, at: number | null): [Node, number] => node.nodeTyp
   : [node.parentNode!, [...node.parentNode!.childNodes].indexOf(node as ChildNode) + (at === 0 ? 0 : 1)];
 
 /** The first or the last character of a text on one of its lines; null where the text itself begins or ends. */
-function textAt(node: Node, line: LineBox, edge: "start" | "end"): number | null {
+function textAt(node: Node, line: LineBox, edge: Edge): number | null {
   if (node.nodeType !== 3) return null;
   const { length } = node as Text, range = node.ownerDocument!.createRange(), middle = (line.top + line.bottom) / 2;
   let [lo, hi] = [0, length];
@@ -194,23 +339,23 @@ function textAt(node: Node, line: LineBox, edge: "start" | "end"): number | null
 
 /** What `root` draws in its flow, leaf by leaf. A float is drawn hard against the block's edge, and one taller than its
  *  line would own the last line: the text would seem to end at the full width (`{{img … right}}`). Buttons and a code
- *  card's line numbers are no text either. Empty without a layout. */
-export function drawnLeaves(root: Element): Leaf[] {
-  const doc = root.ownerDocument, range = doc.createRange(), out: Leaf[] = [];
+ *  card's line numbers are no text either. A leaf's boxes are measured when they are asked for: none if it is not drawn.
+ *  Empty without a layout. */
+export const drawnLeaves = (root: Element): Leaf[] => [...leavesOf(root)];
+function* leavesOf(root: Element): Generator<Leaf, undefined> {
+  const doc = root.ownerDocument, range = doc.createRange();
   // jsdom has no line boxes and does not implement this at all.
-  if (typeof range.getClientRects !== "function") return out;
-  const walk = (node: Node) => {
+  if (typeof range.getClientRects !== "function") return;
+  function* walk(node: Node): Generator<Leaf, undefined> {
     if (node.nodeType === 1) {
       const el = node as Element, style = doc.defaultView?.getComputedStyle(el);
       // Positive tests: an environment without a stylesheet answers "" for everything.
       if (style?.float === "left" || style?.float === "right" || style?.position === "absolute" || style?.position === "fixed") return;
       if (el.tagName === "BUTTON" || el.classList.contains("code-gutter")) return;
-      if (el.firstChild) { el.childNodes.forEach(walk); return; }
+      if (el.firstChild && el.nodeName !== "svg") { for (const child of el.childNodes) yield* walk(child); return; }
     } else if (node.nodeType !== 3) return;
-    range.selectNode(node);
-    const rects = [...range.getClientRects()].filter(rect => rect.height);
-    if (rects.length) out.push({ node, rects });
-  };
-  root.childNodes.forEach(walk);
-  return out;
+    let rects: DOMRect[] | undefined;
+    yield { node, get rects() { if (!rects) { range.selectNode(node); rects = [...range.getClientRects()].filter(rect => rect.height); } return rects; } };
+  }
+  for (const child of root.childNodes) yield* walk(child);
 }

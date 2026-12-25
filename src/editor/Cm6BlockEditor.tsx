@@ -17,7 +17,7 @@ import { concealedSpans, glyphDecorations, glyphRevealChanges, type InlineLook, 
 import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
 import { cm6Formatting } from "./cm6Formatting";
 import { cm6Structure } from "./cm6Structure";
-import { cm6Press, drawnAsPressed, keyShowsMarkup, markupShownAt, openedByPress } from "./cm6Press";
+import { cm6Press, drawnAsPressed, markupShownAt, openedByPress, release } from "./cm6Press";
 import { commentKey } from "./commentKeys";
 import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, drawingOf } from "../render";
 import { cm6Emoji } from "./cm6Emoji";
@@ -439,7 +439,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           // CM defaults to copying/cutting a whole line without a selection.
           // Tine's empty-selection Mod+C is the durable block-ref command;
           // other empty-selection clipboard events keep the source unchanged.
-          copy: (_event, v) => v.state.selection.main.empty,
+          copy: (_event, v) => (release(v), v.state.selection.main.empty),
           cut: (_event, v) => !current() || v.state.selection.main.empty,
           keyup: event => { if (event.key.toLowerCase() === "v") clipboard.clearRaw(); return false; },
         }),
@@ -461,7 +461,6 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     // belongs to the document, just like the mobile toolbar and textarea.
     const compositionKeys = (event: KeyboardEvent) => {
       if (!isNodeValue(event.target) || !view?.contentDOM.contains(event.target)) return;
-      if (keyShowsMarkup(view, event, view.state.field(decorations))) { event.preventDefault(); event.stopImmediatePropagation(); return; }
       if (!imeOwnsKey(event)) typing.beforeKey();
       // composing becomes true only after the first DOM change; the public
       // compositionStarted also covers preedit before that first change.

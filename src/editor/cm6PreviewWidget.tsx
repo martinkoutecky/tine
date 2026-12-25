@@ -22,19 +22,21 @@ function takePreviewPress(e: MouseEvent): boolean {
  *  there (another block's text, its checkbox). Only the language button of code keeps its own. */
 export const drawnConstruct = (target: Element) => target.closest("button.code-language") ? null : target.closest(".cm6-preview");
 
-const presses = new WeakMap<Element, (at: Pick<MouseEvent, "clientX" | "clientY" | "target">) => { pos: number; within?: Element }>();
-/** The character of the source that a drawn construct shows at a point; `within` it when it names none there. */
+const presses = new WeakMap<Element, (at: Pick<MouseEvent, "clientX" | "clientY" | "target">) => { pos: number; assoc: 1 | -1 }>();
+/** The character of the source that a drawn construct shows at a point, and the side of it that the point is on. */
 export function pressedInPreview(target: Element, clientX: number, clientY: number) {
   const el = target.closest(".cm6-preview");
   return el && presses.get(el)?.({ clientX, clientY, target });
 }
 
-const points = new WeakMap<Element, (pos: number, edge: "start" | "end") => { node: Node; offset: number } | null>();
+const points = new WeakMap<Element, { point(pos: number, edge: "start" | "end"): { node: Node; offset: number } | null; top(pos: number, side: 1 | -1): number | undefined }>();
 /** Where the block draws a place of its source, also inside a drawn construct. */
 export function drawnAt(view: EditorView, pos: number, edge: "start" | "end") {
-  for (const el of view.contentDOM.querySelectorAll(".cm6-preview")) { const at = points.get(el)?.(pos, edge); if (at) return at; }
+  for (const el of view.contentDOM.querySelectorAll(".cm6-preview")) { const at = points.get(el)?.point(pos, edge); if (at) return at; }
   return view.domAtPos(pos, edge === "start" ? 1 : -1);
 }
+/** The top of the character at that side of a place, wherever it is drawn. */
+export const drawnTop = (view: EditorView, widget: Element | undefined, pos: number, side: 1 | -1) => widget ? points.get(widget)?.top(pos, side) : view.coordsAtPos(pos, side)?.top;
 
 /** The marker as the view draws it (Rendered.tsx): the task checkbox and the marker chip are SIBLINGS joined by a space
  * (the checkbox colour is `.block-task-checkbox:has(+ .marker-x)`, and the chip must not wrap the box), and CANCELED has no box.
@@ -95,19 +97,17 @@ export class PreviewWidget extends WidgetType {
       return <PriorityChip label={span.label!} />;
     }, el));
     if (dispose) roots.set(el, dispose);
-    const drawing = () => drawingOf(el, this.raw, format, undefined, span.from);
+    // Read once for each event: a move of the mouse asks for the place under it and for both ends of the highlight.
+    let read: ReturnType<typeof drawingOf> | undefined;
+    const drawing = () => { if (!read) { read = drawingOf(el, this.raw, format, undefined, span.from); queueMicrotask(() => { read = undefined; }); } return read; };
     presses.set(el, at => {
       const lo = span.revealFrom ?? span.from;
       // The widget outlives edits before it.
-      const moved = view.posAtDOM(el) - span.from, offset = drawing().pressed(at) ?? lo;
-      const pos = Math.max(lo, Math.min(span.to, offset));
-      return pos > lo && pos < span.to ? { pos: pos + moved } : { pos: pos + moved, within: el };
+      const moved = view.posAtDOM(el) - span.from, place = drawing().press(at) ?? { at: lo, side: 1 as const };
+      return { pos: Math.max(lo, Math.min(span.to, place.at)) + moved, assoc: place.side };
     });
-    points.set(el, (pos, edge) => {
-      const at = pos - view.posAtDOM(el) + span.from;
-      if (at <= span.from || at >= span.to) return null;
-      return drawing().point(at, edge);
-    });
+    const here = (pos: number) => pos - view.posAtDOM(el) + span.from;
+    points.set(el, { point: (pos, edge) => here(pos) > span.from && here(pos) < span.to ? drawing().point(here(pos), edge) : null, top: (pos, side) => drawing().top({ at: here(pos), side }) });
     el.addEventListener("pointerdown", event => {
       if (!takePreviewPress(event)) return;
       const { pos: head } = presses.get(el)!(event);

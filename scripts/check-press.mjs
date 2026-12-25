@@ -6,6 +6,7 @@
 //   TINE_PRESS_BASE_REF=<commit> node scripts/check-press.mjs  the source files of that commit; reports only
 //   TINE_PRESS_ENGINES=chromium                                one engine
 //   TINE_PRESS_PAGES=2                                         pages side by side in each engine
+//   TINE_PRESS_CASE=<regular expression>                       only the cases whose name matches
 import { existsSync } from "node:fs";
 import { chromiumPage, closeChromium, webkitPage } from "./lib/press-browsers.mjs";
 import { serve } from "./lib/press-fixture.mjs";
@@ -22,13 +23,14 @@ const size = { width: 760, height: 1000 };
 const run = async engine => {
   const open = async (at, options) => probe(await (engine === "webkit" ? webkitPage : chromiumPage)(at, size, options), app, (at, ready) => open(at, { ready }));
   const queue = Object.entries(groups).filter(([name]) => !only.length || only.includes(name))
-    .flatMap(([group, cases]) => cases({ picture, engine }).map(entry => ({ group, ...entry })));
+    .flatMap(([group, cases]) => cases({ picture, engine }).map(entry => ({ group, ...entry }))).filter(({ name }) => new RegExp(process.env.TINE_PRESS_CASE ?? "").test(name));
   const worker = async () => {
-    let page;
+    let page, at;
     for (let next; (next = queue.shift());) {
-      const { group, name, test } = next;
+      const { group, name, test, plain } = next, wanted = plain ? `${url}?plain` : url;
       try {
-        page ??= await open(url);
+        if (page && at !== wanted) { if (page.errors.length) throw new Error(String(page.errors)); await page.close(); page = undefined; }
+        page ??= await open(at = wanted);
         await page.settled();
         const { ok, seen } = await test(page);
         rows.push({ engine, group, name, ok: !!ok, seen });

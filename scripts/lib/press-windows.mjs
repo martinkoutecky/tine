@@ -78,7 +78,7 @@ export const windows = ({ engine }) => [
         const walk = document.createTreeWalker(document.body, 4), range = document.createRange();
         for (let node = walk.nextNode(); node; node = walk.nextNode()) if (node.data.includes(word)) { const i = node.data.indexOf(word) + off; range.setStart(node, i); range.setEnd(node, i + 1); const box = range.getBoundingClientRect(); return { x: box.left + 1, y: box.top + box.height / 2 }; }
       }, [word, off]);
-      const state = () => second.evaluate(() => { const view = document.querySelector(".cm-content")?.cmTile.root.view, { from, to } = view?.state.selection.main ?? {}; return { text: view?.state.sliceDoc(from, to), shown: view?.contentDOM.innerText, painted: [...(window.CSS.highlights.get("tine-press") ?? [])].join("") }; });
+      const state = () => second.evaluate(() => { const view = document.querySelector(".cm-content")?.cmTile.root.view, { from, to } = (view && (window.opener.T.range?.(view) ?? view.state.selection.main)) ?? {}; return { text: view?.state.sliceDoc(from, to), shown: view?.contentDOM.innerText, painted: [...(window.CSS.highlights.get("tine-press") ?? [])].join("") }; });
       const a = await at("emphasised", 2), b = await at("more", 2);
       await second.mouse.move(a.x, a.y); await second.mouse.down();
       await second.mouse.move((a.x + b.x) / 2, b.y); await second.mouse.move(b.x, b.y);

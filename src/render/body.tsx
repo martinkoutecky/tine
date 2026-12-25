@@ -15,7 +15,7 @@ import { labelText, evalCalc, isCalcLang, parseBody, renderedProperties, stripPl
 import { EmojiText } from "./emoji";
 import type { Block as AstBlock, Inline as AstInline, ListItem as AstListItem, Format } from "../text/ast";
 import { hiccupToHtml } from "./hiccup";
-import { coarseSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
+import { coarseSpanAttrs, plainSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { toggleListItemAtIndex, formatForBlock, node as docNode } from "../document";
 import { PropertyRows } from "./PropertyRows";
 import { isPropertyLine } from "./block";
@@ -236,7 +236,7 @@ function renderQuote(b: Extract<AstBlock, { kind: "quote" }>, blockId?: string, 
     return (
       <div class={`callout callout-${type}`} {...(coarseSpanAttrs(b.span) ?? {})}>
         <div class="callout-title">
-          {head.text}{renderInlines(markup, blockId, true, macroExpansion, format)}
+          {head.span ? <span class="callout-label" {...plainSpanAttrs(head.span, head.span_map)}>{head.text}</span> : head.text}{renderInlines(markup, blockId, true, macroExpansion, format)}
         </div>
         <div class="callout-body">{renderBlocks(body, blockId, undefined, macroExpansion, format, tableOptions)}</div>
       </div>

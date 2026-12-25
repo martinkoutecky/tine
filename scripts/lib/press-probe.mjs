@@ -26,10 +26,11 @@ export function probe(page, app, open) {
       const row = document.querySelector(`[data-block-id="${id}"]`), walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const i = n.data.indexOf(word);
-        if (i < 0 || n.parentElement.closest(".katex-mathml, button, style")) continue;
+        if (i < 0 || n.parentElement.closest(".katex-mathml, button, style, .gutter-mirror")) continue;
         const range = document.createRange(), end = off === word.length, rtl = /[\u0590-\u05ff]/.test(n.data);
         range.setStart(n, i + off - (end ? 1 : 0)); range.setEnd(n, i + off + (end ? 0 : 1));
-        const box = range.getBoundingClientRect();
+        // WebKit adds an empty box at the end of the line before.
+        const box = [...range.getClientRects()].findLast(box => box.width) ?? range.getBoundingClientRect();
         return { x: Math.round(end !== rtl ? box.right - 1 : box.left + 1), y: Math.round(box.top + box.height / 2), left: box.left, top: box.top };
       }
       return null;
@@ -43,7 +44,7 @@ export function probe(page, app, open) {
       const base = { editing: window.T.editing(), blocks: window.T.selected() }, content = document.querySelector('[data-block-editor="cm6"] .cm-content');
       const area = document.querySelector(".ls-block textarea"), view = content?.cmTile?.root?.view;
       if (view) {
-        const { from, to, head } = view.state.selection.main, own = document.querySelector(".cm6-held-caret")?.getBoundingClientRect(), box = own ?? view.coordsAtPos(head);
+        const { from, to, head } = window.T?.range?.(view) ?? view.state.selection.main, own = document.querySelector(".cm6-held-caret")?.getBoundingClientRect(), box = own ?? view.coordsAtPos(head);
         return { ...base, text: view.state.sliceDoc(from, to), from, to, head, doc: view.state.doc.toString(), focus: view.hasFocus, shown: content.innerText,
           caret: box && [Math.round(box.left), Math.round((box.top + box.bottom) / 2)] };
       }
@@ -54,12 +55,12 @@ export function probe(page, app, open) {
     /** Presses at `a` (the last of `clicks` stays down) and moves to `b` in steps; `b` may be asked for after the press, which can move other lines. Answers the state at the press. */
     async drag(a, b, { clicks = 1, steps = 4 } = {}) {
       await p.move(a.x, a.y);
-      for (let i = 1; i < clicks; i++) { await p.down(i); await page.up(i); }
-      await p.down(clicks);
-      const pressed = await p.state();
+      if (page.clicks) { pressed = Date.now(); await page.clicks(clicks); }
+      else for (let i = 1; i <= clicks; i++) { await p.down(i); if (i < clicks) await page.up(i); }
+      const before = await p.state();
       if (typeof b === "function") b = await b();
       if (b) for (let i = 1; i <= steps; i++) await page.move(a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps);
-      return pressed;
+      return before;
     },
     scroll: () => page.eval(() => document.querySelector("main").scrollTop),
   };

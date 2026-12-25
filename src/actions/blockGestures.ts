@@ -173,7 +173,6 @@ function holdRow(row: HTMLElement, home: HTMLElement | null, by: number) {
   heldRow = held;
 }
 
-type CaretDocument = Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
 // --- Click / drag gesture on rendered block content -------------------------
 //
 // OG enters edit mode from block-content-on-mouse-down (GH #368), not from
@@ -184,8 +183,8 @@ type CaretDocument = Document & { caretRangeFromPoint?: (x: number, y: number) =
 export function beginEditGesture(
   e: MouseEvent,
   blockId: string,
-  /** Null for a press that names no character: the editor opens at the end. */
-  offset: number | null,
+  /** Null for a press that names no character: the editor opens at the end. `top`: where that character is drawn. */
+  place: { at: number; side: 1 | -1; top?: number } | null,
   owner: string | null,
   /** False for a press on a block another component draws whole (a query, an embed): it opens as source at once. */
   namesText: boolean,
@@ -214,9 +213,10 @@ export function beginEditGesture(
     extendSelectionTo(anchor.id, anchor.scope);
     return;
   }
-  // Measured before the press draws anything again: the row, and the pressed character if there is one.
-  const doc = documentOf(e) as CaretDocument, home = scrollHome(e.target), row = startRow as HTMLElement | null, rowTop = row?.getBoundingClientRect().top ?? 0;
-  const caret = offset === null ? undefined : doc.caretRangeFromPoint?.(e.clientX, e.clientY)?.getBoundingClientRect(); // empty beside an image
+  // Measured before the press draws anything again.
+  const doc = documentOf(e), home = scrollHome(e.target), row = startRow as HTMLElement | null, rowTop = row?.getBoundingClientRect().top ?? 0;
+  let across = 0;
+  for (let el = e.target as Element | null; el && el !== row && !across; el = el.parentElement) across = el.scrollLeft;
   clearSelection(); // a plain gesture replaces any active block selection (shift-click returns before this)
   // The old rendered target is replaced synchronously. Prevent its native
   // focus default from blurring the newly mounted textarea back out, then enter
@@ -228,12 +228,12 @@ export function beginEditGesture(
     heldRow?.release();
     if (!row) return;
     const now = top?.();
-    const at = () => row.getBoundingClientRect().top, goal = at() + (now !== undefined && caret?.height ? caret.top - now : rowTop - at());
+    const at = () => row.getBoundingClientRect().top, goal = at() + (now !== undefined && place?.top !== undefined ? place.top - now : rowTop - at());
     if (home) home.scrollTop += at() - goal;
     if (Math.abs(at() - goal) < 1) return; // else there is nothing left to scroll
     holdRow(row, home ?? row.closest<HTMLElement>(".main-content, .right-sidebar"), goal - at());
   };
   let over = false; // the editor itself may load after the release
   doc.addEventListener("mouseup", () => { over = true; }, { once: true, capture: true });
-  startEditing(blockId, namesText ? { press: e, offset, settle, over: () => over, moved: to => movedPastOutlinePress(to, e.clientX, e.clientY) } : offset, owner);
+  startEditing(blockId, namesText ? { press: e, offset: place?.at ?? null, side: place?.side ?? -1, settle, over: () => over, across, moved: to => movedPastOutlinePress(to, e.clientX, e.clientY) } : place?.at ?? null, owner);
 }
