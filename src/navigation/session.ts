@@ -256,45 +256,6 @@ function currentRoute(t: SerializedTab): Route {
   return t.history[Math.min(Math.max(0, t.pos | 0), t.history.length - 1)];
 }
 
-function previousPageRoute(t: SerializedTab): Route | null {
-  for (let i = t.pos - 1; i >= 0; i--) {
-    const r = t.history[i];
-    if (r?.kind === "page") return r;
-  }
-  for (const r of t.history) {
-    if (r?.kind === "page") return r;
-  }
-  return null;
-}
-
-function sanitizeJournals(snapshot: PaneSnapshot, journalsSeen: { value: boolean }): PaneSnapshot | null {
-  const kept: (SerializedTab | null)[] = [];
-  const scrolls: (number | null)[] = [];
-  let activeIndex = 0;
-  snapshot.tabs.forEach((tab, i) => {
-    kept.push(null);
-    const active = currentRoute(tab);
-    let next = tab;
-    if (active.kind === "journals") {
-      if (journalsSeen.value) {
-        const repl = previousPageRoute(tab);
-        if (!repl) return;
-        const history = [...tab.history];
-        history[tab.pos] = repl;
-        next = { ...tab, history };
-      } else {
-        journalsSeen.value = true;
-      }
-    }
-    if (i === snapshot.activeIndex) activeIndex = scrolls.length;
-    kept[i] = next;
-    scrolls.push(snapshot.scrolls?.[i] ?? null);
-  });
-  const tabs = compactTabs(snapshot.tabs, kept);
-  if (!tabs.length) return null;
-  return { tabs, activeIndex: Math.min(activeIndex, tabs.length - 1), scrolls };
-}
-
 /** Restore bounds for a persisted pane layout (og C, I-22). A session or
  * workspace blob is device input that another build or a sync tool may have
  * written; a split nested past the depth bound, or any node past the node budget
@@ -307,7 +268,6 @@ const MAX_LAYOUT_NODES = 2 * 64 - 1;
 function parseLayoutNode(
   raw: unknown,
   snapshots: Map<string, PaneSnapshot>,
-  journalsSeen: { value: boolean },
   seenViewIds: Set<string>,
   depth = 0,
   visited = { nodes: 0 },
@@ -320,16 +280,14 @@ function parseLayoutNode(
     if (!paneId) return null;
     const snap = parseSnapshotValue(o, seenViewIds);
     if (!snap) return null;
-    const sanitized = sanitizeJournals(snap, journalsSeen);
-    if (!sanitized) return null;
-    snapshots.set(paneId, sanitized);
+    snapshots.set(paneId, snap);
     return { kind: "pane", paneId };
   }
   if (o.kind === "split") {
     if (o.dir !== "row" && o.dir !== "col") return null;
     const children = Array.isArray(o.children) ? o.children : [];
-    const a = parseLayoutNode(children[0], snapshots, journalsSeen, seenViewIds, depth + 1, visited);
-    const b = parseLayoutNode(children[1], snapshots, journalsSeen, seenViewIds, depth + 1, visited);
+    const a = parseLayoutNode(children[0], snapshots, seenViewIds, depth + 1, visited);
+    const b = parseLayoutNode(children[1], snapshots, seenViewIds, depth + 1, visited);
     if (a && b) {
       const ratio = typeof o.ratio === "number" ? Math.min(0.85, Math.max(0.15, o.ratio)) : 0.5;
       return { kind: "split", dir: o.dir, ratio, children: [a, b] };
@@ -423,7 +381,7 @@ function parseWindows(raw: unknown, claimed: Set<string>, seenViewIds: Set<strin
     const o = entry as Record<string, unknown>;
     const snapshots = new Map<string, PaneSnapshot>();
     const views = new Set(seenViewIds);
-    const layout = parseLayoutNode(o.layout, snapshots, { value: false }, views);
+    const layout = parseLayoutNode(o.layout, snapshots, views);
     if (!layout || !snapshots.size) continue;
     const ids = layoutPaneIds(layout);
     if (ids.includes("main") || ids.some((id) => claimed.has(id))) continue;
@@ -558,7 +516,7 @@ export function parsePersistedSession(raw: string): {
     const seenViewIds = new Set<string>();
     if (s.layout && !singlePane) {
       const snapshots = new Map<string, PaneSnapshot>();
-      const layout = parseLayoutNode(s.layout, snapshots, { value: false }, seenViewIds);
+      const layout = parseLayoutNode(s.layout, snapshots, seenViewIds);
       if (layout && snapshots.size) {
         return {
           layout,
@@ -572,7 +530,7 @@ export function parsePersistedSession(raw: string): {
     }
     if (s.layout && singlePane) {
       const snapshots = new Map<string, PaneSnapshot>();
-      const parsed = parseLayoutNode(s.layout, snapshots, { value: false }, seenViewIds);
+      const parsed = parseLayoutNode(s.layout, snapshots, seenViewIds);
       if (parsed && snapshots.size) {
         const feedId =
           [...snapshots].find(([, snap]) =>
