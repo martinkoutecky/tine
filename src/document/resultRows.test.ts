@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { authored } from "../names";
-import { ensurePageLoaded, loadedPage, resetStore, resolveResultRow, setRaw, undo } from ".";
+import { ResultsTicket, ensurePageLoaded, liveWriteTarget, loadedPage, resetStore, resolveResultRow, setRaw, undo } from ".";
 import { doc } from "./model";
 import { installWindowText, reloadPage } from "./workingSet";
 import { bindTestHost } from "./host/wiring.test.support";
@@ -66,8 +66,19 @@ it("a page that left memory answers for its blocks when it is back, and for no o
 it("equal bytes under other keys replace the page: its new rows act, its old ones do not", () => {
   ensurePageLoaded(source("s0"));
   reloadPage(source("s0", [block("c", "TODO alpha"), block("d", "TODO beta")]));
-  expect(resolveResultRow(row("d"))?.raw).toBe("TODO beta");
+  const anew = row("d");
+  ResultsTicket.capture().read(anew.dto); // its answer is read after the change
+  expect(resolveResultRow(anew)?.raw).toBe("TODO beta");
   expect(resolveResultRow(row())).toBeNull();
+});
+
+it("a block that went, with an equal one back under its old key, is not the one a command waited on", () => {
+  ensurePageLoaded(source("s0"));
+  const late = liveWriteTarget("b");
+  reloadPage(source("s1", [block("a", "TODO alpha")]));
+  reloadPage(source("s2"));
+  expect(doc.byId.b.raw).toBe("TODO beta");
+  expect(late()).toBeNull();
 });
 
 it("a text this window made keeps its rows", () => {

@@ -113,8 +113,8 @@ pub(super) fn keep_ids(parsed: &mut Document, reference: Option<&Document>) -> b
 ///   top and the bottom of the page, and it lies with all its children in one of those; or
 /// - among the children of one parent, it stands between the same two of the blocks found so far (or an end)
 ///   as before, with as many others, in the same place among them, and nothing tells the two apart: the texts
-///   are equal, or neither stands in the other page and not both have an `id::`; and nothing found under one
-///   of them stands, or stood, under another of those others.
+///   are equal, or neither stands in the other page and not both have an `id::`; and something found stands
+///   under both, or nothing found under one of them stands, or stood, under another block that is not found.
 ///
 /// Every other block gets a key no block had ([`Graph::key_blocks`]). So a key never says that a text is the
 /// same. The text before the first bullet is a text of the page too. Whether the outline is the same.
@@ -128,6 +128,7 @@ pub(crate) fn follow_ids(parsed: &mut Document, reference: Option<&Document>) ->
     #[derive(Default)]
     struct Line<'a> {
         depth: usize,
+        parent: usize,
         children: Vec<usize>,
         /// After the last line under it.
         end: usize,
@@ -148,6 +149,7 @@ pub(crate) fn follow_ids(parsed: &mut Document, reference: Option<&Document>) ->
             let id = tine_text::authored::AuthoredId::of_doc_block(block).map(|id| id.folded_key());
             let mut line = Line::default();
             (line.depth, line.raw, line.key) = (depth, block.raw(), Some(&block.uuid));
+            line.parent = at;
             let child = out.1.len();
             out.1[at].children.push(child);
             lines(line, id, &block.children, out);
@@ -223,14 +225,16 @@ pub(crate) fn follow_ids(parsed: &mut Document, reference: Option<&Document>) ->
                 let told = was[a].raw != now[b].raw
                     && (names[was[a].name].0[1] + names[now[b].name].0[0] > 0
                         || was[a].named && now[b].named);
-                // Whether a line under `at` stands under another of the other page's `gap` than `its`.
-                let astray = |page: usize, at: usize, gap: &[usize], its: usize| {
-                    let (other, under) = (&pages[1 - page], at + 1..pages[page][at].end);
-                    let all = gap[0]..other[gap[gap.len() - 1]].end;
-                    let mut under = found[page][under].iter().flatten();
-                    under.any(|at| all.contains(at) && !(its..other[its].end).contains(at))
+                // Where the lines found under a line of `page` stand in the other.
+                let under = |page: usize, at: usize| {
+                    found[page][at + 1..pages[page][at].end].iter().flatten()
                 };
-                if !told && !astray(0, a, new, b) && !astray(1, b, old, a) {
+                let astray = |page: usize, at: usize| {
+                    let mut over = under(page, at).map(|at| pages[1 - page][*at].parent);
+                    over.any(|over| found[1 - page][over].is_none())
+                };
+                let shared = under(0, a).any(|at| (b..now[b].end).contains(at));
+                if !told && (shared || !astray(0, a) && !astray(1, b)) {
                     (found[1][b], found[0][a]) = (Some(a), Some(b));
                 }
             }

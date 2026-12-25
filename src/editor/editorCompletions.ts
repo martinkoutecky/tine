@@ -4,7 +4,7 @@ import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
 import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
-import { node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
+import { ResultsTicket, node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
 import { pinyinMatchingEnabled } from "../prefs/state";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, latestOwner, ownedWhen, readOwned } from "../owned";
@@ -239,6 +239,7 @@ export function editorCompletions(props: CompletionAdapter) {
       setAcItems([]);
       setAcBlockState("pending");
       let result: import("../owned").Owned<import("../types").RefGroup[]>;
+      const ticket = untrack(ResultsTicket.capture);
       try {
         result = await readOwned(requestOwner, backend().search(t.query, 20, "block-picker"));
       } catch (error) {
@@ -250,6 +251,7 @@ export function editorCompletions(props: CompletionAdapter) {
       }
       if (result.kind === "stale") return;
       setAcBlockState("ready");
+      ticket.read(result.value);
       setAcItems(blockPickItems(result.value, props.id));
       return;
     }

@@ -19,14 +19,18 @@ import { PageView } from "./render/Page";
 import { RightSidebar } from "./shell/RightSidebar";
 import { acceptBlockRefPick, blockPickItems } from "./editor/blockRefPick";
 import { resolveResultRow } from "./document";
-import { clearSelection, extendSelectionTo, selectBlock } from "./actions/selection";
+import { clearSelection, cycleSelectionTasks, extendSelectionTo, indentSelection, moveSelection, moveSelectionItems, selectBlock, selectedIds } from "./actions/selection";
+import { installKeybindings } from "./actions/keybindings";
+import * as clipboard from "./actions/clipboard";
 import { QueryMacro } from "./query/QueryMacro";
 import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestkit";
 import { installFileDrop } from "./filedrop";
 import { closeContextMenu, openBlockInSidebar, openContextMenu, openSheetCellContextMenu, rightSidebar, setRightSidebar } from "./ui";
 import { tabTitle } from "./shell/TabBar";
-import { deleteBlock } from "./document";
-import { corePage, type CorePage } from "./document/coreKeys.test.support";
+import { beginPageHeaderEdit, deleteBlock, heldRemoval, ResultsTicket, setCollapsedDeep } from "./document";
+import { pageToDto } from "./document/convert";
+import type { BlockDto } from "./types";
+import { corePage, outlineFile, type CorePage, type Tree } from "./document/coreKeys.test.support";
 import { setToasts, toasts } from "./toasts";
 import { t } from "./i18n";
 
@@ -219,14 +223,14 @@ describe("another program changes the text of a block known by its id::, on whic
   });
 });
 
-it("Delete takes the block it was opened on, never the equal one under the other parent, when the two parents change places", async () => {
+it("Delete takes neither of two equal blocks when their parents change places", async () => {
   await open("- P\n\t- TODO review\n- Q\n\t- TODO review\n");
   const dispose = mount(() => <ContextMenu />);
   openContextMenu(1, 1, doc.byId[key("Q")].children[0]);
   outside("- Q\n\t- TODO review\n- P\n\t- TODO review\n");
   click(t("context-menu-ui-delete", { count: 1 }));
-  expect(shown()).toEqual(["Q", "P", "  TODO review"]);
-  expect(told()).toBe(false);
+  expect(shown()).toEqual(["Q", "  TODO review", "P", "  TODO review"]);
+  expect(told()).toBe(true);
   dispose();
 });
 
@@ -338,7 +342,7 @@ describe("whoever acts later on a block another program rewrote does nothing, an
   });
   it("a result row; the user's own typing changes nothing for it", async () => {
     await open(from);
-    const row = () => ({ id: key("b"), page: "P", kind: "page" as const, dto: core!.read().blocks[1] });
+    const row = () => answered(core!.read().blocks[1]);
     const shownRow = row();
     outside(to);
     expect(resolveResultRow(shownRow)).toBeNull();
@@ -486,4 +490,275 @@ it("the fold of a query shown from a page that is not loaded stays with its bloc
   core.outside(`- above\n- between\n${query}${query}- end\n`);
   expect(await Promise.all(keys().map(id => folded(id)))).toEqual([plain, plain]);
   localStorage.clear();
+});
+
+/** `dto` as a row of an answer read now. */
+const answered = (dto: BlockDto) => { ResultsTicket.capture().read([dto]); return { id: dto.id, page: "P", kind: "page" as const, dto }; };
+/** Tine saves the page as it is shown; then another device adds a line at its end. */
+const synced = () => {
+  const tree = ({ raw, children }: BlockDto): Tree => [raw, children.map(tree)], page = { ...core!.read(), blocks: pageToDto("P")!.blocks };
+  core!.save(page);
+  outside(`${outlineFile(page.blocks.map(tree))}- synced\n`);
+};
+
+describe("a text that stands twice names no block for whoever waited", () => {
+  // Another program swaps two equal parents: by key and text the first still stands where the second does now.
+  const swaps: [string, string, string][] = [
+    ["whose children are repeated too", "- P\n\t- a\n- P\n\t- b\n- a\n- b\n", "- P\n\t- b\n- P\n\t- a\n- a\n- b\n"],
+    ["across a line that stays", "- P\n\t- a\n- Divider\n- P\n\t- b\n", "- P\n\t- b\n- Divider\n- P\n\t- a\n"],
+  ];
+  it.each(swaps)("two equal parents %s: recording, late write, menu, Delete and row do nothing", async (_, from, to) => {
+    await open(from);
+    const block = loadedPage("P")!.roots[0], dto = core!.read().blocks[0];
+    const row = answered(dto), memo = recordingTarget(block), late = liveWriteTarget(block), lateRow = liveWriteTarget(row);
+    expect(resolveResultRow(row)?.id).toBe(block);
+    const dispose = mount(() => <ContextMenu />);
+    openContextMenu(1, 1, block);
+    outside(to);
+    const after = shown();
+    expect(memo.append("spoken")).toBe(false);
+    expect([late(), lateRow(), resolveResultRow(row)]).toEqual([null, null, null]);
+    document.querySelector<HTMLElement>(".ctx-headings .ctx-h:nth-child(2)")!.click();
+    expect(shown()).toEqual(after);
+    expect(told()).toBe(true);
+    memo.release(); dispose();
+  });
+  it.each(swaps)("two equal parents %s: Delete removes neither", async (_, from, to) => {
+    await open(from);
+    const dispose = mount(() => <ContextMenu />);
+    openContextMenu(1, 1, loadedPage("P")!.roots[0]);
+    outside(to);
+    const after = shown();
+    click(t("context-menu-ui-delete", { count: 1 }));
+    expect(shown()).toEqual(after);
+    expect(told()).toBe(true);
+    dispose();
+  });
+  it("an equal block came, then the first went: a menu, a late write and a recording reach neither", async () => {
+    await open("- a\n- b\n- c\n");
+    const block = key("b"), late = liveWriteTarget(block), memo = recordingTarget(block), dispose = mount(() => <ContextMenu />);
+    openContextMenu(1, 1, block);
+    outside("- a\n- b\n- c\n- b\n");
+    outside("- a\n- c\n- b\n");
+    const after = shown();
+    click(t("context-menu-ui-delete", { count: 1 }));
+    expect([late(), memo.append("spoken"), shown()]).toEqual([null, false, after]);
+    memo.release(); dispose();
+  });
+  it("the row acts again once its answer is read again", async () => {
+    await open(swaps[0][1]);
+    outside(swaps[0][2]);
+    const block = core!.read().blocks[0];
+    expect(resolveResultRow(answered(block))?.id).toBe(block.id);
+  });
+});
+
+describe("a selection is a command that waits", () => {
+  const press = (key: string, ctrlKey = false) => window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true, cancelable: true }));
+  const keys = [["Delete", () => press("Delete")], ["Backspace", () => press("Backspace")], ["Cut", () => press("x", true)]] as const;
+  const from = "- a\n- b\n\t- kid\n- c\n";
+  const chosen = async (text: string, block: string) => {
+    await open(text);
+    vi.spyOn(clipboard, "copyBlockOutline").mockImplementation((async () => {}) as never);
+    selectBlock(block === "" ? Object.values(doc.byId).find(node => !node.raw)!.id : key(block));
+    stop = installKeybindings();
+  };
+  let stop = () => {};
+  afterEach(() => { stop(); clearSelection(); });
+  const settled = () => new Promise(done => setTimeout(done));
+  describe.each(keys)("%s", (_, remove) => {
+    it.each([
+      ["the block was rewritten", "- a\n- theirs\n\t- kid\n- c\n"],
+      ["a block below it was rewritten", "- a\n- b\n\t- theirs\n- c\n"],
+      ["a block came below it", "- a\n- b\n\t- kid\n\t- theirs\n- c\n"],
+    ])("%s elsewhere: the text stays, the user is told, the selection ends", async (_, to) => {
+      await chosen(from, "b");
+      outside(to);
+      const after = shown();
+      remove(); await settled();
+      expect(shown()).toEqual(after);
+      expect(told()).toBe(true);
+      expect(selectedIds()).toEqual([]);
+    });
+    it.each([["b", from], ["", "- a\n-\n- c\n"]])("another device adds a line elsewhere: %j goes", async (block, text) => {
+      await chosen(text, block);
+      outside(`${text}- synced\n`);
+      remove(); await settled();
+      expect(shown()).toEqual(["a", "c", "synced"]);
+      expect(told()).toBe(false);
+    });
+  });
+  it("of several blocks, one rewritten: none goes; extending does not renew what was chosen before", async () => {
+    await chosen("- a\n- b\n- c\n", "a");
+    outside("- theirs\n- b\n- c\n");
+    moveSelection(1, true);
+    expect(selectedIds()).toHaveLength(2);
+    press("Delete");
+    expect(shown()).toEqual(["theirs", "b", "c"]);
+    expect(told()).toBe(true);
+  });
+  it.each<[string, () => unknown, string[]]>([
+    ["ticked and undone", () => { cycleSelectionTasks(); undo(); }, ["a", "c", "synced"]],
+    ["ticked", () => cycleSelectionTasks(), ["a", "c", "synced"]],
+    ["moved", () => moveSelectionItems(-1), ["a", "c", "synced"]],
+    ["indented", () => indentSelection(), ["a", "c", "synced"]],
+    ["folded", () => setCollapsedDeep(key("b"), true), ["a", "c", "synced"]],
+  ])("what the user did to it is no difference: %s", async (_, act, left) => {
+    await chosen(from, "b");
+    await act(); await settled();
+    synced();
+    press("Delete");
+    expect(shown()).toEqual(left);
+    expect(told()).toBe(false);
+  });
+});
+
+describe("another device adds a line elsewhere: whoever waited on the one block with its text goes on", () => {
+  it.each([["below", "-\n- synced\n"], ["above", "- synced\n-\n"]])("a recording in the only empty bullet, a line %s", async (_, to) => {
+    await open("-\n");
+    const memo = recordingTarget(loadedPage("P")!.roots[0]);
+    outside(to);
+    expect(memo.append("spoken")).toBe(true);
+    expect(shown().sort()).toEqual(["spoken", "synced"]);
+    memo.release();
+  });
+  it("a recording, after the user typed and saved in that bullet", async () => {
+    await open("-\n");
+    const block = loadedPage("P")!.roots[0], memo = recordingTarget(block);
+    setRaw(block, "minutes");
+    synced();
+    expect(memo.append("spoken")).toBe(true);
+    expect(shown()).toEqual(["minutes\nspoken", "synced"]);
+    memo.release();
+  });
+  it("a recording in a block another program moved", async () => {
+    await open("- a\n- b\n- c\n");
+    const memo = recordingTarget(key("b"));
+    setRaw(key("b"), "typed");
+    core!.save({ ...core!.read(), blocks: pageToDto("P")!.blocks });
+    outside("- a\n\t- typed\n- c\n");
+    expect(memo.append("spoken")).toBe(true);
+    memo.release();
+  });
+  it.each(["a", "", "x\n  id:: 6a3b0c1e-1111-4111-8111-111111111111"])("a menu command, a late write and a row on %j", async raw => {
+    await open(`- a\n-\n- x\n  id:: 6a3b0c1e-1111-4111-8111-111111111111\n- t\n- t\n`);
+    const at = Object.values(doc.byId).find(node => node.raw === raw.replace("\n  ", "\n"))!.id;
+    const late = liveWriteTarget(at), row = answered(core!.read().blocks.find(({ id }) => id === at)!);
+    outside(`- synced\n- a\n-\n- x\n  id:: 6a3b0c1e-1111-4111-8111-111111111111\n- t\n- t\n`);
+    expect([late(), resolveResultRow(row)?.id]).toEqual([at, at]);
+    expect(told()).toBe(false);
+  });
+  it("a row after the user's second edit, before its answer is read again", async () => {
+    await open("- a\n- b\n- c\n");
+    const save = () => core!.save({ ...core!.read(), blocks: pageToDto("P")!.blocks }).blocks[1];
+    setRaw(key("b"), "b2");
+    const between = answered(save());
+    setRaw(key("b2"), "b3");
+    expect(resolveResultRow(between)?.raw).toBe("b3");
+    save();
+    setRaw(key("b3"), "b4");
+    expect(resolveResultRow(between)?.raw).toBe("b4");
+    expect(resolveResultRow({ ...between, dto: { ...between.dto, raw: "never" } })).toBeNull();
+  });
+});
+
+it("a page with an unfinished header opens again at the same revision, its draft intact", async () => {
+  await open("alias:: x\n\n- a\n");
+  const header = beginPageHeaderEdit("P")!;
+  setRaw(header, "alias:: x\nunfinished");
+  expect(pageToDto("P")).toBeNull();
+  expect(ensurePageLoaded(core!.read() as never)).toBeNull();
+  expect(shown()).toEqual(["alias:: x\nunfinished", "a"]);
+});
+
+/** A page whose blocks know who they are, which no text says, and a program that changes it. */
+type Who = { who: number; raw: string; children: Who[] };
+class Program {
+  private seed = 0x2545f491;
+  private fresh = 0;
+  roll(n: number): number { this.seed ^= this.seed << 13; this.seed ^= this.seed >>> 17; this.seed ^= this.seed << 5; return (this.seed >>> 0) % n; }
+  raw(): string {
+    const id = `6a3b0c1e-1111-4111-8111-11111111111${this.roll(3)}`;
+    return ["", "P", "P", "a", "b", `w${++this.fresh}`, `w${++this.fresh}`, `i${++this.fresh}\nid:: ${id}`][this.roll(8)];
+  }
+  block(children: Who[] = []): Who { return { who: ++this.fresh, raw: this.raw(), children }; }
+  page(): Who[] {
+    const roots: Who[] = [];
+    for (let i = 0; i <= 2 + this.roll(5); i++) { const all = lists(roots); all[this.roll(all.length)].push(this.block()); }
+    return roots;
+  }
+  /** One insertion, deletion, move, copy, swap or rewrite, of a block with all below it, wherever it stands. */
+  change(roots: Who[]): void {
+    const spots = () => lists(roots).flatMap(list => list.map((block, at) => ({ list, at, block })));
+    const pick = () => { const all = spots(); return all[this.roll(all.length)]; };
+    const put = (block: Who) => { const all = lists(roots), list = all[this.roll(all.length)]; list.splice(this.roll(list.length + 1), 0, block); };
+    const one = pick(), what = this.roll(7);
+    if (what === 0) put(this.block());
+    else if (what === 1 && spots().length > flat([one.block]).length) one.list.splice(one.at, 1);
+    else if (what === 2) { one.list.splice(one.at, 1); put(one.block); }
+    else if (what === 3) { const copy = (block: Who): Who => ({ ...block, who: ++this.fresh, children: block.children.map(copy) }); put(copy(one.block)); }
+    else if (what < 6) {
+      const others = spots().filter(({ block }) => block.raw === one.block.raw || this.roll(4) === 0);
+      const other = others[this.roll(others.length)];
+      if (!other || flat([one.block]).includes(other.block) || flat([other.block]).includes(one.block)) return;
+      one.list[one.at] = other.block; other.list[other.at] = one.block;
+    } else one.block.raw = this.raw();
+  }
+}
+const flat = (blocks: readonly Who[]): Who[] => blocks.flatMap(block => [block, ...flat(block.children)]);
+const lists = (roots: Who[]): Who[][] => [roots, ...flat(roots).map(block => block.children)];
+/** What a text calls its block. */
+const name = (raw: string): string => raw.split("id:: ")[1] ?? raw;
+const reads = (block: Who): string => JSON.stringify([block.raw, block.children.map(reads)]);
+
+it("whatever another program does, no command that waited reaches a block that is not the one shown", async () => {
+  const program = new Program(), file = (roots: Who[]) => { const tree = ({ raw, children }: Who): Tree => [raw, children.map(tree)]; return outlineFile(roots.map(tree)); };
+  const keys = (ids: readonly string[] = loadedPage("P")!.roots): string[] => ids.flatMap(id => [id, ...keys(doc.byId[id].children)]);
+  let page = program.page(), accepted = 0, refused = 0;
+  await open(file(page));
+  for (let round = 0; round < 1500; round++) {
+    if (round % 10 === 0) outside(file(page = program.page()));
+    const now = keys(), rows = new Map<string, BlockDto>(), index = (blocks: BlockDto[]) => blocks.forEach(block => { rows.set(block.id, block); index(block.children); });
+    index(core!.read().blocks);
+    const waiting = flat(page).map((block, at) => ({ block, key: now[at], late: liveWriteTarget(now[at]), may: heldRemoval(), row: answered(rows.get(now[at])!), memo: recordingTarget(now[at]) }));
+    if (program.roll(3) === 0) { // The user types in a block, and it is saved.
+      const at = program.roll(now.length), typed = flat(page)[at];
+      if (!typed.raw.includes("id::")) {
+        setRaw(now[at], typed.raw = program.raw().split("\n")[0]);
+        core!.save({ ...core!.read(), blocks: pageToDto("P")!.blocks });
+      }
+    }
+    // One or two texts come in, each with one to three changes.
+    const shownThen = waiting.map(({ block }) => ({ who: block.who, raw: block.raw, reads: reads(block) })), anew = new Set<string>(), unsure = new Set<number>();
+    for (let text = 0; text <= program.roll(2); text++) {
+      const was = new Map(flat(page).map(({ who, raw }) => [who, raw]));
+      page = structuredClone(page);
+      for (let change = 0; change <= program.roll(3); change++) program.change(page);
+      const is = new Map(flat(page).map(({ who, raw }) => [who, raw]));
+      // The one thing nobody can tell: a text went, and the same text was made anew elsewhere.
+      const only = (one: Map<number, string>, other: Map<number, string>) => [...one].filter(([who, raw]) => other.get(who) !== raw).map(([, raw]) => raw);
+      const made = only(is, was), once = (texts: Map<number, string>, raw: string) => [...texts.values()].filter(other => name(other) === name(raw)).length === 1;
+      for (const raw of only(was, is)) if (made.some(other => name(other) === name(raw))) anew.add(name(raw));
+      for (const [who, raw] of was) if (is.get(who) !== raw || !once(was, raw) || !once(is, raw)) unsure.add(who);
+      outside(file(page));
+      expect(shown()).toHaveLength(is.size);
+    }
+    const after = keys(), blocks = flat(page);
+    waiting.forEach(({ key, late, may, row, memo }, at) => {
+      const then = shownThen[at], reached = blocks[after.indexOf(key)], where = `${JSON.stringify(shownThen)}\n${file(page)}\n${then.raw}`;
+      const targets = [late(), resolveResultRow(row)?.id ?? null, then.raw.includes("id::") ? null : memo.key()].filter(id => id !== null);
+      memo.release();
+      if (targets.length) {
+        expect(reached.raw, where).toBe(then.raw);
+        if (reached.who !== then.who && reads(reached) !== then.reads) { expect([...anew], where).toContain(name(then.raw)); }
+        accepted++;
+      } else refused++;
+      if (may([key])) expect(reads(reached), where).toBe(then.reads);
+      // A block that stayed, and whose text (blank ones have no name) stood once all the time, is never refused.
+      if (then.raw && !unsure.has(then.who)) expect(targets.length, where).toBeGreaterThan(0);
+    });
+    setToasts([]);
+  }
+  expect(accepted).toBeGreaterThan(1000);
+  expect(refused).toBeGreaterThan(1000);
 });

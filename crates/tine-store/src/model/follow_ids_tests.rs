@@ -105,6 +105,22 @@ fn a_block_proven_there_keeps_its_key_and_no_other_gets_it() {
 /// The five cases a check of the rule found: each block keeps its own key or gets a new one.
 #[test]
 fn what_tells_two_blocks_apart_counts() {
+    // Equal parents swapped across a line that stays: what stands under them says so.
+    assert_eq!(
+        from(
+            "- N\n\t- a\n- D\n- N\n\t- b\n",
+            "- N\n\t- b\n- D\n- N\n\t- a\n"
+        ),
+        [None, Some(4), Some(2), None, Some(1)]
+    );
+    // A child that went to the page itself, or under a block that is known, says nothing.
+    assert_eq!(
+        from(
+            "- N\n\t- a\n- D\n- N\n\t- b\n",
+            "- N\n- D\n\t- a\n- N\n\t- b\n"
+        ),
+        [Some(0), Some(2), Some(1), Some(3), Some(4)]
+    );
     // Swapped parents, both rewritten: the children say so.
     assert_eq!(
         from(
@@ -199,7 +215,7 @@ impl Program {
         let fresh = self.new();
         match self.roll(12) {
             0 | 1 => String::new(),
-            2 => "x".into(),
+            2 => ["x", "y"][self.roll(2)].into(),
             3 => "---".into(),
             4 => "[[Old]]".into(),
             5 | 6 => format!("a{fresh} [[Old]]"),
@@ -249,7 +265,7 @@ impl Program {
     fn change(&mut self, page: &mut Page) {
         let at = self.roll(page.blocks.len());
         let tree = Self::tree(page, at);
-        match self.roll(6) {
+        match self.roll(7) {
             0 => page
                 .blocks
                 .insert(at, (self.new(), page.blocks[at].1, self.raw())),
@@ -269,6 +285,19 @@ impl Program {
             {
                 let next = Self::tree(page, tree.end);
                 page.blocks[tree.start..next.end].rotate_left(tree.len());
+            }
+            // With a block further down, across what stands between them.
+            4 => {
+                let deep = page.blocks[at].1;
+                let beside = (tree.end..page.blocks.len())
+                    .take_while(|to| page.blocks[*to].1 >= deep)
+                    .filter(|to| page.blocks[*to].1 == deep);
+                if let Some(to) = beside.last() {
+                    let (other, len) = (Self::tree(page, to), tree.len());
+                    let (all, between) = (tree.start..other.end, to - tree.end);
+                    page.blocks[all.clone()].rotate_left(len);
+                    page.blocks[all.start..all.end - len].rotate_left(between);
+                }
             }
             _ => page.blocks[at].2 = self.raw(),
         }
@@ -298,43 +327,72 @@ fn stands(page: &Page, raw: &str) -> bool {
     page.blocks.iter().any(|b| b.2 == raw) || !raw.is_empty() && page.header == raw
 }
 
-/// Whether a text, an `id::` or what stands under them says that `old` of `was` is not `new` of `now`.
-fn told_apart(was: &Page, old: usize, now: &Page, new: usize) -> bool {
-    let (a, b) = (&was.blocks[old], &now.blocks[new]);
-    let id = |raw: &str| raw.split_once("id:: ").map(|(_, id)| id.to_lowercase());
-    if a.2 != b.2 {
-        let differ = matches!((id(&a.2), id(&b.2)), (Some(a), Some(b)) if a != b);
-        if differ || stands(now, &a.2) || stands(was, &b.2) {
+/// What a block is called: its `id::`, or its text.
+fn name(raw: &str) -> String {
+    let id = raw.split_once("id:: ").map(|(_, id)| id.to_lowercase());
+    id.unwrap_or_else(|| raw.to_owned())
+}
+/// Whether a text names one block alone, here and there.
+fn named(was: &Page, now: &Page, raw: &str) -> bool {
+    let once = |page: &Page| {
+        let texts = page.blocks.iter().map(|b| &b.2).chain([&page.header]);
+        texts.filter(|text| name(text) == name(raw)).count() == 1
+    };
+    !raw.is_empty() && once(was) && once(now)
+}
+fn parent(page: &Page, at: usize) -> Option<usize> {
+    (0..at)
+        .rev()
+        .find(|p| page.blocks[*p].1 < page.blocks[at].1)
+}
+
+/// Whether the texts, or where the program put the lines under them, say that block `old` of `was` is not block
+/// `new` of `now`, which got its key. `from`: the line of `was` whose key a line of `now` has.
+fn told_apart(was: &Page, old: usize, now: &Page, new: usize, from: &[Option<usize>]) -> bool {
+    let (a, b) = (&was.blocks[old].2, &now.blocks[new].2);
+    if a != b {
+        let ids = a.contains("id:: ") && b.contains("id:: ") && name(a) != name(b);
+        if ids || stands(now, a) || stands(was, b) {
             return true;
         }
     }
-    // An `id::` or a text that stands once in both names its block, wherever the lines under it went.
-    let name = |raw: &str| id(raw).unwrap_or_else(|| raw.to_owned());
-    let named = |page: &Page, raw: &str| {
-        let same = page.blocks.iter().filter(|b| name(&b.2) == name(raw));
-        !raw.is_empty() && same.count() == 1
-    };
-    if name(&a.2) == name(&b.2) && named(was, &a.2) && named(now, &b.2) {
+    let (over, under) = (Program::tree(was, old), Program::tree(now, new));
+    if named(was, now, a) && name(a) == name(b)
+        || under
+            .clone()
+            .skip(1)
+            .any(|at| from[at].is_some_and(|o| over.contains(&o) && o != old))
+    {
         return false;
     }
-    // The block itself stands beside it, no named block between them, over a line only it had.
-    let Some(itself) = now.blocks.iter().position(|b| b.0 == a.0) else {
-        return false;
+    // The one line called `raw` was taken from under a block to stand under another, which nobody knows.
+    let place = |page: &Page, who: usize| page.blocks.iter().position(|b| b.0 == who);
+    // Whether the known lines under `q` of `here` all stand `within` the other page; if some do not, they say nothing.
+    let whole = |here: &Page, q: usize, there: &Page, within: &std::ops::Range<usize>| {
+        let known = Program::tree(here, q).filter(|at| named(was, now, &here.blocks[*at].2));
+        let mut to = known.filter_map(|at| place(there, here.blocks[at].0));
+        to.all(|to| within.contains(&to))
     };
-    let between = &now.blocks[itself.min(new) + 1..itself.max(new)];
-    let between =
-        (between.iter()).any(|b| b.1 == now.blocks[new].1 && named(was, &b.2) && named(now, &b.2));
-    let under = |page: &Page, at: usize| -> Vec<String> {
-        let tree = &page.blocks[Program::tree(page, at)][1..];
-        tree.iter().map(|b| b.2.clone()).collect()
+    let knows = |at: usize| {
+        named(was, now, &now.blocks[at].2)
+            || from[at].is_some_and(|o| was.blocks[o].0 == now.blocks[at].0)
     };
-    let parent = |at: usize| (0..at).rev().find(|p| now.blocks[*p].1 < now.blocks[at].1);
-    let theirs = under(now, itself);
-    parent(itself) == parent(new)
-        && !between
-        && under(was, old)
-            .iter()
-            .any(|raw| theirs.contains(raw) && named(was, raw) && named(now, raw))
+    let gone = over.clone().skip(1).any(|x| {
+        let to = place(now, was.blocks[x].0).filter(|to| now.blocks[*to].2 == was.blocks[x].2);
+        named(was, now, &was.blocks[x].2)
+            && to
+                .and_then(|to| parent(now, to))
+                .is_some_and(|q| !knows(q) && whole(now, q, was, &over))
+    });
+    let came = under.clone().skip(1).any(|x| {
+        let was_at = place(was, now.blocks[x].0).filter(|o| was.blocks[*o].2 == now.blocks[x].2);
+        named(was, now, &now.blocks[x].2)
+            && was_at.and_then(|o| parent(was, o)).is_some_and(|q| {
+                let kept = place(now, was.blocks[q].0).is_some_and(|q| knows(q));
+                !kept && !named(was, now, &was.blocks[q].2) && whole(was, q, now, &under)
+            })
+    });
+    gone || came
 }
 
 /// Outside programs that insert, delete, move, swap, rewrite and repeat lines, a rename and a merge.
@@ -376,11 +434,14 @@ fn random_changes_never_give_a_key_to_a_block_that_can_be_told_apart() {
         assert_eq!((old.len(), new.len()), (was.blocks.len(), now.blocks.len()));
         let keys: HashSet<_> = new.iter().map(|l| &l.0).collect();
         assert_eq!(keys.len(), new.len(), "one key, two blocks\n{one}\n{two}");
+        let kept: Vec<_> = (new.iter())
+            .map(|line| old.iter().position(|o| o.0 == line.0))
+            .collect();
         for (n, line) in new.iter().enumerate() {
-            let from = old.iter().position(|o| o.0 == line.0);
+            let from = kept[n];
             if let Some(o) = from.filter(|o| was.blocks[*o].0 != now.blocks[n].0) {
                 assert!(
-                    !told_apart(&was, o, &now, n),
+                    !told_apart(&was, o, &now, n, &kept),
                     "{:?} got the key of {:?}\n{one}\n{two}",
                     now.blocks[n].2,
                     was.blocks[o].2

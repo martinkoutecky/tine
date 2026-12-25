@@ -82,7 +82,10 @@ function matrixRowsForPage(name: string): string[] {
   return ids;
 }
 
-function upsertPage(dto: WorkingPage, own = false) {
+/** `by`: whose text it is: another program's, or Tine's in a file; the shown page put together by this window; or the
+ * host's answer to this window's own save. */
+function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outside") {
+  const own = by === "save";
   invalidatePageRead(dto.name);
   // A real page with this name exists again → lift any delete tombstone so edits
   // to the freshly-(re)created page save normally.
@@ -121,10 +124,11 @@ function upsertPage(dto: WorkingPage, own = false) {
   setBaseRev(dto.name, dto.rev ?? null);
   batch(() => {
     if (own) reshapeHistory(dto.name);
+    const at = own ? null : activatePageInstance(dto.name);
     const write = () => writeWholePages([dto.name], (s) => {
-      if (sameFile) { reconcileLoadedPage(dto, s, own); return; }
+      if (sameFile) { reconcileLoadedPage(dto, s, by === "outside" ? at : null); return; }
       purgePageNodes(s, dto.name);
-      const fp = toFeedPage(dto, s.byId);
+      const fp = toFeedPage(dto, s.byId, at ?? undefined);
       const i = s.pages.findIndex((p) => p.name === dto.name);
       if (i >= 0) s.pages[i] = fp;
       else s.pages.push(fp);
@@ -132,7 +136,6 @@ function upsertPage(dto: WorkingPage, own = false) {
     if (replacing) write(); else hydrateWorkingSet(write);
     after = matrixRowsForPage(dto.name);
     if (was?.page === dto.name && doc.byId[id!] !== was) { endEdit("external-reload"); reopenEditor(dto, editor); }
-    if (!own) activatePageInstance(dto.name);
   });
   notifyDocumentChange({ kind: "rows", rows: [...matrixRows, ...after] });
   if (replacing && !own) invalidateUndoForPage(dto.name);
@@ -159,13 +162,13 @@ function adoptPageDay(dto: WorkingPage, existing: ReadonlyFeedPage): void {
  * file when the page had none and the host supplies file content. A no-file
  * reply's path is only a creation proposal. Only `host/wiring.ts` calls this. */
 export function installPageContent(name: string, dto: PageDto | null, path?: string | null, own = false): void {
-  upsertPage(hostPageText(name, dto, path), own);
+  upsertPage(hostPageText(name, dto, path), own ? "save" : "outside");
 }
 
 /** `installPageContent` of a text this window made from the shown page (a move
  * put back, a landed alias draft), whose blocks keep their keys. */
 export function installWindowText(name: string, dto: PageDto): void {
-  upsertPage(hostPageText(name, dto));
+  upsertPage(hostPageText(name, dto), "window");
 }
 
 function hostPageText(name: string, dto: PageDto | null, path?: string | null): WorkingPage {
@@ -218,11 +221,13 @@ function pageContentMatches(dto: PageDto & { id?: string }, page: ReadonlyFeedPa
   return dto.blocks.length === roots.length && dto.blocks.every((b, i) => eq(b, roots[i]));
 }
 
-/** For a DTO of the same content: whether its blocks have the loaded keys too. */
+/** For a DTO of the same content: whether its blocks have the loaded keys too. A page whose header draft cannot be
+ * saved yet stays as it is. */
 function dtoHasSameKeys(dto: PageDto, page: ReadonlyFeedPage): boolean {
   const eq = (blocks: BlockDto[], ids: readonly string[]): boolean =>
     blocks.every((block, i) => block.id === ids[i] && eq(block.children, doc.byId[ids[i]].children));
-  return eq(dto.blocks, foldMarkedPageHeader(page)!.rootIds);
+  const folded = foldMarkedPageHeader(page);
+  return !folded || eq(dto.blocks, folded.rootIds);
 }
 
 /** Why a requested page file did not take its name slot (GH #254 family;

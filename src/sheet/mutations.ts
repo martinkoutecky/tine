@@ -286,7 +286,7 @@ export function columnRemoval(cellId: string): (() => void) | null {
     const row = docNode(cellId)?.parent, gridId = row && docNode(row)?.parent, col = row ? docNode(row).children.indexOf(cellId) : -1;
     return gridId ? { gridId, col, cells: (gridRows(gridId) ?? []).flatMap(id => docNode(id)?.children[col] ?? []) } : null;
   };
-  const opened = column(), removable = heldRemoval(opened?.cells ?? []);
+  const opened = column(), removable = heldRemoval();
   return opened && (() => {
     const now = column();
     if (removable(now?.gridId === opened.gridId ? now.cells : [])) deleteColumn(now!.gridId, now!.col);

@@ -1,11 +1,13 @@
 import { type BlockDto, type Format, type PageDto, type RefGroup } from "../types";
-import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
+import { Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage, type ReadonlyNode } from "./model";
 import { facetsFromDto, acquireSeededFacets, trimBlockTrailingSpace, headerForFold, hides, commentEditorHide } from "../text";
 import { blockRegions } from "../text/parse";
 import { utf8ByteLength } from "../text/utf16Cursor";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
 import { rawWithCollapsed } from "./edits/properties";
 import { existingBlockId, orgRawWithProperty } from "./edits/identity";
+import { exactAuthoredId } from "../names";
+import { unwrap } from "solid-js/store";
 
 /** Wire DTO constructors live here; callers choose the intent and supply content. */
 export function emptyPage(name: string, kind: PageDto["kind"], format?: Format): PageDto {
@@ -113,14 +115,47 @@ export function replaceLandedAliasDraft(owner: PageDto, landed: BlockDto[], draf
 // Loading / serializing
 // ---------------------------------------------------------------------------
 
+type Marks = Pick<Node, "givenAt" | "underAt">;
+/** The marks of a block that comes in under a key `existing` had, on this page, or none. */
+type Mark = (d: BlockDto, existing?: Node) => Marks;
+const keepMarks: Mark = (_, existing) => ({ givenAt: existing?.givenAt, underAt: existing?.underAt });
+
+/** I-12: decides, once, where another program's text comes in, which blocks of the page are still the ones that were shown:
+ * those whose text is the same and which their `id::`, or else that text, names alone, before and now (the text above the
+ * first block is one of the texts). The others, and those over a text or block that changed, came or went, carry the
+ * clock's number `at` from here on. O(page). */
+function marksOf(page: FeedPage, dto: PageDto, byId: Record<string, Node>, at: number): Mark {
+  const texts = new Map<string, string>(), changedBelow = new Set<string>(), times = [new Map<string, number>(), new Map<string, number>()];
+  const nameOf = (raw: string) => {
+    const id = /id\s*:/i.test(raw) ? existingBlockId(raw, page.format) : null;
+    return id === null ? raw : `\0${exactAuthoredId(id)}`;
+  };
+  const count = (raw: string, side: number) => { const name = nameOf(raw); times[side].set(name, (times[side].get(name) ?? 0) + 1); };
+  const was = (id: string) => { const node = byId[id], raw = textToSave(node); texts.set(id, raw); count(raw, 0); node.children.forEach(was); };
+  const now = (d: BlockDto) => {
+    count(d.raw, 1);
+    d.children.forEach(now);
+    const under = byId[d.id]?.children;
+    if (under?.length !== d.children.length || d.children.some((child, i) =>
+      child.id !== under[i] || child.raw !== texts.get(child.id) || changedBelow.has(child.id))) changedBelow.add(d.id);
+  };
+  [page.preBlock, dto.pre_block].forEach((head, side) => { if (head?.trim()) count(head.trim(), side); });
+  page.roots.forEach(was); dto.blocks.forEach(now);
+  return (d, existing) => {
+    const name = nameOf(d.raw), same = texts.get(d.id) === d.raw && times.every(all => all.get(name) === 1);
+    if (!same) savedTexts.get(page)?.delete(d.id);
+    return { givenAt: same ? existing?.givenAt : at, underAt: changedBelow.has(d.id) ? at : existing?.underAt };
+  };
+}
+
 function flatten(
   dtos: BlockDto[],
   parent: string | null,
   pageName: string,
   byId: Record<string, Node>,
   format: Format,
-  retain = false,
-  own = false
+  mark: Mark,
+  retain = false
 ): string[] {
   return dtos.map((d) => {
     // Seed the header-facet cache from the backend (one Rust lsdoc parse, shipped) so
@@ -137,7 +172,7 @@ function flatten(
     // they would all collapse into one node.
     const existing = d.id ? byId[d.id] : undefined;
     const key = !d.id ? freshId() : existing && existing.page !== pageName ? `dup~${crypto.randomUUID()}` : d.id;
-    const childIds = flatten(d.children, key, pageName, byId, format, retain, own);
+    const childIds = flatten(d.children, key, pageName, byId, format, mark, retain);
     // Same structural key, same loaded block: leave its live object alone.
     // Changed blocks still get a new object, retiring deferred editor actions.
     if (retain && existing && existing.page === pageName && existing.raw === d.raw
@@ -145,6 +180,7 @@ function flatten(
       && !existing.originatedFromPageHeader) {
       if (existing.loadedRaw !== d.raw) existing.loadedRaw = d.raw;
       if (!sameKeys(existing.children, childIds)) existing.children = childIds;
+      Object.assign(unwrap(existing), mark(d, unwrap(existing)));
       return key;
     }
     // A block without an id was built by the window from text alone and carries no
@@ -155,7 +191,7 @@ function flatten(
       id: key,
       raw: d.raw,
       loadedRaw: d.raw,
-      givenRaw: own && existing ? existing.givenRaw : d.raw,
+      ...mark(d, existing?.page === pageName ? unwrap(existing) : undefined),
       collapsed: d.collapsed,
       parent,
       page: pageName,
@@ -169,8 +205,9 @@ const sameKeys = (a: readonly string[], b: readonly string[]): boolean => a.leng
 
 export type WorkingPage = PageDto & { id?: string; day?: number; proposed?: boolean; proposalPath?: string };
 
-export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, retain = false, own = false): FeedPage {
-  const roots = flatten(dto.blocks, null, dto.name, byId, dto.format ?? "md", retain, own);
+/** `at`: the page clock as the page comes into memory. */
+export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, at?: number, mark: Mark = () => ({ givenAt: at, underAt: at }), retain = false): FeedPage {
+  const roots = flatten(dto.blocks, null, dto.name, byId, dto.format ?? "md", mark, retain);
   return {
     name: dto.name,
     kind: dto.kind,
@@ -183,19 +220,20 @@ export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, retain 
     id: dto.id,
     day: dto.day,
     proposalPath: dto.proposalPath,
+    loadedAt: at,
   };
 }
 
 /** Reload the same physical page without replacing its mounted outline owner.
  * Only changed nodes are replaced; vanished keys are removed after the new tree
- * exists. Runtime keys remain the backend's current structural identities.
+ * exists. `at`: the page clock of another program's text; null for a text of this window or its own save.
  * O(old + new page blocks), no I/O and no changes to save/conflict admission. */
-export function reconcileLoadedPage(dto: WorkingPage, state: DocState, own = false): void {
+export function reconcileLoadedPage(dto: WorkingPage, state: DocState, at: number | null): void {
   const page = state.pages.find(p => p.name === dto.name)!;
   const old = new Set<string>();
   const collect = (id: string) => { old.add(id); state.byId[id]?.children.forEach(collect); };
   page.roots.forEach(collect);
-  const next = toFeedPage(dto, state.byId, page.format === (dto.format ?? "md"), own);
+  const next = toFeedPage(dto, state.byId, page.loadedAt, at === null ? keepMarks : marksOf(unwrap(page), dto, unwrap(state.byId), at), page.format === (dto.format ?? "md"));
   const keep = (id: string) => { old.delete(id); state.byId[id].children.forEach(keep); };
   next.roots.forEach(keep);
   for (const id of old) delete state.byId[id];
@@ -219,11 +257,18 @@ export function purgePageNodes(s: DocState, pageName: string) {
   for (const r of page.roots) removeNodeSubtree(s, r);
 }
 
-/** Merge a page into the working set, replacing any prior copy of that page.
- *  Other loaded pages (and their nodes) are left untouched — so a page open in
- *  the sidebar survives navigating the main view elsewhere. */
-function toDto(id: string): BlockDto {
-  const n = doc.byId[id];
+/** A short number for a text; two texts may share one. */
+const fingerprint = (text: string): number => { let h = 0; for (let i = 0; i < text.length; i++) h = Math.imul(h, 31) + text.charCodeAt(i) | 0; return h; };
+/** For each page in memory, the fingerprints of the texts its blocks were saved with, or typed over, since another
+ * program last gave them one. */
+const savedTexts = new WeakMap<object, Map<string, Set<number>>>();
+/** Whether `raw` is a text the block has had here since another program last gave it one: an answer read meanwhile
+ * may show any of them. A block not yet loaded or saved has no text to compare. O(text). */
+export const hadText = (n: ReadonlyNode, raw: string): boolean =>
+  n.loadedRaw === undefined || [n.raw, trimBlockTrailingSpace(n.raw), n.loadedRaw].includes(raw) || !!savedTexts.get(unwrap(loadedPage(n.page)!))?.get(n.id)?.has(fingerprint(raw));
+
+/** The text a save writes for `n`. */
+function textToSave(n: ReadonlyNode): string {
   // Only an edited block gets OG's trailing-space trim. Loaded siblings must
   // retain their exact raw bytes when another block on the page is saved.
   let raw = n.loadedRaw === n.raw ? n.raw : trimBlockTrailingSpace(n.raw);
@@ -237,6 +282,15 @@ function toDto(id: string): BlockDto {
     const properties = own.map((p): [string, string] => [p.key, p.value]);
     const hide = commentEditorHide(n, properties, format, (parent) => doc.byId[parent]);
     if (own.some((p) => p.line[1] === end && hides(hide, p.key, properties))) raw = n.raw;
+  }
+  return raw;
+}
+
+function toDto(id: string): BlockDto {
+  const n = doc.byId[id], raw = textToSave(n);
+  if (raw !== n.loadedRaw) {
+    const page = unwrap(loadedPage(n.page)!), had = savedTexts.get(page) ?? new Map<string, Set<number>>();
+    savedTexts.set(page, had.set(id, new Set([...had.get(id) ?? [], fingerprint(raw), fingerprint(n.loadedRaw ?? raw)])));
   }
   return { id: n.id, raw, collapsed: n.collapsed, children: n.children.map(toDto) };
 }

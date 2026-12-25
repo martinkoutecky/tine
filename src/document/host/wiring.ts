@@ -1239,7 +1239,8 @@ async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<
     // (compared by block identity, so a successful transfer keeps its nodes).
     for (const [name, text] of held) {
       const shown = client === c && loadedPage(name) ? pageToDto(name) : undefined;
-      if (shown !== undefined && !(shown && sameText(shown, text))) installWindowText(name, text);
+      // A text the move did not begin with holds another program's change.
+      if (shown !== undefined && !(shown && sameText(shown, text))) (sameText(text, before.get(name)!) ? installWindowText : installPageContent)(name, text);
     }
     setHostRevision((n) => n + 1);
     // The endpoints take input again: the storage A/B's `unfreeze` (bench only).

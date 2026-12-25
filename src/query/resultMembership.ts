@@ -142,7 +142,7 @@ export function createMembershipResource<S, T>(
       const keep = sameRequest && shown && freshness?.ownDue
         && at.rev <= BigInt(changeSummary()?.rev ?? "0") && answerCurrent(shown, freshness.ownDue());
       const next = keep && snapshot !== undefined ? snapshot : result.value.answer;
-      if (started.guarded && ticket.adopt(next) === undefined) return snapshot;
+      if (started.guarded ? ticket.adopt(next) === undefined : ticket.read(next)) return snapshot;
       snapshot = next;
       answered = started;
       snapshotEpoch = ticket.epoch;

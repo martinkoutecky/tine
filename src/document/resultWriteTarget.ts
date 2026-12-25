@@ -1,14 +1,15 @@
 import { readSchedule } from "./edits/properties";
 import { setRaw } from "./edits/blocks";
 import { withUndoUnit } from "./history";
-import { BUILTIN_HIDE, joinProps, splitProps, trimBlockTrailingSpace } from "../text";
+import { BUILTIN_HIDE, joinProps, splitProps } from "../text";
 import { existingBlockId } from "../blockIdentity";
 import { sameBlockId } from "../names";
 import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import type { BlockDto, PageDto, PageKind, RefGroup } from "../types";
 import { formatForBlock, loadedPage, node, type ReadonlyNode } from "./model";
-import { foldMarkedPageHeader } from "./convert";
+import { foldMarkedPageHeader, hadText } from "./convert";
+import { pageClock, readAt } from "./queryResultsEpoch";
 import { resolveBlockRef } from "./edits/identity";
 import { untrack } from "solid-js";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
@@ -26,14 +27,13 @@ export function resolveResultRow(row: ResultRow, read: PageDto & { id?: string }
 export function resolveResultRow(row: ResultRow): ReadonlyNode | null;
 export function resolveResultRow(row: ResultRow, read?: PageDto & { id?: string }): ReadonlyNode | BlockDto | null {
   if (row.detached) return null;
-  const page = read ?? loadedPage(row.page);
+  const loaded = loadedPage(row.page), page = read ?? loaded;
   if (!page || page.name !== row.page || (row.kind && page.kind !== row.kind) || (row.path && page.id !== row.path)) return null;
   if (read) return blockInRead(row, read);
   const live = node(row.id);
   if (live?.page !== row.page) return null;
-  // An embed shows the block itself. Any other row shows its text, unless the window's own typing came between.
-  if (row.dto && !row.embed && untrack(() => live.givenRaw !== undefined
-    && ![live.givenRaw, live.raw, trimBlockTrailingSpace(live.raw)].includes(row.dto!.raw))) return null;
+  // An embed shows the block itself. Any other row waited since its answer was read, or, if later, its page came into memory.
+  if (row.dto && !row.embed && untrack(() => !stands(row.id, Math.max(readAt(row.dto!), loaded!.loadedAt ?? 0)) || !hadText(live, row.dto!.raw))) return null;
   if (row.embed && row.dto) {
     const uuid = (row.dto.has_id === false ? null : existingBlockId(row.dto.raw, page.format ?? "md")) ?? row.id;
     if (resolveBlockRef({ uuid, page: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) }, { navigation: true }) !== row.id) return null;
@@ -56,31 +56,31 @@ function blockInRead({ id, dto }: ResultRow, page: PageDto): BlockDto | null {
   return block && block.raw === dto?.raw ? block : null;
 }
 
-/** Whether block `id` still has the text a waiting command saw in `was`, its node then. The window's own typing changes
- * that node; a text from outside (or an Undo) puts another in its place. A key alone never says that a text is the same. */
-const standsAs = (id: string, was: { readonly raw: string } | null | undefined): boolean => !!was && node(id)?.raw === was.raw;
+/** Whether block `id` is there and still the one that was shown when the page clock stood at `since`, with `below` all
+ * under it too. Where another program's text came in decided it (`marksOf`); nothing here compares a text. O(1). */
+const stands = (id: string, since: number, below = false): boolean => {
+  const at = node(id);
+  return !!at && (at.givenAt ?? 0) <= since && (!below || (at.underAt ?? 0) <= since);
+};
 
 /** What a deferred control writes to, asked at its commit: the block it was opened on, unless that is gone or another
- * program changed its text since; then null, after a notice. */
+ * program changed it since; then null, after a notice. */
 export function liveWriteTarget(from: string | ResultRow): () => string | null {
   const binding = captureBinding(), row = typeof from === "string" ? null : { ...from }, id = typeof from === "string" ? from : from.id;
-  const find = () => row ? resolveResultRow(row) : node(id), was = find();
+  const since = pageClock(), cold = row && !node(id);
   return () => {
-    const live = bindingCurrent(binding) && (was ? standsAs(id, was) : row && find());
+    const live = bindingCurrent(binding) && (cold || stands(id, since)) && (!row || resolveResultRow(row));
     if (!live) row?.dto ? noticeChangedResults(1) : pushToast(t("document-block-changed"), "error");
     return live ? id : null;
   };
 }
 
-/** What a removal that waits for a click may take: `ids` and all that stood under them when it was made. Asked at the
- * click with the blocks it would remove; false, after a notice, when one is gone, or anything new stands under them or
- * was written into them from outside. */
-export function heldRemoval(ids: readonly string[]): (now?: readonly string[]) => boolean {
-  const binding = captureBinding(), held = new Map<string, ReadonlyNode>(), hold = (key: string) => { const at = node(key); if (at) held.set(key, at); at?.children.forEach(hold); };
-  const stands = (key: string): boolean => standsAs(key, held.get(key)) && node(key).children.every(stands);
-  ids.forEach(hold);
-  return (now = ids) => {
-    const may = bindingCurrent(binding) && now.length > 0 && now.every(stands);
+/** Taken when the user chooses blocks: whether a removal that comes later may take them, with all that stands below.
+ * False, after a notice, when one is gone or another program changed one, or anything below one, since. */
+export function heldRemoval(): (ids: readonly string[]) => boolean {
+  const binding = captureBinding(), since = pageClock();
+  return (ids) => {
+    const may = bindingCurrent(binding) && ids.length > 0 && ids.every(id => stands(id, since, true));
     if (!may) pushToast(t("document-block-changed"), "error");
     return may;
   };
@@ -91,14 +91,17 @@ const targets = new Set<{ readonly id: string }>();
 clearOnBindingInvalidated(() => targets.clear());
 export const heldTargets = () => [...targets].map(({ id }) => id);
 
-/** The block a recording began in. `key` is that block while it stands: with its `id::`, or
- * with a text no other program changed. `append` adds a last line to it, before its hidden property lines, as its own
+/** The block a recording began in. `key` is that block while it stands, or while the one `id::` it began with stands
+ * there. `append` adds a last line to it, before its hidden property lines, as its own
  * undo step; false, with nothing written, when it is gone, not writable, or a save would take it into the page header.
  * O(block bytes). */
 export function recordingTarget(id: string): { key: () => string | null; append: (line: string) => boolean; release: () => void } {
-  const binding = captureBinding(), target = { id }, was = node(id), given = was?.givenRaw;
-  const named = (at: ReadonlyNode) => existingBlockId(at.raw, formatForBlock(id));
-  const key = () => bindingCurrent(binding) && node(id) && (node(id).givenRaw === given || sameBlockId(named(was), named(node(id)))) ? id : null;
+  const binding = captureBinding(), target = { id }, since = pageClock();
+  const named = () => {
+    const at = node(id), uuid = at && existingBlockId(at.raw, formatForBlock(id)), page = uuid && loadedPage(at.page);
+    return page && resolveBlockRef({ uuid, page: page.name, pageKind: page.kind }) === id ? uuid : null;
+  }, was = named();
+  const key = () => bindingCurrent(binding) && (stands(id, since) || sameBlockId(was, named())) ? id : null;
   const append = (line: string) => {
     const page = key() ? loadedPage(node(id).page) : undefined;
     if (!page || (page.roots[0] === id && foldMarkedPageHeader(page, true)?.rootIds[0] !== id)) return false;

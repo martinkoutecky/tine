@@ -1,12 +1,12 @@
 import { loadedPage } from "./model";
 import { createSignal, type Signal } from "solid-js";
 import { invalidatePageRead } from "./readAdmission";
+import { advancePageClock } from "./queryResultsEpoch";
 
 // A generation identifies one exact loaded page instance. It is deliberately
 // frontend-only and monotonic across resets: a later page with the same name and
 // path must never satisfy a cut payload, an undo entry or a Concord review
 // captured from an evicted/deleted/rebound instance (GH #305; R7).
-let pageInstanceClock = 0;
 export const pageInstanceGenerations = new Map<string, number>();
 // A retained outline no longer publishes its reload by replacing the page
 // object. Readers of that exact loaded page still observe its generation.
@@ -14,7 +14,7 @@ export const pageInstanceGenerations = new Map<string, number>();
 const instanceSignals = new WeakMap<object, Signal<number>>();
 
 export function activatePageInstance(name: string): number {
-  const generation = ++pageInstanceClock;
+  const generation = advancePageClock();
   pageInstanceGenerations.set(name, generation);
   const page = loadedPage(name);
   if (page) instanceSignals.get(page)?.[1](generation);
@@ -23,7 +23,7 @@ export function activatePageInstance(name: string): number {
 
 export function retirePageInstance(name: string): void {
   invalidatePageRead(name);
-  ++pageInstanceClock;
+  advancePageClock();
   pageInstanceGenerations.delete(name);
 }
 

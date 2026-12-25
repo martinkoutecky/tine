@@ -259,8 +259,8 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
       if (selectionGesture() !== gesture || !hasSelection()) pushToast(msg("document-block-changed"), "error");
       else if (shown.every(target => target())) run();
     };
-    const all = multi ? chosen : one, removable = heldRemoval(ids);
-    const removes: MenuGuard = run => all(() => { if (removable()) run(); });
+    const all = multi ? chosen : one, removable = heldRemoval();
+    const removes: MenuGuard = run => all(() => { if (removable(ids)) run(); });
     // Margin dialogue: words selected in this block's rendered text when the menu
     // opened (the menu's own focus change can clear the DOM selection later).
     const commentSelection = runCommand("comment/capture-rendered-selection", id) ?? null;
@@ -353,9 +353,9 @@ function ColorPalette(props: { id: string; act: MenuAct }): JSX.Element {
 function SheetCellMenu(props: { id: string; surfaceId?: string; remove?: SheetCellRemoveCtx; close: () => void }): JSX.Element {
   // As the block menu: what each command acts on is fixed as the menu opens, and asked again at the click.
   const opened = createMemo(on([() => props.id, () => props.remove], ([id, remove]) => {
-    const rowId = remove?.rowId, removable = rowId && docNode(rowId) ? heldRemoval([rowId]) : null;
+    const rowId = remove?.rowId, removable = rowId && docNode(rowId) ? heldRemoval() : null;
     return { target: liveWriteTarget(id),
-      deleteRow: removable && (() => { if (removable()) deleteBlock(rowId!); }),
+      deleteRow: removable && (() => { if (removable([rowId!])) deleteBlock(rowId!); }),
       deleteColumn: remove?.column ? runCommand<(() => void) | null>("sheet/column-removal", id) ?? null : null };
   }));
   const act: MenuAct = run => { if (opened().target()) run(); props.close(); };
