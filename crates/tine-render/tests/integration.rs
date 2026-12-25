@@ -50,6 +50,9 @@ mod comment_surfaces;
 
 #[path = "export_limit.rs"]
 mod export_limit;
+#[cfg(target_os = "linux")]
+#[path = "export_memory.rs"]
+mod export_memory;
 
 #[path = "export_written_links.rs"]
 mod export_written_links;
