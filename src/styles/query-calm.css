@@ -33,7 +33,6 @@
 .query-block:focus-within .qc-actions > summary,
 .qc-actions[open] > summary { opacity: 1; }
 .qc-menu {
-  position: absolute; inset-inline-end: 0; top: 100%; z-index: 1000;
   display: flex; flex-direction: column; min-width: 160px;
   padding: 6px; border: 1px solid var(--border-color); border-radius: 6px;
   background: var(--bg-primary); box-shadow: 0 4px 12px #0002;

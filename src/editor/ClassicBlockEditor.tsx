@@ -21,7 +21,7 @@ import {
   takeHistoryEditorSelectionFor,
 } from "../document";
 import { arrowLeave, blockDirAttr, codeFences, commentEditorHide, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret, effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
-import { editorKey, registerFocusedEditorCommandBridge, registerTransientLayer, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
+import { editorKey, registerFocusedEditorCommandBridge, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { EditorCellContext, cellHost, commentHost } from "./hosts";
 import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, renderedClickOffset } from "../render";
@@ -42,11 +42,11 @@ import { SelectionToolbar } from "./SelectionToolbar";
 import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
 import { editorAssets } from "./editorAssets";
-import { completionStyle, EditorAutocomplete } from "./EditorAutocomplete";
+import { EditorAutocomplete } from "./EditorAutocomplete";
 import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect } from "./caretRows";
 import { revealCaret, revealCaretColumn } from "./caretReveal";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
-import { editorWindowFocus } from "./windowFocus";
+import { LENT_FOCUS, editorWindowFocus } from "./windowFocus";
 import { createCodeBodyEditor } from "./codeBodyEditor";
 import { codeBodyProjection, codeLanguageCaret } from "./codeFence";
 import { nearestScrollableY, resizeBlockEditor } from "./scrollAnchor";
@@ -236,7 +236,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const codeEditing = createMemo(() => codeShown() !== null);
   const codeLines = createMemo(() => codeEditing() ? (codeShown()?.body ?? editorValue()).split("\n") : []);
   let scaffoldLanguagePicker = false;
-  let acListRef: HTMLDivElement | undefined;
   // Anchor the autocomplete Portal to the caret, outside clipping ancestors.
   const [acRect, setAcRect] = createSignal<{ left: number; top: number; bottom: number } | null>(null);
   // The popup hangs against the CARET'S line (OG's caret-aware placement), not the
@@ -260,19 +259,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     // The editor's own window: a popup scrolls and resizes independently of main.
     onCleanup(listen(ref, "scroll", reanchor, true));
     onCleanup(listen(ref, "resize", reanchor));
-  });
-
-  // Page/block/tag/command/code completion is a real transient above its editor
-  // and, on mobile, above the drawer. One Escape peels only this popup.
-  createEffect(() => {
-    if (!acVisible()) return;
-    const unregister = registerTransientLayer({
-      id: autocompleteLayerId,
-      root: () => acListRef ?? null,
-      trigger: () => ref ?? null,
-      dismiss: () => { closeAc(); ref?.focus(); return true; },
-    });
-    onCleanup(unregister);
   });
 
   // Apply a pure text edit (format toggle / kill motion) to the textarea and
@@ -832,9 +818,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       commit(ref.value);
       return;
     }
-    // Find and the date picker temporarily own focus; keep this editor and its
+    // Find and an open menu, picker or panel temporarily own focus; keep this editor and its
     // caret mounted so dismissal can return to the same editing transaction.
-    if ((e.relatedTarget as HTMLElement | null)?.closest?.(".date-picker") || inPageFindPreservesEditorBlur()) {
+    if ((e.relatedTarget as HTMLElement | null)?.closest?.(LENT_FOCUS) || inPageFindPreservesEditorBlur()) {
       commit(ref.value);
       windowFocus.remember();
       return;
@@ -967,7 +953,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         shown={hasSel}
         overflow={selectionOverflowOpen}
         setOverflow={setSelectionOverflowOpen}
-        toolbarRef={selToolbar.toolbar}
+        at={selToolbar.at}
         trigger={() => ref ?? null}
         capture={!!cap}
         onAction={runSelectionAction}
@@ -983,8 +969,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         }}
       />
       <Show when={acVisible() && acRect()}>
-        <EditorAutocomplete items={acItems()} index={acIndex()} style={completionStyle(ref, acRect(), acListRef, !!cap)}
-          listRef={(element) => { acListRef = element; queueMicrotask(updateAcRect); }} select={selectAc}
+        <EditorAutocomplete items={acItems()} index={acIndex()} id={autocompleteLayerId} at={acRect}
+          dismiss={() => { closeAc(); ref?.focus(); }} select={selectAc}
           blockState={acBlockState()} retry={() => void updateAutocomplete()} />
       </Show>
     </div>

@@ -48,7 +48,7 @@ function calendar(inPicker?: string): () => Promise<HTMLElement> {
     const trigger = root.querySelector<HTMLElement>('button[title="Go to date"]')!;
     if (!inPicker) return trigger;
     trigger.click();
-    return root.querySelector<HTMLElement>(inPicker)!;
+    return document.querySelector<HTMLElement>(inPicker)!;
   };
 }
 

@@ -73,24 +73,24 @@ function change(target: EventTarget): Event {
 }
 
 function saveButton(root: ParentNode): HTMLButtonElement {
-  const button = [...root.querySelectorAll(".formula-editor-btn")]
+  const button = [...document.querySelectorAll(".formula-editor-btn")]
     .find((el) => el.textContent?.trim() === "Save") as HTMLButtonElement | undefined;
   if (!button) throw new Error("missing Save button");
   return button;
 }
 
 function rawToggle(root: ParentNode): HTMLButtonElement {
-  const button = root.querySelector(".formula-editor-raw-toggle") as HTMLButtonElement | null;
+  const button = document.querySelector(".formula-editor-raw-toggle") as HTMLButtonElement | null;
   if (!button) throw new Error("missing raw toggle");
   return button;
 }
 
 function valueFaces(root: ParentNode): HTMLButtonElement[] {
-  return [...root.querySelectorAll<HTMLButtonElement>(".formula-builder-value-face")];
+  return [...document.querySelectorAll<HTMLButtonElement>(".formula-builder-value-face")];
 }
 
-function pickerFor(face: HTMLButtonElement): HTMLDivElement | null {
-  return face.closest(".formula-builder-value-wrap")?.querySelector<HTMLDivElement>(".formula-builder-picker") ?? null;
+function pickerFor(_face: HTMLButtonElement): HTMLDivElement | null {
+  return document.querySelector<HTMLDivElement>(".formula-builder-picker") ?? null;
 }
 
 function openValueEditor(expr = '"todo"') {
@@ -121,10 +121,10 @@ describe("FormulaEditor", () => {
       pages: [journal()], feed: ["Sep 28th, 2026"], loaded: true,
     });
     load("A table\ntine.view:: table");
-    const { root, dispose } = mount(() => <FormulaEditor />);
+    const { dispose } = mount(() => <FormulaEditor />);
     openFormulaEditor({ mode: "add", ownerId: sharedId, x: 10, y: 10, expr: "", formulas: [], fields: [] });
-    const name = root.querySelector(".formula-editor-input") as HTMLInputElement;
-    const textarea = root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    const name = document.querySelector(".formula-editor-input") as HTMLInputElement;
+    const textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
     name.value = "total";
     input(name);
     textarea.value = "1 + 1";
@@ -132,7 +132,7 @@ describe("FormulaEditor", () => {
     // The switch as loadGraphPath performs it: resetStore, then graph B's pages load.
     resetStore();
     load("B private note");
-    const save = [...root.querySelectorAll(".formula-editor-btn")].find((b) => b.textContent?.trim() === "Save") as HTMLButtonElement | undefined;
+    const save = [...document.querySelectorAll(".formula-editor-btn")].find((b) => b.textContent?.trim() === "Save") as HTMLButtonElement | undefined;
     save?.click();
     expect(doc.byId[sharedId].raw, "no write lands in graph B").toBe("B private note");
     expect(save, "the editor closes on the graph switch").toBeUndefined();
@@ -152,11 +152,11 @@ describe("FormulaEditor", () => {
       fields: ["points"],
     });
 
-    const textarea = root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    const textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
     textarea.value = "points >";
     input(textarea);
 
-    expect([...root.querySelectorAll(".formula-editor-error")].map((el) => el.textContent).join("\n")).toContain(
+    expect([...document.querySelectorAll(".formula-editor-error")].map((el) => el.textContent).join("\n")).toContain(
       "Expected expression"
     );
     expect(saveButton(root).disabled).toBe(true);
@@ -175,8 +175,8 @@ describe("FormulaEditor", () => {
       formulas: [],
       fields: ["points"],
     });
-    const name = root.querySelector(".formula-editor-input") as HTMLInputElement;
-    const textarea = root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    const name = document.querySelector(".formula-editor-input") as HTMLInputElement;
+    const textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
     const expr = '"((x)" + "#tag"';
 
     name.value = "safe";
@@ -203,11 +203,11 @@ describe("FormulaEditor", () => {
       fields: ["points"],
     });
 
-    const name = root.querySelector(".formula-editor-input") as HTMLInputElement;
+    const name = document.querySelector(".formula-editor-input") as HTMLInputElement;
     name.value = "total";
     input(name);
 
-    expect(root.querySelector(".formula-editor-error")?.textContent).toContain("already exists");
+    expect(document.querySelector(".formula-editor-error")?.textContent).toContain("already exists");
     expect(saveButton(root).disabled).toBe(true);
     dispose();
   });
@@ -224,7 +224,7 @@ describe("FormulaEditor", () => {
       formulas: [],
       fields: ["points"],
     });
-    let textarea = root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    let textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
     textarea.value = "points > 2";
     input(textarea);
     saveButton(root).click();
@@ -242,7 +242,7 @@ describe("FormulaEditor", () => {
       fields: ["points"],
     });
     rawToggle(root).click();
-    textarea = root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
     textarea.value = "";
     input(textarea);
     saveButton(root).click();
@@ -254,7 +254,7 @@ describe("FormulaEditor", () => {
 
   it("opens a conditional formula as an IF/THEN/ELSE face", () => {
     loadEditorDoc();
-    const { root, dispose } = mount(() => <FormulaEditor />);
+    const { dispose } = mount(() => <FormulaEditor />);
     openFormulaEditor({
       mode: "edit",
       ownerId: "table",
@@ -267,12 +267,12 @@ describe("FormulaEditor", () => {
       home: { kind: "block", id: "table" },
     });
 
-    const face = root.querySelector(".formula-builder-if");
+    const face = document.querySelector(".formula-builder-if");
     expect(face).not.toBeNull();
     expect(face?.textContent).toContain("IF");
     expect(face?.textContent).toContain("THEN");
     expect(face?.textContent).toContain("ELSE");
-    expect(root.querySelector(".formula-editor-textarea")).toBeNull();
+    expect(document.querySelector(".formula-editor-textarea")).toBeNull();
     dispose();
   });
 
@@ -285,11 +285,11 @@ describe("FormulaEditor", () => {
     const thaw = tryFreezeGraphRewrite()!;
     openFormulaEditor({ mode: "edit", ownerId: "table", x: 10, y: 10, name: "kept", expr: "1 + 2", formulas: [], fields: [], home });
     saveButton(root).click();
-    expect(root.querySelector(".formula-editor-btn")).not.toBeNull();
+    expect(document.querySelector(".formula-editor-btn")).not.toBeNull();
     expect(stored()).toBeNull();
     thaw();
     saveButton(root).click();
-    expect(root.querySelector(".formula-editor-btn")).toBeNull();
+    expect(document.querySelector(".formula-editor-btn")).toBeNull();
     expect(decodeFormulaExpr(stored() ?? "")).toBe("1 + 2");
     dispose();
   });
@@ -302,7 +302,7 @@ describe("FormulaEditor", () => {
       mode: "edit", ownerId: "table", x: 10, y: 10, name: "long",
       expr, formulas: [], fields: [], home: { kind: "block", id: "table" },
     });
-    expect(root.querySelector(".formula-builder-if")).not.toBeNull();
+    expect(document.querySelector(".formula-builder-if")).not.toBeNull();
     saveButton(root).click();
     expect(decodeFormulaExpr(blockProperty("table", "tine.formula.long") ?? "")).toBe(expr);
     dispose();
@@ -334,12 +334,12 @@ describe("FormulaEditor", () => {
       fields: ["points"],
     });
 
-    const op = root.querySelector(".formula-builder-operator") as HTMLSelectElement;
+    const op = document.querySelector(".formula-builder-operator") as HTMLSelectElement;
     op.value = "<=";
     change(op);
     rawToggle(root).click();
 
-    const textarea = root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    const textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
     expect(textarea.value).toBe("points <= 2");
     dispose();
   });
@@ -359,13 +359,13 @@ describe("FormulaEditor", () => {
       home: { kind: "block", id: "table" },
     });
 
-    (root.querySelector(".formula-builder-value-face") as HTMLButtonElement).click();
-    const status = [...root.querySelectorAll(".formula-builder-pick-field")]
+    (document.querySelector(".formula-builder-value-face") as HTMLButtonElement).click();
+    const status = [...document.querySelectorAll(".formula-builder-pick-field")]
       .find((el) => el.textContent?.trim() === "status") as HTMLButtonElement;
     status.click();
     rawToggle(root).click();
 
-    const textarea = root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    const textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
     expect(textarea.value).toBe("status");
     dispose();
   });
@@ -384,10 +384,10 @@ describe("FormulaEditor", () => {
       fields: ["price", "qty", "tax", "discount", "count"],
     });
 
-    const name = root.querySelector(".formula-editor-input") as HTMLInputElement;
+    const name = document.querySelector(".formula-editor-input") as HTMLInputElement;
     name.value = "complex";
     input(name);
-    const raw = root.querySelector(".formula-builder-root-raw input") as HTMLInputElement;
+    const raw = document.querySelector(".formula-builder-root-raw input") as HTMLInputElement;
     expect(raw).not.toBeNull();
     expect(raw.value).toBe(original);
     saveButton(root).click();
@@ -410,12 +410,12 @@ describe("FormulaEditor", () => {
     });
 
     rawToggle(root).click();
-    let textarea = root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    let textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
     expect(textarea.value).toBe("points > 2");
     rawToggle(root).click();
-    expect(root.querySelector(".formula-builder-operator")).not.toBeNull();
+    expect(document.querySelector(".formula-builder-operator")).not.toBeNull();
     rawToggle(root).click();
-    textarea = root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
     expect(textarea.value).toBe("points > 2");
     dispose();
   });
@@ -432,13 +432,13 @@ describe("FormulaEditor", () => {
       expect(dismissTopTransient(reason)).toBe(true);
       await Promise.resolve();
       expect(pickerFor(face)).toBeNull();
-      expect(root.querySelector(".formula-editor")).not.toBeNull();
+      expect(document.querySelector(".formula-editor")).not.toBeNull();
       expect(lower).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(face);
 
       expect(dismissTopTransient(reason)).toBe(true);
       await Promise.resolve();
-      expect(root.querySelector(".formula-editor")).toBeNull();
+      expect(document.querySelector(".formula-editor")).toBeNull();
       expect(lower).not.toHaveBeenCalled();
 
       expect(dismissTopTransient(reason)).toBe(true);
@@ -448,31 +448,25 @@ describe("FormulaEditor", () => {
     });
   }
 
-  it("keeps multiple value pickers instance-safe and reactivates an older visible peer", async () => {
+  it("keeps two value pickers apart: a press in one closes only the other", async () => {
     const { root, dispose } = openValueEditor("points > 2");
     const [left, right] = valueFaces(root);
     left.click();
-    const leftId = topTransientLayer()?.id;
+    const older = topTransientLayer()!.root!()!;
     right.click();
-    const rightId = topTransientLayer()?.id;
+    const newer = topTransientLayer()!.root!()!;
+    expect(newer).not.toBe(older);
+    expect([older.isConnected, newer.isConnected]).toEqual([true, true]);
 
-    expect(leftId).toMatch(/^formula-picker-/);
-    expect(rightId).toMatch(/^formula-picker-/);
-    expect(rightId).not.toBe(leftId);
-    expect(pickerFor(left)).not.toBeNull();
-    expect(pickerFor(right)).not.toBeNull();
-
-    pickerFor(left)?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    expect(topTransientLayer()?.id).toBe(leftId);
-    expect(dismissTopTransient("escape")).toBe(true);
-    await Promise.resolve();
-    expect(pickerFor(left)).toBeNull();
-    expect(pickerFor(right)).not.toBeNull();
+    // A press in the older one is outside the newer one.
+    older.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect([older.isConnected, newer.isConnected]).toEqual([true, false]);
+    expect(topTransientLayer()!.root!()).toBe(older);
 
     expect(dismissTopTransient("back")).toBe(true);
     await Promise.resolve();
-    expect(pickerFor(right)).toBeNull();
-    expect(root.querySelector(".formula-editor")).not.toBeNull();
+    expect(older.isConnected).toBe(false);
+    expect(document.querySelector(".formula-editor")).not.toBeNull();
     dispose();
   });
 
@@ -508,7 +502,7 @@ describe("FormulaEditor", () => {
     expect(pickerFor(face)).toBeNull();
     expect(face.textContent?.trim()).toBe('"todo"');
     rawToggle(root).click();
-    expect((root.querySelector(".formula-editor-textarea") as HTMLTextAreaElement).value).toBe('"todo"');
+    expect((document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement).value).toBe('"todo"');
     dispose();
   });
 
@@ -524,7 +518,7 @@ describe("FormulaEditor", () => {
     status.click();
     expect(pickerFor(valueFaces(root)[0])).toBeNull();
     expect(dismissTopTransient("escape")).toBe(true);
-    expect(root.querySelector(".formula-editor")).toBeNull();
+    expect(document.querySelector(".formula-editor")).toBeNull();
     expect(lower).not.toHaveBeenCalled();
 
     openFormulaEditor({

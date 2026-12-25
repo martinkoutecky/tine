@@ -17,7 +17,7 @@ describe('independent GH523 visible clear and persistence',()=>{
     setShortcutOverrides({});
     const root=document.createElement('div');document.body.append(root);
     dispose=render(()=>{createEffect(()=>{const cleanup=installKeybindings({...shortcutOverrides()});onCleanup(cleanup)});return <Settings/>},root);openSettings('shortcuts');await tick();
-    const row=[...root.querySelectorAll<HTMLElement>('.help-shortcut-row')].find(e=>e.querySelector('.help-shortcut-id')?.textContent==='editor/redo')!;
+    const row=[...document.querySelectorAll<HTMLElement>('.help-shortcut-row')].find(e=>e.querySelector('.help-shortcut-id')?.textContent==='editor/redo')!;
     [...row.querySelectorAll('button')].find(b=>/clear|unbind/i.test(b.textContent??''))!.click();await tick();
     expect(commandFor(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,shiftKey:true}),'window')).not.toBe('editor/redo');
     expect(commandFor(new KeyboardEvent('keydown',{key:'y',ctrlKey:true}),'window')).not.toBe('editor/redo');
@@ -27,7 +27,7 @@ describe('independent GH523 visible clear and persistence',()=>{
     setShortcutOverrides({});
     const root=document.createElement('div');document.body.append(root);
     dispose=render(()=>{createEffect(()=>{const cleanup=installKeybindings({...shortcutOverrides()});onCleanup(cleanup)});return <Settings/>},root);openSettings('shortcuts');await tick();
-    const row=()=>[...root.querySelectorAll<HTMLElement>('.help-shortcut-row')].find(e=>e.querySelector('.help-shortcut-id')?.textContent==='go/find-in-page')!;
+    const row=()=>[...document.querySelectorAll<HTMLElement>('.help-shortcut-row')].find(e=>e.querySelector('.help-shortcut-id')?.textContent==='go/find-in-page')!;
     (row().querySelector('.help-keycap-button') as HTMLButtonElement).click();await tick();
     [...row().querySelectorAll('button')].find(b=>/clear|unbind/i.test(b.textContent??''))!.click();await tick();
     const cleared=shortcutOverrides()['go/find-in-page'];

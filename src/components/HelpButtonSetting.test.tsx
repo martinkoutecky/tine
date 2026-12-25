@@ -24,16 +24,16 @@ it("GH #926: Settings → Appearance → Advanced hides the help button; the pal
   ui.openSettings("appearance");
   try {
     expect(helpHost.querySelector(".help-corner-btn")).not.toBeNull();
-    const search = await vi.waitFor(() => { const s = settingsHost.querySelector<HTMLInputElement>(".settings-search-input"); expect(s).not.toBeNull(); return s!; });
+    const search = await vi.waitFor(() => { const s = document.querySelector<HTMLInputElement>(".settings-search-input"); expect(s).not.toBeNull(); return s!; });
     search.value = "help button";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     const result = await vi.waitFor(() => {
-      const found = settingsHost.querySelector<HTMLButtonElement>('[data-setting-target="settings-show-help-button"]');
+      const found = document.querySelector<HTMLButtonElement>('[data-setting-target="settings-show-help-button"]');
       expect(found).not.toBeNull(); return found!;
     });
     result.click();
     const toggle = await vi.waitFor(() => {
-      const found = settingsHost.querySelector('[data-setting-id="settings-show-help-button"] [role="switch"]');
+      const found = document.querySelector('[data-setting-id="settings-show-help-button"] [role="switch"]');
       expect(found).not.toBeNull(); return found as HTMLButtonElement;
     });
     expect(toggle.getAttribute("aria-checked")).toBe("true");
@@ -43,7 +43,7 @@ it("GH #926: Settings → Appearance → Advanced hides the help button; the pal
     await vi.waitFor(() => expect(save).toHaveBeenCalledWith("show_help_button", false));
     ui.closeSettings();
     expect(runGlobalCommand("ui/toggle-help")).toBe(true);
-    await vi.waitFor(() => expect(helpHost.querySelectorAll(".help-menu-item").length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(document.querySelectorAll(".help-menu-item").length).toBeGreaterThan(0));
   } finally { setShowHelpButton(true); disposeSettings(); disposeHelp(); }
 });
 
@@ -53,11 +53,11 @@ it("GH #926: Settings → Help & diagnostics lists the help menu's entries", asy
   const dispose = render(() => <Settings />, settingsHost);
   ui.openSettings("diagnostics");
   try {
-    const links = await vi.waitFor(() => { const d = settingsHost.querySelector<HTMLDetailsElement>("details.help-links"); expect(d).not.toBeNull(); return d!; });
+    const links = await vi.waitFor(() => { const d = document.querySelector<HTMLDetailsElement>("details.help-links"); expect(d).not.toBeNull(); return d!; });
     links.open = true;
     links.dispatchEvent(new Event("toggle"));
     const rows = await vi.waitFor(() => {
-      const found = settingsHost.querySelectorAll<HTMLButtonElement>(".help-links button");
+      const found = document.querySelectorAll<HTMLButtonElement>(".help-links button");
       expect(found.length).toBe(6); return found;
     });
     rows[0].click();

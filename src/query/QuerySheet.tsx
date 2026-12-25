@@ -38,7 +38,6 @@ import {
   type RegistryAccess,
   locKey,
   ADD_MENU_KEY,
-  registerVisiblePopover,
   rawLeaves,
   countConditions,
   addsNothing,
@@ -85,7 +84,6 @@ export {
   addsNothing,
   rawLeaves,
   countConditions,
-  registerVisiblePopover,
   stop,
   Listbox,
   type AnchorPrompt,
@@ -321,10 +319,7 @@ export function QuerySheet(props: QuerySheetProps): JSX.Element {
 
   return (
     <div
-      ref={(element) => {
-        sheetEl = element;
-        props.sheetRef?.(element);
-      }}
+      ref={sheetEl}
       class="qs-sheet"
       classList={{ "qs-sheet-stale": props.stale }}
       role="group"
@@ -338,7 +333,6 @@ export function QuerySheet(props: QuerySheetProps): JSX.Element {
         empty={isEmpty()}
         openMenu={props.openMenu}
         setOpenMenu={props.setOpenMenu}
-        layerId={props.layerId}
       />
       <Show when={props.anchorPrompt()}>{(prompt) => <AnchorPromptPanel prompt={prompt()} />}</Show>
       <NodeList
@@ -514,40 +508,36 @@ function GroupHeader(props: {
         <Popover
           open={open}
           close={() => props.sheet.setOpenMenu(null)}
-          parentId={props.sheet.layerId}
           trigger={() => menuTrigger ?? null}
         >
-          {(rootRef) => (
-            <Listbox
-              id={menuId}
-              label={t("query-prose-group-actions")}
-              rootRef={rootRef}
-              options={[
-                ...moveOptions(props.pos),
-                { key: "none", label: props.group.negated ? t("query-query-sheet-remove-none-of") : t("query-query-sheet-parts-none-of") },
-                // A group inside a `not`/`off` has no list to splice its rows into, and inventing one is a De Morgan rewrite …
-                ...(unwrapAt(root(), props.group.opLoc) !== root()
-                  ? [{ key: "ungroup", label: t("query-query-sheet-ungroup") }]
-                  : []),
-                { key: "remove", label: t("query-query-sheet-remove") },
-              ]}
-              onPick={(key) => {
-                props.sheet.setOpenMenu(null);
-                if (pickMoveOption(key, props.pos, props.group, props.sheet, props.controls)) return;
-                if (key === "none") {
-                  props.sheet.apply(
-                    props.group.negated && props.group.negLoc
-                      ? unwrapAt(root(), props.group.negLoc)
-                      : wrapAt(root(), props.group.opLoc, "not"),
-                  );
-                } else if (key === "ungroup") {
-                  props.sheet.apply(unwrapAt(root(), props.group.opLoc));
-                } else {
-                  props.sheet.apply(removeAt(root(), props.group.loc));
-                }
-              }}
-            />
-          )}
+          <Listbox
+            id={menuId}
+            label={t("query-prose-group-actions")}
+            options={[
+              ...moveOptions(props.pos),
+              { key: "none", label: props.group.negated ? t("query-query-sheet-remove-none-of") : t("query-query-sheet-parts-none-of") },
+              // A group inside a `not`/`off` has no list to splice its rows into, and inventing one is a De Morgan rewrite …
+              ...(unwrapAt(root(), props.group.opLoc) !== root()
+                ? [{ key: "ungroup", label: t("query-query-sheet-ungroup") }]
+                : []),
+              { key: "remove", label: t("query-query-sheet-remove") },
+            ]}
+            onPick={(key) => {
+              props.sheet.setOpenMenu(null);
+              if (pickMoveOption(key, props.pos, props.group, props.sheet, props.controls)) return;
+              if (key === "none") {
+                props.sheet.apply(
+                  props.group.negated && props.group.negLoc
+                    ? unwrapAt(root(), props.group.negLoc)
+                    : wrapAt(root(), props.group.opLoc, "not"),
+                );
+              } else if (key === "ungroup") {
+                props.sheet.apply(unwrapAt(root(), props.group.opLoc));
+              } else {
+                props.sheet.apply(removeAt(root(), props.group.loc));
+              }
+            }}
+          />
         </Popover>
       </span>
       {/* A group is disabled like a row: one `Off` around the node
@@ -693,21 +683,17 @@ function AdvancedMenu(props: {
         <Popover
           open={open}
           close={() => props.sheet.setOpenMenu(null)}
-          parentId={props.sheet.layerId}
           trigger={() => trigger ?? null}
         >
-          {(rootRef) => (
-            <Listbox
-              id={menuId}
-              label={t("query-prose-row-actions")}
-              rootRef={rootRef}
-              options={moveOptions(props.pos)}
-              onPick={(key) => {
-                props.sheet.setOpenMenu(null);
-                pickMoveOption(key, props.pos, props.node, props.sheet, props.controls);
-              }}
-            />
-          )}
+          <Listbox
+            id={menuId}
+            label={t("query-prose-row-actions")}
+            options={moveOptions(props.pos)}
+            onPick={(key) => {
+              props.sheet.setOpenMenu(null);
+              pickMoveOption(key, props.pos, props.node, props.sheet, props.controls);
+            }}
+          />
         </Popover>
       </span>
     </Show>
@@ -943,36 +929,33 @@ function QueryRow(props: {
           </button>
           <Popover
             open={() => menuOpen("field")}
+            room={300}
             close={() => props.sheet.setOpenMenu(null)}
-            parentId={props.sheet.layerId}
             trigger={() => fieldTrigger ?? null}
           >
-            {(rootRef) => (
-              /* The SAME picker the add-condition flow uses (§7.5). */
-              <QueryFieldPicker
-                id={fieldMenuId}
-                anchor={props.sheet.anchor()}
-                rows={props.sheet.registry.rows}
-                pending={props.sheet.registry.pending}
-                failure={props.sheet.registry.failure}
-                onRetry={props.sheet.registry.retry}
-                current={currentChoice()}
-                rootRef={rootRef}
-                onPick={(choice) => {
-                  // A property pick needs the key's effective type to encode a leaf.
-                  if (choice.kind === "property" && props.sheet.registry.unavailable()) return;
-                  props.sheet.setOpenMenu(null);
-                  if (choice.kind === "property") return setPropertyKey(choice);
-                  // The filter sheet offers only the filter vocabulary; a display field cannot reach this picker.
-                  if (choice.kind === "field") return;
-                  const next = choice.leaf;
-                  if (next === "scheduled" || next === "deadline") return replaceRow(planningFilter(next));
-                  if (next === "journal") return replaceRow(journalFilter());
-                  // Anything that needs a value re-opens the value editor with the new field selected; the row is not …
-                  props.sheet.setOpenMenu(`value:${locKey(props.node.loc)}:${next}`);
-                }}
-              />
-            )}
+            {/* The SAME picker the add-condition flow uses (§7.5). */}
+            <QueryFieldPicker
+              id={fieldMenuId}
+              anchor={props.sheet.anchor()}
+              rows={props.sheet.registry.rows}
+              pending={props.sheet.registry.pending}
+              failure={props.sheet.registry.failure}
+              onRetry={props.sheet.registry.retry}
+              current={currentChoice()}
+              onPick={(choice) => {
+                // A property pick needs the key's effective type to encode a leaf.
+                if (choice.kind === "property" && props.sheet.registry.unavailable()) return;
+                props.sheet.setOpenMenu(null);
+                if (choice.kind === "property") return setPropertyKey(choice);
+                // The filter sheet offers only the filter vocabulary; a display field cannot reach this picker.
+                if (choice.kind === "field") return;
+                const next = choice.leaf;
+                if (next === "scheduled" || next === "deadline") return replaceRow(planningFilter(next));
+                if (next === "journal") return replaceRow(journalFilter());
+                // Anything that needs a value re-opens the value editor with the new field selected; the row is not …
+                props.sheet.setOpenMenu(`value:${locKey(props.node.loc)}:${next}`);
+              }}
+            />
           </Popover>
         </span>
         <span class="qs-cell qs-cell-op">
@@ -995,75 +978,70 @@ function QueryRow(props: {
           <Popover
             open={() => menuOpen("op")}
             close={() => props.sheet.setOpenMenu(null)}
-            parentId={props.sheet.layerId}
             trigger={() => opTrigger ?? null}
           >
-            {(rootRef) => (
-              <Show
-                when={property()}
-                fallback={
-                  <Listbox
-                    id={opMenuId}
-                    label={t("query-prose-condition-operator")}
-                    rootRef={rootRef}
-                    options={(() => {
-                      const k = kind();
-                      const comparison = planningComparison();
-                      if (comparison) return [
-                        ...Object.entries(comparisonSymbols).map(([key, label]) => ({ key, label, active: key === comparison.op })),
-                        { key: "negate", label: props.node.negated ? comparisonSymbols[comparison.op as keyof typeof comparisonSymbols]
-                          : t("query-calm-negated-operator", { operator: comparisonSymbols[comparison.op as keyof typeof comparisonSymbols] }), active: props.node.negated },
-                      ];
-                      const phrase = k ? KIND_PHRASE[k] : { positive: msg("query-filter-matches"), negative: msg("query-filter-does-not-match") };
-                      return [
-                        { key: "positive", label: render(phrase.positive), active: !props.node.negated },
-                        { key: "negative", label: render(phrase.negative), active: props.node.negated },
-                      ];
-                    })()}
-                    onPick={(picked) => {
-                      const comparison = planningComparison();
-                      if (comparison) {
-                        if (picked === "negate") return toggleNegated();
-                        const filter: Filter = { kind: "leaf", leaf: { ...comparison, op: picked as "eq" | "gt" | "ge" | "lt" | "le" } };
-                        replaceRow(props.node.negated ? { kind: "not", inner: filter } : filter);
-                        props.sheet.setOpenMenu(null);
-                        return;
-                      }
-                      if ((picked === "negative") !== props.node.negated) toggleNegated();
-                      else props.sheet.setOpenMenu(null);
-                    }}
-                  />
-                }
-              >
-                {(test) => (
-                  <Listbox
-                    id={opMenuId}
-                    label={t("query-prose-condition-operator")}
-                    rootRef={rootRef}
-                    options={(() => {
-                      const offered = propertyOperators(effective());
-                      const listed = offered.map((operator) => ({
-                        key: operator.id,
-                        label: operator.label,
-                        active: operator.id === test().id,
-                      }));
-                      // A reopen-only identity (P2's atom-level `!=`) is shown as the current selection so the row says what it …
-                      return listed.some((option) => option.active)
-                        ? listed
-                        : [
-                            {
-                              key: test().id,
-                              label: propertyOperatorLabel(test().id, effective().cardinality),
-                              active: true,
-                            },
-                            ...listed,
-                          ];
-                    })()}
-                    onPick={(picked) => setPropertyOperator(picked as PropertyOperatorId)}
-                  />
-                )}
-              </Show>
-            )}
+            <Show
+              when={property()}
+              fallback={
+                <Listbox
+                  id={opMenuId}
+                  label={t("query-prose-condition-operator")}
+                  options={(() => {
+                    const k = kind();
+                    const comparison = planningComparison();
+                    if (comparison) return [
+                      ...Object.entries(comparisonSymbols).map(([key, label]) => ({ key, label, active: key === comparison.op })),
+                      { key: "negate", label: props.node.negated ? comparisonSymbols[comparison.op as keyof typeof comparisonSymbols]
+                        : t("query-calm-negated-operator", { operator: comparisonSymbols[comparison.op as keyof typeof comparisonSymbols] }), active: props.node.negated },
+                    ];
+                    const phrase = k ? KIND_PHRASE[k] : { positive: msg("query-filter-matches"), negative: msg("query-filter-does-not-match") };
+                    return [
+                      { key: "positive", label: render(phrase.positive), active: !props.node.negated },
+                      { key: "negative", label: render(phrase.negative), active: props.node.negated },
+                    ];
+                  })()}
+                  onPick={(picked) => {
+                    const comparison = planningComparison();
+                    if (comparison) {
+                      if (picked === "negate") return toggleNegated();
+                      const filter: Filter = { kind: "leaf", leaf: { ...comparison, op: picked as "eq" | "gt" | "ge" | "lt" | "le" } };
+                      replaceRow(props.node.negated ? { kind: "not", inner: filter } : filter);
+                      props.sheet.setOpenMenu(null);
+                      return;
+                    }
+                    if ((picked === "negative") !== props.node.negated) toggleNegated();
+                    else props.sheet.setOpenMenu(null);
+                  }}
+                />
+              }
+            >
+              {(test) => (
+                <Listbox
+                  id={opMenuId}
+                  label={t("query-prose-condition-operator")}
+                  options={(() => {
+                    const offered = propertyOperators(effective());
+                    const listed = offered.map((operator) => ({
+                      key: operator.id,
+                      label: operator.label,
+                      active: operator.id === test().id,
+                    }));
+                    // A reopen-only identity (P2's atom-level `!=`) is shown as the current selection so the row says what it …
+                    return listed.some((option) => option.active)
+                      ? listed
+                      : [
+                          {
+                            key: test().id,
+                            label: propertyOperatorLabel(test().id, effective().cardinality),
+                            active: true,
+                          },
+                          ...listed,
+                        ];
+                  })()}
+                  onPick={(picked) => setPropertyOperator(picked as PropertyOperatorId)}
+                />
+              )}
+            </Show>
           </Popover>
         </span>
         <span class="qs-cell qs-cell-value">
@@ -1090,21 +1068,18 @@ function QueryRow(props: {
                 <Popover
                   open={() => (props.sheet.openMenu() ?? "").startsWith(`value:${locKey(props.node.loc)}:`)}
                   close={() => props.sheet.setOpenMenu(null)}
-                  parentId={props.sheet.layerId}
                   trigger={() => valueTrigger ?? null}
                 >
-                  {(rootRef) => (
-                    <div ref={rootRef} class="qs-menu" onClick={stop}>
-                      <ValueEditor
-                        initial={core()}
-                        kind={(props.sheet.openMenu() ?? "").split(":").pop() as BuilderLeafKind}
-                        onCommit={(filter) => {
-                          props.sheet.setOpenMenu(null);
-                          replaceRow(props.node.negated ? { kind: "not", inner: filter } : filter);
-                        }}
-                      />
-                    </div>
-                  )}
+                  <div class="qs-menu" onClick={stop}>
+                    <ValueEditor
+                      initial={core()}
+                      kind={(props.sheet.openMenu() ?? "").split(":").pop() as BuilderLeafKind}
+                      onCommit={(filter) => {
+                        props.sheet.setOpenMenu(null);
+                        replaceRow(props.node.negated ? { kind: "not", inner: filter } : filter);
+                      }}
+                    />
+                  </div>
                 </Popover>
               </>
             }
@@ -1147,22 +1122,18 @@ function QueryRow(props: {
         <Popover
           open={() => menuOpen("row")}
           close={() => props.sheet.setOpenMenu(null)}
-          parentId={props.sheet.layerId}
           trigger={() => rowMenuTrigger ?? null}
         >
-          {(rootRef) => (
-            <Listbox
-              id={rowMenuId}
-              label={t("query-prose-row-actions")}
-              rootRef={rootRef}
-              options={[...moveOptions(props.pos), { key: "remove", label: t("query-query-sheet-remove") }]}
-              onPick={(picked) => {
-                props.sheet.setOpenMenu(null);
-                if (pickMoveOption(picked, props.pos, props.node, props.sheet, props.controls)) return;
-                props.sheet.apply(removeAt(root(), props.node.loc));
-              }}
-            />
-          )}
+          <Listbox
+            id={rowMenuId}
+            label={t("query-prose-row-actions")}
+            options={[...moveOptions(props.pos), { key: "remove", label: t("query-query-sheet-remove") }]}
+            onPick={(picked) => {
+              props.sheet.setOpenMenu(null);
+              if (pickMoveOption(picked, props.pos, props.node, props.sheet, props.controls)) return;
+              props.sheet.apply(removeAt(root(), props.node.loc));
+            }}
+          />
         </Popover>
       </span>
       <button

@@ -41,11 +41,11 @@ describe("Reset interface zoom command (GH #522)", () => {
     document.body.append(root);
     dispose = render(() => <QuickSwitcher />, root);
     openCommandPalette();
-    const input = root.querySelector<HTMLInputElement>('[role="combobox"]')!;
+    const input = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
     input.value = "reset zoom";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await vi.waitFor(() => {
-      const option = [...root.querySelectorAll<HTMLElement>('[role="option"]')]
+      const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
         .find((el) => el.textContent?.includes("Reset interface zoom"));
       expect(option).toBeDefined();
     });

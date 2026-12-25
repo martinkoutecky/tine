@@ -1,7 +1,7 @@
 import { msg, t, render, type Msg } from "../../i18n";
 import { DialogActions } from "../../components/DialogActions";
 import { optionsUpdater } from "../../components/primitives";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { graphOwner, readOwned, type Owner } from "../../owned";
 import { reportUiFailure } from "../../uiFailure";
 import { exportModal, closeExportModal, typographyMode, type ExportRequest } from "../../ui";
@@ -9,7 +9,8 @@ import { pushToast } from "../../toasts";
 import { graphMeta } from "../../graphSession";
 import { exportNodesFor, formatForPage } from "../../document";
 import { backend } from "../../interface";
-import { writeClipboardText, registerModalLayer } from "../../actions";
+import { writeClipboardText } from "../../actions";
+import { FloatingBox } from "../../actions/FloatingBox";
 import { resolveBlockBatched, resolvedBlockRefSync } from "../../resolveBatch";
 import { embedBlockTarget, embedPageTarget } from "../../embedTarget";
 import { visibleBody } from "../../render/block";
@@ -325,11 +326,6 @@ export function ExportModal(): JSX.Element {
 }
 
 function Modal(props: { request: ExportRequest }): JSX.Element {
-  let root: HTMLDivElement | undefined;
-  createEffect(() => {
-    const unregister = registerModalLayer({ id: "copy-export", root: () => root ?? null, dismiss: () => { closeExportModal(); return true; } });
-    onCleanup(unregister);
-  });
   const [opts, setOpts] = createSignal<ExportOptions>(loadOptions());
   const [format, setFormat] = createSignal<ExportFormat>("text");
   const [warmRev, setWarmRev] = createSignal(0);
@@ -450,8 +446,8 @@ function Modal(props: { request: ExportRequest }): JSX.Element {
 
   const blockCount = "nodes" in props.request ? props.request.count : props.request.ids.length;
   return (
-    <div class="modal-overlay" onClick={closeExportModal}>
-      <div ref={root} class="export-modal" onClick={(e) => e.stopPropagation()}>
+      <FloatingBox id="copy-export" at="centre" veilClass="modal-overlay" class="export-modal" role="dialog"
+        label={t("export-modal-copy-export")} dismiss={closeExportModal}>
         <div class="export-head">{t("export-modal-copy-export")}<span class="export-count">{t("export-modal-block-count", { count: blockCount })}</span>
         </div>
 
@@ -556,7 +552,6 @@ function Modal(props: { request: ExportRequest }): JSX.Element {
               {warming() ? t("export-modal-resolving") : t("export-modal-copy")}
             </button>
           } />
-      </div>
-    </div>
+      </FloatingBox>
   );
 }

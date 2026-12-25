@@ -20,7 +20,7 @@ it("GH #425/#437: Settings exposes five unbound remappable commands", async () =
       const command = commandDefaults().find(c => c.id === id);
       expect(command, id).toBeDefined();
       expect(command!.binding).toBe("");
-      const row = [...root.querySelectorAll(".help-shortcut-row")].find(el => el.textContent?.includes(command!.label));
+      const row = [...document.querySelectorAll(".help-shortcut-row")].find(el => el.textContent?.includes(command!.label));
       expect(row?.textContent).toContain("Unbound");
     }
   } finally { dispose(); }

@@ -21,8 +21,8 @@ describe("graph switcher failed list", () => {
       await tick();
       root.querySelector<HTMLButtonElement>(".graph-switch-btn")!.click();
       await tick();
-      expect(root.querySelector(".graph-switch-menu")).not.toBeNull(); // precondition: menu rendered
-      expect(root.textContent ?? "").toMatch(/Couldn.t load/);
+      expect(document.querySelector(".graph-switch-menu")).not.toBeNull(); // precondition: menu rendered
+      expect(document.body.textContent ?? "").toMatch(/Couldn.t load/);
     } finally { dispose(); }
   });
 });

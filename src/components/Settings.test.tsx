@@ -24,11 +24,11 @@ describe("Settings progressive disclosure and search", () => {
     try {
       openSettings("appearance");
       await tick();
-      const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+      const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
       search.value = "父";
       search.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await tick();
-      const embed = [...root.querySelectorAll(".settings-search-result")]
+      const embed = [...document.querySelectorAll(".settings-search-result")]
         .find(result => result.textContent?.startsWith("块嵌入面包屑"));
       expect(embed).toBeDefined();
       expect(embed!.querySelector(".settings-search-description mark")?.textContent).toBe("父");
@@ -41,27 +41,27 @@ describe("Settings progressive disclosure and search", () => {
     const dispose = render(() => <Settings />, root);
     openSettings("appearance");
     await tick();
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.focus();
     for (const query of [locale === "en" ? "sticky" : "父", "no-such-setting-706"]) {
       search.value = query;
       search.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await tick();
-      expect(root.querySelector(".settings-field")).toBeNull();
-      expect(root.querySelector(".settings-search-results")).not.toBeNull();
+      expect(document.querySelector(".settings-field")).toBeNull();
+      expect(document.querySelector(".settings-search-results")).not.toBeNull();
       expect(document.activeElement).toBe(search);
-      if (query === "no-such-setting-706") expect(root.querySelector(".settings-search-empty")).not.toBeNull();
+      if (query === "no-such-setting-706") expect(document.querySelector(".settings-search-empty")).not.toBeNull();
       else {
-        expect(root.querySelectorAll(".settings-search-result").length).toBeGreaterThan(0);
-        const marks = [...root.querySelectorAll(".settings-search-result mark")];
+        expect(document.querySelectorAll(".settings-search-result").length).toBeGreaterThan(0);
+        const marks = [...document.querySelectorAll(".settings-search-result mark")];
         expect(marks.length).toBeGreaterThan(0);
         expect(marks.every((mark) => mark.textContent?.toLowerCase() === query.toLowerCase())).toBe(true);
       }
     }
     search.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     await tick();
-    expect(root.querySelector(".settings-search-results")).toBeNull();
-    expect(root.querySelector(".settings-field")).not.toBeNull();
+    expect(document.querySelector(".settings-search-results")).toBeNull();
+    expect(document.querySelector(".settings-field")).not.toBeNull();
     expect(document.activeElement).toBe(search);
     dispose();
   });
@@ -73,11 +73,11 @@ describe("Settings progressive disclosure and search", () => {
     const dispose = render(() => <Settings />, root);
     openSettings("appearance");
     await tick();
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "发";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    const results = [...root.querySelectorAll(".settings-search-result")];
+    const results = [...document.querySelectorAll(".settings-search-result")];
     const graph = results.find((result) => result.querySelector("span")?.firstChild?.textContent === "图谱")!;
     expect(graph).toBeDefined();
     expect(graph.querySelector(".settings-search-description mark")?.textContent).toBe("发");
@@ -94,11 +94,11 @@ describe("Settings progressive disclosure and search", () => {
     const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
     openSettings("editor");
     await tick();
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "sticky";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    root.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
+    document.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
     await tick();
     expect(search.value).toBe("");
     expect(scroll).toHaveBeenCalled();
@@ -116,16 +116,16 @@ describe("Settings progressive disclosure and search", () => {
     const dispose = render(() => <Settings />, root);
     openSettings("shortcuts");
     await tick();
-    const search = root.querySelector<HTMLInputElement>('.settings-search-input')!;
+    const search = document.querySelector<HTMLInputElement>('.settings-search-input')!;
     search.value = "go to home";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    const row = [...root.querySelectorAll<HTMLElement>(".help-shortcut-row")]
+    const row = [...document.querySelectorAll<HTMLElement>(".help-shortcut-row")]
       .find((element) => element.textContent?.includes("Go to home page"))!;
     expect(row).toBeDefined();
     row.querySelector<HTMLButtonElement>('button[title="Remove this keybinding"]')!.click();
     await tick();
-    const updated = [...root.querySelectorAll<HTMLElement>(".help-shortcut-row")]
+    const updated = [...document.querySelectorAll<HTMLElement>(".help-shortcut-row")]
       .find((element) => element.textContent?.includes("Go to home page"))!;
     expect(updated.textContent).toContain("Unbound");
     expect(updated.textContent).toContain("Go to home page");
@@ -137,11 +137,11 @@ describe("Settings progressive disclosure and search", () => {
     document.body.append(root);
     const dispose = render(() => <Settings />, root);
     openSettings("diagnostics");
-    await vi.waitFor(() => expect(root.querySelector(".diagnostics-tab h2")?.textContent).toBe("Help & diagnostics"));
-    expect(root.textContent).toContain("Create diagnostic report");
-    expect(root.querySelector(".improve-run")).toBeNull();
-    expect(root.textContent).not.toContain("Help improve Tine's parser");
-    for (const label of ["Save report", "Clear recorded events", "Rescan graph", "Verify synchronized graph"]) expect(root.textContent).toContain(label);
+    await vi.waitFor(() => expect(document.querySelector(".diagnostics-tab h2")?.textContent).toBe("Help & diagnostics"));
+    expect(document.body.textContent).toContain("Create diagnostic report");
+    expect(document.querySelector(".improve-run")).toBeNull();
+    expect(document.body.textContent).not.toContain("Help improve Tine's parser");
+    for (const label of ["Save report", "Clear recorded events", "Rescan graph", "Verify synchronized graph"]) expect(document.body.textContent).toContain(label);
     dispose();
   });
 
@@ -151,12 +151,12 @@ describe("Settings progressive disclosure and search", () => {
     const dispose = render(() => <Settings />, root);
     openSettings("appearance");
     await tick();
-    root.querySelector<HTMLButtonElement>('button[aria-label="Maximize settings"]')!.click();
-    expect(root.querySelector(".settings-maximized")).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('button[aria-label="Maximize settings"]')!.click();
+    expect(document.querySelector(".settings-maximized")).not.toBeNull();
     closeSettings();
     openSettings("appearance");
     await tick();
-    expect(root.querySelector(".settings-maximized")).not.toBeNull();
+    expect(document.querySelector(".settings-maximized")).not.toBeNull();
     dispose();
   });
   it("exposes the accessible three-mode Link autocomplete policy through Settings search", async () => {
@@ -166,15 +166,15 @@ describe("Settings progressive disclosure and search", () => {
     openSettings("editor");
     await tick();
 
-    const search = root.querySelector(".settings-search-input") as HTMLInputElement;
+    const search = document.querySelector(".settings-search-input") as HTMLInputElement;
     search.value = "link autocomplete default";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    expect(root.textContent).toContain("Link autocomplete default");
-    root.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
+    expect(document.body.textContent).toContain("Link autocomplete default");
+    document.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
     await tick();
     expect(search.value).toBe("");
-    const policy = root.querySelector<HTMLSelectElement>('select[aria-label="Link autocomplete default"]');
+    const policy = document.querySelector<HTMLSelectElement>('select[aria-label="Link autocomplete default"]');
     expect(policy?.value).toBe("adaptive");
     expect([...policy!.options].map((option) => option.text)).toEqual([
       "OG adaptive", "Prefer existing", "Prefer exactly what I typed",
@@ -193,23 +193,23 @@ describe("Settings progressive disclosure and search", () => {
     openSettings("appearance");
     await tick();
 
-    const search = root.querySelector(".settings-search-input") as HTMLInputElement;
+    const search = document.querySelector(".settings-search-input") as HTMLInputElement;
     search.value = "diagram editors";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    const result = root.querySelector(".settings-search-result") as HTMLButtonElement;
+    const result = document.querySelector(".settings-search-result") as HTMLButtonElement;
     expect(result.textContent).toContain("Files › Advanced");
     result.click();
     await tick();
-    const advanced = root.querySelector(".settings-advanced-toggle") as HTMLButtonElement;
+    const advanced = document.querySelector(".settings-advanced-toggle") as HTMLButtonElement;
     expect(advanced.getAttribute("aria-expanded")).toBe("true");
-    expect(root.textContent).toContain("Diagram editors");
+    expect(document.body.textContent).toContain("Diagram editors");
 
     search.value = "";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
     expect(advanced.getAttribute("aria-expanded")).toBe("false");
-    expect(root.textContent).not.toContain("Edit diagram assets in your own installed app");
+    expect(document.body.textContent).not.toContain("Edit diagram assets in your own installed app");
     dispose();
   });
 
@@ -219,7 +219,7 @@ describe("Settings progressive disclosure and search", () => {
     const dispose = render(() => <Settings />, root);
     openSettings("editor");
     await tick();
-    const button = root.querySelector(".settings-advanced-toggle") as HTMLButtonElement;
+    const button = document.querySelector(".settings-advanced-toggle") as HTMLButtonElement;
     button.click();
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(localStorage.getItem("tine.settings.advanced.editor")).toBe("1");
@@ -240,7 +240,7 @@ it("keeps the config-read error visible in Settings until a repaired reopen", as
   const dispose = render(() => <Settings />, host);
   openSettings("appearance");
   await tick();
-  expect(host.querySelector('[role="alert"]')?.textContent).toBe("Couldn't read config.edn. The graph is read-only; repair the config to resume editing.");
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe("Couldn't read config.edn. The graph is read-only; repair the config to resume editing.");
   setGraphConfigProblem(null);
   await tick();
   expect(host.querySelector('[role="alert"]')).toBeNull();

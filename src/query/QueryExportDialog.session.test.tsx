@@ -29,8 +29,8 @@ it.each(["same-root reopen", "graph switch", "display epoch change"])(
     // accessor would bypass the graph-scoped state that owns the dialog.
     dispose = render(() => <QueryExportDialog request={queryExportRequest} />, root);
     openQueryExport({ argument: "(task TODO)", dialect: "macro_query", properties: [], name: "Tasks" });
-    await vi.waitFor(() => expect(root.textContent).toContain("Public"));
-    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Public"));
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     expect(plan).toHaveBeenCalledTimes(1);
 
     // Both actual graph transitions reset the store before publishing a new

@@ -1,13 +1,13 @@
 import { t as translate } from "../i18n";
 import { For, Show, createEffect, createSignal, createUniqueId, onCleanup, onMount, type JSX } from "solid-js";
-import { FloatingPortal } from "../components/FloatingPortal";
+import { FloatingBox } from "../actions/FloatingBox";
 import { hoverIntent } from "../components/hoverIntent";
 import { canCloseTab, moveTab, resolveRouteBlock, routeTitle, type PaneRouter, type Tab } from "../navigation/index";
 import type { Route } from "../navigation/leaf";
 import { formatForBlock, node as docNode } from "../document";
 import { EmojiText } from "../render/emoji";
 import { blockSummary } from "../render/block";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
+import { registerTransientLayer } from "../actions";
 import { isHTMLElementNode, newResizeObserver, useOwnerWindow } from "../windowRealm";
 import { isRtlContext } from "../base/dom";
 
@@ -225,10 +225,9 @@ export function TabBar(props: { router: PaneRouter; dragRegion?: boolean; paneSt
   const overviewId = `tab-overview-${createUniqueId()}`;
   const stripDragLayerId = `tab-strip-drag-${createUniqueId()}`;
   const [overflowing, setOverflowing] = createSignal(false);
-  const [overviewOpen, setOverviewOpen] = createSignal(false);
-  let hoverOverview = false;
-  const overviewHover = hoverIntent(() => { if (hoverOverview && !overviewDragId()) dismissOverview(false); });
-  const [overviewPosition, setOverviewPosition] = createSignal({ left: 8, top: 48, width: 360 });
+  // Under a resting mouse it only shows the tabs; opened on purpose, it has the keys.
+  const [overview, setOverview] = createSignal<"hover" | "open" | null>(null);
+  const overviewHover = hoverIntent(() => { if (overview() === "hover" && !overviewDragId()) dismissOverview(); });
   const [overviewDragId, setOverviewDragId] = createSignal<string | null>(null);
   const [overviewDrop, setOverviewDrop] = createSignal<{ tabId: string; before: boolean } | null>(null);
   let cancelOverviewReorder: (() => void) | undefined;
@@ -255,22 +254,10 @@ export function TabBar(props: { router: PaneRouter; dragRegion?: boolean; paneSt
     if (left < strip.scrollLeft) strip.scrollLeft = left;
     else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth;
   };
-  const dismissOverview = (restoreFocus = true) => {
+  const dismissOverview = () => {
     overviewHover.enter();
-    hoverOverview = false;
     cancelOverviewReorder?.();
-    setOverviewOpen(false);
-    if (restoreFocus) queueMicrotask(() => overviewTrigger?.focus());
-  };
-  const positionOverview = () => {
-    const rect = overviewTrigger?.getBoundingClientRect();
-    if (!rect) return;
-    const width = Math.min(360, Math.max(240, ownerWindow.innerWidth - 16));
-    setOverviewPosition({
-      left: Math.max(8, Math.min(rect.right - width, ownerWindow.innerWidth - width - 8)),
-      top: rect.bottom + 5,
-      width,
-    });
+    setOverview(null);
   };
   const focusOverviewRow = (index: number) => {
     const rows = [...(ownerWindow.document.getElementById(overviewId)?.querySelectorAll<HTMLElement>("[data-tab-overview-row]") ?? [])];
@@ -299,10 +286,10 @@ export function TabBar(props: { router: PaneRouter; dragRegion?: boolean; paneSt
     await router.closeTab(id);
     queueMicrotask(() => {
       measureOverflow();
-      if (overviewOpen()) focusOverviewRow(Math.min(index, router.tabs().length - 1));
+      if (overview()) focusOverviewRow(Math.min(index, router.tabs().length - 1));
     });
   };
-  const onOverviewKeyDown: JSX.EventHandlerUnion<HTMLDivElement, KeyboardEvent> = (event) => {
+  const onOverviewKeyDown = (event: KeyboardEvent) => {
     const rows = [...(ownerWindow.document.getElementById(overviewId)?.querySelectorAll<HTMLElement>("[data-tab-overview-row]") ?? [])];
     if (!rows.length) return;
     const row = (event.target as HTMLElement).closest<HTMLElement>("[data-tab-overview-row]");
@@ -401,41 +388,13 @@ export function TabBar(props: { router: PaneRouter; dragRegion?: boolean; paneSt
     queueMicrotask(revealActive);
   });
   createEffect(() => {
-    if (!overflowing() && overviewOpen()) dismissOverview(false);
+    if (!overflowing() && overview()) dismissOverview();
   });
   createEffect(() => {
-    if (!overviewOpen()) return;
-    const unregister = registerTransientLayer({
-      id: overviewId,
-      root: () => ownerWindow.document.getElementById(overviewId),
-      trigger: () => overviewTrigger ?? null,
-      dismiss: () => {
-        // The capture dispatcher owns ordinary Escape.  Let its registry
-        // restoration focus the real trigger after this exact row session has
-        // been retired, rather than competing with a target-local handler.
-        dismissOverview(false);
-        return true;
-      },
-    });
-    queueMicrotask(() => {
-      positionOverview();
-      const activeIndex = Math.max(0, router.tabs().findIndex((tab) => tab.id === router.activeId()));
-      if (!hoverOverview) focusOverviewRow(activeIndex);
-    });
-    ownerWindow.addEventListener("resize", positionOverview);
-    ownerWindow.addEventListener("scroll", positionOverview, true);
-    onCleanup(() => {
-      cancelOverviewReorder?.();
-      unregister();
-      ownerWindow.removeEventListener("resize", positionOverview);
-      ownerWindow.removeEventListener("scroll", positionOverview, true);
-    });
-  });
-  // The overview panel is portalled out of `root`, so both count as inside.
-  dismissOnOutsidePointer({
-    open: overviewOpen,
-    inside: () => [root, ownerWindow.document.getElementById(overviewId)],
-    dismiss: () => dismissOverview(),
+    const mode = overview();
+    if (!mode) return;
+    if (mode === "open") queueMicrotask(() => focusOverviewTab(router.activeId()));
+    onCleanup(() => cancelOverviewReorder?.());
   });
   onMount(() => {
     const observer = newResizeObserver(ownerWindow, revealActive);
@@ -647,40 +606,24 @@ export function TabBar(props: { router: PaneRouter; dragRegion?: boolean; paneSt
           title={translate("tab-bar-show-all-tabs")}
           aria-label={translate("tab-bar-show-all-tabs")}
           aria-haspopup="listbox"
-          aria-expanded={overviewOpen()}
+          aria-expanded={overview() !== null}
           aria-controls={overviewId}
           data-tab-overview-trigger
           onMouseEnter={() => {
             overviewHover.enter();
-            if (!overviewOpen()) { hoverOverview = true; setOverviewOpen(true); }
+            if (!overview()) setOverview("hover");
           }}
           onMouseLeave={overviewHover.leave}
           onClick={() => {
             overviewHover.enter();
-            if (hoverOverview) {
-              hoverOverview = false;
-              focusOverviewTab(router.activeId());
-            }
-            else if (overviewOpen()) dismissOverview();
-            else setOverviewOpen(true);
+            if (overview() === "open") dismissOverview();
+            else setOverview("open");
           }}
         >⌄</button>
-        <Show when={overviewOpen()}>
-          <FloatingPortal>
-          <div
-            id={overviewId}
-            class="tab-overview"
-            role="listbox"
-            aria-label={translate("tab-bar-open-tabs")}
-            style={{
-              left: `${overviewPosition().left}px`,
-              top: `${overviewPosition().top}px`,
-              width: `${overviewPosition().width}px`,
-            }}
-            onKeyDown={onOverviewKeyDown}
-            onMouseEnter={overviewHover.enter}
-            onMouseLeave={overviewHover.leave}
-          >
+        <Show when={overview()} keyed>{(mode) =>
+          <FloatingBox id={overviewId} veilClass={null} at={overviewTrigger!} keys={mode === "open"} align="end" gap={5} class="tab-overview" role="listbox"
+            label={translate("tab-bar-open-tabs")} opener={overviewTrigger} dismiss={dismissOverview} onKeyDown={onOverviewKeyDown}
+            attrs={{ id: overviewId, onMouseEnter: overviewHover.enter, onMouseLeave: overviewHover.leave }}>
             <For each={router.tabs()}>
               {(tab, index) => (
                 <div
@@ -733,9 +676,7 @@ export function TabBar(props: { router: PaneRouter; dragRegion?: boolean; paneSt
                 </div>
               )}
             </For>
-          </div>
-          </FloatingPortal>
-        </Show>
+          </FloatingBox>}</Show>
       </Show>
     </div>
   );

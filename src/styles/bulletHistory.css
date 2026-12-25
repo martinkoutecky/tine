@@ -1,5 +1,4 @@
-.bullet-container { position: relative; }
-.bullet-container > .bullet-tooltip {
+.bullet-tooltip {
   pointer-events: none;
   white-space: pre-line;
   text-align: start;

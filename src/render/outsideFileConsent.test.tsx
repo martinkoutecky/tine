@@ -35,7 +35,7 @@ afterEach(() => {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const ask = (display: string, lossy = false) => new FileConsentAsk(display, lossy);
-const prompt = () => document.querySelector<HTMLFormElement>(".link-scheme-prompt");
+const prompt = () => document.querySelector<HTMLFormElement>(".link-scheme-prompt form");
 const cancel = () => prompt()!.querySelector<HTMLButtonElement>('button[type="button"]')!.click();
 
 function clickLink(source: string): void {

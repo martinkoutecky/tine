@@ -24,20 +24,20 @@ const enter = (target: Element) => {
 };
 
 it("includes comments initially, passes an explicit exclusion to print, and resets the next export", () => {
-  const host = mountDialog();
-  const checkbox = () => [...host.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!
+  mountDialog();
+  const checkbox = () => [...document.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!
     .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   expect(checkbox().checked).toBe(true);
   checkbox().click();
-  enter(host.querySelector(".export-opts")!);
+  enter(document.querySelector(".export-opts")!);
   expect(exportPagePdf).toHaveBeenCalledWith("P", expect.objectContaining({ include_comments: false }));
   openPdfExport("P");
   expect(checkbox().checked).toBe(true);
 });
 
 it("Enter on the focused Cancel button is left to activate Cancel instead of exporting", () => {
-  const host = mountDialog();
-  const cancel = [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel")!;
+  mountDialog();
+  const cancel = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel")!;
   cancel.focus();
   const event = enter(cancel);
   expect(event.defaultPrevented, "the browser's own button activation must run").toBe(false);
@@ -48,8 +48,8 @@ it("Enter on the focused Cancel button is left to activate Cancel instead of exp
 });
 
 it("Enter elsewhere in the dialog still exports (the dialog's shortcut)", () => {
-  const host = mountDialog();
-  const event = enter(host.querySelector(".export-opts")!);
+  mountDialog();
+  const event = enter(document.querySelector(".export-opts")!);
   expect(event.defaultPrevented).toBe(true);
   expect(exportPagePdf).toHaveBeenCalledOnce();
   expect(pdfExportPage()).toBeFalsy();

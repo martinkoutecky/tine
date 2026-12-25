@@ -417,19 +417,19 @@ describe("favorites arrangement in the sidebar", () => {
       const opened = contextMenu();
       // Android's own hold menu, arriving over the open menu, neither opens nor closes anything.
       const platform = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 40 });
-      menuRoot.querySelector(".ctx-overlay")!.dispatchEvent(platform);
+      document.querySelector(".ctx-overlay")!.dispatchEvent(platform);
       expect(platform.defaultPrevented).toBe(true);
       expect(contextMenu()).toBe(opened);
       document.dispatchEvent(touch("pointerup", 10, 40));
       // The release's compatibility click lands on the menu that opened under the finger.
-      menuRoot.querySelector(".ctx-overlay")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+      document.querySelector(".ctx-overlay")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
       vi.advanceTimersByTime(10);
       expect(contextMenu()).toBe(opened);
       expect(current().route().kind).toBe("journals");
       expect(favorites().map((f) => f.name)).toEqual(["Alpha", "Beta", "Gamma"]);
       // The next tap is the user's: it closes the menu as ever.
-      menuRoot.querySelector(".ctx-overlay")!.dispatchEvent(touch("pointerdown", 150, 150));
-      menuRoot.querySelector<HTMLElement>(".ctx-overlay")!.click();
+      document.querySelector(".ctx-overlay")!.dispatchEvent(touch("pointerdown", 150, 150));
+      document.querySelector<HTMLElement>(".ctx-overlay")!.click();
       expect(contextMenu()).toBeFalsy();
       vi.useRealTimers();
       // A mouse right-click still opens it.
@@ -454,7 +454,7 @@ describe("favorites arrangement in the sidebar", () => {
         vi.advanceTimersByTime(600);
         expect(contextMenu()).toMatchObject({ kind: "page", name: "Beta" });
         document.dispatchEvent(heldPointer("pointerup")); // no compatibility click
-        menuRoot.querySelector('[role="menu"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+        document.querySelector('[role="menu"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
         expect(contextMenu()).toBeFalsy();
         rows()[0].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, detail: 0 }));
         expect(contextMenu()).toMatchObject({ kind: "page", name: "Alpha" });

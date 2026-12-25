@@ -21,7 +21,7 @@ it("GH #808: the sections-page note and its Open page link sit in the wrapping h
   try {
     openSettings("journals");
     const link = await vi.waitFor(() => {
-      const found = [...root.querySelectorAll<HTMLButtonElement>(".settings-link")].find((b) => b.textContent === "Open page");
+      const found = [...document.querySelectorAll<HTMLButtonElement>(".settings-link")].find((b) => b.textContent === "Open page");
       expect(found).toBeTruthy();
       return found!;
     });

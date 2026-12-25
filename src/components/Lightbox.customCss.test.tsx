@@ -24,7 +24,7 @@ describe("lightbox geometry under graph custom.css (GH #319)", () => {
     document.body.appendChild(root);
     const dispose = render(() => <Lightbox />, root);
     try {
-      const image = root.querySelector(".lightbox-img") as HTMLImageElement;
+      const image = document.querySelector(".lightbox-img") as HTMLImageElement;
       const style = getComputedStyle(image);
       expect(style.width).toBe("auto");
       expect(style.height).toBe("auto");

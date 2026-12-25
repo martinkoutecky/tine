@@ -123,7 +123,7 @@ export function displayFieldEntries(input: { slot: DisplaySlot; rowKind: "page" 
 export function QueryVocabularyPicker(props: {
   id: string; anchor: Anchor; rows: Accessor<RegistryRow[] | undefined>;
   pending?: Accessor<boolean>; failure?: Accessor<Error | null>; onRetry?: () => void;
-  current?: VocabularyChoice | null; placeholder?: string; rootRef?: (element: HTMLDivElement) => void;
+  current?: VocabularyChoice | null; placeholder?: string;
   entries?: (search: string) => VocabularyEntry[];
   onPick: (choice: VocabularyChoice) => void;
 }): JSX.Element {
@@ -141,7 +141,7 @@ export function QueryVocabularyPicker(props: {
   });
   return <Listbox id={props.id} label={t("query-vocabulary-picker-condition-field")} class="qs-vocab" filterable
     placeholder={props.placeholder ?? t("query-vocabulary-picker-search-fields-and-properties")}
-    query={search()} onQuery={setSearch} options={options()} rootRef={props.rootRef}
+    query={search()} onQuery={setSearch} options={options()}
     status={<>
       <Show when={props.pending?.()}><div class="qs-registry-pending" role="status">{t("query-vocabulary-picker-reading-this-graph-s-properties")}</div></Show>
       <Show when={props.failure?.()}>{(failure) => <div class="qs-registry-failure" role="alert">{t("query-vocabulary-picker-registry-failed", { detail: failure().message })}

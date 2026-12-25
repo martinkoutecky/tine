@@ -18,7 +18,7 @@ it("keeps the page usable when listing fails and retries the existing registry",
   const dispose = render(() => <AllGraphs />, root);
   try {
     await vi.waitFor(() => expect(root.querySelector('[role="alert"]')).not.toBeNull());
-    root.querySelector<HTMLButtonElement>(".resource-failure-retry")!.click();
+    document.querySelector<HTMLButtonElement>(".resource-failure-retry")!.click();
     await vi.waitFor(() => expect(root.querySelector("[data-graph-open]")?.textContent).toBe("Recovered"));
     expect(list).toHaveBeenCalledTimes(2);
     expect(root.querySelector('[role="alert"]')).toBeNull();

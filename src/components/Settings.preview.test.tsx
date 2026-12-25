@@ -25,7 +25,7 @@ it("opens every Settings tab in the browser preview without an error", async () 
     openSettings("appearance");
     for (let i = 0; i < 10; i++) await tick();
     // The tabs the preview offers (Sharing is gated on its account check).
-    const tabs = [...root.querySelectorAll<HTMLElement>(".settings-nav-item")].map((item) => item.dataset.settingsTab as SettingsTabId);
+    const tabs = [...document.querySelectorAll<HTMLElement>(".settings-nav-item")].map((item) => item.dataset.settingsTab as SettingsTabId);
     expect(tabs).toContain("backups");
     for (const tab of tabs) {
       openSettings(tab);

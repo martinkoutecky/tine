@@ -33,14 +33,14 @@ afterEach(() => {
 });
 
 describe("GH #161 P1D1-A semantic branch ordering", () => {
-  it("lets an independently activated real Help owner win, then routes parent-only Settings focus to its live Advanced child", async () => {
+  it("closes the Help menu opened over Settings first, wherever the focus went, then the Settings' Advanced part before Settings", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const dispose = render(() => <><Settings /><HelpPopup /></>, host);
     const uninstall = installKeybindings();
     openSettings("editor");
     await tick();
-    const advanced = host.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!;
+    const advanced = document.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!;
     advanced.click();
     await tick();
     toggleHelpPopup();
@@ -48,30 +48,33 @@ describe("GH #161 P1D1-A semantic branch ordering", () => {
 
     window.dispatchEvent(escape());
     await tick();
-    expect(host.querySelector(".help-menu")).toBeNull();
+    expect(document.querySelector(".help-menu")).toBeNull();
     expect(advanced.getAttribute("aria-expanded")).toBe("true");
 
     toggleHelpPopup();
     await tick();
-    const parentOnly = host.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const parentOnly = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     parentOnly.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     window.dispatchEvent(escape());
     await tick();
+    expect(document.querySelector(".help-menu")).toBeNull();
+    expect(advanced.getAttribute("aria-expanded")).toBe("true");
 
+    window.dispatchEvent(escape());
+    await tick();
     expect(advanced.getAttribute("aria-expanded")).toBe("false");
-    expect(host.querySelector(".settings-modal")).not.toBeNull();
-    expect(host.querySelector(".help-menu")).not.toBeNull();
+    expect(document.querySelector(".settings-modal")).not.toBeNull();
     uninstall();
     dispose();
   });
 
   it("routes both parent-only focus and pointer activation to the live Advanced child", async () => {
-    const { host, dispose } = mountSettings();
+    const { dispose } = mountSettings();
     const uninstall = installKeybindings();
     openSettings("editor");
     await tick();
-    const advanced = host.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!;
-    const parentOnly = host.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const advanced = document.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!;
+    const parentOnly = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     advanced.click();
     await tick();
 
@@ -91,15 +94,15 @@ describe("GH #161 P1D1-A semantic branch ordering", () => {
   });
 
   it("selects either concrete Settings child, retains the newest after parent activity, then selects the remaining sibling before Settings", async () => {
-    const { host, dispose } = mountSettings();
+    const { dispose } = mountSettings();
     const uninstall = installKeybindings();
     openSettings("editor");
     await tick();
-    const advanced = host.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!;
-    const parentOnly = host.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const advanced = document.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!;
+    const parentOnly = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     advanced.click();
     await tick();
-    const section = host.querySelector<HTMLElement>(".settings-advanced")!;
+    const section = document.querySelector<HTMLElement>(".settings-advanced")!;
     const synthetic = document.createElement("button");
     synthetic.textContent = "Synthetic Settings child";
     section.append(synthetic);

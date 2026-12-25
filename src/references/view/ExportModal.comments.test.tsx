@@ -41,17 +41,17 @@ it.each(["embed", "query", "tine-query"].flatMap(macro => [false, true].map(repl
     try {
       const raw = macro === "embed" ? `{{embed ((${uuid}))}}` : `{{${macro} ${query}}}`;
       openExportNodesModal([{ raw: "Body", children: [{ raw, children: [] }] }], 2);
-      const preview = () => root.querySelector<HTMLTextAreaElement>(".export-preview")?.value ?? "";
+      const preview = () => document.querySelector<HTMLTextAreaElement>(".export-preview")?.value ?? "";
       await vi.waitFor(() => expect(preview()).toContain(reply ? "REPLYMARKER" : "COMMENTMARKER"));
       expect(preview()).toContain("Comment");
       if (macro === "embed") {
-        const source = [...root.querySelectorAll<HTMLButtonElement>("button")]
+        const source = [...document.querySelectorAll<HTMLButtonElement>("button")]
           .find(button => button.textContent?.trim() === "Markdown")!;
         source.click();
         await vi.waitFor(() => expect(preview()).toContain("tine.quote"));
         expect(preview()).toContain(reply ? "REPLYMARKER" : "COMMENTMARKER");
       }
-      const checkbox = [...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+      const checkbox = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
         .find(input => input.closest("label")?.textContent?.includes("Include comments"))!;
       expect(checkbox.checked).toBe(true);
       checkbox.click();
@@ -74,11 +74,11 @@ async function expectLabelledThenOmitted(open: () => void, markers: string[], ke
   const dispose = render(() => <ExportModal />, root);
   try {
     open();
-    const preview = () => root.querySelector<HTMLTextAreaElement>(".export-preview")?.value ?? "";
+    const preview = () => document.querySelector<HTMLTextAreaElement>(".export-preview")?.value ?? "";
     await vi.waitFor(() => expect(preview()).toContain(markers[0]));
     for (const marker of markers) expect(preview()).toMatch(new RegExp(`\\[Comment[^\\]]*\\] ${marker}`));
     expect(preview()).toContain(kept);
-    const checkbox = [...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    const checkbox = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
       .find(input => input.closest("label")?.textContent?.includes("Include comments"))!;
     checkbox.click();
     await vi.waitFor(() => expect(preview()).not.toMatch(new RegExp(markers.join("|"))));
@@ -122,6 +122,6 @@ it("reference-panel Copy/Export labels comment rows and omits them on request", 
   document.body.append(host);
   const disposeChooser = render(() => <ReferenceExportChooser subject="Linked References" groups={groups} onClose={() => {}} />, host);
   try {
-    await expectLabelledThenOmitted(() => host.querySelector<HTMLButtonElement>(".export-btn-primary")!.click(), ["COMMENTMARKER", "REPLYMARKER"], "ORDINARY");
+    await expectLabelledThenOmitted(() => document.querySelector<HTMLButtonElement>(".export-btn-primary")!.click(), ["COMMENTMARKER", "REPLYMARKER"], "ORDINARY");
   } finally { disposeChooser(); host.remove(); }
 });

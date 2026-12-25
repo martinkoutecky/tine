@@ -52,7 +52,7 @@ it.each(["accepted", "rejected"] as const)("GH #405: installed macOS update show
   const reset = vi.fn();
   setUpdateExitGuard({ prepare, reset });
   await installUpdateForTest();
-  expect(host.textContent).toContain("Restart to use");
+  expect(document.body.textContent).toContain("Restart to use");
   expect(native.install).toHaveBeenCalledOnce();
   expect(reset).toHaveBeenCalledOnce();
   expect(native.relaunch).not.toHaveBeenCalled();
@@ -71,9 +71,9 @@ it("GH #405: rollback failure visibly names the previous bundle and offers Downl
   setUpdateExitGuard({ prepare: async () => "accepted", reset: vi.fn() });
   native.install.mockRejectedValueOnce(new Error("failed to install the update and to restore the previous app, which was left at /Applications/private.app"));
   await installUpdateForTest();
-  expect(host.textContent).toContain(`${APP_PRODUCT_NAME} (previous version).app`);
-  expect(host.textContent).toContain("beside the original app");
-  expect(host.textContent).toContain("Your previous app was saved at: /Applications/private.app");
+  expect(document.body.textContent).toContain(`${APP_PRODUCT_NAME} (previous version).app`);
+  expect(document.body.textContent).toContain("beside the original app");
+  expect(document.body.textContent).toContain("Your previous app was saved at: /Applications/private.app");
   const button = [...host.querySelectorAll("button")].find((el) => el.textContent === "Download manually");
   expect(button).toBeDefined();
   native.openExternal.mockClear();

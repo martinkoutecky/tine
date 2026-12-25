@@ -1,12 +1,12 @@
 import { t } from "../../i18n";
 import { DialogActions } from "../../components/DialogActions";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, type JSX } from "solid-js";
 import { sourceFormatForPage } from "../../document";
 import { authoredBlockLine } from "../../render/block";
 import { EmojiText } from "../../render/emoji";
 import { openReferenceResultsCopy } from "../../query/ui";
 import type { BlockDto, RefGroup } from "../../types";
-import { registerModalLayer } from "../../actions";
+import { FloatingBox } from "../../actions/FloatingBox";
 
 /** Choose from a stable snapshot of the filtered reference rows. Opening
  * costs O(reference rows). Continuing reads only the chosen source pages. */
@@ -15,18 +15,9 @@ export function ReferenceExportChooser(props: {
   groups: RefGroup[];
   onClose: () => void;
 }): JSX.Element {
-  let root: HTMLDivElement | undefined;
   const groups = props.groups;
   let alive = true;
   onCleanup(() => { alive = false; });
-  createEffect(() => {
-    const unregister = registerModalLayer({
-      id: `reference-export:${props.subject}`,
-      root: () => root ?? null,
-      dismiss: () => { props.onClose(); return true; },
-    });
-    onCleanup(unregister);
-  });
   const entryKey = (group: RefGroup, block: BlockDto) => `${group.kind}\0${group.page}\0${block.id}`;
   const allKeys = () => groups.flatMap((group) => group.blocks.map((block) => entryKey(group, block)));
   const [selected, setSelected] = createSignal(new Set(allKeys()));
@@ -53,9 +44,8 @@ export function ReferenceExportChooser(props: {
   };
 
   return (
-    <div class="modal-overlay" onClick={props.onClose}>
-      <div ref={root} class="export-modal ref-export-chooser" role="dialog"
-        aria-label={t("reference-export-chooser-copy-export", { subject: String(props.subject) })} onClick={(event) => event.stopPropagation()}>
+      <FloatingBox id="reference-export" at="centre" veilClass="modal-overlay" class="export-modal ref-export-chooser" role="dialog"
+        label={t("reference-export-chooser-copy-export", { subject: String(props.subject) })} dismiss={() => props.onClose()}>
         <div class="export-head">{t("reference-export-chooser-copy-export", { subject: props.subject })}<span class="export-count">{t("reference-export-chooser-count", { count: String(count()), total: String(total) })}</span></div>
         <div class="ref-export-actions" role="group" aria-label={t("reference-export-chooser-reference-selection")}>
           <button type="button" disabled={opening() || !total} onClick={() => setSelected(new Set(allKeys()))}>{t("reference-export-chooser-all")}</button>
@@ -85,7 +75,6 @@ export function ReferenceExportChooser(props: {
           primary={<button class="export-btn-primary" disabled={!count() || opening()} onClick={exportSelection}>
             {t(opening() ? "export-modal-resolving" : "reference-export-chooser-open")}
           </button>} />
-      </div>
-    </div>
+      </FloatingBox>
   );
 }

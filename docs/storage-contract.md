@@ -46,6 +46,50 @@ window is still overwritten (the R1 window). A crash between the move and
 the exchange, or after it, leaves the displaced name in place; one before the
 move leaves the temporary under its own name.
 
+**A page save is done only when the page's file holds what Tine wrote.** After
+the file is in place the page host reads it back once and compares the bytes with
+the bytes it wrote; after the directory sync it checks that the path still holds
+that file, unchanged. That file is known by a stamp taken after the bytes were
+read, and **a stamp made with bytes is always of a file as long as they are**: for
+another length `stamp.rs` (`FileStamp::of`, `with_bytes`) gives none, to the read
+back, the source witness of a move or anyone else. A read that gives no stamp, or
+during which the file's modification time
+moved, says nothing about the text, whatever it read: another program may have
+written behind the bytes, or be rewriting the same text. The file is then read
+once more, and that read's bytes decide; if it gives no stamp either, the save is
+not done. If the time moved in that read too, the
+stamp taken after its bytes may be another program's, so it vouches only
+together with them: the check after the directory sync then reads the path and
+compares its text as well. A file system that moves the time in every read thus
+cannot keep a save from ending, and no save ends on a stamp whose text was not
+compared. Another program's version there, written in place or put there
+as a new file, ends the save as not done:
+- nothing is written over that version, and the page keeps the user's text,
+  which gets a recovery copy;
+- the next read of the file (the watcher's, or the retry's comparison) makes the
+  page an ordinary conflict between the two. Text typed meanwhile is part of the
+  user's side; a page in conflict is not saved again, so there is one question;
+- exactly the same bytes are the save, whoever wrote them last;
+- **the text the page held before the save is overwritten without a question**,
+  also where another program put it back on purpose (a revert, a sync client
+  restoring its version). A file that returns to the text the user typed on is
+  never a conflict, at this moment as at any other: the save runs again and puts
+  the user's text there. The other program's text is the one from before the save;
+- a write Tine makes without showing the page (a rename's linking pages, a
+  capture, a date shift) is told "not written yet". Its text waits as that page's
+  conflict, also after a restart; a rename keeps the old page until its new page
+  and linking pages are saved or their conflicts answered, then ends.
+
+Not covered: the ordinary rename's window above (Windows, and file systems
+without an exchange), where the other version is overwritten before the read back
+can see it; a version that lands after the last check, which is an ordinary
+outside change; a write in place that keeps the size within one tick of the file
+system's clock after the bytes were read, or sets the modification time back to
+what it was before the stamp is taken; a program that is still rewriting the same text when the last read ends, which
+leaves the save undone (it runs again; text typed before that meets Tine's own
+text as a conflict, as after any save that could not be confirmed); and a kill between the read back and
+the recovery copy, which is text not yet recorded, as before any save.
+
 **What an interrupted save leaves is evidence of a text, never of a page's
 state.** It can only add an offer: it never blocks a save, wins over a record
 that has its name, names, creates or removes a page. When the page host starts
@@ -595,20 +639,21 @@ probes versus six before M3, for both 1 and 60 blocks). The publication read
 stamps its own handle twice: before its bytes, the watcher's own-write stamp
 (GH #623), and after them (GH #811). The post-sync probe compares time, size,
 identity and change time with the post-read stamp only, on Windows the file id
-too; it reads and hashes no bytes, except where Windows gives no file id (below). Reading can itself move a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
+too; it reads and hashes no bytes, except where Windows gives no file id or the time moved in both reads (below). Reading can itself move a file's times. On Android shared storage with MediaProvider's FUSE passthrough,
 a rename over a page leaves the replaced file's mtime on the new file, and the
 read copies the backing file's times into the inode, so a pre-read witness
 failed every replacement and its retry (GH #811). A change landing during the
 read is still caught: a replacement (honest sync clients replace by rename)
 gives the path another identity than the read's handle; an in-place write
-changes the bytes read back, whose revision the watcher's own-write check
-(`watch.rs#note_own`) compares with the saved bytes' and reconciles as an
-external change; an in-place write after the bytes and before the post-read
-stamp leaves the watcher's pre-read stamp stale, so that check re-stamps and
-rehashes the file. Unit cost (I-25): one handle `fstat` per page create or
+changes the bytes read back, or, after them, the file's length (then there is no
+stamp) or its modification time since the read's own metadata, and then a second read's
+bytes decide. That second read runs for no ordinary save where reading moves no modification time; on
+Android shared storage it runs when the reset below did not take. Where the time
+moves in the second read too, the post-sync probe also reads and hashes the file
+(`stamp.rs#with_bytes`), a third read. Unit cost (I-25): one handle `fstat` per page create or
 replace, 0 bytes, 0 files and 0 transport bytes, for 1 and 60 blocks alike
 (counted from the code: one `File::metadata` in
-`production.rs#read_published`). A missing, unreadable or changed publication
+`production_read_back.rs#read_published`). A missing, unreadable, different or changed publication
 witness returns Uncertain, retaining input risk for drafting/retry and watcher
 reconciliation. The same flush pins a replaced page's mtime: every later
 version keeps the first one's on the backing volume, and with passthrough on
@@ -3155,7 +3200,14 @@ entry that already exists refuses, moving nothing. If the second half fails,
 the entry moves back to the source; if that fails too, the bytes stay whole
 at the temporary entry, the page is absent from both spellings until the
 graph is opened again, and the move reports failure (`SpellingIncomplete`,
-whose message also says to reopen the graph). `logseq/.tine-*` keeps the
+whose message also says to reopen the graph). When the way back failed, or its
+folders could not be synced, the transaction's error says that Tine could not
+confirm on disk that the file is back under its old name, beside the first
+failure. After a power cut the bytes are then under the old name or at the
+temporary entry, which the next launch finishes. That error is an ordinary I/O
+failure: never a directory sync failure, which callers read as "the move
+happened", nor a collision. The move is not done and the fresh listing decides
+as before. The page host's refusal keeps its fixed text, which covers both. `logseq/.tine-*` keeps the
 entry out of git staging, the pull and the page index (D-20261029-GT). The
 temporary entry is per device; a sync service that carries
 `logseq/.tine-respell` to another device makes that device's next launch
@@ -3176,6 +3228,8 @@ Diagnostics count completed and trashed entries
 (`caseMovesFinishedAtLaunch`), without names. Proof:
 `move_file.rs` `a_provider_keeping_the_old_case_moves_through_a_temporary_entry`,
 `a_failed_temporary_case_move_puts_the_source_back`,
+`internal_case_transactions.rs`
+`an_unconfirmed_way_back_of_a_case_move_is_told_and_is_no_move`,
 `a_launch_finishes_a_case_move_left_at_its_temporary_entry`,
 `a_launch_keeps_a_temporary_entry_in_trash_when_its_name_is_taken`;
 `internal_case_transactions.rs`

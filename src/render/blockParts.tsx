@@ -5,8 +5,8 @@ import { t } from "../i18n";
  * the clock badge and calendar glyph, and in-block list line detection. None of
  * them reads or writes anything beyond its arguments and, for the two toggles,
  * the block they name. */
-import { For, type JSX } from "solid-js";
-import { fitTooltip } from "./popoverFit";
+import { For, Show, createSignal, type JSX } from "solid-js";
+import { FloatingBox } from "../actions/FloatingBox";
 import { formatForBlock, node as docNode, setRaw } from "../document";
 import { toggleMarkerLabel, toggleTaskDone } from "../text";
 import type { LogbookInfo } from "../logbook";
@@ -37,11 +37,13 @@ export function toggleBlockCheckbox(id: string) {
 
 export function ClockBadge(props: { info: LogbookInfo }): JSX.Element {
   const rows = () => props.info.rows.slice().reverse().slice(0, 10);
-  const show = (e: Event) => fitTooltip((e.currentTarget as HTMLElement).lastElementChild as HTMLElement);
+  const [hovered, setHovered] = createSignal(false), [focused, setFocused] = createSignal(false);
+  let badge!: HTMLSpanElement;
   return (
-    <span class="clock-badge" tabIndex={0} onPointerEnter={show} onFocusIn={show}>
+    <span ref={badge} class="clock-badge" tabIndex={0} onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
+      onFocusIn={() => setFocused(true)} onFocusOut={() => setFocused(false)}>
       <span class="clock-badge-label">{props.info.summary}</span>
-      <span class="clock-tooltip" role="tooltip">
+      <Show when={hovered() || focused()}><FloatingBox id="clock-tooltip" keys={false} at={badge} gap={6} class="clock-tooltip" role="tooltip">
         <table>
           <thead>
             <tr>
@@ -64,7 +66,7 @@ export function ClockBadge(props: { info: LogbookInfo }): JSX.Element {
             </For>
           </tbody>
         </table>
-      </span>
+      </FloatingBox></Show>
     </span>
   );
 }

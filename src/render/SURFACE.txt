@@ -27,7 +27,6 @@ createQueryFold  # why: moved with macroFold.ts to its owner, named by actions; 
 detectMacro
 embedHostSource  # why: moved with macroFold.ts to its owner, named by actions; batch/unit-finish-19a-moves
 emojiRuns  # why: the editor finds and draws emoji exactly as the view does; batch-same-while-editing
-floatingPosition  # why: the editor's completion popup asks where it stands in the visible window; batch/popups-in-view
 installRenderSlots  # why: shell installs feature and editor slots once at window start; batch/unit-finish-19a-render
 locateRenderedSelection  # why: toolbar, Delete and Comment share the rendered selection locator; batch-rendered-selection
 previewItems  # why: CM6 consumes shown ranges and glyphs together; batch-crate-render-R56h

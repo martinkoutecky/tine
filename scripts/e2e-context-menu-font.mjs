@@ -76,7 +76,8 @@ try {
       for (const row of measured.rows) {
         if (row.size !== measured.rows[0].size || row.family !== measured.bodyFamily) faults.push({ layout, kind, ...row });
       }
-      await browser.keys("Escape");
+      await browser.keys("Escape"); // the submenu
+      await browser.keys("Escape"); // the menu
       await browser.$(".ctx-menu").waitForExist({ reverse: true, timeout: 5000 });
     }
   }

@@ -45,11 +45,11 @@ describe("creators that save outside the document engine", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "Switching";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect(root.textContent).toContain("Create page: Switching"));
-    const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Create page: Switching"));
+    const create = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
       .find((row) => row.textContent?.includes("Create page:"))!;
     create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
@@ -77,11 +77,11 @@ describe("creators that save outside the document engine", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "Created through switcher";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-      await vi.waitFor(() => expect(root.textContent).toContain("Create page: Created through switcher"));
-      const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Create page: Created through switcher"));
+      const create = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .find((row) => row.textContent?.includes("Create page:"))!;
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
       await vi.waitFor(() => expect(fh.files.has(path)).toBe(true));

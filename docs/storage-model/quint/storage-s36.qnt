@@ -110,7 +110,7 @@ module storage {
   pure val RACES: Set[str] = Set("crash", "power")
   // Deliberately broken variants, to show the properties catch losses. "none" is the spec.
   pure val MUTANT: str = "none"
-  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MLR': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MRH': 'base', 'MNC': 'base', 'MPD': 'base', 'MForgetChoice': 'base', 'MForgetGates': 'base', 'MSkipPrecheck': 'base', 'MSkipPostcheck': 'base', 'MNoResave': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MForgetTouches': 'base', 'MSkipDecision': 'base', 'MKeepSettled': 'base', 'MDoubleOwner': 'base', 'MUnownedDelete': 'base', 'MOverlapMoves': 'base', 'MSharedChoice': 'base', 'MDropSibling': 'base', 'MDropShared': 'base', 'MRewriteOnFailure': 'base', 'MDropPreimage': 'base', 'MUseLaunchBytes': 'base', 'MTrustFailedWitness': 'base', 'MSkipWitnessDurability': 'base'}
+  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MLR': 'base', 'MRO': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MRH': 'base', 'MNC': 'base', 'MPD': 'base', 'MForgetChoice': 'base', 'MForgetGates': 'base', 'MSkipPrecheck': 'base', 'MSkipPostcheck': 'base', 'MNoResave': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MForgetTouches': 'base', 'MSkipDecision': 'base', 'MKeepSettled': 'base', 'MDoubleOwner': 'base', 'MUnownedDelete': 'base', 'MOverlapMoves': 'base', 'MSharedChoice': 'base', 'MDropSibling': 'base', 'MDropShared': 'base', 'MRewriteOnFailure': 'base', 'MDropPreimage': 'base', 'MUseLaunchBytes': 'base', 'MTrustFailedWitness': 'base', 'MSkipWitnessDurability': 'base'}
   // s3.4 additionally tests the isolated C3 mutant in the ordinary sweep.
   // SWEEP-CONTROL: {}
   // TLC bounds (tlc2.py rewrites these three lines).
@@ -710,7 +710,10 @@ module storage {
 
   // Directory fsync. On a weak filesystem it succeeds without making the rename durable (R3). A failure is
   // Uncertain. MRE: an Uncertain save is answered as clean.
+  // s3.6: a text's save reads its file back, so it is Published only while the path holds that text; with another
+  // program's bytes there it can only end Uncertain, and the next read makes the page a conflict. MRO: not compared.
   action dirSync(ok: bool): bool = all { s.alive, s.job.on, s.job.phase == 3,
+    not(ok) or s.job.bytes == ABSENT or s.disk.get(s.job.p) == s.job.bytes or MUTANT == "MRO",
     val j = s.job
     val p = j.p
     val d = s.disk.get(p)

@@ -50,7 +50,7 @@ async function confirmLink(link: Element, how: "click" | "enter") {
   const open = vi.spyOn(backend(), "openExternal").mockResolvedValue(undefined);
   activate(link, how);
   const prompt = await vi.waitFor(() => {
-    const dialog = document.querySelector<HTMLFormElement>('form[role="dialog"]');
+    const dialog = document.querySelector<HTMLFormElement>('[role="dialog"] form');
     expect(dialog).not.toBeNull();
     return dialog!;
   });
@@ -176,9 +176,9 @@ it("expanded web audio uses the same remote source as inline playback", async ()
   const expand = host.querySelector<HTMLButtonElement>(".media-audio-widen");
   expect(expand).not.toBeNull();
   expand!.click();
-  await vi.waitFor(() => expect(host.querySelectorAll("audio")).toHaveLength(2));
+  await vi.waitFor(() => expect(document.querySelectorAll("audio")).toHaveLength(2));
   expect(stream).not.toHaveBeenCalled();
-  expect([...host.querySelectorAll("audio")].map((audio) => audio.getAttribute("src"))).toEqual([url, url]);
+  expect([...document.querySelectorAll("audio")].map((audio) => audio.getAttribute("src"))).toEqual([url, url]);
 });
 
 it("an image macro and audio overlay cannot resolve a custom scheme as an attachment", () => {

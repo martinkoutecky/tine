@@ -30,7 +30,7 @@ it.each(["self", "mutual", "benign"])("exports %s embeds without runaway callbac
   try {
     openExportModal(["root"]);
     await vi.waitFor(() => {
-      const text = root.querySelector<HTMLTextAreaElement>(".export-preview")!.value;
+      const text = document.querySelector<HTMLTextAreaElement>(".export-preview")!.value;
       expect(text).toContain("Start"); expect(text).toContain("End");
       expect(text).toContain(kind === "benign" ? "content" : "embed expansion omitted");
     });

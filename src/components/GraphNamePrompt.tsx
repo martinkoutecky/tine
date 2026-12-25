@@ -1,6 +1,6 @@
-import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { graphNameRequest, type GraphNameRequest, type NewGraphMoves } from "../graphNamePrompt";
-import { registerModalLayer } from "../actions/transientLayers";
+import { FloatingBox } from "../actions/FloatingBox";
 import { refuseStaleWrite } from "../binding";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
@@ -17,16 +17,11 @@ function NameForm(props: { request: GraphNameRequest }) {
   const [acceptsAppStorage, setAcceptsAppStorage] = createSignal(false);
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal<null | "create" | "move">(null);
-  let root!: HTMLFormElement;
   let input: HTMLInputElement | undefined;
   let allow: HTMLButtonElement | undefined;
   // App storage is offered only as a second, explicit choice.
   const warning = () => place().inApp && !acceptsAppStorage();
   const cancel = () => { if (!busy()) request.finish(null); };
-  onMount(() => {
-    onCleanup(registerModalLayer({ id: "graph-name", root: () => root,
-      dismiss: () => { cancel(); return true; } }));
-  });
   createEffect(() => {
     if (warning()) allow?.focus();
     else { input?.focus(); input?.select(); }
@@ -52,9 +47,9 @@ function NameForm(props: { request: GraphNameRequest }) {
     if (warning()) void move("allowAccess");
     else void run("create", async () => request.finish(await request.create(place().dir, name())));
   };
-  return <div class="modal-overlay graph-name-overlay" onClick={cancel}>
-    <form ref={root} class="export-modal graph-name-prompt" role="dialog" aria-modal="true"
-      aria-label={t("graph-name-prompt-create-a-new-graph")} onClick={event => event.stopPropagation()} onSubmit={submit}>
+  return <FloatingBox id="graph-name" at="centre" veilClass="modal-overlay" class="export-modal graph-name-prompt"
+    role="dialog" label={t("graph-name-prompt-create-a-new-graph")} dismiss={cancel}>
+    <form class="floating-form" onSubmit={submit}>
       <div class="export-head">{t("graph-name-prompt-create-a-new-graph")}</div>
       <Show when={!warning()} fallback={<div class="graph-app-storage">
         <p>{t("graph-name-prompt-app-storage-intro")}</p>
@@ -81,5 +76,5 @@ function NameForm(props: { request: GraphNameRequest }) {
         primary={<button ref={allow} type="submit" class="export-btn-primary" disabled={!!busy()}>{warning() ? t("graph-name-prompt-allow-file-access")
           : busy() === "create" ? t("graph-name-prompt-creating") : t("graph-name-prompt-create-graph")}</button>} />
     </form>
-  </div>;
+  </FloatingBox>;
 }

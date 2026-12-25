@@ -138,7 +138,7 @@ const chordEq = (a: Chord, b: Chord) =>
 
 export type KeyContext = "editor" | "selection" | "window";
 /** A command's claim on one chord sequence. rank 0 saved, 1 default, 2 alias. */
-export interface Claim { id: string; scope: string; select?: boolean; run?: () => void; hidden?: () => boolean; chords: Chord[]; rank: number }
+export interface Claim { id: string; scope: string; select?: boolean; overBoxes?: boolean; run?: () => void; hidden?: () => boolean; chords: Chord[]; rank: number }
 let byKey = new Map<string, Claim[]>();
 export let hasTypingHistory = false;
 

@@ -9,7 +9,7 @@
      toolbar branch already clears the keyboard, so only the resting branch adds
      the gesture-bar inset. */
   bottom: max(calc(var(--overlay-inset-bottom, 0px) + 16px + var(--mobile-navigation-height, 0px)), var(--mobile-kb-toolbar-lift, 16px));
-  z-index: 118;
+  z-index: var(--layer-dock);
 }
 
 /* A docked mobile selection toolbar (editor or rendered selection) sits on the
@@ -48,10 +48,7 @@
 }
 
 .help-menu {
-  position: absolute;
-  inset-inline-end: 0;
-  bottom: 44px;
-  width: min(320px, calc(100vw - 32px));
+  width: 320px;
   padding: 6px;
   border: 1px solid var(--border-color);
   border-radius: 10px;

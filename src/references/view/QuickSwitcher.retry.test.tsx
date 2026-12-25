@@ -15,15 +15,15 @@ it("retries a failed search in place, without a red toast or a false empty resul
   const dispose = render(() => <QuickSwitcher />, root);
   openSwitcher();
   try {
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "missing"; input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect(root.querySelector(".resource-failure")).not.toBeNull());
-    expect(root.textContent).not.toContain("No matched results");
-    const retry = root.querySelector<HTMLButtonElement>(".resource-failure-retry");
+    await vi.waitFor(() => expect(document.querySelector(".resource-failure")).not.toBeNull());
+    expect(document.body.textContent).not.toContain("No matched results");
+    const retry = document.querySelector<HTMLButtonElement>(".resource-failure-retry");
     expect(retry).not.toBeNull();
     retry!.click();
     await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(2));
-    await vi.waitFor(() => expect(root.querySelector(".resource-failure")).toBeNull());
+    await vi.waitFor(() => expect(document.querySelector(".resource-failure")).toBeNull());
     expect(input.value).toBe("missing");
     expect(toasts()).toEqual([]);
   } finally { dispose(); }

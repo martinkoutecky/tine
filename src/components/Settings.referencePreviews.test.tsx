@@ -29,14 +29,14 @@ it("GH #824: the Reference previews switch sits beside the hover delay, is searc
   ui.openSettings("editor");
   await tick();
   try {
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "reference previews";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    expect(root.querySelector(".settings-search-result")?.textContent).toContain("Reference previews");
-    root.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
+    expect(document.querySelector(".settings-search-result")?.textContent).toContain("Reference previews");
+    document.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
     await tick();
-    const field = root.querySelector<HTMLElement>('[data-setting-id="settings-reference-previews"]')!;
+    const field = document.querySelector<HTMLElement>('[data-setting-id="settings-reference-previews"]')!;
     expect(field).not.toBeNull();
     // Beside the hover delay, which stays.
     expect(field.nextElementSibling?.getAttribute("data-setting-id")).toBe("settings-hover-preview-delay");
@@ -99,13 +99,13 @@ it("GH #824: a refused change in Chinese Settings shows no English preference la
   const dispose = render(() => <><Settings /><Toasts /></>, root);
   ui.openSettings("editor");
   try {
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "引用预览";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await tick();
-    root.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
+    document.querySelector<HTMLButtonElement>(".settings-search-result")!.click();
     await tick();
-    const toggle = root.querySelector<HTMLButtonElement>('[data-setting-id="settings-reference-previews"] button[role="switch"]')!;
+    const toggle = document.querySelector<HTMLButtonElement>('[data-setting-id="settings-reference-previews"] button[role="switch"]')!;
     toggle.click();
     await flush();
     expect(saved).toHaveBeenCalledExactlyOnceWith(false);

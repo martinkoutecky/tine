@@ -33,6 +33,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+/** Each press at a place of its own: a second one where a box has just opened belongs to the first. */
+let pressedAt = 0;
 describe("QuickSwitcher search syntax help", () => {
   it("carries comment membership into root, reply and body palette rows", async () => {
     await bindTestHost();
@@ -46,10 +48,10 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher({ mode: "content" });
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "needle"; input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-      await vi.waitFor(() => expect(root.querySelectorAll(".block-result")).toHaveLength(3));
-      for (const row of root.querySelectorAll(".block-result")) {
+      await vi.waitFor(() => expect(document.querySelectorAll(".block-result")).toHaveLength(3));
+      for (const row of document.querySelectorAll(".block-result")) {
         expect(row.querySelector(".switcher-kind")?.textContent).toBe(row.textContent?.includes("needle body") ? "block" : "comment");
         expect(row.textContent).toContain("Notes › Host");
       }
@@ -76,19 +78,19 @@ describe("QuickSwitcher search syntax help", () => {
       try {
         openSwitcher(kind === "page" ? { mode: "pages" } : kind === "block" ? { mode: "content" } : undefined);
         if (kind !== "page") {
-          const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+          const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
           input.value = kind === "create" ? name : "Pointer block";
           input.dispatchEvent(new InputEvent("input", { bubbles: true }));
         }
         const row = await vi.waitFor(() => {
-          const row = [...root.querySelectorAll<HTMLElement>(".switcher-row")].find(row =>
+          const row = [...document.querySelectorAll<HTMLElement>(".switcher-row")].find(row =>
             kind === "create" ? row.textContent?.includes(`Create page: ${name}`) :
             kind === "block" ? row.classList.contains("block-result") : row.textContent?.includes(name));
           expect(row).toBeDefined();
           return row!;
         });
         row.dispatchEvent(new PointerEvent("pointerdown", {
-          bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true, pointerType,
+          bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true, pointerType, clientX: pressedAt += 50,
         }));
         row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
         row.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, pointerType }));
@@ -97,7 +99,7 @@ describe("QuickSwitcher search syntax help", () => {
         await vi.waitFor(() => expect(paneRouter(pane).route()).toMatchObject({ kind: "page", name }));
         expect(paneRouter("main").route()).toEqual({ kind: "journals" });
         expect(focusedPaneId()).toBe(pane);
-        expect(root.querySelector(".switcher-input")).toBeNull();
+        expect(document.querySelector(".switcher-input")).toBeNull();
         if (kind === "create") expect(save).toHaveBeenCalledTimes(1);
       } finally { stopTracking(); dispose(); search.mockRestore(); save.mockRestore(); }
     });
@@ -110,23 +112,23 @@ describe("QuickSwitcher search syntax help", () => {
     const before = codeWrapping();
     try {
       openCommandPalette();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "Toggle code block wrap";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       const row = await vi.waitFor(() => {
-        const row = root.querySelector<HTMLElement>(".switcher-row");
+        const row = document.querySelector<HTMLElement>(".switcher-row");
         expect(row?.textContent).toContain("Toggle code block wrap");
         return row!;
       });
       row.dispatchEvent(new PointerEvent("pointerdown", {
-        bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true, pointerType,
+        bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true, pointerType, clientX: pressedAt += 50,
       }));
       row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
       row.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, pointerType }));
       row.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
       row.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
       expect(codeWrapping()).toBe(!before);
-      expect(root.querySelector(".switcher-input")).toBeNull();
+      expect(document.querySelector(".switcher-input")).toBeNull();
       expect(focusedPaneId()).toBe(pane);
     } finally { stopTracking(); dispose(); changeCodeWrapping(before); }
   });
@@ -140,12 +142,12 @@ describe("QuickSwitcher search syntax help", () => {
     try {
       openCommandPalette();
       const row = await vi.waitFor(() => {
-        const row = root.querySelector<HTMLElement>(".switcher-row");
+        const row = document.querySelector<HTMLElement>(".switcher-row");
         expect(row?.textContent).toContain("Pointer command");
         return row!;
       });
       if (inputKind === "keyboard") {
-        root.querySelector(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
+        document.querySelector(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
           key: "Enter", bubbles: true, cancelable: true,
         }));
       } else {
@@ -161,7 +163,7 @@ describe("QuickSwitcher search syntax help", () => {
         row.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
       }
       expect(run).toHaveBeenCalledTimes(1);
-      expect(root.querySelector(".switcher-input")).toBeNull();
+      expect(document.querySelector(".switcher-input")).toBeNull();
     } finally { dispose(); commands.mockRestore(); }
   });
   it.each(["main", "sidebar", "background"])("opens a page-property search hit as its owning page in %s", async (destination) => {
@@ -176,11 +178,11 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "Avery";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       const row = await vi.waitFor(() => {
-        const row = root.querySelector<HTMLElement>(".switcher-row.block-result");
+        const row = document.querySelector<HTMLElement>(".switcher-row.block-result");
         expect(row?.querySelector("mark")?.textContent).toBe("Avery");
         return row!;
       });
@@ -205,11 +207,11 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openCommandPalette();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       for (const query of ["搜索", "Search"]) {
         input.value = query;
         input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-        await vi.waitFor(() => expect([...root.querySelectorAll(".switcher-row")]
+        await vi.waitFor(() => expect([...document.querySelectorAll(".switcher-row")]
           .some(row => row.textContent?.includes("打开搜索标签页"))).toBe(true));
       }
     } finally { dispose(); await setActiveLocale("en"); }
@@ -225,15 +227,15 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode: "pages" });
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "bj"; input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect(root.querySelector(".switcher-row")?.textContent).toContain("北京"));
+    await vi.waitFor(() => expect(document.querySelector(".switcher-row")?.textContent).toContain("北京"));
     expect(search.mock.calls.at(-1)?.[8]).toBe(true);
     setPinyinMatchingEnabled(false);
-    expect(root.querySelector(".switcher-row")?.textContent ?? "").not.toContain("北京");
+    expect(document.querySelector(".switcher-row")?.textContent ?? "").not.toContain("北京");
     await vi.waitFor(() => {
       expect(search.mock.calls.at(-1)?.[8]).toBe(false);
-      expect(root.querySelector(".switcher-row")?.textContent ?? "").not.toContain("北京");
+      expect(document.querySelector(".switcher-row")?.textContent ?? "").not.toContain("北京");
     });
     expect(pinyinMatchingEnabled()).toBe(false);
     dispose(); search.mockRestore();
@@ -244,7 +246,7 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode: "current-page" });
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "needle"; input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await vi.waitFor(() => expect(search.mock.calls.at(-1)?.[5]).toMatchObject({ name: "Origin" }));
     openSwitcher({ mode: "pages" });
@@ -261,14 +263,14 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode } as Parameters<typeof openSwitcher>[0]);
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "needle";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await vi.waitFor(() => expect(search).toHaveBeenCalled());
     const call = search.mock.calls.at(-1)!;
     expect(call[mode === "pages" ? 2 : 1]).toBe(0);
-    expect(root.textContent).not.toContain("Create page:");
-    expect(root.textContent).not.toContain("Commands");
+    expect(document.body.textContent).not.toContain("Create page:");
+    expect(document.body.textContent).not.toContain("Commands");
     dispose(); search.mockRestore();
   });
   it("Ctrl-click opens a result in a background tab and keeps Search open", async () => {
@@ -277,12 +279,12 @@ describe("QuickSwitcher search syntax help", () => {
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    await vi.waitFor(() => expect(root.querySelector(".switcher-row")).not.toBeNull());
-    root.querySelector<HTMLElement>(".switcher-row")!.dispatchEvent(new MouseEvent("mousedown", {
+    await vi.waitFor(() => expect(document.querySelector(".switcher-row")).not.toBeNull());
+    document.querySelector<HTMLElement>(".switcher-row")!.dispatchEvent(new MouseEvent("mousedown", {
       button: 0, ctrlKey: true, bubbles: true, cancelable: true,
     }));
     expect(currentRouter().tabs()).toHaveLength(2);
-    expect(root.querySelector(".switcher-overlay")).not.toBeNull();
+    expect(document.querySelector(".switcher-overlay")).not.toBeNull();
     dispose();
   });
   // GH #463 (master 60d157037): the keyboard half of the Ctrl/Cmd-click
@@ -297,13 +299,13 @@ describe("QuickSwitcher search syntax help", () => {
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    await vi.waitFor(() => expect(root.querySelector(".switcher-row")).not.toBeNull());
-    root.querySelector<HTMLInputElement>(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
+    await vi.waitFor(() => expect(document.querySelector(".switcher-row")).not.toBeNull());
+    document.querySelector<HTMLInputElement>(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
       key: "Enter", ...modifier, bubbles: true, cancelable: true,
     }));
     await vi.waitFor(() => expect(currentRouter().tabs()).toHaveLength(2));
     expect(currentRouter().route()).toMatchObject({ kind: "journals" });
-    expect(root.querySelector(".switcher-overlay")).not.toBeNull();
+    expect(document.querySelector(".switcher-overlay")).not.toBeNull();
     dispose();
   });
   it("plain Enter still navigates in place and closes Search (GH #463 control)", async () => {
@@ -312,11 +314,11 @@ describe("QuickSwitcher search syntax help", () => {
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    await vi.waitFor(() => expect(root.querySelector(".switcher-row")).not.toBeNull());
-    root.querySelector<HTMLInputElement>(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
+    await vi.waitFor(() => expect(document.querySelector(".switcher-row")).not.toBeNull());
+    document.querySelector<HTMLInputElement>(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
       key: "Enter", bubbles: true, cancelable: true,
     }));
-    await vi.waitFor(() => expect(root.querySelector(".switcher-overlay")).toBeNull());
+    await vi.waitFor(() => expect(document.querySelector(".switcher-overlay")).toBeNull());
     expect(currentRouter().tabs()).toHaveLength(1);
     expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Keyed" });
     dispose();
@@ -335,11 +337,11 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "Brand new page";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect(root.textContent).toContain("Create page: Brand new page"));
-    const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Create page: Brand new page"));
+    const create = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
       .find((row) => row.textContent?.includes("Create page:"))!;
     create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(request).toHaveBeenCalledWith("Brand new page"));
@@ -381,12 +383,12 @@ describe("QuickSwitcher search syntax help", () => {
     document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "Needle";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
 
-    await vi.waitFor(() => expect(root.textContent).toContain("Needle page"));
-    expect(root.querySelector('[data-search-truncated="pages"]') !== null).toBe(expected);
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Needle page"));
+    expect(document.querySelector('[data-search-truncated="pages"]') !== null).toBe(expected);
 
     dispose();
   });
@@ -412,12 +414,12 @@ describe("QuickSwitcher search syntax help", () => {
     openSwitcher();
     try {
       await vi.waitFor(() => {
-        const rows = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
+        const rows = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
         expect(rows).toHaveLength(1);
         expect(rows[0].textContent).toContain(sharedName);
       });
 
-      root.querySelector<HTMLInputElement>(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
+      document.querySelector<HTMLInputElement>(".switcher-input")!.dispatchEvent(new KeyboardEvent("keydown", {
         key: "Enter", bubbles: true, cancelable: true,
       }));
 
@@ -436,14 +438,14 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "anything";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect(root.querySelector(".resource-failure")).not.toBeNull());
-    expect(root.querySelector(".resource-failure")!.textContent).toContain("Couldn’t load search results.");
-    expect(root.textContent).not.toContain("search backend unavailable");
-    expect(root.textContent).not.toContain("No matched results");
-    expect(root.querySelector(".switcher-input")).not.toBeNull();
+    await vi.waitFor(() => expect(document.querySelector(".resource-failure")).not.toBeNull());
+    expect(document.querySelector(".resource-failure")!.textContent).toContain("Couldn’t load search results.");
+    expect(document.body.textContent).not.toContain("search backend unavailable");
+    expect(document.body.textContent).not.toContain("No matched results");
+    expect(document.querySelector(".switcher-input")).not.toBeNull();
     dispose();
   });
 
@@ -467,19 +469,19 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
     try {
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "book";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
 
       await vi.waitFor(() => {
         // Commands whose labels fuzzy-match the query may follow; the page
         // result is the one row outside them, and it comes first.
-        const rows = [...root.querySelectorAll<HTMLElement>(".switcher-section")]
+        const rows = [...document.querySelectorAll<HTMLElement>(".switcher-section")]
           .filter((section) => !section.querySelector(".switcher-group-header")?.textContent?.includes("Commands"))
           .flatMap((section) => [...section.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]);
         expect(rows).toHaveLength(1);
         expect(rows[0].textContent).toContain("Research Hub");
-        expect(root.querySelector('.switcher-row[role="option"]')).toBe(rows[0]);
+        expect(document.querySelector('.switcher-row[role="option"]')).toBe(rows[0]);
         // The alias is display/match context, never the navigation target.
         expect(rows[0].querySelector(".switcher-alias")?.textContent).toContain("book");
         expect(rows[0].textContent).not.toContain("Create page:");
@@ -511,11 +513,11 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "Sidebar target";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await vi.waitFor(() => {
-      const rows = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
+      const rows = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
       expect(rows).toHaveLength(1);
       expect(rows[0].textContent).toContain("Sidebar target");
       expect(rows[0].textContent).not.toContain("Create page:");
@@ -525,11 +527,11 @@ describe("QuickSwitcher search syntax help", () => {
       key: "Enter", shiftKey: true, bubbles: true, cancelable: true,
     }));
 
-    expect({ sidebar: rightSidebar(), currentRoute: currentRouter().route(), text: root.textContent }).toMatchObject({
+    expect({ sidebar: rightSidebar(), currentRoute: currentRouter().route(), text: document.body.textContent }).toMatchObject({
       sidebar: [{ kind: "page", name: "Sidebar target", pageKind: "page", path: "pages/sidebar-target.md" }],
       currentRoute: { kind: "journals" },
     });
-    expect(root.querySelector(".switcher")).toBeNull();
+    expect(document.querySelector(".switcher")).toBeNull();
     search.mockRestore();
     dispose();
   });
@@ -552,11 +554,11 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "Ordinary target";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await vi.waitFor(() => {
-      const rows = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
+      const rows = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
       expect(rows).toHaveLength(1);
       expect(rows[0].textContent).toContain("Ordinary target");
       expect(rows[0].textContent).not.toContain("Create page:");
@@ -586,11 +588,11 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "Other-pane target";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await vi.waitFor(() => {
-      const rows = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
+      const rows = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
       expect(rows).toHaveLength(1);
       expect(rows[0].textContent).toContain("Other-pane target");
       expect(rows[0].textContent).not.toContain("Create page:");
@@ -670,11 +672,11 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "needle";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     const blockRow = await vi.waitFor(() => {
-      const row = root.querySelector<HTMLElement>(".switcher-row.block-result");
+      const row = document.querySelector<HTMLElement>(".switcher-row.block-result");
       expect(row).not.toBeNull();
       return row!;
     });
@@ -740,11 +742,11 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     const openResults = async () => {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "needle";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       const rows = await vi.waitFor(() => {
-        const found = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
+        const found = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')];
         expect(found).toHaveLength(2);
         return found;
       });
@@ -813,7 +815,7 @@ describe("QuickSwitcher search syntax help", () => {
     openSwitcher({ mode: "current-page" });
     await Promise.resolve();
     focusPane("main"); // overlay pointer/focus changes must not retarget the scope
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "needle";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await vi.waitFor(() => expect(search).toHaveBeenCalled());
@@ -822,9 +824,9 @@ describe("QuickSwitcher search syntax help", () => {
       "needle", 0, 100, "quick-switch:current-page:blocks", false,
       { name: "Twin", pageKind: "page", path: "pages/second/Twin.md" }, undefined, undefined, false,
     );
-    await vi.waitFor(() => expect([...root.querySelectorAll(".switcher-group-header")].map((node) => node.textContent)).toEqual(["Current page1"]));
-    expect(root.textContent).not.toContain("Create page:");
-    expect(root.querySelector("[data-open-search-tab]")).toBeNull();
+    await vi.waitFor(() => expect([...document.querySelectorAll(".switcher-group-header")].map((node) => node.textContent)).toEqual(["Current page1"]));
+    expect(document.body.textContent).not.toContain("Create page:");
+    expect(document.querySelector("[data-open-search-tab]")).toBeNull();
     search.mockRestore();
     dispose();
   });
@@ -862,12 +864,12 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "needle";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect([...root.querySelectorAll(".switcher-group-header")].map((node) => node.textContent))
+    await vi.waitFor(() => expect([...document.querySelectorAll(".switcher-group-header")].map((node) => node.textContent))
       .toContain("Current page1"));
-    const sections = [...root.querySelectorAll(".switcher-section")].map((sec) => ({
+    const sections = [...document.querySelectorAll(".switcher-section")].map((sec) => ({
       header: sec.querySelector(".switcher-group-header")?.textContent,
       text: sec.textContent,
     }));
@@ -928,12 +930,12 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "needle";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-      await vi.waitFor(() => expect([...root.querySelectorAll(".switcher-group-header")].map((node) => node.textContent))
+      await vi.waitFor(() => expect([...document.querySelectorAll(".switcher-group-header")].map((node) => node.textContent))
         .toContain("Current page1"));
-      const sections = [...root.querySelectorAll(".switcher-section")].map((sec) => ({
+      const sections = [...document.querySelectorAll(".switcher-section")].map((sec) => ({
         header: sec.querySelector(".switcher-group-header")?.textContent,
         text: sec.textContent,
       }));
@@ -955,15 +957,15 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher({ mode: "current-page" });
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "global";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await vi.waitFor(() => expect(search.mock.calls.at(-1)?.[0]).toBe("global"));
 
     await vi.waitFor(() => expect(search).toHaveBeenCalledWith("global", 100, 0, "quick-switch:pages", false, undefined, undefined, undefined, false));
     await vi.waitFor(() => expect(search).toHaveBeenCalledWith("global", 0, 100, "quick-switch:blocks", false, undefined, undefined, undefined, false));
-    expect(root.textContent).toContain("Create page: global");
-    expect(root.querySelector("[data-open-search-tab]")).not.toBeNull();
+    expect(document.body.textContent).toContain("Create page: global");
+    expect(document.querySelector("[data-open-search-tab]")).not.toBeNull();
     dispose();
   });
 
@@ -982,11 +984,11 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "Café";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    await vi.waitFor(() => expect(root.textContent).toContain("Cafe\u0301"));
-    expect(root.textContent).not.toContain("Create page:");
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Cafe\u0301"));
+    expect(document.body.textContent).not.toContain("Create page:");
     dispose();
   });
 
@@ -1000,14 +1002,14 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "Fresh canonical page";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await vi.waitFor(() => {
-        expect([...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+        expect([...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
           .some((row) => row.textContent?.includes("Create page: Fresh canonical page"))).toBe(true);
       });
-      const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      const create = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .find((row) => row.textContent?.includes("Create page: Fresh canonical page"))!;
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
@@ -1044,11 +1046,11 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = name;
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       const row = await vi.waitFor(() => {
-        const row = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+        const row = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
           .find((item) => item.textContent?.includes(`Create page: ${name}`));
         expect(row).toBeDefined();
         return row!;
@@ -1083,12 +1085,12 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "Failed create";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-      await vi.waitFor(() => expect([...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      await vi.waitFor(() => expect([...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .some((row) => row.textContent?.includes("Create page: Failed create"))).toBe(true));
-      const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      const create = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .find((row) => row.textContent?.includes("Create page: Failed create"))!;
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(toasts().some((toast) => toast.kind === "error"
@@ -1118,14 +1120,14 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "bench hub";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await vi.waitFor(() => {
-        expect([...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+        expect([...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
           .some((row) => row.textContent?.includes("Create page: bench hub"))).toBe(true);
       });
-      const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      const create = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .find((row) => row.textContent?.includes("Create page: bench hub"))!;
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
@@ -1158,14 +1160,14 @@ describe("QuickSwitcher search syntax help", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = "Nickname";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await vi.waitFor(() => {
-        expect([...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+        expect([...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
           .some((row) => row.textContent?.includes("Create page: Nickname"))).toBe(true);
       });
-      const create = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+      const create = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
         .find((row) => row.textContent?.includes("Create page: Nickname"))!;
       create.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({
@@ -1189,7 +1191,7 @@ describe("QuickSwitcher search syntax help", () => {
     openSwitcher();
     const graphSearch = vi.spyOn(backend(), "runGraphSearch");
     await new Promise((resolve) => setTimeout(resolve, 180));
-    const openTab = root.querySelector("[data-open-search-tab]") as HTMLButtonElement;
+    const openTab = document.querySelector("[data-open-search-tab]") as HTMLButtonElement;
     expect(openTab.disabled).toBe(false);
     expect(openTab.textContent).toContain("Open search tab");
     openTab.click();
@@ -1210,17 +1212,17 @@ describe("QuickSwitcher search syntax help", () => {
     // The global overlay's capture tracker reports this pointer as main before
     // the button click. The route must still use the snapshot above.
     focusPane("main");
-    (root.querySelector("[data-open-search-tab]") as HTMLButtonElement).click();
+    (document.querySelector("[data-open-search-tab]") as HTMLButtonElement).click();
     expect(paneRouter(other).route()).toMatchObject({ kind: "query", source: "" });
 
     focusPane("main");
     openSwitcher({ mode: "embryo", paneId: other, prefill: " embryo " }); await Promise.resolve();
-    (root.querySelector("[data-open-search-tab]") as HTMLButtonElement).click();
+    (document.querySelector("[data-open-search-tab]") as HTMLButtonElement).click();
     expect(paneRouter(other).route()).toMatchObject({ kind: "query", source: "embryo" });
 
     setFocusedPaneId("pdf");
     openSwitcher(); await Promise.resolve();
-    (root.querySelector("[data-open-search-tab]") as HTMLButtonElement).click();
+    (document.querySelector("[data-open-search-tab]") as HTMLButtonElement).click();
     expect(paneRouter("main").route()).toMatchObject({ kind: "query", source: "" });
     dispose();
   });
@@ -1229,19 +1231,19 @@ describe("QuickSwitcher search syntax help", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QuickSwitcher />, root);
     openSwitcher(); await Promise.resolve();
-    const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+    const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
     input.value = "/(unclosed/"; input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 180));
-    expect((root.querySelector("[data-open-search-tab]") as HTMLButtonElement).disabled).toBe(false);
+    expect((document.querySelector("[data-open-search-tab]") as HTMLButtonElement).disabled).toBe(false);
     closeSwitcher();
 
     const other = splitPane("main", "row")!;
     focusPane(other); openSwitcher(); await Promise.resolve();
     closePane(other);
-    (root.querySelector("[data-open-search-tab]") as HTMLButtonElement).click();
+    (document.querySelector("[data-open-search-tab]") as HTMLButtonElement).click();
     expect(currentRouter().route().kind).not.toBe("query");
     expect(toasts().at(-1)?.message).toContain("no longer available");
-    expect(root.querySelector(".switcher")).not.toBeNull();
+    expect(document.querySelector(".switcher")).not.toBeNull();
     dispose();
   });
 
@@ -1252,22 +1254,22 @@ describe("QuickSwitcher search syntax help", () => {
     openSwitcher();
     await Promise.resolve();
 
-    const button = root.querySelector(".switcher-syntax-toggle") as HTMLButtonElement;
-    const input = root.querySelector(".switcher-input") as HTMLInputElement;
+    const button = document.querySelector(".switcher-syntax-toggle") as HTMLButtonElement;
+    const input = document.querySelector(".switcher-input") as HTMLInputElement;
     expect(button.getAttribute("aria-expanded")).toBe("false");
     button.focus();
     button.click();
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(root.querySelectorAll(".switcher-syntax-row")).toHaveLength(5);
+    expect(document.querySelectorAll(".switcher-syntax-row")).toHaveLength(5);
 
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     await Promise.resolve();
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(input);
-    expect(root.querySelector(".switcher")).not.toBeNull();
+    expect(document.querySelector(".switcher")).not.toBeNull();
 
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    expect(root.querySelector(".switcher")).toBeNull();
+    expect(document.querySelector(".switcher")).toBeNull();
     dispose();
   });
 
@@ -1278,7 +1280,7 @@ describe("QuickSwitcher search syntax help", () => {
     openSwitcher();
     await Promise.resolve();
 
-    const input = root.querySelector(".switcher-input") as HTMLInputElement;
+    const input = document.querySelector(".switcher-input") as HTMLInputElement;
     input.value = "Tine";
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 180));
@@ -1286,12 +1288,12 @@ describe("QuickSwitcher search syntax help", () => {
 
     expect(input.getAttribute("role")).toBe("combobox");
     expect(input.getAttribute("aria-controls")).toBe("switcher-results");
-    const block = root.querySelector('.switcher-row[role="option"] .search-result-excerpt');
+    const block = document.querySelector('.switcher-row[role="option"] .search-result-excerpt');
     expect(block).not.toBeNull();
     expect(block?.parentElement?.querySelector(".search-result-context")).not.toBeNull();
     expect(block?.textContent?.length).toBeLessThanOrEqual(220);
 
-    const openTab = root.querySelector("[data-open-search-tab]") as HTMLButtonElement;
+    const openTab = document.querySelector("[data-open-search-tab]") as HTMLButtonElement;
     expect(openTab.disabled).toBe(false);
     openTab.click();
     expect(currentRouter().route()).toMatchObject({ kind: "query", source: "Tine", presentation: "search" });
@@ -1319,13 +1321,13 @@ describe("QuickSwitcher rows with fewer destinations", () => {
     try {
       openCommandPalette();
       const row = await vi.waitFor(() => {
-        const row = root.querySelector<HTMLElement>(".switcher-row");
+        const row = document.querySelector<HTMLElement>(".switcher-row");
         expect(row?.textContent).toContain("Restricted command");
         return row!;
       });
       press(row, init);
       expect(run).toHaveBeenCalledTimes(runs);
-      expect(root.querySelector(".switcher-input") === null).toBe(runs === 1);
+      expect(document.querySelector(".switcher-input") === null).toBe(runs === 1);
     } finally { dispose(); commands.mockRestore(); }
   });
 
@@ -1336,11 +1338,11 @@ describe("QuickSwitcher rows with fewer destinations", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     const createRow = async (name: string) => {
       openSwitcher();
-      const input = root.querySelector<HTMLInputElement>(".switcher-input")!;
+      const input = document.querySelector<HTMLInputElement>(".switcher-input")!;
       input.value = name;
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
       return vi.waitFor(() => {
-        const row = [...root.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
+        const row = [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')]
           .find((row) => row.textContent?.includes(`Create page: ${name}`));
         expect(row).toBeDefined();
         return row!;
@@ -1350,7 +1352,7 @@ describe("QuickSwitcher rows with fewer destinations", () => {
       press(await createRow("Middle pressed"), { button: 1 });
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(save).not.toHaveBeenCalled();
-      expect(root.querySelector(".switcher-input")).not.toBeNull();
+      expect(document.querySelector(".switcher-input")).not.toBeNull();
       closeSwitcher();
       press(await createRow("Ctrl created"), { ctrlKey: true });
       await vi.waitFor(() => expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Ctrl created" }));
@@ -1370,7 +1372,7 @@ describe("QuickSwitcher rows with fewer destinations", () => {
     try {
       openSwitcher({ mode: "embryo", paneId: embryo, prefill: "" });
       const row = await vi.waitFor(() => {
-        const row = [...root.querySelectorAll<HTMLElement>(".switcher-row")].find((row) => row.textContent?.includes("Embryo hit"));
+        const row = [...document.querySelectorAll<HTMLElement>(".switcher-row")].find((row) => row.textContent?.includes("Embryo hit"));
         expect(row).toBeDefined();
         return row!;
       });
@@ -1398,8 +1400,8 @@ describe("QuickSwitcher page-result long-press (GH #207)", () => {
     const dispose = render(() => <QuickSwitcher />, root);
     try {
       openSwitcher();
-      await vi.waitFor(() => expect(root.querySelector(".switcher-row")).not.toBeNull());
-      const row = root.querySelector<HTMLElement>(".switcher-row")!;
+      await vi.waitFor(() => expect(document.querySelector(".switcher-row")).not.toBeNull());
+      const row = document.querySelector<HTMLElement>(".switcher-row")!;
       vi.useFakeTimers();
       row.dispatchEvent(new PointerEvent("pointerdown", {
         bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true, pointerId: 7, clientX: 12, clientY: 24,

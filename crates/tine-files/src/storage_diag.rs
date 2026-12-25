@@ -36,6 +36,8 @@ pub enum UncertainProof {
     DirectorySync,
     /// The post-rename read established no stamp for the published file.
     PublicationUnread,
+    /// The post-rename read found other bytes than the save wrote.
+    PublicationDiffers,
     /// No regular file stood at the page path after the directory sync.
     PublicationMissing,
     /// The file at the page path had other metadata after the directory sync
@@ -61,6 +63,7 @@ const NO_DELTA: i64 = i64::MIN;
 struct UncertainProofs {
     directory_sync: AtomicU64,
     publication_unread: AtomicU64,
+    publication_differs: AtomicU64,
     publication_missing: AtomicU64,
     publication_changed: AtomicU64,
     changed_modified: AtomicU64,
@@ -78,6 +81,7 @@ impl UncertainProofs {
         let counter = match proof {
             UncertainProof::DirectorySync => &self.directory_sync,
             UncertainProof::PublicationUnread => &self.publication_unread,
+            UncertainProof::PublicationDiffers => &self.publication_differs,
             UncertainProof::PublicationMissing => &self.publication_missing,
             UncertainProof::PublicationChanged(change) => {
                 for (changed, counter) in [
@@ -120,6 +124,7 @@ impl UncertainProofs {
         serde_json::json!({
             "directorySync": self.directory_sync.load(Relaxed),
             "publicationUnread": self.publication_unread.load(Relaxed),
+            "publicationDiffers": self.publication_differs.load(Relaxed),
             "publicationMissing": self.publication_missing.load(Relaxed),
             "publicationChanged": changed,
             "changedFields": {

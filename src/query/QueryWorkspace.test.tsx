@@ -483,7 +483,7 @@ describe("QueryWorkspace", () => {
       await setActiveLocale("zh-CN");
       expect([...root.querySelectorAll(".query-presentations button")].map(el => el.textContent?.trim())).toEqual(["搜索", "列表", "表格", "看板"]);
       root.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-      await waitFor(() => expect(root.textContent).toContain("保存前请输入页面标题。"));
+      await waitFor(() => expect(document.body.textContent).toContain("保存前请输入页面标题。"));
       await setActiveLocale("en");
       expect([...root.querySelectorAll(".query-presentations button")].map(el => el.textContent?.trim())).toEqual(["Search", "List", "Table", "Board"]);
     } finally { dispose(); await setActiveLocale("en"); }
@@ -539,7 +539,7 @@ describe("QueryWorkspace", () => {
     const dispose = render(() => <QueryWorkspace route={route} router={router} deps={workspaceDeps()} />, root);
     const key = (key: string, modifiers = {}) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers }));
     try {
-      await waitFor(() => expect(root.textContent).toContain("Alpha notes"));
+      await waitFor(() => expect(document.body.textContent).toContain("Alpha notes"));
       const input = root.querySelector<HTMLInputElement>(".query-workspace-source")!;
       input.focus();
       key("ArrowDown");
@@ -584,7 +584,7 @@ describe("QueryWorkspace", () => {
     const dispose = render(() => <QueryWorkspace route={route} router={routerMock(route)} deps={workspaceDeps()} />, root);
     const key = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     try {
-      await waitFor(() => expect(root.textContent).toContain("Alpha notes"));
+      await waitFor(() => expect(document.body.textContent).toContain("Alpha notes"));
       const input = root.querySelector<HTMLInputElement>(".query-workspace-source")!;
       input.focus();
       key("ArrowUp");
@@ -674,10 +674,10 @@ describe("QueryWorkspace", () => {
     };
     it("shows only Blocks for a block query and only Pages for a page query", async () => {
       for (const anchor of ["block", "page"] as const) {
-        const { root, dispose, kinds } = await mountDsl(anchor);
+        const { dispose, kinds } = await mountDsl(anchor);
         try {
           expect(kinds()).toEqual([anchor]);
-          expect(root.textContent).not.toContain("No matching");
+          expect(document.body.textContent).not.toContain("No matching");
         } finally { dispose(); vi.restoreAllMocks(); }
       }
     });
@@ -708,15 +708,15 @@ describe("QueryWorkspace", () => {
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <QueryWorkspace route={route} router={routerMock(route)} deps={deps} />, root);
     try {
-      await waitFor(() => expect(root.textContent).toContain("An alpha result"));
+      await waitFor(() => expect(document.body.textContent).toContain("An alpha result"));
       startEditing("block-1");
       vi.mocked(deps.runGraphSearch).mockResolvedValue({ rev: "0", answer: { hits: [], diagnostics: [], explanation: { branches: [] }, cancelled: false } });
       flushChangeKeys();
       await Promise.resolve(); await Promise.resolve();
-      expect(root.textContent).toContain("An alpha result");
+      expect(document.body.textContent).toContain("An alpha result");
       endEdit("blur");
       await waitFor(() => expect(deps.runGraphSearch).toHaveBeenCalledTimes(2));
-      await waitFor(() => expect(root.textContent).not.toContain("An alpha result"));
+      await waitFor(() => expect(document.body.textContent).not.toContain("An alpha result"));
       expect(deps.runGraphSearch).toHaveBeenCalledTimes(2);
     } finally { endEdit("blur"); dispose(); }
   });
@@ -754,9 +754,9 @@ describe("QueryWorkspace", () => {
       expect(root.querySelector('[data-query-result-kind="block"] ul')).not.toBeNull();
       expect(root.querySelectorAll(".qd-trigger")).toHaveLength(2);
       root.querySelector<HTMLButtonElement>('[data-query-result-kind="page"] .qd-trigger')!.click();
-      expect([...root.querySelectorAll('[data-query-result-kind="page"] [aria-label="Columns"] input[type="checkbox"][aria-label]')]
+      expect([...document.querySelectorAll('.floating-box [aria-label="Columns"] input[type="checkbox"][aria-label]')]
         .map(input => input.getAttribute("aria-label"))).toEqual(["kind", "Owner"]);
-      root.querySelector<HTMLButtonElement>('[data-query-result-kind="page"] [role="group"][aria-label="Query view"] button:nth-child(4)')!.click();
+      document.querySelector<HTMLButtonElement>('.floating-box [role="group"][aria-label="Query view"] button:nth-child(4)')!.click();
       expect(router.updateActiveQuery).toHaveBeenCalledWith(expect.objectContaining({ pagePresentation: "board" }));
       expect(router.updateActiveQuery).not.toHaveBeenCalledWith(expect.objectContaining({ blockPresentation: "board" }));
     } finally { dispose(); }
@@ -852,7 +852,7 @@ describe("QueryWorkspace", () => {
       const toggle = root.querySelector<HTMLButtonElement>(".query-advanced-toggle")!;
       toggle.click();
       await Promise.resolve();
-      const dialog = root.querySelector<HTMLElement>(".query-advanced-modal")!;
+      const dialog = document.querySelector<HTMLElement>(".query-advanced-modal")!;
       expect(dialog).not.toBeNull();
 
       // The sheet is over the IR now, so its rows appear once the ENGINE has
@@ -862,31 +862,31 @@ describe("QueryWorkspace", () => {
       // keeps containing it.
       // The dev-preview backend has no parser, so this route's text comes back
       // as ONE retained row — which still has its own ⋮ popover to peel.
-      await waitFor(() => expect(root.querySelector(".qs-row .qs-row-menu")).not.toBeNull());
-      root.querySelector<HTMLButtonElement>(".qs-row .qs-row-menu")!.click();
-      expect(root.querySelector(".qs-menu")).not.toBeNull();
+      await waitFor(() => expect(document.querySelector(".qs-row .qs-row-menu")).not.toBeNull());
+      document.querySelector<HTMLButtonElement>(".qs-row .qs-row-menu")!.click();
+      expect(document.querySelector(".qs-menu")).not.toBeNull();
 
       // Rung one: Escape peels the child popover and leaves the modal standing.
       expect(dismissTopTransient("escape")).toBe(true);
-      expect(root.querySelector(".qs-menu")).toBeNull();
-      expect(root.querySelector(".query-advanced-modal")).not.toBeNull();
+      expect(document.querySelector(".qs-menu")).toBeNull();
+      expect(document.querySelector(".query-advanced-modal")).not.toBeNull();
 
       // Same rung by pointer (GH #472): a press on the modal's own header is an
       // outside press for the row menu, so the menu closes and only the menu.
-      root.querySelector<HTMLButtonElement>(".qs-row .qs-row-menu")!.click();
-      expect(root.querySelector(".qs-menu")).not.toBeNull();
+      document.querySelector<HTMLButtonElement>(".qs-row .qs-row-menu")!.click();
+      expect(document.querySelector(".qs-menu")).not.toBeNull();
       dialog.querySelector(".query-advanced-header")!
         .dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
-      expect(root.querySelector(".qs-menu")).toBeNull();
-      expect(root.querySelector(".query-advanced-modal")).not.toBeNull();
+      expect(document.querySelector(".qs-menu")).toBeNull();
+      expect(document.querySelector(".query-advanced-modal")).not.toBeNull();
       await waitFor(() =>
-        expect(root.querySelector<HTMLTextAreaElement>(".query-text-pane-input")?.value).toBe(route.source),
+        expect(document.querySelector<HTMLTextAreaElement>(".query-text-pane-input")?.value).toBe(route.source),
       );
       expect(lower).not.toHaveBeenCalled();
 
       expect(dismissTopTransient("back")).toBe(true);
       await Promise.resolve();
-      expect(root.querySelector(".query-advanced-modal")).toBeNull();
+      expect(document.querySelector(".query-advanced-modal")).toBeNull();
       expect(document.activeElement).toBe(toggle);
       expect(lower).not.toHaveBeenCalled();
     } finally {
@@ -916,7 +916,7 @@ describe("QueryWorkspace", () => {
       await waitFor(() => expect(finishFirst).toBeDefined());
       bumpGraphEpoch();
       finishFirst!({ query: initial, view: {} } as never);
-      await waitFor(() => expect(root.querySelectorAll(".query-advanced-modal .qs-row")).toHaveLength(2));
+      await waitFor(() => expect(document.querySelectorAll(".query-advanced-modal .qs-row")).toHaveLength(2));
       expect(parse.mock.calls.filter(([text]) => text === "initial").length).toBeGreaterThanOrEqual(2);
     } finally { finishFirst?.({ query: initial, view: {} } as never); dispose(); vi.restoreAllMocks(); }
   });
@@ -940,27 +940,27 @@ describe("QueryWorkspace", () => {
     const dispose = render(() => <QueryWorkspace route={route} router={routerMock(route)} deps={workspaceDeps()} />, root);
     try {
       root.querySelector<HTMLButtonElement>(".query-advanced-toggle")!.click();
-      await waitFor(() => expect(root.querySelectorAll(".qs-row")).toHaveLength(2));
+      await waitFor(() => expect(document.querySelectorAll(".qs-row")).toHaveLength(2));
       // Keep a first printer in flight, then edit the other condition.
-      root.querySelector<HTMLButtonElement>('.qs-row .qs-enabled')!.click();
+      document.querySelector<HTMLButtonElement>('.qs-row .qs-enabled')!.click();
       await waitFor(() => expect(pending.length).toBeGreaterThan(0));
       if (phase === "parse") {
         pending.at(-1)!.finish("printed first");
         await waitFor(() => expect(finishParse).toBeDefined());
       }
-      root.querySelectorAll<HTMLElement>(".qs-row")[1].querySelector<HTMLButtonElement>(".qs-enabled")!.click();
+      document.querySelectorAll<HTMLElement>(".qs-row")[1].querySelector<HTMLButtonElement>(".qs-enabled")!.click();
       await waitFor(() => expect(pending.length).toBeGreaterThan(1));
       const edits = pending.filter((p) => p.query.filter.items.some((f) => f.kind === "off" as string));
       const latest = edits.at(-1)!;
       expect(latest.query.filter.items.map((f) => f.kind)).toEqual(["off", "off"]);
       finishParse?.({ query: initial, view: {} } as never);
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(root.querySelectorAll(".qs-row")).toHaveLength(2);
+      expect(document.querySelectorAll(".qs-row")).toHaveLength(2);
       latest.finish("both edits");
       await Promise.resolve(); await Promise.resolve();
       for (const item of pending) if (item !== latest) item.finish("older print");
       await Promise.resolve(); await Promise.resolve();
-      const modal = root.querySelector(".query-advanced-modal")!;
+      const modal = document.querySelector(".query-advanced-modal")!;
       modal.querySelector<HTMLButtonElement>(".query-advanced-actions .primary")!.click();
       expect(root.querySelector<HTMLInputElement>(".query-workspace-source")?.value).toBe("both edits");
     } finally { finishParse?.({ query: initial, view: {} } as never); for (const item of pending) item.finish("cleanup"); dispose(); vi.restoreAllMocks(); }
@@ -1382,13 +1382,13 @@ describe("QueryWorkspace", () => {
     toggle.focus();
     toggle.click();
     await Promise.resolve();
-    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     expect((document.activeElement as HTMLInputElement)?.value).toBe("");
-    const fields = root.querySelectorAll<HTMLInputElement>(".query-friendly-fields input");
+    const fields = document.querySelectorAll<HTMLInputElement>(".query-friendly-fields input");
     expect(fields[1].value).toBe("alpha beta");
     expect(fields[3].value).toBe("draft");
 
-    const apply = [...root.querySelectorAll<HTMLButtonElement>(".query-advanced-actions button")]
+    const apply = [...document.querySelectorAll<HTMLButtonElement>(".query-advanced-actions button")]
       .find((button) => button.textContent === "Apply")!;
     apply.click();
     expect(router.updateActiveQuery).toHaveBeenCalledWith({
@@ -1414,16 +1414,16 @@ describe("QueryWorkspace", () => {
     try {
       (root.querySelector(".query-advanced-toggle") as HTMLButtonElement).click();
       await Promise.resolve();
-      const field = root.querySelectorAll<HTMLInputElement>(".query-friendly-fields input")[4];
+      const field = document.querySelectorAll<HTMLInputElement>(".query-friendly-fields input")[4];
       field.value = pattern;
       field.dispatchEvent(new InputEvent("input", { bubbles: true }));
-      const apply = [...root.querySelectorAll<HTMLButtonElement>(".query-advanced-actions button")]
+      const apply = [...document.querySelectorAll<HTMLButtonElement>(".query-advanced-actions button")]
         .find((button) => button.textContent === "Apply")!;
       apply.click();
       if (accepted) {
         expect(router.updateActiveQuery).toHaveBeenCalledWith({ source: `/${pattern}/`, sourceKind: "search" });
       } else {
-        expect(root.querySelector(".query-advanced-error")?.textContent).toBeTruthy();
+        expect(document.querySelector(".query-advanced-error")?.textContent).toBeTruthy();
         expect(router.updateActiveQuery).not.toHaveBeenCalled();
       }
     } finally { dispose(); }

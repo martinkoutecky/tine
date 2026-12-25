@@ -68,15 +68,15 @@ async function open(target: Parameters<typeof openShareDialog>[0]) {
   await settle();
   return root;
 }
-const radios = (root: HTMLElement, name: string) => [...root.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
-const exportButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>(".share-export")!;
+const radios = (root: HTMLElement, name: string) => [...document.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)];
+const exportButton = (root: HTMLElement) => document.querySelector<HTMLButtonElement>(".share-export")!;
 const blockTarget = (macro: string, extra: Record<string, unknown> = {}) => ({
   macro, query: { argument: macro.replace(/^\{\{\S+ |\}\}$/g, ""), dialect: "macro_tql", properties: [["tine.view", "table"]],
     currentPage: "Notes", hostBlockId: "block-1", name: "My query", ...extra } as never });
 
 it("carries an explicit comments exclusion into the folder review and its new definition", async () => {
   const root = await open({ page: "Project" });
-  const box = [...root.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!.querySelector("input")!;
+  const box = [...document.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!.querySelector("input")!;
   expect(box.checked).toBe(true);
   box.click();
   await vi.waitFor(() => expect(plan).toHaveBeenLastCalledWith(expect.objectContaining({ includeComments: false })));
@@ -94,7 +94,7 @@ it("Re-share opens while the device listing is still loading, then keeps Link se
   let finish!: (value: import("../../quickShare/commands").QuickShareListing) => void;
   vi.spyOn(backend(), "quickShareList").mockReturnValue(new Promise(resolve => { finish = resolve; }));
   const root = await open({query: blockTarget("{{tine-query @page}}").query, macro: "{{tine-query @page}}"});
-  expect(root.querySelector<HTMLInputElement>('input[value="link"]')!.checked).toBe(true);
+  expect(document.querySelector<HTMLInputElement>('input[value="link"]')!.checked).toBe(true);
   finish({ connectionTestAvailable: false, error: null, account: {login: "octo", accountId: 42}, shares: [{shareId: "local", gistId: gist,
     login: "octo", accountMatches: true, state: "live", title: "Project", createdAt: "2026-10-26T00:00:00Z", pages: 1}]});
   await settle();
@@ -106,17 +106,17 @@ it("offers three choices: this page, its neighbours (disabled, coming), and a qu
   const [page, neighbours, query] = radios(root, "share-what");
   expect(page.checked, "a page opens as This page").toBe(true);
   expect(neighbours.disabled).toBe(true);
-  expect(root.textContent).toContain("Coming with graph queries.");
+  expect(document.body.textContent).toContain("Coming with graph queries.");
   expect(query.checked).toBe(false);
-  expect(root.querySelector('[data-testid="builder"]'), "no builder until a query is chosen").toBeNull();
+  expect(document.querySelector('[data-testid="builder"]'), "no builder until a query is chosen").toBeNull();
   query.click(); await settle();
-  expect(root.querySelector('[data-testid="builder"]')).not.toBeNull();
-  expect(root.querySelector('[data-testid="preview"]')).not.toBeNull();
+  expect(document.querySelector('[data-testid="builder"]')).not.toBeNull();
+  expect(document.querySelector('[data-testid="preview"]')).not.toBeNull();
   // The query is seeded with the selector for this page, as the engine prints it.
-  expect(root.querySelector('[data-testid="builder"]')!.getAttribute("data-anchor")).toBe("page");
+  expect(document.querySelector('[data-testid="builder"]')!.getAttribute("data-anchor")).toBe("page");
   // The browser preview refuses the quick share listing: the link choice stays off, with no "coming soon" promise.
   expect(radios(root, "share-where").map((r) => [r.value, r.disabled])).toEqual([["folder", false], ["link", true]]);
-  expect(root.textContent).not.toContain("Coming soon");
+  expect(document.body.textContent).not.toContain("Coming soon");
 });
 
 it("reviews the exact selector for this page: pages, what is left out, the host-page note, and the off-by-default query-text box", async () => {
@@ -124,22 +124,22 @@ it("reviews the exact selector for this page: pages, what is left out, the host-
     leftOut: [{ name: "Diary", path: "pages/Diary.md", reason: "private" }, { name: "Exports", path: "pages/Exports.md", reason: "exportsPage" }],
     selectsHostPage: true,
   }) as never);
-  const root = await open({ page: "Project" });
+  await open({ page: "Project" });
   expect(plan.mock.calls[0][0]).toMatchObject({ argument: "@page and name = 'Project'", dialect: "macro_tql", currentPage: "Project", name: "Project" });
-  const text = root.textContent ?? "";
+  const text = document.body.textContent ?? "";
   expect(text).toContain("1 page will be shared:");
   expect(text).toContain("Project");
   expect(text).toContain("2 selected pages are not included");
   expect(text).toContain("Diary marked public:: false");
   expect(text).toContain("Exports the exports page is never exported");
   expect(text).toContain("This includes the page the query is written on.");
-  const include = root.querySelector<HTMLInputElement>(".query-export-include-query input")!;
+  const include = document.querySelector<HTMLInputElement>(".query-export-include-query input")!;
   expect(include.checked).toBe(false);
 });
 
 it("hands the reviewed request to the folder export, with the query text only when ticked, and saves the definition on the exports page", async () => {
   const root = await open({ page: "Project" });
-  root.querySelector<HTMLInputElement>(".query-export-include-query input")!.click();
+  document.querySelector<HTMLInputElement>(".query-export-include-query input")!.click();
   exportButton(root).click(); await settle();
   expect(shareTarget(), "the share dialog is gone").toBeNull();
   expect(queryExportRequest()).toMatchObject({ argument: "@page and name = 'Project'", dialect: "macro_tql", includeQueryText: true, properties: [] });
@@ -164,7 +164,7 @@ it("seeds a query block's own text, preselects the query, and puts the folder on
 
 it("treats an edited query as a new definition on the exports page, not a change to the block it started from", async () => {
   const root = await open(blockTarget("{{tine-query @block and #todo}}"));
-  root.querySelector<HTMLButtonElement>('[data-testid="edit"]')!.click(); await settle();
+  document.querySelector<HTMLButtonElement>('[data-testid="edit"]')!.click(); await settle();
   await new Promise((r) => setTimeout(r, SHARE_REVIEW_DEBOUNCE_MS + 50)); await settle();
   exportButton(root).click(); await settle();
   expect(queryExportRequest()).toMatchObject({ argument: "@page", hostBlockId: null, properties: [] });
@@ -178,9 +178,9 @@ it("re-opening a definition shows the same selection: a page's selector opens as
   const root = await open(blockTarget("{{tine-query @page and name = 'Project'}}"));
   const [page, , query] = radios(root, "share-what");
   expect([page.checked, query.checked]).toEqual([true, false]);
-  expect(root.textContent).toContain("Shares only Project.");
-  expect(root.textContent).toContain("Already exported to project-site.");
-  expect(root.textContent).toContain("records the folder on this query block");
+  expect(document.body.textContent).toContain("Shares only Project.");
+  expect(document.body.textContent).toContain("Already exported to project-site.");
+  expect(document.body.textContent).toContain("records the folder on this query block");
   // Unchanged, so the destination still goes onto the definition block itself.
   exportButton(root).click(); await settle();
   await queryExportAfter(queryExportRequest()!)!({ folder: "project-site-2" });
@@ -194,7 +194,7 @@ it("refuses to export a selection with no pages, and shows the plan's refusal", 
   dispose!(); document.body.innerHTML = ""; closeShareDialog();
   plan.mockRejectedValue(new Error("every selected page is left out"));
   root = await open({ page: "Project" });
-  expect(root.querySelector('[role="alert"]')?.textContent).toContain("every selected page is left out");
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain("every selected page is left out");
   expect(exportButton(root).disabled).toBe(true);
 });
 
@@ -208,8 +208,8 @@ it("tells the user when the folder was written but the definition could not be s
 });
 
 it("closes on Escape through the transient layer and traps Tab inside the dialog", async () => {
-  const root = await open({ page: "Project" });
-  const dialog = root.querySelector<HTMLElement>('[role="dialog"]')!;
+  await open({ page: "Project" });
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(dialog.getAttribute("aria-modal")).toBe("true");
   const { dismissTopTransient } = await import("../../actions/transientLayers");
   expect(dismissTopTransient("escape")).toBe(true);
@@ -224,10 +224,10 @@ it("offers Link only where quick share is on, and hands the reviewed request to 
   const root = await open({ page: "Project" });
   const link = radios(root, "share-where").find((radio) => radio.value === "link")!;
   expect(link.disabled).toBe(false);
-  expect(root.textContent).toContain("Uploads an encrypted copy to a secret gist in your GitHub account");
+  expect(document.body.textContent).toContain("Uploads an encrypted copy to a secret gist in your GitHub account");
   link.click(); await settle();
   expect(exportButton(root).textContent).toBe("Create link…");
-  root.querySelector<HTMLInputElement>(".query-export-include-query input")!.click();
+  document.querySelector<HTMLInputElement>(".query-export-include-query input")!.click();
   exportButton(root).click(); await settle();
   expect(shareTarget(), "the share dialog is gone").toBeNull();
   expect(quickShareRequest()).toMatchObject({ argument: "@page and name = 'Project'", dialect: "macro_tql", includeQueryText: true, properties: [] });
@@ -242,7 +242,7 @@ it("from an unchanged query block, the created link is recorded on that block; a
   vi.spyOn(backend(), "quickShareList").mockResolvedValue({ connectionTestAvailable: false, account: null, shares: [], error: null });
   let root = await open(blockTarget("{{tine-query @block and #todo}}"));
   radios(root, "share-where").find((radio) => radio.value === "link")!.click(); await settle();
-  expect(root.textContent).toContain("Tine records it on this query block (tine.share:: property)");
+  expect(document.body.textContent).toContain("Tine records it on this query block (tine.share:: property)");
   exportButton(root).click(); await settle();
   expect(quickShareDefinition(quickShareRequest()!)).toEqual({ hostBlockId: "block-1", macro: "{{tine-query @block and #todo}}" });
   dispose!(); dispose = undefined; closeQuickShare(); document.body.innerHTML = "";
@@ -251,7 +251,7 @@ it("from an unchanged query block, the created link is recorded on that block; a
   radios(root, "share-what")[0].click(); await settle(); // This page: not the block's own query any more
   await new Promise((r) => setTimeout(r, SHARE_REVIEW_DEBOUNCE_MS + 50)); await settle();
   radios(root, "share-where").find((radio) => radio.value === "link")!.click(); await settle();
-  expect(root.textContent).toContain("Tine lists it on the Exports page");
+  expect(document.body.textContent).toContain("Tine lists it on the Exports page");
   exportButton(root).click(); await settle();
   expect(quickShareDefinition(quickShareRequest()!)).toEqual({ hostBlockId: null, macro: "{{tine-query @page and name = 'Notes'}}" });
 });

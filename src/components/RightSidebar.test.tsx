@@ -211,14 +211,14 @@ describe("reopening a sidebar block", () => {
     const winner = fileWithBlock(name, "pages/busy-twin.md", "Opened block");
     const other = { ...fileWithBlock(name, "pages/extra/busy-twin.md", ""), blocks: [page.blocks[0]] };
     const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(winner);
-    const { root, dispose } = mount([], other);
+    const { dispose } = mount([], other);
     try {
       await indexTwins(name, winner.id, other.id);
       startEditing(other.blocks[0].id, 0);
       open(fromRow({ name, pageKind: "page", block: uuid, path: undefined }), "sidebar");
       await expect.poll(() => getPage.mock.calls).toEqual([[name, "page"]]);
-      await expect.poll(() => root.textContent).toContain("This block is no longer available.");
-      expect(root.textContent).not.toContain(winner.blocks[0].raw);
+      await expect.poll(() => document.body.textContent).toContain("This block is no longer available.");
+      expect(document.body.textContent).not.toContain(winner.blocks[0].raw);
       expect(loadedPage(name)?.id).toBe(other.id);
       expect(editingId()).toBe(other.blocks[0].id);
     } finally {
@@ -266,7 +266,7 @@ describe("right sidebar collection disclosures", () => {
     ]);
     try {
       await expect.poll(() => root.querySelector(".rs-item-title")?.textContent).toBe(page.name);
-      expect(root.textContent).toContain("Second block");
+      expect(document.body.textContent).toContain("Second block");
       root.querySelector<HTMLElement>(".rs-item-title")!.click();
       expect(current().route()).toMatchObject({ kind: "page", name: page.name });
     } finally {
@@ -339,7 +339,7 @@ describe("right sidebar collection disclosures", () => {
       { kind: "block", uuid: "deleted-block", page: page.name, pageKind: "page" },
     ]);
     try {
-      await expect.poll(() => root.textContent).toContain("This block is no longer available.");
+      await expect.poll(() => document.body.textContent).toContain("This block is no longer available.");
       expect(root.querySelector(".rs-item-title")?.textContent).toBe(page.name);
     } finally {
       dispose();
@@ -412,7 +412,7 @@ describe("right sidebar collection disclosures", () => {
     try {
       await vi.waitFor(() => {
         expect(root.querySelector(`[data-block-id="${transient}"]`)).not.toBeNull();
-        expect(root.textContent).toContain("Fresh Org target");
+        expect(document.body.textContent).toContain("Fresh Org target");
       });
     } finally {
       dispose();
@@ -446,7 +446,7 @@ describe("right sidebar collection disclosures", () => {
 
     try {
       await vi.waitFor(() => {
-        expect(root.textContent).toContain("Noncanonical exact content");
+        expect(document.body.textContent).toContain("Noncanonical exact content");
         expect(loadedPage(page.name)?.id).toBe("pages/duplicates/Sidebar test.md");
       });
       expect(getPageByPath).toHaveBeenCalledWith("pages/duplicates/Sidebar test.md");
@@ -473,7 +473,7 @@ describe("right sidebar collection disclosures", () => {
     try {
       await vi.waitFor(() => {
         expect(rightSidebar()[0]).toMatchObject({ kind: "page", name: "page1" });
-        expect(root.textContent).toContain("Editable sidebar text");
+        expect(document.body.textContent).toContain("Editable sidebar text");
       });
     } finally {
       dispose();
@@ -530,19 +530,19 @@ describe("right sidebar collection disclosures", () => {
       expect(root.querySelectorAll(".rs-item-body")).toHaveLength(1);
 
       root.querySelector<HTMLButtonElement>("[data-right-sidebar-actions]")!.click();
-      root.querySelector<HTMLButtonElement>('[data-right-sidebar-action="collapse-all"]')!.click();
+      document.querySelector<HTMLButtonElement>('[data-right-sidebar-action="collapse-all"]')!.click();
       expect(root.querySelectorAll(".rs-item-body")).toHaveLength(0);
       expect(rightSidebar().every((item) => item.collapsed)).toBe(true);
 
       root.querySelector<HTMLButtonElement>("[data-right-sidebar-actions]")!.click();
-      root.querySelector<HTMLButtonElement>('[data-right-sidebar-action="expand-all"]')!.click();
+      document.querySelector<HTMLButtonElement>('[data-right-sidebar-action="expand-all"]')!.click();
       expect(root.querySelectorAll(".rs-item-body")).toHaveLength(2);
       expect(rightSidebar().every((item) => !item.collapsed)).toBe(true);
 
       root.querySelector<HTMLButtonElement>("[data-right-sidebar-actions]")!.click();
-      root.querySelector<HTMLButtonElement>('[data-right-sidebar-action="close-all"]')!.click();
+      document.querySelector<HTMLButtonElement>('[data-right-sidebar-action="close-all"]')!.click();
       expect(rightSidebar()).toEqual([]);
-      expect(root.textContent).toContain("Nothing open");
+      expect(document.body.textContent).toContain("Nothing open");
     } finally {
       dispose();
     }
@@ -669,7 +669,7 @@ describe("right sidebar page with nothing to type into (GH #483)", () => {
     vi.spyOn(backend(), "getPage").mockRejectedValue(new Error("read failed"));
     const { root, dispose } = mount([{ kind: "page", name: "Unreadable page", pageKind: "page" }]);
     try {
-      await vi.waitFor(() => expect(root.textContent).toContain("Could not load this sidebar page"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Could not load this sidebar page"));
       expect(loadedPage("Unreadable page")).toBeUndefined();
       expect(root.querySelector(".right-sidebar .ls-block")).toBeNull();
     } finally { dispose(); }
@@ -764,7 +764,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
     try {
-      await vi.waitFor(() => expect(root.textContent).toContain("Body C4"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Body C4"));
       await settle();
       expect(rightSidebar()).toEqual([{ kind: "page", name: "Retitled Org", pageKind: "page", path: "pages/org-sink.org" }]);
       expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Retitled Org", path: "pages/org-sink.org" });
@@ -828,7 +828,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
     try {
-      await vi.waitFor(() => expect(root.textContent).toContain("Body C5"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Body C5"));
       await settle();
       expect(rightSidebar()).toEqual([{ kind: "page", name: "Formula1", pageKind: "page", path: "pages/Formula1.md" }]);
       expect(follow).not.toHaveBeenCalled();
@@ -855,7 +855,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
     try {
-      await vi.waitFor(() => expect(root.textContent).toContain("Body C6"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Body C6"));
       await settle();
       expect(rightSidebar()).toEqual([
         { kind: "page", name: "2026-06-12", pageKind: "page" },
@@ -880,7 +880,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     document.body.appendChild(root);
     let dispose = render(() => <RightSidebar />, root);
     try {
-      await vi.waitFor(() => expect(root.textContent).toContain("Block C10"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Block C10"));
       await settle();
       expect(rightSidebar()).toEqual([{ kind: "block", uuid: "u-c10", page: "Retitled Org", pageKind: "page", path: "pages/org-sink.org" }]);
       expect(follow).toHaveBeenCalledTimes(1);
@@ -903,7 +903,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     document.body.appendChild(root);
     dispose = render(() => <RightSidebar />, root);
     try {
-      await vi.waitFor(() => expect(root.textContent).toContain("Block C11"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Block C11"));
       await settle();
       expect(rightSidebar()).toEqual([{ kind: "block", uuid: "u-c11", page: "Formula1", pageKind: "page", path: "pages/Formula1.md" }]);
       expect(followCase).not.toHaveBeenCalled();
@@ -932,7 +932,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     document.body.appendChild(root);
     dispose = render(() => <RightSidebar />, root);
     try {
-      await vi.waitFor(() => expect(root.textContent).toContain("Block C12"));
+      await vi.waitFor(() => expect(document.body.textContent).toContain("Block C12"));
       await settle();
       expect(rightSidebar()).toEqual([
         { kind: "block", uuid: "u-c12", page: "2026-06-12", pageKind: "page" },
@@ -961,7 +961,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
       await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Retitled Org", path: "pages/org-sink.org" }));
       await settle();
       expect(rightSidebar()).toEqual([{ kind: "page", name: "Retitled Org", pageKind: "page", path: "pages/org-sink.org" }]);
-      expect(root.textContent).toContain("Body C13");
+      expect(document.body.textContent).toContain("Body C13");
       expect(follow).toHaveBeenCalledTimes(1);
     } finally { dispose(); }
   });

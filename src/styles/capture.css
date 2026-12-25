@@ -49,15 +49,6 @@ body {
      window. The user's TYPED title still uses the big page-heading size above. */
   font-size: 1rem;
 }
-/* The format toolbar defaults to floating 34px ABOVE the line, which clips at
-   the window's top edge for the first block in this compact window. Drop it just
-   below the line instead; fitWindow() grows the window so it stays fully
-   visible. */
-.capture-shell .sel-toolbar {
-  top: calc(100% + 4px);
-  bottom: auto;
-}
-
 .capture-status {
   margin-top: 6px;
   font-size: 0.86rem;

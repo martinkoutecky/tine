@@ -16,7 +16,11 @@
   padding: 2px 3px;
   cursor: pointer;
 }
-.pp-remove:hover {
+.pp-remove:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pp-remove:hover:not(:disabled) {
   color: var(--text-primary);
 }
 .pp-add {
