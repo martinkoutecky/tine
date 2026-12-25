@@ -92,7 +92,6 @@ const WRITERS: &[(&str, &[&str], &str)] = &[
         &[
             "draft_worker.rs::begin_draft_retiring",
             "draft_worker.rs::retire_whole",
-            "draft_worker.rs::rewrite_pair",
             "draft_worker.rs::install_operation",
             "draft_worker.rs::advance_draft",
             "mod.rs::stop",
@@ -103,10 +102,8 @@ const WRITERS: &[(&str, &[&str], &str)] = &[
     ),
     (
         "application",
-        &["draft_worker.rs::advance_draft", "draft_worker.rs::rewrite_step"],
-        "the overlay ends when its application is consumed, which marks the worker's pages; a \
-         settlement rewrite's step updates only its own bookkeeping (written drafts, failure), \
-         and its swap of the operation in Order marks through repair_op",
+        &["draft_worker.rs::advance_draft"],
+        "the overlay ends when its application is consumed, which marks the worker's pages",
     ),
     ("before", &[], "fixed at installation"),
     (
@@ -632,24 +629,24 @@ fn page_state_progress_reads_is_written_only_where_the_feed_is_kept() {
 fn the_page_state_census_catches_its_bypass_mutants() {
     let files = production_files(&page_host_dir());
     let mutants = [
-        ("order.rs", "fn take_disk", "fn take_disk_mutant (& mut self) { self . pages . get_mut (\"a\") ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn alias_mutant (& mut self) { let p = & mut self . pages ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn index_mutant (& mut self) { self . pages [\"a\"] . conflict = true ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn unknown_mutant (& mut self) { self . pages . frobnicate () ; } fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn take_disk_mutant (& mut self) { self . pages . get_mut (\"a\") ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn alias_mutant (& mut self) { let p = & mut self . pages ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn index_mutant (& mut self) { self . pages [\"a\"] . conflict = true ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn unknown_mutant (& mut self) { self . pages . frobnicate () ; } pub(super) fn take_disk"),
         // REVIEW-3b-P2b-2 N2: a parenthesized place keeps its mutation
         // context, an unclassified mutable escape fails closed, and a
         // production-only cfg is production.
-        ("order.rs", "fn take_disk", "fn paren_alias_mutant (& mut self) { let pages = & mut (self . pages) ; pages . clear () ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "#[cfg(not(test))] fn not_test_mutant (& mut self) { self . pages . clear () ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "#[cfg(any(test, unix))] fn any_test_mutant (& mut self) { self . pages . clear () ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn grouped_method_mutant (& mut self) { (self . pages) . clear () ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn grouped_assign_mutant (& mut self) { (self . pages) = Default :: default () ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn deref_alias_mutant (& mut self) { let p = & mut * (self . pages) ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn tuple_alias_mutant (& mut self) { let p = & mut (self) . pages ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn block_escape_mutant (& mut self) { let p = & mut { self . pages } ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn match_escape_mutant (& mut self) { let p = & mut match 0 { _ => self . pages } ; } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn ref_mutant (& mut self) { if let Some (ref mut x) = self . job { } } fn take_disk"),
-        ("order.rs", "fn take_disk", "fn pattern_mutant (h : & mut Host < F >) { let Host { pages , .. } = h ; } fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn paren_alias_mutant (& mut self) { let pages = & mut (self . pages) ; pages . clear () ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "#[cfg(not(test))] fn not_test_mutant (& mut self) { self . pages . clear () ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "#[cfg(any(test, unix))] fn any_test_mutant (& mut self) { self . pages . clear () ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn grouped_method_mutant (& mut self) { (self . pages) . clear () ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn grouped_assign_mutant (& mut self) { (self . pages) = Default :: default () ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn deref_alias_mutant (& mut self) { let p = & mut * (self . pages) ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn tuple_alias_mutant (& mut self) { let p = & mut (self) . pages ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn block_escape_mutant (& mut self) { let p = & mut { self . pages } ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn match_escape_mutant (& mut self) { let p = & mut match 0 { _ => self . pages } ; } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn ref_mutant (& mut self) { if let Some (ref mut x) = self . job { } } pub(super) fn take_disk"),
+        ("order.rs", "pub(super) fn take_disk", "fn pattern_mutant (h : & mut Host < F >) { let Host { pages , .. } = h ; } pub(super) fn take_disk"),
         ("binding.rs", "fn record", "fn owned_mutant (& mut self) { self . owned . insert (String :: new ()) ; } fn record"),
         ("draft_worker.rs", "fn begin_draft_retiring", "fn overlay_mutant (& mut self) { self . worker . as_mut () ; } fn begin_draft_retiring"),
         ("mod.rs", "self.mark(key);\n        let previous", "let previous"),
@@ -676,437 +673,26 @@ fn the_page_state_census_catches_its_bypass_mutants() {
     );
 }
 
-/// One answerer of "does this paired operation still owe a settlement"
-/// (rcd-impl-2d): `Order::holds`, asked live. Production may call it only
-/// where the answer is used at once, and no `live_ops` entry may keep a copy
-/// (an `Order` phase change would then have to refresh it).
-const HOLDS_READERS: &[(&str, &str)] = &[
-    (
-        "logical.rs::waits",
-        "whole retirement, candidacy (`op_waits`, `pair_retains`) and the reference ask it",
-    ),
-    (
-        "logical.rs::reindex_owed",
-        "whether an owed-set change alone turns the vehicle's waiting on or off",
-    ),
-];
-
-/// `LiveOp`'s fields: what only the census and the pages answer.
-const LIVE_OP_FIELDS: &[&str] = &["versions", "owed"];
-
-fn holds_violations(files: &BTreeMap<String, String>) -> Vec<String> {
-    let mut out = Vec::new();
-    let (_, calls) = census(files);
-    for (function, body) in &calls {
-        if body.contains("order . holds (") && !HOLDS_READERS.iter().any(|(f, _)| f == function) {
-            out.push(format!("{function} reads `Order::holds`"));
-        }
-    }
-    let logical = syn::parse_file(&files["logical.rs"]).expect("Rust source must parse");
-    let fields: Vec<String> = (logical.items.iter())
-        .find_map(|item| match item {
-            syn::Item::Struct(s) if s.ident == "LiveOp" => Some(&s.fields),
-            _ => None,
-        })
-        .expect("logical.rs declares LiveOp")
-        .iter()
-        .map(|f| f.ident.as_ref().map_or(String::new(), ToString::to_string))
-        .collect();
-    if fields != LIVE_OP_FIELDS {
-        out.push(format!(
-            "LiveOp has fields {fields:?}, not {LIVE_OP_FIELDS:?}"
-        ));
-    }
-    out
-}
-
+/// The page host's one OS metadata extraction: the trash chain's
+/// settled-state check (the graph root's binding lives outside it).
 #[test]
-fn no_operation_vehicle_caches_whether_its_order_holds() {
+fn one_function_extracts_os_metadata() {
     let files = production_files(&page_host_dir());
     let (_, calls) = census(&files);
-    for (reader, why) in HOLDS_READERS {
-        assert!(
-            calls
-                .get(*reader)
-                .is_some_and(|b| b.contains("order . holds (")),
-            "the holds reader {reader} ({why}) no longer reads it; drop it"
-        );
-    }
-    let violations = holds_violations(&files);
-    assert!(violations.is_empty(), "{}", violations.join("\n"));
-    // Its mutants: the cached field back, and a new reader that keeps it.
-    let mutants = [
-        (
-            "pub(super) owed: BTreeSet<PageKey>,\n}",
-            "pub(super) owed: BTreeSet<PageKey>,\n    pub(super) held: bool,\n}",
-        ),
-        (
-            "    pub(super) fn repair_op(",
-            "    fn held_mutant(&mut self, name: &str) -> bool { self.order.holds(name) }\n    pub(super) fn repair_op(",
-        ),
-    ];
-    for (from, to) in mutants {
-        let mut files = files.clone();
-        let source = files.get_mut("logical.rs").unwrap();
-        assert!(source.contains(from), "mutant anchor {from}");
-        *source = source.replacen(from, to, 1);
-        assert!(!holds_violations(&files).is_empty(), "missed mutant {to}");
-    }
-}
-
-/// One answerer of "which pair's removal does newer text on this source
-/// supersede now" (rcd-impl-2e B1): `Order::superseded` alone names the
-/// phase set (Armed, or Held before the source moved); `supersedes` (is a
-/// durable decision still owed) and `disarming`/`disarm` (which pair the
-/// published text disarms or retains) ask it.
-const SUPERSEDED_PHASES: &str = "PairPhase :: Armed | PairPhase :: Held { removed : false }";
-const SUPERSEDED_ANSWERER: &str = "order.rs::superseded";
-
-/// One answerer of "does the source hold its admitted text" (rcd-impl-2e
-/// B2, the model's `sourcePresent`): `order::source_present` alone compares
-/// a page's bytes with a pair's preimage; `anchored` (with the certified
-/// receiver) and `cancel_phase` build on it for launch, Use Disk and the
-/// newer text's publication.
-const PREIMAGE_ANSWERER: &str = "order.rs::source_present";
-
-/// One producer of source evidence and one answerer of "does this source
-/// hold its pair's original text" (fix-launch-custody): the
-/// source witness (`HostIo::source_witnessed`, and launch's shared pass
-/// `HostIo::graph_launch`) is called only by the custody deciders, each of
-/// which hands it to `Host::source_original`, the only function that maps a
-/// witness to D/W/U (`Original`). The byte match (`source_present`) is asked
-/// only there and by launch, which witnesses only matching sources. The
-/// phase rules stay develop's: they read an `Original` only through
-/// `holds()` (D or W, develop's byte match), except Use Disk on a source,
-/// which tolerates an unreadable receiver only for a failed witness (U).
-const ORIGINAL_ANSWERER: &str = "save.rs::source_original";
-const ORIGINAL_DECIDERS: [&str; 3] = [
-    "logical.rs::adopt_pairing",
-    "order.rs::discard",
-    "save.rs::advance_save_locked",
-];
-/// The trait's default launch pass asks the per-source witness.
-const WITNESS_CALLERS: [&str; 4] = [
-    "logical.rs::adopt_pairing",
-    "order.rs::discard",
-    "save.rs::advance_save_locked",
-    "io.rs::graph_launch",
-];
-const PRESENT_ASKERS: [&str; 2] = [ORIGINAL_ANSWERER, "order.rs::launch_witnesses"];
-/// One producer per piece of launch and witness evidence, each called only
-/// by its listed consumers: launch's judged pairs (both endpoint reads
-/// succeeded; `launch_judged`, asked by its witness schedule and its
-/// phases), the witness's file steps (`witness_file` within
-/// `witness_start`, then `witness_end`; direct and launch), and a chain
-/// directory's containment, identity and sync (`chain_evidence`; direct
-/// and launch).
-const SOLE_PRODUCERS: [(&str, &[&str]); 5] = [
-    (
-        "launch_judged(",
-        &["order.rs::decided_phases", "order.rs::launch_witnesses"],
-    ),
-    ("witness_file(", &["production.rs::witness_start"]),
-    (
-        "witness_start(",
-        &[
-            "production.rs::graph_launch",
-            "production.rs::source_witnessed",
-        ],
-    ),
-    (
-        "witness_end(",
-        &[
-            "production.rs::graph_launch",
-            "production.rs::source_witnessed",
-        ],
-    ),
-    (
-        "chain_evidence(",
-        &["production.rs::sync_chain", "production.rs::graph_launch"],
-    ),
-];
-/// A directory's OS identity has one function, the watcher's
-/// (`watch::directory_identity`); in the page host only `chain_evidence`
-/// takes it and `witness_end` rereads it to compare.
-const IDENTITY_CALLERS: [&str; 2] = [
-    "production.rs::chain_evidence",
-    "production.rs::witness_end",
-];
-/// The page host's one other OS metadata extraction: the trash chain's
-/// settled-state check, a different question (the graph root's binding
-/// lives outside the page host).
-const METADATA_EXT_USERS: [&str; 1] = ["production.rs::chain_ids"];
-/// The witness's reads compare bytes and stamps only: no revision.
-const WITNESS_READER: &str = "production.rs::witness_file";
-/// Every function that names an `Original` value, with the only text it
-/// may name: the answerer constructs them, `holds` defines D or W, and Use
-/// Disk's E2 receiver read tests for U.
-const ORIGINAL_READERS: [(&str, &str); 3] = [
-    (ORIGINAL_ANSWERER, ""),
-    ("order.rs::holds", ""),
-    ("order.rs::discard", "original==Original::Failed=>false"),
-];
-
-/// A `==`/`!=` whose operand ends in `preimage` (`x . preimage`, `* p .
-/// preimage`) in a body's token text.
-fn compares_preimage(body: &str) -> bool {
-    // Token text glues a group's delimiters to its edge tokens.
-    let t: Vec<&str> = (body.split_whitespace())
-        .map(|x| x.trim_matches(|c| "()[]{},;".contains(c)))
+    let users: Vec<_> = (calls.iter())
+        .filter(|(_, body)| body.contains("MetadataExt"))
+        .map(|(function, _)| function.as_str())
         .collect();
-    let right = |t: &[&str]| {
-        let mut i = t.iter().take_while(|x| matches!(**x, "*" | "&")).count();
-        let mut last = None;
-        while i < t.len() {
-            last = Some(t[i]);
-            if t.get(i + 1) != Some(&".") {
-                break;
-            }
-            i += 2;
-        }
-        last == Some("preimage")
-    };
-    (0..t.len()).any(|i| {
-        matches!(t[i], "==" | "!=") && (t[..i].last() == Some(&"preimage") || right(&t[i + 1..]))
-    })
-}
-
-fn answerer_violations(files: &BTreeMap<String, String>) -> Vec<String> {
-    let (_, calls) = census(files);
-    let mut out = Vec::new();
-    for (function, body) in &calls {
-        if body.contains(SUPERSEDED_PHASES) && function != SUPERSEDED_ANSWERER {
-            out.push(format!("{function} names the superseded phase set"));
-        }
-        if compares_preimage(body) && function != PREIMAGE_ANSWERER {
-            out.push(format!("{function} compares bytes with a preimage"));
-        }
-        let flat = squashed(body);
-        if flat.contains("source_present(") && !PRESENT_ASKERS.contains(&function.as_str()) {
-            out.push(format!("{function} matches a source's preimage itself"));
-        }
-        if (flat.contains(".source_witnessed(") || flat.contains(".graph_launch("))
-            && !WITNESS_CALLERS.contains(&function.as_str())
-        {
-            out.push(format!(
-                "{function} asks the source witness outside a decider"
-            ));
-        }
-        for (producer, callers) in SOLE_PRODUCERS {
-            if flat.contains(producer) && !callers.contains(&function.as_str()) {
-                out.push(format!(
-                    "{function} calls `{producer}` outside its consumers"
-                ));
-            }
-        }
-        if flat.contains("directory_identity(") && !IDENTITY_CALLERS.contains(&function.as_str()) {
-            out.push(format!("{function} takes a directory's identity"));
-        }
-        if flat.contains("MetadataExt") && !METADATA_EXT_USERS.contains(&function.as_str()) {
-            out.push(format!("{function} extracts OS metadata itself"));
-        }
-        if function == WITNESS_READER
-            && ["FileRev", "read_open(", "read_observed("]
-                .iter()
-                .any(|rev| flat.contains(rev))
-        {
-            out.push(format!("{function} computes a revision"));
-        }
-        if flat.contains("Original::") {
-            match ORIGINAL_READERS
-                .iter()
-                .find(|(f, _)| *f == function.as_str())
-            {
-                Some((_, "")) => {}
-                Some((_, only))
-                    if flat.matches("Original::").count() == 1 && flat.contains(only) => {}
-                _ => out.push(format!("{function} reads a source witness's result itself")),
-            }
-        }
-    }
-    for (producer, callers) in SOLE_PRODUCERS {
-        for caller in callers {
-            if !calls
-                .get(*caller)
-                .is_some_and(|b| squashed(b).contains(producer))
-            {
-                out.push(format!("{caller} no longer calls `{producer}`"));
-            }
-        }
-    }
-    for (file, source) in files {
+    assert_eq!(users, ["production.rs::chain_ids"]);
+    for (file, source) in &files {
         let parsed = syn::parse_file(source).expect("Rust source must parse");
-        for item in &parsed.items {
-            if let syn::Item::Use(item) = item {
-                if item.to_token_stream().to_string().contains("MetadataExt") {
-                    out.push(format!("{file} imports `MetadataExt` for every function"));
-                }
-            }
-        }
-    }
-    for decider in ORIGINAL_DECIDERS {
-        let asks = calls.get(decider).map(|b| squashed(b));
-        if !asks.is_some_and(|b| b.contains("Self::source_original(")) {
-            out.push(format!("{decider} no longer asks `source_original`"));
-        }
-    }
-    out
-}
-
-#[test]
-fn one_function_answers_each_superseding_question() {
-    let files = production_files(&page_host_dir());
-    let violations = answerer_violations(&files);
-    assert!(violations.is_empty(), "{}", violations.join("\n"));
-    let (_, calls) = census(&files);
-    assert!(calls[SUPERSEDED_ANSWERER].contains(SUPERSEDED_PHASES));
-    assert!(compares_preimage(&calls[PREIMAGE_ANSWERER]));
-    let original = squashed(&calls[ORIGINAL_ANSWERER]);
-    assert!(original.contains("source_present(") && original.contains("witness()"));
-    // Its mutants: an inline preimage match in the answerer, the base's
-    // byte-only anchoring at publication and in a restoration, a restoration
-    // whose failed witness retains (head's E5·U), Use Disk on a source that
-    // skips the receiver read for a failed witness (head's E2·U), a second
-    // copy of the phase set; a custody-local directory identity (the base's
-    // `directory_id`), an inline identity extraction in `chain_evidence`, a
-    // discarded revision in the witness's reads, and launch's schedule or
-    // phases judging pairs without `launch_judged`.
-    let mutants = [
-        (
-            "production.rs",
-            "/// One directory's sync in a witness chain",
-            "fn directory_id(dir: &Path) -> Option<u128> {\n    crate::watch::directory_identity(dir)\n}\n/// One directory's sync in a witness chain",
-        ),
-        (
-            "production.rs",
-            "let id = directory_identity(dir);",
-            "let id = { use std::os::unix::fs::MetadataExt; fs::metadata(dir).ok().map(|m| ((m.dev() as u128) << 64) | m.ino() as u128) };",
-        ),
-        (
-            "production.rs",
-            "    if first != bytes {",
-            "    let _ = tine_store::FileRev::from_bytes(&first);\n    if first != bytes {",
-        ),
-        (
-            "order.rs",
-            "Vec<(String, usize, PairPhase)> = (self.launch_judged(reads))",
-            "Vec<(String, usize, PairPhase)> = (self.decided_pairs_read(reads))",
-        ),
-        (
-            "order.rs",
-            "        (self.launch_judged(reads))\n            .filter(|j| source_present(",
-            "        (self.decided_pairs(reads))\n            .filter(|j| source_present(",
-        ),
-        (
-            "save.rs",
-            "!order::source_present(preimage, bytes)",
-            "!(bytes.is_some() && bytes == preimage)",
-        ),
-        (
-            "save.rs",
-            "let original = Self::source_original(&preimage, &job.bytes, || {",
-            "let original = if order::source_present(&preimage, &job.bytes) { order::Original::Durable } else { order::Original::No }; let _unused = (|| {",
-        ),
-        (
-            "save.rs",
-            "Self::source_original(preimage, &job.bytes, || {",
-            "order::source_present(preimage, &job.bytes).then_some(order::Original::Durable).unwrap_or(order::Original::No); (|| {",
-        ),
-        (
-            "order.rs",
-            "                    && original(&pair.preimage).holds()\n                {\n                    pair.phase = PairPhase::Cancelled;",
-            "                    && original(&pair.preimage) != Original::No\n                {\n                    pair.phase = if original(&pair.preimage) == Original::Failed { PairPhase::Retained } else { PairPhase::Cancelled };",
-        ),
-        (
-            "order.rs",
-            "            } else if original.holds() {\n                false",
-            "            } else if original != Original::No {\n                false",
-        ),
-        (
-            "order.rs",
-            "    /// The superseded pair (`superseded`)",
-            "    fn armed_mutant(p: &Pair) -> bool {\n        matches!(p.phase, PairPhase::Armed | PairPhase::Held { removed: false })\n    }\n    /// The superseded pair (`superseded`)",
-        ),
-    ];
-    for (file, from, to) in mutants {
-        let mut files = files.clone();
-        let source = files.get_mut(file).unwrap();
-        assert!(source.contains(from), "mutant anchor {from}");
-        *source = source.replacen(from, to, 1);
+        let imports = |item: &syn::Item| {
+            matches!(item, syn::Item::Use(_))
+                && item.to_token_stream().to_string().contains("MetadataExt")
+        };
         assert!(
-            !answerer_violations(&files).is_empty(),
-            "missed mutant {to}"
+            !parsed.items.iter().any(imports),
+            "{file} imports `MetadataExt` for every function"
         );
-    }
-}
-
-/// One answerer each for two questions the slice reviews found copied
-/// (rcd-complete, F7 and F5): "does this paired operation still owe a pair"
-/// is `PairedOp::owes` (`touches` asks it), and "mark the sources whose
-/// settlement-rewrite candidacy may have changed" is
-/// `mark_resolved_sources` (`repair_op` and `reindex_owed` call it).
-const OWES_ANSWERER: &str = "order.rs::owes";
-const OWES_TEST: &str = ".any(|p|p.phase.unresolved())";
-const RESOLVED_MARKER: &str = "logical.rs::mark_resolved_sources";
-const RESOLVED_SELECTION: &str = ".filter(|p|!p.phase.unresolved()).map(|p|p.source.clone())";
-
-/// A body's token text without whitespace, so a pattern matches however
-/// the token printer spaces it.
-fn squashed(body: &str) -> String {
-    body.split_whitespace().collect()
-}
-
-fn owner_violations(files: &BTreeMap<String, String>) -> Vec<String> {
-    let (_, calls) = census(files);
-    let mut out = Vec::new();
-    for (function, body) in &calls {
-        let body = squashed(body);
-        if body.contains(OWES_TEST) && function != OWES_ANSWERER {
-            out.push(format!("{function} inlines `PairedOp::owes`"));
-        }
-        if body.contains(RESOLVED_SELECTION) && function != RESOLVED_MARKER {
-            out.push(format!("{function} selects resolved sources itself"));
-        }
-    }
-    let calls_of = |function: &str| calls.get(function).map(|b| squashed(b));
-    if !calls_of("order.rs::touches").is_some_and(|b| b.contains(".owes()")) {
-        out.push("order.rs::touches no longer asks `owes`".into());
-    }
-    for caller in ["logical.rs::repair_op", "logical.rs::reindex_owed"] {
-        if !calls_of(caller).is_some_and(|b| b.contains("mark_resolved_sources(")) {
-            out.push(format!("{caller} no longer calls `mark_resolved_sources`"));
-        }
-    }
-    out
-}
-
-#[test]
-fn one_function_owns_owing_and_the_resolved_marking() {
-    let files = production_files(&page_host_dir());
-    let violations = owner_violations(&files);
-    assert!(violations.is_empty(), "{}", violations.join("\n"));
-    let (_, calls) = census(&files);
-    assert!(squashed(&calls[OWES_ANSWERER]).contains(OWES_TEST));
-    assert!(squashed(&calls[RESOLVED_MARKER]).contains(RESOLVED_SELECTION));
-    // Its mutants: the base's inline test in `touches`, and the base's
-    // second copy of the marking in `reindex_owed`.
-    let mutants = [
-        (
-            "order.rs",
-            "op.pages.contains(key) && op.owes()",
-            "op.pages.contains(key) && op.pairs.iter().any(|p| p.phase.unresolved())",
-        ),
-        (
-            "logical.rs",
-            "                self.mark_resolved_sources(&name);",
-            "                let resolved: Vec<PageKey> = (self.order.paired(&name).into_iter())\n                    .flat_map(|op| op.pairs.iter())\n                    .filter(|p| !p.phase.unresolved())\n                    .map(|p| p.source.clone())\n                    .collect();\n                for source in resolved {\n                    self.mark(&source);\n                }",
-        ),
-    ];
-    for (file, from, to) in mutants {
-        let mut files = files.clone();
-        let source = files.get_mut(file).unwrap();
-        assert!(source.contains(from), "mutant anchor {from}");
-        *source = source.replacen(from, to, 1);
-        assert!(!owner_violations(&files).is_empty(), "missed mutant {to}");
     }
 }

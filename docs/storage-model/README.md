@@ -18,7 +18,7 @@ host operation. It does not cover the UI, search, or how fast text is saved.
   the Quint model.
 
 **Where this stands (s3.5 safety proof, with the s3.6 supplement below).** In the Lean proof, the three safety properties of the
-s3.5 model (the whole guarantee, `orderHolds` and `renameResolves`) hold in **every reachable state**, for
+s3.5 model of 2026-10-14 (the whole guarantee, `orderHolds` and `renameResolves`) hold in **every reachable state**, for
 any number of pages and for every race profile (`Storage35.all_targets_reachable35_11`; exact scope and what
 it does not cover below). Each Lean round (the s2.1 rebuild aside) was rebuilt, audited and replayed by an
 independent verifier, and this package rebuilds from a clean checkout. The proof is about the abstract model. That the Lean copy equals
@@ -67,24 +67,6 @@ publication. The s3.5 files, invariants, bounds, mutants, full-state replay and
 Lean theorem retain their original hashes and scope; no s3.6 Lean proof is
 claimed.
 
-s3.6 also takes a pair source's **witness result** as an input to the paired
-phase rules (Use Disk's choice, launch's decided pairs, a source's newer-text
-or restoring publication). `witnessFault(p, on)` is an environment action: a
-faulted path's witness fails whatever its bytes, so its source anchors
-nothing. A strong witness of the admitted text makes those bytes durable
-(`stable`) before the phase is read; a weak one proves the bytes only. Two
-scenarios pin the traces: `ownFailedWitnessRetains` (a durable matching
-source, a failing witness and a divergent receiver stay retained at the
-choice and at every launch, then cancel once the fault clears) and
-`ownUnstableWitnessCancels` (a matching source not yet durable is made
-durable by the witness and cancels). Mutants `MTrustFailedWitness` (trust the
-bytes of a failed witness) and `MSkipWitnessDurability` (no durability
-transition) are caught by their scenarios, not by the invariants: the model's
-`stable` map is ground truth that the host itself cannot see.
-`native_conformance_tests.rs::s36_source_witness_traces_native_and_ledger`
-replays both traces on real files against the physical ledger. The Rust
-oracle `page_state` remains the s3.5 transcription and does not model it.
-
 s3.6 also has `recordFirst(p)`: an unsaved page may be put at risk, and so
 drafted, before its own save. The host does it when the page's record holds an
 older text, or the text waited behind a slow save. It permits and never
@@ -117,7 +99,7 @@ scenarios, `qDeleteBeforeReply` and `qExternalBetweenRenameAndReply`, end their
 save Published over another program's change in s3.5; s3.6 refuses that step, and
 its scenario file takes the Uncertain one. The host's conformance driver already
 took that step for such a write (`conformance_step.rs`). s3.7-gitpull does not
-have this rule, `later` or the source witness yet.
+have this rule or `later` yet.
 
 `replay/replay36.py` exports 36 semantic endpoints from actual Quint ITF tests
 (nine scenarios in four profiles). It hash-links both the model and scenarios
@@ -190,24 +172,28 @@ answers Applied after staging and checking recovery, without `delete_checked`
 | s3.4 | 2026-10-13 | `storage-s34.qnt` (`ddcc4332`) | `scenarios-s34.inc` (`b322d41b`), 191 | Name-slot admission: a new page cannot take a name another file already claims. |
 | s3.5 | 2026-10-14 | `storage-s35.qnt` (`7ebed877`) | `scenarios-s35.inc` (`9200a284`), 194 | A cancelling Discard of a rename's destination restores the source's text only when the source is still held (s3.4 also rewrote a retired, unheld source's buffer; no disk, draft or trash effect, all targets held). Three lines changed, one mutant (`MRH`) and three scenarios added. 2026-11-29 (`aae06e7e`): an edit save's check and rename are one host step, so between them only the rename, its failure, other programs' writes and claims, crashes, power cuts and the window process move (`PUBLISH_STEPS` in `commit`). The condition only removes behaviours, so every state it reaches is reachable without it and the s3.5 Lean theorems still hold; the scenarios and the 57 mutants are unchanged. |
 
-The current s3.5, s3.6 and s3.7-gitpull Quint models include durable paired
-recovery. The models keep the source preimage and the certified receiver image
-in the operation vehicle. Launch reinstalls unresolved pairs, while a durable
-Use Disk decision suppresses the original deletion. An exact receiver gates
-source removal and settles it after the directory barrier. The settled pair
-leaves the vehicle at the private rewrite barrier. A crash or a failed rewrite
-before that barrier leaves the original pair for launch to re-witness. With
-strong durability and no intervening outside write, replay sees the exact
-bytes, so the recovery itself creates no conflict. The existing owner lock is
-the sole draft namespace claim. An unowned host can save pages and refuses
-draft changes and paired removals.
+Since 2026-12-25 the current s3.5, s3.6 and s3.7-gitpull Quint models have one
+rule for a rename or merge that a crash cut off, and no paired recovery. `launch`
+settles each such operation once, oldest first, before anything touches a page
+(`settleOp`). Where every new page's file holds its text, or its place is still
+as the operation found it, the start writes the new pages with ordinary guarded
+saves, removes each unchanged old page that has its new page beside it, and
+leaves the unchanged link pages as unsaved text. Else it stops: the old pages
+and their links stand, and a new page's text is dropped only when the old page's
+file holds the same text; otherwise it waits as unsaved text. Either way the
+operation's record goes.
 
-`quint/scenarios-paired-recovery.inc` checks recovery, settlement and owner
-claims directly in all three revisions. The page-host trace driver covers one
-move per operation and one local owner. The Lean
-`PairedRecovery` and `CompositionPairedRecovery` packages state the batch and
-composition properties. The historical s3.5 replay against `Storage35` uses
-the model and scenarios from revision `8f50fd330`.
+`launchCut` is a start that dies, or meets a failed write or another program's
+write, at one of its steps. `settleStep` is a random driver for renames and such
+starts, checked for the guarantee, `orderHolds`, `renameResolves` and three
+record invariants. New mutants: `MSettleDrop`, `MSettleBlind`, `MSettleAny`,
+`MSettleLinks`, `MSettleForgetsOld`, `MNewPageSaves`, `MGiveUpOne`, `MTypedWaits`.
+The Rust oracle has the same rule (`page_state/settle.rs`) and the same random
+search (`random_renames_and_cut_starts_hold_the_guarantee`).
+
+The Lean proof is about the earlier s3.5 revision, with its paired recovery;
+the rule above has no Lean proof. The historical s3.5 replay against `Storage35`
+uses the model and scenarios from revision `8f50fd330`.
 
 Every s3.x model behaves exactly like s2.1 on runs that use none of the page operations (checked by
 `cons.py` for each version, and proved in Lean for s3, s3.1, s3.3, s3.4 and s3.5). s3.3 adds to s3.2 and

@@ -108,6 +108,10 @@ fn recovered<F: HostIo>(h: &mut Host<F>) {
         if key == KEYS[2] {
             assert!(h.pages[key].conflict);
             assert_eq!(h.fs.read_page(key).unwrap(), bytes(EXTERNAL));
+        } else if key == KEYS[1] {
+            // No file: never written, or deleted elsewhere. The user decides.
+            assert!(h.pages[key].conflict);
+            assert_eq!(h.fs.read_page(key).unwrap(), None);
         } else {
             assert!(h.pages[key].clean());
             assert_eq!(h.fs.read_page(key).unwrap(), bytes(INPUT));

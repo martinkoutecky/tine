@@ -176,10 +176,12 @@ fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
             assert_eq!(live.disk(OLD), "- old\n", "{case}: the old page waits");
             assert_eq!(live.disk(page), theirs, "{case}");
             if restart {
+                // The start settles the rename: what changed is left as it
+                // is, without a question.
                 live = restarted(live);
-                until_conflict(&live, page);
+            } else {
+                answer_conflict(&live, page, keep_mine, theirs);
             }
-            answer_conflict(&live, page, keep_mine, theirs);
             until(&format!("{case}: nothing is owed"), || {
                 live.host.driver.shared.with_state_for_tests(|state| {
                     let host = &state.progress.host;

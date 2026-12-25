@@ -868,9 +868,9 @@ pub(super) struct Launch {
 
 /// Whether a starting host owns its graph's device-local draft namespace.
 /// Its caller's owner claim answers it, once (the owner lock is the only
-/// serializer of the namespace): an `Unowned` host writes no draft and
-/// takes no paired destructive step, which fail typed (draft I/O stays
-/// down, and Retry cannot bring it up); its page saves are unchanged.
+/// serializer of the namespace): an `Unowned` host writes no draft, which
+/// fails typed (draft I/O stays down, and Retry cannot bring it up); its
+/// page saves are unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DraftOwnership {
     /// The caller holds the graph's owner lock: drafts as usual.

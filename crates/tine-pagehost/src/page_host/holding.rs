@@ -30,8 +30,8 @@ type Index<R> = BTreeMap<PageKey, (Text, u64, R)>;
 /// What the host holds for one key ([`Host::holding`]). Outside the state
 /// machine, its methods are the only reads, for the doors above, of the
 /// key's applied page (clean, risk, conflict, version, buffer), its logical
-/// state, its durable draft and whether that is an exact copy, a paired
-/// draft's retention, busy, the requests naming it, vehicle debt and
+/// state, its durable draft and whether that is an exact copy, a running
+/// rename's record, busy, the requests naming it, vehicle debt and
 /// `release_blocked`. Each method reads only the facts its formula names.
 /// Each door keeps its own policy (close, retire, evict, switch, restore,
 /// departure); they are side by side here, not merged.
@@ -271,8 +271,8 @@ impl<'a, F: HostIo> Holding<'a, F> {
 
     /// The host's stop may leave the key (`can_switch`): no page, a clean
     /// one or one at risk; one at risk only as its exact durable draft;
-    /// otherwise no durable draft, unless a paired draft still owing a
-    /// settlement keeps its records for the next launch, which reinstalls it.
+    /// otherwise no durable draft, unless a running rename's record holds it:
+    /// the next launch settles that rename.
     pub(super) fn switch_may_leave(&self) -> bool {
         let (host, key) = (self.host, self.key);
         let page = self.page();
@@ -281,7 +281,7 @@ impl<'a, F: HostIo> Holding<'a, F> {
         page.is_none_or(|p| p.clean() || p.risk)
             && match page.filter(|p| p.risk) {
                 Some(p) => host.exact_copy(key, p),
-                None => host.draft_of(key).is_none() || host.pair_retains(key),
+                None => host.draft_of(key).is_none() || host.op_keeps(key),
             }
     }
 

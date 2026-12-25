@@ -42,6 +42,7 @@ mod progress;
 #[cfg(test)]
 mod recovery_tests;
 mod save;
+mod settle;
 #[cfg(test)]
 mod state_census_tests;
 #[cfg(test)]
@@ -55,9 +56,9 @@ use drafts::Dated;
 use drafts::{Record, Stage, Vehicle};
 #[cfg(test)]
 use holding::Logical;
-use io::{ErrorKind, HostIo, IoFailure, SourceWitness, Witness, WitnessStep};
+use io::{ErrorKind, HostIo, IoFailure, Witness};
 use logical::LiveOp;
-use order::{Gates, OperationReply, Removal, Reply, ReplyId};
+use order::{Gates, OperationReply, Reply, ReplyId};
 use save::SaveJob;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -442,26 +443,6 @@ enum Application {
     /// RENAME-COST L1: an operation vehicle retired whole, removing each of
     /// the worker's pages' drafts.
     Retire,
-    /// A settlement rewrite: paired operation draft `old` is replaced by
-    /// `new` (its surviving pairs, their records and the shared ones) and
-    /// the decisions those pairs carry, then `old` and its decisions leave.
-    /// It commits at `old`'s durable unlink; a failed write before that
-    /// leaves `old` byte-identical (`failed`).
-    Rewrite(Box<Rewrite>),
-}
-
-#[cfg_attr(test, derive(Clone))]
-struct Rewrite {
-    old: String,
-    new: String,
-    id: [u8; 16],
-    records: Vec<Record>,
-    pairs: drafts::Pairs,
-    /// The surviving pairs' decisions, under `new`'s request id.
-    decisions: BTreeMap<String, Option<drafts::Decision>>,
-    /// Vehicles this rewrite made durable (unlinked again if it fails).
-    written: Vec<String>,
-    failed: bool,
 }
 
 #[cfg_attr(test, derive(Clone))]
@@ -528,6 +509,8 @@ struct Host<F: HostIo> {
     /// RENAME-COST L1: every operation vehicle in `drafts`, kept in step with
     /// `drafts` and `pages` by `index_vehicle` and `set_page`.
     live_ops: BTreeMap<String, LiveOp>,
+    /// The vehicles in `drafts` that hold a rename or merge.
+    moving: BTreeSet<String>,
     /// M4: keys whose page or live logical draft changed since `Progress`
     /// last reconciled, `true` for a page an operation's caller applied or a
     /// window Submit changed (its saves skip the edit debounce). Drained by
@@ -575,7 +558,8 @@ struct Host<F: HostIo> {
 
 impl<F: HostIo> Host<F> {
     fn new(mut fs: F, locks: BTreeMap<PageKey, Arc<Mutex<()>>>) -> Self {
-        let drafts = drafts::scan(fs.draft_files(true)).files;
+        let scan = drafts::scan(fs.draft_files(true));
+        let (drafts, moving) = (scan.files, scan.pairs.into_keys().collect());
         fs.draft_changes();
         let mut host = Self {
             storage_diag: Arc::new(StorageCounters::default()),
@@ -590,6 +574,7 @@ impl<F: HostIo> Host<F> {
             vehicles_of: BTreeMap::new(),
             durable: BTreeMap::new(),
             live_ops: BTreeMap::new(),
+            moving,
             changed: BTreeMap::new(),
             vehicle_debt: BTreeSet::new(),
             pages: BTreeMap::new(),
@@ -1064,15 +1049,18 @@ impl<F: HostIo> Host<F> {
             return Disposition::Waiting;
         }
         let mut keys = BTreeSet::from([request.page.clone()]);
-        // A Discard of a running rename's destination reverts its source too,
-        // as does a Use Disk that cancels a durable pair.
-        if let (RequestKind::Discard, Some(src)) =
-            (&request.kind, self.order.reverts(&request.page))
-        {
-            if self.holds_up(&src) {
+        // A Discard of a rename's unwritten new page gives up all its pages.
+        if let RequestKind::Discard = request.kind {
+            keys.extend(
+                self.order
+                    .rename_of(&request.page)
+                    .into_iter()
+                    .flatten()
+                    .map(|p| p.0.clone()),
+            );
+            if keys.iter().any(|key| self.holds_up(key)) {
                 return Disposition::Waiting;
             }
-            keys.insert(src);
         }
         if let RequestKind::Move { receiver, .. } = &request.kind {
             // A move needs a record: it fails, as when its own cannot be
@@ -1125,7 +1113,7 @@ impl<F: HostIo> Host<F> {
                     page.submit(bytes.clone(), *version, next);
                 }
                 if page.buf.is_some() && self.pages[key].buf.is_none() {
-                    self.order.supersede(key);
+                    self.order.discarded(key);
                 }
                 self.version = next;
                 self.set_submitted(key, page);
@@ -1357,24 +1345,33 @@ impl<F: HostIo> Host<F> {
         for key in self.custody.keys().cloned().collect::<Vec<_>>() {
             self.settle(&key);
         }
-        // The pairing's one answerer (`Order`) is installed from the scan
-        // before any recovered work is dispatched or choice offered. A pair
-        // a durable Use Disk cancelled recovers neither its receiver's nor
-        // its source's operation record: both keep their disk state, newer
-        // page drafts still win. It runs the graph's launch directory pass
-        // (`HostIo::graph_launch`), which also witnesses decided sources.
-        let skipped = self.adopt_pairing(&scan);
+        self.fs.graph_launch(&self.keys.iter().cloned().collect());
+        // Before anything else touches a page: what a crash left of each
+        // rename or merge is finished or stopped, here and now.
+        self.alive = true;
+        // Make every readable recovered entry durable before anything rests
+        // on it: a process crash may have left one without its directory
+        // sync. When that fails, the recovered buffers stay held at risk and
+        // draft I/O goes down, so nothing retires (M2).
+        let synced = matches!(self.fs.draft_sync(), Ok(Witness::Durable));
+        self.after_draft_sync(synced, &scan);
         let vehicles = logical::newest_vehicles(&scan);
+        let settled = self.settle_operations(&scan, &vehicles);
         self.with_locks(&keys, |host| {
             for (key, record) in &scan.logical {
-                if skipped.contains(key) {
+                if settled.contains(key) {
                     continue;
                 }
                 host.storage_diag
                     .drafts_recovered
                     .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 host.version = host.next_version();
-                let base = host.recovered_base(key, record, &vehicles[key.as_str()]);
+                let base = match host.recovered_base(key, record, &vehicles[key.as_str()]) {
+                    // Never written, or written and then deleted elsewhere: a
+                    // start cannot tell, so the text waits for the user.
+                    Base::Known(None) if record.bytes.is_some() => Base::Unknown,
+                    base => base,
+                };
                 host.set_page(
                     key,
                     Some(Page {
@@ -1389,14 +1386,12 @@ impl<F: HostIo> Host<F> {
                 );
             }
         });
-        self.install_recovered_gates();
-        // Make every readable recovered entry durable before retirement.
-        // This is essential for process-crash survivors not previously
-        // directory synced. When that fails, the recovered buffers stay held
-        // at risk and draft I/O goes down, so nothing retires (M2).
-        let synced = matches!(self.fs.draft_sync(), Ok(Witness::Durable));
-        self.after_draft_sync(synced, &scan, &skipped);
-        self.drafts = drafts::scan(self.fs.draft_files(true)).files;
+        if synced {
+            self.drop_operations(&scan, &vehicles, &settled);
+        }
+        let durable = drafts::scan(self.fs.draft_files(true));
+        self.drafts = durable.files;
+        self.moving = durable.pairs.into_keys().collect();
         self.index_drafts();
         self.vehicle_debt = if synced {
             BTreeSet::new()
@@ -1405,12 +1400,12 @@ impl<F: HostIo> Host<F> {
             known.into_values().flatten().map(|r| r.page).collect()
         };
         self.fs.draft_changes();
-        self.alive = true;
         if synced {
-            // An uncommitted settlement rewrite leaves like a stale
-            // decision: its original kept every obligation.
-            let stale = scan.stale_decisions.iter().chain(&scan.rewrites);
-            self.tidy_drafts(stale.cloned().collect())
+            let ended = |(name, op): (&String, &String)| {
+                (!self.drafts.contains_key(op)).then(|| name.clone())
+            };
+            let stale = scan.decisions.iter().filter_map(ended).collect();
+            self.tidy_drafts(stale)
         } else {
             Disposition::Applied
         }
@@ -1435,7 +1430,6 @@ impl<F: HostIo> Host<F> {
             let _ = self.fs.quarantine(name);
         }
         self.sync_drafts();
-        self.unblock_pairs();
         Ok(self.tidy_drafts(vec![]))
     }
 
@@ -1446,8 +1440,10 @@ impl<F: HostIo> Host<F> {
         let logical = drafts::logical(self.drafts.values());
         let mut tasks = VecDeque::new();
         for (name, records) in &self.drafts {
-            // A paired operation draft is immutable: never exploded.
-            if name.starts_with("op-") && self.order.paired(name).is_none() {
+            // One this launch wrote holds its pages' own versions; a rename's
+            // goes whole.
+            let op = self.live_ops.get(name);
+            if op.is_some_and(|op| !op.moves && op.owed.is_empty()) {
                 let mut superseded = vec![];
                 for record in records {
                     let copy = drafts::page_name(&record.page);

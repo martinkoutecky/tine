@@ -62,7 +62,6 @@ impl<F: HostIo> Host<F> {
         }
         let again = self.pages[key].obs.as_ref() == Some(&bytes);
         self.set_page(key, Some(page));
-        self.receiver_seen(key, &bytes);
         if again {
             self.events.push(Event::Observed {
                 page: key.into(),
@@ -88,32 +87,6 @@ impl<F: HostIo> Host<F> {
         // A running rename's order (option 2): its witness wakes the driver.
         if self.order.gated(key) {
             return Disposition::Waiting;
-        }
-        // A durable pair's held, blocked or cancelled source removal; and
-        // any paired removal while draft I/O is down (an unowned host, or
-        // one whose drafts are unavailable): the destructive step needs a
-        // durable vehicle (model `flushDel`'s `canDraft`). `draft_status`
-        // says why; the removal waits for draft I/O to come up.
-        if page.buf.is_none() {
-            match self.order.removal(key) {
-                Removal::Refused => return Disposition::Disabled,
-                Removal::Checked { .. } if self.fs.draft_status().unavailable.is_some() => {
-                    return Disposition::Disabled
-                }
-                _ => {}
-            }
-        } else if self.order.supersedes(key).is_some() {
-            // Newer text on a source its pair may still remove: the
-            // superseding choice is durable before that text can publish
-            // over the removal, or the save waits for draft I/O. While the
-            // pair moves to a new draft, only the old one counts at a start
-            // until it is removed: a choice beside the new one is not read.
-            if self.worker.as_ref().is_some_and(|w| w.pages.contains(key)) {
-                return Disposition::Waiting;
-            }
-            if self.fs.draft_status().unavailable.is_some() || !self.write_superseding(key, &page) {
-                return Disposition::Disabled;
-            }
         }
         let bench = tine_base::bench_events::save_begin(page.version, || self.fs.spelling(key));
         self.job = Some(SaveJob {
@@ -154,89 +127,25 @@ impl<F: HostIo> Host<F> {
             return Disposition::Waiting;
         }
         let mut keys = BTreeSet::from([job.page.clone()]);
-        // A paired source's removal also reads its receiver: both path locks,
-        // in the usual order.
-        if let Some(receiver) = self.checked_receiver(job) {
-            keys.insert(receiver);
-        }
+        // A moved page's removal also reads its new page: both path locks.
+        let carrier = self.order.carrier(&job.page);
+        keys.extend(
+            carrier
+                .filter(|_| job.bytes.is_none())
+                .map(|(r, _)| r.clone()),
+        );
         if self.lacks_locks(&keys) {
             return Disposition::Waiting;
         }
         self.with_locks(&keys, |host| host.advance_save_locked())
     }
 
-    /// The receiver a deletion job checks around its trash step.
-    fn checked_receiver(&self, job: &SaveJob) -> Option<PageKey> {
-        if job.bytes.is_some() {
-            return None;
-        }
-        match self.order.removal(&job.page) {
-            Removal::Checked { receiver, .. } => Some(receiver),
-            _ => None,
-        }
-    }
-
-    /// The pair's receiver check: `None` when `key` is no checked source or
-    /// its receiver is certified (`receiver_certified`); else the receiver
-    /// and the bytes it has.
-    fn receiver_diverged(&mut self, key: &str) -> Result<Option<(PageKey, Text)>, IoFailure> {
-        let Removal::Checked { receiver, image } = self.order.removal(key) else {
-            return Ok(None);
-        };
-        let bytes = self.fs.read_page(&receiver)?;
-        let certified = Self::receiver_certified(&mut self.fs, &receiver, &bytes, &image);
-        Ok((!certified).then_some((receiver, bytes)))
-    }
-
-    /// The one answer to "does the receiver hold its certified image?" (the
-    /// model's `certified`): read as `bytes`, it has exactly `image`, with a
-    /// durability witness for them (`HostIo::durable_page`). Matching bytes
-    /// another program wrote, or that a power cut may still revert, certify
-    /// nothing. The witness is memory only: at launch none survives, so a
-    /// launch-time match certifies nothing (Restore or Retained, never
-    /// Cancelled) until this host publishes the receiver again. Every pair
-    /// check asks this: the removal checks, Use Disk's choice and phase,
-    /// launch's decided phases and a held pair's resumption.
-    pub(super) fn receiver_certified(
-        fs: &mut F,
-        receiver: &str,
-        bytes: &Text,
-        image: &Text,
-    ) -> bool {
-        bytes == image && fs.durable_page(receiver)
-    }
-
-    /// The one answer to "does this source hold its pair's original text"
-    /// (the model's `sourcePresent`), read as `bytes`: they are the admitted
-    /// `preimage` (`order::source_present`), and `witness` (the one source
-    /// evidence producer, `HostIo::source_witnessed`, or launch's shared pass
-    /// `HostIo::graph_launch`) found that very file flushed and its
-    /// directory entries up to the graph root synced (D), or the weak
-    /// witness of a filesystem without directory sync (W). A failed step
-    /// (U) anchors nothing: a power cut may still drop or revert the file.
-    /// The witness runs only for matching bytes. Every custody decision asks
-    /// this: launch's decided phases, Use Disk's phase, and a paired
-    /// source's publication (disarm and restoration).
-    pub(super) fn source_original(
-        preimage: &Text,
-        bytes: &Text,
-        witness: impl FnOnce() -> SourceWitness,
-    ) -> order::Original {
-        if !order::source_present(preimage, bytes) {
-            return order::Original::No;
-        }
-        match witness() {
-            SourceWitness::Durable => order::Original::Durable,
-            SourceWitness::Weak => order::Original::Weak,
-            SourceWitness::Failed(_) => order::Original::Failed,
-        }
-    }
-
-    /// Surface a diverged receiver as its ordinary read (a held page with
-    /// unsaved text conflicts, as for any outside change).
-    fn receiver_differs(&mut self, receiver: &str, bytes: Text) {
-        if self.pages.contains_key(receiver) {
-            self.adopt_read(receiver, bytes);
+    /// Whether `key` is a moved page whose new page's file no longer holds
+    /// the text Tine published there: the old page then stays beside it.
+    fn carrier_changed(&mut self, key: &str) -> Result<bool, IoFailure> {
+        match self.order.carrier(key).cloned() {
+            Some((receiver, text)) => Ok(self.fs.read_page(&receiver)? != text),
+            None => Ok(false),
         }
     }
 
@@ -261,59 +170,6 @@ impl<F: HostIo> Host<F> {
                 *cause = Some(e);
                 Some(Outcome::Failed)
             }
-        }
-    }
-
-    /// The second receiver check, after the source's trash, trash sync and
-    /// source-directory sync: the exact receiver settles the pair; anything
-    /// else (a receiver replaced meanwhile, or an unreadable one) holds it,
-    /// and the operation draft keeps the source's text as custody. Unlike
-    /// the pre-check it does not surface the receiver's read (the model's
-    /// `publishedPair`): its next observation does, as for any outside change.
-    fn post_check(&mut self, key: &str) {
-        match self.receiver_diverged(key) {
-            Ok(None) => {
-                if let Some(name) = self.order.settle(key) {
-                    self.repair_op(&name);
-                }
-            }
-            Ok(Some(_)) | Err(_) => self.hold_pair(key, true),
-        }
-    }
-
-    /// PC-9: a page's durability witness serves only the receiver checks of
-    /// an unresolved pair. Released after each publication and whenever an
-    /// operation's pairs change (`index_op`), unless such a pair still needs
-    /// it; so a page that closes holds one only while its pair is unresolved.
-    pub(super) fn release_witness(&mut self, key: &str) {
-        if !self.order.needs_witness(key) {
-            self.fs.release_durable(key);
-        }
-    }
-
-    /// `receiver`'s disk bytes are known to be `bytes`: a held pair whose
-    /// receiver is exact again resumes.
-    pub(super) fn receiver_seen(&mut self, receiver: &str, bytes: &Text) {
-        let fs = &mut self.fs;
-        let changed = (self.order).receiver_read(receiver, |image| {
-            Self::receiver_certified(fs, receiver, bytes, image)
-        });
-        for name in changed {
-            self.repair_op(&name);
-            let sources: Vec<PageKey> = (self.order.paired(&name))
-                .map(|op| op.pairs.iter().map(|p| p.source.clone()).collect())
-                .unwrap_or_default();
-            for source in sources {
-                self.mark(&source);
-            }
-        }
-    }
-
-    /// A failed receiver check holds the pair (its draft stays custody).
-    fn hold_pair(&mut self, key: &str, removed: bool) {
-        if let Some(name) = self.order.hold(key, removed) {
-            self.repair_op(&name);
-            self.mark(key);
         }
     }
 
@@ -390,14 +246,6 @@ impl<F: HostIo> Host<F> {
                     if read {
                         match self.fs.read_page(&key) {
                             Ok(bytes) if job.base == Base::Known(bytes.clone()) => {}
-                            // This save's own bytes while an order waits for
-                            // them (a record reinstalled at relaunch after its
-                            // rename, its directory sync unknown): publishing
-                            // the same state again re-witnesses durability
-                            // before the order moves on.
-                            Ok(bytes) if bytes == job.bytes && self.order.awaits(&key) => {
-                                job.base = Base::Known(bytes);
-                            }
                             Ok(bytes) => return self.base_changed(job, bytes),
                             Err(e) => {
                                 cause = Some(e);
@@ -449,16 +297,15 @@ impl<F: HostIo> Host<F> {
             }
             SavePhase::Check => match self.fs.read_page(&key) {
                 Ok(bytes) if job.base == Base::Known(bytes.clone()) => {
-                    // The first receiver check, immediately before the trash
-                    // step: the exact certified receiver, or no removal.
-                    match self.receiver_diverged(&key) {
-                        Ok(Some((receiver, bytes))) => {
+                    // The new page, immediately before the trash step.
+                    match self.carrier_changed(&key) {
+                        Ok(true) => {
                             if self.allocator_busy() {
                                 self.job = Some(job);
                                 return Disposition::Waiting;
                             }
-                            self.receiver_differs(&receiver, bytes);
-                            self.hold_pair(&key, false);
+                            self.order.discarded(&key);
+                            self.take_disk(&key, self.pages[&key].clone(), bytes);
                             self.fs.page_finish(&key);
                             return Disposition::Applied;
                         }
@@ -466,20 +313,11 @@ impl<F: HostIo> Host<F> {
                             cause = Some(e);
                             Some(Outcome::Failed)
                         }
-                        Ok(None) => {
+                        Ok(false) => {
                             job.phase = SavePhase::Marker;
                             None
                         }
                     }
-                }
-                // A page an order waits for whose path already holds this
-                // removal's exact state (a record reinstalled at relaunch
-                // after its trash step): it moves nothing; its post-check
-                // still guards the pair.
-                Ok(None) if self.order.awaits(&key) => {
-                    job.base = Base::Known(None);
-                    job.phase = SavePhase::Marker;
-                    None
                 }
                 Ok(bytes) => return self.base_changed(job, bytes),
                 Err(e) => {
@@ -630,46 +468,7 @@ impl<F: HostIo> Host<F> {
             let mut page = self.pages[&key].clone();
             if outcome == Outcome::Published {
                 page.published(job.bytes.clone());
-                if job.bytes.is_none() {
-                    self.post_check(&key);
-                } else {
-                    self.receiver_seen(&key, &job.bytes);
-                    // A paired source that published newer text: its removal
-                    // is superseded, and its operation stops blocking; with
-                    // the original text anchored nowhere else (not this
-                    // text, no certified receiver) the pair retains it. A
-                    // restored preimage cancels its pair.
-                    if let Some((_, receiver, image, preimage)) = self.order.disarming(&key) {
-                        let certified = match self.fs.read_page(&receiver) {
-                            Ok(bytes) => {
-                                Self::receiver_certified(&mut self.fs, &receiver, &bytes, &image)
-                            }
-                            Err(_) => false,
-                        };
-                        // The full witness on the slot, never `job.bytes`
-                        // plus a stamp: another program may have written the
-                        // file in place since the rename.
-                        let fs = &mut self.fs;
-                        let original = Self::source_original(&preimage, &job.bytes, || {
-                            fs.source_witnessed(&key, &job.bytes)
-                        });
-                        let anchored = order::anchored(original, certified);
-                        if let Some(name) = self.order.disarm(&key, anchored) {
-                            self.repair_op(&name);
-                        }
-                    }
-                    let fs = &mut self.fs;
-                    let restored = (self.order).restored(&key, |preimage| {
-                        Self::source_original(preimage, &job.bytes, || {
-                            fs.source_witnessed(&key, &job.bytes)
-                        })
-                    });
-                    for name in restored {
-                        self.repair_op(&name);
-                    }
-                }
-                self.order.published(&key, job.version);
-                self.release_witness(&key);
+                self.order.published(&key, job.version, &job.bytes);
                 tine_base::bench_events::emit(|| Ev::Published {
                     key: job.bench,
                     version: job.version,

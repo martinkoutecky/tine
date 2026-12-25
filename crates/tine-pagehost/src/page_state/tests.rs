@@ -2,43 +2,6 @@ use super::*;
 use serde_json::{json, Value};
 
 #[cfg(test)]
-#[test]
-fn review_h444_ended_source_promise_advances_restoration_watermark() {
-    let mut x = init(config("base", "none"));
-    for action in [
-        Action::WOpen(0),
-        Action::DeliverUp(true),
-        Action::WRecv(0),
-        Action::Load(2),
-        Action::OpRename(0, 2, BTreeSet::new(), std::collections::BTreeMap::new()),
-        Action::ExtWriteD(0, 2, true),
-        Action::WDiscard(0),
-        Action::DeliverUp(true),
-        Action::WRecv(0),
-        Action::ExtWriteD(0, ABSENT, true),
-        Action::Observe(0),
-        Action::WOpen(2),
-        Action::DeliverUp(true),
-        Action::WRecv(2),
-        Action::WDiscard(2),
-    ] {
-        x = step(&x, action.clone()).unwrap_or_else(|| panic!("disabled: {action:?}"));
-        assert!(checked(&x));
-    }
-    assert!(x.s.pages[0].held && x.s.pages[0].buf == ABSENT);
-    assert!(!x.g.promise[0].on);
-    assert_eq!(x.g.promise[0].bytes, ABSENT);
-    let before = x.g.promise[0].ver;
-    let after = step(&x, Action::DeliverUp(true)).unwrap();
-    assert_eq!(after.g.promise[0].ver, after.s.pages[0].ver);
-    assert!(after.g.promise[0].ver > before);
-    eprintln!(
-        "H444 source watermark: {before} -> {}, source ver {}, vc {}",
-        after.g.promise[0].ver, after.s.pages[0].ver, after.g.vc
-    );
-    assert!(checked(&after));
-}
-
 fn config(profile: &str, mutant: &str) -> Config {
     Config {
         pages: 3,
@@ -136,7 +99,7 @@ fn cancelling_discard_waits_for_a_locked_rename_source() {
     assert_eq!(closed.s.gates, x.s.gates);
     assert_eq!(closed.s.pages, x.s.pages);
     x = step(&x, Action::WDiscard(2)).unwrap();
-    assert_eq!(partner(&x, 2), Some(0));
+    assert_eq!(order::partner(&x.s, 2), Some(0));
     assert!(locked(&x, 0));
     assert!(step(&x, Action::DeliverUp(true)).is_none());
     assert!(step(&x, Action::DeliverUp(false)).is_none());
@@ -429,7 +392,7 @@ fn discard_after_destination_publication_keeps_the_source_deletion_and_order() {
     ] {
         x = step(&x, action).expect("model witness prefix is enabled");
     }
-    assert_eq!(partner(&x, 2), None);
+    assert_eq!(order::partner(&x.s, 2), None);
     let queued = step(&x, Action::WDiscard(2)).unwrap();
     let discarded = step(&queued, Action::DeliverUp(true)).unwrap();
     assert_eq!(discarded.s.pages[0], x.s.pages[0]);
@@ -494,8 +457,8 @@ fn cancelling_a_rename_keeps_an_absent_source_protected_with_or_without_its_draf
 #[test]
 fn cancelling_after_faulty_early_source_publication_respects_its_saved_promise() {
     // MDF permits starting the source save before the destination. Cancel
-    // after a faulty publication: restoring a clean source keeps it clean, and an
-    // external replacement ends its saved promise even if ABSENT returns.
+    // after a faulty publication: the source is saved, so it and its promise stay as
+    // they are, also after an external replacement.
     for replaced in [false, true] {
         let mut x = init(config("base", "MDF"));
         for action in [
@@ -535,13 +498,15 @@ fn cancelling_after_faulty_early_source_publication_respects_its_saved_promise()
         let queued = step(&x, Action::WDiscard(2)).unwrap();
         let cancelled = step(&queued, Action::DeliverUp(true)).unwrap();
         assert!(!cancelled.s.pages[0].risk);
-        assert_eq!(
-            cancelled.g.promise[0].on, !replaced,
-            "saved promise replacement"
-        );
-        // A later save cannot erase the already recorded ordering failure.
-        let saving_referrer = step(&cancelled, Action::Flush(1)).unwrap();
-        assert!(!order_holds(&saving_referrer));
+        // The source is saved: giving the rename up leaves it alone.
+        assert_eq!(cancelled.s.pages[0], x.s.pages[0]);
+        assert_eq!(cancelled.g.promise[0].on, x.g.promise[0].on);
+        assert_eq!(cancelled.g.promise[0].ver, x.g.promise[0].ver);
+        // The referrer is given up too: it has nothing left to save. The
+        // recorded ordering failure stays.
+        assert!(clean(&cancelled.s.pages[1]));
+        assert!(step(&cancelled, Action::Flush(1)).is_none());
+        assert!(!order_holds(&cancelled));
     }
 }
 
@@ -684,7 +649,7 @@ pub(super) fn eval(e: &Value, x: &State) -> Value {
                 "renameResolves" => json!(rename_resolves(x)),
                 "draftOwner" => json!(x.s.owners.len() <= 1),
                 "retainedRecords" => json!(retained_records(&x.s)),
-                "disjointPairs" => json!(disjoint_pairs(&x.s)),
+                "disjointMoves" => json!(disjoint_moves(&x.s)),
                 "canSwitch" => json!(can_switch(x)),
                 "ABSENT" => json!(ABSENT),
                 "NONE" => json!(NONE),
@@ -732,6 +697,13 @@ pub(super) fn eval(e: &Value, x: &State) -> Value {
                 op => panic!("unsupported operator {op}"),
             }
         }
+        "record" => Value::Object(
+            e[1].as_array()
+                .unwrap()
+                .iter()
+                .map(|field| (field[0].as_str().unwrap().into(), eval(&field[1], x)))
+                .collect(),
+        ),
         "call" => {
             let f = &e[1];
             let args = e[2].as_array().unwrap();
@@ -919,12 +891,17 @@ pub(super) fn action(name: &str, args: &[Value]) -> Action {
         "power" => Action::Power(b(0), b(1)),
         "launch" => Action::Launch,
         "launchWithClaim" => Action::LaunchWithClaim(b(0)),
-        "pairRewrite" => Action::PairRewrite(p(), b(1)),
-        "restoreSource" => Action::RestoreSource(p()),
+        "launchCut" => Action::LaunchCut(
+            b(0),
+            Cut {
+                at: args[1]["at"].as_i64().unwrap(),
+                kind: args[1]["kind"].as_str().unwrap().into(),
+                p: args[1]["p"].as_u64().unwrap() as usize,
+                v: args[1]["v"].as_i64().unwrap(),
+            },
+        ),
         "otherOwner" => Action::OtherOwner(b(0)),
         "draftStore" => Action::DraftStore(b(0)),
-        "unreadableDecision" => Action::UnreadableDecision(p()),
-        "pairedDraftFailure" => Action::PairedDraftFailure(p()),
         _ => panic!("unknown action {name}"),
     }
 }
@@ -1035,11 +1012,11 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
     assert_eq!(fixture["model_sha256"], MODEL_SHA);
     assert_eq!(
         fixture["scenario_sha256"],
-        "bf9605a64f6a0f1ea7b9d2984191a7865ba0997df25f6990ceaf1324ee8c4960"
+        "be194ce94d0ad282d311f6ddcd7c0ddb6f0d5415e44bc510e79dd76bd4e0134b"
     );
     let scenarios = fixture["scenarios"].as_object().unwrap();
-    assert_eq!(scenarios.len(), 221);
-    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 61);
+    assert_eq!(scenarios.len(), 251);
+    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 54);
     let mut comparisons = 0;
     let mut differences = Vec::new();
     for oracle in fixture["oracles"].as_array().unwrap() {
@@ -1062,7 +1039,7 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
             comparisons += 1;
         }
     }
-    assert_eq!(comparisons, 12731);
+    assert_eq!(comparisons, 12834);
     assert!(
         differences.is_empty(),
         "{} differences\n{}",
@@ -1098,21 +1075,15 @@ fn every_declared_mutant_is_caught() {
         if !matches!(
             mutant,
             "MRN5"
-                | "MRH"
-                | "MForgetChoice"
-                | "MForgetGates"
-                | "MNoResave"
                 | "MDropRetained"
                 | "MRejectRetainedSwitch"
-                | "MForgetTouches"
-                | "MKeepSettled"
                 | "MOverlapMoves"
-                | "MSharedChoice"
-                | "MDropSibling"
-                | "MDropShared"
-                | "MRewriteOnFailure"
-                | "MDropPreimage"
-                | "MUseLaunchBytes"
+                | "MSettleAny"
+                | "MSettleLinks"
+                | "MSettleForgetsOld"
+                | "MNewPageSaves"
+                | "MGiveUpOne"
+                | "MTypedWaits"
         ) {
             assert!(!checked(&x), "{mutant} failed only a scenario predicate");
         }
@@ -1130,7 +1101,7 @@ fn every_declared_mutant_is_caught() {
         );
         count += 1;
     }
-    assert_eq!(count, 57);
+    assert_eq!(count, 50);
 }
 
 fn replay_traces(fixture: &Value) -> (usize, usize) {
@@ -1310,4 +1281,154 @@ fn generated_random_traces_match_every_state() {
         "s3 full corpus: seeds {}; {traces} traces / {states} full states matched",
         fixture["seeds"]
     );
+}
+
+/// One random step, renames and starts far more often than the rest, with a
+/// second fault inside a start (the model's `settleStep`).
+fn random_action(x: &State, below: &mut impl FnMut(usize) -> usize) -> Action {
+    const CUTS: [&str; 8] = [
+        "none", "crash", "late", "fail", "unsynced", "write", "unread", "keep",
+    ];
+    let n = x.s.pages.len();
+    let now = |p: usize| {
+        let pg = &x.s.pages[p];
+        if pg.held {
+            pg.buf
+        } else {
+            x.s.disk[p]
+        }
+    };
+    let plan: BTreeMap<usize, Text> = (0..n).map(|p| (p, now(p))).collect();
+    let (p, q) = (below(n), below(n));
+    let v = 1 + below(3) as Text;
+    let any = [ABSENT, 1, 2, 3][below(4)];
+    let some: BTreeSet<usize> = (0..n).filter(|_| below(2) == 0).collect();
+    let yes = below(2) == 0;
+    let mostly = below(4) != 0;
+    match below(44) {
+        0 => Action::WOpen(p),
+        1 | 2 => Action::WEdit(p, v),
+        3 | 4 => Action::WSend(p),
+        5 => Action::WResolve(p, v),
+        6 => Action::WDiscard(p),
+        7 => Action::WOp(p, v, 1 + below(3) as Text),
+        8..=11 => Action::DeliverUp(mostly),
+        12 | 13 => Action::WRecv(p),
+        14 => Action::WClose(p),
+        15 => Action::OpDelete(p),
+        16 => Action::SwitchReq,
+        17 => Action::ExtWriteD(p, any, mostly),
+        18 => Action::Observe(p),
+        19 => Action::PowerK(some),
+        20 => Action::WindowCrash,
+        21 => Action::SaveFail,
+        22 | 23 => Action::Load(p),
+        24 | 25 => {
+            let refs: BTreeSet<_> = some.into_iter().filter(|r| ![p, q].contains(r)).collect();
+            let texts = refs.iter().map(|&r| (r, 3)).collect();
+            Action::OpRename(p, q, refs, texts)
+        }
+        26 | 27 if p != q => {
+            let eff = BTreeMap::from([(p, ABSENT), (q, v)]);
+            Action::OpApplyMoves(eff, plan, BTreeMap::from([(q, p)]))
+        }
+        // Two pages and one that links to them, as a namespace rename.
+        39 if n == 5 => {
+            let eff = BTreeMap::from([(0, ABSENT), (1, ABSENT), (2, v), (3, 2), (4, 3)]);
+            Action::OpApplyMoves(eff, plan, BTreeMap::from([(2, 0), (3, 1)]))
+        }
+        28 | 29 => Action::Check,
+        30 | 31 => Action::Rename,
+        32 | 33 => Action::DirSync(mostly),
+        34 => Action::Crash,
+        35 => Action::Flush(p),
+        36 => Action::FlushDel(p),
+        37 => Action::DraftSync(p),
+        38 => Action::DraftStore(yes),
+        _ => Action::LaunchCut(
+            true,
+            Cut {
+                at: below(3) as i64,
+                kind: CUTS[below(8)].into(),
+                p,
+                v: any,
+            },
+        ),
+    }
+}
+
+fn holds(x: &State) -> bool {
+    checked(x) && settle::disjoint_moves(&x.s) && settle::retained_records(&x.s)
+}
+
+/// The first random run that breaks the guarantee, and the steps taken.
+fn random_runs(
+    profile: &str,
+    mutant: &str,
+    seeds: std::ops::Range<u64>,
+    taken: &mut BTreeMap<String, usize>,
+) -> Option<String> {
+    for seed in seeds {
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut below = |n: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 20) as usize % n
+        };
+        let mut config = config(profile, mutant);
+        config.pages = if seed % 3 == 0 { 5 } else { 3 };
+        let mut x = init(config);
+        let mut trace: Vec<Action> = vec![];
+        for _ in 0..400 {
+            let action = random_action(&x, &mut below);
+            let Some(next) = step(&x, action.clone()) else {
+                continue;
+            };
+            if trace.len() == 90 {
+                break;
+            }
+            let name = format!("{action:?}");
+            let kind = name.split('(').next().unwrap().to_owned();
+            *taken.entry(kind).or_default() += 1;
+            trace.push(action);
+            if !holds(&next) {
+                let (loss, bad) = (no_loss(&next), &next.g.bad);
+                return Some(format!(
+                    "{profile}, seed {seed}: no loss {loss}, bad {bad:?}\n{trace:#?}\n{}\n{}",
+                    json!(x),
+                    json!(next)
+                ));
+            }
+            x = next;
+        }
+    }
+    None
+}
+
+/// Random runs of renames, crashes and starts cut off again: the guarantee
+/// holds after every step. `TINE_SETTLE_RUNS` runs per profile.
+#[test]
+fn random_renames_and_cut_starts_hold_the_guarantee() {
+    let number = |name: &str, or| std::env::var(name).map_or(or, |n| n.parse::<u64>().unwrap());
+    let (runs, from) = (
+        number("TINE_SETTLE_RUNS", 300),
+        number("TINE_SETTLE_SEED", 1),
+    );
+    let mut taken = BTreeMap::new();
+    for profile in ["base", "R1", "weak", "all"] {
+        let broken = random_runs(profile, "none", from..from + runs, &mut taken);
+        assert!(broken.is_none(), "{}", broken.unwrap());
+    }
+    assert!(taken["LaunchCut"] as u64 > runs && taken["OpRename"] as u64 > runs / 4);
+}
+
+/// The same runs find a start that drops a text, one that writes over
+/// another program's page, and one that removes the old page unseen.
+#[test]
+fn random_runs_find_a_defective_start() {
+    for mutant in ["MSettleDrop", "MSettleBlind", "MSkipPrecheck"] {
+        let found = random_runs("base", mutant, 1..4000, &mut BTreeMap::new());
+        assert!(found.is_some(), "{mutant} was not found");
+    }
 }

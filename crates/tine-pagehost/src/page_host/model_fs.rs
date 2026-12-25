@@ -5,8 +5,7 @@
 //! `Fault::Cut` lands between any two of them (REVIEW-2b-r2 R1).
 use super::drafts::Dated;
 use super::io::{
-    DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase,
-    SourceWitness, Witness, WitnessStep,
+    DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase, Witness,
 };
 use super::Text;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -37,6 +36,16 @@ pub(super) enum Fault {
     RootReplaced(usize),
 }
 
+#[derive(Clone, Debug)]
+pub(super) enum Planted {
+    /// The process dies: a panic the test catches.
+    Death,
+    /// The call fails and does nothing.
+    Failure,
+    /// Another program's durable write of a page lands first.
+    Write(String, Text),
+}
+
 #[derive(Clone, Debug, Default)]
 pub(super) struct ModelFs {
     pub env: Env,
@@ -50,6 +59,8 @@ pub(super) struct ModelFs {
     pub stable: BTreeMap<String, Arc<[u8]>>,
     pub faults: BTreeMap<Phase, VecDeque<Fault>>,
     pub calls: Vec<Phase>,
+    /// What befalls the adapter's call of that number, from 1.
+    pub planted: BTreeMap<usize, Planted>,
     pub weak_graph: bool,
     pub epochs: BTreeMap<String, u64>,
     /// Payload already synced by Tine's temp phase (or a deletion). A graph
@@ -92,10 +103,6 @@ pub(super) struct ModelFs {
     /// a `trash_sync` in this incarnation, so later ones sync only the trash
     /// directory (production `trash_chain`, GH3 step 2). Lost at a crash.
     pub chain_witnessed: bool,
-    /// Pages whose custody source witness fails at this step (a failing
-    /// directory sync up to the root, a denied flush open): the model's
-    /// witness input, until removed.
-    pub(super) witness_faults: BTreeMap<String, WitnessStep>,
     /// Another program's writes `(page, bytes, durable)` that land inside the
     /// next page publication, after its comparison and before its rename.
     pub(super) in_publish: Vec<(String, Text, bool)>,
@@ -254,6 +261,13 @@ impl ModelFs {
         cuts
     }
 
+    fn inject_first(&mut self, phase: Phase) {
+        self.faults
+            .entry(phase)
+            .or_default()
+            .push_front(Fault::Before);
+    }
+
     pub fn inject(&mut self, phase: Phase, faults: impl IntoIterator<Item = Fault>) {
         self.faults.entry(phase).or_default().extend(faults);
     }
@@ -274,6 +288,7 @@ impl ModelFs {
         self.replan_directories = false;
         self.spellings.clear();
         self.down = false;
+        self.planted.clear();
         self.chain_witnessed = false;
     }
 
@@ -334,6 +349,12 @@ impl ModelFs {
         effect: impl FnOnce(&mut Self) -> IoResult<T>,
     ) -> IoResult<T> {
         self.calls.push(phase);
+        match self.planted.remove(&self.calls.len()) {
+            Some(Planted::Death) => panic!("planted process death"),
+            Some(Planted::Failure) => self.inject_first(phase),
+            Some(Planted::Write(page, bytes)) => self.external(&page, bytes, true),
+            None => {}
+        }
         self.env_fault = self.env_schedule.remove(&phase);
         self.graph_io = matches!(
             phase,
@@ -654,11 +675,7 @@ impl HostIo for ModelFs {
     /// latest namespace operation, and every existing trash chain entry,
     /// becomes durable where the witness is. Trash payload names are left
     /// alone: making them durable here would also claim their data.
-    fn graph_launch(
-        &mut self,
-        pages: &BTreeSet<String>,
-        sources: &[(String, Text)],
-    ) -> Vec<SourceWitness> {
+    fn graph_launch(&mut self, pages: &BTreeSet<String>) {
         if !self.weak_graph && self.env.root == RootState::Bound {
             self.sourced.extend(pages.iter().cloned());
             for dir in CHAIN {
@@ -667,9 +684,6 @@ impl HostIo for ModelFs {
                 }
             }
         }
-        (sources.iter())
-            .map(|(page, bytes)| self.source_witnessed(page, bytes))
-            .collect()
     }
 
     fn page_finish(&mut self, page: &str) {
@@ -820,38 +834,6 @@ impl HostIo for ModelFs {
             }
             Ok(Witness::Durable)
         })
-    }
-
-    fn durable_page(&mut self, page: &str) -> bool {
-        let current = self.files.get(&format!("graph/{page}")).cloned();
-        let epoch = self.epochs.get(page).copied().unwrap_or(0);
-        self.weak_graph || self.witnessed.get(page) == Some(&(epoch, current))
-    }
-
-    fn source_witnessed(&mut self, page: &str, bytes: &Text) -> SourceWitness {
-        // The model's witness input (`storage-s36.qnt` `witnessOf`): a
-        // planted failure (`witness_faults`, a failing directory or file
-        // sync), or bytes that are not the expected ones, fail it; a weak
-        // graph gives the weak witness (bytes certify, nothing becomes
-        // durable); otherwise the witness flushed the file and synced its
-        // chain, so its bytes become what a power cut keeps.
-        let key = format!("graph/{page}");
-        if self.files.get(&key).cloned() != *bytes || bytes.is_none() {
-            return SourceWitness::Failed(WitnessStep::Changed);
-        }
-        if self.env.root != RootState::Bound {
-            return SourceWitness::Failed(WitnessStep::Containment);
-        }
-        if let Some(step) = self.witness_faults.get(page) {
-            return SourceWitness::Failed(*step);
-        }
-        if self.weak_graph {
-            return SourceWitness::Weak;
-        }
-        self.date_stable(&key);
-        set(&mut self.stable, &key, bytes.clone());
-        self.volatile.remove(&key);
-        SourceWitness::Durable
     }
 
     fn page_twin(&mut self, page: &str) -> IoResult<Option<String>> {

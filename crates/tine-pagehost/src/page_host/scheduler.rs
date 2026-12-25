@@ -97,25 +97,16 @@ impl Driver {
                 if let Some(pages) = retired {
                     assert_eq!(name, "draftSync");
                     let terminal = self.abstract_state();
-                    let removed_pairs: Vec<_> = self.observed["s"]["pairs"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .filter(|old| !terminal["pairs"].as_array().unwrap().contains(old))
-                        .map(|pair| pair["src"].clone())
-                        .collect();
-                    if let [src] = removed_pairs.as_slice() {
-                        self.finish_projection(
-                            "pairRewrite",
-                            &[src.clone(), json!(true)],
-                            terminal,
-                        );
-                        return;
-                    }
                     // This terminal is atomic physically. Its virtual cuts
                     // remove exactly one record at a time; all other fields
                     // already have their observed terminal values. Check each
                     // against an enabled model step, including its ghosts.
+                    if terminal["ops"] != self.observed["s"]["ops"] {
+                        // A rename's records leave together, in one step.
+                        let page = json!(index(pages.iter().next().unwrap()));
+                        self.finish_projection("draftSync", &[page], terminal);
+                        return;
+                    }
                     let mut projected = terminal.clone();
                     projected["drafts"] = self.observed["s"]["drafts"].clone();
                     for page in pages {
@@ -136,6 +127,9 @@ impl Driver {
                 stutter(self, "failed fresh install stutters");
             }
         } else {
+            if self.effect.is_none() {
+                self.earlier_operation_left();
+            }
             stutter(self, "physical draft barrier");
         }
     }
@@ -1101,7 +1095,7 @@ fn loaded_delete_external_write_keeps_captured_base_and_blocks_publication() {
 }
 
 #[test]
-fn loaded_rename_external_target_creation_recovers_and_blocks_publication() {
+fn loaded_rename_external_target_creation_stops_the_rename_at_the_start() {
     let mut d = Driver::stepped("base");
     let args = [json!(0), json!(2), json!([]), json!([])];
     assert!(d.step("opRename", &args));
@@ -1113,17 +1107,10 @@ fn loaded_rename_external_target_creation_recovers_and_blocks_publication() {
     d.fault(true, false);
     assert!(d.step("launch", &[]));
     d.settle();
-    assert_eq!(d.host.pages[&key(2)].buf, text(1));
-    assert_eq!(d.host.pages[&key(2)].base, Base::Known(None));
-    assert_eq!(
-        label(&d.host.fs.files.get(&format!("graph/{}", key(2))).cloned()),
-        3
-    );
-    assert!(d.attempt("flush", &[json!(2)]));
-    assert!(d.attempt("check", &[]));
-    assert!(d.attempt("check", &[]));
-    assert!(d.host.pages[&key(2)].conflict);
-    assert!(d.host.job.is_none());
+    // The old page holds the text, so nothing waits.
+    assert!(d.host.pages.is_empty() && d.host.fs.draft_files(true).is_empty());
+    let on = |p: usize| label(&d.host.fs.files.get(&format!("graph/{}", key(p))).cloned());
+    assert_eq!([on(0), on(2)], [1, 3]);
 }
 
 #[test]

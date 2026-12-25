@@ -52,7 +52,7 @@ the bytes it wrote; after the directory sync it checks that the path still holds
 that file, unchanged. That file is known by a stamp taken after the bytes were
 read, and **a stamp made with bytes is always of a file as long as they are**: for
 another length `stamp.rs` (`FileStamp::of`, `with_bytes`) gives none, to the read
-back, the source witness of a move or anyone else. A read that gives no stamp, or
+back or anyone else. A read that gives no stamp, or
 during which the file's modification time
 moved, says nothing about the text, whatever it read: another program may have
 written behind the bytes, or be rewriting the same text. The file is then read
@@ -684,9 +684,8 @@ alike), for a file with a copy of the modification time renamed over the page:
 The file id at the path was the new file's own in every case, and a handle held on the
 replaced file kept that file's id. On `C:` 8.3 names were on, on `D:` off; whether that is
 the cause was not measured. So the stamp taken after the read also keeps the file id
-(`FileIdInfo`: volume and 128-bit id), and this check, the receiver's (`durable_page`) and
-the end of a source witness ask it again, on the one open of the path that reads the
-metadata. Looks at a page (the watcher, a page read) compare the stamp without the id, so on
+(`FileIdInfo`: volume and 128-bit id), and this check asks it again, on the one open of
+the path that reads the metadata. Looks at a page (the watcher, a page read) compare the stamp without the id, so on
 Windows they can miss a file of the same size and time. No text is lost by it: the next save
 compares the file's bytes before it replaces them, ends as a conflict and overwrites nothing
 (`production_tests.rs#a_save_after_a_missed_replacement_is_a_conflict_and_overwrites_nothing`).
@@ -700,16 +699,14 @@ other (one handle names one file), and the watcher rereads each saved page once
 there. The creation time then tells no more than the modification time, which any
 program can set. So where Windows gives no file id (`FileIdInfo` fails, for
 whatever reason: a WSL folder, FAT, some shares), the stamp taken after the read
-also keeps the FNV-1a hash of the bytes read, and this check, the receiver's
-(`durable_page`) and the end of a source witness read the page once more, through
-a new open of its path, after the metadata agree. Other bytes, another length, a
+also keeps the FNV-1a hash of the bytes read, and this check reads the page once more,
+through a new open of its path, after the metadata agree. Other bytes, another length, a
 failed open or a failed read are a changed page. Handles are not asked instead: on a WSL
 folder a handle on a replaced file answers with the new file's index and change
 time once anything on Windows opens the path (measured, 24 of 24), while its bytes
 stay its own. A replacement with the same bytes, size and times counts as the same
 page; no text is lost by it. Where file ids work, and off Windows, nothing is hashed or
-read again. Unit cost: on Windows one handle query per publication and two per source witness,
-and where file ids work one more per check, with no open more (counted from the code);
+read again. Unit cost: on Windows one handle query per publication, and where file ids work one more per check, with no open more (counted from the code);
 without file ids also one hash of the bytes just read with each of these, and per check one
 open and one read of the page (its bytes are transport on a network share), for 1 and 60
 blocks alike, nothing written
@@ -1565,195 +1562,60 @@ has published durably (directory sync) at the operation's version, and the
 deletion waits for every other page (`page_host/order.rs`). Scenario: a disk
 error (a full disk, an I/O error) keeps failing the destination's save; the
 old file and every `[[Old]]` link keep resolving, and the rename finishes
-once the write succeeds. The pairing survives relaunch (ADR 0082,
-REG-RENAME-CANCEL-RELAUNCH): an operation with moves writes a **paired
-operation draft**, the ordinary `TINEDRF2` envelope whose body is an escape byte
-`0x00`, tag `0`, the ordered records and the zero-based `(receiver, source)`
-record index pairs. The page host's `Order` is the one answerer of "may this
-source be removed now, and what is still owed": it adopts the pairing at the
-draft's durable terminal, and `Host::launch` reinstalls it, with the same order,
-from the scanned drafts before any recovered save or choice.
+once the write succeeds. Just before the source's trash step the save reads the
+destination's file once: it must hold the text Tine last published there, else
+the source stays beside it (another program deleted or replaced the new page).
+An operation with moves writes one **operation draft** for all its pages, the
+ordinary `TINEDRF2` envelope whose body is an escape byte `0x00`, tag `0`, the
+ordered records and the zero-based `(destination, source)` record index pairs
+(unchanged since 0.10.0-beta.2, which reads what this version writes). The
+order itself lives in memory only.
 - A stop saves nothing gated; the operation's draft carries those pages.
-- A launch completes the rename from its drafts in the same order (receivers,
-  then referrers, then source removals). The paired draft is immutable: launch
-  does not explode it into page drafts, and a newer page draft supersedes a
-  member's editor text without splitting it. A legacy operation draft (the
-  nonempty record-vector body) recovers exactly as before, exploded and with
-  no order. An older Tine reads a paired body as an empty vector and
-  quarantines it, so it never replays a paired source as a lone deletion.
-- A recovered page an order waits for whose file already holds its exact
-  record (it published, or its trash step ran, before the process died) is
-  saved again with the same state, which re-witnesses its file and directory
-  durability. It is not refused as an outside change, and the order moves on.
-- A source is removed only after two receiver checks under both path locks:
-  the receiver's disk bytes equal the certified receiver image immediately
-  before the trash step, and again after the source's trash, trash sync and
-  directory sync. A failed first check holds the removal (the source stays);
-  a failed second check keeps the operation draft, which holds the source's
-  text as its base, so the text is never only in trash. Equal bytes certify
-  the receiver only with a durability witness for them: the host's own
-  durable publication of that file, unchanged since (or a weak graph, which
-  offers none to wait for). Bytes another program wrote, or a write a power
-  cut may still revert, hold the removal like different bytes. The second
-  check does not surface the receiver's read; its next observation does. An
-  exact, witnessed receiver observed later resumes the pair.
-- **Newer text on a source** whose pair may still remove it supersedes the
-  removal. Before that text's save starts, a decision record with choice `2`
-  (superseding input: the page version, its base and the text) is written
-  through the draft vehicle path, so no relaunch replays the removal over
-  the newer file; while draft I/O is down, or when that write fails, the save
-  waits. When the save publishes, the pair is **disarmed** if the original
-  text is still anchored (the newer text equals it, or the receiver holds its
-  certified image), else **retained**: the newer file stays, the operation
-  draft keeps the source's admitted text as its only copy, the original
-  removal stays disarmed across relaunch while sibling pairs continue, and the
-  operation's pages stay held (no chaining). A launch recovers neither the
-  source's deletion record nor a removal for such a pair.
-  One host check answers whether a receiver holds its certified image (equal
-  bytes plus the witness), and every pair decision asks it: both removal
-  checks, a held pair's resumption, Use Disk's choice and phase, and a
-  launch's decided pairs. The witness is memory only and kept only for the
-  receivers of unresolved pairs, so none survives a relaunch: at launch a
-  receiver whose bytes match certifies nothing, and a decided pair whose
-  source left its slot stays restore or retained (below), with its operation
-  draft keeping the source's text, until the source's own save publishes
-  that text again (the guarded restoration below). Publishing the receiver
-  again does not end either phase.
-- **Use Disk on a pair's endpoint** (a conflict's Use Disk, or the host-level
-  Discard of a recovered page), on its unwitnessed receiver, on a receiver
-  that does not hold its certified image (by the check above: equal bytes
-  another program wrote count as not holding it), or on a source whose pair
-  is undecided, first writes a decision record
-  `p-<page-hash>-<nonce>-<op-uuid>-<member>.draft` (escape, tag `1`, the
-  16-byte request id, the chosen endpoint's member index, a new write
-  sequence, choice `0`), through the draft vehicle path (temp, fsync, rename,
-  directory sync).
-  Only once it is durable does the receiver take its disk state, the source
-  revert to its disk bytes and the request answer; a write that fails refuses
-  the Discard `DraftFailed`, and one that may have reached the disk still
-  disarms the pair. This also resolves a held or blocked pair at once, with
-  no relaunch: its pages stop waiting. A durable cancellation disarms that pair across every
-  later launch: neither its receiver's nor its source's operation record is
-  recovered. A source's decision cancels only the source's removal: no
-  relaunch reinstalls it, and the receiver's record still recovers; a later
-  Use Disk on that receiver records the full cancellation. Sibling pairs
-  continue; referrers keep today's cancellation behaviour (their rewrites
-  still publish).
-- A decided pair whose source is no longer at its slot keeps the source's
-  admitted text (its record's base) in the operation draft: **restore** when
-  the slot is empty and Tine's trash holds that text, else **retained**
-  (custody only). The host's guarded restoration puts that text back into
-  the source page at risk over an absent base; its own draft and guarded
-  create publish it, refused over an occupied slot, a claimant or twin, or
-  unsaved text, and that publication cancels the pair. The window does not
-  offer restoration yet (follow-up): the draft keeps custody meanwhile.
-- A source anchors its original text only while a **source witness** of that
-  very file succeeds (`HostIo::source_witnessed`; `Host::source_original` is
-  the one answerer; REG-LAUNCH-CUSTODY-SECOND-CUT). Recipe: on one handle,
-  read the file and stat it, fsync it, reread it and stat it again (on
-  Windows the handle opens for read and write, which its flush needs). Both
-  reads must equal the admitted text and both stamps must agree. Then sync
-  each directory of the file's chain once, from the graph root down,
-  recording each directory's identity first. Finally check that the path
-  still names that same unchanged file and that every directory is still the
-  one recorded (the watcher's directory identity; a lookup that fails, or
-  finds no directory, fails the witness). The answer is **durable** (D), **weak** (W: a directory sync
-  reports the save path's tolerated "unsupported" set, as on NFS, FUSE or
-  Android shared storage, or the platform is Windows, whose graph-folder
-  sync is no flush) or **failed** (U, naming its step: containment, open,
-  read, file sync, reread, changed, directory sync or replaced). Each failed
-  witness adds one `storage_diag` count under `custodySourceWitnessFailed`,
-  keyed by step. D and W anchor exactly where matching bytes did before (W
-  is today's weak-filesystem behaviour). Other bytes, an absent slot and an
-  unreadable source keep their earlier rules. A failed witness anchors
-  nothing; the next decision witnesses again:
+- **A start settles each cut-off rename or merge once** (ADR 0083,
+  `page_host/settle.rs`, `REG-CUT-RENAME-LOSES-TEXT`), oldest first, after the
+  draft directory is synced and before anything else can touch a page. For
+  every new page it asks: does its file hold its text, or is its place as the
+  operation found it?
+  - Yes for all: each new page goes through the ordinary guarded save, also one
+    that already holds its text (its directory entry may not be on the disk
+    yet). The save takes only a file that still holds the text or what stood
+    there. Then an unchanged link page is ordinary unsaved text, and a changed
+    one keeps its change and its old link. An unchanged old page goes to the
+    trash if the new page's file holds the text at that moment; a changed one
+    stays beside the new page.
+  - No for one of them, a file that cannot be read or written included: the old
+    pages and their links stand. A new page's text is dropped only when the old
+    page's file holds the same text; else it is that page's unsaved text.
 
-  | Decision | D or W | U (failed witness) |
-  |---|---|---|
-  | Launch, a decided pair | cancelled once the receiver reads (an unreadable receiver keeps it retained, as before) | retained |
-  | Use Disk on the source | cancelled, receiver not read | reads the receiver: certified → cancelled; readable but not certified, or unreadable → retained (the choice is recorded, not refused) |
-  | Use Disk on the receiver | cancelled | certified receiver → cancelled, else retained |
-  | Newer text published on the source | disarmed | certified receiver → disarmed, else retained |
-  | A restoration's publication | cancelled | stays restore |
+  Then the operation's draft leaves. What is still to be saved moves to one
+  plain draft first. A crash or power cut anywhere in between leaves the same
+  question to the next start, with the same answer. When the draft directory
+  cannot be written the draft stays, and the next start settles it again.
+- **One recovered page.** Its file holds the text: done. Its file is as it was
+  when the text was typed: saved. Changed: both are kept and Tine asks. No file:
+  the text waits for the user, whether the page was never saved or was deleted
+  elsewhere.
+- **Giving up a new page** that was not written yet (Use Disk, or a Discard of
+  its page) gives up the whole operation: the old pages and the link pages take
+  their disk bytes again. Newer input typed into one of them stays.
+- **Text typed on the old page** of a running rename, or on any page an
+  operation is removing, ends that removal and is saved like any other text,
+  also while the draft directory cannot be written. No later start removes that
+  page: its file is no longer as the operation found it.
+- Tag `1` files, the decisions Tine wrote until December 2026, are read and
+  never written. Each one, a damaged one included, stops its operation at the
+  next start; the text typed over an endpoint is that page's record.
+- **Assumed**, and what happens when it is false:
 
-  A publication runs the full witness on its slot, never its own published
-  bytes plus a stamp. At the receiver's pre-check a read error fails the
-  save and leaves the pair's phase as it was; a readable receiver without
-  its certified image holds the pair. A witness that keeps failing leaves
-  the pair where the table puts a failed witness (retained; a restoration stays restore), its draft kept and its pages editable, until a witness
-  succeeds or the receiver certifies (accepted: no other exit).
-  Launch witnesses only where the result can change the pair: a source whose
-  bytes match, of a decided pair whose two reads both succeeded (an absent
-  receiver counts as read; an unreadable one keeps the pair retained with no
-  witness), each source once. It shares one directory pass: those sources'
-  file steps, then the launch's own directory pass extended with
-  those sources' chains, then the final checks. So a launch syncs the same
-  directories as before plus one fsync per witnessed file. Measured for
-  1,000 decided pairs under 4 shared page directories (Linux ext4, release
-  build, `launch_witness_cost_for_1000_pairs_under_4_directories`): before,
-  5 directory syncs, 0 file fsyncs, 1,000 reads, 45 ms; now, 5 directory
-  syncs, 1,000 file fsyncs, 3,000 reads, 82 ms; a separate witness per
-  source would take 2,005 directory syncs (102 ms). Outside launch a custody
-  decision on a matching source costs one fsync, two reads and one sync per
-  chain directory.
+  | Taken for granted | When it is false |
+  |---|---|
+  | A new page of a rename that is not there was not written yet | It was deleted on another device between the crash and the start: it comes back once |
+  | No other program writes in the instant between Tine's last look and its step (R1) | The old text is in the trash |
+  | The disk keeps what it said it had saved | A page may be older after a power cut |
+  | The draft directory can be written at the start | The same rename is settled again next time, with the same result |
+  | No other program puts back exactly the text you typed on, with a wrong date | The newer text is saved over it |
+  | After a crash in the middle of a block move | A block may stand on both pages |
 
-  Accepted limits. The trust model covers crashes, torn writes, disk errors,
-  sync delivery, external editors and honest concurrent instances. It does
-  not cover a program that rearranges the namespace, or swaps a file, inside
-  the witness's own window. So nothing is designed against these three,
-  like the same-tick limit M3-1:
-
-  | Limit | What gets past the witness | Why it is accepted |
-  |---|---|---|
-  | L1, same-tick write and restore | Another program persists other bytes and puts the admitted text back in the cache within one timestamp tick, before the reread: both reads and both stamps agree. | A rewrite inside one stamp tick, timed to the witness, is outside the trust model (as M3-1). |
-  | L2, directory swap across the parent sync | A page directory is moved out for its parent's sync and moved back before it is opened: every identity matches, but the sync covered a namespace without the entry. | Rearranging the namespace inside the witness's window is outside the trust model. |
-  | L3, publication with a replaced temp | After Tine's rename and before its read-back, the synced file is replaced by an identical unflushed one. This now affects only a receiver's certification: a source's publication runs the full witness. | Replacing a just-renamed file inside Tine's own window is outside the trust model. |
-
-- A decision this code does not act on (reviewed text `1`, or superseding
-  input `2` on a receiver) or an unreadable or mismatched decision naming a
-  readable paired operation blocks that operation's source removals and
-  raises a draft error;
-  it stays in place, never quarantined. A malformed paired operation draft is
-  quarantined intact like any unreadable vehicle. A launch whose draft
-  directory sync fails blocks every source removal until a successful draft
-  store Retry or a later launch; the Retry re-arms them in place.
-- Retirement: the paired draft retires whole once each pair is settled,
-  cancelled or disarmed and no page is at risk: superseded page drafts first,
-  then the operation draft, then its decisions. A paired record a newer
-  vehicle superseded counts as history then. A retained pair is unresolved,
-  so whole retirement never releases the only copy of the original text. A
-  later operation never absorbs a paired draft: its records never leave their
-  pair as standalone page drafts. A decision left by a crash after its
-  operation is durably absent is removed at launch.
-- **Settlement rewrite.** When one pair of an operation with several settles
-  (its second receiver check passed), is cancelled (Use Disk) or is disarmed,
-  its source becomes a draft candidate and the operation draft is rewritten
-  without that pair and its two endpoint records; the other pairs, their
-  decisions and the shared referrer records stay. The rename primitive never
-  replaces a file, so the rewrite is a fresh `op-<uuid>.draft` (same format,
-  member indexes renumbered) plus a copy of each surviving pair's decision
-  under the new request id, each through the draft vehicle path, and only
-  then are the original draft and its decisions unlinked (directory sync
-  each). The rewrite commits at that unlink: a failure or a crash before it
-  leaves the original draft byte-identical, and a launch that finds a paired
-  draft holding a strict subset of another's records ignores it as an
-  uncommitted rewrite and removes it. A crash after it reinstalls only the
-  remaining pairs. The operation's pages are busy while it runs. It runs only
-  once no page of the operation owes the publication of its record: while
-  the operation is still being saved its pairs settle in turn and the draft
-  retires whole, so a rename of many pages costs no rewrite, and one stalled
-  pair (held, retained or waiting on a choice) no longer keeps its finished
-  siblings' records. Nor for an operation with a decision this code does not
-  act on. The last pair leaves through whole
-  retirement (unlink and directory sync). Cost per rewrite: one private write
-  of the remaining records (file fsync and directory sync), one unlink and
-  directory sync for the original, plus one decision copy (write) and one
-  decision unlink per decision; no graph read, IPC or render. The new draft
-  is the old one less the settled pair's two records and one index pair:
-  with 1,000-byte texts and one referrer, 6,132 bytes become 4,098 for a
-  2-pair operation and 12,234 become 10,200 for a 5-pair one, one file each.
-- A paired source's removal takes its destructive step only while draft I/O
-  is up; while it is down (`draft_status` names why) the removal waits.
 - **Ownership (call 21).** The graph's owner lock is the only serializer of
   its draft namespace. One function answers whether a starting host owns it
   (`crates/tine-owner/src/lease.rs` `draft_ownership`): the desktop window and
@@ -1761,22 +1623,18 @@ from the scanned drafts before any recovered save or choice.
   no command-line owner, always does. A host whose claim yields no lease (the
   lock call failed or is unsupported) starts with drafts unowned: it reads
   the namespace but never creates, writes, syncs or retires anything there,
-  Retry cannot bring draft I/O up, an operation that needs a draft and Use
-  Disk on a pair refuse `DraftFailed`, and paired removals wait. Page saves
-  are unchanged (their custody marker included).
-- No chaining: an operation over any page of a running order, or of a paired
-  operation draft with a pair still unresolved (armed, held or blocked),
-  waits until that order ends or the pair resolves. A settled, cancelled or
-  disarmed pair releases its pages before its draft retires. A deletion answers `Waiting`. A rename waits up to
+  Retry cannot bring draft I/O up, and an operation that needs a draft refuses
+  `DraftFailed`. Page saves are unchanged (their custody marker included).
+- No chaining: an operation over any page of a running order waits until that
+  order ends. A deletion answers `Waiting`. A rename waits up to
   `OPERATION_WAIT` (10 s) and is then refused `Busy`, changing nothing.
   Feature writers run as host operations too. Admission holds no caller-side
   reservation: it compares the planned bytes and context under the path locks.
   Admission is bounded by `OPERATION_WAIT`; the caller waits on a reply channel.
   The save-first flush retains its existing wait policy: a running rename
   bounds the wait, while other busy pages wait for their save.
-- A Discard of the destination before its witness cancels the rename in
-  memory: the source takes its disk bytes again and is never trashed, and
-  newer input typed into it stays. The caller hears `Superseded`.
+- The caller of a rename whose unwritten new page is given up hears
+  `Superseded`.
 - A caller's wait ends `Uncertain`, never success, when its window session
   changes or the host fails, or when the operation makes no progress for
   `OPERATION_WAIT` (no answer, then no further page published), or when an
@@ -2557,7 +2415,7 @@ by I-9's typed failure paths.
 | `tine-store::store` read, scan and handoff | Graph close revokes queued requests; a symlink, non-file (for the asset opener: neither file nor directory), or escaped path appears after the caller selected it, or sync retargets `assets/`; refuse stale bytes and OS handoff. A failed initial parse withholds an unpublished view. |
 | `src::components::Page` pinned-route refusal (GH #863) | Sync delivery (a temporary file renamed onto the page, carrying its source's modification time), an external editor's rename, a missed or late OS notification, a same-name twin. A path-pinned route opens only the file it names. It refuses ("no longer available at that path") only when a fresh read of that path (A-H1) finds no file, or a different path or name. Whether the file is a journal day is the store's answer for its path, carried on every read: a route or loaded page that guessed another kind takes the file's kind and opens it (GH #863: a template-created day held as an ordinary page). It keeps the route, retries on the page's publication and probes. A sibling is never substituted. A file that exists but cannot be read (a disk error, a Windows sharing violation) shows that error and is retried the same way. Proof: `crates/tine-pagehost/src/page_host/binding_path_tests.rs`, `src/components/Page.pathRecovery.test.tsx`, `src/components/Page.templateJournalKind.test.tsx`. |
 | `tine-store::model::configured_hidden` scope (og T2, master `hidden_parse_failed_closed`) | A torn or hand-broken `config.edn` (sync-service delivery, an external-editor race or crash) can make an authored exclusion unreadable. The config reader also classifies input exceeding 64 MiB as an unreadable exclusion. In either case graph-text scope hides all graph text, protecting the owner's exclusions during listing, indexing, snapshots and exports. Repairing `config.edn` lets the watcher reload the scope. A snapshot taken meanwhile holds no graph text and records `hidden_parse_failed_closed`, so its restore retires none (proof `crates/tine-store/tests/store_read.rs` `malformed_hidden_value_hides_all_graph_text`, `src-tauri/src/backup/restore.rs` `failed_closed_hidden_snapshot_records_scope_and_retires_nothing`). A readable config with a missing `:hidden` or a non-vector value hides nothing (OG). [Config recovery rules](contracts/config-live-reload.md) |
-| `tine-pagehost::page_host` request answers (step 3b, `Refusal`) | A submit or Discard for a page the host does not hold (`NotHeld`; a frontend or plugin defect, or a request from an earlier window state): refuse and change nothing. A Discard whose disk read fails (`ReadFailed`, SPEC-s2 §4.11 "discard failed"; a disk error), including the read of a running rename's source that the Discard would revert: refuse whole, change neither page, keep the rename's order (proof `crates/tine-pagehost/src/page_host/command_tests.rs` `an_answer_that_did_not_take_its_request_names_why`, `a_discard_whose_partner_source_read_fails_changes_nothing`). A move whose versions are no longer current (`Stale`; newer input in this window raced it): refuse both pages. A move whose receiver draft cannot be written (`DraftFailed`; a full disk or an app-data disk error): refuse and change nothing. |
+| `tine-pagehost::page_host` request answers (step 3b, `Refusal`) | A submit or Discard for a page the host does not hold (`NotHeld`; a frontend or plugin defect, or a request from an earlier window state): refuse and change nothing. A Discard whose disk read fails (`ReadFailed`, SPEC-s2 §4.11 "discard failed"; a disk error), including the read of any page of a running rename that the Discard would give up: refuse whole, change neither page, keep the rename's order (proof `crates/tine-pagehost/src/page_host/command_tests.rs` `an_answer_that_did_not_take_its_request_names_why`, `a_discard_whose_partner_source_read_fails_changes_nothing`). A move whose versions are no longer current (`Stale`; newer input in this window raced it): refuse both pages. A move whose receiver draft cannot be written (`DraftFailed`; a full disk or an app-data disk error): refuse and change nothing. |
 | `tine-pagehost::page_host` operations (step 3b P2b, `ApplyRefusal`, `PageOperation`) | An operation's draft cannot be written (a full disk or an app-data disk error): the rename, merge move or deletion answers `DraftFailed`, nothing changed on disk or in memory, no order is installed and no reply slot is left (proof `binding_order_tests.rs` `a_rename_whose_draft_fails_changes_nothing`). An operation over a running rename's pages is `Waiting` or `Busy` (above, "Rename order"). A page the rename would rewrite has unsaved input (`Unsaved`; an honest edit in this window races it) or cannot be rewritten (`Unwritable`; malformed imported Org or non-UTF-8 bytes): refuse before anything changes. |
 | `tine-pagehost::page_host` trash custody (A4, `HostIo::trash_sync`) | A deleted page's trash name cannot be made durable: the payload's stat or a trash-chain directory sync fails (a disk error, R-STORAGE-ERROR). The next saves of that page fail while its custody is owed, so a recreation never lands before the deletion's trash name is durable. The third consecutive failure escapes: the save goes ahead with a sticky error, and the unfinished custody stays as debt that launch retries. Discard never waits for custody (proof `crates/tine-pagehost/src/page_host/production_tests.rs` `unsyncable_trash_escapes_after_three_failures_and_never_blocks_discard`, `scheduler.rs` `failing_custody_fails_saves_until_the_three_failure_escape`). |
 | `tine-pagehost::page_host::delete` target & protection refusals (step 3b + C2753, `page_host/binding_delete.rs`, `store/memory.rs`) | Web content, a plugin or a frontend defect passes `page_delete` a path that is not a page file of this graph (outside the root, not a graph text file): refuse before the deletion is registered or anything is written, as `check_admission::InvalidTarget` does for an open (proof `crates/tine-ops/tests/page_delete_missing.rs` `a_delete_outside_the_graph_refuses_without_writes`). Every delete door (`PageHost::delete`, `pages::delete_page_expected`, `pages::delete_page_file`, CLI `page.delete`, and browser `BrowserGraph::{delete_page_json, delete_file_json}`) shares the single storage read-only predicate (`WholeGraph::page_bytes_read_only`, shared with `WholeGraph::page_read_only`) and by-name Guide check (`pages::delete_target`) and refuses `ReadOnly` (browser `"read-only"`) for unreadable `config.edn`, non-round-tripping `.org` files (including after an external Org edit race), read-only browser views, or bundled Guide pages (`Tine-guide/`, case-insensitively by resolved `page_key` while keeping `tine-guide/` user copies deletable; a user's own page with a non-lowercase `Tine-Guide/` prefix refuses by name and remains deletable by exact file); `PageHost::delete` and the window doors (`pages::delete_page_expected`, `pages::delete_page_file`) also refuse `ReadOnly` for non-UTF-8 bytes. When the host lacks the graph owner lock (`DraftOwnership::Unowned`), `PageHost::delete` refuses `NoOwnerLock` (CLI `refused:owner-lock`, window `delete-reason-owner-lock`) before staging any recovery copy. Every refusal leaves disk bytes and held drafts untouched. |
@@ -3359,8 +3217,8 @@ Unit cost (step 3b P2b, a single page's rename through the page host, Q-P2b-2;
 re-measured after RENAME-COST 2026-10-11 and flat `.recycle` D-20261218-TRL): the 1-/60-block referrer fixtures
 write 4 files and 320/4,157 bytes with 14 syncs for the rename itself (the paired operation
 draft adds 5 bytes: escape, tag, pair count and two indexes; a 60-block source writes
-1,915 bytes; the flat `.recycle/` custody payload prefix adds 15 bytes to the custody marker so legacy bare payloads keep resolving to `logseq/.tine-trash/pages/`, and removes one trash directory level), with no added sync, launch read or listing; the two receiver checks add
-two receiver reads per removed source: the operation draft, the
+1,915 bytes; the flat `.recycle/` custody payload prefix adds 15 bytes to the custody marker so legacy bare payloads keep resolving to `logseq/.tine-trash/pages/`, and removes one trash directory level), with no added sync, launch read or listing; the check of the new page adds
+one read per removed source: the operation draft, the
 referrer, the destination page and the source's custody marker (16 before
 RO3 (a), which stopped syncing the trashed source's data). The probe counts 18: one more is the
 host launch's draft sync, and three are the fresh graph's first deletion creating the trash chain

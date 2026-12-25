@@ -187,7 +187,7 @@ pub(super) fn op_rename(
         g.bad.insert("rename-clobbered-target".into());
     }
     if full {
-        install_pairs(&mut s, &BTreeMap::from([(dst, src)]), &all3, versions[0]);
+        install_op(&mut s, &BTreeMap::from([(dst, src)]), &all3);
     }
     commit(x, s, g, if full { "opRename" } else { "opRenameRefs" })
 }
@@ -293,7 +293,7 @@ pub(super) fn op_apply_moves(
         s.pages[p] = np;
     }
     if !moves.is_empty() {
-        install_pairs(&mut s, moves, &ps, versions[0]);
+        install_op(&mut s, moves, &ps);
         let gate = Gate {
             moves: moves.iter().map(|(&dst, &src)| (dst, src)).collect(),
             vers: (0..versions.len())
@@ -338,7 +338,6 @@ pub(super) fn op_apply_moves(
 /// Quint: flushDel
 pub(super) fn flush_del(x: &State, p: usize) -> Option<State> {
     let pg = &x.s.pages[p];
-    let pair = x.s.pairs.iter().rfind(|pair| pair.source(p));
     if !x.s.alive
         || x.s.job.on
         || !pg.held
@@ -346,16 +345,12 @@ pub(super) fn flush_del(x: &State, p: usize) -> Option<State> {
         || pg.buf != ABSENT
         || !dirty(pg)
         || (!x.config.mutant("MDF") && gated(x, p))
-        || pair.is_some_and(|pair| {
-            pair.phase != Phase::Armed || (!can_draft(&x.s) && !x.config.mutant("MUnownedDelete"))
-        })
     {
         return None;
     }
     let mut s = x.s.clone();
     let mut g = x.g.clone();
     started(&mut g, p);
-    g.order_ok &= pair.is_none() || can_draft(&x.s);
     s.job = Job {
         on: true,
         p,

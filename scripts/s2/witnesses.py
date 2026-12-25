@@ -265,8 +265,8 @@ GUARDS = {
     "wOp": "s.alive and s.w.get(p).on and s.w.get(1-p).on and not(s.w.get(p).pend) and not(s.w.get(p).sent) and not(s.w.get(1-p).pend) and not(s.w.get(1-p).sent) and ds != s.w.get(p).text and dd != s.w.get(1-p).text",
     "wClose": "s.alive and s.w.get(p).on and not(s.w.get(p).pend) and not(s.w.get(p).sent)",
     "wRecv": "s.alive and s.mb.get(p).on",
-    "deliverUp": "s.alive and s.up.length() > 0 and (if (s.up.length() > 0) not(s.job.on and s.job.p == s.up.head().p) and (s.up.head().kind != \"op\" or not(s.job.on and s.job.p == s.up.head().q)) and (s.up.head().kind != \"discard\" or not(s.job.on and s.job.p == partner(s, s.up.head().p))) else false)",
-    "observe": "s.alive and s.pages.get(p).held and not(s.job.on and s.job.p == p) and (table(s.pages.get(p), s.disk.get(p), g.vc + 1) != s.pages.get(p) or resumePair(s, p) != s)",
+    "deliverUp": "s.alive and s.up.length() > 0 and (if (s.up.length() > 0) not(s.job.on and s.job.p == s.up.head().p) and (s.up.head().kind != \"op\" or not(s.job.on and s.job.p == s.up.head().q)) and (s.up.head().kind != \"discard\" or not(givenUp(s, s.up.head().p).exists(q => s.job.on and s.job.p == q))) else false)",
+    "observe": "s.alive and s.pages.get(p).held and not(s.job.on and s.job.p == p) and table(s.pages.get(p), s.disk.get(p), g.vc + 1) != s.pages.get(p)",
     "flush": "s.alive and not(s.job.on) and s.pages.get(p).held and not(s.pages.get(p).conflict) and s.pages.get(p).buf != ABSENT and dirty(s.pages.get(p)) and not(gated(s, p))",
     "check": "s.alive and s.job.on and s.job.phase == 1",
     "rename": "s.alive and s.job.on and s.job.phase == 2",
@@ -287,7 +287,7 @@ GUARDS.update({
     "load": "s.alive and not(s.pages.get(p).held)",
     "wOpTo": "s.alive and p != q and s.w.get(p).on and s.w.get(q).on and not(s.w.get(p).pend) and not(s.w.get(p).sent) and not(s.w.get(q).pend) and not(s.w.get(q).sent) and ds != s.w.get(p).text and dd != s.w.get(q).text",
     "opDelete": "s.alive and canDraft(s) and opHeld(Set(p)) and opFree(Set(p)) and opClean(s, p) and opCur(s, p) != ABSENT and not(touches(s, Set(p)))",
-    "flushDel": "s.alive and not(s.job.on) and s.pages.get(p).held and not(s.pages.get(p).conflict) and s.pages.get(p).buf == ABSENT and dirty(s.pages.get(p)) and not(gated(s, p)) and not(heldSource(s, p)) and (canDraft(s) or not(s.pairs.foldl(false, (found, pair) => found or sourcePair(pair, p))))",
+    "flushDel": "s.alive and not(s.job.on) and s.pages.get(p).held and not(s.pages.get(p).conflict) and s.pages.get(p).buf == ABSENT and dirty(s.pages.get(p)) and not(gated(s, p))",
 })
 # Short s3 witnesses exercise page-operation custody, historical exemptions,
 # trash durability, rollback and each operation guard in every role.
@@ -297,31 +297,37 @@ WITNESSES["observe-last-read-after-own-save"] = {
 }
 # Relaunch reinstalls order before the source's deletion. Reopen after the
 # trash move to check exact re-save of the destination, referrer and source.
+# Killed before the old page's move to the trash was synced: the next start
+# finds it gone and has nothing to do. A power cut right after brings it back,
+# beside the new page. No text is lost.
 WITNESSES["cli-rename-trash-and-launch"] = {
     "profile": "base", "actions": [("load",[0]),("load",[1]),("load",[2]),("opRenameRaw", [0,2,0,1,0,3,3,3]),
-        ("crash",[]),("launch",[]),
         ("flush",[2]),("check",[]),("rename",[]),("dirSync",[1]),
         ("flush",[1]),("check",[]),("rename",[]),("dirSync",[1]),
-        ("flushDel",[0]),("check",[]),("rename",[]),("crash",[]),("launch",[]),
-        ("flush",[2]),("check",[]),("rename",[]),("dirSync",[1]),
-        ("flush",[1]),("check",[]),("rename",[]),("dirSync",[1]),
-        ("flushDel",[0]),("check",[]),("rename",[]),("dirSync",[1]),("powerKBits",[0,0,0])],
+        ("flushDel",[0]),("check",[]),("rename",[]),("crash",[]),("launch",[]),("powerKBits",[0,0,0])],
+    "predicate": "s.disk.get(2) == 1 and s.disk.get(1) == 3 and s.disk.get(0) == 1",
+}
+# The start itself writes the new page and moves the old one to the trash.
+WITNESSES["rename-settled-at-launch"] = {
+    "profile": "base", "actions": [("load",[0]),("load",[1]),("load",[2]),("opRenameRaw", [0,2,0,1,0,3,3,3]),
+        ("crash",[]),("launch",[]),("flush",[1]),("check",[]),("rename",[]),("dirSync",[1]),("powerKBits",[0,0,0])],
     "predicate": "s.disk.get(2) == 1 and s.disk.get(1) == 3 and s.trash.get(0) == Set(1)",
 }
-# An Uncertain destination save is followed by an exact re-save and a
-# Published witness, then the referrer's publication and source deletion.
+# An Uncertain destination save is followed by a read of what it wrote, an
+# exact re-save and a Published witness, then the referrer's publication and source deletion.
 WITNESSES["rename-order-gates"] = {
     "profile": "base", "actions": [("load",[0]),("load",[1]),("load",[2]),("opRenameRaw", [0,2,0,1,0,3,3,3]),
         ("flush",[2]),("check",[]),("rename",[]),("dirSync",[0]),
-        ("flush",[2]),("check",[]),("rename",[]),("dirSync",[1]),
+        ("flush",[2]),("check",[]),("flush",[2]),("check",[]),("rename",[]),("dirSync",[1]),
         ("flush",[1]),("check",[]),("rename",[]),("dirSync",[1]),("flushDel",[0]),("check",[]),("rename",[]),("dirSync",[1])],
     "predicate": "s.disk.get(0) == ABSENT and s.disk.get(2) == 1 and s.disk.get(1) == 3 and s.gates == List() and g.obl == Set() and orderHolds",
 }
-# s3.2: a Discard of the unwitnessed destination reverts the source and ends the order.
+# A Discard of the unwritten destination gives up the whole rename: the source
+# and the referrer take their files' text, and the order ends.
 WITNESSES["rename-cancel-by-discard"] = {
     "profile": "base", "actions": [("load",[0]),("load",[1]),("wOpen",[2]),("deliverUp",[1]),("wRecv",[2]),
-        ("opRenameRaw", [0,2,0,1,0,3,3,3]),("wRecv",[2]),("wDiscard",[2]),("deliverUp",[1]),("flush",[1])],
-    "predicate": "s.pages.get(0).buf == 1 and s.pages.get(2).buf == ABSENT and s.gates == List() and g.obl == Set() and s.job.on and s.job.p == 1",
+        ("opRenameRaw", [0,2,0,1,0,3,3,3]),("wRecv",[2]),("wDiscard",[2]),("deliverUp",[1])],
+    "predicate": "s.pages.get(0).buf == 1 and s.pages.get(1).buf == 2 and not(s.pages.get(1).risk) and s.pages.get(2).buf == ABSENT and s.gates == List() and g.obl == Set()",
 }
 WITNESSES["cli-delete-r1-unflushed-trash"] = {
     "profile": "R1", "actions": [("load",[0]),("opDelete",[0]),("flushDel",[0]),("check",[]),
@@ -375,7 +381,7 @@ WITNESSES["two-path-rename-and-restore"] = {
 WITNESSES["five-path-sparse-launch-versions"] = {
     "profile": "base", "pages": 5,
     "actions": [("load",[0]),("load",[1]),("load",[4]),("opRenameRaw",[0,4,0,1,0,3,3,3]),("crash",[]),("launch",[])],
-    "predicate": "s.pages.get(0).ver == 9 and s.pages.get(1).ver == 10 and s.pages.get(4).ver == 11 and g.vc == 11", "guards": False,
+    "predicate": "s.pages.get(4).ver == 9 and s.pages.get(0).ver == 10 and s.pages.get(1).ver == 11 and g.vc == 11", "guards": False,
 }
 WITNESSES["fault-trash-disk-fallback"] = {
     "profile": "base", "mutant": "MDT",
@@ -458,7 +464,7 @@ def find(model_dir, quint, name, spec, reuse=False):
     model = (model_dir / "storage-s35.qnt").read_text()
     assert hashlib.sha256(model.encode()).hexdigest() == SHA
     if queued := spec.get("queued_opens", 0):
-        start = "up: List(), gates: List(),\n      pairs: List(), owners: Set(0), draftOK: true"
+        start = "up: List(), gates: List(),\n      ops: List(), carried: PAGES.mapBy(_ => NOCARRY), owners: Set(0), draftOK: true"
         assert model.count(start) == 1
         pending = ", ".join(["staleOpen"] * queued)
         model = model.replace("  action init = all {", '  pure val staleOpen = { ...up1("open", 0, 0, 0, NONE), cur: false }\n  action init = all {')

@@ -1955,9 +1955,8 @@ fn a_window_move_keeps_the_debounce_and_a_submit_does_not() {
 
 #[test]
 fn rename_cost_removal_copy_failure_keeps_the_sibling_through_progress() {
-    // The paired case: no removal copy is ever attempted (the operation
-    // draft is immutable while a's removal is owed); b's newest operation
-    // bytes recover through progress and a power cut all the same.
+    // The rename given up on a: its record goes only once b's newest bytes
+    // of it have a record of their own, through progress and a power cut.
     let mut h = super::lazy_operation_group();
     saved(&mut h, "c.md");
     h.fs.external("b.md", text("foreign b"), true);
@@ -1972,17 +1971,12 @@ fn rename_cost_removal_copy_failure_keeps_the_sibling_through_progress() {
     for n in 1..=30 {
         time(&p, n * 30_000);
         poll(&mut p);
-        assert!(!p
-            .host
-            .worker
-            .as_ref()
-            .is_some_and(|w| matches!(w.application, Some(Application::Removal))));
     }
     p.with_host(|h| restart(h, true, false));
     assert_eq!(
         p.host.pages.get("b.md").map(|p| p.buf.clone()),
         Some(text("valuable operation b")),
-        "paired: the immutable operation draft keeps the sibling"
+        "the operation draft keeps the sibling until it is copied"
     );
 
     // The unpaired operation (the legacy body).

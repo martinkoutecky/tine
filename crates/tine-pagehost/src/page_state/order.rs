@@ -42,98 +42,92 @@ pub(super) fn touches(x: &State, ks: &BTreeSet<usize>) -> bool {
     x.s.gates
         .iter()
         .any(|gt| ks.iter().any(|&k| gt.vers[k] != NONE))
-        || (!x.config.mutant("MForgetTouches") && ks.iter().any(|&k| retained(&x.s, k)))
 }
 /// Quint: partner (None for NONE)
-pub(super) fn partner(x: &State, k: usize) -> Option<usize> {
+pub(super) fn partner(s: &Sys, k: usize) -> Option<usize> {
+    let open = s.gates.iter().filter(|gt| gt.open.contains(&k));
+    let mut moves = open.flat_map(|gt| &gt.moves);
+    moves.find(|&&(dst, _)| dst == k).map(|&(_, src)| src)
+}
+/// Quint: givenUp, with the pages madeWith names
+pub(super) fn given_up(x: &State, k: usize) -> Vec<usize> {
     let s = &x.s;
-    s.pairs
-        .iter()
-        .rfind(|pair| {
-            pair.dst == k
-                && pair.unresolved()
-                && matches!(pair.decision, Decision::None | Decision::Unreadable)
-                && (awaits(s, k)
-                    || !pair.certified(&s.disk, &s.stable, x.config.weak)
-                    || matches!(pair.phase, Phase::Held | Phase::Moved | Phase::Blocked))
-        })
-        .map(|pair| pair.src)
-        .or_else(|| {
-            s.gates
-                .iter()
-                .filter(|gt| gt.open.contains(&k))
-                .flat_map(|gt| &gt.moves)
-                .rfind(|&&(dst, _)| dst == k)
-                .map(|&(_, src)| src)
-        })
+    let runs = |gt: &&Gate| gt.open.contains(&k) && gt.moves.iter().any(|&(dst, _)| dst == k);
+    let made = |q: usize| {
+        let pg = &s.pages[q];
+        q != k && pg.held && dirty(pg) && s.gates.iter().filter(runs).any(|gt| gt.vers[q] == pg.ver)
+    };
+    let stands = |src: usize| s.pages[src].held && s.pages[src].base == s.disk[src];
+    (0..s.pages.len())
+        .filter(|&q| !x.config.mutant("MGiveUpOne") && made(q) && partner(s, q).is_none_or(stands))
+        .collect()
 }
 /// Quint: discharge
-pub(super) fn discharge(s: &mut Sys, q: usize, ver: i64) {
+pub(super) fn discharge(s: &mut Sys, q: usize, ver: i64, bytes: Text) {
+    s.carried[q] = (NONE, NONE);
     for gt in &mut s.gates {
         if gt.vers[q] != NONE && ver >= gt.vers[q] {
+            for &(_, src) in gt.moves.iter().filter(|&&(dst, _)| dst == q) {
+                if gt.open.contains(&src) {
+                    s.carried[src] = (q as i64, bytes);
+                }
+            }
             gt.open.remove(&q);
         }
     }
     s.gates.retain(|gt| !gt.open.is_empty());
 }
-/// s3.2, in upDiscard: a Discard of a running rename's unwitnessed
-/// destination reverts its source while that still holds the deletion.
-pub(super) fn revert_partner(
-    x: &State,
-    s: &mut Sys,
-    g: &mut Ghost,
-    source: Option<usize>,
-    v1: i64,
-) {
-    let Some(src) =
-        source.filter(|&q| (s.pages[q].held || x.config.mutant("MRH")) && s.pages[q].buf == ABSENT)
-    else {
-        return;
-    };
-    let sp = s.pages[src].clone();
-    let sd = x.s.disk[src];
-    let v2 = next(v1);
-    let spr = &g.promise[src];
-    let shold = sp.risk && (sd == sp.buf || sd == x.s.drafts[src].bytes) && !x.config.mutant("MDE");
-    let slive = spr.on && !(spr.saved && g.ext[src] > spr.ep);
-    if !(slive && spr.bytes == sd) {
-        g.promise[src] = end_promise(spr, v2);
+/// Quint: tookDisk and tookPromise, at the next version
+pub(super) fn discard_page(x: &State, s: &mut Sys, g: &mut Ghost, p: usize) {
+    let (pg, d, pr) = (s.pages[p].clone(), x.s.disk[p], g.promise[p].clone());
+    g.vc = next(g.vc);
+    let hold = pg.risk && (d == pg.buf || d == x.s.drafts[p].bytes) && !x.config.mutant("MDE");
+    let live = pr.on && !(pr.saved && g.ext[p] > pr.ep);
+    if !(live && pr.bytes == d) {
+        g.promise[p] = end_promise(&pr, g.vc);
     }
-    s.pages[src] = Page {
-        buf: sd,
-        base: sd,
-        ver: v2,
-        obs: sd,
+    s.pages[p] = Page {
+        buf: d,
+        base: d,
+        ver: g.vc,
+        obs: d,
         conflict: false,
-        risk: shold,
+        risk: hold,
         typed: false,
-        ..sp
+        ..pg
     };
-    g.vc = v2;
-    g.mine.insert(src);
+}
+/// Quint: ends
+fn ends(x: &State, gt: &Gate, k: usize) -> bool {
+    gt.open.contains(&k)
+        && gt.moves.iter().any(|&(dst, _)| dst == k)
+        && !x.config.mutant("MGiveUpOne")
 }
 /// Quint: discarded
-pub(super) fn discarded(s: &mut Sys, k: usize, source: Option<usize>) {
+pub(super) fn discarded(x: &State, s: &mut Sys, k: usize) {
+    s.carried[k] = (NONE, NONE);
     for gt in &mut s.gates {
-        if gt.open.remove(&k) || source.is_some() {
-            gt.moves.retain(|&(dst, src)| {
-                if dst == k {
-                    gt.open.remove(&src);
-                }
-                dst != k
-            });
+        if ends(x, gt, k) {
+            gt.open.clear();
+            for &(_, src) in &gt.moves {
+                s.carried[src] = (NONE, NONE);
+            }
         }
+        gt.open.remove(&k);
     }
-    s.gates
-        .retain(|gt| !gt.moves.is_empty() && !gt.open.is_empty());
+    s.gates.retain(|gt| !gt.open.is_empty());
 }
 /// Quint: oblPublished
 pub(super) fn obl_published(obl: &mut Obligations, q: usize, ver: i64) {
     obl.retain(|o| !(o.1 == q && ver >= o.2));
 }
 /// Quint: oblDiscarded
-pub(super) fn obl_discarded(obl: &mut Obligations, k: usize, source: Option<usize>) {
-    obl.retain(|o| !(o.0 == k || o.1 == k || source.is_some_and(|src| o.0 == src || o.3 == k)));
+pub(super) fn obl_discarded(x: &State, obl: &mut Obligations, k: usize) {
+    let ended = |dst| {
+        let mut gates = x.s.gates.iter().filter(|gt| ends(x, gt, k));
+        gates.any(|gt| gt.moves.iter().any(|&(d, _)| d == dst))
+    };
+    obl.retain(|o| !(o.0 == k || o.1 == k || ended(o.3)));
 }
 /// Quint: unrename
 pub(super) fn unrename(renamed: &mut BTreeSet<(usize, usize)>, ks: &[usize]) {
@@ -149,14 +143,5 @@ pub(super) fn order_holds(x: &State) -> bool {
 }
 /// Quint: renameResolves
 pub(super) fn rename_resolves(x: &State) -> bool {
-    x.g.renamed
-        .iter()
-        .all(|r| x.s.disk[r.0] != ABSENT || x.s.disk[r.1] != ABSENT)
-        && x.s.pairs.iter().all(|pair| {
-            let preimage = pair.records[pair.src].base;
-            let image = pair.records[pair.dst].bytes;
-            x.s.disk[pair.src] == preimage
-                || x.s.disk[pair.dst] == image
-                || (preimage != ABSENT && preimage != NONE)
-        })
+    (x.g.renamed.iter()).all(|r| x.s.disk[r.0] != ABSENT || x.s.disk[r.1] != ABSENT)
 }

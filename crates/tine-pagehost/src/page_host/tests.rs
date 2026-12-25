@@ -7,8 +7,6 @@ use tine_base::format::Format;
 mod mutation_tests;
 #[path = "progress_tests.rs"]
 mod progress_tests;
-#[path = "settlement_tests.rs"]
-mod settlement_tests;
 
 pub(super) fn text(bytes: &str) -> Text {
     Some(Arc::from(bytes.as_bytes()))
@@ -66,8 +64,6 @@ fn review_f8_production_rename_rebinds_title_with_durable_custody_and_recovery()
         assert!(files[0].0.starts_with("op-"));
         restart(&mut h, power, false);
         drain(&mut h);
-        assert_eq!(h.pages["c.md"].buf, text("title:: C\n- body\n"));
-        saved(&mut h, "c.md");
         assert_eq!(h.fs.files["graph/c.md"].as_ref(), b"title:: C\n- body\n");
     }
 }
@@ -1341,6 +1337,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
         ("progress.rs", include_str!("progress.rs")),
         ("production_guard.rs", include_str!("production_guard.rs")),
         ("save.rs", include_str!("save.rs")),
+        ("settle.rs", include_str!("settle.rs")),
     ];
     // Every runtime file joins this scan; other files are the adapter or a module
     // declared under `#[cfg(test)]` or inside such a module.
@@ -1543,6 +1540,68 @@ pub(super) fn lazy_operation_group() -> Host<ModelFs> {
     h
 }
 
+/// Power cuts at every I/O call of the start that settles a rename, whatever
+/// of the graph's unsynced names survives, then at none: the renamed page's
+/// text is always a page, and the last start ends the rename.
+#[test]
+fn a_power_cut_at_every_call_of_a_settling_start_loses_no_text() {
+    let keys = ["a.md", "b.md", "c.md"];
+    let mut deaths = 0;
+    // The new page not written, renamed but not synced, or published.
+    for written in 0..3 {
+        for call in 1.. {
+            let mut died = false;
+            for mask in 0..8usize {
+                let mut h = lazy_operation_group();
+                if written == 1 {
+                    assert_eq!(h.start_save("c.md"), Disposition::Pending);
+                    while h.job.as_ref().unwrap().phase != SavePhase::DirectorySync {
+                        h.advance_save();
+                    }
+                } else if written == 2 {
+                    saved(&mut h, "c.md");
+                }
+                h.stop();
+                h.fs.crash();
+                let mut fs = h.fs.clone();
+                fs.calls.clear();
+                fs.planted.insert(call, model_fs::Planted::Death);
+                // The dying process: its disk is all that is kept.
+                let mut h = Host::new(fs, h.locks.clone());
+                h.stop();
+                let end = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    h.launch();
+                    drain(&mut h);
+                }));
+                died = end.is_err();
+                deaths += usize::from(died);
+                let mut fs = h.fs.clone();
+                let keep = (0..3).filter(|i| mask >> i & 1 == 1);
+                fs.power(&keep.map(|i| keys[i].to_string()).collect(), false);
+                let on = |fs: &ModelFs, key: &str| fs.files.get(&format!("graph/{key}")).cloned();
+                let a = Some(Arc::from(&b"A"[..]));
+                let case = format!("written {written}, call {call}, mask {mask}");
+                assert!(on(&fs, "a.md") == a || on(&fs, "c.md") == a, "{case}");
+                let locks = keys.map(|key| (key.into(), Arc::new(Mutex::new(()))));
+                let mut h = Host::new(fs, locks.into());
+                h.stop();
+                h.launch();
+                drain(&mut h);
+                if h.pages.get("b.md").is_some_and(|p| p.risk) {
+                    saved(&mut h, "b.md");
+                }
+                assert_eq!((on(&h.fs, "a.md"), on(&h.fs, "c.md")), (None, a), "{case}");
+                let b = on(&h.fs, "b.md");
+                assert_eq!(b.as_deref(), Some(&b"valuable operation b"[..]), "{case}");
+            }
+            if !died {
+                break;
+            }
+        }
+    }
+    assert!(deaths > 100, "{deaths}");
+}
+
 /// `lazy_operation_group`'s three records from an unpaired operation (no
 /// move: the legacy body, which a removal absorbs).
 pub(super) fn lazy_unpaired_group() -> Host<ModelFs> {
@@ -1627,12 +1686,10 @@ fn a_paired_removal_copies_nothing_and_keeps_the_sibling_after_crash() {
             // `decideDisk`): a's removal is no longer owed, and its pair's
             // records still stay with the pair.
             assert!(!h.op_waits("a.md"), "the source's choice decided the pair");
-            let before = h.fs.draft_files(true);
-            assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Waiting);
-            assert!(h.worker.is_none(), "no copy, no absorb");
+            // The rename ended: b's text moves to a record of its own.
+            assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Pending);
             h.fs.inject(phase, [Fault::Before]);
             drain(&mut h);
-            assert_eq!(h.fs.draft_files(true), before, "every record kept");
             restart(&mut h, power, false);
             assert_eq!(h.pages.get("b.md").map(|p| p.buf.clone()), Some(text("valuable operation b")),
                 "{phase:?}, power={power}: an acknowledged operation's newest sibling bytes must recover");
@@ -1679,10 +1736,8 @@ fn rename_cost_retire_owns_its_pages_and_holds_up_no_read() {
     assert!(h.op_waits("c.md"));
     restart(&mut h, true, false);
     assert_eq!(h.pages["b.md"].buf, text("valuable operation b"));
-    saved(&mut h, "c.md");
     saved(&mut h, "b.md");
-    saved(&mut h, "a.md");
-    // Launch has exploded; use a fresh group to exercise actual L1.
+    // Launch has settled it; use a fresh group to exercise actual L1.
     let mut h = lazy_operation_group();
     saved(&mut h, "c.md");
     saved(&mut h, "b.md");
@@ -1772,7 +1827,7 @@ fn rename_cost_an_op_absorbing_an_older_op_keeps_published_bytes_at_every_cut() 
                 // pair settled (items 2 and call 20).
                 for (page, names) in &h.vehicles_of {
                     let ops = (names.iter())
-                        .filter(|n| n.starts_with("op-") && h.order.paired(n).is_none())
+                        .filter(|n| n.starts_with("op-") && !h.live_ops[*n].moves)
                         .count();
                     assert!(ops <= 1, "{page} in {ops} unpaired operation vehicles");
                 }

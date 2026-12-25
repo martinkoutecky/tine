@@ -15,14 +15,12 @@ use std::path::{Path, PathBuf};
 mod guard_tests;
 #[path = "production_crash_tests.rs"]
 mod production_crash_tests;
-#[path = "production_launch_custody_journey_tests.rs"]
-mod production_launch_custody_journey;
 #[path = "production_move_crash_tests.rs"]
 mod production_move_crash_tests;
 #[path = "production_read_back_tests.rs"]
 mod production_read_back_tests;
-#[path = "production_rename_relaunch_tests.rs"]
-mod production_rename_relaunch_tests;
+#[path = "settle_tests.rs"]
+mod settle_tests;
 #[path = "storage_acceptance_tests.rs"]
 mod storage_acceptance_tests;
 
@@ -868,9 +866,7 @@ fn launch_sync_error_is_reported_best_effort_without_refusing_graph_saves() {
     let mut f = Fixture::new();
     tine_files::directory_durability::SYNC_ERROR
         .with(|error| error.set(Some(io::ErrorKind::Other)));
-    f.host
-        .fs
-        .graph_launch(&BTreeSet::from(["a.md".into()]), &[]);
+    f.host.fs.graph_launch(&BTreeSet::from(["a.md".into()]));
     assert_eq!(
         f.host.fs.launch_warnings,
         vec![(f.graph.clone(), io::ErrorKind::Other)]
@@ -2061,45 +2057,16 @@ fn k_page_rename_keeps_its_order_and_deletion_custody_after_restart() {
         Disposition::Waiting,
         "b is unwitnessed"
     );
-    // A restart keeps the order (the paired draft reinstalls it): launch's
-    // custody for b fails again, so b's marker stays, and a waits for b.
+    // The start finishes the operation itself: c holds its text, b is gone
+    // already, a goes. b's custody marker fails again and waits.
     fault(&mut f);
     relaunch(&mut f);
-    assert_eq!(markers(&mut f), 1, "b's marker stays");
-    assert_eq!(
-        f.host.start_save("a.md"),
-        Disposition::Waiting,
-        "after the restart a still waits for b"
-    );
-    // The receiver saves first again; its bytes are already on disk, so the
-    // save of the same bytes re-witnesses its durability (Published).
-    assert_eq!(f.save("c.md"), Outcome::Published);
-    assert_eq!(f.host.start_save("a.md"), Disposition::Waiting);
-    // b's deletion is already on disk (its trash step ran): its custody step
-    // finishes b's marker, and its save re-witnesses the deletion.
-    assert_eq!(f.save("b.md"), Outcome::Published);
-    assert_eq!(markers(&mut f), 0, "its custody step finished b's marker");
-    fault(&mut f);
-    assert_eq!(f.save("a.md"), Outcome::Uncertain);
-    assert_eq!(markers(&mut f), 1, "a's own marker");
-    reset_syncs();
-    relaunch(&mut f);
-    assert_eq!(syncs(), 0, "launch custody syncs no payload data (RO3 (a))");
-    assert_eq!(markers(&mut f), 0);
-    assert_eq!(f.host.observe("a.md"), Disposition::Applied);
-    assert_eq!(
-        f.host.start_save("a.md"),
-        Disposition::Waiting,
-        "order again"
-    );
-    assert_eq!(f.save("c.md"), Outcome::Published);
-    assert_eq!(f.save("b.md"), Outcome::Published);
-    reset_syncs();
-    assert_eq!(f.save("a.md"), Outcome::Published);
-    assert_eq!(syncs(), 1, "only the restored deletion's marker");
     assert!(!f.graph.join("a.md").exists() && !f.graph.join("b.md").exists());
     assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"A");
     assert_eq!(fs::read_dir(&f.trash).unwrap().count(), 2);
+    relaunch(&mut f);
+    assert_eq!(markers(&mut f), 0);
+    assert!(f.host.pages.values().all(|p| !p.risk && !p.conflict));
 }
 
 /// REVIEW-A3 R1: the adapter locates payloads by recorded basename only. It
@@ -2396,13 +2363,15 @@ fn real_operation_install_explosion_and_restart_keep_all_records() {
     let files = f.host.fs.draft_files(true);
     assert_eq!(files.len(), 3);
     assert!(files.iter().all(|(name, _)| name.starts_with("p-")));
-    assert_eq!(f.save("c.md"), Outcome::Published);
-    assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"A");
+    assert_eq!(f.save("b.md"), Outcome::Published);
+    // A page without a file waits for the user.
+    f.host.observe("c.md");
+    assert!(f.host.pages["c.md"].conflict);
+    assert_eq!(f.host.start_save("c.md"), Disposition::Disabled);
 }
 
-/// The paired case: a rename's operation draft is immutable, so launch
-/// recovers every record from it without exploding it, and reinstalls its
-/// order (the receiver saves first).
+/// A rename's: launch settles it from its one draft, and only the link
+/// page's text is still to save.
 #[test]
 fn real_paired_operation_restart_keeps_all_records_in_one_draft() {
     let mut f = Fixture::new();
@@ -2416,24 +2385,15 @@ fn real_paired_operation_restart_keeps_all_records_in_one_draft() {
         f.host.advance_draft();
     }
     assert_eq!(f.host.start_save("c.md"), Disposition::Waiting);
-    f.restart(); // durable-but-unapplied op recovered from real files
-    assert_eq!(f.host.pages["c.md"].buf.as_deref(), Some(b"A".as_slice()));
-    assert_eq!(f.host.pages["a.md"].buf, None);
-    assert_eq!(
-        f.host.pages["b.md"].buf.as_deref(),
-        Some(b"- [[C]]\n".as_slice())
-    );
-    let files = f.host.fs.draft_files(true);
-    assert_eq!(files.len(), 1, "not exploded");
-    assert_eq!(
-        drafts::decode(&files[0].1).unwrap().len(),
-        3,
-        "every record"
-    );
-    assert!(drafts::pairs_of(&files[0].1).is_some());
-    assert_eq!(f.host.start_save("a.md"), Disposition::Waiting);
-    assert_eq!(f.save("c.md"), Outcome::Published);
+    f.restart(); // durable-but-unapplied op settled from real files
+    assert!(!f.graph.join("a.md").exists());
     assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"A");
+    let files = f.host.fs.draft_files(true);
+    assert_eq!(files.len(), 1);
+    let left = drafts::decode(&files[0].1).unwrap();
+    assert_eq!(left.len(), 1, "only b's text is still to save");
+    assert_eq!(left[0].bytes.as_deref(), Some(b"- [[C]]\n".as_slice()));
+    assert!(drafts::pairs_of(&files[0].1).is_none());
 }
 
 /// REVIEW-2b-r2 R2, hosted Windows only: under a plain (non-verbatim) app-data
@@ -2752,10 +2712,6 @@ fn a_case_only_rename_to_a_distinct_entry_is_a_two_key_host_rename() {
     f.drain();
     // A crash before either save of the operation.
     relaunch_as(&mut f, &[]);
-    assert_eq!(f.host.pages["foo.md"].buf, text("edited"));
-    assert_eq!(f.host.pages["Foo.md"].buf, None);
-    assert_eq!(f.save("foo.md"), Outcome::Published);
-    assert_eq!(f.save("Foo.md"), Outcome::Published);
     assert_eq!(fs::read(f.graph.join("foo.md")).unwrap(), b"edited");
     assert_eq!(spelled(&f.graph, "foo.md"), ["foo.md"]);
     assert!(trash_holds(&f, b"edited"));

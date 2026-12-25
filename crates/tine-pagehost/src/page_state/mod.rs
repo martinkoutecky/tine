@@ -5,22 +5,22 @@ use operations::{flush_del, load, op_apply, op_apply_moves, op_delete, op_rename
 #[cfg(test)]
 use operations::{op_clean, op_cur};
 use order::{
-    discarded, discharge, gated, obl_discarded, obl_published, order_holds, partner,
-    rename_resolves, revert_partner, started, unrename, Obligations,
+    discard_page, discarded, discharge, gated, given_up, obl_discarded, obl_published, order_holds,
+    rename_resolves, started, unrename, Obligations,
 };
-use pairing::*;
 use saving::{check, dir_sync, draft_sync, flush, observe, rename, save_fail};
+use settle::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 mod operations;
 mod order;
-mod pairing;
 mod saving;
+mod settle;
 
 const ABSENT: i64 = -1;
 const NONE: i64 = -2;
 const UNKNOWN: i64 = -3;
-const MODEL_SHA: &str = "aae06e7e288a0869b1030c3ab258e915f28400b7b6ed3106b6a1a6e2708b059c";
+const MODEL_SHA: &str = "2b8b0d7ff56381381c93d7bb010e0cfac44f4e7d1126f000f85dc8d8719bb003";
 type Text = i64; // Opaque equality labels, never arithmetic operands.
 type Pairs = BTreeSet<(usize, Text)>;
 
@@ -90,8 +90,11 @@ record!(Gate {
     vers: Vec<i64>,
     open: BTreeSet<usize>
 });
-record!(Pair { vehicle: i64, dst: usize, src: usize, records: Vec<Draft>, phase: Phase, decision: Decision });
-record!(Sys { alive: bool, claimed: BTreeSet<usize>, disk: Vec<Text>, stable: Vec<Text>, drafts: Vec<Draft>, trash: Vec<BTreeSet<Text>>, #[cfg_attr(test, serde(rename = "trashStable"))] trash_stable: Vec<BTreeSet<Text>>, pages: Vec<Page>, job: Job, w: Vec<W>, mb: Vec<Mail>, up: Vec<Up>, gates: Vec<Gate>, pairs: Vec<Pair>, owners: BTreeSet<usize>, #[cfg_attr(test, serde(rename = "draftOK"))] draft_ok: bool });
+record!(Op {
+    moves: BTreeSet<(usize, usize)>,
+    records: Vec<Draft>
+});
+record!(Sys { alive: bool, claimed: BTreeSet<usize>, disk: Vec<Text>, stable: Vec<Text>, drafts: Vec<Draft>, trash: Vec<BTreeSet<Text>>, #[cfg_attr(test, serde(rename = "trashStable"))] trash_stable: Vec<BTreeSet<Text>>, pages: Vec<Page>, job: Job, w: Vec<W>, mb: Vec<Mail>, up: Vec<Up>, gates: Vec<Gate>, ops: Vec<Op>, carried: Vec<(i64, i64)>, owners: BTreeSet<usize>, #[cfg_attr(test, serde(rename = "draftOK"))] draft_ok: bool });
 record!(Promise {
     on: bool,
     bytes: Text,
@@ -228,7 +231,8 @@ fn init(config: Config) -> State {
             trash_stable: vec![BTreeSet::new(); count],
             up: vec![],
             gates: vec![],
-            pairs: vec![],
+            ops: vec![],
+            carried: nothing_carried(count),
             owners: BTreeSet::from([0]),
             draft_ok: true,
         },
@@ -350,10 +354,6 @@ fn end_promise(pr: &Promise, watermark: i64) -> Promise {
 /// Quint: down
 fn down(x: &State) -> Sys {
     let sys = &x.s;
-    let mut pairs = sys.pairs.clone();
-    for pair in &mut pairs {
-        pair.reset(&x.config);
-    }
     let mut owners = sys.owners.clone();
     owners.remove(&0);
     Sys {
@@ -364,7 +364,7 @@ fn down(x: &State) -> Sys {
         mb: vec![nomail(); sys.pages.len()],
         up: vec![],
         gates: vec![],
-        pairs,
+        carried: nothing_carried(sys.pages.len()),
         owners,
         ..sys.clone()
     }
@@ -716,60 +716,25 @@ fn up_close(x: &State, mut s: Sys, m: &Up) -> Option<State> {
 fn up_discard(x: &State, mut s: Sys, m: &Up, ok: bool, rok: bool) -> Option<State> {
     let p = m.p;
     let pg = s.pages[p].clone();
-    let d = x.s.disk[p];
-    let v1 = next(x.g.vc);
     let mut g = x.g.clone();
-    let pr = &g.promise[p];
-    let hold = pg.risk && (d == pg.buf || d == x.s.drafts[p].bytes) && !x.config.mutant("MDE");
-    let live = pr.on && !(pr.saved && g.ext[p] > pr.ep);
-    let npr = if live && pr.bytes == d {
-        pr.clone()
-    } else {
-        end_promise(pr, v1)
-    };
-    let source = partner(x, p);
-    let chooses_pair = source.is_some() || s.pairs.iter().any(|pair| pair.source(p));
-    let refused = !rok || (chooses_pair && !can_draft(&s) && !x.config.mutant("MSkipDecision"));
+    let mut name = "uDiscard";
     if !pg.held {
         g.bad.insert("request-to-unheld".into());
-    } else if refused {
+    } else if !rok {
         ack_mail(&mut s, p, ok, pg.ver, false);
+        name = "uDiscardFail";
     } else {
-        s.pages[p] = Page {
-            buf: d,
-            base: d,
-            ver: v1,
-            obs: d,
-            conflict: false,
-            risk: hold,
-            typed: false,
-            ..pg
-        };
-        g.vc = v1;
-        g.promise[p] = npr;
-        g.mine = BTreeSet::from([p]);
-        revert_partner(x, &mut s, &mut g, source, v1);
-        if chooses_pair {
-            if can_draft(&s) {
-                decide_disk(x, &mut s, p, source);
-            } else {
-                g.bad.insert("choice-without-durable-decision".into());
-            }
+        let others = given_up(x, p);
+        obl_discarded(x, &mut g.obl, p);
+        discarded(x, &mut s, p);
+        for q in std::iter::once(p).chain(others) {
+            discard_page(x, &mut s, &mut g, q);
+            g.mine.insert(q);
         }
-        discarded(&mut s, p, source);
-        obl_discarded(&mut g.obl, p, source);
-        ack_mail(&mut s, p, ok, v1, false);
+        let ver = s.pages[p].ver;
+        ack_mail(&mut s, p, ok, ver, false);
     }
-    commit(
-        x,
-        s,
-        g,
-        if pg.held && refused {
-            "uDiscardFail"
-        } else {
-            "uDiscard"
-        },
-    )
+    commit(x, s, g, name)
 }
 /// Quint: upSubmit
 fn up_submit(x: &State, mut s: Sys, m: &Up, ok: bool) -> Option<State> {
@@ -796,6 +761,11 @@ fn up_submit(x: &State, mut s: Sys, m: &Up, ok: bool) -> Option<State> {
         g.bad.insert("request-to-unheld".into());
     } else {
         let took = nw.buf == m.t;
+        // Text typed on a page a rename is to remove ends that removal.
+        if pg.buf == ABSENT && nw.buf != ABSENT && !x.config.mutant("MTypedWaits") {
+            obl_discarded(x, &mut g.obl, p);
+            discarded(x, &mut s, p);
+        }
         s.pages[p] = nw;
         if x.config.mutant("MDO") {
             for q in 0..s.pages.len() {
@@ -900,7 +870,7 @@ fn deliver_up(x: &State, rok: bool) -> Option<State> {
     let m = x.s.up[0].clone();
     if locked(x, m.p)
         || (m.kind == "op" && locked(x, m.q))
-        || (m.kind == "discard" && partner(x, m.p).is_some_and(|q| locked(x, q)))
+        || (m.kind == "discard" && given_up(x, m.p).iter().any(|&q| locked(x, q)))
     {
         return None;
     }
@@ -1050,58 +1020,6 @@ fn power_k(x: &State, keep: &BTreeSet<usize>) -> Option<State> {
     s.stable = nd;
     commit(x, s, g, "power")
 }
-/// Quint: restored
-fn restored(x: &State) -> Vec<Page> {
-    (0..x.s.pages.len())
-        .map(|p| {
-            let d = recovery_draft(&x.s, p);
-            if d.bytes == NONE {
-                nopage()
-            } else {
-                Page {
-                    held: true,
-                    buf: d.bytes,
-                    base: if x.config.mutant("MRB") && d.base == UNKNOWN {
-                        x.s.disk[p]
-                    } else {
-                        d.base
-                    },
-                    obs: NONE,
-                    ver: (0..p)
-                        .filter(|&q| recovery_draft(&x.s, q).bytes != NONE)
-                        .fold(next(x.g.vc), |v, _| next(v)),
-                    risk: true,
-                    typed: true,
-                    ..nopage()
-                }
-            }
-        })
-        .collect()
-}
-/// Quint: launch
-fn launch_with_claim(x: &State, claim: bool) -> Option<State> {
-    if x.s.alive {
-        return None;
-    }
-    let mut s = x.s.clone();
-    let mut g = x.g.clone();
-    s.alive = true;
-    if claim && (s.owners.is_empty() || x.config.mutant("MDoubleOwner")) {
-        s.owners.insert(0);
-    }
-    s.pages = restored(x);
-    for page in &s.pages {
-        if page.held {
-            g.vc = next(g.vc);
-        }
-    }
-    recover_pairs(x, &mut s, &mut g);
-    commit(x, s, g, "launch")
-}
-
-fn launch(x: &State) -> Option<State> {
-    launch_with_claim(x, true)
-}
 /// Quint: copies
 fn copies(x: &State, p: usize) -> BTreeSet<Text> {
     BTreeSet::from([x.s.disk[p], x.s.drafts[p].bytes])
@@ -1220,12 +1138,9 @@ enum Action {
     Power(bool, bool),
     Launch,
     LaunchWithClaim(bool),
-    PairRewrite(usize, bool),
-    RestoreSource(usize),
+    LaunchCut(bool, Cut),
     OtherOwner(bool),
     DraftStore(bool),
-    UnreadableDecision(usize),
-    PairedDraftFailure(usize),
 }
 /// Quint: step (explicit nondeterministic choice, with the original finite domains).
 fn step(x: &State, a: Action) -> Option<State> {
@@ -1269,11 +1184,8 @@ fn step(x: &State, a: Action) -> Option<State> {
         | Action::WRecv(p)
         | Action::Observe(p)
         | Action::Flush(p)
-        | Action::PairRewrite(p, _)
-        | Action::RestoreSource(p)
-        | Action::UnreadableDecision(p)
-        | Action::PairedDraftFailure(p)
         | Action::DraftSync(p) => *p < n,
+        Action::LaunchCut(_, c) => c.p < n && (real(c.v) || c.v == ABSENT || c.v == 0),
         _ => true,
     };
     if !in_domain {
@@ -1302,17 +1214,10 @@ fn step(x: &State, a: Action) -> Option<State> {
         Action::Check => check(x),
         Action::Rename => rename(x),
         Action::DirSync(ok) => dir_sync(x, ok),
-        Action::LaunchWithClaim(claim) => launch_with_claim(x, claim),
-        Action::PairRewrite(src, ok) => pair_rewrite(x, src, ok),
-        Action::RestoreSource(src) => restore_source(x, src),
+        Action::LaunchWithClaim(claim) => launch(x, claim, &[], None),
+        Action::LaunchCut(claim, cut) => launch(x, claim, &[], Some(&cut)),
         Action::OtherOwner(claim) => other_owner(x, claim),
         Action::DraftStore(ok) => draft_store(x, ok),
-        Action::UnreadableDecision(dst) => unreadable_decision(x, dst),
-        Action::PairedDraftFailure(p) => {
-            (x.s.alive && !can_draft(&x.s) && x.s.pairs.iter().any(|pair| pair.source(p)))
-                .then(|| commit(x, x.s.clone(), x.g.clone(), "DraftFailed"))
-                .flatten()
-        }
         Action::SaveFail => save_fail(x),
         Action::DraftSync(p) => draft_sync(x, p),
         Action::SwitchReq => switch_req(x),
@@ -1336,7 +1241,7 @@ fn step(x: &State, a: Action) -> Option<State> {
         Action::Crash => crash(x),
         Action::WindowCrash => window_crash(x),
         Action::Power(a, b) => power(x, a, b),
-        Action::Launch => launch(x),
+        Action::Launch => launch(x, true, &[], None),
     }
 }
 
@@ -1375,18 +1280,18 @@ pub(crate) mod conformance {
             step(&self.0, tests::action(name, args)).map(Self)
         }
 
-        /// s3.6 `restored`, over the s3.5 launch transcribed above: a page
-        /// written after its record was made (`later`), whose file holds the
-        /// record's base, comes back on an unknown base.
+        /// The start, with s3.6's `later`: the pages whose file was written
+        /// after their record was made.
         pub(crate) fn launch(&self, later: &[usize]) -> Option<Self> {
-            let mut next = step(&self.0, Action::Launch)?;
-            for &p in later {
-                let d = recovery_draft(&self.0.s, p);
-                if d.bytes != NONE && d.bytes != d.base && self.0.s.disk[p] == d.base {
-                    next.s.pages[p].base = UNKNOWN;
-                }
-            }
-            Some(Self(next))
+            launch(&self.0, true, later, None).map(Self)
+        }
+
+        /// The same start with the model's `Cut`, `launchCut`'s arguments.
+        pub(crate) fn launch_cut(&self, later: &[usize], args: &[Value]) -> Option<Self> {
+            let Action::LaunchCut(claim, cut) = tests::action("launchCut", args) else {
+                unreachable!()
+            };
+            launch(&self.0, claim, later, Some(&cut)).map(Self)
         }
 
         pub(crate) fn eval(&self, expression: &Value) -> Value {

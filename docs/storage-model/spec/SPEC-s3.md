@@ -176,9 +176,8 @@ the `src` deletion. A page's witness is its own save's `Published` at the operat
 directory sync completed), never a file step, an observation or a version advance. Model: in-memory `gates`,
 installed by a full `opRename`, cleared by `down` (launch starts with none); `flush` and `flushDel` do not start
 a gated page's save. D4 gains "no chaining": an operation over any page of a running order (witnessed pages
-included) waits until that order ends (`touches`). A successful Discard of the unwitnessed destination cancels
-the order: the source, if its buffer still holds the operation's deletion, takes its disk bytes; newer input
-typed into the source stays. A discarded referrer leaves the
+included) waits until that order ends (`touches`). A successful Discard of the unwitnessed destination ends
+the order and gives up the operation (below); newer input typed into one of its pages stays. A discarded referrer leaves the
 order.
 
 Checked by two invariants beside `guarantee`:
@@ -190,12 +189,21 @@ Checked by two invariants beside `guarantee`:
   rename (or move) records its pair when its source has a file; a later external write or operation on either
   path retires the pair; `down` clears the set, so it is checked between crashes and power cuts only.
 
-**Across a crash, power cut or graph switch:** A (no loss) and completion at relaunch only, with no order.
+**Across a crash or power cut (2026-12-25, ADR 0083):** `launch` settles each recorded operation once, oldest
+first, before anything touches a page (`settleOp`). For every new page the file holds its text, or its place is as
+the operation found it: then each is written by the guarded save, unchanged link pages become unsaved text, and each
+unchanged source goes to the trash if its destination's file holds the text at that moment. Else the sources and
+their links stand; a new page's text is dropped only if its source's file holds the same text, and is that page's
+unsaved text otherwise. The record goes either way. `launchCut` cuts, fails or races a start at any of its steps.
+
+A Discard of an unwitnessed destination gives up the whole operation: every page of it that still holds what the
+operation gave it takes its disk bytes. The source's deletion looks at the destination's file just before the trash
+step and leaves the source beside one that no longer holds the text.
 
 Known, accepted effects (add to §3's list):
-- A crash during a rename whose destination write is also failing can leave the page with no file until the
-  write succeeds. Its bytes are in the trash and in the drafts. This is user-visible: the Guide has a line.
-- The order is not durable: after a relaunch, the source deletion may publish before the destination.
+- A new page that is not there at the start counts as not written yet: one deleted elsewhere since the crash comes
+  back once.
+- A recovered text whose page has no file waits for the user.
 - Across a graph switch, completion only: the switch stops the host, which ends the gates.
 - A delete holds the page read lock for up to 10 s (the R1 bounded wait) before it answers Uncertain.
 - Window close (J6): the window implementation narrows close; the model keeps the broader close so MCL stays
@@ -222,7 +230,7 @@ In the model this is `opApply(eff, plan, dst, src)`:
 
 **Effect:** the new texts are drafted in one step and acknowledged, as `opRename`'s, so an interrupted operation
 completes at launch. A move installs `opRename`'s order with `dst` as destination and `src` as source: the other
-pages after `dst`, and `src`'s deletion last. A Discard of the unwitnessed receiver cancels the move. An
+pages after `dst`, and `src`'s deletion last. A Discard of the unwitnessed receiver gives up the operation. An
 operation with no move has no order: none of its new texts holds text it removes from another page.
 
 G gains nothing new: a page's text was computed from the planned bytes, which `opRead` records (as for `opRename`'s
