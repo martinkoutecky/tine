@@ -49,10 +49,15 @@ move leaves the temporary under its own name.
 **A page save is done only when the page's file holds what Tine wrote.** After
 the file is in place the page host reads it back once and compares the bytes with
 the bytes it wrote; after the directory sync it checks that the path still holds
-that file, unchanged. A read during which the file's size or modification time
-moved says nothing about the text, whatever it read: another program may have
+that file, unchanged. That file is known by a stamp taken after the bytes were
+read, and **a stamp made with bytes is always of a file as long as they are**: for
+another length `stamp.rs` (`FileStamp::of`, `with_bytes`) gives none, to the read
+back, the source witness of a move or anyone else. A read that gives no stamp, or
+during which the file's modification time
+moved, says nothing about the text, whatever it read: another program may have
 written behind the bytes, or be rewriting the same text. The file is then read
-once more, and that read's bytes decide. If the time moved in that read too, the
+once more, and that read's bytes decide; if it gives no stamp either, the save is
+not done. If the time moved in that read too, the
 stamp taken after its bytes may be another program's, so it vouches only
 together with them: the check after the directory sync then reads the path and
 compares its text as well. A file system that moves the time in every read thus
@@ -640,8 +645,8 @@ read copies the backing file's times into the inode, so a pre-read witness
 failed every replacement and its retry (GH #811). A change landing during the
 read is still caught: a replacement (honest sync clients replace by rename)
 gives the path another identity than the read's handle; an in-place write
-changes the bytes read back, or, after them, the size or modification time
-between the read's own metadata and its post-read stamp, and then a second read's
+changes the bytes read back, or, after them, the file's length (then there is no
+stamp) or its modification time since the read's own metadata, and then a second read's
 bytes decide. That second read runs for no ordinary save where reading moves no modification time; on
 Android shared storage it runs when the reset below did not take. Where the time
 moves in the second read too, the post-sync probe also reads and hashes the file

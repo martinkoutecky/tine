@@ -298,6 +298,66 @@ fn assert_found_in_the_second_read(theirs: &'static str, when: When) {
     assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), theirs.as_bytes());
 }
 
+/// Write `bytes` in place with the modification time the file has had.
+#[cfg(target_os = "linux")]
+fn write_keeping_the_time(path: &Path, bytes: &str) {
+    let modified = fs::metadata(path).unwrap().modified().unwrap();
+    fs::write(path, bytes).unwrap();
+    let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+    file.set_modified(modified).unwrap();
+}
+
+/// Another program empties the page, writes the saved text back and empties it
+/// again, all with one modification time: the bytes read are the saved ones, no
+/// time moved, and the file is empty. The page is not saved, and keeps its text.
+/// Scenario: an external editor or a sync client that sets the page's times.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_page_emptied_around_the_read_with_one_time_is_not_saved() {
+    let mut f = Fixture::new();
+    f.edit("a.md", "mine");
+    let path = f.graph.join("a.md");
+    tine_files::atomic_file::on_step(&path.clone(), "inspect", move || {
+        write_keeping_the_time(&path, "");
+        at_the_next_reads_first_byte(&path, |path| write_keeping_the_time(path, "mine"));
+        Ok(())
+    });
+    let arm = |run| PUBLICATION_READ_HOOK.set(Some(run));
+    let empty = |path: &Path| write_keeping_the_time(path, "");
+    let (outcome, _) = save_with_read_hook(&mut f, "a.md", arm, empty);
+    assert_eq!(outcome, Outcome::Uncertain);
+    f.host.observe("a.md");
+    let page = &f.host.pages["a.md"];
+    assert!(page.conflict);
+    assert_eq!(page.buf, text("mine"));
+    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"");
+}
+
+/// A file cut short or grown (here past what Tine reads of a page) after the
+/// second read had the saved bytes: nothing vouches for it, so the save is not
+/// done, and the file is not read again to find that out.
+/// Scenario: a sync client sets the page's times, then writes its version.
+#[test]
+fn a_file_of_another_length_after_the_second_read_is_not_read_for_the_proof() {
+    use tine_files::stamp::STILL_AT_CHECKS;
+    for len in [3, 5, 1 << 30] {
+        let mut f = Fixture::new();
+        f.edit("a.md", "mine");
+        STILL_AT_CHECKS.with(|count| count.set((0, 0)));
+        let outcome = save_with_two_disturbed_reads(&mut f, touch_times, move |path| {
+            let path = path.to_path_buf();
+            PUBLICATION_READ_HOOK.set(Some(Box::new(move || {
+                let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+                file.set_len(len).unwrap();
+            })));
+        });
+        assert_eq!(outcome, Outcome::Uncertain, "{len}");
+        assert_eq!(f.host.pages["a.md"].buf, text("mine"), "{len}");
+        let reads = STILL_AT_CHECKS.with(|count| count.get()).1;
+        assert_eq!(reads, 0, "{len}");
+    }
+}
+
 /// An ordinary save reads its text back once, writes one file, and syncs that
 /// file and its folder.
 #[test]

@@ -566,7 +566,8 @@ fn read_observed(path: &Path) -> io::Result<(Vec<u8>, Option<Stamp>)> {
 /// handle: read and `fstat`, flush, reread and `fstat`. The bytes must be
 /// `bytes` both times and the two stamps equal (an in-place overwrite
 /// between them is detected; one in the same clock tick that restores the
-/// size is the accepted limit L1). Windows opens the handle for writing,
+/// size is the accepted limit L1), and a file that is not as long as the
+/// bytes just read from it gives no stamp. Windows opens the handle for writing,
 /// which its flush needs. The reads compare bytes and stamps only: they
 /// use the bounded reader and compute no revision. Returns the file after
 /// the reread.
@@ -580,7 +581,7 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<FileStamp, WitnessStep> {
     #[cfg(test)]
     WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
     let (first, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Read)?;
-    let read = FileStamp::of(&file, &first).ok_or(WitnessStep::Read)?;
+    let read = FileStamp::of(&file, &first).ok_or(WitnessStep::Changed)?;
     if first != bytes {
         return Err(WitnessStep::Changed);
     }
@@ -591,7 +592,7 @@ fn witness_file(path: &Path, bytes: &[u8]) -> Result<FileStamp, WitnessStep> {
     #[cfg(test)]
     WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
     let (second, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Reread)?;
-    let reread = FileStamp::of(&file, &second).ok_or(WitnessStep::Reread)?;
+    let reread = FileStamp::of(&file, &second).ok_or(WitnessStep::Changed)?;
     if second != bytes || read.parts() != reread.parts() {
         return Err(WitnessStep::Changed);
     }

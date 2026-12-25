@@ -14,8 +14,9 @@ pub(super) fn observed(bytes: &[u8], metadata: &fs::Metadata) -> Option<Stamp> {
 /// itself move a file's times: on Android shared storage with FUSE passthrough
 /// the read copies the backing file's times into the inode, so only the
 /// post-read stamp still describes the file the path holds (storage contract,
-/// M3-1). But a size or modification time that moved in the read may as well be
-/// another program's write around the bytes read. Such a read says nothing
+/// M3-1). But a modification time that moved in the read, or a file no longer as
+/// long as the bytes read (it gives no stamp, [`FileStamp::of`]), may as well be
+/// another program's write around them. Such a read says nothing
 /// about the text, equal or not: the file is read once more, and that read's
 /// bytes decide. If the file moved in that read too, its post-read stamp may be
 /// the other program's, so the post-sync check compares the bytes with it.
@@ -36,10 +37,7 @@ pub(super) fn read_published(
             run();
         }
         let after = FileStamp::of(&input, &bytes);
-        let moved = after.as_ref().is_none_or(|after| {
-            let (modified, len, ..) = after.parts();
-            (modified, len) != (opened.modified().ok(), opened.len())
-        });
+        let moved = (after.as_ref()).is_none_or(|after| after.parts().0 != opened.modified().ok());
         io::Result::Ok((bytes, before, after, moved))
     };
     let (mut bytes, before, mut after, moved) = read()?;
@@ -47,13 +45,13 @@ pub(super) fn read_published(
         let again;
         (bytes, _, after, again) = read()?;
         if again {
-            after = after.map(|after| after.with_bytes(&bytes));
+            after = after.and_then(|after| after.with_bytes(&bytes));
         }
     }
-    let verdict = match after {
-        None => Err(UncertainProof::PublicationUnread),
-        Some(after) if bytes == written => Ok(after),
-        Some(_) => Err(UncertainProof::PublicationDiffers),
+    let verdict = if bytes == written {
+        after.ok_or(UncertainProof::PublicationUnread)
+    } else {
+        Err(UncertainProof::PublicationDiffers)
     };
     Ok((before, verdict))
 }
