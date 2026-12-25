@@ -128,7 +128,7 @@ type FavoritesChange = Parameters<ReturnType<typeof backend>["changeFavorites"]>
  *  flat list, for one that list can hold. */
 function commit(next: FavLayout, change?: FavoritesChange): void {
   const base = layoutToMarkdown(layout());
-  writeGraphSignal("favorites", layout, setLayout, next, (tree) => persistArrangement(tree, base, change), msg("toast-save-favorites-failed"));
+  writeGraphSignal("favorites", layout, setLayout, next, (tree, landed) => persistArrangement(tree, base, landed, change), msg("toast-save-favorites-failed"));
 }
 /** The tree without the rows `hit` selects; their children move up. */
 const dropRows = (nodes: FavNode[], hit: (node: FavNode) => boolean): FavNode[] => nodes.flatMap((node) =>
@@ -253,16 +253,12 @@ async function readArrangement(): Promise<void> {
 const toBlocks = (nodes: FavNode[]): BlockDto[] =>
   nodes.map((node) => ({ id: "", raw: node.raw, collapsed: node.collapsed ?? false, children: toBlocks(node.children) }));
 
-/** What config.edn's list holds after a change, against the tree that was
- *  saved: a favorite another program added or removed meanwhile is added or
- *  removed here too. Returns the added rows. */
-function adoptConfigList(list: string[], saved: FavLayout): FavNode[] {
-  configNames = list;
-  const had = layoutMembers(saved).map((f) => f.name);
-  const added = list.filter((name) => name && !had.includes(name)).map(favoriteNode);
-  const gone = carriesArrangement(saved) ? [] : had.filter((name) => !list.includes(name));
-  if (added.length || gone.length) setLayout([...dropRows(layout(), (node) => gone.includes(node.target!)), ...added]);
-  return added;
+/** config.edn's list as flat rows: those of `shown` where it has them, so a
+ *  drawn row is kept. O(favorites). */
+function configRows(shown: FavLayout): FavLayout {
+  const rows = new Map<string, FavNode[]>();
+  for (const node of shown) if (node.target !== null && !node.children.length) rows.set(node.target, [...(rows.get(node.target) ?? []), node]);
+  return configNames.map((name) => rows.get(name)?.shift() ?? favoriteNode(name));
 }
 
 /** Save a change. Without the Favorites page, `:favorites` takes the change,
@@ -272,16 +268,22 @@ function adoptConfigList(list: string[], saved: FavLayout): FavNode[] {
  *  holds by then. A new page takes "Favorites", else
  *  "Favorites 2", …, never an existing page. With the page, only the page is
  *  written, over `base`; a page that changed since is re-read and the change
- *  rolls back. */
-function persistArrangement(next: FavLayout, base: string, change?: FavoritesChange): Promise<void> {
+ *  rolls back. However a save ends, while no page decides, what is shown and
+ *  rolled back to is config.edn's list as last answered or published: another
+ *  program's edits arrive with it and are never merged into the tree. */
+async function persistArrangement(next: FavLayout, base: string, landed: (held: FavLayout) => void, change?: FavoritesChange): Promise<void> {
   const saveChange = async () => {
     const saved = change && await writeOwned(bindingOwner(), backend().changeFavorites(change));
-    if (saved?.kind === "current") adoptConfigList(saved.value, next);
+    if (saved?.kind === "current") configNames = saved.value;
   };
   const saveList = (reserved: boolean) => reserved || carriesArrangement(next) ? null : saveChange();
-  return saveList(!!arrangementPage) ?? writeArrangementPage(next, base, saveList);
+  try {
+    await (saveList(!!arrangementPage) ?? writeArrangementPage(next, base, landed, saveList));
+  } finally {
+    if (!onPage) landed(configRows(next));
+  }
 }
-async function writeArrangementPage(next: FavLayout, base: string, saveList: (reserved: boolean) => Promise<void> | null): Promise<void> {
+async function writeArrangementPage(next: FavLayout, base: string, landed: (held: FavLayout) => void, saveList: (reserved: boolean) => Promise<void> | null): Promise<void> {
   const owner = bindingOwner();
   const { createPage, favoritesArrangementPage } = pageDoor();
   for (let n = 1; ; n += 1) {
@@ -300,7 +302,10 @@ async function writeArrangementPage(next: FavLayout, base: string, saveList: (re
     if (!arrangementPage) {
       const started = await writeOwned(owner, backend().changeFavorites({ kind: "start_page", page: name }));
       if (started.kind !== "current") throw new Error("graph changed before the Favorites page write");
-      next = [...next, ...adoptConfigList(started.value, next)];
+      configNames = started.value;
+      const had = layoutMembers(next).map((f) => f.name);
+      next = [...next, ...configNames.filter((name) => name && !had.includes(name)).map(favoriteNode)];
+      landed(next);
       setArrangementPage(name);
     }
     // An existing page keeps its format; a new one takes the graph's preferred

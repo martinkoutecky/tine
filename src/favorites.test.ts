@@ -627,4 +627,55 @@ describe("a favorite another program changed in config.edn since this window rea
     expect(shape(disk.get("Favorites")!).text).toBe("- [[A]]\n- Work\n- [[Outside]]\n");
     expect(favorites().map((f) => f.name)).toEqual(["A", "Outside"]);
   });
+
+  // Every way the outside edit, the window's changes and their answers can meet.
+  const steps = {
+    "a star": () => toggleFavorite("B"),
+    "two stars": () => { toggleFavorite("B"); toggleFavorite("C"); },
+    "a star and an unstar": () => { toggleFavorite("B"); toggleFavorite("A"); },
+    "three stars": () => { toggleFavorite("B"); toggleFavorite("C"); toggleFavorite("D"); },
+    "a star and a move": () => { toggleFavorite("B"); moveFavoriteRow([0], [], 2); },
+    "a star and a collapsed row": () => { toggleFavorite("B"); setFavoriteRowCollapsed([0], true); },
+  };
+  const outside = { added: ["Outside", "A", "Z"], removed: ["A"], both: ["Outside", "A"] };
+  const refusals = [null, 1, 2];
+  it.each(Object.keys(steps).flatMap((step) => Object.keys(outside).flatMap((edit) => [false, true].flatMap((published) =>
+    refusals.map((refused) => [step, edit, published, refused] as const)))))(
+    "%s, outside %s, published before the answer: %s, refused save: %s: the sidebar lists what config.edn lists, and the first label writes each once",
+    async (step, edit, published, refused) => {
+      config.names = ["A", "Z"];
+      seedFavorites(["A", "Z"]);
+      config.names = [...outside[edit as keyof typeof outside]]; // not yet noticed
+      const change = vi.mocked(backend().changeFavorites);
+      const apply = change.getMockImplementation()!;
+      let call = 0;
+      change.mockImplementation(async (wanted) => {
+        call += 1;
+        if (call === 1 && published) favoritesPublished([...config.names], null);
+        if (call === refused) throw new Error("refuse");
+        return apply(wanted);
+      });
+      steps[step as keyof typeof steps]();
+      await settle();
+      // A window whose only save was refused has not been told of the outside edit.
+      if (published || call > (refused ?? 0)) expect(favorites().map((f) => f.name)).toEqual(config.names);
+      change.mockImplementation(apply);
+      const listed = [...config.names];
+      addFavoriteGroup("Work");
+      await settle();
+      if (edit === "added") expect(layoutMembers(layoutFromBlocks(disk.get("Favorites")!.blocks)).map((f) => f.name).sort()).toEqual(listed.sort());
+    });
+  it("stays in view when the page the first label needs cannot be written, and is on it at the next try", async () => {
+    config.names = ["A"];
+    seedFavorites(["A"]);
+    config.names = ["A", "Outside"];
+    vi.spyOn(backend(), "pageOpen").mockResolvedValueOnce({ reason: "failed", message: "disk full" });
+    addFavoriteGroup("Work");
+    await settle();
+    expect(disk.size).toBe(0);
+    expect(md()).toBe("- [[A]]\n- [[Outside]]\n");
+    addFavoriteGroup("Work");
+    await settle();
+    expect(shape(disk.get("Favorites")!).text).toBe("- [[A]]\n- [[Outside]]\n- Work\n");
+  });
 });
