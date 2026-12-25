@@ -161,12 +161,12 @@ describe("sheet pipe-table/grid conversions", () => {
     expect(pageToDto("Sheet")).toEqual(before);
   });
 
-  it("keeps non-property body lines of the host verbatim when converting grid to table", () => {
-    // regression: a rebuild-from-facets inverse silently dropped body lines
-    grid("Title\na note under the title\ntine.view:: grid", [["A"]]);
+  it("refuses a grid with text under its title, which it could not place around the table", () => {
+    const raw = "Title\na note under the title\ntine.view:: grid";
+    grid(raw, [["A"]]);
 
-    expect(convertGridToPipeTable("grid")).toBe(true);
-    expect(doc.byId.grid.raw).toBe("Title\na note under the title\n| A |");
+    expect(convertGridToPipeTable("grid")).toBe(false);
+    expect(doc.byId.grid.raw).toBe(raw);
   });
 
   it("converts a grid with no title line, leaving only the table", () => {

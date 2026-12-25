@@ -2,7 +2,7 @@ import { msg, type Msg } from "../i18n";
 import { splitProps, BUILTIN_HIDE, parseBody, labelText } from "../text";
 import type { OutlineNode } from "../text";
 import type { Inline, TableBlock } from "../text/ast";
-import { blockRegions } from "../text/parse";
+import { blockRegions, editBlock } from "../text/parse";
 import { utf8ByteToUtf16Offset } from "../render/spans";
 import { blockIsGridView, blockPageReadOnly, deleteRoots, formatForBlock, insertEmptyChildBlock, setBlockProperty, setRaw, withUndoUnit, node as docNode } from "../document";
 import { pushToast } from "../toasts";
@@ -34,13 +34,17 @@ function trimTrailingBlankLines(raw: string): string {
   return raw.replace(/(?:\n[ \t]*)+$/, "");
 }
 
-/** The block's text without the table's lines, every other byte where it stood (the parser also counts a
- *  `#+TBLFM:` line as part of its table, so only pipe lines leave). One empty line stands in for the table
- *  where only it kept two parts apart, or before what would otherwise open the block. */
+/** The block's text without the table's pipe lines, every other byte where it stood: the table starts where
+ *  the parser says, so a heading or task mark before it on the same line stays with that line's end. (The
+ *  parser also counts a `#+TBLFM:` line as part of its table.) One empty line stands in for the table where
+ *  only it kept two parts apart, or before what would otherwise open the block. */
 function textWithoutTable(raw: string, table: TableBlock): string {
   const [start, end] = table.span!.map((offset) => utf8ByteToUtf16Offset(raw, offset));
-  const above = raw.slice(0, raw.lastIndexOf("\n", start - 1) + 1);
-  const below = raw.slice(above.length, end).match(/[^\n]*\n?/g)!.filter((line) => !isPipeLine(line)).join("") + raw.slice(end);
+  const above = raw.slice(0, start);
+  const markEnd = start > 0 && raw[start - 1] !== "\n";
+  const inside = raw.slice(start, end).match(/[^\n]*\n?/g)!
+    .map((line, i) => !isPipeLine(line) ? line : markEnd && i === 0 && line.endsWith("\n") ? "\n" : "");
+  const below = inside.join("") + raw.slice(end);
   const gap = /^[ \t]*\S/.test(below) && !/(^|\n)[ \t]*\n$/.test(above) ? "\n" : "";
   return trimTrailingBlankLines(above + gap + below);
 }
@@ -95,13 +99,6 @@ export function convertPipeTableToGrid(id: string): boolean {
   const marks = (raw: string) => JSON.stringify(blockRegions(raw, "md").header);
   if (marks(left) !== marks(node.raw)) {
     pushToast(msg("sheet-grid-text-would-be-title"), "error");
-    return false;
-  }
-  // A view line further down is filled where it stands, and the way back reads text above it as the title's.
-  const view = blockRegions(node.raw, "md").properties.find((p) => p.primary && p.key === "tine.view")?.line[0] ?? 0;
-  const between = new TextDecoder().decode(new TextEncoder().encode(node.raw).subarray(table.span![0], view));
-  if (between.split("\n").some((line) => line.trim() && !isPipeLine(line))) {
-    pushToast(msg("sheet-grid-text-below-title"), "error");
     return false;
   }
   const hasHeader = table.header !== null;
@@ -159,23 +156,17 @@ function pipeTable(rows: readonly (readonly string[])[], header: boolean): strin
 
 const TINE_SHEET_PROPS = ["tine.view", "tine.header", "tine.col-widths", "tine.col-aggregates", "tine.fields", "tine.group-by"];
 
-/** Drop the sheet config properties, keeping every other line of the host
- *  verbatim (a rebuild-from-facets approach would silently lose body lines). */
-function stripTineSheetProps(id: string): void {
-  for (const key of TINE_SHEET_PROPS) setBlockProperty(id, key, null);
+/** The host's text as the way back writes it: the sheet properties gone, every other line kept verbatim
+ *  (a rebuild from facets would silently lose body lines), and the table after it. */
+function textWithTable(raw: string, table: string): string {
+  const head = trimTrailingBlankLines(TINE_SHEET_PROPS.reduce(
+    (text, key) => editBlock(text, "md", { kind: "property", key, value: null, exact: false }), raw));
+  return head ? `${head}\n${table}` : table;
 }
 
-function appendTableToHead(id: string, table: string): void {
-  const head = trimTrailingBlankLines(docNode(id)?.raw ?? "");
-  setRaw(id, head ? `${head}\n${table}` : table, { timetracking: false });
-}
-
-/** A grid does not record where a table stood, and the way back puts it last. Text that followed a table
- *  stands below the `tine.view` line (turning into a grid puts the properties above it), and nothing tells
- *  it from text that stood before one, so any text there counts; after an empty first line, which a table
- *  that opened the block leaves, any text at all. Dates, drawers and `key::` properties do not count;
- *  a `#+TBLFM:` line does (no primary property). */
-function hasTextBelowViewLine(raw: string): boolean {
+/** A grid does not record where its table stood, so the way back is for a title alone: any text past the
+ *  first line refuses. Properties, dates and drawers are not text; a `#+TBLFM:` line is. */
+function hasTextBelowTitle(raw: string): boolean {
   const { properties, planning, drawers } = blockRegions(raw, "md");
   const bytes = new TextEncoder().encode(raw);
   const metadata = [
@@ -183,16 +174,14 @@ function hasTextBelowViewLine(raw: string): boolean {
     ...planning.map((p) => p.line),
     ...drawers.map((d) => d.range),
   ];
-  for (const [from, to] of metadata) bytes.fill(32, from, to);
-  const view = /^[ \t]*\n/.test(raw) ? 0 : properties.find((p) => p.primary && p.key === "tine.view")?.line[0] ?? 0;
-  return new TextDecoder().decode(bytes.subarray(view)).trim() !== "";
+  for (const [from, to] of metadata) bytes.set(bytes.subarray(from, to).map((byte) => byte === 10 ? 10 : 32), from);
+  return new TextDecoder().decode(bytes).split("\n").slice(1).join("").trim() !== "";
 }
 
-/** Whether the block's first line followed by `table` is read as a table of exactly the matrix's rows and cells. */
-function readsBack(raw: string, table: string, matrix: readonly (readonly string[])[]): boolean {
-  const candidate = `${raw.split("\n")[0]}\n${table}`;
-  const read = parseBody(candidate, "md").find((b): b is TableBlock => b.kind === "table" && !!b.span);
-  const rows = read && tableRows(candidate, read);
+/** Whether `text` is read as holding, outside any other construct, a table of the matrix's rows and cells. */
+function readsBack(text: string, matrix: readonly (readonly string[])[]): boolean {
+  const read = parseBody(text, "md").find((b): b is TableBlock => b.kind === "table" && !!b.span);
+  const rows = read && tableRows(text, read);
   return !!rows && rows.length === matrix.length && rows.every((row, i) => row.length === matrix[i].length);
 }
 
@@ -209,7 +198,7 @@ function gridTableData(id: string): { ok: true; data: GridTableData } | { ok: fa
     return { ok: false, reason: msg("sheet-grid-requires-markdown") };
   }
   if (blockPageReadOnly(id)) return { ok: false, reason: msg("sheet-grid-read-only") };
-  if (hasTextBelowViewLine(node.raw)) return { ok: false, reason: msg("sheet-grid-text-below-title") };
+  if (hasTextBelowTitle(node.raw)) return { ok: false, reason: msg("sheet-grid-text-below-title") };
   // Admit by the row count before copying or visiting any row (I-22): the work
   // below is then bounded by the 200x30 cap, whatever the grid's size.
   const tooLarge = { ok: false as const, reason: msg("sheet-grid-too-large") };
@@ -272,7 +261,8 @@ export function convertGridToPipeTable(id: string): boolean {
     pushToast(msg("sheet-can-t-convert-this-parser-does-not-round-trip-inside-table-cells"), "error");
     return false;
   }
-  if (!readsBack(docNode(id)!.raw, table, matrix)) {
+  const text = textWithTable(docNode(id)!.raw, table);
+  if (!readsBack(text, matrix)) {
     pushToast(msg("sheet-grid-table-not-read-back"), "error");
     return false;
   }
@@ -281,8 +271,7 @@ export function convertGridToPipeTable(id: string): boolean {
     // Delete the rows where they stand before mutating the host block so a held
     // editor inside any row refuses atomically with zero writes.
     if (rows.length && !deleteRoots(rows)) return false;
-    stripTineSheetProps(id);
-    appendTableToHead(id, table);
+    setRaw(id, text, { timetracking: false });
     if (docNode(id)?.children.length) throw new Error("failed to delete grid rows");
     return true;
   }) ?? false;

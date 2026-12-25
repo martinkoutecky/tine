@@ -301,13 +301,63 @@ describe("turn a Markdown table into a grid", () => {
     expect(reading(raw)).toEqual(reading(before));
   });
 
-  it("refuses text between the table and a view line under it, which the way back could not place", async () => {
-    const file = `- Title\n  ${TABLE}\n  after\n  tine.view:: table\n`;
-    const page = await open(file);
-    expect(convertPipeTableToGrid(page.id)).toBe(false);
-    expect(toasts().at(-1)?.message).toContain("Can't convert");
-    expect(await page.saved()).toBe(file);
+  /** The way back writes nothing and says where the text can go. */
+  async function refusesTheWayBack(grid: string) {
+    const page = (await reopen(grid)).page;
+    expect(convertGridToPipeTable(page.id)).toBe(false);
+    expect(toasts().at(-1)?.message).toContain("block of its own");
+    expect(await page.saved()).toBe(grid);
+  }
+
+  // The property editor puts its lines at the end of a block that opens with code, below the text.
+  it.each([
+    ["inline code and text", ["`cfg` options", "|a|", "|---|", "|1|", "Conclusion"]],
+    ["a closed fence and text", ["```", "code", "```", "|a|", "|---|", "|1|", "", "Conclusion"]],
+    ["inline code and a formula line", ["`cfg` options", "|a|", "|---|", "|1|", "#+TBLFM: $1=1"]],
+    ["a view line under the text", ["Title", "|a|", "|---|", "|1|", "after", "tine.view:: table"]],
+  ])("a block with %s does not convert back", async (_name, lines) => {
+    const page = await open(blockFile(lines));
+    expect(convertPipeTableToGrid(page.id)).toBe(true);
+    await refusesTheWayBack(await page.saved());
   });
+
+  const gridFile = (...lines: string[]) => `${blockFile(lines)}\t-\n\t\t- a\n\t\t- b\n\t-\n\t\t- 1\n\t\t- 2\n`;
+
+  it.each([
+    ["a quote that would take the table in", ["tine.header:: true", "> quoted", "", "tine.view:: grid"]],
+    ["a title that is a quote", ["> quoted", "", "tine.view:: grid"]],
+  ])("writes nothing for %s", async (_name, lines) => {
+    const page = await open(gridFile(...lines));
+    const before = await page.saved();
+    expect(convertGridToPipeTable(page.id)).toBe(false);
+    expect(toasts().at(-1)?.message).toContain("Can't convert");
+    expect(await page.saved()).toBe(before);
+  });
+
+  it("converts a titled grid back whatever the case of its view key", async () => {
+    const page = await open(gridFile("Title", "Tine.View:: grid"));
+    expect(convertGridToPipeTable(page.id)).toBe(true);
+    expect(await page.saved()).toContain("- Title\n");
+    expect(docNode(page.id)!.raw).toBe("Title\n| a | b |\n| 1 | 2 |");
+  });
+
+  it.each(["## ", "### ", "TODO ", "[#A] ", "TODO [#A] "].flatMap((mark) =>
+    [[], ["after"], ["", "after"]].map((below) => [mark, below] as const)))(
+    "keeps %j before the table in the block and nothing of the table, above %j",
+    async (mark, below) => {
+      const file = blockFile([`${mark}| Name | Cost |`, "| --- | --- |", "| Tea | 2 |", ...below]);
+      let page = await open(file);
+      expect(convertPipeTableToGrid(page.id)).toBe(true);
+      const converted = await page.saved();
+      undo();
+      expect(await page.saved()).toBe(file);
+      const after = await reopen(converted);
+      expect(after.grid).toEqual([["Name", "Cost"], ["Tea", "2"]]);
+      expect(after.raw).not.toContain("|");
+      expect(after.raw.split("\n").filter((line) => !line.startsWith("tine."))).toEqual([mark, ...below]);
+    },
+  );
+
 
   it("does not offer an Org table", async () => {
     const page = await open("* Savings\n| Month | Savings |\n|---+---|\n| January | $250 |\n", "org");
