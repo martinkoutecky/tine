@@ -106,12 +106,12 @@ describe("session tab tree (GH #704)", () => {
           st("C", { parent: 3 }),
           st("D"),
           st("E", { parent: 5 }),
-          journalsTab({ parent: 5 }), // a second Journals with no page history: dropped
+          journalsTab({ parent: 5 }), // a second Journals tab that is not on screen: kept
           st("F", { parent: 7 }), // -> child of D
         ],
       },
     });
     restoreFrom(raw);
-    expect(shape()).toBe("journals A -B --C D -E -F");
+    expect(shape()).toBe("journals A -B --C D -E -journals --F");
   });
 });

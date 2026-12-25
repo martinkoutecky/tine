@@ -1110,7 +1110,6 @@ export function App(): JSX.Element {
         title={t("navigation-search-title")}
         aria-label={t("navigation-search")}
         data-search-trigger
-        data-pane-focus-neutral
         onClick={() => openSwitcher()}
       >
         <svg viewBox="0 0 24 24" class="nav-icon">
@@ -1121,7 +1120,6 @@ export function App(): JSX.Element {
       <button
         class="icon-btn topbar-navigation-action"
         title={t("command-go-backward")}
-        data-pane-focus-neutral
         disabled={!currentRouter().canGoBack()}
         onClick={topbarActions.back}
       >
@@ -1132,7 +1130,6 @@ export function App(): JSX.Element {
       <button
         class="icon-btn topbar-navigation-action"
         title={t("command-go-forward")}
-        data-pane-focus-neutral
         disabled={!currentRouter().canGoForward()}
         onClick={topbarActions.forward}
       >
@@ -1162,7 +1159,7 @@ export function App(): JSX.Element {
       <FailureBoundary region="The calendar"><CalendarJump triggerClass="topbar-optional-action" triggerStyle={toolbar.style("calendar")} onOpenReady={(open) => { openCalendarJump = open; }} /></FailureBoundary>
     ),
     "journals": () => (
-      <button class="icon-btn topbar-optional-action" data-toolbar-action="journals" style={toolbar.style("journals")} title={t("app-journals")} data-pane-focus-neutral onClick={topbarActions.journals}
+      <button class="icon-btn topbar-optional-action" data-toolbar-action="journals" style={toolbar.style("journals")} title={t("app-journals")} onClick={topbarActions.journals}
         onMouseDown={(e) => linkMouseDown(e, false)} onAuxClick={(e) => linkAuxClick(e, () => topbarActions.journals(e))}>
         <JournalsIcon />
       </button>
@@ -1170,7 +1167,7 @@ export function App(): JSX.Element {
     "share": () => (
       <Show when={!isPublishedExport()}>
         <button class="icon-btn topbar-optional-action topbar-share" data-toolbar-action="share" style={toolbar.style("share")} title={sharePage() ? t("share-topbar-title") : t("share-dialog-no-page")}
-          aria-label={t("share-topbar-title")} data-pane-focus-neutral disabled={!sharePage()} onClick={topbarActions.share}>
+          aria-label={t("share-topbar-title")} disabled={!sharePage()} onClick={topbarActions.share}>
           <ShareIcon />
         </button>
       </Show>

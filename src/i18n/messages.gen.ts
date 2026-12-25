@@ -957,6 +957,7 @@ export interface MessageArgs {
   "favorites-block-action": {};
   "favorites-block-remove-action": {};
   "favorites-could-not-read-the-favorites-page": { "error": string | number; "page": string | number };
+  "favorites-group-is-no-longer-there": { "group": string | number; "name": string | number };
   "favorites-write-to-config-confirm": { "count": string | number };
   "favorites-written-to-config": { "count": string | number };
   "filedrop-couldn-t-insert-dropped-file": { "error": string | number };

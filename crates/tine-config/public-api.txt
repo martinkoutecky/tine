@@ -202,7 +202,6 @@ pub fn tine_config::Config::journal_format(&self) -> tine_config::date::JournalF
 pub fn tine_config::Config::over_read_limit() -> tine_config::Config
 pub fn tine_config::Config::parse(&str) -> tine_config::Config
 pub fn tine_config::Config::parse_for_publication(&str) -> core::option::Option<Self>
-pub fn tine_config::Config::publication_marks<'a>(&self, impl core::ops::function::Fn(&str) -> core::option::Option<&'a str>) -> std::collections::hash::set::HashSet<&'a str>
 pub fn tine_config::Config::publication_reading_values(&self) -> alloc::vec::Vec<(&'static str, tine_base::edn::Edn)>
 pub fn tine_config::Config::with_recorded_hidden(&self, &[alloc::string::String], bool) -> tine_config::Config
 impl core::clone::Clone for tine_config::Config

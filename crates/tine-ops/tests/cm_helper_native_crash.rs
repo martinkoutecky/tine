@@ -146,11 +146,7 @@ impl<'a> Window<'a> {
     fn open(&self, path: &str) -> (String, u64) {
         let page = PageId::from(path);
         if !self.keys.borrow().contains_key(path) {
-            let name = Path::new(path).file_stem().unwrap().to_string_lossy();
-            let opened = self
-                .host
-                .open(self.session, self.id(), &page, &name)
-                .unwrap();
+            let opened = self.host.open(self.session, self.id(), &page).unwrap();
             let key = serde_json::to_value(opened).unwrap()["key"]
                 .as_str()
                 .unwrap()

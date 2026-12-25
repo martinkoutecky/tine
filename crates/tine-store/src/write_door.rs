@@ -243,13 +243,6 @@ impl<'a> Door<'a> {
         (self.0.graph).page_entry_in(&self.0.graph.root.join(file.as_str()), text)
     }
 
-    /// [`Self::page_entry`], noted for the name claims a later lookup reads
-    /// (not when `text` is `Some("")`: a path named from its file name alone).
-    /// The note is the memo every page read leaves; it is no publication.
-    pub fn claimed_entry(self, file: &FileId, text: Option<&str>) -> Option<PageEntry> {
-        (self.0.graph).entry_for_path_in(&self.0.graph.root.join(file.as_str()), text)
-    }
-
     /// The file that holds `name` as a `kind`: from the published names when
     /// `indexed`, else by live discovery. The caller decides which.
     pub fn claimant(self, name: &str, kind: PageKind, indexed: bool) -> Option<FileId> {

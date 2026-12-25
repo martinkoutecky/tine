@@ -14,8 +14,7 @@ export { expandTemplate } from "../text/expansionBudget";
 import { leadingMarker, matchLeadingMarker } from "../markers";
 import { For, Show, createEffect, createRenderEffect, createMemo, createResource, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { isPdfTarget } from "../media";
-import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay, PaneContext, openOutboundLink, reportLinkOpenFailure } from "../navigation";
+import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay, PaneContext, openOutboundLink, openWrittenLink, reportLinkOpenFailure } from "../navigation";
 import { showBrackets, openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
 import { PageReferenceLabel } from "./PageReferenceLabel";
 import { graphEpoch, graphMeta } from "../graphSession";
@@ -23,7 +22,7 @@ import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { pushToast } from "../toasts";
 import { outboundAnchorAttrs } from "./ExternalLink";
 import {
-  anchorDecision, filePathUrl, isSchemeLess, localTarget, mediaSource, webFileName, webUrlPrefix, type MediaSource,
+  anchorDecision, localTarget, mediaSource, webFileName, writtenLink, type MediaSource,
 } from "../names";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "../text/parse";
@@ -433,55 +432,29 @@ function slot(owner: "macro" | "block-ref") {
 }
 
 function linkFace(s: Extract<Inline, { k: "link" }>, format: Format | undefined, spanMode: boolean, macroExpansion: boolean) {
-  const { url } = s, spanAttrs = spanMode ? coarseSpanAttrs(s.span) : undefined;
+  const link = writtenLink(s, format), spanAttrs = spanMode ? coarseSpanAttrs(s.span) : undefined;
   const label = s.label?.length ? s.label : undefined;
   const flat = () => label && labelText(label, "drawn");
-  if (url.type === "block_ref") {
-    return { kind: "ref", owner: slot("block-ref"), id: url.v, spanAttrs, span: hostSpan(s, spanMode, macroExpansion),
-      bind: referenceBody(flat()) } as const;
-  }
-  if (url.type === "page_ref" && format !== "org") {
-    return { kind: "page", name: url.v, label, spanAttrs } as const;
-  }
-  const orgBare = url.type === "page_ref" && format === "org";
-  const origin = orgBare ? "org-bare" : format === "org" ? "org-link" : s.image ? "md-embed" : "md-link";
-  const desktopPdf = (s.image || format === "org") && !isMobilePlatform && !isQuickShareViewer();
-  const root = desktopPdf ? (graphMeta()?.root ?? "") : "";
-  const { dest, decision, route, pdf } = localTarget({ url, full: s.full }, origin, root);
-  if (route.kind === "page_ref") return { kind: "page", name: route.name, label, spanAttrs } as const;
-  if (orgBare && route.kind === "drive") return { kind: "page", name: url.v, label, spanAttrs } as const;
-  if (route.kind === "refused_malformed") return { kind: "refused", dest, label, spanAttrs } as const;
-  const relative = isSchemeLess(decision);
-  const web = decision === "web";
   const token: MediaToken = { full: s.full, metadata: s.metadata, span: spanMode ? s.span : undefined };
-  const source = mediaSource(route);
-  const assetTarget = source?.asset ?? null;
-  if (orgBare && (relative || web)) {
-    return { kind: "image", props: { source, alt: "", token, spanAttrs } } as const;
+  switch (link.kind) {
+    case "block":
+      return { kind: "ref", owner: slot("block-ref"), id: link.id, spanAttrs, span: hostSpan(s, spanMode, macroExpansion),
+        bind: referenceBody(flat()) } as const;
+    case "page": case "refused": return { ...link, label, spanAttrs } as const;
+    case "share": return link;
+    case "outsidePdf":
+      return { kind: "externalPdf", props: { dest: link.dest, path: link.path, label: flat() ?? link.label, spanAttrs } } as const;
+    case "pdf":
+      return { kind: "pdf", props: { name: link.name, page: link.page, fallback: link.label, label: flat(), spanAttrs } } as const;
   }
-  const file = route.kind === "graph_file" || route.kind === "outside_file" || route.kind === "drive" ? route : null;
-  if (isQuickShareViewer() && (assetTarget !== null || file !== null)) return { kind: "share", dest } as const;
-  if (desktopPdf && pdf?.kind === "outside_reader" && pdf.path) {
-    const readerDest = route.kind === "file_url" ? dest : filePathUrl(pdf.path);
-    return { kind: "externalPdf", props: { dest: readerDest, path: pdf.path, label: flat() ?? pdf.path.split("/").pop()!, spanAttrs } } as const;
+  const { width, height } = parseImageMetaBrace(s.metadata);
+  const alt = () => s.image ? flat() ?? "" : "";
+  if (link.kind === "media") {
+    const { source, media, file } = link;
+    return { kind: "media", link, props: { source, kind: media, alt: source ? alt() : file, width, token, spanAttrs } } as const;
   }
-  if (pdf && (pdf.kind === "asset_reader" || (pdf.fallback !== null && s.image))) {
-    const name = pdf.kind === "asset_reader" ? pdf.name : pdf.fallback;
-    return { kind: "pdf", props: { name, page: pdf.page, fallback: pdf.label ?? "", label: flat(), spanAttrs } } as const;
-  }
-  // Logseq auto-embeds bare web URLs, leaving labelled links alone.
-  const bareWeb = web && webUrlPrefix(s.full.trimStart());
-  if ((s.image && (relative || web)) || bareWeb) {
-    const path = assetTarget ?? ("path" in route ? route.path : "");
-    const mime = mime_from_path(path);
-    const { width, height } = parseImageMetaBrace(s.metadata);
-    const alt = () => s.image ? flat() ?? "" : "";
-    if (mime.startsWith("video/") || mime.startsWith("audio/"))
-      return { kind: "media", dest, props: { source, kind: mime.startsWith("video/") ? "video" : "audio", alt: source ? alt() : path.split("/").pop(), width, token, spanAttrs } } as const;
-    if (mime.startsWith("image/") || (s.image && !isPdfTarget(path || dest)))
-      return { kind: "image", props: { source, alt: alt(), width, height, token, spanAttrs } } as const;
-  }
-  return { kind: "anchor", file, dest, decision, assetTarget, label, spanAttrs } as const;
+  if (link.kind === "image") return { kind: "image", props: { source: link.source, alt: alt(), width, height, token, spanAttrs } } as const;
+  return { kind: "anchor", link, label, spanAttrs } as const;
 }
 
 function referenceBody(alias?: string) {
@@ -515,19 +488,15 @@ function drawFace(face: Face, blockId: string | undefined, spanMode: boolean, ma
     case "share": return <ShareMedia url={face.dest} />;
     case "externalPdf": return <ExternalPdfLink {...face.props} />;
     case "pdf": return <PdfAssetLink {...face.props} />;
-    case "media": return <MediaEmbed {...face.props} blockId={blockId} openFile={() => openOutboundLink(face.dest)} />;
+    case "media": return <MediaEmbed {...face.props} blockId={blockId} openFile={() => openOutboundLink(face.link.dest)} />;
     case "image": return <AssetImage {...face.props} blockId={blockId} />;
   }
-  const { file, dest, decision, assetTarget, label, spanAttrs } = face;
-  const activate = () => {
-    if (assetTarget !== null) void readOwned(graphOwner(), backend().openAsset(assetTarget, backend().graphBindingGeneration())).catch((error) => reportLinkOpenFailure(dest, error));
-    else void openOutboundLink(dest);
-  };
+  const { link, label, spanAttrs } = face, { dest, decision } = link;
   const content = () => label ? rich(label) : dest;
   return (
     <span class="link-copy-wrap">
-      {file ? <RelativeFileLink dest={dest} decision={decision} target={file} spanAttrs={spanAttrs}>{content()}</RelativeFileLink>
-        : <a class="external-link" title={fileUrlTitle(dest)} {...(spanAttrs ?? {})} {...outboundAnchorAttrs(dest, decision, activate)}>{content()}</a>}
+      {link.kind === "file" ? <RelativeFileLink link={link} spanAttrs={spanAttrs}>{content()}</RelativeFileLink>
+        : <a class="external-link" title={fileUrlTitle(dest)} {...(spanAttrs ?? {})} {...outboundAnchorAttrs(dest, decision, () => openWrittenLink(link))}>{content()}</a>}
       <CopyButton text={dest} title={t("links-copy-title")} class="copy-inline" />
     </span>
   );
@@ -1399,7 +1368,7 @@ function inlineLook(s: Inline, format: Format): InlineLook | null {
         if (!showBrackets()) look = page(face.name, false);
         else if (!face.label && (look = page(face.name, false))) look.brackets = "bracket";
       }
-      else if (face.kind === "anchor" && !face.file) look = { tagName: "span", class: "external-link" };
+      else if (face.kind === "anchor" && face.link.kind !== "file") look = { tagName: "span", class: "external-link" };
       return null;
     } }, null);
   return look;

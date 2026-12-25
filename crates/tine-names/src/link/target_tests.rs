@@ -492,32 +492,26 @@ fn asset_destination_round_trips() {
 #[test]
 fn export_asset_helpers_preserve_contract() {
     assert_eq!(
-        AssetName::from_export_attr("../assets/cat%20pic.png")
-            .as_ref()
-            .map(AssetName::as_str),
-        Some("cat pic.png")
-    );
-    assert_eq!(
-        AssetName::from_export_attr("assets/sub/a.png")
-            .as_ref()
-            .map(AssetName::as_str),
-        Some("sub/a.png")
-    );
-    assert!(AssetName::from_export_attr("https://example.org/assets/a.png").is_none());
-    assert!(AssetName::from_export_attr("data:image/png;base64,AA==").is_none());
-
-    assert_eq!(
         AssetName::export_url("my file.png").as_deref(),
         Some("../assets/my%20file.png")
     );
     assert_eq!(
-        AssetName::export_url("a/./b/c#frag").as_deref(),
-        Some("../assets/a/b/c")
+        AssetName::export_url("a/./b/c#1?.png").as_deref(),
+        Some("../assets/a/b/c%231%3F.png")
     );
     assert_eq!(
         AssetName::export_url("data:plot.png").as_deref(),
         Some("../assets/data%3Aplot.png")
     );
+    for (name, url) in [
+        ("p.png?rev=1", "../assets/p.png"),
+        ("clip.mp4#t=5", "../assets/clip.mp4"),
+        ("song?2_17.mp3", "../assets/song%3F2_17.mp3"),
+        ("a#b.png", "../assets/a%23b.png"),
+        ("v1.2/a#b.png", "../assets/v1.2/a%23b.png"),
+    ] {
+        assert_eq!(AssetName::export_url(name).as_deref(), Some(url));
+    }
     for bad in [
         "",
         "../secret.png",
@@ -529,6 +523,85 @@ fn export_asset_helpers_preserve_contract() {
     ] {
         assert_eq!(AssetName::export_url(bad), None, "{bad:?}");
     }
+}
+
+/// What a page of the static export links to: the file it carries, percent
+/// encoded once, or the reason it has none.
+#[test]
+fn an_exported_page_gets_the_attachment_or_the_reason() {
+    use Unexported::{NotCopied, Outside, Refused};
+    let cases: &[(&str, Result<&str, Unexported>)] = &[
+        ("../assets/a b.png", Ok("../assets/a%20b.png")),
+        ("../assets/a%20b.png", Ok("../assets/a%20b.png")),
+        ("../assets/100%.png", Ok("../assets/100%25.png")),
+        ("../assets/clip.mp4#t=5", Ok("../assets/clip.mp4#t=5")),
+        ("../assets/a#b.png", Ok("../assets/a%23b.png")),
+        ("../assets/a%2520b.png", Ok("../assets/a%2520b.png")),
+        ("../assets/a%23b.png", Ok("../assets/a%23b.png")),
+        ("../ASSETS/a.png", Ok("../assets/a.png")),
+        ("..\\assets\\a.png", Ok("../assets/a.png")),
+        ("../assets/a.pdf#page=3", Ok("../assets/a.pdf#page=3")),
+        ("../assets/../secret.md", Err(NotCopied)),
+        ("../assets/", Err(NotCopied)),
+        ("docs/a.txt", Err(NotCopied)),
+        ("Other.md", Err(NotCopied)),
+        ("../out.txt", Err(Outside)),
+        ("/home/u/a.pdf", Err(Outside)),
+        ("//host/share/a.txt", Err(Outside)),
+        ("C:/docs/a.txt", Err(Outside)),
+        ("file:///etc/passwd", Err(Outside)),
+        ("file:../docs/a.txt", Err(Outside)),
+        ("https://ok.test/a?b=1#c", Ok("https://ok.test/a?b=1#c")),
+        ("mailto:a@b.c", Ok("mailto:a@b.c")),
+        ("zotero://select/items/1", Ok("zotero://select/items/1")),
+        ("#part", Ok("#part")),
+        ("tine://graph/x", Err(Refused)),
+        ("zotero://a\u{1}b", Err(Refused)),
+        ("javascript:steal()", Err(Refused)),
+        ("data:text/html,x", Err(Refused)),
+        ("C:docs/a.txt", Err(Refused)),
+        ("", Err(Refused)),
+    ];
+    for (dest, want) in cases {
+        let got = classify(Destination::Text(dest), Origin::MdEmbed).exported();
+        assert_eq!(got.as_deref(), want.as_ref().copied(), "{dest:?}");
+    }
+}
+
+/// GH #732: a PDF outside the graph written as a bare path has the reader its
+/// `file:` URL has, from the same positions, whether or not a root is known.
+#[test]
+fn a_bare_full_path_to_a_pdf_opens_the_outside_reader() {
+    for (dest, path) in [
+        ("/home/u/a.pdf", "/home/u/a.pdf"),
+        ("/home/u/a%20b.pdf", "/home/u/a b.pdf"),
+        ("C:/docs/a.pdf", "C:/docs/a.pdf"),
+        ("C:\\docs\\a.pdf", "C:/docs/a.pdf"),
+    ] {
+        for root in ["", "/graph"] {
+            for origin in [Origin::MdEmbed, Origin::OrgLink] {
+                match classify_in(Destination::Text(dest), origin, root).pdf() {
+                    Some(Pdf::OutsideReader {
+                        path: got,
+                        fallback: None,
+                        ..
+                    }) => assert_eq!(got, path, "{dest} {root:?}"),
+                    other => panic!("{dest} {root:?} {origin:?}: {other:?}"),
+                }
+            }
+            let plain = classify_in(Destination::Text(dest), Origin::MdLink, root);
+            assert_eq!(plain.pdf(), None, "a plain Markdown link keeps its opener");
+        }
+    }
+    let own = classify_in(
+        Destination::Text("/graph/assets/a.pdf"),
+        Origin::MdEmbed,
+        "/graph",
+    );
+    assert!(
+        matches!(own.pdf(), Some(Pdf::AssetReader { name, .. }) if name.as_str() == "a.pdf"),
+        "the graph's own attachment keeps its reader"
+    );
 }
 
 #[test]

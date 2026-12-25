@@ -411,6 +411,7 @@ names: Array<string>,
  * `:tine/favorites-page`, when the graph has one.
  */
 page: string | null, };
+export type FavoritesChange = { "kind": "add", name: string, } | { "kind": "remove", names: Array<string>, } | { "kind": "move", name: string, before: string | null, } | { "kind": "start_page", page: string, } | { "kind": "copy_page" };
 export type FeedPage<T> = { pages: Array<T>, 
 /**
  * Today's physical read or editable proposal when outside the feed window.
@@ -1128,7 +1129,7 @@ no_conditions: boolean, date_windows?: boolean,
  */
 rewrites: Array<OgHintRewrite>, };
 export type OgRewrite = "convert" | "open_tasks" | "any_task" | "priorities";
-export type OpenPage = { id: number, path: string, name: string, proposal_day?: number | null, };
+export type OpenPage = { id: number, path: string, proposal_day?: number | null, };
 export type OpenReply = Opened | PageRefusal;
 export type Opened = { 
 /**
@@ -2364,6 +2365,7 @@ export interface Commands {
   capture_receipt: { args: { id: string; action: CaptureReceiptAction; receiptGeneration: number }; result: string };
   capture_save_asset: { args: { name: string; bytesB64: string; bindingGeneration?: number | null }; result: string };
   capture_target: { args: Record<string, never>; result: string };
+  change_favorites: { args: { change: FavoritesChange }; result: Array<string> };
   clear_diagnostics: { args: Record<string, never>; result: void };
   clipboard_files: { args: Record<string, never>; result: ClipboardFileList };
   close_graph_window: { args: Record<string, never>; result: void };
@@ -2567,7 +2569,6 @@ export interface Commands {
   set_default_journal_template: { args: { name?: string | null }; result: void };
   set_doc_mode_enter_for_new_block: { args: { enabled: boolean }; result: void };
   set_enable_tooltip: { args: { enabled: boolean }; result: void };
-  set_favorites: { args: { names: Array<string>; page?: string | null }; result: void };
   set_git_autocommit: { args: { policy: Policy; intervalMinutes: number }; result: GitStatus };
   set_guide_announced: { args: { announced: boolean }; result: void };
   set_journal_title_format: { args: { format: string }; result: JournalTitleSetting };
@@ -2652,6 +2653,7 @@ export abstract class NativePassThrough {
   capturePhoto() { return this.call("capture_photo"); }
   captureReceipt(id: IpcPayload<"capture_receipt">["id"], action: IpcPayload<"capture_receipt">["action"], receiptGeneration: IpcPayload<"capture_receipt">["receiptGeneration"]) { return this.call("capture_receipt", { id, action, receiptGeneration }); }
   captureTarget() { return this.call("capture_target"); }
+  changeFavorites(change: IpcPayload<"change_favorites">["change"]) { return this.call("change_favorites", { change }); }
   clipboardFiles() { return this.call("clipboard_files"); }
   closeGraphWindow() { return this.call("close_graph_window"); }
   conflictInventory() { return this.call("conflict_inventory"); }
@@ -2879,7 +2881,7 @@ export async function invokeNativeShowKeyboard(): Promise<void> {
 }
 
 export const COMMAND_POLICY = {
-  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_favorites", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
+  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "change_favorites", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
   refreshRead: new Set(["block_referrers", "get_backlink_filter_context", "get_backlinks", "get_unlinked_refs", "journal_content_days", "journal_feed_page", "list_template_names", "list_templates", "page_backlink_counts", "page_icons", "page_modified", "preview_block", "query_parse", "query_registry", "query_run", "resolve_blocks", "run_graph_search"]) as ReadonlySet<string>,
   diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "diagnostic_workspace_open", "save_diagnostic_report"]) as ReadonlySet<string>,
   timed: new Set(["get_backlinks", "get_page", "get_page_by_path", "journal_feed_page", "page_inventory", "search"]) as ReadonlySet<string>,

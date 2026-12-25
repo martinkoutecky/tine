@@ -28,8 +28,8 @@ pub fn host_op(
     }
 }
 
-pub fn page_create_checks(store: &Store, file: &FileId, name: &str) -> Result<(), Why> {
-    store.page_plan(None).page_create_checks(file, name)
+pub fn page_create_checks(store: &Store, file: &FileId, text: &str) -> Result<(), Why> {
+    store.page_plan(None).page_create_checks(file, text)
 }
 
 pub fn respell_entry(
@@ -64,11 +64,6 @@ pub fn serialize_host_input_for_test(
     crate::serialize_host_input(store, file, doc, on_disk, None).map(|(bytes, _)| bytes)
 }
 
-pub fn push_creation_check(
-    op: &mut HostOp,
-    page: PageId,
-    name: Option<String>,
-    source: Option<FileId>,
-) {
-    op.creation_checks.push((page, name, source));
+pub fn push_creation_check(op: &mut HostOp, page: PageId, raw: bool, source: Option<FileId>) {
+    op.creation_checks.push((page, raw, source));
 }

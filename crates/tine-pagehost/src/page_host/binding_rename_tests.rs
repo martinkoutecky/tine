@@ -389,9 +389,7 @@ fn an_open_reply_says_whether_the_path_is_proved_the_entry() {
     }
     let open = |rel: &str| {
         let session = live.host.session();
-        let opened = live
-            .host
-            .open(session, live.id(), &PageId::from(rel), "foo");
+        let opened = live.host.open(session, live.id(), &PageId::from(rel));
         opened.unwrap()
     };
     let own = open("pages/Foo.md");
@@ -535,7 +533,7 @@ fn every_operation_on_an_ended_driver_is_refused() {
     live.host.driver.join();
     assert!(live.host.driver.shared.ended());
     let old = PageId::from("pages/Old.md");
-    let opened = live.host.open(session, 1, &old, "Old").err();
+    let opened = live.host.open(session, 1, &old).err();
     assert!(matches!(opened, Some(PageRefusal::Failed { .. })), "open");
     let deleted = live.host.delete(session, &old, Some(&b"- body\n"[..]));
     assert_eq!(deleted, PageOperation::Refused, "delete");

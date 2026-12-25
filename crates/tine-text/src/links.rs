@@ -37,6 +37,92 @@ pub(crate) fn page_link_run(node: &str, org: bool) -> Option<PageLinkRun> {
     ))
 }
 
+/// What one bullet of the Favorites page stands for.
+#[derive(Debug, PartialEq, Eq)]
+pub enum FavoriteRow {
+    /// The page its text names.
+    Page(String),
+    /// The block with this id.
+    Block(String),
+    Label,
+}
+
+impl crate::DocBlock {
+    /// The page this bullet of the Favorites page stands for ([`favorite_row`]).
+    pub fn favorite_page(&self) -> Option<String> {
+        match favorite_row(self.raw(), self.is_org()) {
+            FavoriteRow::Page(name) => Some(name),
+            _ => None,
+        }
+    }
+}
+
+impl FavoriteRow {
+    /// The row as the window reads it: `[[` and the name, `((` and the id, or
+    /// nothing for a label.
+    pub fn marked(self) -> String {
+        let (mark, text) = match self {
+            Self::Page(name) => ("[[", name),
+            Self::Block(id) => ("((", id),
+            Self::Label => return String::new(),
+        };
+        [mark, &text].concat()
+    }
+}
+
+/// Read a Favorites bullet: a favorite when its text is exactly one unlabeled
+/// link (its own properties, such as `id::`, aside), so `[[a]b]]` names page
+/// "a]b" while asset links, code and `TODO` or heading bullets are labels. The
+/// one answer for the sidebar and a published site. One parse, O(row bytes),
+/// for a row that could hold a link.
+pub fn favorite_row(raw: &str, org: bool) -> FavoriteRow {
+    if !raw.contains("[[") && !raw.contains("((") {
+        return FavoriteRow::Label;
+    }
+    let text = crate::render::parse_block(raw, org);
+    let [Block::Bullet {
+        size: None,
+        inline,
+        marker: None,
+        priority: None,
+        htags,
+        ..
+    }, rest @ ..] = text.tree()
+    else {
+        return FavoriteRow::Label;
+    };
+    if !htags.is_empty() || !(rest.iter()).all(|block| matches!(block, Block::Properties { .. })) {
+        return FavoriteRow::Label;
+    }
+    let mut parts = inline
+        .iter()
+        .filter(|part| !matches!(part, Inline::Plain { text, .. } if js_trim(text).is_empty()));
+    let (
+        Some(Inline::Link {
+            url,
+            label,
+            image: false,
+            ..
+        }),
+        None,
+    ) = (parts.next(), parts.next())
+    else {
+        return FavoriteRow::Label;
+    };
+    let (kind, value) = match url {
+        _ if !label.is_empty() => return FavoriteRow::Label,
+        Url::BlockRef { v } => return FavoriteRow::Block(v.clone()),
+        Url::PageRef { v } => ("page_ref", v),
+        Url::Search { v } => ("search", v),
+        _ => return FavoriteRow::Label,
+    };
+    let name = crate::block_regions::reference_target_name(kind, value, "", org);
+    match name.as_deref().map(js_trim) {
+        Some(name) if !name.is_empty() => FavoriteRow::Page(name.to_owned()),
+        _ => FavoriteRow::Label,
+    }
+}
+
 /// One item yielded by [`walk_inline_refs`]: a link `(value, image, has_label)`,
 /// an `img` macro argument, a widening candidate `(text, basename)`, or a string
 /// decoded from an escaped Hiccup vector.

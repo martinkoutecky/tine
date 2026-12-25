@@ -367,6 +367,21 @@ export function multilineExitTrim(
   return text.slice(0, lineStart - 1) + text.slice(lineEnd);
 }
 
+/** Where the words of a block's title line stand in `raw` (UTF-16, from and to): its first nonblank line that is
+ *  no property and in no drawer, as the parser tells them, trimmed. `[0, 0]` without such a line. O(block bytes). */
+export function titleSpan(raw: string, format: Format): [from: number, to: number] {
+  let words = raw;
+  if (raw.includes("\n") || raw.includes(":")) { // else it is one line and no property: no parse
+    const { property_regions, drawers } = blockRegions(raw, format), at = utf8ToUtf16Cursor(raw);
+    for (const range of [...property_regions, ...drawers.map((drawer) => drawer.range)]) {
+      const [from, to] = range.map(at);
+      words = words.slice(0, from) + "\n".repeat(to - from) + words.slice(to);
+    }
+  }
+  const title = /\S(?:.*\S)?/.exec(words);
+  return title ? [title.index, title.index + title[0].length] : [0, 0];
+}
+
 /** The two on-disk block formats. Markdown keeps built-in props as trailing
  *  `key:: value` lines; org keeps them inside a `:PROPERTIES:`/`:END:` drawer. */
 export type PropFormat = "md" | "org";

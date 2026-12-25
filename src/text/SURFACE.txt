@@ -152,6 +152,7 @@ splitPagePreamble
 splitProps
 storedAuthorOf  # why: moved to its owner; batch/unit-finish-19a-moves
 stripPlanningLines  # why: moved with facets.ts to its owner, named by render; batch-unit-finish-18b
+titleSpan  # why: where a favorites group's name stands in its bullet, asked by document/convert.ts; batch/which-file
 toggleInlineFormat
 toggleMarkerLabel
 toggleTaskDone

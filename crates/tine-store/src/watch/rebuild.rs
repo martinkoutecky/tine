@@ -459,8 +459,13 @@ mod tests {
             // explicit stat-diff reconcile below.
             let writer = store.writing();
             rewrite_keeping_stamp(&path, "- new one\n");
+            // A volume whose identity and change time say nothing (FAT,
+            // some network mounts) leaves the whole stamp as it was.
+            store
+                .watch
+                .forge_unchanged_observation_for_tests(&path, false);
             let core = store.watch.core_for_load();
-            core.reconcile_locked(None, true, true, DiffTrigger::Rescan)
+            core.reconcile_locked(None, true, DiffTrigger::Rescan)
                 .unwrap();
             assert_eq!(
                 cached_first_block(&store, "A"),
@@ -494,6 +499,39 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// A rescan sees a rewrite of the same length whose modification time was
+    /// put back (a sync tool, a restore) by its identity or change time, and
+    /// reads only that file.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn a_rescan_sees_a_same_size_rewrite_with_its_time_restored() {
+        let root = temp_root("rescan-same-size");
+        for name in ["A", "B", "C"] {
+            let path = root.join(format!("pages/{name}.md"));
+            fs::write(&path, "- old one\n").unwrap();
+            fs::File::options()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_modified(SystemTime::now() - Duration::from_secs(3600))
+                .unwrap();
+        }
+        let store = open(&root);
+        assert_eq!(cached_first_block(&store, "A"), "old one");
+        store.watch.stop_background_for_test();
+        rewrite_keeping_stamp(&root.join("pages/A.md"), "- new one\n");
+        let hashes = || crate::watch::racy::HASH_ATTEMPTS.with(|count| count.get());
+        let before = hashes();
+        store.refresh(crate::Depth::Stamps).unwrap();
+        assert_eq!(cached_first_block(&store, "A"), "new one");
+        assert_eq!(hashes() - before, 1, "only the changed file is read");
+        store.refresh(crate::Depth::Stamps).unwrap();
+        assert_eq!(hashes() - before, 1, "a seen stamp is not read again");
+        store.close();
+        drop(store);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     /// The `Depth::Bytes` diff (an export's freshness check) catches the
     /// same-length, stamp-restored rewrite the `Depth::Stamps` diff misses,
     /// and publishes it as an external change, without the rebuild's re-parse.
@@ -519,15 +557,20 @@ mod tests {
             // the only observers of the rewrite.
             let writer = store.writing();
             rewrite_keeping_stamp(&path, "- new one\n");
+            // A volume whose identity and change time say nothing (FAT,
+            // some network mounts) leaves the whole stamp as it was.
+            store
+                .watch
+                .forge_unchanged_observation_for_tests(&path, false);
             let core = store.watch.core_for_load();
-            core.reconcile_locked(None, true, true, DiffTrigger::Rescan)
+            core.reconcile_locked(None, true, DiffTrigger::Rescan)
                 .unwrap();
             assert_eq!(
                 cached_first_block(&store, "A"),
                 "old one",
                 "a stamps diff was expected to miss this rewrite (test premise)"
             );
-            core.reconcile_locked(None, true, true, DiffTrigger::Bytes)
+            core.reconcile_locked(None, true, DiffTrigger::Bytes)
                 .unwrap();
             assert_eq!(cached_first_block(&store, "A"), "new one");
             drop(writer);
