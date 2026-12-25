@@ -17,7 +17,7 @@ import {
   favoriteOfDeleted, unfavoriteBlock, favoriteBlock, isFavoriteBlock, favoritesPublished, writeFavoritesToConfig,
 } from "./favorites";
 import { favoritesAfter } from "./favorites.test.support";
-import { ensurePageLoaded } from "./document";
+import { ensurePageLoaded, favoritesArrangementBlocks } from "./document";
 import { layoutFromBlocks, layoutMembers, layoutToMarkdown } from "./favoritesLayout";
 import { renamePageInNavigation } from "./ui";
 import { toasts, setToasts } from "./toasts";
@@ -74,7 +74,7 @@ beforeEach(async () => {
   });
   vi.spyOn(api, "changeFavorites").mockImplementation(async (change) => {
     const page = change.kind === "start_page" ? change.page : null;
-    const names = change.kind === "copy_page" ? layoutMembers(layoutFromBlocks(disk.get(config.page!)!.blocks)).map((f) => f.name) : favoritesAfter(config.names, change);
+    const names = change.kind === "copy_page" ? layoutMembers(layoutFromBlocks(favoritesArrangementBlocks(disk.get(config.page!)!.blocks, "md"))).map((f) => f.name) : favoritesAfter(config.names, change);
     config = { names, page: page ?? config.page };
     writes.push(`config:${names.join("|")}:${page ?? "-"}`);
     return names;
@@ -664,7 +664,7 @@ describe("a favorite another program changed in config.edn since this window rea
       const listed = [...config.names];
       addFavoriteGroup("Work");
       await settle();
-      if (edit === "added") expect(layoutMembers(layoutFromBlocks(disk.get("Favorites")!.blocks)).map((f) => f.name).sort()).toEqual(listed.sort());
+      if (edit === "added") expect(layoutMembers(layoutFromBlocks(favoritesArrangementBlocks(disk.get("Favorites")!.blocks, "md"))).map((f) => f.name).sort()).toEqual(listed.sort());
     });
   it("stays in view when the page the first label needs cannot be written, and is on it at the next try", async () => {
     config.names = ["A"];

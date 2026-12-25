@@ -17,7 +17,7 @@ import {
   addFavoriteGroup, deleteFavoriteGroup, favoritesLayout, moveFavoriteRow,
   renameFavoriteGroup, setFavoriteRowCollapsed,
 } from "../favorites";
-import { type FavRow, dropPlace, isLabel, itemKind, placeOf, visibleRows } from "../favoritesLayout";
+import { type FavRow, dropPlace, groupName, isLabel, itemKind, placeOf, visibleRows } from "../favoritesLayout";
 import { SidebarTitle } from "../render/SidebarTitle";
 import { pushToast } from "../toasts";
 import { pageIcon } from "../pageIconBatch";
@@ -59,24 +59,24 @@ function startDrag(rows: () => FavRow[], { node: { row = NaN }, depth }: FavRow,
 /** A group's name. The field follows the group's name until the user types in
  *  it; what they type is saved when they leave it. If the group goes first,
  *  they are told. `held`: the list is moving the field, which is no leaving. */
-function GroupName(props: { row: number; raw: string; held: () => boolean; onTyping: (typing: boolean) => void }): JSX.Element {
+function GroupName(props: { row: number; name: string; held: () => boolean; onTyping: (typing: boolean) => void }): JSX.Element {
   let field!: HTMLInputElement;
   let shown = "";
   createEffect(() => {
-    if (field.value === shown) field.value = props.raw;
-    shown = props.raw;
+    if (field.value === shown) field.value = props.name;
+    shown = props.name;
   });
   const save = () => {
     if (props.held()) return;
     if (field.value !== shown) renameFavoriteGroup(props.row, field.value);
-    field.value = shown = props.raw;
+    field.value = shown = props.name;
   };
   onCleanup(() => {
     props.onTyping(false);
     if (field.value !== shown && !placeOf(favoritesLayout(), props.row)) pushToast(msg("favorites-group-is-no-longer-there", { group: shown, name: field.value }), "error");
   });
-  return <input ref={field} class="nav-fav-group-name" size={Math.max(props.raw.length, 4)}
-    aria-label={t("sidebar-favorites-rename-group", { groupName: String(props.raw) })}
+  return <input ref={field} class="nav-fav-group-name" size={Math.max(props.name.length, 4)}
+    aria-label={t("sidebar-favorites-rename-group", { groupName: props.name })}
     onFocus={() => props.onTyping(true)} onChange={save}
     onBlur={() => { save(); if (!props.held()) props.onTyping(false); }} />;
 }
@@ -139,10 +139,10 @@ export function SidebarFavorites(props: {
             <div class="nav-page nav-fav-group" data-row-index={i()} classList={rowClass()} style={style()}
               onPointerDown={(e) => startDrag(rows, row(), e)}>
               {toggle}
-              <GroupName row={id!} raw={row().node.raw} held={() => !!held} onTyping={(on) => setTyping((now) => on ? id : now === id ? undefined : now)} />
+              <GroupName row={id!} name={groupName(row().node)} held={() => !!held} onTyping={(on) => setTyping((now) => on ? id : now === id ? undefined : now)} />
               {/* Deleting a group keeps its favorites (they move up), so no confirm. */}
               <button type="button" class="nav-fav-group-delete" title={t("sidebar-favorites-delete-this-group-what-it-holds-moves-up")}
-                aria-label={t("sidebar-favorites-delete-group", { groupName: String(row().node.raw) })} onClick={() => deleteFavoriteGroup(id!)}>×</button>
+                aria-label={t("sidebar-favorites-delete-group", { groupName: groupName(row().node) })} onClick={() => deleteFavoriteGroup(id!)}>×</button>
             </div>
           );
           const kind = itemKind(name ?? "");

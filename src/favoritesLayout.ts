@@ -12,7 +12,8 @@
 //
 // One node type. Every bullet round-trips verbatim; a blank bullet is dropped
 // but its children are kept.
-import type { BlockDto, Format, PageKind } from "./types";
+import type { Format, PageKind } from "./types";
+import type { favoritesArrangementBlocks } from "./document";
 import { writtenDestination } from "./names";
 import { pageIdentityKey } from "./pageIdentity";
 import { favorite_row } from "./interface/wasm/lsdoc_wasm.js";
@@ -25,6 +26,8 @@ export interface FavNode {
   /** A block-reference row in the ordinary Favorites page; never config.edn. */
   blockId?: string;
   raw: string;
+  /** Where the words of its title line stand in `raw`: from, to. */
+  title: [number, number];
   collapsed?: boolean;
   /** Which row of the shown list this is (`keepRows`); never written. */
   row?: number;
@@ -41,18 +44,31 @@ function rowOf(raw: string, format: Format): { page: string | null; block: strin
   const row = favorite_row(raw, format === "org");
   return { page: row.startsWith("[[") ? row.slice(2) : null, block: row.startsWith("((") ? row.slice(2) : null };
 }
-export const blockFavoriteNode = (id: string): FavNode => ({ target: null, blockId: id, raw: `((${id}))`, children: [] });
+const newNode = (raw: string, target: string | null): FavNode => ({ target, raw, title: [0, raw.length], children: [] });
+export const blockFavoriteNode = (id: string): FavNode => ({ ...newNode(`((${id}))`, null), blockId: id });
 export const itemKind = (name: string): PageKind => writtenDestination(name).kind;
-export const favoriteNode = (name: string): FavNode => ({ target: name, raw: `[[${name}]]`, children: [] });
-export const labelNode = (name: string): FavNode => ({ target: null, raw: name, children: [] });
+export const favoriteNode = (name: string): FavNode => newNode(`[[${name}]]`, name);
+export const labelNode = (name: string): FavNode => newNode(name, null);
 
-export function layoutFromBlocks(roots: readonly BlockDto[], format: Format = "md"): FavLayout {
+/** THE name of a group: the words of its bullet's title line. The bullet may
+ *  hold more (properties, a drawer, further lines), which is not its name;
+ *  a bullet of properties only has the empty name. */
+export const groupName = (node: FavNode): string => node.raw.slice(...node.title);
+/** The group named `name`: only its name changes, every other byte stays. A
+ *  bullet without a title line gets one, above what it holds. */
+export function withGroupName(node: FavNode, name: string): FavNode {
+  const [from, to] = node.title;
+  const below = groupName(node) || !node.raw.split("\n", 1)[0].trim() ? "" : "\n";
+  return { ...node, raw: node.raw.slice(0, from) + name + below + node.raw.slice(to), title: [from, from + name.length] };
+}
+
+export function layoutFromBlocks(roots: ReturnType<typeof favoritesArrangementBlocks>, format: Format = "md"): FavLayout {
   return roots.flatMap((block): FavNode[] => {
     const children = layoutFromBlocks(block.children, format);
     if (!block.raw.trim()) return children;
     // raw stays verbatim: it is written back byte for byte.
     const row = rowOf(block.raw, format);
-    return [{ target: row.page, ...(row.block ? { blockId: row.block } : {}), raw: block.raw, collapsed: block.collapsed || undefined, children }];
+    return [{ target: row.page, ...(row.block ? { blockId: row.block } : {}), raw: block.raw, title: block.title, collapsed: block.collapsed || undefined, children }];
   });
 }
 
@@ -80,7 +96,7 @@ export function layoutMembers(layout: FavLayout): FavItem[] {
 export function uniqueGroupName(layout: FavLayout, desired: string): string {
   const taken = new Set<string>();
   const walk = (nodes: FavNode[]): void => nodes.forEach((node) => {
-    if (node.target === null) taken.add(pageIdentityKey(node.raw));
+    if (node.target === null) taken.add(pageIdentityKey(groupName(node)));
     walk(node.children);
   });
   walk(layout);
@@ -138,8 +154,9 @@ let lastRow = 0;
 /** THE rule for which row is which when the list changes: `next`, every node
  *  with its `row`. A node that has one (the user's own edit of the shown tree)
  *  keeps it. One read anew is the shown row of the same page, block or group
- *  name; among several of one name, the one it shares the most children with,
- *  then the one beside the same row, then the first left. A group whose name
+ *  name; among several of one name, the only one with the same bullet, else the
+ *  one it shares the most children with, then the one beside the same row, then
+ *  the first left. A group whose name
  *  nobody shows is a renamed one if it holds exactly what that one held. Any
  *  other node is a new row, and a row nobody took is gone. O(rows), plus a sort
  *  of the groups' children. */
@@ -158,17 +175,19 @@ export function keepRows(shown: FavLayout, next: FavLayout): FavLayout {
     free.delete(j);
   };
   const left = now.flatMap((at, i) => at.node.row ? [] : [i]);
-  const named = (list: Placed[], among: Iterable<number>) => {
+  const named = (list: Placed[], among: Iterable<number>, key = (at: Placed) => at.what) => {
     const by = new Map<string, number[]>();
     for (const i of among) {
-      const same = by.get(list[i].what);
+      const what = key(list[i]), same = by.get(what);
       if (same) same.push(i);
-      else by.set(list[i].what, [i]);
+      else by.set(what, [i]);
     }
     return by;
   };
-  const oldNamed = named(old, free);
-  for (const [what, here] of named(now, left)) if (here.length === 1 && oldNamed.get(what)?.length === 1) claim(here[0], oldNamed.get(what)![0]);
+  for (const key of [(at: Placed) => at.node.raw, undefined]) {
+    const oldNamed = named(old, free, key);
+    for (const [what, here] of named(now, left.filter((i) => Number.isNaN(from[i])), key)) if (here.length === 1 && oldNamed.get(what)?.length === 1) claim(here[0], oldNamed.get(what)![0]);
+  }
   const shared = new Map<string, { i: number; j: number; count: number }>();
   now.forEach((at, k) => {
     const i = at.parent, j = old[from[k]]?.parent ?? -1;
@@ -199,7 +218,7 @@ export function keepRows(shown: FavLayout, next: FavLayout): FavLayout {
  *  same, and its parent's index (-1: top level). */
 interface Placed { node: FavNode; what: string; nth: number; parent: number }
 export const isLabel = (node: FavNode) => node.target === null && !node.blockId;
-const whatOf = (node: FavNode) => node.target !== null ? `[[${node.target}` : node.blockId ? `((${node.blockId}` : `-${node.raw}`;
+const whatOf = (node: FavNode) => node.target !== null ? `[[${node.target}` : node.blockId ? `((${node.blockId}` : `-${groupName(node) || node.raw}`;
 const holds = (node: FavNode) => node.children.map(whatOf).join("\n");
 function placed(layout: FavLayout): Placed[] {
   const list: Placed[] = [], seen = new Map<string, number>();

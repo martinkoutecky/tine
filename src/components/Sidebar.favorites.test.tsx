@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { render } from "solid-js/web";
 import "../graph"; // installs the Favorites page door, as at app start
 import { backend } from "../interface/backend";
+import { loadBrowserCore } from "../interface/browserCore";
 import type { EditKinds } from "../editKind";
 import type { PageDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
@@ -704,5 +705,158 @@ describe("a row stays the same row", () => {
     await dragWhile(rows()[0], rows()[2], [10, 85], async () => { reply(); await settle(); });
     expect(configWrites).toEqual([{ kind: "move", name: "A", before: null }]);
     dispose();
+  });
+});
+
+describe("a group's name is the words of its bullet's title line", () => {
+  const UUID = "abcdefab-1111-4111-8111-111111111111";
+  let graph: InstanceType<Awaited<ReturnType<typeof loadBrowserCore>>["BrowserGraph"]>;
+  let path: string;
+  let rev = 300_000;
+  let writes: number;
+  let close = () => {};
+  /** The page's bytes (of the window's own Uint8Array): its marker, a favorite, without which the sidebar hides the list, and `text`. */
+  const encode = (text: string, org: boolean) => Uint8Array.from(new TextEncoder().encode((org ? "#+tine.favorites: true\n\n* [[A]]\n" : "tine.favorites:: true\n\n- [[A]]\n") + text));
+  /** The Favorites page as a file of a real graph core: what Tine reads from it and writes to it. */
+  const open = async (text: string, org = false) => {
+    path = `pages/Favorites.${org ? "org" : "md"}`;
+    const { BrowserGraph } = await loadBrowserCore();
+    graph = new BrowserGraph([path], [encode(text, org)], '{"editable":true}');
+    writes = 0;
+    vi.mocked(backend().getPage).mockImplementation(async (name: string) => name === "Favorites"
+      ? { ...JSON.parse(graph.get_page_by_path_json(path)).page, rev: String(graph.version(path)) } : null);
+    const submit = vi.mocked(backend().pageSubmit).getMockImplementation()!;
+    vi.mocked(backend().pageSubmit).mockImplementation(async (...args) => {
+      writes += 1;
+      expect(JSON.parse(graph.submit_page_json(path, JSON.stringify(args[3]), graph.version(path))).written).toBeTruthy();
+      return submit(...args);
+    });
+    const view = mount([]);
+    close = view.dispose;
+    seedFavorites(["A"], "Favorites");
+    await settle();
+    return view;
+  };
+  /** The file after its favorite `A`. */
+  const file = () => {
+    const page = JSON.parse(graph.get_page_by_path_json(path)).page as PageDto;
+    return (JSON.parse(graph.submit_page_json(path, JSON.stringify(page), graph.version(path))).written.text as string).split("\n").slice(3).join("\n");
+  };
+  const outside = async (text: string, org = false) => {
+    graph.replace_files([path], [encode(text, org)]);
+    applyChangeSummary({ rev: String(++rev), full: false, pages: ["favorites"], blocks: [], linksTo: [], props: {}, inventoryChanged: false });
+    flushChangeKeys(true);
+    await settle();
+  };
+  const field = (at = 0) => document.querySelectorAll<HTMLInputElement>(".nav-fav-group-name")[at];
+  const enter = (input: HTMLInputElement, value: string) => {
+    input.focus();
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const rename = async (input: HTMLInputElement, value: string) => {
+    enter(input, value);
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    input.blur();
+    await settle();
+  };
+  afterEach(() => { close(); setToasts([]); graph.free(); });
+
+  /** A bullet named `name`, written with each name, and what it holds. */
+  const shapes: [what: string, name: string, org: boolean, bullet: (name: string) => string][] = [
+    ["an id::", "Work", false, (name) => `- ${name}\n  id:: ${UUID}\n\t- [[B]]\n`],
+    ["an Org drawer", "Work", true, (name) => `* ${name}\n:PROPERTIES:\n:id: ${UUID}\n:note: kept\n:END:\n** [[B]]\n`],
+    ["a second line of text", "Work", false, (name) => `- ${name}\n  second line, not Work\n\t- [[B]]\n`],
+    ["an Org second line", "Work", true, (name) => `* ${name}\nsecond line\n** [[B]]\n`],
+    ["properties around it", "Žluť 🐎 a", false, (name) => `- note:: Žluť 🐎 a\n  ${name}  \n  more\n  id:: ${UUID}\n\t- [[B]]\n`],
+    ["a task marker and a date", "TODO Work", false, (name) => `- ${name}\n  SCHEDULED: <2026-01-01 Thu>\n  id:: ${UUID}\n\t- [[B]]\n`],
+    ["a property in code", "Work", false, (name) => `- ${name}\n  \`\`\`\n  id:: in code\n  \`\`\`\n\t- [[B]]\n`],
+  ];
+
+  it.each(shapes)("%s: entering and leaving the field writes nothing and says nothing", async (_what, name, org, bullet) => {
+    await open(bullet(name), org);
+    expect(field().value).toBe(name);
+    field().focus();
+    field().blur();
+    await settle();
+    field().focus();
+    await outside("", org); // the group is removed while its field has the focus
+    expect(field()).toBeUndefined();
+    await outside(bullet(name), org);
+    field().focus();
+    seedFavorites(["Other"], null); // another graph
+    await settle();
+    expect(field()).toBeUndefined();
+    expect(writes).toBe(0);
+    expect(toasts()).toEqual([]);
+  });
+
+  it.each(shapes)("%s: a rename changes the name and nothing else", async (_what, name, org, bullet) => {
+    const { root } = await open(bullet(name), org);
+    const before = file();
+    expect(before).toContain(bullet(name).trimEnd());
+    await rename(field(), "Projects of 2026");
+    expect(toasts()).toEqual([]);
+    expect(writes).toBe(1);
+    expect(file()).toBe(before.replace(bullet(name).trimEnd(), bullet("Projects of 2026").trimEnd()));
+    expect(field().value).toBe("Projects of 2026");
+    expect(field().size).toBe("Projects of 2026".length);
+    expect(field().getAttribute("aria-label")).toMatch(/Projects of 2026\W*$/);
+    expect(root.querySelector(".nav-fav-group-delete")!.getAttribute("aria-label")).toMatch(/Projects of 2026\W*$/);
+    if (bullet(name).includes(UUID)) {
+      const found = JSON.parse(graph.resolve_blocks_json(JSON.stringify([UUID])))[0];
+      expect(JSON.stringify(found)).toContain("Projects of 2026");
+    }
+    // A second rename works on what the first one wrote.
+    await rename(field(), "P");
+    expect(file()).toBe(before.replace(bullet(name).trimEnd(), bullet("P").trimEnd()));
+  });
+
+  it("a name another group has counts as taken, and the message about a lost one gives the name, whatever else the bullets hold", async () => {
+    await open(`- Work\n  id:: ${UUID}\n- Home\n  second line\n`);
+    await rename(field(1), "work");
+    expect(field(1).value).toBe("work 2");
+    expect(file()).toContain("- work 2\n  second line");
+    enter(field(0), "Proj");
+    await outside("");
+    expect(toasts().map((toast) => toast.message)).toEqual([expect.stringMatching(/Work\W.*Proj/)]);
+    expect(toasts()[0].message).not.toContain("id::");
+  });
+
+  it("a property added to the group while its name is typed stays", async () => {
+    await open("- Home\n- Work\n");
+    enter(field(1), "Proj");
+    await outside(`- Work\n  id:: ${UUID}\n`);
+    expect([document.activeElement, field().value]).toEqual([field(), "Proj"]);
+    field().blur();
+    await settle();
+    expect(file()).toContain(`- Proj\n  id:: ${UUID}`);
+    expect(toasts()).toEqual([]);
+  });
+
+  it("of two empty groups of one name, typing goes on in the one with the same bullet", async () => {
+    await open(`- Work\n  id:: ${UUID}\n- Work\n  second\n`);
+    enter(field(1), "Proj");
+    await outside("- Work\n  second\n");
+    expect([document.activeElement, field().value]).toEqual([field(), "Proj"]);
+    expect(toasts()).toEqual([]);
+  });
+
+  it.each<[string, boolean, string, string]>([
+    ["Markdown", false, `- id:: ${UUID}\n  note:: kept\n`, `- Named\n  id:: ${UUID}\n  note:: kept\n`],
+    ["Markdown, an empty title line", false, `-\n  id:: ${UUID}\n`, `- Named\n  id:: ${UUID}\n`],
+    ["Org", true, `*\n:PROPERTIES:\n:id: ${UUID}\n:END:\n`, `* Named\n:PROPERTIES:\n:id: ${UUID}\n:END:\n`],
+  ])("a bullet of properties only has an empty name, and a rename keeps them (%s)", async (_what, org, bullet, named) => {
+    await open(bullet, org);
+    expect(field().value).toBe("");
+    field().focus();
+    field().blur();
+    await settle();
+    expect(writes).toBe(0);
+    await rename(field(), "Named");
+    expect(file().trimEnd()).toBe(named.trimEnd());
+    await rename(field(), " ");
+    expect(field().value).toBe("Named");
+    expect(file().trimEnd()).toBe(named.trimEnd());
   });
 });

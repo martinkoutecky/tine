@@ -1,26 +1,54 @@
 // Family 22 (master 7cefc9a7c, d5bb17858, 7b162cb8d): the arrangement model.
 import { describe, expect, it } from "vitest";
 import type { BlockDto } from "./types";
+import { favoritesArrangementBlocks } from "./document";
 import {
-  type FavLayout, blockFavoriteNode, favoriteNode, keepRows, labelNode, layoutFromBlocks, layoutMembers, layoutToMarkdown,
-  moveNode, resolveDrop, uniqueGroupName, visibleRows,
+  type FavLayout, blockFavoriteNode, favoriteNode, groupName, keepRows, labelNode, layoutFromBlocks, layoutMembers, layoutToMarkdown,
+  moveNode, resolveDrop, uniqueGroupName, visibleRows, withGroupName,
 } from "./favoritesLayout";
 
 const block = (raw: string, children: BlockDto[] = [], collapsed = false): BlockDto => ({ id: raw, raw, collapsed, children });
+const read = (blocks: BlockDto[]) => layoutFromBlocks(favoritesArrangementBlocks(blocks, "md"));
 const fav = (name: string, children: FavLayout = []) => ({ ...favoriteNode(name), children });
 const label = (name: string, children: FavLayout = []) => ({ ...labelNode(name), children });
 const names = (layout: FavLayout) => layoutMembers(layout).map((f) => f.name);
 
+describe("a group's name", () => {
+  const PARTS = {
+    md: ["Work", "TODO Žluť 🐎", "  more  ", "", "id:: 1", "note:: Work", "```\nid:: code\n```", "SCHEDULED: <2026-01-01 Thu>", ":LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00:00]\n:END:", "> Work"],
+    org: ["Work", "TODO Žluť 🐎", "  more  ", "", ":PROPERTIES:\n:id: 1\n:END:", ":PROPERTIES:\n:note: Work\n:END:", "id:: 1", "#+BEGIN_SRC\n:id: code\n#+END_SRC", "SCHEDULED: <2026-01-01 Thu>", ":LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00:00]\n:END:"],
+  };
+  it.each(["md", "org"] as const)("a rename changes the title's words and no other byte, whatever the bullet holds (%s)", (format) => {
+    const parts = PARTS[format];
+    const raws = parts.flatMap((a) => [a, ...parts.flatMap((b) => [`${a}\n${b}`, ...parts.map((c) => `${a}\n${b}\n${c}`)])]).filter((raw) => raw.trim());
+    let nameless = 0;
+    for (const raw of raws) {
+      const read = (text: string) => layoutFromBlocks(favoritesArrangementBlocks([block(text)], format), format)[0];
+      const node = read(raw), name = groupName(node), named = withGroupName(node, "Zq x");
+      expect(name).toBe(name.trim());
+      expect(name).not.toMatch(format === "md" ? /\n|^(id|note):: |^:/ : /\n|^:/); // `id:: 1` is plain text in Org
+      expect(groupName(named)).toBe("Zq x");
+      if (name) expect(withGroupName(named, name).raw).toBe(raw);
+      else {
+        nameless += 1;
+        expect([`Zq x${raw}`, `Zq x\n${raw}`]).toContain(named.raw);
+      }
+      expect([raw, groupName(read(named.raw))]).toEqual([raw, "Zq x"]);
+    }
+    expect(nameless).toBeGreaterThan(5);
+  });
+});
+
 describe("page round trip", () => {
   it("GH #570: block-reference rows retain identity and nesting without entering config page membership", () => {
     const uuid = "57000000-0000-4000-8000-000000000001";
-    const layout = layoutFromBlocks([block("Work", [block(`((${uuid}))`), block("[[Alpha]]")])]);
+    const layout = read([block("Work", [block(`((${uuid}))`), block("[[Alpha]]")])]);
     expect(layout[0].children[0]).toMatchObject({ target: null, blockId: uuid });
     expect(names(layout)).toEqual(["Alpha"]);
-    expect(layoutFromBlocks([block(`code \`((${uuid}))\``)])[0].blockId).toBeUndefined();
+    expect(read([block(`code \`((${uuid}))\``)])[0].blockId).toBeUndefined();
   });
   it("reads favorites, labels and nesting to any depth, verbatim", () => {
-    const layout = layoutFromBlocks([
+    const layout = read([
       block("[[Alpha]]"),
       block("Work", [block("[[Beta]]"), block("Active", [block("[[Gamma]]")])]),
       block("[[Delta]]", [block("[[Epsilon]]")]),
@@ -78,6 +106,7 @@ describe("which row is which after a change", () => {
   /** Rows of `next` as places in the shown pre-order (-1: a new row). */
   const from = (shown: FavLayout, next: FavLayout) => { const old = shownAs(shown); return ids(keepRows(old, next)).map((id) => ids(old).indexOf(id)); };
   const A = fav("A"), B = fav("B"), C = fav("C");
+  const group = (raw: string) => ({ ...label("W"), raw }); // named W
   it.each<[string, FavLayout, FavLayout, number[]]>([
     ["the same list read anew", [A, label("Work", [B]), blockFavoriteNode("u")], [A, label("Work", [B]), blockFavoriteNode("u")], [0, 1, 2, 3]],
     ["reordered, one added, one gone", [A, B, C], [C, fav("X"), A], [2, -1, 0]],
@@ -88,6 +117,8 @@ describe("which row is which after a change", () => {
     ["two empty ones, the first gone", [label("W"), A, label("W")], [A, label("W")], [1, 2]],
     ["two empty ones, the second gone", [label("W"), A, label("W")], [label("W"), A], [0, 1]],
     ["a page listed twice, one gone", [A, label("W", [A])], [label("W", [A])], [1, 2]],
+    ["two of one name, the first of them with another bullet gone", [group("W\nid:: 1"), group("W\nid:: 2")], [group("W\nid:: 2")], [1]],
+    ["a property added to a group", [label("V"), label("W")], [group("W\nid:: 1"), label("V")], [1, 0]],
     ["a group renamed", [label("W", [A, B])], [label("V", [A, B])], [0, 1, 2]],
     ["a group gone, its row in a new group with another", [label("W", [A]), B], [label("V", [A, B])], [-1, 1, 2]],
     ["an empty group gone, another one there", [A, label("W")], [A, label("V")], [0, -1]],

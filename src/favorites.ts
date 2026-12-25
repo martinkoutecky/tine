@@ -27,7 +27,7 @@ import type { BlockDto, Format, PageDto, PageKind } from "./types";
 import {
   DEFAULT_FAVORITES_PAGE, type FavItem, type FavLayout, type FavNode,
   carriesArrangement, favoriteNode, blockFavoriteNode, isLabel, itemKind, keepRows, labelNode, layoutFromBlocks, layoutMembers,
-  layoutToMarkdown, moveNode, placeOf, uniqueGroupName, updateAt,
+  layoutToMarkdown, moveNode, placeOf, uniqueGroupName, updateAt, withGroupName,
 } from "./favoritesLayout";
 
 export type { FavItem } from "./favoritesLayout";
@@ -363,14 +363,15 @@ export function moveFavoriteRow(row: number, parent: number[], index: number): v
 export function addFavoriteGroup(desired = "New group"): void {
   commit([...layout(), labelNode(uniqueGroupName(layout(), desired))]);
 }
-/** Trimmed and made unique against the other labels, case-insensitively
+/** Changes the group's name (`groupName`) and nothing else in its bullet:
+ *  trimmed and made unique against the other labels, case-insensitively
  *  ("Work 2"); a blank name or a non-label row is a no-op. */
 export function renameFavoriteGroup(row: number, name: string): void {
   const at = placeOf(layout(), row);
   if (!name.trim() || !at || !isLabel(at.node)) return;
   // Unique against every OTHER label, so an unchanged name keeps its spelling.
   const others = updateAt(layout(), at.path, (target) => target.children);
-  commit(updateAt(layout(), at.path, (target) => [{ ...target, raw: uniqueGroupName(others, name.trim()) }]));
+  commit(updateAt(layout(), at.path, (target) => [withGroupName(target, uniqueGroupName(others, name.trim()))]));
 }
 /** Delete a label WITHOUT unfavoriting anything: its children take its place. */
 export function deleteFavoriteGroup(row: number): void {
