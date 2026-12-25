@@ -14,7 +14,9 @@ import { initParser } from "../text/parse";
 import { focusPane, focusedPaneId, installPaneFocusTracking, splitPane } from "../navigation/panes";
 import { MAIN_WINDOW_ID, registerWindow, setActiveWindowId } from "../windowRealm";
 import { FloatingBox } from "../actions/FloatingBox";
-import { closeContextMenu, closePageProps, contextMenu, openBlockProps, openContextMenu, openPageContextMenu, pagePropsPanel, theme, toggleTheme } from "../ui";
+import { closeContextMenu, closePageProps, contextMenu, openBlockProps, openContextMenu, openPageContextMenu, pagePropsPanel, theme, toggleTheme, wideMode, documentMode, dimInactiveBlocks } from "../ui";
+import { authorMarksHidden } from "../prefs/state";
+import { codeWrapping } from "../codeDisplay";
 import { closeUnsavedRecovery, openUnsavedRecovery } from "../unsavedRecovery";
 import { UnsavedRecovery } from "./UnsavedRecovery";
 
@@ -275,6 +277,38 @@ it.each(["menu", "panel"] as const)("Ctrl+Q quits while a %s is open", (what) =>
   expect(quit).toHaveBeenCalledOnce();
 });
 
+it.each(["menu", "panel"] as const)("a two-key command of the window works while a %s is open", (what) => {
+  open[what]();
+  const before = theme(), at = () => what === "menu" ? document.activeElement! : removeButton("one");
+  at() instanceof HTMLElement && (at() as HTMLElement).focus();
+  key(at(), { key: "t" });
+  expect(key(at(), { key: "t" }).defaultPrevented).toBe(true);
+  expect(theme()).not.toBe(before);
+  expect(shown()).toBe(true);
+  toggleTheme();
+});
+
+it.each([
+  ["ui/toggle-wide-mode", wideMode], ["ui/toggle-document-mode", documentMode], ["ui/toggle-author-marks", authorMarksHidden],
+  ["ui/toggle-dim-blocks", dimInactiveBlocks], ["ui/toggle-code-block-wrap", codeWrapping],
+] as const)("%s only changes how the window shows, so it works over a box", (id, read) => {
+  stop.pop()!();
+  stop.push(installKeybindings({ [id]: "mod+shift+9" }));
+  open.menu();
+  const before = read();
+  expect(key(document.activeElement!, { key: "9", ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+  expect(read()).toBe(!before);
+  key(document.activeElement!, { key: "9", ctrlKey: true, shiftKey: true });
+});
+
+it("a command of the notes behind an open box stays quiet", () => {
+  open.menu();
+  const before = node("a")!.collapsed;
+  key(document.activeElement!, { key: "t" });
+  expect(key(document.activeElement!, { key: "o" }).defaultPrevented).toBe(false);
+  expect(node("a")!.collapsed).toBe(before);
+});
+
 it("a letter that is a command of the window is only a letter in a field of a box", () => {
   stop.pop()!();
   stop.push(installKeybindings({ "ui/toggle-theme": "x" }));
@@ -331,4 +365,42 @@ it("a box that moved in one window takes no press from a box in a window opened 
   button.dispatchEvent(new later.PointerEvent("pointerdown", { bubbles: true, clientX: 90, clientY: 90 }));
   button.dispatchEvent(new later.MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
   expect(clicks).toBe(1);
+});
+
+/** The editing dock as app.css and the dock's owner leave it: the page, which fixed boxes are placed in, ends at
+ *  `end`, and the keyboard leaves `seen` of the window in sight. */
+function dockUp(seen: number) {
+  const page = { end: innerHeight };
+  document.documentElement.setAttribute("data-mobile-editing-dock", "");
+  document.body.getBoundingClientRect = () => new DOMRect(0, 0, 390, page.end);
+  vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { width: 390, height: seen, offsetTop: 0, offsetLeft: 0, scale: 1 }));
+  stop.push(() => {
+    document.documentElement.removeAttribute("data-mobile-editing-dock");
+    document.documentElement.removeAttribute("style");
+    delete (document.body as { getBoundingClientRect?: unknown }).getBoundingClientRect;
+    vi.unstubAllGlobals();
+  });
+  return page;
+}
+const sheet = () => {
+  stop.push(render(() => <FloatingBox id="sheet" keys={false} at="bottom" class="bottom-sheet" dismiss={() => {}}><button /></FloatingBox>,
+    document.body.appendChild(document.createElement("div"))));
+  return document.querySelector<HTMLElement>(".bottom-sheet")!;
+};
+
+it("a box is placed again from the page's new end, which moves after the window's own events", () => {
+  const resized: (() => void)[] = [];
+  const page = dockUp(448);
+  vi.stubGlobal("ResizeObserver", class { constructor(callback: () => void) { resized.push(callback); } observe() {} disconnect() {} });
+  const box = sheet();
+  page.end = 440; // published a frame after the keyboard's resize; no window event follows
+  resized.forEach((each) => each());
+  expect(box.style.bottom).toBe("0px");
+});
+
+it("the gutter under the keyboard is not kept free a second time above the editing bar", () => {
+  dockUp(448).end = 440;
+  document.documentElement.style.setProperty("--system-inset-bottom", "34px");
+  document.documentElement.style.setProperty("--overlay-inset-bottom", "0px"); // as app.css has it while the dock is up
+  expect(sheet().style.bottom).toBe("0px");
 });

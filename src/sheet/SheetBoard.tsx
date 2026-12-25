@@ -40,7 +40,8 @@ import { createRecordFieldsMemo, sameItems, recordFacets, rowRaw, tableFieldOrde
 import { createFormulaFilterMemo, formulaRowKey, liveFormulaClock, liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
 import { setBoardGroupBy } from "./mutations";
 import { graphEpoch } from "../graphSession";
-import { openDatePicker, openSheetContextMenu, workflow } from "../ui";
+import { openDatePicker, workflow } from "../ui";
+import { sheetMenuOpener } from "./SheetMenu";
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
@@ -392,18 +393,15 @@ export function SheetBoard(props: {
     if (moveRowToColumn(currentRow, source.key, target.key, groupBy())) noteQueryMove(currentRow);
   };
 
-  const openSheetMenu = (e: MouseEvent) => {
-    if (!docNode(props.ownerId)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    openSheetContextMenu(e.clientX, e.clientY, props.ownerId, "board", props.rowSource, ungrouped() ? "" : groupBy(), {
-      schemaPage: props.schemaPage,
-      groupFields: [...groupByOptions().values()],
-      fields: formulaHintFields(),
-      formulas: formulaEntries(),
-      filter: config().filter,
-    });
-  };
+  const openSheetMenu = sheetMenuOpener(() => props.ownerId, "board", () => ({
+    rowSource: props.rowSource,
+    groupBy: ungrouped() ? "" : groupBy(),
+    schemaPage: props.schemaPage,
+    groupFields: [...groupByOptions().values()],
+    fields: formulaHintFields(),
+    formulas: formulaEntries(),
+    filter: config().filter,
+  }));
 
   const commitNewTagColumn = (value: string): boolean => {
     const tag = value.trim();
