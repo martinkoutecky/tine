@@ -2,6 +2,7 @@ import { msg, type Msg } from "../i18n";
 import { splitProps, BUILTIN_HIDE, parseBody, labelText } from "../text";
 import type { OutlineNode } from "../text";
 import type { Inline, TableBlock } from "../text/ast";
+import { blockRegions } from "../text/parse";
 import { utf8ByteToUtf16Offset } from "../render/spans";
 import { blockIsGridView, blockPageReadOnly, deleteRoots, formatForBlock, insertEmptyChildBlock, setBlockProperty, setRaw, withUndoUnit, node as docNode } from "../document";
 import { pushToast } from "../toasts";
@@ -33,12 +34,35 @@ function trimTrailingBlankLines(raw: string): string {
   return raw.replace(/(?:\n[ \t]*)+$/, "");
 }
 
-/** The block's text without the table's rows and dividers. The parser also counts a `#+TBLFM:` line as part
- *  of its table, so every line of the table's span that is not a pipe line stays in the block. */
-function rawWithoutTable(raw: string, table: TableBlock): string {
+/** The text above the table, and the lines below it that are not its rows or dividers. The parser also
+ *  counts a `#+TBLFM:` line as part of its table, so only pipe lines leave the table's span. */
+function textAroundTable(raw: string, table: TableBlock): { above: string; below: string } {
   const [start, end] = table.span!.map((offset) => utf8ByteToUtf16Offset(raw, offset));
-  const kept = raw.slice(start, end).match(/[^\n]*\n?/g)!.filter((line) => !line.trimStart().startsWith("|")).join("");
-  return trimTrailingBlankLines(raw.slice(0, start) + kept + raw.slice(end)).replace(/^(?:[ \t]*\n)+/, "");
+  const kept = raw.slice(start, end).match(/[^\n]*\n?/g)!.filter((line) => !isPipeLine(line)).join("");
+  return {
+    above: trimTrailingBlankLines(raw.slice(0, start)),
+    below: trimTrailingBlankLines(kept + raw.slice(end)).replace(/^(?:[ \t]*\n)+/, ""),
+  };
+}
+
+function isPipeLine(line: string): boolean {
+  return line.trimStart().startsWith("|");
+}
+
+/** Every row of the table, or null when one of its pipe lines is none of them: the parser reads a line of
+ *  only `-`, `+`, `:`, pipes and spaces as a divider and drops it. Only the divider under the header may go. */
+function tableRows(raw: string, table: TableBlock): TableCell[][] | null {
+  const [start, end] = table.span!.map((offset) => utf8ByteToUtf16Offset(raw, offset));
+  const pipeLines = (to: number) => raw.slice(start, to).split("\n").filter(isPipeLine).length;
+  const rows = table.header ? [table.header, ...table.rows] : table.rows;
+  const lines = pipeLines(end);
+  if (lines === rows.length) return rows;
+  // One line more is the header's divider only if every body row stands below the second line.
+  const dividerUnderHeader = table.header !== null && lines === rows.length + 1 && table.rows.every((row, i) => {
+    const span = row.find((cell) => cell[0]?.span)?.[0].span;
+    return !span || pipeLines(utf8ByteToUtf16Offset(raw, span[0]) + 1) === i + 3;
+  });
+  return dividerUnderHeader ? rows : null;
 }
 
 function cellRaw(raw: string, cell: TableCell): string {
@@ -61,14 +85,21 @@ export function convertPipeTableToGrid(id: string): boolean {
   }
 
   const [table] = tables;
-  const rows = table.header ? [table.header, ...table.rows] : table.rows;
+  const rows = tableRows(node.raw, table);
+  if (!rows) {
+    pushToast(msg("sheet-grid-table-row-lost"), "error");
+    return false;
+  }
   const hasHeader = table.header !== null;
   const page = node.page;
   const converted = withUndoUnit("sheet:pipe-table-to-grid", [page], () => {
     const raw = docNode(id)?.raw ?? "";
-    setRaw(id, rawWithoutTable(raw, table), { timetracking: false });
+    const { above, below } = textAroundTable(raw, table);
+    setRaw(id, above, { timetracking: false });
     setBlockProperty(id, "tine.view", "grid");
     setBlockProperty(id, "tine.header", hasHeader ? "true" : null);
+    // After the properties, so text that stood under a table with no title does not become the title.
+    if (below) setRaw(id, `${docNode(id)?.raw ?? ""}\n${below}`, { timetracking: false });
     for (const row of rows) {
       const rowId = insertEmptyChildBlock(id, docNode(id)?.children.length ?? 0);
       if (!rowId) throw new Error("failed to create grid row");
@@ -144,6 +175,31 @@ function appendTableToHead(id: string, table: string): void {
   setRaw(id, head ? `${head}\n${table}` : table, { timetracking: false });
 }
 
+/** A grid does not record where a table stood, and the way back puts it last. Text that followed a table
+ *  stands below the `tine.view` line (turning into a grid puts the properties above it), and nothing tells
+ *  it from text that stood before one, so any text there counts. Dates, drawers and `key::` properties do
+ *  not; a `#+TBLFM:` line does (no primary property). */
+function hasTextBelowViewLine(raw: string): boolean {
+  const { properties, planning, drawers } = blockRegions(raw, "md");
+  const bytes = new TextEncoder().encode(raw);
+  const metadata = [
+    ...properties.filter((p) => p.primary).map((p) => p.line),
+    ...planning.map((p) => p.line),
+    ...drawers.map((d) => d.range),
+  ];
+  for (const [from, to] of metadata) bytes.fill(32, from, to);
+  const view = properties.find((p) => p.primary && p.key === "tine.view")?.line[0] ?? 0;
+  return new TextDecoder().decode(bytes.subarray(view)).trim() !== "";
+}
+
+/** Whether the block's first line followed by `table` is read as a table of exactly the matrix's rows and cells. */
+function readsBack(raw: string, table: string, matrix: readonly (readonly string[])[]): boolean {
+  const candidate = `${raw.split("\n")[0]}\n${table}`;
+  const read = parseBody(candidate, "md").find((b): b is TableBlock => b.kind === "table" && !!b.span);
+  const rows = read && tableRows(candidate, read);
+  return !!rows && rows.length === matrix.length && rows.every((row, i) => row.length === matrix[i].length);
+}
+
 interface GridTableData {
   rows: string[];
   matrix: string[][];
@@ -157,6 +213,7 @@ function gridTableData(id: string): { ok: true; data: GridTableData } | { ok: fa
     return { ok: false, reason: msg("sheet-grid-requires-markdown") };
   }
   if (blockPageReadOnly(id)) return { ok: false, reason: msg("sheet-grid-read-only") };
+  if (hasTextBelowViewLine(node.raw)) return { ok: false, reason: msg("sheet-grid-text-below-title") };
   // Admit by the row count before copying or visiting any row (I-22): the work
   // below is then bounded by the 200x30 cap, whatever the grid's size.
   const tooLarge = { ok: false as const, reason: msg("sheet-grid-too-large") };
@@ -217,6 +274,10 @@ export function convertGridToPipeTable(id: string): boolean {
   const table = pipeTable(matrix, header);
   if (table === null) {
     pushToast(msg("sheet-can-t-convert-this-parser-does-not-round-trip-inside-table-cells"), "error");
+    return false;
+  }
+  if (!readsBack(docNode(id)!.raw, table, matrix)) {
+    pushToast(msg("sheet-grid-table-not-read-back"), "error");
     return false;
   }
 

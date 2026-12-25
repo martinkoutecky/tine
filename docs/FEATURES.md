@@ -307,8 +307,10 @@ coordinates, no lock-in.
   grouped children back up into a flat table.
 - **Conversions** — **Turn into a grid** (the `/` menu or the bullet menu) makes
   each cell of a Markdown table a block; the block keeps its other text, column
-  alignment is dropped, and a block with children or two tables is refused with
-  the reason. A safe grid converts back to a pipe table. The conversion keeps
+  alignment is dropped, and a block with children, two tables, or a row the
+  table would lose (empty, or only `-`, `+`, `:`) is refused with the reason. A
+  safe grid converts back to a pipe table; one with text under its title is
+  refused, since it does not record where the table stood. The conversion keeps
   markdown cell source where the parser exposes spans, refuses lossy grids, and
   makes the whole operation one undo step.
 - **Aggregates** — per-column summaries (sum, average, min/max, dates, filled,

@@ -8,6 +8,7 @@ import { bindTestHost } from "../document/host/wiring.test.support";
 import { installDiskHost } from "../diskHost.test.support";
 import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
+import { parseBody } from "../text";
 import { canConvertPipeTableToGrid, convertGridToPipeTable, convertPipeTableToGrid } from "./conversions";
 import type { PageRead } from "../types";
 
@@ -69,7 +70,7 @@ const cases: Case[] = [
   { name: "nothing but a table", file: `- ${TABLE}\n`, raw: VIEW, grid: CELLS },
   { name: "blank line before the table", file: `- Savings\n\n  ${TABLE}\n`, raw: `Savings\n${VIEW}`, grid: CELLS },
   { name: "text after the table", file: `- Savings\n  ${TABLE}\n  Total is low\n`, raw: `Savings\n${VIEW}\nTotal is low`, grid: CELLS },
-  { name: "text and no title, table first", file: `- ${TABLE}\n\n  Total is low\n`, raw: `Total is low\n${VIEW}`, grid: CELLS },
+  { name: "text and no title, table first", file: `- ${TABLE}\n\n  Total is low\n`, raw: `${VIEW}\nTotal is low`, grid: CELLS },
   {
     name: "inline markup, image and tag cells",
     file: "- Mixed\n  | A | B |\n  | --- | --- |\n  | **bold** [[Page]] | ![x](../assets/x.png) #tag |\n",
@@ -167,6 +168,82 @@ describe("turn a Markdown table into a grid", () => {
     const page = await open("- Align\n  | Left | Right |\n  | :--- | ---: |\n  | a | 1 |\n");
     expect(convertPipeTableToGrid(page.id)).toBe(true);
     expect(toasts().filter((toast) => toast.message.includes("alignment"))).toHaveLength(1);
+  });
+
+  // The way back puts the table after the block's text, and a grid does not record where it stood.
+  const HEADS = ["", "Title", "TODO Title", "> quote", "Title\n  SCHEDULED: <2026-12-25 Fri>", "Title\n  more"];
+  const TAILS = ["", "after", "#+TBLFM: $2=$1*2", "<!-- TBLFM: $2=$1*2 -->", "> quoted", "* item"];
+  const shapes = HEADS.flatMap((head) => TAILS.map((tail) => [head, tail] as const));
+
+  it.each(shapes)("above %j, below %j: the way back keeps each line on its side of the table, or writes nothing", async (head, tail) => {
+    const lines = [...(head ? [head, ""] : []), "| a | b |", "| --- | --- |", "| 1 | 2 |", ...(tail ? ["", tail] : [])];
+    const file = `- ${lines.join("\n").split("\n").map((line) => line.trim()).join("\n  ").replace(/\n  (?=\n)/g, "\n")}\n`;
+    let page = await open(file);
+    expect(convertPipeTableToGrid(page.id)).toBe(true);
+    const grid = await page.saved();
+    page = (await reopen(grid)).page;
+    if (!convertGridToPipeTable(page.id)) {
+      expect(await page.saved()).toBe(grid);
+      expect(toasts().at(-1)?.message).toContain("Can't convert");
+      return;
+    }
+    const back = await page.saved();
+    const sides = (text: string) => {
+      const all = text.split("\n").map((line) => line.replace(/^(- | {2})/, "").trim()).filter(Boolean);
+      const first = all.findIndex((line) => line.startsWith("|"));
+      const last = all.length - 1 - [...all].reverse().findIndex((line) => line.startsWith("|"));
+      return [all.slice(0, first), all.slice(last + 1)];
+    };
+    expect(sides(back)).toEqual(sides(file));
+    const table = parseBody(docNode(page.id)!.raw, "md").filter((block) => block.kind === "table");
+    expect(table).toHaveLength(1);
+  });
+
+  it("converts a titled table back to the same file", async () => {
+    for (const head of ["Title", "TODO Title", `Title\n  id:: ${UUID}`]) {
+      const file = `- ${head}\n  ${TABLE}\n`;
+      let page = await open(file);
+      expect(convertPipeTableToGrid(page.id)).toBe(true);
+      page = (await reopen(await page.saved())).page;
+      expect(convertGridToPipeTable(page.id)).toBe(true);
+      expect(await page.saved()).toBe(file);
+      resetStore();
+      vi.restoreAllMocks();
+    }
+  });
+
+  // A row the parser reads as a divider yields no row block, so it must not be taken out of the file.
+  const DIVIDER_ROWS = ["| + | - |", "| - | - |", "|-:|:-|", "|   |   |"];
+  const AROUND: [string, (row: string) => string[]][] = [
+    ["a table followed by text", (row) => ["| a | b |", "| --- | --- |", row, "| 1 | 2 |", "after"]],
+    ["a table at the end", (row) => ["| a | b |", "| --- | --- |", row, "| 1 | 2 |"]],
+    ["the row just before text", (row) => ["| a | b |", "| --- | --- |", "| 1 | 2 |", row, "after"]],
+    ["a table without a delimiter row", (row) => ["| a | b |", "| 1 | 2 |", row, "| 3 | 4 |", "after"]],
+  ];
+
+  it.each(DIVIDER_ROWS.flatMap((row) => AROUND.map(([name, lines]) => [row, name, lines(row)] as const)))(
+    "refuses the row %s in %s",
+    async (_row, _name, lines) => {
+      const file = `- T\n  ${lines.join("\n  ")}\n`;
+      const page = await open(file);
+      expect(convertPipeTableToGrid(page.id)).toBe(false);
+      expect(toasts().map((toast) => toast.message).join("\n")).toContain("would disappear");
+      expect(await page.saved()).toBe(file);
+    },
+  );
+
+  it.each([
+    ["dashes", "---"],
+    ["a plus", "+"],
+    ["nothing", ""],
+  ])("does not write a grid row holding only %s as a divider", async (_name, cell) => {
+    const rows = ["A", cell, "B"].map((text) => `\t-\n\t\t- ${text}`.trimEnd()).join("\n");
+    const file = `- tine.view:: grid\n${rows}\n`;
+    const page = await open(file);
+    const before = await page.saved();
+    expect(convertGridToPipeTable(page.id)).toBe(false);
+    expect(toasts().at(-1)?.message).toContain("read back");
+    expect(await page.saved()).toBe(before);
   });
 
   it("does not offer an Org table", async () => {

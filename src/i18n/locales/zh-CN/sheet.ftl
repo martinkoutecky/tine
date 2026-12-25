@@ -24,6 +24,9 @@ sheet-grid-read-only = 无法将只读网格转换为竖线表格。
 sheet-grid-too-large = 超过 30 列、200 行的网格无法转换为竖线表格。
 sheet-grid-two-tables = 无法转换为网格：此块中有多个表格。
 sheet-grid-alignment-dropped = 已丢弃列对齐方式：网格不支持对齐。
+sheet-grid-table-row-lost = 无法转换为网格：表格中空的行或仅含 - + : 的行会丢失。
+sheet-grid-text-below-title = 无法转换：此块的标题下方还有文本，而网格不记录这些文本原本位于表格之前还是之后。请先将其移到其他块。
+sheet-grid-table-not-read-back = 无法转换：生成的表格无法完整读回所有行。可能某行为空或仅含 - + :，或首行会把表格并入引用或代码块。
 
 sheet-grid-empty = 无法将空网格转换为竖线表格。
 

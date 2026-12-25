@@ -6,7 +6,8 @@ const guide = (page: string) => readFileSync(`crates/tine-ops/src/guide/template
 it("the Guide's sheets page says how to turn a Markdown table into a grid (GH #1058)", () => {
   const sheets = guide("sheets");
   for (const detail of ["### Turn a Markdown table into a grid", "`/Markdown table`", "**Turn into a grid**", "formula lines",
-    "Column alignment is dropped", "Undo brings the table back", "more than one table", "**Convert to pipe table**"]) {
+    "Column alignment is dropped", "Undo brings the table back", "more than one table", "**Convert to pipe table**",
+    "would disappear", "text under the block's title"]) {
     expect(sheets).toContain(detail);
   }
 });

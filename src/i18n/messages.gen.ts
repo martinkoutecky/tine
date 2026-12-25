@@ -3105,6 +3105,9 @@ export interface MessageArgs {
   "sheet-grid-row-properties": {};
   "sheet-grid-show-previous-columns": {};
   "sheet-grid-show-previous-rows": {};
+  "sheet-grid-table-not-read-back": {};
+  "sheet-grid-table-row-lost": {};
+  "sheet-grid-text-below-title": {};
   "sheet-grid-too-large": {};
   "sheet-grid-two-tables": {};
   "sheet-load-more": { "count": string | number; "kind": string | number; "shown": string | number; "total": string | number };

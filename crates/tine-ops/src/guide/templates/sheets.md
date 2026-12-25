@@ -49,7 +49,8 @@ icon:: ▦
 	- 1. Type `/Markdown table` on a block and fill in the cells, or use a table you already have.
 	- 2. On that block, choose **Turn into a grid** from the `/` menu or from the bullet's right-click (on a phone, long-press) menu.
 	- 3. What you should see: every cell is its own block. The block keeps its other text, including formula lines written under the table, above the grid. Column alignment is dropped, and Tine says so. Undo brings the table back.
-	- A block with child bullets or with more than one table is not converted, and Tine says why. To go back, right-click the grid and choose **Convert to pipe table**.
+	- A block with child bullets or with more than one table is not converted, and Tine says why. The same holds for a table with a row that is empty or holds only `-`, `+` or `:`, which would disappear.
+	- To go back, right-click the grid and choose **Convert to pipe table**. A grid does not record where its table stood, so this is refused while there is text under the block's title; right after converting, Undo brings the table back.
 - ### Editing a grid
 	- Single-click a cell to edit at the click point. Down from the grid block's text enters its top-left cell; Up from the block below enters the last block of its bottom-left cell. Enter or Right on a selected grid block also enters Edit.
 	- Use links and controls such as date chips directly in sheet cells. Click plain grid cell text to edit it, or start a range drag from the cell itself.
