@@ -70,10 +70,8 @@ pub(crate) use page_identity::{
     graph_text_directory_scannable, graph_text_eligible, graph_text_relative_eligible,
     graph_text_watch_relevant, journal_listing_covers,
 };
-pub(crate) use page_parse::Own;
-pub(crate) use page_parse::{follow_ids, Keep};
 use page_parse::{
-    forget_keys, isolate_page_parse, keep_ids, keep_places, keep_written_ids, page_dto,
+    follow_ids, forget_keys, isolate_page_parse, keep_ids, keep_written_ids, page_dto,
     parse_page_content, parse_page_unkeyed, prime_projections,
 };
 
@@ -516,12 +514,41 @@ impl crate::host_seam::HostStore<'_> {
         &self,
         page: &tine_names::PageId,
         bytes: &[u8],
-        own: Option<Own<'_>>,
+        submitted: Option<&Document>,
     ) -> io::Result<Option<PageDto>> {
         self.0
             .graph
-            .page_dto_and_day(&self.0.graph.root.join(page.as_str()), bytes, own)
+            .page_dto_and_day(&self.0.graph.root.join(page.as_str()), bytes, submitted)
             .map(|read| read.map(|(doc, _)| doc))
+    }
+
+    /// The document of `new`, a text Tine made from `page`'s text `old`: each block has the key of the one
+    /// it was. None: no page, or unreadable. One parse, two while the index does not have `old`.
+    pub fn rewritten_document(
+        &self,
+        page: &tine_names::PageId,
+        old: &[u8],
+        new: &[u8],
+    ) -> Option<Document> {
+        let graph = &self.0.graph;
+        let path = graph.root.join(page.as_str());
+        let old = std::str::from_utf8(old).ok()?;
+        let new = std::str::from_utf8(new).ok()?;
+        let entry = graph.page_entry_in(&path, Some(new))?;
+        let keyed = |text: &str, keep: &dyn Fn(&mut Document)| {
+            let mut doc = parse_page_unkeyed(&entry, text).0;
+            keep(&mut doc);
+            graph.key_blocks(&path, &mut doc.roots);
+            doc
+        };
+        let made = || {
+            let row = graph.cached_observation(&path);
+            let row = row.filter(|(_, _, disk)| disk.rev == content_rev(old));
+            let read = || Arc::new(keyed(old, &|doc| _ = graph.kept_row(&path, doc)));
+            let was = row.map_or_else(read, |(_, was, _)| was);
+            keyed(new, &|doc| _ = follow_ids(doc, Some(&was)))
+        };
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(made)).ok()
     }
 
     /// Project `doc`, a document already assembled in memory, for `page`: a
@@ -3411,7 +3438,7 @@ impl Graph {
         &self,
         abs: &Path,
         bytes: &[u8],
-        own: Option<Own<'_>>,
+        submitted: Option<&Document>,
     ) -> io::Result<Option<(PageDto, Option<i64>)>> {
         validate_parse_bytes_for_path(bytes, abs)?;
         let content = std::str::from_utf8(bytes)
@@ -3425,7 +3452,7 @@ impl Graph {
         // other guard, and a parser or projection panic must reach it as an
         // unreadable page, never unwind through its driver (merge review F1).
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            (self.dto_of(&entry, content, own), entry.date_key)
+            (self.dto_of(&entry, content, submitted), entry.date_key)
         }))
         .map(Some)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, ParserPanicked))
@@ -3433,14 +3460,13 @@ impl Graph {
 
     /// An own answer may precede publication. Its matching handoff takes
     /// precedence over the row, just as in `owned_row`.
-    pub(crate) fn dto_of(&self, e: &PageEntry, text: &str, own: Option<Own<'_>>) -> PageDto {
+    pub(crate) fn dto_of(&self, e: &PageEntry, text: &str, own: Option<&Document>) -> PageDto {
         let (mut doc, observed) = parse_page_unkeyed(e, text);
-        if let Some(Own::Saved(saved)) = own {
-            keep_ids(&mut doc, Some(saved));
+        if own.is_some() {
+            keep_ids(&mut doc, own);
             assign_doc_runtime_ids(&mut doc.roots, e.rel_path_str());
         } else {
-            let keep = own.map_or(follow_ids as Keep, |_| keep_places);
-            self.kept_row(&e.path, &mut doc, keep);
+            self.kept_row(&e.path, &mut doc);
             self.key_blocks(&e.path, &mut doc.roots);
         }
         prime_projections(&doc);
@@ -4123,7 +4149,7 @@ impl Graph {
         // The same outline in other bytes (line endings, a final line break,
         // a column-0 continuation line) keeps the row's ids under these bytes'
         // revision and anchor, so a later hold of the page reuses it.
-        if self.kept_row(path, &mut newdoc, follow_ids).is_none() {
+        if self.kept_row(path, &mut newdoc).is_none() {
             #[cfg(any(test, feature = "test-faults"))]
             crate::store::pause_at_hook(&self.cold_cache_reconcile_pause);
             // A builder can install between the look above and this

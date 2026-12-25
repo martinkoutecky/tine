@@ -1,5 +1,5 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
-import { fromFile as file, fromRow, sameBlockId, type BrandedPageTarget as PageTarget } from "../names";
+import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names";
 import { holdsCommittedFile, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { heldTargets } from "./resultWriteTarget";
@@ -15,7 +15,6 @@ import { backend } from "../interface";
 import { sidebar } from "./sidebar";
 import { bumpPageInventoryRev } from "../graphSession";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "./editorController";
-import { existingBlockId } from "../blockIdentity";
 import { clearSeededFacets } from "../text";
 import { clearParseCache } from "../text/parse";
 import { isBlockMoving } from "./edits/moves";
@@ -33,11 +32,9 @@ import { conflictPolicyAlwaysAsk, holdExternalChange } from "../conflictPolicy";
 import type { GraphChange } from "../graphAnswers";
 import type { Content } from "./host/client";
 
-/** A page, or with `block` one block of it by its key. */
-type Shown = PageTarget & { block?: string };
-let publishIdentityNavigation: ((from: Shown, to: Shown) => void) | null = null;
+let publishIdentityNavigation: ((from: PageTarget, to: PageTarget) => void) | null = null;
 /** The UI installs the exact-path route, tab, Recent and sidebar rewrite. */
-export function installPageIdentityNavigation(handler: (from: Shown, to: Shown) => void): void {
+export function installPageIdentityNavigation(handler: (from: PageTarget, to: PageTarget) => void): void {
   publishIdentityNavigation = handler;
 }
 
@@ -85,28 +82,6 @@ function matrixRowsForPage(name: string): string[] {
   return ids;
 }
 
-type OutlineRow = { key: string; raw: string; parent: string | null };
-const outlineRows = (name: string): OutlineRow[] => matrixRowsForPage(name).flatMap(key => {
-  const { raw, parent, originatedFromPageHeader } = doc.byId[key];
-  return originatedFromPageHeader ? [] : [{ key, raw, parent }];
-});
-
-/** After an outside change from `old`: a new text in the place of a block without an `id::`, nothing above it changed and
- * as many blocks as before. A text or an `id::` that another block had is that block's, and a block whose old text stands
- * elsewhere may have moved there. What shows the old block (the route, the sidebar card) then shows what stands in its
- * place, by its key; returns both keys, for the caret. No command follows. O(page blocks). */
-function followReplacement(old: readonly OutlineRow[], { id: path, name, kind, format = "md" }: WorkingPage): { from: string; to: string } | undefined {
-  const now = outlineRows(name), at = old.findIndex((row, i) => row.key !== now[i]?.key);
-  const from = old[at], to = now[at];
-  if (!from || now.length !== old.length || from.parent !== to.parent || doc.byId[from.key] || existingBlockId(from.raw, format)) return;
-  const id = existingBlockId(to.raw, format);
-  if (now.some((row) => row !== to && row.raw === from.raw)
-    || old.some((row) => row !== from && (row.key === to.key || row.raw === to.raw || (!!id && sameBlockId(existingBlockId(row.raw, format), id))))) return;
-  const shown = (block: string) => fromRow({ name, pageKind: kind, path, block }); // a page may have no file yet
-  publishIdentityNavigation?.(shown(from.key), shown(to.key));
-  return { from: from.key, to: to.key };
-}
-
 function upsertPage(dto: WorkingPage, own = false) {
   invalidatePageRead(dto.name);
   // A real page with this name exists again → lift any delete tombstone so edits
@@ -135,22 +110,19 @@ function upsertPage(dto: WorkingPage, own = false) {
   // drop those entries. (A first load has no prior entries → no-op.)
   const replacing = !!existing;
   // Admission has already protected unsaved input and pinned compositions.
-  // Keep an unchanged editor mounted; if its own block changes, reopen it on
+  // Keep an unchanged editor mounted; if its own block changes (it is another node), reopen it on
   // that block with the caret clamped, or, the block gone, close it. The old
   // editor's removal blur neither writes nor ends it (`replacedUnderEditor`).
   const matrixRows = matrixRowsForPage(dto.name);
   let after: string[] = [];
   const sameFile = existing && existing.id === dto.id && existing.kind === dto.kind;
-  const id = editingId(), edited = id && doc.byId[id]?.page === dto.name && (!sameFile || !dtoHasSameEditor(dto, id))
-    ? { id, first: existing?.roots[0] === id, context: captureHistoryEditorContext() } : null;
-  const old = sameFile && !own ? outlineRows(dto.name) : [];
+  const id = editingId(), was = id ? doc.byId[id] : undefined, editor = { id: id!, first: existing?.roots[0] === id, context: captureHistoryEditorContext() };
   // Record the load baseline (the on-disk rev) so saves conflict against it.
   setBaseRev(dto.name, dto.rev ?? null);
   batch(() => {
     if (own) reshapeHistory(dto.name);
-    if (edited) endEdit("external-reload");
     const write = () => writeWholePages([dto.name], (s) => {
-      if (sameFile) { reconcileLoadedPage(dto, s); return; }
+      if (sameFile) { reconcileLoadedPage(dto, s, own); return; }
       purgePageNodes(s, dto.name);
       const fp = toFeedPage(dto, s.byId);
       const i = s.pages.findIndex((p) => p.name === dto.name);
@@ -159,8 +131,7 @@ function upsertPage(dto: WorkingPage, own = false) {
     });
     if (replacing) write(); else hydrateWorkingSet(write);
     after = matrixRowsForPage(dto.name);
-    const replaced = followReplacement(old, dto);
-    if (edited) reopenEditor(dto, { ...edited, id: replaced?.from === edited.id ? replaced.to : edited.id });
+    if (was?.page === dto.name && doc.byId[id!] !== was) { endEdit("external-reload"); reopenEditor(dto, editor); }
     if (!own) activatePageInstance(dto.name);
   });
   notifyDocumentChange({ kind: "rows", rows: [...matrixRows, ...after] });
@@ -180,15 +151,6 @@ function adoptPageDay(dto: WorkingPage, existing: ReadonlyFeedPage): void {
   if (dto.day !== undefined && (existing.day !== dto.day || existing.proposalPath !== dto.proposalPath)) {
     setPageDay(dto.name, dto.day, dto.proposalPath);
   }
-}
-
-function dtoHasSameEditor(dto: PageDto, id: string): boolean {
-  const current = doc.byId[id];
-  if (current.originatedFromPageHeader || (dto.format ?? "md") !== loadedPage(dto.name)?.format) return false;
-  const visit = (blocks: BlockDto[], parent: string | null): boolean => blocks.some(block =>
-    (block.id === id && block.raw === current.raw && block.collapsed === current.collapsed && parent === current.parent)
-      || visit(block.children, block.id));
-  return visit(dto.blocks, null);
 }
 
 /** Install the page host's text (or, for null, its "no file") as loaded page

@@ -1,13 +1,14 @@
-import { node as docNode, loadedPage, persistBlockRefTarget } from "../document";
+import { node as docNode, loadedPage, persistBlockRefTarget, resolveResultRow } from "../document";
 import { authored } from "../names";
 import { firstBlockSourceLine } from "../text";
 import { HIDE_ALL } from "../text";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
-import type { PageKind, RefGroup } from "../types";
+import type { BlockDto, PageKind, RefGroup } from "../types";
 import type { AcItem } from "./completionItems";
 
-export interface BlockRefPickTarget { uuid: string; externalId: string; page: string; kind: PageKind }
+/** `dto`: the block as the list showed it. */
+export interface BlockRefPickTarget { uuid: string; externalId: string; page: string; kind: PageKind; dto: BlockDto }
 
 export interface BlockRefPickEditor {
   /** The editor still shows the text and trigger the pick was made against. */
@@ -29,6 +30,7 @@ export interface BlockRefPickEditor {
  * runtime key next to it, a reference that resolves to nothing. */
 export function acceptBlockRefPick(target: BlockRefPickTarget, editor: BlockRefPickEditor): void {
   let inserted = false;
+  const intended = () => editor.intended() && !!resolveResultRow({ id: target.uuid, page: target.page, kind: target.kind, dto: target.dto });
   void persistBlockRefTarget(target.uuid, target.page, target.kind, undefined, target.externalId, (stampedId) => {
     if (!editor.intended()) return null;
     const sourcePage = editor.sourcePage();
@@ -36,7 +38,7 @@ export function acceptBlockRefPick(target: BlockRefPickTarget, editor: BlockRefP
     editor.insert(`((${stampedId}))`);
     inserted = true;
     return sourcePage;
-  }, editor.intended).then((saved) => {
+  }, intended).then((saved) => {
     if (!saved && editor.current() && (inserted || editor.triggerOpen()))
       pushToast(msg("editor-block-could-not-save-the-block-reference-resolve-the-page-save-and-try-again"), "error");
   }).catch((error) => {
@@ -66,7 +68,7 @@ export function blockPickItems(groups: RefGroup[], editingId: string): AcItem[] 
       items.push({
         label: firstBlockSourceLine(b.raw, loadedPage(g.page)?.format ?? "md", HIDE_ALL) || g.page,
         sub: g.page,
-        blockRef: { uuid: b.id, externalId: authored(b).external, page: g.page, kind: g.kind },
+        blockRef: { uuid: b.id, externalId: authored(b).external, page: g.page, kind: g.kind, dto: b },
       });
     }
   }

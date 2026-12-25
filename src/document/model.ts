@@ -22,6 +22,8 @@ export interface Node {
   raw: string;
   /** Raw bytes from the loaded DTO; unchanged blocks keep their trailing space on save. */
   loadedRaw?: string;
+  /** The text it was read with, or that another program last gave it; Tine's own saves leave it. */
+  givenRaw?: string;
   collapsed: boolean;
   parent: string | null; // null = a root of its page
   page: string; // owning page name

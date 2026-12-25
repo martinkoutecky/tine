@@ -139,7 +139,7 @@ fn a_renamed_page_and_its_old_file_share_no_key() {
 #[test]
 fn a_rename_in_tine_rewrites_blocks_in_their_place() {
     let (old, new, rel) = ("pages/Old.md", "pages/New.md", "pages/r.md");
-    let text = "- a [[Old]]\n-\n- [[Old]]\n\t- kid\n- [[New]]\n- [[Old]]\n\t- kid\n-\n- z\n";
+    let text = "- a [[Old]]\n-\n- [[Old]]\n\t- kid\n- m\n- [[Old]]\n\t- kid\n-\n- z\n";
     let after = text.replace("[[Old]]", "[[New]]");
     let live = Live::new(&[(old, "- o\n"), (rel, text)]);
     let (key, opened) = live.open(rel);
@@ -167,4 +167,46 @@ fn a_rename_in_tine_rewrites_blocks_in_their_place() {
         |blocks: &[(String, String)]| -> Vec<_> { blocks.iter().map(|b| b.1.clone()).collect() };
     assert_eq!(ids(&mailed), ids(&was), "the mail");
     assert_eq!(ids(&read), ids(&was), "a read");
+}
+
+/// While a rename saves its rewritten pages another program swaps two blocks of one: the draft in conflict and the index
+/// each name every block by its own key.
+#[test]
+fn a_rename_whose_page_another_program_reorders_before_its_save() {
+    let (old, new, rel) = ("pages/Old.md", "pages/New.md", "pages/r.md");
+    let live = Live::new(&[(old, "- o\n"), (rel, "- a [[Old]]\n- b [[Old]]\n- c\n")]);
+    let (key, opened) = live.open(rel);
+    let own = |blocks: Vec<(String, String)>| -> std::collections::BTreeMap<String, String> {
+        blocks
+            .into_iter()
+            .map(|(raw, key)| (raw[..1].to_owned(), key))
+            .collect()
+    };
+    let was = own(keys(&dto_of(&opened)));
+    let view = live.store.whole_graph().unwrap();
+    live.host.driver.shared.with_state_for_tests(|state| {
+        let delays = &mut state.progress.host.fs.delays;
+        delays.insert(super::super::io::Phase::PageTemp, Duration::from_secs(2));
+    });
+    let theirs = "- b [[Old]]\n- a [[Old]]\n- c\n";
+    let mail = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let map = tine_names::rename::RenameMap::new([("Old", "New")], None);
+            let (from, to) = (PageId::from(old), PageId::from(new));
+            let _ = (live.host).rename(&from, &to, &[PageId::from(rel)], &map, &view);
+        });
+        live.wait(&key, "the rewritten text", |mail| {
+            (mail.page.as_ref()).is_some_and(|page| page.version > opened.version)
+        });
+        live.replace_externally(rel, theirs);
+        live.wait(&key, "conflict", |mail| {
+            mail.page.as_ref().is_some_and(|page| page.conflict)
+        })
+    });
+    live.until_indexed(rel, theirs);
+    let (mailed, read) = (keys(&dto_of(&mail.page.unwrap())), read(&live, rel));
+    live.host.stop();
+    assert_eq!(mailed[0].0, "a [[New]]");
+    assert_eq!(own(mailed), was, "the draft in conflict");
+    assert_eq!(own(read), was, "the file");
 }

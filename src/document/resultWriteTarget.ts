@@ -1,14 +1,16 @@
 import { readSchedule } from "./edits/properties";
 import { setRaw } from "./edits/blocks";
 import { withUndoUnit } from "./history";
-import { BUILTIN_HIDE, joinProps, splitProps } from "../text";
+import { BUILTIN_HIDE, joinProps, splitProps, trimBlockTrailingSpace } from "../text";
 import { existingBlockId } from "../blockIdentity";
+import { sameBlockId } from "../names";
 import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import type { BlockDto, PageDto, PageKind, RefGroup } from "../types";
 import { formatForBlock, loadedPage, node, type ReadonlyNode } from "./model";
 import { foldMarkedPageHeader } from "./convert";
 import { resolveBlockRef } from "./edits/identity";
+import { untrack } from "solid-js";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../binding";
 
 type RowSource = Pick<RefGroup, "page" | "path"> & { kind?: PageKind };
@@ -17,9 +19,9 @@ type RowSource = Pick<RefGroup, "page" | "path"> & { kind?: PageKind };
 export interface ResultRow extends RowSource { id: string; dto?: BlockDto; detached?: boolean; embed?: boolean }
 
 /** I-12: the only result -> live-node boundary. A row acts on the block it shows, the
- * one its key names, or answers null. Reactive; O(1), or one lookup in the page's id index
- * for an embed. With `read`, the same question of a page read but not loaded (Copy /
- * export): one walk of that page for all its rows. */
+ * one its key names with the text shown (or typed here since), or answers null. Reactive;
+ * O(1), or one lookup in the page's id index for an embed. With `read`, the same question
+ * of a page read but not loaded (Copy / export): one walk of that page for all its rows. */
 export function resolveResultRow(row: ResultRow, read: PageDto & { id?: string }): BlockDto | null;
 export function resolveResultRow(row: ResultRow): ReadonlyNode | null;
 export function resolveResultRow(row: ResultRow, read?: PageDto & { id?: string }): ReadonlyNode | BlockDto | null {
@@ -29,6 +31,9 @@ export function resolveResultRow(row: ResultRow, read?: PageDto & { id?: string 
   if (read) return blockInRead(row, read);
   const live = node(row.id);
   if (live?.page !== row.page) return null;
+  // An embed shows the block itself. Any other row shows its text, unless the window's own typing came between.
+  if (row.dto && !row.embed && untrack(() => live.givenRaw !== undefined
+    && ![live.givenRaw, live.raw, trimBlockTrailingSpace(live.raw)].includes(row.dto!.raw))) return null;
   if (row.embed && row.dto) {
     const uuid = (row.dto.has_id === false ? null : existingBlockId(row.dto.raw, page.format ?? "md")) ?? row.id;
     if (resolveBlockRef({ uuid, page: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) }, { navigation: true }) !== row.id) return null;
@@ -59,9 +64,9 @@ const standsAs = (id: string, was: { readonly raw: string } | null | undefined):
  * program changed its text since; then null, after a notice. */
 export function liveWriteTarget(from: string | ResultRow): () => string | null {
   const binding = captureBinding(), row = typeof from === "string" ? null : { ...from }, id = typeof from === "string" ? from : from.id;
-  const find = () => row ? resolveResultRow(row) : node(id), was = find() ?? row?.dto;
+  const find = () => row ? resolveResultRow(row) : node(id), was = find();
   return () => {
-    const live = bindingCurrent(binding) && find() && standsAs(id, was);
+    const live = bindingCurrent(binding) && (was ? standsAs(id, was) : row && find());
     if (!live) row?.dto ? noticeChangedResults(1) : pushToast(t("document-block-changed"), "error");
     return live ? id : null;
   };
@@ -86,12 +91,14 @@ const targets = new Set<{ readonly id: string }>();
 clearOnBindingInvalidated(() => targets.clear());
 export const heldTargets = () => [...targets].map(({ id }) => id);
 
-/** The block a recording began in. `key` is that block while it stands. `append` adds a last line to it, before its
- * hidden property lines, as its own undo step; false, with nothing written, when it is gone, not writable, or a save
- * would take it into the page header. O(block bytes). */
+/** The block a recording began in. `key` is that block while it stands: with its `id::`, or
+ * with a text no other program changed. `append` adds a last line to it, before its hidden property lines, as its own
+ * undo step; false, with nothing written, when it is gone, not writable, or a save would take it into the page header.
+ * O(block bytes). */
 export function recordingTarget(id: string): { key: () => string | null; append: (line: string) => boolean; release: () => void } {
-  const binding = captureBinding(), target = { id };
-  const key = () => bindingCurrent(binding) && node(id) ? id : null;
+  const binding = captureBinding(), target = { id }, was = node(id), given = was?.givenRaw;
+  const named = (at: ReadonlyNode) => existingBlockId(at.raw, formatForBlock(id));
+  const key = () => bindingCurrent(binding) && node(id) && (node(id).givenRaw === given || sameBlockId(named(was), named(node(id)))) ? id : null;
   const append = (line: string) => {
     const page = key() ? loadedPage(node(id).page) : undefined;
     if (!page || (page.roots[0] === id && foldMarkedPageHeader(page, true)?.rootIds[0] !== id)) return false;

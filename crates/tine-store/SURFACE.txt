@@ -640,9 +640,9 @@ struct store::NoSection
 fn store::NoSection::panic_if_poisoned
 fn store::Writing::contain
 fn store::Writing::land_held
-# `land_held` and `page_dto_for_bytes` took the saved Document or none, so a rename's rewrite in place read as
-# another program's text; a Document parameter cannot say "rewritten, and there is no Document" (62 -> 63).
-enum model::Own
+# A text an operation makes gets its block keys once, from the text it was made from, before any save; only the
+# index has the keys of that earlier text (62 -> 63).
+fn model::HostStore::rewritten_document
 fn store::Writing::publish_retired
 fn store::Writing::rev
 fn model::Writing::hold_current
@@ -688,7 +688,7 @@ use crate::storage_diag::DraftAdoptionReason
 use crate::store::change_summary::{QueryRegistration,QuerySubscription}
 use crate::tine_outline::edit_kind
 use host_seam::crate::store::restore::RestoreSession
-use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings},model::page_parse::Own,model::read_parse_open_file,model::write_target::WriteTarget,store::page_read::DayProposal,store::writing::{NoSection,Writing},watch::{directory_identity,mark_observer_thread,Stamp,OBSERVED_WAIT},}
+use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings},model::read_parse_open_file,model::write_target::WriteTarget,store::page_read::DayProposal,store::writing::{NoSection,Writing},watch::{directory_identity,mark_observer_thread,Stamp,OBSERVED_WAIT},}
 use crate::edit_kind::EditKind
 use crate::model::PARSE_INPUT_MAX_BYTES
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).

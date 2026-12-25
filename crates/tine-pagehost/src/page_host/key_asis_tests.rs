@@ -68,7 +68,7 @@ fn a_block_keeps_its_key_in_the_mail_of_an_outside_change() {
         "one block edited in its place",
         "- a\n- b\n- c\n",
         "- a\n- DONE b\n- c\n",
-        &[Some(0), None, Some(2)],
+        &[Some(0), Some(1), Some(2)],
     );
     follows(
         "the caret's empty bullet, a line elsewhere",

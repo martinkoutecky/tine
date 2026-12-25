@@ -354,10 +354,11 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
   // stands: a block that went meanwhile leaves its entries, which then say so. A new selection closes the menu.
   const opened = createMemo(on(() => props.id, id => {
     const target = liveWriteTarget(id), gesture = selectionGesture(), selected = hasSelection(), ids = menuTargetIds(id), multi = ids.length > 1;
+    const shown = commandTargetIds(false, id).map(id => liveWriteTarget(id));
     const one: MenuGuard = run => () => { if (target()) run(); };
     const chosen: MenuGuard = run => () => {
-      if (selectionGesture() === gesture && hasSelection()) run();
-      else pushToast(msg("document-block-changed"), "error");
+      if (selectionGesture() !== gesture || !hasSelection()) pushToast(msg("document-block-changed"), "error");
+      else if (shown.every(target => target())) run();
     };
     const all = multi ? chosen : one, removable = heldRemoval(ids);
     const removes: MenuGuard = run => all(() => { if (removable()) run(); });

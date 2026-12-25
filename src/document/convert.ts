@@ -119,7 +119,8 @@ function flatten(
   pageName: string,
   byId: Record<string, Node>,
   format: Format,
-  retain = false
+  retain = false,
+  own = false
 ): string[] {
   return dtos.map((d) => {
     // Seed the header-facet cache from the backend (one Rust lsdoc parse, shipped) so
@@ -136,7 +137,7 @@ function flatten(
     // they would all collapse into one node.
     const existing = d.id ? byId[d.id] : undefined;
     const key = !d.id ? freshId() : existing && existing.page !== pageName ? `dup~${crypto.randomUUID()}` : d.id;
-    const childIds = flatten(d.children, key, pageName, byId, format, retain);
+    const childIds = flatten(d.children, key, pageName, byId, format, retain, own);
     // Same structural key, same loaded block: leave its live object alone.
     // Changed blocks still get a new object, retiring deferred editor actions.
     if (retain && existing && existing.page === pageName && existing.raw === d.raw
@@ -154,6 +155,7 @@ function flatten(
       id: key,
       raw: d.raw,
       loadedRaw: d.raw,
+      givenRaw: own && existing ? existing.givenRaw : d.raw,
       collapsed: d.collapsed,
       parent,
       page: pageName,
@@ -167,8 +169,8 @@ const sameKeys = (a: readonly string[], b: readonly string[]): boolean => a.leng
 
 export type WorkingPage = PageDto & { id?: string; day?: number; proposed?: boolean; proposalPath?: string };
 
-export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, retain = false): FeedPage {
-  const roots = flatten(dto.blocks, null, dto.name, byId, dto.format ?? "md", retain);
+export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, retain = false, own = false): FeedPage {
+  const roots = flatten(dto.blocks, null, dto.name, byId, dto.format ?? "md", retain, own);
   return {
     name: dto.name,
     kind: dto.kind,
@@ -188,12 +190,12 @@ export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, retain 
  * Only changed nodes are replaced; vanished keys are removed after the new tree
  * exists. Runtime keys remain the backend's current structural identities.
  * O(old + new page blocks), no I/O and no changes to save/conflict admission. */
-export function reconcileLoadedPage(dto: WorkingPage, state: DocState): void {
+export function reconcileLoadedPage(dto: WorkingPage, state: DocState, own = false): void {
   const page = state.pages.find(p => p.name === dto.name)!;
   const old = new Set<string>();
   const collect = (id: string) => { old.add(id); state.byId[id]?.children.forEach(collect); };
   page.roots.forEach(collect);
-  const next = toFeedPage(dto, state.byId, page.format === (dto.format ?? "md"));
+  const next = toFeedPage(dto, state.byId, page.format === (dto.format ?? "md"), own);
   const keep = (id: string) => { old.delete(id); state.byId[id].children.forEach(keep); };
   next.roots.forEach(keep);
   for (const id of old) delete state.byId[id];

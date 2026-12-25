@@ -137,7 +137,7 @@ describe("a same-file reload while a block is open in the editor", () => {
 
   it("applies an external change (host mail) and reopens the editor at the same outline position", async () => {
     await open(["a", "b"], 1);
-    pushed(["a", "b on disk"], { 0: loadedPage("P")!.roots[0] });
+    pushed(["a", "b on disk"], { ...loadedPage("P")!.roots });
     expect(raws("P")).toEqual(["a", "b on disk"]);
     expect(editingRaw()).toBe("b on disk");
   });

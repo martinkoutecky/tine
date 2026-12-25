@@ -13,7 +13,7 @@ import type { BlockDto, PageRead } from "../../types";
 import { loadCore, openCorePage, outlineFile, type CorePage, type Tree } from "../../document/coreKeys.test.support";
 
 // While a block is edited, the file changes outside. The editor may continue only on that same block: its text
-// stands once in both versions, or nothing before it changed and it is not pushed away. A row that names it keeps its editor; a moved block
+// stands once in both versions, or it was rewritten in its place and nothing tells the two apart. A row that names it keeps its editor; a moved block
 // gets it back when the answer is read again; otherwise the editor closes. No keystroke reaches another block.
 beforeAll(initParser);
 beforeAll(loadCore);
@@ -28,8 +28,9 @@ const beta: Tree = start[1];
 const [U1, U2] = ["1", "2"].map(n => `id:: ${n}2345678-1234-4234-8234-123456789012`);
 const named: Tree[] = [["alpha"], [`beta\n${U1}`, [[`kid\n${U2}`]]], ["gamma"]];
 
-/** `now`: where the edited block is after the last change; null when the change does not tell. */
-const cases: Record<string, { edit: string; from?: Tree[]; after: Tree[][]; now: string | null; row?: number }> = {
+/** `now`: where the edited block is after the last change; null when the change does not tell. `unnamed`: the `id::`
+ * by which an embed names it is gone, so the embed shows it again only with a new answer. */
+const cases: Record<string, { edit: string; from?: Tree[]; after: Tree[][]; now: string | null; row?: number; unnamed?: true }> = {
   "a later block changes": { edit: "1", after: [[["alpha"], beta, ["gamma!"], ["same"], ["same"]]], now: "1" },
   "an earlier block changes": { edit: "1", after: [[["alpha!"], beta, ["gamma"], ["same"], ["same"]]], now: "1" },
   "two changes, before the answer is read": { edit: "1", after: [[["alpha!"], beta, ["gamma"], ["same"], ["same"]], [["alpha!"], beta, ["gamma!"]]], now: "1" },
@@ -39,7 +40,7 @@ const cases: Record<string, { edit: string; from?: Tree[]; after: Tree[][]; now:
   "a block above goes": { edit: "1", after: [start.slice(1)], now: "0" },
   "another block takes its place": { edit: "1", after: [[["alpha"], ["gamma"], beta]], now: "2" },
   "it is deleted": { edit: "1", after: [[["alpha"], ["gamma"], ["same"], ["same"]]], now: null },
-  "its text changes and a block is put above": { edit: "1", after: [[["new"], ["alpha"], ["beta!"], ["gamma"]]], now: null },
+  "its text changes and a block is put above": { edit: "1", after: [[["new"], ["alpha"], ["beta!"], ["gamma"]]], now: "2" },
   "its text changes and a block is put just above it": { edit: "1", after: [[["alpha"], ["new"], ["beta!"], ["gamma"]]], now: null },
   "a child, and a later block changes": { edit: "1.0", after: [[["alpha"], beta, ["gamma!"], ["same"], ["same"]]], now: "1.0" },
   "a child, and a block is put above": { edit: "1.0", after: [[["new"], ...start]], now: "2.0" },
@@ -48,8 +49,8 @@ const cases: Record<string, { edit: string; from?: Tree[]; after: Tree[][]; now:
   "one of two equal blocks, and a new one is put just above it": { edit: "3", after: [[["alpha"], beta, ["gamma"], ["new"], ["same"], ["same"]]], now: "4", row: 3 },
   "one of two equal blocks, and an equal one is put above": { edit: "3", after: [[["same"], ["alpha"], beta, ["same"], ["gamma"], ["same"]]], now: null, row: 3 },
   "its id:: goes and a block with another id:: stands there": { from: named, edit: "1", after: [[["alpha"], [`other\n${U2}`], ["gamma"]]], now: null },
-  "its id:: goes and a block without one stands there": { from: named, edit: "1", after: [[["alpha"], ["other"], ["gamma"]]], now: null },
-  "a child's id:: goes and another block stands there": { from: named, edit: "1.0", after: [[["alpha"], [`beta\n${U1}`, [["other"]]], ["gamma"]]], now: null },
+  "its id:: goes and a block without one stands there": { from: named, edit: "1", after: [[["alpha"], ["other"], ["gamma"]]], now: "1", unnamed: true },
+  "a child's id:: goes and another block stands there": { from: named, edit: "1.0", after: [[["alpha"], [`beta\n${U1}`, [["other"]]], ["gamma"]]], now: "1.0" },
   "it keeps its id:: and its text changes": { from: named, edit: "1", after: [[["alpha"], [`beta!\n${U1}`, named[1][1]], ["gamma"]]], now: "1" },
   "it is given an id::": { edit: "1", after: [[["alpha"], [`beta\n${U1}`, beta[1]], ["gamma"], ["same"], ["same"]]], now: "1" },
   "a block known by its id:: takes its place with a new text": { from: [["alpha"], ["beta"], [`gamma\n${U2}`]], edit: "1", after: [[["alpha"], [`gamma!\n${U2}`], ["delta"]]], now: null },
@@ -59,7 +60,7 @@ const surfaces = ["main", "ref", "embed", "preview", "query", "rows"] as const;
 
 describe.each(surfaces)("an outside change during an edit in %s", (surface) => {
   it.each(Object.keys(cases))("%s", async (name) => {
-    const { edit: opened, from = start, after, now: place, row = 1 } = cases[name], query = surface === "query" || surface === "rows";
+    const { edit: opened, from = start, after, now: place, row = 1, unnamed } = cases[name], query = surface === "query" || surface === "rows";
     const loaded = page(from), at = (dto: PageRead, i: number) => surface === "rows" ? dto.blocks : [dto.blocks[i]].filter(Boolean);
     const edit = keyAt(loaded, opened);
     ensurePageLoaded(loaded);
@@ -83,7 +84,7 @@ describe.each(surfaces)("an outside change during an edit in %s", (surface) => {
       const now = place === null ? null : keyAt(dto, place);
       await new Promise(resolve => setTimeout(resolve, 0));
       expect(editingId()).toBe(now);
-      const stays = now !== null && (surface === "main" || now === edit);
+      const stays = now !== null && (surface === "main" || now === edit) && !(unnamed && surface === "embed");
       expect(type()).toBe(stays);
       expect(typed()).toEqual(stays ? [now] : []);
       // What was typed stands on the text the other program wrote, not on the older one.
@@ -100,7 +101,7 @@ describe.each(surfaces)("an outside change during an edit in %s", (surface) => {
   });
 });
 
-it("only the edited row and its ancestors stay live; every other row waits for its answer", async () => {
+it("a row whose text another program rewrote shows the text that stands there", async () => {
   const loaded = page(start), kid = keyAt(loaded, "1.0"), parent = keyAt(loaded, "1");
   ensurePageLoaded(loaded);
   const root = document.body.appendChild(document.createElement("div"));
@@ -114,8 +115,8 @@ it("only the edited row and its ancestors stay live; every other row waits for i
     await vi.waitFor(() => expect(maybeEditorIn(root)).not.toBeNull());
     // Another block takes the parent row's place, and the child under it keeps its text and key.
     installPageContent("B", page([["alpha"], ["stranger", beta[1]], ["gamma"], ["same"], ["same"]]));
-    expect(live()).not.toContain(parent);
-    expect(root.textContent).not.toContain("stranger");
+    expect(live()).toContain(parent);
+    expect(root.textContent).toContain("stranger");
   } finally { dispose(); }
 });
 

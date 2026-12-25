@@ -86,149 +86,161 @@ pub(super) fn forget_keys(blocks: &mut [DocBlock]) {
     }
 }
 
-/// K09, the one answer to which runtime ids a parse of a page's bytes keeps:
-/// `reference`'s, when the parse holds its outline (the equality, ids aside,
-/// a publication's page delta compares), so an id never moves to another
-/// block and the publication reports no change of the page; otherwise none
-/// (an own reshape keeps what [`keep_written_ids`] proves), and the caller keys
-/// the blocks without one (own reshapes use a new namespace).
-/// The reference is the submitted document (the serializer's pair) or
-/// the page's row (a raw or external write, an owner adopting bytes it did not
-/// save, the desktop's reconciliation). Bytes that differ only in line
+/// K09: a parse of a page's bytes keeps `reference`'s ids when it holds its
+/// outline (the equality, ids aside, a publication's page delta compares), so the
+/// publication reports no change of the page. Bytes that differ only in line
 /// terminators, a final terminator or anything else the parse normalizes keep
-/// the ids. Whether it kept them; O(page blocks), with no parse.
+/// the ids. For another outline, [`keep_written_ids`] and [`follow_ids`] say which
+/// stay. Whether it kept them; O(page blocks), with no parse.
 pub(super) fn keep_ids(parsed: &mut Document, reference: Option<&Document>) -> bool {
-    let same = reference.filter(|reference| **reference == *parsed);
-    keep_places(parsed, same);
-    same.is_some()
-}
-
-/// The ids `parsed` keeps from `reference` when Tine rewrote names in that text
-/// ([`Own::Rewritten`]): every block stands where it stood, whatever became of
-/// its text, and blocks a merge appended have none. False: the page changed.
-/// O(page blocks).
-pub(super) fn keep_places(parsed: &mut Document, reference: Option<&Document>) -> bool {
     fn copy(parsed: &mut [DocBlock], reference: &[DocBlock]) {
         for (parsed, reference) in parsed.iter_mut().zip(reference) {
             parsed.uuid.clone_from(&reference.uuid);
             copy(&mut parsed.children, &reference.children);
         }
     }
-    if let Some(reference) = reference {
+    let same = reference.filter(|reference| **reference == *parsed);
+    if let Some(reference) = same {
         copy(&mut parsed.roots, &reference.roots);
     }
-    false
+    same.is_some()
 }
 
-/// Which of the page's blocks the blocks of a text Tine did not serialize from
-/// them are: [`follow_ids`] or [`keep_places`].
-pub(crate) type Keep = fn(&mut Document, Option<&Document>) -> bool;
-
-/// Whose text an own write of a page is.
-#[derive(Clone, Copy)]
-pub enum Own<'a> {
-    /// Serialized from this Document, which names its blocks.
-    Saved(&'a Document),
-    /// The page's text before it with names rewritten, each block in its place.
-    Rewritten,
-}
-
-/// The ids `parsed`, a text Tine did not write, keeps from `reference`, the
-/// page as it was: those of the blocks proven to be there still. A block is
-/// still there when
-/// - its `id::` stands once in both outlines; or, for a block without one,
-/// - its text, not blank, stands once in both; or
-/// - only another block's text changed, in its place; or
-/// - no block with its text stands in the changed part of either outline, between
-///   the unchanged runs at the top and the bottom of the page, and it lies with
-///   all its children in one of those runs.
+/// The ids `parsed`, a text that does not come with its document, keeps from `reference`, the
+/// page as it was: those of the blocks still there. A block is one that was when
+/// - its `id::`, or, without one, its text, not blank, stands once in both; or
+/// - no block with its text stands in the changed part of either outline, between the unchanged runs at the
+///   top and the bottom of the page, and it lies with all its children in one of those; or
+/// - among the children of one parent, it stands between the same two of the blocks found so far (or an end)
+///   as before, with as many others, in the same place among them, and nothing tells the two apart: the texts
+///   are equal, or neither stands in the other page and not both have an `id::`; and nothing found under one
+///   of them stands, or stood, under another of those others.
 ///
-/// Every other block gets a key no block had ([`Graph::key_blocks`]): a key names its
-/// block or none. Whether the outline is the same. O(page bytes), no parse.
+/// Every other block gets a key no block had ([`Graph::key_blocks`]). So a key never says that a text is the
+/// same. The text before the first bullet is a text of the page too. Whether the outline is the same.
+/// O(page bytes), no parse.
 pub(crate) fn follow_ids(parsed: &mut Document, reference: Option<&Document>) -> bool {
-    if keep_ids(parsed, reference) {
-        return true;
-    }
-    let Some(reference) = reference else {
-        return false;
+    let same = keep_ids(parsed, reference);
+    let Some(reference) = reference.filter(|_| !same) else {
+        return same;
     };
+    /// The page itself, whose text is the one before its first bullet, or a block of it.
+    #[derive(Default)]
     struct Line<'a> {
         depth: usize,
-        /// Its children and theirs.
-        below: usize,
-        block: &'a DocBlock,
-        /// What the block is called: its `id::`, else (false) its text.
-        name: (bool, &'a str),
+        children: Vec<usize>,
+        /// After the last line under it.
+        end: usize,
+        raw: &'a str,
+        /// What it is called: its `id::` (`named`), else its text; one number for one name.
+        name: usize,
+        named: bool,
+        key: Option<&'a BlockId>,
     }
-    fn lines<'a>(blocks: &'a [DocBlock], depth: usize, out: &mut Vec<Line<'a>>) {
-        for block in blocks {
-            let id = tine_text::authored::AuthoredId::of_doc_block(block);
-            let name = id.map_or((false, block.raw()), |id| (true, id.as_str()));
-            let at = out.len();
-            out.push(Line {
-                depth,
-                below: 0,
-                block,
-                name,
-            });
-            lines(&block.children, depth + 1, out);
-            out[at].below = out.len() - at - 1;
+    type Out<'a> = (HashMap<String, usize>, Vec<Line<'a>>);
+    fn lines<'a>(mut line: Line<'a>, id: Option<String>, under: &'a [DocBlock], out: &mut Out<'a>) {
+        let (at, next, depth) = (out.1.len(), out.0.len(), line.depth + 1);
+        line.named = id.is_some();
+        let name = id.map_or_else(|| line.raw.to_owned(), |id| ["\0", &id].concat());
+        line.name = *out.0.entry(name).or_insert(next);
+        out.1.push(line);
+        for block in under {
+            let id = tine_text::authored::AuthoredId::of_doc_block(block).map(|id| id.folded_key());
+            let mut line = Line::default();
+            (line.depth, line.raw, line.key) = (depth, block.raw(), Some(&block.uuid));
+            let child = out.1.len();
+            out.1[at].children.push(child);
+            lines(line, id, &block.children, out);
         }
+        out.1[at].end = out.1.len();
     }
-    let (mut was, mut now) = (Vec::new(), Vec::new());
-    lines(&reference.roots, 0, &mut was);
-    lines(&parsed.roots, 0, &mut now);
-    let same = |(a, b): &(&Line, &Line)| a.depth == b.depth && a.block.raw() == b.block.raw();
-    let top = was.iter().zip(&now).take_while(same).count();
+    // The page as it was, and as it is.
+    let mut names = HashMap::new();
+    let docs = [reference, &*parsed];
+    let pages = docs.map(|doc| {
+        let (mut line, mut out) = (Line::default(), (std::mem::take(&mut names), Vec::new()));
+        line.raw = doc.pre_block.as_deref().unwrap_or_default();
+        let id = line.raw.is_empty().then(String::new);
+        lines(line, id, &doc.roots, &mut out);
+        names = out.0;
+        out.1
+    });
+    let [was, now] = &pages;
+    let same = |(a, b): &(&Line, &Line)| a.depth == b.depth && a.raw == b.raw;
+    let top = 1 + was[1..].iter().zip(&now[1..]).take_while(same).count();
     let left = was.len().min(now.len()) - top;
     let ends = was.iter().rev().zip(now.iter().rev());
     let bottom = ends.take(left).take_while(same).count();
-    let one =
-        was.len() == now.len() && top + bottom + 1 == was.len() && was[top].depth == now[top].depth;
-    // How often a name stands in each outline, where it stood last, and whether it
-    // stands in the changed part of one: such a block may have come from a run.
-    #[derive(Default)]
-    struct Seen {
-        then: usize,
-        still: usize,
-        place: usize,
-        moved: bool,
-    }
-    let mut names: HashMap<(bool, &str), Seen> = HashMap::new();
-    for (at, line) in was.iter().enumerate() {
-        let seen = names.entry(line.name).or_default();
-        (seen.then, seen.place) = (seen.then + 1, at);
-        seen.moved |= at >= top && at + bottom < was.len();
-    }
-    for (at, line) in now.iter().enumerate() {
-        if let Some(seen) = names.get_mut(&line.name) {
-            seen.still += 1;
-            seen.moved |= at >= top && at + bottom < now.len();
+    // How often a name stands in each page, where it stood last, and whether it stands in the
+    // changed part of one: such a block may have come from a run.
+    let mut names = vec![([0; 2], 0, false); names.len()];
+    for page in [1, 0] {
+        for (at, line) in pages[page].iter().enumerate() {
+            let (times, place, moved) = &mut names[line.name];
+            (times[page], *place) = (times[page] + 1, at);
+            *moved |= at >= top && at + bottom < pages[page].len();
         }
     }
-    let ids: Vec<_> = (now.iter().enumerate())
-        .map(|(at, line)| {
-            if one && at != top {
-                return Some(at);
-            }
-            let seen = names.get(&line.name)?;
-            if seen.then == 1 && seen.still == 1 && !line.name.1.trim().is_empty() {
-                return Some(seen.place);
-            }
-            if seen.moved || line.name.0 {
-                return None;
-            }
-            let from = if at + line.below < top {
-                at
-            } else if at + bottom >= now.len() {
-                at + was.len() - now.len()
-            } else {
-                return None;
+    // For each line of a page, the one it is in the other.
+    let mut found = [vec![None; was.len()], vec![None; now.len()]];
+    (found[0][0], found[1][0]) = (Some(0), Some(0));
+    for (at, line) in now.iter().enumerate().skip(1) {
+        let (times, place, moved) = names[line.name];
+        let once = times == [1, 1] && (line.named || !line.raw.trim().is_empty());
+        let run = !moved && !line.named && (line.end <= top || at + bottom >= now.len());
+        let old = match once {
+            true => place,
+            _ if line.end <= top => at,
+            _ => (at + was.len()).saturating_sub(now.len()),
+        };
+        if old > 0 && (once || run && was[old].end - old == line.end - at) {
+            (found[1][at], found[0][old]) = (Some(old), Some(at));
+        }
+    }
+    // The blocks under a line. A first bullet that is the other page's text before its first bullet, or has
+    // page properties alone where the other has such a text, is none: a save makes the one into the other.
+    let blocks = |page: usize, at: usize| {
+        let (lines, other) = (&pages[page], &pages[1 - page][0]);
+        let first = lines[at].children.first().map(|first| &lines[*first]);
+        let head = first.filter(|_| at == 0 && lines[0].raw.is_empty() && !other.raw.is_empty());
+        let head = head.filter(|f| f.name == other.name || docs[page].roots[0].is_header_root());
+        &lines[at].children[usize::from(head.is_some_and(|first| first.children.is_empty()))..]
+    };
+    for at in 0..now.len() {
+        let Some(old) = found[1][at] else { continue };
+        let (olds, news) = (blocks(0, old), blocks(1, at));
+        let (mut o, mut n) = (0, 0);
+        while n < news.len() {
+            let lost = |page: usize, all: &[usize]| {
+                (all.iter().take_while(|at| found[page][**at].is_none())).count()
             };
-            (was[from].below == line.below).then_some(from)
-        })
-        .map(|from| from.map(|from| was[from].block.uuid.clone()))
-        .collect();
+            let old = &olds[o..][..lost(0, &olds[o..])];
+            let new = &news[n..][..lost(1, &news[n..])];
+            let next = news.get(n + new.len()).copied();
+            let ends = olds.get(o + old.len()).map(|at| found[0][*at]) == next.map(Some);
+            let pairs = usize::from(ends && old.len() == new.len()) * new.len();
+            for (&a, &b) in old.iter().zip(new).take(pairs) {
+                let told = was[a].raw != now[b].raw
+                    && (names[was[a].name].0[1] + names[now[b].name].0[0] > 0
+                        || was[a].named && now[b].named);
+                // Whether a line under `at` stands under another of the other page's `gap` than `its`.
+                let astray = |page: usize, at: usize, gap: &[usize], its: usize| {
+                    let (other, under) = (&pages[1 - page], at + 1..pages[page][at].end);
+                    let all = gap[0]..other[gap[gap.len() - 1]].end;
+                    let mut under = found[page][under].iter().flatten();
+                    under.any(|at| all.contains(at) && !(its..other[its].end).contains(at))
+                };
+                if !told && !astray(0, a, new, b) && !astray(1, b, old, a) {
+                    (found[1][b], found[0][a]) = (Some(a), Some(b));
+                }
+            }
+            n += new.len() + 1;
+            let after = next.and_then(|next| olds.binary_search(&found[1][next]?).ok());
+            o = after.map_or(olds.len(), |at| at + 1);
+        }
+    }
+    let ids = found[1][1..].iter().map(|old| was[(*old)?].key.cloned());
+    let ids: Vec<_> = ids.collect();
     give(&mut parsed.roots, &mut ids.into_iter());
     false
 }

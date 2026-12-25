@@ -72,9 +72,9 @@ impl World {
                 rel,
                 FileId::from(rel.to_owned()),
                 bytes.map(Arc::from),
-                own.map(|own| own.map(Own::Saved)),
+                own,
                 None,
-                None,
+                own.map(|_| 0),
             )
             .unwrap();
     }
@@ -477,7 +477,14 @@ fn random_sequences_hold_one_key_per_block_and_one_block_per_key() {
                     let its = |(raw, id): &(String, Option<String>)| {
                         *raw == row.2 || (id.is_some() && *id == row.3)
                     };
-                    if !had.iter().any(its) {
+                    // Another program's text in its place: neither text stands in the other page.
+                    let stood =
+                        |rows: &[Row], raw: &str| rows.iter().any(|r| r.0 == row.0 && r.2 == raw);
+                    let (raw, id) = had.last().unwrap();
+                    let in_place = !(stood(&now, raw) || stood(&before, &row.2))
+                        && (id.is_none() || row.3.is_none())
+                        && before.iter().all(|b| b.1 != row.1 || b.0 == row.0);
+                    if !had.iter().any(its) && !in_place {
                         wrong.push(format!("a key of {had:?} went to {row:?}"));
                     }
                 }

@@ -114,36 +114,51 @@ fn rename_collision_merges_content_and_rewrites_graph_refs() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// The merge rewrites links in the page that stays and appends to it: the blocks it had stay the blocks they were.
+/// The merge rewrites links in the page that stays, appends to it, and may turn its text before the first bullet into a
+/// block, or its first bullet into page properties: a block it had keeps its key or has none, and no other block gets it.
 #[test]
-fn a_merge_keeps_the_keys_of_the_blocks_that_were_there() {
+fn a_merge_gives_no_block_the_key_of_its_neighbour() {
     let _integration_guard = crate::integration_lock();
-    let there = "- a [[Old]]\n-\n- [[Old]]\n-\n- [[New]]\n";
-    let (root, store) = fixture(
-        "keys",
-        &[("pages/Old.md", "- [[Old]]\n"), ("pages/New.md", there)],
-    );
-    let keys = || -> Vec<(String, String)> {
-        let page = store.page(&tine_names::PageId::from("pages/New.md"));
-        let blocks = page.unwrap().doc.blocks;
-        blocks.into_iter().map(|b| (b.raw, b.id)).collect()
-    };
-    store.whole_graph().unwrap();
-    let was = keys();
-    hosted(&store, |host| {
-        let into = Some("pages/New.md");
-        pages::rename_or_merge_page(&store, host, "Old", "New", None, into, &[], None)
-    })
-    .unwrap();
-    let now = keys();
-    assert_eq!(now[2].0, "[[New]]");
-    assert_eq!(now.len(), was.len() + 1);
-    for (was, now) in was.iter().zip(&now) {
-        assert_eq!(was.1, now.1, "{:?} became {:?}", was.0, now.0);
+    // The page that stays, and which of its blocks (by their first word) keep their key.
+    for (there, kept) in [
+        ("- a\n- b\n", "a b"),
+        ("intro\n\n- a\n- b\n", "a b"),
+        ("- alias:: x\n- a\n- b\n", "a b"),
+        ("- a [[Old]]\n- b\n- c [[Old]]\n- d\n", "a b c d"),
+        ("intro [[Old]]\n\n- a [[Old]]\n- b [[Old]]\n", ""),
+        ("- alias:: x\n- a [[Old]]\n- b [[Old]]\n", ""),
+        // Nothing says that the last line is `b` rewritten and not the line that came.
+        ("- a\n- b [[Old]]\n", "a"),
+    ] {
+        let files = [("pages/Old.md", "- old [[Old]]\n"), ("pages/New.md", there)];
+        let (root, store) = fixture("keys", &files);
+        let keys = || -> Vec<(String, String)> {
+            let page = store.page(&tine_names::PageId::from("pages/New.md"));
+            let word = |raw: &str| raw.split([' ', '\n']).next().unwrap().to_owned();
+            let blocks = page.unwrap().doc.blocks.into_iter();
+            blocks.map(|b| (word(&b.raw), b.id)).collect()
+        };
+        store.whole_graph().unwrap();
+        let was = keys();
+        hosted(&store, |host| {
+            let into = Some("pages/New.md");
+            pages::rename_or_merge_page(&store, host, "Old", "New", None, into, &[], None)
+        })
+        .unwrap();
+        let now = keys();
+        assert_eq!(now.last().unwrap().0, "old", "{there:?}");
+        for (word, key) in &was {
+            let holder = now.iter().find(|(_, now)| now == key).map(|(word, _)| word);
+            assert!(
+                holder.is_none_or(|holder| holder == word),
+                "{there:?}: {word} is {holder:?}"
+            );
+            let keeps = kept.split(' ').any(|kept| kept == word);
+            assert!(!keeps || holder.is_some(), "{there:?}: {word} lost its key");
+        }
+        drop(store);
+        fs::remove_dir_all(root).unwrap();
     }
-    assert!(was.iter().all(|(_, key)| *key != now[5].1));
-    drop(store);
-    fs::remove_dir_all(root).unwrap();
 }
 
 /// OG `merge-pages!` moves the source's property block with its blocks; the

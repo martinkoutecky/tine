@@ -16,6 +16,10 @@ import { blockPositionRef, resolveBlockRef } from "./document/edits/identity";
 import { paneRouter } from "./navigation";
 import { mainPaneRouter, resetTabsToJournals, resolveRouteBlock } from "./navigation/router";
 import { PageView } from "./render/Page";
+import { RightSidebar } from "./shell/RightSidebar";
+import { acceptBlockRefPick, blockPickItems } from "./editor/blockRefPick";
+import { resolveResultRow } from "./document";
+import { clearSelection, extendSelectionTo, selectBlock } from "./actions/selection";
 import { QueryMacro } from "./query/QueryMacro";
 import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestkit";
 import { installFileDrop } from "./filedrop";
@@ -46,8 +50,9 @@ const click = (label: string) => {
 };
 
 const start = "- a\n- b\n- c\n\t- kid\n- d\n";
-/** An outside change of `start`; `c`: where the block `c` is afterwards, null when it is gone. */
-const changes: Record<string, { text: string; c: number | null; under?: true }> = {
+/** An outside change of `start`; `c`: where the block `c` is afterwards, null when it is gone or, `views`, has this text:
+ * a view shows it, and a command that waited on `c` does nothing. */
+const changes: Record<string, { text: string; c: number | null; under?: true; views?: string }> = {
   "a line is put above": { text: "- new\n- a\n- b\n- c\n\t- kid\n- d\n", c: 3 },
   "a line above goes": { text: "- b\n- c\n\t- kid\n- d\n", c: 1 },
   "it moves": { text: "- c\n\t- kid\n- a\n- b\n- d\n", c: 0 },
@@ -55,18 +60,19 @@ const changes: Record<string, { text: string; c: number | null; under?: true }> 
   "lines around it are rewritten": { text: "- a2\n- b2\n- c\n\t- kid\n- d2\n", c: 2 },
   "blank bullets come": { text: "-\n- a\n-\n- b\n- c\n\t- kid\n- d\n", c: 4 },
   "another block takes its place": { text: "- a\n- b\n- d\n", c: null },
-  "it is rewritten, with a line above": { text: "- new\n- a\n- b\n- c2\n\t- kid\n- d\n", c: null },
+  "it is rewritten, with a line above": { text: "- new\n- a\n- b\n- c2\n\t- kid\n- d\n", c: null, views: "c2" },
   "a child comes": { text: "- a\n- b\n- c\n\t- kid\n\t- theirs\n- d\n", c: 2, under: true },
   "a neighbour goes under it": { text: "- a\n- b\n- c\n\t- kid\n\t- d\n", c: 2, under: true },
 };
 
-describe.each(Object.entries(changes))("%s", (_, { text, c, under }) => {
+describe.each(Object.entries(changes))("%s", (_, { text, c, under, views = "c" }) => {
   const all = text.trimEnd().split("\n").map(line => line.replace(/\t/g, "  ").replace(/^( *)- ?/, "$1"));
   it("a zoomed view and a sidebar card show that block, or nothing and say so", async () => {
     await open(start);
     const route = { kind: "page", name: "P", pageKind: "page", block: key("c") } as never, card = { uuid: key("c"), page: "P", pageKind: "page" as const };
     outside(text);
-    const now = c === null ? null : Object.keys(doc.byId).find(id => doc.byId[id].raw === "c")!;
+    const now = Object.keys(doc.byId).find(id => doc.byId[id].raw === views) ?? null;
+    expect(now === null).toBe(c === null && views === "c");
     expect(resolveRouteBlock(route)).toBe(now);
     expect(resolveBlockRef(card, { navigation: true })).toBe(now);
   });
@@ -123,8 +129,9 @@ describe("a text rewritten in its place", () => {
     startEditing(id, 1);
     const late = liveWriteTarget(id);
     outside(to);
-    expect(late(), "a command never follows").toBe(null);
+    expect(late(), "a command waited for the text it was shown").toBe(null);
     const now = zoomed();
+    expect([null, id]).toContain(now);
     expect(carded()).toEqual([now]);
     expect(editingId()).toBe(now);
     return now && doc.byId[now].raw;
@@ -150,7 +157,7 @@ describe("a text rewritten in its place", () => {
     zoom(key("b"));
     core!.outside("- a\n- x\n- c\n");
     const back = { ...core!.outside("- a\n- b\n- c\n"), rev: "1" }; // the same bytes, so the same revision
-    expect(back.blocks[1].id).not.toBe(key("b"));
+    expect(back.blocks[1].id).toBe(key("b"));
     ensurePageLoaded(back as never);
     expect(key("b")).toBe(back.blocks[1].id);
     expect(zoomed()).toBe(key("b"));
@@ -164,7 +171,8 @@ describe("a text rewritten in its place", () => {
     expect([zoomed(), editingId()]).toEqual([null, null]);
     expect(told()).toBe(true);
   });
-  it("not with a line above", async () => expect(await follows("- a\n- b\n- c\n", "- new\n- a\n- b2\n- c\n")).toBeNull());
+  it("with a line above", async () => expect(await follows("- a\n- b\n- c\n", "- new\n- a\n- b2\n- c\n")).toBe("b2"));
+  it("with every line around it rewritten too", async () => expect(await follows("- a\n- b\n- c\n", "- a2\n- b2\n- c2\n")).toBe("b2"));
   it("not when the new text is a neighbour's", async () => expect(await follows("- a\n- t\n- t\n", "- t\n- t\n- t\n", "a")).toBeNull());
   it("not when a block known by its id stands there", async () => {
     const id = "\n  id:: 6a3b0c1e-1111-4111-8111-111111111111";
@@ -208,16 +216,147 @@ describe("another program changes the text of a block known by its id::, on whic
   });
 });
 
-it("Delete never takes the equal block under another parent when the two parents change places", async () => {
+it("Delete takes the block it was opened on, never the equal one under the other parent, when the two parents change places", async () => {
   await open("- P\n\t- TODO review\n- Q\n\t- TODO review\n");
   const dispose = mount(() => <ContextMenu />);
   openContextMenu(1, 1, doc.byId[key("Q")].children[0]);
   outside("- Q\n\t- TODO review\n- P\n\t- TODO review\n");
-  const before = shown();
   click(t("context-menu-ui-delete", { count: 1 }));
-  expect(shown()).toEqual(before);
-  expect(told()).toBe(true);
+  expect(shown()).toEqual(["Q", "P", "  TODO review"]);
+  expect(told()).toBe(false);
   dispose();
+});
+
+describe("with the page and the sidebar on screen", () => {
+  const rows = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>(".ls-block[data-block-id]")].map(row => doc.byId[row.dataset.blockId!]?.raw);
+  const page = () => document.querySelector<HTMLElement>("#seen-page")!, cards = () => document.querySelector<HTMLElement>(".right-sidebar-body")!;
+  /** The page zoomed on `block`, which is a sidebar card too. */
+  const seen = async (text: string, block: string, files?: Record<string, string>) => {
+    await open(text, files);
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const read = vi.spyOn(backend(), "getPage").mockImplementation(async () => core!.read() as never);
+    const id = Object.values(doc.byId).find(({ raw }) => raw.split("\n")[0] === block)!.id;
+    zoom(id); openBlockInSidebar({ uuid: id, page: "P", pageKind: "page" });
+    const dispose = mount(() => <><div id="seen-page"><PageView /></div><RightSidebar /></>);
+    await vi.waitFor(() => { expect(rows(page())[0]).toBe(doc.byId[id].raw); expect(rows(cards())[0]).toBe(doc.byId[id].raw); });
+    return { id, read, dispose };
+  };
+  const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done => setTimeout(done)); };
+
+  it.each([["the zoomed page", "main", "b"], ["the zoomed page, on a child", "main", "kid"], ["the card", "card", "b"], ["the card, on a child", "card", "kid"]])(
+    "another program rewrites the block under an open editor in %s: editor, caret, scroll position and card stay", async (_, where, edited) => {
+      const { id, read, dispose } = await seen("- a\n- b\n\t- kid\n- c\n", "b");
+      const surface = where === "main" ? "main" : `sidebar:block:${id}`, root = () => where === "main" ? page() : cards();
+      startEditing(key(edited), 1, null, surface);
+      await vi.waitFor(() => expect(editorIn(root()).value()).toBe(edited));
+      const outline = page().querySelector(".ls-block")!.parentElement!, card = cards().firstElementChild!, reads = read.mock.calls.length, route = mainPaneRouter.route();
+      page().scrollTop = 40;
+      outside("- a\n- b2\n\t- kid\n- c\n");
+      await settle();
+      const now = edited === "b" ? "b2" : edited;
+      expect([rows(page()), rows(cards())]).toEqual([["b2", "kid"], ["b2", "kid"]]);
+      expect(editingId()).toBe(key(now));
+      expect(editorIn(root()).value()).toBe(now);
+      expect(editorIn(root()).selection()[0]).toBe(1);
+      // The view was not loaded again, nor the card made anew.
+      expect(read.mock.calls.length).toBe(reads);
+      expect(mainPaneRouter.route()).toBe(route);
+      expect(outline.isConnected && card.isConnected).toBe(true);
+      expect(page().scrollTop).toBe(40);
+      expect(tabTitle(mainPaneRouter.route())).toBe("b2");
+      expect(told()).toBe(false);
+      dispose();
+    });
+
+  it("an Undo on another page puts back a card and a view that show their block", async () => {
+    const { id, dispose } = await seen("- a\n- b\n- c\n", "b");
+    ensurePageLoaded({ id: "pages/Q.md", name: "Q", title: "Q", kind: "page", format: "md", pre_block: null, blocks: [{ id: "q", raw: "q", collapsed: false, children: [] }], rev: "1" } as never);
+    setRaw("q", "typed");
+    outside("- a\n- b2\n- c\n");
+    undo();
+    await settle();
+    expect(doc.byId.q.raw).toBe("q");
+    expect([zoomed(), carded()]).toEqual([id, [id]]);
+    expect([rows(page()), rows(cards())]).toEqual([["b2"], ["b2"]]);
+    dispose();
+  });
+
+  it.each([
+    ["a text without a bullet that became a block", "intro [[Old]]\n\n- a\n- b [[Old]]\n", "- intro [[New]]\n- a\n- b [[New]]\n- theirs\n", null],
+    ["a bullet that became page properties", "- alias:: x\n- a [[Old]]\n- b [[Old]]\n- c\n", "alias:: x\n\n- a [[New]]\n- b [[New]]\n- c\n- theirs\n", "b [[New]]"],
+    ["a text without a bullet, no link in the block", "intro\n\n- a\n- b x\n", "- intro\n- a\n- b x\n- theirs\n", "b x"],
+  ])("after a merge into a page beginning with %s, each view shows its block or none", async (_, from, to, now) => {
+    const { dispose } = await seen(from, from.split("\n").find(line => line.startsWith("- b"))!.slice(2));
+    outside(to);
+    await settle();
+    expect(zoomed() && doc.byId[zoomed()!].raw).toBe(now);
+    expect(carded().map(id => id && doc.byId[id].raw)).toEqual([now]);
+    expect(told()).toBe(now === null);
+    dispose();
+  });
+});
+
+describe("whoever acts later on a block another program rewrote does nothing, and says so", () => {
+  const from = "- a\n- b\n- c\n", to = "- a\n- theirs\n- c\n";
+  it("a menu on a selection: none of its commands", async () => {
+    await open(from);
+    const dispose = mount(() => <ContextMenu />);
+    selectBlock(key("a")); extendSelectionTo(key("b"));
+    openContextMenu(1, 1, key("a"));
+    outside(to);
+    document.querySelector<HTMLElement>(".ctx-headings .ctx-h:nth-child(2)")!.click();
+    expect(shown()).toEqual(["a", "theirs", "c"]);
+    expect(told()).toBe(true);
+    clearSelection(); dispose();
+  });
+  it("a file drop", async () => {
+    await open(from);
+    const id = key("b");
+    const dispose = mount(() => <SurfaceContext.Provider value="main"><Block id={id} /></SurfaceContext.Provider>);
+    const row = document.querySelector(`[data-block-id="${id}"]`);
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => row });
+    vi.spyOn(backend(), "importAsset").mockImplementation(async () => { outside(to); return "x.pdf"; });
+    try {
+      await installFileDrop();
+      await drag.listener!({ payload: { type: "drop", paths: ["/tmp/x.pdf"], position: { x: 1, y: 1 } } });
+      expect(shown()).toEqual(["a", "theirs", "c"]);
+      expect(told()).toBe(true);
+    } finally { delete (document as Partial<Document>).elementFromPoint; dispose(); }
+  });
+  it("a block picked in the list after `((`", async () => {
+    await open(from);
+    const [pick] = blockPickItems([{ page: "P", kind: "page", blocks: [core!.read().blocks[1]] } as never], "");
+    outside(to);
+    const insert = vi.fn();
+    acceptBlockRefPick(pick.blockRef!, { intended: () => true, current: () => true, triggerOpen: () => true, sourcePage: () => "P", insert } as never);
+    await vi.waitFor(() => expect(toasts()).toHaveLength(1));
+    expect(insert).not.toHaveBeenCalled();
+    expect(shown()).toEqual(["a", "theirs", "c"]);
+  });
+  it("a result row; the user's own typing changes nothing for it", async () => {
+    await open(from);
+    const row = () => ({ id: key("b"), page: "P", kind: "page" as const, dto: core!.read().blocks[1] });
+    const shownRow = row();
+    outside(to);
+    expect(resolveResultRow(shownRow)).toBeNull();
+    outside(from);
+    const typed = row();
+    expect(resolveResultRow(typed)?.id).toBe(key("b"));
+    setRaw(key("b"), "typed");
+    expect(resolveResultRow(typed)?.raw).toBe("typed");
+  });
+  it.each([["", false], ["\n  id:: 6a3b0c1e-1111-4111-8111-111111111111", true]])("a recording, unless the block has an id::%s", async (id, lands) => {
+    const text = (b: string) => `- a\n- ${b}${id}\n- c\n`;
+    await open(text("b"));
+    const block = loadedPage("P")!.roots[1], memo = recordingTarget(block);
+    setRaw(block, doc.byId[block].raw.replace("b", "typed"));
+    expect(memo.key()).toBe(block);
+    outside(text("theirs"));
+    reloadPage(core!.read() as never);
+    expect(memo.append("spoken")).toBe(lands);
+    expect(shown().join().includes("spoken")).toBe(lands);
+    memo.release();
+  });
 });
 
 it.each(["", "\n  id:: 6a3b0c1e-1111-4111-8111-111111111111"])("the text another program wrote into the open block%s is not overwritten by its old editor", async id => {
@@ -337,8 +476,11 @@ it("the fold of a query shown from a page that is not loaded stays with its bloc
   expect(pressed).not.toBe(plain);
   core.outside(`- above\n${query}- between\n${query}- end\n`);
   expect(await Promise.all(keys().map(id => folded(id)))).toEqual([plain, pressed]);
-  // One of the two goes, and which is not known: the one left has nobody's fold.
+  // One of the two goes: the other stands between the same lines as before.
   core.outside(`- above\n- between\n${query}- end\n`);
-  expect(await Promise.all(keys().map(id => folded(id)))).toEqual([plain]);
+  expect(await Promise.all(keys().map(id => folded(id)))).toEqual([pressed]);
+  // An equal one comes beside it, and which is which is not known: neither has a fold.
+  core.outside(`- above\n- between\n${query}${query}- end\n`);
+  expect(await Promise.all(keys().map(id => folded(id)))).toEqual([plain, plain]);
   localStorage.clear();
 });

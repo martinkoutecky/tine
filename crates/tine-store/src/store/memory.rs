@@ -5,7 +5,7 @@
 use super::snapshot::PendingFiles;
 use super::{Change, ChangeKind, ConfigState, FileRev, GraphRev, Origin, Snapshot, WholeGraph};
 use crate::model::memory_graph::{serialized, Content};
-use crate::model::{follow_ids, Graph};
+use crate::model::Graph;
 use crate::PageRefusal;
 use std::collections::HashMap;
 use std::io;
@@ -254,7 +254,7 @@ impl WholeGraph {
                     let text = std::str::from_utf8(bytes?).ok()?;
                     let (mut parsed, _) =
                         tine_text::doc::parse_page(Format::from_path(&path), text, false);
-                    graph.kept_row(&path, &mut parsed, follow_ids);
+                    graph.kept_row(&path, &mut parsed);
                     Some(parsed)
                 });
                 let file_set_changed = kind != ChangeKind::Modified;

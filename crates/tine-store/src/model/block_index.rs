@@ -208,8 +208,7 @@ impl SnapshotBlockIndex {
         }
     }
 
-    /// Borrow ids until sorting/deduplication is complete, then allocate each
-    /// distinct key once and consume the sorted rows in one B+tree build.
+    /// Every id of `pages`: the UUIDs sorted, in one B+tree build.
     pub(super) fn build(pages: &Pages) -> Self {
         let mut uuids = Vec::new();
         let mut strings = Vec::new();
@@ -222,38 +221,33 @@ impl SnapshotBlockIndex {
         Self::from_rows(uuids, strings)
     }
 
-    pub(super) fn from_rows<K: AsRef<str> + Ord + Into<String>>(
+    /// Each id's slots come in order.
+    pub(super) fn from_rows<K: AsRef<str>>(
         mut uuids: Vec<(u128, usize)>,
         strings: Vec<(K, usize)>,
     ) -> Self {
-        pub(super) fn merge<K: Eq>(rows: Vec<(K, usize)>) -> Vec<(K, BlockOwners)> {
-            let mut entries: Vec<(K, BlockOwners)> = Vec::with_capacity(rows.len());
-            for (id, slot) in rows {
-                if let Some((_, owners)) = entries.last_mut().filter(|(key, _)| *key == id) {
-                    if owners.slots().last() != Some(&slot) {
-                        match owners {
-                            BlockOwners::One(first) => {
-                                *owners = BlockOwners::Many(Arc::new(vec![*first, slot]))
-                            }
-                            BlockOwners::Many(slots) => Arc::make_mut(slots).push(slot),
-                        }
-                    }
-                } else {
-                    entries.push((id, BlockOwners::One(slot)));
-                }
-            }
-            entries
-        }
         uuids.sort_unstable();
-        let mut strings: Vec<_> = strings
-            .into_iter()
-            .map(|(id, slot)| (AuthoredId::folded(id.as_ref()), slot))
-            .collect();
-        strings.sort_unstable();
+        uuids.dedup();
+        let owners = |rows: &[(u128, usize)]| match rows {
+            [(_, slot)] => BlockOwners::One(*slot),
+            _ => BlockOwners::Many(Arc::new(rows.iter().map(|row| row.1).collect())),
+        };
+        let ids = uuids.chunk_by(|a, b| a.0 == b.0);
+        let ids = ids.map(|rows| (rows[0].0, owners(rows))).collect();
+        // Few blocks have an id that is no UUID.
+        let mut base = SharedMap::<String, BlockOwners>::new();
+        for (id, slot) in strings {
+            let id = AuthoredId::folded(id.as_ref());
+            let mut slots = base.get(&id).map_or_else(Vec::new, |o| o.slots().to_vec());
+            if slots.last() != Some(&slot) {
+                slots.push(slot);
+                base.insert(id, BlockOwners::from_slots(slots).unwrap());
+            }
+        }
         Self {
-            uuids: inline_map::InlineMap::from_sorted_unique(merge(uuids)),
+            uuids: inline_map::InlineMap::from_sorted_unique(ids),
             uuid_overlay: inline_map::InlineMap::new(),
-            base: Arc::new(SharedMap::from_sorted_unique(merge(strings))),
+            base: Arc::new(base),
             overlay: Arc::new(SharedMap::new()),
         }
     }

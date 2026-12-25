@@ -83,9 +83,11 @@ it("a selection stays through another page's change and never lands on another b
   reloadPage(page("first", "beta", "beta"));
   expect(selectedIds()).toEqual([at(2)]);
   reloadPage(page("beta", "first", "beta", "beta"));
+  expect(selectedIds()).toEqual([at(3)]); // the last two still stand under "first"
+  reloadPage(page("beta", "first", "beta", "beta", "beta"));
   expect(selectedIds()).toEqual([]); // which of the three it is, nobody can tell
   deleteSelection();
-  expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(["beta", "first", "beta", "beta"]);
+  expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(["beta", "first", "beta", "beta", "beta"]);
   expect(undo()).toBe(false);
 });
 

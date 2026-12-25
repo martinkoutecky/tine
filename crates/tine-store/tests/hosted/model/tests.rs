@@ -286,9 +286,9 @@ fn save_model_id(store: &tine_store::Store, id: &tine_names::PageId, doc: &PageD
             id.as_str(),
             id.file(),
             Some(Arc::from(bytes.as_slice())),
-            Some(Some(tine_store::host_seam::Own::Saved(&parsed))),
+            Some(Some(&parsed)),
             stamp,
-            None,
+            Some(0),
         )
         .unwrap();
     writing.release(Some(id.as_str()));

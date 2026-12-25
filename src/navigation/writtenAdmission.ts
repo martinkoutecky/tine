@@ -1,5 +1,5 @@
 import { backend } from "../interface";
-import { admitRead, followPageIdentity, loadedPage, loadRoutedPage, type PageFollower, pageLoadRefusalMessage, pinPageNearViewport, rekeyPageIdentityByPath, writtenProposal } from "../document";
+import { admitRead, followPageIdentity, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, rekeyPageIdentityByPath, writtenProposal } from "../document";
 import { t } from "../i18n";
 import { adoptsPathRead, fromFile, fromRow, matches, ownerFilePath } from "../names";
 import { graphOwner, readOwned, type Owner } from "../owned";
@@ -8,17 +8,12 @@ import { refreshPageIndex } from "../pageIndex";
 import type { PageLocation, Route } from "./routeTypes";
 import type { PageRead } from "../types";
 import { followPagesInNavigation, renamePageInNavigation } from "../ui";
-import { rewritePagesAcrossPanes, rewritePageTargetAcrossPanes } from "./panes";
+import { rewritePageTargetAcrossPanes } from "./panes";
 
 /** Follow a `title::` identity change into config.edn home and favorites (FAV-RETITLE).
- *  Spelling adoption of the same page identity is browsing and never writes config (D11).
- *  With `block`, only that block of the page has a new key: every route and sidebar card that shows it follows. */
-export function followChangedIdentity(from: PageLocation & { block?: string }, to: PageLocation & { block?: string }): void {
-  if (from.block) {
-    const follow: PageFollower = (page) => page.block === from.block ? { ...page, block: to.block } : null;
-    followPagesInNavigation(follow);
-    rewritePagesAcrossPanes(follow);
-  } else if (to.path && from.pageKind === "page" && pageIdentityKey(from.name) !== pageIdentityKey(to.name))
+ *  Spelling adoption of the same page identity is browsing and never writes config (D11). */
+export function followChangedIdentity(from: PageLocation, to: PageLocation): void {
+  if (to.path && from.pageKind === "page" && pageIdentityKey(from.name) !== pageIdentityKey(to.name))
     void followPageIdentity(to.path, from.name);
 }
 

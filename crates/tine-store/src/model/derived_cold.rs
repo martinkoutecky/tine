@@ -206,26 +206,27 @@ impl Graph {
 
     /// The cache and its gap must be observed under the same lock. A cold
     /// reconcile still reports None so the launch pass rechecks the path.
-    pub(crate) fn kept_row(&self, path: &Path, parsed: &mut Document, keep: Keep) -> Option<bool> {
+    pub(crate) fn kept_row(&self, path: &Path, parsed: &mut Document) -> Option<bool> {
         let guard = self.derived.cache.read().unwrap();
+        let mut keep = |was: Option<&Document>| follow_ids(parsed, was);
         if let Some(pages) = guard.pages.as_ref() {
             let slot = self.cached_page_index_for_path(pages, path);
             if let Some((_, doc)) = slot.and_then(|i| pages.get(i)) {
-                return Some(keep(parsed, Some(&**doc)));
+                return Some(keep(Some(doc)));
             }
             if let Some(key) = self.held_key(path) {
-                return Some(keep(parsed, self.held.document(&key).as_deref()));
+                return Some(keep(self.held.document(&key).as_deref()));
             }
             let gap = self.derived.cold_moves.lock().unwrap();
-            return Some(keep(parsed, gap.ids.retained.get(path).map(AsRef::as_ref)));
+            return Some(keep(gap.ids.retained.get(path).map(AsRef::as_ref)));
         }
         if let Some(key) = self.held_key(path) {
-            keep(parsed, self.held.document(&key).as_deref());
+            keep(self.held.document(&key).as_deref());
             return None;
         }
         let gap = self.derived.cold_moves.lock().unwrap();
         let reference = gap.ids.reference(path, &self.rel_path(path));
-        keep(parsed, reference.map(AsRef::as_ref));
+        keep(reference.map(AsRef::as_ref));
         None
     }
 

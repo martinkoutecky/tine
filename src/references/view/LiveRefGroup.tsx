@@ -327,12 +327,12 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
       const source = docNode(id);
       return source?.page === props.page ? source : undefined;
     }
-    // A row that no longer names its block stays on its DTO: passing its old key
-    // to Block or outline navigation would expose a different block (GH #748).
+    // A row whose key is gone stays on its DTO; one whose text changed shows the block (GH #748).
     // Hydration needs source identity, not write permission. Published pages
     // are read-only too: Block guards edits and uses presentation-only folds,
     // while the shallow membership DTO has no descendants to render.
-    return resolveResultRow({ ...resultRow(props, dto), embed: props.surface === "embed" }) as Node | null ?? undefined;
+    const embed = props.surface === "embed";
+    return resolveResultRow({ ...resultRow(props, dto), embed, dto: embed ? dto : undefined }) as Node | null ?? undefined;
   };
   const ready = () => readOr(readyResource, undefined, "reference group source page") && queryReady();
   createEffect(() => props.onSourceMounted(!!ready() && !!loadedPage(props.page)));

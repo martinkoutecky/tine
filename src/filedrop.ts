@@ -9,7 +9,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { backend } from "./interface";
 import { assetFileName, assetMarkdown } from "./media";
 import { matrixGridNode, delimitedCellCount, parseDelimitedText, type DelimitedKind } from "./sheet";
-import { formatForBlock, insertOutlineAfter, loadedPage, trackAssetWrite, withUndoUnit, node as docNode } from "./document";
+import { formatForBlock, insertOutlineAfter, liveWriteTarget, loadedPage, trackAssetWrite, withUndoUnit, node as docNode } from "./document";
 import { browserPlatform } from "./interface";
 import { interfaceZoom } from "./prefs/state";
 import { pushToast } from "./toasts";
@@ -97,7 +97,7 @@ export async function installFileDrop(): Promise<() => void> {
       pushToast(msg("filedrop-drop-a-file-onto-a-block-to-insert"), "error");
       return;
     }
-    const binding = captureBinding();
+    const binding = captureBinding(), target = liveWriteTarget(afterId);
     const dropRoot = graphMeta()?.root;
     const dropPage = docNode(afterId).page;
     const owner = bindingOwner(() => graphMeta()?.root === dropRoot && docNode(afterId)?.page === dropPage);
@@ -136,7 +136,7 @@ export async function installFileDrop(): Promise<() => void> {
         });
       }
       if (!nodes.length) { if (storedAssets && !owner()) reportStaleAsset(); return; }
-      if (!owner()) {
+      if (!owner() || !target()) {
         if (storedAssets) reportStaleAsset();
         return;
       }

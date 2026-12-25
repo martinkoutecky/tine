@@ -522,7 +522,7 @@ export function renamePageInNavigation(fromOrName: PageLocation | string, toOrNa
     && (from.path === undefined || page.path === from.path) ? to : null);
 }
 
-/** Re-key the recent and sidebar entries of every page or block `follow` moved (a
+/** Re-key the recent and sidebar entries of every page `follow` moved (a
  * rename's `followRename` map). O(recents² + sidebar items). */
 export function followPagesInNavigation(follow: PageFollower): void {
   const nextRecents = recentPages().reduce<RecentItem[]>((out, item) => {
@@ -541,10 +541,10 @@ export function followPagesInNavigation(follow: PageFollower): void {
   const seenSidebar = new Set<string>();
   const nextSidebar: SidebarItem[] = [];
   for (const item of rightSidebar()) {
-    const to = item.kind === "page" && item.written ? undefined : follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path, ...(item.kind === "block" ? { block: item.uuid } : {}) });
+    const to = item.kind === "page" && item.written ? undefined : follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
     const next: SidebarItem = !to ? item : item.kind === "page"
       ? { kind: "page", collapsed: item.collapsed, name: to.name, pageKind: to.pageKind, path: to.path }
-      : { ...item, page: to.name, pageKind: to.pageKind, path: to.path, ...(item.kind === "block" && to.block ? { uuid: to.block } : {}) };
+      : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
     const key = sidebarItemKey(next);
     if (seenSidebar.has(key)) continue;
     seenSidebar.add(key);

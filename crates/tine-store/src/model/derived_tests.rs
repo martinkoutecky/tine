@@ -584,11 +584,7 @@ fn an_owner_publication_installs_its_bytes_not_a_foreign_document() {
         let bytes = Some(Arc::from(owner.as_bytes()));
         assert!(store
             .graph
-            .publish_owned(
-                "pages/a.md",
-                bytes,
-                Some(crate::model::Own::Saved(&foreign))
-            )
+            .publish_owned("pages/a.md", bytes, Some((&foreign, false)))
             .is_ok());
     }
     let installed: Vec<String> = bodies().into_iter().map(|(raw, _)| raw).collect();
@@ -606,7 +602,7 @@ fn an_owner_publication_installs_its_bytes_not_a_foreign_document() {
         let bytes = Some(Arc::from(saved_body.as_bytes()));
         assert!(store
             .graph
-            .publish_owned("pages/a.md", bytes, Some(crate::model::Own::Saved(&saved)))
+            .publish_owned("pages/a.md", bytes, Some((&saved, false)))
             .is_ok());
     }
     let child = store.graph.with_cached(&path, |row| {
@@ -719,7 +715,7 @@ fn release_installed_pages_skip_retain_and_uninstalled_short_circuits() {
             .publish_owned(
                 "pages/a.md",
                 Some(Arc::from(shifted_body.as_bytes())),
-                Some(crate::model::Own::Saved(&saved)),
+                Some((&saved, false)),
             )
             .unwrap();
     }

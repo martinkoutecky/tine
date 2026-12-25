@@ -75,7 +75,7 @@ impl Unit {
         let key = PageKey::from("a.md");
         let id = self.progress.host.last_admitted + 1;
         let handoff = Handoff {
-            session: self.book.session,
+            session: Some(self.book.session),
             bytes: text(bytes),
             exact: true,
             document: Arc::new(Document {
@@ -1249,7 +1249,6 @@ fn gh964_publication_evidence_survives_observations_and_failed_indexing() {
         bytes: Some(Arc::from(bytes)),
         own: version.map(|v| (v, None)),
         writer_session: None,
-        rewritten: false,
         stamp: None,
     };
     // Indexing's result carries the revision it hashed (`bridge::index`).
@@ -2047,7 +2046,6 @@ fn a_publication_of_bytes_no_parse_may_take_costs_that_file_only() {
             spelling: "pages/a.md".into(),
             bytes: Some(Arc::from(&bytes[..])),
             own: None,
-            rewritten: false,
             writer_session: None,
             stamp: None,
         };
@@ -2085,7 +2083,6 @@ fn a_consumer_publication_names_the_bytes_it_publishes() {
         spelling: "pages/a.md".into(),
         bytes: Some(Arc::from(&b"title:: Owner\n- o\n"[..])),
         own: None,
-        rewritten: false,
         writer_session: None,
         stamp: None,
     };
@@ -2130,7 +2127,6 @@ fn a_journal_file_delivered_on_a_held_path_during_load_names_its_day() {
         spelling: "journals/2026-10-02.md".into(),
         bytes: Some(Arc::from(&b"- delivered\n"[..])),
         own: None,
-        rewritten: false,
         writer_session: None,
         stamp: None,
     };
@@ -2182,7 +2178,6 @@ fn a_filtered_echo_keeps_the_delivery_that_raced_it() {
         spelling: "pages/c.md".into(),
         bytes: Some(Arc::from(&b"- own\n"[..])),
         own,
-        rewritten: false,
         writer_session: None,
         stamp: None,
     };

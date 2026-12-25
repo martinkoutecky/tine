@@ -31,9 +31,6 @@ pub struct HostOp {
     pub unsent: BTreeSet<String>,
     /// Every page's effect, with the content it was computed from.
     pub pages: Vec<(PageId, Effect, Expected)>,
-    /// The pages of `pages` whose new text is the old one with names rewritten
-    /// (`Step::Rewrite`): each block stands in its place and keeps its key.
-    pub rewritten: BTreeSet<PageId>,
     /// The edit kinds recorded for its pages (OG-RULES Rule 8).
     pub kinds: Vec<EditKind>,
     /// The writer's contract for unsaved input on its pages.

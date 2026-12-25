@@ -67,7 +67,7 @@ fn a_block_proven_there_keeps_its_key_and_no_other_gets_it() {
     // Two parents, each with an equal child, change places; the same without children.
     assert_eq!(
         from("- P\n\t- x\n- Q\n\t- x\n", "- Q\n\t- x\n- P\n\t- x\n"),
-        [Some(2), None, Some(0), None]
+        [Some(2), Some(3), Some(0), Some(1)]
     );
     assert_eq!(
         from("- P\n- x\n- Q\n- x\n", "- Q\n- x\n- P\n- x\n"),
@@ -83,15 +83,14 @@ fn a_block_proven_there_keeps_its_key_and_no_other_gets_it() {
         from("- a\n-\n-\n", "- a2\n- n\n-\n-\n"),
         [None, None, Some(1), Some(2)]
     );
-    // Two neighbours rewritten at once: nothing proves which is which.
+    // Blocks rewritten in their places.
     assert_eq!(
         from("- a\n- b\n- c\n", "- a2\n- b2\n- c\n"),
-        [None, None, Some(2)]
+        [Some(0), Some(1), Some(2)]
     );
-    // One block rewritten in its place: it or another, so its key goes; twins beside it stay.
     assert_eq!(
         from("- x\n- a\n- x\n", "- x\n- b\n- x\n"),
-        [Some(0), None, Some(2)]
+        [Some(0), Some(1), Some(2)]
     );
     // Another block's id in the same place.
     assert_eq!(
@@ -103,49 +102,307 @@ fn a_block_proven_there_keeps_its_key_and_no_other_gets_it() {
     );
 }
 
+/// The five cases a check of the rule found: each block keeps its own key or gets a new one.
 #[test]
-fn random_outside_changes_never_move_a_key_to_another_text() {
-    let mut seed = 0x2545_f491_4f6c_dd1du64;
-    let mut roll = |n: usize| {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        (seed % n as u64) as usize
-    };
-    for _ in 0..20_000 {
-        let mut page = |max: usize| {
-            let (mut text, mut depth) = (String::new(), 0);
-            for _ in 0..1 + roll(max) {
-                let raw = ["", "x", "x", "y", "z", "w"][roll(6)];
-                text += &format!("{}- {raw}\n", "\t".repeat(depth));
-                depth = roll(depth + 2).min(3);
-            }
-            text
-        };
-        let (one, two) = (page(6), page(6));
-        let was = keyed(&one);
-        let now = followed(&was, &two);
-        let (old, new) = (lines(&was), lines(&now));
-        assert_eq!(
-            new.iter().map(|l| &l.0).collect::<HashSet<_>>().len(),
-            new.len(),
-            "{one}\n{two}"
-        );
-        let moved = |l: &&(String, String, String)| old.iter().any(|o| o.0 == l.0 && o.1 != l.1);
-        assert_eq!(new.iter().filter(moved).count(), 0, "{one}\n{two}");
-        let in_place =
-            old.len() == new.len() && old.iter().zip(&new).filter(|(a, b)| a.1 != b.1).count() == 1;
-        for l in &new {
-            let Some(o) = old.iter().find(|o| o.0 == l.0) else {
-                continue;
-            };
-            let twins = old.iter().filter(|x| x.1 == l.1).count();
-            assert!(
-                in_place || twins < 2 || o.2 == l.2,
-                "a twin with other children\n{one}\n{two}"
-            );
+fn what_tells_two_blocks_apart_counts() {
+    // Swapped parents, both rewritten: the children say so.
+    assert_eq!(
+        from(
+            "- TODO A\n\t- a1\n- TODO B\n\t- b1\n",
+            "- DONE B\n\t- b1\n- DONE A\n\t- a1\n"
+        ),
+        [None, Some(3), None, Some(1)]
+    );
+    // The same one level further down, below equal children.
+    assert_eq!(
+        from(
+            "- A\n\t- c\n\t\t- a1\n- B\n\t- c\n\t\t- b1\n",
+            "- B2\n\t- c\n\t\t- b1\n- A2\n\t- c\n\t\t- a1\n"
+        ),
+        [None, None, Some(5), None, None, Some(2)]
+    );
+    // An `id::` that stands elsewhere now, twice.
+    assert_eq!(
+        from(
+            "- p\n  id:: z1\n- k\n",
+            "- q\n- k\n- r\n  id:: z1\n- s\n  id:: Z1\n"
+        ),
+        [None, Some(1), None, None]
+    );
+    // A block in its place got its first `id::`, and one was written in capitals.
+    assert_eq!(
+        from("- p\n- q\n  id:: ab\n", "- p\n  id:: z1\n- r\n  id:: AB\n"),
+        [Some(0), Some(1)]
+    );
+    // A merge: the first bullet becomes the page header, its aliases joined or not; a block is appended.
+    let there = "- alias:: x\n- a [[Old]]\n- b [[Old]]\n";
+    for header in ["alias:: x", "alias:: x, Old"] {
+        let merged = format!("{header}\n\n- a [[New]]\n- b [[New]]\n- o1\n");
+        assert_eq!(from(there, &merged), [None, None, None], "{header}");
+        let alone = format!("{header}\n\n- a [[New]]\n- b [[New]]\n");
+        assert_eq!(from(there, &alone), [Some(1), Some(2)], "{header}");
+    }
+    // The other way: the text before the first bullet becomes a bullet.
+    assert_eq!(
+        from("intro\n\n- a\n- b\n", "- intro\n- a2\n- b2\n- o1\n"),
+        [None, None, None, None]
+    );
+    assert_eq!(
+        from("intro\n\n- a\n- b\n", "- intro\n- a2\n- b2\n"),
+        [None, Some(0), Some(1)]
+    );
+    // Page properties that came with a rewritten block.
+    assert_eq!(
+        from("- TODO a\n- TODO b\n", "tags:: x\n\n- DONE a\n- DONE b\n"),
+        [Some(0), Some(1)]
+    );
+    // A blank bullet, a repeated line and one that stands elsewhere, between rewritten ones.
+    assert_eq!(
+        from(
+            "- a [[Old]]\n-\n- b [[Old]]\n- ---\n- c [[Old]]\n- z\n- ---\n",
+            "- a [[New]]\n-\n- b [[New]]\n- ---\n- c [[New]]\n- z\n- ---\n"
+        ),
+        (0..7).map(Some).collect::<Vec<_>>()
+    );
+    // A twin went, another moved, a new line came: no caret goes to the new one.
+    assert_eq!(
+        from("- x\n- x\n- z\n", "- new\n- z\n- x\n"),
+        [None, Some(2), None]
+    );
+}
+
+/// A page whose blocks know who they are, which no text says.
+#[derive(Clone, Default)]
+struct Page {
+    header: String,
+    /// Who, how deep, text.
+    blocks: Vec<(usize, usize, String)>,
+}
+
+struct Program {
+    seed: u64,
+    fresh: usize,
+}
+
+impl Program {
+    fn roll(&mut self, n: usize) -> usize {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 7;
+        self.seed ^= self.seed << 17;
+        ((self.seed >> 8) % n as u64) as usize
+    }
+    fn new(&mut self) -> usize {
+        self.fresh += 1;
+        self.fresh
+    }
+    fn raw(&mut self) -> String {
+        let fresh = self.new();
+        match self.roll(12) {
+            0 | 1 => String::new(),
+            2 => "x".into(),
+            3 => "---".into(),
+            4 => "[[Old]]".into(),
+            5 | 6 => format!("a{fresh} [[Old]]"),
+            7 => format!("i{fresh}\nid:: {}", ["z1", "z2", "Z1"][self.roll(3)]),
+            8 => "k:: v".into(),
+            _ => format!("w{fresh}"),
         }
     }
+    fn page(&mut self) -> Page {
+        let mut page = Page::default();
+        page.header = ["", "", "intro [[Old]]", "alias:: x"][self.roll(4)].into();
+        let mut depth = 0;
+        for _ in 0..1 + self.roll(6) {
+            page.blocks.push((self.new(), depth, self.raw()));
+            depth = self.roll(depth + 2).min(3);
+        }
+        page
+    }
+    /// The block at `at` with all under it.
+    fn tree(page: &Page, at: usize) -> std::ops::Range<usize> {
+        let deeper = |b: &&(usize, usize, String)| b.1 > page.blocks[at].1;
+        at..at + 1 + page.blocks[at + 1..].iter().take_while(deeper).count()
+    }
+    fn rename(page: &mut Page) {
+        page.header = page.header.replace("Old", "New");
+        page.blocks
+            .iter_mut()
+            .for_each(|b| b.2 = b.2.replace("Old", "New"));
+    }
+    fn merge(&mut self, page: &mut Page) {
+        Self::rename(page);
+        if page.header.starts_with("intro") {
+            let header = std::mem::take(&mut page.header);
+            page.blocks.insert(0, (self.new(), 0, header));
+        } else if page.header.is_empty()
+            && page.blocks[0].2 == "k:: v"
+            && Self::tree(page, 0).len() == 1
+        {
+            page.blocks.remove(0);
+            page.header = ["k:: v", "k:: v\nalias:: Old"][self.roll(2)].into();
+        }
+        for _ in 0..self.roll(3) {
+            page.blocks
+                .push((self.new(), 0, self.raw().replace("Old", "New")));
+        }
+    }
+    fn change(&mut self, page: &mut Page) {
+        let at = self.roll(page.blocks.len());
+        let tree = Self::tree(page, at);
+        match self.roll(6) {
+            0 => page
+                .blocks
+                .insert(at, (self.new(), page.blocks[at].1, self.raw())),
+            1 if tree.len() < page.blocks.len() => drop(page.blocks.drain(tree)),
+            2 if tree.len() < page.blocks.len() => {
+                let moved: Vec<_> = page.blocks.drain(tree).collect();
+                let to = self.roll(page.blocks.len() + 1);
+                let depth = page.blocks.get(to).map_or(0, |b| b.1);
+                let up = moved[0].1;
+                let moved = moved.into_iter().map(|b| (b.0, b.1 - up + depth, b.2));
+                page.blocks.splice(to..to, moved);
+            }
+            3 if page
+                .blocks
+                .get(tree.end)
+                .is_some_and(|b| b.1 == page.blocks[at].1) =>
+            {
+                let next = Self::tree(page, tree.end);
+                page.blocks[tree.start..next.end].rotate_left(tree.len());
+            }
+            _ => page.blocks[at].2 = self.raw(),
+        }
+        let mut allowed = 0;
+        for block in &mut page.blocks {
+            block.1 = block.1.min(allowed);
+            allowed = block.1 + 1;
+        }
+    }
+}
+
+fn text(page: &Page) -> String {
+    let mut out = String::new();
+    if !page.header.is_empty() {
+        out = format!("{}\n\n", page.header);
+    }
+    for (_, depth, raw) in &page.blocks {
+        let tabs = "\t".repeat(*depth);
+        for (i, line) in raw.split('\n').enumerate() {
+            out += &format!("{tabs}{} {line}\n", if i == 0 { "-" } else { " " });
+        }
+    }
+    out.replace("- \n", "-\n")
+}
+
+fn stands(page: &Page, raw: &str) -> bool {
+    page.blocks.iter().any(|b| b.2 == raw) || !raw.is_empty() && page.header == raw
+}
+
+/// Whether a text, an `id::` or what stands under them says that `old` of `was` is not `new` of `now`.
+fn told_apart(was: &Page, old: usize, now: &Page, new: usize) -> bool {
+    let (a, b) = (&was.blocks[old], &now.blocks[new]);
+    let id = |raw: &str| raw.split_once("id:: ").map(|(_, id)| id.to_lowercase());
+    if a.2 != b.2 {
+        let differ = matches!((id(&a.2), id(&b.2)), (Some(a), Some(b)) if a != b);
+        if differ || stands(now, &a.2) || stands(was, &b.2) {
+            return true;
+        }
+    }
+    // An `id::` or a text that stands once in both names its block, wherever the lines under it went.
+    let name = |raw: &str| id(raw).unwrap_or_else(|| raw.to_owned());
+    let named = |page: &Page, raw: &str| {
+        let same = page.blocks.iter().filter(|b| name(&b.2) == name(raw));
+        !raw.is_empty() && same.count() == 1
+    };
+    if name(&a.2) == name(&b.2) && named(was, &a.2) && named(now, &b.2) {
+        return false;
+    }
+    // The block itself stands beside it, no named block between them, over a line only it had.
+    let Some(itself) = now.blocks.iter().position(|b| b.0 == a.0) else {
+        return false;
+    };
+    let between = &now.blocks[itself.min(new) + 1..itself.max(new)];
+    let between =
+        (between.iter()).any(|b| b.1 == now.blocks[new].1 && named(was, &b.2) && named(now, &b.2));
+    let under = |page: &Page, at: usize| -> Vec<String> {
+        let tree = &page.blocks[Program::tree(page, at)][1..];
+        tree.iter().map(|b| b.2.clone()).collect()
+    };
+    let parent = |at: usize| (0..at).rev().find(|p| now.blocks[*p].1 < now.blocks[at].1);
+    let theirs = under(now, itself);
+    parent(itself) == parent(new)
+        && !between
+        && under(was, old)
+            .iter()
+            .any(|raw| theirs.contains(raw) && named(was, raw) && named(now, raw))
+}
+
+/// Outside programs that insert, delete, move, swap, rewrite and repeat lines, a rename and a merge.
+#[test]
+fn random_changes_never_give_a_key_to_a_block_that_can_be_told_apart() {
+    let mut p = Program {
+        seed: 0x2545_f491_4f6c_dd1d,
+        fresh: 0,
+    };
+    let mut wrong = [0; 4];
+    let rounds = std::env::var("TINE_KEY_ROUNDS").map_or(4_000, |n| n.parse().unwrap());
+    for round in 0..rounds {
+        let was = p.page();
+        let mut now = was.clone();
+        let what = round % 4;
+        match what {
+            // Every line rewritten in its place, or only its names.
+            0 => {
+                for at in 0..now.blocks.len() {
+                    if p.roll(2) == 0 && !now.blocks[at].2.contains("id::") {
+                        now.blocks[at].2 = format!("n{}", p.new());
+                    }
+                }
+            }
+            1 => Program::rename(&mut now),
+            2 => p.merge(&mut now),
+            _ => {
+                for _ in 0..1 + p.roll(4) {
+                    p.change(&mut now);
+                }
+                if p.roll(3) == 0 {
+                    Program::rename(&mut now);
+                }
+            }
+        }
+        let (one, two) = (text(&was), text(&now));
+        let old = keyed(&one);
+        let (old, new) = (lines(&old), lines(&followed(&old, &two)));
+        assert_eq!((old.len(), new.len()), (was.blocks.len(), now.blocks.len()));
+        let keys: HashSet<_> = new.iter().map(|l| &l.0).collect();
+        assert_eq!(keys.len(), new.len(), "one key, two blocks\n{one}\n{two}");
+        for (n, line) in new.iter().enumerate() {
+            let from = old.iter().position(|o| o.0 == line.0);
+            if let Some(o) = from.filter(|o| was.blocks[*o].0 != now.blocks[n].0) {
+                assert!(
+                    !told_apart(&was, o, &now, n),
+                    "{:?} got the key of {:?}\n{one}\n{two}",
+                    now.blocks[n].2,
+                    was.blocks[o].2
+                );
+                wrong[what] += usize::from(was.blocks[o].2 != now.blocks[n].2);
+            }
+            // A line rewritten in its place, or only renamed, is the line it was; but nothing
+            // says so of one whose old text still stands, nor of one under such a line.
+            if what == 0 && from != Some(n) {
+                let mut over = Some(n);
+                while over.is_some_and(|at| !stands(&now, &was.blocks[at].2)) {
+                    let at = over.unwrap();
+                    over = (0..at).rev().find(|p| now.blocks[*p].1 < now.blocks[at].1);
+                }
+                assert!(over.is_some(), "{:?} lost its key\n{one}\n{two}", line.1);
+            }
+            assert!(what != 1 || from == Some(n), "{:?}\n{one}\n{two}", line.1);
+        }
+    }
+    // Only where one change took a line, rewrote its neighbour and brought a line.
+    assert_eq!(wrong[..3], [0, 0, 0]);
+    println!("a line another came in the place of: {}", wrong[3]);
 }
 
 /// A whole build of the index keys a text as a first load; a block another one took its text from has that very key.
@@ -208,6 +465,11 @@ fn cost_of_ten_thousand_blocks() {
             let mut d = fresh.clone();
             assign_doc_runtime_ids(&mut d.roots, "pages/p.md");
         })
+    );
+    // The publication reads every block's properties too, once; `follow_ids` is only the first to ask.
+    println!(
+        "clone+properties {:.2} ms",
+        ms(&mut || page_parse::prime_projections(&fresh.clone()))
     );
     println!(
         "clone+keep_ids   {:.2} ms",

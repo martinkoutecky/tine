@@ -16,8 +16,8 @@ export type DayDestination = {
 export type PageLocation = NamedPageLocation | DayDestination;
 /** A named rename can guard a file while its initiating route remains pathless. */
 export type RenameTarget = PageLocation & { expectedPath?: string };
-/** Where a shown page is now, or with `block` one shown block of it; null: where it was. */
-export type PageFollower = (page: PageLocation & { block?: string }) => PageLocation & { block?: string } | null;
+/** Where a page now lives, for a view that showed `page`; null when it is not the page that moved. */
+export type PageFollower = (page: PageLocation) => PageLocation | null;
 
 function dayDestination(name: string, pageKind: PageKind, path: string, day: number, proposed: boolean): DayDestination {
   return { name, pageKind, path, day, proposed } as DayDestination;
