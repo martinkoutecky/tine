@@ -166,7 +166,6 @@ const BOUNDED_COLLECTIONS: Record<string, string> = {
   "src/document/editorController.ts#editEntryGuards": "one guard per mounted native property input; FieldCell registers on mount and its Solid cleanup removes it on commit, cancel or unmount; liveWriteTarget still guards the write's binding",
   "src/prefs/themes/fontAvailability.ts#memo": "one answer per leading font family of an installed theme row (at most 3 per theme, 32 themes), cleared at MEMO_LIMIT=256; device-level font presence, no graph state",
   "src/inputCapability.ts#watched": "one entry per media-query string asked (pointer: coarse, any-pointer: coarse); app-lifetime, no graph state",
-  "src/actions/fold.ts#rows": "one entry per mounted foldable row; its Solid cleanup removes it, so a graph switch empties it with its surfaces; no graph payload",
   "src/actions/fold.ts#[shown, setShown]": "what one Find or Seen session opened plus the branches kept at their end; clearOnBindingInvalidated replaces it with an empty map",
   "src/assetCache.ts#cache": "MAX_CACHE_ENTRIES=128 / MAX_CACHE_BYTES=128MiB retained LRU, plus pending mounted reads",
   "src/assetCache.ts#liveEntries": "active asset leases only; last release deletes the evicted entry; clearAssetBlobCache ends graph reuse",

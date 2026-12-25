@@ -2,10 +2,9 @@ import { batch, createMemo, createRoot, createSelector, createSignal, getOwner, 
 import { createStore } from "solid-js/store";
 import { clearOnBindingInvalidated } from "../binding";
 import { graphEpoch } from "../graphSession";
-import { blockPageReadOnly, formatForBlock, graphRewriteFrozen, node, setEmbedRootFold, storedFold, withUndoUnit, writeFoldBatch } from "../document";
+import { blockPageReadOnly, formatForBlock, graphRewriteFrozen, node, openEditors, setEmbedRootFold, storedFold, withUndoUnit, writeFoldBatch } from "../document";
 import { blockFoldState } from "../text/parse";
 import { fileFold } from "../modeHooks";
-import { registeredWindows } from "../windowRealm";
 
 declare const viewBrand: unique symbol;
 declare const copyBrand: unique symbol;
@@ -80,9 +79,7 @@ export const resultView = (o: { defaultFold(id: string, stored: boolean): boolea
 
 export function clearResultFolds(view: FoldView, keep?: (id: string) => boolean): void {
   const v = view as unknown as ViewImpl;
-  if (v.kind !== "result") return;
-  editShown((key, entry) => key.startsWith(`v${v.id}\0`) && !keep?.(entry.id) ? null : entry);
-  if (!v.written.size) return;
+  if (v.kind !== "result" || !v.written.size) return;
   batch(() => { for (const id of [...v.written]) if (!keep?.(id)) { v.written.delete(id); writeSession(`v${v.id}\0${id}`, undefined); } });
 }
 
@@ -117,9 +114,10 @@ export function copiesIn(view: FoldView | null): CopyReader {
   return copyOf;
 }
 
+// Only a file's or a read-only page's fold is ever shown open (`openAbove`); the other keys match nothing.
 const shownKey = (copy: FoldCopy): string => {
   const c = copy as unknown as CopyImpl;
-  return c.home === "host" ? `h\0${c.hostId}` : c.home === "file" ? `f\0${c.id}` : c.key;
+  return c.home === "file" ? `f\0${c.id}` : c.home === "ro" ? c.key : "";
 };
 
 export function folded(copy: FoldCopy, stored?: boolean): boolean {
@@ -127,7 +125,7 @@ export function folded(copy: FoldCopy, stored?: boolean): boolean {
 }
 
 /** The copy's fold leaving aside what Find or Seen opened: what it shows again once they end. */
-export function keptFold(copy: FoldCopy, stored?: boolean): boolean {
+function keptFold(copy: FoldCopy, stored?: boolean): boolean {
   const c = copy as unknown as CopyImpl;
   if (c.home === "ro") return (roEpoch() === graphEpoch() ? readSession(c.key) : undefined) ?? (c.hostId ? embedRootFold(c.hostId, stored ?? storedFold(c.id)) : stored ?? storedFold(c.id));
   if (c.home === "host") return embedRootFold(c.hostId, stored ?? storedFold(c.id));
@@ -176,33 +174,13 @@ export function setFolds(
   }) === true;
 }
 
-// The drawn rows that have a fold, so Find and Seen can open the one above what they show.
-type Row = { readonly el: Element; readonly copy: () => FoldCopy };
-const rows = new Map<string, Set<Row>>();
-
-/** A row registers its own copy for its component's lifetime. O(1). */
-export function bindFoldRow(id: string, el: Element, copy: () => FoldCopy): void {
-  const row = { el, copy };
-  let set = rows.get(id);
-  if (!set) rows.set(id, set = new Set());
-  set.add(row);
-  onCleanup(() => { set.delete(row); if (!set.size && rows.get(id) === set) rows.delete(id); });
-}
-
-const drawnCopies = (id: string, within: readonly Element[]): FoldCopy[] =>
-  [...(rows.get(id) ?? [])].filter((row) => within.some((part) => part.contains(row.el))).map((row) => row.copy());
-
-/** Is a row of `id` drawn in `within` folded, leaving aside what Find or Seen opened? */
-export const drawnKeptFolded = (id: string, within: readonly Element[]): boolean => drawnCopies(id, within).some((c) => keptFold(c));
-
-const ancestorsOf = (id: string): string[] => {
+/** A block's ancestors, outermost first. */
+export function ancestorsOf(id: string): string[] {
   const out: string[] = [];
   for (let at = node(id)?.parent; at; at = node(at)?.parent) out.push(at);
   return out.reverse();
-};
+}
 
-// Where the reader is besides the block a session stopped on: an open editor and what is selected.
-const HELD = 'textarea.block-editor,[data-block-editor="cm6"],.block-main.selected,.sheet-cell-line.selected,.sheet-cell-selected,.sheet-cell-in-range';
 const ROW = ".ls-block[data-block-id],.sheet-cell[data-block-id]";
 
 /** The blocks whose fold would hide `el`: the rows drawn around its own row, and its block's ancestors
@@ -214,15 +192,23 @@ function addHolding(el: Element, into: Set<string>): void {
   for (let row = own.parentElement?.closest<HTMLElement>(ROW); row; row = row.parentElement?.closest<HTMLElement>(ROW)) into.add(row.dataset.blockId!);
 }
 
+// What the selection keeps open; the selection answers (it sits above this module).
+let selectionHolds: () => readonly string[] = () => [];
+export const registerFoldHold = (provider: () => readonly string[]): void => { selectionHolds = provider; };
+
 /** The folds one session of Find or Seen opens to show a block: in memory only, no file write, no undo step. */
 export function shownFolds() {
   const opener: Opener = {};
   return {
-    /** Open the folds of the rows drawn in `within` above block `id`, outermost first
-     *  (a row drawn by an opened fold is reached in the same pass). */
-    openAbove(id: string, within: readonly Element[]): void {
+    /** Open the outline's own fold of each block above `id`; with `roots`, from the outline root down, and
+     *  nothing when `id` is under none. A result's or an embed root's fold is another and stays. */
+    openAbove(id: string, roots?: readonly string[]): void {
       untrack(() => {
-        for (const ancestor of ancestorsOf(id)) for (const copy of drawnCopies(ancestor, within)) {
+        const above = ancestorsOf(id);
+        const from = roots ? [...above, id].findIndex((at) => roots.includes(at)) : 0;
+        if (from < 0) return;
+        for (const ancestor of above.slice(from)) {
+          const copy = copyIn(null, ancestor);
           if (!keptFold(copy)) continue;
           const key = shownKey(copy), was = shown().get(key);
           if (!was?.by.has(opener)) setShown(new Map(shown()).set(key, { id: ancestor, by: new Set([...(was?.by ?? []), opener]) }));
@@ -234,9 +220,12 @@ export function shownFolds() {
     end(stoppedAt: string | null, on: Element | null = null): void {
       if (!untrack(shown).size) return;
       untrack(() => {
-        const keep = new Set(stoppedAt ? ancestorsOf(stoppedAt) : []);
+        const keep = new Set([...(stoppedAt ? ancestorsOf(stoppedAt) : []), ...selectionHolds()]);
         if (on) addHolding(on, keep);
-        for (const win of registeredWindows()) for (const el of win.document.querySelectorAll(HELD)) addHolding(el, keep);
+        for (const editor of openEditors()) {
+          for (const id of ancestorsOf(editor.blockId)) keep.add(id);
+          addHolding(editor.element(), keep);
+        }
         editShown((_key, entry) => {
           if (!entry.by.has(opener)) return entry;
           const rest = new Set(entry.by);

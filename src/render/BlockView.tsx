@@ -4,7 +4,7 @@ import { StickyAncestor } from "./StickyAncestor";
 import { splitProps, BUILTIN_HIDE, childrenSheetConfig, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
 import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
-import { isSelected, registerOutlineBlankZone, takeTextPress, bindFoldRow, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, opensRowContextMenu } from "../actions";
+import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, opensRowContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { Rendered, detectMacro } from "./Rendered";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
@@ -186,8 +186,9 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
         };
       })()}
       data-block-id={props.id} data-author={storedAuthor() ?? undefined}
-      ref={(el) => { registerOutlineBlankZone(el); if (!props.forceExpanded) bindFoldRow(props.id, el, copy); if (embedRow) bindRowHost(el, rowHost); bindRowPosition(el, position); }}
+      ref={(el) => { registerOutlineBlankZone(el); if (embedRow) bindRowHost(el, rowHost); bindRowPosition(el, position); }}
       data-sticky-parent={stickyParent() ? "" : undefined}
+      data-find-folded={collapsed() && !props.forceExpanded && hasFoldableBody() ? "" : undefined}
       data-block-ref={parserReady() ? blockExternalId(props.id, propertySession.identity(node().raw, fmt())) ?? props.id : undefined}
     >
       <Show when={stickyParent() ? macro()?.kind ?? "outline" : false} keyed><StickyAncestor id={props.id} raw={macro()?.kind === "embed" ? macro()!.inner.slice("embed ".length) : node().raw} /></Show>

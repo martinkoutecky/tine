@@ -137,6 +137,7 @@ interface HistoryEditorTarget {
   blockId: string;
   owner: string | null;
   surface: string;
+  element: () => Element;
   selection: () => { start: number; end: number; codeBodyStart?: number };
   focused?: () => boolean;
 }
@@ -152,6 +153,9 @@ export function registerHistoryEditorTarget(target: HistoryEditorTarget): () => 
   historyEditorTargets.add(target);
   return () => historyEditorTargets.delete(target);
 }
+
+/** The block editors that are open now, each with the block it edits and where it is drawn. */
+export const openEditors = (): readonly { blockId: string; element: () => Element }[] => [...historyEditorTargets];
 
 /** Capture the active textarea's exact selection when available. The controller
  * owns this bridge because a block can have several mounted surface instances. */

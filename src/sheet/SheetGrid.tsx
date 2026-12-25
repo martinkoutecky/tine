@@ -1,4 +1,4 @@
-import { bindFoldRow, copyIn, folded } from "../actions";
+import { copyIn, folded } from "../actions";
 import { t } from "../i18n";
 import { isSelected, ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress, type SheetCellCtx, type SheetSel } from "../actions";
 import { noteRenderedCommentCell } from "../comments";
@@ -789,7 +789,6 @@ function SheetBlock(props: {
   const bodyRef = (el: HTMLDivElement) => {
     contentRef = el;
     noteRenderedCommentCell(el, () => props.cell);
-    bindFoldRow(props.id, el, () => copyIn(null, props.id));
     props.bodyRef?.(el);
   };
   const onNestedMouseDown = (e: MouseEvent) => {
@@ -803,11 +802,12 @@ function SheetBlock(props: {
     startEditing(props.id, sheetClickOffset(e, contentRef, n.raw, SHEET_CELL_HIDE) ?? fallback, cellOwner(props.cell));
   };
 
+  const holdsBody = () => children().length > 0 || config()?.view === "grid" || config()?.view === "table" || config()?.view === "board";
   return (
     <Show when={node()}>
       {(n) => (
         <>
-          <div class="sheet-cell-line" classList={{ selected: !!props.nested && isSelected(props.id) }}>
+          <div class="sheet-cell-line" data-find-folded={folded(copyIn(null, props.id)) && holdsBody() ? "" : undefined} classList={{ selected: !!props.nested && isSelected(props.id) }}>
             <Show when={props.nested}>
               {/* The page's bullet: a block inside a cell is an ordinary child block (ADR 0031). */}
               <span
@@ -852,7 +852,7 @@ function SheetBlock(props: {
               </Show>
             </div>
           </div>
-          <Show when={!folded(copyIn(null, props.id)) && (children().length > 0 || config()?.view === "grid" || config()?.view === "table" || config()?.view === "board")}>
+          <Show when={!folded(copyIn(null, props.id)) && holdsBody()}>
             <SheetContainerOverlayContext.Provider value={null}>
               <Switch>
                 <Match when={config()?.view === "grid"}>

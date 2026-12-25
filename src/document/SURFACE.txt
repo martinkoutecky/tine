@@ -181,6 +181,7 @@ onBlockRawChanged  # why: outline window geometry keeps one raw-change listener 
 onDocumentChange  # why: features subscribe to document working-set, history, reset and input notices without document importing features; batch/unit-finish-19a-lower
 onHostPageReady  # why: a refused load retries once HostClient's pending slot says the holder is replaceable; batch-unit-pagehost3
 onPageRawChanged  # why: one comment index per surface follows raw edits of its pages with one listener per page, not one per block (GH #891 review round 3); batch-og-mc010-popup
+openEditors  # why: which block editors are open and where, so a fold opened to show something does not close over one; batch/find-folds
 orderedListMarker
 outdentBlock
 outdentRoots  # why: outdent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1

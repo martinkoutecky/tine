@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { createRoot } from "solid-js";
 import { expect, it } from "vitest";
 import { isDirty, node, resetStore, undoTopTag } from "../document";
 import { setDoc } from "../document/model";
-import { bindFoldRow, copyIn, folded, setFolds, shownFolds } from "./fold";
+import { replaceCellSelection } from "./cellSelection";
+import { copyIn, folded, setFolds, shownFolds } from "./fold";
+import { clearCellSelection } from "./selection";
 
 it("shows a row open in memory only, keeps the stopped branch, and yields to a fold by hand", () => {
   resetStore();
@@ -15,18 +16,19 @@ it("shows a row open in memory only, keeps the stopped branch, and yields to a f
     pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false }],
     feed: ["P"], loaded: true,
   });
-  const el = document.createElement("div");
-  const dispose = createRoot((d) => { bindFoldRow("root", el, () => copyIn(null, "root")); return d; });
   const isFolded = () => folded(copyIn(null, "root"));
   const find = shownFolds();
 
-  find.openAbove("kid", [el]);
+  find.openAbove("kid");
   expect(isFolded()).toBe(false);
   expect([node("root")!.collapsed, isDirty("P"), undoTopTag() ?? null]).toEqual([true, false, null]);
   find.end(null);
   expect(isFolded()).toBe(true);
 
-  find.openAbove("kid", [el]);
+  // Under an outline's own root only.
+  find.openAbove("kid", ["elsewhere"]);
+  expect(isFolded()).toBe(true);
+  find.openAbove("kid", ["root"]);
   find.end("kid");
   expect(isFolded()).toBe(false);
 
@@ -35,26 +37,22 @@ it("shows a row open in memory only, keeps the stopped branch, and yields to a f
   expect([isFolded(), isDirty("P")]).toEqual([true, false]);
 
   // Where the reader is may be no block of the source: a result surface drawn inside the row's
-  // children, or a selected sheet cell there. Both keep the row open for the session that opened it only.
-  setFolds([copyIn(null, "root")], true, "collapse");
-  for (const [attribute, value] of [["data-inpage-find-surface", "hit"], ["class", "sheet-cell sheet-cell-selected"]]) {
-    el.className = "ls-block";
-    el.dataset.blockId = "root";
-    el.innerHTML = '<div class="ls-block" data-block-id="drawn"></div>';
-    const inside = document.createElement("div");
-    inside.setAttribute(attribute, value);
-    if (attribute === "class") inside.dataset.blockId = "cell";
-    el.firstElementChild!.append(inside);
-    document.body.append(el);
+  // children, or selected sheet cells there. Both keep the row open for the session that opened it only.
+  const el = document.createElement("div");
+  el.className = "ls-block";
+  el.dataset.blockId = "root";
+  el.innerHTML = '<div class="ls-block" data-block-id="drawn"><div></div></div>';
+  const inside = el.firstElementChild!.firstElementChild!;
+  for (const reader of ["surface", "cells"]) {
     const other = shownFolds();
-    find.openAbove("kid", [el]);
-    other.openAbove("kid", [el]);
-    find.end(null, attribute === "class" ? null : inside);
+    find.openAbove("kid");
+    other.openAbove("kid");
+    if (reader === "cells") replaceCellSelection({ kind: "cell", gridId: "root", surfaceId: "main", row: 0, col: 0 });
+    find.end(null, reader === "surface" ? inside : null);
+    clearCellSelection();
     other.end(null);
     expect(isFolded()).toBe(false);
     setFolds([copyIn(null, "root")], true, "collapse");
-    el.remove();
   }
-  dispose();
   resetStore();
 });

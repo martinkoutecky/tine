@@ -231,7 +231,7 @@ function CommentEntry(props: { parentId: string; comments: readonly string[]; so
   </div>;
   return <span class="comment-entry" ref={host}>
     <For each={props.comments}>{id => {
-      const state = commentDraftState(id, surface);
+      const state = commentDraftState(id);
       onCleanup(registerReplyDraft(state.draft, id));
       return null;
     }}</For>

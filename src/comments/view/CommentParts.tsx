@@ -144,7 +144,7 @@ export function CommentActions(props: { id: string; folded: boolean; toggleFold:
 /** No document node exists while composing: abandoning an empty draft costs
  * zero writes. Once submitted it is an ordinary editable child block. */
 export function CommentComposer(props: { id: string; surface: string; card?: () => HTMLElement | null | undefined; collapsed?: () => boolean; expand?: () => void }): JSX.Element {
-  const { draft, setDraft, expanded, setExpanded } = commentDraftState(props.id, props.surface);
+  const { draft, setDraft, expanded, setExpanded } = commentDraftState(props.id);
   // Hiding the margin would unmount this textarea and its unsent text.
   onCleanup(registerReplyDraft(() => draft(), props.id));
   let input!: HTMLTextAreaElement;

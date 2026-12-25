@@ -1,4 +1,4 @@
-import { drawnKeptFolded, shownFolds, registerCommands } from "./actions";
+import { shownFolds, registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
@@ -21,9 +21,7 @@ export interface InPageFindMatch {
   scopeId?: string;
   /** Present for visible non-outline surfaces such as query rows and references. */
   surfaceId?: string;
-  /** Read off a drawing, not the pane's outline: the block whose drawn row it needs (its own, or for a match under
-   *  a fold the folded one). Replace All writes it only while that row is mounted. */
-  dom?: string;
+  dom?: true;
   /** Its place draws every line of a PDF highlight, where the outline draws the first. */
   whole?: boolean;
   /** The hit's place in the text its block draws; what it was read from is asked when it is used. */
@@ -169,7 +167,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
   type Entry = { id: string; scopeId: string; whole: boolean; scopeIndex: number; order: number; matches: InPageFindMatch[] };
   type Index = ReturnType<typeof outline> & { outline: object; q: string; matching: Set<Entry>; fresh: boolean };
   const [revision, setRevision] = createSignal(0);
-  const readBlock = (id: string, scopeId: string, whole: boolean, q: string, accents: boolean, dom?: string): InPageFindMatch[] => {
+  const readBlock = (id: string, scopeId: string, whole: boolean, q: string, accents: boolean, dom?: true): InPageFindMatch[] => {
     const model = blockFindModel(id, whole);
     return model ? findTextOccurrences(model.text, q, accents)
       .map((hit, ordinalInBlock) => ({ blockId: id, scopeId, ...(dom ? { dom } : {}), ...(whole ? { whole } : {}), ordinalInBlock, ...hit })) : [];
@@ -230,7 +228,7 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
     const rows = new Map([...index.matching].map(entry => [entry, entry.matches]));
     // A highlight of the outline that another place of the pane draws whole has the hits of all its lines, once.
     for (const [scopeId, blocks] of shownIn) for (const id of blocks.keys()) for (const entry of index.byId.get(id) ?? [])
-      if (entry.scopeId === scopeId && !entry.whole && blockFindModel(id, true)?.annotation) rows.set(entry, readBlock(id, scopeId, true, index.q, index.accents, id));
+      if (entry.scopeId === scopeId && !entry.whole && blockFindModel(id, true)?.annotation) rows.set(entry, readBlock(id, scopeId, true, index.q, index.accents, true));
     const entries = [...rows].sort(([a], [b]) => a.order - b.order);
     const out: InPageFindMatch[] = [];
     const displayed = index.fresh ? new Set<string>() : null;
@@ -241,16 +239,6 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       if (!blocks) continue;
       shownIn.delete(scope.id);
       const element = findScopeElement(scope.id);
-      let parts: HTMLElement[] | undefined;
-      const hidden = (under: string, ids: readonly string[]) => {
-        for (const id of ids) {
-          const block = docNode(id);
-          if (!block || listed(scope.id, id) || blocks.has(id)) continue;
-          displayed?.add(id);
-          out.push(...readBlock(id, scope.id, false, index.q, index.accents, under));
-          hidden(under, block.children);
-        }
-      };
       // GH #876: embeds and query tables display blocks outside the page's own
       // tree. Add each displayed block this pane's outline does not have, once.
       // Sheet cells share the block identity, not a second synthetic surface.
@@ -258,13 +246,11 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
         if (listed(scope.id, id)) continue;
         if (docNode(id)) {
           displayed?.add(id);
-          out.push(...readBlock(id, scope.id, whole, index.q, index.accents, id));
-          // What this place keeps folded counts too: stepping opens it, and the count stays.
-          if (index.q && drawnKeptFolded(id, parts ??= drawnParts(scope.id))) hidden(id, docNode(id)!.children);
+          out.push(...readBlock(id, scope.id, whole, index.q, index.accents, true));
           continue;
         }
         findTextOccurrences(findParts(root).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
-          out.push({ blockId: id, scopeId: scope.id, ordinalInBlock, dom: id, ...match });
+          out.push({ blockId: id, scopeId: scope.id, ordinalInBlock, dom: true, ...match });
         });
       }
       for (const surface of element?.querySelectorAll<HTMLElement>("[data-inpage-find-surface]") ?? []) {
@@ -348,7 +334,7 @@ function sameMatch(a: InPageFindMatch, b?: InPageFindMatch) {
 
 function sameOccurrence(a: FindOccurrence | null, b: FindOccurrence | null) {
   return a === b || !!a && !!b && sameMatch(a, b) && a.findScope === b.findScope && a.raw === b.raw
-    && !a.dom === !b.dom;
+    && a.dom === b.dom;
 }
 
 function findMembershipSettled() { return !!surfaceObserver && !surfaceObserverFrame; }
@@ -663,7 +649,7 @@ function observeCurrentFindSurfaces() {
     });
   });
   surfaceObserver.observe(pane, { childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: [FIND_REFERENCES_EMPTY_ATTR, "data-find-answered", "data-find-source-mounted"] });
+    attributeFilter: [FIND_REFERENCES_EMPTY_ATTR, "data-find-answered", "data-find-source-mounted", "data-find-folded"] });
   state.setScopeRevision(revision => revision + 1);
   state.setSurfaceRevision((revision) => revision + 1);
   state.setPanelRevision(revision => revision + 1);
@@ -691,14 +677,13 @@ export async function revealInPageFindMatch(match: InPageFindMatch): Promise<boo
   if (!match.surfaceId && !node && !inPageFindBlockElement(match.blockId, scopeId)) return false;
   if (node) {
     renderedBlocks.add(match.blockId);
-    findFolds.openAbove(match.blockId, drawnParts(scopeId));
+    findFolds.openAbove(match.blockId, findScopes().filter(s => s.id === scopeId).flatMap(s => s.roots));
   }
   for (let i = 0; i < 20; i++) {
     await animationFrame();
     if (!current()) return false;
     if (currentFindPaneId() !== findScope || !sameMatch(match, inPageFindMatches()[state.activeIndex()])) return false;
     if (!match.surfaceId) {
-      findFolds.openAbove(match.blockId, drawnParts(scopeId)); // rows mounted since
       revealOutlineBlock(match.blockId, findScopeElement(scopeId), true);
       revealFindSheetBlock(match.blockId, findScopeElement(scopeId)!);
     } else revealOutlineBlock("", findScopeElement(scopeId), true); // no block: a comment popup Find opened goes

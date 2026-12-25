@@ -46,18 +46,15 @@ function flash(el: HTMLElement): void {
 /** One Seen step, as a reveal of the reader's place (`revealPlace`): open the item's collapsed ancestors in `folds`
  *  (memory only) now; then, per frame, mount the window that holds the row and, once it exists, flash it and scroll it in below
  *  the notice if it is not already there. The hold keeps it there through later remounts. */
-export function seenItemStep(item: SeenItem, scroller: HTMLElement, folds: { openAbove(id: string, within: readonly Element[]): void }): () => boolean {
+export function seenItemStep(item: SeenItem, scroller: HTMLElement, folds: { openAbove(id: string): void }): () => boolean {
   if (item.reveal) {
     renderedBlocks.add(item.reveal);
-    folds.openAbove(item.reveal, [scroller]); // until this page's Seen ends
+    folds.openAbove(item.reveal); // until this page's Seen ends
   }
   // Only the stop we are on is highlighted, not the one stepped away from a moment ago.
   for (const old of scroller.querySelectorAll(".block-flash")) old.classList.remove("block-flash");
   return () => {
-    if (item.reveal) {
-      folds.openAbove(item.reveal, [scroller]); // rows mounted since
-      revealOutlineBlock(item.reveal, scroller);
-    }
+    if (item.reveal) revealOutlineBlock(item.reveal, scroller);
     const el = find(item, scroller);
     if (!el) return false;
     flash(el);

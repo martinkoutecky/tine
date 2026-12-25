@@ -231,6 +231,7 @@ function RefBlock(props: {
       dir={noteLayoutDirAttr()}
       data-block-id={props.block.id}
       data-block-ref={authored(props.block).external}
+      data-find-folded={folded() ? "" : undefined}
       data-author={storedAuthorOf(facets().properties) ?? undefined}
       classList={{ "page-property-reference": !!props.block.page_property, collapsed: folded() }}
     >

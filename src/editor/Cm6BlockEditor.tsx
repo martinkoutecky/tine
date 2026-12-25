@@ -414,6 +414,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     completion.mount();
     formatting.mount();
     onCleanup(registerHistoryEditorTarget({ blockId: props.id, owner: editingOwner(), surface: props.surface,
+      element: () => view!.dom,
       selection: () => { const s = view!.state.selection.main; return codeView.selection(s.from, s.to); },
       focused: () => !!view?.hasFocus }));
     // Keep application/CM commands out of native IME preedit. Ordinary history

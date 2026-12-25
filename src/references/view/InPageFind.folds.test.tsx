@@ -44,12 +44,12 @@ const shown = (id: string) => !!document.querySelector(`.ls-block[data-block-id=
 const frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise<void>(r => requestAnimationFrame(() => r())); };
 const toggle = (id: string) => document.querySelector<HTMLElement>(`.ls-block[data-block-id="${id}"] > .block-main .collapse-toggle`)!.click();
 
-async function mount(pages: PageRead[], name = pages[0].name) {
+async function mount(pages: PageRead[], name = pages[0].name, backlinks: { page: string; kind: "page"; blocks: BlockDto[] }[] = []) {
   Range.prototype.getClientRects = vi.fn(() => [] as unknown as DOMRectList);
   HTMLElement.prototype.scrollIntoView = vi.fn();
   vi.spyOn(backend(), "getPage").mockImplementation(async n => pages.find(p => p.name === n) ?? null);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => pages.find(p => p.id === path) ?? null);
-  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
+  vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: backlinks });
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
   mainPaneRouter.replaceActiveRoute({ kind: "page", name, pageKind: "page" });
   const host = document.createElement("div"); document.body.append(host);
@@ -63,6 +63,10 @@ const stepTo = async (id: string) => {
   expect(inPageFindMatches()[inPageFindActiveIndex()]?.blockId).toBe(id);
   await frames();
 };
+
+const count = () => inPageFindMatches().map(m => m.blockId);
+const note = () => document.querySelector('.inpage-find-bar [role="status"]')?.textContent ?? "";
+const notSearched = () => /1\b.*not searched yet/.test(note());
 
 const nested = () => page("P", [
   folded("a", "alpha", [folded("b", "beta", [block("m1", "needle one")])]),
@@ -118,46 +122,45 @@ describe("Find folds what it opened", () => {
     expect([shown("m1"), shown("m4")]).toEqual([true, false]);
   });
 
-  it("counts and opens what an embed root's fold hides, then folds it again", async () => {
-    const source = block("src", "embedded source", [folded("inner", "inner", [block("deep", "needle deep")])]);
-    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids =>
-      ids.map(id => id === "src" ? { page: "Src", kind: "page" as const, blocks: [{ ...source, children: [] }] } : null));
-    await mount([
-      page("Host", [block("host", "{{embed ((src))}}\ncollapsed:: true"), block("tail", "needle tail")]),
-      page("Src", [source]),
-    ]);
+  it("does not search what an embed's folded root keeps hidden, and says so until it is opened", async () => {
+    await mount([...embedHost("{{embed ((src))}}\ncollapsed:: true", [block("tail", "needle tail")])]);
     await vi.waitFor(() => expect(shown("src")).toBe(true));
     openInPageFind(); setInPageFindQuery("needle");
-    await vi.waitFor(() => expect(inPageFindMatches().map(m => m.blockId)).toEqual(["tail", "deep"]));
-    await stepTo("deep");
-    expect(shown("deep")).toBe(true);
-    expect(inPageFindMatches()).toHaveLength(2);
-    await stepTo("tail");
-    closeInPageFind({ restoreFocus: false });
-    await frames();
-    expect([shown("src"), shown("inner")]).toEqual([true, false]);
-    expect(node("host")!.raw).toContain("collapsed:: true");
-    expect(isDirty("Host") || isDirty("Src")).toBe(false);
+    await vi.waitFor(() => expect(notSearched()).toBe(true));
+    expect(count()).toEqual(["tail"]);
+    toggle("src");
+    toggle("inner");
+    await vi.waitFor(() => expect(count()).toEqual(["tail", "deep"]));
+    await vi.waitFor(() => expect(note()).not.toMatch(/not searched yet/));
   });
 
-  it("opens a folded query result row in that list only, and the count holds", async () => {
+  it("does not search a query result's folded children, and says so until they are opened", async () => {
     const hit = block("hit", "TODO task", [block("lvl1", "one", [block("lvl2", "needle two")])]);
     backendReadsQueries({ "(task TODO)": { form: "(task TODO)", opts: "" } });
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [hit] }]) });
-    await mount([page("Host", [block("q", "{{query (task TODO)}}")]), page("Tasks", [hit])]);
+    await mount([page("Host", [block("q", "{{query (task TODO)}}"), block("tail", "needle tail")]), page("Tasks", [hit])]);
     await vi.waitFor(() => expect(shown("lvl1")).toBe(true));
     expect(shown("lvl2")).toBe(false);
     openInPageFind(); setInPageFindQuery("needle");
-    expect(inPageFindMatches().map(m => m.blockId)).toEqual(["lvl2"]);
-    await stepTo("lvl2");
-    expect(shown("lvl2")).toBe(true);
-    expect(inPageFindMatches()).toHaveLength(1);
-    setInPageFindQuery("task");
-    await frames();
-    closeInPageFind({ restoreFocus: false });
-    await frames();
-    expect(shown("lvl2")).toBe(false);
+    await vi.waitFor(() => expect(notSearched()).toBe(true));
+    expect(count()).toEqual(["tail"]);
+    toggle("lvl1");
+    await vi.waitFor(() => expect(count()).toEqual(["tail", "lvl2"]));
+    await vi.waitFor(() => expect(note()).not.toMatch(/not searched yet/));
     expect(node("lvl1")!.raw).not.toContain("collapsed");
+  });
+
+  it("opens the page's outline only, not the same block folded in Linked References", async () => {
+    const twice = folded("f", "folded", [block("o", "needle outline")]);
+    await mount([page("Host", [twice])], "Host", [{ page: "Host", kind: "page", blocks: [twice] }]);
+    const reference = () => document.querySelector<HTMLElement>('[data-inpage-find-references] .ls-block[data-block-id="f"]');
+    await vi.waitFor(() => expect(reference()).not.toBeNull());
+    if (reference()!.querySelector('[data-block-id="o"]')) reference()!.querySelector<HTMLElement>(":scope > .block-main .collapse-toggle")!.click();
+    await vi.waitFor(() => expect(reference()!.querySelector('[data-block-id="o"]')).toBeNull());
+    openInPageFind(); setInPageFindQuery("needle");
+    await stepTo("o");
+    expect(document.querySelector('.page-blocks [data-block-id="o"]')).not.toBeNull();
+    expect(reference()!.querySelector('[data-block-id="o"]')).toBeNull();
   });
 
   it("opens Org folds the same way", async () => {
@@ -226,17 +229,20 @@ describe("Find folds what it opened", () => {
     return [page("Host", [block("host", hostRaw), ...extra]), page("Src", [source])];
   };
 
-  it("replaces the matches it counts under a fold, without stepping to them", async () => {
+  it("does not count or replace what a folded embed hides, and names it", async () => {
     await mount(embedHost("{{embed ((src))}}\ncollapsed:: true", [block("tail", "needle tail")]));
     await vi.waitFor(() => expect(shown("src")).toBe(true));
     openInPageFind(); setInPageFindQuery("needle");
-    await vi.waitFor(() => expect(inPageFindMatches()).toHaveLength(2));
-    expect(replaceAllInPageFindMatches("pin")).toEqual({ replaced: 2, skipped: 0 });
-    expect([node("deep")!.raw, node("tail")!.raw]).toEqual(["pin deep", "pin tail"]);
+    await vi.waitFor(() => expect(notSearched()).toBe(true));
+    expect(replaceAllInPageFindMatches("pin")).toEqual({ replaced: 1, skipped: 0 });
+    expect([node("deep")!.raw, node("tail")!.raw]).toEqual(["needle deep", "pin tail"]);
   });
 
   it("keeps the folds above the embed that draws the match stopped on", async () => {
-    await mount([...embedHost("host", [folded("p", "parent", [block("m", "needle one"), block("e", "{{embed ((src))}}")])])]);
+    const drawn = block("src", "embedded source", [block("deep", "needle deep")]);
+    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids =>
+      ids.map(id => id === "src" ? { page: "Src", kind: "page" as const, blocks: [{ ...drawn, children: [] }] } : null));
+    await mount([page("Host", [folded("p", "parent", [block("m", "needle one"), block("e", "{{embed ((src))}}")])]), page("Src", [drawn])]);
     openInPageFind(); setInPageFindQuery("needle");
     await stepTo("m");
     await vi.waitFor(() => expect(inPageFindMatches().map(m => m.blockId)).toContain("deep"));
@@ -259,6 +265,46 @@ describe("Find folds what it opened", () => {
     await frames();
     expect(editor()).not.toBeNull();
     expect([shown("m1"), shown("m4"), shown("m5")]).toEqual([true, false, true]);
+  });
+
+  it("folds a block again that was selected before Find opened it", async () => {
+    await mount([nested()]);
+    selectBlock("a");
+    openInPageFind(); setInPageFindQuery("needle");
+    for (const id of ["m1", "m4"]) await stepTo(id);
+    closeInPageFind({ restoreFocus: false });
+    await frames();
+    expect([shown("b"), shown("m1")]).toEqual([false, false]);
+  });
+
+  it("does not replace a row an embedded table's filter leaves out", async () => {
+    const source = block("src", "points\ntine.view:: table\ntine.fields:: points=number\ntine.filter:: points > 2", [
+      block("low", "needle low\npoints:: 1"), block("high", "high\npoints:: 5")]);
+    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids =>
+      ids.map(id => id === "src" ? { page: "Src", kind: "page" as const, blocks: [{ ...source, children: [] }] } : null));
+    await mount([page("Host", [block("host", "{{embed ((src))}}\ncollapsed:: true"), block("tail", "needle tail")]), page("Src", [source])]);
+    await vi.waitFor(() => expect(shown("src")).toBe(true));
+    openInPageFind(); setInPageFindQuery("needle");
+    await frames();
+    expect(replaceAllInPageFindMatches("pin")).toEqual({ replaced: 1, skipped: 0 });
+    expect([node("low")!.raw, node("tail")!.raw]).toEqual(["needle low\npoints:: 1", "pin tail"]);
+  });
+
+  it("does not replace what only a fold in Linked References keeps", async () => {
+    const hit = block("hit", "TODO [[Host]] needle", [block("kid", "needle kid")]);
+    backendReadsQueries({ "(task TODO)": { form: "(task TODO)", opts: "", view: { view: "table" } } });
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [hit] }]) });
+    await mount([page("Host", [block("q", "{{query (task TODO)}}"), block("tail", "needle tail")]), page("Tasks", [hit])], "Host",
+      [{ page: "Tasks", kind: "page", blocks: [hit] }]);
+    const reference = () => document.querySelector<HTMLElement>('[data-inpage-find-references] .ls-block[data-block-id="hit"]');
+    await vi.waitFor(() => expect(reference()).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector('.sheet-title-cell[data-block-id="hit"]')).not.toBeNull());
+    reference()!.querySelector<HTMLElement>(":scope > .block-main .collapse-toggle")!.click();
+    await frames();
+    openInPageFind(); setInPageFindQuery("needle");
+    await frames();
+    replaceAllInPageFindMatches("pin");
+    expect(node("kid")!.raw).toBe("needle kid");
   });
 
   it("does not fold over selected blocks", async () => {
