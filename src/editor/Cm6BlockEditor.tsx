@@ -461,7 +461,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     // belongs to the document, just like the mobile toolbar and textarea.
     const compositionKeys = (event: KeyboardEvent) => {
       if (!isNodeValue(event.target) || !view?.contentDOM.contains(event.target)) return;
-      if (keyShowsMarkup(view, event, view.state.field(decorations).spans)) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+      if (keyShowsMarkup(view, event, view.state.field(decorations))) { event.preventDefault(); event.stopImmediatePropagation(); return; }
       if (!imeOwnsKey(event)) typing.beforeKey();
       // composing becomes true only after the first DOM change; the public
       // compositionStarted also covers preedit before that first change.

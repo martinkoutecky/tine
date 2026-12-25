@@ -5,7 +5,9 @@ import { StateEffect, StateField, EditorSelection, findClusterBreak, type Editor
 import { EditorView, ViewPlugin, type MouseSelectionStyle, type ViewUpdate } from "@codemirror/view";
 import type { CaretPos } from "../document";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
-import { constructRevealed, type PreviewSpan } from "./cm6Preview";
+import { editorKey } from "../actions";
+import { isMac } from "../nativeChrome";
+import type { PreviewSpan } from "./cm6Preview";
 import { drawnAt, drawnConstruct, pressedInPreview } from "./cm6PreviewWidget";
 
 type Ranges = readonly { from: number; to: number }[];
@@ -26,16 +28,29 @@ export const markupShownAt = (state: EditorState): Ranges => state.field(held) ?
 export const drawnAsPressed = (state: EditorState): boolean => state.field(held)?.length === 0;
 export const pressIsDown = (state: EditorState): boolean => state.field(held, false) != null;
 
-/** A key while the button is down. A selection that begins or ends inside a construct and goes on past it also holds
- *  markup the drawing hides: a link's address. No key takes that unseen: this one shows the markup, and the next one
- *  acts. True when it did. A word being composed cannot wait, so it goes to the caret. Copying changes nothing. */
-export function keyShowsMarkup(view: EditorView, event: KeyboardEvent, spans: readonly PreviewSpan[]): boolean {
+/** Whether `event` replaces the selection: a character, a line break, a deletion, cut or paste. `command`: the one Tine
+ *  binds to it, which acts on the caret or keeps the selected text. */
+function replacesSelection(event: KeyboardEvent, command: string | null): boolean {
+  if (imeOwnsKey(event) || ["Enter", "Backspace", "Delete", "Dead"].includes(event.key)) return command === null;
+  if (command !== null) return false;
+  if (event.key.length > 1) return event.key === "Insert" && event.shiftKey;
+  // AltGr types, and Windows reports it as Ctrl+Alt; Option types on a Mac, where Ctrl has the Emacs deletions.
+  if (event.getModifierState("AltGraph")) return true;
+  if (event.ctrlKey || event.metaKey) return (isMac && event.ctrlKey ? "dhko" : "xv").includes(shortcutKey(event));
+  return isMac || !event.altKey;
+}
+
+/** A key while the button is down. A selection that begins or ends inside a construct and goes on past it can hold
+ *  markup the drawing hides: a link's address. No key replaces that unseen: this one shows the markup, and the next one
+ *  acts. True when it did. A word being composed cannot wait, so it goes to the caret. */
+export function keyShowsMarkup(view: EditorView, event: KeyboardEvent, { spans, concealed }: { spans: readonly PreviewSpan[]; concealed: readonly PreviewSpan[] | null }): boolean {
   const { state } = view, { from, to, head } = state.selection.main;
-  if (!pressIsDown(state) || from === to || ["Shift", "Control", "Alt", "Meta"].includes(event.key)
-    || (event.ctrlKey || event.metaKey) && shortcutKey(event) === "c") return false;
-  const hides = spans.some(span => !constructRevealed(span, markupShownAt(state)) && (from > span.from
+  if (!pressIsDown(state) || from === to || !concealed?.length || !replacesSelection(event, editorKey(event).command)) return false;
+  // What a concealed construct draws hides the markup of all that is inside it, but not brackets the view draws too.
+  const hides = spans.some(span => (from > span.from
     ? from < span.to && to >= span.to && span.text?.to !== span.to
-    : to > span.from && to < span.to && span.text?.from !== span.from));
+    : to > span.from && to < span.to && span.text?.from !== span.from)
+    && !span.text?.look?.()?.brackets && concealed.some(whole => whole.from <= span.from && span.to <= whole.to));
   if (!hides) return false;
   const composes = imeOwnsKey(event);
   view.dispatch({ effects: hold.of(null), ...(composes && { selection: { anchor: head } }) });

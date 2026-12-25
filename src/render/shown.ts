@@ -416,23 +416,26 @@ export function mountedEditor(
     });
 
     /** Where a range that starts or ends at `offset` starts or ends in the drawing. A place that is not drawn (hidden
-     *  markup) is the end of what is drawn before it, or the start of what comes after; one inside a construct
-     *  without places of its own (a formula) is that side of the construct. */
+     *  markup) is the end of what is drawn before it, or the start of what comes after: on its own line, unless that line
+     *  draws nothing. One inside a construct without places of its own (a formula) is that side of the construct. */
     function nearest(offset: number, edge: Exact["edge"]): { node: Node; offset: number } {
       const exact = point(offset, edge);
       if (exact) return exact;
-      const byte = visibleOffsetToRawByte(raw, offset, hide, format), end = edge === "end";
+      const byteOf = (at: number) => visibleOffsetToRawByte(raw, at, hide, format), text = buffer(), newline = text.indexOf("\n", offset);
+      const byte = byteOf(offset), lineStart = byteOf(text.slice(0, offset).lastIndexOf("\n") + 1), lineEnd = byteOf(newline < 0 ? text.length : newline);
       const own = (el: Element) => !el.parentElement || el === root || !hasForeignSourceWithin(root, el.parentElement, true);
-      let piece: { el: Element; span: Span } | undefined, drawn = false;
+      let before: { el: Element; span: Span } | undefined, after: typeof before;
       for (const el of root.querySelectorAll("[data-so]")) {
         const span = own(el) && claimedSpan(el)?.span;
         if (!span || [...el.querySelectorAll("[data-so]")].some(own)) continue;
-        drawn = true;
-        if (end ? span[0] < byte && (!piece || span[0] >= piece.span[0]) : span[1] > byte && (!piece || span[1] < piece.span[1])) piece = { el, span };
+        if (span[0] < byte && (!before || span[0] >= before.span[0])) before = { el, span };
+        if (span[1] > byte && (!after || span[1] < after.span[1])) after = { el, span };
       }
-      if (!piece) return { node: root, offset: end === drawn ? 0 : root.childNodes.length };
-      const { el, span } = piece, side = end ? Math.min(byte, span[1]) : Math.max(byte, span[0]);
-      return card(el)?.point(offset, edge) ?? point(toVisible(decode(bytes(), side)), edge) ?? { node: el, offset: end ? el.childNodes.length : 0 };
+      const last = !!before && before.span[1] > lineStart, first = !!after && after.span[0] < lineEnd;
+      const end = last === first ? edge === "end" : last, side = end ? "end" : "start", piece = end ? before : after;
+      if (!piece) return { node: root, offset: end === !!(before ?? after) ? 0 : root.childNodes.length };
+      const { el, span } = piece, at = end ? Math.min(byte, span[1]) : Math.max(byte, span[0]);
+      return card(el)?.point(offset, side) ?? point(toVisible(decode(bytes(), at)), side) ?? { node: el, offset: end ? el.childNodes.length : 0 };
     }
     return { at, point, nearest, buffer, toVisible, card };
   };

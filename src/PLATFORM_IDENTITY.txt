@@ -29,6 +29,7 @@ src/debug.ts navigator.userAgent x1  # why: native-api; diagnostic log line name
 src/document/edits/share.ts platform-literal x1  # why: host-event; legacy Android share handling
 src/editableEmoji.ts browserPlatform x1  # why: os-convention; emoji font stack differs per OS
 src/editableEmoji.ts navigator.userAgent x1  # why: os-convention; emoji font stack differs per OS
+src/editor/cm6Press.ts isMac x2  # why: os-convention; which key replaces a selection: Option types a character on macOS, and Ctrl+D/H/K/O delete or split there
 src/editor/editorCompletions.ts isMobilePlatform x1  # why: native-api; both editors' /drawio command launches a desktop-only external editor
 src/editor/editorNavigation.ts isMac x1  # why: os-convention; macOS text fields already bind Ctrl+P / Ctrl+N to line movement, other platforms do not (GH #986)
 src/editor/plainTextPaste.ts browserPlatform x1  # why: host-event; macOS plain-text paste reads explicitly instead of waiting for a native paste event, and accepts the Option alias (GH #857)

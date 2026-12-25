@@ -436,8 +436,38 @@ const faultCases = ({ engine }) => [
     const plain = letters(text.replace("(https://example.org)", ""));
     return { ok: !!text && text.includes("second") === false && letters(painted) === plain, seen: { text, painted } };
   }))),
+  // A press beside a line whose end or start is hidden markup: the text stays put, and a drag from there ends at the pointer.
+  ...Object.entries({ bold: "**bold**", code: "`bold`", link: "[bold](https://example.org)", reference: "[[bold]]", formula: "bold $x$", nested: "***bold***", "a box": "bold" }).flatMap(([end, markup]) =>
+    [["list", "* ", "* "], ["numbered list", "1. ", "2. "], ["quote", "> ", "> "], ["quote with a gap", "> ", ">\n> "], ["nested list", "* ", "  * "], ["custom block", "", ""]].flatMap(([name, a, b]) => ["right", "left"].map(side => fault(`a press ${side} of a line that ends in ${end}, ${name}`, async p => {
+      const box = end === "a box" ? name.endsWith("list") ? "[ ] " : "**x** " : "", lines = `${a}${box}first ${markup}\n${b}${box}second ${markup}\n${a}${box}third ${markup}`, raw = name === "custom block" ? `Intro\n#+BEGIN_TIP\n${lines}\n#+END_TIP` : `Intro\n${lines}`;
+      await p.show({ it: raw, last: "The last block" });
+      const line = await p.at("it", "first"), target = await p.at("it", "second", 3), row = await p.box("it", ".block-content-wrapper"), a1 = { x: side === "right" ? 600 : row.left + 2, y: line.y };
+      const { head } = await p.drag(a1), now = [await p.at("it", "first"), await p.at("it", "second", 3)], moved = [far(line, now[0]), far(target, now[1])];
+      await p.move(target.x, target.y);
+      const { text, painted } = await painting(p), { to, from } = await p.state();
+      await p.up();
+      const first = raw.indexOf("first"), stop = raw.indexOf("second") + 3, plain = letters(text.replace("(https://example.org)", ""));
+      return { ok: moved.every(by => by <= 1) && from === head && to === stop && (side === "left" ? head <= first : head > first && head <= raw.indexOf("\n", first)) && (end === "formula" || letters(painted) === plain.replace(/^\d|\d(?=\D*$)/g, "")), seen: { moved, head, to, stop, text, painted } };
+    })))),
+  ...[["a list", "* "], ["a quote", "> "], ["a paragraph", ""]].flatMap(([name, lead]) => [["words", "**" + "some words here ".repeat(20).trim() + "**"], ["one long word", "**" + "abcdefghij".repeat(30) + "**"]].map(([what, long]) => fault(`a press right of a wrapped line, ${what} in ${name}`, async p => {
+    const raw = `Intro\n${lead}first ${long}\n${lead}second`;
+    await p.show({ it: raw, last: "The last block" });
+    const rows = await p.eval(() => { const range = document.createRange(); range.selectNodeContents(document.querySelector('[data-block-id="it"] strong')); return [...range.getClientRects()].filter(box => box.width > 2).map(box => box.top + box.height / 2); });
+    const wrong = [];
+    for (const y of rows) {
+      const line = await p.at("it", "first");
+      await p.drag({ x: 755, y });
+      const moved = far(line, await p.at("it", "first"));
+      await p.up();
+      if (moved > 1) wrong.push([Math.round(y), moved]);
+      await p.eval(() => window.T.close());
+      await sleep(40);
+      await p.settled();
+    }
+    return { ok: rows.length > 1 && !wrong.length, seen: [rows, wrong] };
+  }))),
   // A key while the button is down never takes markup nobody saw selected; it shows it, and the next one acts.
-  ...[["Backspace", p => p.key("Backspace")], ["a letter", p => p.type("x")]].map(([name, how]) => fault(`${name} during a drag back into a link keeps the address`, async p => {
+  ...[["Backspace", p => p.key("Backspace")], ["Delete", p => p.key("Delete")], ["a letter", p => p.type("x")], ...(engine === "chromium" ? [["cutting", p => p.key("Control+x")]] : [])].map(([name, how]) => fault(`${name} during a drag back into a link keeps the address`, async p => {
     const raw = "Some [labelled text](https://example.org/a) words after it";
     await p.show({ it: raw });
     await p.drag(await p.at("it", "words", 2), await p.at("it", "labelled", 3));
@@ -449,6 +479,34 @@ const faultCases = ({ engine }) => [
     await how(p);
     const after = await p.state();
     return { ok: doc === raw && text === down.text && shown.includes("example.org") && released.text === text && !after.doc.includes("example.org"), seen: [doc, text, shown, after.doc] };
+  })),
+  // Nothing is hidden in a block shown as source, nor in a reference drawn with its brackets: the first key acts.
+  ...[["from the text into the code", "fenced", "Words", 2, "first", 2], ["from the code past its closing fence", "fenced", "first", 2, "below", 2], ["back into a link", "fenced", "after", 2, "label", 2],
+    ["back into a reference with its brackets", "brackets", "words", 2, "Page", 2]].flatMap(([name, id, from, o1, to, o2]) =>
+    [["Backspace", "", p => p.key("Backspace")], ["a letter", "x", p => p.type("x")]].map(([key, put, how]) => fault(`${key} during a drag ${name} acts at once where nothing is hidden`, async p => {
+      const raws = { fenced: "Words above\n```js\nconst first = 1;\n```\nWords below [label](https://example.org/a) after", brackets: "See [[Some Page]] words after it" }, raw = raws[id];
+      await p.show(raws);
+      await p.open(id, 0);
+      await p.drag(await p.at(id, from, o1), await p.at(id, to, o2));
+      const { text } = await p.state();
+      await how(p);
+      const { doc } = await p.state();
+      await p.up();
+      const [a, b] = [raw.indexOf(from) + o1, raw.indexOf(to) + o2].sort((x, y) => x - y);
+      return { ok: text === raw.slice(a, b) && doc === raw.slice(0, a) + put + raw.slice(b), seen: [text, doc] };
+    }))),
+  // A key that writes nothing does what it does without a drag.
+  ...[["ArrowRight", at => at], ["F4", () => null]].map(([key, caret]) => fault(`${key} during a drag back into a link acts at once`, async p => {
+    const raw = "Some [labelled text](https://example.org/a) words after it", end = raw.indexOf("words") + 2;
+    await p.show({ it: raw });
+    await p.eval(() => { window.keys = []; document.addEventListener("keydown", event => window.keys.push(event.key)); });
+    await p.drag(await p.at("it", "words", 2), await p.at("it", "labelled", 3));
+    const down = await p.state();
+    await p.key(key);
+    const now = await p.state(), reached = await p.eval(() => window.keys);
+    await p.up();
+    const { text, head } = await p.state();
+    return { ok: !!down.text && reached.includes(key) && (caret(end) === null ? now.text === down.text && now.shown === down.shown : now.text === "" && text === "" && head === end), seen: [reached, now.text, text, head] };
   })),
   fault("a letter during a drag in plain text or over a whole link replaces what is selected", async p => {
     const seen = [];
