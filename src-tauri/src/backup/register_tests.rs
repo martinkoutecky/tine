@@ -395,3 +395,93 @@ fn a_store_nobody_can_name_is_not_offered_and_waits_for_its_folder() {
     let again = d.open(&root);
     assert_eq!(d.has_text(&again).as_deref(), Some("typed"));
 }
+
+/// A renamed outside, B with its own id at A's old path: nobody knows where A is. Its
+/// things are offered neither in B nor in a third graph, and A has them when it is opened.
+#[test]
+fn a_graph_whose_old_place_another_one_took() {
+    let d = Disk::new();
+    let root = d.graph("work/notes", Some(ID));
+    let key = d.open(&root);
+    d.text(&key, "typed");
+    d.backup(&root, &key);
+    d.away("work/notes", "work/diary");
+    let theirs = d.open(&d.graph("work/notes", Some(OTHER)));
+    let third = d.graph("home/notes", Some("22222222-2222-4222-8222-222222222222"));
+    let thirds = d.open(&third);
+    d.give_up(&root);
+    for (at, graph) in [(&root, &theirs), (&third, &thirds)] {
+        assert_eq!(d.offers(at, graph), vec![]);
+        assert_eq!(d.old(at, graph), vec![]);
+        d.delete_old(at, graph);
+    }
+    let mut elsewhere = d.settings();
+    assert_eq!(d.open(&d.base.join("work/diary")), key);
+    assert_eq!(
+        (d.has_text(&key).as_deref(), d.backups(&key)),
+        (Some("typed"), 1)
+    );
+
+    // Instead of that, A comes back from another disk: only its id agrees.
+    d.away("work/diary", "lost");
+    let back = d.graph("back/notes", Some(ID));
+    let folder = Folder::read(&back);
+    let (copy, _) = folder.graph(&elsewhere);
+    assert_ne!(copy, key);
+    crate::settings::arrive(&mut elsewhere, &folder, &folder);
+    let offers = find_orphans(&d.data, &elsewhere, &copy, &folder);
+    assert_eq!(offers.len(), 1);
+    assert!(offers[0].same_graph && offers[0].id == key.id());
+    crate::settings::arrive_as(&mut elsewhere, &key, &folder);
+    assert_eq!(folder.graph(&elsewhere).0, key);
+}
+
+/// `tine serve` in a renamed graph writes its place first, so that no other graph is
+/// offered the texts it works on. When it cannot, it goes by its own path.
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+#[test]
+fn the_command_line_in_a_renamed_graph() {
+    use std::os::unix::fs::PermissionsExt;
+    for writable in [true, false] {
+        for taken in [false, true] {
+            let d = Disk::new();
+            let key = d.open(&d.graph("a", Some(ID)));
+            d.text(&key, "typed");
+            let other = d.graph("c", Some(OTHER));
+            let theirs = d.open(&other);
+            d.away("a", "b");
+            if taken {
+                let third = "22222222-2222-4222-8222-222222222222";
+                d.open(&d.graph("a", Some(third)));
+            }
+            let mode = |mode| {
+                fs::set_permissions(&d.data, fs::Permissions::from_mode(mode)).unwrap();
+            };
+            mode(if writable { 0o755 } else { 0o555 });
+            let (folder, settings) = (Folder::read(&d.base.join("b")), d.settings());
+            let (found, _) = folder.graph(&settings);
+            assert_eq!(found, key);
+            let (_, served) = crate::owner::settle(&d.file(), &d.base.join("b")).unwrap();
+            mode(0o755);
+            let offered = d.offers(&other, &theirs);
+            if writable {
+                assert_eq!((&served, offered), (&key, vec![]));
+                // Once: the next start finds it there and writes nothing.
+                let written = fs::read(d.file()).unwrap();
+                d.open(&other);
+                let before = fs::read(d.file()).unwrap();
+                assert_ne!(before, written);
+                let (_, again) = crate::owner::settle(&d.file(), &d.base.join("b")).unwrap();
+                assert_eq!(again, served);
+                assert_eq!(fs::read(d.file()).unwrap(), before);
+            } else {
+                assert_eq!(served, folder.graph(&Value::Null).0);
+                assert_eq!(
+                    offered.len(),
+                    usize::from(!taken),
+                    "rule E offers what it left"
+                );
+            }
+        }
+    }
+}

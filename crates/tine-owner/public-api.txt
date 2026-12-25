@@ -495,7 +495,7 @@ pub fn tine_owner::lease::Lease::gate(&self) -> &alloc::sync::Arc<tine_owner::en
 pub fn tine_owner::lease::Lease::has_endpoint(&self) -> bool
 pub fn tine_owner::lease::claim(&std::path::Path, &str) -> tine_owner::lease::Claim
 pub fn tine_owner::lease::claim_for_app(&std::path::Path, tine_owner::wire::Drafts, core::time::Duration, impl core::ops::function::FnMut(&str), impl core::ops::function::FnMut(&tine_owner::OwnerError)) -> core::result::Result<core::option::Option<tine_owner::lease::Claimed>, alloc::string::String>
-pub fn tine_owner::lease::draft_ownership(core::option::Option<&tine_owner::lease::Claimed>) -> tine_pagehost::page_host::binding::DraftOwnership
+pub fn tine_owner::lease::draft_ownership(bool) -> tine_pagehost::page_host::binding::DraftOwnership
 pub fn tine_owner::lease::hello(&std::path::Path, &str) -> tine_owner::wire::Hello
 pub mod tine_owner::lock
 pub struct tine_owner::lock::OwnerLock
@@ -554,6 +554,7 @@ pub fn tine_owner::register::Entry::called(&self) -> alloc::string::String
 pub fn tine_owner::register::Entry::is_given_up(&self, &serde_json::value::Value) -> bool
 pub fn tine_owner::register::Entry::is_gone(&self) -> bool
 pub fn tine_owner::register::Entry::key(&self) -> tine_owner::register::GraphKey
+pub fn tine_owner::register::Entry::place(&self) -> core::option::Option<&std::path::Path>
 impl core::default::Default for tine_owner::register::Entry
 pub fn tine_owner::register::Entry::default() -> tine_owner::register::Entry
 impl serde_core::ser::Serialize for tine_owner::register::Entry
@@ -565,6 +566,7 @@ pub tine_owner::register::Folder::id: core::option::Option<alloc::string::String
 pub tine_owner::register::Folder::place: alloc::string::String
 impl tine_owner::register::Folder
 pub fn tine_owner::register::Folder::graph(&self, &serde_json::value::Value) -> (tine_owner::register::GraphKey, core::option::Option<std::path::PathBuf>)
+pub fn tine_owner::register::Folder::identify(&self, &tine_store::store::Store) -> core::result::Result<(), alloc::string::String>
 pub fn tine_owner::register::Folder::read(&std::path::Path) -> Self
 pub struct tine_owner::register::GraphKey(_)
 impl tine_owner::register::GraphKey

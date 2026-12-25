@@ -16,7 +16,7 @@ use tine_ops::pages::RenameReport;
 use tine_owner::git_autocommit::{GitEnvironment, WorkerBinding};
 use tine_owner::lease::{Claimed, Lease};
 #[cfg(desktop)]
-use tine_owner::register::Folder;
+use tine_owner::register::{self, Folder, GraphKey};
 use tine_owner::wire::{CurrentPage, Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
 use tine_pagehost::{ApplyRefusal, PageHost};
@@ -173,6 +173,27 @@ impl tine_owner::serve::ServeBinding for GraphSlot {
     }
 }
 
+/// The device settings at `settings_path`, and the key that `tine serve` uses for the
+/// graph in `root`. A graph that was renamed is written down there first, as when the app
+/// opens it: until then, what it left is offered to other graphs. If that fails, the
+/// folder goes by its path.
+#[cfg(desktop)]
+pub(crate) fn settle(settings_path: &Path, root: &Path) -> Result<(Value, GraphKey), String> {
+    let settings = crate::settings::read_settings_value_at(settings_path).unwrap_or_default();
+    let folder = Folder::read(root);
+    let (mut key, was) = folder.graph(&settings);
+    if let Some(was) = &was {
+        crate::root_identity::refuse_if_open_at(was, false)?;
+    }
+    let known = register::entries(&settings).find(|graph| graph.key() == key);
+    let moved = known.is_some_and(|graph| graph.place() != Some(root));
+    let arrive = |json: &mut _| crate::settings::arrive(json, &folder, &folder);
+    if moved && crate::settings::update_settings_at(settings_path, arrive).is_err() {
+        key = folder.graph(&Value::Null).0;
+    }
+    Ok((settings, key))
+}
+
 #[cfg(desktop)]
 pub(crate) fn serve_graph(graph: &Path) -> Result<(), tine_owner::serve::ServeFailure> {
     // Before anything reads settings, as the app's startup does (§3.5).
@@ -181,11 +202,7 @@ pub(crate) fn serve_graph(graph: &Path) -> Result<(), tine_owner::serve::ServeFa
         let app_data = crate::app_identity::current_app_data_dir()
             .ok_or("no app data directory for crash drafts")?;
         let settings_path = crate::settings::settings_path_in(&app_data);
-        let settings = crate::settings::read_settings_value_at(&settings_path).unwrap_or_default();
-        let (key, was) = Folder::read(root).graph(&settings);
-        if let Some(was) = &was {
-            crate::root_identity::refuse_if_open_at(was, false)?;
-        }
+        let (settings, key) = settle(&settings_path, root)?;
         let approved = crate::settings::approved_external_assets_in(&settings, &key);
         let (store, _, _) = tine_store::Store::open(
             root,

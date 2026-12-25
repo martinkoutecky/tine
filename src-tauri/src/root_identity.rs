@@ -80,7 +80,7 @@ pub(crate) struct Orphan {
 }
 
 /// The graphs of `settings` with the id of the open graph `graph`, in `folder`, whose own
-/// folder is gone; and what is under `drafts-v2` that may be offered there
+/// folder is gone or that nobody knows the place of; and what is under `drafts-v2` that may be offered there
 /// ([`register::offered`]).
 pub(crate) fn find_orphans(
     data: &Path,
@@ -91,7 +91,7 @@ pub(crate) fn find_orphans(
     let same = register::entries(settings)
         .filter(|entry| entry.id.is_some() && entry.id == folder.id && entry.key() != *graph);
     let mut found: Vec<_> = same
-        .filter(|entry| entry.is_gone())
+        .filter(|entry| entry.place().is_none() || entry.is_gone())
         .map(|entry| Orphan {
             id: entry.key().id(),
             old_root: entry.called(),
@@ -263,7 +263,8 @@ pub(crate) async fn orphan_drafts(
 }
 
 /// Give the open graph the unsaved texts `id`; or, when they are its own from
-/// before its folder moved, all that Tine kept for it, and open it as that graph.
+/// before its folder moved, write down that its folder is that graph, with all that Tine
+/// kept for it: the window then opens it like any other.
 #[tine_interface::command]
 pub(crate) async fn recover_orphan_drafts(
     id: String,
@@ -273,7 +274,6 @@ pub(crate) async fn recover_orphan_drafts(
 ) -> Result<crate::backup::RestoreReply, String> {
     use tauri::Manager;
     let slot = crate::state::slot_for_context(&state)?;
-    let window = state.window.label().to_owned();
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     crate::state::off_ui(move || {
         // Serialize graph opens, host retirement/adoption and namespace rename.
@@ -286,37 +286,26 @@ pub(crate) async fn recover_orphan_drafts(
                 .into_iter()
                 .find(|orphan| orphan.id == id)
                 .ok_or("draft-recovery-no-longer-available")?;
+            let known = register::entries(&settings).find(|graph| graph.key().id() == id);
             // This process has the lock of the open graph's own folder.
-            let old = match found.old_root == folder.place {
-                true => None,
-                false => orphan_owner_lock(Path::new(&found.old_root))?,
-            };
+            let old = known.as_ref().and_then(|graph| graph.place());
+            let old = old.filter(|place| *place != slot.root_key);
+            let _lock = old.map(orphan_owner_lock).transpose()?;
             if !found.same_graph {
                 return crate::backup::restore_hosted(&slot.host, consumed_last_id, || {
                     recover_namespace(&data, &id, &slot, &state.graphs.read().unwrap())
                 });
             }
-            let known = register::entries(&settings).find(|graph| graph.key().id() == id);
-            let known = known
-                .map(|entry| entry.key())
-                .ok_or("draft-recovery-no-longer-available")?;
-            let reply = crate::backup::restore_hosted(&slot.host, consumed_last_id, || {
-                let held = state.graphs.read().unwrap();
-                if held.draft_namespace_held(&id, &slot.key.id(), Some(&slot)) {
-                    return Err(HELD.into());
-                }
-                refuse_unsaved(&data, &slot.key)?;
-                crate::settings::update_settings(&app, |json| {
-                    crate::settings::arrive_as(json, &known, &folder)
-                })
-            })?;
-            drop(old);
-            if reply.error.is_none() {
-                crate::state::release_window_graph(&state.graphs, &window);
-                let root = slot.root_key.display().to_string();
-                crate::graph::load_graph_locked(root, &app, &window, &state)?;
+            let known = known.ok_or("draft-recovery-no-longer-available")?.key();
+            let held = state.graphs.read().unwrap();
+            if held.draft_namespace_held(&id, &slot.key.id(), Some(&slot)) {
+                return Err(HELD.into());
             }
-            Ok(reply)
+            refuse_unsaved(&data, &slot.key)?;
+            crate::settings::update_settings(&app, |json| {
+                crate::settings::arrive_as(json, &known, &folder)
+            })?;
+            Ok(Default::default())
         })
     })
     .await

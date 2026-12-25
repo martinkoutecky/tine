@@ -16,6 +16,7 @@ vi.mock("../document", async importOriginal => ({
 // A stopped session cannot be flushed by graph switching. Imported conflicts
 // must be shown without trying to save them as a prerequisite to rebinding.
 vi.mock("../graph", () => ({ loadGraphPath:vi.fn(async () => ({kind:"aborted"})) }));
+import { loadGraphPath } from "../graph";
 import { RootRecoveryNotice } from "./RootRecoveryNotice";
 
 afterEach(() => {
@@ -46,11 +47,16 @@ it.each([false,true])("rebinds the relaunched host and distinguishes an unwitnes
   } finally { dispose(); api.recoverOrphanDrafts=recover; api.orphanDrafts=discover; }
 });
 
-it("offers a graph found again by its id its old things, and starts the window over as that graph",async () => {
-  host.bind.mockClear();
+it("offers a graph found again by its id its old things, and opens it as that graph on the way of any switch",async () => {
+  host.bind.mockClear(); host.thaw.mockClear();
   const api=backend(), recover=api.recoverOrphanDrafts;
-  api.recoverOrphanDrafts=vi.fn(async () => ({error:null,reloaded:{session:2,nextId:1}}));
+  api.recoverOrphanDrafts=vi.fn(async () => ({error:null,reloaded:null}));
   const reload=vi.fn();
+  let typing="held",transition=false;
+  vi.mocked(loadGraphPath).mockImplementationOnce(async () => {
+    typing=host.thaw.mock.calls.length ? "free" : "held"; transition=graphTransitioning();
+    return {kind:"loaded",root:"/disk/notes"};
+  });
   vi.stubGlobal("location",{ ...window.location,reload });
   setGraphMeta({root:"/disk/notes"} as GraphMeta);
   setRootRecoveryOffers([{id:"old-0123456789abcdef",old_root:"/drive/notes",same_graph:true}]);
@@ -61,7 +67,11 @@ it("offers a graph found again by its id its old things, and starts the window o
     const use=root.querySelector("button")!;
     expect(use.textContent).toBe("Use them here");
     use.click();
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
-    expect(host.bind,"the old binding is gone").not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(graphTransitioning()).toBe(false));
+    expect(api.recoverOrphanDrafts).toHaveBeenCalledOnce();
+    expect(loadGraphPath).toHaveBeenCalledExactlyOnceWith("/disk/notes",{transitionHeld:true});
+    expect([typing,transition],"the switch holds typing itself").toEqual(["free",true]);
+    expect(reload,"the window goes on, with a recording that runs in it").not.toHaveBeenCalled();
+    expect(host.bind,"the switch binds").not.toHaveBeenCalled();
   } finally { dispose(); api.recoverOrphanDrafts=recover; vi.unstubAllGlobals(); }
 });

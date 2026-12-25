@@ -75,7 +75,7 @@ fn the_names_are_those_of_earlier_versions() {
         let folder = Folder {
             place: path.into(),
             id: None,
-            number: None,
+            number: (None, None),
         };
         let key = folder.graph(&Value::Null).0;
         assert_eq!(key.as_str(), path);
@@ -265,7 +265,7 @@ fn the_graph_of_an_earlier_container_keeps_its_name() {
     let folder = |n: &str| Folder {
         place: path(n),
         id: None,
-        number: None,
+        number: (None, None),
     };
     let mut settings = json!({ "known_graphs": [{ "path": path("1") }] });
     for n in ["2", "3"] {
@@ -343,7 +343,7 @@ fn an_unreadable_id_after_a_container_change() {
         Folder {
         place: format!("{prefix}/private/var/mobile/Containers/Data/Application/{}-1111-1111-1111-111111111111/Documents/g", n.repeat(8)),
         id,
-        number: Some(number.into()),
+        number: (None, Some(number.into())),
     }
     };
     let mut settings = json!({});
@@ -373,4 +373,81 @@ fn a_graph_is_given_up_when_the_list_of_graphs_can_be_read_and_lacks_it() {
     let mut lost = Entry::new("/a");
     lost.place.clear();
     assert!(!lost.is_given_up(&json!({ "known_graphs": [] })));
+}
+
+/// Another graph took the place of a renamed one: nobody knows where that one is, and it
+/// is found again by its own folder.
+#[test]
+fn a_graph_whose_place_was_taken_is_not_gone() {
+    let mut disk = Disk::new();
+    disk.graph("notes", Some(ID));
+    disk.open("notes");
+    let key = first(&disk.settings).key();
+    disk.rename("notes", "diary");
+    disk.graph("notes", Some(OTHER));
+    assert_ne!(disk.open("notes"), "notes");
+    let lost = first(&disk.settings);
+    assert_eq!((lost.key(), lost.place()), (key.clone(), None));
+    assert!(!lost.is_gone());
+    for here in ["notes", "third"] {
+        let here = disk.at(here).display().to_string();
+        assert!(offered(&disk.settings, [&here; 2], |of| *of == key).is_none());
+    }
+    assert_eq!(disk.open("diary"), "notes");
+}
+
+/// A folder number of one disk is no evidence on another.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_rename_is_followed_on_one_disk_only() {
+    let mut disk = Disk::new();
+    let other = tempfile::tempdir_in("/dev/shm").unwrap();
+    let copy = other.path().canonicalize().unwrap().join("notes");
+    let device = |path: &Path| folder_number(path).unwrap().0;
+    assert_ne!(device(disk.dir.path()), device(other.path()), "two disks");
+    disk.graph("docs/notes", Some(ID));
+    disk.open("docs/notes");
+    disk.graph("local", Some(ID));
+    fs::create_dir_all(copy.join("logseq")).unwrap();
+    fs::write(copy.join("logseq/tine-graph-id"), format!("{ID}\n")).unwrap();
+    let there = |disk: &mut Disk, folder: &Folder| {
+        // The two folders happen to have one number.
+        disk.settings["graphs"][0]["folder"] = json!(folder.number.1);
+        folder.graph(&disk.settings).0 == first(&disk.settings).key()
+    };
+    // The place alone is gone, or the folder above it too.
+    for gone in ["docs/notes", "docs"] {
+        disk.rename(gone, &format!("{}-away", gone.replace('/', "-")));
+        assert!(!there(&mut disk, &Folder::read(&copy)));
+        let local = disk.at("local");
+        assert!(there(&mut disk, &Folder::read(&local)));
+    }
+}
+
+/// Two devices that each made an id would have to be merged by hand. A repository above
+/// the graph counts, and so does a remote that Tine cannot sync with.
+#[test]
+fn a_graph_under_git_with_a_remote_gets_no_id_at_its_opening() {
+    let disk = Disk::new();
+    let id = |path: &str| {
+        let root = disk.at(path);
+        let store = Store::open(&root, Default::default()).unwrap().0;
+        let made = Folder::read(&root).identify(&store);
+        store.close();
+        (made.is_ok(), root.join("logseq/tine-graph-id").exists())
+    };
+    disk.graph("plain", None);
+    assert_eq!(id("plain"), (true, true));
+    disk.graph("local", None);
+    git2::Repository::init(disk.at("local")).unwrap();
+    assert_eq!(id("local"), (true, true));
+    disk.graph("vault/notes", None);
+    let repo = git2::Repository::init(disk.at("vault")).unwrap();
+    repo.remote("server", "git@example.org:me/vault.git")
+        .unwrap();
+    assert_eq!(id("vault/notes"), (true, false));
+    // Git cannot say.
+    disk.graph("broken", None);
+    fs::write(disk.at("broken/.git"), "gitdir: /nowhere\n").unwrap();
+    assert_eq!(id("broken"), (true, false));
 }

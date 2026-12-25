@@ -8,6 +8,7 @@ import { bindingOwner, writeOwned } from "../owned";
 import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "../document";
 import { graphMeta, graphTransitioning, setGraphTransitioning } from "../graphSession";
 import { pushToast } from "../toasts";
+import { loadGraphPath } from "../graph";
 
 export function RootRecoveryNotice() {
   const [busy,setBusy] = createSignal(false);
@@ -32,8 +33,13 @@ export function RootRecoveryNotice() {
       if (result.kind === "stale") return;
       const { error,reloaded } = result.value;
       if (error && !reloaded) throw error;
-      // The window now holds the graph under its earlier name, with that graph's session.
-      if (orphan.same_graph && !error) { window.location.reload(); return; }
+      // This folder is that graph from now on: a switch like any other opens it.
+      if (orphan.same_graph) {
+        unfreeze();
+        unfreeze = null;
+        await loadGraphPath(root,{transitionHeld:true});
+        return;
+      }
       // The Store and graph binding stayed in place; only the host session
       // changed. Rebind before any flush can address the stopped session. An
       // imported draft may be conflicted, so showing it cannot require a save.

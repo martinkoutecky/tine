@@ -415,39 +415,12 @@ pub(crate) fn roots_overlap(a: &Path, b: &Path) -> bool {
     a.starts_with(b) || b.starts_with(a)
 }
 
-fn still_saving(root: &Path, saving: &Path) -> String {
+pub(crate) fn still_saving(root: &Path, saving: &Path) -> String {
     format!(
         "graph {} overlaps graph {}, which is still saving its pages; open it again once that graph has closed",
         root.display(),
         saving.display()
     )
-}
-
-/// Before `window` opens `root` (REVIEW-3b-P1 F6): a window switching to a
-/// root nested in or enclosing its own graph's, or to the folder its graph `key`
-/// was moved to outside Tine, releases that graph first, so
-/// its page host retires (saving what it holds) before the open's host
-/// starts; the open then waits for it like any retiring overlap. Two hosts
-/// never hold the same page files. True when it released.
-pub(crate) fn release_own_overlap(
-    graphs: &RwLock<GraphRegistry>,
-    window: &str,
-    root: &Path,
-    key: &GraphKey,
-) -> bool {
-    let released = {
-        let mut registry = graphs.write().unwrap();
-        let overlaps = registry
-            .slot(window)
-            .is_some_and(|slot| slot.root_key != root && slot.shares(root, key));
-        if !overlaps {
-            return false;
-        }
-        registry.remove(window)
-    };
-    // A slot with no host closes its Store here, outside the registry lock.
-    drop(released);
-    true
 }
 
 /// Before an open of `root`: wait, outside the registry lock, up to `bound`

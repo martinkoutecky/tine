@@ -489,7 +489,8 @@ portable: boolean,
 packaged_by: string | null, };
 export type GraphAccessInspection = { graph_root: string, display_graph_root: string, wsl_rootfs: boolean, external_assets_path: string | null, display_external_assets_path: string | null, approved: boolean, 
 /**
- * `previous` names this same graph: the root both spellings resolve to.
+ * `previous` names this same graph: the root both spellings resolve to, unless
+ * the folder open there is another graph by now.
  */
 same_graph: boolean, };
 export type GraphAnswersChange = { 

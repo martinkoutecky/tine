@@ -65,10 +65,11 @@ impl RootBinding {
     }
 }
 
-/// The file system's own number of the folder at `path`, the same after a rename
-/// and a restart. `None`: no folder, or nothing here gives lasting numbers. One
-/// metadata probe.
-pub fn folder_number(path: &Path) -> Option<String> {
+/// The disk that the folder at `path` is on, as numbered until a restart; and the file
+/// system's own number of the folder, the same after a rename and a restart, which
+/// tells it on that disk only. `None`: no folder, or nothing here gives lasting
+/// numbers. One metadata probe.
+pub fn folder_number(path: &Path) -> Option<(u64, String)> {
     identity(path).ok()?.number()
 }
 
@@ -180,11 +181,11 @@ impl Identity {
             || kind.starts_with(b"fuse"))
     }
 
-    /// Without the device, whose number can differ after a restart.
-    fn number(&self) -> Option<String> {
+    fn number(&self) -> Option<(u64, String)> {
         let since = |at: std::time::SystemTime| at.duration_since(std::time::UNIX_EPOCH).ok();
         let birth = self.birth.and_then(since).map_or(0, |at| at.as_nanos());
-        self.stable_ino.then(|| format!("{}.{birth}", self.ino))
+        self.stable_ino
+            .then(|| (self.dev, format!("{}.{birth}", self.ino)))
     }
 
     fn matches(&self, actual: &Self) -> bool {
@@ -219,7 +220,7 @@ fn current(path: &Path) -> io::Result<Identity> {
 
 #[cfg(target_os = "android")]
 impl Identity {
-    fn number(&self) -> Option<String> {
+    fn number(&self) -> Option<(u64, String)> {
         None
     }
 
@@ -374,10 +375,10 @@ fn current(path: &Path) -> io::Result<Identity> {
 /// file system or object at the path.
 #[cfg(target_os = "windows")]
 impl Identity {
-    fn number(&self) -> Option<String> {
+    fn number(&self) -> Option<(u64, String)> {
         match &self.0 {
             IdentityKind::FileId { volume, id } => {
-                Some(format!("{volume}.{}", u128::from_le_bytes(*id)))
+                Some((*volume, format!("{volume}.{}", u128::from_le_bytes(*id))))
             }
             IdentityKind::Volume(_) | IdentityKind::Present => None,
         }
@@ -406,7 +407,7 @@ fn current(path: &Path) -> io::Result<Identity> {
 
 #[cfg(target_arch = "wasm32")]
 impl Identity {
-    fn number(&self) -> Option<String> {
+    fn number(&self) -> Option<(u64, String)> {
         None
     }
 

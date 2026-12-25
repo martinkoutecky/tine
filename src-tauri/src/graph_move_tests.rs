@@ -566,13 +566,10 @@ fn a_capture_started_before_the_move_lands_in_the_moved_graph() {
     let f = Fixture::new();
     let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
     let window = Arc::new(f.moved_slot(store));
-    let known = vec![f.settings()["known_graphs"][0]["path"]
-        .as_str()
-        .unwrap()
-        .to_owned()];
-    let origin = f.now().display().to_string();
-    let target =
-        crate::capture_target::resolve(window.clone(), Some(&origin), |_| None, &known, |_| None);
+    let origin = f.key();
+    let target = crate::capture_target::resolve(vec![window.clone()], origin.as_str(), || {
+        panic!("the open graph is asked, not its settings")
+    });
     assert!(
         matches!(&target, Ok(crate::capture_target::CaptureTarget::Bound(slot)) if Arc::ptr_eq(slot, &window))
     );
@@ -1042,7 +1039,7 @@ fn a_killed_move_is_at_one_end() {
             crate::settings::arrive(json, &folder, &folder)
         })
         .unwrap();
-        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        let mut child = std::process::Command::new(tine_store::test_binary::own_test_binary())
             .args(["--exact", "graph_move::tests::a_killed_move_is_at_one_end"])
             .env("TINE_TEST_KILLED_MOVE", &base)
             .stdout(std::process::Stdio::null())

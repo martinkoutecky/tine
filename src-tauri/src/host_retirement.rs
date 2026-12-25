@@ -13,13 +13,14 @@
 //! The map is always taken last and held only briefly.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::state::{GraphSlot, PageHostSlot};
 use tine_owner::lease::Lease;
 use tine_owner::register::GraphKey;
+use tine_pagehost::{PageHost, StopState};
 
 #[derive(Clone, Default)]
 pub(crate) struct HostRetirement(Arc<Inner>);
@@ -43,8 +44,8 @@ pub(crate) fn stop_pass(host: &mut PageHostSlot, backoff: &mut Duration) -> Opti
         PageHostSlot::Running(running) => match running.orphan_stop() {
             // Ended is final: the driver is gone, and `stop_finish` ends the
             // host for good.
-            state @ (tine_pagehost::StopState::Ready | tine_pagehost::StopState::Ended) => {
-                if state == tine_pagehost::StopState::Ended {
+            state @ (StopState::Ready | StopState::Ended) => {
+                if state == StopState::Ended {
                     crate::debug::diag("page-host-retired-after-driver-ended");
                 }
                 let PageHostSlot::Running(running) = std::mem::take(host) else {
@@ -58,8 +59,8 @@ pub(crate) fn stop_pass(host: &mut PageHostSlot, backoff: &mut Duration) -> Opti
                     }
                 }
             }
-            tine_pagehost::StopState::Waiting => Some(Duration::from_millis(100)),
-            tine_pagehost::StopState::Aborted(_) => {
+            StopState::Waiting => Some(Duration::from_millis(100)),
+            StopState::Aborted(_) => {
                 // A draft failure (or a save failure in a restore the owner
                 // began). The stuck-graph window is P2b (STEP3-DESIGN B-QA).
                 running.stop_abort();
@@ -70,6 +71,30 @@ pub(crate) fn stop_pass(host: &mut PageHostSlot, backoff: &mut Duration) -> Opti
             }
         },
     }
+}
+
+/// Have the host of `slot` save everything and take nothing more, within `bound`; `false`:
+/// it still saves, or cannot. Its window opens a folder with the same page files or unsaved
+/// texts, and two hosts never write those. The window keeps this graph until the new one is
+/// bound, and then it is retired like any other. After an open that failed, the window binds
+/// to this host again (`PageHost::window_reloaded`), which ends the stop begun here.
+/// `waiting` runs once, when there is something to wait for.
+pub(crate) fn hold(slot: &GraphSlot, bound: Duration, waiting: impl FnOnce(&Path)) -> bool {
+    let deadline = Instant::now() + bound;
+    let stop = || {
+        let host = slot.host.read().unwrap_or_else(|e| e.into_inner());
+        host.running()
+            .map_or(StopState::Ended, PageHost::orphan_stop)
+    };
+    let mut state = stop();
+    if state == StopState::Waiting {
+        waiting(&slot.root_key);
+    }
+    while state == StopState::Waiting && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+        state = stop();
+    }
+    matches!(state, StopState::Ready | StopState::Ended)
 }
 
 impl HostRetirement {
@@ -341,13 +366,13 @@ fn overlap(
 mod tests {
     use super::*;
     use crate::state::{
-        exit_when_unowned, first_key, release_own_overlap, wait_for_retiring_overlaps, AppState,
-        GraphRegistry, STALE_BINDING,
+        exit_when_unowned, first_key, wait_for_retiring_overlaps, AppState, GraphRegistry,
+        STALE_BINDING,
     };
     use std::sync::atomic::AtomicBool;
-    use std::sync::{mpsc, Barrier, Mutex, RwLock};
+    use std::sync::{mpsc, Barrier, RwLock};
     use tine_names::PageId;
-    use tine_pagehost::{PageHost, PageMail};
+    use tine_pagehost::PageMail;
     use tine_store::{EditKind, Store};
 
     #[test]
@@ -800,58 +825,81 @@ mod tests {
         assert!(f.closed(), "the open went on only once the Store closed");
     }
 
-    /// F6: a window switching to a root nested in its own graph's releases
-    /// that graph first, so its host retires (saving the admitted input)
-    /// before the new root's open goes on; the open waits for it like any
-    /// retiring overlap. Another window's graph and the same root are never
-    /// released.
+    fn saved(f: &Fixture, text: &str) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while f.disk() != text {
+            assert!(Instant::now() < deadline, "typing is saved again");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// F6: a window switching to a root nested in its own graph's has that graph's host
+    /// held first, with the admitted input saved and nothing more taken. It keeps the
+    /// graph until the new one is bound: after an open that failed, typing is saved.
     #[test]
-    fn f6_a_switch_to_a_nested_root_retires_the_windows_own_graph_first() {
+    fn f6_a_failed_switch_to_a_nested_root_leaves_the_window_its_graph_and_its_host() {
         let f = Fixture::new("f6-nested");
         let graphs = RwLock::new(GraphRegistry::default());
         let slot = f.bind(&mut graphs.write().unwrap(), "main");
-        let window = window(&slot);
+        let before = window(&slot);
         let reservation = hold(&slot);
-        submit(&slot, &window, "- two\n").unwrap();
-        let inner = f.root.join("pages");
-        assert!(!release_own_overlap(
-            &graphs,
-            "other",
-            &inner,
-            &first_key(&inner)
-        ));
-        assert!(!release_own_overlap(
-            &graphs,
-            "main",
-            &f.root,
-            &first_key(&f.root)
-        ));
-        assert!(graphs.read().unwrap().slot("main").is_some());
-        assert!(release_own_overlap(
-            &graphs,
-            "main",
-            &inner,
-            &first_key(&inner)
-        ));
-        assert!(graphs.read().unwrap().slot("main").is_none());
-        assert!(!f.closed(), "the released host still holds the input");
-        std::thread::scope(|scope| {
-            let open = scope.spawn(|| {
-                wait_for_retiring_overlaps(
-                    &graphs,
-                    &inner,
-                    &first_key(&inner),
-                    Duration::from_secs(20),
-                    |_| {},
-                )
+        submit(&slot, &before, "- two\n").unwrap();
+        let told = AtomicBool::new(false);
+        let held = std::thread::scope(|scope| {
+            let stop = scope.spawn(|| {
+                super::hold(&slot, Duration::from_secs(20), |saving| {
+                    assert_eq!(saving, f.root);
+                    told.store(true, std::sync::atomic::Ordering::Release);
+                })
             });
             std::thread::sleep(Duration::from_millis(300));
-            assert!(!open.is_finished(), "the open waits for the retirement");
+            assert!(!stop.is_finished(), "the open waits for the input");
             drop(reservation);
-            assert_eq!(open.join().unwrap(), Ok(()));
+            stop.join().unwrap()
         });
+        assert!(told.into_inner(), "the window heard that it waits");
         assert_eq!(f.disk(), "- two\n", "the old graph saved first");
-        assert!(f.closed(), "and closed before the new root binds");
+        assert!(submit(&slot, &before, "- late\n").is_err());
+        // The open failed: the window binds to its graph again.
+        assert!(held);
+        let has = graphs.read().unwrap().slot("main").unwrap();
+        assert!(Arc::ptr_eq(&has, &slot) && !f.closed());
+        let cancelled = &slot.background_cancelled;
+        assert!(!cancelled.load(std::sync::atomic::Ordering::Acquire));
+        submit(&slot, &window(&slot), "- three\n").unwrap();
+        saved(&f, "- three\n");
+    }
+
+    /// Opened, the new graph takes the window, and the old one closes.
+    #[test]
+    fn a_window_lets_go_of_its_graph_when_the_new_one_is_bound() {
+        let (f, new) = (Fixture::new("held-old"), Fixture::new("held-new"));
+        let graphs = RwLock::new(GraphRegistry::default());
+        let slot = f.bind(&mut graphs.write().unwrap(), "main");
+        assert!(super::hold(&slot, Duration::from_secs(20), |_| {}));
+        let next = Arc::new(GraphSlot::new(new.store.clone(), new.root.clone()));
+        let old = graphs.write().unwrap().bind("main".into(), next.clone());
+        assert!(old.is_ok_and(|old| old.is_none()), "its host retires");
+        let retirement = graphs.read().unwrap().retirement.clone();
+        assert_eq!(retirement.wait_idle(Duration::from_secs(20)), Ok(()));
+        assert!(f.closed(), "nothing holds the old graph");
+        let has = graphs.read().unwrap().slot("main").unwrap();
+        assert!(Arc::ptr_eq(&has, &next));
+    }
+
+    /// A graph that cannot be saved in time refuses the open and goes on.
+    #[test]
+    fn a_host_that_does_not_stop_in_time_goes_on_and_refuses_the_open() {
+        let f = Fixture::new("held-stuck");
+        let graphs = RwLock::new(GraphRegistry::default());
+        let slot = f.bind(&mut graphs.write().unwrap(), "main");
+        let before = window(&slot);
+        let reservation = hold(&slot);
+        submit(&slot, &before, "- two\n").unwrap();
+        assert!(!super::hold(&slot, Duration::from_millis(300), |_| {}));
+        drop(reservation);
+        submit(&slot, &window(&slot), "- three\n").unwrap();
+        saved(&f, "- three\n");
     }
 
     /// Past the bound the open is refused, naming the graph still saving;
@@ -1383,7 +1431,7 @@ mod tests {
             PageHost::start_for_tests(&other.store, &other.app_data).unwrap(),
         );
         host.running().unwrap().crash_driver_for_tests();
-        assert_eq!(stop_pass(&mut host, &mut Duration::from_secs(1)), None);
+        assert!(stop_pass(&mut host, &mut Duration::from_secs(1)).is_none());
         assert!(matches!(host, PageHostSlot::Off));
     }
 

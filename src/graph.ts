@@ -372,6 +372,8 @@ export async function loadGraphPath(
     // local generation for the still-bound old graph; the retired viewer stays
     // closed, so no callback can regain its former authority.
     if (rebindsPdfOwner && prev) activatePdfOwnership(prev);
+    // Its page host may have been held for the open; binding to it again lets it go on.
+    if (hadGraph) await bindHost();
     throw error;
   } finally {
     stopWaiting();

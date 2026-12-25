@@ -10,14 +10,15 @@
 //! drafts are now the page host's).
 //!
 //! The caller is still a live bound window (`slot_for_context` in the command).
-//! Resolution, cheapest first: the window's own graph; another window that has
-//! the graph open (its live store); otherwise a known graph opened for this one
-//! write and closed again.
+//! Resolution, cheapest first: the graph of that key among those that are open (this
+//! window's first), by the key each was opened with, so that its settings are not
+//! needed; otherwise the known graph of that key, where the settings say it is, opened
+//! for this one write and closed again. A key is a name, never a path to look at.
 //!
-//! Refusal: a root that is not a known graph on this device. Threat scenario
+//! Refusal: a key that is no known graph on this device. Threat scenario
 //! (in scope, AGENTS.md storage trust boundary): plugins or web content running
 //! in the WebView naming an arbitrary directory as a write target. The recorded
-//! graph came from `graphMeta().root`, which is always a graph this device has
+//! graph came from `graphMeta().key`, which is always a graph this device has
 //! opened, so an honest capture never meets the refusal.
 //!
 //! Unit cost: no persisted record beyond the asset file itself (one file per
@@ -25,9 +26,9 @@
 //! target graph, O(page directory listing), with its parse worker closed after
 //! the write.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tine_owner::register::{self, Folder};
 use tine_store::{OpenOptions, Store, WatchMode};
 
 use crate::state::{AppState, GraphSlot};
@@ -58,73 +59,54 @@ impl Drop for CaptureTarget {
     }
 }
 
-/// The command's entry, for a caller that holds `graph_load`: the device's
-/// known graphs and asset approvals from app settings, the live stores from the
-/// window registry.
+/// The command's entry, for a caller that holds `graph_load`. `graph` is the key of the
+/// graph the capture belongs to; `None` is the window's own graph.
 pub(crate) fn pick(
     window_slot: Arc<GraphSlot>,
     graph: Option<String>,
     app: &tauri::AppHandle,
     state: &AppState,
 ) -> Result<CaptureTarget, String> {
-    // The graph may have been moved to another folder since the capture began.
-    let settings = crate::settings::read_settings_value(app).unwrap_or_default();
-    let graph_root = graph.map(|graph| {
-        let mut known = tine_owner::register::entries(&settings);
-        let known = known.find(|entry| entry.key().as_str() == graph);
-        known.map_or(graph, |entry| entry.called())
-    });
-    let known: Vec<String> = crate::settings::list_known_graphs(app.clone())
-        .into_iter()
-        .map(|graph| graph.path)
-        .collect();
-    resolve(
-        window_slot,
-        graph_root.as_deref(),
-        |root| {
-            let graphs = state.graphs.read().unwrap();
-            graphs.owner(root).and_then(|window| graphs.slot(&window))
-        },
-        &known,
-        |root| crate::settings::approved_external_assets(app, root),
-    )
-}
-
-/// Resolve the graph a capture belongs to. `graph_root: None` is the window's
-/// own graph (the pre-H1b behaviour). `open_elsewhere` finds another window's
-/// live slot for a root; `known` lists the device's known graph paths;
-/// `approved_assets` returns a graph's approved external `assets/` link.
-pub(crate) fn resolve(
-    window_slot: Arc<GraphSlot>,
-    graph_root: Option<&str>,
-    open_elsewhere: impl Fn(&Path) -> Option<Arc<GraphSlot>>,
-    known: &[String],
-    approved_assets: impl Fn(&Path) -> Option<PathBuf>,
-) -> Result<CaptureTarget, String> {
-    let Some(root) = graph_root else {
+    let Some(key) = graph else {
         return Ok(CaptureTarget::Bound(window_slot));
     };
-    let root = crate::state::canonical_graph_root(root)?;
-    if root == window_slot.root_key {
-        return Ok(CaptureTarget::Bound(window_slot));
+    let bound = state.graphs.read().unwrap().entries();
+    let mut open = vec![window_slot];
+    open.extend(bound.into_iter().map(|(_, slot)| slot));
+    resolve(open, &key, || crate::settings::read_register(app))
+}
+
+/// The graph `key`: one of the `open` ones, or else where the device `settings` say it
+/// is, which are read only then.
+pub(crate) fn resolve(
+    mut open: Vec<Arc<GraphSlot>>,
+    key: &str,
+    settings: impl FnOnce() -> Result<serde_json::Value, String>,
+) -> Result<CaptureTarget, String> {
+    if let Some(at) = open.iter().position(|slot| slot.key.as_str() == key) {
+        return Ok(CaptureTarget::Bound(open.swap_remove(at)));
     }
-    if let Some(slot) = open_elsewhere(&root) {
-        return Ok(CaptureTarget::Bound(slot));
+    let settings = settings()?;
+    let known = register::entries(&settings).find(|graph| graph.key().as_str() == key);
+    let known = known.filter(|graph| !graph.is_given_up(&settings));
+    let root = known.as_ref().and_then(|graph| graph.place());
+    // Scenario: plugin/web content naming an arbitrary directory (module doc).
+    let refused = || format!("capture target {key} is not a known graph");
+    let root = crate::state::canonical_graph_root(&root.ok_or_else(refused)?.to_string_lossy())?;
+    let (graph, _) = Folder::read(&root).graph(&settings);
+    if graph.as_str() != key {
+        return Err(refused());
     }
-    let is_known = known
-        .iter()
-        .any(|path| crate::state::canonical_graph_root(path).is_ok_and(|known| known == root));
-    if !is_known {
-        // Scenario: plugin/web content naming an arbitrary directory (module doc).
-        return Err(format!(
-            "capture target {} is not a known graph",
-            root.display()
-        ));
+    // Opened under another key, while the settings could not be read.
+    if let Some(at) = open.iter().position(|slot| slot.root_key == root) {
+        return Ok(CaptureTarget::Bound(open.swap_remove(at)));
     }
     let (store, _, _) = Store::open(
         &root,
         OpenOptions {
-            approved_external_assets: approved_assets(&root),
+            approved_external_assets: crate::settings::approved_external_assets_in(
+                &settings, &graph,
+            ),
             watch: WatchMode::Poll,
             launch_checkpoint: None,
         },
@@ -137,6 +119,7 @@ pub(crate) fn resolve(
 mod tests {
     use super::*;
     use std::fs;
+    use std::path::{Path, PathBuf};
 
     fn graph(dir: &Path, name: &str) -> PathBuf {
         let root = dir.join(name);
@@ -160,19 +143,26 @@ mod tests {
         .unwrap()
     }
 
+    /// Device settings that know the graphs in `roots`, and nobody else.
+    fn known(roots: &[&Path]) -> serde_json::Value {
+        let mut settings = serde_json::json!({});
+        for root in roots {
+            let folder = Folder::read(root);
+            crate::settings::arrive(&mut settings, &folder, &folder);
+        }
+        settings
+    }
+
+    fn key(root: &Path) -> String {
+        crate::state::first_key(root).as_str().to_owned()
+    }
+
     #[test]
     fn a_capture_finished_after_a_switch_lands_in_the_graph_it_started_in() {
         let dir = tempfile::tempdir().unwrap();
         let (started, current) = (graph(dir.path(), "A"), graph(dir.path(), "B"));
-        let known = vec![started.display().to_string(), current.display().to_string()];
-        let target = resolve(
-            slot(&current),
-            Some(started.to_str().unwrap()),
-            |_| None,
-            &known,
-            |_| None,
-        )
-        .unwrap();
+        let settings = known(&[&started, &current]);
+        let target = resolve(vec![slot(&current)], &key(&started), || Ok(settings)).unwrap();
         assert!(matches!(target, CaptureTarget::Opened(_)));
         let stored = write(&target, "memo.m4a");
         drop(target);
@@ -183,40 +173,44 @@ mod tests {
         assert_eq!(fs::read_dir(current.join("assets")).unwrap().count(), 0);
     }
 
+    /// The graph of the window, or of another one, whatever its settings say: they cannot
+    /// be read, or have no entry for it. Its key can be the path of another folder.
     #[test]
-    fn the_window_graph_and_a_graph_open_elsewhere_use_their_live_store() {
+    fn an_open_graph_is_found_by_the_key_it_was_opened_with_and_without_its_settings() {
         let dir = tempfile::tempdir().unwrap();
-        let (a, b) = (graph(dir.path(), "A"), graph(dir.path(), "B"));
-        let own = slot(&a);
-        let target = resolve(
-            own.clone(),
-            Some(a.to_str().unwrap()),
-            |_| None,
-            &[],
-            |_| None,
+        let (old, now, other) = (
+            graph(dir.path(), "A"),
+            graph(dir.path(), "moved"),
+            graph(dir.path(), "B"),
         );
-        assert!(matches!(&target, Ok(CaptureTarget::Bound(s)) if Arc::ptr_eq(s, &own)));
-        let mut registry = crate::state::GraphRegistry::default();
-        let other = slot(&b);
-        registry.bind("other".into(), other.clone()).unwrap();
-        let elsewhere = |root: &Path| registry.owner(root).and_then(|w| registry.slot(&w));
-        let target = resolve(own, Some(b.to_str().unwrap()), elsewhere, &[], |_| None);
-        assert!(matches!(&target, Ok(CaptureTarget::Bound(s)) if Arc::ptr_eq(s, &other)));
+        // Moved from A to `moved`; another graph is at A now, and is open too.
+        let mut settings = known(&[&old]);
+        crate::settings::arrive(&mut settings, &Folder::read(&old), &Folder::read(&now));
+        let (moved, _) = Folder::read(&now).graph(&settings);
+        assert_eq!(moved.as_str(), key(&old));
+        let store = |root: &Path| Store::open(root, OpenOptions::default()).unwrap().0;
+        let own = Arc::new(GraphSlot::of(store(&now), now.clone(), moved));
+        let (at_a, _) = Folder::read(&old).graph(&settings);
+        let at_a = Arc::new(GraphSlot::of(store(&old), old.clone(), at_a));
+        for open in [
+            vec![own.clone(), at_a.clone()],
+            vec![slot(&other), at_a, own.clone()],
+        ] {
+            let target = resolve(open, &key(&old), || panic!("no settings are needed"));
+            assert!(matches!(&target, Ok(CaptureTarget::Bound(s)) if Arc::ptr_eq(s, &own)));
+        }
     }
 
+    /// The key of no open graph is never used as a path, not even that of a real folder.
     #[test]
-    fn a_root_that_is_not_a_known_graph_is_refused_and_untouched() {
+    fn a_key_the_settings_do_not_know_is_refused_and_its_path_untouched() {
         let dir = tempfile::tempdir().unwrap();
         let (current, stranger) = (graph(dir.path(), "B"), graph(dir.path(), "elsewhere"));
-        let known = vec![current.display().to_string()];
-        let refused = resolve(
-            slot(&current),
-            Some(stranger.to_str().unwrap()),
-            |_| None,
-            &known,
-            |_| None,
-        );
-        assert!(matches!(refused, Err(message) if message.contains("not a known graph")));
+        for settings in [Ok(known(&[&current])), Err("cannot be read".to_owned())] {
+            let refused = resolve(vec![slot(&current)], &key(&stranger), || settings);
+            assert!(matches!(refused, Err(message)
+                if message.contains("not a known graph") || message == "cannot be read"));
+        }
         assert_eq!(fs::read_dir(stranger.join("assets")).unwrap().count(), 0);
     }
 }

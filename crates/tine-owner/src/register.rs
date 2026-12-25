@@ -7,16 +7,16 @@
 //! never looked up on the disk; every name of a store is made from it.
 //!
 //! **Which graph is in a folder** ([`Folder::graph`]): the one whose id and folder
-//! number are both this folder's, when that folder left the graph's place; else the
-//! one at this place, unless both its id and its number are known to be others; else
-//! a new one. What is missing or cannot be told never speaks against a graph.
+//! number are both this folder's, when that folder left the graph's place on the same
+//! disk; else the one at this place, unless both its id and its number are known to be
+//! others; else a new one. What is missing or cannot be told never speaks against a graph.
 //!
 //! **Failure.** Without a list a graph has the key made from its path, so one that was
 //! never moved finds everything. An entry that is not understood is left as it is.
 //!
 //! **Cost.** [`Folder::read`] is one small file and one metadata probe; a folder that
 //! was renamed also probes the place it left. No function here reads or writes the
-//! settings file.
+//! settings file; [`Folder::identify`] alone writes, into the graph.
 
 use std::path::{Path, PathBuf};
 
@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tine_base::graph_paths::ios_container_parts;
+use tine_engine::link_identity::ensure_link_identity;
 use tine_files::root_binding::folder_number;
 use tine_store::Store;
 
@@ -88,6 +89,11 @@ impl Entry {
         GraphKey(self.key.clone())
     }
 
+    /// Where it is. `None`: another graph is there now, and this one can be anywhere.
+    pub fn place(&self) -> Option<&Path> {
+        Some(Path::new(&self.place)).filter(|_| !self.place.is_empty())
+    }
+
     /// The folder to call it by: where it is, or its first one.
     pub fn called(&self) -> String {
         let moved = !self.place.is_empty();
@@ -95,11 +101,11 @@ impl Entry {
     }
 
     /// Whether the disk says that its folder is not at its place any more. No other
-    /// error says so. A link there leads to another place.
+    /// error says so, and neither does an unknown place. A link there leads elsewhere.
     pub fn is_gone(&self) -> bool {
         let place = Path::new(&self.place);
         match std::fs::metadata(place) {
-            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+            Err(error) => self.place().is_some() && error.kind() == std::io::ErrorKind::NotFound,
             Ok(_) => Store::canonical_root(place).is_ok_and(|real| real != place),
         }
     }
@@ -112,17 +118,22 @@ impl Entry {
         !self.place.is_empty() && listed.is_some_and(|all| all.iter().all(other))
     }
 
-    /// Its folder was renamed, and is `at` now.
+    /// Its folder was renamed, and is `at` now. A rename stays on its disk: that of its
+    /// last place, or of the nearest folder above that there still is.
     fn went_to(&self, at: &Folder) -> bool {
-        let same = self.id.is_some() && self.id == at.id && self.folder == at.number;
-        let left = || self.is_gone() || folder_number(Path::new(&self.place)) != self.folder;
-        same && self.folder.is_some() && self.place != at.place && left()
+        let same = self.id.is_some() && self.id == at.id && self.folder == at.number.1;
+        let left =
+            || self.is_gone() || folder_number(Path::new(&self.place)).unzip().1 != self.folder;
+        let last = self.called();
+        let near = || Path::new(&last).ancestors().find_map(folder_number);
+        let moved = same && self.folder.is_some() && self.place != at.place && left();
+        moved && near().unzip().0 == at.number.0
     }
 
     /// Nothing that is known says that the folder at its place is another graph's.
     fn can_be(&self, at: &Folder) -> bool {
         let may = |a: &Option<String>, b: &_| a.is_none() || Option::is_none(b) || a == b;
-        may(&self.id, &at.id) || may(&self.folder, &at.number)
+        may(&self.id, &at.id) || may(&self.folder, &at.number.1)
     }
 }
 
@@ -131,16 +142,28 @@ pub struct Folder {
     pub place: String,
     /// `None`: there is no id, or it cannot be read.
     pub id: Option<String>,
-    number: Option<String>,
+    /// Its disk now, and its lasting number there ([`folder_number`]).
+    number: (Option<u64>, Option<String>),
 }
 
 impl Folder {
     /// The canonical folder `root`.
     pub fn read(root: &Path) -> Self {
         let id = Store::read_link_identity_at(root).ok().flatten();
-        let number = folder_number(root);
+        let number = folder_number(root).unzip();
         let place = root.to_string_lossy().into_owned();
         Self { place, id, number }
+    }
+
+    /// Give the graph here, open in `store`, an id if it has none. Not under Git with a
+    /// remote, or when Git cannot say: there a sync makes it, or Copy link, since two
+    /// devices that each committed one would have to be merged by hand.
+    pub fn identify(&self, store: &Store) -> Result<(), String> {
+        let repo = crate::git_open::discover(Path::new(&self.place));
+        let alone = repo.and_then(|repo| Ok(repo.remotes()?.is_empty()));
+        let alone = alone.unwrap_or_else(|error| error.code() == git2::ErrorCode::NotFound);
+        let made = (self.id.is_none() && alone).then(|| ensure_link_identity(store));
+        made.transpose().map(drop)
     }
 
     /// The graph in this folder, and the other place it was in when it moved outside
@@ -161,7 +184,7 @@ impl Folder {
         let earlier = known(settings).find(|path| is_container_rebase(path, &self.place));
         let mut key = earlier.unwrap_or(&self.place).to_owned();
         // The number tells copies apart, which have one id.
-        let mut own = self.id.iter().chain(&self.number);
+        let mut own = self.id.iter().chain(&self.number.1);
         while all.iter().any(|entry| entry.key == key) {
             key = format!("{key}//{}", own.next().map_or("", String::as_str));
         }
@@ -206,12 +229,12 @@ pub fn arrive(settings: &mut Value, key: &GraphKey, at: &Folder) -> Option<Strin
         };
         if entry.key == key.0 {
             std::mem::swap(&mut entry.place, &mut left);
-            entry.folder = at.number.clone().or(entry.folder);
+            entry.folder = at.number.1.clone().or(entry.folder);
             entry.id = at.id.clone().or(entry.id);
         } else if entry.place == at.place {
             entry.place.clear();
             // The new graph was this one all along, and is not offered to it.
-            entry.id.take_if(|_| entry.folder == at.number);
+            entry.id.take_if(|_| entry.folder == at.number.1);
         }
         *written = json!(entry);
     }
