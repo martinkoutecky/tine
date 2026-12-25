@@ -2375,6 +2375,8 @@ describe("PdfViewer released-OG themes and outline", () => {
   function setPageOffsets(host: HTMLElement) {
     [...host.querySelectorAll<HTMLElement>(".pdf-page")].forEach((element, index) => {
       Object.defineProperty(element, "offsetTop", { configurable: true, value: (index + 1) * 100 });
+      // What the browser does for scrollIntoView({ block: "start" }).
+      element.scrollIntoView = () => { host.querySelector(".pdf-scroll")!.scrollTop = element.offsetTop; };
     });
   }
 
@@ -2589,5 +2591,81 @@ describe("PdfViewer released-OG themes and outline", () => {
     expect(css).toMatch(/\.pdf-viewer\[data-theme="dark"\] \.pdf-page > :is\(canvas, \.textLayer, \.pdf-tile-layer\) \{[^}]*filter: invert\(1\);/s);
     expect(css).toMatch(/\.pdf-viewer\[data-theme="dark"\] \.pdf-hl \{[^}]*mix-blend-mode: screen/s);
     expect(css).not.toMatch(/\.pdf-viewer\[data-theme="dark"\] \.pdf-hl-layer \{[^}]*filter:/s);
+  });
+});
+
+// Sizes and places the viewer takes from the browser, and its one zoom range.
+describe("PdfViewer fit, zoom range and page jump", () => {
+  beforeEach(() => {
+    getDocumentMock.mockReset();
+    TestIntersectionObserver.instances = [];
+    vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: vi.fn() });
+    vi.spyOn(backend(), "readHighlights").mockResolvedValue([]);
+    vi.spyOn(backend(), "readAsset").mockResolvedValue(new Uint8Array([1]));
+    vi.spyOn(backend() as any, "openPdf").mockResolvedValue({ highlights: [], page: 1, scale: 1 });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
+    const style = document.createElement("style");
+    style.textContent = ".pdf-scroll { padding: 16px; }";
+    document.head.appendChild(style);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+    document.head.querySelectorAll("style").forEach((s) => s.remove());
+    resetPdfOwnershipForTest();
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    Reflect.deleteProperty(document, "elementFromPoint");
+  });
+  const mount = async (pages: ReturnType<typeof page>[], box: { w?: number; h?: number }) => {
+    getDocumentMock.mockReturnValue({ promise: Promise.resolve(documentWithPages(pages)) });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const dispose = render(() => <PdfViewer filename="probe.pdf" label="Probe" />, host);
+    await flush();
+    const scroller = host.querySelector<HTMLElement>(".pdf-scroll")!;
+    if (box.w !== undefined) Object.defineProperty(scroller, "clientWidth", { configurable: true, value: box.w });
+    if (box.h !== undefined) Object.defineProperty(scroller, "clientHeight", { configurable: true, value: box.h });
+    const button = (title: string) => host.querySelector<HTMLButtonElement>(`button[title="${title}"]`)!;
+    const level = () => host.querySelector(".pdf-zoom-level")?.textContent;
+    return { host, dispose, scroller, button, level };
+  };
+
+  it("Fit height shows the whole page inside the scroller's padding box", async () => {
+    const { dispose, button, level } = await mount([page(1000, 1000)], { w: 1200, h: 800 });
+    try {
+      button("Fit height").click();
+      await flush();
+      expect(level()).toBe("77%"); // (800 - 2 * 16) / 1000
+    } finally { dispose(); }
+  });
+
+  it("zooming out never makes a fitted page larger", async () => {
+    const { dispose, button, level } = await mount([page(1191, 1684)], { w: 390, h: 800 });
+    try {
+      button("Fit width").click();
+      await flush();
+      expect(level()).toBe("30%"); // (390 - 32) / 1191
+      button("Zoom out").click();
+      await flush();
+      expect(Number.parseInt(level()!)).toBeLessThanOrEqual(30); 
+    } finally { dispose(); }
+  });
+
+  it("the page box puts the page's top at the top of the view, as a link does", async () => {
+    const { host, dispose } = await mount([page(612, 792), page(612, 792), page(612, 792)], { h: 600 });
+    try {
+      const shown = vi.fn(function (this: HTMLElement, _how: unknown) { return this.dataset.page; });
+      Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: shown });
+      const input = host.querySelector<HTMLInputElement>(".pdf-page-input")!;
+      input.value = "2";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await flush();
+      expect(shown.mock.results.map((result) => result.value)).toEqual(["2"]);
+      expect(shown.mock.calls[0]).toEqual([{ block: "start" }]);
+    } finally { dispose(); }
   });
 });

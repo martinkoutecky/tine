@@ -1,5 +1,6 @@
 import type { Rect } from "../../interface/ipc.gen";
 import type { PdfPageDimensions } from "../pdf";
+import { pdfPageSpace } from "./pdfPageSpace";
 import { elementFromPointIn, isElementNode, selectionOf } from "../../windowRealm";
 
 export interface PdfTextSelection {
@@ -34,15 +35,12 @@ export function pdfTextSelection(
   if (!wrap) return null;
   const page = Number(wrap.dataset.page);
   if (!Number.isSafeInteger(page) || !dims[page]) return null;
-  const base = wrap.getBoundingClientRect();
-  const rects: Rect[] = clientRects.map((r) => ({
-    left: (r.left - base.left) / scale,
-    top: (r.top - base.top) / scale,
-    width: r.width / scale,
-    height: r.height / scale,
-    source_width: dims[page].w,
-    source_height: dims[page].h,
-  }));
+  const space = pdfPageSpace(wrap);
+  const rects: Rect[] = clientRects.map((client) => {
+    const r = space.rect(client);
+    return { left: r.left / scale, top: r.top / scale, width: r.width / scale, height: r.height / scale,
+      source_width: dims[page].w, source_height: dims[page].h };
+  });
   const left = Math.min(...rects.map((r) => r.left));
   const top = Math.min(...rects.map((r) => r.top));
   const right = Math.max(...rects.map((r) => r.left + r.width));

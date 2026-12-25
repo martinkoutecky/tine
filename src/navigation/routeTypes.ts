@@ -27,6 +27,19 @@ export interface QueryRoute {
   resultKinds?: "pages-and-blocks";
 }
 
+/** What a PDF view can show, and so what a PDF tab may hold: the viewer, the router and the session ask here. */
+export const PDF_VIEW = {
+  maxPages: 5000,
+  zoom: (scale: number) => Math.min(4, Math.max(0.2, scale)),
+  /** The page and zoom of `state` as a view can show them; a page it cannot is left out. */
+  place(state: { page?: unknown; scale?: unknown }): { page?: number; scale?: number } {
+    const page = Number.isSafeInteger(state.page) ? state.page as number : 0;
+    const scale = typeof state.scale === "number" && Number.isFinite(state.scale) ? state.scale : 0;
+    return { ...(page > 0 && page <= PDF_VIEW.maxPages ? { page } : {}),
+      ...(scale > 0 ? { scale: PDF_VIEW.zoom(scale) } : {}) };
+  },
+};
+
 /** One reader tab. viewId identifies the tab's view, while filename identifies
  * the asset; page and scale are saved per view in the graph session. */
 export interface PdfRoute {

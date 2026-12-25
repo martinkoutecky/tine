@@ -271,3 +271,43 @@ describe("PdfFind keeps the find box's keyboard while matches land", () => {
     } finally { first.dispose(); second.dispose(); }
   });
 });
+
+// Find paints the match itself, whatever precedes it in the text layer.
+describe("PdfFind paints the match itself after characters that change length when lowercased", () => {
+  class FakeHighlight { ranges: Range[]; constructor(...ranges: Range[]) { this.ranges = ranges; } }
+  const realm = window as unknown as { CSS?: { highlights?: Map<string, unknown> }; Highlight?: unknown };
+  let savedCss: unknown, savedHighlight: unknown, registry: Map<string, unknown>;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    savedCss = realm.CSS; savedHighlight = realm.Highlight;
+    registry = new Map();
+    realm.CSS = { ...(savedCss as object), highlights: registry };
+    realm.Highlight = FakeHighlight;
+    if (!Range.prototype.getBoundingClientRect) Range.prototype.getBoundingClientRect = () => new DOMRect();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    realm.CSS = savedCss as typeof realm.CSS; realm.Highlight = savedHighlight;
+    document.body.replaceChildren();
+  });
+  it.each(["\u0130", "\u00df", "\u{1F600}", "\u0130\u0130 \u00df \u{1F600}"])("paints 'Word' after %j", async (before) => {
+    const text = `${before} Word and more`;
+    const layer = document.createElement("div");
+    const span = document.createElement("span");
+    span.textContent = text;
+    layer.appendChild(span);
+    document.body.appendChild(layer);
+    const scroller = document.createElement("div");
+    document.body.appendChild(scroller);
+    const { find, dispose } = setup(pdfWith([text]), { textLayer: () => layer, scrollElement: () => scroller });
+    try {
+      find.openFind();
+      find.scheduleFind("word");
+      await vi.advanceTimersByTimeAsync(200);
+      await settle();
+      expect(find.findCount()).toBe(1);
+      const ranges = (registry.get("tine-pdf-find") as FakeHighlight | undefined)?.ranges.map(String) ?? [];
+      expect(ranges).toEqual(["Word"]);
+    } finally { dispose(); }
+  });
+});
