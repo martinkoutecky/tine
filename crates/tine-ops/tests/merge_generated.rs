@@ -580,7 +580,7 @@ pub fn check_output(
             .collect();
         let consumed: std::collections::HashSet<_> = trace.consumed.iter().copied().collect();
         for (open, close) in regions.property_drawer_boundaries(&view, true) {
-            for start in [open, close.0] {
+            for start in [open.0, close.0] {
                 let (end, line) = physical[&start];
                 let ids = trace.interval(1, start..end).unwrap();
                 if ids.len() == 1

@@ -25,6 +25,43 @@ fn physical(body: &str) -> Option<Edge> {
 pub(crate) fn drawer_layout(body: &str) -> bool {
     physical(body.trim_end_matches([' ', '\t', '\u{c}', '\u{1a}'])).is_some()
 }
+/// Whether only spacing (or a byte-order mark) is here.
+pub(super) fn blank(s: &str) -> bool {
+    s.chars().all(|c| c.is_whitespace() || c == '\u{feff}')
+}
+/// Where the bytes of a parser span (a property node or a drawer token) end:
+/// with the rest of its last line when that is blank, else at its last
+/// non-blank byte. Text or another token after it is never the span's. O(line).
+pub(super) fn owned_end(raw: &str, span: Range) -> usize {
+    let line = whole_line(raw, span);
+    let end = span.0 + span.slice(raw).trim_end().len();
+    if blank(&raw[end..line.1]) {
+        line.1
+    } else {
+        end
+    }
+}
+/// The bytes a drawer's token owns. Alone at its line's start: from there
+/// through the token and its own line ending (a lone CR too), and the rest of
+/// the line when that is blank. Behind something else: the token alone.
+fn owned_token(raw: &str, span: Range) -> Range {
+    let text = span.slice(raw);
+    let start = span.1 - text.trim_start().len();
+    let line = whole_line(raw, span).0;
+    if blank(&raw[line..start]) {
+        let rest = whole_line(raw, span).1;
+        Range(
+            line,
+            if blank(&raw[span.1..rest]) {
+                rest
+            } else {
+                span.1
+            },
+        )
+    } else {
+        Range(start, span.0 + text.trim_end().len())
+    }
+}
 // lines() keeps a lone CR.
 fn opens(raw: &str, r: Range) -> bool {
     r.slice(raw).lines().next().and_then(physical) == Some(Edge::Open)
@@ -34,15 +71,13 @@ fn opens(raw: &str, r: Range) -> bool {
 /// closer, so the editor may drop that frame.
 pub(super) fn single_frame(raw: &str, r: Range, coords: Coords, drawers: &[DrawerSpan]) -> bool {
     let [d] = drawers else { return false };
-    let line = |span| raw_range(raw, &Some(span), coords).map(|p| whole_line(raw, p));
-    let (Some(a), Some(b)) = (line(d.open), line(d.close)) else {
+    let token = |span| raw_range(raw, &Some(span), coords);
+    let (Some(open), Some(close)) = (token(d.open), token(d.close)) else {
         return false;
     };
-    let Some(close) = raw_range(raw, &Some(d.close), coords) else {
-        return false;
-    };
-    let ended = matches!(&raw[close.1..b.1], "" | "\n" | "\r" | "\r\n");
-    a.0 == r.0 && b.1 == r.1 && opens(raw, a) && ended
+    let (open, end) = (owned_token(raw, open), whole_line(raw, close).1);
+    let ended = matches!(&raw[close.1..end], "" | "\n" | "\r" | "\r\n");
+    open.0 == r.0 && end == r.1 && opens(raw, open) && ended
 }
 
 impl BlockRegions {
@@ -56,12 +91,10 @@ impl BlockRegions {
         (!self.opaque_regions.contains(&index) && rows.all(hide))
             .then_some([r.0, r.0.max(r.1.saturating_sub(1))])
     }
-    /// Every drawer the parser reads in `regions`, in order: where its
-    /// opener's line starts, and the bytes its closer owns. That is its whole
-    /// line, or, when text follows the `:END:` token there, the line's start
-    /// through the token: the text is the block's body. Parses only regions
-    /// with an opener; O(region bytes).
-    pub(super) fn frames(raw: &str, regions: &[Range], org: bool) -> Vec<(usize, Range)> {
+    /// Every drawer the parser reads in `regions`, in order, as the bytes its
+    /// opener and its closer token own. Parses only regions with
+    /// an opener; O(region bytes).
+    pub(super) fn frames(raw: &str, regions: &[Range], org: bool) -> Vec<(Range, Range)> {
         let format = if org { "org" } else { "md" };
         let mut out = Vec::new();
         for region in regions {
@@ -74,15 +107,13 @@ impl BlockRegions {
                 let Block::Properties { drawers, .. } = block else {
                     continue;
                 };
-                let at = |offset: usize| region.0 + offset;
-                for d in drawers {
-                    let open = whole_line(raw, Range(at(d.open.0), at(d.open.0))).0;
-                    let line = whole_line(raw, Range(at(d.close.0), at(d.close.0)));
-                    let token_end = at(d.close.1);
-                    let text = !raw[token_end..line.1].trim_ascii().is_empty();
-                    let end = if text { token_end } else { line.1 };
-                    out.push((open, Range(line.0, end)));
-                }
+                let token = |s: lsdoc::ast::Span| Range(region.0 + s.0, region.0 + s.1);
+                out.extend((drawers.iter()).map(|d| {
+                    (
+                        owned_token(raw, token(d.open)),
+                        owned_token(raw, token(d.close)),
+                    )
+                }));
             }
         }
         out
@@ -107,7 +138,7 @@ impl BlockRegions {
     /// [`Self::frames`] of every parser-accepted property region. Used by the
     /// writers, the page form and the native reader without reading literal
     /// text.
-    pub fn property_drawer_boundaries(&self, raw: &str, org: bool) -> Vec<(usize, Range)> {
+    pub fn property_drawer_boundaries(&self, raw: &str, org: bool) -> Vec<(Range, Range)> {
         Self::frames(raw, &self.property_regions, org)
     }
     /// Where each Org page-property line stands, as whole lines: a
@@ -180,7 +211,7 @@ impl BlockRegions {
             .property_drawer_boundaries(raw, true)
             .first()
             .copied()?;
-        if !raw[..open]
+        if !raw[..open.0]
             .bytes()
             .all(|b| matches!(b, b' ' | b'\t' | b'\x0c' | b'\x1a' | b'\r' | b'\n'))
         {
@@ -189,6 +220,6 @@ impl BlockRegions {
         self.property_regions
             .iter()
             .copied()
-            .find(|r| r.0 <= open && close.0 < r.1)
+            .find(|r| r.0 <= open.0 && close.0 < r.1)
     }
 }

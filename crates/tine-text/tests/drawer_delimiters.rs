@@ -292,7 +292,7 @@ fn property_frame_lines_keep_their_answers_for_every_consumer() {
     let bounds = |raw: &str| {
         let frames = block_regions::parse_document(raw, true).property_drawer_boundaries(raw, true);
         (frames.into_iter())
-            .map(|(open, close)| (open, close.0))
+            .map(|(open, close)| (open.0, close.0))
             .collect::<Vec<_>>()
     };
     assert_eq!(bounds(":PROPERTIES:\n:a: A\n:END:\nbody"), [(0, 19)]);
@@ -465,4 +465,42 @@ fn sequential_ready_and_properties_toggles_keep_the_frame() {
             assert_eq!(raw, start, "{key} {eol:?}");
         }
     }
+}
+
+/// Text after a closer is body text, not the page header's: an Org pre-block
+/// shows, indexes and renames it, with or without rows in the drawer.
+#[test]
+fn text_after_a_page_header_closer_stays_page_text() {
+    for drawer in [":PROPERTIES:\n", ":PROPERTIES:\n:a: 1\n"] {
+        for eol in ["\n", "\r\n"] {
+            let pre = format!("{drawer}:END: see [[Foo]]").replace('\n', eol);
+            let prose = tine_text::page_preamble::preamble_content_range(&pre, true)
+                .map(|r| &pre[r.0..r.1]);
+            assert_eq!(prose, Some(" see [[Foo]]"), "{pre:?}");
+        }
+    }
+    // Removing display metadata keeps the text too.
+    let raw = ":PROPERTIES:\n:a: 1\n:END: x\nbody";
+    let shown = block_regions::edit(raw, true, Edit::Visible).unwrap();
+    assert_eq!(shown, " x\nbody");
+}
+
+/// The parser lets a second drawer open on the first one's closer line.
+/// Removing either or both drawers takes only their own tokens.
+#[test]
+fn a_drawer_opened_on_a_closer_line_is_removed_alone() {
+    let n = None;
+    let two = "T\n:PROPERTIES:\n:a: 1\n:END: :PROPERTIES:\n:b: 2\n:END:\nbody";
+    let same = two.replace(":b: 2", ":a: 2");
+    check_writes(
+        &[
+            (true, two, "b", n, "T\n:PROPERTIES:\n:a: 1\n:END: \nbody"),
+            (true, two, "a", n, "T\n :PROPERTIES:\n:b: 2\n:END:\nbody"),
+            (true, &same, "a", n, "T\n \nbody"),
+        ],
+        true,
+    );
+    // The same shape split by lone CRs reads no rows, so nothing is written.
+    let cr = "T\r:PROPERTIES:\r:a: 1\r:END:\r:PROPERTIES:\r:a: 2\r:END:\rbody";
+    check_writes(&[(true, cr, "a", n, cr)], false);
 }

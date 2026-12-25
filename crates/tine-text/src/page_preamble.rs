@@ -618,6 +618,8 @@ mod tests {
             ":PROPERTIES:",
             ":a: x",
             ":END:",
+            ":END: x",
+            ":END: :PROPERTIES:",
             "#+alias: y",
             "#+BEGIN_QUOTE",
             "#+END_QUOTE",

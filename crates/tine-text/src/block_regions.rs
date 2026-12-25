@@ -899,7 +899,7 @@ impl BlockRegions {
         let clear = |at: usize| {
             (self.property_regions.iter())
                 .find(|r| r.0 <= at && at < r.1)
-                .map_or(at, |r| r.1)
+                .map_or(at, |r| whole_line(raw, *r).1)
         };
         // Verify ownership, not spelling: lazy quotes/lists and other parser
         // containers can consume an otherwise byte-perfect restored drawer.
@@ -937,13 +937,11 @@ impl BlockRegions {
             // A parser region can fold directives after the drawer. Only its
             // delimiters depend on whether the drawer's own entries survive.
             let mut entries = self.properties.iter().peekable();
-            for (start, close) in self.property_drawer_boundaries(raw, org) {
-                while entries.next_if(|p| p.line.0 < start).is_some() {}
+            for (open, close) in self.property_drawer_boundaries(raw, org) {
+                while entries.next_if(|p| p.line.0 < open.0).is_some() {}
                 let mut drawer =
                     std::iter::from_fn(|| entries.next_if(|p| p.line.0 < close.0)).peekable();
                 if drawer.peek().is_some() && drawer.all(|p| remove(p)) {
-                    // Text after the closer's token stays.
-                    let open = whole_line(raw, Range(start, start));
                     edits.extend([open, close].map(|r| (r, String::new())));
                 }
             }
@@ -1092,9 +1090,13 @@ impl BlockRegions {
             let drawer = self.properties_drawer_at(raw, r.0)
                 && (Self::frames(raw, &self.property_regions[idx..=idx], false).into_iter())
                     .any(|(_, close)| close == whole_line(raw, close));
-            tail.map(|p| p.line.1)
-                .max()
-                .unwrap_or(if drawer { head } else { r.1 })
+            tail.map(|p| p.line.1).max().unwrap_or_else(|| {
+                if drawer {
+                    head
+                } else {
+                    whole_line(raw, *r).1
+                }
+            })
         })
     }
     /// Reattach already-split hidden Org property rows to this exact visible

@@ -1,3 +1,4 @@
+use super::property_drawers::{blank, owned_end};
 use super::{
     end_of_line, line_ranges, raw_range, whole_line, BlockRegions, Drawer, LiteralBlock, Planning,
     Property, Range,
@@ -112,7 +113,7 @@ pub(super) fn visit_blocks(
                 entries,
             } => {
                 if let Some(r) = raw_range(raw, span, coords) {
-                    let r = whole_line(raw, r);
+                    let r = Range(whole_line(raw, r).0, owned_end(raw, r));
                     let index = out.property_regions.len();
                     out.property_regions.push(r);
                     if org
@@ -224,7 +225,6 @@ pub(super) fn visit_blocks(
 /// Otherwise no row: the entry stays text of the line it shares. O(line).
 fn row_line(raw: &str, entry: Range) -> Option<Range> {
     let line = whole_line(raw, entry);
-    let blank = |s: &str| s.chars().all(|c| c.is_whitespace() || c == '\u{feff}');
     (blank(&raw[line.0..entry.0]) && blank(&raw[entry.1..line.1])).then_some(line)
 }
 fn visit_items(

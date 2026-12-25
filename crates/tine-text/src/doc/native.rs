@@ -51,7 +51,7 @@ pub struct NativeDocument {
     /// The text before the first block that is no header line.
     pub prose: Option<Range<usize>>,
     /// The physical lines before `end` outside the prose (Org page
-    /// properties can follow it).
+    /// properties can follow it). A line the prose starts on ends there.
     pub lines: Vec<NativeLine>,
     pub drawers: Vec<(usize, usize)>,
     pub eol: &'static str,
@@ -211,11 +211,16 @@ impl NativeDocument {
                     .is_none_or(|p| range.start < p.start || (tail && range.start >= p.end))
             })
             .map(|(i, range)| {
+                // Page text can start on a header line, after a drawer's
+                // closer: the header line ends there.
+                let stop = (prose.as_ref().filter(|p| range.start < p.start))
+                    .map_or(range.end, |p| range.end.min(p.start));
+                let range = range.start..stop;
                 let read = read.contains(&i);
                 let at = read.then(|| map.offset(i));
                 let content = range.start + if read { map.removed(i) } else { 0 }..range.end;
                 let payload = if read {
-                    map.payload(i)
+                    map.payload(i).start..map.payload(i).end.min(stop)
                 } else {
                     content.start..content.start
                 };
@@ -285,16 +290,18 @@ impl NativeDocument {
                     value: found.map_or(0..0, |p| bytes(p.value_range.0..p.value_range.1)),
                     drawer: boxes
                         .get(cursor)
-                        .filter(|&&(open, _)| at.is_some_and(|at| open <= at))
+                        .filter(|&&(open, _)| at.is_some_and(|at| open.0 <= at))
                         .map(|_| cursor),
                     blank: crate::text_trace::blank(&text[content.clone()]),
-                    unterminated_end: map.end(i),
+                    unterminated_end: map.end(i).min(stop),
                     declaration: content.start
                         ..content.start + text[content.clone()].trim_end().len(),
-                    // A closer line is a frame unless body text follows it.
+                    // A frame line is nothing but a drawer's token.
                     frame: at.is_some_and(|at| {
-                        (boxes.get(cursor)).is_some_and(|&(_, close)| {
-                            close.0 == at && close.1 >= at + payload.len()
+                        (boxes.get(cursor)).is_some_and(|&(open, close)| {
+                            [open, close]
+                                .iter()
+                                .any(|token| token.0 == at && token.1 >= at + payload.len())
                         })
                     }),
                     range,
@@ -317,9 +324,6 @@ impl NativeDocument {
                 drawers[at].1 = n;
                 line.drawer = Some(at);
             }
-        }
-        for &(open, _) in &drawers {
-            lines[open].frame = true;
         }
         Self {
             document,
