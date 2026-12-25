@@ -79,18 +79,24 @@ export function placeBeside(anchor: { top: number; bottom: number }, height: num
 }
 
 /** The part of `el`'s window one can see and reach, in viewport pixels. A pinch-zoomed view is a magnifier, not a
- *  smaller window, so it does not count. A box without the keys leaves the editing dock free. O(1). */
-function visiblePart(el: Element, dock = false) {
+ *  smaller window, so it does not count. The editing dock is below the end of the page. O(1). */
+function visiblePart(el: Element) {
   const win = windowOf(el), visual = win.visualViewport;
   const view = visual && !(visual.scale > 1.01) ? visual : null;
   const root = getComputedStyle(documentOf(el).documentElement);
-  const inset = (side: string) => parseFloat(root.getPropertyValue(`--system-inset-${side}`)) || 0;
+  // The gutters for what is fixed (app.css says which: none at the bottom while it is under a keyboard).
+  const inset = (side: string) => parseFloat(root.getPropertyValue(`--overlay-inset-${side}`)) || 0;
   const left = Math.max(view?.offsetLeft ?? 0, inset("left")), top = Math.max(view?.offsetTop ?? 0, inset("top"));
   const right = Math.min(view ? view.offsetLeft + view.width : win.innerWidth, win.innerWidth - inset("right"));
-  let bottom = Math.min(view ? view.offsetTop + view.height : win.innerHeight, win.innerHeight - inset("bottom"));
-  const bar = dock && documentOf(el).querySelector(".mobile-keyboard-toolbar")?.getBoundingClientRect();
-  if (bar && bar.height) bottom = Math.min(bottom, bar.top);
-  return { left, top, right, bottom, width: right - left, height: bottom - top };
+  const floor = floorOf(el), bottom = Math.min(view ? view.offsetTop + view.height : win.innerHeight, floor - inset("bottom"));
+  return { left, top, right, bottom, width: right - left, height: bottom - top, floor };
+}
+
+/** Where fixed boxes end, in viewport pixels: the window's lower edge, or the page's while it ends above the editing
+ *  dock (app.css). */
+function floorOf(el: Element): number {
+  const doc = documentOf(el);
+  return doc.documentElement.hasAttribute("data-mobile-editing-dock") ? doc.body.getBoundingClientRect().bottom : windowOf(el).innerHeight;
 }
 
 /** A size is written on a box only where the window leaves less than the box's own style asks for: that style may change. */
@@ -100,7 +106,7 @@ const pixels = (most: string) => most.endsWith("px") ? parseFloat(most) : Infini
 /** Puts `el` at viewport pixels, capped so that it ends inside `view`. `up`: `top` is where its lower edge stays. */
 function stand(el: HTMLElement, left: number, top: number, view: { top?: number; right: number; bottom: number }, up = false): void {
   const zoom = cssInterfaceZoom(), css = (px: number) => `${px / zoom}px`;
-  Object.assign(el.style, { left: css(left), top: up ? "auto" : css(top), bottom: up ? css(windowOf(el).innerHeight - top) : "auto", maxWidth: "", maxHeight: "" });
+  Object.assign(el.style, { left: css(left), top: up ? "auto" : css(top), bottom: up ? css(floorOf(el) - top) : "auto", maxWidth: "", maxHeight: "" });
   const own = getComputedStyle(el), cap = (px: number, most: string) => capped(Math.ceil(px / zoom), most);
   el.style.maxWidth = cap(view.right - EDGE - left, own.maxWidth);
   el.style.maxHeight = cap(up ? top - (view.top ?? 0) - EDGE : view.bottom - EDGE - top, own.maxHeight);
@@ -210,7 +216,7 @@ function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
   const active = useOwnerWindow().document.activeElement; // before anything in the box takes the focus
 
   const place = (always = false) => {
-    const view = visiblePart(box, !keys), size = [view.width, view.height, cssInterfaceZoom()].join();
+    const view = visiblePart(box), size = [view.width, view.height, view.floor, cssInterfaceZoom()].join();
     if (size === placedIn && !always) return;
     const again = placedIn !== "" && keys, scrolled = box.scrollTop, zoom = cssInterfaceZoom();
     const { at } = props, before = again ? box.getBoundingClientRect() : null;
@@ -292,12 +298,17 @@ function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
     const follow = (event: Event) => { if (typeof props.at !== "string" && !inUse() && !event.composedPath().includes(box)) place(true); };
     submenus = holdSubmenus(box, props.id);
     place();
+    // The page's end also moves on its own, after the window's events: the editing dock is measured a frame later.
+    const Observer = (win as Window & typeof globalThis).ResizeObserver;
+    const page = Observer && new Observer(() => place());
+    page?.observe(doc.body);
     win.addEventListener("resize", resized);
     win.visualViewport?.addEventListener("resize", resized);
     if (keys) win.visualViewport?.addEventListener("scroll", panned);
     else win.addEventListener("scroll", follow, true);
     onCleanup(() => {
       onceDrawn?.();
+      page?.disconnect();
       submenus?.stop();
       win.removeEventListener("resize", resized);
       win.visualViewport?.removeEventListener("resize", resized);

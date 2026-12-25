@@ -71,7 +71,7 @@ it("I-12: board field and formula reference codecs belong to sheet/boardColumns.
     expect(source).not.toContain("function formulaReferenceName(");
   }
   const menu = read("src/sheet/SheetMenu.tsx");
-  expect(menu).toContain("groupFieldForToken(props.groupBy)");
+  expect(menu).toContain("groupFieldForToken(now.groupBy)");
   expect(menu).not.toContain('raw.startsWith("formula.")');
 });
 it("I-12: body and standalone macro viewport lifecycle use createNearBlockMount.ts", () => {

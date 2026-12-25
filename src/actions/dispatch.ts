@@ -235,16 +235,19 @@ function handleSelectionKey(e: KeyboardEvent, cmd: Claim | null): boolean {
   return false;
 }
 
+/** The command this chord completes, alone or as the last of a sequence; null while it may still begin one. */
+type Typed = (ctx: KeyContext, chord: Chord, one?: Claim | "prefix" | null) => Claim | null;
+
 /** A key pressed while `box` is on top: copying the chosen blocks, a command of the window (`overBoxes`), or one the box
  *  takes. In a text field a typed letter is no command, as everywhere. */
-function keyInBox(e: KeyboardEvent, box: BoxLayer): boolean {
+function keyInBox(e: KeyboardEvent, box: BoxLayer, typed: Typed): boolean {
   const chord = eventToChord(e), doc = documentOf(e), field = textFieldOf(e.target);
   if (chord.mod && chord.key === "c" && !chord.shift && !chord.alt && !field && !selectionOf(e)?.toString()) {
     enterSelectionDocument(doc);
     if (hasSelection()) return writeSelectionToClipboard(false), true;
   }
-  const claim = commandAt(field ? "editor" : "window", [chord]);
-  if (typeof claim !== "object" || !claim || claim.scope !== "global") return false;
+  const claim = typed(field ? "editor" : "window", chord);
+  if (!claim || claim.scope !== "global") return false;
   if (claim.overBoxes) return claim.run!(), true;
   return !!box.runs?.(claim.id, () => claim.run!());
 }
@@ -261,6 +264,17 @@ export function installDispatch(): () => void {
     seqTimer = null;
   };
 
+  const typed: Typed = (ctx, chord, one = commandAt(ctx, [chord])) => {
+    seq.push(chord);
+    if (seqTimer) clearTimeout(seqTimer);
+    seqTimer = setTimeout(resetSeq, 800);
+    const match = seq.length === 1 ? one : commandAt(ctx, seq);
+    if (match === "prefix") return null;
+    if (!match) { if (one === "prefix") seq = [chord]; else resetSeq(); return null; }
+    resetSeq();
+    return match;
+  };
+
   const handler = (e: KeyboardEvent) => {
     if (swallowHeldHandoffRepeat(e)) return; // ahead of every editor
     // An open box has the keys, an input method's too; Escape goes to it below, through the layers.
@@ -275,8 +289,7 @@ export function installDispatch(): () => void {
     // Ignore bare modifier presses (incl. Super/Windows).
     if (isModifierKey(e)) return;
     if (box) {
-      resetSeq();
-      if (keyInBox(e, box)) e.preventDefault();
+      if (keyInBox(e, box, typed)) e.preventDefault();
       return;
     }
     const chord = eventToChord(e);
@@ -440,14 +453,8 @@ export function installDispatch(): () => void {
       resetSeq(); return;
     }
 
-    seq.push(chord);
-    if (seqTimer) clearTimeout(seqTimer);
-    seqTimer = setTimeout(resetSeq, 800);
-    const match = seq.length === 1 ? one : commandAt(ctx, seq);
-    if (match === "prefix") return;
-    if (!match) { if (one === "prefix") seq = [chord]; else resetSeq(); return; }
-    if (match.scope !== "global") return void resetSeq();
-    resetSeq();
+    const match = typed(ctx, chord, one);
+    if (!match || match.scope !== "global") return;
     if (match.id === "go/find-in-page" && currentRouter().route().kind === "pdf") return;
     e.preventDefault();
     match.run!();

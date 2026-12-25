@@ -86,9 +86,13 @@ it("sits above the editing dock while it is up", async () => {
   await vi.advanceTimersByTimeAsync(75_000);
   const style = document.head.appendChild(document.createElement("style"));
   style.textContent = readFileSync("src/styles/unsavedSign.css", "utf8");
-  // The dock is fixed over the bottom of the window and publishes how much it covers.
-  expect(getComputedStyle(sign(main)).marginBottom).toContain("--mobile-kb-toolbar-lift");
+  // The sign is a row of the window's column and knows nothing of the dock: the page ends above it (app.css), which
+  // scripts/check-mobile-bottom.mjs measures in a real layout.
+  expect(getComputedStyle(sign(main)).position).not.toBe("fixed");
   style.remove();
+  const shell = readFileSync("src/styles/app.css", "utf8").match(/html\[data-mobile-editing-dock\] body \{([^}]*)\}/)?.[1];
+  expect(shell).toContain("height: calc(100% - var(--editing-dock-height, 0px));");
+  expect(shell).toContain("contain: layout;");
 });
 
 it("does not name a recovered page whose text the host saves", async () => {
