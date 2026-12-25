@@ -3,7 +3,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
 import { ensurePageLoaded } from "../../document/workingSet";
-import { isDirty, node, resetStore, undoTopTag, loadFeed } from "../../document";
+import { isDirty, node, resetStore, undoTopTag, loadFeed, startEditing, endEdit } from "../../document";
+import { replaceAllInPageFindMatches } from "../../inpageReplace";
+import { selectBlock } from "../../actions/selection";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindMatches, openInPageFind, setInPageFindQuery, stepInPageFind } from "../../inpageFind";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { resetSharedQueryResultsForTests } from "../../query/queryResultCache";
@@ -31,6 +33,7 @@ beforeAll(initParser);
 const snapshot = (name: string): PaneSnapshot => ({ tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
 let dispose: (() => void) | undefined;
 afterEach(() => {
+  endEdit("page-navigation");
   closeInPageFind({ restoreFocus: false }); setInPageFindQuery("");
   dispose?.(); dispose = undefined;
   resetNearObserverForTests(); resetSharedQueryResultsForTests(); resetStore(); resetTabsToJournals();
@@ -214,5 +217,58 @@ describe("Find folds what it opened", () => {
       await frames();
       expect([shown("o1"), shown("c1"), shown("p1"), shown("m4")]).toEqual([false, false, false, true]);
     } finally { disposeSide(); disposeSecond(); setRightSidebar([]); resetPaneLayoutToSingle(); }
+  });
+
+  const embedHost = (hostRaw: string, extra: BlockDto[] = []) => {
+    const source = block("src", "embedded source", [folded("inner", "inner", [block("deep", "needle deep")])]);
+    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids =>
+      ids.map(id => id === "src" ? { page: "Src", kind: "page" as const, blocks: [{ ...source, children: [] }] } : null));
+    return [page("Host", [block("host", hostRaw), ...extra]), page("Src", [source])];
+  };
+
+  it("replaces the matches it counts under a fold, without stepping to them", async () => {
+    await mount(embedHost("{{embed ((src))}}\ncollapsed:: true", [block("tail", "needle tail")]));
+    await vi.waitFor(() => expect(shown("src")).toBe(true));
+    openInPageFind(); setInPageFindQuery("needle");
+    await vi.waitFor(() => expect(inPageFindMatches()).toHaveLength(2));
+    expect(replaceAllInPageFindMatches("pin")).toEqual({ replaced: 2, skipped: 0 });
+    expect([node("deep")!.raw, node("tail")!.raw]).toEqual(["pin deep", "pin tail"]);
+  });
+
+  it("keeps the folds above the embed that draws the match stopped on", async () => {
+    await mount([...embedHost("host", [folded("p", "parent", [block("m", "needle one"), block("e", "{{embed ((src))}}")])])]);
+    openInPageFind(); setInPageFindQuery("needle");
+    await stepTo("m");
+    await vi.waitFor(() => expect(inPageFindMatches().map(m => m.blockId)).toContain("deep"));
+    await stepTo("deep");
+    expect(shown("deep")).toBe(true);
+    closeInPageFind({ restoreFocus: false });
+    await frames();
+    expect(shown("deep")).toBe(true);
+  });
+
+  it("does not fold over the open editor", async () => {
+    await mount([nested()]);
+    openInPageFind(); setInPageFindQuery("needle");
+    for (const id of ["m1", "m4", "m5"]) await stepTo(id);
+    startEditing("m1", 0);
+    await frames();
+    const editor = () => document.querySelector('.ls-block[data-block-id="m1"] textarea, .ls-block[data-block-id="m1"] [data-block-editor]');
+    expect(editor()).not.toBeNull();
+    closeInPageFind({ restoreFocus: false });
+    await frames();
+    expect(editor()).not.toBeNull();
+    expect([shown("m1"), shown("m4"), shown("m5")]).toEqual([true, false, true]);
+  });
+
+  it("does not fold over selected blocks", async () => {
+    await mount([nested()]);
+    openInPageFind(); setInPageFindQuery("needle");
+    for (const id of ["m4", "m5"]) await stepTo(id);
+    selectBlock("m4");
+    await frames();
+    closeInPageFind({ restoreFocus: false });
+    await frames();
+    expect(shown("m4")).toBe(true);
   });
 });

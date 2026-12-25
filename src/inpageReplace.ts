@@ -131,7 +131,7 @@ export function replaceAllInPageFindMatches(replacement = inPageReplaceText()): 
   let readOnly = 0;
   for (const match of inPageFindMatches()) {
     if (!replaceableInScope(match, scopeId)) continue;
-    if (match.dom && !mounted(match.blockId, match.whole)) continue;
+    if (match.dom && !mounted(match.dom, match.whole)) continue;
     if (!blockWritable(match.blockId)) { readOnly++; continue; }
     const hits = byBlock.get(match.blockId);
     if (hits) hits.push(match);

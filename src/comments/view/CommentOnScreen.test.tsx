@@ -5,7 +5,7 @@ import { CommentSurface } from "./CommentSurface";
 import { Block } from "../../render/BlockView";
 import { initParser, blockRegions } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
-import { expandAncestors, loadedPage, resetStore } from "../../document";
+import { expandAncestors, isDirty, loadedPage, node, resetStore, undoTopTag } from "../../document";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
 import { bindTestHost } from "../../document/host/wiring.test.support";
 import { changeCommentsInPopup, persistCommentMarginHidden } from "../../prefs/commentMarginPref";
@@ -23,10 +23,10 @@ beforeEach(async () => { answerOpensFromDocument(await bindTestHost()); persistC
 afterEach(() => { closeInPageFind(); endEdit("page-navigation"); dispose?.(); resetStore(); changeCommentsInPopup(false); document.body.replaceChildren(); vi.restoreAllMocks(); });
 const b = (id: string, raw: string, children: BlockDto[] = [], collapsed = false): BlockDto => ({ id, raw, children, collapsed,
   properties: blockRegions(raw, "md").properties.filter(p => p.primary).map(p => [p.key, p.value]) });
-function mount(width: number, popup: boolean) {
+function mount(width: number, popup: boolean, outer = "outer") {
   changeCommentsInPopup(popup);
   loadSingle({ name: "Review", title: "Review", id: "pages/Review.md", rev: "fixture", kind: "page", format: "md", pre_block: null, blocks: [
-    b("o", "outer", [b("p", "first then last", [b("first", "Needle one\ntine.quote:: first", [b("reply", "haystack")]), b("closed", "Shutneedle\ntine.quote:: then\ntine.resolved:: true")])], true),
+    b("o", outer, [b("p", "first then last", [b("first", "Needle one\ntine.quote:: first", [b("reply", "haystack")]), b("closed", "Shutneedle\ntine.quote:: then\ntine.resolved:: true")])], true),
     b("q", "plain words", [b("whole", "Wholeblock comment\ntine.author:: Ann")]),
   ] });
   current().openPageTarget(fromRow({ name: "Review", pageKind: "page" }));
@@ -88,4 +88,15 @@ it("a popup the reader opened stays when Find goes to plain text", async () => {
   await vi.waitFor(() => expect(popups()).toBe(1));
   openInPageFind(); setInPageFindQuery("plain words"); await settle();
   expect(popups()).toBe(1);
+});
+
+for (const [width, popup] of views.slice(1)) it(`Find shows a comment under a folded block without writing: width ${width}, popup ${popup}`, async () => {
+  mount(width, popup, "outer\ncollapsed:: true");
+  document.getElementById("box")!.focus();
+  openInPageFind(); setInPageFindQuery("Needle one");
+  await vi.waitFor(() => expect(popups()).toBe(1));
+  await settle();
+  expect([node("o")!.raw, node("o")!.collapsed, isDirty("Review"), undoTopTag() ?? null]).toEqual(["outer\ncollapsed:: true", true, false, null]);
+  closeInPageFind();
+  expect(node("o")!.raw).toBe("outer\ncollapsed:: true");
 });

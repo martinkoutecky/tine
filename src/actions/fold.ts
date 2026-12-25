@@ -5,6 +5,7 @@ import { graphEpoch } from "../graphSession";
 import { blockPageReadOnly, formatForBlock, graphRewriteFrozen, node, setEmbedRootFold, storedFold, withUndoUnit, writeFoldBatch } from "../document";
 import { blockFoldState } from "../text/parse";
 import { fileFold } from "../modeHooks";
+import { registeredWindows } from "../windowRealm";
 
 declare const viewBrand: unique symbol;
 declare const copyBrand: unique symbol;
@@ -32,7 +33,10 @@ clearOnBindingInvalidated(() => {
 });
 
 // What Find or Seen opened to show something: the copy reads open, its stored fold is untouched. Memory only.
-type Opener = "find" | "seen" | "kept";
+// An opener is one session (one Find, one page's Seen): only it can end what it opened.
+type Opener = object;
+/** Holds what a session left open where the reader was, until it is folded by hand. */
+const KEPT: Opener = {};
 type Shown = { readonly id: string; readonly by: ReadonlySet<Opener> };
 const [shown, setShown] = createSignal<ReadonlyMap<string, Shown>>(new Map());
 // Per-key subscriptions: a change re-runs only the rows whose own answer changed.
@@ -197,8 +201,22 @@ const ancestorsOf = (id: string): string[] => {
   return out.reverse();
 };
 
-/** The folds Find or Seen (`by`) open to show a block: in memory only, no file write, no undo step. */
-export function shownFolds(by: "find" | "seen") {
+// Where the reader is besides the block a session stopped on: an open editor and what is selected.
+const HELD = 'textarea.block-editor,[data-block-editor="cm6"],.block-main.selected,.sheet-cell-line.selected,.sheet-cell-selected,.sheet-cell-in-range';
+const ROW = ".ls-block[data-block-id],.sheet-cell[data-block-id]";
+
+/** The blocks whose fold would hide `el`: the rows drawn around its own row, and its block's ancestors
+ *  (a cell's nested lines have no row around them). */
+function addHolding(el: Element, into: Set<string>): void {
+  const own = el.closest<HTMLElement>(ROW);
+  if (!own) return;
+  for (const id of ancestorsOf(own.dataset.blockId!)) into.add(id);
+  for (let row = own.parentElement?.closest<HTMLElement>(ROW); row; row = row.parentElement?.closest<HTMLElement>(ROW)) into.add(row.dataset.blockId!);
+}
+
+/** The folds one session of Find or Seen opens to show a block: in memory only, no file write, no undo step. */
+export function shownFolds() {
+  const opener: Opener = {};
   return {
     /** Open the folds of the rows drawn in `within` above block `id`, outermost first
      *  (a row drawn by an opened fold is reached in the same pass). */
@@ -207,19 +225,25 @@ export function shownFolds(by: "find" | "seen") {
         for (const ancestor of ancestorsOf(id)) for (const copy of drawnCopies(ancestor, within)) {
           if (!keptFold(copy)) continue;
           const key = shownKey(copy), was = shown().get(key);
-          if (!was?.by.has(by)) setShown(new Map(shown()).set(key, { id: ancestor, by: new Set([...(was?.by ?? []), by]) }));
+          if (!was?.by.has(opener)) setShown(new Map(shown()).set(key, { id: ancestor, by: new Set([...(was?.by ?? []), opener]) }));
         }
       });
     },
-    /** What `by` opened folds again, except above `stoppedAt`, which stays open until folded by hand. */
-    end(stoppedAt: string | null): void {
-      const keep = new Set(stoppedAt ? untrack(() => ancestorsOf(stoppedAt)) : []);
-      editShown((_key, entry) => {
-        if (!entry.by.has(by)) return entry;
-        const rest = new Set(entry.by);
-        rest.delete(by);
-        if (keep.has(entry.id)) rest.add("kept");
-        return rest.size ? { id: entry.id, by: rest } : null;
+    /** What this session opened folds again, except where folding would hide the reader's place: block
+     *  `stoppedAt` as drawn by `on`, an open editor, or a selection. Those stay open until folded by hand. */
+    end(stoppedAt: string | null, on: Element | null = null): void {
+      if (!untrack(shown).size) return;
+      untrack(() => {
+        const keep = new Set(stoppedAt ? ancestorsOf(stoppedAt) : []);
+        if (on) addHolding(on, keep);
+        for (const win of registeredWindows()) for (const el of win.document.querySelectorAll(HELD)) addHolding(el, keep);
+        editShown((_key, entry) => {
+          if (!entry.by.has(opener)) return entry;
+          const rest = new Set(entry.by);
+          rest.delete(opener);
+          if (keep.has(entry.id)) rest.add(KEPT);
+          return rest.size ? { id: entry.id, by: rest } : null;
+        });
       });
     },
   };

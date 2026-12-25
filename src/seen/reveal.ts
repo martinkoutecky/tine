@@ -3,16 +3,12 @@
 // and in-page find use: open the collapsed ancestors without an edit, mount the
 // window that holds the row, scroll it in below the sticky notice, flash it.
 // It never focuses a block or opens an editor.
-import { shownFolds } from "../actions";
 import { renderedBlocks } from "../modeHooks";
 import { revealOutlineBlock } from "../navigation/leaf";
 import { windowOf } from "../windowRealm";
 import type { SeenItem } from "./steps";
 
 const FLASH_MS = 1200;
-/** The folds Seen steps open, until Seen ends (pageSeen.ts). */
-export const seenFolds = shownFolds("seen");
-
 function find(item: SeenItem, scroller: HTMLElement): HTMLElement | null {
   const wanted = item.kind === "block" ? item.reveal : item.key;
   if (!wanted) return null;
@@ -47,19 +43,19 @@ function flash(el: HTMLElement): void {
   windowOf(el).setTimeout(() => el.classList.remove("block-flash"), FLASH_MS);
 }
 
-/** One Seen step, as a reveal of the reader's place (`revealPlace`): open the item's collapsed ancestors in memory
- *  now; then, per frame, mount the window that holds the row and, once it exists, flash it and scroll it in below
+/** One Seen step, as a reveal of the reader's place (`revealPlace`): open the item's collapsed ancestors in `folds`
+ *  (memory only) now; then, per frame, mount the window that holds the row and, once it exists, flash it and scroll it in below
  *  the notice if it is not already there. The hold keeps it there through later remounts. */
-export function seenItemStep(item: SeenItem, scroller: HTMLElement): () => boolean {
+export function seenItemStep(item: SeenItem, scroller: HTMLElement, folds: { openAbove(id: string, within: readonly Element[]): void }): () => boolean {
   if (item.reveal) {
     renderedBlocks.add(item.reveal);
-    seenFolds.openAbove(item.reveal, [scroller]); // in memory, until Seen ends
+    folds.openAbove(item.reveal, [scroller]); // until this page's Seen ends
   }
   // Only the stop we are on is highlighted, not the one stepped away from a moment ago.
   for (const old of scroller.querySelectorAll(".block-flash")) old.classList.remove("block-flash");
   return () => {
     if (item.reveal) {
-      seenFolds.openAbove(item.reveal, [scroller]); // rows mounted since
+      folds.openAbove(item.reveal, [scroller]); // rows mounted since
       revealOutlineBlock(item.reveal, scroller);
     }
     const el = find(item, scroller);

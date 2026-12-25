@@ -18,7 +18,8 @@ import { dbg } from "../debug";
 import { onAppReturn } from "../windowRealm";
 import { emptyMarks, SEEN_PAGE_ROOT, changeCount, marksFromChanges, type RemovedMark, type SeenMarks } from "./marks";
 import { noteSeenAnswer, registerDisplayed, seenAvailable, seenRevision } from "./seenState";
-import { seenFolds, seenItemStep } from "./reveal";
+import { seenItemStep } from "./reveal";
+import { shownFolds } from "../actions";
 import { revealPlace } from "../navigation/leaf";
 import { orderedChangeItems, stepTarget, type SeenCursor } from "./steps";
 
@@ -91,7 +92,8 @@ export function createPageSeen(page: Accessor<{ name: string } | null>): PageSee
   createEffect(on([() => page(), seen], () => { cursor = null; stepping++; setLanded(null); }, { defer: true }));
   // Seen ends on leaving the page or marking it: what it opened folds again, except above the last stop.
   let stoppedAt: string | null = null;
-  const endSteps = () => { seenFolds.end(stoppedAt); stoppedAt = null; };
+  const folds = shownFolds();
+  const endSteps = () => { folds.end(stoppedAt); stoppedAt = null; };
   createEffect(on([() => page()?.name, seen], endSteps, { defer: true }));
   onCleanup(endSteps);
   const step = async (direction: 1 | -1, scroller: HTMLElement): Promise<void> => {
@@ -104,7 +106,7 @@ export function createPageSeen(page: Accessor<{ name: string } | null>): PageSee
     stoppedAt = target.item.reveal ?? null;
     const token = ++stepping;
     setLanded({ index: target.index + 1, total: items.length, wrapped: target.wrapped, count: untrack(count) });
-    await revealPlace(scroller, seenItemStep(target.item, scroller), () => token === stepping, 24);
+    await revealPlace(scroller, seenItemStep(target.item, scroller, folds), () => token === stepping, 24);
   };
 
   const changed = (id: string): boolean => {
