@@ -1654,20 +1654,26 @@ export function PdfViewer(props: {
     if (zoomSettling) return;
     const np = numPages();
     if (!np) return;
-    const probe = scrollRef.scrollTop + scrollRef.clientHeight * 0.25;
     // Wrappers are in document order: binary-search the last one starting
-    // above the probe instead of reading every page's layout.
-    let n = 1, lo = 1, hi = np;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      const el = pageEls[mid];
-      if (!el) break;
-      if (el.offsetTop <= probe) {
-        n = mid;
-        lo = mid + 1;
-      } else hi = mid - 1;
-    }
-    setCurPage(n);
+    // above y instead of reading every page's layout.
+    const lastStartingAbove = (y: number) => {
+      let n = 1, lo = 1, hi = np;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const el = pageEls[mid];
+        if (!el) break;
+        if (el.offsetTop <= y) {
+          n = mid;
+          lo = mid + 1;
+        } else hi = mid - 1;
+      }
+      return n;
+    };
+    // The line that reads the page: a quarter of the view below its top, but no
+    // further than half the page at the top, so it lies on a page a jump put there.
+    // (+1: offsetTop is whole pixels, a scroll position need not be.)
+    const top = scrollRef.scrollTop, half = (pageEls[lastStartingAbove(top + 1)]?.offsetHeight ?? 0) / 2;
+    setCurPage(lastStartingAbove(top + Math.min(scrollRef.clientHeight * 0.25, half)));
   };
   const onScroll = () => {
     viewState.scroll();

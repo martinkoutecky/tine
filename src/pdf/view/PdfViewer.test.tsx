@@ -2668,4 +2668,66 @@ describe("PdfViewer fit, zoom range and page jump", () => {
       expect(shown.mock.calls[0]).toEqual([{ block: "start" }]);
     } finally { dispose(); }
   });
+
+  // What the browser lays out: 16px padding and gaps, wrappers of these heights.
+  const layOut = (host: HTMLElement, heights: number[]) => {
+    const scroller = host.querySelector<HTMLElement>(".pdf-scroll")!;
+    let next = 16;
+    const tops = [...host.querySelectorAll<HTMLElement>(".pdf-page")].map((element, index) => {
+      const top = next;
+      next += heights[index] + 16;
+      Object.defineProperty(element, "offsetTop", { configurable: true, value: top });
+      Object.defineProperty(element, "offsetHeight", { configurable: true, value: heights[index] });
+      element.scrollIntoView = () => { scroller.scrollTop = top; scroller.dispatchEvent(new Event("scroll")); };
+      return top;
+    });
+    const input = host.querySelector<HTMLInputElement>(".pdf-page-input")!;
+    // The viewer reads the page once per frame.
+    const read = async () => { await new Promise((frame) => requestAnimationFrame(frame)); await flush(); return input.value; };
+    const scrollTo = (top: number) => { scroller.scrollTop = top; scroller.dispatchEvent(new Event("scroll")); return read(); };
+    const jump = (page: number) => {
+      input.value = String(page);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      return read();
+    };
+    return { tops, read, scrollTo, jump };
+  };
+
+  it("reads the page a jump put at the top, also when pages are shorter than a quarter of the view", async () => {
+    // US letter at 20 % in a 900px view.
+    const { host, dispose, scroller, button } = await mount(Array.from({ length: 20 }, () => page(612, 792)), { h: 900 });
+    try {
+      const view = layOut(host, Array(20).fill(158));
+      expect(await view.jump(5)).toBe("5");
+      button("Next page").click();
+      expect(await view.read()).toBe("6");
+      for (const expected of [5, 4, 3, 2, 1]) {
+        button("Previous page").click();
+        expect(await view.read()).toBe(String(expected));
+        expect(scroller.scrollTop).toBe(view.tops[expected - 1]);
+      }
+      // A scroll position between two device pixels still reads the page it shows at the top.
+      expect(await view.scrollTo(view.tops[4] - 0.4)).toBe("5");
+    } finally { dispose(); }
+  });
+
+  it("reads the page at the top after a jump to a short page between tall ones", async () => {
+    const heights = [800, 100, 800, 800];
+    const { host, dispose } = await mount(heights.map((h) => page(612, h)), { h: 900 });
+    try {
+      const view = layOut(host, heights);
+      for (const n of [1, 2, 3]) expect(await view.jump(n)).toBe(String(n));
+    } finally { dispose(); }
+  });
+
+  it("changes the number a quarter of the view below the top when pages are taller than half of it", async () => {
+    const { host, dispose } = await mount([page(612, 792), page(612, 792), page(612, 792)], { h: 900 });
+    try {
+      const view = layOut(host, [792, 792, 792]);
+      const edge = view.tops[1] - 225;
+      expect(await view.scrollTo(edge - 1)).toBe("1");
+      expect(await view.scrollTo(edge)).toBe("2");
+    } finally { dispose(); }
+  });
 });
