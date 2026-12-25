@@ -580,6 +580,7 @@ describe("a selection is a command that waits", () => {
       expect(shown()).toEqual(after);
       expect(told()).toBe(true);
       expect(selectedIds()).toEqual([]);
+      expect(clipboard.copyBlockOutline, "a refused Cut leaves the clipboard").not.toHaveBeenCalled();
     });
     it.each([["b", from], ["", "- a\n-\n- c\n"]])("another device adds a line elsewhere: %j goes", async (block, text) => {
       await chosen(text, block);
