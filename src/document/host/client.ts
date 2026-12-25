@@ -19,6 +19,7 @@ import { cutSourceMatches } from "../cutSource";
 import { inFileFormat, type Fold } from "../convert";
 import type { ExternalChangeUi } from "../external";
 import { STALE_VERSION, type HostPort } from "./protocol";
+import { Unproved } from "./unproved";
 import type { MailNotice, MailPage, PageMail } from "../../interface/ipc.gen";
 
 /** What the installed text's bytes were: a file revision, a proved absence, or unknown. */
@@ -78,8 +79,8 @@ export interface AssetWrites {
 type Request = "open" | "submit" | "move" | "discard" | "close";
 type Phase =
   | { kind: "idle" }
-  | { kind: "sending"; id: number; request: Request; editSeq: number; instance: number | null }
-  | { kind: "inFlight"; id: number; request: Request; editSeq: number; instance: number | null };
+  | { kind: "sending"; id: number; request: Request; editSeq: number; instance: number | null; clock: number }
+  | { kind: "inFlight"; id: number; request: Request; editSeq: number; instance: number | null; clock: number };
 
 type Refusal = PageRefusal | AliasOpenRefusal | string;
 
@@ -264,6 +265,10 @@ export class HostClient {
   private readonly frozen = new Set<string>();
   /** Every local edit anywhere: a change across a barrier means new work (S1). */
   editClock = 0;
+  /** Typed text not yet proved in its file (the "not saved" sign's answer). */
+  readonly unproved = new Unproved();
+  /** Keys a proof request for `unproved` is running for. */
+  private readonly asking = new Set<string>();
   /** The last host answer this client consumed (a restore's watermark, S8). */
   consumed = 0;
   /** Told after every change a view shows (an edit, a request sent, an admission, an answer, a push, a
@@ -298,6 +303,7 @@ export class HostClient {
     for (const page of pages) this.drop(page);
     this.unrouted = [];
     this.installed.clear();
+    this.unproved.clear();
     this.rebinding = [];
     try {
       await this.bind();
@@ -347,8 +353,7 @@ export class HostClient {
    * edit on a page no surface acquired opens it here (the fallback). */
   noteEdit(name: string, kinds: EditKind | EditKinds): void {
     const page = this.state(name);
-    page.editSeq += 1;
-    this.editClock += 1;
+    this.edited(page);
     for (const kind of typeof kinds === "string" ? [kinds] : kinds) if (!page.kinds.includes(kind)) page.kinds.push(kind);
     this.open(page);
     this.schedule(page);
@@ -363,6 +368,7 @@ export class HostClient {
     this.pages.delete(oldName);
     page.name = newName;
     this.pages.set(newName, page);
+    this.unproved.rename(oldName, newName);
     if (page.delivery && page.delivery.kind !== "mail") {
       page.delivery = { ...page.delivery, change: { ...page.delivery.change, name: newName } };
     }
@@ -553,6 +559,7 @@ export class HostClient {
     if (page.editSeq !== editSeq) return "review-stale";
     page.sentSeq = page.editSeq;
     page.kinds = [];
+    this.unproved.sent(name); // text typed from here on is not what is given up
     return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!));
   }
 
@@ -569,9 +576,10 @@ export class HostClient {
     const before = [this.doc.project(source)?.dto, this.doc.project(receiver)?.dto] as const;
     this.doc.install(source, { kind: "page", dto: sourceDto });
     this.doc.install(receiver, { kind: "page", dto: receiverDto });
-    for (const page of [a, b]) { page.editSeq += 1; this.editClock += 1; }
+    const clock = this.editClock;
+    for (const page of [a, b]) this.edited(page);
     const id = this.nextId++;
-    for (const page of [a, b]) page.phase = { kind: "sending", id, request: "move", editSeq: page.editSeq, instance: this.instanceOf(page) };
+    for (const page of [a, b]) page.phase = { kind: "sending", id, request: "move", editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock };
     this.sent(a, id, sourceDto, folds[0]);
     this.sent(b, id, receiverDto, folds[1]);
     const answers = Promise.all([a, b].map((page) => new Promise<Answered>((resolve) => page.answered.push(resolve))));
@@ -581,6 +589,7 @@ export class HostClient {
         // Not admitted: nothing was sent. Put the endpoints back as they were
         // (both were clean), so no half of the move is ever sent as a submit.
         [a, b].forEach((page, i) => {
+          this.unproved.cancel(page.name, clock);
           if (before[i]) this.doc.install(page.name, { kind: "page", dto: before[i]! });
           page.sentSeq = page.editSeq;
         });
@@ -671,8 +680,7 @@ export class HostClient {
     // disk that moved since the review refuses this submit; the conflict stays
     // and the next review reads the disk afresh.
     page.delivery = null;
-    page.editSeq += 1;
-    this.editClock += 1;
+    this.edited(page);
     this.doc.install(page.name, { kind: "page", dto: merged });
     return this.request(page, "submit", (id) =>
       this.host.submit(this.session, id, page.key!, merged, ticket.version ?? STALE_VERSION, ticket.disk, ["replace-page"]), [], merged, fold);
@@ -708,8 +716,7 @@ export class HostClient {
       // The page is held in the format of its host-supplied file path (ORG-CREATED-FORMAT).
       const held = inFileFormat(dto, page.path!);
       this.doc.install(name, { kind: "page", dto: held });
-      page.editSeq += 1;
-      this.editClock += 1;
+      this.edited(page);
       const answer = await this.request(page, "submit", (id) => this.host.submit(this.session, id, page.key!, held,
         current ? page.version ?? STALE_VERSION : STALE_VERSION, null, options.kinds ?? ["create-page"]), [], held);
       if (!answer.took || page.needed === null) return { kind: "refused", refusal: answer.refusal };
@@ -759,6 +766,7 @@ export class HostClient {
 
   /** The text request `id` hands `dto`, whose producer folded `fold` into its pre-block, to the host for `page`. */
   private sent(page: Page, id: number, dto: PageDto, fold: Fold | null): void {
+    this.unproved.sent(page.name);
     if (!page.watches.length) return;
     page.watches = page.watches.filter((watch) => !watch.dead);
     if (!page.watches.length) return;
@@ -839,11 +847,13 @@ export class HostClient {
       if (!result) return { refused: [] };
       if ("refused" in result || departure) return result;
       for (const [key, { version, page }] of covered) {
+        if (!page?.observed?.conflict) this.unproved.proved(key, version);
         if (page && this.byKey.get(key) === page && !page.observed?.conflict) {
           page.waited = Math.max(page.waited ?? version, version);
         }
       }
       for (const { key, version, rev } of result) {
+        this.unproved.proved(key, version);
         this.witnessed(key, version);
         const saved = covered.get(key);
         if (!saved) continue;
@@ -884,6 +894,39 @@ export class HostClient {
     } finally { clearTimeout(timer); }
   }
 
+  // ------------------------------------------------------------- typed, not proved
+
+  /** A local change to the page's text: its sequence, the barrier's clock and the unproved record. */
+  private edited(page: Page): void {
+    page.editSeq += 1;
+    this.editClock += 1;
+    this.unproved.edited(page.name, this.editClock);
+  }
+
+  /** Ask the host about text typed at least `age` ago, one wait a page at a
+   * time: a true answer closes its record. O(pages with unproved text). */
+  prove(age: number): void {
+    for (const need of this.unproved.asks(age)) {
+      if (this.asking.has(need.key)) continue;
+      this.asking.add(need.key);
+      void this.published([need]).finally(() => this.asking.delete(need.key));
+    }
+  }
+
+  /** Text the host already held unsaved before this window edited anything (a
+   * recovered draft, a window reload): record it, so the sign covers it. False
+   * when the host did not answer; ask again. Two reads of the held pages. */
+  async holdUnsaved(nameOfPath: (path: string) => string): Promise<boolean> {
+    const [pages, owed] = await Promise.all([this.unsaved(1500), this.owed(null)]);
+    if (!pages || !owed) return false;
+    const versions = new Map(owed.map(({ key, version }) => [key, version]));
+    for (const { key, path } of pages) {
+      const version = versions.get(key);
+      if (version !== undefined) this.unproved.hold(key, this.nameOfKey(key) ?? nameOfPath(path), version);
+    }
+    return true;
+  }
+
   // ------------------------------------------------------------- mail (§3.3, model wRecv)
 
   receive(mail: PageMail): void {
@@ -906,8 +949,11 @@ export class HostClient {
   private answer(page: Page, mail: PageMail): void {
     const answer = mail.answer!;
     this.consumed = Math.max(this.consumed, answer.id);
-    const { request, instance } = page.phase as { request: Request; instance: number | null };
+    const { request, instance, clock } = page.phase as { request: Request; instance: number | null; clock: number };
     page.phase = { kind: "idle" };
+    if (answer.took && (request === "submit" || request === "move") && page.key) this.unproved.took(page.name, clock, answer.version, page.key);
+    // Use disk gave up what was typed before it.
+    if (request === "discard" && answer.outcome.kind !== "refused") this.unproved.gaveUp(page.name, clock, page.key);
     page.notice = mail.notice;
     if (answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
     const result: Answered = { took: answer.took, refusal: answer.outcome.kind === "refused" ? answer.outcome.reason : null };
@@ -1066,7 +1112,7 @@ export class HostClient {
     page.baseline = baseline;
     page.refusal = null;
     const id = this.nextId++;
-    page.phase = { kind: "sending", id, request: "open", editSeq: page.sentSeq, instance: facts?.instance ?? null };
+    page.phase = { kind: "sending", id, request: "open", editSeq: page.sentSeq, instance: facts?.instance ?? null, clock: this.editClock };
     const proposalDay = !facts?.path && at ? at.day : facts?.proposalDay;
     void this.host.open(this.session, id, { name: page.name, kind: facts?.kind ?? page.hint ?? "page", path: facts?.path ?? at?.path ?? null,
       ...(proposalDay === undefined ? {} : { proposalDay }) })
@@ -1126,6 +1172,7 @@ export class HostClient {
    * never an unpublished submission or an ancestor older than installed disk
    * content (including an identical-content reload). */
   private proved(page: Page, instance: number, version: number, rev: string | null): void {
+    if (page.key) this.unproved.proved(page.key, version);
     if (instance !== this.instanceOf(page)) return;
     if (page.reviewBase?.instance === instance && page.reviewBase.version >= version) return;
     this.doc.published(page.name, rev);
@@ -1187,7 +1234,7 @@ export class HostClient {
     kinds: readonly EditKind[] = [], dto?: PageDto, fold: Fold | null = null): Promise<Answered> {
     const id = this.nextId++;
     if (dto) this.sent(page, id, dto, fold);
-    page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page) };
+    page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock };
     const answered = new Promise<Answered>((resolve) => page.answered.push(resolve));
     void call(id).then((refusal) => {
       if (refusal) for (const kind of kinds) if (!page.kinds.includes(kind)) page.kinds.push(kind);
@@ -1316,6 +1363,7 @@ export class HostClient {
     const page = this.pages.get(name);
     if (!page) return;
     page.refs.clear();
+    this.unproved.forget(name, page.key);
     page.editSeq = page.sentSeq;
     page.kinds = [];
     if (page.timer) { clearTimeout(page.timer); page.timer = null; }
@@ -1338,6 +1386,7 @@ export class HostClient {
     for (const page of [...this.pages.values()]) this.drop(page);
     this.unrouted = [];
     this.installed.clear();
+    this.unproved.clear();
   }
 
   private drop(page: Page): void {

@@ -509,8 +509,11 @@ let selectedRootsProvider: () => readonly string[] = () => [];
 export function registerSelectedRootsProvider(provider: () => readonly string[]) {
   selectedRootsProvider = provider;
 }
-/** Text the user typed that its page does not have, and that no save can send. */
-export interface UntakenText { page: string; text: string }
+/** Text the user typed that its page does not have, and that no save can send.
+ * `parts` says which pieces of typing this is: an object each, the same one for
+ * as long as that piece is the same, a new one for the next (a cell opened again
+ * is a new piece). The "not saved" sign ages each piece by it. */
+export interface UntakenText { page: string; text: string; parts: readonly object[] }
 const draftPins = new Map<() => string | null | undefined, (() => UntakenText | null) | undefined>();
 // The old graph's refused text is not the new graph's; its surfaces keep their pins.
 clearOnBindingInvalidated(() => { for (const page of draftPins.keys()) draftPins.set(page, undefined); });
