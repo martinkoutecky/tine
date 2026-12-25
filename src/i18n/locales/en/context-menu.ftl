@@ -13,7 +13,7 @@ context-menu-child-view = { $active ->
        *[no] { "" }
     }{ $view ->
         [grid] Grid
-        [table] Table
+        [table] Tine table
        *[outline] Outline
     }
 context-menu-delete-page-label =
@@ -110,7 +110,7 @@ context-menu-ui-properties = Properties…
 context-menu-ui-insert-block-above = Insert block above
 context-menu-ui-copy-block-refs = Copy block refs
 context-menu-ui-copy-block-embeds = Copy block embeds
-context-menu-ui-convert-to-grid = Convert to grid
+context-menu-ui-convert-to-grid = Turn into a grid
 context-menu-ui-cut =
     { $count ->
         [one] Cut block

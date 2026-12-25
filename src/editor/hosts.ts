@@ -17,6 +17,8 @@ export interface CellHost {
   gridOutlineScope(cell: SheetCellCtx): OutlineScope;
   runGridOutline<T>(cell: SheetCellCtx | null | undefined, action: () => T): T;
   structuralSheetPasteNode(text: string): OutlineNode | null;
+  /** "Turn into a grid" on the block's Markdown table: null where the block is not offered it. */
+  tableToGrid(id: string): (() => void) | null;
   enterGridFromOutline(blockId: string, side: "above" | "below", col: number, surface: string, navSurface: string | undefined, commit: () => void): boolean;
   sheetKey(e: KeyboardEvent, ctx: SheetKeyCtx): boolean;
   /** Where the editor text ends for ArrowDown: the end of the caret's line when only property lines follow the
@@ -39,7 +41,7 @@ export const EditorCellContext = createContext<SheetCellCtx | null>(null);
 const noCellHost: CellHost = {
   editsLikeOutline: () => false, gridBlocksCommand: () => false, gridNestedBlock: () => false,
   gridOutlineScope: () => ({ roots: [] }), runGridOutline: (_cell, action) => action(),
-  structuralSheetPasteNode: () => null, enterGridFromOutline: () => false, sheetKey: () => false,
+  structuralSheetPasteNode: () => null, tableToGrid: () => null, enterGridFromOutline: () => false, sheetKey: () => false,
   downEnd: (_id, _cell, text) => text.length,
 };
 let activeCellHost: CellHost = noCellHost, activeCommentHost: CommentHost | null = null, activeSlashCommands: SlashCommandSource | null = null;

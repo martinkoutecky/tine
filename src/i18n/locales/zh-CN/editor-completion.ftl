@@ -83,9 +83,11 @@ editor-completion-deadline = 截止日期
 
 editor-completion-grid = 网格
 
-editor-completion-table = 表格
+editor-completion-table = Tine 表格
 
 editor-completion-board = 看板
+editor-completion-markdown-table = Markdown 表格
+editor-completion-turn-into-grid = 转换为网格
 
 editor-completion-heading-auto = 标题（自动）
 

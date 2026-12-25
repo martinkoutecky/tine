@@ -305,10 +305,12 @@ coordinates, no lock-in.
   verbatim, so hand-written formulas are never silently rewritten.
 - **Hierarchify / Flatten** — commit a field grouping into the outline, or pull
   grouped children back up into a flat table.
-- **Conversions** — convert a markdown pipe table block into a grid, or export
-  a safe grid back to a pipe table. The conversion keeps markdown cell source
-  where the parser exposes spans, refuses lossy grids, and makes the whole
-  operation one undo step.
+- **Conversions** — **Turn into a grid** (the `/` menu or the bullet menu) makes
+  each cell of a Markdown table a block; the block keeps its other text, column
+  alignment is dropped, and a block with children or two tables is refused with
+  the reason. A safe grid converts back to a pipe table. The conversion keeps
+  markdown cell source where the parser exposes spans, refuses lossy grids, and
+  makes the whole operation one undo step.
 - **Aggregates** — per-column summaries (sum, average, min/max, dates, filled,
   unique, checked, and more) live in a quiet footer and store only the selected
   aggregate token.
@@ -318,8 +320,9 @@ coordinates, no lock-in.
   blocks.
 - **Tag-page tables** — a tag page with tagged references can opt into a table
   view (`tine.tag-table:: true`) and add new tagged rows to today's journal.
-- **Slash commands** — `/grid`, `/table`, and `/board` convert the current block
-  into the corresponding sheet face.
+- **Slash commands** — `/grid`, `/Tine table`, and `/board` convert the current
+  block into the corresponding sheet face. `/table` lists **Tine table** and
+  **Markdown table** (an editable pipe table).
 - **Safety** — every grid gesture is a single undo step, and grid pages are
   byte-exact round-trip tested (md and org).
 
@@ -482,7 +485,7 @@ within a column; merged cells are still v2+.
   existing copied pages. The bundled set covers Sheets, **Formulas** (a from-zero
   walkthrough of the visual formula editor), Quick capture, PDF annotation,
   **Plugins**, Tips & shortcuts, and the Feature showcase. The Sheets how-tos teach the friendly
-  gestures — `/Grid`, `/Table`, `/Board`, **Show children as →**, edge-grow, ghost
+  gestures — `/Grid`, `/Tine table`, `/Board`, **Show children as →**, edge-grow, ghost
   Add-row/column buttons, and the board **Group by** picker — rather than hand-typed
   `tine.*` properties.
 - ⊕ **Right-click page rows in the left sidebar** (favorites, recents, all pages,

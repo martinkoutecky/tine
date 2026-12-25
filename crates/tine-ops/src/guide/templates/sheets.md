@@ -6,7 +6,7 @@ icon:: ▦
 	- This page starts with the easiest path — viewing bullets you already have — and shows fields, formulas, and grids after.
 - ## Start from bullets you already have
 	- Sheets never move your data: rows are child bullets, columns are their properties, cards are child bullets. Nothing is converted or copied.
-	- Right-click a parent bullet and choose **Show children as → Grid** or **Table** — or type `/Grid`, `/Table`, or `/Board` on that block.
+	- Right-click a parent bullet and choose **Show children as → Grid** or **Tine table** — or type `/Grid`, `/Tine table`, or `/Board` on that block.
 	- What Tine writes: plain block properties such as `tine.view:: table` on the view-owning block. Editing a sheet cell writes back into the underlying bullet, so the outline and the sheet always agree.
 	- When a row has no matching property, a declared column with spaces in its name uses a hyphenated key. For example, `Due Date` adds `due-date::` in Markdown or `:due-date:` in an Org property drawer. The column still reads `Due Date`. If the row's format cannot carry the key, Tine shows a notice and leaves the row unchanged.
 	- Formula columns derive values live (the *Typed reading list* below computes `effort` from `rating`); derived values are shown, never written onto the rows.
@@ -44,6 +44,12 @@ icon:: ▦
 	- 3. Already have an outline? Right-click its parent bullet and choose **Show children as → Grid** (or run `/Grid` on that block) to turn the existing bullets into a grid in place.
 	- 4. What you should see: a live grid whose cells are still ordinary Logseq bullets.
 	- 5. Under the hood: the block just carries `tine.view:: grid` (plus optional `tine.header:: true` for a label row and `tine.col-widths::`). You never have to type those by hand.
+- ### Turn a Markdown table into a grid
+	- A grid cell is a block, so it can hold an outline; a cell of a Markdown table cannot. Your Markdown tables stay as they are unless you convert them.
+	- 1. Type `/Markdown table` on a block and fill in the cells, or use a table you already have.
+	- 2. On that block, choose **Turn into a grid** from the `/` menu or from the bullet's right-click (on a phone, long-press) menu.
+	- 3. What you should see: every cell is its own block. The block keeps its other text, including formula lines written under the table, above the grid. Column alignment is dropped, and Tine says so. Undo brings the table back.
+	- A block with child bullets or with more than one table is not converted, and Tine says why. To go back, right-click the grid and choose **Convert to pipe table**.
 - ### Editing a grid
 	- Single-click a cell to edit at the click point. Down from the grid block's text enters its top-left cell; Up from the block below enters the last block of its bottom-left cell. Enter or Right on a selected grid block also enters Edit.
 	- Use links and controls such as date chips directly in sheet cells. Click plain grid cell text to edit it, or start a range drag from the cell itself.
@@ -66,7 +72,7 @@ icon:: ▦
 	  owner:: Codex
 	  estimate:: 1
 - ### Create one yourself — table
-	- 1. On a block, type `/Table` and pick **Table** (or right-click an existing outline and choose **Show children as → Table**).
+	- 1. On a block, type `/Table` and pick **Tine table** (or right-click an existing outline and choose **Show children as → Tine table**). The **Markdown table** entry beside it inserts an ordinary pipe table of text instead.
 	- 2. Use the ghost **+ Add row** and **+ Add column** buttons to build it out. Each row is a child bullet; each column is a property such as `owner::` or `estimate::`, edited right in the cells.
 	- A field rename preserves query aggregate configuration too: bare count, average, repeated aggregate entries, and unrelated segments stay in their original order.
 	- 3. Right-click a children-backed column header or double-click its name to rename the field and its dependent filter, group, aggregate, and formula references together. Ambiguous or colliding names are refused.
@@ -102,7 +108,7 @@ icon:: ▦
 	  tine.group-by:: state
 - ### Create one yourself — query
 	- 1. Type `/Query` and create a query for the blocks you want, such as tasks tagged `#sheets-demo`.
-	- 2. Keep the query in one block, then run `/Table` or `/Board` on that same block to view the results.
+	- 2. Keep the query in one block, then run `/Tine table` or `/Board` on that same block to view the results.
 	- 3. For a board, use the **Group by** dropdown (see below) to pick the column axis.
 	- In a query table, a sort that cannot be saved with the query is labeled **Table-only sort**. Click that label to clear that local order; the saved query order stays as it was.
 	- 4. What you should see: query results render as a live sheet view without copying the source blocks.

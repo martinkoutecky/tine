@@ -41,7 +41,8 @@ export const SURFACES = Object.freeze({
   "commands.palette": { env: "desktop", budget: 98, // +1 Go to today's journal, GH #1061; +2 open-comments review commands, margin DESIGN §12; +1 open today in sidebar, GH #928; +1 Remove author listed without a block in play, GH #918
     what: "built-in rows in the command palette (plugin rows excluded)", source: "paletteCommands() minus plugin: ids; a registry command with paletteHidden stays out of it" },
   "keys.builtin": { env: "desktop", budget: 23, what: "non-remappable builtin key rows (documentation only)", source: "src/actions/keybindings.ts BUILTIN_KEYS" },
-  "slash.menu": { env: "desktop", budget: 53, what: "slash-menu rows", source: "src/editor/autocomplete.ts COMMANDS (COMMAND_DEFINITIONS)" },
+  "slash.menu": { env: "desktop", budget: 55, // +1 Markdown table, GH #1046; +1 Turn into a grid, GH #1058
+    what: "slash-menu rows", source: "src/editor/autocomplete.ts COMMANDS (COMMAND_DEFINITIONS)" },
   "angle.menu": { env: "desktop", budget: 16, what: "`<` block-menu rows", source: "src/editor/autocomplete.ts ADVANCED_BLOCK_COMMANDS" },
 
   // --- Settings ---------------------------------------------------------------

@@ -20,9 +20,10 @@ sheet-grid-requires-markdown = 仅 Markdown 网格可转换为竖线表格。
 
 sheet-grid-read-only = 无法将只读网格转换为竖线表格。
 
-sheet-grid-title-required = 无法转换：网格块需要在 tine.* 属性上方有一行标题。
 
 sheet-grid-too-large = 超过 30 列、200 行的网格无法转换为竖线表格。
+sheet-grid-two-tables = 无法转换为网格：此块中有多个表格。
+sheet-grid-alignment-dropped = 已丢弃列对齐方式：网格不支持对齐。
 
 sheet-grid-empty = 无法将空网格转换为竖线表格。
 

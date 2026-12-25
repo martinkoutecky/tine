@@ -38,7 +38,7 @@ it("keeps Unicode command input active and matches localized < labels (GH #107)"
   const english = filterAdvancedBlockCommands("qu").map(command => command.matchLabel);
   await setActiveLocale("zh-CN");
   try {
-    expect(filterCommands("表").some(command => command.matchLabel === "Table")).toBe(true);
+    expect(filterCommands("表").some(command => command.matchLabel === "Tine table")).toBe(true);
     expect(filterAdvancedBlockCommands("引用").map(command => command.matchLabel)).toContain("Quote");
     expect(filterAdvancedBlockCommands("qu").map(command => command.matchLabel)).toEqual(english);
   } finally { await setActiveLocale("en"); }
@@ -984,8 +984,8 @@ describe("filterCommands", () => {
     return [
       // The fixture predates this deliberately additive command; keep using it
       // to freeze all of the old command/template rankings.
-      ...COMMANDS.filter((command) => command.label !== "Heading (Auto)" && command.label !== "Embed Youtube timestamp" && command.label !== "That day" && !["Tomorrow", "Yesterday", "Date picker"].includes(command.label)).map((command) => ({
-        label: command.label,
+      ...COMMANDS.filter((command) => !["Markdown table", "Turn into a grid"].includes(command.label) && command.label !== "Heading (Auto)" && command.label !== "Embed Youtube timestamp" && command.label !== "That day" && !["Tomorrow", "Yesterday", "Date picker"].includes(command.label)).map((command) => ({
+        label: command.label === "Tine table" ? "Table" : command.label, // renamed, ranked as before
         score: commandScore(query, command),
         index: command.matchTieOrder,
       })).filter((row) => row.score > 0),
@@ -1006,8 +1006,17 @@ describe("filterCommands", () => {
     expect(fixtureRows).toHaveLength(343);
     // §7.3 unified the two query commands into one (master 2617ff194): the
     // retired label is dropped from the expectation, never regenerated.
+    // "Tine table" also matches by its new word ("in", "ne"): an extra row where
+    // "Table" was not listed. Where it was, its place is checked as frozen.
     for (const row of fixtureRows) {
-      expect(mergedRanking(row.query)).toEqual(row.labels.filter((label) => label !== "Query (visual builder)"));
+      const ranking = mergedRanking(row.query).filter((label) => label !== "Table" || row.labels.includes("Table"));
+      expect(ranking, row.query).toEqual(row.labels.filter((label) => label !== "Query (visual builder)"));
+    }
+  });
+
+  it("finds Tine's table first and the Markdown table second by the old table queries", () => {
+    for (const query of ["table", "Table", "tab"]) {
+      expect(filterCommands(query).slice(0, 2).map((c) => c.label)).toEqual(["Tine table", "Markdown table"]);
     }
   });
 
@@ -1059,7 +1068,7 @@ describe("filterCommands", () => {
       "Page reference", "Link", "Upload an asset", "Voice recording", "Draw.io diagram",
       "Heading (Auto)", "Heading 1", "Heading 2", "Heading 3", "Heading 4", "Today", "Tomorrow", "Yesterday", "Date picker", "That day", "Current time",
       "TODO", "DOING", "LATER", "NOW", "DONE", "WAITING", "WAIT", "IN-PROGRESS", "CANCELED", "Scheduled", "Deadline",
-      "Priority A", "Priority B", "Priority C", "Grid", "Table", "Board", "Code block", "Calculator", "Quote",
+      "Priority A", "Priority B", "Priority C", "Grid", "Tine table", "Markdown table", "Board", "Turn into a grid", "Code block", "Calculator", "Quote",
       "Admonition: note", "Admonition: tip", "Admonition: important", "Admonition: warning", "Admonition: caution",
       "Divider", "Query", "Embed", "Embed Youtube timestamp", "Math block", "Page properties",
       "Template var: today", "Template var: yesterday", "Template var: tomorrow", "Template var: current page", "Template var: time", "Template var: date…",

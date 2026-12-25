@@ -65,6 +65,8 @@ The alternatives to growing a surface are palette-only, config-only or cut.
 Run `UI_CENSUS_PRINT=1 npx vitest run --config vitest.render.config.ts src/uiCensus.budget.test.tsx`
 to print every count with the labels of the controls counted.
 
+- GH #1046 and GH #1058: `slash.menu` 53→55 for **Markdown table** (beside Tine's own table) and
+  **Turn into a grid** (shown only on a block that holds a Markdown table; the census counts the registry).
 - 2026-11-15, D-20261115-ALF / GH #892 (Martin: "put it under fine tuning"): `settings.appearance.advanced`
   18→19 for the one **Author marks** Fine-tuning row (Tint or Thread). It stays behind Advanced; the
   alternative, a custom.css-only look, was declined because `custom.css` cannot add the window class.

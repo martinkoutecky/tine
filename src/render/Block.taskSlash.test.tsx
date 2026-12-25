@@ -71,14 +71,14 @@ async function openAndChoose(raw: string, label: string, format: "md" | "org" = 
 }
 
 describe("task-state slash commands (GH #225)", () => {
-  it("finds Table from committed Chinese slash input and inserts its literal syntax (GH #107)", async () => {
+  it("finds Tine table from committed Chinese slash input and inserts its literal syntax (GH #107)", async () => {
     await setActiveLocale("zh-CN");
     loadSingle(taskPage("/表"));
     startEditing("task-slash-host", 2);
     const { root, dispose } = mount(() => <Block id="task-slash-host" />);
     try {
       inputAt(editorIn(root), "/表", 2);
-      const table = COMMANDS.find(command => command.matchLabel === "Table")!;
+      const table = COMMANDS.find(command => command.matchLabel === "Tine table")!;
       await vi.waitFor(() => expect([...document.querySelectorAll(".autocomplete .ac-label")]
         .map(el => el.textContent)).toContain(table.label));
       choose(table.label);
@@ -87,14 +87,15 @@ describe("task-state slash commands (GH #225)", () => {
   });
   it("finds a command from Persian slash input, and shows a marker without a gloss of itself (GH #823)", async () => {
     await setActiveLocale("fa");
-    const table = COMMANDS.find(command => command.matchLabel === "Table")!;
-    expect(table.label).toBe(`Table (${t("editor-completion-table")})`);
+    const table = COMMANDS.find(command => command.matchLabel === "Tine table")!;
+    expect(table.label).toBe(`Tine table (${t("editor-completion-table")})`);
     expect(filterCommands(t("editor-completion-table"))).toContain(table);
     expect(COMMANDS.find(command => command.matchLabel === "TODO")!.label).toBe("TODO");
     await setActiveLocale("en");
   });
   it("shows English slash keywords with Chinese glosses and keeps marker insertion literal (GH #107)", async () => {
-    const english = COMMANDS.map((command) => command.matchLabel ?? command.label);
+    // A bare `/` on a block without a table lists every command but "Turn into a grid".
+    const english = COMMANDS.map((command) => command.matchLabel ?? command.label).filter((keyword) => keyword !== "Turn into a grid");
     const ranking = filterCommands("TODO").map((command) => command.matchTieOrder);
     await setActiveLocale("zh-CN");
     loadSingle(taskPage("/"));
@@ -103,7 +104,7 @@ describe("task-state slash commands (GH #225)", () => {
     try {
       const textarea = editorIn(root);
       inputAt(textarea, "/", 1);
-      await vi.waitFor(() => expect(document.querySelectorAll(".autocomplete .ac-label").length).toBe(COMMANDS.length));
+      await vi.waitFor(() => expect(document.querySelectorAll(".autocomplete .ac-label").length).toBe(COMMANDS.length - 1));
       const labels = [...document.querySelectorAll(".autocomplete .ac-label")].map((el) => el.textContent!);
       for (const keyword of english) {
         const label = labels.find((value) => value.startsWith(`${keyword} (`));

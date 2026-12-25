@@ -19,7 +19,7 @@ icon:: 🧱
 	  estimate:: 3
 - ## Turn child bullets into a view
 	- 1. Make a parent bullet like the tracker above, then add ordinary child bullets for each item.
-	- 2. Right-click the parent and choose **Show children as → Table** (or type `/Table`). Use **+ Add column** to add fields such as Status, Owner, and Estimate; edit their values in the cells.
+	- 2. Right-click the parent and choose **Show children as → Tine table** (or type `/Tine table`). Use **+ Add column** to add fields such as Status, Owner, and Estimate; edit their values in the cells.
 	- 3. When progress matters more than rows, type `/Board` on that parent. Choose **Group by** and select Status to make one column per status.
 	- 4. What you should see: the same child bullets appear as editable table rows or status columns. Move a board card to change that block's grouping field; return to the outline and the change is there too.
 - ## Find and reuse the same kind of block

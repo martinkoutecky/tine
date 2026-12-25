@@ -824,6 +824,7 @@ export interface MessageArgs {
   "editor-completion-lua": {};
   "editor-completion-makefile": {};
   "editor-completion-markdown": {};
+  "editor-completion-markdown-table": {};
   "editor-completion-math-block": {};
   "editor-completion-note": {};
   "editor-completion-now": {};
@@ -860,6 +861,7 @@ export interface MessageArgs {
   "editor-completion-todo": {};
   "editor-completion-toml-also-ini": {};
   "editor-completion-tomorrow": {};
+  "editor-completion-turn-into-grid": {};
   "editor-completion-typescript": {};
   "editor-completion-upload-an-asset": {};
   "editor-completion-verse": {};
@@ -3085,6 +3087,7 @@ export interface MessageArgs {
   "sheet-drag-to-resize-double-click-to-reset": {};
   "sheet-grid-add-column": {};
   "sheet-grid-add-row": {};
+  "sheet-grid-alignment-dropped": {};
   "sheet-grid-cell-children": {};
   "sheet-grid-cell-menu": {};
   "sheet-grid-cell-missing": {};
@@ -3102,8 +3105,8 @@ export interface MessageArgs {
   "sheet-grid-row-properties": {};
   "sheet-grid-show-previous-columns": {};
   "sheet-grid-show-previous-rows": {};
-  "sheet-grid-title-required": {};
   "sheet-grid-too-large": {};
+  "sheet-grid-two-tables": {};
   "sheet-load-more": { "count": string | number; "kind": string | number; "shown": string | number; "total": string | number };
   "sheet-pasted-outline-is-too-deep": {};
   "sheet-pasted-over-existing-cells": {};

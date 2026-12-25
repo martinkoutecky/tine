@@ -84,7 +84,7 @@ function loadMenuFixtures(kind: "page" | "journal", readOnly = false) {
       leaf2: node("leaf2", "Second leaf", null, []),
       // Every conditional block-menu row at once: children (Show children as),
       // a template property (Use for new journals), a trailing pipe table
-      // (Convert to grid); the test adds a rendered text selection (Comment on selection).
+      // (Turn into a grid); the test adds a rendered text selection (Comment on selection).
       full: node("full", "Hello world\ntemplate:: tpl\n| a | b |\n|---|---|\n| 1 | 2 |", null, ["kid"]),
       kid: node("kid", "Kid", "full", []),
     },
@@ -116,7 +116,7 @@ export function measureContextMenus(counts: Record<string, number>, labels: Reco
     const unselect = selectRenderedWords("full");
     openContextMenu(1, 1, "full");
     record(`${prefix}.block.full`, `${prefix}.block.full.nested`);
-    for (const row of ["Comment on selection", "Properties…", "Convert to grid", "Use for new journals", "Show children as →", "Make a template…"]) {
+    for (const row of ["Comment on selection", "Properties…", "Turn into a grid", "Use for new journals", "Show children as →", "Make a template…"]) {
       if (!labels[`${prefix}.block.full`].some((label) => label.startsWith(row))) throw new Error(`UI census: the full block menu fixture did not reach "${row}"`);
     }
     unselect();

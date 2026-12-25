@@ -9,25 +9,20 @@ import { sheetConfigFromRaw } from "./config";
 
 type TableCell = Inline[];
 
-interface PipeTableCandidate {
-  table: TableBlock;
-}
-
 const MAX_PIPE_TABLE_ROWS = 200;
 const MAX_PIPE_TABLE_COLS = 30;
 let escapedPipeSupport: boolean | null = null;
 
-function tableCandidate(id: string): PipeTableCandidate | null {
+/** The Markdown tables of a block that can be offered "Turn into a grid". Two tables, or children, are
+ *  offered too: the conversion then says why it refuses. */
+function tablesToConvert(id: string): TableBlock[] {
   const node = docNode(id);
-  if (!node || formatForBlock(id) !== "md" || blockPageReadOnly(id)) return null;
-  const blocks = parseBody(node.raw, "md");
-  const tables = blocks.filter((b): b is TableBlock => b.kind === "table");
-  if (tables.length !== 1 || blocks[blocks.length - 1] !== tables[0] || !tables[0].span) return null;
-  return { table: tables[0] };
+  if (!node || formatForBlock(id) !== "md" || blockPageReadOnly(id)) return [];
+  return parseBody(node.raw, "md").filter((b): b is TableBlock => b.kind === "table" && !!b.span && (b.header !== null || b.rows.length > 0));
 }
 
 export function canConvertPipeTableToGrid(id: string): boolean {
-  return tableCandidate(id) !== null;
+  return tablesToConvert(id).length > 0;
 }
 
 function rawUtf16SliceFromSourceBytes(raw: string, sourceStart: number, sourceEnd: number): string {
@@ -38,11 +33,12 @@ function trimTrailingBlankLines(raw: string): string {
   return raw.replace(/(?:\n[ \t]*)+$/, "");
 }
 
+/** The block's text without the table's rows and dividers. The parser also counts a `#+TBLFM:` line as part
+ *  of its table, so every line of the table's span that is not a pipe line stays in the block. */
 function rawWithoutTable(raw: string, table: TableBlock): string {
-  if (!table.span) return raw;
-  const [start, end] = table.span;
-  const next = raw.slice(0, utf8ByteToUtf16Offset(raw, start)) + raw.slice(utf8ByteToUtf16Offset(raw, end));
-  return trimTrailingBlankLines(next);
+  const [start, end] = table.span!.map((offset) => utf8ByteToUtf16Offset(raw, offset));
+  const kept = raw.slice(start, end).match(/[^\n]*\n?/g)!.filter((line) => !line.trimStart().startsWith("|")).join("");
+  return trimTrailingBlankLines(raw.slice(0, start) + kept + raw.slice(end)).replace(/^(?:[ \t]*\n)+/, "");
 }
 
 function cellRaw(raw: string, cell: TableCell): string {
@@ -52,19 +48,23 @@ function cellRaw(raw: string, cell: TableCell): string {
 }
 
 export function convertPipeTableToGrid(id: string): boolean {
-  const candidate = tableCandidate(id);
+  const tables = tablesToConvert(id);
   const node = docNode(id);
-  if (!candidate || !node) return false;
+  if (!tables.length || !node) return false;
   if (node.children.length > 0) {
     pushToast(msg("sheet-can-t-convert-to-grid-children-would-collide-with-grid-rows"), "error");
     return false;
   }
+  if (tables.length > 1) {
+    pushToast(msg("sheet-grid-two-tables"), "error");
+    return false;
+  }
 
-  const { table } = candidate;
+  const [table] = tables;
   const rows = table.header ? [table.header, ...table.rows] : table.rows;
   const hasHeader = table.header !== null;
   const page = node.page;
-  return withUndoUnit("sheet:pipe-table-to-grid", [page], () => {
+  const converted = withUndoUnit("sheet:pipe-table-to-grid", [page], () => {
     const raw = docNode(id)?.raw ?? "";
     setRaw(id, rawWithoutTable(raw, table), { timetracking: false });
     setBlockProperty(id, "tine.view", "grid");
@@ -80,6 +80,8 @@ export function convertPipeTableToGrid(id: string): boolean {
     }
     return true;
   }) ?? false;
+  if (converted && table.aligns.some((align) => align !== null)) pushToast(msg("sheet-grid-alignment-dropped"), "info");
+  return converted;
 }
 
 export function escapedPipeCellsRoundTrip(): boolean {
@@ -155,12 +157,6 @@ function gridTableData(id: string): { ok: true; data: GridTableData } | { ok: fa
     return { ok: false, reason: msg("sheet-grid-requires-markdown") };
   }
   if (blockPageReadOnly(id)) return { ok: false, reason: msg("sheet-grid-read-only") };
-  // setBlockProperty can't remove a property that IS line 0 (no title line) —
-  // stripping the sheet config would silently fail and leave a half-converted grid.
-  if (/^tine\./i.test(node.raw)) {
-    return { ok: false, reason: msg("sheet-grid-title-required") };
-  }
-
   // Admit by the row count before copying or visiting any row (I-22): the work
   // below is then bounded by the 200x30 cap, whatever the grid's size.
   const tooLarge = { ok: false as const, reason: msg("sheet-grid-too-large") };

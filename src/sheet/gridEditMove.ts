@@ -6,6 +6,7 @@ import { blockIsGridView, blockIsOpaqueSheetView, deleteBlock, formatForBlock, n
 import { cellOwner, isPermittedTabGesture, sheetSurfaceKey, type SheetCellCtx } from "../actions";
 import { registerCellHost, type SheetKeyCtx } from "../editor";
 import { HIDE_ALL, SHEET_CELL_HIDE, splitProps } from "../text";
+import { canConvertPipeTableToGrid, convertPipeTableToGrid } from "./conversions";
 import { gridEntry, gridNeighbour, type GridMove, type GridTarget } from "./gridNeighbour";
 import { appendSheetCellChild, structuralSheetPasteNode, wrapCompactGridCell } from "./mutations";
 import { sheetFaceGridId, sheetOutlineNeighbor } from "./outlineNavigation";
@@ -221,6 +222,7 @@ function downEnd(id: string, cell: SheetCellCtx | null | undefined, text: string
 
 registerCellHost({
   editsLikeOutline, gridBlocksCommand, gridNestedBlock, gridOutlineScope, runGridOutline, structuralSheetPasteNode, downEnd,
+  tableToGrid: (id) => canConvertPipeTableToGrid(id) ? () => { convertPipeTableToGrid(id); } : null,
   enterGridFromOutline: (id, side, col, surface, nav, commit) => {
     const entry = gridEntry(id, side, col, surface);
     if (!entry) return false;

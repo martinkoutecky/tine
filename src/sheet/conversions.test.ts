@@ -84,14 +84,17 @@ function lastToast(): string {
 }
 
 describe("sheet pipe-table/grid conversions", () => {
-  it("shows pipe-table conversion only for a markdown block ending in one parsed table", () => {
+  it("offers conversion for a markdown block holding a parsed table, wherever it stands", () => {
     load({ b: node("b", "Title\n| A | B |\n| --- | --- |\n| 1 | 2 |", null) }, ["b"]);
     expect(canConvertPipeTableToGrid("b")).toBe(true);
 
     load({ b: node("b", "Title\n| A | B |\n| --- | --- |\n| 1 | 2 |\nAfter", null) }, ["b"]);
-    expect(canConvertPipeTableToGrid("b")).toBe(false);
+    expect(canConvertPipeTableToGrid("b")).toBe(true);
 
     load({ b: node("b", "Title\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n| C | D |\n| --- | --- |", null) }, ["b"]);
+    expect(canConvertPipeTableToGrid("b")).toBe(true); // offered; the conversion says why it refuses
+
+    load({ b: node("b", "Title only", null) }, ["b"]);
     expect(canConvertPipeTableToGrid("b")).toBe(false);
   });
 
@@ -165,13 +168,11 @@ describe("sheet pipe-table/grid conversions", () => {
     expect(doc.byId.grid.raw).toBe("Title\na note under the title\n| A |");
   });
 
-  it("refuses grid-to-table when the host has no title line (tine.* on line 0)", () => {
+  it("converts a grid with no title line, leaving only the table", () => {
     grid("tine.view:: grid", [["A"]]);
-    const before = doc.byId.grid.raw;
 
-    expect(convertGridToPipeTable("grid")).toBe(false);
-    expect(doc.byId.grid.raw).toBe(before);
-    expect(toasts().length).toBe(1);
+    expect(convertGridToPipeTable("grid")).toBe(true);
+    expect(doc.byId.grid.raw).toBe("| A |");
   });
 
   it("round-trips canonical pipe table bytes through grid and back", () => {
