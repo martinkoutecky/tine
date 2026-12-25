@@ -1448,11 +1448,11 @@ describe("SheetBoard", () => {
       }
       expect(doc.byId.todo.raw).toBe(raw);
       expect(saveFixture.markDirty).not.toHaveBeenCalled();
-      expect(toasts().map((toast) => toast.message)).toEqual(["Properties drawer has no parser-owned closer"]);
+      expect(toasts().map((toast) => toast.message)).toEqual(["This block has text after :END:. Put :END: on its own line, then try again."]);
       refresh();
       await tick();
       expect(toasts().map((toast) => [toast.message, toast.kind, toast.count ?? 1]))
-        .toEqual([["Properties drawer has no parser-owned closer", "error", 1]]);
+        .toEqual([["This block has text after :END:. Put :END: on its own line, then try again.", "error", 1]]);
     } finally { dispose(); }
   });
 
