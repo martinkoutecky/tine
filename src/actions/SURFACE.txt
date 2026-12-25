@@ -54,6 +54,7 @@ createCollapsedRevision  # why: freeze collapsed reference revisions; batch-crat
 createLongPress  # why: attach touch long-press context menu gesture; batch-unit-wrender-home
 createNearBlockMount  # why: defer block and macro rendering until near the viewport; batch-crate-wactions-7a
 createOutlineOwner  # why: identifies an outline even while its roots are cold; batch-crate-wactions-G
+createQueryResultList  # why: a query keeps the folds of its results for rows not drawn yet and for its next view (GH #1003); batch/block-keys
 ctrlArrowAlias  # why: map Ctrl+P/Ctrl+N to Up/Down navigation events across editors and popups; batch-unit-wactions-home
 cycleSelectionTasks
 deleteSelection

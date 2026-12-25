@@ -10,7 +10,7 @@ import { clearResultFolds, copyIn, folded, resultView } from "../actions";
 import { ContextMenu } from "../actions/ContextMenu";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { blockProperty, loadedPage, resetStore, setRaw, undo } from "../document";
+import { blockProperty, loadedPage, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { current as currentRouter } from "../navigation";
@@ -667,37 +667,28 @@ describe("QueryMacro sheet integration", () => {
       expect(root.querySelector(".query-title-input")).not.toBeNull();
     } finally { dispose(); }
   });
-  it("collapses and expands all List result trees through saved collapsed properties", async () => {
+  it("the menu's Collapse all and Expand all fold the List rows in the view and write nothing", async () => {
     loadQueryDoc("{{query (task TODO)}}");
     setDoc("byId", "todo", "children", ["child"]);
     setDoc("byId", "child", node("child", "Child of result", "todo"));
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await settleQuery();
+      const raw = doc.byId.todo.raw, step = undoTopTag();
+      const child = () => root.querySelector('.query-group [data-block-id="child"]');
       const click = async (label: string) => {
         const details = root.querySelector<HTMLDetailsElement>(".qc-actions")!;
         details.open = true; details.dispatchEvent(new Event("toggle")); await tick();
         const id = details.querySelector("summary")!.getAttribute("aria-controls")!;
         const folds = [...document.getElementById(id)!.querySelectorAll<HTMLButtonElement>("button")].filter(button => ["Collapse all", "Expand all"].includes(button.textContent ?? ""));
-        expect(folds).toHaveLength(1);
-        const button = [...document.getElementById(id)!.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === label);
-        expect(button).toBeDefined(); button!.click();
+        expect(folds.filter(button => !button.disabled).map(button => button.textContent)).toEqual([label]);
+        folds.find(button => button.textContent === label)!.click();
       };
       await click("Collapse all");
-      await vi.waitFor(() => expect(blockProperty("todo", "collapsed")).toBe("true"));
-      expect(root.querySelector('.query-group [data-block-id="child"]')).toBeNull();
-      undo();
-      // The undo's save publishes; its summary names this query (the result's
-      // page changed). Local document changes alone no longer rerun a mounted
-      // query (D-20261102-PERF row 3); this test host has no publication feed.
-      flushChangeKeys();
-      await vi.waitFor(() => expect(root.querySelector('.query-group [data-block-id="child"]')).not.toBeNull());
-      await click("Collapse all");
-      await vi.waitFor(() => expect(blockProperty("todo", "collapsed")).toBe("true"));
+      await vi.waitFor(() => expect(child()).toBeNull());
       await click("Expand all");
-      await vi.waitFor(() => expect(doc.byId.todo.collapsed).toBe(false));
-      expect(blockProperty("todo", "collapsed")).toBeNull();
-      await vi.waitFor(() => expect(root.querySelector('.query-group [data-block-id="child"]')).not.toBeNull());
+      await vi.waitFor(() => expect(child()).not.toBeNull());
+      expect([doc.byId.todo.raw, doc.byId.todo.collapsed, undoTopTag()]).toEqual([raw, false, step]);
     } finally { dispose(); }
   });
   it("marks its results busy while a graph change has not yet re-run them", async () => {

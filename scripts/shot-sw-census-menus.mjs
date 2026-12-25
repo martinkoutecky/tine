@@ -62,7 +62,7 @@ try {
     await page.locator(".qc-menu button").first().waitFor({ state: "visible" });
     const foldLabels = locale === "en" ? ["Collapse all", "Expand all"] : ["全部折叠", "全部展开"];
     const buttons = await page.locator(".qc-menu button").allTextContents();
-    if (locale === "en" && buttons.filter(label => foldLabels.includes(label)).length !== 1) throw new Error("Expected one query fold action");
+    if (locale === "en" && buttons.filter(label => foldLabels.includes(label)).length !== 2) throw new Error("Expected both query fold actions");
     await page.screenshot({ path: `${out}/${mode}-${locale}-query.png` });
     if (errors.length) throw new Error(errors.join("\n"));
     observations.push({ mode, locale, copyPageReference: "[[Target]]", referenceBulkButtons: 1, queryMenu: buttons });

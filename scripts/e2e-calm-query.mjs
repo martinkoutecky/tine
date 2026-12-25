@@ -281,7 +281,7 @@ await session(1, async browser => {
   await markQuery(browser, "Calm tasks");
   await closeEditor(browser);
   await browser.waitUntil(() => fs.readFileSync(queries, "utf8").includes("priority"), { timeout: 15_000 });
-  phase = "copy result hierarchy and ordinary collapse save";
+  phase = "copy result hierarchy and fold the results in the view";
   await action(browser, "Copy results");
   await browser.$(".export-preview").waitForExist({ timeout: 15_000 });
   const copy = await browser.$(".export-preview").getValue();
@@ -290,9 +290,11 @@ await session(1, async browser => {
   fs.writeFileSync(`${out}/copy-preview.txt`, copy);
   await browser.execute(() => [...document.querySelectorAll(".dialog-actions button")].find(button => button.textContent === "Close")?.click());
   await action(browser, "Collapse all");
-  await browser.waitUntil(() => fs.readFileSync(`${graph}/pages/Tasks.md`, "utf8").includes("collapsed:: true"), { timeout: 15_000 });
+  const detailShown = () => browser.execute(selector => !!document.querySelector(selector)?.textContent?.includes("Child detail kept in copy"), active);
+  await browser.waitUntil(async () => !await detailShown(), { timeout: 15_000 });
   await action(browser, "Expand all");
-  await browser.waitUntil(() => !fs.readFileSync(`${graph}/pages/Tasks.md`, "utf8").includes("collapsed:: true"), { timeout: 15_000 });
+  await browser.waitUntil(detailShown, { timeout: 15_000 });
+  assert.ok(!fs.readFileSync(`${graph}/pages/Tasks.md`, "utf8").includes("collapsed::"), "folding a query's results writes no page");
   phase = "table task save and source navigation";
   await markQuery(browser, "Task table");
   await browser.$(`${active} [role="checkbox"]`).waitForExist({ timeout: 20_000 });

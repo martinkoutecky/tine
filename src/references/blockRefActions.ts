@@ -267,12 +267,9 @@ export function setTargetChildrenCollapsed(collapsed: boolean): boolean {
   const tag = collapsed ? "collapse-children" : "expand-children";
   const copies = (opened.length ? opened : level).filter((id) => foldable(id) && folded(copyOf(id)) !== target).map(copyOf);
   const applied = copies.length ? setFolds(copies, target, tag) : !graphRewriteFrozen();
-  if (applied) {
-    const resultLevel = levelIsChildren ? collapsed : undefined;
-    for (const host of walk.walkedHosts) {
-      const value = resultLevel !== undefined && walk.lastHosts.has(host) ? resultLevel : undefined;
-      for (const list of queryResultLists(host) ?? []) list.resultFold = value;
-    }
+  // A press on another level (the query itself, or below its results) leaves the results as they are, drawn or not.
+  if (applied && levelIsChildren) for (const host of walk.lastHosts) {
+    for (const list of queryResultLists(host) ?? []) list.pressed(collapsed);
   }
   return true;
 }
@@ -310,7 +307,7 @@ export function setTargetDepth(depth: number): boolean {
     [...openIds.map((id): [FoldCopy, boolean] => [copyOf(id), false]), ...closeIds.map((id): [FoldCopy, boolean] => [copyOf(id), true])],
     "set-depth",
   );
-  if (applied) for (const host of walk.walkedHosts) for (const list of queryResultLists(host) ?? []) list.resultFold = undefined;
+  if (applied) for (const host of walk.walkedHosts) for (const list of queryResultLists(host) ?? []) list.pressed(undefined);
   return true;
 }
 

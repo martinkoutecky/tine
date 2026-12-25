@@ -14,6 +14,7 @@ import { backend } from "../interface/backend";
 import { resetStore, tryFreezeGraphRewrite } from "../document";
 import { copyIn, folded, selectBlock } from "../actions";
 import { undoTopTag } from "../document/history";
+import { forgetPage } from "../document/workingSet";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { ParsedQuery, Source } from "./queryIr";
 import { readEdnOptions } from "../render/edn";
@@ -220,7 +221,7 @@ describe("one-level fold commands reach query result groups not drawn yet (GH #1
     } finally { dispose(); }
   });
 
-  it("the press dies with the list: Collapse, Collapse again (Q folds), reopen Q gives the defaults", async () => {
+  it("the press outlives the open list: Collapse, Collapse again (Q folds), reopen Q shows every result folded", async () => {
     load({ pages: 8 });
     const { root, dispose } = mount();
     try {
@@ -235,7 +236,8 @@ describe("one-level fold commands reach query result groups not drawn yet (GH #1
       run("editor/expand-children");
       await settle();
       await scroll();
-      expect(shownChildren(root, 8)).toEqual(Array.from({ length: 8 }, (_, i) => i));
+      expect(hitShown(root, 6)).toBe(true);
+      expect(shownChildren(root, 8)).toEqual([]);
     } finally { dispose(); }
   });
 
@@ -470,26 +472,257 @@ describe("one-level fold commands reach query result groups not drawn yet (GH #1
     } finally { thaw?.(); dispose(); }
   });
 
-  it.each([["Collapse, then the menu's Expand all", true], ["the menu's Expand all, then Collapse", false]] as const)("%s with the late group cold: the late result opens (develop)", async (_label, pressFirst) => {
-    // The late hit's source is folded, so the menu offers Expand all; it saves the source open.
-    const groups = load({ pages: 8 });
+  // Collapse all and Expand all of the query's own menu: they fold what the query shows, as the arrows of its rows do.
+  const menuOf = async (root: HTMLElement) => {
+    const details = root.querySelector<HTMLDetailsElement>(".qc-actions")!;
+    details.open = true; details.dispatchEvent(new Event("toggle")); await tick();
+    const box = document.getElementById(details.querySelector("summary")!.getAttribute("aria-controls")!)!;
+    return (label: string) => [...box.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === label)!;
+  };
+  const offered = async (root: HTMLElement) => {
+    const item = await menuOf(root), found = ["Collapse all", "Expand all"].filter((label) => !item(label).disabled);
+    root.querySelector<HTMLDetailsElement>(".qc-actions")!.open = false;
+    root.querySelector(".qc-actions")!.dispatchEvent(new Event("toggle")); await tick();
+    return found;
+  };
+  const menu = async (root: HTMLElement, label: string) => { (await menuOf(root))(label).click(); await settle(); };
+  const arrow = async (root: HTMLElement, id: string) => { rowOf(root, id).querySelector<HTMLElement>(".collapse-toggle")!.click(); await settle(); };
+  const all = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+  it.each([["Collapse, then the menu's Expand all", true, all(8)], ["the menu's Expand all, then Collapse", false, []]] as const)("%s: the last command decides for a result not drawn yet", async (_label, pressFirst, shown) => {
+    load({ pages: 8 });
     setDoc("byId", "h6", "collapsed", true);
-    groups[6].blocks[0].collapsed = true;
     const { root, dispose } = mount();
     try {
       await settle();
-      const menu = async (label: string) => {
-        const details = root.querySelector<HTMLDetailsElement>(".qc-actions")!;
-        details.open = true; details.dispatchEvent(new Event("toggle")); await tick();
-        const id = details.querySelector("summary")!.getAttribute("aria-controls")!;
-        [...document.getElementById(id)!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label)!.click();
-        await settle();
-      };
       const press = async () => { selectBlock("query"); run("editor/collapse-children"); await settle(); };
-      if (pressFirst) { await press(); await menu("Expand all"); } else { await menu("Expand all"); await press(); }
+      if (pressFirst) { await press(); await menu(root, "Expand all"); } else { await menu(root, "Expand all"); await press(); }
       await scroll();
       expect(hitShown(root, 6)).toBe(true);
-      expect(childShown(root, 6)).toBe(true);
+      expect(shownChildren(root, 8)).toEqual(shown);
+    } finally { dispose(); }
+  });
+
+  it("the menu's Collapse all folds every result, drawn or not; no page is written or read, and Undo has no step", async () => {
+    load({ pages: 30 });
+    const { root, dispose } = mount();
+    try {
+      await settle();
+      expect(shownChildren(root, 30)).toEqual(all(4));
+      const bytes = fileBytes(), top = undoTopTag();
+      const reads = [vi.spyOn(backend(), "getPage"), vi.spyOn(backend(), "getPageByPath")];
+      saveFixture.markDirty.mockClear();
+      await menu(root, "Collapse all");
+      expect(shownChildren(root, 30)).toEqual([]);
+      for (const read of reads) expect(read).not.toHaveBeenCalled();
+      await scroll();
+      expect(all(30).every((i) => hitShown(root, i))).toBe(true);
+      expect(shownChildren(root, 30)).toEqual([]);
+      expect([fileBytes(), undoTopTag(), saveFixture.markDirty.mock.calls.length]).toEqual([bytes, top, 0]);
+    } finally { dispose(); }
+  });
+
+  /** Results R0…R5 on their own pages, each `R > k > g > z`. By default `k` is folded; every `g` is folded in its file. */
+  const deep = (readOnly: string[] = []) => {
+    const nodes: Parameters<typeof loadTree>[0] = {};
+    for (const i of all(6)) Object.assign(nodes, { [`R${i}`]: [`P${i}`, null, [`k${i}`]], [`k${i}`]: [`P${i}`, `R${i}`, [`g${i}`]],
+      [`g${i}`]: [`P${i}`, `k${i}`, [`z${i}`]], [`z${i}`]: [`P${i}`, `g${i}`, []] });
+    loadTree(nodes, all(6).map((i) => [`P${i}`, [`R${i}`]]), readOnly);
+    for (const i of all(6)) setDoc("byId", `g${i}`, "collapsed", true);
+    gate.near = (index) => index < 2;
+  };
+  const shownRows = (root: HTMLElement, name: string) => all(6).filter((i) => rowOf(root, `${name}${i}`));
+
+  it.each([["writable", []], ["read-only", ["P1", "P4"]]] as const)("the menu's Expand all opens everything under every result, drawn or not; Collapse all then folds the results only (%s pages)", async (_label, readOnly) => {
+    deep([...readOnly]);
+    const { root, dispose } = mount();
+    try {
+      await settle();
+      const bytes = fileBytes();
+      await menu(root, "Expand all");
+      expect(shownRows(root, "z")).toEqual([0, 1]);
+      await scroll();
+      expect(shownRows(root, "z")).toEqual(all(6));
+      expect(await offered(root)).toEqual(["Collapse all"]);
+      await menu(root, "Collapse all");
+      expect(shownRows(root, "k")).toEqual([]);
+      await arrow(root, "R1");
+      expect(shownRows(root, "z")).toEqual([1]); // opening a result shows it as it was
+      expect(fileBytes()).toBe(bytes);
+    } finally { dispose(); }
+  });
+
+  it("the menu's Collapse all folds a result not drawn yet that stands on a read-only page", async () => {
+    deep(["P1", "P4"]);
+    const { root, dispose } = mount();
+    try {
+      await settle();
+      await menu(root, "Collapse all");
+      await scroll();
+      expect([shownRows(root, "R"), shownRows(root, "k")]).toEqual([all(6), []]);
+      await arrow(root, "R4");
+      expect(shownRows(root, "k")).toEqual([4]);
+    } finally { dispose(); }
+  });
+
+  it("a row's own arrow wins after the menu, also after a refresh and after the page was left and opened again", async () => {
+    const groups = load({ pages: 12 });
+    let view = mount();
+    try {
+      await settle();
+      await menu(view.root, "Collapse all");
+      await arrow(view.root, "h2");
+      expect(shownChildren(view.root, 12)).toEqual([2]);
+      groups.splice(1, 1); // another result leaves the answer
+      flushChangeKeys();
+      await settle();
+      await vi.waitFor(() => expect(hitShown(view.root, 1)).toBe(false));
+      expect(shownChildren(view.root, 12)).toEqual([2]);
+      view.dispose();
+      for (const _visit of [1, 2]) {
+        gate.index = 0; gate.held = [];
+        view = mount();
+        await settle();
+        expect(shownChildren(view.root, 12)).toEqual([2]);
+        view.dispose();
+      }
+      gate.index = 0; gate.held = [];
+      view = mount();
+      await settle();
+      await scroll();
+      expect(hitShown(view.root, 9)).toBe(true);
+      expect(shownChildren(view.root, 12)).toEqual([2]);
+    } finally { view.dispose(); }
+  });
+
+  it("Collapse all after coming back also folds a result not drawn yet that its arrow had opened", async () => {
+    load({ pages: 12 });
+    let view = mount();
+    try {
+      await settle();
+      await menu(view.root, "Collapse all");
+      await scroll();
+      await arrow(view.root, "h9");
+      view.dispose();
+      gate.index = 0; gate.held = [];
+      view = mount();
+      await settle();
+      expect(await offered(view.root)).toEqual(["Collapse all", "Expand all"]);
+      await menu(view.root, "Collapse all");
+      expect(await offered(view.root)).toEqual(["Expand all"]);
+      await scroll();
+      expect(hitShown(view.root, 9)).toBe(true);
+      expect(shownChildren(view.root, 12)).toEqual([]);
+    } finally { view.dispose(); }
+  });
+
+  it("a second view of the query that folded nothing does not undo what the first one remembers", async () => {
+    load({ pages: 4 });
+    const other = mount("sidebar");
+    let main = mount();
+    try {
+      await settle();
+      await menu(main.root, "Collapse all");
+      expect(shownChildren(other.root, 4)).toEqual(all(4)); // each view folds for itself
+      main.dispose(); other.dispose();
+      gate.index = 0;
+      main = mount();
+      await settle();
+      expect(shownChildren(main.root, 4)).toEqual([]);
+    } finally { main.dispose(); }
+  });
+
+  it("another graph starts without the folds of the last one", async () => {
+    load({ pages: 4 });
+    let view = mount();
+    try {
+      await settle();
+      await menu(view.root, "Collapse all");
+      view.dispose();
+      resetStore();
+      load({ pages: 4 });
+      gate.index = 0;
+      view = mount();
+      await settle();
+      expect(shownChildren(view.root, 4)).toEqual(all(4));
+    } finally { view.dispose(); }
+  });
+
+  it("the menu offers each item when it would change something", async () => {
+    load({ pages: 3 });
+    const { root, dispose } = mount();
+    try {
+      await settle();
+      expect(await offered(root)).toEqual(["Collapse all"]);
+      await arrow(root, "h0");
+      expect(await offered(root)).toEqual(["Collapse all", "Expand all"]);
+      await arrow(root, "h1"); await arrow(root, "h2");
+      expect(await offered(root)).toEqual(["Expand all"]);
+    } finally { dispose(); }
+  });
+
+  it("results without children offer neither item", async () => {
+    load({ pages: 3, leaves: [0, 1, 2] });
+    const { root, dispose } = mount();
+    try {
+      await settle();
+      expect(await offered(root)).toEqual([]);
+    } finally { dispose(); }
+  });
+
+  it("the menu changes nothing while the graph is being rewritten", async () => {
+    load({ pages: 8 });
+    const { root, dispose } = mount();
+    let thaw: (() => void) | null = null;
+    try {
+      await settle();
+      thaw = tryFreezeGraphRewrite()!;
+      await menu(root, "Collapse all");
+      thaw(); thaw = null;
+      await scroll();
+      expect(shownChildren(root, 8)).toEqual(all(8));
+    } finally { thaw?.(); dispose(); }
+  });
+
+  it("a sorted list keeps the folds of the rows that stay when a refresh cuts its groups anew", async () => {
+    const parse = vi.mocked(backend().parseQuery).getMockImplementation()!;
+    vi.mocked(backend().parseQuery).mockImplementation(async (...args) => ({ ...await parse(...args), view: { sort: [{ field: "priority", dir: "desc" }] } }) as never);
+    const nodes = { A: ["P0", null, ["a1"]], a1: ["P0", "A", []], B: ["P0", null, ["b1"]], b1: ["P0", "B", []], C: ["P0", null, ["c1"]], c1: ["P0", "C", []] } as Parameters<typeof loadTree>[0];
+    loadTree(nodes, [["P0", ["A", "B", "C"]]]);
+    const { root, dispose } = mount();
+    try {
+      await settle();
+      expect(root.querySelector(".query-group-flat")).not.toBeNull();
+      await menu(root, "Collapse all");
+      await arrow(root, "A");
+      loadTree(nodes, [["P0", ["A", "C"]]]);
+      flushChangeKeys();
+      await settle();
+      await vi.waitFor(() => expect(rowOf(root, "B")).toBeNull());
+      expect([!!rowOf(root, "a1"), !!rowOf(root, "C"), !!rowOf(root, "c1")]).toEqual([true, true, false]);
+    } finally { dispose(); }
+  });
+
+  it("the menu's Collapse all reaches a drawn result whose page was let go", async () => {
+    load({ pages: 3 });
+    const { root, dispose } = mount();
+    try {
+      await settle();
+      let answer!: () => void;
+      const answered = new Promise<void>((resolve) => { answer = resolve; });
+      vi.spyOn(backend(), "getPage").mockImplementation(async (name) => {
+        await answered;
+        return { name, id: "pages/P1.md", kind: "page", title: "P1", pre_block: null, format: "md",
+          blocks: [{ id: "h1", raw: "TODO hit 1", collapsed: false, children: [{ id: "c1", raw: "child 1", collapsed: false, children: [] }] }] } as never;
+      });
+      forgetPage("P1"); // near the view, the group reads it again
+      await settle();
+      expect(doc.byId.h1).toBeUndefined();
+      await menu(root, "Collapse all");
+      answer();
+      await settle();
+      expect(rowOf(root, "h1").querySelector(".collapse-toggle"), "the row is live again").not.toBeNull();
+      expect(shownChildren(root, 3)).toEqual([]);
     } finally { dispose(); }
   });
 });

@@ -218,19 +218,6 @@ function writeDocument(pages: readonly string[] | null, wholePages: boolean, arg
   });
 }
 
-// Monotonic per-block count of SOURCE collapse writes (writeCollapsed and the
-// descendants batch). Query bulk-fold requests capture these generations so a
-// delayed result cannot apply an old fold over a newer source change (GH #792).
-// Never persisted; cleared with the working set. Embeds follow source folds.
-const [collapseEpochState, setCollapseEpochState] = createStore<{ byId: Record<string, number> }>({ byId: {} });
-export const collapseEpochOf = (id: string): number => collapseEpochState.byId[id] ?? 0;
-export function bumpCollapseEpochs(ids: readonly string[]): void {
-  setCollapseEpochState("byId", produce((epochs) => {
-    for (const id of ids) epochs[id] = (epochs[id] ?? 0) + 1;
-  }));
-}
-export const clearCollapseEpochs = (): void => setCollapseEpochState("byId", {});
-
 export type ReadonlyNode = Readonly<Omit<Node, "children">> & { readonly children: readonly string[] };
 export type ReadonlyFeedPage = Readonly<Omit<FeedPage, "roots">> & { readonly roots: readonly string[] };
 

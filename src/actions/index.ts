@@ -89,7 +89,7 @@ export { LONG_PRESS_DELAY, createLongPress, isLongPressContextMenu } from "./lon
 export { bindRowHost, bindRowPosition, rowPosition, rowPositionOf, selectAtPosition, type RowHost } from "./embedRowHost";
 export { installBlockSelectionDrag } from "./blockDrag";
 export { copyRich, normalizeClipboardText, readClipboardText, writeClipboardAssetFile, writeClipboardImage, writeClipboardText, writeClipboardTextStrict } from "./clipboard";
-export { bindCollapseCommandSurface, collapseCommandRow, queryResultFolds, queryResultLists, registerQueryResultFold, registerQueryResultList, type QueryResultList } from "./collapseCommandSurface";
+export { bindCollapseCommandSurface, collapseCommandRow, createQueryResultList, queryResultFolds, queryResultLists, registerQueryResultFold, registerQueryResultList, type QueryResultList } from "./collapseCommandSurface";
 export { opensRowContextMenu, shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "./contextMenuPolicy";
 export { ctrlArrowAlias, editorKey, type EditorNavigationKey, type EditorOriginalKey } from "./ctrlArrowAlias";
 export { blurFocusedEditor, dispatchFocusedEditorCommand, focusedEditorCommandBridge, registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "./editorCommandBridge";

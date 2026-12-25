@@ -3,10 +3,9 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
 import { initParser } from '../text/parse';
-import { resetStore, blockProperty } from '../document';
+import { resetStore } from '../document';
 import { setDoc, doc } from '../document/model';
 import { toggleTaskAtSource } from '../render/SourceTaskCheckbox';
-import { collapseQueryResults } from './QueryCollapse';
 import { QueryResultsSelection } from './QueryResultsSelection';
 import { closeExportModal, exportModal } from '../ui';
 import { backend } from '../interface/backend';
@@ -29,13 +28,6 @@ it('does not toggle the matching locator of a different graph after the load awa
   resetStore(); load('TODO New graph');
   await pending;
   expect(doc.byId.same.raw).toBe('TODO New graph');
-});
-it('does not bulk-fold a replacement at a stale result runtime locator', async () => {
-  const old = { id: 'same', raw: 'Original query match', collapsed: false, children: [] };
-  load('Unrelated replacement after external insertion', 'stranger');
-  await collapseQueryResults([{ page: 'Source', kind: 'page', path: 'pages/Source.md', blocks: [old], ...readNow() }], true);
-  expect(blockProperty('stranger', 'collapsed')).toBeNull();
-  expect(toasts().map(toast => toast.message)).toEqual(['1 results changed since the query ran; run it again']);
 });
 it('refuses the whole selection when one of its blocks is gone', async () => {
   vi.spyOn(backend(), 'getPageByPath').mockResolvedValue({

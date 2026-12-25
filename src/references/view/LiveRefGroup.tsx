@@ -5,7 +5,7 @@ import { ownSelectionSurface, topSelected, bindLiveOutlineSelection, bindOutline
 import { createGraphResource } from "../../graphResource";
 import { backend, readOr } from "../../interface";
 import { graphOwner, latestOwner } from "../../owned";
-import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, collapseEpochOf, ensurePageLoaded, formatForBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, noticeChangedResults, resolveResultRow, type ResultRow, type Node, editingId, startEditing } from "../../document";
+import { admitRead, beginPageHeaderEdit, captureEditInstance, blockPageReadOnly, ensurePageLoaded, formatForBlock, loadedPage, pinPageNearViewport, sourceFormatForPage, node as docNode, pageOpening, promotePagePreamble, noticeChangedResults, resolveResultRow, type ResultRow, type Node, editingId, startEditing } from "../../document";
 import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
@@ -101,8 +101,6 @@ interface LiveRefGroupProps {
    *  rows with it. A second, independent IntersectionObserver gate would let the header render with no rows
    *  whenever the two observers disagree (the header gate fires, the row gate never does). */
   eager?: boolean;
-  /** Query-owned bulk action; never supplied by reference or embed callers. */
-  bulkFold?: { n: number; collapsed: boolean; epochs: ReadonlyMap<string, number> };
   /** Query only: the result list this group belongs to (GH #1004). */
   resultList?: QueryResultList;
 }
@@ -119,9 +117,8 @@ interface LiveRefGroupProps {
 interface RefOccurrence {
   surface: string;
   initialCollapsed: Map<string, boolean>;
-  bulkFold: Signal<Record<string, true>>;
   resultView?: FoldView;
-  setDefaultFold: (fn: (id: string, stored: boolean) => boolean) => void;
+  setFolds: (defaultFold: (id: string, stored: boolean) => boolean, readOnlyFold: (id: string) => boolean | undefined) => void;
   contextRoots: Signal<Record<string, string>>;
   excerptFull: Signal<Record<string, boolean>>;
   pendingEdits: Signal<number>;
@@ -143,20 +140,27 @@ export function LiveRefGroup(props: LiveRefGroupProps): JSX.Element {
   // Only reference surfaces retire. Queries, embeds and previews keep their
   // existing owners; this state also stays stable across reference retirement.
   let defaultFoldFn: (id: string, stored: boolean) => boolean = (_id, stored) => stored;
+  let readOnlyFoldFn: (id: string) => boolean | undefined = () => undefined;
   const resultFoldView = props.surface === "ref" || props.surface === "query"
-    ? resultView({ defaultFold: (id, stored) => defaultFoldFn(id, stored) })
+    ? resultView({ defaultFold: (id, stored) => defaultFoldFn(id, stored), readOnlyFold: id => readOnlyFoldFn(id) })
     : undefined;
   const occurrence: RefOccurrence = {
     surface: props.surfaceKey ?? `${props.surface === "embed" ? "embed" : "ref"}:` + createUniqueId(),
-    initialCollapsed: new Map(), bulkFold: createSignal<Record<string, true>>({}), resultView: resultFoldView,
-    setDefaultFold: (fn) => { defaultFoldFn = fn; },
+    initialCollapsed: new Map(), resultView: resultFoldView,
+    setFolds: (defaultFold, readOnlyFold) => { defaultFoldFn = defaultFold; readOnlyFoldFn = readOnlyFold; },
     contextRoots: createSignal({}),
     excerptFull: createSignal({}), pendingEdits: createSignal(0), geometry: new Map(),
   };
   ownSelectionSurface(occurrence.surface, undefined, ownerSurface, { embed: props.embed });
   let alive = true;
   const [hasViewport, setHasViewport] = createSignal(false);
-  onCleanup(() => { alive = false; if (resultFoldView) clearResultFolds(resultFoldView); });
+  const resultList = untrack(() => props.resultList);
+  onCleanup(() => {
+    alive = false;
+    if (!resultFoldView) return;
+    resultList?.keep(resultFoldView);
+    clearResultFolds(resultFoldView);
+  });
   const windowed = () => props.surface === "ref" && !props.eager;
   const pinned = () => interaction() || occurrence.pendingEdits[0]() > 0 || (!!editingId() && docNode(editingId()!)?.page === props.page)
     || topSelected().some(id => docNode(id)?.page === props.page);
@@ -593,7 +597,6 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
   const initialCollapsed = props.occurrence.initialCollapsed;
   // Only ref/query results own local disclosure here. Writable inner embed folds
   // belong to the source; a block embed's root keeps its host override (GH #360).
-  const [bulkFold, setBulkFold] = props.occurrence.bulkFold;
   const isEmbed = () => props.surface === "embed";
   const relativeDepth = (id: string): number | null => {
     const roots = resultRootIds();
@@ -629,18 +632,24 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
    *  reader (a stand-in's layout) gets the default and leaves no snapshot.
    *  Every occurrence of the id, as a hit or as another hit's descendant,
    *  and every reader (row, border, layout, traversal, commands) reads this
-   *  one snapshot. The press is a plain field, so no reader subscribes to it. */
+   *  one snapshot. The press is a plain field, so no reader subscribes to it.
+   *  After the menu's Expand all (`all`) everything under a result opens too. */
   const defaultCollapsed = (id: string, stored: boolean): boolean => {
     // Embeds are live and source-authoritative (GH #360): never snapshot.
     if (isEmbed() || inPulledContext(id)) return stored;
     const previous = initialCollapsed.get(id);
     if (previous !== undefined) return previous;
-    const press = resultRootIds().has(id) ? props.resultList?.resultFold : undefined;
-    if (press === undefined) return snapshot(id, initialFold(id, stored));
+    const list = props.resultList;
+    if (!list?.fold && !list?.kept.size) return snapshot(id, initialFold(id, stored));
     if (!ready() || !liveNode(id)) return initialFold(id, stored);
-    __livRefGroupInternals.resultFoldSnapshots += 1;
-    const pressed = !blockPageReadOnly(id) && (liveNode(id)?.children.length ?? 0) > 0;
-    return snapshot(id, pressed ? press : initialFold(id, stored));
+    if (list.fold && resultRootIds().has(id)) __livRefGroupInternals.resultFoldSnapshots += 1;
+    return snapshot(id, list.kept.get(id) ?? (blockPageReadOnly(id) ? undefined : commandedFold(id)) ?? initialFold(id, stored));
+  };
+  /** What the list's last fold command says of a live row: a result with children, or after Expand all any row below one. */
+  const commandedFold = (id: string): boolean | undefined => {
+    const fold = props.resultList?.fold;
+    if (!fold) return undefined;
+    return resultRootIds().has(id) ? (liveNode(id)!.children.length > 0 ? fold.rows : undefined) : fold.all ? false : undefined;
   };
   const initialFold = (id: string, stored: boolean): boolean => {
     const depth = relativeDepth(id);
@@ -657,7 +666,8 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     initialCollapsed.set(id, value);
     return value;
   };
-  props.occurrence.setDefaultFold((id, stored) => bulkFold()[id] ? stored : defaultCollapsed(id, stored));
+  props.occurrence.setFolds(defaultCollapsed,
+    id => props.resultList?.fold?.readOnly && ready() && liveNode(id) && !inPulledContext(id) ? commandedFold(id) : undefined);
   const foldView: FoldView | null = props.surface === "preview" ? null
     : props.surface === "embed" ? (props.hostBlockId && props.embedId ? embedView(props.hostBlockId, props.embedId) : fileView)
     : props.occurrence.resultView!;
@@ -669,32 +679,19 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     collapsed: (id) => contextRootIds().has(id) ? false : folded(foldCopies(id)),
     splitAsChild: props.surface === "query" || props.surface === "ref" ? id => resultRootIds().has(id) : undefined,
   } });
+  const forgetFolds = (keep: (id: string) => boolean) => {
+    for (const id of initialCollapsed.keys()) if (!keep(id)) initialCollapsed.delete(id);
+    if (props.occurrence.resultView) clearResultFolds(props.occurrence.resultView, keep);
+  };
   // GH #792: the one-level fold commands treat a query block's result rows as its children.
   if (props.surface === "query") onCleanup(registerQueryResultFold({
     hostId: () => props.hostBlockId,
     roots: liveRoots,
     surface: foldView!,
+    list: props.resultList,
+    hits: () => ready() ? props.blocks.filter(block => !block.page_property && !block.page_preamble && liveRow(block.id)).map(block => block.id) : [],
+    forget: forgetFolds,
   }));
-  let lastBulkVersion: number | undefined;
-  createEffect(() => {
-    const request = props.bulkFold;
-    if (props.surface !== "query" || !request || !ready() || lastBulkVersion === request.n) return;
-    lastBulkVersion = request.n;
-    untrack(() => {
-      const ids = new Set<string>();
-      const visit = (id: string) => { if (ids.has(id)) return; ids.add(id); for (const child of liveNode(id)?.children ?? []) visit(child); };
-      for (const id of groupedIds()) if (request.epochs.has(id)) visit(id);
-      const bulked = new Set<string>();
-      for (const id of ids) if (request.epochs.get(id) === collapseEpochOf(id)) bulked.add(id);
-      if (!bulked.size) return;
-      if (props.occurrence.resultView) clearResultFolds(props.occurrence.resultView, (id) => !bulked.has(id));
-      setBulkFold(state => {
-        const next = { ...state };
-        for (const id of bulked) next[id] = true;
-        return next;
-      });
-    });
-  });
   // Result DTOs are replaced during filter/query refresh. Retain local choices
   // for stable roots and their live descendants, but discard state once a root
   // leaves this group so an old choice cannot leak into a later membership.
@@ -724,19 +721,8 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
         for (const child of liveNode(id)?.children ?? []) visit(child);
       };
       for (const root of roots) visit(root);
-      for (const id of initialCollapsed.keys()) {
-        if (!present.has(id)) initialCollapsed.delete(id);
-      }
-      if (props.occurrence.resultView) clearResultFolds(props.occurrence.resultView, (id) => present.has(id));
-      setBulkFold((state) => {
-        let changed = false;
-        const next: Record<string, true> = {};
-        for (const id of Object.keys(state)) {
-          if (present.has(id)) next[id] = true;
-          else changed = true;
-        }
-        return changed ? next : state;
-      });
+      forgetFolds((id) => present.has(id));
+      if (props.occurrence.resultView) props.resultList?.take(props.occurrence.resultView, present);
     });
   });
   return (
