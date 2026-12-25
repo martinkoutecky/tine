@@ -485,6 +485,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       blockId: props.id,
       owner: editingOwner(),
       surface: surfaceKey,
+      element: () => ref,
       selection: () => codeView.selection(ref.selectionStart, ref.selectionEnd),
       focused: () => !!ref && documentOf(ref).activeElement === ref,
     });

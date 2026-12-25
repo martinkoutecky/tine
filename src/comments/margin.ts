@@ -4,6 +4,7 @@
 // arrow keys go when part of the outline is drawn beside it. Everything is
 // derived from the outline at render time, with a device-local display policy.
 
+import { copyIn, folded } from "../actions";
 import { nextVisible, prevVisible, node as docNode, type OutlineScope, datedThreadRoot, commentThreadVisibleOrder } from "../document";
 import type { Format } from "../text/ast";
 import { commentsInPopup } from "../prefs/state";
@@ -145,7 +146,7 @@ function lastInThread(root: string, scope: OutlineScope | null): string {
 function datedThreadOrder(root: string, scope: OutlineScope | null): string[] | null {
   return datedThreadRoot(root) === root ? commentThreadVisibleOrder(root, id => {
     if (id === scope?.forceExpandedRoot) return false;
-    return scope?.collapsed?.(id, docNode(id)!.collapsed) ?? docNode(id)!.collapsed;
+    return scope?.collapsed?.(id, docNode(id)!.collapsed) ?? folded(copyIn(null, id));
   }) : null;
 }
 

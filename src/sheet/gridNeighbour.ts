@@ -18,6 +18,7 @@
 // Cells are positional (grid -> row children -> cell children), as the grid adapter's
 // `blockIdAt` reads them. Every grid nested in a grid renders on its outer grid's surface,
 // so a move keeps the surface it started on.
+import { copyIn, folded } from "../actions";
 import { blockIsGridView, blockIsOpaqueSheetView, nextVisible, node, threadRootOf } from "../document";
 import type { SheetCellCtx } from "../actions";
 
@@ -105,6 +106,8 @@ function siblingCell(cell: SheetCellCtx, step: 1 | -1): SheetCellCtx | null {
   return null;
 }
 
+const rowFolded = (id: string): boolean => !!node(id) && folded(copyIn(null, id));
+
 /** The cell above / below in the same column; rows without that column are skipped. */
 function verticalCell(cell: SheetCellCtx, step: 1 | -1): SheetCellCtx | null {
   const rows = children(cell.gridId);
@@ -116,7 +119,7 @@ function verticalCell(cell: SheetCellCtx, step: 1 | -1): SheetCellCtx | null {
 
 /** The last position inside `id`'s content (its own text, sub-grid or child outline). */
 function lastPos(id: string, cell: SheetCellCtx, column: "reading" | "first", body: boolean): Pos {
-  if (node(id)?.collapsed) return { blockId: id, cell };
+  if (rowFolded(id)) return { blockId: id, cell };
   if (blockIsGridView(id)) {
     const inner = edgeCell(id, "last", column, cell.surfaceId);
     const innerBlock = inner && cellBlock(inner);
@@ -130,7 +133,7 @@ function lastPos(id: string, cell: SheetCellCtx, column: "reading" | "first", bo
 
 /** The first position inside `id`'s content after its own text, if any. */
 function firstInside(id: string, cell: SheetCellCtx): Pos | null {
-  if (node(id)?.collapsed) return null;
+  if (rowFolded(id)) return null;
   if (blockIsGridView(id)) {
     const inner = edgeCell(id, "first", "first", cell.surfaceId);
     const innerBlock = inner && cellBlock(inner);
@@ -221,7 +224,7 @@ export function gridNeighbour(blockId: string, cell: SheetCellCtx, move: GridMov
  */
 export function gridEntry(gridId: string, from: "above" | "below", col: number, surfaceId: string): GridTarget | null {
   // A collapsed grid shows no cells: the caret stays on the grid block's own text.
-  if (!blockIsGridView(gridId) || node(gridId)?.collapsed) return null;
+  if (!blockIsGridView(gridId) || rowFolded(gridId)) return null;
   const cell = edgeCell(gridId, from === "above" ? "first" : "last", "first", surfaceId);
   const block = cell && cellBlock(cell);
   if (!cell || !block) return null;

@@ -7,23 +7,21 @@ function newDraft() {
   return { draft, setDraft, expanded, setExpanded, leases: 0 };
 }
 
-// One state per mounted thread/surface, plus states retired in this microtask.
-// Regrouping or changing width remounts composers synchronously. Transfer their
-// unsent text across that render; navigation still releases it, with no file or
-// long-lived draft store. No DOM nodes or document nodes are retained.
+// One state per thread block, kept in memory while a box holds it or it has typed text: the box does
+// not own the text, so a fold, a closing Find or leaving the page loses nothing. It goes when sent or
+// cancelled (the box clears it), or with the graph. Never written to a file.
 const drafts = new Map<string, ReturnType<typeof newDraft>>();
 clearOnBindingInvalidated(() => drafts.clear());
 
-export function commentDraftState(id: string, surface: string) {
-  const key = JSON.stringify([id, surface]);
-  let state = drafts.get(key);
-  if (!state) { state = newDraft(); drafts.set(key, state); }
+export function commentDraftState(id: string) {
+  let state = drafts.get(id);
+  if (!state) { state = newDraft(); drafts.set(id, state); }
   const held = state;
   held.leases++;
   onCleanup(() => {
     held.leases--;
     queueMicrotask(() => {
-      if (!held.leases && drafts.get(key) === held) drafts.delete(key);
+      if (!held.leases && !held.draft().trim() && drafts.get(id) === held) drafts.delete(id);
     });
   });
   return held;

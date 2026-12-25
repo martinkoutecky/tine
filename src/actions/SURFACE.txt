@@ -138,6 +138,7 @@ shortcutBindingsConflict  # why: whether two bindings collide under the dispatch
 shortcutValue  # why: store recorded shortcut choices; batch-crate-wactions-7b
 shouldOpenBlockContextMenu  # why: single answer to whether right-click opens the block context menu; batch-unit-wactions-home
 shouldOpenTextContextMenu  # why: single answer to whether right-click opens the text selection context menu; batch-unit-wactions-home
+shownFolds  # why: folds Find or Seen open in memory and drop when they end; batch/find-folds
 sidebarControlAt  # why: says when a sidebar control keeps the pointer; batch-crate-wactions-G
 singleSelectedId
 surfacePane  # why: pure inverse of paneSurface for pane outline keys; batch-unit-wactions
