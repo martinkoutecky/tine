@@ -221,7 +221,7 @@ fn settings_name_the_remote_and_refuse_sync_for_a_graph_inside_a_bigger_reposito
 
 #[test]
 fn sync_policies_round_trip_through_the_device_settings_and_imply_commits() {
-    let root = Path::new("/graph");
+    let root = &crate::state::first_key(Path::new("/graph"));
     let mut json = serde_json::json!({});
     for policy in [
         Policy::Off,
@@ -282,6 +282,12 @@ fn sync_now_commits_pending_edits_then_pushes_on_the_worker_thread() {
         .find_blob(tree.get_path(Path::new("pages/b.md")).unwrap().id())
         .unwrap();
     assert_eq!(blob.content(), b"- typed before Sync now\n");
+    // With what the others pushed here, the graph has got its id, and the others
+    // get it at once: two devices that each commit one would diverge.
+    let id = Path::new("logseq/tine-graph-id");
+    let pushed = s.bare.find_blob(tree.get_path(id).unwrap().id()).unwrap();
+    assert_eq!(pushed.content(), s.disk("logseq/tine-graph-id").as_bytes());
+    assert!(tip.parent(0).unwrap().tree().unwrap().get_path(id).is_err());
     slot.background_cancelled
         .store(true, std::sync::atomic::Ordering::Release);
 }

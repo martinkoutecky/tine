@@ -93,16 +93,45 @@ impl Fixture {
                 json!({ root.as_str(): { "policy": "commit", "interval_minutes": 7 } });
         })
         .unwrap();
-        for path in self.device_files(&self.root) {
+        for path in self.device_files() {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, b"kept").unwrap();
         }
     }
 
-    /// One file of each kind of device state kept by graph root.
-    fn device_files(&self, root: &Path) -> [PathBuf; 5] {
-        let id = crate::settings::host_graph_id(root);
-        let backups = crate::backup::root_backup_id(root);
+    /// The graph's key: its folder before any move.
+    fn key(&self) -> GraphKey {
+        crate::state::first_key(&self.root)
+    }
+
+    /// Whose folder `root` is, by the settings.
+    fn key_at(&self, root: &Path) -> GraphKey {
+        Folder::read(root).graph(&self.settings()).0
+    }
+
+    /// Where the settings say the graph is.
+    fn now(&self) -> PathBuf {
+        let settings = self.settings();
+        let mut known = tine_owner::register::entries(&settings, None);
+        let known = known.find(|graph| graph.key() == self.key());
+        known.unwrap().called().into()
+    }
+
+    fn home(&self, root: &Path) -> GraphHome {
+        graph_home_at(&self.data, root, &self.key_at(root), true)
+    }
+
+    fn relocate(&self, from: &Path, to: &Path) -> Result<(), MoveRefusal> {
+        relocate(&self.data, &self.key(), from, to)
+    }
+
+    fn moved_slot(&self, store: Store) -> GraphSlot {
+        GraphSlot::of(Arc::new(store), self.target(), self.key_at(&self.target()))
+    }
+
+    /// One file of each kind of device state kept for the graph.
+    fn device_files(&self) -> [PathBuf; 5] {
+        let (id, backups) = (self.key().id(), self.key().backups());
         [
             self.data.join(format!("backups/{backups}.zips/one.zip")),
             self.data.join(format!("sessions/{id}.json")),
@@ -119,7 +148,7 @@ impl Fixture {
         let host = crate::graph::launch_host(
             &slot.store,
             &self.data,
-            &self.root,
+            &slot.key,
             tine_pagehost::DraftOwnership::Owned,
             |_| {},
         )
@@ -132,20 +161,32 @@ impl Fixture {
         self.shared.join("notes")
     }
 
-    /// The settings and every kind of device state name `root`'s graph.
+    /// `root` is the graph, with every setting and store kept for it.
     fn assert_is_the_graph(&self, root: &Path) {
         let json = self.settings();
         let root_text = root.display().to_string();
         assert_eq!(json["last_graph_path"], json!(root_text));
-        assert_eq!(json["known_graphs"][0]["path"], json!(root_text));
-        let css_draft = format!("css_draft_graph_v1:{root_text}");
+        let known = json["known_graphs"].as_array().unwrap();
+        assert_eq!(known.len(), 1);
+        assert_eq!(known[0]["path"], json!(root_text));
+        assert_eq!(Folder::read(root).graph(&json), (self.key(), None));
+        assert_eq!(self.now(), root);
+        let css_draft = format!("css_draft_graph_v1:{}", self.key().as_str());
         assert_eq!(json[css_draft], json!("unsaved css"));
-        let git = tine_owner::git_autocommit::settings_from_json(&json, root);
+        let git = tine_owner::git_autocommit::settings_from_json(&json, &self.key());
         assert_eq!(git.interval, Duration::from_secs(7 * 60));
         assert!(git.policy.commits());
-        for path in self.device_files(root) {
+        for path in self.device_files() {
             assert_eq!(fs::read(&path).unwrap(), b"kept", "{}", path.display());
         }
+    }
+
+    /// `root` is a graph of its own, that has nothing of the moved one.
+    fn assert_is_another_graph(&self, root: &Path) {
+        let key = self.key_at(root);
+        assert_ne!(key, self.key());
+        assert_ne!(key.id(), self.key().id());
+        assert_ne!(key.backups(), self.key().backups());
     }
 }
 
@@ -233,7 +274,7 @@ fn every_file_unsaved_text_and_device_state_is_in_the_new_folder_and_the_old_one
         "nothing writes the old folder any more"
     );
     assert_eq!(
-        graph_home_at(&f.data, &f.target(), true),
+        f.home(&f.target()),
         GraphHome {
             in_app_storage: false,
             removed_with_app: false,
@@ -254,7 +295,7 @@ fn the_old_folder_goes_only_when_asked_for_the_graph_that_replaced_it() {
     );
     assert!(f.root.is_dir());
     let store = move_open_graph(&f.data, &slot, 0, &f.shared, open).unwrap();
-    let moved = GraphSlot::new(Arc::new(store), f.target());
+    let moved = f.moved_slot(store);
     let kept = files(&f.target());
     // A button for another graph's old copy, pressed while this one is open.
     for other in [&f.shared, &f.target()] {
@@ -265,7 +306,7 @@ fn the_old_folder_goes_only_when_asked_for_the_graph_that_replaced_it() {
     assert_eq!(delete_old_copy(&f.data, &moved, &old), Ok(true));
     assert!(!f.root.exists());
     assert_eq!(files(&f.target()), kept);
-    assert_eq!(graph_home_at(&f.data, &f.target(), true).old_copy, None);
+    assert_eq!(f.home(&f.target()).old_copy, None);
     assert!(delete_old_copy(&f.data, &moved, &old).is_err());
 }
 
@@ -285,7 +326,7 @@ fn an_old_folder_with_anything_new_in_it_is_kept() {
     for (path, change) in change {
         let f = Fixture::new();
         let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
-        let moved = GraphSlot::new(Arc::new(store), f.target());
+        let moved = f.moved_slot(store);
         // Edits in the open graph are its own and do not matter here.
         fs::write(f.target().join("pages/a.md"), "- edited since\n").unwrap();
         let old = f.root.display().to_string();
@@ -307,7 +348,7 @@ fn killed_at<T>(step: &'static str, run: impl FnOnce() -> T) {
 /// A graph that was moved, with its slot at the new folder.
 fn moved(f: &Fixture) -> GraphSlot {
     let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
-    GraphSlot::new(Arc::new(store), f.target())
+    f.moved_slot(store)
 }
 
 /// The hidden folders of a move beside the old one.
@@ -334,10 +375,10 @@ fn a_deletion_that_deleted_nothing_yet_is_undone() {
         resume(&f.data, &f.target()).unwrap();
         assert_eq!(files(&f.root), before, "{step}");
         assert_eq!(set_aside(&f).len(), 0, "{step}");
-        let home = graph_home_at(&f.data, &f.target(), true);
+        let home = f.home(&f.target());
         assert_eq!((home.old_copy.as_ref(), home.left), (Some(&old), None));
         assert_eq!(delete_old_copy(&f.data, &slot, &old), Ok(true));
-        assert_eq!(now_at(&f.data, &f.root), f.target());
+        assert_eq!(f.now(), f.target());
     }
     let f = Fixture::new();
     let slot = moved(&f);
@@ -364,7 +405,7 @@ fn an_old_folder_that_cannot_go_back_is_named_where_it_is() {
     let aside = set_aside(&f).pop().unwrap();
     assert_eq!(files(&aside), before);
     let named = aside.display().to_string();
-    let home = graph_home_at(&f.data, &f.target(), true);
+    let home = f.home(&f.target());
     assert_eq!((home.old_copy.as_ref(), home.left), (Some(&named), None));
     assert_eq!(delete_old_copy(&f.data, &slot, &named), Ok(true));
     assert_eq!(set_aside(&f).len(), 0);
@@ -405,7 +446,7 @@ fn a_deletion_that_is_cut_short_waits_for_another_press() {
         assert_eq!(files(&aside), rest, "{step}: an open deletes nothing");
         assert!(!f.root.exists(), "not under a name that looks whole");
         let left = aside.display().to_string();
-        let home = graph_home_at(&f.data, &f.target(), true);
+        let home = f.home(&f.target());
         assert_eq!((home.old_copy, home.left), (None, Some(left.clone())));
         let refused = resume(&f.data, &aside).unwrap_err();
         assert!(refused.contains("Files are missing"), "{refused}");
@@ -418,9 +459,9 @@ fn a_deletion_that_is_cut_short_waits_for_another_press() {
             continue;
         }
         assert!(!aside.exists());
-        assert_eq!(graph_home_at(&f.data, &f.target(), true).left, None);
-        assert_eq!(now_at(&f.data, &f.root), f.target());
-        assert_eq!(records(&f.data).len(), 1, "the rest is forgotten");
+        assert_eq!(f.home(&f.target()).left, None);
+        assert_eq!(f.now(), f.target());
+        assert!(records(&f.data).is_empty(), "the rest is forgotten");
     }
 }
 
@@ -435,18 +476,22 @@ fn what_is_left_of_an_old_copy_stays_in_sight() {
         delete_old_copy(&f.data, &slot, &old)
     });
     let left = Some(set_aside(&f)[0].display().to_string());
-    relocate(&f.data, &f.target(), &f.root).unwrap();
+    f.relocate(&f.target(), &f.root).unwrap();
     resume(&f.data, &f.root).unwrap();
-    assert_eq!(graph_home_at(&f.data, &f.root, true).left, left);
+    assert_eq!(f.home(&f.root).left, left);
     let second = f.shared.join("notes 2");
-    relocate(&f.data, &f.root, &second).unwrap();
+    f.relocate(&f.root, &second).unwrap();
     resume(&f.data, &second).unwrap();
-    assert_eq!(graph_home_at(&f.data, &second, true).left, left);
+    assert_eq!(f.home(&second).left, left);
     // Another graph at that path: the rest may be all there is of the notes.
     fs::rename(&second, f.shared.join("elsewhere")).unwrap();
     fs::create_dir_all(second.join("pages")).unwrap();
-    let other = GraphSlot::new(Arc::new(open(&second).unwrap()), second);
-    assert_eq!(delete_old_copy(&f.data, &other, &left.unwrap()), Ok(false));
+    let (store, left) = (Arc::new(open(&second).unwrap()), left.unwrap());
+    let other = GraphSlot::of(store.clone(), second.clone(), f.key_at(&second));
+    assert!(delete_old_copy(&f.data, &other, &left).is_err());
+    // The graph itself, but no file of the copy is in it any more.
+    let emptied = GraphSlot::of(store, second, f.key());
+    assert_eq!(delete_old_copy(&f.data, &emptied, &left), Ok(false));
 }
 
 /// Only what was read and proved goes, also when a writer is still at work.
@@ -472,36 +517,32 @@ fn another_graph_at_the_new_path_is_not_offered_the_old_notes_for_deletion() {
     }
     fs::write(f.target().join("pages/a.md"), "- one\n").unwrap();
     resume(&f.data, &f.target()).unwrap();
-    assert_eq!(graph_home_at(&f.data, &f.target(), true).old_copy, None);
-    let other = GraphSlot::new(Arc::new(open(&f.target()).unwrap()), f.target());
+    assert_eq!(f.home(&f.target()).old_copy, None);
+    f.assert_is_another_graph(&f.target());
+    let other = f.moved_slot(open(&f.target()).unwrap());
     let old = f.root.display().to_string();
     assert!(delete_old_copy(&f.data, &other, &old).is_err());
     assert!(f.root.join("pages/a.md").is_file());
 }
 
-/// What still names the graph by its old path finds it, also after the old copy
-/// is gone and after a second move, until that path is a graph again.
+/// What names the graph by its key finds it, also after the old copy is gone and
+/// after a second move.
 #[test]
-fn a_graph_named_by_its_old_path_is_found_where_it_is_now() {
+fn a_graph_named_by_its_key_is_found_where_it_is_now() {
     let f = Fixture::new();
-    assert_eq!(now_at(&f.data, &f.root), f.root);
+    assert_eq!(f.now(), f.root);
     let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
-    assert_eq!(now_at(&f.data, &f.root), f.target());
-    let moved = GraphSlot::new(Arc::new(store), f.target());
+    f.assert_is_the_graph(&f.target());
+    let moved = f.moved_slot(store);
     delete_old_copy(&f.data, &moved, &f.root.display().to_string()).unwrap();
-    assert_eq!(now_at(&f.data, &f.root), f.target());
+    f.assert_is_the_graph(&f.target());
     let second = f.shared.join("notes 2");
-    relocate(&f.data, &f.target(), &second).unwrap();
-    assert_eq!(now_at(&f.data, &f.root), second);
-    assert_eq!(
-        places(&f.data, &second),
-        [second.clone(), f.target(), f.root.clone()]
-    );
-    relocate(&f.data, &second, &f.root).unwrap();
+    f.relocate(&f.target(), &second).unwrap();
+    f.assert_is_the_graph(&second);
+    f.assert_is_another_graph(&f.target());
+    f.relocate(&second, &f.root).unwrap();
     resume(&f.data, &f.root).unwrap();
-    assert_eq!(now_at(&f.data, &second), f.root);
-    assert_eq!(now_at(&f.data, &f.root), f.root);
-    assert_eq!(places(&f.data, &f.root).len(), 3);
+    f.assert_is_the_graph(&f.root);
 }
 
 /// A recording started before the move, stopped after it.
@@ -509,12 +550,12 @@ fn a_graph_named_by_its_old_path_is_found_where_it_is_now() {
 fn a_capture_started_before_the_move_lands_in_the_moved_graph() {
     let f = Fixture::new();
     let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
-    let window = Arc::new(GraphSlot::new(Arc::new(store), f.target()));
+    let window = Arc::new(f.moved_slot(store));
     let known = vec![f.settings()["known_graphs"][0]["path"]
         .as_str()
         .unwrap()
         .to_owned()];
-    let origin = now_at(&f.data, &f.root).display().to_string();
+    let origin = f.now().display().to_string();
     let target =
         crate::capture_target::resolve(window.clone(), Some(&origin), |_| None, &known, |_| None);
     assert!(
@@ -527,32 +568,29 @@ fn a_capture_started_before_the_move_lands_in_the_moved_graph() {
 fn a_settings_write_that_reports_an_error_after_it_happened_is_a_move() {
     let f = Fixture::new();
     REPORT_ERROR.with(|at| at.set(true));
-    let moved = relocate(&f.data, &f.root, &f.target());
+    let moved = f.relocate(&f.root, &f.target());
     REPORT_ERROR.with(|at| at.set(false));
     assert_eq!(moved, Ok(()));
     f.assert_is_the_graph(&f.target());
 }
 
+/// The settings write is the move: an old folder opened after it is a graph of its
+/// own, also while the new folder is away (a removed card), and takes nothing.
 #[test]
-fn the_old_folder_opened_after_a_killed_move_is_the_graph_again() {
-    for step in ["the settings name the copy", "the device state followed"] {
-        let f = Fixture::new();
-        KILL_AT.with(|at| at.set(Some(step)));
-        let killed = std::panic::catch_unwind(|| relocate(&f.data, &f.root, &f.target()));
-        KILL_AT.with(|at| at.set(None));
-        assert!(killed.is_err(), "{step}");
-        // The new folder is not there at the next launch (a removed card).
-        let away = f.shared.join("away");
-        fs::rename(f.target(), &away).unwrap();
-        resume(&f.data, &f.root).unwrap();
-        f.assert_is_the_graph(&f.root);
-        fs::write(f.root.join("pages/a.md"), "- newer here\n").unwrap();
-        fs::rename(&away, f.target()).unwrap();
-        resume(&f.data, &f.target()).unwrap();
-        let home = graph_home_at(&f.data, &f.target(), true);
-        assert_eq!(home.old_copy, None, "{step}");
-        f.assert_is_the_graph(&f.root);
-    }
+fn the_old_folder_opened_after_the_move_is_a_graph_of_its_own() {
+    let f = Fixture::new();
+    killed_at("the settings name the copy", || {
+        f.relocate(&f.root, &f.target())
+    });
+    let away = f.shared.join("away");
+    fs::rename(f.target(), &away).unwrap();
+    resume(&f.data, &f.root).unwrap();
+    f.assert_is_another_graph(&f.root);
+    fs::write(f.root.join("pages/a.md"), "- newer here\n").unwrap();
+    fs::rename(&away, f.target()).unwrap();
+    resume(&f.data, &f.target()).unwrap();
+    assert_eq!(f.home(&f.target()).old_copy, None);
+    f.assert_is_the_graph(&f.target());
 }
 
 #[test]
@@ -562,7 +600,7 @@ fn a_folder_of_the_user_beside_the_target_is_never_touched() {
     fs::create_dir(&theirs).unwrap();
     fs::write(theirs.join("theirs.md"), "theirs").unwrap();
     KILL_AT.with(|at| at.set(Some("a file is copied")));
-    let killed = std::panic::catch_unwind(|| relocate(&f.data, &f.root, &f.target()));
+    let killed = std::panic::catch_unwind(|| f.relocate(&f.root, &f.target()));
     KILL_AT.with(|at| at.set(None));
     assert!(killed.is_err());
     resume(&f.data, &f.root).unwrap();
@@ -576,11 +614,11 @@ fn an_old_folder_opened_as_a_graph_again_is_no_longer_offered_for_deletion() {
     let f = Fixture::new();
     let store = move_open_graph(&f.data, &f.slot(), 0, &f.shared, open).unwrap();
     resume(&f.data, &f.target()).unwrap();
-    assert!(graph_home_at(&f.data, &f.target(), true).old_copy.is_some());
+    assert!(f.home(&f.target()).old_copy.is_some());
     resume(&f.data, &f.root).unwrap();
     fs::write(f.root.join("pages/a.md"), "- newer here\n").unwrap();
-    assert_eq!(graph_home_at(&f.data, &f.target(), true).old_copy, None);
-    let moved = GraphSlot::new(Arc::new(store), f.target());
+    assert_eq!(f.home(&f.target()).old_copy, None);
+    let moved = f.moved_slot(store);
     let old = f.root.display().to_string();
     assert!(delete_old_copy(&f.data, &moved, &old).is_err());
     assert_eq!(
@@ -593,7 +631,7 @@ fn an_old_folder_opened_as_a_graph_again_is_no_longer_offered_for_deletion() {
 fn a_graph_is_told_to_be_erased_with_an_app_wherever_android_does_that() {
     let f = Fixture::new();
     let home = |root: &Path, android| {
-        let home = graph_home_at(&f.data, root, android);
+        let home = graph_home_at(&f.data, root, &f.key(), android);
         (home.in_app_storage, home.removed_with_app)
     };
     assert_eq!(home(&f.root, true), (true, false));
@@ -633,7 +671,7 @@ fn a_refused_move_leaves_the_old_graph_running_and_the_target_as_it_was() {
         assert_eq!(files(&f.root), before);
         assert!(slot.host.read().unwrap().running().is_ok());
         f.assert_is_the_graph(&f.root);
-        assert_eq!(graph_home_at(&f.data, &f.root, true).old_copy, None);
+        assert_eq!(f.home(&f.root).old_copy, None);
         refused.0
     };
     let occupied = |path: PathBuf| MoveRefusal::Occupied {
@@ -769,12 +807,11 @@ fn a_kill_at_any_step_leaves_one_whole_graph_with_its_device_state() {
         ("the copy is complete", false),
         ("the copy has its name", false),
         ("the settings name the copy", true),
-        ("the device state followed", true),
     ] {
         let f = Fixture::new();
         let before = files(&f.root);
         KILL_AT.with(|at| at.set(Some(step)));
-        let killed = std::panic::catch_unwind(|| relocate(&f.data, &f.root, &f.target()));
+        let killed = std::panic::catch_unwind(|| f.relocate(&f.root, &f.target()));
         KILL_AT.with(|at| at.set(None));
         assert!(killed.is_err(), "{step}");
         assert_eq!(files(&f.root), before, "{step}");
@@ -786,7 +823,7 @@ fn a_kill_at_any_step_leaves_one_whole_graph_with_its_device_state() {
         f.assert_is_the_graph(&named);
         let left = usize::from(f.target().exists());
         assert_eq!(fs::read_dir(&f.shared).unwrap().count(), left, "{step}");
-        let old = graph_home_at(&f.data, &named, true).old_copy;
+        let old = f.home(&named).old_copy;
         assert_eq!(old.is_some(), moved, "{step}");
     }
 }
@@ -797,9 +834,7 @@ fn a_kill_at_any_step_leaves_one_whole_graph_with_its_device_state() {
 fn cleared_copy(f: &Fixture, killed: bool, change: fn(&Path)) -> Option<PathBuf> {
     let (shared, before) = (f.shared.clone(), files(&f.root));
     if killed {
-        killed_at("the copy is complete", || {
-            relocate(&f.data, &f.root, &f.target())
-        });
+        killed_at("the copy is complete", || f.relocate(&f.root, &f.target()));
         change(&hidden_in(&shared)[0]);
         resume(&f.data, &f.root).unwrap();
     } else {
@@ -809,7 +844,7 @@ fn cleared_copy(f: &Fixture, killed: bool, change: fn(&Path)) -> Option<PathBuf>
             fs::create_dir(target).unwrap();
         });
         DO_AT.with(|at| at.replace(Some(("the copy is complete", meanwhile))));
-        let refused = relocate(&f.data, &f.root, &f.target());
+        let refused = f.relocate(&f.root, &f.target());
         assert!(matches!(refused, Err(MoveRefusal::Occupied { .. })));
         fs::remove_dir(f.target()).unwrap();
     }
@@ -927,9 +962,7 @@ fn clearing_a_half_made_copy_leaves_nothing_of_it() {
 #[test]
 fn a_half_made_copy_stays_while_the_old_folder_cannot_be_read() {
     let f = Fixture::new();
-    killed_at("the copy is complete", || {
-        relocate(&f.data, &f.root, &f.target())
-    });
+    killed_at("the copy is complete", || f.relocate(&f.root, &f.target()));
     let copy = hidden_in(&f.shared).pop().unwrap();
     let before = files(&copy);
     let away = f.data.join("away");

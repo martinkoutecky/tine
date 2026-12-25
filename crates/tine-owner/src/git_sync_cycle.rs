@@ -18,7 +18,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use crate::git_autocommit::{GitEnvironment, Unusable, WorkerBinding};
+use tine_engine::link_identity::ensure_link_identity;
+use tine_store::{link_identity::LinkProbe, Store};
+
+use crate::git_autocommit::{commit_now, MESSAGE, GitEnvironment, Unusable, WorkerBinding};
 use crate::git_pull::{self, Held, PullOutcome};
 use crate::git_sync::{line_endings, Operation, Outcome as Net, TransportOptions};
 use crate::git_worker_sync::{Class, Credentials, Cycle, LineEndingsProbe};
@@ -83,15 +86,31 @@ pub(crate) fn on_worker(
     background: bool,
     git: &'static GitEnvironment,
 ) -> Option<(Cycle, Option<LineEndingsProbe>)> {
-    let cycle = if background {
+    let id = || Store::read_link_identity_at(slot.root_key(), LinkProbe::Identity).identity;
+    let known = id();
+    let mut done = if background {
         push_pending(slot, credentials, git)?
     } else {
         cycle(slot, credentials, git)
     };
+    // The graph's id is made only once this device has what the others pushed, and
+    // pushed at once: two that each committed one would have to be merged by hand.
+    // A folder that takes no file stays without one.
+    if !background
+        && done.class == Class::Ok
+        && id() == Ok(None)
+        && ensure_link_identity(slot.store()).is_ok()
+        && commit_now(slot.root_key(), MESSAGE, git).is_ok()
+    {
+        done = cycle(slot, credentials, git);
+    }
+    if id() != known {
+        slot.identified();
+    }
     // Transport reports the conversion refusal in words, pull as a code.
-    let line_endings = (cycle.code == "conversion" || cycle.message.contains("conversion"))
+    let line_endings = (done.code == "conversion" || done.message.contains("conversion"))
         .then(|| line_endings::probe(slot.root_key(), git));
-    Some((cycle, line_endings))
+    Some((done, line_endings))
 }
 
 /// Fetch, fast-forward, push. The pull's own pre-pull autocommit (ADR §3)

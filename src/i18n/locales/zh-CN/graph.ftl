@@ -86,6 +86,7 @@ graph-created-the-graph-at-it-is = 已在 { $root } 创建图谱。它已打开�
 
 graph-created-and-opened-the-graph-at = 已在 { $root } 创建并打开图谱。
 root-recovery-notice = 来自 { $location } 的未保存编辑仍保留在此设备上。该图谱可能已移动或暂时不可用（例如，所在驱动器已断开连接）。仅当这些编辑属于当前图谱时才恢复。
+root-recovery-same-graph = Tine 仍保留着此图谱位于 { $location } 时的备份、设置和未保存的编辑。该文件夹已不存在，或其所在驱动器已断开连接。仅当这就是移动后的同一图谱、而不是它的副本时，才在此处使用它们。
 root-recovery-earlier-location = 未知的图谱位置
 # D-20261027-OF: new protection/recovery translations need native-speaker review.
 owner-protection-title = 单写入者保护和命令行暂不可用
@@ -107,6 +108,7 @@ owner-protection-status-failed = 无法检查保护状态。保留上次警告�
 owner-protection-retry-failed = 无法重试启用保护。请检查文件夹访问权限后重试。
 owner-protection-copy-failed = 无法复制。请在详情中选中文字并手动复制。
 root-recovery-recover = 恢复到此图谱
+root-recovery-use-here = 在此处使用
 root-recovery-not-now = 暂不恢复
 root-recovery-current-unsaved = 请先保存或解决此图谱中未保存的编辑。
 root-recovery-failed = 无法恢复未保存的编辑：{ $error }

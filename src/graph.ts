@@ -347,9 +347,7 @@ export async function loadGraphPath(
     waitingToast = pushToast(msg("toast-graph-open-owner-waiting", { progress }), "info", { sticky: true });
   }).catch(() => () => {});
   try {
-    const loadArgs: [string, { relocatedFrom: string }?] = path !== requestedPath
-      ? [path, { relocatedFrom: requestedPath }] : [path];
-    if (moveInto === undefined) result = await backend().loadGraph(...loadArgs);
+    if (moveInto === undefined) result = await backend().loadGraph(path);
     else {
       waitingToast = pushToast(msg("graph-move-running", { path: movedPath(path, moveInto) }), "info", { sticky: true });
       const moved = await backend().moveGraph(moveInto, consumedAnswer());

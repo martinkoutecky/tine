@@ -687,7 +687,7 @@ tine_interface::commands! {
         root_identity::orphan_drafts => _,
         owner_protection::owner_protection_status => _,
         owner_protection::retry_owner_protection => _,
-        root_identity::recover_orphan_drafts => _,
+        #[ordered] root_identity::recover_orphan_drafts => _,
         backup::old_locations::delete_old_backups => _,
         graph_verification::create_graph_verification => _,
         graph_verification::cancel_graph_verification => _,
@@ -1193,9 +1193,7 @@ pub fn run() {
                     // it to the wrong graph in a multi-window session.
                     if let Ok(slot) = state::slot_for_window(&state, label) {
                         if state.note_focused(label) {
-                            if settings::remember_graph(app, &slot.root_key.display().to_string())
-                                .is_err()
-                            {
+                            if settings::remember_graph(app, &slot).is_err() {
                                 // Refused (unparseable settings file) or I/O failure:
                                 // the known-graph list is stale until it is repaired.
                                 diag("remember-graph-refused");

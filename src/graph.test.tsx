@@ -16,7 +16,7 @@ const toastLabel = (text: string | UiText) => typeof text === "string" ? text : 
 const META: GraphMeta = {
   ...GRAPH_CONFIG_DEFAULTS, journal_title_format_refusal: undefined, display_root: "/tmp/template-graph",
   root: "/tmp/template-graph",
-  session_id: "template-graph-test",
+  key: "/tmp/template-graph", session_id: "template-graph-test",
   preferred_workflow: "now",
   shortcuts: {},
   start_of_week: 6,
@@ -333,7 +333,7 @@ describe("mobile graph folder picker", () => {
     await expect(harness.loadGraphPath(stale)).resolves.toEqual({ kind: "loaded", root: META.root });
     expect(harness.api.prepareGraphFolder).toHaveBeenCalledWith(stale);
     expect(harness.api.inspectGraphAccess).toHaveBeenCalledWith(META.root, undefined);
-    expect(harness.api.loadGraph).toHaveBeenCalledWith(META.root, { relocatedFrom: stale });
+    expect(harness.api.loadGraph).toHaveBeenCalledWith(META.root);
     expect(localStorage.getItem("tine.graphPath")).toBe(META.root);
   });
 

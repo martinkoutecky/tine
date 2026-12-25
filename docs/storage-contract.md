@@ -1394,7 +1394,8 @@ names; they do not reach this case.
 Every graph window binding runs a page host (step 3b P2b,
 `src-tauri/src/graph.rs` `start_host`): the window's page edits, moves,
 renames and deletions go through it, and its crash drafts live under
-`<app data>/drafts-v2/<graph id>`. One process runs one host per graph: a
+`<app data>/drafts-v2/<graph id>`, a name that stays when the folder moves
+(`crates/tine-owner/src/register.rs`). One process runs one host per graph: a
 graph opened again routes to the window already bound to it
 (`load_graph_for_label` → `route_bound_root`). On desktop one app identity
 runs one process (`tauri_plugin_single_instance`; on Linux it needs a D-Bus

@@ -29,7 +29,7 @@ it.each([false,true])("rebinds the relaunched host and distinguishes an unwitnes
   api.recoverOrphanDrafts=vi.fn(async () => ({error:uncertain ? "draft-recovery-moved-durability-unwitnessed: sync failed" : null,reloaded:uncertain ? {session:2,nextId:1} : null}));
   api.orphanDrafts=vi.fn(async () => []);
   setGraphMeta({root:"/new/notes"} as GraphMeta);
-  setRootRecoveryOffers([{id:"old-0123456789abcdef",old_root:"/old/notes"}]);
+  setRootRecoveryOffers([{id:"old-0123456789abcdef",old_root:"/old/notes",same_graph:false}]);
   const root=document.createElement("div"); document.body.append(root);
   const dispose=render(() => <RootRecoveryNotice/>,root);
   try {
@@ -44,4 +44,24 @@ it.each([false,true])("rebinds the relaunched host and distinguishes an unwitnes
     } else expect(toasts().filter(toast => toast.kind === "error")).toEqual([]);
     expect(host.thaw).toHaveBeenCalledOnce();
   } finally { dispose(); api.recoverOrphanDrafts=recover; api.orphanDrafts=discover; }
+});
+
+it("offers a graph found again by its id its old things, and starts the window over as that graph",async () => {
+  host.bind.mockClear();
+  const api=backend(), recover=api.recoverOrphanDrafts;
+  api.recoverOrphanDrafts=vi.fn(async () => ({error:null,reloaded:{session:2,nextId:1}}));
+  const reload=vi.fn();
+  vi.stubGlobal("location",{ ...window.location,reload });
+  setGraphMeta({root:"/disk/notes"} as GraphMeta);
+  setRootRecoveryOffers([{id:"old-0123456789abcdef",old_root:"/drive/notes",same_graph:true}]);
+  const root=document.createElement("div"); document.body.append(root);
+  const dispose=render(() => <RootRecoveryNotice/>,root);
+  try {
+    expect(root.textContent).toContain("of this graph from when it was at /drive/notes");
+    const use=root.querySelector("button")!;
+    expect(use.textContent).toBe("Use them here");
+    use.click();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(host.bind,"the old binding is gone").not.toHaveBeenCalled();
+  } finally { dispose(); api.recoverOrphanDrafts=recover; vi.unstubAllGlobals(); }
 });

@@ -387,6 +387,29 @@ it("does not navigate if the graph changes during the final acknowledgement", as
   expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Other" });
 });
 
+it("a share that waited while the graph moved lands in the graph's new folder", async () => {
+  setGraphMeta({ ...graphMeta()!, key: "/g" });
+  writeFile(day(), ["earlier note"]);
+  share("a", "shared text");
+  commitFails = true;
+  saveFails = true;
+  await ingestShares();
+  expect(inbox.get("a")?.prepared).toMatchObject({ graph: "/g" });
+  commitFails = false;
+  saveFails = false;
+  await restart("/moved/g");
+  setGraphMeta({ ...graphMeta()!, key: "/g" });
+  await ingestShares();
+  expect(inbox.has("a")).toBe(false);
+  expect(journal().join("\n")).toContain("shared text");
+  // The folder it left is another graph since.
+  share("b", "later", { prepared: { graph: "/g", day: day(), markdown: "- later", assets: [], armed: null, written: false } });
+  await restart("/g");
+  setGraphMeta({ ...graphMeta()!, key: "/g//2" });
+  await ingestShares();
+  expect(inbox.has("b")).toBe(true);
+});
+
 it("the mobile Guide explains the share landing and preserves in-app capture context", () => {
   const guide = readFileSync("crates/tine-ops/src/guide/templates/platforms-and-mobile.md", "utf8");
   for (const outcome of ["reveals the shared block", "last item in the batch", "Retries leave your current page open", "In-app quick capture keeps the page you are editing open", "in its inbox record, retries use that day", "the share stays pending"]) {

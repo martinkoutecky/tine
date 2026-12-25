@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::Manager;
 use tine_names::file_kind::{is_asset_sidecar, is_graph_text};
+use tine_owner::register::{self, GraphKey};
 use tine_pagehost::RestoreFile;
 use tine_store::{Area, Store};
 
@@ -185,7 +186,7 @@ fn launch_backup(
     minimum_age: Option<chrono::TimeDelta>,
     report: impl Fn(&BackupOutcome) + Send + 'static,
 ) -> Option<std::thread::JoinHandle<()>> {
-    let source = match BackupSource::from_store(&slot.store, &slot.root_key) {
+    let source = match BackupSource::from_store(&slot.store, &slot.root_key, &slot.key) {
         Ok(source) => source,
         Err((kind, _)) => {
             report(&BackupOutcome::failed(0, "source", kind));
@@ -206,7 +207,7 @@ fn launch_backup(
             return;
         }
         if let (Some(minimum_age), Some(data_dir)) = (minimum_age, data_dir.as_deref()) {
-            let base = data_dir.join("backups").join(root_backup_id(&source.root));
+            let base = data_dir.join("backups").join(source.graph.backups());
             if has_recent_backup_zip(&base, chrono::Utc::now(), minimum_age) {
                 eprintln!("[tine] serve launch backup skipped: newest backup zip is less than 6 hours old");
                 return;
@@ -223,15 +224,14 @@ fn launch_backup(
 
 pub(crate) fn backup_graph_now(
     app: &tauri::AppHandle,
-    store: &Store,
-    root: &std::path::Path,
+    slot: &GraphSlot,
     suffix: &str,
 ) -> BackupOutcome {
-    let source = match BackupSource::from_store(store, root) {
+    let source = match BackupSource::from_store(&slot.store, &slot.root_key, &slot.key) {
         Ok(source) => source,
         Err((kind, _)) => return BackupOutcome::failed(0, "source", kind),
     };
-    do_backup_source(app, store, source, suffix)
+    do_backup_source(app, &slot.store, source, suffix)
 }
 
 /// Snapshot the graph before a rewrite the user asked for, refusing the rewrite
@@ -244,7 +244,7 @@ pub(crate) fn snapshot_before_rewrite(
     slot: &GraphSlot,
     suffix: &str,
 ) -> Result<(), String> {
-    rewrite_snapshot_result(backup_graph_now(app, &slot.store, &slot.root_key, suffix))
+    rewrite_snapshot_result(backup_graph_now(app, slot, suffix))
 }
 
 fn rewrite_snapshot_result(outcome: BackupOutcome) -> Result<(), String> {
@@ -272,7 +272,9 @@ fn proceed_on_safety_snapshot(outcome: &BackupOutcome) {
 /// directory only; a zip always holds it at `assets/` (D5).
 #[derive(Clone)]
 struct BackupSource {
+    /// What its snapshots name: the graph's key, or an old location.
     root: PathBuf,
+    graph: GraphKey,
     journals_dir: String,
     pages_dir: String,
     assets_dir_name: String,
@@ -283,9 +285,13 @@ struct BackupSource {
 impl BackupSource {
     /// The live layout to snapshot, or why it can't be read: the error kind
     /// for the `backup-failed:source:<kind>` token (I-9) and a message.
-    fn from_store(store: &Store, root: &std::path::Path) -> Result<Self, (ErrorKind, String)> {
+    fn from_store(
+        store: &Store,
+        root: &std::path::Path,
+        graph: &GraphKey,
+    ) -> Result<Self, (ErrorKind, String)> {
         let config = store.config();
-        let root = Store::canonical_root(root).map_err(|error| {
+        Store::canonical_root(root).map_err(|error| {
             let kind = match &error {
                 tine_store::OpenError::NotAFolder(_) => ErrorKind::NotADirectory,
                 tine_store::OpenError::Unresolvable { .. } => ErrorKind::NotFound,
@@ -304,7 +310,8 @@ impl BackupSource {
         })?;
         let assets_dir_name = config.assets_directory_name.clone();
         Ok(Self {
-            root,
+            root: PathBuf::from(graph.as_str()),
+            graph: graph.clone(),
             journals_dir: config.journals_dir.clone(),
             pages_dir: config.pages_dir.clone(),
             assets_dir_name,
@@ -365,27 +372,6 @@ struct SnapshotGraphTextPolicy {
     version: u32,
     hidden: Vec<String>,
     hidden_parse_failed_closed: bool,
-}
-
-pub(crate) fn root_backup_id(root: &std::path::Path) -> String {
-    let canonical = Store::canonical_root(root).unwrap_or_else(|_| root.to_path_buf());
-    let mut hasher = Sha256::new();
-    hasher.update(canonical.to_string_lossy().as_bytes());
-    let digest = format!("{:x}", hasher.finalize());
-    let label = canonical
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("graph")
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '-' || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect::<String>();
-    format!("{label}-{}", &digest[..32])
 }
 
 /// A legacy (schema 2/3) snapshot manifest, for test fixtures: this build
@@ -738,7 +724,7 @@ fn backup_into(
     let Some(data_dir) = data_dir else {
         return BackupOutcome::failed(0, "app-data", ErrorKind::NotFound);
     };
-    let base = data_dir.join("backups").join(root_backup_id(&source.root));
+    let base = data_dir.join("backups").join(source.graph.backups());
     write_snapshot(
         &base,
         store,
@@ -1371,7 +1357,7 @@ pub(crate) async fn set_backup_keep(
         })?;
         // Apply the new (possibly lower) cap to the current graph's snapshots now.
         let slot = slot?;
-        if let Some(base) = backup_base(&app, &slot.root_key) {
+        if let Some(base) = backup_base(&app, &slot.key) {
             prune_now(&base, keep, BACKUP_LOCK_WAIT);
         }
         Ok(())
@@ -1379,14 +1365,10 @@ pub(crate) async fn set_backup_keep(
     .await
 }
 
-/// The backup directory for the currently-open graph (`<app-data>/backups/<id>`).
-fn backup_base(app: &tauri::AppHandle, root: &std::path::Path) -> Option<PathBuf> {
-    backup_base_for_root(app, root)
-}
-
-fn backup_base_for_root(app: &tauri::AppHandle, root: &std::path::Path) -> Option<PathBuf> {
+/// The backup directory of `graph` (`<app-data>/backups/<id>`).
+fn backup_base(app: &tauri::AppHandle, graph: &GraphKey) -> Option<PathBuf> {
     let data_dir = app.path().app_data_dir().ok()?;
-    Some(data_dir.join("backups").join(root_backup_id(root)))
+    Some(data_dir.join("backups").join(graph.backups()))
 }
 
 #[tine_interface::command]
@@ -1394,14 +1376,15 @@ pub(crate) async fn list_backups(
     app: tauri::AppHandle,
     state: GraphContext<'_>,
 ) -> Result<Vec<BackupInfo>, String> {
-    let root = slot_for_context(&state)?.root_key.clone();
+    let graph = slot_for_context(&state)?.key.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let Some(base) = backup_base_for_root(&app, &root) else {
+        let Some(base) = backup_base(&app, &graph) else {
             return Vec::new();
         };
-        let mut out = list_backups_from_base(&base, &root);
+        let mut out = list_backups_from_base(&base, std::path::Path::new(graph.as_str()));
         if let Some(backups) = base.parent() {
-            for (key, old) in old_backup_roots(backups, &root) {
+            let settings = crate::settings::read_settings_value(&app).unwrap_or_default();
+            for (key, old) in old_backup_roots(backups, &settings, &graph) {
                 for mut row in
                     list_backups_from_base(&backups.join(&key), std::path::Path::new(&old))
                 {
@@ -1420,13 +1403,12 @@ pub(crate) async fn list_backups(
 
 /// Both namespaces, newest first. Legacy snapshots list as before (an
 /// unreadable manifest hides it); a zip lists with its status, read from
-/// its central directory and manifest entry only (item 7).
+/// its central directory and manifest entry only (item 7). `root`: what the
+/// snapshots of the graph name ([`BackupSource`]).
 pub(crate) fn list_backups_from_base(
     base: &std::path::Path,
     root: &std::path::Path,
 ) -> Vec<BackupInfo> {
-    let current_root = Store::canonical_root(root).unwrap_or_else(|_| root.to_path_buf());
-    let roots = crate::root_identity::backup_roots(base, &current_root);
     let Ok(scan) = scan(base, &zip_base(base)) else {
         return Vec::new();
     };
@@ -1435,26 +1417,18 @@ pub(crate) fn list_backups_from_base(
         let name = record.name.snapshot_name();
         let info = match record.namespace {
             naming::Namespace::Legacy => match read_manifest(&record.path) {
-                Some(manifest)
-                    if crate::root_identity::backup_root_matches(&manifest.root, &roots) =>
-                {
-                    BackupInfo {
-                        id: format!("dir:{name}"),
-                        files: manifest.files.len(),
-                        stamp: name,
-                        status: "ok",
-                        old_root: None,
-                    }
-                }
+                Some(manifest) if made_for(&manifest.root, root) => BackupInfo {
+                    id: format!("dir:{name}"),
+                    files: manifest.files.len(),
+                    stamp: name,
+                    status: "ok",
+                    old_root: None,
+                },
                 _ => continue,
             },
             naming::Namespace::Zip => {
                 let (files, status) = match zip_listing(&record.path) {
-                    Ok(manifest)
-                        if crate::root_identity::backup_root_matches(&manifest.root, &roots) =>
-                    {
-                        (manifest.files.len(), "ok")
-                    }
+                    Ok(manifest) if made_for(&manifest.root, root) => (manifest.files.len(), "ok"),
                     Ok(_) | Err(archive::Problem::Io(ErrorKind::NotFound)) => continue,
                     Err(archive::Problem::Unsupported(_)) => (0, "unsupported"),
                     Err(_) => (0, "damaged"),
@@ -1471,6 +1445,13 @@ pub(crate) fn list_backups_from_base(
         out.push(info);
     }
     out
+}
+
+/// Whether a snapshot that names `named` is of the graph whose snapshots name
+/// `root`. On iOS an earlier Tine named the app's container of that day.
+fn made_for(named: &str, root: &std::path::Path) -> bool {
+    let root = root.to_string_lossy();
+    named == root || tine_base::graph_paths::is_container_rebase(named, &root)
 }
 
 /// A snapshot the keep-count must leave alone: another Tine wrote it.

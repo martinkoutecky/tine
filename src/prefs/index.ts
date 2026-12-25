@@ -87,7 +87,7 @@ const PREFS = {
   pdfExportOptions: json("tine.pdfExportOpts", "object"),
   /** Sub-key: the settings tab. */
   settingsAdvanced: bool((tab: string) => `tine.settings.advanced.${tab}`, false),
-  /** Sub-key: the graph's `session_id` (from Rust's `tine_owner::session_id`, so graph paths stay out of the key;
+  /** Sub-key: the graph's `session_id` (from Rust, so graph paths stay out of the key;
    * v1, a 32-bit window hash, is not read: each graph's ranking starts over once). */
   launcherRanking: json((sessionId: string) => `tine.launcher-ranking.v2.${sessionId}`, "object"),
 };

@@ -1,4 +1,5 @@
 use super::*;
+use crate::state::first_key;
 
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("tine-tauri-{tag}-{}", std::process::id()));
@@ -22,6 +23,14 @@ struct Graph {
     source: BackupSource,
 }
 
+/// The backup source of a graph no settings know.
+pub(super) fn source_of(
+    store: &Store,
+    root: &std::path::Path,
+) -> Result<BackupSource, (ErrorKind, String)> {
+    BackupSource::from_store(store, root, &first_key(root))
+}
+
 impl Graph {
     fn new(tag: &str) -> Self {
         let root = scratch(tag);
@@ -31,8 +40,10 @@ impl Graph {
         }
         write(&graph.join("pages/A.md"), "- a\n");
         let store = Store::open(&graph, Default::default()).unwrap().0;
-        let source = BackupSource::from_store(&store, &graph).unwrap();
-        let base = root.join("app/backups").join(root_backup_id(&source.root));
+        let source = source_of(&store, &graph).unwrap();
+        let base = root
+            .join("app/backups")
+            .join(first_key(&source.root).backups());
         Self {
             root,
             graph,
@@ -618,7 +629,7 @@ fn backup_writer_child() {
     let refuse = std::env::var_os("TINE_BACKUP_CHILD_REFUSE_NOREPLACE").is_some();
     tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(refuse));
     let store = Store::open(&graph, Default::default()).unwrap().0;
-    let source = BackupSource::from_store(&store, &graph).unwrap();
+    let source = source_of(&store, &graph).unwrap();
     hook(
         "zip_rename",
         Hook::Run(Box::new(|| {
@@ -1440,7 +1451,7 @@ fn launch_backup_cost_on_corpus() {
         while !store.is_graph_ready().unwrap() {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        let source = BackupSource::from_store(&store, &graph).unwrap();
+        let source = source_of(&store, &graph).unwrap();
         let before = files_under(&backups);
         BACKUP_OPS.with(|ops| ops.borrow_mut().clear());
         // Linux: return freed heap to the OS, then "5" resets the peak RSS
@@ -1452,7 +1463,7 @@ fn launch_backup_cost_on_corpus() {
         let _ = std::fs::write("/proc/self/clear_refs", "5");
         let rss_before = proc_status_kib("VmRSS");
         let started = std::time::Instant::now();
-        let base = backups.join(root_backup_id(&source.root));
+        let base = backups.join(first_key(&source.root).backups());
         let outcome = write_snapshot(
             &base,
             &store,
@@ -1509,7 +1520,7 @@ fn launch_backup_cost_on_corpus() {
     };
     pages[..3].iter().for_each(edit);
     run("three-edits", BACKUP_KEEP_DEFAULT);
-    let base = backups.join(root_backup_id(&graph));
+    let base = backups.join(first_key(&graph).backups());
     let newest = newest_zip_in(&base, &graph);
     let mut damaged = std::fs::read(&newest).unwrap();
     let middle = damaged.len() / 2;
@@ -1576,7 +1587,7 @@ fn a_headless_launch_backup_is_one_verified_zip_and_a_stop_cancels_it() {
     let base = |slot: &GraphSlot| {
         app_data
             .join("backups")
-            .join(root_backup_id(&slot.root_key))
+            .join(first_key(&slot.root_key).backups())
     };
 
     let slot = open(&graph);
@@ -1751,8 +1762,8 @@ fn backup_root_ids_do_not_conflate_punctuation() {
     let underscore = root.join("a_b");
     std::fs::create_dir_all(&dash).unwrap();
     std::fs::create_dir_all(&underscore).unwrap();
-    assert_ne!(root_backup_id(&dash), root_backup_id(&underscore));
-    assert_eq!(root_backup_id(&dash), root_backup_id(&dash));
+    assert_ne!(first_key(&dash).backups(), first_key(&underscore).backups());
+    assert_eq!(first_key(&dash).backups(), first_key(&dash).backups());
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -1803,10 +1814,10 @@ fn backup_source_refuses_retargeted_external_assets() {
         },
     )
     .unwrap();
-    assert!(BackupSource::from_store(&store, &root).is_ok());
+    assert!(source_of(&store, &root).is_ok());
     std::fs::remove_file(root.join("assets")).unwrap();
     std::os::unix::fs::symlink(&second, root.join("assets")).unwrap();
-    assert!(BackupSource::from_store(&store, &root).is_err());
+    assert!(source_of(&store, &root).is_err());
     store.close();
     let _ = std::fs::remove_dir_all(root);
     let _ = std::fs::remove_dir_all(first);

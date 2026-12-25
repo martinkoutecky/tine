@@ -9,7 +9,7 @@ import { resetStore } from "../document";
 afterEach(() => { setRootRecoveryOffers([]); document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
 it("offers explicit recovery and Not now, and asks again on the next open",async () => {
-  const orphan = { id:"old-0123456789abcdef",old_root:"/old/notes" };
+  const orphan = { id:"old-0123456789abcdef",old_root:"/old/notes",same_graph:false };
   // Native-only capability, absent from the in-memory backend.
   const api = backend();
   const original = api.orphanDrafts;

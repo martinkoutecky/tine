@@ -527,8 +527,11 @@ pub struct GraphMeta {
     pub root: String,
     /// Presentable spelling, never used for graph identity or filesystem access.
     pub display_root: String,
-    /// Stable per-graph session key (`tine_owner::session_id` on desktop) for
-    /// device-local graph-scoped preferences such as launcher ranking.
+    /// The graph's key on this device (`tine_owner::register`): it stays when
+    /// the graph moves, and names it in settings and records outside the graph.
+    pub key: String,
+    /// The key's session name, without a path, for device-local graph-scoped
+    /// preferences such as launcher ranking.
     pub session_id: String,
     /// "now" (LATER/NOW) or "todo" (TODO/DOING) — display form of the
     /// graph configuration's `Workflow`, not an independent edit setting.
@@ -696,6 +699,7 @@ impl GraphMeta {
         Self {
             display_root: tine_base::graph_paths::display_graph_path(&root),
             root,
+            key: String::new(),
             session_id: String::new(),
             default_journal_queries: config.default_journal_queries.clone(),
             disable_scheduled_and_deadline_query: config.disable_scheduled_and_deadline_query,

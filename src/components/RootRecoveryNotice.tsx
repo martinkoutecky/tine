@@ -32,6 +32,8 @@ export function RootRecoveryNotice() {
       if (result.kind === "stale") return;
       const { error,reloaded } = result.value;
       if (error && !reloaded) throw error;
+      // The window now holds the graph under its earlier name, with that graph's session.
+      if (orphan.same_graph && !error) { window.location.reload(); return; }
       // The Store and graph binding stayed in place; only the host session
       // changed. Rebind before any flush can address the stopped session. An
       // imported draft may be conflicted, so showing it cannot require a save.
@@ -56,8 +58,8 @@ export function RootRecoveryNotice() {
     }
   };
   return <For each={rootRecoveryOffers()}>{(orphan) => <div class="root-recovery-notice" role="status" data-testid="root-recovery-notice">
-    <span>{t("root-recovery-notice",{ location: orphan.old_root ?? t("root-recovery-earlier-location") })}</span>
-    <button class="settings-btn" disabled={busy()} onClick={() => void recover(orphan)}>{t("root-recovery-recover")}</button>
+    <span>{t(orphan.same_graph ? "root-recovery-same-graph" : "root-recovery-notice",{ location: orphan.old_root ?? t("root-recovery-earlier-location") })}</span>
+    <button class="settings-btn" disabled={busy()} onClick={() => void recover(orphan)}>{t(orphan.same_graph ? "root-recovery-use-here" : "root-recovery-recover")}</button>
     <button class="settings-btn" disabled={busy()} onClick={() => setRootRecoveryOffers((rootRecoveryOffers() ?? []).filter(item => item.id !== orphan.id))}>{t("root-recovery-not-now")}</button>
   </div>}</For>;
 }

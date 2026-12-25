@@ -31,7 +31,6 @@ use std::sync::Arc;
 use tine_store::{OpenOptions, Store, WatchMode};
 
 use crate::state::{AppState, GraphSlot};
-use tauri::Manager;
 
 pub(crate) enum CaptureTarget {
     Bound(Arc<GraphSlot>),
@@ -64,15 +63,16 @@ impl Drop for CaptureTarget {
 /// window registry.
 pub(crate) fn pick(
     window_slot: Arc<GraphSlot>,
-    graph_root: Option<String>,
+    graph: Option<String>,
     app: &tauri::AppHandle,
     state: &AppState,
 ) -> Result<CaptureTarget, String> {
-    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     // The graph may have been moved to another folder since the capture began.
-    let graph_root = graph_root.map(|root| {
-        let now = crate::graph_move::now_at(&data, Path::new(&root));
-        now.display().to_string()
+    let settings = crate::settings::read_settings_value(app).unwrap_or_default();
+    let graph_root = graph.map(|graph| {
+        let mut known = tine_owner::register::entries(&settings, None);
+        let known = known.find(|entry| entry.key().as_str() == graph);
+        known.map_or(graph, |entry| entry.called())
     });
     let known: Vec<String> = crate::settings::list_known_graphs(app.clone())
         .into_iter()

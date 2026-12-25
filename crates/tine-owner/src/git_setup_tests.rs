@@ -1,5 +1,6 @@
 use super::*;
 use crate::git_autocommit::test_git::GIT;
+use crate::register::tests::first_key;
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -24,7 +25,7 @@ fn payloads(root: &Path) -> BTreeMap<std::path::PathBuf, Vec<u8>> {
 
 pub(crate) fn initialize_fixture(root: &Path, data: &Path, url: &str) {
     let store = tine_store::Store::open(root, Default::default()).unwrap().0;
-    init_graph(&store, root, data, &GIT).unwrap();
+    init_graph(&store, root, &first_key(root), data, &GIT).unwrap();
     configure_remote(root, url, &GIT).unwrap();
 }
 
@@ -38,7 +39,14 @@ fn init_refuses_an_existing_invalid_git_entry_without_changing_pages() {
         .unwrap()
         .0;
     fs::create_dir(root.join(".git")).unwrap();
-    assert!(init_graph(&store, &root, &dir.path().join("device"), &GIT).is_err());
+    assert!(init_graph(
+        &store,
+        &root,
+        &first_key(&root),
+        &dir.path().join("device"),
+        &GIT
+    )
+    .is_err());
     assert_eq!(
         fs::read(root.join("pages/a.md")).unwrap(),
         b"- unchanged\r\n"
@@ -86,7 +94,14 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
         .unwrap()
         .0;
     let before = payloads(&root);
-    init_graph(&store, &root, &dir.path().join("app-data"), &GIT).unwrap();
+    init_graph(
+        &store,
+        &root,
+        &first_key(&root),
+        &dir.path().join("app-data"),
+        &GIT,
+    )
+    .unwrap();
     let after = payloads(&root);
     let changed: Vec<_> = after
         .iter()
@@ -121,10 +136,14 @@ fn init_uses_guarded_ignore_and_autocommit_without_changing_page_bytes() {
         page
     );
     assert!(!autocommit::GitSettings::default().policy.commits());
-    assert!(
-        init_graph(&store, &root, &dir.path().join("app-data"), &GIT)
-            .unwrap_err()
-            .contains("already")
-    );
+    assert!(init_graph(
+        &store,
+        &root,
+        &first_key(&root),
+        &dir.path().join("app-data"),
+        &GIT
+    )
+    .unwrap_err()
+    .contains("already"));
     report_footprint("init", &root);
 }

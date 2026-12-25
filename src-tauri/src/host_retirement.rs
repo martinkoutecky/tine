@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use crate::state::{GraphSlot, PageHostSlot};
 use tine_owner::lease::Lease;
+use tine_owner::register::GraphKey;
 
 #[derive(Clone, Default)]
 pub(crate) struct HostRetirement(Arc<Inner>);
@@ -249,17 +250,24 @@ impl HostRetirement {
 
     /// A retiring root that overlaps `root` (one contains the other), or
     /// with `same` also `root` itself.
-    pub(crate) fn overlapping(&self, root: &std::path::Path, same: bool) -> Option<PathBuf> {
-        overlap(&self.0.retiring.lock().unwrap(), root, same)
+    pub(crate) fn overlapping(
+        &self,
+        root: &std::path::Path,
+        key: &GraphKey,
+        same: bool,
+    ) -> Option<PathBuf> {
+        overlap(&self.0.retiring.lock().unwrap(), root, key, same)
     }
 
-    /// Wait up to `bound` until no other retiring root overlaps `root`
-    /// (`root` itself is adopted only while its binding is intact). `waiting` runs once,
+    /// Wait up to `bound` until no other retiring root overlaps `root` or is the
+    /// graph `key` (`root` itself is adopted only as that graph, while its
+    /// binding is intact). `waiting` runs once,
     /// with the root still saving, when the wait has to begin. The root
     /// still retiring past the bound comes back.
     pub(crate) fn wait_overlapping(
         &self,
         root: &std::path::Path,
+        key: &GraphKey,
         bound: Duration,
         waiting: impl FnOnce(&std::path::Path),
     ) -> Result<(), PathBuf> {
@@ -267,10 +275,11 @@ impl HostRetirement {
         let exact = self.0.retiring.lock().unwrap().get(root).cloned();
         // Probe outside the retirement-map lock: a network volume's metadata
         // call must not hold up the other graphs' retirement bookkeeping.
-        let wait_same = exact.is_some_and(|slot| slot.store.check_graph_root().is_err());
+        let wait_same =
+            exact.is_some_and(|slot| slot.key != *key || slot.store.check_graph_root().is_err());
         let mut waiting = Some(waiting);
         let mut retiring = self.0.retiring.lock().unwrap();
-        while let Some(saving) = overlap(&retiring, root, wait_same) {
+        while let Some(saving) = overlap(&retiring, root, key, wait_same) {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return Err(saving);
@@ -293,8 +302,8 @@ impl HostRetirement {
     /// A retiring host retains its entire draft namespace, even while a
     /// failed draft delays its stop. Called under the registry lock.
     pub(crate) fn draft_namespace_held(&self, source: &str, target: &str) -> bool {
-        self.0.retiring.lock().unwrap().keys().any(|root| {
-            let id = crate::settings::host_graph_id(root);
+        self.0.retiring.lock().unwrap().values().any(|slot| {
+            let id = slot.key.id();
             id == source || id == target
         })
     }
@@ -320,19 +329,19 @@ impl HostRetirement {
 fn overlap(
     retiring: &HashMap<PathBuf, Arc<GraphSlot>>,
     root: &std::path::Path,
+    key: &GraphKey,
     same: bool,
 ) -> Option<PathBuf> {
-    retiring
-        .keys()
-        .find(|kept| (same || kept.as_path() != root) && crate::state::roots_overlap(kept, root))
-        .cloned()
+    let mut slots = retiring.values();
+    let found = slots.find(|slot| (same || slot.root_key != root) && slot.shares(root, key));
+    found.map(|slot| slot.root_key.clone())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::state::{
-        exit_when_unowned, release_own_overlap, wait_for_retiring_overlaps, AppState,
+        exit_when_unowned, first_key, release_own_overlap, wait_for_retiring_overlaps, AppState,
         GraphRegistry, STALE_BINDING,
     };
     use std::sync::atomic::AtomicBool;
@@ -355,7 +364,7 @@ mod tests {
             .lock()
             .unwrap()
             .insert(f.root.clone(), source);
-        let id = crate::settings::host_graph_id(&f.root);
+        let id = crate::state::first_key(&f.root).id();
         let drafts = current.app_data.join("drafts-v2").join(&id);
         std::fs::create_dir_all(&drafts).unwrap();
         std::fs::write(drafts.join("vehicle"), b"retained input").unwrap();
@@ -373,8 +382,8 @@ mod tests {
     fn l9_recovery_and_relocation_exclude_both_bound_and_retiring_namespaces() {
         let source = Fixture::new("namespace-source");
         let current = Fixture::new("namespace-current");
-        let source_id = crate::settings::host_graph_id(&source.root);
-        let target_id = crate::settings::host_graph_id(&current.root);
+        let source_id = crate::state::first_key(&source.root).id();
+        let target_id = crate::state::first_key(&current.root).id();
         for retiring in [false, true] {
             for held_source in [false, true] {
                 let mut registry = GraphRegistry::default();
@@ -399,15 +408,6 @@ mod tests {
                         &current.app_data,
                         &source_id,
                         &target,
-                        &registry
-                    ),
-                    Err("draft-recovery-owner-held".into())
-                );
-                assert_eq!(
-                    crate::root_identity::relocate_if_idle(
-                        &current.app_data,
-                        &source.root,
-                        &current.root,
                         &registry
                     ),
                     Err("draft-recovery-owner-held".into())
@@ -442,7 +442,12 @@ mod tests {
             "a reopen needs a fresh root witness"
         );
         assert_eq!(
-            retirement.wait_overlapping(&f.root, Duration::from_millis(10), |_| {}),
+            retirement.wait_overlapping(
+                &f.root,
+                &first_key(&f.root),
+                Duration::from_millis(10),
+                |_| {}
+            ),
             Err(f.root.clone())
         );
     }
@@ -767,9 +772,13 @@ mod tests {
         let (began, waiting) = mpsc::channel();
         std::thread::scope(|scope| {
             let open = scope.spawn(|| {
-                wait_for_retiring_overlaps(&graphs, &inner, Duration::from_secs(20), |saving| {
-                    began.send(saving.to_path_buf()).unwrap()
-                })
+                wait_for_retiring_overlaps(
+                    &graphs,
+                    &inner,
+                    &first_key(&inner),
+                    Duration::from_secs(20),
+                    |saving| began.send(saving.to_path_buf()).unwrap(),
+                )
             });
             assert_eq!(
                 waiting.recv_timeout(Duration::from_secs(20)).unwrap(),
@@ -805,15 +814,36 @@ mod tests {
         let reservation = hold(&slot);
         submit(&slot, &window, "- two\n").unwrap();
         let inner = f.root.join("pages");
-        assert!(!release_own_overlap(&graphs, "other", &inner));
-        assert!(!release_own_overlap(&graphs, "main", &f.root));
+        assert!(!release_own_overlap(
+            &graphs,
+            "other",
+            &inner,
+            &first_key(&inner)
+        ));
+        assert!(!release_own_overlap(
+            &graphs,
+            "main",
+            &f.root,
+            &first_key(&f.root)
+        ));
         assert!(graphs.read().unwrap().slot("main").is_some());
-        assert!(release_own_overlap(&graphs, "main", &inner));
+        assert!(release_own_overlap(
+            &graphs,
+            "main",
+            &inner,
+            &first_key(&inner)
+        ));
         assert!(graphs.read().unwrap().slot("main").is_none());
         assert!(!f.closed(), "the released host still holds the input");
         std::thread::scope(|scope| {
             let open = scope.spawn(|| {
-                wait_for_retiring_overlaps(&graphs, &inner, Duration::from_secs(20), |_| {})
+                wait_for_retiring_overlaps(
+                    &graphs,
+                    &inner,
+                    &first_key(&inner),
+                    Duration::from_secs(20),
+                    |_| {},
+                )
             });
             std::thread::sleep(Duration::from_millis(300));
             assert!(!open.is_finished(), "the open waits for the retirement");
@@ -836,11 +866,14 @@ mod tests {
         let inner = f.root.join("pages");
         let saving = f.root.display().to_string();
         let mut told = None;
-        let error =
-            wait_for_retiring_overlaps(&graphs, &inner, Duration::from_millis(300), |root| {
-                told = Some(root.to_path_buf())
-            })
-            .unwrap_err();
+        let error = wait_for_retiring_overlaps(
+            &graphs,
+            &inner,
+            &first_key(&inner),
+            Duration::from_millis(300),
+            |root| told = Some(root.to_path_buf()),
+        )
+        .unwrap_err();
         assert_eq!(told.as_deref(), Some(f.root.as_path()));
         assert!(
             error.contains(&saving) && error.contains("still saving"),
@@ -855,9 +888,13 @@ mod tests {
             "{error}"
         );
         assert_eq!(
-            wait_for_retiring_overlaps(&graphs, &f.root, Duration::ZERO, |_| {
-                panic!("the same root is adopted, not waited for")
-            }),
+            wait_for_retiring_overlaps(
+                &graphs,
+                &f.root,
+                &first_key(&f.root),
+                Duration::ZERO,
+                |_| { panic!("the same root is adopted, not waited for") }
+            ),
             Ok(())
         );
         assert!(!f.closed());

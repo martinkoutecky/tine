@@ -8,7 +8,7 @@ it("I-12: crossing notices use the graph record, never the device boolean; imita
   expect(get).toContain("if key != file_prefs::QUERYCROSSINGNOTICEDISMISSED.key()");
   expect(get).toContain("slot_for_context(&state)");
   expect(set).toContain("if key == file_prefs::QUERYCROSSINGNOTICEDISMISSED.key()");
-  expect(set).toContain("set_crossing_notice_at(&dir, &slot.root_key, value)");
+  expect(set).toContain("set_crossing_notice_at(&dir, &slot.key, value)");
   expect(set).toContain("slot_for_context(&state)?");
   const filePrefs = JSON.parse(readFileSync("src/prefs/settingsFile.json", "utf8")) as Record<string, unknown>;
   expect(filePrefs.queryCrossingNoticeDismissed).toBe(false);

@@ -101,7 +101,7 @@ fn link_identity_reports_sync_and_publication_failures() {
 }
 
 #[test]
-fn link_identity_is_lazy_durable_and_survives_moves() {
+fn link_identity_is_written_once_durable_and_survives_moves() {
     let _integration = crate::integration_lock();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("graph");

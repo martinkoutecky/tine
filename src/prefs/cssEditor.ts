@@ -6,7 +6,7 @@ import { applyCustomCss, applyGlobalCss, customCssVersion } from "./customCss";
 import { pushToast } from "../toasts";
 import { t } from "../i18n";
 import { clearOnBindingInvalidated } from "../binding";
-import { graphMeta } from "../graphSession";
+import { graphKey } from "../graphSession";
 import { reportUiFailure } from "../uiFailure";
 
 type CssSession = { global: boolean; revision?: string; saved: string; owner: WriteOwner; draftPref: ReturnType<typeof filePref<"cssDraft">> };
@@ -53,7 +53,7 @@ export async function openCssEditor(global: boolean, closeSettings: () => void):
   if (!(await flushCssEditor())) return;
   if (cssEditorBusy()) return;
   const generation = ++opening;
-  const draftPref = global ? filePref("css_draft_global_v1") : filePref("cssDraft", graphMeta()?.root ?? "");
+  const draftPref = global ? filePref("css_draft_global_v1") : filePref("cssDraft", graphKey() ?? "");
   const baseOwner = global ? ownedWhen(() => true) : bindingOwner();
   const requestOwner = ownedWhen(baseOwner, () => generation === opening);
   // A failed read must not retire the editor it was going to replace. The

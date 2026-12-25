@@ -11,7 +11,7 @@ fn m4_c5_native_moved_graph_surfaces_every_old_namespace_vehicle() {
         let data = dir.path().join("app");
         fs::create_dir(&old).unwrap();
         let old = fs::canonicalize(old).unwrap();
-        let id = crate::settings::host_graph_id(&old);
+        let id = crate::state::first_key(&old).id();
         let source = data.join("drafts-v2").join(&id);
         fs::create_dir_all(source.join("unreadable")).unwrap();
         fs::create_dir(source.join("trash-custody")).unwrap();
@@ -25,34 +25,37 @@ fn m4_c5_native_moved_graph_surfaces_every_old_namespace_vehicle() {
         ] {
             fs::write(source.join(name), contents).unwrap();
         }
-        let known = if known_old_root {
-            vec![old.to_string_lossy().into_owned()]
-        } else {
-            vec![]
-        };
-        assert!(find_orphans(&data, &old, &known).is_empty());
+        let place = known_old_root.then(|| old.to_string_lossy().into_owned());
+        let known: Vec<_> = place
+            .iter()
+            .map(|path| serde_json::json!({ "path": path }))
+            .collect();
+        let known = serde_json::json!({ "known_graphs": known });
+        let find_orphans =
+            |root: &Path| super::find_orphans(&data, &known, &crate::state::first_key(root), None);
+        assert!(find_orphans(&old).is_empty());
         // A process crash is represented by retaining only physical files;
         // no host/cached census or root identity carries across this rename.
         fs::rename(&old, &new).unwrap();
         let new = fs::canonicalize(new).unwrap();
-        let found = find_orphans(&data, &new, &known);
+        let found = find_orphans(&new);
         assert_eq!(
             found,
             vec![Orphan {
                 id: id.clone(),
-                old_root: known.first().cloned()
+                old_root: place.clone(),
+                same_graph: false
             }]
         );
         // Relaunch alone keeps every old vehicle and reports the same orphan
         // again; it cannot automatically mix it with another graph's edits.
-        assert_eq!(find_orphans(&data, &new, &known), found);
-        let target = data
-            .join("drafts-v2")
-            .join(crate::settings::host_graph_id(&new));
+        assert_eq!(find_orphans(&new), found);
+        let new = crate::state::first_key(&new);
+        let target = data.join("drafts-v2").join(new.id());
         fs::create_dir_all(target.join("unreadable")).unwrap();
         fs::write(target.join("p-current.draft"), "current input").unwrap();
         assert_eq!(
-            adopt_namespace(&data, &id, &new, || {}).unwrap_err(),
+            adopt_drafts(&data, &id, &new, || {}, |_| Ok(())).unwrap_err(),
             "draft-recovery-current-unsaved"
         );
         assert_eq!(
@@ -60,7 +63,7 @@ fn m4_c5_native_moved_graph_surfaces_every_old_namespace_vehicle() {
             "first input"
         );
         fs::remove_file(target.join("p-current.draft")).unwrap();
-        adopt_namespace(&data, &id, &new, || {}).unwrap();
+        adopt_drafts(&data, &id, &new, || {}, |_| Ok(())).unwrap();
         assert!(!source.exists());
         for (name, contents) in [
             ("p-one.draft", "first input"),
@@ -70,7 +73,7 @@ fn m4_c5_native_moved_graph_surfaces_every_old_namespace_vehicle() {
         ] {
             assert_eq!(fs::read_to_string(target.join(name)).unwrap(), contents);
         }
-        assert!(find_orphans(&data, &new, &known).is_empty());
+        assert!(super::find_orphans(&data, &known, &new, None).is_empty());
         assert!(!old.exists());
     }
 }

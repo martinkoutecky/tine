@@ -3,7 +3,8 @@ use crate::transaction::WriteEngine;
 use crate::{Area, Content, Store, StoreError, TxOutcome, Why};
 use tine_store::link_identity::{decode, NAME};
 
-/// Return or lazily create the graph UUID for Copy link or `tine page current`.
+/// Return the graph UUID, or create it: at the first opening, or for Copy link and
+/// `tine page current`.
 /// O(128 bytes), plus transaction publication cost on first creation. One
 /// file, 37 bytes independent of page size; no per-edit or transport record.
 /// Disk/layout errors and malformed existing identity are returned unchanged.
