@@ -25,7 +25,7 @@ import { instanceOwnerOf, renderedClickOffset } from "./renderedSelection";
 import { slots } from "./slots";
 import { inspectBeginQuery } from "./beginQuery";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
-import { takeTextPress } from "../actions";
+import { copyIn, folded as copyFolded, takeTextPress } from "../actions";
 import { CalGlyph } from "./blockParts";
 import { BulletTooltip } from "./BlockBullet";
 import { blockDirAttr } from "../text";
@@ -182,7 +182,8 @@ function RefBlock(props: {
   const history = createBulletHistory(() => props.block.page_property || props.block.page_preamble ? null : resolveBlockRef(refTarget()),
     () => props.block.page_property ? t("macro-ref-blocks-page-property-reference") : t("macro-ref-blocks-shift-click-sidebar-ctrl-cmd-click-or-middle-click-new"));
   const home = (id: string | null) => {
-    const stored = (id ? docNode(id)?.collapsed : undefined) ?? props.block.collapsed;
+    const source = id ? docNode(id) : undefined;
+    const stored = source ? copyFolded(copyIn(null, source.id)) : props.block.collapsed;
     return id && blockWritable(id)
       ? { source: id, value: stored }
       : { source: null, value: localFold() ?? stored };

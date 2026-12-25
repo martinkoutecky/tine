@@ -3,13 +3,15 @@
 // and in-page find use: open the collapsed ancestors without an edit, mount the
 // window that holds the row, scroll it in below the sticky notice, flash it.
 // It never focuses a block or opens an editor.
-import { node as docNode, revealNode } from "../document";
+import { shownFolds } from "../actions";
 import { renderedBlocks } from "../modeHooks";
 import { revealOutlineBlock } from "../navigation/leaf";
 import { windowOf } from "../windowRealm";
 import type { SeenItem } from "./steps";
 
 const FLASH_MS = 1200;
+/** The folds Seen steps open, until Seen ends (pageSeen.ts). */
+export const seenFolds = shownFolds("seen");
 
 function find(item: SeenItem, scroller: HTMLElement): HTMLElement | null {
   const wanted = item.kind === "block" ? item.reveal : item.key;
@@ -51,18 +53,15 @@ function flash(el: HTMLElement): void {
 export function seenItemStep(item: SeenItem, scroller: HTMLElement): () => boolean {
   if (item.reveal) {
     renderedBlocks.add(item.reveal);
-    // A collapsed parent renders none of its children; open them in memory only.
-    for (let parent = docNode(item.reveal)?.parent ?? null; parent !== null; ) {
-      const ancestor = docNode(parent);
-      if (!ancestor) break;
-      if (ancestor.collapsed) revealNode(parent);
-      parent = ancestor.parent;
-    }
+    seenFolds.openAbove(item.reveal, [scroller]); // in memory, until Seen ends
   }
   // Only the stop we are on is highlighted, not the one stepped away from a moment ago.
   for (const old of scroller.querySelectorAll(".block-flash")) old.classList.remove("block-flash");
   return () => {
-    if (item.reveal) revealOutlineBlock(item.reveal, scroller);
+    if (item.reveal) {
+      seenFolds.openAbove(item.reveal, [scroller]); // rows mounted since
+      revealOutlineBlock(item.reveal, scroller);
+    }
     const el = find(item, scroller);
     if (!el) return false;
     flash(el);

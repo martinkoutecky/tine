@@ -79,7 +79,7 @@ export { paneSel, samePaneTarget, exitPaneSelect, takeBlockSelectionForPaneRetur
 export { installEdgeSwipe } from "./edgeSwipe";
 export { createCollapsedRevision } from "./collapsedRevision";
 export { bindingAlternatives, shortcutValue } from "./shortcutBindings";
-export { clearResultFolds, copiesIn, copyIn, embedView, fileView, folded, resultView, setFolds, type FoldCopy, type FoldView } from "./fold";
+export { bindFoldRow, clearResultFolds, drawnKeptFolded, shownFolds, copiesIn, copyIn, embedView, fileView, folded, resultView, setFolds, type FoldCopy, type FoldView } from "./fold";
 export { focusPageTrailing } from "./pageTrailing";
 export { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 export { beginDrag, beginEditGesture, bulletDragMoved, dragId, dropInd } from "./blockGestures";

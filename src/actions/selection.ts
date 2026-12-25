@@ -1,3 +1,4 @@
+import { copyIn, folded as copyFolded } from "./fold";
 import { msg } from "../i18n";
 import { onNavigationNotice, revealOutlineBlock } from "../navigation/leaf";
 import { installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit, endEditForSurface } from "../document";
@@ -129,7 +130,7 @@ function nestedGridRoot(id: string, index: ReadonlyMap<string, number>, scope: O
   if (!blockIsGridView(id)) return false;
   for (let p = node(id)?.parent; p; p = node(p)?.parent) {
     if (!index.has(p)) continue;
-    const folded = p !== scope?.forceExpandedRoot && (scope?.collapsed?.(p, !!node(p)?.collapsed) ?? !!node(p)?.collapsed);
+    const folded = p !== scope?.forceExpandedRoot && (scope?.collapsed?.(p, !!node(p)?.collapsed) ?? copyFolded(copyIn(null, p)));
     return !folded && blockIsOpaqueSheetView(p);
   }
   return false;

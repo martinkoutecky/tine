@@ -27,6 +27,7 @@ beginDrag  # why: start outline bullet drag from BlockBullet; batch-unit-wrender
 beginEditGesture  # why: start outline click/drag edit gesture from BlockView and Rendered; batch-unit-wrender-home
 beginRowReorderDrag  # why: start a pointer-based row reorder drag; batch-unit-wrender-home
 bindCollapseCommandSurface  # why: bind a pane or surface to the collapse command registry; batch-unit-wactions-home
+bindFoldRow  # why: a drawn row registers its fold copy so Find and Seen can open it; batch/find-folds
 bindLiveOutlineSelection  # why: publishes a live selection scope for a bound blank outline; batch-crate-wactions-G
 bindOutlineSelection  # why: registers the outline shell for blank presses; batch-crate-wactions-G
 bindRowHost  # why: bind an embed row host element to its source identity; batch-unit-wrender-home
@@ -60,6 +61,7 @@ deleteSelection
 dismissTopTransient  # why: dismiss the topmost active transient overlay layer; batch-unit-wactions-home
 dispatchFocusedEditorCommand  # why: dispatch a command to the focused editor command bridge; batch-unit-wactions-home
 dragId  # why: reactive dragged block id for row highlight; batch-unit-wrender-home
+drawnKeptFolded  # why: Find counts what a drawn row keeps folded; batch/find-folds
 dropInd  # why: reactive drop indicator for row drag feedback; batch-unit-wrender-home
 dropSelection  # why: discard native selection during a drag; batch-crate-wactions-7a
 editingInSheet  # why: grids and tables check active edits against the cell owner key; batch-crate-wactions-4k
@@ -138,6 +140,7 @@ shortcutBindingsConflict  # why: whether two bindings collide under the dispatch
 shortcutValue  # why: store recorded shortcut choices; batch-crate-wactions-7b
 shouldOpenBlockContextMenu  # why: single answer to whether right-click opens the block context menu; batch-unit-wactions-home
 shouldOpenTextContextMenu  # why: single answer to whether right-click opens the text selection context menu; batch-unit-wactions-home
+shownFolds  # why: folds Find or Seen open in memory and drop when they end; batch/find-folds
 sidebarControlAt  # why: says when a sidebar control keeps the pointer; batch-crate-wactions-G
 singleSelectedId
 surfacePane  # why: pure inverse of paneSurface for pane outline keys; batch-unit-wactions

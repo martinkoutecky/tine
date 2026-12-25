@@ -154,11 +154,30 @@ it("opens a collapsed parent in memory only and never enters edit mode", async (
     expect(host.querySelector('[data-block-id="seen-0a"]')).toBeNull();
     button(host, "next").click();
     await vi.waitFor(() => expect(host.querySelector('[data-block-id="seen-0a"]')).not.toBeNull());
-    expect(node("seen-0")?.collapsed).toBe(false);
+    expect(node("seen-0")?.collapsed).toBe(true); // shown open, not changed
     expect(node("seen-0")?.raw).toBe("Alpha"); // no collapsed:: edit, so nothing to save
     expect(editingId()).toBeNull();
     expect(maybeEditorIn(host)).toBeNull();
   } finally { dispose(); }
+});
+
+it("folds again what a step opened when the page is left, except above the last stop", async () => {
+  vi.spyOn(backend(), "getPageChanges").mockResolvedValue(threeChanges());
+  for (const [steps, open] of [[1, true], [2, false]] as const) {
+    const { host, dispose } = openPage();
+    host0 = host;
+    await settle();
+    for (let i = 0; i < steps; i++) button(host, "next").click();
+    await vi.waitFor(() => expect(position(host)).toBe(`${steps} of 3`));
+    expect(host.querySelector('[data-block-id="seen-0a"]')).not.toBeNull();
+    dispose(); host.remove();
+    const again = openPage();
+    host0 = again.host;
+    await settle();
+    expect(!!again.host.querySelector('[data-block-id="seen-0a"]')).toBe(open);
+    again.dispose(); again.host.remove();
+    resetStore();
+  }
 });
 
 it("the palette's Next / Previous change work while the notice is shown, and are offered only then", async () => {

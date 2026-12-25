@@ -24,7 +24,7 @@
  * stamps an id without undo). `withUndoUnit` groups the synchronous mutations
  * of its callback into one undo step; it does not span awaits. A new intent
  * lives in the matching `edits/*.ts` file. In-memory-only changes (no save, no undo):
- * `revealNode` (expand for find) and the page-header edit begin/finish pair.
+ * the page-header edit begin/finish pair.
  * `lookupOutlinePasteIds` asks the host about the incoming ID claims in batches
  * of up to 128. It returns null when the target changes and treats uncertain
  * IDs as held on lookup failure. The insert checks loaded holders and applies
@@ -107,7 +107,7 @@ export { commentsFirst } from "./commentOrder";
 export { bodyScopeOf, commentBodyChildren, commentMessageIds, commentThreadVisibleOrder, datedThreadRoot, hasMessageDate, isCommentId, threadRootOf, threadRootsOf } from "./commentThreads";
 export type { OutlineScope } from "./tree";
 export { historyReplaying, historyStep, installHistoryRouteContextAdapter, redo, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit } from "./history";
-export { captureTyping, editingAddress, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, canIndentBlock, deleteBlock, ensureEmptyBlock, exitMultilineBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertSiblingAfterSubtree, insertOutlineChildren, insertEditorOutline, mergeWithNext, mergeWithPrev, outdentBlock, replaceChildOrders, rawToWrite, revealNode, setCollapsed, setRaw, splitBlock } from "./edits/blocks";
+export { captureTyping, editingAddress, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, canIndentBlock, deleteBlock, ensureEmptyBlock, exitMultilineBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertSiblingAfterSubtree, insertOutlineChildren, insertEditorOutline, mergeWithNext, mergeWithPrev, outdentBlock, replaceChildOrders, rawToWrite, setCollapsed, setRaw, splitBlock } from "./edits/blocks";
 export type { PendingEdit } from "./edits/blocks";
 export type { HeadingState } from "./edits/properties";
 export { reportQueryFoldOption, storedFold } from "./edits/queryFoldOption";

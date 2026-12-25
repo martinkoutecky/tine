@@ -1,8 +1,8 @@
-import { registerCommands } from "./actions";
+import { drawnKeptFolded, shownFolds, registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, revealNode, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
+import { mainPages, loadedPage, feedNames, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
 import { selectionText } from "./render";
 import { graphConfig } from "./graphSession";
@@ -33,6 +33,7 @@ export interface InPageFindMatch {
 type FindOccurrence = InPageFindMatch & { findScope: string; raw?: string };
 type FindPub = { readonly brand: unique symbol; intent: number; active: FindOccurrence | null; drawn: boolean };
 
+const findFolds = shownFolds("find");
 const FIND_HIGHLIGHT = "tine-find";
 const FIND_ACTIVE_HIGHLIGHT = "tine-find-active";
 const HIGHLIGHT_BLOCK_CHUNK_SIZE = 40;
@@ -238,6 +239,16 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       if (!blocks) continue;
       shownIn.delete(scope.id);
       const element = findScopeElement(scope.id);
+      let parts: HTMLElement[] | undefined;
+      const hidden = (ids: readonly string[]) => {
+        for (const id of ids) {
+          const block = docNode(id);
+          if (!block || listed(scope.id, id) || blocks.has(id)) continue;
+          displayed?.add(id);
+          out.push(...readBlock(id, scope.id, false, index.q, index.accents, true));
+          hidden(block.children);
+        }
+      };
       // GH #876: embeds and query tables display blocks outside the page's own
       // tree. Add each displayed block this pane's outline does not have, once.
       // Sheet cells share the block identity, not a second synthetic surface.
@@ -246,6 +257,8 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
         if (docNode(id)) {
           displayed?.add(id);
           out.push(...readBlock(id, scope.id, whole, index.q, index.accents, true));
+          // What this place keeps folded counts too: stepping opens it, and the count stays.
+          if (index.q && drawnKeptFolded(id, parts ??= drawnParts(scope.id))) hidden(docNode(id)!.children);
           continue;
         }
         findTextOccurrences(findParts(root).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
@@ -453,6 +466,8 @@ export function openInPageFind() {
 
 export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   revealToken++;
+  const stopped = inPageFindMatches()[state.activeIndex()];
+  findFolds.end(stopped && !stopped.surfaceId ? stopped.blockId : null);
   const restoreFocus = opts.restoreFocus !== false;
   const target = restoreFocusEl;
   restoreFocusEl = null;
@@ -515,16 +530,6 @@ export function activateInPageFindIndex(index: number, matches = inPageFindMatch
       && sameRoute(paneRouter(paneId).route(), route))
       refreshInPageFindHighlights();
   });
-}
-
-function expandAncestorsForFind(blockId: string) {
-  let parent = docNode(blockId)?.parent ?? null;
-  while (parent !== null) {
-    const n = docNode(parent);
-    if (!n) return;
-    if (n.collapsed) revealNode(parent);
-    parent = n.parent;
-  }
 }
 
 function blockSelector(id?: string): string {
@@ -683,13 +688,14 @@ export async function revealInPageFindMatch(match: InPageFindMatch): Promise<boo
   if (!match.surfaceId && !node && !inPageFindBlockElement(match.blockId, scopeId)) return false;
   if (node) {
     renderedBlocks.add(match.blockId);
-    expandAncestorsForFind(match.blockId);
+    findFolds.openAbove(match.blockId, drawnParts(scopeId));
   }
   for (let i = 0; i < 20; i++) {
     await animationFrame();
     if (!current()) return false;
     if (currentFindPaneId() !== findScope || !sameMatch(match, inPageFindMatches()[state.activeIndex()])) return false;
     if (!match.surfaceId) {
+      findFolds.openAbove(match.blockId, drawnParts(scopeId)); // rows mounted since
       revealOutlineBlock(match.blockId, findScopeElement(scopeId), true);
       revealFindSheetBlock(match.blockId, findScopeElement(scopeId)!);
     } else revealOutlineBlock("", findScopeElement(scopeId), true); // no block: a comment popup Find opened goes

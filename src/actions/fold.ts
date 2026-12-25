@@ -1,9 +1,10 @@
-import { batch, createMemo, createRoot, createSignal, getOwner, onCleanup } from "solid-js";
+import { batch, createMemo, createRoot, createSelector, createSignal, getOwner, onCleanup, untrack } from "solid-js";
 import { createStore } from "solid-js/store";
 import { clearOnBindingInvalidated } from "../binding";
 import { graphEpoch } from "../graphSession";
 import { blockPageReadOnly, formatForBlock, graphRewriteFrozen, node, setEmbedRootFold, storedFold, withUndoUnit, writeFoldBatch } from "../document";
 import { blockFoldState } from "../text/parse";
+import { fileFold } from "../modeHooks";
 
 declare const viewBrand: unique symbol;
 declare const copyBrand: unique symbol;
@@ -30,6 +31,27 @@ clearOnBindingInvalidated(() => {
   sessionKeys.clear(); lastEpoch = -1; setRoEpoch(-1);
 });
 
+// What Find or Seen opened to show something: the copy reads open, its stored fold is untouched. Memory only.
+type Opener = "find" | "seen" | "kept";
+type Shown = { readonly id: string; readonly by: ReadonlySet<Opener> };
+const [shown, setShown] = createSignal<ReadonlyMap<string, Shown>>(new Map());
+// Per-key subscriptions: a change re-runs only the rows whose own answer changed.
+const isShown = createRoot(() => createSelector<ReadonlyMap<string, Shown>, string>(shown, (key, map) => map.has(key)));
+clearOnBindingInvalidated(() => setShown(new Map()));
+/** Replace or drop (null) entries; false when nothing changed. */
+function editShown(edit: (key: string, entry: Shown) => Shown | null): boolean {
+  const next = new Map(untrack(shown));
+  let changed = false;
+  for (const [key, entry] of next) {
+    const to = edit(key, entry);
+    if (to === entry) continue;
+    changed = true;
+    if (to) next.set(key, to); else next.delete(key);
+  }
+  if (changed) setShown(next);
+  return changed;
+}
+
 const readSession = (key: string): boolean | undefined => session[`${graphEpoch()}\0${key}`];
 function writeSession(key: string, value: boolean | undefined): void {
   const ep = graphEpoch();
@@ -54,7 +76,9 @@ export const resultView = (o: { defaultFold(id: string, stored: boolean): boolea
 
 export function clearResultFolds(view: FoldView, keep?: (id: string) => boolean): void {
   const v = view as unknown as ViewImpl;
-  if (v.kind !== "result" || !v.written.size) return;
+  if (v.kind !== "result") return;
+  editShown((key, entry) => key.startsWith(`v${v.id}\0`) && !keep?.(entry.id) ? null : entry);
+  if (!v.written.size) return;
   batch(() => { for (const id of [...v.written]) if (!keep?.(id)) { v.written.delete(id); writeSession(`v${v.id}\0${id}`, undefined); } });
 }
 
@@ -89,7 +113,17 @@ export function copiesIn(view: FoldView | null): CopyReader {
   return copyOf;
 }
 
+const shownKey = (copy: FoldCopy): string => {
+  const c = copy as unknown as CopyImpl;
+  return c.home === "host" ? `h\0${c.hostId}` : c.home === "file" ? `f\0${c.id}` : c.key;
+};
+
 export function folded(copy: FoldCopy, stored?: boolean): boolean {
+  return keptFold(copy, stored) && !isShown(shownKey(copy)); // an open row subscribes to nothing
+}
+
+/** The copy's fold leaving aside what Find or Seen opened: what it shows again once they end. */
+export function keptFold(copy: FoldCopy, stored?: boolean): boolean {
   const c = copy as unknown as CopyImpl;
   if (c.home === "ro") return (roEpoch() === graphEpoch() ? readSession(c.key) : undefined) ?? (c.hostId ? embedRootFold(c.hostId, stored ?? storedFold(c.id)) : stored ?? storedFold(c.id));
   if (c.home === "host") return embedRootFold(c.hostId, stored ?? storedFold(c.id));
@@ -107,6 +141,9 @@ export function setFolds(
   const uniform = typeof valueOrTag === "boolean", tag = uniform ? maybeTag! : valueOrTag;
   const fileOpen: string[] = [], fileClose: string[] = [], hosts: { hostId: string; page: string; value: boolean }[] = [];
   const sessions: { copy: Extract<CopyImpl, { home: "ro" | "result" }>; value: boolean }[] = [], seen = new Set<string>();
+  // A choice by hand ends the showing: the value below is compared with, and written over, the kept fold.
+  const chosen = new Set(input.map((entry) => shownKey(uniform ? (entry as FoldCopy) : (entry as readonly [FoldCopy, boolean])[0])));
+  const forgot = editShown((key, entry) => chosen.has(key) ? null : entry);
   for (const entry of input) {
     const raw = uniform ? (entry as FoldCopy) : (entry as readonly [FoldCopy, boolean])[0];
     const value = uniform ? valueOrTag : (entry as readonly [FoldCopy, boolean])[1];
@@ -118,7 +155,7 @@ export function setFolds(
     else if (c.home === "host") hosts.push({ hostId: c.hostId, page: c.page, value });
     else sessions.push({ copy: c, value });
   }
-  if (!fileOpen.length && !fileClose.length && !hosts.length && !sessions.length) return false;
+  if (!fileOpen.length && !fileClose.length && !hosts.length && !sessions.length) return forgot;
   const pages = [...new Set([...fileOpen, ...fileClose].map(id => node(id)?.page).filter((p): p is string => !!p).concat(hosts.map(h => h.page).filter(Boolean)))];
   const writeSessions = () => batch(() => { for (const { copy: s, value } of sessions) { if (s.home === "result") s.view.written.add(s.id); writeSession(s.key, value); } });
   if (!pages.length) { writeSessions(); return true; }
@@ -134,3 +171,63 @@ export function setFolds(
     return true;
   }) === true;
 }
+
+// The drawn rows that have a fold, so Find and Seen can open the one above what they show.
+type Row = { readonly el: Element; readonly copy: () => FoldCopy };
+const rows = new Map<string, Set<Row>>();
+
+/** A row registers its own copy for its component's lifetime. O(1). */
+export function bindFoldRow(id: string, el: Element, copy: () => FoldCopy): void {
+  const row = { el, copy };
+  let set = rows.get(id);
+  if (!set) rows.set(id, set = new Set());
+  set.add(row);
+  onCleanup(() => { set.delete(row); if (!set.size && rows.get(id) === set) rows.delete(id); });
+}
+
+const drawnCopies = (id: string, within: readonly Element[]): FoldCopy[] =>
+  [...(rows.get(id) ?? [])].filter((row) => within.some((part) => part.contains(row.el))).map((row) => row.copy());
+
+/** Is a row of `id` drawn in `within` folded, leaving aside what Find or Seen opened? */
+export const drawnKeptFolded = (id: string, within: readonly Element[]): boolean => drawnCopies(id, within).some((c) => keptFold(c));
+
+const ancestorsOf = (id: string): string[] => {
+  const out: string[] = [];
+  for (let at = node(id)?.parent; at; at = node(at)?.parent) out.push(at);
+  return out.reverse();
+};
+
+/** The folds Find or Seen (`by`) open to show a block: in memory only, no file write, no undo step. */
+export function shownFolds(by: "find" | "seen") {
+  return {
+    /** Open the folds of the rows drawn in `within` above block `id`, outermost first
+     *  (a row drawn by an opened fold is reached in the same pass). */
+    openAbove(id: string, within: readonly Element[]): void {
+      untrack(() => {
+        for (const ancestor of ancestorsOf(id)) for (const copy of drawnCopies(ancestor, within)) {
+          if (!keptFold(copy)) continue;
+          const key = shownKey(copy), was = shown().get(key);
+          if (!was?.by.has(by)) setShown(new Map(shown()).set(key, { id: ancestor, by: new Set([...(was?.by ?? []), by]) }));
+        }
+      });
+    },
+    /** What `by` opened folds again, except above `stoppedAt`, which stays open until folded by hand. */
+    end(stoppedAt: string | null): void {
+      const keep = new Set(stoppedAt ? untrack(() => ancestorsOf(stoppedAt)) : []);
+      editShown((_key, entry) => {
+        if (!entry.by.has(by)) return entry;
+        const rest = new Set(entry.by);
+        rest.delete(by);
+        if (keep.has(entry.id)) rest.add("kept");
+        return rest.size ? { id: entry.id, by: rest } : null;
+      });
+    },
+  };
+}
+
+fileFold.drawn = (id, stored) => stored && !isShown(`f\0${id}`);
+fileFold.chosen = (ids) => {
+  if (!untrack(shown).size) return;
+  const set = new Set(ids);
+  editShown((_key, entry) => set.has(entry.id) ? null : entry);
+};

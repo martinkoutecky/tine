@@ -1,3 +1,4 @@
+import { bindFoldRow, copyIn, folded } from "../actions";
 import { t } from "../i18n";
 import { isSelected, ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress, type SheetCellCtx, type SheetSel } from "../actions";
 import { noteRenderedCommentCell } from "../comments";
@@ -792,6 +793,7 @@ function SheetBlock(props: {
   const bodyRef = (el: HTMLDivElement) => {
     contentRef = el;
     noteRenderedCommentCell(el, () => props.cell);
+    bindFoldRow(props.id, el, () => copyIn(null, props.id));
     props.bodyRef?.(el);
   };
   const onNestedMouseDown = (e: MouseEvent) => {
@@ -854,7 +856,7 @@ function SheetBlock(props: {
               </Show>
             </div>
           </div>
-          <Show when={!node()?.collapsed && (children().length > 0 || config()?.view === "grid" || config()?.view === "table" || config()?.view === "board")}>
+          <Show when={!folded(copyIn(null, props.id)) && (children().length > 0 || config()?.view === "grid" || config()?.view === "table" || config()?.view === "board")}>
             <SheetContainerOverlayContext.Provider value={null}>
               <Switch>
                 <Match when={config()?.view === "grid"}>
