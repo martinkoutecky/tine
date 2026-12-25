@@ -1139,15 +1139,20 @@ export type CtxTarget =
       kind: "sheet";
       ownerId: string;
       surface: "grid" | "table" | "board";
-      rowSource: "children" | "query";
-      groupBy?: string | null;
-      groupFields?: readonly FieldId[];
-      schemaPage?: string;
-      fields?: readonly string[];
-      formulas?: readonly [string, string][];
-      filter?: string | null;
+      /** The sheet as it is now, asked at each click; null once that view of it is gone. */
+      read: () => SheetMenuState | null;
     }
   | { kind: "action-menu"; items: readonly ContextMenuAction[] };
+/** What the sheet's menu offers its rows from. */
+interface SheetMenuState {
+  rowSource: "children" | "query";
+  groupBy?: string | null;
+  groupFields?: readonly FieldId[];
+  schemaPage?: string;
+  fields?: readonly string[];
+  formulas?: readonly [string, string][];
+  filter?: string | null;
+}
 export interface ContextMenuAction {
   label: string;
   run?: () => void;
@@ -1213,11 +1218,9 @@ export function openSheetContextMenu(
   y: number,
   ownerId: string,
   surface: "grid" | "table" | "board",
-  rowSource: "children" | "query",
-  groupBy?: string | null,
-  opts: Omit<Extract<CtxTarget, { kind: "sheet" }>, "kind" | "ownerId" | "surface" | "rowSource" | "groupBy"> = {}
+  read: () => SheetMenuState | null
 ) {
-  setContextMenu({ x, y, kind: "sheet", ownerId, surface, rowSource, groupBy, ...opts });
+  setContextMenu({ x, y, kind: "sheet", ownerId, surface, read });
 }
 export function openActionContextMenu(x: number, y: number, items: readonly ContextMenuAction[]) {
   setContextMenu({ x, y, kind: "action-menu", items });

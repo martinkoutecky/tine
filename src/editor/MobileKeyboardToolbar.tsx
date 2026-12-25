@@ -70,6 +70,13 @@ function toolbarRevealTop(toolbarTop: number): number {
   return formatting && formatting.height > 0 ? Math.min(toolbarTop, formatting.top) : toolbarTop;
 }
 
+/** Where the caret's line has to end: above the dock, and inside its scroller, which anything laid out under it (a
+ *  notice, a sign) makes shorter. */
+function revealBottom(toolbarTop: number, scroller: HTMLElement | null): number {
+  const shown = scroller?.getBoundingClientRect();
+  return Math.min(toolbarRevealTop(toolbarTop), shown && shown.height > 0 ? shown.bottom : Infinity);
+}
+
 /** Leave three body lines below a low caret (GH #783), measured from the docked
  * formatting row when shown (GH #375). The shared caret rule protects the
  * visible top, including sticky parents, independently of the block's height.
@@ -80,10 +87,10 @@ export function revealFocusedEditorAboveToolbar(toolbarTop: number): boolean {
   if (!isBlockEditor(editor)) {
     return false;
   }
-  const top = toolbarRevealTop(toolbarTop);
   const scroller = editor.closest<HTMLElement>(
     ".main-content, .right-sidebar, .left-sidebar-scroll",
   );
+  const top = revealBottom(toolbarTop, scroller);
   const overlap = scrollToClearToolbar(editor, scroller, top);
   if (overlap <= 0) return false;
   if (scroller) scroller.scrollTop += overlap / cssInterfaceZoom();
@@ -204,7 +211,7 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
       // retaining late WebView scroll/focus repairs (GH #783).
       const reveal = () => revealCaretAboveKeyboard(editor, scroller, {
         top: window.visualViewport?.offsetTop ?? 0,
-        bottom: toolbarRef ? toolbarRevealTop(toolbarRef.getBoundingClientRect().top) : viewportKeyboardTop(),
+        bottom: toolbarRef ? revealBottom(toolbarRef.getBoundingClientRect().top, scroller) : viewportKeyboardTop(),
       });
       // Both editor engines follow the same late scrolls (event-driven, no polling). The CM6 editor supplies
       // its caret row through `registerCaretRowSource`; the textarea measures its own. Height changes above the
@@ -215,11 +222,31 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
       updateViewport();
       keepCaretAfterResize();
     };
+    // A sign or a notice that appears under the editor's scroller shortens it without any window event. Bring the
+    // line back, unless the reader had scrolled the editor out of sight already.
+    let watched: HTMLElement | null = null, watchedBottom = 0;
+    const shorter = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => {
+      if (!watched) return;
+      const bottom = watched.getBoundingClientRect().bottom, was = watchedBottom;
+      watchedBottom = bottom;
+      const editor = document.activeElement;
+      if (bottom < was && isBlockEditor(editor) && editor.getBoundingClientRect().top < was) scheduleEditorReveal();
+    });
+    const watchScroller = () => {
+      const editor = document.activeElement;
+      const next = isBlockEditor(editor) ? editor.closest<HTMLElement>(".main-content, .right-sidebar, .left-sidebar-scroll") : null;
+      if (next === watched) return;
+      shorter?.disconnect();
+      watched = next;
+      if (!next) return;
+      watchedBottom = next.getBoundingClientRect().bottom;
+      shorter?.observe(next);
+    };
     let focusTimer: ReturnType<typeof setTimeout> | undefined;
     const updateAfterFocusChange = () => {
       clearTimeout(focusTimer);
       // Focus can arrive after the last resize when an editor remounts.
-      focusTimer = setTimeout(updateAfterResize, 0);
+      focusTimer = setTimeout(() => { updateAfterResize(); watchScroller(); }, 0);
     };
     const revealAfterEditorInput = (event: Event) => {
       if (isBlockEditor(event.target)) {
@@ -248,6 +275,7 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
       document.removeEventListener("input", revealAfterEditorInput, true);
       if (revealFrame) cancelAnimationFrame(revealFrame);
       clearTimeout(focusTimer);
+      shorter?.disconnect();
       settleCaret?.();
     });
   }
@@ -278,10 +306,9 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
   const visible = () =>
     (!!focusedEditorCommandBridge() && (keyboardVisible() || focusedFallback())) || hideGesture();
 
-  // Publish the toolbar's on-screen top as a CSS var so the fixed help "?" FAB
-  // (and any other bottom-anchored chrome) can lift ABOVE it instead of
-  // overlapping. Re-runs when the dock position or visibility changes; measures
-  // the real rendered box (robust to whatever the keyboard does to the viewport).
+  // Publish how much of the window the dock takes (from the bottom, the keyboard included): app.css ends the page
+  // above it, so nothing at the bottom has to know of the dock. Re-runs when the dock position or visibility changes;
+  // measures the real rendered box (robust to whatever the keyboard does to the viewport).
   createEffect(() => {
     const shown = touchPrimary() && visible();
     dockTop(); // re-measure when the keyboard/dock moves
@@ -291,7 +318,7 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
     // The editing dock replaces the bottom navigation row while it is up.
     root.toggleAttribute("data-mobile-editing-dock", shown);
     if (!shown) {
-      root.style.removeProperty("--mobile-kb-toolbar-lift");
+      root.style.removeProperty("--editing-dock-height");
       return;
     }
     requestAnimationFrame(() => {
@@ -300,13 +327,13 @@ export function MobileKeyboardToolbar(props: MobileKeyboardToolbarProps = {}): J
       if (!toolbarRef || !visible()) return;
       const top = toolbarRef.getBoundingClientRect().top;
       const lift = Math.max(0, window.innerHeight - top) / cssInterfaceZoom() + 8;
-      root.style.setProperty("--mobile-kb-toolbar-lift", `${lift}px`);
+      root.style.setProperty("--editing-dock-height", `${lift}px`);
       revealFocusedEditorAboveToolbar(top);
     });
   });
   onCleanup(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.style.removeProperty("--mobile-kb-toolbar-lift");
+      document.documentElement.style.removeProperty("--editing-dock-height");
       document.documentElement.removeAttribute("data-mobile-editing-dock");
     }
   });

@@ -1,9 +1,9 @@
-import { For, Show, untrack, type JSX } from "solid-js";
-import { node as docNode } from "../document";
+import { For, onCleanup, untrack, type JSX } from "solid-js";
+import { liveWriteTarget, node as docNode } from "../document";
 import { msg, t } from "../i18n";
 import { open } from "../navigation";
 import { pushToast } from "../toasts";
-import { openFormulaEditor, type CtxTarget } from "../ui";
+import { openFormulaEditor, openSheetContextMenu, type CtxTarget } from "../ui";
 import { boardGroupField as groupFieldForToken, formulaReferenceNames } from "./boardColumns";
 import { convertGridToPipeTable } from "./conversions";
 import { fieldIdsForBlocks, fieldLabel, isFieldId, type FieldId } from "./fields";
@@ -17,121 +17,106 @@ function sheetFields(ownerId: string): FieldId[] {
 }
 
 export type SheetMenuTarget = Extract<CtxTarget, { kind: "sheet" }> & { x: number; y: number };
+type SheetState = NonNullable<ReturnType<SheetMenuTarget["read"]>>;
+
+/** The right press on a sheet, to be made once by the view that shows it: `read` is asked at each click, and answers
+ *  nothing once that view is gone. */
+export function sheetMenuOpener(ownerId: () => string, surface: SheetMenuTarget["surface"], read: () => SheetState): (event: MouseEvent) => void {
+  let shown = true;
+  onCleanup(() => { shown = false; });
+  return (event) => {
+    if (!docNode(ownerId())) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openSheetContextMenu(event.clientX, event.clientY, ownerId(), surface, () => (shown ? read() : null));
+  };
+}
+
+interface Row { id: string; label: string; run?: () => void; disabled?: boolean; active?: boolean; rows?: Row[] }
+const SEP = { id: "sep", label: "" } satisfies Row;
+
+/** The rows for the sheet as `now` describes it. A row only says what it does; it checks nothing. */
+function sheetRows(menu: SheetMenuTarget, now: SheetState): Row[] {
+  const fields = sheetFields(menu.ownerId);
+  const formula = (mode: "add" | "filter") => () => openFormulaEditor({
+    mode, ownerId: menu.ownerId, schemaPage: now.schemaPage, x: menu.x, y: menu.y,
+    expr: mode === "add" ? "" : now.filter ?? "", formulas: now.formulas ?? [], fields: now.fields ?? formulaReferenceNames(fields),
+  });
+  const boardField = now.groupBy && isFieldId(now.groupBy) ? now.groupBy : null;
+  const noGrouping = now.rowSource === "query" && now.groupBy === "";
+  const grouped = noGrouping ? null : groupFieldForToken(now.groupBy);
+  const groupRow = (field: FieldId): Row => ({
+    id: `group:${field}`, label: `${field === grouped ? "✓ " : ""}${fieldLabel(field)}`, active: field === grouped,
+    run: () => setBoardGroupBy(menu.ownerId, field),
+  });
+  const hierarchifyRows = fields.map((field): Row => ({ id: `hierarchify:${field}`, label: fieldLabel(field), run: () => hierarchify(menu.ownerId, field) }));
+
+  return [
+    { id: "open", label: t("context-menu-ui-open-as-full-page"), run: () => open(menu.ownerId) },
+    SEP,
+    ...(menu.surface === "table" || menu.surface === "board" ? [
+      { id: "add-formula", label: t("context-menu-ui-add-formula"), run: formula("add") },
+      { id: "edit-filter", label: t("context-menu-ui-edit-filter"), run: formula("filter") },
+      SEP,
+    ] : []),
+    ...(menu.surface === "board" ? [
+      { id: "group-by", label: t("context-menu-ui-group-by"), rows: [
+        ...(now.groupFields ?? []).map(groupRow),
+        ...(now.rowSource === "query" ? [{
+          id: "no-grouping", label: t("context-menu-ui-no-grouping", { choice1: noGrouping ? "yes" : "no" }),
+          active: noGrouping, run: () => setBoardGroupBy(menu.ownerId, ""),
+        }] : []),
+      ] },
+      SEP,
+    ] : []),
+    ...(now.rowSource !== "children" ? [{ id: "no-structural", label: t("context-menu-ui-no-structural-actions"), disabled: true }] : [
+      ...(menu.surface === "grid" ? [
+        { id: "pipe-table", label: t("context-menu-ui-convert-to-pipe-table"), run: () => convertGridToPipeTable(menu.ownerId) },
+        SEP,
+      ] : []),
+      ...(menu.surface === "board" && boardField
+        ? [{ id: "hierarchify-columns", label: t("context-menu-ui-hierarchify-into-columns"), run: () => hierarchify(menu.ownerId, boardField) }]
+        : []),
+      hierarchifyRows.length
+        ? { id: "hierarchify-by", label: t("context-menu-ui-hierarchify-by"), rows: hierarchifyRows }
+        : { id: "hierarchify-by", label: t("context-menu-ui-hierarchify-by"), disabled: true },
+      { id: "flatten", label: t("context-menu-ui-flatten"), disabled: !canFlatten(menu.ownerId), run: () => flatten(menu.ownerId) },
+    ]),
+  ];
+}
 
 export function SheetMenu(props: SheetMenuTarget & { close: () => void }): JSX.Element {
-  // The menu keeps the rows it opened with, whatever changes in the sheet meanwhile; a click asks the sheet again.
-  const opened = untrack(() => sheetFields(props.ownerId));
-  const fields = () => opened;
-  const formulaFields = () => props.fields ?? formulaReferenceNames(fields());
-  const formulaActions = () => props.surface === "table" || props.surface === "board";
-  const doHierarchify = (field: FieldId) => {
-    hierarchify(props.ownerId, field);
+  const target = liveWriteTarget(untrack(() => props.ownerId));
+  const rows = () => {
+    const now = props.read();
+    return now ? sheetRows(props, now) : [];
+  };
+  // The rows are the ones the menu opened with: a change made elsewhere moves none of them under the pointer.
+  const opened = untrack(rows);
+  // What a row does is looked up at the click, in the sheet as it is then.
+  const choose = (id: string) => {
+    if (target()) {
+      const row = rows().flatMap((each) => each.rows ?? [each]).find((each) => each.id === id);
+      if (row?.run && !row.disabled) row.run();
+      else pushToast(msg("document-block-changed"), "error");
+    }
     props.close();
   };
-  const hierarchifyBy = (field: FieldId) => {
-    if (sheetFields(props.ownerId).includes(field)) return doHierarchify(field);
-    pushToast(msg("document-block-changed"), "error");
-    props.close();
-  };
-  const doFlatten = () => {
-    flatten(props.ownerId);
-    props.close();
-  };
-  const boardField = () => (props.groupBy && isFieldId(props.groupBy) ? props.groupBy : null);
-  const boardGroupField = () => groupFieldForToken(props.groupBy);
-  const noGrouping = () => props.rowSource === "query" && props.groupBy === "";
-  const doGroupBy = (field: FieldId | "") => {
-    setBoardGroupBy(props.ownerId, field);
-    props.close();
-  };
-
-  return (
-    <>
-      <div class="ctx-item" onClick={() => { open(props.ownerId); props.close(); }}>
-        {t("context-menu-ui-open-as-full-page")}
-      </div>
-      <div class="ctx-sep" />
-      <Show when={formulaActions()}>
-        <div
-          class="ctx-item"
-          onClick={() => {
-            openFormulaEditor({
-              mode: "add", ownerId: props.ownerId, schemaPage: props.schemaPage,
-              x: props.x, y: props.y, expr: "", formulas: props.formulas ?? [], fields: formulaFields(),
-            });
-            props.close();
-          }}
-        >{t("context-menu-ui-add-formula")}</div>
-        <div
-          class="ctx-item"
-          onClick={() => {
-            openFormulaEditor({
-              mode: "filter", ownerId: props.ownerId, schemaPage: props.schemaPage,
-              x: props.x, y: props.y, expr: props.filter ?? "", formulas: props.formulas ?? [], fields: formulaFields(),
-            });
-            props.close();
-          }}
-        >{t("context-menu-ui-edit-filter")}</div>
-        <div class="ctx-sep" />
-      </Show>
-      <Show when={props.surface === "board"}>
-        <div class="ctx-item ctx-submenu">
-          <span>{t("context-menu-ui-group-by")}</span>
-          <div class="ctx-submenu-menu">
-            <For each={props.groupFields}>
-              {(field) => (
-                <div
-                  class="ctx-item"
-                  classList={{ "ctx-active": !noGrouping() && field === boardGroupField() }}
-                  onClick={() => doGroupBy(field)}
-                >
-                  {!noGrouping() && field === boardGroupField() ? "✓ " : ""}
-                  {fieldLabel(field)}
-                </div>
-              )}
-            </For>
-            <Show when={props.rowSource === "query"}>
-              <div class="ctx-item" classList={{ "ctx-active": noGrouping() }} onClick={() => doGroupBy("")}>{t("context-menu-ui-no-grouping", { choice1: noGrouping() ? "yes" : "no" })}</div>
-            </Show>
-          </div>
+  const item = (row: Row) => row === SEP ? <div class="ctx-sep" />
+    : row.rows ? (
+      <div class="ctx-item ctx-submenu">
+        <span>{row.label}</span>
+        <div class="ctx-submenu-menu">
+          <For each={row.rows}>{item}</For>
         </div>
-        <div class="ctx-sep" />
-      </Show>
-      <Show when={props.rowSource === "children"} fallback={<div class="ctx-item ctx-disabled">{t("context-menu-ui-no-structural-actions")}</div>}>
-        <Show when={props.surface === "grid"}>
-          <div class="ctx-item" onClick={() => { convertGridToPipeTable(props.ownerId); props.close(); }}>
-            {t("context-menu-ui-convert-to-pipe-table")}
-          </div>
-          <div class="ctx-sep" />
-        </Show>
-        <Show when={props.surface === "board" && boardField()}>
-          {(field) => (
-            <div class="ctx-item" onClick={() => doHierarchify(field())}>{t("context-menu-ui-hierarchify-into-columns")}</div>
-          )}
-        </Show>
-        <Show
-          when={fields().length > 0}
-          fallback={<div class="ctx-item ctx-disabled">{t("context-menu-ui-hierarchify-by")}</div>}
-        >
-          <div class="ctx-item ctx-submenu">
-            <span>{t("context-menu-ui-hierarchify-by")}</span>
-            <div class="ctx-submenu-menu">
-              <For each={fields()}>
-                {(field) => (
-                  <div class="ctx-item" onClick={() => hierarchifyBy(field)}>
-                    {fieldLabel(field)}
-                  </div>
-                )}
-              </For>
-            </div>
-          </div>
-        </Show>
-        <div
-          class="ctx-item"
-          classList={{ "ctx-disabled": !canFlatten(props.ownerId) }}
-          onClick={() => { if (canFlatten(props.ownerId)) doFlatten(); }}
-        >{t("context-menu-ui-flatten")}</div>
-      </Show>
-    </>
-  );
+      </div>
+    ) : (
+      <div
+        class="ctx-item"
+        classList={{ "ctx-active": !!row.active, "ctx-disabled": !!row.disabled }}
+        onClick={() => { if (!row.disabled) choose(row.id); }}
+      >{row.label}</div>
+    );
+
+  return <For each={opened}>{item}</For>;
 }

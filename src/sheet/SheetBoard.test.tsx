@@ -11,7 +11,7 @@ import { blockProperty, resetStore, setRaw, undo } from "../document";
 import { hasSelection, cellSel, cellOwner, topSelected } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
-import { closeContextMenu, openSheetContextMenu, setWorkflow } from "../ui";
+import { closeContextMenu, closeFormulaEditor, contextMenu as openedMenu, formulaEditor, openSheetContextMenu, setWorkflow } from "../ui";
 import { setToasts, toasts } from "../toasts";
 import { msg } from "../i18n";
 import { cellForBlockId, handleCellSelectionKey, resetCellSelectionForTests, setCellSel, startCellEditing } from "./selection";
@@ -390,11 +390,11 @@ describe("SheetBoard", () => {
     loadBoardDoc();
     const { root, dispose } = mount(() => <ContextMenu />);
 
-    openSheetContextMenu(20, 30, "board", "grid", "children");
+    openSheetContextMenu(20, 30, "board", "grid", () => ({ rowSource: "children" }));
     await tick();
     expect(document.body.textContent).not.toContain("Group by");
 
-    openSheetContextMenu(20, 30, "board", "table", "children");
+    openSheetContextMenu(20, 30, "board", "table", () => ({ rowSource: "children" }));
     await tick();
     expect(document.body.textContent).not.toContain("Group by");
     expect(root.querySelector(".sheet-board-groupby")).toBeNull();
@@ -405,13 +405,46 @@ describe("SheetBoard", () => {
   it("the menu does not restructure by a property that is gone since it opened", async () => {
     loadBoardDoc();
     const { dispose } = mount(() => <ContextMenu />);
-    openSheetContextMenu(20, 30, "board", "board", "children", "state");
+    openSheetContextMenu(20, 30, "board", "board", () => ({ rowSource: "children", groupBy: "state" }));
     await tick();
     const choice = [...document.querySelectorAll<HTMLElement>(".ctx-submenu-menu > .ctx-item")].find((el) => el.textContent?.trim() === "owner")!;
     setRaw("todo", "TODO Write tests");
     choice.click();
     expect(doc.byId.board.children).toEqual(["todo", "doing", "plain"]);
     expect(toasts().map((toast) => toast.text)).toEqual([msg("document-block-changed")]);
+    setToasts([]);
+    dispose();
+  });
+
+  const pressRow = (label: string) => [...document.querySelectorAll<HTMLElement>(".ctx-menu .ctx-item")]
+    .find((el) => el.textContent?.trim() === label)!.click();
+  const openBoardMenu = () => {
+    loadBoardDoc();
+    const mounted = mount(() => <><Block id="board" /><ContextMenu /></>);
+    contextMenu(mounted.root.querySelector(".sheet-board-header")!);
+    return mounted;
+  };
+
+  it("a row of the sheet's menu acts on the sheet as it is at the click", async () => {
+    const { dispose } = openBoardMenu();
+    await tick();
+    setRaw("board", "Board\ntine.view:: board\ntine.group-by:: state\ntine.filter:: owner = \"Codex\"");
+    await tick();
+    pressRow("Edit filter…");
+    expect(formulaEditor()?.expr).toBe('owner = "Codex"');
+    closeFormulaEditor();
+    dispose();
+  });
+
+  it("a row of the sheet's menu does nothing and says so when the sheet is no longer that view", async () => {
+    const { dispose } = openBoardMenu();
+    await tick();
+    setRaw("board", "Board\ntine.view:: table");
+    await tick();
+    pressRow("Add formula…");
+    expect(formulaEditor()).toBeFalsy();
+    expect(toasts().map((toast) => toast.text)).toEqual([msg("document-block-changed")]);
+    expect(openedMenu()).toBeNull();
     setToasts([]);
     dispose();
   });

@@ -64,7 +64,7 @@ function currentPluginBlock(): Parameters<typeof openCommandPalette>[0] {
 
 export type ShortcutScope = "global" | "editor" | "select";
 
-interface CommandDef {
+interface CommandBase {
   /** Keep bindable commands in Shortcuts while omitting them from launchers. */
   paletteHidden?: boolean;
   /** A hidden feature omits its command from launchers and shortcut settings. */
@@ -74,9 +74,6 @@ interface CommandDef {
   /** Human label for the palette and the Settings reference: a catalog message
    *  (`command-` + the id with `/` as `-`, D4), or a plugin's own title. */
   label: UiText;
-  /** Global commands run from the window dispatcher; editor commands are
-   *  matched by Block.tsx inside the textarea handler. */
-  scope: "global" | "editor";
   run?: () => void;
   /** Offered in the palette only while this holds (e.g. a desktop-only command). */
   available?: () => boolean;
@@ -91,12 +88,16 @@ interface CommandDef {
   alias?: string;
   /** Also live in block-selection context. */
   select?: boolean;
-  /** About the window, not about what is in it: runs over an open menu, panel or dialog too. */
-  overBoxes?: boolean;
   /** When false (default), a global command does not fire while typing in an
    *  editor unless its chord includes a modifier. */
   global?: boolean;
 }
+
+/** Global commands run from the window dispatcher; editor commands are matched by Block.tsx inside the textarea
+ *  handler. Every global command says whether it works while a menu, panel or dialog is open: true for one that
+ *  changes only how the window shows, or is about the app itself; false for one that writes, moves what is behind
+ *  the box, or opens something (a box can still take it, `runs`). */
+export type CommandDef = CommandBase & ({ scope: "global"; overBoxes: boolean } | { scope: "editor"; overBoxes?: never });
 
 function focusPaneByNumber(n: number) {
   if (!layoutHasMultiplePanes()) return;
@@ -135,35 +136,35 @@ const COMMANDS: CommandDef[] = [
   // command. Tine additionally exposes app/quit for remapping. macOS keeps Cmd+Q
   // in its native menu, with no second default handler here.
   { id: "app/quit", binding: isMac || isMobilePlatform ? "" : "mod+q", label: msg("command-app-quit"), scope: "global", overBoxes: true, available: () => isTauri() && !isMobilePlatform, run: () => { if (!isMobilePlatform) requestAppQuit(); }, global: true },
-  { id: "ui/toggle-code-block-wrap", binding: "", label: msg("command-ui-toggle-code-block-wrap"), scope: "global", run: () => changeCodeWrapping(!codeWrapping()), global: true },
-  { id: "editor/edit-selected-block", binding: "", label: msg("command-editor-edit-selected-block"), scope: "global", select: true, run: () => { editSelectedBlock(); }, global: true },
-  { id: "go/search", binding: "mod+k", label: msg("command-go-search"), scope: "global", run: () => openSwitcherKeepingSelection({ pluginBlock: currentPluginBlock() }), global: true },
-  { id: "go/search-pages", binding: "", label: msg("command-go-search-pages"), scope: "global", run: () => openSwitcher({ mode: "pages" }), global: true },
-  { id: "go/search-content", binding: "", label: msg("command-go-search-content"), scope: "global", run: () => openSwitcher({ mode: "content" }), global: true },
-  { id: "go/search-current-page", binding: "mod+shift+k", label: msg("command-go-search-current-page"), scope: "global", run: () => openSwitcherKeepingSelection({ mode: "current-page", pluginBlock: currentPluginBlock() }), global: true },
+  { id: "ui/toggle-code-block-wrap", binding: "", label: msg("command-ui-toggle-code-block-wrap"), scope: "global", overBoxes: true, run: () => changeCodeWrapping(!codeWrapping()), global: true },
+  { id: "editor/edit-selected-block", binding: "", label: msg("command-editor-edit-selected-block"), scope: "global", overBoxes: false, select: true, run: () => { editSelectedBlock(); }, global: true },
+  { id: "go/search", binding: "mod+k", label: msg("command-go-search"), scope: "global", overBoxes: false, run: () => openSwitcherKeepingSelection({ pluginBlock: currentPluginBlock() }), global: true },
+  { id: "go/search-pages", binding: "", label: msg("command-go-search-pages"), scope: "global", overBoxes: false, run: () => openSwitcher({ mode: "pages" }), global: true },
+  { id: "go/search-content", binding: "", label: msg("command-go-search-content"), scope: "global", overBoxes: false, run: () => openSwitcher({ mode: "content" }), global: true },
+  { id: "go/search-current-page", binding: "mod+shift+k", label: msg("command-go-search-current-page"), scope: "global", overBoxes: false, run: () => openSwitcherKeepingSelection({ mode: "current-page", pluginBlock: currentPluginBlock() }), global: true },
   // GH #633: search for the selected text. Unbound: mod+shift+f is OG's
   // :command/toggle-favorite (config.cljs:493), so the chord is left to the user.
-  { id: "go/search-selection", binding: "", label: msg("command-go-search-selection"), scope: "global", run: () => { runCommand("go/search-selection"); }, global: true },
-  { id: "guide/open", binding: "", label: msg("command-guide-open"), scope: "global", run: () => void openGuide(), global: true },
-  { id: "go/find-in-page", binding: "mod+f", label: msg("command-go-find-in-page"), scope: "global", run: () => { runCommand("go/find-in-page"); }, global: true },
+  { id: "go/search-selection", binding: "", label: msg("command-go-search-selection"), scope: "global", overBoxes: false, run: () => { runCommand("go/search-selection"); }, global: true },
+  { id: "guide/open", binding: "", label: msg("command-guide-open"), scope: "global", overBoxes: false, run: () => void openGuide(), global: true },
+  { id: "go/find-in-page", binding: "mod+f", label: msg("command-go-find-in-page"), scope: "global", overBoxes: false, run: () => { runCommand("go/find-in-page"); }, global: true },
   // GH #274 / OG parity: `:editor/follow-link` (mod+o) and
   // `:editor/open-link-in-sidebar` (mod+shift+o) in OG's shortcut config.
   // Global rather than editor-scoped because the handler reads the focused
   // textarea itself and is a no-op when nothing is being edited.
-  { id: "editor/follow-link", binding: "mod+o", label: msg("command-editor-follow-link"), scope: "global", run: () => { followLinkUnderCaret(); }, global: true },
-  { id: "editor/open-link-in-sidebar", binding: "mod+shift+o", label: msg("command-editor-open-link-in-sidebar"), scope: "global", run: () => { openLinkUnderCaretInSidebar(); }, global: true },
+  { id: "editor/follow-link", binding: "mod+o", label: msg("command-editor-follow-link"), scope: "global", overBoxes: false, run: () => { followLinkUnderCaret(); }, global: true },
+  { id: "editor/open-link-in-sidebar", binding: "mod+shift+o", label: msg("command-editor-open-link-in-sidebar"), scope: "global", overBoxes: false, run: () => { openLinkUnderCaretInSidebar(); }, global: true },
   // GH #928, unbound by decision. "Today" is OG's `:sidebar/open-today-page` (config.cljs:396, alt+shift+j,
   // mod+shift+j on mac, which is Toggle devtools here); "current page" is the page menu's "Open in sidebar".
-  { id: "sidebar/open-today", binding: "", label: msg("command-sidebar-open-today"), scope: "global", run: () => void openJournalDay(localDayKey(), "sidebar"), global: true },
-  { id: "sidebar/open-current-page", binding: "", label: msg("command-sidebar-open-current-page"), scope: "global", available: () => pageTargetFromRoute(currentRouter().route()) !== null, run: openCurrentPageInSidebar, global: true },
-  { id: "command-palette/toggle", binding: "mod+shift+p", label: msg("command-command-palette-toggle"), scope: "global", run: () => { runCommand("comment/remember-palette-selection"); openCommandPalette(currentPluginBlock()); }, global: true },
+  { id: "sidebar/open-today", binding: "", label: msg("command-sidebar-open-today"), scope: "global", overBoxes: false, run: () => void openJournalDay(localDayKey(), "sidebar"), global: true },
+  { id: "sidebar/open-current-page", binding: "", label: msg("command-sidebar-open-current-page"), scope: "global", overBoxes: false, available: () => pageTargetFromRoute(currentRouter().route()) !== null, run: openCurrentPageInSidebar, global: true },
+  { id: "command-palette/toggle", binding: "mod+shift+p", label: msg("command-command-palette-toggle"), scope: "global", overBoxes: false, run: () => { runCommand("comment/remember-palette-selection"); openCommandPalette(currentPluginBlock()); }, global: true },
   // Margin dialogue (vision §3.7): the palette form of Ctrl/Cmd+R. Opening the
   // palette blurs the editor, so the selection is remembered as it opens.
-  { id: "comment/on-selection", binding: "", label: msg("command-comment-on-selection"), scope: "global", run: () => { runCommand("comment/on-selection"); }, global: true },
-  { id: "comment/next", binding: "", label: msg("command-comment-next"), scope: "global", run: () => { runCommand("comment/next"); }, global: true },
-  { id: "comment/previous", binding: "", label: msg("command-comment-previous"), scope: "global", run: () => { runCommand("comment/previous"); }, global: true },
-  { id: "comment/review", binding: "", label: msg("command-comment-review"), scope: "global", run: () => { runCommand("comment/review"); }, global: true },
-  { id: "comment/review-graph", binding: "", label: msg("command-comment-review-graph"), scope: "global", run: () => { runCommand("comment/review-graph"); }, global: true },
+  { id: "comment/on-selection", binding: "", label: msg("command-comment-on-selection"), scope: "global", overBoxes: false, run: () => { runCommand("comment/on-selection"); }, global: true },
+  { id: "comment/next", binding: "", label: msg("command-comment-next"), scope: "global", overBoxes: false, run: () => { runCommand("comment/next"); }, global: true },
+  { id: "comment/previous", binding: "", label: msg("command-comment-previous"), scope: "global", overBoxes: false, run: () => { runCommand("comment/previous"); }, global: true },
+  { id: "comment/review", binding: "", label: msg("command-comment-review"), scope: "global", overBoxes: false, run: () => { runCommand("comment/review"); }, global: true },
+  { id: "comment/review-graph", binding: "", label: msg("command-comment-review-graph"), scope: "global", overBoxes: false, run: () => { runCommand("comment/review-graph"); }, global: true },
   // Toggle the WebKit Web Inspector for theme/CSS debugging (GH #31). The usual
   // Ctrl+Shift+I / F12 / Ctrl+Shift+C are all swallowed by WebKitGTK itself (its
   // built-in inspector keys, handled in the web process below where the app can
@@ -172,42 +173,42 @@ const COMMANDS: CommandDef[] = [
   // mod-chord, so it fires even while editing; remap it in Settings if you like.
   { id: "ui/toggle-devtools", binding: "mod+shift+j", label: msg("command-ui-toggle-devtools"), scope: "global", overBoxes: true, run: openDevtools, global: true },
   { id: "ui/toggle-custom-css", binding: "", label: msg("command-ui-toggle-custom-css"), scope: "global", overBoxes: true, run: () => setCustomCssDisabled(!customCssDisabled()), global: true },
-  { id: "ui/toggle-embed-breadcrumbs", binding: "", label: msg("command-ui-toggle-embed-breadcrumbs"), scope: "global", run: () => setKnob(KNOBS.find(knob => knob.id === "embed-breadcrumbs")!, styleKnobValues()["embed-breadcrumbs"] !== true), global: true },
+  { id: "ui/toggle-embed-breadcrumbs", binding: "", label: msg("command-ui-toggle-embed-breadcrumbs"), scope: "global", overBoxes: true, run: () => setKnob(KNOBS.find(knob => knob.id === "embed-breadcrumbs")!, styleKnobValues()["embed-breadcrumbs"] !== true), global: true },
   // "Changed since you last looked" (ADR 0079): offered only once a git read answered for this graph.
-  { id: "seen/mark-page", binding: "", label: msg("command-seen-mark-page"), scope: "global", available: () => { ensureSeenAvailability(); return seenAvailable() === true && seenRoutedPage() !== null; }, run: () => { const name = seenRoutedPage(); if (name) void markPageSeenNow(name); } },
-  { id: "seen/next-change", binding: "", label: msg("command-seen-next-change"), scope: "global", available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), 1) },
-  { id: "seen/previous-change", binding: "", label: msg("command-seen-previous-change"), scope: "global", available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), -1) },
-  { id: "seen/mark-graph", binding: "", label: msg("command-seen-mark-graph"), scope: "global", available: () => { ensureSeenAvailability(); return seenAvailable() === true; }, run: () => void markGraphSeenNow() },
-  { id: "go/journals", binding: "g j", label: msg("command-go-journals"), scope: "global", run: () => open({ kind: "journals" }) },
+  { id: "seen/mark-page", binding: "", label: msg("command-seen-mark-page"), scope: "global", overBoxes: false, available: () => { ensureSeenAvailability(); return seenAvailable() === true && seenRoutedPage() !== null; }, run: () => { const name = seenRoutedPage(); if (name) void markPageSeenNow(name); } },
+  { id: "seen/next-change", binding: "", label: msg("command-seen-next-change"), scope: "global", overBoxes: false, available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), 1) },
+  { id: "seen/previous-change", binding: "", label: msg("command-seen-previous-change"), scope: "global", overBoxes: false, available: () => seenStepAvailable(seenRoutedPage()), run: () => stepSeenChange(seenRoutedPage(), -1) },
+  { id: "seen/mark-graph", binding: "", label: msg("command-seen-mark-graph"), scope: "global", overBoxes: false, available: () => { ensureSeenAvailability(); return seenAvailable() === true; }, run: () => void markGraphSeenNow() },
+  { id: "go/journals", binding: "g j", label: msg("command-go-journals"), scope: "global", overBoxes: false, run: () => open({ kind: "journals" }) },
   // GH #1061: today's page on its own, in the focused pane. Unbound: Logseq has no such command.
-  { id: "go/today", binding: "", label: msg("command-go-today"), scope: "global", run: () => void openJournalDay(localDayKey(), "here"), global: true },
-  { id: "go/all-graphs", binding: "g shift+g", label: msg("command-go-all-graphs"), scope: "global", run: () => open({ kind: "all-graphs" }) },
-  { id: "go/home", binding: "g h", label: msg("command-go-home"), scope: "global", run: goHome },
-  { id: "go/journal-next", binding: "g n", label: msg("command-go-journal-next"), scope: "global", run: () => goAdjacentJournal(1) },
-  { id: "go/journal-prev", binding: "g p", label: msg("command-go-journal-prev"), scope: "global", run: () => goAdjacentJournal(-1) },
-  { id: "go/keyboard-shortcuts", binding: "g s", label: msg("command-go-keyboard-shortcuts"), scope: "global", run: () => openSettings("shortcuts") },
+  { id: "go/today", binding: "", label: msg("command-go-today"), scope: "global", overBoxes: false, run: () => void openJournalDay(localDayKey(), "here"), global: true },
+  { id: "go/all-graphs", binding: "g shift+g", label: msg("command-go-all-graphs"), scope: "global", overBoxes: false, run: () => open({ kind: "all-graphs" }) },
+  { id: "go/home", binding: "g h", label: msg("command-go-home"), scope: "global", overBoxes: false, run: goHome },
+  { id: "go/journal-next", binding: "g n", label: msg("command-go-journal-next"), scope: "global", overBoxes: false, run: () => goAdjacentJournal(1) },
+  { id: "go/journal-prev", binding: "g p", label: msg("command-go-journal-prev"), scope: "global", overBoxes: false, run: () => goAdjacentJournal(-1) },
+  { id: "go/keyboard-shortcuts", binding: "g s", label: msg("command-go-keyboard-shortcuts"), scope: "global", overBoxes: false, run: () => openSettings("shortcuts") },
   // Browser-style history nav (per-tab back/forward). Special-cased in the
   // dispatcher so they fire even while editing a block; remappable like any other.
-  { id: "go/backward", binding: "alt+left", alias: isMac ? "mod+[" : "", label: msg("command-go-backward"), scope: "global", run: () => currentRouter().goBack(), global: true },
-  { id: "go/forward", binding: "alt+right", alias: isMac ? "mod+]" : "", label: msg("command-go-forward"), scope: "global", run: () => currentRouter().goForward(), global: true },
+  { id: "go/backward", binding: "alt+left", alias: isMac ? "mod+[" : "", label: msg("command-go-backward"), scope: "global", overBoxes: false, run: () => currentRouter().goBack(), global: true },
+  { id: "go/forward", binding: "alt+right", alias: isMac ? "mod+]" : "", label: msg("command-go-forward"), scope: "global", overBoxes: false, run: () => currentRouter().goForward(), global: true },
   // mod+w is a mod-chord, so it clears the while-editing guard and reaches the
   // generic dispatch loop below — closes the active tab even mid-edit (like a
   // browser). The last tab can't be closed, so this never quits the app.
-  { id: "tab/close", binding: "mod+w", label: msg("command-tab-close"), scope: "global", run: () => currentRouter().closeActiveTab(), global: true },
+  { id: "tab/close", binding: "mod+w", label: msg("command-tab-close"), scope: "global", overBoxes: false, run: () => currentRouter().closeActiveTab(), global: true },
   // Reopen the most-recently-closed tab (browser-style). mod-chord ⇒ fires even
   // mid-edit, like mod+w.
-  { id: "tab/reopen-closed", binding: "mod+shift+t", label: msg("command-tab-reopen-closed"), scope: "global", run: () => currentRouter().reopenClosedTab(), global: true },
+  { id: "tab/reopen-closed", binding: "mod+shift+t", label: msg("command-tab-reopen-closed"), scope: "global", overBoxes: false, run: () => currentRouter().reopenClosedTab(), global: true },
   // Browser-style tab cycling (Ctrl+PgDn / Ctrl+PgUp on Linux/Windows; Cmd on
   // macOS). mod-chords, so they fire mid-edit; remappable like everything here.
-  { id: "tab/next", binding: "mod+pagedown", label: msg("command-tab-next"), scope: "global", run: () => currentRouter().activateNextTab(), global: true },
-  { id: "tab/previous", binding: "mod+pageup", label: msg("command-tab-previous"), scope: "global", run: () => currentRouter().activatePrevTab(), global: true },
+  { id: "tab/next", binding: "mod+pagedown", label: msg("command-tab-next"), scope: "global", overBoxes: false, run: () => currentRouter().activateNextTab(), global: true },
+  { id: "tab/previous", binding: "mod+pageup", label: msg("command-tab-previous"), scope: "global", overBoxes: false, run: () => currentRouter().activatePrevTab(), global: true },
   // mod+1..9 belong to pane focus. Leave these browser-style slots bindable.
   ...Array.from({ length: 9 }, (_, i): CommandDef => ({
     id: `tab/activate-${i + 1}`,
     paletteHidden: true,
     binding: "",
     label: i === 8 ? msg("command-tab-activate-last") : msg("command-tab-activate-n", { index: i + 1 }),
-    scope: "global",
+    scope: "global", overBoxes: false,
     global: true,
     run: () => {
       const router = currentRouter();
@@ -216,87 +217,87 @@ const COMMANDS: CommandDef[] = [
       if (tab) router.setActiveTab(tab.id);
     },
   })),
-  { id: "pane/split-right", binding: "mod+alt+\\", label: msg("command-pane-split-right"), scope: "global", run: () => void splitPane(focusedPaneId(), "row"), global: true },
-  { id: "pane/split-down", binding: "mod+alt+shift+\\", label: msg("command-pane-split-down"), scope: "global", run: () => void splitPane(focusedPaneId(), "col"), global: true },
-  { id: "pane/close", binding: "", label: msg("command-pane-close"), scope: "global", run: () => void closePane(focusedPaneId()), global: true },
-  { id: "pane/toggle-maximize", binding: "mod+alt+m", label: msg("command-pane-toggle-maximize"), scope: "global", run: () => { togglePaneMaximize(); }, global: true },
-  { id: "window/open-in-new-window", binding: "", label: msg("command-window-open-in-new-window"), scope: "global", available: () => workspaceWindowsSupported(), run: openCurrentPageInNewWindow, global: true },
-  { id: "sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-sidebar-grow-width"), scope: "global", run: () => adjustSidebarWidth("left", true), global: true },
-  { id: "sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-sidebar-shrink-width"), scope: "global", run: () => adjustSidebarWidth("left", false), global: true },
-  { id: "right-sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-grow-width"), scope: "global", run: () => adjustSidebarWidth("right", true), global: true },
-  { id: "right-sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-shrink-width"), scope: "global", run: () => adjustSidebarWidth("right", false), global: true },
-  { id: "go/search-tab", binding: "", label: msg("command-go-search-tab"), scope: "global", run: () => { closeSwitcher(); open(makeQueryRoute(""), "tab"); }, global: true },
-  { id: "pane/grow-width", paletteHidden: true, binding: "", label: msg("command-pane-grow-width"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "width", true); }, global: true },
-  { id: "pane/shrink-width", paletteHidden: true, binding: "", label: msg("command-pane-shrink-width"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "width", false); }, global: true },
-  { id: "pane/grow-height", paletteHidden: true, binding: "", label: msg("command-pane-grow-height"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "height", true); }, global: true },
-  { id: "pane/shrink-height", paletteHidden: true, binding: "", label: msg("command-pane-shrink-height"), scope: "global", run: () => { adjustPaneSize(focusedPaneId(), "height", false); }, global: true },
+  { id: "pane/split-right", binding: "mod+alt+\\", label: msg("command-pane-split-right"), scope: "global", overBoxes: false, run: () => void splitPane(focusedPaneId(), "row"), global: true },
+  { id: "pane/split-down", binding: "mod+alt+shift+\\", label: msg("command-pane-split-down"), scope: "global", overBoxes: false, run: () => void splitPane(focusedPaneId(), "col"), global: true },
+  { id: "pane/close", binding: "", label: msg("command-pane-close"), scope: "global", overBoxes: false, run: () => void closePane(focusedPaneId()), global: true },
+  { id: "pane/toggle-maximize", binding: "mod+alt+m", label: msg("command-pane-toggle-maximize"), scope: "global", overBoxes: false, run: () => { togglePaneMaximize(); }, global: true },
+  { id: "window/open-in-new-window", binding: "", label: msg("command-window-open-in-new-window"), scope: "global", overBoxes: false, available: () => workspaceWindowsSupported(), run: openCurrentPageInNewWindow, global: true },
+  { id: "sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-sidebar-grow-width"), scope: "global", overBoxes: true, run: () => adjustSidebarWidth("left", true), global: true },
+  { id: "sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-sidebar-shrink-width"), scope: "global", overBoxes: true, run: () => adjustSidebarWidth("left", false), global: true },
+  { id: "right-sidebar/grow-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-grow-width"), scope: "global", overBoxes: true, run: () => adjustSidebarWidth("right", true), global: true },
+  { id: "right-sidebar/shrink-width", paletteHidden: true, binding: "", label: msg("command-right-sidebar-shrink-width"), scope: "global", overBoxes: true, run: () => adjustSidebarWidth("right", false), global: true },
+  { id: "go/search-tab", binding: "", label: msg("command-go-search-tab"), scope: "global", overBoxes: false, run: () => { closeSwitcher(); open(makeQueryRoute(""), "tab"); }, global: true },
+  { id: "pane/grow-width", paletteHidden: true, binding: "", label: msg("command-pane-grow-width"), scope: "global", overBoxes: true, run: () => { adjustPaneSize(focusedPaneId(), "width", true); }, global: true },
+  { id: "pane/shrink-width", paletteHidden: true, binding: "", label: msg("command-pane-shrink-width"), scope: "global", overBoxes: true, run: () => { adjustPaneSize(focusedPaneId(), "width", false); }, global: true },
+  { id: "pane/grow-height", paletteHidden: true, binding: "", label: msg("command-pane-grow-height"), scope: "global", overBoxes: true, run: () => { adjustPaneSize(focusedPaneId(), "height", true); }, global: true },
+  { id: "pane/shrink-height", paletteHidden: true, binding: "", label: msg("command-pane-shrink-height"), scope: "global", overBoxes: true, run: () => { adjustPaneSize(focusedPaneId(), "height", false); }, global: true },
   // Palette-discoverable entry into pane-select (it's otherwise only reachable
   // via Esc-with-nothing-open, which users won't guess — Martin didn't).
-  { id: "pane/select-mode", binding: "", label: msg("command-pane-select-mode"), scope: "global", run: enterPaneSelectFromFocus, global: true },
+  { id: "pane/select-mode", binding: "", label: msg("command-pane-select-mode"), scope: "global", overBoxes: false, run: enterPaneSelectFromFocus, global: true },
   ...Array.from({ length: 9 }, (_, i): CommandDef => ({
     id: `pane/focus-${i + 1}`,
     paletteHidden: true,
     binding: `mod+${i + 1}`,
     label: msg("command-pane-focus-n", { index: i + 1 }),
-    scope: "global",
+    scope: "global", overBoxes: false,
     run: () => focusPaneByNumber(i + 1),
     global: true,
   })),
-  { id: "pane/focus-left", binding: "mod+alt+left", label: msg("command-pane-focus-left"), scope: "global", run: () => focusPaneInDirection("left"), global: true },
-  { id: "pane/focus-right", binding: "mod+alt+right", label: msg("command-pane-focus-right"), scope: "global", run: () => focusPaneInDirection("right"), global: true },
-  { id: "pane/focus-up", binding: "mod+alt+up", label: msg("command-pane-focus-up"), scope: "global", run: () => focusPaneInDirection("up"), global: true },
-  { id: "pane/focus-down", binding: "mod+alt+down", label: msg("command-pane-focus-down"), scope: "global", run: () => focusPaneInDirection("down"), global: true },
-  { id: "pane/move-tab-left", binding: "mod+alt+shift+left", label: msg("command-pane-move-tab-left"), scope: "global", run: () => moveActiveTab("left"), global: true },
-  { id: "pane/move-tab-right", binding: "mod+alt+shift+right", label: msg("command-pane-move-tab-right"), scope: "global", run: () => moveActiveTab("right"), global: true },
-  { id: "pane/move-tab-up", binding: "mod+alt+shift+up", label: msg("command-pane-move-tab-up"), scope: "global", run: () => moveActiveTab("up"), global: true },
-  { id: "pane/move-tab-down", binding: "mod+alt+shift+down", label: msg("command-pane-move-tab-down"), scope: "global", run: () => moveActiveTab("down"), global: true },
+  { id: "pane/focus-left", binding: "mod+alt+left", label: msg("command-pane-focus-left"), scope: "global", overBoxes: false, run: () => focusPaneInDirection("left"), global: true },
+  { id: "pane/focus-right", binding: "mod+alt+right", label: msg("command-pane-focus-right"), scope: "global", overBoxes: false, run: () => focusPaneInDirection("right"), global: true },
+  { id: "pane/focus-up", binding: "mod+alt+up", label: msg("command-pane-focus-up"), scope: "global", overBoxes: false, run: () => focusPaneInDirection("up"), global: true },
+  { id: "pane/focus-down", binding: "mod+alt+down", label: msg("command-pane-focus-down"), scope: "global", overBoxes: false, run: () => focusPaneInDirection("down"), global: true },
+  { id: "pane/move-tab-left", binding: "mod+alt+shift+left", label: msg("command-pane-move-tab-left"), scope: "global", overBoxes: false, run: () => moveActiveTab("left"), global: true },
+  { id: "pane/move-tab-right", binding: "mod+alt+shift+right", label: msg("command-pane-move-tab-right"), scope: "global", overBoxes: false, run: () => moveActiveTab("right"), global: true },
+  { id: "pane/move-tab-up", binding: "mod+alt+shift+up", label: msg("command-pane-move-tab-up"), scope: "global", overBoxes: false, run: () => moveActiveTab("up"), global: true },
+  { id: "pane/move-tab-down", binding: "mod+alt+shift+down", label: msg("command-pane-move-tab-down"), scope: "global", overBoxes: false, run: () => moveActiveTab("down"), global: true },
   { id: "ui/toggle-theme", binding: "t t", label: msg("command-ui-toggle-theme"), scope: "global", overBoxes: true, run: toggleTheme },
   { id: "ui/reset-zoom", binding: "", label: msg("command-ui-reset-zoom"), scope: "global", overBoxes: true, run: zoomReset, global: true },
   // GH #797: the native webview reload (Ctrl/Cmd+R, F5) is consumed in the app
   // (see isWebviewReloadChord), so a stray key never reloads Tine.
   // This is the explicit way to reload, unbound; bind it here to get a reload key.
   { id: "ui/reload-window", binding: "", label: msg("command-ui-reload-window"), scope: "global", overBoxes: true, available: () => activeWindowId() === MAIN_WINDOW_ID, run: () => reloadWindow(), global: true },
-  { id: "ui/toggle-brackets", binding: "mod+c mod+b", label: msg("command-ui-toggle-brackets"), scope: "global", run: () => changeShowBrackets(!showBrackets()), global: true },
-  { id: "ui/toggle-left-sidebar", binding: "t l", label: msg("command-ui-toggle-left-sidebar"), scope: "global", run: toggleSidebar },
-  { id: "ui/toggle-right-sidebar", binding: "t r", label: msg("command-ui-toggle-right-sidebar"), scope: "global", run: toggleRightSidebar },
-  { id: "ui/open-settings", binding: "t s", alias: "mod+,", label: msg("command-ui-open-settings"), scope: "global", run: openSettings },
-  { id: "appearance/edit-custom-css", binding: "", label: msg("command-appearance-edit-custom-css"), scope: "global", run: () => void openCssEditor(false, closeSettings) },
-  { id: "appearance/open-custom-css-default-app", binding: "", label: msg("command-appearance-open-custom-css-default-app"), scope: "global", available: () => !isMobilePlatform, run: () => { if (!isMobilePlatform) void openCssInDefaultApp(false); } },
-  { id: "appearance/edit-global-css", binding: "", label: msg("command-appearance-edit-global-css"), scope: "global", run: () => void openCssEditor(true, closeSettings) },
-  { id: "appearance/open-global-css-default-app", binding: "", label: msg("command-appearance-open-global-css-default-app"), scope: "global", available: () => !isMobilePlatform, run: () => { if (!isMobilePlatform) void openCssInDefaultApp(true); } },
-  { id: "graph/export-html", binding: "", label: msg("command-graph-export-html"), scope: "global", run: () => openSettings("graph") },
+  { id: "ui/toggle-brackets", binding: "mod+c mod+b", label: msg("command-ui-toggle-brackets"), scope: "global", overBoxes: true, run: () => changeShowBrackets(!showBrackets()), global: true },
+  { id: "ui/toggle-left-sidebar", binding: "t l", label: msg("command-ui-toggle-left-sidebar"), scope: "global", overBoxes: false, run: toggleSidebar },
+  { id: "ui/toggle-right-sidebar", binding: "t r", label: msg("command-ui-toggle-right-sidebar"), scope: "global", overBoxes: false, run: toggleRightSidebar },
+  { id: "ui/open-settings", binding: "t s", alias: "mod+,", label: msg("command-ui-open-settings"), scope: "global", overBoxes: false, run: openSettings },
+  { id: "appearance/edit-custom-css", binding: "", label: msg("command-appearance-edit-custom-css"), scope: "global", overBoxes: false, run: () => void openCssEditor(false, closeSettings) },
+  { id: "appearance/open-custom-css-default-app", binding: "", label: msg("command-appearance-open-custom-css-default-app"), scope: "global", overBoxes: false, available: () => !isMobilePlatform, run: () => { if (!isMobilePlatform) void openCssInDefaultApp(false); } },
+  { id: "appearance/edit-global-css", binding: "", label: msg("command-appearance-edit-global-css"), scope: "global", overBoxes: false, run: () => void openCssEditor(true, closeSettings) },
+  { id: "appearance/open-global-css-default-app", binding: "", label: msg("command-appearance-open-global-css-default-app"), scope: "global", overBoxes: false, available: () => !isMobilePlatform, run: () => { if (!isMobilePlatform) void openCssInDefaultApp(true); } },
+  { id: "graph/export-html", binding: "", label: msg("command-graph-export-html"), scope: "global", overBoxes: false, run: () => openSettings("graph") },
   {
     id: "page/export-pdf",
     binding: "",
     label: msg("command-page-export-pdf"),
-    scope: "global",
+    scope: "global", overBoxes: false,
     run: () => {
       const r = currentRouter().route();
       if (r.kind === "page") openPdfExport(r.name);
       else pushToast(msg("commands-open-a-page-first-to-export-it"), "warn");
     },
   },
-  { id: "ui/toggle-wide-mode", binding: "t w", label: msg("command-ui-toggle-wide-mode"), scope: "global", run: toggleWideMode },
-  { id: "ui/toggle-document-mode", binding: "t d", label: msg("command-ui-toggle-document-mode"), scope: "global", run: toggleDocumentMode },
+  { id: "ui/toggle-wide-mode", binding: "t w", label: msg("command-ui-toggle-wide-mode"), scope: "global", overBoxes: true, run: toggleWideMode },
+  { id: "ui/toggle-document-mode", binding: "t d", label: msg("command-ui-toggle-document-mode"), scope: "global", overBoxes: true, run: toggleDocumentMode },
   // GH #845: the comment margin, a view state like wide and document mode (OG binds no "t m").
-  { id: "ui/toggle-comment-margin", binding: "t m", label: msg("command-ui-toggle-comment-margin"), scope: "global", run: () => { runCommand("ui/toggle-comment-margin"); } },
-  { id: "ui/toggle-author-marks", binding: "", label: msg("command-ui-toggle-author-marks"), scope: "global", run: toggleAuthorMarks },
-  { id: "ui/toggle-focus-mode", binding: "t f", label: msg("command-ui-toggle-focus-mode"), scope: "global", run: toggleFocusMode },
-  { id: "ui/toggle-dim-blocks", binding: "t b", label: msg("command-ui-toggle-dim-blocks"), scope: "global", run: toggleDimInactiveBlocks },
+  { id: "ui/toggle-comment-margin", binding: "t m", label: msg("command-ui-toggle-comment-margin"), scope: "global", overBoxes: true, run: () => { runCommand("ui/toggle-comment-margin"); } },
+  { id: "ui/toggle-author-marks", binding: "", label: msg("command-ui-toggle-author-marks"), scope: "global", overBoxes: true, run: toggleAuthorMarks },
+  { id: "ui/toggle-focus-mode", binding: "t f", label: msg("command-ui-toggle-focus-mode"), scope: "global", overBoxes: true, run: toggleFocusMode },
+  { id: "ui/toggle-dim-blocks", binding: "t b", label: msg("command-ui-toggle-dim-blocks"), scope: "global", overBoxes: true, run: toggleDimInactiveBlocks },
   // Web KeyboardEvent reports Shift+/ as key "?", so the binding must use the
   // shifted character. OG stores "shift+/" and rewrites it for display; Tine
   // matches eventToChord's actual output instead.
-  { id: "ui/toggle-help", binding: "shift+?", label: msg("command-ui-toggle-help"), scope: "global", run: toggleHelpPopup },
+  { id: "ui/toggle-help", binding: "shift+?", label: msg("command-ui-toggle-help"), scope: "global", overBoxes: false, run: toggleHelpPopup },
   // Saved-workspace management belongs to the main window; secondary workspace
   // windows have no switcher or saved-layout registry controls.
-  { id: "workspace/new", binding: "", label: msg("command-workspace-new"), scope: "global", hidden: () => !showWorkspaces(), available: () => activeWindowId() === MAIN_WINDOW_ID, run: openWorkspaceCreation },
+  { id: "workspace/new", binding: "", label: msg("command-workspace-new"), scope: "global", overBoxes: false, hidden: () => !showWorkspaces(), available: () => activeWindowId() === MAIN_WINDOW_ID, run: openWorkspaceCreation },
   // Carry the Settings-configured number of days.
-  { id: "task/carry-n", binding: "", label: msg("command-task-carry-n"), scope: "global", run: () => void carryDaysBack(carryDays()) },
-  { id: "editor/undo", binding: "mod+z", label: msg("command-editor-undo"), scope: "global", run: undo, global: true },
+  { id: "task/carry-n", binding: "", label: msg("command-task-carry-n"), scope: "global", overBoxes: false, run: () => void carryDaysBack(carryDays()) },
+  { id: "editor/undo", binding: "mod+z", label: msg("command-editor-undo"), scope: "global", overBoxes: false, run: undo, global: true },
   // Logseq binds redo to mod+shift+z and mod+y (GH #491, #1044). The first is the binding Settings shows and
   // remaps; the second rides along as an alias, so the shortcuts list keeps one Redo row: Ctrl+Y on Windows
   // and Linux, Cmd+Y on macOS (physical Ctrl+Y there stays the system's Emacs-style yank in every text field).
-  { id: "editor/redo", binding: "mod+shift+z", alias: isMac ? "mod+y" : "ctrl+y", label: msg("command-editor-redo"), scope: "global", run: redo, global: true },
+  { id: "editor/redo", binding: "mod+shift+z", alias: isMac ? "mod+y" : "ctrl+y", label: msg("command-editor-redo"), scope: "global", overBoxes: false, run: redo, global: true },
   // Palette-only, matching OG's empty binding and mode report at
   // `src/main/frontend/modules/shortcut/config.cljs:355-356` and
   // `src/main/frontend/modules/editor/undo_redo.cljs:232-237`
@@ -305,46 +306,46 @@ const COMMANDS: CommandDef[] = [
     id: "editor/toggle-undo-redo-mode",
     binding: "",
     label: msg("command-editor-toggle-undo-redo-mode"),
-    scope: "global",
+    scope: "global", overBoxes: true,
     run: () => pushToast(msg("commands-undo-redo-mode", { mode: toggleUndoRedoMode() })),
   },
   // Block commands (R2 B1). OG binds none of these, so none has a default key;
   // each acts on the block selection, else on the block being edited.
-  { id: "select/copy-block-ref", binding: "", label: msg("command-select-copy-block-ref"), scope: "global", run: () => { runCommand("select/copy-block-ref"); }, global: true },
-  { id: "editor/duplicate-block", binding: "", label: msg("command-editor-duplicate-block"), scope: "global", run: () => { runCommand("editor/duplicate-block"); }, global: true },
-  { id: "editor/duplicate-block-above", binding: "", label: msg("command-editor-duplicate-block-above"), scope: "global", run: () => { runCommand("editor/duplicate-block-above"); }, global: true },
-  { id: "editor/insert-child-block", binding: "", label: msg("command-editor-insert-child-block"), scope: "global", run: () => { runCommand("editor/insert-child-block"); }, global: true },
+  { id: "select/copy-block-ref", binding: "", label: msg("command-select-copy-block-ref"), scope: "global", overBoxes: false, run: () => { runCommand("select/copy-block-ref"); }, global: true },
+  { id: "editor/duplicate-block", binding: "", label: msg("command-editor-duplicate-block"), scope: "global", overBoxes: false, run: () => { runCommand("editor/duplicate-block"); }, global: true },
+  { id: "editor/duplicate-block-above", binding: "", label: msg("command-editor-duplicate-block-above"), scope: "global", overBoxes: false, run: () => { runCommand("editor/duplicate-block-above"); }, global: true },
+  { id: "editor/insert-child-block", binding: "", label: msg("command-editor-insert-child-block"), scope: "global", overBoxes: false, run: () => { runCommand("editor/insert-child-block"); }, global: true },
   // GH #764 (D-20261101-L5): palette and keymap only, no default key. Acts on a block selection.
-  { id: "editor/merge-selected-blocks", binding: "", label: msg("command-editor-merge-selected-blocks"), scope: "global", run: () => { runCommand("editor/merge-selected-blocks"); }, global: true },
+  { id: "editor/merge-selected-blocks", binding: "", label: msg("command-editor-merge-selected-blocks"), scope: "global", overBoxes: false, run: () => { runCommand("editor/merge-selected-blocks"); }, global: true },
   // GH #918: the block context menu's Remove author. Always listed; with no authored block it says so.
-  { id: "editor/remove-author", binding: "", label: msg("command-editor-remove-author"), scope: "global", run: () => { runCommand("editor/remove-author"); }, global: true },
-  { id: "favorites/write-to-config", binding: "", label: msg("command-favorites-write-to-config"), scope: "global", run: () => void writeFavoritesToConfig(), available: favoritesPageShown, global: true },
-  { id: "editor/select-embedding-block", binding: "", label: msg("command-editor-select-embedding-block"), scope: "global", run: () => { dispatchFocusedEditorCommand("editor/select-embedding-block"); }, global: true },
-  { id: "editor/collapse-children", binding: "", label: msg("command-editor-collapse-children"), scope: "global", run: () => { runCommand("editor/collapse-children"); }, global: true },
-  { id: "editor/expand-children", binding: "", label: msg("command-editor-expand-children"), scope: "global", run: () => { runCommand("editor/expand-children"); }, global: true },
+  { id: "editor/remove-author", binding: "", label: msg("command-editor-remove-author"), scope: "global", overBoxes: false, run: () => { runCommand("editor/remove-author"); }, global: true },
+  { id: "favorites/write-to-config", binding: "", label: msg("command-favorites-write-to-config"), scope: "global", overBoxes: false, run: () => void writeFavoritesToConfig(), available: favoritesPageShown, global: true },
+  { id: "editor/select-embedding-block", binding: "", label: msg("command-editor-select-embedding-block"), scope: "global", overBoxes: false, run: () => { dispatchFocusedEditorCommand("editor/select-embedding-block"); }, global: true },
+  { id: "editor/collapse-children", binding: "", label: msg("command-editor-collapse-children"), scope: "global", overBoxes: false, run: () => { runCommand("editor/collapse-children"); }, global: true },
+  { id: "editor/expand-children", binding: "", label: msg("command-editor-expand-children"), scope: "global", overBoxes: false, run: () => { runCommand("editor/expand-children"); }, global: true },
   // GH #794: Set depth 0 to 9 on the block(s) in play. No default chords: Mod+digit is pane focus.
   ...Array.from({ length: 10 }, (_, depth): CommandDef => ({
     id: `editor/set-depth-${depth}`,
     binding: "",
     label: msg("command-editor-set-depth-n", { depth }),
-    scope: "global",
+    scope: "global", overBoxes: false,
     run: () => { runCommand("editor/set-depth", depth); },
     global: true,
   })),
   // GH #799 (OG `:editor/zoom-in` / `:editor/zoom-out`, config.cljs:349-353). Unbound:
   // OG's non-Mac chords alt+right / alt+left are Tine's Forward / Back, and its Mac
   // mod+, is Settings. Both go through the router's one zoom path (zoomCommands.ts).
-  { id: "editor/zoom-in", binding: "", label: msg("command-editor-zoom-in"), scope: "global", run: () => { zoomInOnTarget(); }, global: true },
-  { id: "editor/zoom-out", binding: "", label: msg("command-editor-zoom-out"), scope: "global", run: () => { zoomOutOneLevel(); }, global: true },
-  { id: "editor/toggle-open-blocks", binding: "t o", label: msg("command-editor-toggle-open-blocks"), scope: "global", run: toggleCurrentPageCollapsed },
-  { id: "editor/collapse-all", binding: "", label: msg("command-editor-collapse-all"), scope: "global", run: () => setCurrentPageCollapsed(true), global: true },
-  { id: "editor/expand-all", binding: "", label: msg("command-editor-expand-all"), scope: "global", run: () => setCurrentPageCollapsed(false), global: true },
+  { id: "editor/zoom-in", binding: "", label: msg("command-editor-zoom-in"), scope: "global", overBoxes: false, run: () => { zoomInOnTarget(); }, global: true },
+  { id: "editor/zoom-out", binding: "", label: msg("command-editor-zoom-out"), scope: "global", overBoxes: false, run: () => { zoomOutOneLevel(); }, global: true },
+  { id: "editor/toggle-open-blocks", binding: "t o", label: msg("command-editor-toggle-open-blocks"), scope: "global", overBoxes: false, run: toggleCurrentPageCollapsed },
+  { id: "editor/collapse-all", binding: "", label: msg("command-editor-collapse-all"), scope: "global", overBoxes: false, run: () => setCurrentPageCollapsed(true), global: true },
+  { id: "editor/expand-all", binding: "", label: msg("command-editor-expand-all"), scope: "global", overBoxes: false, run: () => setCurrentPageCollapsed(false), global: true },
   // GH #448: the clipboard's URL or block ref becomes a link around the selection.
   {
     id: "editor/paste-as-link",
     binding: "",
     label: msg("command-editor-paste-as-link"),
-    scope: "global",
+    scope: "global", overBoxes: false,
     run: () => { if (!dispatchFocusedEditorCommand("editor/paste-as-link")) pushToast(msg("commands-select-text-in-a-block-then-use"), "warn"); },
     global: true,
   },
@@ -570,6 +571,7 @@ function pluginCommandDefs(): CommandDef[] {
     binding: cmd.defaultBinding ?? "",
     label: msg("command-plugin", { title: cmd.title }),
     scope: "global" as const,
+    overBoxes: false,
     global: true,
     run: () => {
       void cmd.run().catch((error) => pushToast(msg("commands-plugin-command-failed", { error: String(error) }), "error"));

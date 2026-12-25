@@ -14,7 +14,9 @@ import { initParser } from "../text/parse";
 import { focusPane, focusedPaneId, installPaneFocusTracking, splitPane } from "../navigation/panes";
 import { MAIN_WINDOW_ID, registerWindow, setActiveWindowId } from "../windowRealm";
 import { FloatingBox } from "../actions/FloatingBox";
-import { closeContextMenu, closePageProps, contextMenu, openBlockProps, openContextMenu, openPageContextMenu, pagePropsPanel, theme, toggleTheme } from "../ui";
+import { closeContextMenu, closePageProps, contextMenu, openBlockProps, openContextMenu, openPageContextMenu, pagePropsPanel, theme, toggleTheme, wideMode, documentMode, dimInactiveBlocks } from "../ui";
+import { authorMarksHidden } from "../prefs/state";
+import { codeWrapping } from "../codeDisplay";
 import { closeUnsavedRecovery, openUnsavedRecovery } from "../unsavedRecovery";
 import { UnsavedRecovery } from "./UnsavedRecovery";
 
@@ -273,6 +275,38 @@ it.each(["menu", "panel"] as const)("Ctrl+Q quits while a %s is open", (what) =>
   open[what]();
   expect(key(document.activeElement!, { key: "q", ctrlKey: true }).defaultPrevented).toBe(true);
   expect(quit).toHaveBeenCalledOnce();
+});
+
+it.each(["menu", "panel"] as const)("a two-key command of the window works while a %s is open", (what) => {
+  open[what]();
+  const before = theme(), at = () => what === "menu" ? document.activeElement! : removeButton("one");
+  at() instanceof HTMLElement && (at() as HTMLElement).focus();
+  key(at(), { key: "t" });
+  expect(key(at(), { key: "t" }).defaultPrevented).toBe(true);
+  expect(theme()).not.toBe(before);
+  expect(shown()).toBe(true);
+  toggleTheme();
+});
+
+it.each([
+  ["ui/toggle-wide-mode", wideMode], ["ui/toggle-document-mode", documentMode], ["ui/toggle-author-marks", authorMarksHidden],
+  ["ui/toggle-dim-blocks", dimInactiveBlocks], ["ui/toggle-code-block-wrap", codeWrapping],
+] as const)("%s only changes how the window shows, so it works over a box", (id, read) => {
+  stop.pop()!();
+  stop.push(installKeybindings({ [id]: "mod+shift+9" }));
+  open.menu();
+  const before = read();
+  expect(key(document.activeElement!, { key: "9", ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+  expect(read()).toBe(!before);
+  key(document.activeElement!, { key: "9", ctrlKey: true, shiftKey: true });
+});
+
+it("a command of the notes behind an open box stays quiet", () => {
+  open.menu();
+  const before = node("a")!.collapsed;
+  key(document.activeElement!, { key: "t" });
+  expect(key(document.activeElement!, { key: "o" }).defaultPrevented).toBe(false);
+  expect(node("a")!.collapsed).toBe(before);
 });
 
 it("a letter that is a command of the window is only a letter in a field of a box", () => {
