@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ### Changed
 - Tine's own tests and release checks now use the CodeMirror editor, the default, unless they name the old one.
+- Both block editors now ask one place what kind of key was pressed; Tab, Shift+Tab and the reload keys do what they did.
 - Several questions that one part of Tine's code asked another in pieces are now answered in one place, such as whether a page's text still waits to be saved. Nothing looks or works differently.
 - Settings: the caret starts in the search box (not on a touch screen), Up, Down and Enter work in the results, and "System" in the Mode switch stays on one line. The spelling section says which system does the checking and offers dictionaries only on Linux. Tine now says so when it cannot read its settings file, and the graph menu (on macOS also the File menu) has New window for this graph and Open another graph in a new window. (GH #996, #1007, #1114, #1115, #1042, #1108)
 

@@ -18,7 +18,7 @@ import { runJournalSlash } from "../journalSlash";
 import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker, openPageProps, setQueryBuilderAutoOpen, searchRemoveAccents } from "../ui";
 import type { PageEntry } from "../types";
-import { isPermittedTabGesture, type EditorNavigationKey } from "../actions";
+import type { EditorNavigationKey } from "../actions";
 import { applySheetViewSlashAction } from "./sheetViewSlash";
 import type { editorAssets } from "./editorAssets";
 import { msg, t as translate } from "../i18n";
@@ -501,7 +501,7 @@ export function editorCompletions(props: CompletionAdapter) {
     })));
     if (write) apply(raw, position);
   };
-  const keydown = (event: EditorNavigationKey, onCloseLanguage?: () => void): boolean => {
+  const keydown = (event: EditorNavigationKey, bareTab: boolean, onCloseLanguage?: () => void): boolean => {
     if (acVisible() && event.key === "Escape") {
       const language = ac()?.kind === "code-language";
       closeAc();
@@ -512,7 +512,7 @@ export function editorCompletions(props: CompletionAdapter) {
       const n = acItems().length;
       if (event.key === "ArrowDown") { setAcIndex((acIndex() + 1) % n); return true; }
       if (event.key === "ArrowUp") { setAcIndex((acIndex() - 1 + n) % n); return true; }
-      if (event.key === "Enter" || isPermittedTabGesture(event)) { selectAc(acItems()[acIndex()]); return true; }
+      if (event.key === "Enter" || bareTab) { selectAc(acItems()[acIndex()]); return true; }
       if (event.key === "Escape") { closeAc(); return true; }
     }
     return false;
