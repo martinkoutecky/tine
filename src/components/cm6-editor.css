@@ -19,7 +19,12 @@
 .cm6-block-editor .cm-line { padding: 0; }
 /* Match `.block-content`: CM6's `break-spaces` counts the space after a word at the right edge, where
    `pre-wrap` lets it hang. That moved a fitting word to the next row even with identical content widths. */
+.cm6-block-editor .cm-content { tab-size: 8 !important; }
 .cm6-block-editor .cm-content.cm-lineWrapping { white-space: pre-wrap; }
+/* CodeMirror's spacer beside a hidden marker is one letter tall from the top of the letters: more than a heading's low line. */
+.cm6-block-editor .cm-line:has(.heading-text) .cm-widgetBuffer { height: 0.8em; vertical-align: baseline; }
+/* CodeMirror finds lines by the heights it measures, which leave out margins that reach past a construct's box. */
+.cm6-block-editor .cm-content > .cm6-preview { display: flow-root; }
 .cm6-block-editor .cm-scroller { font: inherit; overflow: visible; }
 /* `.cm-content` is a flex item of the scroller, so its automatic minimum width is its min-content width: a concealed
    code block's longest unwrapped line (its `pre` scrolls in the view) widened the whole block while the prose beside
@@ -29,6 +34,7 @@
    the preview, the link kinds it draws (page refs, tags, block refs, links) and the task checkbox show the text cursor,
    not the view's hand; what a link kind draws inside it (a referenced block's code) inherits that, since a press there
    reveals the ref too. Every element with its own cursor rule (a resize grip's, the code language button's) keeps it. */
+.cm6-block-editor .cm-line :is(.page-ref, .tag, .external-link) { cursor: text; }
 .cm6-preview, .cm6-preview :is(.page-ref, .tag, .block-ref, a[href], .block-task-checkbox) { cursor: text; }
 /* A concealed page reference is drawn by the read renderer, brackets included when the graph preference shows them
    (they were hidden here, which made the line 24px narrower than the view until the caret reached it). */
@@ -43,6 +49,8 @@
 /* The card (`.cm-editor`, positioned) is painted after the language label and the line numbers that sit over it, so
    without a stack order they hid behind its background. The textarea card has no positioned box of its own. */
 .cm6-block-editor .code-editor-region > :is(.code-gutter, .code-language) { z-index: 1; }
+/* Holds the code's own margin, which its line numbers and label are placed below. */
+.cm6-block-editor .mixed-code-region { display: flow-root; }
 .cm6-block-editor.calc-wrap .code-editor-region > div:has(> .cm-editor) { grid-column: 2; }
 /* The calculator's card already has the padding: a second one here set every expression 2px below its number. */
 .cm6-block-editor.calc-wrap .cm-content { padding: 0; min-height: 0; }
@@ -58,3 +66,10 @@
 .cm6-block-editor .cm-editor .cm6-empty-caret { position: absolute; border-left: 1px solid currentColor; pointer-events: none; }
 @keyframes cm6-caret-blink { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes cm6-caret-blink2 { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+
+/* The caret of a held press inside a construct drawn by a widget (src/editor/cm6Press.ts). */
+.cm6-held-caret { position: absolute; border-left: 1px solid currentColor; pointer-events: none; }
+
+/* While the button is down the selection is painted by cm6Press.ts. */
+.cm6-press-painted ::selection { background: transparent; }
+::highlight(tine-press) { background: color-mix(in srgb, var(--selection-bg) 99.6%, transparent); }

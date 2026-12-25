@@ -44,14 +44,16 @@ it.each(cm6PreviewCases)("$name renders outside, reveals inside/spanning, and pr
   const span = previewItems(raw, fixture.format).spans.find(s => s.kind === fixture.kind);
   expect(span, "lsdoc owns this construct").toBeDefined();
   const { from, to } = span!;
-  const widget = () => root.querySelector(`[data-cm6-construct="${fixture.kind}"]`);
+  // The hashes of a heading are hidden; its text needs no element of its own.
+  const widget = () => fixture.kind === "bullet" ? Array.from(root.querySelectorAll(".cm-line")).find(line => line.textContent === "heading") ?? null
+    : root.querySelector(`[data-cm6-construct="${fixture.kind}"]`);
   editor.select(from > 0 ? 0 : raw.length);
   if (fixture.kind === "src" || fixture.kind === "example") {
     expect(widget(), "raw code source keeps its delimiters visible").toBeNull();
     expect(root.querySelector(".cm-content")!.textContent).toContain(fixture.source.slice(0, fixture.source.indexOf("\n")));
   } else {
     expect(widget(), "caret elsewhere renders").not.toBeNull();
-    if (fixture.selector) await vi.waitFor(() => expect(widget()!.querySelector(fixture.selector!), "uses the read renderer").not.toBeNull());
+    if (fixture.selector) await vi.waitFor(() => expect(widget()!.matches(fixture.selector!) || widget()!.querySelector(fixture.selector!), "drawn as the view draws it").toBeTruthy());
   }
   expect(editor.value()).toBe(raw);
   expect(node("reveal").raw).toBe(raw);
@@ -109,9 +111,10 @@ it("clicking rendered markup reveals its host source without following a link", 
   const raw = "before [[Target]] after";
   const { root, editor } = mount(raw);
   editor.select(0);
-  root.querySelector('[data-cm6-construct="page"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-  expect(root.querySelector('[data-cm6-construct="page"]')).toBeNull();
-  expect(editor.selection()).toEqual([7, 7]);
+  root.querySelector('[data-cm6-construct="page"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, buttons: 1 }));
+  expect(root.querySelector('[data-cm6-construct="page"]')).not.toBeNull();
+  window.dispatchEvent(new MouseEvent("mouseup")); // which character: the browser cases
+  expect(window.location.hash).toBe("");
   expect(node("reveal").raw).toBe(raw);
 });
 

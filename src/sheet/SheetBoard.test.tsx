@@ -15,7 +15,6 @@ import { closeContextMenu, openSheetContextMenu, setWorkflow } from "../ui";
 import { setToasts, toasts } from "../toasts";
 import { msg } from "../i18n";
 import { cellForBlockId, handleCellSelectionKey, resetCellSelectionForTests, setCellSel, startCellEditing } from "./selection";
-import { installBlockSelectionDrag } from "../actions/blockDrag";
 import type { BlockDto, RefGroup } from "../types";
 import { loadSingle } from "../document/workingSet";
 import { facetsOf } from "../text";
@@ -1058,7 +1057,6 @@ describe("SheetBoard", () => {
   it("does not start outline multi-block selection from a board card drag origin", () => {
     loadBoardDoc();
     const { root, dispose } = mount(() => <Block id="board" />);
-    const uninstall = installBlockSelectionDrag();
     const card = root.querySelector('[data-block-id="todo"]') as HTMLElement;
     const over = document.createElement("div");
     over.className = "ls-block";
@@ -1075,7 +1073,6 @@ describe("SheetBoard", () => {
       expect(hasSelection()).toBe(false);
     } finally {
       document.elementFromPoint = prevElementFromPoint;
-      uninstall();
       dispose();
     }
   });

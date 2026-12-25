@@ -24,7 +24,7 @@ function blockRowAt(doc: Document, x: number, y: number, paneId: string | null):
   return el?.closest("[data-block-id]") ?? null;
 }
 
-export function installBlockSelectionDrag(): () => void {
+function installBlockSelectionDrag(): void {
   let armed = false; // a potential drag started inside a block's content
   let startId: string | null = null;
   let startRow: Element | null = null;
@@ -121,7 +121,7 @@ export function installBlockSelectionDrag(): () => void {
   };
 
   // Every Tine window (main and workspace popups) gets the gesture.
-  return onEachWindow((win) => {
+  onEachWindow((win) => {
     const doc = win.document;
     doc.addEventListener("mousedown", onMouseDown, true);
     doc.addEventListener("mousemove", onMouseMove, true);
@@ -134,3 +134,6 @@ export function installBlockSelectionDrag(): () => void {
     };
   });
 }
+
+// Every window that draws blocks loads this module with them (the app, quick capture, workspace windows).
+installBlockSelectionDrag();

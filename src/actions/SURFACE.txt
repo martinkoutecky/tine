@@ -84,7 +84,6 @@ followBlockSwipe  # why: attach block swipe listener to a block row; batch-unit-
 hasSelection
 hasTextCaret  # why: whether the focused target has a text caret, for history keys and routed keyboard focus; batch-crate-wactions-K
 indentSelection
-installBlockSelectionDrag  # why: install cross-block pointer drag selection across windows; batch-unit-wactions-home
 installEdgeSwipe  # why: bind back and drawer gestures; batch-crate-wactions-7b
 installMiddleClickPasteGuard  # why: guard paste after a middle press outside the editor; batch-crate-wactions-7a
 isLongPressContextMenu  # why: distinguish synthetic long-press contextmenu events; batch-unit-wrender-home

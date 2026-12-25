@@ -7,16 +7,16 @@ export function constructRevealed(span: { from: number; to: number; revealFrom?:
 
 /** One rule for every construct, in source order. Boundaries
  * reveal too, so native typing/deletion can reach every source byte. */
-export function concealedSpans(spans: readonly PreviewSpan[], selections: readonly { from: number; to: number }[]): PreviewSpan[] {
+export function concealedSpans(spans: readonly PreviewSpan[], selections: readonly { from: number; to: number }[], asText: (span: PreviewSpan) => boolean = () => false): PreviewSpan[] {
   const result: PreviewSpan[] = [];
   let coveredTo = -1;
   for (const span of spans) {
     if (constructRevealed(span, selections)) continue;
-    // A rendered parent already renders its descendants. When revealed,
+    // A rendered parent already renders its descendants. When revealed, or kept as text,
     // descendants remain free to render using this same rule.
     if (span.to <= coveredTo) continue;
     result.push(span);
-    coveredTo = span.to;
+    if (!asText(span)) coveredTo = span.to;
   }
   return result;
 }

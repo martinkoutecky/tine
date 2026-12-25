@@ -4,15 +4,15 @@ export { Block, BulletOpenContext, type CaptureApi, CaptureCtx, CollapseSurfaceC
 export { BodySourceContext } from "./shown";
 export { AstBody, renderBlocks } from "./body";
 export { AncestorCrumb } from "./AncestorCrumb";
-export { AssetImage, CopyButton, InlineText, PageRef, renderInlines } from "./inline";
+export { AssetImage, CopyButton, InlineText, PageRef, previewItems, renderInlines } from "./inline";
 export { PagePropertyValue } from "./PagePropertyValue";
 export { PeekPopup } from "./PeekPopup";
 export { PropertyKey, visiblePageProperties } from "./PropertyKey";
 export { RefBlocks } from "./RefBlocks";
 export { detectMacro, Rendered } from "./Rendered";
 export { floatingPosition } from "./popoverFit";
-export { locateRenderedSelection, renderedClickOffset, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "./renderedSelection";
-export { previewItems } from "./previewItems";
+export { pressedPlace } from "./pressedPlace";
+export { locateRenderedSelection, drawnPoint, renderedSelectionRoot, RENDERED_BLOCK_ATTR, type LocatedRenderedSelection } from "./renderedSelection";
 export { emojiRuns, selectionText } from "./emoji";
 export { RenderedSelectionToolbar } from "./RenderedSelectionToolbar";
 export { createQueryFold, embedHostSource } from "./macroFold";

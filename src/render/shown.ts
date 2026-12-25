@@ -118,6 +118,12 @@ export function spanDataFromElement(el: Element): SpanDomData | null {
   return { kind: "plain", span: [start, end], spanMap };
 }
 
+/** The source an element was drawn from; `exact` when its text is that source, character by character. */
+export function claimedSpan(el: Element): { span: Span; exact: boolean } | null {
+  const data = spanDataFromElement(el);
+  return data && (data.kind === "plain" ? { span: data.span, exact: true } : { span: [data.start, data.end ?? data.start], exact: false });
+}
+
 export function hasForeignSourceWithin(root: Element, node: Node, includeRoot = false): boolean {
   for (let el = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement; el; el = el.parentElement) {
     if (el === root) return includeRoot && el.hasAttribute(FOREIGN_SOURCE_ATTR);
@@ -220,9 +226,9 @@ export function bindCard(text: HTMLElement) {
 /** Count the current own prefix, including unbound predecessors. A target
  * nested inside a skipped card uses the exhausted count. One fence pass
  * per request, then one logical body read per in-text endpoint. */
-function shownCard(root: Element, card: Element, buffer: () => string, format: PropFormat) {
-  const slot = slots.get(card);
-  if (slot?.root !== root || !root.contains(card) || !card.classList.contains("code-block")) return null;
+function shownCard(root: Element, within: Element, buffer: () => string, format: PropFormat) {
+  const card = within.closest("pre.code-block"), slot = card && slots.get(card);
+  if (!slot || slot.root !== root || !root.contains(card) || !card.classList.contains("code-block")) return null;
   const { code, text } = slot;
   if (code.parentElement !== card || text.parentElement !== code || !text.classList.contains("code-text")) return null;
   let index = 0;
@@ -246,7 +252,7 @@ function shownCard(root: Element, card: Element, buffer: () => string, format: P
     if (!point || !text.contains(point.startContainer)) return length;
     return Math.min(ShownText.read(text, point).caret ?? length, length);
   }
-  return { bodyStart, offset };
+  return { bodyStart, offset, text };
 }
 
 export type SpanDomData = PlainClaim | { kind: "coarse"; start: number; end: number | null };
@@ -383,7 +389,7 @@ export function mountedEditor(
       }
       return null;
     }
-    return { at, point, buffer, toVisible, card: (pre: Element) => shownCard(root, pre, buffer, format) };
+    return { at, point, buffer, toVisible, card: (within: Element) => shownCard(root, within, buffer, format) };
   };
 }
 

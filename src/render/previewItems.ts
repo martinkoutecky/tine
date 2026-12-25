@@ -2,6 +2,7 @@ import { blockRegions, parseBlock, renderPlanningOf } from "../text/parse";
 import { utf8ByteLength, utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Block, Inline, ListItem, QuoteBlock } from "../text/ast";
 import { typographicSegments } from "../text";
+import { literalBodySpan } from "./literalBody";
 
 /** Preview excludes the lead by identity. Only the read view needs the title and body. */
 export function calloutParts(b: QuoteBlock) {
@@ -40,12 +41,21 @@ interface PreviewSpan {
    * before its line (so the chip sits at the end of the header line, as in the view), which must not reveal the
    * source when the caret is merely at the end of that header line. */
   revealFrom?: number;
+  /** The part of the source the view draws as it stands, with markup only before and after it: the editor hides that
+   *  markup and keeps this part as text. Absent for what the view draws otherwise (an image, a macro, a formula). */
+  text?: { from: number; to: number; look?: () => InlineLook | null };
 }
+
+/** The view's own element for a construct: its tag, class and attributes. Null: only the view's renderer can draw it.
+ *  `brackets`: the view draws the reference's own brackets too, in this class. */
+export interface InlineLook { tagName: string; class?: string; attributes?: Record<string, string>; brackets?: string;
+  /** The middle button on the view's link, which opens its page in a background tab: every event of that press. */
+  middleButton?(event: MouseEvent, blockId: string): void }
 
 const cache = new WeakMap<Block[], { spans: PreviewSpan[]; glyphs: PreviewSpan[] }>();
 
 /** UTF-16 widget and glyph ranges for one editor buffer, reused by parse identity. */
-export function previewItems(raw: string, format: "md" | "org"): { spans: PreviewSpan[]; glyphs: PreviewSpan[] } {
+export function previewItems(raw: string, format: "md" | "org", look: (n: Inline, format: "md" | "org") => InlineLook | null = () => null): { spans: PreviewSpan[]; glyphs: PreviewSpan[] } {
   const blocks = parseBlock(raw, format === "org");
   const cached = cache.get(blocks);
   if (cached) return cached;
@@ -67,6 +77,23 @@ export function previewItems(raw: string, format: "md" | "org"): { spans: Previe
   const chips = new Map(renderPlanningOf(blocks).map((p) => [p.span_start, p]));
   // A link or tag widget can draw its own glyphs. Suppress independent decorations
   // inside it and on the raw callout lead, while still visiting nested constructs.
+  const textOf = (from: number, to: number, first?: number, last?: number) => {
+    if (first === undefined || last === undefined || first >= last) return {};
+    const text = { from: cursor(first), to: cursor(last) };
+    // A hidden line end would join two lines.
+    return /\n/.test(raw.slice(from, text.from) + raw.slice(text.to, to)) ? {} : { text };
+  };
+  const inlineText = (n: Inline, from: number, to: number) => {
+    const inner = n.k === "code" || n.k === "verbatim" ? literalBodySpan(n.text, n.span)
+      : n.k === "link" && !n.image && n.label?.length ? [n.label[0].span?.[0], n.label.at(-1)!.span?.[1]]
+      : n.k === "link" && n.url.type === "page_ref" && !n.label?.length && raw.slice(from, to) === `[[${n.url.v}]]` ? [n.span![0] + 2, n.span![1] - 2]
+      : n.k === "tag" ? raw.startsWith("#[[", from) ? undefined : n.span
+      : "children" in n && n.children.length ? [n.children[0].span?.[0], n.children.at(-1)!.span?.[1]] : undefined;
+    const { text } = textOf(from, to, inner?.[0], inner?.[1]);
+    // A label draws its own glyphs (above), which only the view's renderer knows.
+    const plain = n.k !== "link" && n.k !== "tag" || !text || !typographicSegments(raw.slice(text.from, text.to)).length;
+    return plain && text ? { text: { ...text, look: () => look(n, format) } } : {};
+  };
   const visit = (n: Inline | Block, typo = true, lead?: Inline): void => {
     if (n.span) {
       const from = cursor(n.span[0]);
@@ -96,12 +123,14 @@ export function previewItems(raw: string, format: "md" | "org"): { spans: Previe
         if (n.k !== "break" && !verbatimPlain) {
           const kind = n.k === "emphasis" ? (n.emph === "Bold" ? "bold" : n.emph === "Italic" ? "italic" : n.emph)
             : n.k === "link" && n.url.type === "page_ref" ? "page" : n.k === "verbatim" ? "code" : n.k;
-          add({ from, to, kind, inline: n });
+          add({ from, to, kind, inline: n, ...inlineText(n, from, to) });
         }
       } else if (n.kind !== "paragraph" && (n.kind !== "bullet" || n.size)) {
         // Leave the block's separator in the editor, including CRLF.
         while (to > from && (raw[to - 1] === "\n" || raw[to - 1] === "\r")) to--;
-        add({ from, to, kind: n.kind, block: n });
+        // The heading of the block itself is its first line without the hashes.
+        const { marker_range, priority_range } = regions.header, inline = n.kind === "bullet" ? n.inline : [];
+        add({ from, to, kind: n.kind, block: n, ...textOf(from, to, marker_range?.[0] ?? priority_range?.[0] ?? inline[0]?.span?.[0], n.kind === "bullet" ? n.span![1] : undefined) });
       }
       if (!("k" in n) && (n.kind === "bullet" || n.kind === "heading") && n.htags?.length) {
         // lsdoc owns headline tags but stores them as header facets. Their

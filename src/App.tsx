@@ -65,7 +65,7 @@ import { GraphTransitionShield } from "./components/GraphTransitionShield";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
-import { dismissTopTransient, installBlockSelectionDrag, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, topTransientLayer } from "./actions";
+import { dismissTopTransient, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, topTransientLayer } from "./actions";
 import { shortcutKey } from "./base/shortcutKey";
 import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
@@ -1077,10 +1077,6 @@ export function App(): JSX.Element {
     })();
     onCleanup(() => unlisten());
   });
-
-  // Mouse-drag block selection: a drag that crosses a block boundary switches
-  // from in-textarea text selection to whole-block selection (OG behavior).
-  onMount(() => onCleanup(installBlockSelectionDrag()));
 
   // Interface zoom (Ctrl +/-/0): restore the saved level, track which pane is
   // focused, and own the zoom keys when the notes pane is active (the PDF pane

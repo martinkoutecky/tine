@@ -2,7 +2,7 @@ import { ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwne
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
-import { sheetClickOffset, sheetCellMenu, displayLimitThrough } from "./interactions";
+import { sheetCellMenu, displayLimitThrough } from "./interactions";
 import { formulaReferenceNames } from "./boardColumns";
 import { registerFindSheet, sheetFindChild } from "./find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
@@ -54,7 +54,7 @@ import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
 import { Editor } from "../editor/ClassicBlockEditor";
-import { SurfaceContext } from "../render";
+import { pressedPlace, SurfaceContext } from "../render";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";
 import { SheetContainerOverlayContext } from "./SheetContainerOverlay";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
@@ -1123,7 +1123,7 @@ function TitleCell(props: {
       setCellSel(cell());
       return;
     }
-    startCellEditing(cell(), sheetClickOffset(e, contentRef, raw(), BUILTIN_HIDE) ?? undefined);
+    startCellEditing(cell(), contentRef ? pressedPlace(contentRef, raw(), formatForBlock(props.row.id), e, BUILTIN_HIDE) : null);
   };
   const openCellMenu = (e: MouseEvent) => {
     if (!liveFormulaRowNode(props.row)) return;

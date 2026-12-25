@@ -1,0 +1,176 @@
+// The press of the mouse on a block, in one drawing from its start to its end. Until the button is released the block
+// stays drawn as it was pressed; then the markup at the caret or the selection shows. A press that opens the editor is
+// this editor's press from the start (`openedByPress`), so both ends of a drag are read from the same drawing.
+import { StateEffect, StateField, EditorSelection, findClusterBreak, type EditorState, type SelectionRange } from "@codemirror/state";
+import { EditorView, ViewPlugin, type MouseSelectionStyle, type ViewUpdate } from "@codemirror/view";
+import type { CaretPos } from "../document";
+import { drawnAt, pressedInPreview } from "./cm6PreviewWidget";
+
+type Ranges = readonly { from: number; to: number }[];
+const hold = StateEffect.define<Ranges | null>();
+/** While the button is down: where markup shows. None after a press that opened the editor. An edit or a selection that
+ *  is not the mouse's ends it, so no later key acts on markup nobody sees. */
+const held = StateField.define<Ranges | null>({
+  create: () => null,
+  update: (value, tr) => {
+    for (const effect of tr.effects) if (effect.is(hold)) return effect.value;
+    return tr.docChanged || tr.selection && !tr.isUserEvent("select.pointer") ? null : value;
+  },
+});
+
+/** The ranges whose markup shows now. */
+export const markupShownAt = (state: EditorState): Ranges => state.field(held) ?? state.selection.ranges;
+/** The block is still drawn as it was before the press that opened this editor. */
+export const drawnAsPressed = (state: EditorState): boolean => state.field(held)?.length === 0;
+export const pressIsDown = (state: EditorState): boolean => state.field(held, false) != null;
+
+type OpeningPress = Extract<CaretPos, { press: unknown }>;
+/** `pos` is the character at a point, or the nearer edge of a construct (`within`) that names none there; `assoc` the
+ *  side of it the point is on. */
+interface Place { pos: number; assoc?: -1 | 1; within?: Element }
+
+function placeAt(view: EditorView, x: number, y: number): Place {
+  const hit = view.dom.ownerDocument.elementFromPoint?.(x, y);
+  const inPreview = hit && view.contentDOM.contains(hit) && pressedInPreview(hit, x, y);
+  return inPreview || view.posAndSideAtCoords({ x, y }, false);
+}
+
+const press = ViewPlugin.fromClass(class {
+  /** The single click a double or triple click began with. Its release may have moved the text since. */
+  first: { place: Place; x: number; y: number } | undefined;
+  /** Where the press that opened this editor put the caret, read from the block that was pressed (render/pressedPlace.ts). */
+  opening: number | undefined;
+  constructor(readonly view: EditorView) {
+    // Before CodeMirror's own handler, which selects at once, and before every block's.
+    this.window.addEventListener("mousedown", this.down, true);
+    this.window.addEventListener("mouseup", this.release);
+    this.window.addEventListener("mousemove", this.release);
+  }
+  get window() { return this.view.dom.ownerDocument.defaultView!; }
+  down = (event: MouseEvent) => {
+    const { state, contentDOM } = this.view, own = contentDOM.contains(event.target as Node);
+    if (event.button !== 0) return;
+    if (event.detail < 2) this.first = undefined;
+    else if (!own && this.first) {
+      // The rest of a double or triple click is for the block that was clicked, wherever its text has gone.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      pressAgain(this.view, event, event.detail);
+      return;
+    }
+    if (own && !pressIsDown(state)) this.view.dispatch({ effects: hold.of(state.selection.ranges) });
+  };
+  release = (event: MouseEvent) => {
+    const { state } = this.view;
+    if ((event.type === "mouseup" ? event.button !== 0 : event.buttons & 1) || !pressIsDown(state)) return;
+    this.view.dispatch({ effects: hold.of(null), scrollIntoView: state.selection.main.empty });
+  };
+  /** While the button is down the selection is painted from the editor's state: the browser paints none inside a drawn construct. */
+  update({ view, state, startState, selectionSet, docChanged }: ViewUpdate) {
+    if (docChanged) this.first = undefined;
+    const held = pressIsDown(state);
+    if (!selectionSet && held === pressIsDown(startState)) return;
+    if (!held) this.caret?.remove();
+    const win = this.window as any, { from, to, empty } = state.selection.main, down = held && !empty && !!win.Highlight;
+    view.contentDOM.classList.toggle("cm6-press-painted", down);
+    if (!down) return this.unpaint();
+    const a = drawnAt(view, from, "start"), b = drawnAt(view, to, "end"), all = view.dom.ownerDocument.createRange();
+    all.setStart(a.node, a.offset); all.setEnd(b.node, b.offset);
+    // One range for each line or construct: WebKitGTK paints none that runs from one into another.
+    const ranges = [...view.contentDOM.children].filter(row => all.intersectsNode(row)).map(row => {
+      const part = all.cloneRange();
+      if (!row.contains(a.node)) part.setStart(row, 0);
+      if (!row.contains(b.node)) part.setEnd(row, row.childNodes.length);
+      return part;
+    });
+    win.CSS.highlights.set("tine-press", new win.Highlight(...ranges));
+  }
+  unpaint() { (this.window as any).CSS?.highlights?.delete("tine-press"); }
+  caret: HTMLElement | undefined;
+  /** The browser draws no caret inside a construct that is not text; until the release this one stands there. */
+  caretAt(x: number, y: number) {
+    const doc = this.view.dom.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
+    const box = doc.caretRangeFromPoint?.(x, y)?.getBoundingClientRect(), home = this.view.dom.getBoundingClientRect();
+    if (!box?.height) return;
+    this.caret = this.view.dom.appendChild(doc.createElement("span"));
+    this.caret.className = "cm6-held-caret";
+    this.caret.style.cssText = `left:${box.left - home.left}px;top:${box.top - home.top}px;height:${box.height}px`;
+  }
+  destroy() {
+    this.caret?.remove();
+    if (pressIsDown(this.view.state)) this.unpaint();
+    this.window.removeEventListener("mousedown", this.down, true);
+    this.window.removeEventListener("mouseup", this.release);
+    this.window.removeEventListener("mousemove", this.release);
+  }
+});
+
+/** What a click of `clicks` selects at a place: nothing, the run of characters of one kind (a word, emoji, dots), the line. */
+function unit({ state }: EditorView, { pos, assoc = 1 }: Place, clicks: number): SelectionRange {
+  const line = state.doc.lineAt(pos), { text } = line, at = pos - line.from;
+  if (clicks < 2 || !text) return EditorSelection.cursor(pos, assoc);
+  if (clicks > 2) return EditorSelection.range(line.from, Math.min(line.to + 1, state.doc.length));
+  const after = at < text.length && (assoc > 0 || !at), kindOf = state.charCategorizer(pos), next = (i: number, forward: boolean) => findClusterBreak(text, i, forward);
+  let from = after ? at : next(at, false), to = after ? next(at, true) : at;
+  const kind = kindOf(text.slice(from, to));
+  while (from > 0 && kindOf(text.slice(next(from, false), from)) === kind) from = next(from, false);
+  while (to < text.length && kindOf(text.slice(to, next(to, true))) === kind) to = next(to, true);
+  return EditorSelection.range(line.from + from, line.from + to);
+}
+
+function select(view: EditorView, event: MouseEvent): MouseSelectionStyle | null {
+  if (event.button !== 0) return null;
+  const own = view.plugin(press)!, before = view.state.selection;
+  const first = event.detail > 1 ? own.first : undefined;
+  const at = first?.place ?? placeAt(view, event.clientX, event.clientY), start = (own.opening ?? at.pos) === at.pos ? at : { pos: own.opening!, within: at.within };
+  own.opening = undefined;
+  if (view.dom.ownerDocument.elementFromPoint?.(event.clientX, event.clientY)?.closest(".cm6-preview")) own.caretAt(event.clientX, event.clientY);
+  if (!first) own.first = { place: start, x: event.clientX, y: event.clientY };
+  // A later click of the same place follows the character it named, wherever the first release has put it.
+  const now = first && view.coordsAtPos(start.pos, 1), dx = now ? now.left - first.x : 0, dy = now ? (now.top + now.bottom) / 2 - first.y : 0;
+  let over = false;
+  return {
+    update({ state }) { over ||= !pressIsDown(state); },
+    get(at, extend) {
+      if (over) return view.state.selection;
+      const end = at === event ? start : placeAt(view, at.clientX + dx, at.clientY + dy);
+      if (end.pos !== start.pos) own.caret?.remove();
+      const from = unit(view, start, event.detail), to = unit(view, end, event.detail);
+      if (extend) return EditorSelection.create([before.main.extend(to.from, to.to)]);
+      if (start.pos === end.pos || start.within && start.within === end.within) return EditorSelection.create([from]);
+      return EditorSelection.create([start.pos < end.pos ? EditorSelection.range(from.from, to.to) : EditorSelection.range(from.to, to.from)]);
+    },
+  };
+}
+
+export const cm6Press = [held, press, EditorView.mouseSelectionStyle.of(select)];
+
+/** `event` as a press on this editor's own text. */
+function pressAgain(view: EditorView, { clientX, clientY, screenX, screenY }: MouseEvent, detail: number) {
+  view.contentDOM.dispatchEvent(new (view.dom.ownerDocument.defaultView as Window & typeof globalThis).MouseEvent("mousedown",
+    { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX, clientY, detail, screenX, screenY }));
+}
+
+/** The press that opened this editor, now the editor's own: drawn as the block was, with the caret at the character
+ *  under the pointer. It is a first click, also when the one before it was made elsewhere. False without a layout. */
+export function openedByPress(view: EditorView, { press: event, offset, settle }: OpeningPress, widgets: () => Ranges): boolean {
+  if (!view.contentDOM.getBoundingClientRect().height) return false;
+  view.dispatch({ effects: hold.of([]) });
+  const pos = Math.min(offset ?? Infinity, view.state.doc.length);
+  /** The top of that character as it is drawn now, also inside a drawn construct. */
+  const top = () => {
+    if (pos >= view.state.doc.length) return undefined;
+    if (!widgets().some(span => span.from <= pos && pos < span.to)) return view.coordsAtPos(pos, 1)?.top;
+    const { node, offset: at } = drawnAt(view, pos, "start"), range = view.dom.ownerDocument.createRange();
+    range.setStart(node, at);
+    const box = range.getBoundingClientRect();
+    return node.nodeType === 3 && box.height ? box.top : undefined;
+  };
+  const place = () => settle(top);
+  place();
+  view.plugin(press)!.opening = pos;
+  pressAgain(view, event, 1);
+  // Again once the text above a code body is drawn too, still before anything is painted.
+  queueMicrotask(() => { if (view.dom.isConnected) place(); });
+  return true;
+}

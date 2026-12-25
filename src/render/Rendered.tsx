@@ -1,7 +1,7 @@
 import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
 import { Show, Switch, Match, type JSX } from "solid-js";
-import { formatForBlock, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
+import { blockPageReadOnly, blockExternalId, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
 import { authoredBlockLine } from "./block";
 import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
@@ -16,7 +16,7 @@ import { AnnotationBody } from "./AnnotationBody";
 import { takeTextPress, flashTaskToggle, beginEditGesture } from "../actions";
 import { blockBackgroundColor } from "../blockColors";
 import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "../text/parse";
-import { renderedClickOffset } from "./renderedSelection";
+import { pressedPlace } from "./pressedPlace";
 import { CalGlyph, ClockBadge, toggleBlockMarkerLabel, toggleBlockCheckbox } from "./blockParts";
 import { slots } from "./slots";
 import type { Span } from "../text/ast";
@@ -67,7 +67,6 @@ function RenderedContent(props: {
   // before the body: a float attaches to the current line box, so emitting it
   // after the text parked the badge on a wrapped block's LAST line (GH #454).
   refCountBadge?: JSX.Element;
-  outlineScope?: OutlineScope | null;
   // A host that owns the click (a sheet cell: select on press, edit on double-click or
   // through its own caret mapping) shows the body with the block's chips and properties
   // but starts no edit gesture of its own.
@@ -100,13 +99,8 @@ function RenderedContent(props: {
   // AnnotationBody.
   const annotation = () => annotationInfo(facets().properties);
 
-  // Click edits the block, placing the caret WHERE you clicked when lsdoc span
-  // data can map the rendered leaf back through source bytes and hidden props.
-  // Anything without trustworthy span data (chips, macro hosts, parser fallback)
-  // keeps the old end-of-block behavior.
+  // Not set for a block that is one macro: its press names no character (render/pressedPlace.ts).
   let contentRef: HTMLDivElement | undefined;
-  const clickOffset = (e: MouseEvent): number | null =>
-    contentRef ? renderedClickOffset(contentRef, node().raw, formatForBlock(node().id), e) : null;
   // For annotation blocks the editor shows only the highlight text (metadata
   // stays hidden); the colored prefix still jumps to the PDF.
   //
@@ -120,9 +114,9 @@ function RenderedContent(props: {
     beginEditGesture(
       e,
       props.id,
-      e.shiftKey ? 0 : clickOffset(e) ?? node().raw.length,
+      contentRef && !e.shiftKey ? pressedPlace(contentRef, node().raw, fmt(), e) : null,
       props.owner ?? null,
-      props.outlineScope ?? null,
+      !macro(),
     );
   };
 

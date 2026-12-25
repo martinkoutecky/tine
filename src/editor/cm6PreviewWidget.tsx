@@ -1,20 +1,35 @@
 import { runWithOwner, type Owner } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView, WidgetType } from "@codemirror/view";
-import { BodySourceContext, PageRef, renderBlocks, renderInlines, renderedClickOffset } from "../render";
+import { BodySourceContext, PageRef, renderBlocks, renderInlines, drawnPoint, pressedPlace } from "../render";
 import { CalGlyph } from "../render/blockParts";
 import { taskCheckboxState } from "../markers";
 import type { PreviewSpan } from "./cm6Preview";
 import { codeSourceCaret } from "../text";
 
-/** Source reveal owns the preview's primary press before a nested gesture can start. */
+const ownControl = (e: Event) => !!(e.target as Element | null)?.closest?.("button.code-language");
+
+/** A finger or pen shows the source at once; the mouse's press is the editor's own (cm6Press.ts). */
 function takePreviewPress(e: MouseEvent): boolean {
-  if ((e.target as Element | null)?.closest?.("button.code-language")) return false;
-  if (e.type !== "click" && e.button !== 0) return false;
+  if (ownControl(e) || e.type !== "click" && e.button !== 0) return false;
   e.stopPropagation();
   if (e.type === "pointerdown" && (e as PointerEvent).pointerType === "mouse") return false;
   e.preventDefault();
   return e.type !== "click";
+}
+
+const presses = new WeakMap<Element, (at: Pick<MouseEvent, "clientX" | "clientY" | "target">) => { pos: number; within?: Element }>();
+/** The character of the source that a drawn construct shows at a point; `within` it when it names none there. */
+export function pressedInPreview(target: Element, clientX: number, clientY: number) {
+  const el = target.closest(".cm6-preview");
+  return el && presses.get(el)?.({ clientX, clientY, target });
+}
+
+const points = new WeakMap<Element, (pos: number, edge: "start" | "end") => { node: Node; offset: number } | null>();
+/** Where the block draws a place of its source, also inside a drawn construct. */
+export function drawnAt(view: EditorView, pos: number, edge: "start" | "end") {
+  for (const el of view.contentDOM.querySelectorAll(".cm6-preview")) { const at = points.get(el)?.(pos, edge); if (at) return at; }
+  return view.domAtPos(pos, edge === "start" ? 1 : -1);
 }
 
 /** The marker as the view draws it (Rendered.tsx): the task checkbox and the marker chip are SIBLINGS joined by a space
@@ -76,23 +91,29 @@ export class PreviewWidget extends WidgetType {
       return <PriorityChip label={span.label!} />;
     }, el));
     if (dispose) roots.set(el, dispose);
-    const press = (event: MouseEvent) => {
-      if (!takePreviewPress(event)) return;
+    presses.set(el, at => {
       const lo = span.revealFrom ?? span.from;
-      const offset = renderedClickOffset(el, this.raw, format, event) ?? lo;
-      const head = Math.max(lo, Math.min(span.to, offset));
+      // The widget outlives edits before it.
+      const moved = view.posAtDOM(el) - span.from, offset = pressedPlace(el, this.raw, format, at) ?? lo;
+      const pos = Math.max(lo, Math.min(span.to, offset));
+      return pos > lo && pos < span.to ? { pos: pos + moved } : { pos: pos + moved, within: el };
+    });
+    points.set(el, (pos, edge) => {
+      const at = pos - view.posAtDOM(el) + span.from;
+      if (at <= span.from || at >= span.to) return null;
+      return drawnPoint(el, this.raw, format, at, edge) ?? { node: el, offset: edge === "start" ? 0 : el.childNodes.length };
+    });
+    el.addEventListener("pointerdown", event => {
+      if (!takePreviewPress(event)) return;
+      const { pos: head } = presses.get(el)!(event);
       view.dispatch({ selection: { anchor: event.shiftKey ? view.state.selection.main.anchor : head, head }, scrollIntoView: true });
       view.focus();
-    };
-    // Touch/pen do not necessarily emit mousedown. Mouse uses mousedown so
-    // the source is exposed before the browser attempts a DOM selection.
-    el.addEventListener("pointerdown", press, true);
-    el.addEventListener("mousedown", press, true);
+    }, true);
     el.addEventListener("click", takePreviewPress, true);
     return el;
   }
   destroy(dom: HTMLElement) { roots.get(dom)?.(); roots.delete(dom); }
-  ignoreEvent() { return true; }
+  ignoreEvent(event: Event) { return event.type !== "mousedown" || ownControl(event); }
 }
 
 /** A replaced ASCII sequence (`--`, `->`) drawn as the view's glyph (`render/typography.ts`). Display only: the document

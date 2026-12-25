@@ -24,7 +24,7 @@ import { arrowLeave, blockDirAttr, codeFences, commentEditorHide, type Edit, SHE
 import { editorKey, registerFocusedEditorCommandBridge, registerTransientLayer, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { EditorCellContext, cellHost, commentHost } from "./hosts";
-import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, renderedClickOffset } from "../render";
+import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, pressedPlace } from "../render";
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
@@ -43,7 +43,7 @@ import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
 import { editorAssets } from "./editorAssets";
 import { completionStyle, EditorAutocomplete } from "./EditorAutocomplete";
-import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect } from "./caretRows";
+import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect, textareaDrag } from "./caretRows";
 import { revealCaret, revealCaretColumn } from "./caretReveal";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { editorWindowFocus } from "./windowFocus";
@@ -417,8 +417,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const context = mixedCodeContext();
     if (!context || !takeTextPress(event, "mixed-code")) return;
     const raw = context[side];
-    const offset = (side === "after" ? editorValue().length - raw.length : 0)
-      + (renderedClickOffset(event.currentTarget as HTMLElement, raw, pageFmt(), event) ?? raw.length);
+    const place = pressedPlace(event.currentTarget as HTMLElement, raw, pageFmt(), event);
+    const offset = place === null ? editorValue().length : place + (side === "after" ? editorValue().length - raw.length : 0);
     // Parser-owned entry selects another code body or the surrounding source.
     codeView.enter(offset);
     ref.value = textareaValue();
@@ -439,7 +439,11 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     // mode, as a fresh mount would.
     if (!editingCalc() && calcSource(editorValue()) !== null) setEditingCalc(true);
     const historySelection = again ? null : takeHistoryEditorSelectionFor(props.id, surfaceKey);
-    const want = again ? again.offset : takeCaretFor(props.id);
+    const request = again ? again.offset : takeCaretFor(props.id);
+    const pressed = request && typeof request === "object" && "press" in request ? request : null;
+    const want = pressed ? pressed.offset ?? Infinity : request as Exclude<typeof request, { press: unknown }>;
+    if (pressed) queueMicrotask(() => { if (ref.isConnected) textareaDrag(ref, pressed.press); });
+    pressed?.settle();
     const rawCaret = historySelection ? historySelection.codeBodyStart ?? null
       : want !== null && typeof want === "object" && "start" in want ? want.codeBodyStart ?? null
       : typeof want === "number" ? want : null;
@@ -468,7 +472,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       // maps them through the wrapper: an opener hit snaps to the body start, a
       // closer/trailing hit to the body end.
       const p = codeShown();
-      offset = p ? Math.max(0, Math.min(want - p.open.length, p.body.length)) : want;
+      offset = p ? Math.max(0, Math.min(want - p.open.length, p.body.length)) : isCalc() ? Math.max(0, want - editorValue().indexOf("\n") - 1) : want;
     } else {
       // Cross-block navigation: Down targets the first source line; Up targets
       // the bottom visual row. The latter uses the mounted textarea's wrapping;

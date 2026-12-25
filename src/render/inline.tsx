@@ -16,7 +16,7 @@ import { For, Show, createEffect, createRenderEffect, createMemo, createResource
 import { Dynamic } from "solid-js/web";
 import { isPdfTarget } from "../media";
 import { linkAuxClick, linkMouseDown, open, whereOf, openJournalDay, PaneContext, openOutboundLink, reportLinkOpenFailure } from "../navigation";
-import { openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
+import { showBrackets, openWrittenContextMenu, openPageContextMenu, openBlockRefContextMenu, openLightbox, setAudioPlayer } from "../ui";
 import { PageReferenceLabel } from "./PageReferenceLabel";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { changed, changedAny, pageChangeKey } from "../changeKeys";
@@ -33,7 +33,7 @@ import { inlineRun, type Paint, shownInline, timestampText } from "./renderedTex
 import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
-import { PageRefCue } from "./PageRefCue";
+import { missingPageCue, PageRefCue } from "./PageRefCue";
 import { describeWritten, fromRow, isGuide, resolveGuideLinkName } from "../names";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
@@ -46,6 +46,7 @@ import { literalBlockOfLine } from "../text";
 import { visibleBody } from "./block";
 import { parseImageMetaBrace } from "./imageMeta";
 import { AstBody } from "./body";
+import { previewItems as itemsOf, type InlineLook } from "./previewItems";
 import { backend, isQuickShareViewer, readOr } from "../interface";
 import { captureBinding } from "../binding";
 import { bindingOwner, graphOwner, readOwned, writeOwned } from "../owned";
@@ -176,7 +177,7 @@ const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpans
   tag({ blockId, spanMode }, s) {
     const nested = nestedRef(s.children);
     const label = nested && nestedLabel(nested.content, blockId);
-    return <PageRef origin="written" name={nested?.name ?? labelText(s.children, "drawn")} alias={label}
+    return <PageRef origin="written" name={nested?.name ?? tagText(s)} alias={label}
       blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
   },
   macro: ({ blockId, spanMode, macroExpansion, source }, s) => renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
@@ -552,13 +553,14 @@ function renderEmail(text: EmailValue, spanAttrs?: SpanDomAttrs): JSX.Element {
 // KaTeX is heavy (hundreds of KB) — load it on first actual math, not eagerly
 // into the initial bundle, and cache the module promise so it loads once.
 let katexMod: Promise<typeof import("katex").default> | null = null;
+let katexLoaded: typeof import("katex").default | undefined;
 function loadKatex() {
   if (!katexMod) {
     katexMod = (async () => {
       const m = await import("katex");
       // mhchem extends KaTeX with \ce{…}; registers on the (shared) katex instance.
       await import("katex/contrib/mhchem");
-      return m.default;
+      return katexLoaded = m.default;
     })();
   }
   return katexMod;
@@ -568,7 +570,8 @@ function loadKatex() {
 // Shows the raw TeX until KaTeX has loaded, then upgrades. The typeset result is
 // memoized so re-renders of this span don't re-run the (non-trivial) typesetter.
 export function MathView(props: { tex: string; display: boolean; spanAttrs?: SpanDomAttrs }): JSX.Element {
-  const [katex] = createResource(loadKatex);
+  // Once loaded, a formula drawn again is typeset in the same frame: the editor opens with the text where it was.
+  const [katex] = createResource(loadKatex, { initialValue: katexLoaded });
   const html = createMemo(() => {
     const k = readOr(katex, undefined, "KaTeX");
     if (!k) return null;
@@ -1348,4 +1351,39 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
       </Show>
     </>
   );
+}
+
+const tagText = (s: Extract<Inline, { k: "tag" }>) => labelText(s.children, "drawn");
+export const previewItems = (raw: string, format: Format) => itemsOf(raw, format, inlineLook);
+function inlineLook(s: Inline, format: Format): InlineLook | null {
+  let look = null as InlineLook | null;
+  const only = (_: unknown, _s: unknown) => null;
+  const page = (name: string, tag: boolean) => {
+    const info = describeWritten(name, { tag });
+    return pageIcon(name) ? null : { tagName: "span", class: tag ? "tag" : "page-ref",
+      middleButton(event: MouseEvent, blockId: string) {
+        event.preventDefault(); // Chromium pastes at the release
+        if (event.type !== "auxclick") return;
+        const source = (event.target as Element).closest("[data-pane-id]")?.getAttribute("data-pane-id") ?? undefined;
+        const sourcePage = docNode(blockId)?.page, { name: page, kind } = describeWritten(name, { tag, sourcePage });
+        linkAuxClick(event, () => open(fromRow({ name: page, pageKind: kind }), "background", { source, written: resolveGuideLinkName(name, sourcePage) }));
+      },
+      attributes: { "data-ref": pageIdentityKey(name), ...(info.missing ? missingPageCue : {}) } };
+  };
+  shownInline(s, null, { plain: only, br: only, nested_link: only, target: only, macro: only, latex: only, timestamp: only, fnref: only,
+    inline_html: only, email: only, entity: only, hiccup: only,
+    literal: () => { look = { tagName: "code", class: "inline-code" }; return null; },
+    group: (_, __, tag) => { look = { tagName: tag }; return null; },
+    tag: (_, item) => { look = page(tagText(item), true); return null; },
+    link: (_, item) => {
+      const face = linkFace(item, format, false, false);
+      // The brackets a labelled reference shows are not in the source.
+      if (face.kind === "page") {
+        if (!showBrackets()) look = page(face.name, false);
+        else if (!face.label && (look = page(face.name, false))) look.brackets = "bracket";
+      }
+      else if (face.kind === "anchor" && !face.file) look = { tagName: "span", class: "external-link" };
+      return null;
+    } }, null);
+  return look;
 }
