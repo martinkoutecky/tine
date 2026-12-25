@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser, parseBlock } from "../text/parse";
@@ -418,7 +419,7 @@ function executionFixture(explained: boolean): QueryExecution {
           field: "visible_content",
           mode: "contains",
           spans: [{ start: 3, end: 8 }],
-        }],
+        }], ...readNow(),
       },
     ],
     diagnostics: [{ code: "bounded", message: "Results are limited for this preview." }],
@@ -655,7 +656,7 @@ describe("QueryWorkspace", () => {
     const blockQuery: Query = { anchor: "block", filter: { kind: "true" }, diagnostics: [], source: { kind: "tql", original: "@block" } };
     const pageQuery: Query = { ...blockQuery, anchor: "page" };
     const ran = (anchor: "block" | "page") => anchor === "block"
-      ? { anchor, groups: [{ page: "Notes", kind: "page" as const, blocks: [block] }], diagnostics: [], total: 1, exceeded: false, report: { ran: [], ignored: [], supported: true } }
+      ? { anchor, groups: [{ page: "Notes", kind: "page" as const, blocks: [block], ...readNow() }], diagnostics: [], total: 1, exceeded: false, report: { ran: [], ignored: [], supported: true } }
       : { anchor, pages: [{ path: "pages/Alpha.md", name: "Alpha", kind: "page" as const, properties: [["status", "open"]] as [string, string][] }], diagnostics: [], total: 1, exceeded: false, report: { ran: [], ignored: [], supported: true } };
     const mountDsl = async (anchor: "block" | "page", resultKinds?: "pages-and-blocks") => {
       const route: QueryRoute = { kind: "query", id: `kinds-${anchor}-${resultKinds ?? "own"}`, sourceKind: "dsl", source: "{{tine-query @block}}", presentation: "list", ...(resultKinds ? { resultKinds } : {}) };

@@ -18,7 +18,7 @@ export interface AcItem {
   plugin?: { pluginId: string; contributionId: string; insertText?: string };
   templateNodes?: import("../types").BlockDto[];
   /** A `((block reference))` candidate. `uuid` finds the target; `externalId` is persisted. */
-  blockRef?: { uuid: string; externalId: string; page: string; kind: import("../types").PageKind };
+  blockRef?: import("./blockRefPick").BlockRefPickTarget;
   /** Canonical property-name candidate, or a newly folded typed key. */
   propertyName?: string;
   /** Existing or newly typed value for the active canonical property. */

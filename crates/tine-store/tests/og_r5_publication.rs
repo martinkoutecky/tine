@@ -58,7 +58,12 @@ fn published_tree_matches_written_bytes_when_the_dto_does_not_round_trip() {
     let _integration_guard = crate::integration_lock();
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("pages")).unwrap();
-    fs::write(dir.path().join("pages/A.md"), "- before\n").unwrap();
+    let own = "id:: 00000000-0000-4000-8000-0000000000a1";
+    fs::write(
+        dir.path().join("pages/A.md"),
+        format!("- before\n  {own}\n"),
+    )
+    .unwrap();
     let store = Store::open(dir.path(), Default::default()).unwrap().0;
     let store = std::sync::Arc::new(store);
     let host_writer = crate::test_host_writer::HostWriter::start(&store);
@@ -66,7 +71,7 @@ fn published_tree_matches_written_bytes_when_the_dto_does_not_round_trip() {
     let id = PageId::from("pages/A.md");
     let read = store.page(&id).unwrap();
     let mut page = read.doc;
-    page.blocks[0].raw = "after\n- nested".into();
+    page.blocks[0].raw = format!("after\n{own}\n- nested");
     let live_id = page.blocks[0].id.clone();
     host_writer
         .save(

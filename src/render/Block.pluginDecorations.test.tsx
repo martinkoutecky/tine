@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -19,7 +20,7 @@ afterEach(() => {
 });
 
 function node(id: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw: id, collapsed: false, parent, page: "Decorations", children };
+  return { id, raw: id, collapsed: false, parent, page: "Decorations", children, ...blockNow() };
 }
 
 function page(roots: string[]): FeedPage {
@@ -31,7 +32,7 @@ function page(roots: string[]): FeedPage {
     roots,
     format: "md",
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 

@@ -244,7 +244,7 @@ function CommentEntry(props: { parentId: string; comments: readonly string[]; so
       </Show>
       <Show when={resolvedComments().length > 0}><button type="button" class="comment-resolved-entry" title={resolvedLabel()} aria-label={resolvedLabel()}
         onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); open(resolvedComments()[0], e.currentTarget); }}>{resolvedLabel()}</button></Show>
-      <Show when={opened()}><PeekPopup anchor={() => opened()?.anchor} blocks={() => []}
+      <Show when={opened()}><PeekPopup anchor={() => opened()?.anchor}
         class={`comment-thread-popup${phone() ? " comment-bottom-sheet" : ""}`} label={label()} bottomSheet={phone()}
         onPointerEnter={peek.popupEnter} onPointerLeave={peek.popupLeave} onDismiss={close} onHold={peek.setHeld} content={content()} /></Show>
     </Show>

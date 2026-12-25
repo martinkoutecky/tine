@@ -1,7 +1,9 @@
 import { onCleanup } from "solid-js";
 import { clearOnBindingInvalidated } from "../binding";
+import { graphEpoch } from "../graphSession";
 import { hasSelection, selectionScope } from "./selection";
-import { type FoldView } from "./fold";
+import { blockHasFoldableBody, graphRewriteFrozen, node } from "../document";
+import { copiesIn, folded, restoreResultFold, resultFolds as chosenFolds, setFolds, type FoldCopy, type FoldView } from "./fold";
 
 /** Mounted secondary block occurrences expose the same fold view to global
  * one-level commands as to their bullet arrows. Registrations die with the row. */
@@ -50,6 +52,11 @@ export interface QueryResultFold {
   /** The group's live result roots, in display order. */
   roots: () => string[];
   surface: FoldView;
+  list?: QueryResultList;
+  /** The answer's blocks that have a live row here, wherever their trail puts them. */
+  hits: () => string[];
+  /** Drop the folds of the rows `keep` does not name. */
+  forget: (keep: (id: string) => boolean) => void;
 }
 const resultFolds = new Set<QueryResultFold>();
 clearOnBindingInvalidated(() => resultFolds.clear());
@@ -59,21 +66,112 @@ export function registerQueryResultFold(group: QueryResultFold): () => void {
   return () => { resultFolds.delete(group); };
 }
 
-/** The mounted result groups of query block `hostId`. O(registered groups), once per command. */
-export function queryResultFolds(hostId: string): QueryResultFold[] {
-  return [...resultFolds].filter((group) => group.hostId() === hostId);
+/** The mounted result groups of query block `of`, or of one list. O(registered groups), once per command. */
+export function queryResultFolds(of: string | QueryResultList): QueryResultFold[] {
+  return [...resultFolds].filter((group) => (typeof of === "string" ? group.hostId() : group.list) === of);
 }
 
-/** One query result list (a `QueryGroups` instance), registered under its query block (GH #1004).
- *  `resultFold` is the last one-level press that committed this host's result level. A writable
- *  result root with children takes it as its one fold snapshot at its first read once it has a
- *  live row, so the groups not drawn at the press fold or open with the drawn ones. O(1) per list; dies with it. */
-export interface QueryResultList { resultFold: boolean | undefined }
+/** The drawn results that have children, and with `tree` every foldable row under a drawn result. */
+function drawnRows(group: QueryResultFold, tree: boolean): FoldCopy[] {
+  const copyOf = copiesIn(group.surface), hits = group.hits();
+  if (!tree) return hits.filter((id) => node(id).children.length > 0).map((id) => copyOf(id));
+  const seen = new Set<string>();
+  while (hits.length) {
+    const id = hits.pop()!;
+    if (seen.has(id) || !node(id)) continue;
+    seen.add(id);
+    hits.push(...node(id).children);
+  }
+  return [...seen].filter(blockHasFoldableBody).map((id) => copyOf(id));
+}
+
+/** One query's result list, registered under its query block (GH #1004). The drawn rows have their folds in their group's
+ *  view; the list knows what the rows not drawn yet will take, each at its first read once it is live. */
+export class QueryResultList {
+  /** The last command that folded the results: `rows` is the fold of a result with children, `all` says that everything
+   *  under the results is open, `readOnly` that rows of read-only pages follow it too (Collapse all, Expand all). */
+  fold: { rows: boolean; all: boolean; readOnly: boolean } | undefined;
+  /** The folds the user chose for rows of an earlier view of this list. */
+  readonly kept: Map<string, boolean>;
+
+  /** `hits`: the keys of the answer's blocks. */
+  constructor(private readonly hits: () => string[], last?: Pick<QueryResultList, "fold" | "kept">) {
+    this.fold = last?.fold;
+    this.kept = new Map(last?.kept);
+  }
+
+  /** A command folded or opened the drawn results; `undefined`: those not drawn yet have their default again. */
+  pressed(rows: boolean | undefined): void {
+    if (rows !== undefined && this.kept.size) for (const id of this.hits()) this.kept.delete(id);
+    this.fold = rows === undefined ? undefined : { rows, all: !!this.fold?.all, readOnly: !!this.fold?.readOnly };
+  }
+
+  /** A group closes: remember what the user chose in it. */
+  keep(view: FoldView): void {
+    for (const [id, value] of chosenFolds(view)) this.kept.set(id, value);
+  }
+
+  /** The rows `ids` are drawn in `view`: they take over what was kept for them. */
+  take(view: FoldView, ids: Iterable<string>): void {
+    if (this.kept.size) for (const id of ids) {
+      const value = this.kept.get(id);
+      if (value !== undefined) restoreResultFold(view, id, value);
+      this.kept.delete(id);
+    }
+  }
+
+  /** Which of Collapse all and Expand all would change what the list shows. Whether a result not drawn yet has children is
+   *  not known, so it counts until a command has said how it will be drawn. O(blocks under the drawn results). */
+  offered(): { collapse: boolean; expand: boolean } {
+    const groups = queryResultFolds(this), drawn = new Set(groups.flatMap((group) => group.hits()));
+    const rest = this.hits().filter((id) => !drawn.has(id)), chosen = new Map(this.kept);
+    for (const group of groups) if (!group.hits().length) for (const [id, value] of chosenFolds(group.surface)) chosen.set(id, value);
+    return {
+      collapse: groups.some((group) => drawnRows(group, false).some((copy) => !folded(copy)))
+        || rest.some((id) => (chosen.get(id) ?? this.fold?.rows) !== true),
+      expand: groups.some((group) => drawnRows(group, true).some((copy) => folded(copy)))
+        || (rest.length > 0 && (!this.fold?.all || this.fold.rows || [...chosen.values()].includes(true))),
+    };
+  }
+
+  /** Collapse all and Expand all fold the rows as their arrows do, in this view: the drawn ones here, the others when they
+   *  are drawn. No page is read or written. Collapse folds the results; Expand opens them and all under them. */
+  foldAll(collapsed: boolean): void {
+    if (graphRewriteFrozen()) return;
+    const groups = queryResultFolds(this), answer = new Set(this.hits());
+    for (const group of groups) {
+      const drawn = new Set(group.hits());
+      // Under a drawn result the arrows' folds are changed below; under one that is not, Expand all can only drop them.
+      group.forget((id) => drawn.has(id) || (!answer.has(id) && (collapsed || drawn.size > 0)));
+    }
+    setFolds(groups.flatMap((group) => drawnRows(group, !collapsed)), collapsed, "query:fold-results");
+    if (collapsed) for (const id of answer) this.kept.delete(id);
+    else this.kept.clear();
+    this.fold = { rows: collapsed, all: !collapsed || !!this.fold?.all, readOnly: true };
+  }
+}
 const resultLists = new Map<string, Set<QueryResultList>>();
+/** What a closed list knew, by the key of its query: for this session, and only of queries whose results were folded. */
+const closedLists = new Map<string, Pick<QueryResultList, "fold" | "kept">>();
 clearOnBindingInvalidated(() => {
-  for (const lists of resultLists.values()) for (const list of lists) list.resultFold = undefined;
+  for (const lists of resultLists.values()) for (const list of lists) { list.fold = undefined; list.kept.clear(); }
   resultLists.clear();
+  closedLists.clear();
 });
+
+/** The result list of the query `key`, as its last view left it. Ends with the owner; call it before its groups mount. */
+export function createQueryResultList(key: () => string, hits: () => string[]): QueryResultList {
+  const epoch = graphEpoch(), at = () => `${epoch}\0${key()}`, last = closedLists.get(at());
+  const list = new QueryResultList(hits, last);
+  const text = () => JSON.stringify([list.fold, [...list.kept].sort()]), before = text();
+  onCleanup(() => {
+    // A second view of the query that folded nothing leaves what the other one saved.
+    if (text() === before) return;
+    if (list.fold || list.kept.size) closedLists.set(at(), { fold: list.fold, kept: list.kept });
+    else closedLists.delete(at());
+  });
+  return list;
+}
 
 export function registerQueryResultList(hostId: string, list: QueryResultList): () => void {
   let lists = resultLists.get(hostId);

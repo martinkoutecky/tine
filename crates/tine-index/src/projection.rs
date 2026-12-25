@@ -228,11 +228,15 @@ pub fn assign_doc_runtime_ids(roots: &mut [DocBlock], owner_rel_path: &str) {
         // Every block is keyed (an ordinary own save): nothing to assign.
         (false, _) => {}
         // A fresh parse keeps no key: the positional keys, nothing allocated.
-        (true, false) => assign_runtime_ids_rec(roots, file_runtime_namespace(owner_rel_path)),
+        (true, false) => {
+            let page = file_runtime_namespace(owner_rel_path, roots);
+            assign_runtime_ids_rec(roots, page);
+        }
         (true, true) => {
             let mut taken = HashSet::new();
             kept(roots, &mut taken);
-            fill(roots, file_runtime_namespace(owner_rel_path), &mut taken);
+            let page = file_runtime_namespace(owner_rel_path, roots);
+            fill(roots, page, &mut taken);
         }
     }
 }
@@ -251,13 +255,32 @@ pub fn visit_doc_runtime_ids<'a>(
             f(block, structural) && walk(&block.children, structural, f)
         })
     }
-    walk(roots, file_runtime_namespace(owner_rel_path), &mut visit)
+    walk(
+        roots,
+        file_runtime_namespace(owner_rel_path, roots),
+        &mut visit,
+    )
 }
 
-// The mutating loader and immutable checkpoint writer share both inputs to
-// structural identity: the physical page namespace and each sibling position.
-fn file_runtime_namespace(owner_rel_path: &str) -> Uuid {
-    runtime_owner_namespace("file-block-runtime-v1", owner_rel_path)
+// The mutating loader and immutable checkpoint writer share the inputs of a
+// key: the file, the texts and nesting of the whole outline it was first read
+// in, and the block's place there. So a key given for one outline never names a
+// block of another, whoever kept it and whichever way the page was read again.
+// O(page bytes).
+fn file_runtime_namespace(owner_rel_path: &str, roots: &[DocBlock]) -> Uuid {
+    fn feed(blocks: &[DocBlock], mut hash: u64) -> u64 {
+        use tine_base::hash::fnv1a64_extend as extend;
+        hash = extend(hash, &(blocks.len() as u64).to_le_bytes());
+        for block in blocks {
+            hash = extend(hash, &(block.raw().len() as u64).to_le_bytes());
+            hash = extend(hash, block.raw().as_bytes());
+            hash = feed(&block.children, hash);
+        }
+        hash
+    }
+    let file = runtime_owner_namespace("file-block-runtime-v2", owner_rel_path);
+    let outline = feed(roots, tine_base::hash::fnv1a64(&[]));
+    deterministic_runtime_uuid(file, &outline.to_be_bytes())
 }
 
 fn structural_child(parent: Uuid, sibling_index: usize) -> Uuid {
@@ -411,7 +434,6 @@ pub fn markdown_page_dto(name: &str, title: &str, markdown: &str) -> PageDto {
         title: title.to_string(),
         pre_block: doc.pre_block.clone(),
         blocks: doc.roots.iter().map(block_to_dto).collect(),
-        stamp: None,
         rev: None,
         format: Format::Md,
         read_only: false,

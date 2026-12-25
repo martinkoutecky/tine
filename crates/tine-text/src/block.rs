@@ -58,7 +58,13 @@ impl BlockText {
     pub fn projected(raw: &str, format: Format) -> (Self, Refs) {
         let text = Self::titled(raw, format);
         let lsdoc_format = if format == Format::Org { "org" } else { "md" };
-        let refs = lsdoc::refs_without_property_page_refs(&text.tree, lsdoc_format);
+        let mut refs = lsdoc::refs_without_property_page_refs(&text.tree, lsdoc_format);
+        // The block each names, as an `id::` is given: its case does not count.
+        for id in &mut refs.block {
+            *id = crate::authored::AuthoredId::folded(id);
+        }
+        refs.block.sort();
+        refs.block.dedup();
         (text, refs)
     }
 

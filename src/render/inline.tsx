@@ -33,7 +33,7 @@ import { EmojiText } from "./emoji";
 import { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 export { renderRawHtml, renderSanitizedHtml } from "./rawHtml";
 import { missingPageCue, PageRefCue } from "./PageRefCue";
-import { describeWritten, fromRow, isGuide, resolveGuideLinkName } from "../names";
+import { describeWritten, exactAuthoredId, fromRow, isGuide, resolveGuideLinkName } from "../names";
 import { pageIdentityKey } from "../pageIdentity";
 import { pageIcon } from "../pageIconBatch";
 import { PageIcon } from "./PageIcon";
@@ -60,7 +60,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
-import { blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
+import { answerRead, blockRef, setRaw, flushPage, formatForPage, formatForBlock, isBlockRefUuid, node as docNode, pageHeaderProperties } from "../document";
 import { builtin_macro, nested_reference_ranges } from "../interface/wasm/lsdoc_wasm.js";
 import { EmbedMacro, Invocation } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
@@ -314,12 +314,12 @@ function pageReference(props: PageRefProps, anchor: () => HTMLElement | undefine
     ])}` : null),
     async () => {
       if (props.day !== undefined) {
-        const answer = await readOwned(graphOwner(() => peek.open()), backend().journalDay(props.day));
-        return answer.kind === "current" ? selectedJournalDay(answer.value)?.page ?? null : null;
+        const day = props.day, answer = await readOwned(graphOwner(() => peek.open()), answerRead(async () => selectedJournalDay(await backend().journalDay(day))?.page ?? null));
+        return answer.kind === "current" ? answer.value : null;
       }
       const { name, kind } = description();
-      const result = await readOwned(graphOwner(), props.origin === "written"
-        ? backend().getPage(targetName()) : backend().getPage(name, kind));
+      const result = await readOwned(graphOwner(), answerRead(() => props.origin === "written"
+        ? backend().getPage(targetName()) : backend().getPage(name, kind)));
       if (result.kind === "stale") return null;
       setPreviewPage(result.value?.name);
       return result.value;
@@ -334,12 +334,12 @@ function pageReference(props: PageRefProps, anchor: () => HTMLElement | undefine
       <PeekPopup
         anchor={anchor}
         title={<span class="peek-popup-title-name"><EmojiText text={preview()!.title || preview()!.name} /></span>}
-        blocks={() => capped().blocks}
+        blocks={() => capped().blocks} readAt={preview()!.readAt}
         page={preview()!.name}
         path={preview()!.id}
         pageKind={preview()!.kind}
         properties={pageHeaderProperties(preview()!)}
-        format={preview()!.format} stamp={preview()!.stamp}
+        format={preview()!.format}
         truncatedCount={() => capped().truncated}
         onPointerEnter={peek.popupEnter}
         onPointerLeave={peek.popupLeave}
@@ -1150,7 +1150,7 @@ function UserMacroView(props: { name: string; template: string; args: string[]; 
 // UUID, shows its source `((id))` in full, as OG does (GH #589).
 function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: string }): JSX.Element {
   const { PdfAreaImage, createShownOccurrence, editOccurrence, occurrenceEditable, openAnnotationPdf, removeOccurrence, useOccurrenceOwner } = slots();
-  const { id, span, spanAttrs, bind, owner: source } = props.face;
+  const { id: written, span, spanAttrs, bind, owner: source } = props.face, id = exactAuthoredId(written);
   const linkDepth = useContext(LinkDepthContext);
   if (linkDepth >= MAX_DEPTH_OF_LINKS) {
     return <span class="link-depth-warning">{t("render-reference-depth-is-too-deep")}</span>;
@@ -1179,7 +1179,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
   // (the preview's title row and the right-click / long-press menu).
   const owner = useOccurrenceOwner(() => props.blockId);
   const occurrence = createShownOccurrence(() =>
-    insidePeek ? undefined : { host: props.blockId, span, kind: "ref", target: id });
+    insidePeek ? undefined : { host: props.blockId, span, kind: "ref", target: written });
   // A loaded target shares the editor's reactive node, so references update on
   // the keystroke without re-resolving every visible uuid after every save. The
   // backend snapshot remains the fallback for targets outside the working set;
@@ -1214,7 +1214,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
   const [previewResource] = createGraphResource(
     () => (peek.open() && grp() ? `${id}\0${changedAny([`block:${id}`, pageChangeKey(grp()!.page)])}` : null),
     async () => {
-      const result = await readOwned(graphOwner(), backend().previewBlock(id, PEEK_BLOCK_CAP));
+      const result = await readOwned(graphOwner(), answerRead(() => backend().previewBlock(id, PEEK_BLOCK_CAP)));
       return result.kind === "current" ? result.value : null;
     },
   );
@@ -1277,7 +1277,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
           open(fromRow({ name: ref.page, pageKind: ref.pageKind, path: ref.path, block: ref.uuid }), where, { source: pane?.paneId, show: "ref" });
         }}
       >
-        <Show when={lines() !== undefined} fallback={<>(({id}))</>}>
+        <Show when={lines() !== undefined} fallback={<>(({written}))</>}>
           <Show when={isFavoriteBlock(id) && isFavoritesPage(props.blockId ? docNode(props.blockId)?.page : undefined)}><EmojiText text="⭐" />{" "}</Show>
           <LinkDepthContext.Provider value={linkDepth + 1}>
             <Show when={marker()}>
@@ -1300,8 +1300,8 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
               <AstBody raw={lines()!.join("\n")} format={fmt()} />
             </Show>
           </LinkDepthContext.Provider>
-          <Show when={target && annotation()?.areaStamp}>
-            {stamp => <PdfAreaImage page={grp()!.page} highlightId={id} hlPage={annotation()!.hlPage} stamp={stamp()} />}
+          <Show when={target && annotation()?.areaImage}>
+            {image => <PdfAreaImage page={grp()!.page} image={image()} />}
           </Show>
         </Show>
       </span>
@@ -1309,10 +1309,10 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
         <PeekPopup
           anchor={() => anchorEl}
           title={<span class="peek-popup-title-name">{preview()!.group.page}</span>}
-          blocks={() => capped().blocks}
+          blocks={() => capped().blocks} readAt={preview()!.group.readAt}
           page={preview()!.group.page}
           path={preview()!.group.path}
-          format={preview()!.group.format} stamp={preview()!.group.stamp}
+          format={preview()!.group.format}
           pageKind={preview()!.group.kind}
           blockId={id}
           truncatedCount={previewTruncated}

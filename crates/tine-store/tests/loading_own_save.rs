@@ -77,7 +77,6 @@ fn todays_journal_created_on_the_host_while_loading_waits_for_no_graph_build() {
         .to_string();
     let version = answer(&mail, id)["answer"]["version"].as_u64().unwrap();
     let doc = PageDto {
-        stamp: None,
         name: stem.clone(),
         kind: PageKind::Journal,
         title: today.title(),
@@ -204,7 +203,6 @@ fn own_saves_while_loading_match_a_fresh_open_on_the_anonymized_graph() {
         ..Default::default()
     });
     let journal = PageDto {
-        stamp: None,
         name: today.file_stem(),
         kind: PageKind::Journal,
         title: today.title(),

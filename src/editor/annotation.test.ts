@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { setDoc } from "../document/model";
+import { corePage } from "../document/coreKeys.test.support";
 import { annotationInfoForBlock, pdfAssetFile, pdfFileForPage, isAnnotationBlock } from "../document";
 
 const pdfFileFromPreBlock = (pre_block: string, format: "md" | "org" = "md") => pdfFileForPage({pre_block, format});
@@ -100,4 +101,15 @@ it("recognizes accepted Org annotation drawers and excludes source directives", 
   expect(isAnnotationBlock(raw, "org")).toBe(true);
   expect(annotationInfoForBlock({ raw }, "org")).toEqual({ color: "yellow", hlPage: 42 });
   expect(pdfFileFromPreBlock("#+BEGIN_SRC\n#+FILE-PATH: hidden.pdf\n#+END_SRC", "org")).toBeNull();
+});
+
+it.each(["md", "org"] as const)("%s: an area's picture has the id as the block spells it, in the host's answer and in its text", async format => {
+  const rows = [["id", "86900000-0000-4000-8000-00000000ABCD"], ["ls-type", "annotation"], ["hl-page", "2"], ["hl-type", "area"], ["hl-stamp", "17"]];
+  const text = format === "md" ? `- area\n${rows.map(([key, value]) => `  ${key}:: ${value}\n`).join("")}`
+    : `* area\n:PROPERTIES:\n${rows.map(([key, value]) => `:${key}: ${value}\n`).join("")}:END:\n`;
+  const core = await corePage(`pages/hls__book.${format}`, text), [block] = core.read().blocks;
+  core.graph.free();
+  expect(block.properties?.length).toBeGreaterThan(0);
+  for (const from of [block, { raw: block.raw }])
+    expect(annotationInfoForBlock(from, format)).toEqual({ color: "yellow", hlPage: 2, areaImage: "2_86900000-0000-4000-8000-00000000ABCD_17.png" });
 });

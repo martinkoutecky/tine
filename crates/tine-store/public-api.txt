@@ -63,6 +63,7 @@ pub fn tine_store::host_seam::HostStore<'_>::bytes_hold_block_id(&self, &tine_na
 pub fn tine_store::host_seam::HostStore<'_>::note_page(&self, &tine_names::identity::PageId, core::option::Option<&[u8]>)
 pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_bytes(&self, &tine_names::identity::PageId, &[u8], core::option::Option<&tine_text::doc::Document>) -> std::io::error::Result<core::option::Option<tine_index::model::PageDto>>
 pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_document(&self, &tine_names::identity::PageId, tine_text::doc::Document) -> tine_index::model::PageDto
+pub fn tine_store::host_seam::HostStore<'_>::rewritten_document(&self, &tine_names::identity::PageId, &[u8], &[u8]) -> core::option::Option<tine_text::doc::Document>
 impl<'a> tine_store::host_seam::HostStore<'a>
 pub fn tine_store::host_seam::HostStore<'a>::begin_restore(&self, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<(tine_store::store::restore::RestoreSession<'a>, tine_store::store::GraphRev), (tine_store::store::GraphRev, std::io::error::Error)>
 impl<'a> tine_store::host_seam::HostStore<'a>

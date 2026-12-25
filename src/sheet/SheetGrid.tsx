@@ -693,8 +693,7 @@ function SheetGridCell(props: { gridId: string; surfaceId: string; cell: MatrixC
   };
   const removeCtx = () => ({
     rowId: docNode(props.gridId)?.children[props.cell.row],
-    gridId: props.gridId,
-    col: props.cell.col,
+    column: true,
   });
   const openCellMenu = (e: MouseEvent) => {
     const blockId = props.cell.blockId;

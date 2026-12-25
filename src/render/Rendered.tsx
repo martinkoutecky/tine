@@ -138,7 +138,7 @@ function RenderedContent(props: {
         hlPage={annotation()!.hlPage}
         line={authoredBlockLine(node().raw, fmt(), "")}
         page={node().page}
-        areaStamp={annotation()!.areaStamp}
+        areaImage={annotation()!.areaImage}
       />
     </Show>
   );

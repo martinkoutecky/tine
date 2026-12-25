@@ -8,6 +8,7 @@
 
 use super::*;
 use std::collections::BTreeMap;
+use tine_text::block_id::BlockId;
 
 /// Moves kept before the ledger starts over (a store whose cache is never
 /// installed, after a failed load); a forgotten move only costs a decline.
@@ -58,6 +59,64 @@ pub(in crate::model) fn non_positional(rel: &str, doc: &Document) -> bool {
 }
 
 impl Graph {
+    /// Record where an own write of `saved` to the page file at `path` puts its
+    /// blocks, or that it removes them (`None`: the file). Before the page has
+    /// the text. O(page blocks).
+    pub(in crate::model) fn note_homes(&self, path: &Path, saved: Option<&Document>) {
+        fn keys(blocks: &[DocBlock], out: &mut HashSet<BlockId>) {
+            for block in blocks {
+                out.insert(block.uuid.clone());
+                keys(&block.children, out);
+            }
+        }
+        let (mut was, mut now) = (HashSet::new(), HashSet::new());
+        if let Some(old) = self.hold_document(path) {
+            keys(&old.doc.roots, &mut was);
+        }
+        keys(saved.map_or(&[], |saved| &saved.roots), &mut now);
+        let page: Arc<Path> = path.into();
+        let mut homes = self.derived.homes.lock().unwrap();
+        for key in was.difference(&now) {
+            let home = homes.entry(key.clone()).or_default();
+            if home.as_ref() == Some(&page) {
+                *home = None;
+            }
+        }
+        for key in now {
+            if !was.contains(&key) || homes.contains_key(&key) {
+                homes.insert(key, Some(Arc::clone(&page)));
+            }
+        }
+    }
+
+    /// Give each block of `roots`, a text of the page file at `path` that Tine
+    /// did not write, with the keys it is proven to keep, a key where it has
+    /// none, and a new one where its key is a block's that an own write took to
+    /// another page or removed. O(page blocks).
+    pub(in crate::model) fn key_blocks(&self, path: &Path, roots: &mut [DocBlock]) {
+        fn forget(blocks: &mut [DocBlock], went: &impl Fn(&BlockId) -> bool) -> bool {
+            blocks.iter_mut().fold(false, |any, block| {
+                let gone = went(&block.uuid);
+                if gone {
+                    block.uuid.clear();
+                }
+                forget(&mut block.children, went) || gone || any
+            })
+        }
+        let mut owner = self.rel_path(path);
+        assign_doc_runtime_ids(roots, &owner);
+        let homes = self.derived.homes.lock().unwrap();
+        let went = |key: &BlockId| {
+            homes
+                .get(key)
+                .is_some_and(|home| home.as_deref() != Some(path))
+        };
+        while !homes.is_empty() && forget(roots, &went) {
+            owner.push('\0');
+            assign_doc_runtime_ids(roots, &owner);
+        }
+    }
+
     /// Move `cache_gen` for `paths`, recorded when `cold` (no cache is
     /// installed: the caller holds the cache lock or reads it as `None`).
     /// Returns the generation before the move.
@@ -149,27 +208,25 @@ impl Graph {
     /// reconcile still reports None so the launch pass rechecks the path.
     pub(crate) fn kept_row(&self, path: &Path, parsed: &mut Document) -> Option<bool> {
         let guard = self.derived.cache.read().unwrap();
+        let mut keep = |was: Option<&Document>| follow_ids(parsed, was);
         if let Some(pages) = guard.pages.as_ref() {
             let slot = self.cached_page_index_for_path(pages, path);
             if let Some((_, doc)) = slot.and_then(|i| pages.get(i)) {
-                return Some(keep_ids(parsed, Some(&**doc)));
+                return Some(keep(Some(doc)));
             }
             if let Some(key) = self.held_key(path) {
-                return Some(keep_ids(parsed, self.held.document(&key).as_deref()));
+                return Some(keep(self.held.document(&key).as_deref()));
             }
             let gap = self.derived.cold_moves.lock().unwrap();
-            return Some(keep_ids(
-                parsed,
-                gap.ids.retained.get(path).map(AsRef::as_ref),
-            ));
+            return Some(keep(gap.ids.retained.get(path).map(AsRef::as_ref)));
         }
         if let Some(key) = self.held_key(path) {
-            keep_ids(parsed, self.held.document(&key).as_deref());
+            keep(self.held.document(&key).as_deref());
             return None;
         }
         let gap = self.derived.cold_moves.lock().unwrap();
         let reference = gap.ids.reference(path, &self.rel_path(path));
-        keep_ids(parsed, reference.map(AsRef::as_ref));
+        keep(reference.map(AsRef::as_ref));
         None
     }
 
@@ -190,11 +247,17 @@ impl Graph {
             ids.previous = Some(previous);
         }
         let has_ids = ids.previous.is_some() || !ids.pending.is_empty() || !ids.retained.is_empty();
-        if has_ids {
+        if has_ids || !self.derived.homes.lock().unwrap().is_empty() {
             for (entry, doc, _) in disk.iter_mut() {
+                let doc = Arc::make_mut(doc);
                 if let Some(reference) = ids.reference(&entry.path, entry.rel_path_str()) {
-                    keep_ids(Arc::make_mut(doc), Some(reference));
+                    // The build keyed this parse as a first load. A key it gives
+                    // one block may be the one another block keeps.
+                    forget_keys(&mut doc.roots);
+                    follow_ids(doc, Some(reference));
                 }
+                self.key_blocks(&entry.path, &mut doc.roots);
+                prime_projections(doc);
             }
         }
         // A hold without bytes has no row in either half of the build; a
@@ -235,19 +298,17 @@ impl Graph {
                 )
                 .chain(held_paths.iter().map(PathBuf::as_path))
                 .collect();
-            let mut carry = |path: &Path, rel: &str, doc: &Arc<Document>| {
-                if !live.contains(path) && non_positional(rel, doc) {
+            let mut carry = |path: &Path, doc: &Arc<Document>| {
+                if !live.contains(path) && non_positional(&self.rel_path(path), doc) {
                     retained.insert(path.to_path_buf(), Arc::clone(doc));
                 }
             };
             if let Some(prev) = &ids.previous {
                 prev.iter()
                     .filter(|(e, _)| !ids.forgotten.contains(&e.path))
-                    .for_each(|(e, d)| carry(&e.path, e.rel_path_str(), d));
+                    .for_each(|(e, d)| carry(&e.path, d));
             }
-            ids.pending
-                .iter()
-                .for_each(|(p, d)| carry(p, &self.rel_path(p), d));
+            ids.pending.iter().for_each(|(p, d)| carry(p, d));
             if !retained.is_empty() {
                 live.into_iter().for_each(|p| {
                     retained.remove(p);

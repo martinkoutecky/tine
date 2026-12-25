@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { createComputed, createMemo, createRoot, createSignal } from "solid-js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cellView } from "./cellPresentation";
@@ -42,9 +43,9 @@ beforeAll(async () => {
 it.each([8, 32])("GH #886: editing one formula row copies only its own outputs, K=%i", K => {
   const rows = Array.from({ length: K }, (_, i) => ({ id: `r${i}`, page: "Sheet", stamp: undefined }));
   const page: FeedPage = { name: "Sheet", title: "Sheet", kind: "page", preBlock: null,
-    roots: rows.map(row => row.id), format: "md", readOnly: false, guide: false };
+    roots: rows.map(row => row.id), format: "md", readOnly: false, guide: false, ...pageNow() };
   setDoc({ byId: Object.fromEntries(rows.map(row => [row.id, { ...row, raw: "Row\nscore:: 1",
-    collapsed: false, parent: null, children: [] }])), pages: [page], feed: [page.name], loaded: true });
+    collapsed: false, parent: null, children: [], ...blockNow() }])), pages: [page], feed: [page.name], loaded: true });
   createRoot(dispose => {
     const formulas = new Map([["one", "score + 1"], ["two", "score + 2"]]);
     createFormulaResultsMemo({ rows: () => rows, formulas: () => formulas, now: () => new Date(0) });
@@ -62,7 +63,7 @@ it.each([8, 32])("GH #886: editing one formula row copies only its own outputs, 
 });
 
 it.each([8, 32])("GH #886: keyed formula consumers follow only their row and retire removed rows, K=%i", K => {
-  const initial = Array.from({ length: K }, (_, i) => ({ id: `dto${i}`, page: "P", stamp: undefined, detached: true,
+  const initial = Array.from({ length: K }, (_, i) => ({ id: `dto${i}`, page: "P", stamp: undefined, detached: true as const,
     dto: { id: `dto${i}`, raw: "Row", collapsed: false, children: [], properties: [["score", "1"] as [string, string]] } }));
   createRoot(dispose => {
     const [rows, setRows] = createSignal(initial);
@@ -146,7 +147,7 @@ describe("formula eval context", () => {
       collapsed: false,
       parent: null,
       page: "Twin",
-      children: [],
+      children: [], ...blockNow(),
     };
     const page: FeedPage = {
       name: "Twin",
@@ -156,7 +157,7 @@ describe("formula eval context", () => {
       roots: [loaded.id],
       format: "md",
       readOnly: false,
-      guide: false,
+      guide: false, ...pageNow(),
     };
     setDoc({ byId: { [loaded.id]: loaded }, pages: [page], feed: [page.name], loaded: true });
     await Promise.resolve();
@@ -165,13 +166,13 @@ describe("formula eval context", () => {
       id: loaded.id,
       page: page.name, stamp: undefined,
       kind: "page" as const,
-      dto: { id: loaded.id, raw: "Page DTO\nscore:: 7", collapsed: false, children: [], properties: [["score", "7"] as [string, string]] },
+      dto: { id: loaded.id, raw: "Page DTO\nscore:: 7", collapsed: false, children: [], properties: [["score", "7"] as [string, string]] }, ...readNow(),
     };
     const journalRow = {
       id: loaded.id,
       page: page.name, stamp: undefined,
       kind: "journal" as const,
-      dto: { id: loaded.id, raw: "Journal DTO\nscore:: 9", collapsed: false, children: [], properties: [["score", "9"] as [string, string]] },
+      dto: { id: loaded.id, raw: "Journal DTO\nscore:: 9", collapsed: false, children: [], properties: [["score", "9"] as [string, string]] }, ...readNow(),
     };
     ResultsTicket.capture().adopt([pageRow, journalRow]);
 
@@ -187,7 +188,7 @@ describe("formula eval context", () => {
       id: "t1",
       page: "P", stamp: undefined,
       kind: "page" as const,
-      dto: { id: "t1", raw: "Task\ntags:: [[big idea]], plain", collapsed: false, children: [], tags: ["big idea", "plain"], properties: [["tags", "[[big idea]], plain"] as [string, string]] },
+      dto: { id: "t1", raw: "Task\ntags:: [[big idea]], plain", collapsed: false, children: [], tags: ["big idea", "plain"], properties: [["tags", "[[big idea]], plain"] as [string, string]] }, ...readNow(),
     };
     const value = fieldValueToFormulaValue("tags", readFormulaRowField(row, "tags"));
     expect(value).toEqual({ kind: "list", values: [textValue("big idea"), textValue("plain")] });
@@ -198,7 +199,7 @@ describe("formula eval context", () => {
       id: "t2",
       page: "P", stamp: undefined,
       kind: "page" as const,
-      dto: { id: "t2", raw: "Task", collapsed: false, children: [], tags: ["big idea", "plain"], properties: [] },
+      dto: { id: "t2", raw: "Task", collapsed: false, children: [], tags: ["big idea", "plain"], properties: [] }, ...readNow(),
     };
     expect(cellView("tags", undefined, readFormulaRowField(row, "tags"))).toEqual({ k: "chips", values: ["#big idea", "#plain"] });
     expect(boardCardChips(row, "state").tags).toEqual(["#big idea", "#plain"]);

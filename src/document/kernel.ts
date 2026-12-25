@@ -17,6 +17,7 @@ import { doc, editPages, keySource, keysUsed, loadedPage, pageReadOnly, writeRaw
 import { msg } from "../i18n";
 import { pushToastUnique } from "../toasts";
 import { editorHidePolicy, type HidePolicy } from "../text";
+import { newMarks, type Marks } from "./convert";
 import { bodyStructureChangeAllowed, bodyStructureVerb } from "./bodyStructure";
 
 export function commitBlockEdit(tag: string, pages: string | readonly string[], write: () => void, kinds: EditKind | EditKinds = "save-block"): void {
@@ -92,6 +93,8 @@ export interface OutlineChange {
   transfers: [string, string][];
   /** Source IDs of an admitted cut, present even for a cut without IDs. */
   movedIds?: string[];
+  /** The marks of blocks that come back under the key they had (a cut's paste). */
+  marks?: ReadonlyMap<string, Marks>;
 }
 
 /** A block a verb reads, and whether it reads its subtree (`outline::Read`). */
@@ -284,7 +287,7 @@ export function applyOutlineChange(change: OutlineChange, update?: (s: DocState)
           if (node.page !== patch.name) node.page = patch.name;
           if (u.collapsed !== undefined) node.collapsed = u.collapsed;
         } else {
-          s.byId[u.key] = { id: u.key, raw: u.raw, collapsed: u.collapsed ?? false, parent: null, page: patch.name, children: u.children };
+          s.byId[u.key] = { id: u.key, raw: u.raw, collapsed: u.collapsed ?? false, parent: null, page: patch.name, children: u.children, ...change.marks?.get(u.key) ?? newMarks() };
         }
       }
     }

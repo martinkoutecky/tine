@@ -95,7 +95,14 @@ fn pinyin_editor_baseline_survives_autosave() {
     use tine_store::test_host_probes as probes;
     let root = tempfile::tempdir().unwrap();
     fs::create_dir(root.path().join("pages")).unwrap();
-    fs::write(root.path().join("pages/Owner.md"), "- [[北京]]\n").unwrap();
+    // An `id::` keeps the edited block's key through the save, as the window's
+    // own save does.
+    let own = "id:: 00000000-0000-4000-8000-0000000000a1";
+    fs::write(
+        root.path().join("pages/Owner.md"),
+        format!("- [[北京]]\n  {own}\n"),
+    )
+    .unwrap();
     let store = tine_store::Store::open(root.path(), Default::default())
         .unwrap()
         .0;
@@ -118,7 +125,7 @@ fn pinyin_editor_baseline_survives_autosave() {
             .name,
         "北京"
     );
-    doc.blocks[0].raw = "[[b".into();
+    doc.blocks[0].raw = format!("[[b\n{own}");
     host_writer
         .save(
             tine_store::EditKind::ReplacePage,

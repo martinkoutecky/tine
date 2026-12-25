@@ -14,7 +14,7 @@ export function AnnotationBody(props: {
   line: string;
   page: string;
   format?: Format;
-  areaStamp?: string;
+  areaImage?: string;
 }): JSX.Element {
   const { HL_COLOR_BG, HL_COLOR_SOLID, PdfAreaImage, openAnnotationPdf } = slots();
   const openHighlightPdf = (e: MouseEvent) => {
@@ -35,8 +35,8 @@ export function AnnotationBody(props: {
       <span class="hl-text" style={{ background: HL_COLOR_BG[props.color] ?? HL_COLOR_BG.yellow }}>
         <InlineText text={props.line} format={props.format ?? formatForPage(props.page)} />
       </span>
-      <Show when={props.areaStamp}>
-        {stamp => <PdfAreaImage page={props.page} highlightId={props.highlightId} hlPage={props.hlPage} stamp={stamp()} onClick={openHighlightPdf} />}
+      <Show when={props.areaImage}>
+        {image => <PdfAreaImage page={props.page} image={image()} onClick={openHighlightPdf} />}
       </Show>
     </span>
   );

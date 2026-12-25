@@ -5,6 +5,7 @@
 // fences, so a foreign card before an authored one must not shift which fence
 // a click or a read-view Delete opens, and a point inside a foreign card is not
 // the host's code at all.
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
@@ -81,7 +82,7 @@ async function mountHost(raw: string, foreignSelector: string): Promise<HTMLElem
     ids.map(id => (id === "target" ? { page: "Foreign", kind: "page", blocks: [{ ...target, children: [] }] } : null)));
   vi.spyOn(backend(), "getPage").mockResolvedValue(foreign as never);
   backendReadsQueries({ "(task TODO)": { form: "(task TODO)", opts: "" } });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Foreign", kind: "page", blocks: [{ ...target, children: [] }] }]) });
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Foreign", kind: "page", blocks: [{ ...target, children: [] }], ...readNow() }]) });
   const root = document.createElement("div");
   document.body.append(root);
   cleanup.push(render(() => <For each={loadedPage("Host")?.roots}>{id => <Block id={id} />}</For>, root));

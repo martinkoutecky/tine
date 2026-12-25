@@ -1,3 +1,4 @@
+import { blockNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { batch, createComputed, createRoot } from "solid-js";
 import { loadavg } from "node:os";
@@ -232,7 +233,7 @@ it("materialized IDs follow structural edits below a folded descendant", () => {
   fixture(1000, "folded");
   selectBlock("n0", { roots: [...doc.pages[0].roots] });
   expect(selectedIds()).toHaveLength(10);
-  setDoc("byId", "added", { id: "added", raw: "added", collapsed: false, parent: "n1", page: "Cold", children: [] });
+  setDoc("byId", "added", { id: "added", raw: "added", collapsed: false, parent: "n1", page: "Cold", children: [], ...blockNow() });
   setDoc("byId", "n1", "children", ["added"]);
   expect(selectedIds()).toContain("added");
   setDoc("byId", "n1", "children", []);

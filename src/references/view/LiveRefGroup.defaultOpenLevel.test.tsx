@@ -2,6 +2,7 @@
 // editor/block-default-collapsed?). References and query results fold a block at
 // that level or deeper that has children; level 1 is the displayed hit. The fold
 // is the view's own: no file is written. Harness shared with Block.embedHierarchy.test.tsx.
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
@@ -40,7 +41,7 @@ async function mount(surface: "ref", page: PageDto = chain()) {
   const root = document.createElement("div");
   document.body.appendChild(root);
   const writes = vi.spyOn(backend(), "writeRich").mockResolvedValue();
-  const dispose = render(() => <LiveRefGroup page={page.name} kind={page.kind} blocks={[{ ...page.blocks[0] }]} surface={surface} />, root);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page={page.name} kind={page.kind} blocks={[{ ...page.blocks[0] }]} surface={surface} />, root);
   await tick(); await tick();
   const shown = (id: string) => root.querySelector(`[data-block-id="${id}"]`) !== null;
   return { root, shown, writes, dispose };

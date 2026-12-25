@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -31,7 +32,7 @@ it("clicking the mounted query-result editor autosaves the source while retainin
   ensurePageLoaded({ id: "pages/Tasks.md", name: "Tasks", title: "Tasks", kind: "page", format: "md", pre_block: null, blocks: [block] });
   ensurePageLoaded({ id: "pages/Queries.md", name: "Queries", title: "Queries", kind: "page", format: "md", pre_block: null,
     blocks: [{ id: "query", raw: query, collapsed: false, children: [] }] });
-  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [block] }]) });
+  vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [block], ...readNow() }]) });
   const submit = vi.spyOn(backend(), "pageSubmit");
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <Block id="query" />, root);
@@ -63,7 +64,7 @@ it.each(["query", "ref", "embed", "preview", "sidebar"] as const)("%s live block
   ResultsTicket.capture().adopt(block);
   const submit = vi.spyOn(backend(), "pageSubmit");
   const root = document.createElement("div"); root.className = location === "sidebar" ? "right-sidebar" : "main-content"; document.body.append(root);
-  const dispose = render(() => <LiveRefGroup page="Tasks" kind="page" blocks={[block]} surface={surface} eager />, root);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page="Tasks" kind="page" blocks={[block]} surface={surface} eager />, root);
   try {
     await vi.waitFor(() => expect(root.querySelector('[data-find-source-mounted="true"]')).not.toBeNull());
     const body = await vi.waitFor(() => { const el = root.querySelector('[data-block-id="task"] .block-content'); expect(el).not.toBeNull(); return el!; });
