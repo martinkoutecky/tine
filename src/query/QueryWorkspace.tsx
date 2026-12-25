@@ -1,5 +1,6 @@
 import { resultRow } from "./queryResultIdentity";
-import { registerModalLayer, shouldOpenTextContextMenu, focusableElements } from "../actions";
+import { shouldOpenTextContextMenu } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { createMembershipResource } from "./resultMembership";
 import { createSearchResultRows } from "./searchResultRows";
@@ -77,7 +78,6 @@ import { dslBlockHits } from "./blockHits";
 import { searchResultsOpenInThisTab } from "../prefs/state";
 import { steppedResultIndex } from "./resultNavigation";
 import { openPageContextMenu } from "../ui";
-import { documentOf } from "../windowRealm";
 import type { QueryTextDialect } from "./index";
 import { QueryOgHint, queryPageTarget } from "./QueryResultParts";
 import { t, msg, render } from "../i18n";
@@ -553,16 +553,6 @@ function AdvancedModal(props: {
   let dialog!: HTMLDivElement;
   let firstField: HTMLElement | undefined;
 
-  createEffect(() => {
-    const unregister = registerModalLayer({
-      id: props.layerId,
-      root: () => dialog ?? null,
-      trigger: props.trigger,
-      dismiss: () => { props.onClose(); return true; },
-    });
-    onCleanup(unregister);
-  });
-
   queueMicrotask(() => (firstField ?? dialog)?.focus());
 
   const apply = () => {
@@ -612,32 +602,8 @@ function AdvancedModal(props: {
   };
 
   return (
-    <div class="modal-overlay query-advanced-overlay" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) props.onClose();
-    }}>
-      <div
-        ref={dialog}
-        class="modal query-advanced-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="query-advanced-title"
-        tabIndex={-1}
-        onKeyDown={(event) => {
-          if (event.key === "Tab") {
-            const focusable = focusableElements(dialog);
-            const first = focusable[0];
-            const last = focusable[focusable.length - 1];
-            if (!first || !last) return;
-            if (event.shiftKey && documentOf(event).activeElement === first) {
-              event.preventDefault();
-              last.focus();
-            } else if (!event.shiftKey && documentOf(event).activeElement === last) {
-              event.preventDefault();
-              first.focus();
-            }
-          }
-        }}
-      >
+      <FloatingBox id={props.layerId} at="centre" veilClass="modal-overlay query-advanced-overlay" class="modal query-advanced-modal" role="dialog"
+        attrs={{ "aria-labelledby": "query-advanced-title" }} box={(el) => { dialog = el; }} opener={props.trigger() ?? undefined} dismiss={() => props.onClose()}>
         <header class="query-advanced-header">
           <div>
             <h2 id="query-advanced-title">{t("query-query-workspace-filters-and-advanced-query")}</h2>
@@ -653,7 +619,6 @@ function AdvancedModal(props: {
               onChange={(next) => void applyBuilderEdit(next)}
               paneDialect={queryWorkspaceDsl(dsl()).dialect === "macro_tql" ? "tql" : "og"}
               sheetAlwaysOpen
-              parentTransientId={props.layerId}
             />
             <p class="query-advanced-note">{t("query-query-workspace-switching-back-to-friendly-fields-is-offered-only-when-it")}</p>
           </div>
@@ -703,8 +668,7 @@ function AdvancedModal(props: {
           class="query-advanced-actions"
           cancel={<button type="button" onClick={props.onClose}>{t("query-query-sheet-parts-cancel")}</button>}
           primary={<button type="button" class="primary" disabled={printing()} onClick={apply}>{t("query-query-sheet-parts-apply")}</button>} />
-      </div>
-    </div>
+      </FloatingBox>
   );
 }
 

@@ -31,17 +31,17 @@ describe("Settings search result for an async-mounted setting (GH #706)", () => 
       const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
       openSettings("appearance");
       await wait(0);
-      const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+      const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
       search.value = query;
       search.dispatchEvent(new InputEvent("input", { bubbles: true }));
       await wait(0);
-      const result = [...root.querySelectorAll<HTMLButtonElement>(".settings-search-result")].find((button) => button.textContent?.includes(label));
+      const result = [...document.querySelectorAll<HTMLButtonElement>(".settings-search-result")].find((button) => button.textContent?.includes(label));
       expect(result).toBeDefined();
       result!.click();
       await wait(0);
       expect(root.querySelector(`[data-setting-label="${label}"]`)).toBeNull(); // not mounted yet
       await wait(200);
-      const target = root.querySelector<HTMLElement>(`[data-setting-label="${label}"]`);
+      const target = document.querySelector<HTMLElement>(`[data-setting-label="${label}"]`);
       expect(target).not.toBeNull();
       expect(scroll.mock.contexts).toContain(target);
       scroll.mockRestore();
@@ -56,11 +56,11 @@ describe("Settings search result for an async-mounted setting (GH #706)", () => 
     const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
     openSettings("appearance");
     await wait(0);
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "no-such-setting-706";
     search.dispatchEvent(new InputEvent("input", { bubbles: true }));
     await wait(0);
-    expect(root.querySelector(".settings-search-empty")).not.toBeNull();
+    expect(document.querySelector(".settings-search-empty")).not.toBeNull();
     expect(scroll).not.toHaveBeenCalled();
     scroll.mockRestore();
     dispose();

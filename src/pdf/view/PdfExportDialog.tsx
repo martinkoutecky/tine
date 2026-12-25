@@ -2,11 +2,11 @@ import { Rich } from "../../i18n/Rich";
 import { msg, render, t } from "../../i18n";
 import { DialogActions } from "../../components/DialogActions";
 import { optionsUpdater } from "../../components/primitives";
-import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { pdfExportPage, closePdfExport } from "../../ui";
 import { exportPagePdf, DEFAULT_PRINT_OPTS } from "../print";
 import type { PrintOpts } from "../../types";
-import { registerModalLayer } from "../../actions";
+import { FloatingBox } from "../../actions/FloatingBox";
 import { activeWindow, isElementNode, listen } from "../../windowRealm";
 import { pref, setPref } from "../../prefs";
 
@@ -64,11 +64,6 @@ export function PdfExportDialog(): JSX.Element {
 }
 
 function Dialog(props: { name: string }): JSX.Element {
-  let root: HTMLDivElement | undefined;
-  createEffect(() => {
-    const unregister = registerModalLayer({ id: "pdf-export", root: () => root ?? null, dismiss: () => { closePdfExport(); return true; } });
-    onCleanup(unregister);
-  });
   const [opts, setOpts] = createSignal<PrintOpts>(loadOpts());
   const update = optionsUpdater(opts, setOpts, saveOpts);
 
@@ -92,8 +87,8 @@ function Dialog(props: { name: string }): JSX.Element {
   });
 
   return (
-    <div class="modal-overlay" onClick={closePdfExport}>
-      <div ref={root} class="export-modal pdf-export-modal" onClick={(e) => e.stopPropagation()}>
+      <FloatingBox id="pdf-export" at="centre" veilClass="modal-overlay" class="export-modal pdf-export-modal" role="dialog"
+        label={t("pdf-export-export-to-pdf")} dismiss={closePdfExport}>
         <div class="export-head">
           {t("pdf-export-export-to-pdf")}<span class="export-count">{props.name}</span>
         </div>
@@ -155,7 +150,6 @@ function Dialog(props: { name: string }): JSX.Element {
         <DialogActions
           cancel={<button class="export-btn-secondary" onClick={closePdfExport}>{t("pdf-export-cancel")}</button>}
           primary={<button class="export-btn-primary" onClick={doExport}>{t("pdf-export-export")}</button>} />
-      </div>
-    </div>
+      </FloatingBox>
   );
 }

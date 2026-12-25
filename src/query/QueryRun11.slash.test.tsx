@@ -32,7 +32,7 @@ async function mount() {
   await Promise.resolve();
   return root;
 }
-function done(root: HTMLElement) { [...root.querySelectorAll<HTMLButtonElement>('.dp-btn')].find(b => b.textContent === 'Done')!.click(); }
+function done(root: HTMLElement) { [...document.querySelectorAll<HTMLButtonElement>('.dp-btn')].find(b => b.textContent === 'Done')!.click(); }
 async function slashPicker(which: string) {
   const root = await mount();
   root.querySelector('[data-block-id="hit"] .block-content-wrapper')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
@@ -45,7 +45,7 @@ async function slashPicker(which: string) {
   item.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
   expect(datePicker()?.blockId).toBe('hit');
   const targetCaptured = !!datePicker()?.resolveWriteTarget;
-  root.querySelector<HTMLButtonElement>('[data-day="20"]')!.click();
+  document.querySelector<HTMLButtonElement>('[data-day="20"]')!.click();
   return { root, targetCaptured };
 }
 it.each(['Scheduled', 'Deadline'])('query editor slash %s refuses a same-ID result replacement', async which => {

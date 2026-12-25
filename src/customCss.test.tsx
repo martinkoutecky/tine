@@ -156,7 +156,7 @@ describe("Settings custom.css affordances", () => {
     button.click();
     await vi.waitFor(() => expect(toasts().some((t) => t.kind === "error" && /no CSS read/.test(t.message))).toBe(true));
     expect(edit).toHaveBeenCalledTimes(1);
-    expect(root.querySelector('[data-setting-label="Developer tools"]')).not.toBeNull();
+    expect(document.querySelector('[data-setting-label="Developer tools"]')).not.toBeNull();
     dispose();
   });
 
@@ -164,7 +164,7 @@ describe("Settings custom.css affordances", () => {
     const { root, dispose } = await mount("android");
     expect(root.querySelector('[data-setting-label="Edit custom.css"]')).not.toBeNull();
     expect(root.querySelector('[data-setting-label="Edit global CSS"]')).not.toBeNull();
-    expect(root.querySelector('[data-setting-label="Developer tools"]')).toBeNull();
+    expect(document.querySelector('[data-setting-label="Developer tools"]')).toBeNull();
     expect(root.textContent).toContain("logseq/custom.css");
     expect(root.querySelector('[data-setting-label="Disable custom CSS"]')).not.toBeNull();
     dispose();

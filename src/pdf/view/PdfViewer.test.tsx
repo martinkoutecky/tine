@@ -271,7 +271,7 @@ describe("PdfViewer resource safety", () => {
       await flush();
       (host.querySelector('button[title="Outline"]') as HTMLButtonElement).click();
       await flush();
-      expect(host.querySelector(".pdf-outline-label")?.textContent).toBe("Top");
+      expect(document.querySelector(".pdf-outline-label")?.textContent).toBe("Top");
     } finally {
       dispose();
     }
@@ -763,12 +763,12 @@ describe("PdfViewer OG area-highlight selection", () => {
   it("opens the area color chooser from a non-macOS Shift drag", async () => {
     const saveArea = vi.spyOn(backend(), "savePdfAreaImage").mockResolvedValue("");
     const writeHighlights = vi.spyOn(backend(), "writeHighlights").mockImplementation(async (_pdf, _label, highlights) => highlights);
-    const { host, wrap, dispose } = await mountAreaViewer();
+    const { wrap, dispose } = await mountAreaViewer();
     try {
       dragArea(wrap, { x: 40, y: 50 }, { shiftKey: true });
       await flush();
 
-      expect(host.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
+      expect(document.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
       expect(saveArea).not.toHaveBeenCalled();
       expect(writeHighlights).not.toHaveBeenCalled();
     } finally {
@@ -788,7 +788,7 @@ describe("PdfViewer OG area-highlight selection", () => {
       (host.querySelector('button[title^="Area highlight"]') as HTMLButtonElement).click();
       dragArea(wrap, { x: 45, y: 55 });
       await flush();
-      host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       await flush();
       expect(host.querySelector(".pdf-viewer")?.getAttribute("data-pdf-highlights-unsaved")).toBe("true");
       expect(rollback).not.toHaveBeenCalled();
@@ -824,7 +824,7 @@ describe("PdfViewer OG area-highlight selection", () => {
       (host.querySelector('button[title^="Area highlight"]') as HTMLButtonElement).click();
       dragArea(wrap, { x: 45, y: 55 });
       await flush();
-      host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       await flush();
       expect(host.querySelector(".pdf-highlight-conflict")).not.toBeNull();
       (host.querySelector('button[title="Close PDF"]') as HTMLButtonElement).click();
@@ -862,7 +862,7 @@ describe("PdfViewer OG area-highlight selection", () => {
       (host.querySelector('button[title^="Area highlight"]') as HTMLButtonElement).click();
       dragArea(wrap, { x: 45, y: 55 });
       await flush();
-      host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       await flush();
       [...host.querySelectorAll<HTMLButtonElement>(".pdf-highlight-conflict button")]
         .find((button) => button.textContent === "Use disk version")!.click();
@@ -894,7 +894,7 @@ describe("PdfViewer OG area-highlight selection", () => {
       (host.querySelector('button[title^="Area highlight"]') as HTMLButtonElement).click();
       dragArea(wrap, { x: 45, y: 55 });
       await flush();
-      host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       await flush();
     };
     try {
@@ -916,12 +916,12 @@ describe("PdfViewer OG area-highlight selection", () => {
   it("does not start direct area selection from Control alone off macOS", async () => {
     const saveArea = vi.spyOn(backend(), "savePdfAreaImage").mockResolvedValue("");
     const writeHighlights = vi.spyOn(backend(), "writeHighlights").mockImplementation(async (_pdf, _label, highlights) => highlights);
-    const { host, wrap, dispose } = await mountAreaViewer();
+    const { wrap, dispose } = await mountAreaViewer();
     try {
       dragArea(wrap, { x: 40, y: 50 }, { ctrlKey: true });
       await flush();
 
-      expect(host.querySelector(".pdf-color-menu")).toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).toBeNull();
       expect(saveArea).not.toHaveBeenCalled();
       expect(writeHighlights).not.toHaveBeenCalled();
     } finally {
@@ -937,12 +937,12 @@ describe("PdfViewer OG area-highlight selection", () => {
       (host.querySelector('button[title^="Area highlight"]') as HTMLButtonElement).click();
       dragArea(wrap, { x: 30, y: 50 });
       await flush();
-      expect(host.querySelector(".pdf-color-menu")).toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).toBeNull();
       expect(saveArea).not.toHaveBeenCalled();
 
       dragArea(wrap, { x: 31, y: 41 });
       await flush();
-      expect(host.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
+      expect(document.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
       expect(saveArea).not.toHaveBeenCalled();
     } finally {
       dispose();
@@ -960,12 +960,12 @@ describe("PdfViewer OG area-highlight selection", () => {
 
       dragArea(wrap, { x: 45, y: 55 });
       await flush();
-      expect(host.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
+      expect(document.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
       expect(areaButton.classList.contains("active")).toBe(false);
 
       document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       await flush();
-      expect(host.querySelector(".pdf-color-menu")).toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).toBeNull();
 
       const ordinaryDown = new MouseEvent("mousedown", {
         bubbles: true,
@@ -979,7 +979,7 @@ describe("PdfViewer OG area-highlight selection", () => {
       window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: 45, clientY: 55 }));
       await flush();
 
-      expect(host.querySelector(".pdf-color-menu")).toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).toBeNull();
       expect(saveArea).not.toHaveBeenCalled();
       expect(writeHighlights).not.toHaveBeenCalled();
     } finally {
@@ -1003,13 +1003,13 @@ describe("PdfViewer OG area-highlight selection", () => {
       dragArea(wrap, { x: 45, y: 55 });
       await flush();
 
-      expect(host.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
+      expect(document.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
       expect(saveArea).not.toHaveBeenCalled();
       expect(writeHighlights).not.toHaveBeenCalled();
       expect(writeText).not.toHaveBeenCalled();
       document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       await flush();
-      expect(host.querySelector(".pdf-color-menu")).toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).toBeNull();
       expect(saveArea).not.toHaveBeenCalled();
       expect(writeHighlights).not.toHaveBeenCalled();
       expect(writeText).not.toHaveBeenCalled();
@@ -1017,10 +1017,10 @@ describe("PdfViewer OG area-highlight selection", () => {
       areaButton.click();
       dragArea(wrap, { x: 45, y: 55 });
       await flush();
-      expect(host.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
+      expect(document.querySelectorAll(".pdf-color-swatch")).toHaveLength(5);
       expect(dismissTopTransient("escape")).toBe(true);
       await flush();
-      expect(host.querySelector(".pdf-color-menu")).toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).toBeNull();
       expect(saveArea).not.toHaveBeenCalled();
       expect(writeHighlights).not.toHaveBeenCalled();
       expect(writeText).not.toHaveBeenCalled();
@@ -1031,7 +1031,7 @@ describe("PdfViewer OG area-highlight selection", () => {
       areaButton.click();
       dragArea(wrap, { x: 45, y: 55 });
       await flush();
-      const blue = host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2];
+      const blue = document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[2];
       blue.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
       await flush();
       await expect(drainPdfWork()).resolves.toBe(true);
@@ -1095,7 +1095,7 @@ describe("PdfViewer OG state and reference behavior", () => {
     const recolor = async (swatch: number) => {
       (host.querySelector(`[data-highlight-id="${id}"]`) as HTMLElement).click();
       await flush();
-      (host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[swatch]).dispatchEvent(
+      (document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[swatch]).dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true })
       );
       await flush();
@@ -1137,7 +1137,7 @@ describe("PdfViewer OG state and reference behavior", () => {
     const recolor = async (host: HTMLElement, swatch: number) => {
       overlay(host)!.click();
       await flush();
-      host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[swatch].dispatchEvent(
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[swatch].dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true })
       );
       await flush();
@@ -1224,7 +1224,7 @@ describe("PdfViewer OG state and reference behavior", () => {
       await flush();
       hostA.querySelector<HTMLElement>(`[data-highlight-id="${id}"]`)!.click();
       await flush();
-      hostA.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[1].dispatchEvent(
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[1].dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true })
       );
       await flush();
@@ -1284,7 +1284,7 @@ describe("PdfViewer OG state and reference behavior", () => {
     const recolor = async (swatch: number) => {
       (host.querySelector(`[data-highlight-id="${id}"]`) as HTMLElement).click();
       await flush();
-      host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[swatch].dispatchEvent(
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[swatch].dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true })
       );
       await flush();
@@ -1324,7 +1324,7 @@ describe("PdfViewer OG state and reference behavior", () => {
     const recolor = async (swatch: number) => {
       (host.querySelector(`[data-highlight-id="${id}"]`) as HTMLElement).click();
       await flush();
-      host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[swatch].dispatchEvent(
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[swatch].dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true })
       );
       await flush();
@@ -1366,7 +1366,7 @@ describe("PdfViewer OG state and reference behavior", () => {
       await flush();
       (host.querySelector(`[data-highlight-id="${id}"]`) as HTMLElement).click();
       await flush();
-      host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[1].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[1].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       await flush();
       expect(host.querySelector(".pdf-highlight-conflict")?.textContent).toContain("Keep mine");
       (host.querySelector('button[title="Close PDF"]') as HTMLButtonElement).click();
@@ -1374,7 +1374,7 @@ describe("PdfViewer OG state and reference behavior", () => {
       expect(host.querySelector(".pdf-highlight-conflict")).not.toBeNull();
       (host.querySelector(`[data-highlight-id="${id}"]`) as HTMLElement).click();
       await flush();
-      host.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[3].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      document.querySelectorAll<HTMLButtonElement>(".pdf-color-swatch")[3].dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       await flush();
       expect(write).toHaveBeenCalledTimes(1);
       setToasts([]);
@@ -1423,7 +1423,7 @@ describe("PdfViewer OG state and reference behavior", () => {
       await flush();
       (host.querySelector(`[data-highlight-id="${id}"]`) as HTMLElement).click();
       await flush();
-      (host.querySelector('button[title="Remove highlight"]') as HTMLButtonElement).dispatchEvent(
+      (document.querySelector('button[title="Remove highlight"]') as HTMLButtonElement).dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true, cancelable: true })
       );
       await flush();
@@ -1579,7 +1579,7 @@ describe("PdfViewer OG state and reference behavior", () => {
         clientY: 30,
       }));
       await flush();
-      (host.querySelector(".pdf-color-swatch") as HTMLButtonElement).dispatchEvent(
+      (document.querySelector(".pdf-color-swatch") as HTMLButtonElement).dispatchEvent(
         new MouseEvent("pointerdown", { bubbles: true })
       );
       await flush();
@@ -1617,7 +1617,7 @@ describe("PdfViewer OG state and reference behavior", () => {
       } as unknown as Selection);
       host.querySelector(".pdf-scroll")!.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: 20, clientY: 30 }));
       await flush();
-      (host.querySelector(".pdf-color-swatch") as HTMLButtonElement).dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      (document.querySelector(".pdf-color-swatch") as HTMLButtonElement).dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
       await flush();
       expect(host.querySelector(".pdf-viewer")?.getAttribute("data-pdf-highlights-unsaved")).toBe("true");
       expect(await drainPdfWork()).toBe(true);
@@ -1672,12 +1672,12 @@ describe("PdfViewer OG state and reference behavior", () => {
       textHighlight.click();
       await flush();
 
-      const actionLabels = [...host.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
+      const actionLabels = [...document.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
         .map((button) => button.textContent?.trim())
         .filter(Boolean);
       expect(actionLabels).toEqual(expect.arrayContaining(["Copy ref", "Linked references"]));
 
-      const copy = [...host.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
+      const copy = [...document.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
         .find((button) => button.textContent?.trim() === "Copy ref")!;
       copy.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
       await flush();
@@ -1696,7 +1696,7 @@ describe("PdfViewer OG state and reference behavior", () => {
       areaHighlight.dispatchEvent(contextMenu);
       await flush();
       expect(contextMenu.defaultPrevented).toBe(true);
-      const areaActionLabels = [...host.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
+      const areaActionLabels = [...document.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
         .map((button) => button.textContent?.trim())
         .filter(Boolean);
       expect(areaActionLabels).toEqual(expect.arrayContaining(["Copy ref", "Linked references"]));
@@ -1728,7 +1728,7 @@ describe("PdfViewer OG state and reference behavior", () => {
       for (let i = 0; i < 2; i++) {
         (host.querySelector(`[data-highlight-id="${id}"]`) as HTMLElement).click();
         await flush();
-        const copy = [...host.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
+        const copy = [...document.querySelectorAll<HTMLButtonElement>(".pdf-color-menu button")]
           .find((button) => button.textContent?.trim() === "Copy ref")!;
         copy.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
         await flush();
@@ -2196,11 +2196,11 @@ describe("PdfViewer local transient ownership", () => {
       const highlight = host.querySelector(`[data-highlight-id="${highlightId}"]`) as HTMLElement;
       highlight.click();
       await flush();
-      expect(host.querySelector(".pdf-color-menu")).not.toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).not.toBeNull();
 
       expect(dismissTopTransient("escape")).toBe(true);
       await flush();
-      expect(host.querySelector(".pdf-color-menu")).toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).toBeNull();
       expect(host.querySelector(`[data-highlight-id="${highlightId}"]`)).not.toBeNull();
       expect(lowerDismissals).toBe(0);
       expect(writeHighlights).not.toHaveBeenCalled();
@@ -2212,7 +2212,7 @@ describe("PdfViewer local transient ownership", () => {
       await flush();
       expect(dismissTopTransient("back")).toBe(true);
       await flush();
-      expect(host.querySelector(".pdf-color-menu")).toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).toBeNull();
       expect(lowerDismissals).toBe(0);
     } finally {
       unregisterLower();
@@ -2220,7 +2220,7 @@ describe("PdfViewer local transient ownership", () => {
     }
   });
 
-  it("orders simultaneous Find and highlight-menu peers by their latest interaction", async () => {
+  it("closes the highlight menu, a box over the page, before Find, wherever the focus went", async () => {
     const selection = {
       isCollapsed: false,
       toString: () => "selected text",
@@ -2254,23 +2254,17 @@ describe("PdfViewer local transient ownership", () => {
       }));
       await flush();
       expect(host.querySelector(".pdf-find-bar")).not.toBeNull();
-      expect(host.querySelector(".pdf-color-menu")).not.toBeNull();
+      expect(document.querySelector(".pdf-color-menu")).not.toBeNull();
 
       const findInput = host.querySelector(".pdf-find-input") as HTMLInputElement;
       findInput.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
       expect(dismissTopTransient("escape")).toBe(true);
       await flush();
-      expect(host.querySelector(".pdf-find-bar")).toBeNull();
-      expect(host.querySelector(".pdf-color-menu")).not.toBeNull();
-      expect(lowerDismissals).toBe(0);
-
-      findButton.click();
-      const menuRoot = host.querySelector(".pdf-color-menu") as HTMLElement;
-      menuRoot.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(document.querySelector(".pdf-color-menu")).toBeNull();
+      expect(host.querySelector(".pdf-find-bar")).not.toBeNull();
       expect(dismissTopTransient("back")).toBe(true);
       await flush();
-      expect(host.querySelector(".pdf-color-menu")).toBeNull();
-      expect(host.querySelector(".pdf-find-bar")).not.toBeNull();
+      expect(host.querySelector(".pdf-find-bar")).toBeNull();
       expect(lowerDismissals).toBe(0);
     } finally {
       unregisterLower();
@@ -2373,7 +2367,7 @@ describe("PdfViewer released-OG themes and outline", () => {
   }
 
   function button(host: HTMLElement, selector: string): HTMLButtonElement {
-    const found = host.querySelector<HTMLButtonElement>(selector);
+    const found = document.querySelector<HTMLButtonElement>(selector);
     expect(found).not.toBeNull();
     return found!;
   }
@@ -2405,7 +2399,7 @@ describe("PdfViewer released-OG themes and outline", () => {
       const getPageCallsBeforeThemes = firstPdf.getPage.mock.calls.length;
 
       button(first.host, 'button[title="More settings"]').click();
-      const choices = [...first.host.querySelectorAll<HTMLButtonElement>(".pdf-theme-choice")];
+      const choices = [...document.querySelectorAll<HTMLButtonElement>(".pdf-theme-choice")];
       expect(choices.map((choice) => choice.getAttribute("aria-label"))).toEqual([
         "Light PDF theme",
         "Warm PDF theme",
@@ -2454,7 +2448,7 @@ describe("PdfViewer released-OG themes and outline", () => {
 
       resolveOutline([]);
       await flush();
-      expect(view.host.querySelector(".pdf-outline-empty")?.textContent).toBe("No outlines");
+      expect(document.querySelector(".pdf-outline-empty")?.textContent).toBe("No outlines");
     } finally {
       view.dispose();
     }
@@ -2484,20 +2478,20 @@ describe("PdfViewer released-OG themes and outline", () => {
       button(view.host, 'button[title="Outline"]').click();
       await flush();
 
-      const labels = [...view.host.querySelectorAll<HTMLButtonElement>(".pdf-outline-label")];
+      const labels = [...document.querySelectorAll<HTMLButtonElement>(".pdf-outline-label")];
       expect(labels.map((label) => label.textContent)).toEqual([
         "<img src=x onerror=alert(1)>",
         "Reference page",
         "URL only",
       ]);
       expect(view.host.querySelector(".pdf-outline-label img")).toBeNull();
-      expect(view.host.querySelector(".pdf-outline-children")).toBeNull();
+      expect(document.querySelector(".pdf-outline-children")).toBeNull();
 
       const disclosure = button(view.host, ".pdf-outline-disclosure");
       disclosure.click();
       await flush();
       expect(pdf.getDestination).not.toHaveBeenCalled();
-      expect(view.host.querySelector(".pdf-outline-children")).not.toBeNull();
+      expect(document.querySelector(".pdf-outline-children")).not.toBeNull();
       expect(disclosure.getAttribute("aria-expanded")).toBe("true");
 
       const scroll = view.host.querySelector<HTMLElement>(".pdf-scroll")!;
@@ -2551,8 +2545,8 @@ describe("PdfViewer released-OG themes and outline", () => {
 
       expect(first.getOutline).toHaveBeenCalledOnce();
       expect(second.getOutline).toHaveBeenCalledOnce();
-      expect(host.querySelector(".pdf-outline-panel")?.textContent).toContain("Current document");
-      expect(host.querySelector(".pdf-outline-panel")?.textContent).not.toContain("Stale document");
+      expect(document.querySelector(".pdf-outline-panel")?.textContent).toContain("Current document");
+      expect(document.querySelector(".pdf-outline-panel")?.textContent).not.toContain("Stale document");
     } finally {
       dispose();
     }
@@ -2566,17 +2560,17 @@ describe("PdfViewer released-OG themes and outline", () => {
     try {
       await flush();
       button(view.host, 'button[title="More settings"]').click();
-      expect(view.host.querySelector(".pdf-settings-menu")).not.toBeNull();
-      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      expect(document.querySelector(".pdf-settings-menu")).not.toBeNull();
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 500 }));
       await flush();
-      expect(view.host.querySelector(".pdf-settings-menu")).toBeNull();
+      expect(document.querySelector(".pdf-settings-menu")).toBeNull();
       expect(view.host.querySelector(".pdf-viewer")).not.toBeNull();
 
       button(view.host, 'button[title="Outline"]').click();
-      expect(view.host.querySelector(".pdf-outline-panel")).not.toBeNull();
+      expect(document.querySelector(".pdf-outline-panel")).not.toBeNull();
       expect(dismissTopTransient("escape")).toBe(true);
       await flush();
-      expect(view.host.querySelector(".pdf-outline-panel")).toBeNull();
+      expect(document.querySelector(".pdf-outline-panel")).toBeNull();
       expect(view.host.querySelector(".pdf-viewer")).not.toBeNull();
       expect(pdf.loadingTask.destroy).not.toHaveBeenCalled();
     } finally {
@@ -2586,12 +2580,12 @@ describe("PdfViewer released-OG themes and outline", () => {
 
   it("matches released OG 1.0.0 page-theme filtering without inverting highlight overlays", () => {
     const css = readFileSync("src/styles/pdf-workspace.css", "utf8");
-    expect(css).toContain('.pdf-viewer[data-theme="light"] {\n  --pdf-container-bg: #fff;\n  --pdf-toolbar-bg: #fff;\n  --pdf-page-bg: #fff;');
-    expect(css).toContain('.pdf-viewer[data-theme="warm"] {\n  --pdf-container-bg: #f6efdf;\n  --pdf-toolbar-bg: #f6efdf;\n  --pdf-page-bg: #f8eeda;');
+    expect(css).toContain('.pdf-viewer[data-theme="light"], .pdf-settings-menu[data-theme="light"], .pdf-outline-panel[data-theme="light"] {\n  --pdf-container-bg: #fff;\n  --pdf-toolbar-bg: #fff;\n  --pdf-page-bg: #fff;');
+    expect(css).toContain('.pdf-viewer[data-theme="warm"], .pdf-settings-menu[data-theme="warm"], .pdf-outline-panel[data-theme="warm"] {\n  --pdf-container-bg: #f6efdf;\n  --pdf-toolbar-bg: #f6efdf;\n  --pdf-page-bg: #f8eeda;');
     expect(css).not.toMatch(/\.pdf-viewer\[data-theme="warm"\][^{]*\{[^}]*filter:[^}]*\b(?:sepia|saturate)\b/s);
     expect(css).not.toMatch(/\.pdf-viewer\[data-theme="dark"\][^{]*\{[^}]*filter:[^}]*\bhue-rotate\b/s);
     expect(css).toMatch(/\.pdf-page \{[^}]*background: var\(--pdf-page-bg\);/s);
-    expect(css).toContain('.pdf-viewer[data-theme="dark"] {\n  --pdf-container-bg: #202124;');
+    expect(css).toContain('.pdf-viewer[data-theme="dark"], .pdf-settings-menu[data-theme="dark"], .pdf-outline-panel[data-theme="dark"] {\n  --pdf-container-bg: #202124;');
     expect(css).toMatch(/\.pdf-viewer\[data-theme="dark"\] \.pdf-page > :is\(canvas, \.textLayer, \.pdf-tile-layer\) \{[^}]*filter: invert\(1\);/s);
     expect(css).toMatch(/\.pdf-viewer\[data-theme="dark"\] \.pdf-hl \{[^}]*mix-blend-mode: screen/s);
     expect(css).not.toMatch(/\.pdf-viewer\[data-theme="dark"\] \.pdf-hl-layer \{[^}]*filter:/s);

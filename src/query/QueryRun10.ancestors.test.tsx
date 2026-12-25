@@ -35,10 +35,10 @@ async function openAncestor(which: string) {
   expect(chip).not.toBeNull();
   chip!.click();
   expect(datePicker()?.blockId).toBe('ancestor');
-  root.querySelector<HTMLButtonElement>('[data-day="20"]')!.click();
+  document.querySelector<HTMLButtonElement>('[data-day="20"]')!.click();
   return root;
 }
-function done(root: HTMLElement) { [...root.querySelectorAll<HTMLButtonElement>('.dp-btn')].find(b => b.textContent === 'Done')!.click(); }
+function done(root: HTMLElement) { [...document.querySelectorAll<HTMLButtonElement>('.dp-btn')].find(b => b.textContent === 'Done')!.click(); }
 
 it.each(['scheduled', 'deadline'])('query breadcrumb ancestor %s refuses same-ID replacement', async which => {
   const root = await openAncestor(which);

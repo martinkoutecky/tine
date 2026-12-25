@@ -9,19 +9,17 @@ import { dbg } from "../../debug";
 import { pushToast } from "../../toasts";
 import { closeQuickShare, quickShareDefinition } from "../../shareState";
 import { GRAPH_CHANGED, finishSharePending, markSharePending, shareValue, shareGistId, pendingRecordId } from "../../quickShare/definitions";
-import { registerModalLayer } from "../../actions";
+import { FloatingBox } from "../../actions/FloatingBox";
 import type { QueryPublicationRequest } from "../../types";
 import {
   quickShareConnectText, quickShareErrorText, quickShareSize,
   type QuickShareConnectStart, type QuickShareConnectStatus, type QuickShareCreated, type QuickShareError,
   type QuickShareListing, type QuickSharePrepared,
 } from "../../quickShare/commands";
-import { trapTab } from "../../actions";
 import { saveExportComments } from "../../comments";
 
 /** How often the connect screen asks the native device flow for its state (a local call; Rust polls GitHub). */
 export const QUICK_SHARE_STATUS_POLL_MS = 1000;
-const LAYER_ID = "quick-share-dialog";
 
 const kindOf = (error: unknown): QuickShareError["kind"] | null =>
   typeof error === "object" && error !== null && typeof (error as { kind?: unknown }).kind === "string"
@@ -318,19 +316,10 @@ function Dialog(props: { request: QueryPublicationRequest }): JSX.Element {
     }
   };
 
-  let dialog!: HTMLDivElement;
-  let overlay!: HTMLDivElement;
-  onMount(() => {
-    onCleanup(registerModalLayer({ id: LAYER_ID, root: () => overlay ?? null, dismiss: () => { closeQuickShare(); return true; } }));
-    queueMicrotask(() => dialog?.focus());
-  });
-
   const done = () => !!created() || !!live();
   return (
-    <div class="modal-overlay" ref={overlay} onClick={closeQuickShare}>
-      <div ref={dialog} class="settings-modal share-dialog quick-share-dialog" role="dialog" aria-modal="true"
-        aria-labelledby="quick-share-title" tabIndex={-1} onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => trapTab(event, dialog)}>
+      <FloatingBox id="quick-share-dialog" at="centre" veilClass="modal-overlay" class="settings-modal share-dialog quick-share-dialog" role="dialog"
+        attrs={{ "aria-labelledby": "quick-share-title" }} dismiss={closeQuickShare}>
         <div class="settings-pane">
           <div class="settings-pane-head">
             <span id="quick-share-title">{updateId() ? t("quick-share-reshare") : t("quick-share-title")}</span>
@@ -417,7 +406,6 @@ function Dialog(props: { request: QueryPublicationRequest }): JSX.Element {
             </Show>
             </>} />
         </div>
-      </div>
-    </div>
+      </FloatingBox>
   );
 }

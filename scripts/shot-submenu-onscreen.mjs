@@ -65,7 +65,6 @@ try {
       const menuBox = menu.getBoundingClientRect();
       const subBox = sub.getBoundingClientRect();
       return {
-        side: menu.getAttribute("data-submenu-side"),
         menu: { left: Math.round(menuBox.left), right: Math.round(menuBox.right) },
         submenu: { left: Math.round(subBox.left), right: Math.round(subBox.right) },
         vw: window.innerWidth,
@@ -76,27 +75,6 @@ try {
     if (!onscreen) failed = true;
 
     await page.screenshot({ path: `${OUT}/ctx-submenu-${testCase.name}.png` });
-
-    // The `over` variant belongs to a viewport too narrow for either side. That
-    // layout does not produce a block context menu in this harness, so force the
-    // attribute and check the CSS variant itself stays inside the window.
-    const over = await page.evaluate(() => {
-      const menu = document.querySelector(".ctx-menu");
-      menu.setAttribute("data-submenu-side", "over");
-      const sub = document.querySelector(".ctx-submenu:hover > .ctx-submenu-menu")
-        ?? document.querySelector(".ctx-submenu-menu");
-      const menuBox = menu.getBoundingClientRect();
-      const subBox = sub.getBoundingClientRect();
-      return {
-        startsAtItsMenu: Math.abs(subBox.left - menuBox.left) <= 8,
-        left: Math.round(subBox.left),
-        right: Math.round(subBox.right),
-        vw: window.innerWidth,
-      };
-    });
-    const overOnscreen = over.left >= 0 && over.right <= over.vw;
-    console.log(`${testCase.name} forced-over`, JSON.stringify(over), overOnscreen ? "ONSCREEN" : "OFFSCREEN");
-    if (!overOnscreen) failed = true;
 
     await page.close();
   }

@@ -174,6 +174,7 @@ function RefBlock(props: {
     ...(props.path ? { path: props.path } : {}),
   });
   const sourceId = createMemo(() => props.pageBody && !props.localFolds && props.page ? resolveBlockRef(refTarget()) : null);
+  let bullet!: HTMLSpanElement;
   const history = createBulletHistory(() => props.block.page_property || props.block.page_preamble ? null : resolveBlockRef(refTarget()),
     () => props.block.page_property ? t("macro-ref-blocks-page-property-reference") : t("macro-ref-blocks-shift-click-sidebar-ctrl-cmd-click-or-middle-click-new"));
   const home = (id: string | null) => {
@@ -242,6 +243,7 @@ function RefBlock(props: {
             </span>
           </Show>
           <span
+            ref={bullet}
             class="bullet-container"
             classList={{ "bullet-closed": folded() }}
             title={history.nativeTitle()} onMouseEnter={history.enter} onMouseLeave={history.leave}
@@ -277,7 +279,7 @@ function RefBlock(props: {
             }}
           >
             <span class="bullet" />
-            <Show when={history.visible()}><BulletTooltip text={history.text()} /></Show>
+            <Show when={history.visible()}><BulletTooltip at={bullet} text={history.text()} /></Show>
           </span>
         </div>
         <div class="block-content-wrapper" onMouseDown={(event) => {

@@ -91,6 +91,8 @@ interface CommandDef {
   alias?: string;
   /** Also live in block-selection context. */
   select?: boolean;
+  /** About the window, not about what is in it: runs over an open menu, panel or dialog too. */
+  overBoxes?: boolean;
   /** When false (default), a global command does not fire while typing in an
    *  editor unless its chord includes a modifier. */
   global?: boolean;
@@ -132,7 +134,7 @@ const COMMANDS: CommandDef[] = [
   // OG 6e7afa8eb uses Electron's native Quit menu role, not a shortcut-table
   // command. Tine additionally exposes app/quit for remapping. macOS keeps Cmd+Q
   // in its native menu, with no second default handler here.
-  { id: "app/quit", binding: isMac || isMobilePlatform ? "" : "mod+q", label: msg("command-app-quit"), scope: "global", available: () => isTauri() && !isMobilePlatform, run: () => { if (!isMobilePlatform) requestAppQuit(); }, global: true },
+  { id: "app/quit", binding: isMac || isMobilePlatform ? "" : "mod+q", label: msg("command-app-quit"), scope: "global", overBoxes: true, available: () => isTauri() && !isMobilePlatform, run: () => { if (!isMobilePlatform) requestAppQuit(); }, global: true },
   { id: "ui/toggle-code-block-wrap", binding: "", label: msg("command-ui-toggle-code-block-wrap"), scope: "global", run: () => changeCodeWrapping(!codeWrapping()), global: true },
   { id: "editor/edit-selected-block", binding: "", label: msg("command-editor-edit-selected-block"), scope: "global", select: true, run: () => { editSelectedBlock(); }, global: true },
   { id: "go/search", binding: "mod+k", label: msg("command-go-search"), scope: "global", run: () => openSwitcherKeepingSelection({ pluginBlock: currentPluginBlock() }), global: true },
@@ -168,8 +170,8 @@ const COMMANDS: CommandDef[] = [
   // intercept), so they never reach this dispatcher. Ctrl+Shift+J — Chrome's other
   // devtools shortcut (console) — is NOT grabbed by WebKit, so it works here. A
   // mod-chord, so it fires even while editing; remap it in Settings if you like.
-  { id: "ui/toggle-devtools", binding: "mod+shift+j", label: msg("command-ui-toggle-devtools"), scope: "global", run: openDevtools, global: true },
-  { id: "ui/toggle-custom-css", binding: "", label: msg("command-ui-toggle-custom-css"), scope: "global", run: () => setCustomCssDisabled(!customCssDisabled()), global: true },
+  { id: "ui/toggle-devtools", binding: "mod+shift+j", label: msg("command-ui-toggle-devtools"), scope: "global", overBoxes: true, run: openDevtools, global: true },
+  { id: "ui/toggle-custom-css", binding: "", label: msg("command-ui-toggle-custom-css"), scope: "global", overBoxes: true, run: () => setCustomCssDisabled(!customCssDisabled()), global: true },
   { id: "ui/toggle-embed-breadcrumbs", binding: "", label: msg("command-ui-toggle-embed-breadcrumbs"), scope: "global", run: () => setKnob(KNOBS.find(knob => knob.id === "embed-breadcrumbs")!, styleKnobValues()["embed-breadcrumbs"] !== true), global: true },
   // "Changed since you last looked" (ADR 0079): offered only once a git read answered for this graph.
   { id: "seen/mark-page", binding: "", label: msg("command-seen-mark-page"), scope: "global", available: () => { ensureSeenAvailability(); return seenAvailable() === true && seenRoutedPage() !== null; }, run: () => { const name = seenRoutedPage(); if (name) void markPageSeenNow(name); } },
@@ -248,12 +250,12 @@ const COMMANDS: CommandDef[] = [
   { id: "pane/move-tab-right", binding: "mod+alt+shift+right", label: msg("command-pane-move-tab-right"), scope: "global", run: () => moveActiveTab("right"), global: true },
   { id: "pane/move-tab-up", binding: "mod+alt+shift+up", label: msg("command-pane-move-tab-up"), scope: "global", run: () => moveActiveTab("up"), global: true },
   { id: "pane/move-tab-down", binding: "mod+alt+shift+down", label: msg("command-pane-move-tab-down"), scope: "global", run: () => moveActiveTab("down"), global: true },
-  { id: "ui/toggle-theme", binding: "t t", label: msg("command-ui-toggle-theme"), scope: "global", run: toggleTheme },
-  { id: "ui/reset-zoom", binding: "", label: msg("command-ui-reset-zoom"), scope: "global", run: zoomReset, global: true },
+  { id: "ui/toggle-theme", binding: "t t", label: msg("command-ui-toggle-theme"), scope: "global", overBoxes: true, run: toggleTheme },
+  { id: "ui/reset-zoom", binding: "", label: msg("command-ui-reset-zoom"), scope: "global", overBoxes: true, run: zoomReset, global: true },
   // GH #797: the native webview reload (Ctrl/Cmd+R, F5) is consumed in the app
   // (see isWebviewReloadChord), so a stray key never reloads Tine.
   // This is the explicit way to reload, unbound; bind it here to get a reload key.
-  { id: "ui/reload-window", binding: "", label: msg("command-ui-reload-window"), scope: "global", available: () => activeWindowId() === MAIN_WINDOW_ID, run: () => reloadWindow(), global: true },
+  { id: "ui/reload-window", binding: "", label: msg("command-ui-reload-window"), scope: "global", overBoxes: true, available: () => activeWindowId() === MAIN_WINDOW_ID, run: () => reloadWindow(), global: true },
   { id: "ui/toggle-brackets", binding: "mod+c mod+b", label: msg("command-ui-toggle-brackets"), scope: "global", run: () => changeShowBrackets(!showBrackets()), global: true },
   { id: "ui/toggle-left-sidebar", binding: "t l", label: msg("command-ui-toggle-left-sidebar"), scope: "global", run: toggleSidebar },
   { id: "ui/toggle-right-sidebar", binding: "t r", label: msg("command-ui-toggle-right-sidebar"), scope: "global", run: toggleRightSidebar },

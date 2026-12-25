@@ -19,6 +19,8 @@ mod production_crash_tests;
 mod production_launch_custody_journey;
 #[path = "production_move_crash_tests.rs"]
 mod production_move_crash_tests;
+#[path = "production_read_back_tests.rs"]
+mod production_read_back_tests;
 #[path = "production_rename_relaunch_tests.rs"]
 mod production_rename_relaunch_tests;
 #[path = "storage_acceptance_tests.rs"]
@@ -199,8 +201,8 @@ fn storage_diagnostics_count_outcomes_and_recovery() {
         serde_json::json!({
             "published": 1, "uncertain": 1, "failedOrRefused": 1,
             "uncertainProof": {
-                "directorySync": 1, "publicationUnread": 0, "publicationMissing": 0,
-                "publicationChanged": 0,
+                "directorySync": 1, "publicationUnread": 0, "publicationDiffers": 0,
+                "publicationMissing": 0, "publicationChanged": 0,
                 "changedFields": {
                     "modified": 0, "size": 0, "identityDevice": 0, "identityFile": 0,
                     "changeTime": 0
@@ -436,21 +438,27 @@ fn gh811_a_replacement_during_the_publication_read_stays_uncertain() {
 }
 
 /// An in-place write that lands during the publication read changes the
-/// bytes read back: the watcher's stamp carries their revision, not the
-/// save's, so its own-write check (`note_own`) reconciles the page as an
-/// external change instead of adopting it.
+/// bytes read back: the save is not done, and names the check. The watcher's
+/// stamp carries the revision of the bytes read, not the save's.
 /// Scenario: an external editor rewrites the page in place during the read.
 #[test]
 fn gh811_an_in_place_write_during_the_publication_read_reaches_the_watcher() {
     let mut f = Fixture::new();
     f.edit("a.md", "mine");
-    let (outcome, _) = save_with_publication_read(&mut f, "a.md", |path| {
+    let (outcome, step) = save_with_publication_read(&mut f, "a.md", |path| {
         use std::io::Write;
         let mut file = fs::OpenOptions::new().write(true).open(path).unwrap();
         file.write_all(b"MINE").unwrap();
         file.sync_all().unwrap();
     });
-    assert_eq!(outcome, Outcome::Published, "the save's bytes landed first");
+    assert_eq!(
+        outcome,
+        Outcome::Uncertain,
+        "the file does not hold the save"
+    );
+    assert_eq!(step, Some("publication check: read back other text"));
+    let proof = &f.host.storage_diag.snapshot()["pageSaves"]["uncertainProof"];
+    assert_eq!(proof["publicationDiffers"], 1);
     let stamp = f.host.fs.take_stamp("a.md").unwrap();
     assert_eq!(
         tine_store::test_host_probes::stamp_rev(&stamp),
@@ -460,6 +468,9 @@ fn gh811_an_in_place_write_during_the_publication_read_reaches_the_watcher() {
         tine_store::test_host_probes::stamp_rev(&stamp),
         Some(&tine_store::FileRev::from_bytes(b"mine"))
     );
+    f.host.observe("a.md");
+    assert!(f.host.pages["a.md"].conflict);
+    assert_eq!(f.host.pages["a.md"].buf, text("mine"));
 }
 
 /// Another program's `bytes` renamed over `path`, with the modification time

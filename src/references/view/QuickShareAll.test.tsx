@@ -42,29 +42,29 @@ it("previews every share and skip reason without uploading; a failed update does
     .mockResolvedValueOnce({ shareId: "second", gistId: "second", login: "octo", copied: true });
   await vi.waitFor(() => expect(root.querySelector("button")).not.toBeNull());
   root.querySelector("button")!.click();
-  await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
   expect(prepare).toHaveBeenCalledTimes(3);
-  expect(root.textContent).toContain("+1 new / −1 gone");
-  expect(root.textContent).toContain("first new page");
-  expect(root.textContent).toContain("no-key");
-  expect(root.textContent).toContain("key");
-  expect(root.textContent).toContain("GitHub has no such share");
+  expect(document.body.textContent).toContain("+1 new / −1 gone");
+  expect(document.body.textContent).toContain("first new page");
+  expect(document.body.textContent).toContain("no-key");
+  expect(document.body.textContent).toContain("key");
+  expect(document.body.textContent).toContain("GitHub has no such share");
   expect(upload).not.toHaveBeenCalled();
-  root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
+  document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
   await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
   await tick(); expect(upload).toHaveBeenCalledTimes(1);
   reject({ kind: "maybeUpdated" });
   await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
-  await vi.waitFor(() => expect(root.textContent).toContain("Re-shared. The same link"));
-  expect(root.textContent).toContain("The update may have finished");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Re-shared. The same link"));
+  expect(document.body.textContent).toContain("The update may have finished");
   expect(upload.mock.calls.map(args => args[0])).toEqual(["first", "second"]);
-  expect(root.querySelector(".quick-share-all-confirm")).toBeNull();
+  expect(document.querySelector(".quick-share-all-confirm")).toBeNull();
 });
 it("closing the preview discards every unconsumed payload", async () => {
   const { root, discard, upload } = mount();
   await vi.waitFor(() => expect(root.querySelector("button")).not.toBeNull()); root.querySelector("button")!.click();
-  await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
-  root.querySelector<HTMLButtonElement>(".quick-share-all-close")!.click();
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
+  document.querySelector<HTMLButtonElement>(".quick-share-all-close")!.click();
   await vi.waitFor(() => expect(discard).toHaveBeenCalledTimes(2));
   expect(upload).not.toHaveBeenCalled();
 });
@@ -76,10 +76,10 @@ it("a batch records a new pending definition before uploading a generation-1 re-
   const finish = vi.spyOn(definitions, "finishSharePending").mockResolvedValue(["Exports"]);
   upload.mockResolvedValue({ shareId: "new-record", gistId: "new-gist", login: "octo", copied: true });
   root.querySelector("button")!.click();
-  await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
-  expect(root.textContent).toContain("Re-sharing creates a new link.");
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
+  expect(document.body.textContent).toContain("Re-sharing creates a new link.");
   expect(upload).not.toHaveBeenCalled();
-  root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
+  document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
   await vi.waitFor(() => expect(finish).toHaveBeenCalledWith("new-record", "octo/new-gist", expect.any(Function), ["Exports"]));
   expect(mark).toHaveBeenCalledWith(expect.objectContaining({ macro: "{{tine-query @page}}" }), "new-record", expect.any(Function));
   expect(mark.mock.invocationCallOrder[0]).toBeLessThan(upload.mock.invocationCallOrder[0]);
@@ -94,14 +94,14 @@ it("shows mixed saved choices and reviews fresh payloads for either explicit com
   });
   await vi.waitFor(() => expect(root.querySelector("button")).not.toBeNull());
   root.querySelector("button")!.click();
-  const checkbox = () => [...root.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!
+  const checkbox = () => [...document.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!
     .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-  await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
   expect(checkbox().indeterminate).toBe(true);
   expect(prepare.mock.calls.every(([request]) => request.includeComments === undefined)).toBe(true);
   for (const includeComments of [true, false]) {
     checkbox().click();
-    await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
+    await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
     expect(checkbox().checked).toBe(includeComments);
     expect(checkbox().indeterminate).toBe(false);
     expect(prepare.mock.calls.slice(-3).every(([request]) => request.includeComments === includeComments)).toBe(true);
@@ -118,11 +118,11 @@ it("saves completed choices together once per definition page after the outputs 
   upload.mockResolvedValueOnce({} as never).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   await vi.waitFor(() => expect(root.querySelector("button")).not.toBeNull());
   root.querySelector("button")!.click();
-  await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
-  [...root.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
+  [...document.querySelectorAll("label")].find(label => label.textContent?.includes("Include comments"))!
     .querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
-  await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
-  root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
+  document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
   await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
   expect(stage).not.toHaveBeenCalled();
   expect(flush).not.toHaveBeenCalled();
@@ -144,19 +144,19 @@ it.each([[true, "page"], [false, "page"], [true, "block"], [false, "block"]] as 
   const publish = vi.spyOn(backend(), "publishQuery").mockRejectedValue(new Error("folder failed"));
   upload.mockResolvedValue({} as never);
   await vi.waitFor(() => expect(root.querySelector("button")).not.toBeNull()); root.querySelector("button")!.click();
-  await vi.waitFor(() => expect(root.querySelector(".folder-export-membership")).not.toBeNull());
+  await vi.waitFor(() => expect(document.querySelector(".folder-export-membership")).not.toBeNull());
   if (anchor === "block") {
-    expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.disabled).toBe(true);
+    expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.disabled).toBe(true);
     expect(publish).not.toHaveBeenCalled();
-    root.querySelector<HTMLInputElement>('.quick-share-all-dialog input[type="checkbox"]')!.click();
+    document.querySelector<HTMLInputElement>('.quick-share-all-dialog input[type="checkbox"]')!.click();
   }
-  await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
   expect(plan).toHaveBeenCalledWith(expect.objectContaining({ folder: "saved-leaf", replace: true }));
-  expect(root.textContent).toContain("saved-leaf"); expect(root.textContent).toContain("Private");
-  expect(root.querySelector(".folder-export-membership")?.textContent).toContain("+1 new / −1 gone");
+  expect(document.body.textContent).toContain("saved-leaf"); expect(document.body.textContent).toContain("Private");
+  expect(document.querySelector(".folder-export-membership")?.textContent).toContain("+1 new / −1 gone");
   expect(upload).not.toHaveBeenCalled(); expect(publish).not.toHaveBeenCalled();
-  root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
-  await vi.waitFor(() => expect(root.textContent).toContain("folder failed"));
+  document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain("folder failed"));
   if (enabled) await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
 });
 it("a graph switch during the first update prevents subsequent uploads", async () => {
@@ -164,8 +164,8 @@ it("a graph switch during the first update prevents subsequent uploads", async (
   let finish!: (value: never) => void;
   upload.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   await vi.waitFor(() => expect(root.querySelector("button")).not.toBeNull()); root.querySelector("button")!.click();
-  await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
-  root.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
+  await vi.waitFor(() => expect(document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")?.disabled).toBe(false));
+  document.querySelector<HTMLButtonElement>(".quick-share-all-confirm")!.click();
   await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
   invalidateBinding(); finish({} as never);
   await tick(); await tick();

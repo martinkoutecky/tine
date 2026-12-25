@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { WindowOverlays } from "./WindowOverlays";
 import { overlayWindowId } from "../actions";
@@ -7,6 +7,7 @@ import { setSpellcheckEnabled } from "../prefs/state";
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 let dispose = () => {};
+beforeAll(() => import("../settings/Settings")); // its first transform can outlast a wait
 afterEach(() => {
   dispose(); closeSettings(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren();
 });
@@ -16,7 +17,7 @@ function mount() {
   const root = document.createElement("div");
   document.body.append(root);
   dispose = render(() => <><button onClick={() => openSettings()}>Open Settings</button><WindowOverlays windowId={overlayWindowId()} /></>, root);
-  return root;
+  return document.body; // a dialog stands at its end
 }
 async function open(root: HTMLElement, act: () => void = () => openSettings()) {
   act();

@@ -2,6 +2,9 @@ import { onCleanup, onMount } from "solid-js";
 import { editingId } from "../document";
 import { documentHasFocus, listen, onEachWindow, windowOf } from "../windowRealm";
 
+/** A menu, picker or panel that takes the focus from an editor and gives it back. A dialog ends the edit. */
+export const LENT_FOCUS = '.floating-box:not([data-at="centre"]):not([data-at="window"])';
+
 /** App switches preserve a transaction; moving to another Tine window ends it.
  * Each adapter restores its own selection coordinates after native focus returns. */
 export function editorWindowFocus<Selection>(ctx: {
@@ -28,6 +31,8 @@ export function editorWindowFocus<Selection>(ctx: {
   const forget = () => { saved = null; };
   return { remember: () => {
     saved = ctx.selection();
+    // The focus alone, given back by a box that closes, would put a rich editor's caret at its start.
+    ctx.element()?.addEventListener("focus", () => queueMicrotask(() => ctx.focus(null)), { once: true });
     ctx.element()?.addEventListener("input", forget, { once: true, capture: true });
   } };
 }

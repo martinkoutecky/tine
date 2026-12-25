@@ -17,7 +17,7 @@ import { editorProjection } from "../render/spans";
 import { editorIn, maybeEditorIn, type EditorKind } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { setTypographyMode } from "../ui";
-import { registerModalLayer } from "../actions/transientLayers";
+import { registerBoxLayer } from "../actions/transientLayers";
 import { Block, SurfaceContext } from "../render/BlockView";
 
 beforeAll(async () => {
@@ -219,7 +219,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor", kind => {
       const modal = document.createElement("div");
       modal.className = "modal-overlay";
       document.body.appendChild(modal);
-      cleanup.push(registerModalLayer({ id: "handoff-modal", root: () => modal, dismiss: () => true }));
+      cleanup.push(registerBoxLayer({ id: "handoff-modal", root: () => modal, dismiss: () => true }, { keys: true }));
       const t = text("a", "abc");
       select([t, 1], [t, 2]);
       press("Delete");

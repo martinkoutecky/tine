@@ -256,7 +256,7 @@ describe("cells read the last value and update every matching property", () => {
     clickMenuItem("doing");
     expectWritten("r1", "Row\nstatus:: doing\nStatus:: doing\nDue:: 2026-07-08", undoBefore);
     cell(root, 0, "prop:due").click();
-    const day10 = [...root.querySelectorAll<HTMLElement>(".date-picker .dp-cell")].find((el) => el.textContent?.trim() === "10");
+    const day10 = [...document.querySelectorAll<HTMLElement>(".date-picker .dp-cell")].find((el) => el.textContent?.trim() === "10");
     day10!.click();
     expect(doc.byId.r1.raw).toBe("Row\nstatus:: doing\nStatus:: doing\nDue:: 2026-07-10");
     expect(saveFixture.markDirty).toHaveBeenCalledTimes(2);

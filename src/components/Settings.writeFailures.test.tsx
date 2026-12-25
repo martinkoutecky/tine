@@ -15,8 +15,8 @@ it("reverts the Files watch mode when saving it fails", async () => {
   document.body.append(root);
   const dispose = render(() => <Settings />, root);
   openSettings("files");
-  await vi.waitFor(() => expect(root.textContent).toContain("Watch for external edits"));
-  const poll = [...root.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Poll (3s)"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Watch for external edits"));
+  const poll = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Poll (3s)"));
   expect(poll).toBeDefined();
   poll!.click();
   await vi.waitFor(() => expect(toasts().some((toast) => toast.kind === "error")).toBe(true));
@@ -29,9 +29,9 @@ it("reports a failed Advanced disclosure preference write", async () => {
   document.body.append(root);
   const dispose = render(() => <Settings />, root);
   openSettings("editor");
-  await vi.waitFor(() => expect(root.querySelector(".settings-advanced-toggle")).not.toBeNull());
+  await vi.waitFor(() => expect(document.querySelector(".settings-advanced-toggle")).not.toBeNull());
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
-  root.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!.click();
+  document.querySelector<HTMLButtonElement>(".settings-advanced-toggle")!.click();
   await Promise.resolve();
   expect(toasts().some((toast) => toast.kind === "error")).toBe(true);
   dispose();

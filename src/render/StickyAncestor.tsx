@@ -10,10 +10,10 @@ import { AncestorCrumb } from "./AncestorCrumb";
 import { pinStack, stickyRow } from "../stickyGeometry";
 
 /** GH #643: above outline content (which stays at z-index 8 or below) and below
- * every resizer, menu, toolbar and modal (20 and up). Shallower pins stay on
+ * every resizer and header of the pane (its layer). Shallower pins stay on
  * top of deeper ones while one slides out; past ten levels later rows paint last. */
-export function stickyZ(depth: number): number {
-  return 9 + Math.max(0, 10 - depth);
+export function stickyZ(depth: number): string {
+  return `calc(var(--layer-pane) - ${1 + Math.min(10, depth)})`;
 }
 
 /** Where only the nearest parents stay, a pinned row has to know how many
@@ -91,7 +91,7 @@ export function StickyAncestor(props: { id: string; raw: string }): JSX.Element 
   // Where the pins are capped, a row moves up as deeper ones take the lower slots.
   const slot = () => Math.max(0, Math.min(depth(), pins().max - 1 - below()));
   return <div ref={host} class="sticky-ancestor" data-sticky-block={props.id}
-    style={{ top: `calc(var(--seen-header-height, 0px) + ${pins().height(slot())}px)`, "z-index": String(stickyZ(depth())) }}>
+    style={{ top: `calc(var(--seen-header-height, 0px) + ${pins().height(slot())}px)`, "z-index": stickyZ(depth()) }}>
     <button type="button" hidden={!above() || below() >= pins().max} onClick={() => {
       const block = host.parentElement!;
       revealOutlineBlock(props.id, block);

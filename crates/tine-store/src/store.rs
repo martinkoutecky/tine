@@ -1656,20 +1656,8 @@ impl Store {
         file: &FileId,
         max_bytes: Option<u64>,
     ) -> Result<(Vec<u8>, FileRev), StoreError> {
-        let path = self.path_for_os_handoff(file, false)?;
-        #[cfg(feature = "test-faults")]
-        tine_base::cost_counters::store_read();
-        let (mut input, meta) = tine_files::regular_file::open_regular_file(
-            &path,
-            tine_files::regular_file::FinalSymlink::Follow,
-        )
-        .map_err(|error| StoreError::from_open(error, file))?;
+        let (mut input, meta) = self.open_within(file, max_bytes)?;
         let len = meta.len();
-        if let Some(limit) = max_bytes {
-            if len > limit {
-                return Err(StoreError::TooLarge { limit, len });
-            }
-        }
         let mut bytes = Vec::with_capacity(len as usize);
         if let Some(limit) = max_bytes {
             input
@@ -1689,6 +1677,31 @@ impl Store {
         }
         let rev = FileRev::from_bytes(&bytes);
         Ok((bytes, rev))
+    }
+
+    /// The open behind [`Self::read`] and [`crate::publish::SiteWriter::copy`]: an
+    /// in-area final symlink is followed and a file longer than `max_bytes`
+    /// refused. Reads no content; the metadata is of the opened file.
+    pub(crate) fn open_within(
+        &self,
+        file: &FileId,
+        max_bytes: Option<u64>,
+    ) -> Result<(File, fs::Metadata), StoreError> {
+        let path = self.path_for_os_handoff(file, false)?;
+        #[cfg(feature = "test-faults")]
+        tine_base::cost_counters::store_read();
+        let (input, meta) = tine_files::regular_file::open_regular_file(
+            &path,
+            tine_files::regular_file::FinalSymlink::Follow,
+        )
+        .map_err(|error| StoreError::from_open(error, file))?;
+        match max_bytes {
+            Some(limit) if meta.len() > limit => Err(StoreError::TooLarge {
+                limit,
+                len: meta.len(),
+            }),
+            _ => Ok((input, meta)),
+        }
     }
 
     /// Open a validated file for streaming and return its length. The final

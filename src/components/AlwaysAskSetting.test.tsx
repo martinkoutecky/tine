@@ -37,7 +37,7 @@ describe("Settings → Backups & recovery → Always ask (22a policy, mounted by
     const dispose = render(() => <Settings />, root);
     openSettings("backups");
     await tick();
-    const field = root.querySelector(`[data-setting-label="${LABEL}"]`);
+    const field = document.querySelector(`[data-setting-label="${LABEL}"]`);
     expect(field, "the Guide's Settings path must reach a real control").not.toBeNull();
     const toggle = field!.querySelector('[role="switch"]') as HTMLButtonElement;
     expect(toggle.getAttribute("aria-checked")).toBe("false");

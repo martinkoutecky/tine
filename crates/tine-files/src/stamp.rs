@@ -18,7 +18,8 @@ pub struct FileStamp {
     identity: u128,
     changed: i128,
     /// What tells the file read from another of the same size and times
-    /// (`FileStamp::of`), only on Windows, where the other fields can't.
+    /// (`FileStamp::of`), only on Windows, where the other fields can't, or
+    /// after `FileStamp::with_bytes`.
     /// Boxed, as the asset watcher keeps a stamp per asset and never has it.
     proof: Option<Box<Proof>>,
 }
@@ -26,7 +27,8 @@ pub struct FileStamp {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Proof {
     FileId(FileId),
-    /// The hash of the bytes read, where the folder gives no file id (GH #1033).
+    /// The hash of the bytes read, where the folder gives no file id
+    /// (GH #1033) or the stamp may be of other bytes (`with_bytes`).
     Bytes(u64),
 }
 
@@ -78,21 +80,32 @@ impl FileStamp {
 
     /// An open file as it is now, for [`FileStamp::still_at`], and the
     /// `bytes` just read from it. Taken after the read, since reading can
-    /// itself move a file's times.
+    /// itself move a file's times. `None` too where the file is not as long as
+    /// `bytes`: another program wrote around the read, and no stamp made with
+    /// bytes is of a file of another length.
     pub fn of(file: &fs::File, bytes: &[u8]) -> Option<Self> {
         let proof = needs_proof().then(|| {
             Box::new(file_id(file).map_or_else(|| Proof::Bytes(fnv1a64(bytes)), Proof::FileId))
         });
-        Some(Self {
-            proof,
-            ..Self::from_metadata(&file.metadata().ok()?)?
-        })
+        Self::from_metadata(&file.metadata().ok()?)?.made_with(bytes, proof)
+    }
+
+    /// This stamp, taken after `bytes` were read from a file that changed
+    /// during that read: it may describe another program's text, so it holds
+    /// only where the path has `bytes` too. `None` as for [`FileStamp::of`].
+    pub fn with_bytes(self, bytes: &[u8]) -> Option<Self> {
+        self.made_with(bytes, Some(Box::new(Proof::Bytes(fnv1a64(bytes)))))
+    }
+
+    /// The one place that joins a stamp to bytes.
+    fn made_with(self, bytes: &[u8], proof: Option<Box<Proof>>) -> Option<Self> {
+        (self.len == bytes.len() as u64).then_some(Self { proof, ..self })
     }
 
     /// Whether `path` still holds this file, unchanged: one metadata call, on
     /// Windows with one query of the file id on the same handle, or one read
-    /// of the file where the folder gives no file id. There a failed read is
-    /// a change too.
+    /// of the file where the folder gives no file id or the stamp is
+    /// [`with_bytes`](Self::with_bytes). There a failed read is a change too.
     pub fn still_at(&self, path: &Path) -> Result<(), UncertainProof> {
         #[cfg(feature = "test-faults")]
         {
@@ -321,5 +334,38 @@ pub mod windows_stamps {
         FOLDER.with_borrow(|folder| {
             matches!(folder, Some(Folder::Local)).then(|| (metadata.dev(), metadata.ino().into()))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A stamp made with bytes is of a file as long as they are, whatever kind
+    /// of folder it is on.
+    #[test]
+    fn no_stamp_is_made_with_bytes_of_another_length() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.md");
+        let checks = || {
+            for (on_disk, same) in [
+                ("", false),
+                ("min", false),
+                ("text", true),
+                ("mine2", false),
+            ] {
+                fs::write(&path, on_disk).unwrap();
+                let file = fs::File::open(&path).unwrap();
+                assert_eq!(FileStamp::of(&file, b"mine").is_some(), same, "{on_disk}");
+                let stamp = FileStamp::from_metadata(&file.metadata().unwrap()).unwrap();
+                assert_eq!(stamp.with_bytes(b"mine").is_some(), same, "{on_disk}");
+            }
+        };
+        checks();
+        #[cfg(unix)]
+        for wsl in [false, true] {
+            windows_stamps::enable(wsl);
+            checks();
+        }
     }
 }

@@ -3,6 +3,7 @@ import { render } from "solid-js/web";
 import { backend } from "./interface/backend";
 import { openTineLink } from "./shell/deepLinkNavigation";
 import type { LinkTarget } from "./interface/ipc.gen";
+import { installDispatch } from "./actions/dispatch";
 import { copyTineLink } from "./actions/blockLinkCopy";
 import { pageLink, blockLink } from "./navigation/deepLinks";
 import { DeepLinkGraphChoice } from "./shell/navigationViews";
@@ -103,12 +104,14 @@ describe("GH #181 literal menu and navigation boundaries", () => {
     const remember = vi.spyOn(api, "setAppString").mockImplementation(async (_key, value) => { remembered = value ?? ""; });
     const first = openTineLink({ kind: "url", url: `tine://graph/${id}` });
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
+    const uninstall = installDispatch(); // Tab stays in the box
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')];
     buttons.at(-1)!.focus();
     buttons.at(-1)!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(buttons[0]);
     buttons[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(buttons.at(-1));
+    uninstall();
     [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) => button.textContent === root)!.click();
     await first; expect(remember).toHaveBeenCalledWith(`tine-link-choice:${id}`, root);
     await openTineLink({ kind: "url", url: `tine://graph/${id}` });

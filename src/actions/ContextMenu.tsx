@@ -4,7 +4,7 @@ import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
 import { openRouteInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
 import { reportUiFailure } from "../uiFailure";
-import { For, Show, Switch, Match, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from "solid-js";
+import { For, Show, Switch, Match, createEffect, createMemo, createSignal, on, onMount, untrack, type JSX } from "solid-js";
 import { contextMenu, closeContextMenu, isFavorite, toggleFavorite, openPageProps, openBlockProps, openExportModal, openPdfExport, type ContextMenuAction, type SheetCellRemoveCtx, pageActions } from "../ui";
 import { isMobilePlatform } from "../nativeChrome";
 import { touchPrimary } from "../inputCapability";
@@ -26,7 +26,8 @@ markCommandConsumer();
 import { imeOwnsKey } from "../base/shortcutKey";
 import { focusOnMount } from "./focusOnMount";
 import { copyBlockOutline, writeClipboardText } from "./clipboard";
-import { registerTransientLayer } from "./transientLayers";
+import { FloatingBox } from "./FloatingBox";
+import { dismissTopTransient, type TransientDismissReason } from "./transientLayers";
 import { renameDestination } from "../renameRefusal";
 import { createNamedResolution } from "../nameIndex";
 import { favoriteBlock, favoritesPageShown, isFavoriteBlock, isFavoritesPage, unfavoriteBlock, writeFavoritesToConfig } from "../favorites";
@@ -35,8 +36,7 @@ import { commentMarginHidden, copyStripCollapsed } from "../prefs/state";
 import { cutBlocks } from "./cut";
 import { copyBlockLink, copyTineLink } from "./blockLinkCopy";
 import type { PageKind } from "../types";
-import { isHTMLElementNode, requestFrame, viewportOf } from "../windowRealm";
-import { isRtlContext } from "../base/dom";
+import { isHTMLElementNode, requestFrame } from "../windowRealm";
 
 function reportCopy(write: Promise<void>, okMsg: Msg): void {
   void write.then(() => pushToast(okMsg, "success"))
@@ -48,131 +48,30 @@ function reportCopy(write: Promise<void>, okMsg: Msg): void {
 // reference (open / open in sidebar / new tab / copy ref). The target is
 // whatever you right-clicked, so right-clicking a [[page]] acts on the page,
 // not the block that contains it.
-/** Viewport-clamped placement for a menu opened at (x, y). Opens DOWN from the
- *  cursor by default; opens UP (bottom anchored at the cursor) when opening down
- *  would overflow the bottom edge; clamps to the window when the menu is larger
- *  than the viewport in either axis. Pure so the flip logic is unit-testable
- *  (the DOM can't lay out in jsdom). `margin` keeps a small gap from the edge. */
-export function placeContextMenu(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  vw: number,
-  vh: number,
-  margin = 6,
-): { left: number; top: number } {
-  const left = Math.max(margin, Math.min(x, vw - w - margin));
-  let top = y + h > vh - margin ? y - h : y;
-  if (top < margin) top = margin;
-  return { left, top };
-}
-
-/** Which side a submenu opens on, once the parent menu itself has been placed.
- *  Right by default; left when the right side would leave the window; `over`
- *  (overlaying its own menu) when the viewport is too narrow for the pair, the
- *  phone case (GH #471). Pure, because jsdom cannot lay out. */
-export function placeSubmenu(
-  menuLeft: number,
-  menuWidth: number,
-  submenuWidth: number,
-  vw: number,
-  margin = 6,
-  rtl = false,
-): "right" | "left" | "over" {
-  if (rtl && menuLeft - submenuWidth >= margin) return "left";
-  if (menuLeft + menuWidth + submenuWidth <= vw - margin) return "right";
-  if (menuLeft - submenuWidth >= margin) return "left";
-  return "over";
-}
-
 export function ContextMenu(): JSX.Element {
-  const close = (restoreFocus = true) => {
-    const current = contextMenu();
-    const owner = current?.kind === "page" ? current.focusOwner : undefined;
-    closeContextMenu();
-    if (restoreFocus && owner) {
-      queueMicrotask(() => {
-        if (!contextMenu() && owner.isConnected) owner.focus();
-      });
-    }
-  };
   let menuEl: HTMLDivElement | undefined;
-  const [place, setPlace] = createSignal<{ left: number; top: number } | null>(null);
-  const [submenuSide, setSubmenuSide] = createSignal<"right" | "left" | "over">("right");
-
-  // Viewport-aware placement. The menu opens at the click point, but a tall menu
-  // opened low (e.g. "Delete namespace" near the sidebar bottom, GH nit) would
-  // spill past the bottom edge and clip its own items out of reach. After it
-  // renders, measure it and open UPWARD when there isn't room below (anchoring its
-  // bottom at the cursor), and clamp horizontally, so every item stays on-screen.
-  // Applies to every menu kind. Hidden for the one frame before measurement to
-  // avoid a visible jump.
-  createEffect(() => {
-    const cm = contextMenu();
-    setPlace(null);
-    if (!cm) return;
-    const { x, y } = cm;
-    requestFrame(menuEl, () => {
-      const el = menuEl;
-      if (!el || contextMenu() !== cm) return;
-      const r = el.getBoundingClientRect();
-      const viewport = viewportOf(el);
-      const placed = placeContextMenu(x, y, r.width, r.height, viewport.width, viewport.height);
-      setPlace(placed);
-      // Submenus are laid out but hidden by `visibility`, so they are measurable
-      // here (GH #471). One side for the whole menu: sibling submenus opening
-      // opposite ways would be worse than either.
-      const widest = Math.max(
-        0,
-        ...[...el.querySelectorAll<HTMLElement>(".ctx-submenu-menu")].map((sub) => sub.getBoundingClientRect().width),
-      );
-      setSubmenuSide(placeSubmenu(placed.left, r.width, widest, viewport.width, 6, isRtlContext(el)));
-      if (cm.kind === "page") {
-        el.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
-      }
-    });
-  });
-  createEffect(() => {
-    const cm = contextMenu();
-    if (!cm) return;
-    const unregister = registerTransientLayer({
-      id: "context-menu",
-      root: () => menuEl ?? null,
-      trigger: cm.kind === "page" && cm.focusOwner ? () => cm.focusOwner ?? null : undefined,
-      dismiss: () => {
-        const inline = menuEl?.querySelector<HTMLInputElement>(".ctx-template-name, .ctx-rename-name");
-        if (inline) { inline.dispatchEvent(new Event("tine-dismiss-inline")); return true; }
-        close();
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
+  const close = closeContextMenu;
+  const dismiss = (reason: TransientDismissReason) => {
+    const inline = reason !== "explicit" && menuEl?.querySelector(".ctx-template-name, .ctx-rename-name");
+    if (inline) inline.dispatchEvent(new Event("tine-dismiss-inline"));
+    else close();
+  };
+  const focusFirst = () => requestFrame(menuEl, () => menuEl && pageMenuItems(menuEl)[0]?.focus());
 
   return (
-    <Show when={contextMenu()}>
-      {(m) => (
-        <div class="ctx-overlay" onClick={() => close()} onContextMenu={(e) => { e.preventDefault(); close(); }}>
-          <div
-            ref={menuEl}
-            class="ctx-menu"
-            data-submenu-side={submenuSide()}
-            role={m().kind === "page" ? "menu" : undefined}
-            aria-label={m().kind === "page" ? t("context-menu-ui-page-actions") : undefined}
-            style={{
-              left: `${place()?.left ?? m().x}px`,
-              top: `${place()?.top ?? m().y}px`,
-              visibility: place() ? "visible" : "hidden",
-            }}
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              // Read the live signal, not `m()`: an inline field's Enter can
-              // close the menu before this bubbled keydown arrives, and the
-              // disposed <Show> accessor then throws a stale read.
-              if (contextMenu()?.kind !== "page" || !menuEl) return;
-              handlePageMenuKeyDown(e, menuEl, () => close());
-            }}
+    <Show when={contextMenu()} keyed>
+      {(menu) => {
+        const m = () => menu;
+        const isPage = menu.kind === "page";
+        if (menu.kind === "page") onMount(focusFirst);
+        return (
+          <FloatingBox id="context-menu" tight="flip" class="ctx-menu" veilClass="ctx-overlay" at={menu}
+            box={(el) => { menuEl = el; }}
+            role={isPage ? "menu" : undefined}
+            label={isPage ? t("context-menu-ui-page-actions") : undefined}
+            opener={menu.kind === "page" ? menu.focusOwner : undefined}
+            dismiss={dismiss}
+            onKeyDown={(e) => { if (isPage && contextMenu() === menu && menuEl) handlePageMenuKeyDown(e, menuEl); }}
           >
             <Switch>
               <Match when={m().kind === "block"}>
@@ -220,9 +119,9 @@ export function ContextMenu(): JSX.Element {
                 <ActionMenu items={(m() as { items: readonly ContextMenuAction[] }).items} close={close} />
               </Match>
             </Switch>
-          </div>
-        </div>
-      )}
+          </FloatingBox>
+        );
+      }}
     </Show>
   );
 }
@@ -235,7 +134,6 @@ function pageMenuItems(menu: HTMLElement): HTMLButtonElement[] {
 function handlePageMenuKeyDown(
   event: KeyboardEvent,
   menu: HTMLElement,
-  close: () => void,
 ) {
   const target = isHTMLElementNode(event.target) ? event.target : null;
   // The inline rename field owns ordinary text-editing keys. Its first Escape
@@ -243,7 +141,7 @@ function handlePageMenuKeyDown(
   if (target?.closest(".ctx-rename-form")) return;
   if (event.key === "Escape") {
     event.preventDefault();
-    close();
+    dismissTopTransient("escape");
     return;
   }
   const items = pageMenuItems(menu);
@@ -256,6 +154,7 @@ function handlePageMenuKeyDown(
   else if (event.key === "End") next = items.length - 1;
   if (next == null) return;
   event.preventDefault();
+  items[next].scrollIntoView?.({ block: "nearest" }); // before the focus, which opens the row's submenu beside it
   items[next].focus();
 }
 
@@ -620,7 +519,7 @@ function PageMenu(props: {
   fileActions: boolean;
   x: number;
   y: number;
-  close: (restoreFocus?: boolean) => void;
+  close: () => void;
 }): JSX.Element {
   const openedPage = loadedPage(props.name);
   const carrySource = openedPage && loadedDayDestination(openedPage);
@@ -802,11 +701,11 @@ function PageMenu(props: {
             role="menuitem"
             tabIndex={-1}
             data-page-action-id={it.id}
-            onClick={() => { it.run?.(); props.close(false); }}
+            onClick={() => { it.run?.(); props.close(); }}
           >
             {renderUiText(it.label)}
           </button>
-          }>{children => <CopyAsSubmenu items={children()} page close={() => props.close(false)} />}</Show>
+          }>{children => <CopyAsSubmenu items={children()} page close={() => props.close()} />}</Show>
           <Show when={it.id === "page-properties"}>
             <PageIconMenu name={props.name} close={props.close} />
           </Show>
@@ -825,7 +724,7 @@ function PageMenu(props: {
           role="menuitem"
           tabIndex={-1}
           data-page-action-id={twinFile() ? "delete-file" : props.pageKind === "journal" ? "delete-journal" : "delete-page"}
-          onClick={() => { void remove(); props.close(false); }}
+          onClick={() => { void remove(); props.close(); }}
         >
           {twinFile() ? t("context-menu-delete-file-label", { path: twinFile()! }) : deletePageMenuLabel(props.pageKind)}
         </button>
@@ -838,12 +737,13 @@ export function pageMenuAvailability(pageKind: PageKind): { rename: boolean; del
   return { rename: pageKind === "page", delete: true };
 }
 
-function PageIconMenu(props: { name: string; close: (restoreFocus?: boolean) => void }): JSX.Element {
+function PageIconMenu(props: { name: string; close: () => void }): JSX.Element {
   const subject = loadedPage(props.name);
   const instance = pageInstanceGeneration(props.name);
   const owner = graphOwner(() => !!subject && loadedPage(props.name) === subject && pageInstanceGeneration(props.name) === instance);
   const [editing, setEditing] = createSignal(false);
   const [value, setValue] = createSignal(readPageIconProperty(props.name));
+  const hadIcon = !!untrack(value);
   let input: HTMLInputElement | undefined;
   let trigger: HTMLButtonElement | undefined;
   const write = (value: string | null) => {
@@ -853,6 +753,7 @@ function PageIconMenu(props: { name: string; close: (restoreFocus?: boolean) => 
     } else setPageProperty(props.name, pageIconPropertyInUse(props.name) || PAGE_ICON_PROPERTIES[0], value);
     props.close();
   };
+  const cancel = () => { setEditing(false); queueMicrotask(() => trigger?.focus()); };
   createEffect(() => { if (editing()) queueMicrotask(() => input?.focus()); });
   return <>
     <Show when={editing()} fallback={
@@ -860,19 +761,19 @@ function PageIconMenu(props: { name: string; close: (restoreFocus?: boolean) => 
         onClick={() => setEditing(true)}>{t("page-icon-set")}</button>
     }>
       <div class="ctx-rename-form" onClick={e => e.stopPropagation()}>
-        <input ref={input} class="ctx-rename-name" data-page-icon-input aria-label={t("page-icon-label")}
+        <input ref={(el) => { input = el; el.addEventListener("tine-dismiss-inline", cancel, { once: true }); }} class="ctx-rename-name" data-page-icon-input aria-label={t("page-icon-label")}
           value={value()} onInput={e => setValue(e.currentTarget.value)}
           onKeyDown={e => {
             e.stopPropagation();
             if (imeOwnsKey(e)) return;
             if (e.key === "Enter") { e.preventDefault(); write(value().trim() || null); }
-            else if (e.key === "Escape") { e.preventDefault(); setEditing(false); queueMicrotask(() => trigger?.focus()); }
+            else if (e.key === "Escape") { e.preventDefault(); cancel(); }
           }} />
         <div class="pp-hint">{t("page-icon-hint")}</div>
         <button type="button" class="ctx-template-submit" onClick={() => write(value().trim() || null)}>{t("page-icon-save")}</button>
       </div>
     </Show>
-    <Show when={readPageIconProperty(props.name)}>
+    <Show when={hadIcon}>
       <button class="ctx-item ctx-page-item" role="menuitem" tabIndex={-1} data-page-action-id="remove-page-icon"
         onClick={() => write(null)}>{t("page-icon-remove")}</button>
     </Show>
@@ -891,29 +792,16 @@ function RenamePage(props: {
   pageKind: PageKind;
   path?: string;
   expectedPath?: string;
-  close: (restoreFocus?: boolean) => void;
+  close: () => void;
 }): JSX.Element {
   const [editing, setEditing] = createSignal(false);
   const [value, setValue] = createSignal(props.name);
   let expectedPath: string | undefined;
   let renameItem: HTMLButtonElement | undefined;
-  let renameInput: HTMLInputElement | undefined;
   const cancel = () => {
     setEditing(false);
     queueMicrotask(() => renameItem?.focus());
   };
-
-  createEffect(() => {
-    if (!editing()) return;
-    const unregister = registerTransientLayer({
-      id: "context-menu-page-rename",
-      parentId: "context-menu",
-      root: () => renameInput ?? null,
-      trigger: () => renameItem ?? null,
-      dismiss: () => { cancel(); return true; },
-    });
-    onCleanup(unregister);
-  });
 
   const submit = async () => {
     // Snapshot everything we need BEFORE close() disposes this component — reading
@@ -930,7 +818,7 @@ function RenamePage(props: {
       && router.routeIntentRevision() === intentRevision;
     // The rename's refresh retires this owner; it hands back its successor.
     let current = graphOwner(live);
-    props.close(false);
+    props.close();
     if (!next) return;
     const finished = (merged: boolean) => {
       if (!current()) return;
@@ -983,7 +871,6 @@ function RenamePage(props: {
         <input
           class="ctx-rename-name"
           ref={(el) => {
-            renameInput = el;
             queueMicrotask(() => (el.focus(), el.select()));
             el.addEventListener("tine-dismiss-inline", cancel, { once: true });
           }}

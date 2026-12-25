@@ -36,56 +36,56 @@ async function mount(width = 390, touch = true) {
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Settings proof", pageKind: "page" });
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => <><PageView /><button onClick={() => openSettings()}>Open Settings</button><Settings /></>, root);
-  await vi.waitFor(() => expect(root.textContent).toContain("Routed Settings proof"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Routed Settings proof"));
   [...root.querySelectorAll("button")].find(b => b.textContent === "Open Settings")!.click();
   await tick(); return root;
 }
 function category(root: HTMLElement, label: string) {
-  return [...root.querySelectorAll<HTMLButtonElement>(".settings-nav-item")].find(b => b.textContent === label)!;
+  return [...document.querySelectorAll<HTMLButtonElement>(".settings-nav-item")].find(b => b.textContent === label)!;
 }
 function search(root: HTMLElement, query: string) {
-  const input = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+  const input = document.querySelector<HTMLInputElement>(".settings-search-input")!;
   input.value = query; input.dispatchEvent(new InputEvent("input", { bubbles: true }));
 }
 it("opens a category list over a routed page, drills in, returns and closes", async () => {
   const root = await mount();
   expect(category(root, "Themes")).toBeDefined();
-  expect(root.querySelector('[data-setting-id="settings-ui-mode"]')).toBeNull();
+  expect(document.querySelector('[data-setting-id="settings-ui-mode"]')).toBeNull();
   category(root, "Appearance").click(); await tick();
-  expect(root.querySelector('[data-setting-id="settings-ui-mode"]')).not.toBeNull();
-  expect(root.querySelector(".settings-nav-item")).toBeNull();
-  root.querySelector<HTMLButtonElement>('[aria-label="Back to Settings"]')!.click(); await tick();
+  expect(document.querySelector('[data-setting-id="settings-ui-mode"]')).not.toBeNull();
+  expect(document.querySelector(".settings-nav-item")).toBeNull();
+  document.querySelector<HTMLButtonElement>('[aria-label="Back to Settings"]')!.click(); await tick();
   expect(category(root, "Themes")).toBeDefined();
-  root.querySelector<HTMLButtonElement>('[aria-label="Close Settings"]')!.click();
+  document.querySelector<HTMLButtonElement>('[aria-label="Close Settings"]')!.click();
   expect(settingsOpen()).toBe(false);
   openSettings(); await tick();
-  expect(root.querySelector('[data-setting-id="settings-ui-mode"]')).toBeNull();
+  expect(document.querySelector('[data-setting-id="settings-ui-mode"]')).toBeNull();
 });
 it("reopens the list after closing an active search, and localizes Themes and navigation", async () => {
   const root = await mount();
   search(root, "color scheme"); await tick();
-  root.querySelector<HTMLButtonElement>('[aria-label="Close Settings"]')!.click();
+  document.querySelector<HTMLButtonElement>('[aria-label="Close Settings"]')!.click();
   openSettings(); await tick();
   expect(category(root, "Themes")).toBeDefined();
-  expect(root.querySelector<HTMLInputElement>(".settings-search-input")!.value).toBe("");
+  expect(document.querySelector<HTMLInputElement>(".settings-search-input")!.value).toBe("");
   await setActiveLocale("zh-CN");
   category(root, "主题").click(); await tick();
-  expect(root.querySelector('[aria-label="返回设置"]')).not.toBeNull();
-  expect(root.querySelector('[aria-label="关闭设置"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="返回设置"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="关闭设置"]')).not.toBeNull();
 });
 it("search drills straight to a theme control and all theme entries belong to Themes", async () => {
   const root = await mount();
   category(root, "Keyboard shortcuts").click(); await tick();
-  root.querySelector<HTMLButtonElement>('[aria-label="Back to Settings"]')!.click(); await tick();
-  expect(root.querySelector<HTMLInputElement>(".settings-search-input")!.getAttribute("aria-label")).toBe("Search settings");
+  document.querySelector<HTMLButtonElement>('[aria-label="Back to Settings"]')!.click(); await tick();
+  expect(document.querySelector<HTMLInputElement>(".settings-search-input")!.getAttribute("aria-label")).toBe("Search settings");
   const entries = settingEntries().filter(e => e.id.startsWith("theme.") || e.id.startsWith("themes-"));
   expect(entries.length).toBeGreaterThan(5);
   expect(entries.every(e => e.tab === "themes")).toBe(true);
   search(root, "color scheme"); await tick();
-  root.querySelector<HTMLButtonElement>('[data-setting-target="themes-color-scheme"]')!.click(); await tick();
-  expect(root.querySelector('[data-setting-id="themes-color-scheme"]')).not.toBeNull();
-  expect(root.querySelector(".settings-nav-item")).toBeNull();
-  expect(root.querySelector(".settings-pane-head")?.textContent).toContain("Themes");
+  document.querySelector<HTMLButtonElement>('[data-setting-target="themes-color-scheme"]')!.click(); await tick();
+  expect(document.querySelector('[data-setting-id="themes-color-scheme"]')).not.toBeNull();
+  expect(document.querySelector(".settings-nav-item")).toBeNull();
+  expect(document.querySelector(".settings-pane-head")?.textContent).toContain("Themes");
 });
 it("the existing iOS recognizer returns to categories, then dismisses Settings without opening a drawer", async () => {
   const root = await mount(); category(root, "Editor").click(); await tick();
@@ -108,20 +108,20 @@ it("the existing iOS recognizer returns to categories, then dismisses Settings w
 it.each([[1280, false], [820, true], [390, false]])("retains nav and pane together at width %s with touch=%s", async (width, touch) => {
   const root = await mount(width as number, touch as boolean);
   expect(category(root, "Appearance")).toBeDefined();
-  expect(root.querySelector('[data-setting-id="settings-ui-mode"]')).not.toBeNull();
+  expect(document.querySelector('[data-setting-id="settings-ui-mode"]')).not.toBeNull();
 });
 it("responds to width and input changes without losing the phone navigation level", async () => {
   const root = await mount();
   resize(820, true); await tick();
   expect(category(root, "Themes")).toBeDefined();
-  expect(root.querySelector('[data-setting-id="settings-ui-mode"]')).not.toBeNull();
+  expect(document.querySelector('[data-setting-id="settings-ui-mode"]')).not.toBeNull();
   resize(390, true); await tick();
-  expect(root.querySelector('[data-setting-id="settings-ui-mode"]')).toBeNull();
+  expect(document.querySelector('[data-setting-id="settings-ui-mode"]')).toBeNull();
   category(root, "Themes").click(); await tick();
   resize(1280, false); await tick();
   expect(category(root, "Themes")).toBeDefined();
-  expect(root.querySelector('[data-setting-id="themes-style"]')).not.toBeNull();
+  expect(document.querySelector('[data-setting-id="themes-style"]')).not.toBeNull();
   resize(390, true); await tick();
-  expect(root.querySelector(".settings-nav-item")).toBeNull();
-  expect(root.querySelector('[data-setting-id="themes-style"]')).not.toBeNull();
+  expect(document.querySelector(".settings-nav-item")).toBeNull();
+  expect(document.querySelector('[data-setting-id="themes-style"]')).not.toBeNull();
 });

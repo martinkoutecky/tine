@@ -38,7 +38,7 @@ function mountSettings() {
 }
 
 const button = (root: HTMLElement, text: string) =>
-  [...root.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent === text);
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent === text);
 
 describe("Settings → Graph shows the graph folder (GH #447)", () => {
   it("names the graph root and reveals it in the file manager", async () => {
@@ -47,9 +47,9 @@ describe("Settings → Graph shows the graph folder (GH #447)", () => {
     const { root, dispose } = mountSettings();
     openSettings();
     await tick();
-    [...root.querySelectorAll<HTMLButtonElement>(".settings-nav-item")].find((item) => item.textContent === "Graph")!.click();
+    [...document.querySelectorAll<HTMLButtonElement>(".settings-nav-item")].find((item) => item.textContent === "Graph")!.click();
     await tick();
-    const field = root.querySelector('[data-setting-label="Graph folder"]');
+    const field = document.querySelector('[data-setting-label="Graph folder"]');
     expect(field?.textContent).toContain("/home/me/notes");
     const show = button(root, "Show in folder");
     expect(show, "a Show in folder action in the Graph section").toBeTruthy();
@@ -78,7 +78,7 @@ describe("Settings → Graph shows the graph folder (GH #447)", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <GraphFolderSetting />, root);
-    expect(root.textContent).toContain("/private/var/mobile/notes");
+    expect(document.body.textContent).toContain("/private/var/mobile/notes");
     expect(button(root, "Show in folder")).toBeUndefined();
     dispose();
   });

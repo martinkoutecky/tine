@@ -112,8 +112,8 @@ it.each(["id:: violet", "collapsed:: violet", "custom_id:: violet", "tine.view::
     const root = document.body.appendChild(document.createElement("div"));
     const dispose = render(() => <UnsavedRecovery />, root);
     try {
-      await vi.waitFor(() => expect(root.querySelector("pre")?.textContent).toBe(text));
-      const button = (label: string) => [...root.querySelectorAll("button")].find(b => b.textContent === label)!;
+      await vi.waitFor(() => expect(document.querySelector("pre")?.textContent).toBe(text));
+      const button = (label: string) => [...document.querySelectorAll("button")].find(b => b.textContent === label)!;
       button("Copy draft").click();
       button("Copy complete recovery data").click();
       await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));

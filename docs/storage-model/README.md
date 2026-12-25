@@ -107,6 +107,18 @@ and what makes one wrong, are outside the model. The Rust oracle `page_state`
 stays the s3.5 transcription; the host's conformance driver adds this one rule
 to its launch (`conformance::Oracle::launch`), from the physical ledger's dates.
 
+And in s3.6 a text's save reads its file back: `dirSync(true)` (Published) needs
+the path to hold the save's bytes, else only `dirSync(false)` (Uncertain) is
+possible, and the next `observe` makes the page a conflict. `ownReadBackOther`,
+`ownReadBackOtherConflict`, `ownReadBackOtherKilled`, `ownReadBackOtherTyping`,
+`ownReadBackSame` and `ownReadBackBase` pin the outcomes; the mutant `MRO` does
+not compare and loses the text. The guard only removes behaviours. Two old
+scenarios, `qDeleteBeforeReply` and `qExternalBetweenRenameAndReply`, end their
+save Published over another program's change in s3.5; s3.6 refuses that step, and
+its scenario file takes the Uncertain one. The host's conformance driver already
+took that step for such a write (`conformance_step.rs`). s3.7-gitpull does not
+have this rule, `later` or the source witness yet.
+
 `replay/replay36.py` exports 36 semantic endpoints from actual Quint ITF tests
 (nine scenarios in four profiles). It hash-links both the model and scenarios
 to `s36-policy.json`. The new native binding tests use its base-profile
@@ -131,8 +143,9 @@ Reproduce the supplement with `python3 docs/storage-model/replay/replay36.py --c
 and `python3 docs/storage-model/quint/cons36.py`, then the s3.6
 `sweep.py` (`QNT=storage-s36.qnt SCEN=scenarios-s36.inc`) and the unchanged
 s3.5 suite. `cons36.py` compares every old scenario under every old mutant in
-every profile, allowing only the two explicitly named newly refused creating
-flushes. Detailed ITF, comparison and mutant logs live in `artifacts/sb1-model/`.
+every profile, allowing only the differences it names: the newly refused
+creating flushes, the older draft that is offered as a question
+(`qOldDraftAfterStaleCrash`), and the two saves named above. Detailed ITF, comparison and mutant logs live in `artifacts/sb1-model/`.
 
 **Accepted, not losses** (SPEC-s2 §5, SPEC-s3 §3):
 - R1: another program writing a file between Tine's guard check and its rename. Where a page replace is an

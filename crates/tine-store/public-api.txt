@@ -335,9 +335,10 @@ pub tine_store::publish::PublishReceipt::previous_kept: core::option::Option<std
 pub tine_store::publish::PublishReceipt::site: std::path::PathBuf
 impl core::fmt::Debug for tine_store::publish::PublishReceipt
 pub fn tine_store::publish::PublishReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct tine_store::publish::SiteWriter
-impl tine_store::publish::SiteWriter
-pub fn tine_store::publish::SiteWriter::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_base::io_error::IoError>
+pub struct tine_store::publish::SiteWriter<'a>
+impl tine_store::publish::SiteWriter<'_>
+pub fn tine_store::publish::SiteWriter<'_>::copy(&mut self, &str, &tine_names::identity::FileId, u64) -> core::result::Result<u64, tine_store::store::StoreError>
+pub fn tine_store::publish::SiteWriter<'_>::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_base::io_error::IoError>
 pub fn tine_store::publish::publication_page_identities(alloc::vec::Vec<(alloc::string::String, alloc::sync::Arc<alloc::vec::Vec<u8>>)>, core::option::Option<(&str, &[u8])>) -> std::io::error::Result<(tine_config::Config, alloc::vec::Vec<(alloc::string::String, alloc::string::String, tine_names::identity::PageKind)>, core::option::Option<tine_text::doc::Document>)>
 pub fn tine_store::publish::query_publication_destination(&tine_store::store::Store, &str, core::option::Option<u64>) -> std::io::error::Result<(alloc::string::String, bool, core::option::Option<alloc::string::String>, core::option::Option<alloc::vec::Vec<u8>>)>
 pub mod tine_store::query
@@ -853,7 +854,7 @@ pub fn tine_store::store::Store::journal_feed_file(&self, tine_names::identity::
 impl tine_store::store::Store
 pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter) -> core::result::Result<(), tine_base::io_error::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
+pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter<'_>) -> core::result::Result<(), tine_base::io_error::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::read_is_current(&self, &tine_names::identity::FileId, &std::fs::File) -> core::result::Result<bool, tine_store::store::StoreError>
 impl tine_store::store::Store
@@ -1614,9 +1615,10 @@ impl<T: core::fmt::Debug> core::fmt::Debug for tine_store::store::Served<T>
 pub fn tine_store::store::Served<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<T> serde_core::ser::Serialize for tine_store::store::Served<T> where T: serde_core::ser::Serialize
 pub fn tine_store::store::Served<T>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub struct tine_store::SiteWriter
-impl tine_store::publish::SiteWriter
-pub fn tine_store::publish::SiteWriter::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_base::io_error::IoError>
+pub struct tine_store::SiteWriter<'a>
+impl tine_store::publish::SiteWriter<'_>
+pub fn tine_store::publish::SiteWriter<'_>::copy(&mut self, &str, &tine_names::identity::FileId, u64) -> core::result::Result<u64, tine_store::store::StoreError>
+pub fn tine_store::publish::SiteWriter<'_>::write(&mut self, &str, &[u8]) -> core::result::Result<(), tine_base::io_error::IoError>
 pub struct tine_store::Store
 impl tine_store::store::Store
 pub fn tine_store::store::Store::absent_day_before_view(&self, &tine_names::identity::Address<'_>) -> core::option::Option<tine_names::identity::PageId>
@@ -1666,7 +1668,7 @@ pub fn tine_store::store::Store::journal_feed_file(&self, tine_names::identity::
 impl tine_store::store::Store
 pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
 impl tine_store::store::Store
-pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter) -> core::result::Result<(), tine_base::io_error::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
+pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter<'_>) -> core::result::Result<(), tine_base::io_error::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::read_is_current(&self, &tine_names::identity::FileId, &std::fs::File) -> core::result::Result<bool, tine_store::store::StoreError>
 impl tine_store::store::Store

@@ -76,11 +76,14 @@ describe.each(Object.entries(changes))("%s", (_, { text, c, under, views = "c" }
     expect(resolveRouteBlock(route)).toBe(now);
     expect(resolveBlockRef(card, { navigation: true })).toBe(now);
   });
-  it.each(["block", "row"])("the Delete of a %s menu removes that block, or nothing and says so", async (menu) => {
+  it.each(["block", "row"])("the Delete of a %s menu keeps its row and removes that block, or nothing and says so", async (menu) => {
     await open(start);
     const dispose = mount(() => <ContextMenu />);
     if (menu === "block") openContextMenu(1, 1, key("c")); else openSheetCellContextMenu(1, 1, key("kid"), { rowId: key("c") }, "main");
+    const rows = () => [...document.querySelectorAll(".ctx-menu > *")].map(row => row.textContent), offered = rows();
+    expect(offered.length).toBeGreaterThan(3);
     outside(text);
+    expect(rows()).toEqual(offered);
     click(menu === "block" ? t("context-menu-ui-delete", { count: 1 }) : t("context-menu-ui-delete-row"));
     if (c === null || under) { expect(shown()).toEqual(all); expect(told()).toBe(true); }
     else { expect(shown()).toEqual(all.filter(line => !["c", "kid"].includes(line.trim()))); expect(told()).toBe(false); }

@@ -2,24 +2,20 @@ import { For, Show, children, createContext, createEffect, createSignal, createU
 import { fromRow } from "../names";
 import { open } from "../navigation";
 import { t } from "../i18n";
-import { contextMenu, openPageContextMenu } from "../ui";
+import { openPageContextMenu } from "../ui";
 import { PagePropertyValue } from "./PagePropertyValue";
 import { PropertyKey, visiblePageProperties } from "./PropertyKey";
-import { FloatingPortal } from "../components/FloatingPortal";
-import { placePopover } from "./popoverFit";
+import { FloatingBox, type FloatingBoxProps } from "../actions/FloatingBox";
 import { RefBlocks } from "./RefBlocks";
 import { slots } from "./slots";
 import { editingId, endEdit } from "../document";
 import type { BlockDto } from "../types";
-import { dismissOnOutsidePointer, registerTransientLayer } from "../actions";
 import { isHTMLElementNode, isNodeValue, requestFrame, useOwnerWindow, viewportOf } from "../windowRealm";
 
 export const PeekContext = createContext(false);
 
 const POPUP_MARGIN = 8;
 const POPUP_OFFSET = 6;
-const POPUP_FALLBACK_WIDTH = 600;
-const POPUP_FALLBACK_HEIGHT = 320;
 /** OG 0.10.9 caps every hover preview at `:max-height 600` (components/block.cljs
  * page-preview-trigger and the block-ref tippy) and scrolls inside it. GH #735,
  * D-20261021-FA3 (deliberate OG difference): the cap is the larger of that and
@@ -109,7 +105,6 @@ export function PeekPopup(props: {
   const customContent = children(() => props.content);
   const ownerWindow = useOwnerWindow();
   const layerId = `peek-popup-${createUniqueId()}`;
-  const [style, setStyle] = createSignal<Record<string, string>>({});
   // D-20261023-VQ: the preview shows the live source blocks, editable in place.
   // While its editor holds the caret the popup stays put: pointer exit, page
   // scroll and viewport resize (a soft keyboard) do not close it, and the first
@@ -121,12 +116,8 @@ export function PeekPopup(props: {
   const [editorFocused, setEditorFocused] = createSignal(false);
   const editingInside = () => editorFocused() && (editingId() !== null || !!popupEl?.ownerDocument.activeElement?.matches(".comment-reply-draft"));
   createEffect(() => props.onHold?.(editingInside()));
-  // Page menus live outside the preview DOM. Identify this preview's menu by
-  // its exact opener, so unrelated menus retain normal outside dismissal.
-  const ownsMenu = () => {
-    const menu = contextMenu();
-    return menu?.kind === "page" && !!menu.focusOwner && !!popupEl?.contains(menu.focusOwner);
-  };
+  // A menu opened from inside the preview keeps the preview open under it.
+  const [ownsMenu, setOwnsMenu] = createSignal(false);
   let menuWasOpen = false;
   let pointerInside = false;
   let leftWhileEditing = false;
@@ -147,75 +138,16 @@ export function PeekPopup(props: {
     props.onDismiss();
   };
 
-  const updatePosition = () => {
-    const anchor = props.anchor();
-    if (!anchor) return;
-
-    const rect = anchor.getBoundingClientRect();
-    const viewport = viewportOf(anchor);
-    const root = anchor.ownerDocument.documentElement;
-    const viewportWidth = viewport.width || root.clientWidth || POPUP_FALLBACK_WIDTH;
-    const viewportHeight = viewport.height || root.clientHeight || POPUP_FALLBACK_HEIGHT;
-    if (props.bottomSheet) {
-      const visibleHeight = viewport.visual?.height || viewportHeight;
-      const bottom = Math.max(0, viewportHeight - visibleHeight - (viewport.visual?.offsetTop ?? 0));
-      setStyle({ left: "8px", right: "8px", bottom: `${bottom}px`, width: "auto", "max-height": `${Math.floor(visibleHeight * 0.55)}px` });
-      return;
-    }
-    const width = Math.min(
-      popupEl?.offsetWidth || POPUP_FALLBACK_WIDTH,
-      Math.max(0, viewportWidth - POPUP_MARGIN * 2),
-    );
-    const naturalHeight = Math.min(popupEl?.offsetHeight || POPUP_FALLBACK_HEIGHT, peekMaxHeight(viewportHeight));
-    const maxLeft = Math.max(POPUP_MARGIN, viewportWidth - width - POPUP_MARGIN);
-    const left = Math.min(Math.max(rect.left, POPUP_MARGIN), maxLeft);
-    const below = Math.max(0, viewportHeight - POPUP_MARGIN - rect.bottom - POPUP_OFFSET);
-    const above = Math.max(0, rect.top - POPUP_OFFSET - POPUP_MARGIN);
-    // Prefer below, then above. If neither fits, use the larger side: never
-    // clamp the popup back across its reference (GH #750).
-    const openAbove = placePopover(naturalHeight, below, above).flip;
-    const room = openAbove ? above : below;
-    // Pin the edge next to the reference and reserve the room on that side:
-    // later growth (images, embeds, folds) extends away from the link and
-    // scrolls inside the popup, never across it. Even a tiny viewport must
-    // respect the available room.
-    const maxHeight = `${Math.min(peekMaxHeight(viewportHeight), room)}px`;
-    setStyle(openAbove
-      ? { left: `${left}px`, bottom: `${viewportHeight - rect.top + POPUP_OFFSET}px`, "max-height": maxHeight }
-      : { left: `${left}px`, top: `${rect.bottom + POPUP_OFFSET}px`, "max-height": maxHeight });
+  const dismiss: FloatingBoxProps["dismiss"] = (reason) => {
+    if (!editingInside()) { if (reason !== "explicit" || !ownsMenu()) props.onDismiss(); return; }
+    // While editing, an outside press only blurs (commits) the editor, and the
+    // popup closes after the usual grace period.
+    if (reason === "explicit") return;
+    const active = popupEl?.ownerDocument.activeElement;
+    if (isHTMLElementNode(active) && popupEl?.contains(active)) active.blur(); // commits
+    endEdit("blur");
+    popupEl?.focus();
   };
-  // Click-triggered previews can switch to another passage without unmounting.
-  createEffect<boolean>(previousSheet => {
-    const sheet = !!props.bottomSheet;
-    const changed = previousSheet !== sheet;
-    props.anchor();
-    if (changed) setStyle({}); // discard the other presentation's insets before measuring
-    if (changed || !editingInside()) queueMicrotask(updatePosition);
-    return sheet;
-  }, !!props.bottomSheet);
-
-  createEffect(() => {
-    const unregister = registerTransientLayer({
-      id: layerId,
-      root: () => popupEl ?? null,
-      dismiss: () => {
-        if (editingInside()) {
-          const active = popupEl?.ownerDocument.activeElement;
-          if (isHTMLElementNode(active) && popupEl?.contains(active)) active.blur(); // commits
-          endEdit("blur");
-          popupEl?.focus();
-          return true;
-        }
-        props.onDismiss();
-        return true;
-      },
-    });
-    onCleanup(unregister);
-  });
-  // While editing, an outside press only blurs (commits) the editor, and the
-  // popup closes after the usual grace period. The editor's own portals
-  // (autocomplete) live outside the popup and must stay clickable.
-  dismissOnOutsidePointer({ open: () => !ownsMenu() && !editingInside(), inside: () => [popupEl, props.anchor()], dismiss: props.onDismiss });
 
   onMount(() => {
     const anchor = props.anchor();
@@ -234,14 +166,10 @@ export function PeekPopup(props: {
         }
       }
     }
-    if (anchor) setStyle({ "max-height": `${peekMaxHeight(viewportOf(anchor).height)}px` });
-    // Measure once after the initial children mount. Later folds, live refreshes
-    // and future editing must not move the popup underneath the pointer.
-    queueMicrotask(updatePosition);
     const close = () => { if (!editingInside()) props.onDismiss(); };
     // A bottom sheet belongs to the window: it moves with it, and a page scrolled behind it (by the window's own
     // change, or a wheel) leaves it; a finger's press outside closes it. A popup beside its words has lost them.
-    const resize = () => { if (props.bottomSheet) updatePosition(); else close(); };
+    const resize = () => { if (!props.bottomSheet) close(); };
     const visibleViewport = ownerWindow.visualViewport;
     // Dismiss when the PAGE BEHIND scrolls, but NOT when the user scrolls the
     // popup's own overflow body (or drags its scrollbar) — capture-phase scroll
@@ -264,28 +192,22 @@ export function PeekPopup(props: {
   });
 
   return (
-    <FloatingPortal>
-      <div
-        class={`peek-popup ${props.class ?? ""}`}
-        ref={popupEl}
-        role="dialog"
-        aria-label={props.label}
-        tabIndex={-1}
-        data-lenis-prevent
-        style={style()}
-        onMouseEnter={() => { pointerInside = true; props.onPointerEnter(); }}
-        onMouseLeave={() => {
+    <Show when={props.anchor()}>{(anchor) =>
+      <FloatingBox id={layerId} keys={false} at={props.bottomSheet ? "bottom" : anchor()} gap={POPUP_OFFSET} class={`peek-popup ${props.class ?? ""}`} role="dialog" label={props.label}
+        box={(el) => { popupEl = el; el.tabIndex = -1; }} dismiss={dismiss}
+        held={(held) => setOwnsMenu(held)}
+        attrs={{ "data-lenis-prevent": "",
+        onMouseEnter: () => { pointerInside = true; props.onPointerEnter(); },
+        onMouseLeave: () => {
           pointerInside = false;
           if (editingInside()) leftWhileEditing = true;
           else if (!ownsMenu()) props.onPointerLeave();
-        }}
-        onFocusIn={(e) => { if (isHTMLElementNode(e.target) && (e.target.tagName === "TEXTAREA" || e.target.closest('[data-block-editor="cm6"]'))) { setEditorFocused(true); props.onPointerEnter(); } }}
-        onFocusOut={(e) => {
+        },
+        onFocusIn: (e) => { if (isHTMLElementNode(e.target) && (e.target.tagName === "TEXTAREA" || e.target.closest('[data-block-editor="cm6"]'))) { setEditorFocused(true); props.onPointerEnter(); } },
+        onFocusOut: (e) => {
           const next = e.relatedTarget;
           if (!(isNodeValue(next) && popupEl?.contains(next))) setEditorFocused(false);
-        }}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
+        } }}>
         <Show when={props.title}>
           <div class="peek-popup-title">
             <button type="button" class="peek-source-title" onClick={() => openSource()}>{props.title}</button>
@@ -320,7 +242,6 @@ export function PeekPopup(props: {
         <Show when={(props.truncatedCount?.() ?? 0) > 0}>
           <div class="peek-popup-more">{props.truncatedCount!() > MAX_PEEK_COUNT ? t("render-more-blocks", { count: MAX_PEEK_COUNT }) : t("render-more-blocks-exact", { count: props.truncatedCount!() })}</div>
         </Show>
-      </div>
-    </FloatingPortal>
+      </FloatingBox>}</Show>
   );
 }

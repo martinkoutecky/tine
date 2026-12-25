@@ -47,15 +47,15 @@ it.each(["Done", "Clear"])("R8-1: an open planning picker refuses %s after sourc
   const root = mount(() => <><SheetTable ownerId="query" rowSource="query" groups={groups} queryDisplay={{ view: { columns: ["scheduled"] }, apply: () => {} }} /><DatePicker /></>);
   (cell(root, "scheduled").querySelector(".date-chip") as HTMLElement).click();
   expect(datePicker()).not.toBeNull();
-  (root.querySelector('[data-day="20"]') as HTMLButtonElement).click();
+  (document.querySelector('[data-day="20"]') as HTMLButtonElement).click();
   const finish = beginResultsChange();
   setDoc("byId", "same", { ...doc.byId.same, raw: "Replacement\nSCHEDULED: <2026-10-14 Wed>" });
   finish(); replacedOutside(); await Promise.resolve();
   const before = nodeNow("same").raw;
-  [...root.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === action)!.click();
+  [...document.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === action)!.click();
   expect(nodeNow("same").raw).toBe(before);
   expect(datePicker()).not.toBeNull();
-  expect(root.querySelector(".dp-cell.selected")?.getAttribute("data-day")).toBe("20");
+  expect(document.querySelector(".dp-cell.selected")?.getAttribute("data-day")).toBe("20");
   expect(toasts()).toHaveLength(1);
 });
 
@@ -75,7 +75,7 @@ it("R8-1: Board deadline popup guards the eventual write", async () => {
   (root.querySelector('.sheet-board-card .date-chip.deadline') as HTMLElement).click();
   expect(datePicker()?.which).toBe("deadline");
   replacedOutside();
-  [...root.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === "Clear")!.click();
+  [...document.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === "Clear")!.click();
   expect(nodeNow("same").raw).toContain("DEADLINE:");
   expect(datePicker()).not.toBeNull();
 });
@@ -87,7 +87,7 @@ it("R8-1: Table typed-date popup guards the immediate day-click write", async ()
   const root = mount(() => <><SheetTable ownerId="query" rowSource="query" groups={groups} queryDisplay={{ view: { columns: ["due"] }, apply: () => {} }} /><DatePicker /></>);
   (cell(root, "prop:due").querySelector(".date-chip") as HTMLElement).click();
   replacedOutside();
-  (root.querySelector('[data-day="20"]') as HTMLButtonElement).click();
+  (document.querySelector('[data-day="20"]') as HTMLButtonElement).click();
   expect(blockProperty(nodeNow("same").id, "due")).toBe("2026-10-14");
   expect(datePicker()).not.toBeNull();
 });
@@ -185,8 +185,8 @@ it("R8-4: one external notification starts one settled reread", async () => {
 it("R8-4: host work leaves the shown rows usable and reuses the current answer on settlement", async () => {
   await fixture(); const [busy, setBusy] = createSignal(false); installResultsPendingGate(busy);
   const load = vi.fn(async () => ({ rev: "0", answer: [dto("same", "Selected")] }));
-  const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
-  await vi.waitFor(() => expect(root.textContent).toBe("1"));
+  mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
+  await vi.waitFor(() => expect(document.body.textContent).toBe("1"));
   const [hit] = (await load.mock.results[0].value).answer;
   const row = { id: hit.id, page: "Source", dto: hit };
   expect(resolveResultRow(row)?.id).toBe("same");
@@ -194,7 +194,7 @@ it("R8-4: host work leaves the shown rows usable and reuses the current answer o
   expect(resolveResultRow(row)?.id).toBe("same");
   setBusy(false); await new Promise(resolve => setTimeout(resolve, 0));
   expect(load).toHaveBeenCalledTimes(1);
-  expect(root.textContent).toBe("1");
+  expect(document.body.textContent).toBe("1");
   expect(resolveResultRow(row)?.id).toBe("same");
 });
 
@@ -203,8 +203,8 @@ it("own save work and a held change delay reruns but leave result actions availa
   const [saving, setSaving] = createSignal(false); installResultsPendingGate(saving);
   const [held, setHeld] = createSignal(false); installResultsPendingGate(held);
   const load = vi.fn(async () => ({ rev: "0", answer: [dto("same", "Selected")] }));
-  const root = mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
-  await vi.waitFor(() => expect(root.textContent).toBe("1"));
+  mount(() => { const [answer] = createMembershipResource(() => "question", () => "scope", load, () => false, () => true, true); return <span>{answer()?.length}</span>; });
+  await vi.waitFor(() => expect(document.body.textContent).toBe("1"));
   const [hit] = (await load.mock.results[0].value).answer;
   const row = { id: hit.id, page: "Source", dto: hit };
   setSaving(true);

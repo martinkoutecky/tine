@@ -46,9 +46,9 @@ it("keeps newly hidden keys editable and removable in the block Properties form"
   document.body.append(host);
   const dispose = render(() => <PageProps />, host);
   try {
-    expect([...host.querySelectorAll(".pp-field .pp-label")].map(el => el.textContent)).toEqual(expect.arrayContaining(keys));
+    expect([...document.querySelectorAll(".pp-field .pp-label")].map(el => el.textContent)).toEqual(expect.arrayContaining(keys));
     for (const key of keys) {
-      const field = [...host.querySelectorAll<HTMLElement>(".pp-field")].find(el => el.querySelector(".pp-label")?.textContent === key)!;
+      const field = [...document.querySelectorAll<HTMLElement>(".pp-field")].find(el => el.querySelector(".pp-label")?.textContent === key)!;
       const input = field.querySelector<HTMLInputElement>(".pp-input")!;
       input.focus();
       input.value = "changed";

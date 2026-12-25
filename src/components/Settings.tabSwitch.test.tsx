@@ -30,7 +30,7 @@ function mount() {
 }
 
 const navItem = (root: HTMLElement, label: string) =>
-  [...root.querySelectorAll<HTMLButtonElement>(".settings-nav-item")].find(
+  [...document.querySelectorAll<HTMLButtonElement>(".settings-nav-item")].find(
     (button) => button.textContent === label,
   )!;
 
@@ -42,16 +42,16 @@ describe("switching Settings sections (GH #409)", () => {
       const { root, dispose } = mount();
       openSettings();
       await tick();
-      expect(root.querySelector(".settings-modal")).toBeTruthy();
+      expect(document.querySelector(".settings-modal")).toBeTruthy();
 
       navItem(root, label).click();
       // Checked synchronously: the flash is one frame wide and a settled
       // assertion cannot see it.
-      expect(root.querySelector(".settings-modal")).toBeTruthy();
+      expect(document.querySelector(".settings-modal")).toBeTruthy();
       expect(root.querySelector(".app-suspense-fallback")).toBeNull();
 
       await tick();
-      expect(root.querySelector(".settings-modal")).toBeTruthy();
+      expect(document.querySelector(".settings-modal")).toBeTruthy();
       dispose();
     });
   }
@@ -60,7 +60,7 @@ describe("switching Settings sections (GH #409)", () => {
     const { root, dispose } = mount();
     openSettings();
     await tick();
-    const search = root.querySelector<HTMLInputElement>(".settings-search-input")!;
+    const search = document.querySelector<HTMLInputElement>(".settings-search-input")!;
     search.value = "journal";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await tick();
@@ -68,11 +68,11 @@ describe("switching Settings sections (GH #409)", () => {
     navItem(root, "Journals").click();
     // The chrome is outside the boundary, so it survives the load rather than
     // being torn down and rebuilt with a cleared search box.
-    expect(root.querySelector(".settings-nav-item.active")!.textContent).toBe("Journals");
-    expect(root.querySelector<HTMLInputElement>(".settings-search-input")!.value).toBe("journal");
+    expect(document.querySelector(".settings-nav-item.active")!.textContent).toBe("Journals");
+    expect(document.querySelector<HTMLInputElement>(".settings-search-input")!.value).toBe("journal");
 
     await tick();
-    expect(root.querySelector(".settings-nav-item.active")!.textContent).toBe("Journals");
+    expect(document.querySelector(".settings-nav-item.active")!.textContent).toBe("Journals");
     dispose();
   });
 });

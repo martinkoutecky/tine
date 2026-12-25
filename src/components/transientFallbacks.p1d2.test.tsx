@@ -43,7 +43,7 @@ const journalsSnapshot = (): PaneSnapshot => ({
 function pagePropsInput(host: HTMLElement, key: string): HTMLInputElement {
   const spec = PAGE_PROP_SPECS.find((candidate) => candidate.key === key);
   expect(spec).toBeDefined();
-  const field = Array.from(host.querySelectorAll<HTMLElement>(".pp-field"))
+  const field = Array.from(document.querySelectorAll<HTMLElement>(".pp-field"))
     .find((candidate) => candidate.querySelector(".pp-label")?.textContent === spec!.label);
   const input = field?.querySelector<HTMLInputElement>("input.pp-input");
   expect(input).not.toBeNull();
@@ -80,7 +80,7 @@ async function openPagePropsAboveHelp(host: HTMLElement) {
   loadSingle({ name: "P1D2 fallback page", kind: "page", title: "P1D2 fallback page", pre_block: null, blocks: [] });
   openPageProps("P1D2 fallback page", 20, 20);
   await tick();
-  const input = host.querySelector<HTMLInputElement>(".pp-input");
+  const input = document.querySelector<HTMLInputElement>(".pp-input");
   expect(input).not.toBeNull();
   input!.focus();
   input!.value = "draft value";
@@ -279,7 +279,7 @@ describe("GH #161 P1D2-F mounted transient input fallbacks", () => {
 
       openPageProps(pageName, 20, 20);
       await tick();
-      const reopenedRoot = propsMount.host.querySelector<HTMLElement>(".page-props-panel")!;
+      const reopenedRoot = document.querySelector<HTMLElement>(".page-props-panel")!;
       const reopened = pagePropsInput(propsMount.host, alias.key);
       expect(topTransientLayer()?.id).toBe("page-properties");
       inputValue(reopened, "blur alias", 4);

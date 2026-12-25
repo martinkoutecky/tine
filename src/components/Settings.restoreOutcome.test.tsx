@@ -33,7 +33,7 @@ it("reports an aborted graph reload after restore without claiming success", asy
   const dispose = render(() => <Settings />, root);
   try {
     openSettings("backups");
-    const restore = () => [...root.querySelectorAll<HTMLButtonElement>("button")]
+    const restore = () => [...document.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.trim() === "Restore");
     await vi.waitFor(() => expect(restore()?.disabled).toBe(false));
     restore()!.click();
@@ -55,7 +55,7 @@ it("does not restore a backup after its confirmation outlives the graph", async 
   const dispose = render(() => <Settings />, root);
   try {
     openSettings("backups");
-    const restore = () => [...root.querySelectorAll<HTMLButtonElement>("button")]
+    const restore = () => [...document.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.trim() === "Restore");
     await vi.waitFor(() => expect(restore()?.disabled).toBe(false));
     restore()!.click();
@@ -78,7 +78,7 @@ it("does not clear a newer graph transition when an old restore finishes", async
   const dispose = render(() => <Settings />, root);
   try {
     openSettings("backups");
-    const restore = () => [...root.querySelectorAll<HTMLButtonElement>("button")]
+    const restore = () => [...document.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.trim() === "Restore");
     await vi.waitFor(() => expect(restore()?.disabled).toBe(false));
     restore()!.click();
@@ -108,7 +108,7 @@ it("does not trash a duplicate journal after its confirmation outlives the graph
   const dispose = render(() => <Settings />, root);
   try {
     openSettings("backups");
-    const button = () => root.querySelector<HTMLButtonElement>('[data-journal-conflict="journals/Day.md"] .settings-btn-danger');
+    const button = () => document.querySelector<HTMLButtonElement>('[data-journal-conflict="journals/Day.md"] .settings-btn-danger');
     await vi.waitFor(() => expect(button()).not.toBeNull());
     button()!.click();
     resetStore();
@@ -134,7 +134,7 @@ it("merges a duplicate day's stray through the keeper check and shows its refusa
   const dispose = render(() => <Settings />, root);
   try {
     openSettings("backups");
-    const button = () => [...root.querySelectorAll<HTMLButtonElement>('[data-journal-conflict="journals/Day.md"] button')]
+    const button = () => [...document.querySelectorAll<HTMLButtonElement>('[data-journal-conflict="journals/Day.md"] button')]
       .find((b) => b.textContent?.trim() === "Merge");
     await vi.waitFor(() => expect(button()).toBeDefined());
     button()!.click();

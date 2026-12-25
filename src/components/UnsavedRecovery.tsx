@@ -9,7 +9,8 @@ import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js"
 import { flushAll, loadedPage, readUnsavedReport, type UnsavedReport } from "../document";
 import { fromFile as file, fromRow } from "../names";
 import { open, paneRouter } from "../navigation";
-import { writeClipboardText, registerModalLayer } from "../actions";
+import { writeClipboardText } from "../actions";
+import { FloatingBox } from "../actions/FloatingBox";
 import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
 import type { PageDto } from "../types";
@@ -52,7 +53,6 @@ function RecoveryPanel(): JSX.Element {
   const [looking, setLooking] = createSignal(true);
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
-  let root: HTMLDivElement | undefined;
   let alive = true, polling: Promise<void> | null = null, timer: ReturnType<typeof setTimeout> | undefined;
   const refresh = (): Promise<void> => polling ??= readUnsavedReport().then((next) => {
     if (alive && JSON.stringify(next) !== JSON.stringify(report())) setReport(next);
@@ -60,10 +60,7 @@ function RecoveryPanel(): JSX.Element {
   }).finally(() => { polling = null; if (alive) timer = setTimeout(() => void refresh(), 500); });
   onMount(() => {
     void refresh();
-    const unregister = registerModalLayer({ id: "unsaved-recovery", root: () => root ?? null,
-      dismiss: () => { closeUnsavedRecovery(); return true; } });
-    root?.focus();
-    onCleanup(() => { alive = false; clearTimeout(timer); unregister(); });
+    onCleanup(() => { alive = false; clearTimeout(timer); });
   });
   const retry = async () => {
     if (busy()) return;
@@ -78,8 +75,8 @@ function RecoveryPanel(): JSX.Element {
     }
   };
   const pages = () => report().entries;
-  return <div class="modal-overlay">
-    <div ref={root} tabIndex={-1} class="unsaved-recovery-panel" role="dialog" aria-modal="true" aria-label={t("unsaved-recovery-unsaved-changes")}>
+  return <FloatingBox id="unsaved-recovery" at="centre" class="unsaved-recovery-panel" veilClass="modal-overlay" role="dialog"
+    label={t("unsaved-recovery-unsaved-changes")} dismiss={(reason) => { if (reason !== "explicit") closeUnsavedRecovery(); }}>
       <h2>{t("unsaved-recovery-unsaved-changes")}</h2>
       <Show when={report().complete} fallback={<p role="alert">{t("unsaved-recovery-host-unreachable")}</p>}>
         <p>{looking() ? t("references-loading") : t("unsaved-recovery-summary", { count: pages().length })}</p>
@@ -107,6 +104,5 @@ function RecoveryPanel(): JSX.Element {
           <RecoveryDraft page={loaded.page} />
         </section>}</For>
       </Show>
-    </div>
-  </div>;
+  </FloatingBox>;
 }

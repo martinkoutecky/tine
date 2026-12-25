@@ -35,13 +35,14 @@ try {
     await page.locator(".ctx-submenu").first().hover();
     const menu = await page.locator(".ctx-menu").evaluate(el => {
       const r = el.querySelector(".ctx-submenu-menu").getBoundingClientRect();
-      return { side: el.dataset.submenuSide, left: r.left, right: r.right, width: innerWidth };
+      return { side: r.left > el.getBoundingClientRect().left ? "right" : "left", left: r.left, right: r.right, width: innerWidth };
     });
     facts.push({ menu, x });
     check(menu.left >= 0 && menu.right <= menu.width, `submenu at ${x} stays on screen`);
     check(menu.side === (x === 10 ? "right" : "left"), `submenu at ${x} prefers the available physical side`);
     await page.screenshot({ path: `${out}/submenu-${x}.png` });
-    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape"); // the submenu
+    await page.keyboard.press("Escape"); // the menu
   }
   // Browser builds have no native chrome. Use the exact production grip classes.
   const grips = await page.evaluate(() => {
@@ -211,22 +212,6 @@ try {
   });
   facts.push({ safeArea });
   check(safeArea.toast === "49px" && safeArea.help === "47px" && safeArea.overlayLeft === "39px" && safeArea.overlayRight === "15px", "RTL overlays retain the corresponding physical safe-area inset");
-  const popovers = await page.evaluate(async () => {
-    await import("/src/styles/query.css");
-    const { fitPopoverToViewport } = await import("/src/render/popoverFit.ts");
-    const result = [];
-    for (const x of [8, innerWidth - 58]) {
-      const host = document.createElement("div"); host.style.cssText = `position:fixed;left:${x}px;top:150px;width:50px;height:30px`;
-      host.innerHTML = '<div class="qs-menu" style="width:200px;height:60px">probe</div>'; document.body.append(host);
-      const menu = host.firstElementChild, stop = fitPopoverToViewport(menu);
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const rect = menu.getBoundingClientRect(); result.push({ left: rect.left, right: rect.right, width: innerWidth });
-      stop(); host.remove();
-    }
-    return result;
-  });
-  facts.push({ popovers });
-  for (const popover of popovers) check(popover.left >= 0 && popover.right <= popover.width, "RTL query popover stays on screen at either edge");
   writeFileSync(`${out}/results.json`, JSON.stringify({ facts, failures }, null, 2));
 } finally { await browser?.close(); try { process.kill(-server.pid, "SIGTERM"); } catch {} }
 if (failures.length) throw new Error(failures.join("\n"));

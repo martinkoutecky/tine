@@ -12,7 +12,8 @@
 //! suppress nested-query counts of outside results. Observable
 //! failures are parser/selection refusal, output budget, stale plan and I/O;
 //! callers show them. Every export here shares one attachment limit
-//! ([`AssetBudgetExceeded`]). Query exports report missing assets as visible
+//! ([`AssetBudgetExceeded`]) and streams attachments from disk into the output,
+//! so their size does not add to memory. Query exports report missing assets as visible
 //! warnings, and replacement reports retained output.
 
 use crate::publication_snapshot::{self, HomePage, Snapshot};
@@ -24,13 +25,13 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
 use tine_index::query::{QueryResult, QueryRows};
-use tine_names::{page_key, PageKind};
+use tine_names::{link::AssetName, page_key, FileId, PageKind};
 use tine_query::ir::ExecutionContext;
 use tine_query::wire_parse::{
     anchored_view, bind_current_page, parse_query_pair, QueryTextDialect,
 };
 use tine_query::{macro_text::format_query_macro, FormFamily};
-use tine_store::{IrAnswer, IrRequest, PlanView, Purpose, Store, WholeGraph};
+use tine_store::{IrAnswer, IrRequest, PlanView, Purpose, Store, StoreError, WholeGraph};
 
 const MAX_PAGES: usize = 20_000;
 const MAX_EXPORT_BYTES: usize = 128 * 1024 * 1024;
@@ -407,7 +408,7 @@ fn collect_static(
     query_export: bool,
     asset_budget: Option<u64>,
     warnings: &mut Vec<String>,
-) -> io::Result<Vec<(String, Vec<u8>)>> {
+) -> io::Result<(Vec<(String, Vec<u8>)>, Attachments)> {
     let mut render_graph = RenderGraph::new(corpus, graph, store, Some(sheets));
     render_graph.query_export = query_export;
     let mut files = Vec::new();
@@ -434,13 +435,13 @@ fn collect_static(
             Ok(())
         },
     )?;
-    files.extend(read_export_assets(
+    let attachments = Attachments::select(
         store,
         corpus,
         asset_budget.unwrap_or(DEFAULT_ASSET_BUDGET_BYTES),
         warnings,
-    )?);
-    Ok(files)
+    )?;
+    Ok((files, attachments))
 }
 
 fn home_query(request: &QueryExportRequest) -> String {
@@ -511,90 +512,152 @@ fn app_files(
     Ok(())
 }
 
-/// Read the assets selected by [`tine_names::link::AssetName::export_list`]
-/// over `Corpus::asset_refs`, through the store's validated asset reader.
-/// Missing files and non-files warn; a file over what is left of the caller's
-/// cumulative byte budget refuses with [`AssetBudgetExceeded`] before
-/// publication. Cost O(selected text + asset bytes); no graph writes.
-fn read_export_assets(
-    store: &Store,
-    corpus: &tine_index::Corpus,
+/// The attachments one export copies, and the limit they are held to. Their
+/// bytes stay on disk until [`publish_site`] streams each into the output.
+struct Attachments {
+    files: Vec<(AssetName, FileId)>,
     budget: u64,
-    warnings: &mut Vec<String>,
-) -> io::Result<Vec<(String, Vec<u8>)>> {
-    let assets = tine_names::link::AssetName::export_list(corpus.asset_refs());
-    let mut out = Vec::new();
-    let mut remaining = budget;
-    for asset in assets {
-        let name = asset.as_str();
-        // The scanner over-collects on purpose (orphan detection must not
-        // miss a reference), so a candidate may be prose after `assets/`
-        // rather than a file name. One that cannot name a file is simply
-        // not an asset: skip it like a missing one instead of failing the
-        // whole publication. A real read failure of an asset still fails.
-        let Ok(id) = store.file_id(tine_store::Area::Assets, name) else {
-            continue;
-        };
-        match store.read(&id, Some(remaining)) {
-            Ok((bytes, _)) => {
-                remaining = remaining.saturating_sub(bytes.len() as u64);
-                out.push((asset.export_path(), bytes));
+}
+
+impl Attachments {
+    /// The assets [`AssetName::export_list`] selects over
+    /// `Corpus::asset_refs`, each checked through the store's validated path
+    /// before any output exists. Missing files and non-files warn; a
+    /// file over what is left of the caller's cumulative byte budget refuses
+    /// with [`AssetBudgetExceeded`]. Cost O(selected text + assets), reading no
+    /// asset content; no graph writes.
+    fn select(
+        store: &Store,
+        corpus: &tine_index::Corpus,
+        budget: u64,
+        warnings: &mut Vec<String>,
+    ) -> io::Result<Self> {
+        let mut files = Vec::new();
+        let mut remaining = budget;
+        for asset in AssetName::export_list(corpus.asset_refs()) {
+            let name = asset.as_str();
+            // The scanner over-collects on purpose (orphan detection must not
+            // miss a reference), so a candidate may be prose after `assets/`
+            // rather than a file name. One that cannot name a file is simply
+            // not an asset: skip it like a missing one instead of failing the
+            // whole publication. A real read failure of an asset still fails.
+            let Ok(id) = store.file_id(tine_store::Area::Assets, name) else {
+                continue;
+            };
+            let len = store.path_for_os_handoff(&id, true).and_then(|path| {
+                let meta = std::fs::metadata(path).map_err(|e| StoreError::Io(e.into()))?;
+                Ok(meta.len())
+            });
+            match len {
+                Ok(len) if len <= remaining => {
+                    remaining -= len;
+                    files.push((asset, id));
+                }
+                Ok(len) => {
+                    let limit = remaining;
+                    let error = StoreError::TooLarge { limit, len };
+                    return Err(stopped_at(&asset, error, budget, remaining));
+                }
+                Err(StoreError::InvalidTarget(_)) => {
+                    warnings.push(format!("Asset {name} was omitted: not a regular file."));
+                }
+                Err(StoreError::NotFound(_)) => {
+                    warnings.push(format!("Asset {name} was omitted: file not found."));
+                }
+                Err(StoreError::Io(error))
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::InvalidFilename | io::ErrorKind::NotADirectory
+                    ) => {}
+                Err(error) => return Err(stopped_at(&asset, error, budget, remaining)),
             }
-            Err(tine_store::StoreError::InvalidTarget(_)) => {
-                warnings.push(format!("Asset {name} was omitted: not a regular file."));
-            }
-            Err(tine_store::StoreError::NotFound(_)) => {
-                warnings.push(format!("Asset {name} was omitted: file not found."));
-            }
-            Err(tine_store::StoreError::Io(error))
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::InvalidFilename | io::ErrorKind::NotADirectory
-                ) => {}
-            Err(tine_store::StoreError::TooLarge { len, .. }) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    AssetBudgetExceeded {
-                        file: format!("assets/{name}"),
-                        len,
-                        limit: budget,
-                        used: budget - remaining,
-                    },
-                ))
-            }
-            Err(error) => return Err(error.into()),
         }
+        Ok(Self { files, budget })
     }
-    Ok(out)
+}
+
+/// The refusal that names the attachment an export stopped at.
+fn stopped_at(asset: &AssetName, error: StoreError, limit: u64, remaining: u64) -> io::Error {
+    let file = asset.export_path();
+    if let StoreError::TooLarge { len, .. } = error {
+        return io::Error::new(
+            io::ErrorKind::InvalidInput,
+            AssetBudgetExceeded {
+                file,
+                len,
+                limit,
+                used: limit - remaining,
+            },
+        );
+    }
+    let cause = io::Error::from(error);
+    io::Error::new(
+        cause.kind(),
+        format!("Export stopped: {file} could not be copied ({cause}). Nothing was exported."),
+    )
+}
+
+/// Write one export through the store's staged door: the rendered `files`, then
+/// each attachment streamed from disk in a fixed amount of memory. One that is
+/// gone, unreadable, changing or now over the limit stops the export by name.
+fn publish_site(
+    store: &Store,
+    dest: tine_store::PublishDest<'_>,
+    files: &[(String, Vec<u8>)],
+    attachments: &Attachments,
+) -> io::Result<tine_store::PublishReceipt> {
+    let mut stopped = None;
+    store
+        .publish(dest, &mut |writer| {
+            for (path, bytes) in files {
+                writer.write(path, bytes)?;
+            }
+            let mut remaining = attachments.budget;
+            for (asset, id) in &attachments.files {
+                match writer.copy(&asset.export_path(), id, remaining) {
+                    Ok(len) => remaining = remaining.saturating_sub(len),
+                    Err(error) => {
+                        let error = stopped_at(asset, error, attachments.budget, remaining);
+                        let cause = io::Error::new(error.kind(), error.to_string());
+                        stopped = Some(error);
+                        return Err(cause.into());
+                    }
+                }
+            }
+            Ok(())
+        })
+        .map_err(|failure| {
+            if let Some(error) = stopped.take() {
+                return error;
+            }
+            let recovery = failure
+                .previous_kept
+                .map(|p| format!(" Previous export kept at {}.", p.display()))
+                .unwrap_or_default();
+            io::Error::new(
+                failure.cause.kind,
+                format!("{}{recovery}", failure.cause.message),
+            )
+        })
 }
 
 fn commit(
     store: &Store,
     parent: &Path,
     leaf: &str,
-    files: Vec<(String, Vec<u8>)>,
+    (files, attachments): (Vec<(String, Vec<u8>)>, Attachments),
     pages: usize,
 ) -> io::Result<ExportReceipt> {
-    // Attachments have their own limit (`read_export_assets`).
-    let total: usize = files
-        .iter()
-        .filter(|(path, _)| !path.starts_with("assets/"))
-        .map(|(_, data)| data.len())
-        .sum();
+    let total: usize = files.iter().map(|(_, data)| data.len()).sum();
     if total > MAX_EXPORT_BYTES {
         return Err(refusal("export byte budget exceeded"));
     }
-    let receipt = store
-        .publish(
-            tine_store::PublishDest::External { parent, leaf },
-            &mut |writer| {
-                for (path, bytes) in &files {
-                    writer.write(path, bytes)?;
-                }
-                Ok(())
-            },
-        )
-        .map_err(|failure| io::Error::new(failure.cause.kind, failure.cause.message))?;
+    let receipt = publish_site(
+        store,
+        tine_store::PublishDest::External { parent, leaf },
+        &files,
+        &attachments,
+    )?;
     Ok(ExportReceipt {
         path: receipt.site.display().to_string(),
         pages,
@@ -681,7 +744,7 @@ fn publish_at(
     // rendered from the private build graph: an unexported page can change no
     // byte of it (closure, `docs/contracts/quick-share.md`). Asset bytes are
     // still read from the real store.
-    let (mut files, snap) = crate::build_graph::with_build_graph_text(
+    let ((mut files, attachments), snap) = crate::build_graph::with_build_graph_text(
         &graph,
         &planned.selected.pages,
         BUILD_GRAPH_REFUSED,
@@ -713,29 +776,15 @@ fn publish_at(
         },
     )?;
     app_files(&mut files, bundle, snap, &request.name)?;
-    let receipt = store
-        .publish(
-            tine_store::PublishDest::QueryLeaf {
-                folder: &planned.plan.folder,
-                replace: request.replace,
-            },
-            &mut |writer| {
-                for (path, bytes) in &files {
-                    writer.write(path, bytes)?;
-                }
-                Ok(())
-            },
-        )
-        .map_err(|failure| {
-            let recovery = failure
-                .previous_kept
-                .map(|p| format!(" Previous export kept at {}.", p.display()))
-                .unwrap_or_default();
-            io::Error::new(
-                failure.cause.kind,
-                format!("{}{recovery}", failure.cause.message),
-            )
-        })?;
+    let receipt = publish_site(
+        store,
+        tine_store::PublishDest::QueryLeaf {
+            folder: &planned.plan.folder,
+            replace: request.replace,
+        },
+        &files,
+        &attachments,
+    )?;
     Ok(ExportReceipt {
         path: receipt.site.display().to_string(),
         pages: planned.selected.pages.len(),
@@ -860,7 +909,7 @@ fn live(
     // The static fallback and the snapshot both come from the build graph
     // (see `publish_at`).
     let mut warnings = Vec::new();
-    let (mut files, snap) = crate::build_graph::with_build_graph_text(
+    let ((mut files, attachments), snap) = crate::build_graph::with_build_graph_text(
         &graph,
         &corpus.pages,
         BUILD_GRAPH_REFUSED,
@@ -891,7 +940,8 @@ fn live(
         },
     )?;
     app_files(&mut files, bundle, snap, name)?;
-    let mut receipt = commit(store, parent, &slug(name), files, corpus.pages.len())?;
+    let site = (files, attachments);
+    let mut receipt = commit(store, parent, &slug(name), site, corpus.pages.len())?;
     receipt.warnings.extend(warnings);
     Ok(receipt)
 }
@@ -966,9 +1016,11 @@ mod snapshot_consistency_tests {
         let (store, _, _) = Store::open(root, Default::default()).unwrap();
         let corpus = store.whole_graph().unwrap().corpus(None, true);
         let assets =
-            read_export_assets(&store, &corpus, DEFAULT_ASSET_BUDGET_BYTES, &mut Vec::new())
+            Attachments::select(&store, &corpus, DEFAULT_ASSET_BUDGET_BYTES, &mut Vec::new())
                 .unwrap();
-        let names: Vec<_> = assets.iter().map(|(name, _)| name.as_str()).collect();
+        let names: Vec<_> = (assets.files.iter())
+            .map(|(asset, _)| asset.export_path())
+            .collect();
         assert_eq!(names, ["assets/pic.png"]);
         store.close();
     }
@@ -1042,6 +1094,10 @@ mod snapshot_consistency_tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "publish_query_attachment_tests.rs"]
+mod attachment_tests;
 
 #[cfg(test)]
 #[path = "publish_query_table_tests.rs"]

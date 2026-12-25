@@ -74,7 +74,7 @@ it("Hl2_0: live failure shows one notice, blocks editing everywhere, and repair 
     expect(toasts().filter(toast => toast.text.kind === "msg" && toast.text.id === "ui-failure-config-read")).toHaveLength(1);
     expect(toasts().find(toast => toast.message.includes("config.edn"))?.count ?? 1).toBe(1);
     openSettings("appearance");
-    expect(view.root.querySelector('.settings-modal [role="alert"]')?.textContent).toContain("config.edn");
+    expect(document.querySelector('.settings-modal [role="alert"]')?.textContent).toContain("config.edn");
     publish(null, 42);
     publish(null, 41, "/another-graph");
     expect(graphConfigUnreadable()).toBe(true);

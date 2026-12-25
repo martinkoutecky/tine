@@ -17,7 +17,7 @@ import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { loadCore, openCorePage, outlineFile, type CorePage, type Tree } from "../document/coreKeys.test.support";
 import { reloadPage } from "../document/workingSet";
 import { registerWindow } from "../windowRealm";
-import { clearSelection, cycleSelectionTasks, deleteSelection, expandBlockSelection, extendSelectionTo, selectBlock, selectedIds, topSelected } from "./selection";
+import { clearSelection, cycleSelectionTasks, deleteSelection, expandBlockSelection, extendSelectionTo, moveSelection, selectBlock, selectedIds, topSelected } from "./selection";
 import { installKeybindings } from "./keybindings";
 
 beforeAll(initParser);
@@ -214,9 +214,9 @@ it.each([["ref", false], ["ref", true], ["query", false], ["query", true], ["emb
 
 it.each(["Delete block", "H2", "yellow"])("%s in a menu opened before a line arrived above changes its own block", name => {
   ensurePageLoaded(page("alpha", "beta"));
-  const root = mount(() => <ContextMenu />);
+  mount(() => <ContextMenu />);
   openContextMenu(1, 1, at(1));
-  const entry = () => [...root.querySelectorAll<HTMLElement>(".ctx-item, .ctx-h, .ctx-color")]
+  const entry = () => [...document.querySelectorAll<HTMLElement>(".ctx-item, .ctx-h, .ctx-color")]
     .find(el => el.textContent?.trim() === name || el.title === name)!;
   expect(entry(), name).toBeTruthy();
   reloadPage(page("first", "alpha", "beta"));
@@ -236,23 +236,41 @@ it.each(["Delete block", "H2", "yellow"])("%s in a menu opened before a line arr
 
 it("a menu on a multi-selection acts on the chosen blocks where they are now", () => {
   ensurePageLoaded(page("alpha", "beta", "gamma"));
-  const root = mount(() => <ContextMenu />);
+  mount(() => <ContextMenu />);
   selectBlock(at(1)); extendSelectionTo(at(2));
   openContextMenu(1, 1, at(2));
   reloadPage(page("first", "alpha", "beta", "gamma"));
-  [...root.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === "Delete blocks")!.click();
+  [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === "Delete blocks")!.click();
   expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(["first", "alpha"]);
 });
 
+it.each([
+  ["Numbered list", ["first", "alpha", "beta\nlogseq.order-list-type:: number", "gamma\nlogseq.order-list-type:: number"]],
+  ["Cut blocks", ["first", "alpha"]],
+])("%s in a menu opened before a line arrived above acts on the chosen blocks", async (name, after) => {
+  const cut = vi.spyOn(await import("./cut"), "cutBlocks").mockImplementation(async (ids, _text, _again, remove) => { cutIds = [...ids].map(id => node(id).raw); remove(); });
+  let cutIds: string[] = [];
+  ensurePageLoaded(page("alpha", "beta", "gamma"));
+  mount(() => <ContextMenu />);
+  selectBlock(at(1)); extendSelectionTo(at(2));
+  openContextMenu(1, 1, at(2));
+  reloadPage(page("first", "alpha", "beta", "gamma"));
+  const row = [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(el => el.textContent?.trim() === name);
+  expect(row, name).toBeTruthy();
+  row!.click();
+  expect(loadedPage("P")!.roots.map(id => node(id).raw)).toEqual(after);
+  if (cut.mock.calls.length) expect(cutIds).toEqual(["beta", "gamma"]);
+});
+
 const texts = () => loadedPage("P")!.roots.map(id => node(id).raw);
-const entryIn = (root: HTMLElement, name: string) => [...root.querySelectorAll<HTMLElement>(".ctx-item, .ctx-h")]
+const entryIn = (root: HTMLElement, name: string) => [...document.querySelectorAll<HTMLElement>(".ctx-item, .ctx-h")]
   .find(el => el.textContent?.trim() === name || el.title === name);
 const key = (init: KeyboardEventInit) =>
   document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
 
 it.each([
   ["Down", { key: "ArrowDown" }], ["Shift+Down", { key: "ArrowDown", shiftKey: true }], ["Up", { key: "ArrowUp" }],
-])("%s while a menu on two chosen blocks is open closes the menu", (_name, init) => {
+])("%s while a menu on two chosen blocks is open leaves the blocks chosen; a new choice closes the menu", (_name, init) => {
   const off = installKeybindings();
   try {
     ensurePageLoaded(page("zero", "alpha", "beta", "gamma", "delta"));
@@ -261,6 +279,9 @@ it.each([
     openContextMenu(1, 1, at(1));
     expect(entryIn(root, "Delete blocks")).toBeTruthy();
     key(init);
+    expect(topSelected()).toEqual([at(1), at(2)]);
+    expect(entryIn(root, "Delete blocks")).toBeTruthy();
+    moveSelection(1, "shiftKey" in init);
     expect(topSelected()).not.toEqual([at(1), at(2)]);
     entryIn(root, "Delete blocks")?.click();
     entryIn(root, "Delete block")?.click();
@@ -385,9 +406,9 @@ it.each([
     const chip = () => root.querySelector<HTMLElement>(`.ls-block:not(.ref-block)[data-block-id="${line("beta")}"] .date-chip.scheduled`);
     await vi.waitFor(() => expect(chip()).toBeTruthy());
     chip()!.click();
-    root.querySelector<HTMLElement>('[data-day="20"]')!.click();
+    document.querySelector<HTMLElement>('[data-day="20"]')!.click();
   };
-  const done = () => [...root.querySelectorAll<HTMLElement>(".dp-btn")].find(el => el.textContent === "Done")!.click();
+  const done = () => [...document.querySelectorAll<HTMLElement>(".dp-btn")].find(el => el.textContent === "Done")!.click();
   const raws = () => lines().map(id => node(id).raw);
 
   await pick();

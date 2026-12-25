@@ -109,7 +109,7 @@ it.each(["route", "feed"] as const)("Settings Merge replaces the visible stray's
     expect(body()).not.toContain("only in keeper");
     setConflictPolicyAlwaysAsk(true);
     openSettings("backups");
-    const action = () => [...root.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === "Merge");
+    const action = () => [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === "Merge");
     await vi.waitFor(() => expect(action()).toBeDefined());
     action()!.click();
     await vi.waitFor(() => expect(merge).toHaveBeenCalledOnce());
@@ -167,7 +167,7 @@ it.each(["Settings Merge", "duplicate-journal", "sync-copy", "vcs-markers"] as c
         sides: [{ role: "mine", label: "keeper", path: before.id }, { role: "theirs", label: "copy", path: "journals/2026_10_26.md" }] };
       setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [conflict] });
     }
-    const action = () => [...root.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === (source === "Settings Merge" ? "Merge" : "Apply resolution"));
+    const action = () => [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === (source === "Settings Merge" ? "Merge" : "Apply resolution"));
     await vi.waitFor(() => expect(action()).toBeDefined());
     action()!.click();
     await vi.waitFor(() => expect(disk.rev).toBe("B"));

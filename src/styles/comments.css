@@ -461,4 +461,4 @@
 .comment-thread-popup .comment-group { margin: 0; }
 .comment-thread-popup .comment-composer { display: block; }
 .comment-popup-content > [hidden] { display: none; }
-.comment-bottom-sheet { z-index: 119; border-radius: 14px 14px 0 0; padding-bottom: max(12px, var(--overlay-inset-bottom)); overscroll-behavior: contain; }
+.comment-bottom-sheet {border-radius: 14px 14px 0 0; width: auto; max-height: calc(var(--view-height) * .55); padding-bottom: max(12px, var(--overlay-inset-bottom));}

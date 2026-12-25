@@ -15,6 +15,7 @@ const PAGE: &str = "pages/Foo.md";
 const NEW_PAGE: &str = "pages/Bar.md";
 const BASE: &str = "- base\n";
 const MINE: &str = "- typed in Tine\n";
+const THEIRS: &str = "- another program's version\n";
 const LATER: &str = "- typed in Tine\n- and typed on\n";
 
 /// Too long to be written under [`WRITE_LIMIT`] in one piece.
@@ -106,6 +107,15 @@ fn crash_worker() {
             live.submit(PAGE, LATER, version, None).unwrap();
         }
         "create-waiting" => older::type_new_behind_a_slow_save(&live),
+        // Another program's version takes the save's place before it is read
+        // back.
+        "read-back" => {
+            let path = live.root.join(PAGE);
+            tine_files::atomic_file::on_step(&path.clone(), "inspect", move || {
+                fs::write(&path, THEIRS)
+            });
+            type_into(&live, PAGE, MINE);
+        }
         // The page's own save keeps failing, so the host drafts it.
         "draft" => {
             live.faults(Phase::PageTemp, 10_000);
@@ -327,6 +337,20 @@ fn text_published_displaced_or_drafted_at_the_kill_is_found_again() {
         assert_eq!(reopened.left_behind(), [""; 0], "{case}");
         reopened.end();
     }
+}
+
+/// Another program's version took the save's place before Tine read it back,
+/// and Tine is killed right after the save: the text is offered, as a conflict
+/// with that version.
+#[cfg(target_os = "linux")]
+#[test]
+fn text_of_a_save_that_was_replaced_is_offered_against_the_other_version() {
+    let reopened = killed("read-back:DraftSync#1");
+    assert_eq!(reopened.offered, [(PAGE.to_string(), true, true)]);
+    assert!(reopened.finds(MINE));
+    assert_eq!(reopened.live.disk(PAGE), THEIRS);
+    assert_eq!(reopened.left_behind(), [""; 0]);
+    reopened.end();
 }
 
 /// The save's temporary file is whole and flushed; the page is not replaced.

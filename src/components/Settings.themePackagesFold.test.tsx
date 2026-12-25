@@ -23,8 +23,8 @@ const { closeSettings, openSettings } = await import("../ui");
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const shownThemes = (root: HTMLElement) =>
-  [...root.querySelectorAll<HTMLElement>("[data-setting-id^='theme.community.']")].map((el) => el.dataset.settingId);
-const toggle = (root: HTMLElement) => root.querySelector<HTMLButtonElement>(".theme-packages-more");
+  [...document.querySelectorAll<HTMLElement>("[data-setting-id^='theme.community.']")].map((el) => el.dataset.settingId);
+const toggle = (root: HTMLElement) => document.querySelector<HTMLButtonElement>(".theme-packages-more");
 
 afterEach(() => {
   closeSettings();
