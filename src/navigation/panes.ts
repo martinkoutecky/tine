@@ -1,6 +1,6 @@
-import { createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 import {
-  createPaneRouter, findReusableTab, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
+  createPaneRouter, findReusableTab, installFeedRule, installLastTabCloseHandler, installNavigationInterceptor, mainPaneRouter, makePdfRoute,
   tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter, type Tab,
 } from "./router";
 import { duplicateFeedRoute, fromRow, resolveForPlacement } from "../names";
@@ -109,7 +109,19 @@ function commitLayout(node: LayoutNode, windowId: string, change: "user" | "auto
   if (windowId === MAIN_WINDOW_ID && change === "user") mainLayoutEpochValue++;
   const id = maximizedPanes()[windowId];
   if (id && !layoutPaneIds(node).includes(id)) setMaximizedPaneId(windowId, null);
-  setLayouts({ ...layouts(), [windowId]: node });
+  const before = layouts()[windowId] ? layoutPaneIds(layouts()[windowId]) : [];
+  batch(() => {
+    setLayouts({ ...layouts(), [windowId]: node });
+    settleFeed(layoutPaneIds(node), before);
+  });
+}
+
+/** Panes that arrive whole (a split, a restored or reset layout) bring their own tabs: keep one Journals feed, a
+ *  pane that was already there first, and show the feed's day in the others. O(panes). */
+function settleFeed(ids: string[], before: string[]): void {
+  const showing = ids.filter((id) => paneRouter(id).route().kind === "journals");
+  const keep = showing.find((id) => before.includes(id)) ?? showing[0];
+  for (const id of showing) if (id !== keep) paneRouter(id).showInstead(routeForJournalsDuplicate(null));
 }
 
 /** The focused pane of `windowId` (the current window by default). */
@@ -761,8 +773,8 @@ export function openPdfNotes(sourcePaneId: string, notesPage: string, block?: st
  * their own trees (graph switch closes them first, src/workspaceWindows.ts). */
 export function resetPaneLayoutToSingle(snapshot?: PaneSnapshot) {
   setMaximizedPaneId(MAIN_WINDOW_ID, null);
-  commitLayout(MAIN_LAYOUT, MAIN_WINDOW_ID);
   if (snapshot) mainRouter().restoreSnapshot(snapshot);
+  commitLayout(MAIN_LAYOUT, MAIN_WINDOW_ID);
   const kept = new Set(allPaneIds());
   for (const id of [...routers.keys()]) {
     if (id !== "main" && !kept.has(id)) dropRouter(id);
@@ -845,6 +857,15 @@ installHistoryRouteContextAdapter({
   },
 });
 installLastTabCloseHandler((paneId) => closePane(paneId));
+installFeedRule((paneId) => {
+  const windowId = windowOfPane(paneId);
+  // A pane not yet in a layout is being built; its layout commit settles it.
+  if (!layoutPaneIds(layoutRoot(windowId)).includes(paneId)) return null;
+  const feed = feedPaneId(windowId);
+  return feed && feed !== paneId
+    ? { reveal: () => focusPane(feed), standIn: () => routeForJournalsDuplicate(null) }
+    : null;
+});
 installNavigationInterceptor((paneId, r) => r.kind === "journals" && revealOpenJournalsFeed(windowOfPane(paneId), paneId));
 registerPaneRouteProvider(activePaneRoutes);
 

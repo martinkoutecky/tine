@@ -1380,5 +1380,6 @@
         "failBefore": "proven"
       },
       "notes": "Harm: a send or open never answered, a silent refusal, a stuck disk step, a conflict or a recovered page nobody opened left no sign; the old text came back after a restart. The window records each typed edit and only a publication proof or Use disk closes it; after a minute the page is named at the bottom of every window."
-    }
+    },
+    {"id":"UI-GH1084-JOURNALS-FEED","title":"The Journals key does nothing on a scrolled feed, or Back, Forward or Reopen closed tab shows a second Journals feed that a restart then changes","family":"navigation","sources":{"issues":[1084],"commits":[]},"platforms":["all"],"layer":"unit","status":"fixing","coverage":{"tests":["src/navigation/journalsFeed.test.ts","src/navigation/navigation.guard.test.ts"],"scenario":null,"failBefore":"proven"}}
   ]}

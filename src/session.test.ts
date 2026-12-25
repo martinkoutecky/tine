@@ -1,12 +1,12 @@
 import { fromRow } from "./names";
 import "./query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildPersistedSession, flushSession, hasRestoredSession, parsePersistedSession, restoreSession, scheduleSessionSave, type PersistedSession } from "./navigation/session";
+import { applyParsedSession, buildPersistedSession, flushSession, hasRestoredSession, parsePersistedSession, restoreSession, scheduleSessionSave, type PersistedSession } from "./navigation/session";
 import { setToasts, toasts, toUiText } from "./toasts";
 import { renderEnglish } from "./i18n";
 import { backend } from "./interface/backend";
 import { resetStore } from "./document";
-import { resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "./navigation/panes";
+import { layoutPaneIds, layoutRoot, paneRouter, resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode } from "./navigation/panes";
 import { mainRouter } from "./navigation/panes";
 import { resetWorkspacesForTest } from "./workspaces";
 import type { PaneSnapshot } from "./navigation/router";
@@ -459,7 +459,7 @@ describe("persisted split session", () => {
     }]);
   });
 
-  it("rewrites duplicate restored journals panes to a previous page route", () => {
+  it("shows the day's page in a second restored pane that would show the feed", () => {
     const raw = JSON.stringify({
       tabs: journals().tabs,
       activeIndex: 0,
@@ -488,23 +488,12 @@ describe("persisted split session", () => {
       },
     });
 
-    const parsed = parsePersistedSession(raw)!;
+    applyParsedSession(parsePersistedSession(raw)!);
 
-    expect(parsed.layout).toEqual({
-      kind: "split",
-      dir: "row",
-      ratio: 0.5,
-      children: [
-        { kind: "pane", paneId: "main" },
-        { kind: "pane", paneId: "pane-2" },
-      ],
-    });
-    expect(parsed.snapshots.get("main")?.tabs[0].history[0]).toEqual({ kind: "journals" });
-    expect(parsed.snapshots.get("pane-2")?.tabs[0].history[1]).toEqual({
-      kind: "page",
-      name: "Previous",
-      pageKind: "page",
-    });
+    expect(layoutPaneIds(layoutRoot())).toEqual(["main", "pane-2"]);
+    expect(mainRouter().route()).toEqual({ kind: "journals" });
+    expect(paneRouter("pane-2").route()).toMatchObject({ kind: "page", pageKind: "journal" });
+    expect(paneRouter("pane-2").tabs()[0].history[0]).toEqual({ kind: "page", name: "Previous", pageKind: "page" });
   });
 });
 
