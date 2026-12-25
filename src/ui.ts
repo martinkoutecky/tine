@@ -4,6 +4,7 @@ import { listenEvent, type BackupFailed, type JournalConflict, type ShortcutBind
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
 import { graphTransitioning, graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
+import { acquireAssetBlob } from "./assetCache";
 import { isMobilePlatform, setFocusFullscreen } from "./nativeChrome";
 // Small global UI state: theme, left sidebar, and the quick-switcher modal.
 import { createEffect, createRoot, createSignal } from "solid-js";
@@ -1280,11 +1281,26 @@ export const [lightbox, setLightbox] = createSignal<string | null>(null);
 // setLightbox(src) caller) the viewer shows just that image.
 export const [lightboxGallery, setLightboxGallery] = createSignal<string[]>([]);
 export const [lightboxIndex, setLightboxIndex] = createSignal(0);
-export function openLightbox(src: string, gallery?: string[]) {
+/** Show a picture full screen: a URL the caller holds, or a source as written, whose
+ *  attachment is read and held for as long as the viewer shows it. */
+export function openLightbox(src: string | { asset?: string; web?: string }, gallery?: string[]): void {
+  if (typeof src !== "string") {
+    if (src.asset) void showAttachment(src.asset);
+    else openLightbox(src.web!);
+    return;
+  }
   const list = gallery && gallery.length > 0 ? gallery : [src];
   setLightboxGallery(list);
   setLightboxIndex(0);
   setLightbox(src);
+}
+async function showAttachment(name: string): Promise<void> {
+  const read = await readOwned(graphOwner(), acquireAssetBlob(name));
+  if (read.kind === "stale") return;
+  const { url, release } = read.value;
+  if (!url) { release(); pushToast(msg("render-couldn-t-open", { label: name }), "error"); return; }
+  openLightbox(url);
+  createRoot((dispose) => createEffect(() => { if (lightbox() !== url) { release(); dispose(); } }));
 }
 
 // Expanded audio player overlay (the "Expand" button on an inline audio embed):

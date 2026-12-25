@@ -94,7 +94,7 @@ pub(crate) fn save_guarded(
     let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
         .as_u64()
         .unwrap();
-    let opened = host.open(session, 1, id, &merged.name)?;
+    let opened = host.open(session, 1, id)?;
     let key = serde_json::to_value(opened).unwrap()["key"]
         .as_str()
         .unwrap()

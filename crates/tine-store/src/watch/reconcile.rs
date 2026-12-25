@@ -32,16 +32,13 @@ fn retain_unreadable_stamps<'a>(
 }
 
 /// Storage spec §5.4 at Stamps depth, the one rule for "unchanged since its
-/// last observation": `new` has `old`'s time and size and, outside a semantic
-/// scan, its identity and change time, and `old` was not `racy` when observed
+/// last observation": `new` has `old`'s time, size, identity and
+/// change time, whoever asks, and `old` was not `racy` when observed
 /// (a same-size write in its time granule could hide behind it). A retry
 /// baseline (`retry_baseline`) never matches. The full diff decides by it, and
 /// so does a read of a held page (`Store::page`, A-H1).
-pub(crate) fn unchanged(old: &Stamp, new: &Stamp, racy: bool, scan_semantics: bool) -> bool {
-    !racy
-        && old.modified == new.modified
-        && old.len == new.len
-        && (scan_semantics || (old.identity == new.identity && old.changed == new.changed))
+pub(crate) fn unchanged(old: &Stamp, new: &Stamp, racy: bool) -> bool {
+    !racy && old.same_metadata(new)
 }
 
 #[test]
@@ -70,14 +67,13 @@ impl Core {
         &self,
         paths: Option<&HashSet<PathBuf>>,
         include_config: bool,
-        scan_semantics: bool,
         trigger: DiffTrigger,
     ) -> Result<(), LoadError> {
         if paths.is_none() {
-            return self.reconcile_full(include_config, scan_semantics, None, trigger, None);
+            return self.reconcile_full(include_config, None, trigger, None);
         }
         let _writer = self.writer.lock().unwrap();
-        self.reconcile_locked(paths, include_config, scan_semantics, trigger)
+        self.reconcile_locked(paths, include_config, trigger)
     }
 
     /// One watcher cycle; its publication carries `batch` for latency receipts.
@@ -93,10 +89,10 @@ impl Core {
             DiffTrigger::WatchEvent
         };
         if paths.is_none() {
-            return self.reconcile_full(include_config, false, Some(batch), trigger, None);
+            return self.reconcile_full(include_config, Some(batch), trigger, None);
         }
         let _writer = self.writer.lock().unwrap();
-        self.reconcile_inner(paths, include_config, false, Some(batch), trigger)
+        self.reconcile_inner(paths, include_config, Some(batch), trigger)
     }
 
     /// Enumerate unchanged-config metadata outside the page/save writer. Config
@@ -107,7 +103,6 @@ impl Core {
     pub(super) fn reconcile_full(
         &self,
         include_config: bool,
-        scan_semantics: bool,
         batch: Option<WatchBatch>,
         trigger: DiffTrigger,
         completion: Option<&mut Observations>,
@@ -118,7 +113,7 @@ impl Core {
             let locked_at = Instant::now();
             // An actual config change retains its existing full reparse protocol.
             // Otherwise this bounded check visits no page paths.
-            self.reconcile_inner(Some(&HashSet::new()), true, scan_semantics, batch, trigger)?;
+            self.reconcile_inner(Some(&HashSet::new()), true, batch, trigger)?;
             #[cfg(any(test, feature = "test-faults"))]
             if matches!(trigger, DiffTrigger::Rebuild) {
                 super::REBUILD_WRITER_TIME.with(|time| time.set(time.get() + locked_at.elapsed()));
@@ -150,7 +145,6 @@ impl Core {
             let result = self.reconcile_prepared(
                 None,
                 false,
-                scan_semantics,
                 batch,
                 trigger,
                 None,
@@ -170,10 +164,9 @@ impl Core {
         &self,
         paths: Option<&HashSet<PathBuf>>,
         include_config: bool,
-        scan_semantics: bool,
         trigger: DiffTrigger,
     ) -> Result<(), LoadError> {
-        self.reconcile_inner(paths, include_config, scan_semantics, None, trigger)
+        self.reconcile_inner(paths, include_config, None, trigger)
     }
 
     /// Times the cycle and records it when it was a full stat diff (a config
@@ -183,26 +176,16 @@ impl Core {
         &self,
         paths: Option<&HashSet<PathBuf>>,
         include_config: bool,
-        scan_semantics: bool,
         batch: Option<WatchBatch>,
         trigger: DiffTrigger,
     ) -> Result<(), LoadError> {
-        self.reconcile_timed(
-            paths,
-            include_config,
-            scan_semantics,
-            batch,
-            trigger,
-            None,
-            None,
-        )
+        self.reconcile_timed(paths, include_config, batch, trigger, None, None)
     }
 
     pub(super) fn reconcile_timed(
         &self,
         paths: Option<&HashSet<PathBuf>>,
         include_config: bool,
-        scan_semantics: bool,
         batch: Option<WatchBatch>,
         trigger: DiffTrigger,
         deferred: Option<&mut Deferred>,
@@ -211,7 +194,6 @@ impl Core {
         self.reconcile_prepared(
             paths,
             include_config,
-            scan_semantics,
             batch,
             trigger,
             deferred,
@@ -224,7 +206,6 @@ impl Core {
         &self,
         paths: Option<&HashSet<PathBuf>>,
         include_config: bool,
-        scan_semantics: bool,
         batch: Option<WatchBatch>,
         trigger: DiffTrigger,
         deferred: Option<&mut Deferred>,
@@ -235,17 +216,13 @@ impl Core {
             .as_ref()
             .map_or_else(Instant::now, |walk| walk.began);
         let mut walk = CollectTimes::default();
-        // A rebuild or a bytes refresh ignores the stamp shortcut: every
-        // file is hashed.
-        let force = matches!(trigger, DiffTrigger::Rebuild | DiffTrigger::Bytes);
         #[cfg(feature = "test-faults")]
         let _cycle = tine_base::cost_counters::watcher_cycle(trigger.token(), paths.is_none());
         let result = self.reconcile_walk(
             paths,
             include_config,
-            scan_semantics,
             batch,
-            force,
+            trigger,
             &mut walk,
             deferred,
             prepared,
@@ -263,14 +240,16 @@ impl Core {
         &self,
         paths: Option<&HashSet<PathBuf>>,
         include_config: bool,
-        scan_semantics: bool,
         batch: Option<WatchBatch>,
-        force: bool,
+        trigger: DiffTrigger,
         walk: &mut CollectTimes,
         deferred: Option<&mut Deferred>,
         prepared: Option<PreparedWalk>,
         completion: Option<&mut Observations>,
     ) -> Result<(), LoadError> {
+        // A rebuild or a bytes refresh ignores the stamp shortcut: every
+        // file is hashed.
+        let force = matches!(trigger, DiffTrigger::Rebuild | DiffTrigger::Bytes);
         // §5.4: observation time of this cycle's stamps, taken before any is.
         let observed = prepared
             .as_ref()
@@ -284,7 +263,7 @@ impl Core {
             });
         }
         let change = if include_config {
-            self.check_config(scan_semantics)?
+            self.check_config(trigger)?
         } else {
             None
         };
@@ -344,10 +323,8 @@ impl Core {
                 .iter_mut()
                 .filter_map(|(path, new)| {
                     let old = snapshot.get(path);
-                    let same = !force
-                        && old.is_some_and(|old| {
-                            unchanged(old, new, racy.contains(path), scan_semantics)
-                        });
+                    let same =
+                        !force && old.is_some_and(|old| unchanged(old, new, racy.contains(path)));
                     let refusal_moved = refusals
                         .get(path)
                         .is_some_and(|refusal| !refusal.stamp.same_metadata(new));
@@ -433,7 +410,7 @@ impl Core {
             let mut hash_error = None;
             if paths.is_none() {
                 if let (Some(old), Some(new)) = (before, now.get_mut(&path)) {
-                    let same = !force && unchanged(old, new, false, scan_semantics);
+                    let same = !force && unchanged(old, new, false);
                     if same && !racy.contains(&path) && !refused {
                         new.rev = old.rev.clone();
                         continue;
@@ -754,12 +731,7 @@ mod tests {
             store
                 .watch
                 .core_for_load()
-                .reconcile(
-                    Some(&HashSet::from([path])),
-                    false,
-                    false,
-                    DiffTrigger::Test,
-                )
+                .reconcile(Some(&HashSet::from([path])), false, DiffTrigger::Test)
                 .unwrap();
         } else {
             store.refresh(crate::Depth::Stamps).unwrap();
@@ -847,8 +819,7 @@ mod tests {
         file.set_modified(tine_base::clock::system_now() - Duration::from_secs(3600))
             .unwrap();
         racy::HASH_ATTEMPTS.with(|count| count.set(0));
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert_eq!(racy::HASH_ATTEMPTS.with(|count| count.get()), 1);
         let view = store.whole_graph().unwrap();
         let errors = view.unreadable_files();
@@ -863,7 +834,7 @@ mod tests {
         // Both a poll and a duplicate notification must preserve the refusal's
         // real stamp, rather than invalidate the baseline to force another read.
         for paths in [None, Some(HashSet::from([path.clone()])), None] {
-            core.reconcile(paths.as_ref(), false, false, DiffTrigger::Test)
+            core.reconcile(paths.as_ref(), false, DiffTrigger::Test)
                 .unwrap();
             assert!(
                 core.snapshot.lock().unwrap()[&path].same_metadata(&Stamp::of_path(&path).unwrap()),
@@ -881,13 +852,11 @@ mod tests {
         // match the previous refused observation (including denied opens).
         file.set_modified(tine_base::clock::system_now() - Duration::from_secs(7200))
             .unwrap();
-        core.reconcile(None, false, true, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert_eq!(racy::HASH_ATTEMPTS.with(|count| count.get()), 2);
         repair(&path);
         fs::write(&path, "- repaired\n").unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(!store
             .whole_graph()
             .unwrap()
@@ -919,8 +888,7 @@ mod tests {
             let walks = store.graph.diag.snapshot("ready")["fullDiffs"]["total"]
                 .as_u64()
                 .unwrap();
-            core.reconcile(None, false, false, DiffTrigger::Test)
-                .unwrap();
+            core.reconcile(None, false, DiffTrigger::Test).unwrap();
             let generation = store.graph.cache_generation();
             let changes = store.subscribe();
             // Advance pending deadlines without sleeping: the real watcher entry
@@ -944,8 +912,7 @@ mod tests {
             assert!(changes.try_recv().unwrap().is_none());
             // A normal later poll still retries and retains the refusal quietly.
             racy::HASH_ATTEMPTS.with(|count| count.set(0));
-            core.reconcile(None, false, false, DiffTrigger::Test)
-                .unwrap();
+            core.reconcile(None, false, DiffTrigger::Test).unwrap();
             assert_eq!(racy::HASH_ATTEMPTS.with(|count| count.get()), 1);
             assert_eq!(store.graph.cache_generation(), generation);
             assert!(changes.try_recv().unwrap().is_none());
@@ -990,8 +957,7 @@ mod tests {
         let path = dir.path().join("pages/P0.md");
         let cycle = || {
             let before = racy::HASH_ATTEMPTS.with(|count| count.get());
-            core.reconcile(None, false, false, DiffTrigger::Test)
-                .unwrap();
+            core.reconcile(None, false, DiffTrigger::Test).unwrap();
             racy::HASH_ATTEMPTS.with(|count| count.get()) - before
         };
         cycle();
@@ -1026,7 +992,7 @@ mod tests {
         let original = Stamp::of_path(&path).unwrap();
         let paths = HashSet::from([path.clone()]);
         let fault = OpenFailure::new(&path, std::io::ErrorKind::PermissionDenied);
-        core.reconcile(Some(&paths), false, false, DiffTrigger::Test)
+        core.reconcile(Some(&paths), false, DiffTrigger::Test)
             .unwrap();
         assert!(!store.whole_graph().unwrap().unreadable_files().is_empty());
         drop(fault);
@@ -1123,7 +1089,6 @@ mod tests {
         core.reconcile(
             Some(&HashSet::from([loser.clone()])),
             false,
-            false,
             DiffTrigger::Test,
         )
         .unwrap();
@@ -1152,13 +1117,12 @@ mod tests {
             age(&path);
             let original = Stamp::of_path(&path).unwrap();
             let fault = OpenFailure::new(&path, std::io::ErrorKind::PermissionDenied);
-            core.reconcile(None, false, false, DiffTrigger::Test)
-                .unwrap();
+            core.reconcile(None, false, DiffTrigger::Test).unwrap();
             let generation = store.graph.cache_generation();
             let changes = store.subscribe();
             racy::HASH_ATTEMPTS.with(|count| count.set(0));
             let paths = hinted.then(|| HashSet::from([path.clone()]));
-            core.reconcile(paths.as_ref(), false, false, DiffTrigger::Test)
+            core.reconcile(paths.as_ref(), false, DiffTrigger::Test)
                 .unwrap();
             assert_eq!(
                 racy::HASH_ATTEMPTS.with(|count| count.get()),
@@ -1169,7 +1133,7 @@ mod tests {
             assert!(changes.try_recv().unwrap().is_none());
             drop(fault);
             assert!(Stamp::of_path(&path).unwrap().same_metadata(&original));
-            core.reconcile(paths.as_ref(), false, false, DiffTrigger::Test)
+            core.reconcile(paths.as_ref(), false, DiffTrigger::Test)
                 .unwrap();
             assert!(store.whole_graph().unwrap().unreadable_files().is_empty());
             assert_eq!(
@@ -1196,7 +1160,6 @@ mod tests {
             let _writer = core.writer.lock().unwrap();
             core.reconcile_prepared(
                 None,
-                false,
                 false,
                 None,
                 DiffTrigger::Test,
@@ -1245,13 +1208,11 @@ mod tests {
             }));
         });
         let changes = store.subscribe();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(store.whole_graph().unwrap().unreadable_files().is_empty());
         assert!(changes.try_recv().unwrap().is_none());
         fs::write(&path, "- finished delivery\n").unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert_eq!(
             store.page(&PageId::from("pages/P0.md")).unwrap().doc.blocks[0].raw,
             "finished delivery"
@@ -1269,16 +1230,14 @@ mod tests {
         core.force_mismatched_rev_once
             .store(true, Ordering::Release);
         let changes = store.subscribe();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(store.whole_graph().unwrap().unreadable_files().is_empty());
         assert!(changes.try_recv().unwrap().is_none());
         assert!(
             core.follow_up.lock().unwrap().is_some(),
             "notify mode needs a retry without another event"
         );
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert_eq!(
             store.page(&PageId::from("pages/P0.md")).unwrap().doc.blocks[0].raw,
             "changed between hash and read"
@@ -1296,7 +1255,6 @@ mod tests {
         core.reconcile(
             Some(&HashSet::from([path.clone()])),
             false,
-            false,
             DiffTrigger::Test,
         )
         .unwrap();
@@ -1308,8 +1266,7 @@ mod tests {
             .unwrap()
             .set_modified(tine_base::clock::system_now() - Duration::from_secs(3600))
             .unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(store
             .whole_graph()
             .unwrap()
@@ -1317,8 +1274,7 @@ mod tests {
             .iter()
             .any(|(id, reason)| id.as_str() == "pages/P0.md" && reason.contains("UTF-8")));
         fs::write(&path, "- complete 🐈\n").unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(store.whole_graph().unwrap().unreadable_files().is_empty());
         store.close();
     }
@@ -1330,8 +1286,7 @@ mod tests {
         let core = store.watch.core_for_load();
         let path = dir.path().join("pages/New.md");
         fs::write(&path, b"- ![](../assets/kept.png) \xf0").unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(store.whole_graph().unwrap().unreadable_files().is_empty());
         assert!(store
             .graph
@@ -1343,8 +1298,7 @@ mod tests {
             "a quiet retry must not authorize orphan trash"
         );
         fs::remove_file(&path).unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(store.graph.unreadable_pages().is_empty());
         assert!(store.referenced_assets().is_ok());
         store.close();
@@ -1388,13 +1342,11 @@ mod tests {
             .unwrap()
             .set_modified(tine_base::clock::system_now() - Duration::from_secs(3600))
             .unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(!store.whole_graph().unwrap().unreadable_files().is_empty());
         fs::remove_file(&path).unwrap();
         core.reconcile(
             Some(&HashSet::from([path.clone()])),
-            false,
             false,
             DiffTrigger::Test,
         )
@@ -1418,12 +1370,10 @@ mod tests {
             .unwrap()
             .set_modified(tine_base::clock::system_now() - Duration::from_secs(3600))
             .unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         racy::HASH_ATTEMPTS.with(|count| count.set(0));
         core.reconcile(
             Some(&HashSet::from([path.clone()])),
-            false,
             false,
             DiffTrigger::Bytes,
         )
@@ -1452,21 +1402,18 @@ mod tests {
         fs::write(&path, "- delivered before chmod\n").unwrap();
         age(&path);
         fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(!store.whole_graph().unwrap().unreadable_files().is_empty());
         let generation = store.graph.cache_generation();
         let changes = store.subscribe();
         racy::HASH_ATTEMPTS.with(|count| count.set(0));
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert_eq!(racy::HASH_ATTEMPTS.with(|count| count.get()), 1);
         assert_eq!(store.graph.cache_generation(), generation);
         assert!(changes.try_recv().unwrap().is_none());
         // No rewrite or mtime touch accompanies this access repair.
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(store.whole_graph().unwrap().unreadable_files().is_empty());
         assert_eq!(
             store.page(&PageId::from("pages/P0.md")).unwrap().doc.blocks[0].raw,
@@ -1487,15 +1434,13 @@ mod tests {
             .fail_sync_read_once
             .store(true, Ordering::Release);
         let changes = store.subscribe();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(
             store.whole_graph().unwrap().unreadable_files().is_empty(),
             "an unsettled read was announced as unreadable"
         );
         assert!(changes.try_recv().unwrap().is_none());
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert_eq!(
             store.page(&PageId::from("pages/P0.md")).unwrap().doc.blocks[0].raw,
             "external delivery"
@@ -1505,14 +1450,12 @@ mod tests {
             .graph
             .fail_sync_read_once
             .store(true, Ordering::Release);
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(!store.graph.unreadable_pages().is_empty());
         // Restoring the last good bytes takes the Touched path, which must
         // also clear internal uncertainty rather than leave storage blocked.
         fs::write(&path, "- external delivery\n").unwrap();
-        core.reconcile(None, false, false, DiffTrigger::Test)
-            .unwrap();
+        core.reconcile(None, false, DiffTrigger::Test).unwrap();
         assert!(store.graph.unreadable_pages().is_empty());
         assert!(store.referenced_assets().is_ok());
         store.close();

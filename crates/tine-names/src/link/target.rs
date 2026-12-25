@@ -20,7 +20,7 @@ use tine_text::editor_text::js_trim;
 use tine_text::page_filename::decode_uri_component as strict_decode;
 
 use super::scheme::{
-    anchor_route, drive_colon, is_ambiguous_drive, route as scheme_anchor_route,
+    anchor_route, browser_href, drive_colon, is_ambiguous_drive, route as scheme_anchor_route,
     search_allows_page_ref, strip_file_scheme, AnchorRoute,
 };
 
@@ -74,36 +74,24 @@ impl AssetName {
         format!("assets/{}", self.0)
     }
 
-    /// Read a local `assets/<file>` reference from an export `data-asset`
-    /// attribute (e.g. `../assets/cat.png`) for single-page print inlining.
-    /// Rejects remote/data URLs and non-assets prefixes; decodes once.
-    pub fn from_export_attr(src: &str) -> Option<Self> {
-        if src.contains("://") || src.starts_with("data:") {
-            return None;
-        }
-        let raw = src
-            .strip_prefix("../assets/")
-            .or_else(|| src.strip_prefix("assets/"))?;
-        Some(Self(percent_decode(raw)))
-    }
-
     /// `../assets/<encoded>` for the published browser app, or `None` when
-    /// `name` would leave the export's `assets/` folder. Drops any `?` query
-    /// or `#` fragment, refuses remote schemes, backslashes, leading `/`,
-    /// leading `.` and any `..` step, collapses empty and interior `.` steps,
-    /// and percent-encodes each segment once.
+    /// `name` would leave the export's `assets/` folder. A `?` or `#` is part of
+    /// the file's name, and encoded, unless a file extension comes before it
+    /// (`a.png?rev=1`): then it starts a query, left out. Refuses remote schemes, backslashes,
+    /// leading `/`, leading `.` and any `..` step, collapses empty and
+    /// interior `.` steps, and percent-encodes each segment once.
     pub fn export_url(name: &str) -> Option<String> {
-        let bare = before_suffix(name);
-        if bare.contains("://")
-            || bare.as_bytes().contains(&b'\\')
-            || bare.as_bytes().first() == Some(&b'/')
+        let name = file_and_tail(name).0;
+        if name.contains("://")
+            || name.as_bytes().contains(&b'\\')
+            || name.as_bytes().first() == Some(&b'/')
         {
             return None;
         }
         let mut first = true;
-        let mut out = String::with_capacity(10 + bare.len());
+        let mut out = String::with_capacity(10 + name.len());
         out.push_str("../assets/");
-        for segment in bare.split('/') {
+        for segment in name.split('/') {
             if segment.is_empty() {
                 continue;
             }
@@ -123,8 +111,8 @@ impl AssetName {
     }
 
     /// Normalize collected candidate asset names for static/live publication:
-    /// drop raw percent-encoded spellings when their decoded form differs,
-    /// drop ancestor directory markers, and return sorted [`AssetName`]s.
+    /// drop a percent-encoded spelling when the name it decodes to is there
+    /// too (a file whose own name holds an escape stays), drop ancestor directory markers, and return sorted [`AssetName`]s.
     pub fn export_list(mut names: HashSet<String>) -> Vec<Self> {
         let encoded: Vec<_> = names
             .iter()
@@ -132,7 +120,8 @@ impl AssetName {
             .cloned()
             .collect();
         for name in encoded {
-            if percent_decode(&name) != name {
+            let decoded = percent_decode(&name);
+            if decoded != name && names.contains(&decoded) {
                 names.remove(&name);
             }
         }
@@ -201,6 +190,29 @@ pub enum Route {
     RefusedMalformed,
 }
 
+/// Why the static export shows a destination as its label only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unexported {
+    /// A file on the author's computer, outside the graph.
+    Outside,
+    /// A graph file the export does not copy.
+    NotCopied,
+    /// A destination no surface opens, or one a browser may not be given.
+    Refused,
+}
+
+impl Unexported {
+    /// Whether the file missing from the export is outside the graph; `None`
+    /// when no file is meant.
+    pub fn outside(self) -> Option<bool> {
+        match self {
+            Self::Outside => Some(true),
+            Self::NotCopied => Some(false),
+            Self::Refused => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pdf {
     /// Tine's reader with highlights, keyed on this name.
@@ -210,8 +222,8 @@ pub enum Pdf {
         page: Option<u32>,
     },
     /// The outside-file reader; `path` holds the resolved local or UNC path
-    /// when openable (an explicit `file://` PDF, or a relative PDF resolved
-    /// against a non-empty graph root); `fallback` is the asset reader used
+    /// when openable (an explicit `file://` PDF, an absolute or drive path
+    /// (GH #732), or a relative PDF resolved against a non-empty graph root); `fallback` is the asset reader used
     /// where the outside reader is unavailable.
     OutsideReader {
         path: String,
@@ -232,6 +244,26 @@ pub struct Link {
 }
 
 impl Link {
+    /// The reading of a Markdown destination as written, `embed` for `![]()`.
+    pub fn written(dest: &str, embed: bool) -> Self {
+        let origin = match embed {
+            true => Origin::MdEmbed,
+            false => Origin::MdLink,
+        };
+        classify(Destination::Text(dest), origin)
+    }
+    /// The file name a link without a label shows.
+    pub fn file_label(&self) -> String {
+        pdf_asset_file(&self.dest)
+    }
+    /// [`Self::exported`] for a picture or recording: an attachment or the web.
+    pub fn exported_media(&self) -> Result<String, Unexported> {
+        match &self.route {
+            Route::Attachment { .. } | Route::Web { .. } => self.exported(),
+            Route::Fragment { .. } => Err(Unexported::NotCopied),
+            _ => Err(self.exported().err().unwrap_or(Unexported::Refused)),
+        }
+    }
     pub fn dest(&self) -> &str {
         &self.dest
     }
@@ -249,6 +281,36 @@ impl Link {
         match &self.route {
             Route::Attachment { name } => Some(name),
             _ => None,
+        }
+    }
+    /// The URL a page of the static export gives this destination, or why it
+    /// has none: attachments are the files the export copies, every other
+    /// file stays with the author. A PDF keeps its page number. O(bytes).
+    pub fn exported(&self) -> Result<String, Unexported> {
+        let browser = |url: &str| browser_href(url).map(str::to_owned);
+        match &self.route {
+            Route::Attachment { name } => {
+                let mut url = AssetName::export_url(name.as_str()).ok_or(Unexported::NotCopied)?;
+                url.push_str(file_and_tail(name.as_str()).1);
+                if let Some(Pdf::AssetReader { page: Some(n), .. }) = &self.pdf {
+                    url.push_str(&format!("#page={n}"));
+                }
+                Ok(url)
+            }
+            Route::GraphFile { .. } | Route::PageRelative { .. } => Err(Unexported::NotCopied),
+            Route::OutsideFile { .. } | Route::Drive { .. } | Route::FileUrl { .. } => {
+                Err(Unexported::Outside)
+            }
+            Route::Web { url, .. } => browser(url).ok_or(Unexported::Refused),
+            Route::Mail | Route::Fragment { .. } => browser(&self.dest).ok_or(Unexported::Refused),
+            // Handed to the app that registered it, as a click in Tine is once
+            // the user agrees; the reader's browser asks. `tine:` names the author's graph.
+            Route::AppScheme { scheme } if scheme != "tine" && scheme != "file" => {
+                let url = self.dest.trim();
+                let inert = url.bytes().any(|b| b == b'\\' || b.is_ascii_control());
+                (!inert).then(|| url.to_owned()).ok_or(Unexported::Refused)
+            }
+            _ => Err(Unexported::Refused),
         }
     }
     /// The JSON the TypeScript wrapper reads (`src/names/`). Written by
@@ -609,12 +671,12 @@ fn path_target(
     } else {
         graph_relative(&decoded)
     };
-    let (path_str, is_graph, is_rel) = match &route {
-        Route::GraphFile { path } => (path.as_str(), true, true),
+    let (path_str, is_graph, is_full) = match &route {
+        Route::GraphFile { path } => (path.as_str(), true, false),
         Route::OutsideFile { path, reason } => {
-            (path.as_str(), false, *reason == OutsideReason::Escapes)
+            (path.as_str(), false, *reason == OutsideReason::Absolute)
         }
-        Route::Drive { path } => (path.as_str(), false, false),
+        Route::Drive { path } => (path.as_str(), false, true),
         _ => ("", false, false),
     };
     let has_sep = dest.bytes().any(|b| b == b'/' || b == b'\\');
@@ -629,7 +691,7 @@ fn path_target(
             label: last(page_text),
             page,
         });
-    } else if origin.opens_pdf_reader() && is_rel {
+    } else if origin.opens_pdf_reader() {
         let can_outside = (eff == AnchorRoute::File || has_sep)
             && !path_str.as_bytes().contains(&0)
             && is_pdf(path_str);
@@ -638,9 +700,12 @@ fn path_target(
             && drive_colon(&lossy, false).is_none()
             && is_pdf(&lossy))
         .then(|| AssetName(last(&lossy)));
-        let outside = (can_outside && !root.is_empty())
-            .then(|| join_root(root, path_str))
-            .filter(|p| !inside_root_assets(root, p));
+        let outside = (can_outside && (is_full || !root.is_empty()))
+            .then(|| match is_full {
+                true => path_str.to_owned(),
+                false => join_root(root, path_str),
+            })
+            .filter(|p| root.is_empty() || !inside_root_assets(root, p));
         if outside.is_some()
             || (can_outside && root.is_empty())
             || (!can_outside && fallback.is_some())
@@ -915,6 +980,14 @@ pub fn asset_destination(name: &str) -> String {
 /// Split before decoding so escaped delimiters remain filename characters.
 pub fn before_suffix(url: &str) -> &str {
     url.split(ASSET_TAIL).next().unwrap_or_default()
+}
+
+/// An attachment's file name and the query or fragment written after it.
+fn file_and_tail(name: &str) -> (&str, &str) {
+    let bare = before_suffix(name);
+    let mut file = bare.bytes().rev().take_while(|b| *b != b'/');
+    let named = file.any(|b| b == b'.');
+    name.split_at(if named { bare.len() } else { name.len() })
 }
 
 fn extension(name: &str) -> &str {

@@ -73,18 +73,29 @@ pub(crate) struct HomePage {
 impl HomePage {
     const WELCOME: &'static str = "welcome to tine";
 
-    /// A static site's welcome slug and the exported page keys its favorites
+    /// The names the app shows as favorites: the Favorites page's rows while
+    /// that page exists, else the `:favorites` list.
+    pub(crate) fn favorites(graph: &WholeGraph) -> Vec<String> {
+        let served = graph.config();
+        let config = &served.config;
+        (config.favorites_page.as_deref())
+            .and_then(|page| graph.favorite_rows(page))
+            .unwrap_or_else(|| config.favorites.clone())
+    }
+
+    /// A static site's welcome slug and the exported page keys its `favorites`
     /// open, out of the final public `slugs` (keyed by `page_key`).
     pub(crate) fn static_site<'a>(
         slugs: &'a HashMap<String, String>,
+        favorites: &[String],
         graph: &WholeGraph,
     ) -> (Option<&'a String>, HashSet<&'a str>) {
-        let marks = graph.config().config.publication_marks(|name| {
+        let marks = favorites.iter().filter_map(|name| {
             let opened = graph.names().link_destination(name).name;
             let key = tine_base::key_fold::FoldedKey::new(&opened);
             Some(slugs.get_key_value(key.as_str())?.0.as_str())
         });
-        (slugs.get(Self::WELCOME), marks)
+        (slugs.get(Self::WELCOME), marks.collect())
     }
 
     /// Whether a query block's property travels to the generated home with it.

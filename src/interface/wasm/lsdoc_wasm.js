@@ -433,6 +433,28 @@ function __tine_raw_editor_text_json(raw, is_org, regions, policy) {
 }
 
 /**
+ * What a Favorites bullet stands for (`links::favorite_row`): `[[` and the page's
+ * name, `((` and the block's id, or nothing for a label. One parse of the row.
+ * @param {string} raw
+ * @param {boolean} org
+ * @returns {string}
+ */
+function __tine_raw_favorite_row(raw, org) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.favorite_row(ptr0, len0, org);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Comparison identities, then an ASCII mask string in input order. Each
  * character is `b'0'` plus the literal format bits and the fallback bits at 2–3.
  * @param {string[]} keys
@@ -2439,6 +2461,7 @@ export const editor_offset_of_raw = __tineGuard("editor_offset_of_raw", __tine_r
 export const editor_text_join = __tineGuard("editor_text_join", __tine_raw_editor_text_join);
 export const editor_text_join_session = __tineGuard("editor_text_join_session", __tine_raw_editor_text_join_session);
 export const editor_text_json = __tineGuard("editor_text_json", __tine_raw_editor_text_json);
+export const favorite_row = __tineGuard("favorite_row", __tine_raw_favorite_row);
 export const fold_property_keys = __tineGuard("fold_property_keys", __tine_raw_fold_property_keys);
 export const format_journal_date = __tineGuard("format_journal_date", __tine_raw_format_journal_date);
 export const header_tokens_json = __tineGuard("header_tokens_json", __tine_raw_header_tokens_json);

@@ -179,7 +179,7 @@ fn type_into_page_a(slot: &GraphSlot, body: &str, before_submit: impl FnOnce()) 
         reloaded["nextId"].as_u64().unwrap(),
     );
     let page = PageId::from("pages/a.md");
-    let opened = serde_json::to_value(host.open(session, id, &page, "a").unwrap()).unwrap();
+    let opened = serde_json::to_value(host.open(session, id, &page).unwrap()).unwrap();
     let version = answered(id)["page"]["version"].as_u64().unwrap();
     before_submit();
     let key = opened["key"].as_str().unwrap();

@@ -582,11 +582,6 @@ impl OneChange<'_> {
     }
 }
 
-enum ClaimStage {
-    Transaction { absent: bool },
-    HostSave,
-}
-
 impl<'a> PagePlan<'a> {
     /// The door into this plan's store.
     fn door(&self) -> Door<'a> {
@@ -916,33 +911,30 @@ impl<'a> PagePlan<'a> {
 
     fn twin(&self, file: &FileId, source: Option<&FileId>, absent: bool) -> Result<(), Why> {
         self.disk_twin(file, source)?;
-        self.check_page_claim(file, None, source, ClaimStage::Transaction { absent })
+        self.check_page_claim(file, absent.then_some(""), source, source.is_some())
     }
 
-    /// The one name/day claim guard. An absent destination claims its filename; a move
-    /// exempts its source; a create also checks unreadable owners. Only a non-move
-    /// transaction create uses live discovery when its name memo is cold. At most one
-    /// preamble read per unindexed held key.
+    /// The one name/day claim guard. `text` names the file as a read of it would (its
+    /// `title::`, else its file name); `Some("")` claims the file name, and `None` reads
+    /// the file that is there. A move exempts its source; a create also checks unreadable
+    /// owners. Without `indexed`, a cold name memo is answered by live discovery. The
+    /// claim leaves no memo: a refused text names nothing. At most one preamble read
+    /// per unindexed held key.
     fn check_page_claim(
         &self,
         file: &FileId,
-        name: Option<&str>,
+        text: Option<&str>,
         source: Option<&FileId>,
-        stage: ClaimStage,
+        indexed: bool,
     ) -> Result<(), Why> {
-        if matches!(stage, ClaimStage::Transaction { .. }) && !self.page(file) {
+        if !self.page(file) {
             return Ok(());
         }
         let _ = self.path(file)?;
         let door = self.door();
-        let text = match stage {
-            ClaimStage::Transaction { absent: false } => None,
-            _ => Some(""),
-        };
-        let Some(entry) = door.claimed_entry(file, text) else {
+        let Some(entry) = door.page_entry(file, text) else {
             return Ok(());
         };
-        let indexed = !matches!(stage, ClaimStage::Transaction { .. } if source.is_none());
         let twin = door
             .claimant(&entry.name, entry.kind, indexed)
             .filter(|existing| existing != file && source != Some(existing))
@@ -953,7 +945,7 @@ impl<'a> PagePlan<'a> {
             }));
         }
         if source.is_none() && entry.kind == tine_names::PageKind::Page {
-            self.unreadable_owner(file, &entry.name, name)?;
+            self.unreadable_owner(file, &entry.name)?;
         }
         Ok(())
     }
@@ -965,23 +957,12 @@ impl<'a> PagePlan<'a> {
     /// a name it could carry gives that name two files once the bad file is
     /// repaired. Only the names that file could be are refused
     /// (`Graph::unreadable_page_could_own`), and the refusal names the file;
-    /// every other creation proceeds. Check the filename and, for a page
-    /// save, the proposed name.
+    /// every other creation proceeds.
     /// Cost: O(unreadable rows) metadata checks, each at most one bounded read.
-    fn unreadable_owner(
-        &self,
-        file: &FileId,
-        filename: &str,
-        name: Option<&str>,
-    ) -> Result<(), Why> {
+    fn unreadable_owner(&self, file: &FileId, name: &str) -> Result<(), Why> {
         let keys = || {
-            let mut keys: Vec<String> = std::iter::once(filename)
-                .chain(name)
-                .map(|s| tine_names::page_key(s).into_string())
-                .filter(|key| !key.is_empty())
-                .collect();
-            keys.dedup();
-            keys
+            let key = tine_names::page_key(name).into_string();
+            Vec::from_iter((!key.is_empty()).then_some(key))
         };
         match self.door().unreadable_owner(file, keys) {
             Some(file) => Err(Why::Refused(Refusal::UnreadableOwner { file })),
@@ -2089,7 +2070,7 @@ mod day_index_tests {
             .unwrap()
             .is_err());
         assert_eq!(
-            crate::check_creating_owner(&store, &id, None, Some(&proposal), None, None).unwrap(),
+            crate::check_creating_owner(&store, &id, None, Some(&proposal), false, None).unwrap(),
             Some(DATE.to_owned())
         );
         assert!(probes::first_view_pending(&store));

@@ -78,7 +78,6 @@ impl Core {
         self.reconcile_timed(
             None,
             true,
-            false,
             None,
             DiffTrigger::Launch,
             Some(&mut deferred),
