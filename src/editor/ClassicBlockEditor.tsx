@@ -489,7 +489,11 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       focused: () => !!ref && documentOf(ref).activeElement === ref,
     });
     onCleanup(unregisterHistoryTarget);
-    focusMountedEditor(props.id, surfaceKey, () => ref, focusNow);
+    focusMountedEditor(props.id, surfaceKey, () => ref, focusNow, text => {
+      ref.value = text;
+      ref.setSelectionRange(text.length, text.length);
+      ref.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+    });
     resizeNow();
     onCleanup(requestFrame(ref, () => revealCaret(ref, nearestScrollableY(ref))));
     // A split can change the editor's wrapping width after this mount-time

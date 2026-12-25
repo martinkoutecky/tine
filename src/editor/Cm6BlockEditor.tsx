@@ -226,11 +226,6 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       blockId: props.id,
       cell: cell ?? undefined,
       blur: () => view?.contentDOM.blur(),
-      replaceText: (text, container) => {
-        if (!view || !current() || typing.active() || !container.contains(view.contentDOM)) return false;
-        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: "input" });
-        return true;
-      },
       textSelection: () => {
         const s = view?.state.selection.main;
         return view && s && !s.empty ? { text: view.state.doc.toString(), start: s.from, end: s.to } : null;
@@ -578,6 +573,8 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     };
     focusMountedEditor(props.id, props.surface, () => view!.contentDOM, again => {
       if (current()) focusNow(again);
+    }, text => {
+      if (current()) view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: "input" });
     });
     const caretReveal = cm6CaretReveal(view);
     view.dispatch({ effects: StateEffect.appendConfig.of(caretReveal.extension) });
