@@ -23,13 +23,16 @@ export type ResultRow = RowSource & { id: string; embed?: boolean } & (
   /** Evaluated from `dto` alone (the static export); never acts. */
   | { dto: BlockDto; detached: true });
 
+/** What a question about a block covers: the block alone, or it with all under it. A command asks for as much as it writes. */
+type Reach = "block" | "tree";
+
 /** I-12: the only result -> live-node boundary. A row acts on the block it shows, the
  * one its key names with the text shown (or typed here since), or answers null. Reactive;
  * O(1), or one lookup in the page's id index for an embed. With `read`, the same question
  * of a page read but not loaded (Copy / export): one walk of that page for all its rows. */
-export function resolveResultRow(row: ResultRow, read: PageDto & { id?: string }): BlockDto | null;
-export function resolveResultRow(row: ResultRow): ReadonlyNode | null;
-export function resolveResultRow(row: ResultRow, read?: PageDto & { id?: string }): ReadonlyNode | BlockDto | null {
+export function resolveResultRow(row: ResultRow, reach: "block", read: PageDto & { id?: string }): BlockDto | null;
+export function resolveResultRow(row: ResultRow, reach: Reach): ReadonlyNode | null;
+export function resolveResultRow(row: ResultRow, reach: Reach, read?: PageDto & { id?: string }): ReadonlyNode | BlockDto | null {
   if (row.detached) return null;
   const loaded = loadedPage(row.page), page = read ?? loaded;
   if (!page || page.name !== row.page || (row.kind && page.kind !== row.kind) || (row.path && page.id !== row.path)) return null;
@@ -37,7 +40,7 @@ export function resolveResultRow(row: ResultRow, read?: PageDto & { id?: string 
   const live = node(row.id);
   if (live?.page !== row.page) return null;
   // An embed shows the block itself. Any other row waited since its answer was read, or, if later, its page came into memory.
-  if (row.dto && !row.embed && untrack(() => !stands(row.id, Math.max(row.readAt, loaded!.loadedAt)) || !hadText(live, row.dto.raw))) return null;
+  if (row.dto && !row.embed && untrack(() => !stands(row.id, Math.max(row.readAt, loaded!.loadedAt), reach) || !hadText(live, row.dto.raw))) return null;
   if (row.embed && row.dto) {
     const uuid = (row.dto.has_id === false ? null : existingBlockId(row.dto.raw, page.format ?? "md")) ?? row.id;
     if (resolveBlockRef({ uuid, page: page.name, pageKind: page.kind, ...(page.id ? { path: page.id } : {}) }, { navigation: true }) !== row.id) return null;
@@ -60,38 +63,38 @@ function blockInRead({ id, dto }: ResultRow, page: PageDto): BlockDto | null {
   return block && block.raw === dto?.raw ? block : null;
 }
 
-/** Whether block `id` is there and still the one that was shown when the page clock stood at `since`, with `below` all
- * under it too. Where another program's text came in decided it (`marksOf`); nothing here compares a text. O(1). */
-const stands = (id: string, since: number, below = false): boolean => {
+/** Whether block `id` is there and still the one that was shown when the page clock stood at `since`, or it and all
+ * under it. Where another program's text came in decided it (`marksOf`); nothing here compares a text. O(1). */
+const stands = (id: string, since: number, reach: Reach): boolean => {
   const at = node(id);
-  return !!at && at.givenAt <= since && (!below || at.underAt <= since);
+  return !!at && at.givenAt <= since && (reach === "block" || at.underAt <= since);
 };
 
 /** What a deferred control writes to, asked at its commit: the block it was opened on, unless that is gone or another
  * program changed it since; then null, after a notice. */
-export function liveWriteTarget(from: string | ResultRow): () => string | null {
+export function liveWriteTarget(from: string | ResultRow, reach: Reach): () => string | null {
   const binding = captureBinding(), row = typeof from === "string" ? null : { ...from }, id = typeof from === "string" ? from : from.id;
   const since = pageClock(), cold = row && !node(id);
   return () => {
-    const live = bindingCurrent(binding) && (cold || stands(id, since)) && (!row || resolveResultRow(row));
+    const live = bindingCurrent(binding) && (cold || stands(id, since, reach)) && (!row || resolveResultRow(row, reach));
     if (!live) row?.dto ? noticeChangedResults(1) : pushToast(t("document-block-changed"), "error");
     return live ? id : null;
   };
 }
 
-/** Taken when the user chooses blocks: whether a command that comes later may change them, and, with `below`, all that
- * stands under them. False, after a notice, when one is gone or another program changed one, or anything below, since. */
+/** Taken when the user chooses blocks: whether a command that comes later may change them, or them and all
+ * that stands under them. False, after a notice, when one is gone or another program changed one, or anything below, since. */
 export function heldBlocks(): Held {
   const binding = captureBinding(), since = pageClock();
-  const standing = (ids: () => readonly string[]) => since === pageClock() || ids().every(id => stands(id, since, true));
-  return Object.assign((ids: readonly string[], below = true) => {
-    const may = bindingCurrent(binding) && ids.length > 0 && ids.every(id => stands(id, since, below));
+  const standing = (ids: () => readonly string[], reach: Reach) => since === pageClock() || ids().every(id => stands(id, since, reach));
+  return Object.assign((ids: readonly string[], reach: Reach) => {
+    const may = bindingCurrent(binding) && ids.length > 0 && ids.every(id => stands(id, since, reach));
     if (!may) pushToast(t("document-block-changed"), "error");
     return may;
   }, { standing });
 }
 /** Whether a command may go, after a notice when not; `standing`: the same question, with no notice. */
-type Held = ((ids: readonly string[], below?: boolean) => boolean) & { standing: (ids: () => readonly string[]) => boolean };
+type Held = ((ids: readonly string[], reach: Reach) => boolean) & { standing: (ids: () => readonly string[], reach: Reach) => boolean };
 
 /** The blocks an open date picker or a recording writes to later: their pages stay loaded. */
 const targets = new Set<{ readonly id: string }>();
@@ -108,7 +111,7 @@ export function recordingTarget(id: string): { key: () => string | null; append:
     const at = node(id), uuid = at && existingBlockId(at.raw, formatForBlock(id)), page = uuid && loadedPage(at.page);
     return page && resolveBlockRef({ uuid, page: page.name, pageKind: page.kind }) === id ? uuid : null;
   }, was = named();
-  const key = () => bindingCurrent(binding) && (stands(id, since) || sameBlockId(was, named())) ? id : null;
+  const key = () => bindingCurrent(binding) && (stands(id, since, "block") || sameBlockId(was, named())) ? id : null;
   const append = (line: string) => {
     const page = key() ? loadedPage(node(id).page) : undefined;
     if (!page || (page.roots[0] === id && foldMarkedPageHeader(page, true)?.rootIds[0] !== id)) return false;
@@ -129,7 +132,7 @@ export function planningTarget(open: { blockId: string; which: "scheduled" | "de
   if (plan) targets.delete(plan);
   if (!open) return;
   if (!open.row) targets.add(plan = { id: open.blockId });
-  return { initial: readSchedule(open.blockId, open.which), resolve: open.row ?? liveWriteTarget(open.blockId) };
+  return { initial: readSchedule(open.blockId, open.which), resolve: open.row ?? liveWriteTarget(open.blockId, "block") };
 }
 
 export function noticeChangedResults(count: number): void {

@@ -30,7 +30,7 @@ export interface BlockRefPickEditor {
  * runtime key next to it, a reference that resolves to nothing. */
 export function acceptBlockRefPick(target: BlockRefPickTarget, editor: BlockRefPickEditor): void {
   let inserted = false;
-  const intended = () => editor.intended() && !!resolveResultRow({ id: target.uuid, page: target.page, kind: target.kind, dto: target.dto, readAt: target.readAt });
+  const intended = () => editor.intended() && !!resolveResultRow({ id: target.uuid, page: target.page, kind: target.kind, dto: target.dto, readAt: target.readAt }, "block");
   void persistBlockRefTarget(target.uuid, target.page, target.kind, undefined, target.externalId, (stampedId) => {
     if (!editor.intended()) return null;
     const sourcePage = editor.sourcePage();

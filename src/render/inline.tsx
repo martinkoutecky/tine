@@ -1286,8 +1286,8 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
               <AstBody raw={lines()!.join("\n")} format={fmt()} />
             </Show>
           </LinkDepthContext.Provider>
-          <Show when={target && annotation()?.areaStamp}>
-            {stamp => <PdfAreaImage page={grp()!.page} highlightId={id} hlPage={annotation()!.hlPage} stamp={stamp()} />}
+          <Show when={target && annotation()?.areaImage}>
+            {image => <PdfAreaImage page={grp()!.page} image={image()} />}
           </Show>
         </Show>
       </span>

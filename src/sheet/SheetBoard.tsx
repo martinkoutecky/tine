@@ -806,7 +806,7 @@ function BoardCard(props: {
     if (field === "priority") cycleField(props.row.id, "priority");
     else if (field === "scheduled" || field === "deadline") {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      openDatePicker(props.row.id, field, rect.left, rect.bottom + 4, liveWriteTarget(props.row));
+      openDatePicker(props.row.id, field, rect.left, rect.bottom + 4, liveWriteTarget(props.row, "block"));
     }
   };
   const openCellMenu = (e: MouseEvent) => {

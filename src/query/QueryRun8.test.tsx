@@ -160,19 +160,19 @@ it("R8-3: a result resolves the block its key names, on its own page only", asyn
   setDoc("byId", "dup~B", { id: "dup~B", raw: "B\nid:: shared", page: "B", parent: null, children: [], collapsed: false, ...blockNow() });
   await Promise.resolve();
   const hit = dto("dup~B", "B\nid:: shared"); ResultsTicket.capture().adopt(hit);
-  expect(resolveResultRow({ id: "dup~B", page: "B", kind: "page", dto: hit, ...readNow() })?.id).toBe("dup~B");
-  expect(resolveResultRow({ id: "shared", page: "B", kind: "page", dto: hit, ...readNow() })).toBeNull();
+  expect(resolveResultRow({ id: "dup~B", page: "B", kind: "page", dto: hit, ...readNow() }, "block")?.id).toBe("dup~B");
+  expect(resolveResultRow({ id: "shared", page: "B", kind: "page", dto: hit, ...readNow() }, "block")).toBeNull();
 });
 
 it("R8-3: stale ID-less locators and ambiguous authored IDs still refuse", async () => {
   const groups = await fixture();
   replacedOutside();
-  expect(resolveResultRow({ id: "same", page: "Source", dto: groups[0].blocks[0], ...readNow() })).toBeNull();
+  expect(resolveResultRow({ id: "same", page: "Source", dto: groups[0].blocks[0], ...readNow() }, "block")).toBeNull();
   setDoc("byId", nodeNow("same").id, "raw", "First\nid:: shared");
   setDoc("byId", nodeNow("query").id, "raw", "Second\nid:: shared");
   await Promise.resolve();
   const hit = dto("missing", "Selected\nid:: shared"); ResultsTicket.capture().adopt(hit);
-  expect(resolveResultRow({ id: "missing", page: "Source", dto: hit, ...readNow() })).toBeNull();
+  expect(resolveResultRow({ id: "missing", page: "Source", dto: hit, ...readNow() }, "block")).toBeNull();
 });
 
 it("R8-4: one external notification starts one settled reread", async () => {
@@ -190,13 +190,13 @@ it("R8-4: host work leaves the shown rows usable and reuses the current answer o
   await vi.waitFor(() => expect(document.body.textContent).toBe("1"));
   const [hit] = (await load.mock.results[0].value).answer;
   const row = { id: hit.id, page: "Source", dto: hit, ...readNow() };
-  expect(resolveResultRow(row)?.id).toBe("same");
+  expect(resolveResultRow(row, "block")?.id).toBe("same");
   setBusy(true); expect(ResultsTicket.capture().settled).toBe(false);
-  expect(resolveResultRow(row)?.id).toBe("same");
+  expect(resolveResultRow(row, "block")?.id).toBe("same");
   setBusy(false); await new Promise(resolve => setTimeout(resolve, 0));
   expect(load).toHaveBeenCalledTimes(1);
   expect(document.body.textContent).toBe("1");
-  expect(resolveResultRow(row)?.id).toBe("same");
+  expect(resolveResultRow(row, "block")?.id).toBe("same");
 });
 
 it("own save work and a held change delay reruns but leave result actions available; the installed change retires them", async () => {
@@ -210,11 +210,11 @@ it("own save work and a held change delay reruns but leave result actions availa
   const row = { id: hit.id, page: "Source", dto: hit, ...readNow() };
   setSaving(true);
   expect(ResultsTicket.capture().settled).toBe(false);
-  expect(resolveResultRow(row)?.id).toBe("same");
+  expect(resolveResultRow(row, "block")?.id).toBe("same");
   setHeld(true);
-  expect(resolveResultRow(row)?.id).toBe("same");
+  expect(resolveResultRow(row, "block")?.id).toBe("same");
   setHeld(false); setSaving(false); replacedOutside();
-  expect(resolveResultRow(row)).toBeNull();
+  expect(resolveResultRow(row, "block")).toBeNull();
 });
 
 it("an open Table draft commits during the user's own save work, not after an installed change", async () => {
@@ -233,7 +233,7 @@ it("a result row acts on the block with its key, whatever became of the text, an
   await fixture();
   const hit = dto("same", doc.byId.same.raw), row = { id: "same", page: "Source", dto: hit, ...readNow() };
   setDoc("byId", "same", "raw", "Changed\nid:: same-authored"); await Promise.resolve();
-  expect(resolveResultRow(row)?.id).toBe("same");
+  expect(resolveResultRow(row, "block")?.id).toBe("same");
   replacedOutside(); await Promise.resolve();
-  expect(resolveResultRow(row)).toBeNull();
+  expect(resolveResultRow(row, "block")).toBeNull();
 });

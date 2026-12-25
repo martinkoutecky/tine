@@ -290,7 +290,7 @@ export function columnRemoval(cellId: string): (() => void) | null {
   return opened && (() => {
     const now = column();
     // The cells are named, not the place: one that was not in the column shown stops the removal.
-    if (removable(now?.gridId === opened.gridId && now.cells.every(id => shown.has(id)) ? now.cells : [])) deleteColumn(now!.gridId, now!.col);
+    if (removable(now?.gridId === opened.gridId && now.cells.every(id => shown.has(id)) ? now.cells : [], "tree")) deleteColumn(now!.gridId, now!.col);
   });
 }
 

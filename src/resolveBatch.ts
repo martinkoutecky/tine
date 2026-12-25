@@ -1,6 +1,7 @@
 import { reportUiFailure } from "./uiFailure";
 import { backend } from "./interface";
 import { answerRead, blockRef, resolveBlockRef, resolveGuideBlockRef } from "./document";
+import { exactAuthoredId } from "./names";
 import { graphEpoch } from "./graphSession";
 import { changeKeyHasConsumers, onChangeKeyAcquired, onChangeKeyReleased, observeReleases } from "./changeKeys";
 import { clearOnBindingInvalidated } from "./binding";
@@ -178,8 +179,10 @@ function flush() {
  *  again, so a save of the target never reads as absent. `undefined` means a
  *  failed read, reported through uiFailure and evicted so a later request can
  *  retry; a window granted no graph read (Quick Capture) answers it at once,
- *  without asking or reporting. */
-export function resolveBlockBatched(id: string): Promise<RefGroup | null | undefined> {
+ *  without asking or reporting. `written`: an id in any case; the answers are kept under the one spelling, as the host's
+ *  change keys name it. */
+export function resolveBlockBatched(written: string): Promise<RefGroup | null | undefined> {
+  const id = exactAuthoredId(written);
   if (isQuickCaptureWindow()) return Promise.resolve(undefined);
   ensureCacheRev();
   const hit = cache.get(id);
@@ -204,7 +207,7 @@ export function resolveBlockBatched(id: string): Promise<RefGroup | null | undef
  *  async batched path in this graph epoch. */
 export function resolvedBlockRefSync(id: string): RefGroup | null {
   ensureCacheRev();
-  return cache.get(id)?.group ?? null;
+  return cache.get(exactAuthoredId(id))?.group ?? null;
 }
 
 /** Where navigation to block `uuid` should go, given its resolved group `g`.

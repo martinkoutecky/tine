@@ -182,7 +182,7 @@ function isOutlineBlockEditorTarget(t: EventTarget | null): boolean {
 }
 
 function writeSelectionToClipboard(cut: boolean, blank: object | null = null): void {
-  if (cut && !selectionStands(true)) return;
+  if (cut && !selectionStands("tree")) return;
   const ids = selectedIds();
   // Nothing left to copy (its roots disappeared): an empty Cut must not remove a later selection.
   if (!ids.length) return void (blank && clearSelection());

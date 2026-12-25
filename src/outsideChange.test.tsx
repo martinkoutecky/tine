@@ -28,7 +28,7 @@ import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestki
 import { installFileDrop } from "./filedrop";
 import { closeContextMenu, openBlockInSidebar, openContextMenu, openSheetCellContextMenu, rightSidebar, setRightSidebar } from "./ui";
 import { tabTitle } from "./shell/TabBar";
-import { beginPageHeaderEdit, deleteBlock, heldBlocks, setCollapsedDeep } from "./document";
+import { beginPageHeaderEdit, deleteBlock, heldBlocks, setCollapsedTrees } from "./document";
 import { pageToDto } from "./document/convert";
 import type { BlockDto } from "./types";
 import { corePage, outlineFile, type CorePage, type Tree } from "./document/coreKeys.test.support";
@@ -96,7 +96,7 @@ describe.each(Object.entries(changes))("%s", (_, { text, c, under, views = "c" }
   });
   it("a late write lands in that block or nowhere", async () => {
     await open(start);
-    const late = liveWriteTarget(key("c")), picker = planningTarget({ blockId: key("c"), which: "scheduled" })!, memo = recordingTarget(key("c"));
+    const late = liveWriteTarget(key("c"), "block"), picker = planningTarget({ blockId: key("c"), which: "scheduled" })!, memo = recordingTarget(key("c"));
     outside(text);
     const now = c === null ? null : key("c");
     expect([late(), picker.resolve(), memo.key()]).toEqual([now, now, now]);
@@ -135,7 +135,7 @@ describe("a text rewritten in its place", () => {
     const id = Object.values(doc.byId).find(({ raw }) => raw.split("\n")[0] === block)!.id;
     zoom(id); openBlockInSidebar({ uuid: id, page: "P", pageKind: "page" });
     startEditing(id, 1);
-    const late = liveWriteTarget(id);
+    const late = liveWriteTarget(id, "block");
     outside(to);
     expect(late(), "a command waited for the text it was shown").toBe(null);
     const now = zoomed();
@@ -195,7 +195,7 @@ describe("another program changes the text of a block known by its id::, on whic
   it.each([["the text", text("b from the phone", "14")], ["the day", text("b", "21")]])("%s: nothing is written over it and the user is told", async (_, to) => {
     await open(text("b", "14"));
     const row = { id: block(), page: "P", kind: "page" as const, dto: core!.read().blocks[1], ...readNow() };
-    const late = [liveWriteTarget(block()), liveWriteTarget(row), planningTarget({ blockId: block(), which: "scheduled" })!.resolve];
+    const late = [liveWriteTarget(block(), "block"), liveWriteTarget(row, "block"), planningTarget({ blockId: block(), which: "scheduled" })!.resolve];
     outside(to);
     expect(late.map(resolve => resolve())).toEqual([null, null, null]);
     expect(told()).toBe(true);
@@ -214,10 +214,10 @@ describe("another program changes the text of a block known by its id::, on whic
   });
   it("a change elsewhere, or the user's own typing, ends no command", async () => {
     await open(text("b", "14"));
-    const late = liveWriteTarget(block());
+    const late = liveWriteTarget(block(), "block");
     outside(`- new\n${text("b", "14")}`);
     expect(late()).toBe(loadedPage("P")!.roots[2]);
-    const typed = liveWriteTarget(late()!);
+    const typed = liveWriteTarget(late()!, "block");
     setRaw(late()!, doc.byId[late()!].raw.replace("b", "b typed"));
     expect(typed()).toBe(loadedPage("P")!.roots[2]);
     expect(told()).toBe(false);
@@ -346,12 +346,12 @@ describe("whoever acts later on a block another program rewrote does nothing, an
     const row = () => answered(core!.read().blocks[1]);
     const shownRow = row();
     outside(to);
-    expect(resolveResultRow(shownRow)).toBeNull();
+    expect(resolveResultRow(shownRow, "block")).toBeNull();
     outside(from);
     const typed = row();
-    expect(resolveResultRow(typed)?.id).toBe(key("b"));
+    expect(resolveResultRow(typed, "block")?.id).toBe(key("b"));
     setRaw(key("b"), "typed");
-    expect(resolveResultRow(typed)?.raw).toBe("typed");
+    expect(resolveResultRow(typed, "block")?.raw).toBe("typed");
   });
   it.each([["", false], ["\n  id:: 6a3b0c1e-1111-4111-8111-111111111111", true]])("a recording, unless the block has an id::%s", async (id, lands) => {
     const text = (b: string) => `- a\n- ${b}${id}\n- c\n`;
@@ -511,14 +511,14 @@ describe("a text that stands twice names no block for whoever waited", () => {
   it.each(swaps)("two equal parents %s: recording, late write, menu, Delete and row do nothing", async (_, from, to) => {
     await open(from);
     const block = loadedPage("P")!.roots[0], dto = core!.read().blocks[0];
-    const row = answered(dto), memo = recordingTarget(block), late = liveWriteTarget(block), lateRow = liveWriteTarget(row);
-    expect(resolveResultRow(row)?.id).toBe(block);
+    const row = answered(dto), memo = recordingTarget(block), late = liveWriteTarget(block, "block"), lateRow = liveWriteTarget(row, "block");
+    expect(resolveResultRow(row, "block")?.id).toBe(block);
     const dispose = mount(() => <ContextMenu />);
     openContextMenu(1, 1, block);
     outside(to);
     const after = shown();
     expect(memo.append("spoken")).toBe(false);
-    expect([late(), lateRow(), resolveResultRow(row)]).toEqual([null, null, null]);
+    expect([late(), lateRow(), resolveResultRow(row, "block")]).toEqual([null, null, null]);
     document.querySelector<HTMLElement>(".ctx-headings .ctx-h:nth-child(2)")!.click();
     expect(shown()).toEqual(after);
     expect(told()).toBe(true);
@@ -537,7 +537,7 @@ describe("a text that stands twice names no block for whoever waited", () => {
   });
   it("an equal block came, then the first went: a menu, a late write and a recording reach neither", async () => {
     await open("- a\n- b\n- c\n");
-    const block = key("b"), late = liveWriteTarget(block), memo = recordingTarget(block), dispose = mount(() => <ContextMenu />);
+    const block = key("b"), late = liveWriteTarget(block, "block"), memo = recordingTarget(block), dispose = mount(() => <ContextMenu />);
     openContextMenu(1, 1, block);
     outside("- a\n- b\n- c\n- b\n");
     outside("- a\n- c\n- b\n");
@@ -550,7 +550,7 @@ describe("a text that stands twice names no block for whoever waited", () => {
     await open(swaps[0][1]);
     outside(swaps[0][2]);
     const block = core!.read().blocks[0];
-    expect(resolveResultRow(answered(block))?.id).toBe(block.id);
+    expect(resolveResultRow(answered(block), "block")?.id).toBe(block.id);
   });
 });
 
@@ -604,7 +604,7 @@ describe("a selection is a command that waits", () => {
     ["ticked", () => cycleSelectionTasks(), ["a", "c", "synced"]],
     ["moved", () => moveSelectionItems(-1), ["a", "c", "synced"]],
     ["indented", () => indentSelection(), ["a", "c", "synced"]],
-    ["folded", () => setCollapsedDeep(key("b"), true), ["a", "c", "synced"]],
+    ["folded", () => setCollapsedTrees([key("b")], true), ["a", "c", "synced"]],
   ])("what the user did to it is no difference: %s", async (_, act, left) => {
     await chosen(from, "b");
     await act(); await settled();
@@ -645,9 +645,9 @@ describe("another device adds a line elsewhere: whoever waited on the one block 
   it.each(["a", "", "x\n  id:: 6a3b0c1e-1111-4111-8111-111111111111"])("a menu command, a late write and a row on %j", async raw => {
     await open(`- a\n-\n- x\n  id:: 6a3b0c1e-1111-4111-8111-111111111111\n- t\n- t\n`);
     const at = Object.values(doc.byId).find(node => node.raw === raw.replace("\n  ", "\n"))!.id;
-    const late = liveWriteTarget(at), row = answered(core!.read().blocks.find(({ id }) => id === at)!);
+    const late = liveWriteTarget(at, "block"), row = answered(core!.read().blocks.find(({ id }) => id === at)!);
     outside(`- synced\n- a\n-\n- x\n  id:: 6a3b0c1e-1111-4111-8111-111111111111\n- t\n- t\n`);
-    expect([late(), resolveResultRow(row)?.id]).toEqual([at, at]);
+    expect([late(), resolveResultRow(row, "block")?.id]).toEqual([at, at]);
     expect(told()).toBe(false);
   });
   it("a row after the user's second edit, before its answer is read again", async () => {
@@ -656,11 +656,11 @@ describe("another device adds a line elsewhere: whoever waited on the one block 
     setRaw(key("b"), "b2");
     const between = answered(save());
     setRaw(key("b2"), "b3");
-    expect(resolveResultRow(between)?.raw).toBe("b3");
+    expect(resolveResultRow(between, "block")?.raw).toBe("b3");
     save();
     setRaw(key("b3"), "b4");
-    expect(resolveResultRow(between)?.raw).toBe("b4");
-    expect(resolveResultRow({ ...between, dto: { ...between.dto, raw: "never" } })).toBeNull();
+    expect(resolveResultRow(between, "block")?.raw).toBe("b4");
+    expect(resolveResultRow({ ...between, dto: { ...between.dto, raw: "never" } }, "block")).toBeNull();
   });
 });
 
@@ -722,7 +722,7 @@ it("whatever another program does, no command that waited reaches a block that i
     if (round % 10 === 0) outside(file(page = program.page()));
     const now = keys(), rows = new Map<string, BlockDto>(), index = (blocks: BlockDto[]) => blocks.forEach(block => { rows.set(block.id, block); index(block.children); });
     index(core!.read().blocks);
-    const waiting = flat(page).map((block, at) => ({ block, key: now[at], late: liveWriteTarget(now[at]), may: heldBlocks(), row: answered(rows.get(now[at])!), memo: recordingTarget(now[at]) }));
+    const waiting = flat(page).map((block, at) => ({ block, key: now[at], late: liveWriteTarget(now[at], "block"), may: heldBlocks(), row: answered(rows.get(now[at])!), memo: recordingTarget(now[at]) }));
     if (program.roll(3) === 0) { // The user types in a block, and it is saved.
       const at = program.roll(now.length), typed = flat(page)[at];
       if (!typed.raw.includes("id::")) {
@@ -748,14 +748,14 @@ it("whatever another program does, no command that waited reaches a block that i
     const after = keys(), blocks = flat(page);
     waiting.forEach(({ key, late, may, row, memo }, at) => {
       const then = shownThen[at], reached = blocks[after.indexOf(key)], where = `${JSON.stringify(shownThen)}\n${file(page)}\n${then.raw}`;
-      const targets = [late(), resolveResultRow(row)?.id ?? null, then.raw.includes("id::") ? null : memo.key()].filter(id => id !== null);
+      const targets = [late(), resolveResultRow(row, "block")?.id ?? null, then.raw.includes("id::") ? null : memo.key()].filter(id => id !== null);
       memo.release();
       if (targets.length) {
         expect(reached.raw, where).toBe(then.raw);
         if (reached.who !== then.who && reads(reached) !== then.reads) { expect([...anew], where).toContain(name(then.raw)); }
         accepted++;
       } else refused++;
-      if (may([key])) expect(reads(reached), where).toBe(then.reads);
+      if (may([key], "tree")) expect(reads(reached), where).toBe(then.reads);
       // A block that stayed, and whose text (blank ones have no name) stood once all the time, is never refused.
       if (then.raw && !unsure.has(then.who)) expect(targets.length, where).toBeGreaterThan(0);
     });

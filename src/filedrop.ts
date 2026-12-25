@@ -97,7 +97,7 @@ export async function installFileDrop(): Promise<() => void> {
       pushToast(msg("filedrop-drop-a-file-onto-a-block-to-insert"), "error");
       return;
     }
-    const binding = captureBinding(), target = liveWriteTarget(afterId);
+    const binding = captureBinding(), target = liveWriteTarget(afterId, "block");
     const dropRoot = graphMeta()?.root;
     const dropPage = docNode(afterId).page;
     const owner = bindingOwner(() => graphMeta()?.root === dropRoot && docNode(afterId)?.page === dropPage);

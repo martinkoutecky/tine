@@ -42,7 +42,7 @@ registerCommands("comments", {
   "comment/capture-rendered-selection": captureRenderedCommentSelection,
 });
 registerMenuSection("block-comments", ({ multi, commentParent, commentSelection }: { multi: boolean; commentParent: string; commentSelection: ReturnType<typeof captureRenderedCommentSelection> }, may = heldBlocks()) => [
-  ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => { if (may([commentParent])) collapseComments(commentParent); } }] : []),
+  ...(!multi && docNode(commentParent)?.children.some(child => threadRootOf(child) === child) ? [{ label: msg("comment-collapse-all"), run: () => { if (may([commentParent], "tree")) collapseComments(commentParent); } }] : []),
   ...(commentSelection && !multi ? [{ label: msg("command-comment-on-selection"), run: () => openSelectedComment(commentSelection) }] : []),
 ]);
 registerCommentHost({ marginNavigation, commentFromEditor });

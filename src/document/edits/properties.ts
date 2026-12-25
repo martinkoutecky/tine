@@ -582,11 +582,6 @@ export function expandAncestors(id: string): boolean {
   return true;
 }
 
-/** Collapse or expand a block and its entire descendant subtree. */
-export function setCollapsedDeep(id: string, collapsed: boolean) {
-  setCollapsedTrees([id], collapsed);
-}
-
 /** Bulk page/subtree fold: one snapshot, one reactive transaction and one dirty
  * notification per affected page, irrespective of block count (GH #785).
  * An omitted value follows OG toggle-open!: any fold => expand all. */

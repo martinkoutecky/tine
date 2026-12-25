@@ -43,7 +43,7 @@ import { embedHostSource, selectionText } from "../render";
  *  block refs": ids are saved first, several refs are Markdown bullets in
  *  visible order. */
 export function copyTargetBlockRefs(): boolean {
-  const ids = writeTargetIds();
+  const ids = writeTargetIds(false, "tree");
   if (!ids) return false;
   if (!ids.length) {
     pushToast(msg("block-ref-actions-select-blocks-or-edit-one-to-copy-their"), "warn");
@@ -68,7 +68,7 @@ export function removeAuthorTarget(ids?: readonly string[]): string | null {
  * batch (one undo, one guarded save per changed page). With no such target
  * (the palette lists the command always, GH #918) it only says so: no write,
  * and the editor stays as it was. O(target/page bytes). */
-export function removeAuthor(ids: readonly string[] | null = writeTargetIds()): void {
+export function removeAuthor(ids: readonly string[] | null = writeTargetIds(false, "tree")): void {
   if (!ids) return;
   const targets = ids.filter(hasWritableAuthor);
   if (!targets.length) {
@@ -91,7 +91,7 @@ function ancestorsIn(id: string, set: ReadonlySet<string>): boolean {
  *  The caret follows the copy when a single block is being edited, so repeated
  *  presses stack duplicates. Returns the first inserted root above, or the last below. */
 export async function duplicateTargetBlocks(side: "below" | "above" = "below"): Promise<string | null> {
-  const roots = writeTargetIds(true);
+  const roots = writeTargetIds(true, "block");
   if (!roots?.length) return null;
   const last = side === "above" ? roots[0] : roots[roots.length - 1];
   const wasEditing = !hasSelection() && editingId() === last;
@@ -120,7 +120,7 @@ export async function duplicateTargetBlocks(side: "below" | "above" = "below"): 
  *  places Enter+Tab cannot (an embedded block with no children: Enter makes a
  *  sibling outside the embed). A collapsed target opens so the child shows. */
 export function insertChildIntoTarget(): string | null {
-  const id = writeTargetIds(true)?.at(-1);
+  const id = writeTargetIds(true, "block")?.at(-1);
   const n = id ? docNode(id) : undefined;
   if (!id || !n) return null;
   const child = withUndoUnit("insert-child-block", [n.page], () => {
@@ -173,7 +173,7 @@ interface FoldWalk {
 }
 
 function foldWalk(pageFallback: boolean): FoldWalk | null {
-  let parents = writeTargetIds(true);
+  let parents = writeTargetIds(true, "tree");
   if (!parents) return null;
   let pageRoots: string[] | null = null;
   if (!parents.length) {

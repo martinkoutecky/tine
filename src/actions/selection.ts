@@ -88,7 +88,7 @@ const [choice, setChoice] = createSignal<Choice>({});
 /** The same selection, chosen further; `anew` when it begins with what is shown now. Called before the endpoints move:
  * the guard begins again with the extension when all that was chosen until now still stands. O(1) while nothing came in
  * from outside since, else O(selected roots). */
-const choose = (anew: boolean, next: Choice = {}) => setChoice(({ may }) => ({ ...next, may: !anew && may && !may.standing(selectionHold) ? may : heldBlocks() }));
+const choose = (anew: boolean, next: Choice = {}) => setChoice(({ may }) => ({ ...next, may: !anew && may && !may.standing(selectionHold, "tree") ? may : heldBlocks() }));
 const [selectionView, setSelectionView] = createSignal<{ id: string; scope: OutlineScope | null; document: Document } | null>(null);
 
 // View topology belongs to the selection, not its moving endpoints. Rebuild
@@ -432,24 +432,28 @@ export function commandTargetIds(top = false, pointer?: string): string[] {
   const editing = editingId();
   return editing && node(editing) ? [editing] : [];
 }
-/** Whether a command may change the selection: what the user chose still stands, with `below` all under it too. If not,
+/** What a command writes to: the chosen blocks alone, or them and what stands under them. */
+export type Reach = Parameters<ReturnType<typeof heldBlocks>>[1];
+/** Whether a command may change the selection: what the user chose still stands, as far down as it writes. If not,
  * the selection ends, after the notice. True with nothing selected. O(selected roots). */
-export function selectionStands(below: boolean): boolean {
+export function selectionStands(reach: Reach): boolean {
   const { may } = choice(), ids = topSelected();
-  if (!ids.length || may!(ids, below)) return true;
+  if (!ids.length || may!(ids, reach)) return true;
   clearSelection();
   return false;
 }
 /** `commandTargetIds` for a command that writes; null, after the notice, when another program changed what it would
- * write to since the user chose it. For the roots alone (`top`), what stands below them is not asked. */
-export function writeTargetIds(top = false, pointer?: string): string[] | null {
-  return selectionStands(!top) ? commandTargetIds(top, pointer) : null;
+ * write to since the user chose it. */
+export function writeTargetIds(top: false, reach: "tree", pointer?: string): string[] | null;
+export function writeTargetIds(top: true, reach: Reach, pointer?: string): string[] | null;
+export function writeTargetIds(top: boolean, reach: Reach, pointer?: string): string[] | null {
+  return selectionStands(reach) ? commandTargetIds(top, pointer) : null;
 }
 /** What a drag from the bullet of `id` takes, the selection or `id` alone; asked at the drop: null, after the notice, when
  * another program changed one of them since it was chosen. */
 export function dragTargets(id: string): () => string[] | null {
   const selected = topSelected(), ids = selected.length ? [...selected] : [id], may = selected.length ? choice().may! : heldBlocks();
-  return () => may(ids, false) ? ids : (clearSelection(), null);
+  return () => may(ids, "block") ? ids : (clearSelection(), null);
 }
 /** A menu acts on the whole multi-selection only when opened on a member. */
 export function menuTargetIds(id: string): string[] {
@@ -593,7 +597,7 @@ function selectWhole(blank = false) {
  * operation is all-or-nothing across read-only pages and preserves the visual
  * selection for repeated cycling. */
 export function cycleSelectionTasks(): boolean {
-  return selectionStands(true) && cycleTasks(selectedIds());
+  return selectionStands("tree") && cycleTasks(selectedIds());
 }
 
 /** Keep the active end of a keyboard selection on screen: as the user holds
@@ -626,18 +630,18 @@ function selectionRemovalSurvivor(order: readonly string[], first: number, lastE
 }
 
 export function indentSelection() {
-  if (selectionStands(false)) indentRoots(topSelected(), activeSelectionScope);
+  if (selectionStands("block")) indentRoots(topSelected(), activeSelectionScope);
 }
 
 export function outdentSelection() {
-  if (selectionStands(false)) outdentRoots(topSelected(), activeSelectionScope);
+  if (selectionStands("block")) outdentRoots(topSelected(), activeSelectionScope);
 }
 
 export function deleteSelection() {
   // A blank-space selection ends with any removal attempt and leaves no survivor.
   const blank = blankOutlineSelection();
   const scope = activeSelectionScope, surface = selectedSurfaceKey;
-  if (!selectionStands(true)) return;
+  if (!selectionStands("tree")) return;
   const roots = topSelected(), ids = roots.filter((id) => node(id));
   const { order, index, end } = selectionTopology();
   const first = roots[0] ? index.get(roots[0]) : undefined;
@@ -675,7 +679,7 @@ export function mergeSelection(): boolean {
     pushToast(msg("selection-merge-not-in-results"), "warn");
     return false;
   }
-  const merged = selectionStands(true) && mergeBlocks(ids);
+  const merged = selectionStands("tree") && mergeBlocks(ids);
   if (!merged) return false;
   selectBlock(merged.survivor, scope, surface);
   merged.show();
@@ -694,7 +698,7 @@ export function selectionMarkdown(): string {
 /** Apply a context heading command to `commandTargetIds(false, pointerId)`: the active selection wins even
  * when the pointer is outside it (GH #240). A mixed writable/read-only selection is an exact no-op. */
 export function setSelectionHeading(pointerId: string, state: HeadingState): boolean {
-  const ids = writeTargetIds(false, pointerId);
+  const ids = writeTargetIds(false, "tree", pointerId);
   return !!ids && setHeadings(ids, state);
 }
 
@@ -702,7 +706,7 @@ export function setSelectionHeading(pointerId: string, state: HeadingState): boo
  *  selection; at a day boundary the whole group crosses into the adjacent day. */
 export async function moveSelectionItems(dir: 1 | -1) {
   const binding = captureBinding();
-  if (selectionStands(false)) await moveRoots(binding, topSelected(), dir); // document order: ids[0] topmost, last bottommost
+  if (selectionStands("block")) await moveRoots(binding, topSelected(), dir); // document order: ids[0] topmost, last bottommost
 }
 
 /** The selection surface key of a pane's outline. */

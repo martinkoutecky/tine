@@ -245,7 +245,6 @@ selectionOrder  # why: the visible order a block selection is resolved against, 
 setBlockProperty
 setCellProperty  # why: a table or board cell edits all matching property lines; batch-fix-key-spelling-step1
 setCollapsed
-setCollapsedDeep
 setCollapsedTrees  # why: GH #785 batches page and selected subtree folding into one save notification per page; batch-sweep-nav
 setEmbedRootFold  # why: the embed root arrow and fold commands save the explicit fold on the occurrence's host; batch-block-embed-fold
 setFeedExtender

@@ -333,7 +333,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     // are read-only too: Block guards edits and uses presentation-only folds,
     // while the shallow membership DTO has no descendants to render.
     const embed = props.surface === "embed";
-    return resolveResultRow(embed ? { ...resultRow(props, dto), embed } : { id, page: props.page, kind: props.kind, path: props.path }) as Node | null ?? undefined;
+    return resolveResultRow(embed ? { ...resultRow(props, dto), embed } : { id, page: props.page, kind: props.kind, path: props.path }, "block") as Node | null ?? undefined;
   };
   const ready = () => readOr(readyResource, undefined, "reference group source page") && queryReady();
   createEffect(() => props.onSourceMounted(!!ready() && !!loadedPage(props.page)));
@@ -489,7 +489,7 @@ function MountedRefGroup(props: LiveRefGroupProps & { occurrence: RefOccurrence;
     untrack(() => {
       drop();
       const { row, result, openIn, current } = press;
-      if (!current() || !liveRow(row) || !resolveResultRow(result) || blockPageReadOnly(result.id)) return;
+      if (!current() || !liveRow(row) || !resolveResultRow(result, "block") || blockPageReadOnly(result.id)) return;
       // A block can stand twice in one group (a match under another match): open the pressed row's copy.
       const outermost = (el: Element): Element => {
         const above = el.parentElement?.closest(".ls-block");

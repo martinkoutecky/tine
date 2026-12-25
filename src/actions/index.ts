@@ -29,7 +29,7 @@
  * The writes (`cycleSelectionTasks`, `indentSelection`, `outdentSelection`,
  * `deleteSelection`, `mergeSelection`, `setSelectionHeading`,
  * `moveSelectionItems`) read the selection here and hand the blocks to the
- * document's verbs; `writeTargetIds(top, pointerId)` names the blocks for a command that writes, as `commandTargetIds`.
+ * document's verbs; `writeTargetIds(top, reach, pointerId)` names the blocks for a command that writes, as `commandTargetIds`.
  * Each asks first whether another program changed them since they were chosen: then nothing is written, a notice says
  * so and the selection ends.
  *

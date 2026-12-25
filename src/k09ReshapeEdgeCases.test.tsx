@@ -54,7 +54,7 @@ async function fixture(org = false, delay = 0) {
   await tick(1);
   const before = blk("p2", "TODO gamma");
   ResultsTicket.capture().adopt(before);
-  const resolve = (dto = before) => resolveResultRow({ page: "Note", path, kind: "page", id: dto.id, dto, ...readNow() });
+  const resolve = (dto = before) => resolveResultRow({ page: "Note", path, kind: "page", id: dto.id, dto, ...readNow() }, "block");
   expect(resolve()?.raw).toBe("TODO gamma");
   const editor = () => editorIn(mounted.root);
   editor().input("TODO beta" + (org ? "\n* nested" : "\n- nested"));

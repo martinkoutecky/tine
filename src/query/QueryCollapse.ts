@@ -1,5 +1,5 @@
 import { resultRow } from "./queryResultIdentity";
-import { blockWritable, collapseEpochOf, evictIfNeeded, node, loadedPage, pinPageWhileDrafting, setCollapsedDeep, withUndoUnit, noticeChangedResults, resolveResultRow } from "../document";
+import { blockWritable, collapseEpochOf, evictIfNeeded, node, loadedPage, pinPageWhileDrafting, blockHasFoldableBody, withUndoUnit, writeFoldBatch, noticeChangedResults, resolveResultRow, type ResultRow } from "../document";
 import { loadSourcePage } from "../sourcePage";
 import { graphOwner } from "../owned";
 import { t } from "../i18n";
@@ -11,7 +11,7 @@ import type { BlockDto, RefGroup } from "../types";
 export function queryResultsHaveCollapsed(groups: RefGroup[]): boolean {
   for (const group of groups) for (const block of group.blocks) {
     if (block.page_property || block.page_preamble) continue;
-    const source = resolveResultRow(resultRow(group, block));
+    const source = resolveResultRow(resultRow(group, block), "block");
     if (source) {
       const pending = [source.id];
       const seen = new Set<string>();
@@ -36,8 +36,28 @@ export function queryResultsHaveCollapsed(groups: RefGroup[]): boolean {
   return false;
 }
 
-/** Collapse is an ordinary source edit, never a new query property or writer. */
+/** The rows a fold of `groups` writes to, by key: the matches and, as an answer carries no block under a match, those the
+ * list shows under them now, from the source pages in memory. O(blocks under the matches). */
+function shownRows(groups: RefGroup[]): Map<string, ResultRow> {
+  const rows = new Map<string, ResultRow>();
+  for (const group of groups) for (const block of group.blocks) {
+    if (block.page_property || block.page_preamble) continue;
+    const match = resultRow(group, block), pending = [...resolveResultRow(match, "block")?.children ?? []];
+    rows.set(match.id, match);
+    while (pending.length) {
+      const id = pending.pop()!, at = node(id);
+      if (!at || rows.has(id)) continue;
+      rows.set(id, resultRow({ ...group, readAt: at.givenAt }, { id, raw: at.raw, collapsed: at.collapsed, children: [] }));
+      pending.push(...at.children);
+    }
+  }
+  return rows;
+}
+
+/** Collapse is an ordinary source edit, never a new query property or writer. It writes to the blocks shown at the call
+ * and to no other: what comes under them while their pages are read is left as it is. */
 export async function collapseQueryResults(groups: RefGroup[], collapsed: boolean): Promise<ReadonlyMap<string, number> | null> {
+  const shown = shownRows(groups);
   // The source pages stay loaded until the fold is applied: reading the 81st
   // would otherwise evict the first, and its rows would read as changed. The
   // cap bounds this memory; beyond it the fold is refused like any failed one.
@@ -59,35 +79,22 @@ export async function collapseQueryResults(groups: RefGroup[], collapsed: boolea
       hold();
     }
     if (!owner()) return null;
-    const selected = new Set<string>();
-    let changed = 0;
-    for (const group of groups) {
-      for (const block of group.blocks.filter(block => !block.page_property && !block.page_preamble)) {
-        const source = resolveResultRow(resultRow(group, block));
-        if (!source) changed++;
-        else selected.add(source.id);
-      }
-    }
+    const changed = [...shown.values()].filter(row => !resolveResultRow(row, "block")).length;
     noticeChangedResults(changed);
     if (changed) return null;
-    const roots = [...selected].filter(id => {
-      if (!node(id)?.children.length) return false;
-      let parent = node(id)?.parent;
-      while (parent) { if (selected.has(parent)) return false; parent = node(parent)?.parent; }
-      return true;
+    // A match without children has nothing to fold here, unless it stands under another one.
+    const ids = [...shown.keys()].filter(id => {
+      if (node(id).children.length) return true;
+      let parent = node(id).parent;
+      while (parent && !shown.has(parent)) parent = node(parent).parent;
+      return !!parent;
     });
-    if (roots.some(id => !blockWritable(id))) { pushToast(t("query-calm-fold-failed"), "error"); return null; }
-    if (!roots.length) return new Map();
-    const pages = [...new Set(roots.map(id => node(id)!.page))];
-    const saved = withUndoUnit("query:collapse-results", pages, () => { for (const id of roots) setCollapsedDeep(id, collapsed); return true; });
+    if (ids.some(id => !blockWritable(id))) { pushToast(t("query-calm-fold-failed"), "error"); return null; }
+    if (!ids.length) return new Map();
+    const pages = [...new Set(ids.map(id => node(id).page))];
+    const saved = withUndoUnit("query:collapse-results", pages, () => { writeFoldBatch(ids.filter(blockHasFoldableBody), collapsed, "collapse-all"); return true; });
     if (!saved) return null;
-    const epochs = new Map<string, number>();
-    const pending = [...roots];
-    while (pending.length) {
-      const id = pending.pop()!;
-      if (epochs.has(id)) continue;
-      epochs.set(id, collapseEpochOf(id)); pending.push(...node(id)?.children ?? []);
-    }
+    const epochs = new Map(ids.map(id => [id, collapseEpochOf(id)]));
     return epochs;
   } finally {
     for (const { release } of holds.values()) release();

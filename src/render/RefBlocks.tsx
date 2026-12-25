@@ -334,9 +334,9 @@ function RefBlock(props: {
                   when={props.block.page_property}
                   fallback={
                     <Show when={!props.block.page_preamble && beginQuery()} fallback={
-                      <Show when={annotation()?.areaStamp} fallback={body(format())}>
+                      <Show when={annotation()?.areaImage} fallback={body(format())}>
                         <AnnotationBody page={props.page ?? ""} highlightId={authored(props.block).external}
-                          color={annotation()!.color} hlPage={annotation()!.hlPage} areaStamp={annotation()!.areaStamp}
+                          color={annotation()!.color} hlPage={annotation()!.hlPage} areaImage={annotation()!.areaImage}
                           line={visibleBody(props.block.raw, format()).join("\n")} format={format()} />
                       </Show>
                     }>

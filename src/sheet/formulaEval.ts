@@ -25,7 +25,7 @@ export function formulaRowKey(row: Pick<FormulaEvalRow, "id" | "page" | "kind">)
   return row.kind ? `${row.kind}\0${row.page}\0${row.id}` : row.id;
 }
 
-export const liveFormulaRowNode = (row: FormulaEvalRow): StoreNode | null => resolveResultRow(row) as StoreNode | null;
+export const liveFormulaRowNode = (row: FormulaEvalRow): StoreNode | null => resolveResultRow(row, "block") as StoreNode | null;
 
 interface FormulaResultsOptions {
   rows: Accessor<readonly FormulaEvalRow[]>;

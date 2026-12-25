@@ -20,7 +20,7 @@ import { sharesPageName } from "../conflictQueue";
 import { journalClock } from "../journal";
 import { BLOCK_COLOR_NAMES, BLOCK_COLOR_SWATCH } from "../blockColors";
 import { blockSubtreeMarkdown, deleteBlock, withUndoUnit, setBlockProperty, setPageProperty, toggleOwnNumberedList, isOwnNumberedList, blockProperty, blockWritable, setCollapsedTrees, flushPage, deletePage, restoreTodayJournalInFeed, reportPageLoadRefusal, blockPageReadOnly, loadedDayDestination, loadedPage, buildClipboardPayload, insertOutlineBefore, heldBlocks, liveWriteTarget, blockExternalId, isConflicted, pageEditable, pageInstanceGeneration, pageReadOnly, threadRootOf, node as docNode, startEditing } from "../document";
-import { deleteSelection, commandTargetIds, hasSelection, selectionClaim, selectionGesture, selectionMarkdown, setSelectionHeading, menuTargetIds, selectionStands } from "./selection";
+import { deleteSelection, commandTargetIds, hasSelection, selectionClaim, selectionGesture, selectionMarkdown, setSelectionHeading, menuTargetIds, selectionStands, type Reach } from "./selection";
 import { markCommandConsumer, menuSection, menuSectionItems, runCommand, type MenuActionItem, type MenuSectionRenderer } from "./commandRegistry";
 markCommandConsumer();
 import { imeOwnsKey } from "../base/shortcutKey";
@@ -252,21 +252,21 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
   // What the menu acts on and which entries it has are fixed as it opens, and each click asks whether that still
   // stands: a block that went meanwhile leaves its entries, which then say so. A new selection closes the menu.
   const opened = createMemo(on(() => props.id, id => {
-    const target = liveWriteTarget(id), gesture = selectionGesture(), selected = hasSelection(), ids = menuTargetIds(id), multi = ids.length > 1;
-    const shown = commandTargetIds(false, id).map(id => liveWriteTarget(id));
+    const target = liveWriteTarget(id, "block"), gesture = selectionGesture(), selected = hasSelection(), ids = menuTargetIds(id), multi = ids.length > 1;
+    const shown = commandTargetIds(false, id).map(id => liveWriteTarget(id, "block"));
     const one: MenuGuard = run => () => { if (target()) run(); };
     const chosen: MenuGuard = run => () => {
       if (selectionGesture() !== gesture || !hasSelection()) pushToast(msg("document-block-changed"), "error");
       else if (shown.every(target => target())) run();
     };
     const all = multi ? chosen : one, may = heldBlocks();
-    // For what changes these blocks, and with `below` those under them: a selection counts from when it was chosen.
-    const writes = (below = false): MenuGuard => run => all(() => { if (multi ? selectionStands(true) : !below || may(ids)) run(); });
+    // For what changes these blocks, or those under them too: a selection counts from when it was chosen, and names both.
+    const writes = (reach: Reach): MenuGuard => run => all(() => { if (multi ? selectionStands("tree") : may(ids, reach)) run(); });
     // Margin dialogue: words selected in this block's rendered text when the menu
     // opened (the menu's own focus change can clear the DOM selection later).
     const commentSelection = runCommand("comment/capture-rendered-selection", id) ?? null;
     return { target, readOnly: blockPageReadOnly(id), headings: commandTargetIds(false, id).every(blockWritable),
-      children: !!docNode(id)?.children.length, one, actions: blockActions(id, ids, props.x, props.y, { one, all, writes: writes(), trees: writes(true) }, commentSelection),
+      children: !!docNode(id)?.children.length, one, actions: blockActions(id, ids, props.x, props.y, { one, all, writes: writes("block"), trees: writes("tree") }, commentSelection),
       // A heading command applies to the active selection when there is one (GH #240).
       heading: selected ? chosen : one };
   }));
@@ -355,8 +355,8 @@ function SheetCellMenu(props: { id: string; surfaceId?: string; remove?: SheetCe
   // As the block menu: what each command acts on is fixed as the menu opens, and asked again at the click.
   const opened = createMemo(on([() => props.id, () => props.remove], ([id, remove]) => {
     const rowId = remove?.rowId, removable = rowId && docNode(rowId) ? heldBlocks() : null;
-    return { target: liveWriteTarget(id),
-      deleteRow: removable && (() => { if (removable([rowId!])) deleteBlock(rowId!); }),
+    return { target: liveWriteTarget(id, "block"),
+      deleteRow: removable && (() => { if (removable([rowId!], "tree")) deleteBlock(rowId!); }),
       deleteColumn: remove?.column ? runCommand<(() => void) | null>("sheet/column-removal", id) ?? null : null };
   }));
   const act: MenuAct = run => { if (opened().target()) run(); props.close(); };

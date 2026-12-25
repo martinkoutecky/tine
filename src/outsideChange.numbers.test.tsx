@@ -127,7 +127,7 @@ describe("a result read after another program's change acts", () => {
 });
 
 describe("an answer kept and taken up again keeps the time of its read", () => {
-  const row = (group: RefGroup) => resolveResultRow(resultRow(group, group.blocks[0]));
+  const row = (group: RefGroup) => resolveResultRow(resultRow(group, group.blocks[0]), "block");
   it("by the result list, before the newer answer is due", async () => {
     await open("- P\n\t- a\n- P\n\t- b\n");
     const [revision, setRevision] = createSignal(0);
@@ -183,23 +183,23 @@ describe("a block cut and pasted is the block it was", () => {
     await pasteClipboardPayload(target, peekClipboardPayload()!);
   };
   it.each(["y", "host"])("rewritten elsewhere before, pasted after %s: a recording, a late write and Delete do nothing", async target => {
-    const memo = recordingTarget("x"), late = liveWriteTarget("x"), may = heldBlocks();
+    const memo = recordingTarget("x"), late = liveWriteTarget("x", "block"), may = heldBlocks();
     rewritten();
     await move(target);
     expect(doc.byId.x?.raw).toBe("theirs");
-    expect([memo.append("spoken"), late(), may(["x"])]).toEqual([false, null, false]);
+    expect([memo.append("spoken"), late(), may(["x"], "tree")]).toEqual([false, null, false]);
   });
   it.each(["y", "host"])("moved by the user alone while another page was opened, pasted after %s: they go on, also after Undo and Redo", async target => {
-    const memo = recordingTarget("x"), late = liveWriteTarget("x"), may = heldBlocks();
+    const memo = recordingTarget("x"), late = liveWriteTarget("x", "block"), may = heldBlocks();
     otherPage();
     await move(target);
-    expect([doc.byId.x?.raw, late(), may(["x"])]).toEqual(["x", "x", true]);
+    expect([doc.byId.x?.raw, late(), may(["x"], "tree")]).toEqual(["x", "x", true]);
     undo(); redo();
     expect(late()).toBe("x");
     expect(memo.append("spoken")).toBe(true);
   });
   it("rewritten elsewhere, then removed and put back by Undo: a late write does nothing", async () => {
-    const late = liveWriteTarget("x");
+    const late = liveWriteTarget("x", "block");
     rewritten();
     deleteBlock("x"); undo();
     expect(doc.byId.x?.raw).toBe("theirs");
@@ -211,7 +211,7 @@ describe("a block made anew under its key", () => {
   it("a page header emptied and put back by Undo: a late write goes on", async () => {
     await open("alias:: x\n\n- a\n");
     const header = beginPageHeaderEdit("P")!;
-    const late = liveWriteTarget(header), marks = () => [doc.byId[header].givenAt, doc.byId[header].underAt], was = marks();
+    const late = liveWriteTarget(header, "block"), marks = () => [doc.byId[header].givenAt, doc.byId[header].underAt], was = marks();
     otherPage();
     setRaw(header, ""); finishPageHeaderEdit(header);
     expect(doc.byId[header]).toBeUndefined();
@@ -230,15 +230,15 @@ describe("a block made anew under its key", () => {
   });
   it("a page let go and read again: a late write does nothing, a row of an earlier answer shows its block", async () => {
     await open("- a\n- b\n");
-    const late = liveWriteTarget(key("b")), [group] = await answerRead(async () => [wire()]);
+    const late = liveWriteTarget(key("b"), "block"), [group] = await answerRead(async () => [wire()]);
     forgetPage("P"); loadRoutedPage(core!.read() as never);
     expect(late()).toBeNull();
-    expect(resolveResultRow(resultRow(group, group.blocks[1]))?.raw).toBe("b");
+    expect(resolveResultRow(resultRow(group, group.blocks[1]), "block")?.raw).toBe("b");
   });
   it("a draft kept through a crash, which the host answers the page's Open with: no late write reaches a block it rewrote", async () => {
     const file = page("P", [block("a", "a"), block("b", "b")]);
     loadRoutedPage(file as never);
-    const host = await bindTestHost(), late = ["a", "b"].map(id => liveWriteTarget(id));
+    const host = await bindTestHost(), late = ["a", "b"].map(id => liveWriteTarget(id, "block"));
     vi.spyOn(backend(), "pageOpen").mockImplementation(async (_session, id) => {
       const draft = mailPage(999, { ...file, blocks: [block("a", "a"), block("b", "b, typed before the crash")] });
       queueMicrotask(() => host.deliver({ key: "pages/P.md", page: draft, answer: { id, version: 999, took: false, outcome: { kind: "applied" } } }));
@@ -248,7 +248,7 @@ describe("a block made anew under its key", () => {
     await vi.waitFor(() => expect(shown()).toEqual(["a", "b, typed before the crash"]));
     endEdit("blur");
     expect(late.map(target => target())).toEqual(["a", null]);
-    expect(liveWriteTarget("b")()).toBe("b");
+    expect(liveWriteTarget("b", "block")()).toBe("b");
   });
 });
 
@@ -278,12 +278,12 @@ describe("a command on chosen blocks changes the blocks that were shown when the
   /** These write into every chosen block, those below too. */
   const writers: [string, () => unknown][] = [
     ["Merge", () => mergeSelectedBlocks()], ["Heading", () => setSelectionHeading(at("c"), 2)], ["Remove author", () => removeAuthor()],
-    ["the task key", () => cycleSelectionTasks()], ["Copy block refs", () => copyTargetBlockRefs()], ["Delete", () => deleteSelection()]];
+    ["the task key", () => cycleSelectionTasks()], ["Copy block refs", () => copyTargetBlockRefs()], ["Delete", () => deleteSelection()],
+    ["Collapse children", () => setTargetChildrenCollapsed(true)], ["Set depth", () => runSetDepth(0)]];
   /** These act on the chosen blocks as wholes. */
   const movers: [string, () => unknown][] = [
     ["Indent", () => indentSelection()], ["Outdent", () => outdentSelection()], ["Move up", () => moveSelectionItems(-1)],
-    ["Duplicate", () => duplicateTargetBlocks()], ["Insert child", () => insertChildIntoTarget()],
-    ["Collapse children", () => setTargetChildrenCollapsed(true)], ["Set depth", () => runSetDepth(0)]];
+    ["Duplicate", () => duplicateTargetBlocks()], ["Insert child", () => insertChildIntoTarget()]];
   const all = () => JSON.stringify([doc.byId, loadedPage("P")!.roots]);
   const refuses = async (run: () => unknown) => {
     const before = shown();

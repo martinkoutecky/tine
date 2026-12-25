@@ -60,11 +60,11 @@ it('finds a block in a read page by its key while the text is the shown one, in 
     const dto = { id: uuid, raw: 'Original' + property, collapsed: false, children: [] };
     const source = { name: 'Source', kind: 'page' as const, title: 'Source', pre_block: null, format, blocks: [dto] };
     const row = { id: uuid, dto, page: 'Source', kind: 'page' as const, ...readNow() };
-    expect(resolveResultRow(row, source)?.id).toBe(uuid);
-    expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, raw: 'Edited' + property }] })).toBeNull();
-    expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, id: 'stranger' }] })).toBeNull();
-    expect(resolveResultRow(row, { ...source, blocks: [{ ...dto, raw: 'Original' }] })).toBeNull();
-    expect(resolveResultRow({ ...row, dto: { ...dto, raw: 'Original' }, ...readNow() }, source)).toBeNull();
+    expect(resolveResultRow(row, "block", source)?.id).toBe(uuid);
+    expect(resolveResultRow(row, "block", { ...source, blocks: [{ ...dto, raw: 'Edited' + property }] })).toBeNull();
+    expect(resolveResultRow(row, "block", { ...source, blocks: [{ ...dto, id: 'stranger' }] })).toBeNull();
+    expect(resolveResultRow(row, "block", { ...source, blocks: [{ ...dto, raw: 'Original' }] })).toBeNull();
+    expect(resolveResultRow({ ...row, dto: { ...dto, raw: 'Original' }, ...readNow() }, "block", source)).toBeNull();
   }
 });
 it('validates read-only page-property selections against the hydrated header', () => {

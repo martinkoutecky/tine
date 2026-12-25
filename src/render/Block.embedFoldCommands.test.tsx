@@ -136,6 +136,24 @@ describe("Collapse (one level) over block embeds (GH #1032)", () => {
     } finally { dispose(); }
   });
 
+  it("reaches the source of an embed written with an upper-case id", async () => {
+    const id = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", s1 = block("s1", `Source one\nid:: ${id}`, [block("s1c", "Child of one")]);
+    const source = page("Source", [s1]), dto = { ...s1, children: [], properties: [["id", id]] as [string, string][] };
+    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(asked => asked.toLowerCase() === id ? { page: "Source", kind: "page", blocks: [dto] } : null));
+    loadSingle(page("Fixture", [block("p", "Parent", [block("h1", `{{embed ((${id.toUpperCase()}))}}`)])]));
+    ensurePageLoaded(source);
+    const { root, dispose } = mount(["p"]);
+    try {
+      await tick();
+      expect(root.textContent).toContain("Child of one");
+      expect(embedHostSource("h1")).toBe("s1");
+      await target(root, "p", "caret");
+      runGlobalCommand("editor/collapse-children"); await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("true");
+      expect(root.textContent).not.toContain("Child of one");
+    } finally { dispose(); }
+  });
+
   it("Expand opens a folded embed as its arrow does, writing the host's override", async () => {
     loadParent([block("h1", "{{embed ((s1))}}"), block("h2", "{{embed ((s2))}}")], [S1(), S2()]);
     const { root, dispose } = mount(["p"]);
@@ -330,12 +348,12 @@ describe("the source identity check shared by the embed row and the fold command
     ensurePageLoaded(source);
     await resolveBlockBatched(U);
     const row: ResultRow = { id: "s1", dto, page: "Source", kind: "page", embed: true, ...readNow() };
-    expect(resolveResultRow(row)?.id).toBe("s1");
+    expect(resolveResultRow(row, "block")?.id).toBe("s1");
     expect(embedHostSource("h1")).toBe("s1");
     // The block is still resident and the answer still cached, but its id is gone.
     setRaw("s1", "Source one");
     expect(doc.byId.s1).toBeDefined();
-    expect(resolveResultRow(row)).toBeNull();
+    expect(resolveResultRow(row, "block")).toBeNull();
     expect(embedHostSource("h1")).toBeNull();
     expect(loadedPage("Source")).toBeDefined();
   });
