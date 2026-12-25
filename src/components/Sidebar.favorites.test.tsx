@@ -10,7 +10,13 @@ import { backend } from "../interface/backend";
 import type { EditKinds } from "../editKind";
 import type { PageDto } from "../types";
 import { bindTestHost } from "../document/host/wiring.test.support";
-import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages } from "../ui";
+import { contextMenu, favorites, seedFavorites, setContextMenu, setRecentPages, toggleFavorite } from "../ui";
+import { favoritesLayout, favoritesPublished } from "../favorites";
+import { layoutToMarkdown } from "../favoritesLayout";
+import { applyChangeSummary } from "../changeSummary";
+import { flushChangeKeys } from "../changeKeys";
+import { setToasts, toasts } from "../toasts";
+import type { BlockDto } from "../types";
 import { current } from "../navigation";
 import { paneRouter, resetPaneLayoutToSingle } from "../navigation/panes";
 import { setNavReuseTabs } from "../prefs/navSettings";
@@ -526,5 +532,177 @@ describe("favorites arrangement in the sidebar", () => {
       expect(saved.length).toBe(before);
       dispose();
     });
+  });
+});
+
+describe("a row stays the same row", () => {
+  const b = (raw: string, children: BlockDto[] = [], collapsed = false): BlockDto => ({ id: raw, raw, collapsed, children });
+  const text = () => layoutToMarkdown(favoritesLayout());
+  let page: BlockDto[] | null;
+  let rev = 200_000;
+  /** Another program writes the Favorites page. */
+  const outside = async (blocks: BlockDto[]) => {
+    page = blocks;
+    applyChangeSummary({ rev: String(++rev), full: false, pages: ["favorites"], blocks: [], linksTo: [], props: {}, inventoryChanged: false });
+    flushChangeKeys(true);
+    await settle();
+  };
+  const onPage = async (blocks: BlockDto[]) => {
+    page = blocks;
+    vi.mocked(backend().getPage).mockImplementation(async (name: string) => page && name === "Favorites"
+      ? { name, kind: "page", title: name, id: "pages/Favorites.md", rev: `r${rev}`, format: "md", pre_block: "tine.favorites:: true", blocks: page } as never : null);
+    const view = mount([]);
+    seedFavorites(["A"], "Favorites");
+    await settle();
+    return view;
+  };
+  const field = (at = 0) => document.querySelectorAll<HTMLInputElement>(".nav-fav-group-name")[at];
+  /** Type into a group's name, up to the caret, without leaving the field. */
+  const type = (input: HTMLInputElement, value: string, caret: number) => {
+    input.focus();
+    input.value = value;
+    input.setSelectionRange(caret, caret);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const expectTyping = (value: string, caret: number) => {
+    const active = document.activeElement as HTMLInputElement;
+    expect([active.className, active.value, active.selectionStart, active.selectionEnd]).toEqual(["nav-fav-group-name", value, caret, caret]);
+  };
+  const leave = async (input: HTMLInputElement) => { input.dispatchEvent(new Event("change", { bubbles: true })); input.blur(); await settle(); };
+  afterEach(() => setToasts([]));
+
+  it.each(["nothing else", "a star", "a favorite added outside, noticed before the reply"])(
+    "a new group's name being typed outlives the reply of its first save, with %s meanwhile", async (meanwhile) => {
+      const { root, dispose } = mount(["Alpha"]);
+      let reply!: () => void;
+      vi.mocked(backend().changeFavorites).mockImplementationOnce(() => new Promise((done) => {
+        reply = () => done(meanwhile.startsWith("a favorite") ? ["Outside", "Alpha"] : ["Alpha"]);
+      }));
+      root.querySelector<HTMLButtonElement>(".nav-fav-add-group")!.click();
+      await settle();
+      type(field(), "Proj", 2);
+      if (meanwhile === "a star") toggleFavorite("Beta");
+      if (meanwhile.startsWith("a favorite")) favoritesPublished(["Outside", "Alpha"], null);
+      await settle();
+      expectTyping("Proj", 2);
+      reply();
+      await settle();
+      expectTyping("Proj", 2);
+      expect(toasts()).toEqual([]);
+      await leave(field());
+      expect(text()).toContain("- Proj\n");
+      if (meanwhile.startsWith("a favorite")) expect(text()).toContain("- [[Outside]]\n");
+      dispose();
+    });
+
+  it("a newer group's name being typed outlives the echo of the write before it", async () => {
+    const { root, dispose } = await onPage([b("[[A]]")]);
+    const submit = vi.mocked(backend().pageSubmit).getMockImplementation()!;
+    let release!: () => void;
+    vi.mocked(backend().pageSubmit).mockImplementationOnce(async (...args) => {
+      await new Promise<void>((done) => { release = done; });
+      return submit(...args);
+    });
+    const add = root.querySelector<HTMLButtonElement>(".nav-fav-add-group")!;
+    add.click();
+    add.click();
+    await settle();
+    type(field(1), "Proj", 4);
+    await outside([b("[[A]]"), b("New group")]);
+    expectTyping("Proj", 4);
+    release();
+    await settle();
+    expectTyping("Proj", 4);
+    dispose();
+  });
+
+  it.each<[string, BlockDto[]]>([
+    ["adds a favorite before it", [b("[[New]]"), b("[[A]]"), b("Work", [b("[[B]]")]), b("[[C]]")]],
+    ["puts it last", [b("[[C]]"), b("[[A]]"), b("Work", [b("[[B]]")])]],
+    ["puts it first", [b("Work", [b("[[B]]")]), b("[[C]]"), b("[[A]]")]],
+    ["moves it into a new group", [b("[[A]]"), b("Home", [b("Work", [b("[[B]]")])]), b("[[C]]")]],
+    ["moves it into a closed group", [b("[[A]]"), b("Home", [b("Work", [b("[[B]]")])], true), b("[[C]]")]],
+    ["puts it last and drops another group", [b("[[C]]"), b("[[A]]"), b("Work", [b("[[B]]")])]],
+    ["empties it", [b("[[A]]"), b("Work"), b("[[C]]")]],
+    ["renames it", [b("[[A]]"), b("Office", [b("[[B]]")]), b("[[C]]")]],
+  ])("typing a group's name goes on when another program %s", async (_what, blocks) => {
+    const { dispose } = await onPage([b("[[A]]"), b("Work", [b("[[B]]")]), b("[[C]]"), b("Other")]);
+    type(field(), "Proj", 1);
+    await outside(blocks);
+    expectTyping("Proj", 1);
+    expect(toasts()).toEqual([]);
+    await leave(document.activeElement as HTMLInputElement);
+    expect(text()).toContain("- Proj\n");
+    expect(text()).not.toMatch(/Work|Office/);
+    dispose();
+  });
+
+  it("typing goes on in the right one of two groups with the same name", async () => {
+    const { dispose } = await onPage([b("Work", [b("[[A]]")]), b("Work", [b("[[B]]")])]);
+    type(field(1), "Proj", 4);
+    await outside([b("Work", [b("[[B]]")]), b("[[A]]")]);
+    expectTyping("Proj", 4);
+    await leave(field());
+    expect(text()).toBe("- Proj\n\t- [[B]]\n- [[A]]\n");
+    dispose();
+  });
+
+  it("says so when the group whose name is being typed is gone", async () => {
+    const { dispose } = await onPage([b("[[A]]"), b("Work", [b("[[B]]")])]);
+    type(field(), "Proj", 4);
+    await outside([b("[[A]]"), b("[[B]]")]);
+    expect(toasts().map((toast) => [toast.kind, toast.message])).toEqual([["error", expect.stringMatching(/Work.*Proj/)]]);
+    expect(text()).toBe("- [[A]]\n- [[B]]\n");
+    dispose();
+  });
+
+  it("a group renamed elsewhere shows its new name, and a name refused as taken shows the one it got", async () => {
+    const { dispose } = await onPage([b("Work", [b("[[A]]")]), b("Home")]);
+    await outside([b("Office", [b("[[A]]")]), b("Home")]);
+    expect(field().value).toBe("Office");
+    type(field(), "Home", 4);
+    await leave(field());
+    expect(field().value).toBe("Home 2");
+    type(field(), " ", 1);
+    await leave(field());
+    expect(field().value).toBe("Home 2");
+    dispose();
+  });
+
+  /** Drag `from` over `over`; the list changes between the last move and the release. */
+  const dragWhile = async (from: HTMLElement, over: HTMLElement, end: [number, number], change: () => Promise<void>) => {
+    from.dispatchEvent(pointer("pointerdown", 10, 10));
+    const prev = document.elementFromPoint;
+    document.elementFromPoint = () => over;
+    try {
+      document.dispatchEvent(pointer("pointermove", ...end));
+      await change();
+      document.dispatchEvent(pointer("pointerup", ...end));
+    } finally { document.elementFromPoint = prev; }
+    await settle();
+  };
+  it.each<[string, BlockDto[], string]>([
+    ["reordered", [b("[[B]]"), b("[[A]]"), b("[[C]]")], "- [[B]]\n- [[C]]\n- [[A]]\n"],
+    ["longer at the top", [b("[[X]]"), b("[[A]]"), b("[[B]]"), b("[[C]]")], "- [[X]]\n- [[B]]\n- [[C]]\n- [[A]]\n"],
+    ["nested, the row in a closed group", [b("Work", [b("[[A]]")], true), b("[[B]]"), b("[[C]]")], "- Work\n  collapsed:: true\n- [[B]]\n- [[C]]\n- [[A]]\n"],
+    ["without the row", [b("[[B]]"), b("[[C]]")], "- [[B]]\n- [[C]]\n"],
+    ["without the row it is over", [b("[[A]]"), b("[[B]]")], "- [[A]]\n- [[B]]\n"],
+  ])("a drag moves the row it began on when the list is %s at the drop", async (_what, blocks, after) => {
+    const { dispose, rows, layoutRows } = await onPage([b("[[A]]"), b("[[B]]"), b("[[C]]")]);
+    layoutRows();
+    await dragWhile(rows()[0], rows()[2], [10, 85], () => outside(blocks));
+    expect(text()).toBe(after);
+    dispose();
+  });
+  it("a drag moves the row it began on when a star's reply reorders the list", async () => {
+    const { dispose, rows, layoutRows } = mount(["A", "B"]);
+    let reply!: () => void;
+    vi.mocked(backend().changeFavorites).mockImplementationOnce(() => new Promise((done) => { reply = () => done(["B", "A", "C"]); }));
+    toggleFavorite("C");
+    await settle();
+    layoutRows();
+    await dragWhile(rows()[0], rows()[2], [10, 85], async () => { reply(); await settle(); });
+    expect(configWrites).toEqual([{ kind: "move", name: "A", before: null }]);
+    dispose();
   });
 });

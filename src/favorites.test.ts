@@ -40,6 +40,7 @@ const preferred = (): Format => graphMeta()?.preferred_format ?? "md";
 // let several task turns pass, not one.
 const settle = async () => { for (let turn = 0; turn < 8; turn++) { for (let i = 0; i < 30; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); } };
 const md = () => layoutToMarkdown(favoritesLayout());
+const rowAt = (index: number) => favoritesLayout()[index].row!;
 const line = (x: BlockDto, d: number): string => `${"\t".repeat(d)}- ${x.raw}\n${x.children.map((c) => line(c, d + 1)).join("")}`;
 const shape = (page: DiskPage) => ({ pre: page.pre_block, text: page.blocks.map((x) => line(x, 0)).join("") });
 
@@ -149,22 +150,22 @@ describe("favorites arrangement page", () => {
     toggleFavorite("B");
     addFavoriteGroup("Work");
     await settle();
-    moveFavoriteRow([0], [2], 0); // A into Work
+    moveFavoriteRow(rowAt(0), [2], 0); // A into Work
     await settle();
     expect(md()).toBe("- [[B]]\n- Work\n\t- [[A]]\n");
     expect(favorites().map((f) => f.name)).toEqual(["B", "A"]);
     expect(config.names).toEqual(["A", "B"]); // the page decides; config.edn keeps its list
     addFavoriteGroup("Work");
-    renameFavoriteGroup([1], "work");
+    renameFavoriteGroup(rowAt(1), "work");
     await settle();
     expect(md()).toBe("- [[B]]\n- work\n\t- [[A]]\n- Work 2\n");
-    setFavoriteRowCollapsed([1], true);
+    setFavoriteRowCollapsed(rowAt(1), true);
     await settle();
     expect(disk.get("Favorites")!.blocks[1].raw).toBe("work\ncollapsed:: true");
     seedFavorites(config.names, config.page); // reopen: collapse came back from disk
     await settle();
     expect(favoritesLayout()[1]).toMatchObject({ raw: "work", collapsed: true });
-    deleteFavoriteGroup([1]);
+    deleteFavoriteGroup(rowAt(1));
     await settle();
     expect(md()).toBe("- [[B]]\n- [[A]]\n- Work 2\n");
     expect(favorites().map((f) => f.name)).toEqual(["B", "A"]);
@@ -294,7 +295,7 @@ describe("favorites arrangement page", () => {
     await settle();
     expect(md()).toBe("- [[A]]\n- G\n- [[B]]\n");
     expect(writes).toHaveLength(1);
-    moveFavoriteRow([0], [], 0); // dropped where it was
+    moveFavoriteRow(rowAt(0), [], 0); // dropped where it was
     await settle();
     expect(writes).toHaveLength(1);
     favoritesPublished(["A"], null); // the setting removed: config.edn's list again
@@ -439,7 +440,7 @@ describe("favorites arrangement page", () => {
     toggleFavorite("A");
     addFavoriteGroup("Work");
     await settle();
-    setFavoriteRowCollapsed([1], true);
+    setFavoriteRowCollapsed(rowAt(1), true);
     await settle();
     const page = disk.get("Favorites")!;
     expect(page.format).toBe("org");
@@ -485,7 +486,7 @@ it("flat queue and config failure preserve the settled list", async () => {
 it("same text is a no-op, even on a named page", async () => {
   disk.set("Favs",{pre_block: null, blocks: [b("[[A]]")], rev: 1});
   seedFavorites(["A"],"Favs"); await settle();
-  setFavoriteRowCollapsed([0], false); await settle();
+  setFavoriteRowCollapsed(rowAt(0), false); await settle();
   expect(backend().changeFavorites).not.toHaveBeenCalled();
   expect(backend().pageSubmit).not.toHaveBeenCalled();
   expect(writes).toEqual([]);
@@ -523,7 +524,7 @@ it("unstar block and promote its child over an empty preamble", async () => {
 });
 it("flat projection skips empty targets but keeps duplicates and collapse", async () => {
   seedFavorites(["", "B", "B"]);
-  setFavoriteRowCollapsed([1], true);
+  setFavoriteRowCollapsed(rowAt(1), true);
   await settle();
   expect(backend().getPage).not.toHaveBeenCalled();
   expect(backend().changeFavorites).not.toHaveBeenCalled(); // the flat list has nothing to say about collapse
@@ -604,7 +605,7 @@ describe("a favorite another program changed in config.edn since this window rea
     await settle();
     expect(config.names).toEqual(["B", "C", "Outside", "Later"]);
     config.names = [...config.names, "Last"];
-    moveFavoriteRow([1], [], 0);
+    moveFavoriteRow(rowAt(1), [], 0);
     await settle();
     expect(config.names).toContain("Last");
     expect(favorites().map((f) => f.name)).toContain("Last");
@@ -634,8 +635,8 @@ describe("a favorite another program changed in config.edn since this window rea
     "two stars": () => { toggleFavorite("B"); toggleFavorite("C"); },
     "a star and an unstar": () => { toggleFavorite("B"); toggleFavorite("A"); },
     "three stars": () => { toggleFavorite("B"); toggleFavorite("C"); toggleFavorite("D"); },
-    "a star and a move": () => { toggleFavorite("B"); moveFavoriteRow([0], [], 2); },
-    "a star and a collapsed row": () => { toggleFavorite("B"); setFavoriteRowCollapsed([0], true); },
+    "a star and a move": () => { toggleFavorite("B"); moveFavoriteRow(rowAt(0), [], 2); },
+    "a star and a collapsed row": () => { toggleFavorite("B"); setFavoriteRowCollapsed(rowAt(0), true); },
   };
   const outside = { added: ["Outside", "A", "Z"], removed: ["A"], both: ["Outside", "A"] };
   const refusals = [null, 1, 2];

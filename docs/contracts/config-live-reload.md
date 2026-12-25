@@ -203,7 +203,10 @@ change the user made (add, remove, move; `FavoritesChange::apply`), and it is ap
 `:favorites` as the file holds it at that write, so a favorite added elsewhere
 meanwhile is kept. The answer is the list the file then holds. Once no change
 waits, the window shows exactly that list, also after a refused save; it never
-merges the list into the rows it shows.
+merges the list into the rows it shows. A list published while a change is making
+the Favorites page is not shown over that change: its save adds the names. Rows
+that a new list still holds stay the same rows (`keepRows`,
+`src/favoritesLayout.ts`), so a group name being typed and a drag outlive it.
 
 A crash between a rename's last page step and its config step leaves home and
 favorites naming the old page; the user re-picks them. No page content is at

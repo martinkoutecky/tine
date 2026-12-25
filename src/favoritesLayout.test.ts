@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { BlockDto } from "./types";
 import {
-  type FavLayout, favoriteNode, labelNode, layoutFromBlocks, layoutMembers, layoutToMarkdown,
+  type FavLayout, blockFavoriteNode, favoriteNode, keepRows, labelNode, layoutFromBlocks, layoutMembers, layoutToMarkdown,
   moveNode, resolveDrop, uniqueGroupName, visibleRows,
 } from "./favoritesLayout";
 
@@ -68,5 +68,49 @@ describe("rows, drops and moves", () => {
     const moved = moveNode([fav("A"), { ...label("Work", [fav("B")]), collapsed: true }], [0], [1], 0);
     expect(moved[0].collapsed).toBeUndefined();
     expect(names(moved)).toEqual(["A", "B"]);
+  });
+});
+
+describe("which row is which after a change", () => {
+  const shownAs = (layout: FavLayout) => keepRows([], layout);
+  const all = (layout: FavLayout): FavLayout => layout.flatMap((node) => [node, ...all(node.children)]);
+  const ids = (layout: FavLayout) => all(layout).map((node) => node.row);
+  /** Rows of `next` as places in the shown pre-order (-1: a new row). */
+  const from = (shown: FavLayout, next: FavLayout) => { const old = shownAs(shown); return ids(keepRows(old, next)).map((id) => ids(old).indexOf(id)); };
+  const A = fav("A"), B = fav("B"), C = fav("C");
+  it.each<[string, FavLayout, FavLayout, number[]]>([
+    ["the same list read anew", [A, label("Work", [B]), blockFavoriteNode("u")], [A, label("Work", [B]), blockFavoriteNode("u")], [0, 1, 2, 3]],
+    ["reordered, one added, one gone", [A, B, C], [C, fav("X"), A], [2, -1, 0]],
+    ["a link is not a group of the same text", [label("A")], [A], [-1]],
+    ["two groups of one name, swapped", [label("W", [A]), label("W", [B])], [label("W", [B]), label("W", [A])], [2, 3, 0, 1]],
+    ["the first of them gone", [label("W", [A]), label("W", [B])], [label("W", [B, C])], [2, 3, -1]],
+    ["one row moved between them", [label("W", [A]), label("W", [B])], [label("W"), label("W", [A, B])], [0, 2, 1, 3]],
+    ["two empty ones, the first gone", [label("W"), A, label("W")], [A, label("W")], [1, 2]],
+    ["two empty ones, the second gone", [label("W"), A, label("W")], [label("W"), A], [0, 1]],
+    ["a page listed twice, one gone", [A, label("W", [A])], [label("W", [A])], [1, 2]],
+    ["a group renamed", [label("W", [A, B])], [label("V", [A, B])], [0, 1, 2]],
+    ["a group gone, its row in a new group with another", [label("W", [A]), B], [label("V", [A, B])], [-1, 1, 2]],
+    ["an empty group gone, another one there", [A, label("W")], [A, label("V")], [0, -1]],
+  ])("%s", (_what, shown, next, expected) => expect(from(shown, next)).toEqual(expected));
+
+  it("over random lists: every row has one identity, an own edit's is kept, and a kept row stands for the same thing", () => {
+    let seed = 7;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const list = (depth: number): FavLayout => Array.from({ length: random(4) }, () => {
+      const make = random(2) ? label : fav;
+      return make("ABC"[random(3)], depth ? list(depth - 1) : []);
+    });
+    for (let round = 0; round < 500; round += 1) {
+      const old = shownAs(list(2)), next = keepRows(old, list(2));
+      expect(new Set(ids(next)).size).toBe(ids(next).length);
+      expect(ids(next)).not.toContain(undefined);
+      const was = new Map(all(old).map((node) => [node.row, node]));
+      for (const node of all(next)) if (was.has(node.row)) expect(was.get(node.row)!.target).toBe(node.target);
+      // No row is new while a shown one of its name is left over.
+      const lost = new Set(all(old).filter((node) => !ids(next).includes(node.row)).map((node) => node.raw));
+      for (const node of all(next)) if (!was.has(node.row)) expect(lost).not.toContain(node.raw);
+      if (next.length > 1) expect(ids(keepRows(next, moveNode(next, [0], [], 1))).sort()).toEqual(ids(next).sort());
+      expect(layoutToMarkdown(keepRows(old, next))).toBe(layoutToMarkdown(next));
+    }
   });
 });

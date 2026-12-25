@@ -26,6 +26,8 @@ export interface FavNode {
   blockId?: string;
   raw: string;
   collapsed?: boolean;
+  /** Which row of the shown list this is (`keepRows`); never written. */
+  row?: number;
   children: FavNode[];
 }
 export type FavLayout = FavNode[];
@@ -117,17 +119,101 @@ function insertAt(layout: FavLayout, parent: number[], index: number, node: FavN
   ]);
 }
 
-/** Drawn rows in pre-order, skipping what a collapsed row hides. The row's
- *  index is its `data-row-index`. */
-export function visibleRows(layout: FavLayout, prefix: number[] = [], depth = 0): FavRow[] {
+/** Every row in pre-order, but for what a row that `hides` holds. */
+function rowsOf(layout: FavLayout, hides: (node: FavNode) => boolean = () => false, prefix: number[] = [], depth = 0): FavRow[] {
   return layout.flatMap((node, i) => {
     const path = [...prefix, i];
-    return [{ path, node, depth }, ...(node.collapsed ? [] : visibleRows(node.children, path, depth + 1))];
+    return [{ path, node, depth }, ...(hides(node) ? [] : rowsOf(node.children, hides, path, depth + 1))];
   });
+}
+/** Where `row` stands, shown or not. O(rows). */
+export const placeOf = (layout: FavLayout, row: number): FavRow | undefined => rowsOf(layout).find((at) => at.node.row === row);
+
+/** Drawn rows in pre-order, skipping what a collapsed row hides, but for the
+ *  row `open`, which is being edited. The row's index is its `data-row-index`. */
+export const visibleRows = (layout: FavLayout, open?: number): FavRow[] =>
+  rowsOf(layout, (node) => !!node.collapsed && (open === undefined || !placeOf(node.children, open)));
+
+let lastRow = 0;
+/** THE rule for which row is which when the list changes: `next`, every node
+ *  with its `row`. A node that has one (the user's own edit of the shown tree)
+ *  keeps it. One read anew is the shown row of the same page, block or group
+ *  name; among several of one name, the one it shares the most children with,
+ *  then the one beside the same row, then the first left. A group whose name
+ *  nobody shows is a renamed one if it holds exactly what that one held. Any
+ *  other node is a new row, and a row nobody took is gone. O(rows), plus a sort
+ *  of the groups' children. */
+export function keepRows(shown: FavLayout, next: FavLayout): FavLayout {
+  const now = placed(next);
+  if (now.every((at) => at.node.row)) return next;
+  const old = placed(shown);
+  const byRow = new Map(old.map((at, j) => [at.node.row, j]));
+  // now[i] is old[from[i]]; NaN: not known (yet).
+  const from = now.map((at) => (at.node.row && byRow.get(at.node.row)) ?? NaN);
+  const free = new Set(old.keys());
+  from.forEach((j) => free.delete(j));
+  const claim = (i: number, j: number, renamed = false): void => {
+    if (!now[i] || now[i].node.row || !Number.isNaN(from[i]) || !free.has(j) || (!renamed && now[i].what !== old[j].what)) return;
+    from[i] = j;
+    free.delete(j);
+  };
+  const left = now.flatMap((at, i) => at.node.row ? [] : [i]);
+  const named = (list: Placed[], among: Iterable<number>) => {
+    const by = new Map<string, number[]>();
+    for (const i of among) {
+      const same = by.get(list[i].what);
+      if (same) same.push(i);
+      else by.set(list[i].what, [i]);
+    }
+    return by;
+  };
+  const oldNamed = named(old, free);
+  for (const [what, here] of named(now, left)) if (here.length === 1 && oldNamed.get(what)?.length === 1) claim(here[0], oldNamed.get(what)![0]);
+  const shared = new Map<string, { i: number; j: number; count: number }>();
+  now.forEach((at, k) => {
+    const i = at.parent, j = old[from[k]]?.parent ?? -1;
+    if (i < 0 || j < 0) return;
+    const pair = shared.get(`${i} ${j}`) ?? { i, j, count: 0 };
+    pair.count += 1;
+    shared.set(`${i} ${j}`, pair);
+  });
+  const apart = ({ i, j }: { i: number; j: number }) => Math.abs(now[i].nth - old[j].nth);
+  for (const { i, j } of [...shared.values()].sort((a, b) => b.count - a.count || apart(a) - apart(b))) claim(i, j);
+  for (const i of left) claim(i, from[i - 1] + 1);
+  for (const i of [...left].reverse()) claim(i, from[i + 1] - 1);
+  const rest = named(old, free);
+  for (const i of left) if (Number.isNaN(from[i])) claim(i, rest.get(now[i].what)?.shift() ?? NaN);
+  for (const i of left) {
+    const j = old[from[i + 1]]?.parent ?? -1; // of its first child
+    if (isLabel(now[i].node) && old[j] && isLabel(old[j].node) && holds(now[i].node) && holds(now[i].node) === holds(old[j].node)) claim(i, j, true);
+  }
+  let i = 0;
+  const keep = (nodes: FavNode[]): FavNode[] => nodes.map((node) => {
+    const row = node.row ?? old[from[i]]?.node.row ?? ++lastRow;
+    i += 1;
+    return { ...node, row, children: keep(node.children) };
+  });
+  return keep(next);
+}
+/** A node in pre-order: what it stands for, how many before it stand for the
+ *  same, and its parent's index (-1: top level). */
+interface Placed { node: FavNode; what: string; nth: number; parent: number }
+export const isLabel = (node: FavNode) => node.target === null && !node.blockId;
+const whatOf = (node: FavNode) => node.target !== null ? `[[${node.target}` : node.blockId ? `((${node.blockId}` : `-${node.raw}`;
+const holds = (node: FavNode) => node.children.map(whatOf).join("\n");
+function placed(layout: FavLayout): Placed[] {
+  const list: Placed[] = [], seen = new Map<string, number>();
+  const walk = (nodes: FavNode[], parent: number): void => nodes.forEach((node) => {
+    const what = whatOf(node), nth = seen.get(what) ?? 0;
+    seen.set(what, nth + 1);
+    walk(node.children, list.push({ node, what, nth, parent }) - 1);
+  });
+  walk(layout, -1);
+  return list;
 }
 
 /** `path` is `root` or inside it. */
-export const isWithin = (path: number[], root: number[]) =>
+const isWithin = (path: number[], root: number[]) =>
   path.length >= root.length && root.every((value, i) => path[i] === value);
 
 /** Resolve a drop at `slot` (between visible rows) asking for `desiredDepth`
@@ -146,6 +232,17 @@ export function resolveDrop(rows: FavRow[], slot: number, desiredDepth: number):
     return { parent, index, depth };
   }
   return { parent: [], index: rows.slice(0, slot).filter((row) => row.depth === 0).length, depth: 0 };
+}
+
+/** Where `row` lands when it is dropped before or after the row `over` of the
+ *  drawn `rows`, asking for `depth`: a place for `moveNode`.
+ *  Null when either row is gone. O(rows). */
+export function dropPlace(layout: FavLayout, rows: FavRow[], row: number, over: number, before: boolean, depth: number) {
+  const origin = placeOf(layout, row);
+  const at = rows.findIndex(({ node }) => node.row === over);
+  if (!origin || at < 0) return null;
+  const outside = ({ path }: FavRow) => !isWithin(path, origin.path);
+  return resolveDrop(rows.filter(outside), rows.slice(0, before ? at : at + 1).filter(outside).length, depth);
 }
 
 /** Move the node at `from` under `parent` at `index`. `from` and `parent` are
