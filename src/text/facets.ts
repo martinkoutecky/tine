@@ -12,7 +12,7 @@
 // edited); that one derives from a single wasm lsdoc parse. Robust to every mutation:
 // any raw → lookup → hit (backend-known) or one parse (novel).
 import { tags as namesTags } from "../names";
-import { parseBlock, parsedOwnNumbered, parsedPropertiesOf, renderPlanningOf } from "./parse";
+import { blockRegions, parseBlock, parsedOwnNumbered, parsedPropertiesOf, renderPlanningOf } from "./parse";
 import { propertiesByIdentity } from "./propertyKey";
 import { DONE_MARKERS } from "../markers";
 import type { Block, Format, Inline } from "./ast";
@@ -119,11 +119,10 @@ export function effectiveHeadingLevel(facets: Pick<Facets, "headingLevel" | "hea
   return facets.headingAuto ? Math.min(Math.max(0, depth) + 1, 6) : null;
 }
 
-/** A parser-owned negative identity fact for this exact loaded raw and format.
- * O(raw bytes) key lookup, no parse. Unknown/possible identities use blockRegions.
- * Unprojected drafts stay unknown; graph resets clear these facts with facets. */
-export function knownIdentityAbsent(raw: string, format: Format): boolean {
-  return seededFacetsOf(raw, format)?.hasId === false;
+/** The parser's first nonblank authored id of a block text, or null. A loaded text known to have none answers
+ * without a parse (O(raw bytes) key lookup); graph resets clear these facts with facets. */
+export function authoredIdOf(raw: string, format: Format): string | null {
+  return seededFacetsOf(raw, format)?.hasId === false ? null : blockRegions(raw, format).id?.value ?? null;
 }
 
 /** A block's header facets. Seeded (loaded) blocks and recently-derived edits ⇒ no

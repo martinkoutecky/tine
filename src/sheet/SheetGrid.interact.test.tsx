@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { maybeEditorIn, editorsIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -74,12 +75,12 @@ function page(roots: string[]): FeedPage {
     roots,
     format: "md",
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 function loadSheetDoc() {

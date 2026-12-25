@@ -9,6 +9,7 @@ export function revealNode(id: string): void {
 }
 import { applyMarkerTransition } from "../../logbook";
 import { sidebar } from "../sidebar";
+import { newMarks } from "../convert";
 import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
@@ -491,7 +492,7 @@ export function ensureEmptyBlock(pageName: SlotName, opts: { afterProperties?: b
   if (page.roots.length && !onlyPropertyRoot) return null;
   const id = freshId();
   editPages([pageName], (s) => {
-    s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [] };
+    s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [], ...newMarks() };
     s.pages[s.pages.findIndex((p) => p.name === pageName)].roots.push(id);
   });
   return id;

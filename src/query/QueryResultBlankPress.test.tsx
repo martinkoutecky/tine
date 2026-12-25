@@ -4,6 +4,7 @@
 // block in the editor; the results were replaced by its text and the page jumped.
 // The press now stays at that block's handler: its default is prevented (so no
 // text range forms over the results) and nothing opens.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
@@ -36,8 +37,8 @@ const QUERY = "{{query (task TODO)}}";
 let groups: RefGroup[] = [];
 let legacyTable = false;
 const ALPHA: RefGroup = { page: "Src", kind: "page", blocks: [{ id: "hit", raw: "Alpha result", collapsed: false,
-  children: [{ id: "kid", raw: "Alpha child", collapsed: false, children: [] }] }] };
-const BETA: RefGroup = { page: "Other", kind: "page", blocks: [{ id: "hit2", raw: "Beta result", collapsed: false, children: [] }] };
+  children: [{ id: "kid", raw: "Alpha child", collapsed: false, children: [] }] }], ...readNow() };
+const BETA: RefGroup = { page: "Other", kind: "page", blocks: [{ id: "hit2", raw: "Beta result", collapsed: false, children: [] }], ...readNow() };
 
 beforeEach(() => {
   groups = [ALPHA, BETA];
@@ -54,9 +55,9 @@ beforeEach(() => {
 });
 
 const page = (name: string, roots: string[], readOnly = false): FeedPage =>
-  ({ name, title: name, kind: "page", roots, preBlock: null, format: "md", readOnly, guide: false });
+  ({ name, title: name, kind: "page", roots, preBlock: null, format: "md", readOnly, guide: false, ...pageNow() });
 const block = (id: string, raw: string, pageName: string, children: string[] = [], parent: string | null = null): StoreNode =>
-  ({ id, raw, parent, children, page: pageName, collapsed: false });
+  ({ id, raw, parent, children, page: pageName, collapsed: false, ...blockNow() });
 
 /** The query block on page Host, its results' pages loaded (Src read-only when asked). */
 function loadGraph(hostRaw: string, opts: { srcReadOnly?: boolean; hostReadOnly?: boolean; hitRaw?: string } = {}) {
@@ -229,7 +230,7 @@ describe("a plain press inside a query's results (GH #1000)", () => {
   });
 
   it("a press on a result still drawn from the index, its page not loaded, opens nothing", async () => {
-    groups = [{ page: "Cold", kind: "page", blocks: [{ id: "cold", raw: "Gamma result", collapsed: false, children: [] }] }];
+    groups = [{ page: "Cold", kind: "page", blocks: [{ id: "cold", raw: "Gamma result", collapsed: false, children: [] }], ...readNow() }];
     vi.spyOn(backend(), "getPage").mockReturnValue(new Promise(() => {}));
     loadGraph(QUERY);
     const { root, dispose } = mountHost();

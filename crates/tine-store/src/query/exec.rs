@@ -998,12 +998,7 @@ fn execute_cancellable(
                             .blocks
                             .push(row_dto(facts, block));
                     } else {
-                        out.push(result_group(
-                            entry,
-                            groups[at].3,
-                            vec![row_dto(facts, block)],
-                            Vec::new(),
-                        ));
+                        out.push(result_group(entry, vec![row_dto(facts, block)], Vec::new()));
                     }
                     last = Some(at);
                 }

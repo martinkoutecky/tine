@@ -315,7 +315,7 @@ mod tests {
             block_id("text\nid:: 1234-abcd", false),
             Some("1234-abcd".to_string())
         );
-        assert_eq!(block_id("ID:: Xyz", false), Some("Xyz".to_string())); // case-insensitive key
+        assert_eq!(block_id("ID:: Xyz", false), Some("xyz".to_string())); // no case, in key or id
         assert_eq!(block_id("no props here", false), None);
     }
 

@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { changed, flushChangeKeys } from "../changeKeys";
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -45,10 +46,10 @@ it("formula cells and filters ignore unrelated saves and refresh their row page,
 
 function fixture(count: number) {
   const nodes: Node[] = Array.from({ length: count }, (_, i) => ({
-    id: `r${i}`, raw: `Row ${i}\nscore:: ${i}`, page: "Sheet", parent: null, children: [], collapsed: false,
+    id: `r${i}`, raw: `Row ${i}\nscore:: ${i}`, page: "Sheet", parent: null, children: [], collapsed: false, ...blockNow(),
   }));
   const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-    roots: nodes.map(n => n.id), format: "md", readOnly: false, guide: false };
+    roots: nodes.map(n => n.id), format: "md", readOnly: false, guide: false, ...pageNow() };
   setDoc({ byId: Object.fromEntries(nodes.map(n => [n.id, n])), pages: [page], feed: [page.name], loaded: true });
   return nodes.map(n => ({ id: n.id, page: n.page, stamp: undefined }));
 }
@@ -79,8 +80,8 @@ it("a day change recomputes exactly the rows whose formulas read the date", () =
   vi.setSystemTime(new Date(2030, 6, 15, 23, 0));
   setCurrentDayKeyForTest(localDayKey());
   try {
-    const nodes = ["r0", "r1"].map((id, i) => ({ id, raw: `Row\nscore:: ${i ? 9 : 1}`, page: "Sheet", parent: null, children: [], collapsed: false }));
-    const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["r0", "r1"], format: "md", readOnly: false, guide: false };
+    const nodes = ["r0", "r1"].map((id, i) => ({ id, raw: `Row\nscore:: ${i ? 9 : 1}`, page: "Sheet", parent: null, children: [], collapsed: false, ...blockNow() }));
+    const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["r0", "r1"], format: "md", readOnly: false, guide: false, ...pageNow() };
     setDoc({ byId: Object.fromEntries(nodes.map(n => [n.id, n])), pages: [page], feed: [page.name], loaded: true });
     const rows = nodes.map(n => ({ id: n.id, page: n.page, stamp: undefined }));
     createRoot(dispose => {
@@ -189,7 +190,7 @@ it("reuses filter answers and retires removed or disposed row computations", () 
 it("does not inspect rows with no formulas and refreshes replaced DTO inputs", () => {
   createRoot(dispose => {
     const [formulas, setFormulas] = createSignal(new Map<string, string>());
-    const [rows, setRows] = createSignal([{ id: "dto", page: "P", stamp: undefined, detached: true,
+    const [rows, setRows] = createSignal([{ id: "dto", page: "P", stamp: undefined, detached: true as const,
       dto: { id: "dto", raw: "Row", children: [], collapsed: false, properties: [["score", "3"] as [string, string]] } }]);
     let reads = 0;
     const now = new Date(0);

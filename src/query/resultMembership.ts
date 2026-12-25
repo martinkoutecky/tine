@@ -1,5 +1,5 @@
 import { createMemo, createResource, createSignal, onCleanup, untrack, type Accessor, type Resource } from "solid-js";
-import { editingId, node as docNode, isConflicted, isDirty, isSaving, pageInstanceGeneration, ResultsTicket } from "../document";
+import { editingId, hasUnsavedText, node as docNode, ResultsTicket } from "../document";
 import { graphEpoch } from "../graphSession";
 import { answerCurrent, changed, pendingDataRevision, tick, type Stamp } from "../changeKeys";
 import { changeSummary } from "../changeSummary";
@@ -51,7 +51,7 @@ export function createMembershipResource<S, T>(
   let snapshot: T | undefined;
   const [stamp, setStamp] = createSignal<Stamp>();
   let scope = "";
-  let retained: { id: string; page?: string; instance: number | null } | undefined;
+  let retained: { id: string; page?: string } | undefined;
   let snapshotEpoch = -1;
   let release = 0;
   let alive = true;
@@ -80,17 +80,16 @@ export function createMembershipResource<S, T>(
     // descendant; replacement still retires it, as live-row admission does.
     // Without a loaded source, only the answer's original epoch proves identity.
     if (retained && guarded && (retained.page
-      ? retained.instance !== pageInstanceGeneration(retained.page) || docNode(retained.id)?.page !== retained.page
+      ? docNode(retained.id)?.page !== retained.page
       : snapshotEpoch !== epoch)) {
       retained = undefined; snapshotEpoch = -1; release++;
     }
     if (id && snapshot !== undefined && (!guarded || snapshotEpoch === epoch || retained) && untrack(() => contains(snapshot!, id))) {
-      const page = untrack(() => docNode(id)?.page);
-      retained = { id, page, instance: guarded && page ? pageInstanceGeneration(page) : null };
+      retained = { id, page: untrack(() => docNode(id)?.page) };
     }
     if (retained) {
       const page = retained.page;
-      const unsettled = page && (isDirty(page) || isSaving(page) || isConflicted(page) || pendingDataRevision());
+      const unsettled = page && (hasUnsavedText(page) || pendingDataRevision());
       if (id === retained.id || unsettled) return { input, scope, revision, epoch, settled, guarded, release, held: true };
       retained = undefined;
       release++;

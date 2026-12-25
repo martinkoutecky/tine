@@ -444,10 +444,10 @@ function applyEntry(e: UndoEntry): UndoEntry {
       }
       addDirty(e.page, "save-block");
     } else if (e.headerRoot) {
-      const { headerOpening, collapsed, loadedRaw } = e.headerRoot;
+      const { headerOpening, collapsed, loadedRaw, givenAt, underAt } = e.headerRoot;
       const change = outlineChange({ verb: "insert_page_start", page: e.page, key: e.id, raw: e.raw, header: true }, [e.page]);
       if ("refused" in change) return inverse;
-      applyOutlineChange(change, (s) => Object.assign(s.byId[e.id], { headerOpening, collapsed, loadedRaw }));
+      applyOutlineChange(change, (s) => Object.assign(s.byId[e.id], { headerOpening, collapsed, loadedRaw, givenAt, underAt }));
       inverse.reexposeHeader = change.pages[0].header?.[0] ?? null;
       addDirty(e.page, "save-block");
     }

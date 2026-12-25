@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
@@ -15,13 +16,13 @@ afterEach(() => { resetStore(); document.body.replaceChildren(); });
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 async function load() {
   setDoc({ byId: {
-    task: { id: "task", raw: "TODO Selected", collapsed: false, parent: null, page: "Source", children: ["kid"] },
-    kid: { id: "kid", raw: "Kid", collapsed: false, parent: "task", page: "Source", children: ["grand"] },
-    grand: { id: "grand", raw: "Grand", collapsed: false, parent: "kid", page: "Source", children: [] },
-    today: { id: "today", raw: "Journal entry", collapsed: false, parent: null, page: "Today", children: [] },
+    task: { id: "task", raw: "TODO Selected", collapsed: false, parent: null, page: "Source", children: ["kid"], ...blockNow() },
+    kid: { id: "kid", raw: "Kid", collapsed: false, parent: "task", page: "Source", children: ["grand"], ...blockNow() },
+    grand: { id: "grand", raw: "Grand", collapsed: false, parent: "kid", page: "Source", children: [], ...blockNow() },
+    today: { id: "today", raw: "Journal entry", collapsed: false, parent: null, page: "Today", children: [], ...blockNow() },
   }, pages: [
-    { id: "pages/Source.md", name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["task"], format: "md", readOnly: false, guide: false },
-    { id: "journals/Today.md", name: "Today", kind: "journal", title: "Today", preBlock: null, roots: ["today"], format: "md", readOnly: false, guide: false },
+    { id: "pages/Source.md", name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["task"], format: "md", readOnly: false, guide: false, ...pageNow() },
+    { id: "journals/Today.md", name: "Today", kind: "journal", title: "Today", preBlock: null, roots: ["today"], format: "md", readOnly: false, guide: false, ...pageNow() },
   ], feed: ["Today"], loaded: true });
   await Promise.resolve();
 }
@@ -32,7 +33,7 @@ it("a rerun that replaces the result DTOs keeps an expanded row expanded", async
   await load();
   const root = document.createElement("div"); document.body.append(root);
   const [blocks, setBlocks] = createSignal<BlockDto[]>([adopted()]);
-  const dispose = render(() => <LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={blocks()} surface="query" eager />, root);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" path="pages/Source.md" blocks={blocks()} surface="query" eager />, root);
   try {
     await tick(); await tick();
     const row = (id: string) => root.querySelector(`[data-block-id="${id}"]`);

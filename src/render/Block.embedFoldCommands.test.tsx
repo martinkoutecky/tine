@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 // GH #1032: "Collapse (one level)" on a block whose children are whole-block
 // embeds folds each embed (the host owns the fold, as the embed row's own arrow
@@ -67,7 +68,7 @@ const page = (name: string, blocks: BlockDto[], format: Format = "md", readOnly 
 
 /** The backend answers each embedded block from its source page. */
 function mockResolve(source: PageDto, targets: BlockDto[]): void {
-  const groups = new Map<string, RefGroup>(targets.map((b) => [b.id, { page: source.name, kind: source.kind, blocks: [{ ...b, children: [] }] }]));
+  const groups = new Map<string, RefGroup>(targets.map((b) => [b.id, { page: source.name, kind: source.kind, blocks: [{ ...b, children: [] }], ...readNow() }]));
   vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map((id) => groups.get(id) ?? null));
 }
 
@@ -132,6 +133,24 @@ describe("Collapse (one level) over block embeds (GH #1032)", () => {
       expect(blockProperty("h2", "collapsed")).toBeNull();
       expect(root.textContent).toContain("Child of one");
       expect(root.textContent).toContain("Child of two");
+    } finally { dispose(); }
+  });
+
+  it("reaches the source of an embed written with an upper-case id", async () => {
+    const id = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", s1 = block("s1", `Source one\nid:: ${id}`, [block("s1c", "Child of one")]);
+    const source = page("Source", [s1]), dto = { ...s1, children: [], properties: [["id", id]] as [string, string][] };
+    vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(asked => asked.toLowerCase() === id ? { page: "Source", kind: "page", blocks: [dto] } : null));
+    loadSingle(page("Fixture", [block("p", "Parent", [block("h1", `{{embed ((${id.toUpperCase()}))}}`)])]));
+    ensurePageLoaded(source);
+    const { root, dispose } = mount(["p"]);
+    try {
+      await tick();
+      expect(root.textContent).toContain("Child of one");
+      expect(embedHostSource("h1")).toBe("s1");
+      await target(root, "p", "caret");
+      runGlobalCommand("editor/collapse-children"); await tick();
+      expect(blockProperty("h1", "collapsed")).toBe("true");
+      expect(root.textContent).not.toContain("Child of one");
     } finally { dispose(); }
   });
 
@@ -260,11 +279,11 @@ describe("query blocks keep their earlier answer (GH #1032 guards)", () => {
 
   it("an embed shown as a query result stays a result row: the query folds, the embed's host is untouched", async () => {
     const source = page("Source", [S1()]);
-    const groups = new Map<string, RefGroup>([["s1", { page: "Source", kind: "page", blocks: [{ ...S1(), children: [] }] }]]);
+    const groups = new Map<string, RefGroup>([["s1", { page: "Source", kind: "page", blocks: [{ ...S1(), children: [] }], ...readNow() }]]);
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map((id) => groups.get(id) ?? null));
     loadSingle(page("Tasks", [block("query", "{{query (task TODO)}}"), block("src", "Holder", [block("hr", "{{embed ((s1))}}")])]));
     ensurePageLoaded(source);
-    answer([{ page: "Tasks", kind: "page", blocks: [{ id: "hr", raw: "{{embed ((s1))}}", collapsed: false, children: [] }] }]);
+    answer([{ page: "Tasks", kind: "page", blocks: [{ id: "hr", raw: "{{embed ((s1))}}", collapsed: false, children: [] }], ...readNow() }]);
     const { root, dispose } = mount(["query"]);
     try {
       await tick(8);
@@ -278,11 +297,11 @@ describe("query blocks keep their earlier answer (GH #1032 guards)", () => {
 
   it("an embed that is both an outline child of a query and one of its results keeps its earlier answer: the query folds", async () => {
     const source = page("Source", [S1()]);
-    const groups = new Map<string, RefGroup>([["s1", { page: "Source", kind: "page", blocks: [{ ...S1(), children: [] }] }]]);
+    const groups = new Map<string, RefGroup>([["s1", { page: "Source", kind: "page", blocks: [{ ...S1(), children: [] }], ...readNow() }]]);
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map((id) => groups.get(id) ?? null));
     loadSingle(page("Tasks", [block("query", "{{query (task TODO)}}", [block("hr", "{{embed ((s1))}}")])]));
     ensurePageLoaded(source);
-    answer([{ page: "Tasks", kind: "page", blocks: [{ id: "hr", raw: "{{embed ((s1))}}", collapsed: false, children: [] }] }]);
+    answer([{ page: "Tasks", kind: "page", blocks: [{ id: "hr", raw: "{{embed ((s1))}}", collapsed: false, children: [] }], ...readNow() }]);
     const { root, dispose } = mount(["query"]);
     try {
       await tick(8);
@@ -299,7 +318,7 @@ describe("query blocks keep their earlier answer (GH #1032 guards)", () => {
     loadSingle(page("Tasks", [block("src", "Holder", [block("todo", "TODO Result row", [block("kid", "Kid row")])])]));
     loadSingle(page("Locked", [block("query", "{{query (task TODO)}}", [block("x", "Leaf child")])], "md", true));
     answer([{ page: "Tasks", kind: "page", blocks: [{ id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
-      children: [{ id: "kid", raw: "Kid row", collapsed: false, children: [] }] }] }]);
+      children: [{ id: "kid", raw: "Kid row", collapsed: false, children: [] }] }], ...readNow() }]);
     const { root, dispose } = mount(["query"]);
     const shownKid = () => [...root.querySelectorAll('.query-group [data-block-id="kid"]')].some((el) => !el.closest(".collapsed"));
     try {
@@ -324,17 +343,17 @@ describe("the source identity check shared by the embed row and the fold command
     const source = page("Source", [s1]);
     const dto: BlockDto = { ...s1, children: [], properties: [["id", U]] };
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) =>
-      ids.map((id) => id === U ? { page: "Source", kind: "page", blocks: [dto] } : null));
+      ids.map((id) => id === U ? { page: "Source", kind: "page", blocks: [dto], ...readNow() } : null));
     loadSingle(page("Fixture", [block("p", "Parent", [block("h1", `{{embed ((${U}))}}`)])]));
     ensurePageLoaded(source);
     await resolveBlockBatched(U);
-    const row: ResultRow = { id: "s1", dto, page: "Source", kind: "page", stamp: undefined, embed: true };
-    expect(resolveResultRow(row)?.id).toBe("s1");
+    const row: ResultRow = { id: "s1", dto, page: "Source", kind: "page", embed: true, ...readNow() };
+    expect(resolveResultRow(row, "block")?.id).toBe("s1");
     expect(embedHostSource("h1")).toBe("s1");
     // The block is still resident and the answer still cached, but its id is gone.
     setRaw("s1", "Source one");
     expect(doc.byId.s1).toBeDefined();
-    expect(resolveResultRow(row)).toBeNull();
+    expect(resolveResultRow(row, "block")).toBeNull();
     expect(embedHostSource("h1")).toBeNull();
     expect(loadedPage("Source")).toBeDefined();
   });
@@ -346,7 +365,7 @@ describe("the source identity check shared by the embed row and the fold command
   ])("the shown row and the fold commands agree once the id is %s", async (_, one, two) => {
     const s1 = block("s1", `Source one\nid:: ${U}`, [block("s1c", "Child of one")]);
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) =>
-      ids.map((id) => id === U ? { page: "Source", kind: "page", blocks: [{ ...s1, children: [], properties: [["id", U]] }] } : null));
+      ids.map((id) => id === U ? { page: "Source", kind: "page", blocks: [{ ...s1, children: [], properties: [["id", U]] }], ...readNow() } : null));
     loadSingle(page("Fixture", [block("p", "Parent", [block("h1", `{{embed ((${U}))}}`)])]));
     ensurePageLoaded(page("Source", [s1, S2()]));
     const { root, dispose } = mount(["p"]);

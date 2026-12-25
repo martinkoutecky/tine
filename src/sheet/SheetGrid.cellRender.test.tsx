@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
@@ -18,12 +19,12 @@ afterEach(() => {
 
 const PAGE = "Sheet";
 const n = (id: string, raw: string, parent: string | null, children: string[] = []): Node =>
-  ({ id, raw, collapsed: false, parent, page: PAGE, children });
+  ({ id, raw, collapsed: false, parent, page: PAGE, children, ...blockNow() });
 
 function load(byId: Record<string, Node>) {
   setDoc({
     byId,
-    pages: [{ name: PAGE, kind: "page", title: PAGE, preBlock: null, roots: ["grid"], format: "md", readOnly: false, guide: false } as FeedPage],
+    pages: [{ name: PAGE, kind: "page", title: PAGE, preBlock: null, roots: ["grid"], format: "md", readOnly: false, guide: false, ...pageNow() } as FeedPage],
     feed: [PAGE], loaded: true,
   });
 }

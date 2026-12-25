@@ -2,7 +2,7 @@ import { ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwne
 import { t, msg, render } from "../i18n";
 import { sheetSourceRows } from "./sheetRows";
 import { QueryResultTask, openQueryResult } from "../query/ui";
-import { sheetClickOffset, sheetCellMenu, displayLimitThrough } from "./interactions";
+import { sheetCellMenu, displayLimitThrough } from "./interactions";
 import { formulaReferenceNames } from "./boardColumns";
 import { registerFindSheet, sheetFindChild } from "./find";
 import { renderedSheetRows, TitleBody } from "./SheetTableBody";
@@ -55,7 +55,7 @@ import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
 import { Editor } from "../editor/ClassicBlockEditor";
-import { SurfaceContext } from "../render";
+import { drawingOf, SurfaceContext } from "../render";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";
 import { SheetContainerOverlayContext } from "./SheetContainerOverlay";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
@@ -68,7 +68,7 @@ import { createRecordFieldsMemo, recordFacets, rowRaw, selectedTableFields, tabl
 import { createTableColumnResize } from "./tableColumnResize";
 import { windowOf } from "../windowRealm";
 
-interface RowRecord extends FormulaEvalRow {}
+type RowRecord = FormulaEvalRow;
 
 export const __sheetTableTestHooks: { onIndexRow?: (rowId: string) => void } = {};
 
@@ -690,7 +690,7 @@ export function SheetTable(props: {
     releaseDraft?.();
     releaseDraft = retainResultDraft(rowId);
     const opened = readField(rowId, field)?.text ?? "";
-    setEditingProp({ rowId, field, opened, initial: initial ?? opened, rows, fields: fields(), resolve: liveWriteTarget(rowId), draft: {} });
+    setEditingProp({ rowId, field, opened, initial: initial ?? opened, rows, fields: fields(), resolve: liveWriteTarget(rowId, "block"), draft: {} });
   };
   const propUsesInlineInput = (field: FieldId): boolean => usesInlineInput(field, declaredSpec(field)?.type);
   const addChildRow = () => {
@@ -1120,7 +1120,7 @@ function TitleCell(props: {
       setCellSel(cell());
       return;
     }
-    startCellEditing(cell(), sheetClickOffset(e, contentRef, raw(), BUILTIN_HIDE) ?? undefined);
+    startCellEditing(cell(), contentRef ? drawingOf(contentRef, raw(), formatForBlock(props.row.id), BUILTIN_HIDE).pressed(e) : null);
   };
   const openCellMenu = (e: MouseEvent) => {
     if (!liveFormulaRowNode(props.row)) return;
@@ -1268,7 +1268,7 @@ function FieldCell(props: {
   };
   const openEnumMenu = (e: MouseEvent, values: readonly string[]) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const resolve = liveWriteTarget(props.row);
+    const resolve = liveWriteTarget(props.row, "block");
     const write = (value: string) => { const target = resolve(); if (target) writeFieldVisibly(target, props.field, value); };
     openActionContextMenu(rect.left, rect.bottom + 4, [
       ...values.map((label): ContextMenuAction => ({
@@ -1291,7 +1291,7 @@ function FieldCell(props: {
     else if (props.field === "priority") cycleField(props.row.id, "priority");
     else if (props.field === "scheduled" || props.field === "deadline") {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      openDatePicker(props.row.id, props.field, rect.left, rect.bottom + 4, liveWriteTarget(props.row));
+      openDatePicker(props.row.id, props.field, rect.left, rect.bottom + 4, liveWriteTarget(props.row, "block"));
     }
     else if (props.field.startsWith("prop:")) {
       const type = props.fieldType;
@@ -1302,7 +1302,7 @@ function FieldCell(props: {
         if (!writeFieldVisibly(props.row.id, props.field, cur === "true" ? "false" : "true")) e.preventDefault();
       } else if (type === "date" || type === "datetime") {
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        openDatePicker(props.row.id, { field: props.field as `prop:${string}`, fieldType: type }, rect.left, rect.bottom + 4, liveWriteTarget(props.row));
+        openDatePicker(props.row.id, { field: props.field as `prop:${string}`, fieldType: type }, rect.left, rect.bottom + 4, liveWriteTarget(props.row, "block"));
       } else if (isEnumFieldType(type)) {
         openEnumMenu(e, type.enum);
       }

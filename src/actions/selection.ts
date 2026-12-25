@@ -1,6 +1,6 @@
 import { msg } from "../i18n";
 import { onNavigationNotice, revealOutlineBlock } from "../navigation/leaf";
-import { installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit, endEditForSurface } from "../document";
+import { heldBlocks, installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit, endEditForSurface } from "../document";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, onMount, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { checkEditorFocus } from "./editorFocus";
@@ -15,7 +15,7 @@ installEditEffects(checkEditorFocus, owner => owner?.startsWith("sheet:") ? clea
 // I-20: selected ids and cells name blocks of the bound graph; a same-id block in the next
 // graph must not inherit the selection (Delete would remove it).
 clearOnBindingInvalidated(retireSelection);
-// Eviction keeps the pages of selected blocks loaded; an install carries the selection to their new keys.
+// Eviction keeps the pages of selected blocks loaded.
 registerSelectedRootsProvider(selectionHold);
 onNavigationNotice(notice => {
   if (notice.kind === "pane-focus-changed") retireSelection();
@@ -80,10 +80,15 @@ const [selFocus, setSelFocus] = createSignal<string | null>(null);
  * the whole outline (GH #793), which endpoint ids cannot say when a query lists
  * a row twice; `blank` over frozen roots (a pending Cut knows its own gesture),
  * else the ladder's top. `held`: the roots it chose, noted once the outline
- * first changes under it. From then on it selects those roots or nothing.
- * An install changes `held` in place: the object names the gesture. */
-type Choice = { whole?: { blank: boolean }; held?: readonly string[] };
+ * first changes under it. From then on it selects those roots or nothing;
+ * `ended`: nothing any more. Both change in place: the object names the gesture. `may`: whether a command may change
+ * them, asked since the first of them was chosen. */
+type Choice = { whole?: { blank: boolean }; held?: readonly string[]; ended?: boolean; may?: ReturnType<typeof heldBlocks> };
 const [choice, setChoice] = createSignal<Choice>({});
+/** The same selection, chosen further; `anew` when it begins with what is shown now. Called before the endpoints move:
+ * the guard begins again with the extension when all that was chosen until now still stands. O(1) while nothing came in
+ * from outside since, else O(selected roots). */
+const choose = (anew: boolean, next: Choice = {}) => setChoice(({ may }) => ({ ...next, may: !anew && may && !may.standing(selectionHold, "tree") ? may : heldBlocks() }));
 const [selectionView, setSelectionView] = createSignal<{ id: string; scope: OutlineScope | null; document: Document } | null>(null);
 
 // View topology belongs to the selection, not its moving endpoints. Rebuild
@@ -145,15 +150,17 @@ const selectionState = createRoot(() => createMemo((last?: SelectionState) => {
   const now = selectionInterval();
   // A new gesture chooses from what is shown now: nothing to compare, per key or drag step.
   if (last && last.choice === now.choice && last.topology !== now.topology) now.choice.held ??= heldBy(last);
-  const { held } = now.choice;
+  const { held, ended } = now.choice;
   if (!held) return now;
-  const roots = selectionRoots(now)!;
-  if (sameIds(roots, held)) return now;
-  const chosen = new Set(held), shown = held.filter(id => !ancestorIn(id, chosen));
-  if (sameIds(roots, shown)) return now;
-  // While a held row is away (a refresh), nothing is selected, and the selection returns with
-  // the old rows. With every held row here, a newcomer or a new order ends it.
-  if (shown.every(id => now.topology.index.has(id))) now.choice.held = [];
+  if (!ended) {
+    const roots = selectionRoots(now)!;
+    if (sameIds(roots, held)) return now;
+    const chosen = new Set(held), shown = held.filter(id => !ancestorIn(id, chosen));
+    if (sameIds(roots, shown)) return now;
+    // While a held row is away (a refresh), nothing is selected, and the selection returns with
+    // the old rows. With every held row here, a newcomer or a new order ends it.
+    now.choice.ended = shown.every(id => now.topology.index.has(id));
+  }
   return { ...now, lo: 0, hi: -1, exact: null };
 }));
 const heldBy = (state: SelectionState) => { const roots = selectionRoots(state)!; return roots.length ? roots : undefined; };
@@ -353,7 +360,7 @@ export function selectBlock(id: string, scope: OutlineScope | null = null, surfa
     setSelectionView({ id, scope, document: owner?.document ?? activeWindow().document });
     setSelAnchor(id);
     setSelFocus(id);
-    setChoice({ held: [id] });
+    choose(true, { held: [id] });
   });
 }
 
@@ -377,27 +384,8 @@ export function enterSelectionDocument(document: Document): void {
   const home = untrack(selectionView)?.document ?? cellPlace?.document;
   if (home && home !== document) retireSelection();
 }
-/** The held roots and what an install does to them: each has one new key, or the selection ends. O(selected roots).
- * Of a selection a newcomer ended, only the anchor is kept, for `canExtendSelection`. */
-function selectionHold() {
-  const roots = choice().held ?? topSelected(), focus = selFocus(), start = selAnchor();
-  const held = roots.length || !start ? roots : [start];
-  const reversed = held.length > 1 && !!focus && (focus === held[0] || ancestorIn(focus, new Set([held[0]])));
-  return { ids: held, advance(change: { resolve(id: string): string | null }) {
-    const keys = held.map(id => change.resolve(id)).filter(id => id !== null);
-    if (keys.length !== held.length) return clearSelection();
-    const gesture = choice(), view = selectionView()!;
-    const first = keys[0], last = keys[keys.length - 1], anchor = reversed ? last : first;
-    if (gesture.whole?.blank) activeSelectionScope = frozenScope(Object.getPrototypeOf(view.scope), keys);
-    if (selectAllHead) selectAllHead = anchor;
-    gesture.held = roots.length ? keys : roots;
-    batch(() => {
-      setSelectionView({ ...view, id: anchor, scope: activeSelectionScope });
-      setSelAnchor(anchor);
-      setSelFocus(reversed ? first : last);
-    });
-  } };
-}
+/** What the user chose: also while a row of it is away, and after a newcomer ended it (`canExtendSelection`). */
+function selectionHold(): readonly string[] { return choice().held ?? topSelected(); }
 export function clearCellSelection() {
   cellPlace = setCellOrigin(undefined);
   writeCellSel(null);
@@ -420,7 +408,8 @@ export function selectCells(sel: SheetSel): void {
  *  Starts a fresh selection anchored at `id` if none is active. */
 export function extendSelectionTo(id: string, scope: OutlineScope | null = activeSelectionScope) {
   clearCellSelection();
-  if (selAnchor() === null) {
+  const anew = selAnchor() === null;
+  if (anew) {
     activeSelectionScope = scope;
     setSelectionView({ id, scope, document: activeWindow().document });
     setSelAnchor(id);
@@ -428,7 +417,7 @@ export function extendSelectionTo(id: string, scope: OutlineScope | null = activ
   if (scope !== activeSelectionScope || !selectionTopology().index.has(id)) return;
   selectAllHead = null;
   keyboardPath = [];
-  batch(() => { setChoice({}); setSelFocus(id); });
+  batch(() => { choose(anew); setSelFocus(id); });
 }
 export function hasSelection(): boolean { return topSelected().length > 0; }
 /** Whether Shift+arrow and Shift+click have a row to extend from: the selection's, also after a newcomer ended it. O(1). */
@@ -442,6 +431,29 @@ export function commandTargetIds(top = false, pointer?: string): string[] {
   if (pointer !== undefined) return [pointer];
   const editing = editingId();
   return editing && node(editing) ? [editing] : [];
+}
+/** What a command writes to: the chosen blocks alone, or them and what stands under them. */
+export type Reach = Parameters<ReturnType<typeof heldBlocks>>[1];
+/** Whether a command may change the selection: what the user chose still stands, as far down as it writes. If not,
+ * the selection ends, after the notice. True with nothing selected. O(selected roots). */
+export function selectionStands(reach: Reach): boolean {
+  const { may } = choice(), ids = topSelected();
+  if (!ids.length || may!(ids, reach)) return true;
+  clearSelection();
+  return false;
+}
+/** `commandTargetIds` for a command that writes; null, after the notice, when another program changed what it would
+ * write to since the user chose it. */
+export function writeTargetIds(top: false, reach: "tree", pointer?: string): string[] | null;
+export function writeTargetIds(top: true, reach: Reach, pointer?: string): string[] | null;
+export function writeTargetIds(top: boolean, reach: Reach, pointer?: string): string[] | null {
+  return selectionStands(reach) ? commandTargetIds(top, pointer) : null;
+}
+/** What a drag from the bullet of `id` takes, the selection or `id` alone; asked at the drop: null, after the notice, when
+ * another program changed one of them since it was chosen. */
+export function dragTargets(id: string): () => string[] | null {
+  const selected = topSelected(), ids = selected.length ? [...selected] : [id], may = selected.length ? choice().may! : heldBlocks();
+  return () => may(ids, "block") ? ids : (clearSelection(), null);
 }
 /** A menu acts on the whole multi-selection only when opened on a member. */
 export function menuTargetIds(id: string): string[] {
@@ -462,12 +474,12 @@ export function selectionClaim(): () => boolean {
   return () => blankOutlineSelection() === gesture && JSON.stringify(selectedIds()) === ids;
 }
 export function moveSelection(dir: 1 | -1, extend: boolean) {
-  const f = selFocus();
-  if (!f) return;
   const topology = selectionTopology();
   const { order, index, end, previous } = topology;
-  const i = index.get(f);
-  if (i === undefined) return;
+  // The end that moves; its row can have gone in an outside change.
+  const f = [selFocus(), selAnchor()].find(id => index.has(id!));
+  if (!f) return;
+  const i = index.get(f)!;
   // Both directions are sibling-subtree steps. Logseq's
   // select-block-up-down/get-next-block-non-collapsed-skip supplies the downward
   // skip; upward promotion also avoids stopping inside the preceding subtree.
@@ -499,7 +511,7 @@ export function moveSelection(dir: 1 | -1, extend: boolean) {
   const next = order[ni];
   selectAllHead = null;
   batch(() => {
-    setChoice({});
+    choose(!extend);
     setSelFocus(next);
     if (!extend) setSelAnchor(next);
   });
@@ -566,7 +578,7 @@ export function expandBlockSelection(target?: OutlineSelectionTarget): boolean |
       return;
     }
   }
-  batch(() => { setSelAnchor(head); setSelFocus(head); setChoice({}); });
+  batch(() => { choose(false); setSelAnchor(head); setSelFocus(head); });
   selectAllHead = head;
 }
 
@@ -575,8 +587,8 @@ function sameIds(a: readonly string[], b: readonly string[]) { return a === b ||
 /** The whole outline; at the ladder's top a page body (no scope) keeps Beta's endpoints. */
 function selectWhole(blank = false) {
   const { order } = selectionTopology();
-  const whole = activeSelectionScope ? { blank } : undefined;
-  batch(() => { setSelAnchor(order[0]); setSelFocus(order[order.length - 1]); setChoice({ whole }); });
+  const whole = activeSelectionScope ? { blank } : undefined, anew = !hasSelection();
+  batch(() => { choose(anew, { whole }); setSelAnchor(order[0]); setSelFocus(order[order.length - 1]); });
 }
 
 /** Cycle every non-empty block in the active selection as one document
@@ -585,7 +597,7 @@ function selectWhole(blank = false) {
  * operation is all-or-nothing across read-only pages and preserves the visual
  * selection for repeated cycling. */
 export function cycleSelectionTasks(): boolean {
-  return cycleTasks(selectedIds());
+  return selectionStands("tree") && cycleTasks(selectedIds());
 }
 
 /** Keep the active end of a keyboard selection on screen: as the user holds
@@ -618,17 +630,18 @@ function selectionRemovalSurvivor(order: readonly string[], first: number, lastE
 }
 
 export function indentSelection() {
-  indentRoots(topSelected(), activeSelectionScope);
+  if (selectionStands("block")) indentRoots(topSelected(), activeSelectionScope);
 }
 
 export function outdentSelection() {
-  outdentRoots(topSelected(), activeSelectionScope);
+  if (selectionStands("block")) outdentRoots(topSelected(), activeSelectionScope);
 }
 
 export function deleteSelection() {
   // A blank-space selection ends with any removal attempt and leaves no survivor.
   const blank = blankOutlineSelection();
   const scope = activeSelectionScope, surface = selectedSurfaceKey;
+  if (!selectionStands("tree")) return;
   const roots = topSelected(), ids = roots.filter((id) => node(id));
   const { order, index, end } = selectionTopology();
   const first = roots[0] ? index.get(roots[0]) : undefined;
@@ -666,7 +679,7 @@ export function mergeSelection(): boolean {
     pushToast(msg("selection-merge-not-in-results"), "warn");
     return false;
   }
-  const merged = mergeBlocks(ids);
+  const merged = selectionStands("tree") && mergeBlocks(ids);
   if (!merged) return false;
   selectBlock(merged.survivor, scope, surface);
   merged.show();
@@ -685,14 +698,15 @@ export function selectionMarkdown(): string {
 /** Apply a context heading command to `commandTargetIds(false, pointerId)`: the active selection wins even
  * when the pointer is outside it (GH #240). A mixed writable/read-only selection is an exact no-op. */
 export function setSelectionHeading(pointerId: string, state: HeadingState): boolean {
-  return setHeadings(commandTargetIds(false, pointerId), state);
+  const ids = writeTargetIds(false, "tree", pointerId);
+  return !!ids && setHeadings(ids, state);
 }
 
 /** Move every top-level selected block up/down by one slot, preserving the
  *  selection; at a day boundary the whole group crosses into the adjacent day. */
 export async function moveSelectionItems(dir: 1 | -1) {
   const binding = captureBinding();
-  return moveRoots(binding, topSelected(), dir); // document order: ids[0] topmost, last bottommost
+  if (selectionStands("block")) await moveRoots(binding, topSelected(), dir); // document order: ids[0] topmost, last bottommost
 }
 
 /** The selection surface key of a pane's outline. */

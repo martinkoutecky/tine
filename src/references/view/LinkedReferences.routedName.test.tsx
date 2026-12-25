@@ -4,7 +4,7 @@ import { backend } from "../../interface/backend";
 import { ensurePageLoaded, loadedPage, resetStore, setRaw } from "../../document";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { resetReferenceSectionState } from "../referenceSectionState";
-import type { BlockDto, PageRead, RefGroup } from "../../types";
+import type { BlockDto, PageRead, WireGroup } from "../../types";
 import { LinkedReferences } from "./LinkedReferences";
 import { queueReferenceRead } from "../referenceAdmission";
 
@@ -29,7 +29,7 @@ it.each([false, true])("loading one source page leaves every other Linked Refere
   // reads yield through frames/tasks, which can span the wait deadline on a busy
   // gate. Drive those turns along with the source completions controlled below.
   vi.useFakeTimers();
-  const groups: RefGroup[] = Array.from({ length: 6 }, (_, n) => ({
+  const groups: WireGroup[] = Array.from({ length: 6 }, (_, n) => ({
     page: `Source ${n}`, kind: "page", blocks: [
       { ...block(`row-${n}`), tags: ["Hub"], breadcrumb: n === 2 ? ["Parent"] : [] },
     ],

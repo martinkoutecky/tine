@@ -6,6 +6,7 @@
 // key handlers with the same key sequences in an equivalent 1×2 world and
 // asserts the same invariants — if either surface drifts from the model, a
 // test here fails naming the divergent surface.
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cellSel } from "./actions";
 import { initParser } from "./text/parse";
@@ -61,7 +62,7 @@ const sheetHarness: NavHarness = {
       roots: ["grid"],
       format: "md",
       readOnly: false,
-      guide: false,
+      guide: false, ...pageNow(),
     };
     const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({
       id,
@@ -69,7 +70,7 @@ const sheetHarness: NavHarness = {
       collapsed: false,
       parent,
       page: "Sheet",
-      children,
+      children, ...blockNow(),
     });
     setDoc({
       byId: {

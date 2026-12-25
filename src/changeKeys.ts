@@ -94,10 +94,6 @@ export function noteOwnPublication(): void {
 interface ReleaseObserver {
   /** The keys released, or null for all. */
   flushed?(affected: ReadonlySet<string> | null): void;
-  /** The change keys of the shown answers with rows from `pages`. An outside
-   * change to a page moves its outline stamp, so those answers are read again
-   * even when no row of theirs changed; this window's own saves need not. */
-  outside?(pages: ReadonlySet<string>): Iterable<string>;
 }
 const observers = new Set<ReleaseObserver>();
 /** Returns its removal. */
@@ -110,8 +106,6 @@ export function observeReleases(observer: ReleaseObserver): () => void {
  * immediately when it has no summary or its publication key is still staged.
  * Repeated evidence can release still-staged keys without a full refresh. */
 export function releaseOutsideChange(changed: readonly string[] | null, rev?: string): void {
-  const pages = new Set(changed?.filter(name => pending.has(`page:${name}`)));
-  if (pages.size) for (const observer of observers) for (const key of observer.outside?.(pages) ?? []) pending.add(key);
   if (!changed || pending.has("publication")) flushChangeKeys(!!changed, rev);
 }
 
@@ -152,6 +146,9 @@ export function changed(key: string): string {
   const { instance, revision } = keys.read(key);
   return `${current}:${tick()}:${fullFloor()}:${instance}:${revision}`;
 }
+
+/** Reactive revision of one page. */
+export const pageRevision = (name: string): string => changed(pageChangeKey(name));
 
 /** One token for a dynamic set of dependencies. Adding a freshly shown member
  * at revision zero establishes its subscription without causing another read. */

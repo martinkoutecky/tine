@@ -65,6 +65,9 @@ The alternatives to growing a surface are palette-only, config-only or cut.
 Run `UI_CENSUS_PRINT=1 npx vitest run --config vitest.render.config.ts src/uiCensus.budget.test.tsx`
 to print every count with the labels of the controls counted.
 
+- 2026-12-25, GH #1003: `menu.query` 8→9 and `menu.query.readonly` 5→6 for the decided separate
+  **Collapse all** and **Expand all** items, each enabled when it would change something, in
+  place of one item whose label flipped.
 - GH #1046 and GH #1058: `slash.menu` 53→55 for **Markdown table** (beside Tine's own table) and
   **Turn into a grid** (shown only on a block that holds a Markdown table; the census counts the registry).
 - 2026-11-15, D-20261115-ALF / GH #892 (Martin: "put it under fine tuning"): `settings.appearance.advanced`

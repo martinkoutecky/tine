@@ -10,7 +10,7 @@ import { initParser } from "../text/parse";
 import { loadedPage, resetStore, node } from "../document";
 import { selectedIds, indentSelection, outdentSelection } from "../actions";
 import { loadFeed, loadSingle } from "../document/workingSet";
-import type { BlockDto, PageDto, RefGroup } from "../types";
+import type { BlockDto, PageDto, WireGroup } from "../types";
 import { Block } from "./BlockView";
 import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { closeSwitcher, openCommandPalette } from "../ui";
@@ -63,7 +63,7 @@ function loadFixture() {
   const host = leaf("host", "{{embed ((target))}}");
   const target = leaf("target", "embedded root", [leaf("target-child", "embedded child")]);
   const page: PageDto = { name: "HostPage", kind: "page", title: "HostPage", pre_block: null, blocks: [above, host, target] };
-  const group: RefGroup = { page: page.name, kind: page.kind, blocks: [{ ...target, children: [] }] };
+  const group: WireGroup = { page: page.name, kind: page.kind, blocks: [{ ...target, children: [] }] };
   vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) =>
     ids.map((id) => (id === "target" ? group : null))
   );

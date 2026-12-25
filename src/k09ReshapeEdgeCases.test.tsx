@@ -1,3 +1,4 @@
+import { readNow } from "./tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { installBlockEditorLifecycle, mount, blk, page } from "./tests/blockEditorTestkit";
@@ -27,7 +28,7 @@ async function fixture(org = false, delay = 0) {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   const format = org ? "org" : "md";
   const path = "pages/Note." + format;
-  let disk: PageDto = { ...page("Note", [blk("p0", "TODO alpha"), blk("p1", "TODO beta"), blk("p2", "TODO gamma")]), format, rev: "old", stamp: "old" };
+  let disk: PageDto = { ...page("Note", [blk("p0", "TODO alpha"), blk("p1", "TODO beta"), blk("p2", "TODO gamma")]), format, rev: "old" };
   loadRoutedPage({ ...disk, id: path });
   const host = await bindTestHost();
   const writes: PageDto[] = [];
@@ -37,15 +38,15 @@ async function fixture(org = false, delay = 0) {
     setTimeout(() => host.deliver({ ...mail, page: { ...mail.page!, text: { kind: "page", dto: parsed } } }), delay);
   } }, { read: () => disk, write(_key, dto) {
     writes.push(dto);
-    // Mail fixture. The Rust live cells verify the actual split and the keys.
+    // Mail fixture, with the keys the core gives (the Rust live cells verify them): only the new block has a new one.
     const [a, b, c] = dto.blocks;
     const [first, child] = b.raw.split(org ? "\n* " : "\n- ");
     const parent = blk("p1", first);
-    const nested = blk(org ? "p2" : "child", child);
+    const nested = blk("child", child);
     if (!org) parent.children = [nested];
     const blocks = child === undefined ? dto.blocks : org
-      ? [a, parent, nested, blk("p3", c.raw)] : [a, parent, c];
-    disk = { ...dto, blocks, rev: "v" + writes.length, stamp: "v" + writes.length };
+      ? [a, parent, nested, c] : [a, parent, c];
+    disk = { ...dto, blocks, rev: "v" + writes.length };
     return disk.rev!;
   } });
   startEditing("p1", 9);
@@ -53,7 +54,7 @@ async function fixture(org = false, delay = 0) {
   await tick(1);
   const before = blk("p2", "TODO gamma");
   ResultsTicket.capture().adopt(before);
-  const resolve = (dto = before, stamp = "old") => resolveResultRow({ page: "Note", path, kind: "page", id: dto.id, dto, stamp });
+  const resolve = (dto = before) => resolveResultRow({ page: "Note", path, kind: "page", id: dto.id, dto, ...readNow() }, "block");
   expect(resolve()?.raw).toBe("TODO gamma");
   const editor = () => editorIn(mounted.root);
   editor().input("TODO beta" + (org ? "\n* nested" : "\n- nested"));
@@ -79,7 +80,7 @@ it.each([400, 1000])("keeps the open editor through the %i ms send and accepts t
     expect(writes[1].blocks[1].raw).toBe(value + "x");
     endEdit("blur"); await tick(2);
     expect(doc.byId.child.raw).toBe(value.split("- ")[1] + "x");
-    expect(resolve()).toBeNull();
+    expect(resolve()?.raw).toBe("TODO gamma");
   } finally { dispose(); }
 });
 
@@ -94,10 +95,10 @@ it("keeps typing in gamma across an Org sibling split, and preserves both invers
     expect(writes[1].blocks[2].raw).toBe("TODO gamma!");
     endEdit("blur"); await tick(5);
     expect(texts()).toEqual(["TODO alpha", "TODO beta", "nested", "TODO gamma!"]);
-    expect(resolve()).toBeNull();
+    expect(resolve()?.raw).toBe("TODO gamma!");
     await tick(701);
     expect(ResultsTicket.capture().adopt(disk())).toBeDefined();
-    expect(resolve(disk().blocks[3], disk().stamp)?.raw).toBe("TODO gamma!");
+    expect(resolve(disk().blocks[3])?.raw).toBe("TODO gamma!");
     expect(undo()).toBe(true);
     expect(texts()).toEqual(["TODO alpha", "TODO beta\n* nested", "TODO gamma"]);
     expect(undo()).toBe(true);
@@ -147,21 +148,19 @@ it("ending IME releases only the draft pin", async () => {
   } finally { dispose(); }
 });
 
-it("an old result names its own block while the page is held, never the shifted sibling after release", async () => {
+it("an old result names its own block while the page is held, and after its release, never the block now in its place", async () => {
   const { dispose, disk, resolve } = await fixture(true);
   try {
     await tick(1150);
     const old = blk("p2", "TODO gamma");
-    const result = (dto: typeof old, stamp = "old") => ({ id: dto.id, page: "Note", kind: "page" as const, path: "pages/Note.org", dto, stamp });
+    const result = (dto: typeof old) => ({ id: dto.id, page: "Note", kind: "page" as const, path: "pages/Note.org", dto, ...readNow() });
     expect(ResultsTicket.capture().adopt(old)).toBeUndefined();
     expect(resolve()?.raw).toBe("TODO gamma");
     endEdit("blur"); await tick(710);
-    expect(await toggleTaskAtSource(blockRef("p2"), false, result(old))).toBe("stale");
-    const fresh = disk().blocks[3];
-    expect(ResultsTicket.capture().adopt(fresh)).toBeDefined();
-    expect(await toggleTaskAtSource(blockRef(fresh.id), false, result(fresh, disk().stamp))).toBe("toggled");
-    expect(doc.byId.p2.raw).toBe("nested");
-    expect(doc.byId.p3.raw).toContain("DONE gamma");
+    expect(disk().blocks.map(({ id }) => id)).toEqual(["p0", "p1", "child", "p2"]);
+    expect(await toggleTaskAtSource(blockRef("p2"), false, result(old))).toBe("toggled");
+    expect(doc.byId.child.raw).toBe("nested");
+    expect(doc.byId.p2.raw).toContain("DONE gamma");
   } finally { dispose(); }
 });
 

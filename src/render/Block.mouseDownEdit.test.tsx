@@ -44,7 +44,7 @@ function mount() {
 }
 
 const mouse = (type: string, x: number, y: number) =>
-  new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y });
+  new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === "mouseup" ? 0 : 1, clientX: x, clientY: y });
 
 describe("rendered block edit gesture (GH #368)", () => {
   it("mounts and focuses the editor on primary mousedown, before mouseup", () => {

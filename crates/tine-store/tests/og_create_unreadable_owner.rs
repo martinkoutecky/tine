@@ -40,7 +40,6 @@ fn graph(files: &[(&str, &[u8])]) -> (PathBuf, std::sync::Arc<Store>) {
 
 fn doc(name: &str) -> PageDto {
     PageDto {
-        stamp: None,
         name: name.into(),
         kind: PageKind::Page,
         title: name.into(),

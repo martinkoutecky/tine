@@ -2,6 +2,7 @@
 // declared schema (master P5A, og OG-E family 3): reading it as a schema marked
 // every column stray, and declaring a schema then replaced the note's list. The
 // list moves to `tine.columns` in the same undo unit as the declaration.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -36,12 +37,12 @@ function mount(node: () => JSX.Element): { root: HTMLDivElement; dispose: () => 
 function page(roots: string[]): FeedPage {
   return {
     name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-    roots, format: "md", readOnly: false, guide: false,
+    roots, format: "md", readOnly: false, guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string): StoreNode {
-  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [] };
+  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() };
 }
 
 /** Result rows as the BACKEND ships them: a `BlockDto` with its properties
@@ -58,7 +59,7 @@ function resultGroups(): RefGroup[] {
     blocks: [
       resultBlock("r1", "Refresh Guide examples", [["cost", "10"], ["severity", "high"], ["owner", "Avery"]]),
       resultBlock("r2", "Publish the demo", [["cost", "4"], ["severity", "low"], ["owner", "Jules"]]),
-    ],
+    ], ...readNow(),
   }];
 }
 

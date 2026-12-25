@@ -13,10 +13,10 @@ type CopyReader = ((id: string, page?: string) => FoldCopy) & {
   readOnly(id: string, page?: string): boolean;
 };
 
-type ResView = { kind: "result"; id: number; defaultFold: (id: string, stored: boolean) => boolean; written: Set<string> };
+type ResView = { kind: "result"; id: number; defaultFold: (id: string, stored: boolean) => boolean; readOnlyFold?: (id: string) => boolean | undefined; written: Set<string> };
 type ViewImpl = { kind: "file" } | { kind: "embed"; hostId: string; rootId: string } | ResView;
 type CopyImpl =
-  | { id: string; home: "ro"; key: string; hostId?: string }
+  | { id: string; home: "ro"; key: string; hostId?: string; view?: ResView }
   | { id: string; home: "host"; hostId: string; page: string }
   | { id: string; home: "result"; view: ResView; key: string }
   | { id: string; home: "file"; page: string };
@@ -49,8 +49,9 @@ export function embedRootFold(hostId: string, sourceFold: boolean): boolean {
 
 export const fileView = { kind: "file" } as unknown as FoldView;
 export const embedView = (hostId: string, rootId: string) => ({ kind: "embed", hostId, rootId }) as unknown as FoldView;
-export const resultView = (o: { defaultFold(id: string, stored: boolean): boolean; dispose?: () => void }) =>
-  ({ kind: "result", id: ++nextViewId, defaultFold: o.defaultFold, written: new Set<string>() }) as unknown as FoldView;
+/** `readOnlyFold`: a fold this view has for a row of a read-only page that has none of its own in the session. */
+export const resultView = (o: { defaultFold(id: string, stored: boolean): boolean; readOnlyFold?(id: string): boolean | undefined; dispose?: () => void }) =>
+  ({ kind: "result", id: ++nextViewId, defaultFold: o.defaultFold, readOnlyFold: o.readOnlyFold, written: new Set<string>() }) as unknown as FoldView;
 
 export function clearResultFolds(view: FoldView, keep?: (id: string) => boolean): void {
   const v = view as unknown as ViewImpl;
@@ -58,8 +59,20 @@ export function clearResultFolds(view: FoldView, keep?: (id: string) => boolean)
   batch(() => { for (const id of [...v.written]) if (!keep?.(id)) { v.written.delete(id); writeSession(`v${v.id}\0${id}`, undefined); } });
 }
 
+/** The rows of a result view whose fold the user chose, with that fold. */
+export function resultFolds(view: FoldView): Map<string, boolean> {
+  const v = view as unknown as ResView;
+  return new Map([...v.written].map(id => [id, readSession(`v${v.id}\0${id}`)!]));
+}
+
+/** Give a row of a result view the fold chosen for it in an earlier view of the same list. */
+export function restoreResultFold(view: FoldView, id: string, value: boolean): void {
+  const v = view as unknown as ResView;
+  v.written.add(id); writeSession(`v${v.id}\0${id}`, value);
+}
+
 function makeCopy(v: ViewImpl, id: string, page: string, ro: (id: string, page: string) => boolean): FoldCopy {
-  if (ro(id, page)) return { id, home: "ro", key: `ro\0${page}\0${id}` } as unknown as FoldCopy;
+  if (ro(id, page)) return { id, home: "ro", key: `ro\0${page}\0${id}`, view: v.kind === "result" ? v : undefined } as unknown as FoldCopy;
   if (v.kind === "embed" && id === v.rootId) {
     const hp = node(v.hostId)?.page ?? "";
     return (ro(v.hostId, hp) ? { id, home: "ro", key: `ro\0${hp}\0${v.hostId}`, hostId: v.hostId } : { id, home: "host", hostId: v.hostId, page: hp }) as unknown as FoldCopy;
@@ -91,7 +104,8 @@ export function copiesIn(view: FoldView | null): CopyReader {
 
 export function folded(copy: FoldCopy, stored?: boolean): boolean {
   const c = copy as unknown as CopyImpl;
-  if (c.home === "ro") return (roEpoch() === graphEpoch() ? readSession(c.key) : undefined) ?? (c.hostId ? embedRootFold(c.hostId, stored ?? storedFold(c.id)) : stored ?? storedFold(c.id));
+  if (c.home === "ro") return (roEpoch() === graphEpoch() ? readSession(c.key) : undefined)
+    ?? c.view?.readOnlyFold?.(c.id) ?? (c.hostId ? embedRootFold(c.hostId, stored ?? storedFold(c.id)) : stored ?? storedFold(c.id));
   if (c.home === "host") return embedRootFold(c.hostId, stored ?? storedFold(c.id));
   return c.home === "result" ? readSession(c.key) ?? c.view.defaultFold(c.id, stored ?? storedFold(c.id)) : stored ?? storedFold(c.id);
 }

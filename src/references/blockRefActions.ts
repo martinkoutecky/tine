@@ -20,7 +20,7 @@ import {
   node as docNode,
   type ClipboardPayloadSlot,
 } from "../document";
-import { collapseCommandRow, commandTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
+import { collapseCommandRow, commandTargetIds, writeTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
 import { openSwitcher } from "../ui";
 import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing, isAnnotationBlock } from "../document";
@@ -43,7 +43,8 @@ import { embedHostSource, selectionText } from "../render";
  *  block refs": ids are saved first, several refs are Markdown bullets in
  *  visible order. */
 export function copyTargetBlockRefs(): boolean {
-  const ids = commandTargetIds();
+  const ids = writeTargetIds(false, "tree");
+  if (!ids) return false;
   if (!ids.length) {
     pushToast(msg("block-ref-actions-select-blocks-or-edit-one-to-copy-their"), "warn");
     return false;
@@ -67,7 +68,8 @@ export function removeAuthorTarget(ids?: readonly string[]): string | null {
  * batch (one undo, one guarded save per changed page). With no such target
  * (the palette lists the command always, GH #918) it only says so: no write,
  * and the editor stays as it was. O(target/page bytes). */
-export function removeAuthor(ids: readonly string[] = commandTargetIds()): void {
+export function removeAuthor(ids: readonly string[] | null = writeTargetIds(false, "tree")): void {
+  if (!ids) return;
   const targets = ids.filter(hasWritableAuthor);
   if (!targets.length) {
     pushToast(msg("block-ref-actions-select-an-authored-block-to-remove"), "warn");
@@ -89,8 +91,8 @@ function ancestorsIn(id: string, set: ReadonlySet<string>): boolean {
  *  The caret follows the copy when a single block is being edited, so repeated
  *  presses stack duplicates. Returns the first inserted root above, or the last below. */
 export async function duplicateTargetBlocks(side: "below" | "above" = "below"): Promise<string | null> {
-  const roots = commandTargetIds(true);
-  if (!roots.length) return null;
+  const roots = writeTargetIds(true, "block");
+  if (!roots?.length) return null;
   const last = side === "above" ? roots[0] : roots[roots.length - 1];
   const wasEditing = !hasSelection() && editingId() === last;
   const payload = buildClipboardPayload(roots);
@@ -118,8 +120,7 @@ export async function duplicateTargetBlocks(side: "below" | "above" = "below"): 
  *  places Enter+Tab cannot (an embedded block with no children: Enter makes a
  *  sibling outside the embed). A collapsed target opens so the child shows. */
 export function insertChildIntoTarget(): string | null {
-  const ids = commandTargetIds(true);
-  const id = ids[ids.length - 1];
+  const id = writeTargetIds(true, "block")?.at(-1);
   const n = id ? docNode(id) : undefined;
   if (!id || !n) return null;
   const child = withUndoUnit("insert-child-block", [n.page], () => {
@@ -172,7 +173,8 @@ interface FoldWalk {
 }
 
 function foldWalk(pageFallback: boolean): FoldWalk | null {
-  let parents: string[] = commandTargetIds(true);
+  let parents = writeTargetIds(true, "tree");
+  if (!parents) return null;
   let pageRoots: string[] | null = null;
   if (!parents.length) {
     if (!pageFallback) return null;
@@ -265,12 +267,9 @@ export function setTargetChildrenCollapsed(collapsed: boolean): boolean {
   const tag = collapsed ? "collapse-children" : "expand-children";
   const copies = (opened.length ? opened : level).filter((id) => foldable(id) && folded(copyOf(id)) !== target).map(copyOf);
   const applied = copies.length ? setFolds(copies, target, tag) : !graphRewriteFrozen();
-  if (applied) {
-    const resultLevel = levelIsChildren ? collapsed : undefined;
-    for (const host of walk.walkedHosts) {
-      const value = resultLevel !== undefined && walk.lastHosts.has(host) ? resultLevel : undefined;
-      for (const list of queryResultLists(host) ?? []) list.resultFold = value;
-    }
+  // A press on another level (the query itself, or below its results) leaves the results as they are, drawn or not.
+  if (applied && levelIsChildren) for (const host of walk.lastHosts) {
+    for (const list of queryResultLists(host) ?? []) list.pressed(collapsed);
   }
   return true;
 }
@@ -308,7 +307,7 @@ export function setTargetDepth(depth: number): boolean {
     [...openIds.map((id): [FoldCopy, boolean] => [copyOf(id), false]), ...closeIds.map((id): [FoldCopy, boolean] => [copyOf(id), true])],
     "set-depth",
   );
-  if (applied) for (const host of walk.walkedHosts) for (const list of queryResultLists(host) ?? []) list.resultFold = undefined;
+  if (applied) for (const host of walk.walkedHosts) for (const list of queryResultLists(host) ?? []) list.pressed(undefined);
   return true;
 }
 

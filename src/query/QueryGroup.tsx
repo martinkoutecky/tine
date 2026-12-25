@@ -10,14 +10,14 @@ import { LiveRefGroup } from "../references";
 import { requestFrame } from "../windowRealm";
 import { bindOutlineSelection, createOutlineOwner, shouldOpenTextContextMenu, registerQueryResultList, type QueryResultList } from "../actions";
 
-interface QueryGroupProps { group: () => RefGroup | undefined; flat?: boolean; showBreadcrumb?: boolean; showPage?: boolean; /** The query block these results belong to (GH #792). */ hostBlockId?: string; bulkFold?: { n: number; collapsed: boolean; epochs: ReadonlyMap<string, number> }; resultList?: QueryResultList }
+interface QueryGroupProps { group: () => RefGroup | undefined; flat?: boolean; showBreadcrumb?: boolean; showPage?: boolean; /** The query block these results belong to (GH #792). */ hostBlockId?: string; resultList?: QueryResultList }
 
 /** Present the complete keyed List without one graph-sized DOM commit. Existing
  * groups survive membership refreshes; at most 32 new shells mount per frame.
  * Pending groups reserve the same approximate height as their eventual shells.
  * A covering picker pauses new mounts while retaining the existing keyed rows.
  * Without browser layout all groups mount immediately, like observeNear. */
-export function QueryGroups(props: { groups: () => Map<string, RefGroup>; flat?: boolean; showBreadcrumb?: boolean; showPage?: boolean; paused?: boolean; hostBlockId?: string; bulkFold?: { n: number; collapsed: boolean; epochs: ReadonlyMap<string, number> } }): JSX.Element {
+export function QueryGroups(props: { groups: () => Map<string, RefGroup>; flat?: boolean; showBreadcrumb?: boolean; showPage?: boolean; paused?: boolean; hostBlockId?: string; resultList?: QueryResultList }): JSX.Element {
   const [keys, setKeys] = createSignal<string[]>([]);
   let frame: (() => void) | undefined;
   let generation = 0;
@@ -28,12 +28,8 @@ export function QueryGroups(props: { groups: () => Map<string, RefGroup>; flat?:
     frame = undefined;
   };
   onCleanup(cancel);
-  // GH #1004: this list's last one-level press on its host's results.
-  const resultList: QueryResultList = { resultFold: undefined };
   createEffect(() => {
-    const host = props.hostBlockId;
-    resultList.resultFold = undefined;
-    if (host) onCleanup(registerQueryResultList(host, resultList));
+    if (props.hostBlockId && props.resultList) onCleanup(registerQueryResultList(props.hostBlockId, props.resultList));
   });
   createEffect(() => {
     const all = [...props.groups().keys()];
@@ -73,7 +69,7 @@ export function QueryGroups(props: { groups: () => Map<string, RefGroup>; flat?:
     return rows * 1.9;
   });
   return <>
-    <For each={keys()}>{(key) => <QueryGroup group={() => props.groups().get(key)} flat={props.flat} showBreadcrumb={props.showBreadcrumb} showPage={props.showPage} hostBlockId={props.hostBlockId} bulkFold={props.bulkFold} resultList={resultList} />}</For>
+    <For each={keys()}>{(key) => <QueryGroup group={() => props.groups().get(key)} flat={props.flat} showBreadcrumb={props.showBreadcrumb} showPage={props.showPage} hostBlockId={props.hostBlockId} resultList={props.resultList} />}</For>
     <Show when={pendingHeight() > 0}>
       <div class="query-pending-groups" aria-hidden="true" style={{ "min-height": `${pendingHeight()}em` }} />
     </Show>
@@ -145,7 +141,7 @@ function MountedQueryGroup(props: QueryGroupProps & { selectionOwner: ReturnType
           >
             {page()}
           </div></Show>
-          <LiveRefGroup selectionOwner={props.selectionOwner} page={page()} kind={kind()} path={g().path} format={g().format} stamp={g().stamp} blocks={g().blocks} surface="query" showBreadcrumb={props.showBreadcrumb !== false} eager hostBlockId={props.hostBlockId} bulkFold={props.bulkFold} resultList={props.resultList} />
+          <LiveRefGroup selectionOwner={props.selectionOwner} page={page()} kind={kind()} path={g().path} format={g().format} readAt={g().readAt} blocks={g().blocks} surface="query" showBreadcrumb={props.showBreadcrumb !== false} eager hostBlockId={props.hostBlockId} resultList={props.resultList} />
         </>
       )}
     </Show>

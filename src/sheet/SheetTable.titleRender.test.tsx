@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import * as resultActions from "../query/QueryResultTask";
@@ -17,8 +18,8 @@ afterEach(() => { resetStore(); document.body.innerHTML = ""; });
 // so `* apples` came out as the characters "* apples * pears".
 function mountQueryTable() {
   setDoc({
-    byId: { query: { id: "query", raw: "{{query [[lists]]}}", children: [], parent: null, page: "Sheet", collapsed: false } },
-    pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }],
+    byId: { query: { id: "query", raw: "{{query [[lists]]}}", children: [], parent: null, page: "Sheet", collapsed: false, ...blockNow() } },
+    pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Sheet"], loaded: true,
   });
   const groups: RefGroup[] = [{
@@ -29,7 +30,7 @@ function mountQueryTable() {
       { id: "r3", raw: "A plain title", properties: [], children: [], collapsed: false },
       { id: "r4", raw: "Mentions [[Target]] and more words", properties: [], children: [], collapsed: false },
       { id: "r5", raw: Array.from({ length: 20 }, (_, i) => `Paragraph ${i + 1}`).join("\n\n"), properties: [], children: [], collapsed: false },
-    ],
+    ], ...readNow(),
   }];
   const root = document.createElement("div");
   document.body.append(root);

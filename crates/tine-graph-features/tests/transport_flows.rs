@@ -41,7 +41,6 @@ fn journal_template_save_matches_master_bytes() {
         .path()
         .clone();
     let page = PageDto {
-        stamp: None,
         name: name.into(),
         kind: PageKind::Journal,
         title: name.into(),

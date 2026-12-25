@@ -3,6 +3,7 @@
 // `tine.*` properties of that block, and the feed must run and display the
 // query with them, exactly as the sections page does. The feed only shows: it
 // has no block of its own to write a View change into.
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { QueryMacro } from "./QueryMacro";
@@ -31,7 +32,7 @@ function groups(): RefGroup[] {
   return [{ page: "Work", kind: "page", blocks: [
     { id: "a", raw: "TODO first row", collapsed: false, children: [] },
     { id: "b", raw: "TODO second row", collapsed: false, children: [] },
-  ] }];
+  ], ...readNow() }];
 }
 
 /** The engine reads the view out of the host block's `tine.*` properties. */
@@ -94,7 +95,7 @@ for (const format of ["md", "org"] as const) {
         ...blockRunResult([{ page: "Work", kind: "page", blocks: [
           { id: "high", raw: "NOW High points", properties: [["points", "7"], ["other", "hidden"]], collapsed: false, children: [] },
           { id: "low", raw: "NOW Low points", properties: [["points", "2"]], collapsed: false, children: [] },
-        ] }]),
+        ], ...readNow() }]),
         statistics: { count: 2, aggregates: [["points", "sum"]], overall: [{ kind: "number", value: 9, skipped: 0 }], groups: null, group_by: null, grouping_status: "none" },
       } });
       const root = document.createElement("div"); document.body.append(root);
@@ -144,7 +145,7 @@ it("GH #914: the existing sheet reads formulas, filtering, schema and widths fro
   run.mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Work", kind: "page", blocks: [
     { id: "high", raw: "NOW High points\npoints:: 7", properties: [["points", "7"]], collapsed: false, children: [] },
     { id: "low", raw: "NOW Low points\npoints:: 2", properties: [["points", "2"]], collapsed: false, children: [] },
-  ] }]) });
+  ], ...readNow() }]) });
   const { root, dispose } = mount(`${SECTION}\ntine.view:: table\ntine.fields:: points=number\ntine.formula.double:: points * 2\ntine.filter:: points > 3\ntine.table-widths:: title=240;prop%3Apoints=120`);
   try {
     await vi.waitFor(() => expect(root.querySelectorAll(".sheet-title-cell")).toHaveLength(1));

@@ -1,6 +1,7 @@
 // og 20b contract 2: an open page-title rename draft is uncommitted input. A
 // watcher reload of the same page arriving meanwhile must not remount the title
 // and throw the typed name away; the user commits or cancels it.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -32,8 +33,8 @@ describe("a page-title rename draft survives an external reload (og 20b)", () =>
       blocks: [{ id: "draft-root", raw: "Body", collapsed: false, children: [] }],
     };
     setDoc({
-      byId: { "draft-root": { id: "draft-root", raw: "Body", collapsed: false, parent: null, page: dto.name, children: [] } },
-      pages: [{ name: dto.name, kind: "page", title: dto.name, preBlock: null, roots: ["draft-root"], format: "md", readOnly: false, guide: false, id: dto.id }],
+      byId: { "draft-root": { id: "draft-root", raw: "Body", collapsed: false, parent: null, page: dto.name, children: [], ...blockNow() } },
+      pages: [{ name: dto.name, kind: "page", title: dto.name, preBlock: null, roots: ["draft-root"], format: "md", readOnly: false, guide: false, id: dto.id, ...pageNow() }],
       feed: [], loaded: true,
     });
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);

@@ -17,7 +17,7 @@ export { nextMarker, setMarker } from "./marker";
 export { type RepMode, cycleMarkerSmart, markerLabelClickable, parseRepeater, planningTimestamp, scheduleParts, toggleMarkerLabel, toggleTaskDone } from "./repeat";
 export { type Edit, type InlineFormat, insertLink, isPasteableUrl, killLineAfter, killLineBefore, killWordBackward, killWordForward, setPriority, toggleInlineFormat, toggleWrap, trimBlockTrailingSpace, wordBackward, wordForward, wrapLink } from "./format";
 export { type CalcLine, calcSource, evalCalc, serializeCalcExitCommit, wrapCalc } from "./calc";
-export { EMPTY_FACETS, type Facets, clearSeededFacets, effectiveHeadingLevel, facetsFromDto, facetsOf, headingPropertyFacets, isAnnotationProperties, knownIdentityAbsent, parseBody, renderedProperties, stripPlanningLines } from "./facets";
+export { EMPTY_FACETS, type Facets, authoredIdOf, clearSeededFacets, effectiveHeadingLevel, facetsFromDto, facetsOf, headingPropertyFacets, isAnnotationProperties, parseBody, renderedProperties, stripPlanningLines } from "./facets";
 export { acquireSeededFacets, flushFacetOwners } from "./seededFacets";
 export { labelText } from "./labelText";
 export { nestedRef } from "./nestedRef";

@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
@@ -34,7 +35,7 @@ function mount(count = 1) {
   vi.spyOn(backend(), "getPage").mockImplementation(async name => page(Number(name.split(" ")[1])));
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <For each={Array.from({ length: count }, (_, i) => i)}>{i =>
-    <LiveRefGroup heightKey="test-refs" page={`Source ${i}`} kind="page" blocks={[dto(i)]} surface="ref" showBreadcrumb />
+    <LiveRefGroup readAt={readNow().readAt} heightKey="test-refs" page={`Source ${i}`} kind="page" blocks={[dto(i)]} surface="ref" showBreadcrumb />
   }</For>, host);
   return { host, dispose, groups: [...host.querySelectorAll<HTMLElement>(".live-ref-group")] };
 }
@@ -155,7 +156,7 @@ it("chunks an exceptional property header so approaching it does not render ever
   vi.stubGlobal("IntersectionObserver", Observer);
   const host = document.createElement("div"); document.body.append(host);
   const raw = Array.from({ length: 240 }, (_, i) => `key-${i}:: [[Value ${i}]]`).join("\n");
-  const dispose = render(() => <RefBlocks blocks={[{ ...dto(0), raw, page_property: true }]} page="Source 0" />, host);
+  const dispose = render(() => <RefBlocks readAt={readNow().readAt} blocks={[{ ...dto(0), raw, page_property: true }]} page="Source 0" />, host);
   try {
     expect(host.querySelectorAll(".page-property-reference-row")).toHaveLength(0);
     const chunk = [...Observer.all.flatMap(observer => [...observer.targets])].find(el => el.tagName === "SPAN")!;

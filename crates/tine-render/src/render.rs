@@ -10,12 +10,13 @@ use std::collections::{HashMap, HashSet};
 use std::{io, sync::Arc};
 use tine_base::format::Format;
 use tine_index::model::{BlockPreview, RefGroup};
-use tine_index::projection::{block_to_bounded_dto, subtree_node_count};
+use tine_index::projection::block_to_bounded_dto;
 use tine_index::{Corpus, CorpusPage};
 use tine_names::link::{AssetName, Link};
 use tine_names::{PageId, PageKind, PublishedSet};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
+use tine_text::authored::AuthoredId;
 use tine_text::block_regions::{block_id, embed_page};
 use tine_text::doc::{self, DocBlock};
 
@@ -94,22 +95,16 @@ impl<'a> RenderGraph<'a> {
             return None;
         }
         let page = &hit.page;
-        let total = subtree_node_count(block);
-        let mut remaining_nodes = 10_000;
-        let mut remaining_bytes = 8 * 1024 * 1024;
-        let blocks = block_to_bounded_dto(block, &mut remaining_nodes, &mut remaining_bytes)
-            .into_iter()
-            .collect();
+        let (dto, truncated) = block_to_bounded_dto(block, &mut 10_000, &mut (8 * 1024 * 1024));
         let preview = BlockPreview {
             group: RefGroup {
                 page: page.name.clone(),
                 kind: page.kind,
                 format: Some(Format::from_path(page.id.as_str().as_ref())),
-                stamp: None,
-                blocks,
+                blocks: dto.into_iter().collect(),
                 evidence: Vec::new(),
             },
-            truncated: total.saturating_sub(10_000 - remaining_nodes),
+            truncated,
         };
         Some((preview, block.is_org(), comment))
     }
@@ -486,13 +481,14 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             }
         }
         fn block_ref(&mut self, id: &str, label: Option<&str>, out: &mut String) {
-            match self.ctx.refs.get(id) {
+            let key = &AuthoredId::folded(id);
+            match self.ctx.refs.get(key) {
                 Some(t) => {
                     let text = label.map_or_else(|| esc(&t.text), esc);
                     out.push_str(&format!(
                         "<a class=\"ref block-ref\" href=\"{}.html#{}\">{text}</a>",
                         t.slug,
-                        fragment(id),
+                        fragment(key),
                     ));
                 }
                 None => {
@@ -628,16 +624,7 @@ fn body_blocks_with_queries(raw: &str, org: bool) -> (Vec<Block>, query_source::
 }
 
 pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
-    let mut parsed = tine_text::render::parse_block(raw, org);
-    if !org {
-        // Metadata rows a final quote swallowed (GH #721): the editor hides them, so
-        // every native consumer of the body (HTML, print, search text) drops them too.
-        tine_text::block_regions::strip_swallowed_rows(raw, &mut parsed);
-    }
-    tine_text::doc::strip_planning_lines(&mut parsed, raw);
-    parsed
-        .tree_mut()
-        .retain(|b| !matches!(b, Block::Properties { .. }));
+    let mut parsed = tine_text::render::parse_body(raw, org);
     // lsdoc's `render_html_with` formats `Url::Complex { protocol: Some(p), link: Some(l) }`
     // as `{p}://{l}`, which would turn single-colon ambiguous drives like `[[/C:docs/note.txt][x]]`
     // into `/C://docs/note.txt` before `StaticHooks` sees them. Normalize them through the single
@@ -1007,7 +994,7 @@ fn render_query_with_title(
 /// Inline an `{{embed ((uuid))}}` or `{{embed [[Page]]}}`.
 fn render_embed(graph: &RenderGraph<'_>, arg: &str, ctx: &Ctx, depth: u8) -> String {
     if let Some(uuid) = arg.strip_prefix("((").and_then(|s| s.strip_suffix("))")) {
-        let uuid = uuid.trim();
+        let uuid = &AuthoredId::folded(uuid);
         if ctx.pages.is_some() && !ctx.refs.contains_key(uuid) {
             return "<div class=\"embed embed-missing\">Embedded content is not public.</div>"
                 .into();

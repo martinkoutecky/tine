@@ -1,9 +1,9 @@
 // Window models and shared wire type exports.
 
-import type { BlockDto as NativeBlockDto, BlockPreview as NativeBlockPreview, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageWire, RefGroup as NativeRefGroup, RenameOffer, RenameRefusal as NativeRenameRefusal, TemplateDto as NativeTemplateDto } from "./interface/ipc.gen";
+import type { BlockDto as NativeBlockDto, Commands, CompletionPageEntry, DiffRow, GraphMeta as NativeGraphMeta, JournalTitleSetting, PageDto as NativePageDto, PageWire, RefGroup as NativeRefGroup, RenameOffer, RenameRefusal as NativeRenameRefusal, TemplateDto as NativeTemplateDto } from "./interface/ipc.gen";
 export type {
   BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, Format, PageKind,
-  PageReadSource, ReferenceBlockEvidence, ReferenceKind, ReferenceOccurrence, Served,
+  PageReadSource, ReferenceBlockEvidence, ReferenceOccurrence, Served,
 } from "./interface/ipc.gen";
 
 /** Blocks authored in the window can omit the breadcrumb that serde defaults. */
@@ -13,10 +13,9 @@ export type BlockDto = Omit<NativeBlockDto, "children" | "breadcrumb"> & {
 };
 
 export type {
-  QueryExportBatch, QueryExportResult, QueryExportSpec,
+  QueryExportResult, QueryExportSpec,
   QueryExportRequest as QueryPublicationRequest,
   QueryExportPlan as QueryPublicationPlan,
-  ExportReceipt as PublicationReceipt,
 } from "./interface/ipc.gen";
 /** Editable page input, where serde fills the omitted revision and defaults. */
 type PageInputDefaults = "rev" | "format" | "read_only" | "guide";
@@ -38,30 +37,31 @@ export type PageEntry = Omit<CompletionPageEntry, "match_class"> & Partial<Pick<
 /** Row choices the conflict resolver offers for manual confirmation. */
 export type MergeDecision = NonNullable<DiffRow["suggestion"]> | "both";
 
-/** A window result group can carry the exact owner from a path-bearing search hit. */
-export type RefGroup = Omit<NativeRefGroup, "blocks"> & {
+/** A result group as the host sends it; it can carry the exact owner from a path-bearing search hit. */
+export type WireGroup = Omit<NativeRefGroup, "blocks"> & {
   path?: string;
   blocks: BlockDto[];
 };
-export type BlockPreview = WindowRead<NativeBlockPreview>;
+/** A result group the window shows. `readAt`: the page clock when its answer was asked for (`answerRead`). */
+export type RefGroup = WireGroup & { readAt: number };
 export type TemplateDto = WindowRead<NativeTemplateDto>;
 
 /** Use the window's page, block and reference models inside the generated reply envelopes. */
 export type WindowRead<T> = T extends PageWire ? PageRead
   : T extends NativeBlockDto ? BlockDto
   : T extends NativeTemplateDto ? { [K in keyof T]: WindowRead<T[K]> }
-  : T extends NativeRefGroup ? Omit<T, keyof NativeRefGroup> & RefGroup
+  : T extends NativeRefGroup ? Omit<T, keyof NativeRefGroup> & WireGroup
   : T extends object ? { [K in keyof T]: WindowRead<T[K]> }
   : T;
 
-export type { MatchEvidence, MatchSpan, QueryDiagnostic, QueryPageScope } from "./interface/ipc.gen";
+export type { MatchSpan, QueryDiagnostic, QueryPageScope } from "./interface/ipc.gen";
 
 export type { ExplainNode as QueryExplainNode } from "./interface/ipc.gen";
 
 type SearchHitFields<T> = "is_comment" | "match_class" | (T extends { entity: "block" } ? "score" | "path" : never);
 type WorkspaceHit<T> = T extends unknown
   ? Omit<T, SearchHitFields<T> | "block"> & Partial<Pick<T, Extract<SearchHitFields<T>, keyof T>>>
-    & (T extends { entity: "block" } ? { block: BlockDto } : unknown)
+    & (T extends { entity: "block" } ? { block: BlockDto; readAt: number } : unknown)
   : never;
 /** A native search hit or a row built by the query workspace from a query answer. */
 export type QueryHit = WorkspaceHit<import("./interface/ipc.gen").QueryHit>;

@@ -533,7 +533,7 @@ mod journal_guide_tests {
         assert!(research.contains("**Copy / export as…** offers Markdown and rendered copies"));
         assert!(!research.contains("Copy page as Markdown"));
         let queries = include_str!("templates/queries.md");
-        assert!(queries.contains("**⋯ → Collapse all / Expand all** is one toggle"));
+        assert!(queries.contains("the blocks stay as they are on their own pages"));
         let calendar = include_str!("templates/journals-tasks-scheduling.md");
         for behavior in [
             "keyboard focus",
@@ -1996,7 +1996,8 @@ mod query_guide_tests {
             "the real results below it",
             "**Select all** and **Select none**",
             "today±N days",
-            "**⋯ → Collapse all / Expand all**",
+            "**⋯ → Collapse all**",
+            "**⋯ → Expand all**",
             "journals use their date titles",
             "A result stays usable while you edit its page in Tine",
             "a block found by its unique `id::` with the same text still works",

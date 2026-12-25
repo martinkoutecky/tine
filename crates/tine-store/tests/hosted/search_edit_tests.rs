@@ -172,7 +172,6 @@ fn new_journal_appears_in_journals_desc_via_cache() {
     assert_eq!(feed(&store).len(), 1);
 
     let dto = tine_index::model::PageDto {
-        stamp: None,
         name: "Jun 18th, 2026".into(),
         kind: PageKind::Journal,
         title: "Jun 18th, 2026".into(),
@@ -318,18 +317,15 @@ fn frontend_added_id_survives_reload_and_resolves() {
     let reopened = store_at(&root);
     let dto2 = reopened.page(&id).unwrap().doc;
     eprintln!("reloaded uuid = {}", dto2.blocks[0].id);
-    assert_eq!(
-        dto2.blocks[0].id, uuid,
-        "block uuid stable across reload via id::"
-    );
     assert!(
         reopened
             .whole_graph()
             .unwrap()
             .blocks(&[uuid.clone()], true)
             .unwrap()[0]
-            .is_some(),
-        "resolve_block finds it by id::"
+            .as_ref()
+            .is_some_and(|group| group.blocks[0].id == dto2.blocks[0].id),
+        "resolve_block finds that very block by id::"
     );
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -483,7 +479,7 @@ fn write_highlights_preserves_externally_added_ones() {
     )
     .unwrap();
     assert!(
-        ids(&store).is_superset(&["H1", "H2", "H3"].map(String::from).into_iter().collect()),
+        ids(&store).is_superset(&["h1", "h2", "h3"].map(String::from).into_iter().collect()),
         "got {:?}",
         ids(&store)
     );
@@ -501,11 +497,11 @@ fn write_highlights_preserves_externally_added_ones() {
     .unwrap();
     let after = ids(&store);
     assert!(
-        !after.contains("H2"),
+        !after.contains("h2"),
         "deleted highlight must stay deleted: {after:?}"
     );
     assert!(
-        after.contains("H1") && after.contains("H3"),
+        after.contains("h1") && after.contains("h3"),
         "kept ones must survive: {after:?}"
     );
     drop(host);
@@ -834,7 +830,6 @@ fn new_journal_saved_with_date_stem_not_title() {
     let _ = store.whole_graph().unwrap();
     // Save a brand-new journal by its title (no file yet).
     let dto = tine_index::model::PageDto {
-        stamp: None,
         name: "Jun 18th, 2026".into(),
         kind: PageKind::Journal,
         title: "Jun 18th, 2026".into(),

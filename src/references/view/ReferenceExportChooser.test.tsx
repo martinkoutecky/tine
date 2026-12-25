@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -19,7 +20,7 @@ it("exports the opening selection snapshot in each source page's format", async 
     pre_block: null, format: "org", blocks: [block("a"), block("b")],
   });
   const [groups, setGroups] = createSignal<RefGroup[]>([
-    { page: "Org Source", kind: "page", blocks: [block("a"), block("b")] },
+    { page: "Org Source", kind: "page", blocks: [block("a"), block("b")], ...readNow() },
   ]);
   const root = document.createElement("div");
   document.body.append(root);
@@ -27,7 +28,7 @@ it("exports the opening selection snapshot in each source page's format", async 
   try {
     const checks = document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     checks[1].click();
-    setGroups([{ page: "Org Source", kind: "page", blocks: [block("replacement")] }]);
+    setGroups([{ page: "Org Source", kind: "page", blocks: [block("replacement")], ...readNow() }]);
     expect(document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').length).toBe(2);
     expect(document.querySelector(".export-count")?.textContent).toBe("1 of 2");
     document.querySelector<HTMLButtonElement>(".export-btn-primary")!.click();

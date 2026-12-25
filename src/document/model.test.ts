@@ -1,3 +1,4 @@
+import { blockNow } from "../tests/shownNow.test.support";
 import { afterEach, expect, it } from "vitest";
 import { createComputed, createRoot, getOwner } from "solid-js";
 import { editPages, onBlockRawChanged, loadedPage, setDoc, someBlockInTrees, writeRaw, writeWholePages } from "./model";
@@ -7,7 +8,7 @@ afterEach(resetStore);
 
 it.each([8, 32])("GH #886: raw writes dispatch only to registered block owners, K=%i", K => {
   setDoc("byId", Object.fromEntries(Array.from({ length: K }, (_, i) => [`raw${i}`, {
-    id: `raw${i}`, raw: "body", page: "P", parent: null, children: [], collapsed: false,
+    id: `raw${i}`, raw: "body", page: "P", parent: null, children: [], collapsed: false, ...blockNow(),
   }])));
   let calls = 0;
   const stops = Array.from({ length: K }, (_, i) => onBlockRawChanged(() => { calls++; }, [`raw${i}`]));

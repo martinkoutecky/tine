@@ -87,7 +87,7 @@ fn warm_owner_query_export_matches_shared_publisher_without_source_reopen() {
     );
     assert_eq!(
         tine_base::cost_counters::take_query_uuid_blocks(QUERY_ID),
-        (1, 0)
+        1
     );
     let refused = conn.call(
         "query.export",

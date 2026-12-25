@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -44,7 +45,7 @@ for (const surface of ["query", "ref"] as const) {
           const matches = (blocks: BlockDto[]): BlockDto[] => blocks.flatMap(block =>
             block.raw.includes("[[Target]]") ? [block] : matches(block.children));
           const rows = [...header, ...matches(pageToDto("Source")!.blocks)];
-          return [{ page: "Source", kind: "page", blocks: rows }] satisfies RefGroup[];
+          return [{ page: "Source", kind: "page", blocks: rows, ...readNow() }] satisfies RefGroup[];
         };
         const [revision, setRevision] = createSignal(0);
         const read = vi.fn(async () => ({ rev: "0", answer: publish() }));
@@ -53,7 +54,7 @@ for (const surface of ["query", "ref"] as const) {
         const dispose = render(() => {
           const [answer] = createMembershipResource(() => "Target", () => "Target", read,
             groupsContainEdit, () => true, surface === "query", revision);
-          return <LiveRefGroup page="Source" kind="page" blocks={answer()?.[0]?.blocks ?? []} surface={surface} eager />;
+          return <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={answer()?.[0]?.blocks ?? []} surface={surface} eager />;
         }, root);
         try {
           await vi.waitFor(() => expect(root.querySelector('[data-block-id="body"] .block-content')).not.toBeNull());
@@ -127,13 +128,13 @@ for (const surface of ["query", "ref"] as const) {
       const header: BlockDto[] = properties ? [{ id: "page-property:Page:source", raw: "tags:: [[Target]]",
         collapsed: false, children: [], page_property: true }] : [];
       const read = vi.fn(async () => ({ rev: "0", answer: [{ page: "Source", kind: "page",
-        blocks: [...header, ...pageToDto("Source")!.blocks] }] satisfies RefGroup[] }));
+        blocks: [...header, ...pageToDto("Source")!.blocks], ...readNow() }] satisfies RefGroup[] }));
       const root = document.createElement("div");
       document.body.append(root);
       const dispose = render(() => {
         const [answer] = createMembershipResource(() => "Target", () => "Target", read,
           groupsContainEdit, () => true, surface === "query", () => 0);
-        return <LiveRefGroup page="Source" kind="page" blocks={answer()?.[0]?.blocks ?? []} surface={surface} eager />;
+        return <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={answer()?.[0]?.blocks ?? []} surface={surface} eager />;
       }, root);
       try {
         const desc = await vi.waitFor(() => {

@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { endEdit } from "../document/editorController";
@@ -7,7 +8,7 @@ import { bumpGraphEpoch } from "../graphSession";
 import { handleCellSelectionKey, registerSheetViewAdapter, resetCellSelectionForTests, setCellSel } from "./selection";
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []) {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 describe("typing over a selected sheet cell (I-20)", () => {
@@ -19,7 +20,7 @@ describe("typing over a selected sheet cell (I-20)", () => {
         r1: node("r1", "", "grid", ["c1"]),
         c1: node("c1", "A", "r1"),
       },
-      pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["grid"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["grid"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Sheet"],
       loaded: true,
     });
