@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { judgeTyping, MEASURED_KEYS, TYPED_KEYS, watchTypingThreads } from "./e2e-typing-budget.mjs";
 
@@ -47,6 +48,24 @@ test("too few keystrokes with counters around them are not measured, not too slo
   assert.equal(typed(i => ({ worked: 30, read: i < MEASURED_KEYS - 1 })).verdict, "not measured");
   assert.equal(typed(i => ({ read: i < MEASURED_KEYS })).verdict, "ok");
   assert.equal(judgeTyping([], []).verdict, "not measured");
+});
+
+// A journey is also started as `node --input-type=module -e <bootstrap> script`;
+// the counters' worker must not take those options over.
+test("the counters are read in a journey started from a command-line bootstrap", () => {
+  const journey = `
+    import { spawn } from "node:child_process";
+    import { watchTypingThreads } from ${JSON.stringify(new URL("./e2e-typing-budget.mjs", import.meta.url).href)};
+    // Stands in for the page's process: its name is what the threads are found by.
+    const page = spawn(process.execPath, ["-e", "process.title = 'WebKitWebProcess'; console.log(); setInterval(() => {}, 1000)"]);
+    try {
+      await new Promise(resolve => page.stdout.once("data", resolve));
+      const watch = await watchTypingThreads(process.pid);
+      console.log((await watch.stop()).length);
+    } finally { page.kill(); }
+  `;
+  const readings = execFileSync(process.execPath, ["--input-type=module", "-e", journey], { encoding: "utf8", timeout: 30_000 });
+  assert.ok(Number(readings) >= 2, readings);
 });
 
 test("a page thread that is not found is not measured", async () => {

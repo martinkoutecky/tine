@@ -15,6 +15,8 @@ mod native_conformance;
 mod native_environment_tests;
 #[cfg(windows)]
 pub(super) use native_environment_tests::junction;
+/// A second path to a folder: a symlink, on Windows a junction.
+pub(super) use native_environment_tests::symlink;
 
 /// Test physical environment; the native implementation independently checks
 /// the real paths after every production I/O phase. Power stays ModelFs-only.
