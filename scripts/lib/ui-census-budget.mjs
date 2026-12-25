@@ -83,8 +83,8 @@ export const SURFACES = Object.freeze({
   "menu.page.header.nested": { env: "desktop", budget: 3, what: "submenu entries inside the page header menu (Copy as)", source: "ContextMenu .ctx-submenu-menu rows" },
   "menu.page.header.journal": { env: "desktop", budget: 17, what: "rows, page header menu of a past journal day (carry, delete journal)", source: "ContextMenu journal kind, fileActions true, a day that is not today" },
   "menu.blockref": { env: "desktop", budget: 9, what: "rows, block-reference menu on a reference occurrence", source: "ContextMenu blockref kind with an occurrence (edit, remove-reference, replace-with-text and replace-with-embed rows; +2 OG Replace with text / embed, D-20261019-QC(5))" },
-  "menu.query": { env: "desktop", budget: 8, what: "rows, query block menu (editable, with results and fold)", source: "QueryActions disclosure opened with every action offered" },
-  "menu.query.readonly": { env: "desktop", budget: 5, what: "rows, query block menu on a read-only query", source: "QueryActions with editable false" },
+  "menu.query": { env: "desktop", budget: 9, what: "rows, query block menu (editable, with results and fold)", source: "QueryActions disclosure opened with every action offered" },
+  "menu.query.readonly": { env: "desktop", budget: 6, what: "rows, query block menu on a read-only query", source: "QueryActions with editable false" },
   "menu.rsHeader": { env: "desktop", budget: 3, what: "rows, right sidebar header menu", source: "RightSidebar header ⋯ menu" },
   "menu.rsItem": { env: "desktop", budget: 3, what: "rows, right sidebar item menu (three items open, the first a page)", source: "RightSidebar item ⋯ menu" },
   "menu.topbarOverflow": { env: "desktop", budget: 10, // D-20261113-UI / #926: seven optional actions, Back/Forward and Customize

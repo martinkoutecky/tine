@@ -10,6 +10,7 @@
 // were resolved when it rendered (react cache keyed by query text and
 // resolved inputs, refreshed only by DB transactions); only its journals list
 // follows the date (`watch-for-date!`, 5 s).
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
@@ -61,7 +62,7 @@ function backendAnswering(dayRelative: boolean, day: () => number) {
     const resolved = dayRelative ? context?.day ?? day() : day();
     const result = blockRunResult([{ page: "Plans", kind: "page", blocks: [
       { id: `row-${resolved}`, raw: `upcoming as of ${resolved}`, collapsed: false, children: [] },
-    ] }]);
+    ], ...readNow() }]);
     return { rev: "0", answer: dayRelative ? { ...result, as_of_day: resolved } : result };
   });
 }
@@ -95,7 +96,7 @@ it("an edit after midnight asks for the new day on its first run", async () => {
     rev: "0", answer: {
       ...blockRunResult([{ page: "Plans", kind: "page", blocks: [
         { id: "row", raw: `asked for ${context?.day}`, collapsed: false, children: [] },
-      ] }]),
+      ], ...readNow() }]),
       ...(body().includes("today") ? { as_of_day: context?.day } : {}),
     },
   }));

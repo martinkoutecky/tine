@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { maybeEditorIn, type EditorDriver } from "./tests/editorDriver";
 // GH #208 / #338: the find panel's replace row, its keyboard-free door (the page
 // header's "⋯" menu), and replace-all over a block that is open in an editor.
@@ -1444,11 +1445,11 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     const raw = "cat one\ncat two\nls-type:: annotation\nhl-page:: 3";
     const note = { ...blk("a", raw), properties: facetsOf(raw, "md").properties };
     if (place === "reference") setDoc({ loaded: true, feed: [], pages: [
-      { name: NAME, kind: "page", title: NAME, preBlock: null, roots: ["host"], format: "md", readOnly: false, guide: false },
-      { name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["a"], format: "md", readOnly: false, guide: false },
+      { name: NAME, kind: "page", title: NAME, preBlock: null, roots: ["host"], format: "md", readOnly: false, guide: false, ...pageNow() },
+      { name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["a"], format: "md", readOnly: false, guide: false, ...pageNow() },
     ], byId: {
-      host: { id: "host", raw: "{{embed [[Source]]}}", collapsed: false, parent: null, page: NAME, children: [] },
-      a: { id: "a", raw, collapsed: false, parent: null, page: "Source", children: [] },
+      host: { id: "host", raw: "{{embed [[Source]]}}", collapsed: false, parent: null, page: NAME, children: [], ...blockNow() },
+      a: { id: "a", raw, collapsed: false, parent: null, page: "Source", children: [], ...blockNow() },
     } });
     else if (place === "outline") loadSingle(page(NAME, [note]));
     else loadSingle(page(NAME, [{ ...blk("t", "rows\ntine.view:: table"), properties: [["tine.view", "table"]], children: [note] }]));

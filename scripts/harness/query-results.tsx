@@ -1,4 +1,5 @@
 // QBV shot fixture: real macro/results and CSS over synthetic backend answers.
+import { blockNow, pageNow } from "../../src/tests/shownNow.test.support";
 import { fromRow } from "../../src/names";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";
@@ -18,9 +19,9 @@ const raw = "{{query (page-property tags gptpro)}}";
 setDoc({ byId: Object.fromEntries(ids.map((id) => [id, {
   id, raw: raw + (id === "missing" ? "\ntine.group-field:: prop:anchor" : id === "grouped" ? "\ntine.group-field:: prop:status" : "")
     + "\ntine.view:: " + (id === "grouped" ? "list" : "search"),
-  page: "Index", parent: null, children: [], collapsed: false,
+  page: "Index", parent: null, children: [], collapsed: false, ...blockNow(),
 }])), pages: [{ name: "Index", kind: "page", title: "Index", preBlock: null, roots: ids,
-  format: "md", readOnly: false, guide: false }], feed: ["Index"], loaded: true });
+  format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Index"], loaded: true });
 current().openPageTarget(fromRow({ name: "Index", pageKind: "page" }));
 const b = backend();
 b.parseQuery = async (text, _dialect, properties = []): Promise<ParsedQuery> => ({

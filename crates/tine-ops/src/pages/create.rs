@@ -33,7 +33,6 @@ pub fn written_create_target(view: &WholeGraph, text: &str) -> (PageId, Option<W
         kind: PageKind::from_journal(day.is_some()),
         pre_block: None,
         blocks: vec![BlockDto::default()],
-        stamp: None,
         rev: None,
         format: view.config().preferred_format,
         read_only: false,

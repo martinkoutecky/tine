@@ -33,7 +33,7 @@ import {
   exportPreviewTargets,
 } from "../../render/export";
 import type { Format } from "../../text/ast";
-import type { BlockDto, PageDto, QueryExportResult, QueryExportSpec, RefGroup } from "../../types";
+import type { BlockDto, PageDto, QueryExportResult, QueryExportSpec, WireGroup } from "../../types";
 import { activeWindow, listen } from "../../windowRealm";
 import { parseYoutubeTimestamp, formatYoutubeTimestamp } from "../../youtubeTimestamp";
 import { pref, setPref } from "../../prefs";
@@ -92,7 +92,7 @@ type WarmedMacro =
   | { kind: "text"; text: string }
   | { kind: "nodes"; nodes: ExportNode[]; emptyText?: string; note?: string; truncation?: string };
 
-type ResolvedRefs = Map<string, RefGroup | null | undefined>;
+type ResolvedRefs = Map<string, WireGroup | null | undefined>;
 
 function resolveExportBlockRef(uuid: string, owned?: ResolvedRefs) {
   const g = owned?.has(uuid) ? owned.get(uuid) : resolvedBlockRefSync(uuid);
@@ -135,7 +135,7 @@ function pageToExportNodes(page: PageDto): ExportNode[] {
   return blockDtosToExportNodes(page.blocks, page.format ?? formatForPage(page.name));
 }
 
-function refGroupToExportNodes(group: RefGroup): ExportNode[] {
+function refGroupToExportNodes(group: WireGroup): ExportNode[] {
   return blockDtosToExportNodes(group.blocks, group.format ?? formatForPage(group.page, group.kind, group.path));
 }
 

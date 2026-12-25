@@ -88,7 +88,6 @@ impl Drop for Fixture {
 
 fn doc(name: &str, raw: &str) -> PageDto {
     PageDto {
-        stamp: None,
         name: name.into(),
         kind: PageKind::Page,
         title: name.into(),

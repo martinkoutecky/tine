@@ -3,6 +3,7 @@ pub mod tine_text::authored
 pub struct tine_text::authored::AuthoredId<'a>(_)
 impl<'a> tine_text::authored::AuthoredId<'a>
 pub fn tine_text::authored::AuthoredId<'a>::as_str(&self) -> &'a str
+pub fn tine_text::authored::AuthoredId<'a>::folded(&str) -> alloc::string::String
 pub fn tine_text::authored::AuthoredId<'a>::folded_key(&self) -> alloc::string::String
 pub fn tine_text::authored::AuthoredId<'a>::matches(&self, &tine_text::authored::IdOperand) -> bool
 pub fn tine_text::authored::AuthoredId<'a>::matches_doc_block(&'a tine_text::doc::DocBlock, &tine_text::authored::IdOperand) -> bool
@@ -27,7 +28,6 @@ pub fn tine_text::authored::IdOperand::allows_runtime(&self) -> bool
 pub fn tine_text::authored::IdOperand::exact(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn tine_text::authored::IdOperand::folded_key(&self) -> alloc::string::String
 pub fn tine_text::authored::IdOperand::handle(impl core::convert::Into<alloc::string::String>) -> Self
-pub fn tine_text::authored::IdOperand::is_case_insensitive(&self) -> bool
 pub fn tine_text::authored::IdOperand::matches_authored(&self, &str) -> bool
 pub fn tine_text::authored::IdOperand::raw(&self) -> &str
 impl core::clone::Clone for tine_text::authored::IdOperand

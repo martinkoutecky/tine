@@ -1,7 +1,7 @@
 import { type Format, type PageKind } from "../../types";
 import { bindPageClaims, doc, formatForBlock, loadedPage, setDoc } from "../model";
-import { exactAuthoredId, exactClaims } from "../../names";
-import { captureBinding, bindingCurrent } from "../../binding";
+import { exactAuthoredId, exactClaims, sameBlockId } from "../../names";
+import { captureBinding, bindingCurrent, clearOnBindingInvalidated } from "../../binding";
 import { bindingOwner } from "../../owned";
 import { admitRead } from "../readAdmission";
 import { blockWritable } from "./properties";
@@ -184,7 +184,7 @@ async function stampBlockId(id: string, committed: string): Promise<string | nul
   if (!node || !blockWritable(id)) return null;
   const fmt = formatForBlock(id);
   const existing = existingBlockId(node.raw, fmt);
-  if (existing && existing !== committed) return null;
+  if (existing && !sameBlockId(existing, committed)) return null;
   // GH #798: Tine's own `b<base36>-<n>` key is never an id:: in a file; a
   // reference to it cannot resolve in Logseq, nor in Tine after a restart.
   if (!existing && committed === id && !isBlockRefUuid(committed)) return null;
@@ -198,6 +198,16 @@ async function stampBlockId(id: string, committed: string): Promise<string | nul
     && existingBlockId(doc.byId[id].raw, fmt) === uuid ? uuid : null;
 }
 
+/** By key, how a session names a block whose page left memory while a tab was zoomed on it. */
+const lastPlaces = new Map<string, Pick<LoadedBlockRef, "uuid" | "blockPos">>();
+clearOnBindingInvalidated(() => lastPlaces.clear());
+/** Page `ref.page` is about to leave memory: remember where `ref` stands. O(page blocks). */
+export function keepPlace(ref: LoadedBlockRef): void {
+  const { uuid, blockPos } = blockPositionRef(ref);
+  if (uuid !== ref.uuid || blockPos) lastPlaces.set(ref.uuid, { uuid, blockPos });
+  else lastPlaces.delete(ref.uuid); // the block went while the page was here
+}
+
 /** The ref a saved session should carry for `ref`: an ID-less block gains its
  * position path, because its runtime key is only a locator that a restart may
  * hand to a different block; an identified block is named by its `id::`, and an
@@ -208,7 +218,8 @@ export function blockPositionRef<T extends LoadedBlockRef>(ref: T): T {
   if (ref.blockPos) return ref;
   const id = resolveBlockRef(ref, { navigation: true });
   const node = id ? doc.byId[id] : undefined;
-  if (!id || !node) return ref;
+  const last = loadedPage(ref.page) ? undefined : lastPlaces.get(ref.uuid);
+  if (!id || !node) return last ? { ...ref, ...last } : ref;
   const authored = existingBlockId(node.raw, formatForBlock(id));
   if (authored !== null) return authored === ref.uuid ? ref : { ...ref, uuid: authored };
   const owner = loadedPage(ref.page);
@@ -277,13 +288,13 @@ export async function persistBlockRefTarget(
   if (!id || !owner() || !blockWritable(id)) return false;
   // Without a callback `externalId` is already committed as a reference, so it
   // is stamped exactly (a UUID-shaped runtime key included, GH #373).
-  if (!insertReference) return (await stampBlockId(id, externalId)) === externalId;
+  if (!insertReference) return sameBlockId(await stampBlockId(id, externalId), externalId);
   if (!intended()) return false;
   const target = doc.byId[id];
   const fmt = formatForBlock(id);
   const existing = existingBlockId(target.raw, fmt);
   const stableId = existing ?? (locator ? crypto.randomUUID() : externalId);
-  if (!locator && stableId !== externalId) return false;
+  if (!locator && !sameBlockId(stableId, externalId)) return false;
   if (!existing) {
     setDoc("byId", id, "raw", rawWithBlockId(target.raw, stableId, fmt));
     markDirty(target.page, "save-block");

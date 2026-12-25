@@ -19,8 +19,8 @@ it.each([
   const raw = "one\n" + rows;
   const session = propertyEditorSession();
   const { hidden } = session.split(raw, HIDE_ALL, format);
-  expect(session.identity(raw, format).value).toBe("U");
-  expect(authored({ id: "local", properties: [["id", ""], ["ID", "U"]] }).external).toBe("U");
+  expect(session.identity(raw, format).value).toBe("u"); // the case of an id does not count
+  expect(authored({ id: "local", properties: [["id", ""], ["ID", "U"]] }).external).toBe("u");
   expect(() => session.join("two\n" + replacement, hidden, raw, HIDE_ALL, format)).toThrow();
   expect(session.join("two\n" + rows, hidden, raw, HIDE_ALL, format)).toBe("two\n" + rows);
 });

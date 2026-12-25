@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -153,7 +154,7 @@ it.each(Object.keys(outcomes))("%s",async event=>{
   vi.spyOn(backend(),"renameOffer").mockResolvedValue({kind:"rename"});
 
   vi.spyOn(backend(),"renamePage").mockImplementation(async()=>{fresh=true;return {home_page:null,skipped_conflicted_referrers:[],site_exceptions:[],outcome:"renamed" as const,renamed:[{from:"Cold",to:"Fresh",path}],touched:[]};});
-  const run=vi.spyOn(backend(),"queryRun").mockImplementation(async()=>({rev:"0",answer:blockRunResult([{page:"Cold",kind:"page",blocks:page("Cold").blocks[0].children}])}));
+  const run=vi.spyOn(backend(),"queryRun").mockImplementation(async()=>({rev:"0",answer:blockRunResult([{page:"Cold",kind:"page",blocks:page("Cold").blocks[0].children, ...readNow()}])}));
   if(event.startsWith("macro"))setGraphMeta({macros:{mycold:EMBED}} as never);
   const off=installKeybindings();
   main.replaceActiveRoute(["inside","outside"].includes(event)?{...route(name),path}:route(name));

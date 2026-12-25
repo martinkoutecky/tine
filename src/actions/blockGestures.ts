@@ -6,7 +6,8 @@
  *   pointer and, on mouseup, moves the active selection (or just the block) with
  *   one `moveBlocksRelative` call. Alt-drop of one block inserts a durable ref.
  *   The move is refused when the graph changed
- *   during the drag (binding check) or when the target is inside a moved subtree.
+ *   during the drag (binding check), when another program changed a block it
+ *   takes since that was chosen, or when the target is inside a moved subtree.
  * - `beginEditGesture(...)` starts editing at the captured offset on mousedown
  *   (OG, GH #368); a drag inside the block selects editor text, and one that
  *   crosses into another block escalates to block selection. Callers need not
@@ -14,7 +15,7 @@
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
 import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, type OutlineScope, bodyScopeOf, editingId, endEdit, startEditing } from "../document";
-import { canExtendSelection, clearSelection, extendSelectionTo, selectionScope, topSelected } from "./selection";
+import { canExtendSelection, clearSelection, extendSelectionTo, dragTargets, selectionScope } from "./selection";
 import { movedPastOutlinePress } from "./press";
 import { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
 import { EDGE_ZONE_PX, PRESS_ZONE_PX, scrollHome, startEdgeAutoscroll, type EdgeAutoscroll } from "./edgeAutoscroll";
@@ -47,7 +48,7 @@ export function beginDrag(id: string, e: MouseEvent) {
   const startY = e.clientY;
   // The drag's own window: listeners and hit tests follow the pointer's document.
   const doc = documentOf(e);
-  let capturedIds: string[] | null = null;
+  let taken: ReturnType<typeof dragTargets> | undefined;
   const home = scrollHome(e.target);
   // Edge autoscroll (GH #731): the pointer-driven drag gets no native DnD scroll.
   let autoscroll: EdgeAutoscroll | null = null;
@@ -73,8 +74,7 @@ export function beginDrag(id: string, e: MouseEvent) {
     if (!dragMoved) {
       dragMoved = true;
       // A bullet drag moves the active selection when there is one (GH #240).
-      const selected = topSelected();
-      capturedIds = selected.length ? [...selected] : [id];
+      taken = dragTargets(id);
       setDragId(id);
       endEdit("drag-start");
       // Moving a block is not a text gesture. WebKit otherwise runs its own
@@ -100,16 +100,16 @@ export function beginDrag(id: string, e: MouseEvent) {
     autoscroll?.stop();
     setDragSelectionSuppressed(false);
     const ind = dropInd();
-    if (bindingCurrent(binding) && dragMoved && ind && docNode(ind.id)) {
+    const ids = bindingCurrent(binding) && dragMoved && ind && docNode(ind.id) ? taken!() : null;
+    if (ids) {
       // One transaction: normalizes nested captures, refuses a drop into a
       // moved subtree, and persists a cross-page move as one save group.
-      const ids = capturedIds ?? [id];
       // OG 0.10.9 handler/dnd.cljs move-blocks: Alt at drop time references a
       // single block; a multiple-block selection still moves together.
       if (ev.altKey && ids.length === 1) {
-        void referenceDrop(ids[0], ind.id, ind.position);
+        void referenceDrop(ids[0], ind!.id, ind!.position);
       } else {
-        void moveBlocksRelative(ids, ind.id, ind.position);
+        void moveBlocksRelative(ids, ind!.id, ind!.position);
       }
     }
     setDragId(null);

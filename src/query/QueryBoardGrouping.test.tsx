@@ -3,6 +3,7 @@
 // `tine.group-by`, then the lifted directive), not a second reading of
 // `tine.group-by` in the component (I-12; master P5B). Before this, a Display
 // grouping on a board wrote `tine.group-field` and the board ignored it.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -39,12 +40,12 @@ const row = (id: string, raw: string, status: string): BlockDto =>
   ({ id, raw, collapsed: false, children: [], properties: [["status", status]] });
 const groups = (): RefGroup[] => [{
   page: "Sheet", kind: "page",
-  blocks: [row("todo-a", "TODO A", "open"), row("todo-b", "TODO B", "done")],
+  blocks: [row("todo-a", "TODO A", "open"), row("todo-b", "TODO B", "done")], ...readNow(),
 }];
 
 function load(raw: string, view: ViewSettings): void {
-  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["query"], format: "md", readOnly: false, guide: false };
-  const query: StoreNode = { id: "query", raw, collapsed: false, parent: null, page: "Sheet", children: [] };
+  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["query"], format: "md", readOnly: false, guide: false, ...pageNow() };
+  const query: StoreNode = { id: "query", raw, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() };
   setDoc({ byId: { query }, pages: [page], feed: ["Sheet"], loaded: true });
   const parse = backend().parseQuery.bind(backend());
   vi.spyOn(backend(), "parseQuery").mockImplementation(async (...args) => {

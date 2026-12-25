@@ -1,10 +1,11 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, expect, it } from "vitest";
 import { createComputed, createRoot } from "solid-js";
 import { createReferenceGroupCollapse } from "./referenceGroupCollapse";
 import { collapsedGroupsFor, resetReferenceSectionState } from "./referenceSectionState";
 import type { RefGroup } from "../types";
 
-const group = (page: string): RefGroup => ({ page, kind: "page", blocks: [] });
+const group = (page: string): RefGroup => ({ page, kind: "page", blocks: [], ...readNow() });
 afterEach(resetReferenceSectionState);
 
 it.each([8, 32])("folding one group does not revisit %i unrelated groups", size => {

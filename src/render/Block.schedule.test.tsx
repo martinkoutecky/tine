@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -28,7 +29,7 @@ describe("scheduled date chrome", () => {
       roots: [id],
       format: "md",
       readOnly: false,
-      guide: false,
+      guide: false, ...pageNow(),
     };
     const node: StoreNode = {
       id,
@@ -36,7 +37,7 @@ describe("scheduled date chrome", () => {
       collapsed: false,
       parent: null,
       page: page.name,
-      children: [],
+      children: [], ...blockNow(),
     };
     setDoc({ byId: { [id]: node }, pages: [page], feed: [], loaded: true });
 

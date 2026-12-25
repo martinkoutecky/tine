@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { isDirty, node, resetStore, undoTopTag } from "../document";
 import { setDoc } from "../document/model";
 import { replaceCellSelection } from "./cellSelection";
@@ -10,10 +11,10 @@ it("shows a row open in memory only, keeps the stopped branch, and yields to a f
   resetStore();
   setDoc({
     byId: {
-      root: { id: "root", raw: "parent\ncollapsed:: true", collapsed: true, parent: null, page: "P", children: ["kid"] },
-      kid: { id: "kid", raw: "kid", collapsed: false, parent: "root", page: "P", children: [] },
+      root: { id: "root", raw: "parent\ncollapsed:: true", collapsed: true, parent: null, page: "P", children: ["kid"], ...blockNow() },
+      kid: { id: "kid", raw: "kid", collapsed: false, parent: "root", page: "P", children: [], ...blockNow() },
     },
-    pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false }],
+    pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["P"], loaded: true,
   });
   const isFolded = () => folded(copyIn(null, "root"));

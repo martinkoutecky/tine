@@ -5,6 +5,7 @@
 // source block the table or board never draws. Those writers now refuse there silently;
 // the cell's own guards, a command bound to the key and a pending draft's save still run
 // before the writer. Modified Backspace keeps the result's own numbering. Related: tine#874.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -86,11 +87,11 @@ type Face = "table" | "board";
 function load(pages: [name: string, blocks: Spec[]][]): void {
   const byId: Record<string, StoreNode> = {};
   const add = (pageName: string, parent: string | null) => ([id, raw, children = []]: Spec): string => {
-    byId[id] = { id, raw, collapsed: false, parent, page: pageName, children: children.map(add(pageName, id)) };
+    byId[id] = { id, raw, collapsed: false, parent, page: pageName, children: children.map(add(pageName, id)), ...blockNow() };
     return id;
   };
   const feed: FeedPage[] = pages.map(([name, blocks]) =>
-    ({ name, kind: "page", title: name, preBlock: null, roots: blocks.map(add(name, null)), format: "md", readOnly: false, guide: false }));
+    ({ name, kind: "page", title: name, preBlock: null, roots: blocks.map(add(name, null)), format: "md", readOnly: false, guide: false, ...pageNow() }));
   setDoc({ byId, pages: feed, feed: [pages[0][0]], loaded: true });
 }
 
@@ -104,7 +105,7 @@ function queryOn(face: Face | "list", ids: string[]): void {
   const byPage = new Map<string, RefGroup>();
   for (const id of ids) {
     const n = doc.byId[id];
-    const group = byPage.get(n.page) ?? { page: n.page, kind: "page", blocks: [] };
+    const group = byPage.get(n.page) ?? { page: n.page, kind: "page", blocks: [], ...readNow() };
     group.blocks.push({ id, raw: n.raw, collapsed: false, children: [] });
     byPage.set(n.page, group);
   }

@@ -1,4 +1,5 @@
 // A key, a paste or a drag acts on the cell the screen shows as selected, or on nothing.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal, Show, type JSX } from "solid-js";
@@ -49,10 +50,10 @@ type Tree = Record<string, [raw: string, children?: string[]]>;
 function load(tree: Tree) {
   const parent: Record<string, string> = {};
   for (const [id, [, children = []]] of Object.entries(tree)) for (const child of children) parent[child] = id;
-  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: Object.keys(tree).filter((id) => !parent[id]), format: "md", readOnly: false, guide: false };
+  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: Object.keys(tree).filter((id) => !parent[id]), format: "md", readOnly: false, guide: false, ...pageNow() };
   setDoc({
     byId: Object.fromEntries(Object.entries(tree).map(([id, [raw, children = []]]): [string, StoreNode] =>
-      [id, { id, raw, collapsed: false, parent: parent[id] ?? null, page: "Sheet", children }])),
+      [id, { id, raw, collapsed: false, parent: parent[id] ?? null, page: "Sheet", children, ...blockNow() }])),
     pages: [page], feed: ["Sheet"], loaded: true,
   });
 }
@@ -86,7 +87,7 @@ function answerQueries(face: "board" | "table", answers: string[][]) {
   vi.spyOn(backend(), "queryRun").mockImplementation(async (query: unknown) => {
     const at = answers.findIndex((_, i) => JSON.stringify(query).includes(`Q${i}`));
     const row = (id: string): BlockDto => ({ id, raw: doc.byId[id].raw, collapsed: false, children: [] });
-    return { rev: "0", answer: blockRunResult([{ page: "Sheet", kind: "page", blocks: answers[at].map(row) }]) } as never;
+    return { rev: "0", answer: blockRunResult([{ page: "Sheet", kind: "page", blocks: answers[at].map(row), ...readNow() }]) } as never;
   });
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
 }

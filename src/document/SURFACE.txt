@@ -24,6 +24,7 @@ admitRead  # why: all asynchronous working-set admissions compare captured local
 admitSelectedJournalDay  # why: carry admits the selected journal without repeating its day read; batch-crate-names-R2d2
 annotationInfo  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 annotationInfoForBlock  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
+answerRead  # why: the one place an answer of block rows gets the time of its read, taken before the host is asked; batch-block-keys
 appendFeed
 appendQueryBlock  # why: the share dialog appends a definition block to the exports page through the single capture writer; batch-share-dialog-ui
 appendToTodayJournal
@@ -60,7 +61,6 @@ carryUnfinished
 childIds
 clearClipboardPayload  # why: OS clipboard writes clear the document-owned private payload slot; batch-unit-wactions-home
 clearFocusSurface  # why: document owns the moved clearFocusSurface entry; batch/unit-finish-20-shell
-collapseEpochOf  # why: query bulk-fold requests reject stale source collapse generations (GH #792); batch21c
 collapsibleDescendantIds
 commentBodyChildren  # why: rendering and navigation share the dated message body; batch-comment-ownership
 commentMessageIds  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
@@ -93,7 +93,6 @@ ensureBlockId
 ensureEmptyBlock
 ensurePageLoaded
 ensurePagePropertyOnKeyPage  # why: one guarded document operation for a query type declaration on its key page; batch16a
-evictIfNeeded  # why: a query fold over many source pages trims the working set when it ends, since only a load evicts; batch-og-audit-hardening
 existingBlockId  # why: editor buffers reuse the shared parser-owned identity answer instead of a second seed lookup; batchog-p10b2
 exitMultilineBlock  # why: the double-Enter exit writes its trailing-line trim and inserts the sibling as one gesture, asking the kernel before it writes; batch-og-wasm-enter-trap
 expandAncestors  # why: navigation reveals a block hidden in collapsed ancestors (GH #258); batch17a
@@ -114,6 +113,7 @@ formatForPage
 formatOfFile  # why: the day move holds a new destination in its file's format, so the format check sees an Org page as Org (merge review d326456c6 finding 3); batch-cm-helpers-day-move
 graphRewriteFrozen  # why: hide query crossing Undo while graph rewrites freeze edits; batch14q4a-followup
 hasMessageDate  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
+heldBlocks  # why: a menu holds what it was opened on, and one place decides whether its command may still change them; batch-block-keys
 historyReplaying  # why: an editor that undo or redo closes during a composition saves nothing, so history keeps its stacks (GH #767); batch-fix-767-composition
 historyStep  # why: a panel over the page undoes only the steps made in it; batch/floating-boxes
 holdsDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
@@ -185,7 +185,6 @@ openEditors  # why: which block editors are open and where, so a fold opened to 
 orderedListMarker
 outdentBlock
 outdentRoots  # why: outdent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1
-outlineKnown  # why: a synthetic result row (page properties, preamble) has no block, so its group asks for the page outline; batch-fix-result-rows
 pageAliasNames  # why: the page header alias list is the store answer through wasm (census Q7); batch-cm-keys
 pageEditable  # why: the one answer to whether the user can edit a page, asked by every page edit affordance; batch-crate-wdocument-3a
 pageHeaderIcon  # why: the icon in force of a loaded page, one answer with the store's index; batch-step-fields-text
@@ -244,7 +243,6 @@ selectionOrder  # why: the visible order a block selection is resolved against, 
 setBlockProperty
 setCellProperty  # why: a table or board cell edits all matching property lines; batch-fix-key-spelling-step1
 setCollapsed
-setCollapsedDeep
 setCollapsedTrees  # why: GH #785 batches page and selected subtree folding into one save notification per page; batch-sweep-nav
 setEmbedRootFold  # why: the embed root arrow and fold commands save the explicit fold on the occurrence's host; batch-block-embed-fold
 setFeedExtender

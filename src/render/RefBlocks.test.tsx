@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, it, expect } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -65,7 +66,7 @@ describe("reference fallback body (M-19)", () => {
   it("renders a fenced code body without showing the fence delimiters", () => {
     const out = html(() => RefBlocks({ blocks: [dto({
       raw: "Example\n```javascript\nconst answer = 42;\n```",
-    })] }));
+    })], ...readNow() }));
     const host = document.createElement("div"); host.innerHTML = out.html;
     expect(host.querySelector("pre code")?.textContent).toContain("const answer = 42;");
     expect(out.text).not.toContain("```");
@@ -74,7 +75,7 @@ describe("reference fallback body (M-19)", () => {
   it("retains both planning dates beside the body, including nested DTO rows", () => {
     const child = dto({ id: "child", raw: "TODO Plan\nSCHEDULED: <2026-11-12 Thu>\nDEADLINE: <2026-11-13 Fri>",
       marker: "TODO", scheduled: "2026-11-12 Thu", deadline: "2026-11-13 Fri" });
-    const out = html(() => RefBlocks({ blocks: [dto({ raw: "Parent", children: [child] })] }));
+    const out = html(() => RefBlocks({ blocks: [dto({ raw: "Parent", children: [child] })], ...readNow() }));
     const host = document.createElement("div"); host.innerHTML = out.html;
     expect(host.querySelector(".date-chip.scheduled")?.textContent).toContain("2026-11-12");
     expect(host.querySelector(".date-chip.deadline")?.textContent).toContain("2026-11-13");
@@ -87,7 +88,7 @@ describe("RefBlocks priority chip", () => {
   it("renders the backend's maximum 512-level DTO without overflowing", () => {
     let block = dto({ id: "leaf", raw: "leaf" });
     for (let depth = 1; depth < 512; depth++) block = dto({ id: `level-${depth}`, raw: `level ${depth}`, children: [block] });
-    const out = html(() => RefBlocks({ blocks: [block] }));
+    const out = html(() => RefBlocks({ blocks: [block], ...readNow() }));
     expect(out.text, "I-22: RefBlocks truncates a backend-valid 512-level tree before Solid overflows")
       .toContain("More nested blocks are available on the page");
     expect(out.text).toContain("level 448");
@@ -95,12 +96,12 @@ describe("RefBlocks priority chip", () => {
   it("keeps a 64-level reference tree fully visible", () => {
     let block = dto({ id: "leaf", raw: "leaf" });
     for (let depth = 1; depth < 64; depth++) block = dto({ id: `level-${depth}`, raw: `level ${depth}`, children: [block] });
-    const out = html(() => RefBlocks({ blocks: [block] }));
+    const out = html(() => RefBlocks({ blocks: [block], ...readNow() }));
     expect(out.text).toContain("leaf");
     expect(out.text).not.toContain("More nested blocks are available on the page");
   });
   it("renders the [#A] chip from the DTO facet (parity with <Block>)", () => {
-    const out = html(() => RefBlocks({ blocks: [dto({ marker: "TODO", priority: "A" })] }));
+    const out = html(() => RefBlocks({ blocks: [dto({ marker: "TODO", priority: "A" })], ...readNow() }));
     expect(out.html).toContain("block-priority");
     expect(out.html).toContain("priority-A");
     expect(out.text).toContain("[#A]");
@@ -108,7 +109,7 @@ describe("RefBlocks priority chip", () => {
 
   it("omits the chip when the block has no priority", () => {
     const out = html(() =>
-      RefBlocks({ blocks: [dto({ raw: "TODO plain task", marker: "TODO", priority: undefined })] })
+      RefBlocks({ blocks: [dto({ raw: "TODO plain task", marker: "TODO", priority: undefined })], ...readNow() })
     );
     expect(out.html).not.toContain("block-priority");
   });
@@ -117,7 +118,7 @@ describe("RefBlocks priority chip", () => {
 describe("RefBlocks task checkbox (parity with <Block>, OG block-checkbox)", () => {
   it("renders an UNCHECKED checkbox for an open task marker", () => {
     const out = html(() =>
-      RefBlocks({ blocks: [dto({ raw: "TODO plain task", marker: "TODO", priority: undefined })] })
+      RefBlocks({ blocks: [dto({ raw: "TODO plain task", marker: "TODO", priority: undefined })], ...readNow() })
     );
     expect(out.html).toContain("block-task-checkbox");
     expect(out.html).toContain('aria-checked="false"');
@@ -125,7 +126,7 @@ describe("RefBlocks task checkbox (parity with <Block>, OG block-checkbox)", () 
 
   it("renders a CHECKED checkbox for a DONE task", () => {
     const out = html(() =>
-      RefBlocks({ blocks: [dto({ raw: "DONE plain task", marker: "DONE", priority: undefined })] })
+      RefBlocks({ blocks: [dto({ raw: "DONE plain task", marker: "DONE", priority: undefined })], ...readNow() })
     );
     expect(out.html).toContain("block-task-checkbox");
     expect(out.html).toContain("checked");
@@ -133,10 +134,10 @@ describe("RefBlocks task checkbox (parity with <Block>, OG block-checkbox)", () 
   });
 
   it("renders NO checkbox for a non-task block or a CANCELED marker", () => {
-    const plain = html(() => RefBlocks({ blocks: [dto({ raw: "just a note", marker: undefined })] }));
+    const plain = html(() => RefBlocks({ blocks: [dto({ raw: "just a note", marker: undefined })], ...readNow() }));
     expect(plain.html).not.toContain("block-task-checkbox");
     const canceled = html(() =>
-      RefBlocks({ blocks: [dto({ raw: "CANCELED dropped", marker: "CANCELED", priority: undefined })] })
+      RefBlocks({ blocks: [dto({ raw: "CANCELED dropped", marker: "CANCELED", priority: undefined })], ...readNow() })
     );
     expect(canceled.html).not.toContain("block-task-checkbox");
   });
@@ -152,7 +153,7 @@ describe("RefBlocks page-property references", () => {
         page_property: true,
         marker: undefined,
         priority: undefined,
-      })],
+      })], ...readNow(),
     }));
     expect(out.html).toContain("page-property-reference");
     expect(out.text).toContain("tags");
@@ -170,7 +171,7 @@ describe("RefBlocks page-property references", () => {
         raw: "Read [[blah]] next",
         marker: undefined,
         priority: undefined,
-      })],
+      })], ...readNow(),
     }));
     expect(out.html).not.toContain("page-property-reference");
     expect(out.text).toBe("Read [[blah]] next");
@@ -190,7 +191,7 @@ describe("RefBlocks external identity", () => {
         id: runtimeId,
         raw: "Read this",
         properties: [["ID", authoredId]],
-      })],
+      })], ...readNow(),
     }), root);
     try {
       const row = root.querySelector<HTMLElement>(".ref-block")!;
@@ -217,7 +218,7 @@ describe("reference bullet modified clicks (GH #456)", () => {
     document.body.append(root);
     const dispose = render(() => RefBlocks({
       page: "Books",
-      blocks: [dto({ id: "runtime", raw: "Read this", properties: [["ID", "authored-ref"]] })],
+      blocks: [dto({ id: "runtime", raw: "Read this", properties: [["ID", "authored-ref"]] })], ...readNow(),
     }), root);
     return { bullet: root.querySelector<HTMLElement>(".bullet-container")!, dispose };
   }

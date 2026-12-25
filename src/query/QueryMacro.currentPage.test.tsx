@@ -1,4 +1,5 @@
 // Ported from master src/components/QueryMacro.currentPage.test.tsx.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -57,11 +58,11 @@ function mount(node: () => JSX.Element): { root: HTMLDivElement; dispose: () => 
 }
 
 function page(roots: string[]): FeedPage {
-  return { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots, format: "md", readOnly: false, guide: false };
+  return { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() };
 }
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 /** The pages this file navigates between. The dyvar is substituted in the TEXT
@@ -114,7 +115,7 @@ function groupsFor(...ids: string[]): RefGroup[] {
   return [{
     page: "Sheet",
     kind: "page",
-    blocks: ids.map((id) => ({ id, raw: doc.byId[id]?.raw ?? id, collapsed: false, children: [] })),
+    blocks: ids.map((id) => ({ id, raw: doc.byId[id]?.raw ?? id, collapsed: false, children: [] })), ...readNow(),
   }];
 }
 
@@ -292,7 +293,7 @@ describe("query `<% current page %>` dispatch to the focused pane (GH #301)", ()
     loadQueryDoc(`{{query ${argument}}}`, "advanced");
     const rows: RefGroup[] = [{
       page: "Second", kind: "page",
-      blocks: [{ id: "second-hit", raw: "TODO from second [[Public]]", collapsed: false, children: [] }],
+      blocks: [{ id: "second-hit", raw: "TODO from second [[Public]]", collapsed: false, children: [] }], ...readNow(),
     }];
     const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(rows, { ran: ["current-page-ref", "marker"] }) });
     currentRouter().openPageTarget(fromRow({ name: "Public", pageKind: "page" }));

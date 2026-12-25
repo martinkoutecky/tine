@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { resetStore } from "../document";
@@ -26,7 +27,7 @@ it("reads a page's header once, whatever its key count and typing", () => {
   const keys = Array.from({ length: 24 }, (_, i) => `custom${i}:: v${i}`);
   setDoc({
     loaded: true, feed: ["P"], byId: {},
-    pages: [{ name: "P", kind: "page", title: "P", preBlock: `${keys.join("\n")}\n\nlater:: x\n`, roots: [], format: "md", readOnly: false, guide: false }],
+    pages: [{ name: "P", kind: "page", title: "P", preBlock: `${keys.join("\n")}\n\nlater:: x\n`, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() }],
   });
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -50,8 +51,8 @@ it("sends the core text linear in the properties, opening and at the first typed
   const sent = (n: number) => {
     const raw = ["block", ...Array.from({ length: n }, (_, i) => `custom${i}:: v${i}`)].join("\n");
     setDoc({
-      loaded: true, feed: ["P"], byId: { b: { id: "b", raw, collapsed: false, parent: null, page: "P", children: [] } },
-      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["b"], format: "md", readOnly: false, guide: false }],
+      loaded: true, feed: ["P"], byId: { b: { id: "b", raw, collapsed: false, parent: null, page: "P", children: [], ...blockNow() } },
+      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["b"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     });
     const host = document.createElement("div");
     document.body.appendChild(host);

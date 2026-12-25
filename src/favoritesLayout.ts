@@ -14,7 +14,7 @@
 // but its children are kept.
 import type { Format, PageKind } from "./types";
 import type { favoritesArrangementBlocks } from "./document";
-import { writtenDestination } from "./names";
+import { exactAuthoredId, writtenDestination } from "./names";
 import { pageIdentityKey } from "./pageIdentity";
 import { favorite_row } from "./interface/wasm/lsdoc_wasm.js";
 
@@ -68,7 +68,7 @@ export function layoutFromBlocks(roots: ReturnType<typeof favoritesArrangementBl
     if (!block.raw.trim()) return children;
     // raw stays verbatim: it is written back byte for byte.
     const row = rowOf(block.raw, format);
-    return [{ target: row.page, ...(row.block ? { blockId: row.block } : {}), raw: block.raw, title: block.title, collapsed: block.collapsed || undefined, children }];
+    return [{ target: row.page, ...(row.block ? { blockId: exactAuthoredId(row.block) } : {}), raw: block.raw, title: block.title, collapsed: block.collapsed || undefined, children }];
   });
 }
 

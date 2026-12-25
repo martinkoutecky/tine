@@ -1,7 +1,7 @@
 //! The query memo in launch-checkpoint form (storage spec §7.6, ADR 0070):
 //! the memo of the captured generation, written and loaded back as that
-//! generation's memo, less the entries [`MemoState::exclude_sources`] drops
-//! before writing. The launch diff then carries it exactly as any publication
+//! generation's memo, its rows named by the keys of the next launch
+//! ([`MemoState::rekey`]). The launch diff then carries it exactly as any publication
 //! carries a memo (`ReadSnapshot::carry_memos_from`).
 //!
 //! Result DTOs keep their JSON shape (internally tagged and flattened serde
@@ -94,10 +94,13 @@ struct MemoParts {
 pub(crate) struct MemoState(Memo);
 
 impl MemoState {
-    pub(crate) fn exclude_sources(&mut self, changed: &HashSet<String>) {
-        self.0
-            .entries
-            .retain(|_, entry| entry.pages.is_disjoint(changed));
+    /// Name the blocks of the answers with rows from `pages` by their launch keys.
+    pub(crate) fn rekey(&mut self, pages: &HashSet<String>, keys: &crate::model::LaunchKeys) {
+        for entry in self.0.entries.values_mut() {
+            if !entry.pages.is_disjoint(pages) {
+                crate::model::rekey_groups(entry.answer.groups_mut(), keys);
+            }
+        }
     }
 }
 

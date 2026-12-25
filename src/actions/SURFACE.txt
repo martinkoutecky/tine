@@ -54,6 +54,7 @@ createCollapsedRevision  # why: freeze collapsed reference revisions; batch-crat
 createLongPress  # why: attach touch long-press context menu gesture; batch-unit-wrender-home
 createNearBlockMount  # why: defer block and macro rendering until near the viewport; batch-crate-wactions-7a
 createOutlineOwner  # why: identifies an outline even while its roots are cold; batch-crate-wactions-G
+createQueryResultList  # why: a query keeps the folds of its results for rows not drawn yet and for its next view (GH #1003); batch/block-keys
 ctrlArrowAlias  # why: map Ctrl+P/Ctrl+N to Up/Down navigation events across editors and popups; batch-unit-wactions-home
 cycleSelectionTasks
 deleteSelection
@@ -88,8 +89,6 @@ installMiddleClickPasteGuard  # why: guard paste after a middle press outside th
 isLongPressContextMenu  # why: distinguish synthetic long-press contextmenu events; batch-unit-wrender-home
 isPermittedTabGesture  # why: a bare Tab the editors own; moved from src/keybindings.ts; batch-crate-wactions-3
 isSelected
-isTabLikeEvent  # why: a Tab press by key or code; moved from src/keybindings.ts; batch-crate-wactions-3
-isWebviewReloadChord  # why: the webview's reload chords, which the dispatcher and the editor consume; moved from src/keybindings.ts; batch-crate-wactions-3
 mergeSelection
 moveSelection
 moveSelectionItems
@@ -152,3 +151,4 @@ writeClipboardAssetFile  # why: copy an asset file to the OS clipboard and clear
 writeClipboardImage  # why: copy PNG bytes to the OS clipboard and clear the private slot; batch-unit-wactions-home
 writeClipboardText  # why: write plain text to the OS clipboard and clear the private slot; batch-unit-wactions-home
 writeClipboardTextStrict  # why: write plain text via navigator.clipboard with rejection propagation; batch-unit-wactions-home
+writeTargetIds  # why: a command that writes to the chosen blocks asks one place whether they are still the ones chosen; batch-block-keys

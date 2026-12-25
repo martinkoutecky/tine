@@ -410,7 +410,6 @@ fn a_short_year_file_and_the_padded_day_can_be_edited_separately() {
         assert!(!store.journal_days().contains(&day));
         let writer = crate::test_host_writer::HostWriter::start(&store);
         let doc = PageDto {
-            stamp: None,
             title: link.name.clone(),
             name: link.name,
             kind: PageKind::Journal,
@@ -653,7 +652,6 @@ fn a_short_year_link_reopens_the_page_it_created() {
             .clone();
         assert_eq!(id.as_str(), path);
         let doc = PageDto {
-            stamp: None,
             name: link.name.clone(),
             kind: PageKind::Page,
             title: link.name,

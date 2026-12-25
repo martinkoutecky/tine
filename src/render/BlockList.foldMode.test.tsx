@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -19,8 +20,8 @@ afterEach(() => {
 function seed(startCollapsed: boolean, children: number): void {
   const kids = Array.from({ length: children }, (_, i) => `kid-${i}`);
   const row = (id: string, raw: string, parent: string | null, ids: string[] = [], collapsed = false): StoreNode =>
-    ({ id, raw, collapsed, parent, page: PAGE, children: ids });
-  const page: FeedPage = { name: PAGE, kind: "page", title: PAGE, preBlock: null, roots: ["above", "fold"], format: "md", readOnly: false, guide: false };
+    ({ id, raw, collapsed, parent, page: PAGE, children: ids, ...blockNow() });
+  const page: FeedPage = { name: PAGE, kind: "page", title: PAGE, preBlock: null, roots: ["above", "fold"], format: "md", readOnly: false, guide: false, ...pageNow() };
   setDoc({
     byId: Object.fromEntries([
       row("above", "stays put", null),

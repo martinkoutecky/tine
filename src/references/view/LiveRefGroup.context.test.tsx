@@ -1,3 +1,4 @@
+import { blockNow, readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -116,7 +117,7 @@ describe("LiveRefGroup reference context", () => {
     ResultsTicket.capture().adopt([first, second]);
     const save = vi.spyOn(backend(), "pageSubmit");
     const move = vi.spyOn(backend(), "pageMove");
-    const renderGroup = () => <LiveRefGroup page={page.name} kind="page" blocks={[first, second]} surface={surface} showBreadcrumb eager />;
+    const renderGroup = () => <LiveRefGroup readAt={readNow().readAt} page={page.name} kind="page" blocks={[first, second]} surface={surface} showBreadcrumb eager />;
     let view = mount(renderGroup);
     const clickCrumb = (text: string, shiftKey = false) => {
       const crumb = [...view.root.querySelectorAll<HTMLElement>(".ref-crumb")].find((c) => c.textContent === text);
@@ -160,7 +161,7 @@ describe("LiveRefGroup reference context", () => {
     const { page, result } = hierarchy();
     loadSingle(page);
     const { root, dispose } = mount(() => (
-      <LiveRefGroup page={page.name} kind={page.kind} blocks={[result]} surface="ref" showBreadcrumb eager />
+      <LiveRefGroup readAt={readNow().readAt} page={page.name} kind={page.kind} blocks={[result]} surface="ref" showBreadcrumb eager />
     ));
     try {
       await expect.poll(() => root.textContent).toContain("Root");
@@ -181,7 +182,7 @@ describe("LiveRefGroup reference context", () => {
     const read = vi.spyOn(backend(), "getPage").mockImplementation(() =>
       new Promise((resolve) => { finish = resolve; }));
     const { dispose } = mount(() => (
-      <LiveRefGroup page={page.name} kind={page.kind} blocks={[result]} surface="ref" />
+      <LiveRefGroup readAt={readNow().readAt} page={page.name} kind={page.kind} blocks={[result]} surface="ref" />
     ));
     await expect.poll(() => read.mock.calls.length).toBe(1);
     dispose();
@@ -203,7 +204,7 @@ describe("LiveRefGroup reference context", () => {
     page.blocks.push(topLevel);
     loadSingle(page);
     const { root, dispose } = mount(() => (
-      <LiveRefGroup page={page.name} kind={page.kind} blocks={[result, topLevel]} surface="ref" showBreadcrumb />
+      <LiveRefGroup readAt={readNow().readAt} page={page.name} kind={page.kind} blocks={[result, topLevel]} surface="ref" showBreadcrumb />
     ));
 
     try {
@@ -236,7 +237,7 @@ describe("LiveRefGroup reference context", () => {
     // Interleaved on purpose: OG groups by parent, so the siblings join up.
     const blocks = [hit(s1, "Parent A"), hit(t1, "Parent B"), hit(s2, "Parent A")];
     const { root, dispose } = mount(() => (
-      <LiveRefGroup page={page.name} kind={page.kind} blocks={blocks} surface="query" showBreadcrumb />
+      <LiveRefGroup readAt={readNow().readAt} page={page.name} kind={page.kind} blocks={blocks} surface="query" showBreadcrumb />
     ));
     try {
       await expect.poll(() => root.querySelectorAll(".ref-breadcrumb").length).toBe(2);
@@ -254,7 +255,7 @@ describe("LiveRefGroup reference context", () => {
     loadSingle(page);
     const [membership, setMembership] = createSignal([result]);
     const { root, dispose } = mount(() => (
-      <LiveRefGroup page={page.name} kind={page.kind} blocks={membership()} surface="ref" />
+      <LiveRefGroup readAt={readNow().readAt} page={page.name} kind={page.kind} blocks={membership()} surface="ref" />
     ));
 
     try {
@@ -277,7 +278,7 @@ describe("LiveRefGroup reference context", () => {
         collapsed: false,
         parent: "ref-child",
         page: page.name,
-        children: [],
+        children: [], ...blockNow(),
       });
       setDoc("byId", "ref-child", "children", ["ref-grandchild", "new-child"]);
       await expect.poll(() => root.textContent).toContain("New child from a reactive source edit");
@@ -294,7 +295,7 @@ describe("LiveRefGroup reference context", () => {
     result.collapsed = true;
     loadSingle(page);
     const { root, dispose } = mount(() => (
-      <LiveRefGroup page={page.name} kind={page.kind} blocks={[result]} surface="ref" />
+      <LiveRefGroup readAt={readNow().readAt} page={page.name} kind={page.kind} blocks={[result]} surface="ref" />
     ));
 
     try {
@@ -316,7 +317,7 @@ describe("LiveRefGroup reference context", () => {
     };
     loadSingle(ctxPage);
     let view = mount(() => (
-      <LiveRefGroup page={ctxPage.name} kind="page" blocks={[hit]} surface="preview" showBreadcrumb eager />
+      <LiveRefGroup readAt={readNow().readAt} page={ctxPage.name} kind="page" blocks={[hit]} surface="preview" showBreadcrumb eager />
     ));
     try {
       await expect.poll(() => view.root.textContent).toContain("Hit");
@@ -342,7 +343,7 @@ describe("LiveRefGroup reference context", () => {
       blocks: [roRoot],
     };
     loadSingle(roPage);
-    view = mount(() => <LiveRefGroup page={roPage.name} kind="page" blocks={[roRoot]} surface="preview" eager />);
+    view = mount(() => <LiveRefGroup readAt={readNow().readAt} page={roPage.name} kind="page" blocks={[roRoot]} surface="preview" eager />);
     try {
       await expect.poll(() =>
         [...view.root.querySelectorAll(".ls-block")].map((b) => b.getAttribute("data-block-id")),
@@ -372,7 +373,7 @@ describe("LiveRefGroup reference context", () => {
     loadSingle(page);
     const { root, dispose } = mount(() => (
       <div data-pane-id="main">
-        <LiveRefGroup page={page.name} kind="page" blocks={[hitY, hitA]} surface="ref" eager />
+        <LiveRefGroup readAt={readNow().readAt} page={page.name} kind="page" blocks={[hitY, hitA]} surface="ref" eager />
       </div>
     ));
     const uninstall = installBlockSelectionDrag();

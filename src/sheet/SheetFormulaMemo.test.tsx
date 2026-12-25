@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { SheetTable } from "./SheetTable";
@@ -12,10 +13,10 @@ afterEach(() => { resetStore(); vi.restoreAllMocks(); document.body.innerHTML = 
 
 it("updates table cells and board membership after one row edit without reevaluating other rows", () => {
   const makeNode = (id: string, raw: string, parent: string | null, children: string[] = []): Node =>
-    ({ id, raw, parent, children, page: "Sheet", collapsed: false });
+    ({ id, raw, parent, children, page: "Sheet", collapsed: false, ...blockNow() });
   const ids = Array.from({ length: 40 }, (_, i) => `r${i}`);
   const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-    roots: ["table"], format: "md", readOnly: false, guide: false };
+    roots: ["table"], format: "md", readOnly: false, guide: false, ...pageNow() };
   setDoc({ byId: {
     table: makeNode("table", "Table\ntine.formula.double:: score * 2\ntine.filter:: score > 0", null, ids),
     ...Object.fromEntries(ids.map(id => [id, makeNode(id, "TODO Row\nscore:: 1", "table")])),

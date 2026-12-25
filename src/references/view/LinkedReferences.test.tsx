@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { backend } from "../../interface/backend";
-import type { BacklinkFilterContext, BlockDto, Format, RefGroup } from "../../types";
+import type { BacklinkFilterContext, BlockDto, Format, WireGroup } from "../../types";
 import { LinkedReferences } from "./LinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";
 import { setGraphMeta } from "../../graphSession";
@@ -42,7 +42,7 @@ afterEach(() => {
 
 describe("Linked References filters", () => {
   it.each([false, true])("offers one bulk toggle for linked/unlinked groups (unlinked=%s)", async (unlinked) => {
-    const groups: RefGroup[] = ["A", "B"].map(page => ({ page, kind: "page", blocks: [block(page, "Target")] }));
+    const groups: WireGroup[] = ["A", "B"].map(page => ({ page, kind: "page", blocks: [block(page, "Target")] }));
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: groups });
     const { ReferenceSection } = await import("./LinkedReferences");
@@ -187,9 +187,9 @@ describe("Linked References filters", () => {
   });
 
   it("stays unmounted while loading and defaults a threshold-sized result to an unmounted body", async () => {
-    let resolve!: (groups: RefGroup[]) => void;
+    let resolve!: (groups: WireGroup[]) => void;
     vi.spyOn(backend(), "getBacklinks").mockImplementation(
-      () => new Promise<RefGroup[]>((done) => { resolve = done; }).then(answer => ({ rev: "0", answer }))
+      () => new Promise<WireGroup[]>((done) => { resolve = done; }).then(answer => ({ rev: "0", answer }))
     );
     const root = document.createElement("div");
     document.body.appendChild(root);
@@ -274,7 +274,7 @@ describe("Linked References filters", () => {
   });
 
   it("normalizes each native search corpus once instead of once per search evaluation", async () => {
-    const groups: RefGroup[] = [
+    const groups: WireGroup[] = [
       {
         page: "Journal",
         kind: "journal",
@@ -320,7 +320,7 @@ describe("Linked References filters", () => {
   });
 
   it("keeps a backlink root when ephemeral content search matches only a descendant (GH #173)", async () => {
-    const groups: RefGroup[] = [
+    const groups: WireGroup[] = [
       {
         page: "Journal",
         kind: "journal",
@@ -368,7 +368,7 @@ describe("Linked References filters", () => {
   });
 
   it("includes task markers and references from child blocks", async () => {
-    const groups: RefGroup[] = [
+    const groups: WireGroup[] = [
       {
         page: "Jul 10th, 2026",
         kind: "journal",
@@ -417,7 +417,7 @@ describe("Linked References filters", () => {
   });
 
   it("filters a backlink root when its descendant has the selected marker", async () => {
-    const groups: RefGroup[] = [
+    const groups: WireGroup[] = [
       {
         page: "Journal",
         kind: "journal",
@@ -461,7 +461,7 @@ describe("Linked References filters", () => {
 // once the TOTAL backlink count reaches `:ref/linked-references-collapsed-threshold`
 // (OG `(>= total threshold)`, default 100). Zero means "always collapsed".
 describe("Linked References honor :ref/linked-references-collapsed-threshold (GH #479)", () => {
-  const backlinks = (count: number): RefGroup[] => [{
+  const backlinks = (count: number): WireGroup[] => [{
     page: "Source",
     kind: "page",
     blocks: Array.from({ length: count }, (_, index) => block(`b${index}`, `[[Target]] ${index}`)),

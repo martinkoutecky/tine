@@ -402,7 +402,7 @@ export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: Gr
     const id = typeof input === "string" ? input : input.id;
     const page = typeof input === "string" ? docNode(id)?.page ?? "" : input.page;
     const value = evaluateFormulaForRow(
-      typeof input === "string" ? { id, page, stamp: undefined } : input,
+      typeof input === "string" ? { id, page } : input,
       field.slice("formula:".length),
       formulas,
       opts.now ?? journalClock.now()

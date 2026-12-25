@@ -757,7 +757,7 @@ mod tests {
             .unwrap()
             .unwrap();
         let runtime = page.doc.blocks[0].id.clone();
-        assert_eq!(runtime, "fdfc8779-86de-8fcd-9a9e-6e878f60e594");
+        assert_eq!(runtime, "1a9ee188-62f7-8138-8722-0d5a94e793ed");
         let request = LinkRequest {
             graph: None,
             page: None,
@@ -1038,16 +1038,14 @@ mod tests {
             .unwrap();
         assert_eq!(target.path.as_deref(), Some("pages/foo.md"));
         assert_eq!(target.block.as_deref(), Some(id));
-        // The upper-case spelling of an authored id is a different block id:
-        // lookup is exact, so it must not be silently folded.
+        // The case of an authored id does not count.
         let upper = LinkRequest {
             graph: None,
             page: None,
             block: Some(id.to_uppercase()),
         };
-        assert!(target_in_store(&store, "fixture", &upper)
-            .unwrap()
-            .is_none());
+        let found = target_in_store(&store, "fixture", &upper).unwrap().unwrap();
+        assert_eq!(found.path, target.path);
         // Incremental edits update physical navigation; promotion admits
         // the same block to graph meaning without moving its link target.
         let replacement = "bbbbbbbb-1111-4111-8111-111111111111";
