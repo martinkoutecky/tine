@@ -18,21 +18,35 @@ interface Pressed { at: number; side: 1 | -1 }
 const elementOf = (node: Node) => node.nodeType === 1 ? node as Element : node.parentElement!;
 const outside = (at: number, from: number, to: number) => Math.max(from - at, at - to, 0);
 const width = (boxes: readonly DOMRect[]) => boxes.reduce((sum, box) => sum + box.width, 0);
-const CELL = "td, th, .v2-table-cell";
+/** Attributes, not classes: a custom block (`#+BEGIN_name`) or HTML in the text can have any class. */
+const CELL = "td, th, [role=gridcell], [role=columnheader]";
 
 /** `content` as the drawing of `raw`, asked both ways from one table of its pieces: which character a press names, and
  *  where a range that starts or ends at a character does so in the drawing. Offsets are those of the editor that opens on
  *  it; `from` is where the drawing begins when it draws a part of `raw`. */
 export function drawingOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: HidePolicy = BUILTIN_HIDE, from = 0) {
   const table = piecesOf(content, raw, fmt, hidden, from), pressed = (at: Press) => pressedPlace(content, table, at);
-  /** The top of the character that a place belongs to; none beside an image. */
-  const top = ({ at, side }: Pressed) => {
-    const { node, offset } = table.point(at, side > 0 ? "start" : "end"), range = node.ownerDocument!.createRange(), first = side > 0 ? offset : offset - 1;
+  /** The character, the formula or the element that a place belongs to, and whether it runs from right to left. */
+  const beside = ({ at, side }: Pressed) => {
+    const { node, offset } = table.point(at, side > 0 ? "start" : "end"), formula = table.formulaOf(elementOf(node)), first = side > 0 ? offset : offset - 1;
+    const el = formula ?? node.childNodes[first] as Element | undefined;
+    if (el?.nodeType === 1) {
+      const box = el.getBoundingClientRect(), back = isRtl(el.parentElement!);
+      if (!el.matches(CELL)) return { box, back };
+      const inset = parseFloat(getComputedStyle(el).paddingInlineStart) || 0; // an empty cell: both its places are where its text begins
+      return { box: new DOMRect(back ? box.right - inset : box.left + inset, box.top, 0, box.height), back };
+    }
     if (node.nodeType !== 3 || first < 0 || first >= (node as Text).length) return undefined;
-    range.setStart(node, first); range.setEnd(node, first + 1);
-    return [...range.getClientRects()].filter(box => box.height).pop()?.top; // WebKit adds an empty box at the end of the line before
+    const range = node.ownerDocument!.createRange(), char = charAt((node as Text).data, first);
+    range.setStart(node, char.start); range.setEnd(node, char.end);
+    const box = [...range.getClientRects()].filter(box => box.height).pop(); // WebKit adds an empty box at the end of the line before
+    return box && { box, back: runsBack(char.text, elementOf(node)), text: true };
   };
-  return { top, point: table.point, pressed: (at: Press) => pressed(at)?.at ?? null, press: (at: Press) => { const place = pressed(at); return place && { ...place, top: top(place) }; } };
+  /** The top of the character that a place belongs to; none beside an image. */
+  const top = (place: Pressed) => { const found = beside(place); return found?.text ? found.box.top : undefined; };
+  /** Where a caret at a place stands. */
+  const caret = (place: Pressed) => { const found = beside(place); return found && { left: place.side > 0 === found.back ? found.box.right : found.box.left, top: found.box.top, height: found.box.height }; };
+  return { top, caret, point: table.point, pressed: (at: Press) => pressed(at)?.at ?? null, press: (at: Press) => { const place = pressed(at); return place && { ...place, top: top(place) }; } };
 }
 
 /** The table: each drawn leaf and the source it stands for. A leaf is read when it is asked for, and once. */
@@ -43,10 +57,14 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
   const leaf = (i: number): Leaf | undefined => { while (i >= found.length) { const { value } = walk.next(); if (!value) break; found.push(value); } return found[i]; };
   const leaves = () => { leaf(Infinity); return found; };
   const up = (from: Element | null, selector: string) => { const el = from?.closest(selector); return el && content.contains(el) ? el : null; };
-  /** The whole drawing of another source that holds `el`, and the element that carries this source's span for it. */
+  /** The whole drawing of another source that holds `el`, the element that carries this source's span for it, and the macro that drew it. */
   const foreignRoot = (el: Element) => { let root: Element | null = null; for (let at = up(el, `[${FOREIGN_SOURCE_ATTR}]`); at && at !== content; at = up(at.parentElement, `[${FOREIGN_SOURCE_ATTR}]`)) root = at; return root; };
   const claimOf = (el: Element) => up(foreignRoot(el) ?? el, "[data-so]"), cellOf = (el: Element) => up(foreignRoot(el) ?? el, CELL);
-  const spanOf = (el: Element) => claimedSpan(el)!.span;
+  const spanOf = (el: Element) => claimedSpan(el)!.span, macroOf = (el: Element) => up(foreignRoot(el) ?? el, "[data-macro]");
+  /** Another block, page or file is drawn there. */
+  const isForeign = (el: Element) => { const root = foreignRoot(el); return !!root && !root.hasAttribute("data-so") && !macroOf(el); };
+  /** The formula that is all that was drawn from its piece. */
+  const formulaOf = (el: Element) => { const formula = up(el, ".katex"), claim = claimOf(el); return formula && !macroOf(el) && !(claim && formula.contains(claim)) ? formula : null; };
   const cards = new Map<Element, ReturnType<typeof view.card>>();
   /** The code or the calculator that draws `el`. */
   const card = (el: Element) => {
@@ -59,7 +77,10 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
   /** What the drawing says of a leaf's source: null for nothing, "none" for another source's. */
   function said(i: number): Piece | "none" | null {
     const el = elementOf(leaf(i)!.node), claim = claimOf(el), whole = ([lo, hi]: Span | readonly [number, number]) => ({ lo, hi });
-    if (foreignRoot(el)) return claim ? whole(spanOf(claim)) : "none";
+    const macro = macroOf(el);
+    if (macro) return whole(macro.getAttribute("data-macro")!.split(",").map(Number) as Span);
+    if (isForeign(el)) return "none";
+    if (foreignRoot(el)) return whole(spanOf(claim!));
     const own = card(el);
     if (own) return { lo: byteOf(own.bodyStart), hi: byteOf(own.bodyStart + own.offset(null)),
       exact: { at: ({ startContainer, startOffset }) => own.bodyStart + own.offset({ startContainer, startOffset }), point: own.point } };
@@ -73,11 +94,10 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
   }
   /** A property row, a header chip and an empty cell: the parser knows which text they were drawn from. */
   function named(el: Element, claim: Element | null, i: number): readonly [number, number] | null | undefined {
-    if (up(el, ".macro-blocks")) return null;
-    const row = up(el, ".block-property"), regions = () => blockRegions(raw, fmt);
+    const row = up(el, "[data-property]"), regions = () => blockRegions(raw, fmt);
     if (row) {
       const field = regions().properties.filter(p => propertyKeyNorm(p.key) === row.getAttribute("data-property")).pop();
-      return field && (up(el, ".prop-key") ? field.key_range : up(el, ".prop-value") ? field.value_range : [field.key_range[1], field.value_range[0]]);
+      return field && (row.firstElementChild!.contains(el) ? field.key_range : row.lastElementChild!.contains(el) ? field.value_range : [field.key_range[1], field.value_range[0]]);
     }
     if (el.matches(CELL) && !el.firstChild) return emptyCell(el, i);
     if (claim) return null;
@@ -169,7 +189,7 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
     const { node } = side === "start" ? group[0] : group[group.length - 1], [host, i] = boundary(node, side === "start" ? 0 : null);
     return { node: host, offset: i };
   }
-  return { view, leaves, up, foreignRoot, claimOf, cellOf, spanOf, card, piece, whole, point };
+  return { view, leaves, foreignRoot, isForeign, claimOf, cellOf, spanOf, formulaOf, card, piece, whole, point };
 }
 
 /** The one answer to "which character does this press name?", as an offset in the editor that opens on the drawing. The
@@ -179,13 +199,13 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
  *  file is drawn there. The caller fills in nothing.
  *  Reads the layout of the whole block once for each press. */
 function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, { clientX: x, clientY: y, target }: Press): Pressed | null {
-  const { view, up, foreignRoot, claimOf, cellOf, spanOf, card, piece } = table, { visibleAt } = view;
+  const { view, foreignRoot, isForeign, claimOf, cellOf, spanOf, card, piece } = table, { visibleAt } = view;
   // The text's own window: a workspace window is another document.
   const doc = content.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }, win = doc.defaultView!;
   const pressed = content.contains(target as Node) ? elementOf(target as Node) : content;
   const before = (at: number): Pressed => ({ at, side: 1 }), after = (at: number): Pressed => ({ at, side: -1 });
   const sided = (at: number, edge: Edge) => edge === "start" ? before(at) : after(at);
-  if (foreignRoot(pressed) && !claimOf(pressed)) return null;
+  if (isForeign(pressed)) return null;
   const hit = doc.caretRangeFromPoint?.(x, y), range = hit && content.contains(hit.startContainer) ? hit : null;
 
   // On the text itself nothing else has to be measured: every move of a drag asks this.
@@ -236,14 +256,14 @@ function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, 
     return at === null ? nearer(inX < (rect.left + rect.right) / 2 === rtl ? 1 : 0) : sided(at, named!.edge);
   }
   // The nearer edge of all that was drawn from the same piece, in reading order; a formula is not drawn in one.
-  const whole = table.whole(i).flatMap(other => other.rects), formula = up(elementOf(leaf.node), ".katex")?.getBoundingClientRect(), passed = whole.slice(0, whole.indexOf(rect));
+  const whole = table.whole(i).flatMap(other => other.rects), formula = table.formulaOf(elementOf(leaf.node))?.getBoundingClientRect(), passed = whole.slice(0, whole.indexOf(rect));
   return nearer(formula ? (rtl ? formula.right - inX : inX - formula.left) / formula.width : (width(passed) + (rtl ? rect.right - inX : inX - rect.left)) / (width(whole) || 1));
 
   /** After the last line: the end of its code, whose closing fence is a line that is not drawn, else of the block.
    *  Below everything: the end of the block. */
   function finalEnd(below = false): Pressed | null {
     const el = elementOf(last.leaf.node), code = below ? null : card(el);
-    if (foreignRoot(el) && !claimOf(el)) return null;
+    if (isForeign(el)) return null;
     return after(code ? code.bodyStart + code.offset(null) : view.buffer().length);
   }
   function lineStart(i: number, rect: DOMRect): Pressed | null {
@@ -285,27 +305,35 @@ function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, 
   }
 }
 
+const isRtl = (el: Element) => el.ownerDocument.defaultView!.getComputedStyle(el).direction === "rtl";
+/** Whether a character is drawn from right to left. Numbers run from left to right in every script but N'Ko and Adlam. */
+const runsBack = (char: string, el: Element) => /[\p{Script=Nko}\p{Script=Adlam}]/u.test(char)
+  || !/\p{Nd}/u.test(char) && (firstStrongDirection(char) ?? (isRtl(el) ? "rtl" : "ltr")) === "rtl";
+/** The whole character that holds code unit `i`. */
+function charAt(data: string, i: number) {
+  const start = i && data.codePointAt(i - 1)! > 0xffff ? i - 1 : i, end = start + (data.codePointAt(start)! > 0xffff ? 2 : 1);
+  return { start, end, text: data.slice(start, end) };
+}
+
 /** The character or image drawn at a point, as the boundary at the half that was pressed. The browser names another one
  *  beside an image and where text of two directions meets. */
 function boundaryAt(target: Element, { startContainer: node, startOffset: at }: Boundary, x: number, y: number): Boundary & { edge: Edge } {
-  const rtl = (el: Element) => el.ownerDocument.defaultView!.getComputedStyle(el).direction === "rtl";
   const half = (box: DOMRect, back: boolean): Edge => x > (box.left + box.right) / 2 === back ? "start" : "end";
   if (target.nodeName === "IMG") {
-    const edge = half(target.getBoundingClientRect(), rtl(target)), [startContainer, startOffset] = boundary(target, edge === "start" ? 0 : null);
+    const edge = half(target.getBoundingClientRect(), isRtl(target)), [startContainer, startOffset] = boundary(target, edge === "start" ? 0 : null);
     return { startContainer, startOffset, edge };
   }
   if (node.nodeType !== 3) return { startContainer: node, startOffset: at, edge: at ? "end" : "start" };
-  const doc = node.ownerDocument!, range = doc.createRange(), size = (data: string, i: number) => data.codePointAt(i)! > 0xffff ? 2 : 1;
+  const doc = node.ownerDocument!, range = doc.createRange();
   const pressed = (node: Node | null, i: number): Boundary & { edge: Edge; off: number } | undefined => {
     const data = (node as Text | null)?.data ?? "";
     if (!node || i < 0 || i >= data.length) return;
-    if (i && size(data, i - 1) === 2) i--;
-    const end = i + size(data, i);
-    range.setStart(node, i); range.setEnd(node, end);
+    const { start, end, text } = charAt(data, i);
+    range.setStart(node, start); range.setEnd(node, end);
     const box = [...range.getClientRects()].find(box => x >= box.left && x <= box.right && outside(y, box.top, box.bottom) < box.height / 2);
     if (!box) return;
-    const char = data.slice(i, end), edge = half(box, /\d/.test(char) ? false : (firstStrongDirection(char) ?? (rtl(elementOf(node)) ? "rtl" : "ltr")) === "rtl");
-    return { startContainer: node, startOffset: edge === "start" ? i : end, edge, off: Math.abs(x - (box.left + box.right) / 2) / box.width };
+    const edge = half(box, runsBack(text, elementOf(node)));
+    return { startContainer: node, startOffset: edge === "start" ? start : end, edge, off: Math.abs(x - (box.left + box.right) / 2) / box.width };
   };
   // The characters on both sides, also in the next text of the same code. WebKit rounds the boxes of two neighbours into each other.
   const { length } = node as Text, walker = doc.createTreeWalker(elementOf(node).closest("[data-so], pre") ?? node, 4);
@@ -338,8 +366,8 @@ function textAt(node: Node, line: LineBox, edge: Edge): number | null {
 }
 
 /** What `root` draws in its flow, leaf by leaf. A float is drawn hard against the block's edge, and one taller than its
- *  line would own the last line: the text would seem to end at the full width (`{{img … right}}`). Buttons and a code
- *  card's line numbers are no text either. A leaf's boxes are measured when they are asked for: none if it is not drawn.
+ *  line would own the last line: the text would seem to end at the full width (`{{img … right}}`). A code card's line
+ *  numbers are out of the flow too. Buttons are no text either. A leaf's boxes are measured when they are asked for: none if it is not drawn.
  *  Empty without a layout. */
 export const drawnLeaves = (root: Element): Leaf[] => [...leavesOf(root)];
 function* leavesOf(root: Element): Generator<Leaf, undefined> {
@@ -351,7 +379,7 @@ function* leavesOf(root: Element): Generator<Leaf, undefined> {
       const el = node as Element, style = doc.defaultView?.getComputedStyle(el);
       // Positive tests: an environment without a stylesheet answers "" for everything.
       if (style?.float === "left" || style?.float === "right" || style?.position === "absolute" || style?.position === "fixed") return;
-      if (el.tagName === "BUTTON" || el.classList.contains("code-gutter")) return;
+      if (el.tagName === "BUTTON") return;
       if (el.firstChild && el.nodeName !== "svg") { for (const child of el.childNodes) yield* walk(child); return; }
     } else if (node.nodeType !== 3) return;
     let rects: DOMRect[] | undefined;

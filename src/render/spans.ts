@@ -76,7 +76,7 @@ function closestSpanElement(root: Element, node: Node): Element | null {
 
 function selectionSpanElement(root: Element, node: Node): Element | null {
   const el = closestSpanElement(root, node);
-  return el?.matches(".callout-label") ? closestSpanElement(root, el.parentElement!) : el;
+  return el?.matches(".callout-label[data-se]") ? closestSpanElement(root, el.parentElement!) : el;
 }
 
 /** An endpoint must belong to this source. A snapping endpoint also refuses a

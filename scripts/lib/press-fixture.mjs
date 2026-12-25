@@ -48,7 +48,7 @@ mock.resolveBlocks = async ids => ids.map(id => node(id) ? { page: "Press " + pa
 await preloadCm6Editor();
 actions.installBlockSelectionDrag?.(); // an older commit leaves it to the caller
 const [ids, setIds] = createSignal([]), [copies, setCopies] = createSignal([]);
-let page = 0, drawn = {};
+let page = 0, drawn = {}, removeKeys;
 window.T = {
   show(blocks, facets = {}, format = "md") {
     window.T.close();
@@ -84,10 +84,10 @@ window.T = {
   /** The text changes in another pane. */
   write: (id, raw) => setRaw(id, raw),
   texts: () => pageRoots("Press " + page).map(id => node(id).raw),
-  /** A YouTube player at 42 seconds, before the blocks, and the app's keys. */
-  player() {
+  /** A YouTube player at 42 seconds, before the blocks, and the app's keys with those a person has changed. */
+  player(keys = {}) {
+    removeKeys?.(); removeKeys = installKeybindings(keys);
     if (!document.getElementById("video")) {
-      installKeybindings();
       const video = document.createElement("iframe");
       video.id = "video"; video.src = "about:blank#youtube.com"; video.style.display = "none";
       document.body.prepend(video);

@@ -4,9 +4,9 @@
 import { StateEffect, StateField, EditorSelection, findClusterBreak, type EditorState, type SelectionRange } from "@codemirror/state";
 import { EditorView, ViewPlugin, type MouseSelectionStyle, type ViewUpdate } from "@codemirror/view";
 import type { CaretPos } from "../document";
-import { shortcutKey } from "../base/shortcutKey";
-import { endTextDrag, movedPastOutlinePress } from "../actions";
-import { drawnAt, drawnConstruct, drawnTop, pressedInPreview } from "./cm6PreviewWidget";
+import { editorKey, endTextDrag, movedPastOutlinePress } from "../actions";
+import { isCopyKey } from "./editorClipboard";
+import { drawnAt, drawnCaret, drawnTop, isDrawn, pressedInPreview } from "./cm6PreviewWidget";
 
 type Ranges = readonly { from: number; to: number }[];
 /** While the button is down: where markup shows (none after a press that opened the editor), and the range the pointer
@@ -69,8 +69,8 @@ const press = ViewPlugin.fromClass(class {
   drop = (event: Event) => {
     const typed = event as KeyboardEvent;
     if (!pressIsDown(this.view.state) || !this.view.contentDOM.contains(event.target as Node) || ["Shift", "Control", "Alt", "Meta"].includes(typed.key)) return;
-    // Copying takes what is highlighted: it is the release.
-    if ((typed.ctrlKey || typed.metaKey) && shortcutKey(typed) === "c") return release(this.view);
+    // Copying takes what is highlighted: it is the release. Not a key that a command has, or had already.
+    if (event.type === "keydown" && isCopyKey(typed) && !typed.defaultPrevented && !editorKey(typed).command) return release(this.view);
     this.view.dispatch({ effects: hold.of(null) });
     const { data, inputType, isComposing } = event as InputEvent, key = typedAs[inputType];
     if (event.type !== "beforeinput" || !data && !key || isComposing || !event.cancelable) return;
@@ -86,7 +86,7 @@ const press = ViewPlugin.fromClass(class {
     if (event.detail < 2) this.first = undefined;
     // The rest of a double or triple click is for the block that was clicked, wherever its text has gone. And nothing
     // that a construct draws sees the press: the editor gets it as a press on its own text.
-    if (!own && this.first || own && drawnConstruct(event.target as Element)) {
+    if (!own && this.first || own && isDrawn(event.target as Element)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       pressAgain(this.view, event, event.detail);
@@ -122,6 +122,7 @@ const press = ViewPlugin.fromClass(class {
     if (!win.Highlight) return this.boxes(ranges);
     win.CSS.highlights.set("tine-press", new win.Highlight(...ranges));
   }
+  boxed: HTMLElement[] = [];
   /** An engine without CSS highlights (macOS before Safari 17.2, an old Android WebView). */
   boxes(ranges: Range[]) {
     const doc = this.view.dom.ownerDocument, home = this.view.dom.getBoundingClientRect();
@@ -129,12 +130,13 @@ const press = ViewPlugin.fromClass(class {
     const paint = (box: DOMRect) => {
       const el = this.view.dom.appendChild(doc.createElement("span"));
       el.className = "cm6-press-box";
+      this.boxed.push(el);
       el.style.cssText = `left:${box.left - home.left}px;top:${box.top - home.top}px;width:${box.width}px;height:${box.height}px`;
     };
     for (const range of ranges) for (const walk = doc.createTreeWalker(range.commonAncestorContainer, 4), part = doc.createRange(); ;) {
       // Only the text, as a highlight does; a range's own boxes include those of the elements it holds.
       const node = walk.currentNode, owner = node.parentElement!;
-      if (node.nodeType === 3 && range.intersectsNode(node) && !owner.closest(".katex-mathml") && getComputedStyle(owner).visibility !== "hidden") {
+      if (node.nodeType === 3 && range.intersectsNode(node) && !owner.closest("math") && getComputedStyle(owner).visibility !== "hidden") {
         part.selectNodeContents(node);
         if (node === range.startContainer) part.setStart(node, range.startOffset);
         if (node === range.endContainer) part.setEnd(node, range.endOffset);
@@ -143,21 +145,14 @@ const press = ViewPlugin.fromClass(class {
       if (!walk.nextNode()) break;
     }
   }
-  unpaint() { for (const el of [...this.view.dom.querySelectorAll(".cm6-press-box")]) el.remove(); (this.window as any).CSS?.highlights?.delete("tine-press"); }
+  unpaint() { for (const el of this.boxed.splice(0)) el.remove(); (this.window as any).CSS?.highlights?.delete("tine-press"); }
   caret: HTMLElement | undefined;
   /** The browser draws no caret inside a construct that is not text; until the release this one stands there. */
-  caretAt(x: number, y: number) {
-    const doc = this.view.dom.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
-    const at = doc.caretRangeFromPoint?.(x, y), own = at?.getBoundingClientRect(), home = this.view.dom.getBoundingClientRect();
-    let box = own && { left: own.left, top: own.top, height: own.height };
-    // Before the first character of a wrapped row the browser puts it at the end of the row above.
-    if (at && own!.bottom < y && at.startOffset < (at.startContainer as Text).length) {
-      at.setEnd(at.startContainer, at.startOffset + 1);
-      const { left, right, top, height } = [...at.getClientRects()].pop()!;
-      box = { left: x - left < right - x ? left : right, top, height };
-    }
+  caretAt({ pos, assoc = 1 }: Place) {
+    const box = drawnCaret(this.view, pos, assoc), home = this.view.dom.getBoundingClientRect();
+    this.caret?.remove();
     if (!box?.height) return;
-    this.caret = this.view.dom.appendChild(doc.createElement("span"));
+    this.caret = this.view.dom.appendChild(this.view.dom.ownerDocument.createElement("span"));
     this.caret.className = "cm6-held-caret";
     this.caret.style.cssText = `left:${box.left - home.left}px;top:${box.top - home.top}px;height:${box.height}px`;
   }
@@ -195,7 +190,7 @@ function select(view: EditorView, event: MouseEvent): MouseSelectionStyle | null
   const first = event.detail > 1 ? own.first : undefined;
   const opening = own.opening, start = opening?.place ?? first?.place ?? placeAt(view, event.clientX, event.clientY);
   own.opening = undefined;
-  if (view.dom.ownerDocument.elementFromPoint?.(event.clientX, event.clientY)?.closest(".cm6-preview")) own.caretAt(event.clientX, event.clientY);
+  own.caretAt(start);
   if (!first) own.first = { place: start, x: event.clientX, y: event.clientY };
   // A later click of the same place follows the character it named, wherever the first release has put it.
   const now = first && view.coordsAtPos(start.pos, 1), dx = now ? now.left - first.x : 0, dy = now ? (now.top + now.bottom) / 2 - first.y : 0;
@@ -227,15 +222,12 @@ function pressAgain(view: EditorView, { clientX, clientY, screenX, screenY, shif
 
 /** The press that opened this editor, now the editor's own: drawn as the block was, with the caret at the character
  *  under the pointer. It is a first click, also when the one before it was made elsewhere. False without a layout. */
-export function openedByPress(view: EditorView, { press: event, offset, side, settle, moved, across }: OpeningPress, widgets: () => Ranges): boolean {
+export function openedByPress(view: EditorView, { press: event, offset, side, settle, moved, across }: OpeningPress): boolean {
   if (!view.contentDOM.getBoundingClientRect().height) return false;
   view.dispatch({ effects: hold.of({ shown: [] }) });
   const pos = Math.min(offset ?? Infinity, view.state.doc.length);
   /** The top of that character as it is drawn now, also inside a drawn construct. */
-  const top = () => {
-    const inWidget = widgets().some(span => side > 0 ? span.from <= pos && pos < span.to : span.from < pos && pos <= span.to) && [...view.contentDOM.querySelectorAll(".cm6-preview")].reverse().find(el => view.posAtDOM(el) <= pos);
-    return pos < view.state.doc.length ? drawnTop(view, inWidget || undefined, pos, side) : undefined;
-  };
+  const top = () => pos < view.state.doc.length ? drawnTop(view, pos, side) : undefined;
   // The same scroller in this drawing: a code body's is the editor's own, a card's or a table's is inside its widget.
   const place = () => {
     settle(top);

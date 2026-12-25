@@ -3,6 +3,7 @@ import { sleep } from "./press-browsers.mjs";
 import { places, trips } from "./press-places.mjs";
 import { boxes, text } from "./press-text.mjs";
 import { windows } from "./press-windows.mjs";
+import { owners } from "./press-owners.mjs";
 
 const olam = "\u05e2\u05d5\u05dc\u05dd", meod = "\u05de\u05d0\u05d5\u05d3";
 const blocks = {
@@ -500,4 +501,4 @@ const faultCases = ({ engine }) => [
   }),
 ];
 
-export const groups = { text: args => text({ ...args, fault, painting, compose }), trips: args => trips({ ...args, painting }), drags: dragCases, presses: pressCases, painted: paintCases, same: sameCases, edges: edgeCases, faults: faultCases, places, windows, boxes: () => boxes({ fault }) };
+export const groups = { text: args => text({ ...args, fault, painting, compose }), trips: args => trips({ ...args, painting }), drags: dragCases, presses: pressCases, painted: paintCases, same: sameCases, edges: edgeCases, faults: faultCases, places, windows, owners: args => owners({ ...args, fault }), boxes: () => boxes({ fault }) };

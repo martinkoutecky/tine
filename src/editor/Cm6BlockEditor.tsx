@@ -555,7 +555,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       }
       // A numeric target counts from the start of the block; the view of a code body or a calculator begins below the opener.
       const opener = code()?.open.length ?? (isCalc() ? visible().indexOf("\n") + 1 : 0);
-      if (pressed && !pressed.over() && openedByPress(view, { ...pressed, offset: pressed.offset && Math.max(0, pressed.offset - opener) }, () => view!.state.field(decorations).widgets)) return;
+      if (pressed && !pressed.over() && openedByPress(view, { ...pressed, offset: pressed.offset && Math.max(0, pressed.offset - opener) })) return;
       let anchor = view.state.doc.length, head = anchor;
       if (historySelection) { anchor = historySelection.start; head = historySelection.end; }
       else if (typeof want === "number") anchor = head = Math.max(0, want - opener);

@@ -130,7 +130,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   return (
     <Show when={template() !== undefined ? { text: template()! } : undefined} keyed fallback={unknown()}>
       {(macro) => <Invocation.Provider value={written}>
-        <UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} />
+        <span data-macro={span?.join()}><UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} /></span>
       </Invocation.Provider>}
     </Show>
   );

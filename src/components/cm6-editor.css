@@ -68,9 +68,9 @@
 @keyframes cm6-caret-blink2 { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
 
 /* The caret of a held press inside a construct drawn by a widget (src/editor/cm6Press.ts). */
-.cm6-held-caret { position: absolute; border-left: 1px solid currentColor; pointer-events: none; }
+.cm-editor > .cm6-held-caret { position: absolute; border-left: 1px solid currentColor; pointer-events: none; }
 
 /* While the button is down the selection is painted by cm6Press.ts. */
-.cm6-press-box { position: absolute; background: Highlight; opacity: .35; pointer-events: none; }
+.cm-editor > .cm6-press-box { position: absolute; background: Highlight; opacity: .35; pointer-events: none; }
 .cm6-press-painted ::selection { background: transparent; }
 ::highlight(tine-press) { background: color-mix(in srgb, var(--selection-bg) 99.6%, transparent); }
