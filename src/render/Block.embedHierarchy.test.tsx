@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { maybeEditorIn, focusedEditor } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -48,7 +49,7 @@ function fixture(targetId: string): { page: PageDto; group: RefGroup } {
   // overlapping subtree copy in every result row.
   return {
     page,
-    group: { page: page.name, kind: page.kind, blocks: [{ ...target, children: [] }] },
+    group: { page: page.name, kind: page.kind, blocks: [{ ...target, children: [] }], ...readNow() },
   };
 }
 
@@ -236,7 +237,7 @@ describe("block embed hierarchy", () => {
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(
-      () => <LiveRefGroup page={page.name} kind={page.kind} blocks={group.blocks} surface="ref" />,
+      () => <LiveRefGroup readAt={readNow().readAt} page={page.name} kind={page.kind} blocks={group.blocks} surface="ref" />,
       root,
     );
     try {

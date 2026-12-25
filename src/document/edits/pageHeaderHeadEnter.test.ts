@@ -5,6 +5,7 @@
 // Driven through the real save path (pageToDto -> host -> admission). The
 // in-memory host has no storage firewall; the shapes the store refuses are
 // asserted on the DTO (a page-header property line outside pre_block).
+import { blockNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
 import { clearSeededFacets } from "../../text/facets";
@@ -129,7 +130,7 @@ describe("GH #210 F1: a page already in the stuck state can be repaired", () => 
     // The older build's shape: the marked header pushed below an empty block.
     const { name, writes } = await openPage("page", [block("o1", "other")]);
     const h = beginPageHeaderEdit(name)!;
-    setDoc("byId", "e0", { id: "e0", raw: "", collapsed: false, parent: null, page: name, children: [] });
+    setDoc("byId", "e0", { id: "e0", raw: "", collapsed: false, parent: null, page: name, children: [], ...blockNow() });
     setDoc("pages", (p) => p.name === name, "roots", ["e0", h, "o1"]);
     expect(pageToDto(name)!.pre_block ?? null).toBeNull(); // the refused DTO: properties in the outline
     deleteBlock("e0");

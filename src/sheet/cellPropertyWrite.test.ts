@@ -1,4 +1,5 @@
 // Sheet cells write each authored property line and preserve its key spelling.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as parser from "../text/parse";
 import { resetStore, setBlockProperty, withUndoUnit } from "../document";
@@ -27,8 +28,8 @@ afterEach(() => {
 });
 
 function load(raw: string, format: "md" | "org" = "md") {
-  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["r"], format, readOnly: false, guide: false };
-  const node: Node = { id: "r", raw, collapsed: false, parent: null, page: "Sheet", children: [] };
+  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["r"], format, readOnly: false, guide: false, ...pageNow() };
+  const node: Node = { id: "r", raw, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() };
   setDoc({ byId: { r: node }, pages: [page], feed: ["Sheet"], loaded: true });
 }
 

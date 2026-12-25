@@ -7,6 +7,7 @@ import { pageHeaderProperties } from "./edits/properties";
 import { loadedPage } from "./model";
 import { backend } from "../interface";
 import { graphOwner, readOwned } from "../owned";
+import { authored, sameBlockId } from "../names";
 import type { BlockDto, Format, PageDto, PageKind } from "../types";
 import { facetsOf, isAnnotationProperties, readPropertyValue } from "../text";
 import { pdf_asset_file } from "../interface/wasm/lsdoc_wasm.js";
@@ -17,17 +18,20 @@ export function isAnnotationBlock(raw: string, format: Format): boolean {
 }
 
 /** Highlight colour + 1-based PDF page from a block's parsed properties; null if
- *  the block isn't an annotation. */
+ *  the block isn't an annotation. `areaImage`: the file name of an area's picture, with the id as the block spells it, since
+ *  a disk can tell upper and lower case apart. */
 export function annotationInfo(
   properties: [string, string][]
-): { color: string; hlPage: number; areaStamp?: string } | null {
+): { color: string; hlPage: number; areaImage?: string } | null {
   if (!isAnnotationProperties(properties)) return null;
   const color = properties.find(([k]) => k === "hl-color")?.[1] ?? "yellow";
   const parsedPage = Number(properties.find(([k]) => k === "hl-page")?.[1] ?? "1");
   const hlPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
-  const areaStamp = properties.find(([k]) => k === "hl-type")?.[1] === "area"
+  const stamp = properties.find(([k]) => k === "hl-type")?.[1] === "area"
     ? properties.find(([k]) => k === "hl-stamp")?.[1] : undefined;
-  return { color, hlPage, ...(areaStamp ? { areaStamp } : {}) };
+  if (!stamp) return { color, hlPage };
+  const { primary } = authored({ id: "", properties }), id = properties.find(([, value]) => sameBlockId(value, primary))?.[1].trim();
+  return { color, hlPage, ...(id && { areaImage: `${hlPage}_${id}_${stamp}.png` }) };
 }
 
 /** Parsed DTO properties, including an empty result, are authoritative. Missing

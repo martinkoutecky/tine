@@ -73,7 +73,7 @@ import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
 import { bumpPageInventoryRev } from "../graphSession";
 import { authored, fromRow } from "../names";
-import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
+import { answerRead, createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
 import { dslBlockHits } from "./blockHits";
 import { searchResultsOpenInThisTab } from "../prefs/state";
 import { steppedResultIndex } from "./resultNavigation";
@@ -129,7 +129,7 @@ export interface QueryWorkspaceDependencies extends MaterializeQueryDependencies
   /** Close this surface's two native cancellation lanes; O(1), no graph write. */
   closeSearchWorkspace?(workspace: string, bindingGeneration: number): Promise<void>;
   parseQuery(source: string, dialect: QueryTextDialect): Promise<ParsedQuery>;
-  queryRun(query: Query, view: ViewSettings, context: ExecutionContext): Promise<Served<QueryResult>>;
+  queryRun(query: Query, view: ViewSettings, context: ExecutionContext): ReturnType<typeof answerRead<Served<QueryResult>>>;
   queryExplainEmpty(query: Query, view: ViewSettings, context: ExecutionContext): Promise<ExplainEmptyResult>;
 }
 
@@ -334,9 +334,9 @@ function defaultDependencies(): QueryWorkspaceDependencies {
     resolvePage: (name, kind) => api.resolvePage(name, kind),
     createPage: async (page, bindingGeneration) => (await createPage(page.name, page, { bindingGeneration })).rev,
     runGraphSearch: (source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views) =>
-      api.runGraphSearch(source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views, pinyinMatchingEnabled()),
+      answerRead(() => api.runGraphSearch(source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views, pinyinMatchingEnabled())),
     parseQuery: (source, dialect) => api.parseQuery(source, dialect),
-    queryRun: (query, view, context) => api.queryRun(query, view, context),
+    queryRun: (query, view, context) => answerRead(() => api.queryRun(query, view, context)),
     queryExplainEmpty: (query, view, context) => api.queryExplainEmpty(query, view, context),
   };
 }
@@ -772,8 +772,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     if (props.route.resultKinds === PAGES_AND_BLOCKS) return { kind: "full" };
     const dsl = queryWorkspaceDsl(source().trim());
     return { kind: "source", source: dsl.argument, dialect: dsl.dialect };
-  }, answerDay.day, () => !source().trim() || sourceKind() === "search" ? [] : [questionKey(), `ir-twin\0${questionKey()}`],
-    () => (executed()?.hits ?? []).flatMap(hit => hit.entity === "block" ? [hit] : []));
+  }, answerDay.day, () => !source().trim() || sourceKind() === "search" ? [] : [questionKey(), `ir-twin\0${questionKey()}`]);
   const [execution] = createMembershipResource(
     () => ({
       id: props.route.id,

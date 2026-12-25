@@ -77,6 +77,18 @@ impl Answer {
         }
     }
 
+    fn groups_mut(&mut self) -> &mut [RefGroup] {
+        match self {
+            Answer::Result(Ok(result)) => match &mut Arc::make_mut(result).rows {
+                QueryRows::Block { groups } => groups,
+                QueryRows::Page { .. } => &mut [],
+            },
+            Answer::Result(Err(_)) => &mut [],
+            Answer::Groups(groups) => Arc::make_mut(&mut groups.groups).as_mut_slice(),
+            Answer::Advanced { result, .. } => &mut Arc::make_mut(result).groups,
+        }
+    }
+
     /// The pages this answer returns rows from, as the keys `contains`
     /// probes: page-row paths, and `page_key` of every block group's page.
     /// Built once when the answer is retained, so an edit's carry asks one

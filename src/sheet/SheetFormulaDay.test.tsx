@@ -6,6 +6,7 @@
 // across midnight; the second instant is 26 hours after the first so that both
 // the local and the UTC calendar date differ in every time zone (the evaluator
 // reads `today()` from the instant's UTC date).
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -40,9 +41,9 @@ afterEach(() => {
 function sheet(owner: string, rows: string[]): void {
   const ids = rows.map((_, i) => `r${i}`);
   const make = (id: string, raw: string, parent: string | null, children: string[] = []): Node =>
-    ({ id, raw, parent, children, page: "Sheet", collapsed: false });
+    ({ id, raw, parent, children, page: "Sheet", collapsed: false, ...blockNow() });
   const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-    roots: ["sheet"], format: "md", readOnly: false, guide: false };
+    roots: ["sheet"], format: "md", readOnly: false, guide: false, ...pageNow() };
   setDoc({ byId: {
     sheet: make("sheet", owner, null, ids),
     ...Object.fromEntries(rows.map((raw, i) => [ids[i], make(ids[i], raw, "sheet")])),

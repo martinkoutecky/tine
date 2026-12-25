@@ -1,15 +1,17 @@
 import { shortcutKey } from "../base/shortcutKey";
-import { editorCommandFor } from "./keys";
+import { editorCommandFor, isPermittedTabGesture, isTabLikeEvent, isWebviewReloadChord } from "./keys";
 
 declare const editorKeyRole: unique symbol;
 export type EditorOriginalKey = KeyboardEvent & { [editorKeyRole]: "original" };
 export type EditorNavigationKey = KeyboardEvent & { [editorKeyRole]: "navigation" };
 
-/** Resolve the configured binding on the browser chord before aliasing movement. */
+/** Resolve the configured binding on the browser chord before aliasing movement, and say what kind of key it
+ * is: `tab` (bare allows Shift; modified is the platform's) and `reload`, a webview reload chord. */
 export function editorKey(event: KeyboardEvent) {
   const command = editorCommandFor(event);
   return { original: event as EditorOriginalKey,
-    navigation: (command ? event : ctrlArrowAlias(event)) as EditorNavigationKey, command };
+    navigation: (command ? event : ctrlArrowAlias(event)) as EditorNavigationKey, command, reload: isWebviewReloadChord(event),
+    tab: !isTabLikeEvent(event) ? null : isPermittedTabGesture(event) ? "bare" : "modified" };
 }
 
 /** Logseq binds Ctrl+P / Ctrl+N beside Up / Down on every platform: the editor,

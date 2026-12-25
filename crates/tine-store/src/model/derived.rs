@@ -221,6 +221,11 @@ pub(crate) struct Derived {
     touched: Mutex<BTreeSet<PathBuf>>,
     /// Moves made while no cache is installed (`derived_cold.rs`).
     cold_moves: Mutex<cold::ColdMoves>,
+    /// The page each block came to with one of Tine's own writes since the graph
+    /// opened, typed there or moved there; `None`: such a write removed it. No
+    /// text read from outside gets its key on another page
+    /// ([`Graph::key_blocks`]). One row per block that came or went.
+    homes: Mutex<HashMap<tine_text::block_id::BlockId, Option<Arc<Path>>>>,
 }
 
 impl Default for Derived {
@@ -239,6 +244,7 @@ impl Default for Derived {
             vcs_anchored: RwLock::new(HashSet::new()),
             touched: Mutex::new(BTreeSet::new()),
             cold_moves: Default::default(),
+            homes: Default::default(),
         }
     }
 }
@@ -364,7 +370,8 @@ impl Graph {
     /// identities are kept, and only when its content is exactly what
     /// `bytes` parse to; its content never reaches the row (REVIEW-3a4 #5,
     /// E126). With none, the bytes are ones the owner did not save, and
-    /// the held reference supplies identity evidence. One parse and one id
+    /// the held reference supplies identity evidence. With `true` it is the
+    /// parse of `bytes` already, and is the row. At most one parse and one id
     /// assignment. Takes no cache lock. `Ok(None)` when the path is no
     /// cacheable page; `Err` when it is one and these bytes give no row,
     /// which the caller lists unreadable.
@@ -372,7 +379,7 @@ impl Graph {
         &self,
         key: &str,
         bytes: &[u8],
-        saved: Option<&Document>,
+        saved: Option<(&Document, bool)>,
     ) -> io::Result<Option<Row>> {
         let Some(mut entry) = self.owned_listing(key) else {
             return Ok(None);
@@ -382,13 +389,18 @@ impl Graph {
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
         let _ = self.name_from(&mut entry, content);
         let (doc, disk) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let (mut doc, disk) = parse_page_unkeyed(&entry, content);
-            if let Some(saved) = saved {
+            let (mut doc, disk) = match saved {
+                Some((made, true)) => (made.clone(), DiskObs::of(content)),
+                _ => parse_page_unkeyed(&entry, content),
+            };
+            if let Some((saved, _)) = saved {
                 keep_ids(&mut doc, Some(saved));
+                assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
             } else {
-                keep_ids(&mut doc, self.held.document(key).as_deref());
+                follow_ids(&mut doc, self.held.document(key).as_deref());
+                self.key_blocks(&entry.path, &mut doc.roots);
             }
-            key_page(&mut doc, &entry);
+            prime_projections(&doc);
             (Arc::new(doc), disk)
         }))
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, ParserPanicked))?;
@@ -1313,7 +1325,7 @@ impl Graph {
         // Fill runtime ids for any block that lacks one (e.g. PDF-highlight
         // writes) from this physical owner. Blocks saved from the frontend
         // already carry live ids, which the in-memory save path keeps.
-        assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
+        self.key_blocks(&entry.path, &mut doc.roots);
         let path = entry.path.clone();
         let mut guard = self.derived.cache.write().unwrap();
         if let Some(pages) = guard.pages.as_mut() {

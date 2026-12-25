@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { DEV, For, batch, createRoot } from "solid-js";
 import { render } from "solid-js/web";
@@ -32,8 +33,8 @@ function load(n: number, plain = false) {
   const blocks = bigPageRaws(n).map(raw => ({ id: `cost-${serial++}`, raw: plain ? "Plain leaf" : raw, children: [], collapsed: false }));
   const ids = blocks.map(b => b.id);
   for (const b of blocks) seedFacets(b.raw, "md", { ...facetsOf(b.raw, "md"), hasId: false });
-  setDoc({ byId: Object.fromEntries(blocks.map(b => [b.id, { id: b.id, raw: b.raw, collapsed: false, children: [], page: "Big", parent: null } satisfies Node])),
-    pages: [{ name: "Big", kind: "page", title: "Big", preBlock: null, roots: ids, format: "md", readOnly: false, guide: false }],
+  setDoc({ byId: Object.fromEntries(blocks.map(b => [b.id, { id: b.id, raw: b.raw, collapsed: false, children: [], page: "Big", parent: null, ...blockNow() } satisfies Node])),
+    pages: [{ name: "Big", kind: "page", title: "Big", preBlock: null, roots: ids, format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Big"], loaded: true });
   let owners = 0, signals = 0, observers = 0, observations = 0;
   vi.stubGlobal("IntersectionObserver", class {
@@ -96,10 +97,10 @@ it("bounds all per-row reactive work on a big-page open (REG-BIGLOAD-ROW-WORK)",
 
 it.each(["main", "ref:cost", "embed:cost", "rs:cost"])("starts and releases comment presentation on %s when a leaf gains and loses children", surface => {
   const raw = "A passage to discuss";
-  const parent: Node = { id: "parent", raw, page: "Big", parent: null, children: [], collapsed: false };
-  const comment: Node = { id: "comment", raw: "A reply\ntine.quote:: passage", page: "Big", parent: "parent", children: [], collapsed: false };
+  const parent: Node = { id: "parent", raw, page: "Big", parent: null, children: [], collapsed: false, ...blockNow() };
+  const comment: Node = { id: "comment", raw: "A reply\ntine.quote:: passage", page: "Big", parent: "parent", children: [], collapsed: false, ...blockNow() };
   setDoc({ byId: { parent }, pages: [{ name: "Big", kind: "page", title: "Big", preBlock: null,
-    roots: ["parent"], format: "md", readOnly: false, guide: false }], feed: ["Big"], loaded: true });
+    roots: ["parent"], format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Big"], loaded: true });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => {
     const index = createCommentIndex(() => ["parent"]);

@@ -132,7 +132,6 @@ fn dto(id: &PageId, name: &str, doc: &tine_text::doc::Document) -> PageDto {
             .iter()
             .map(tine_index::projection::block_to_dto)
             .collect(),
-        stamp: Some(PageDto::outline_stamp(&doc.roots)),
         rev: None,
         format: format(id),
         read_only: false,

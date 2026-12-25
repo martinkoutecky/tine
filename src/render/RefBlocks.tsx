@@ -48,6 +48,8 @@ export function RefBlocks(props: {
   /** Exact source file for callers that open a path-bearing result. */
   path?: string;
   sourceFormat?: Format | null;
+  /** The page clock when these blocks were read. */
+  readAt: number;
   depth?: number;
   /** GH #486: a click on a page-property row edits that page's properties
    *  (the caller owns the source page's edit path). Absent: read-only row. */
@@ -56,7 +58,6 @@ export function RefBlocks(props: {
   /** A text press on an ordinary row, which has no editor. `openIn` starts the edit at the
    *  pressed caret in the live row (`.ls-block`) of the same block. The browser keeps the press. */
   onPress?: CopyPress;
-  stamp?: string;
   readOnly?: boolean;
   /** Hover previews share the source's fold (GH #748). Unwritable or missing
    *  sources retain a local fold. Text remains read-only. */
@@ -77,6 +78,7 @@ function RefBlocksAtDepth(props: {
   pageKind?: "journal" | "page";
   path?: string;
   sourceFormat: Format | null;
+  readAt: number;
   depth?: number;
   onEditPageProperties?: (event: MouseEvent) => void;
   onEditPreamble?: () => void;
@@ -86,18 +88,17 @@ function RefBlocksAtDepth(props: {
   localFolds?: boolean;
   onOpenBlock?: (id: string) => void;
   treeDepth: number;
-  stamp?: string;
 }): JSX.Element {
   return (
     <For each={props.blocks}>
       {(b) => (
         <RefBlock
           block={b}
-          stamp={props.stamp}
           page={props.page}
           pageKind={props.pageKind}
           path={props.path}
           sourceFormat={props.sourceFormat}
+          readAt={props.readAt}
           onEditPageProperties={props.onEditPageProperties}
           onEditPreamble={props.onEditPreamble}
           onPress={props.onPress}
@@ -115,6 +116,7 @@ function RefBlocksAtDepth(props: {
 
 function RefBlock(props: {
   block: BlockDto;
+  readAt: number;
   page?: string;
   pageKind?: "journal" | "page";
   path?: string;
@@ -128,7 +130,6 @@ function RefBlock(props: {
   onOpenBlock?: (id: string) => void;
   depth: number;
   treeDepth: number;
-  stamp?: string;
 }): JSX.Element {
   // Header facts stay on the DTO's shipped fields (audit P3): no facet parse.
   // M-19: the body shares AstBody with Block, so fences and dates match the
@@ -317,7 +318,7 @@ function RefBlock(props: {
               {/* GH #518: ticks the SOURCE block through its own checkbox path
                   (OG block-checkbox on a referenced block). */}
               <SourceTaskCheckbox marker={facets().marker} target={refTarget}
-                result={{ id: props.block.id, page: props.page ?? "", kind: props.pageKind, path: props.path, stamp: props.stamp, dto: props.block }} />{" "}
+                result={{ id: props.block.id, page: props.page ?? "", kind: props.pageKind, path: props.path, dto: props.block, readAt: props.readAt }} />{" "}
             </Show>
             <Show when={props.sourceFormat && facets().marker}>
               <span class={`block-marker marker-${facets().marker?.toLowerCase()}`}>
@@ -333,9 +334,9 @@ function RefBlock(props: {
                   when={props.block.page_property}
                   fallback={
                     <Show when={!props.block.page_preamble && beginQuery()} fallback={
-                      <Show when={annotation()?.areaStamp} fallback={body(format())}>
+                      <Show when={annotation()?.areaImage} fallback={body(format())}>
                         <AnnotationBody page={props.page ?? ""} highlightId={authored(props.block).external}
-                          color={annotation()!.color} hlPage={annotation()!.hlPage} areaStamp={annotation()!.areaStamp}
+                          color={annotation()!.color} hlPage={annotation()!.hlPage} areaImage={annotation()!.areaImage}
                           line={visibleBody(props.block.raw, format()).join("\n")} format={format()} />
                       </Show>
                     }>
@@ -368,7 +369,8 @@ function RefBlock(props: {
         <div class="block-children-container">
           <div class="block-children">
             <RefBlocksAtDepth blocks={props.block.children} page={props.page} pageKind={props.pageKind} path={props.path}
-              sourceFormat={props.sourceFormat} stamp={props.stamp}
+              sourceFormat={props.sourceFormat}
+              readAt={props.readAt}
               onEditPageProperties={props.onEditPageProperties}
               onEditPreamble={props.onEditPreamble}
               onPress={props.onPress}

@@ -1,5 +1,6 @@
-//! The snapshot block index, including exact and case-insensitive candidates.
+//! The snapshot block index. The case of an id does not count.
 use super::*;
+use tine_text::authored::AuthoredId;
 
 /// One key of [`SnapshotBlockIndex`]: binary when its text is a canonical UUID.
 #[derive(Clone, Copy)]
@@ -18,7 +19,7 @@ impl PartialEq<&str> for BlockKey<'_> {
     fn eq(&self, other: &&str) -> bool {
         match (self, BlockKey::of(other)) {
             (Self::Uuid(a), BlockKey::Uuid(b)) => *a == b,
-            (Self::Text(a), BlockKey::Text(b)) => *a == b,
+            (Self::Text(a), BlockKey::Text(b)) => AuthoredId::folded(a) == AuthoredId::folded(b),
             _ => false,
         }
     }
@@ -36,9 +37,9 @@ impl PartialEq<&str> for BlockKey<'_> {
 pub(super) struct SnapshotBlockIndex {
     pub(super) uuids: inline_map::InlineMap<u128, BlockOwners>,
     pub(super) uuid_overlay: inline_map::InlineMap<u128, Option<BlockOwners>>,
-    pub(super) base: Arc<SharedMap<(String, String), BlockOwners>>,
+    pub(super) base: Arc<SharedMap<String, BlockOwners>>,
     /// Ids changed since the last fold; `None`: no page holds it any more.
-    pub(super) overlay: Arc<SharedMap<(String, String), Option<BlockOwners>>>,
+    pub(super) overlay: Arc<SharedMap<String, Option<BlockOwners>>>,
 }
 
 impl SnapshotBlockIndex {
@@ -82,10 +83,10 @@ impl SnapshotBlockIndex {
         self.uuids.len() + self.base.len()
     }
 
-    // Index keys and authored values are case-sensitive. UUID parsing alone
-    // would collapse uppercase, simple and URN spellings that were distinct.
+    // UUID parsing alone would collapse simple and URN spellings, which name
+    // no block.
     pub(super) fn compact_uuid(id: &str) -> Option<u128> {
-        if id.len() != 36 || id.bytes().any(|b| b.is_ascii_uppercase()) {
+        if id.len() != 36 {
             return None;
         }
         uuid::Uuid::try_parse(id).ok().map(|id| id.as_u128())
@@ -105,13 +106,13 @@ impl SnapshotBlockIndex {
         let strings = self
             .base
             .iter()
-            .filter(|(id, _)| self.overlay.get(id).is_none())
+            .filter(|(id, _)| self.overlay.get(*id).is_none())
             .chain(
                 self.overlay
                     .iter()
                     .filter_map(|(id, owners)| owners.as_ref().map(|owners| (id, owners))),
             )
-            .map(|(id, owners)| (id.1.clone(), owners));
+            .map(|(id, owners)| (id.clone(), owners));
         uuids.chain(strings)
     }
 
@@ -126,7 +127,7 @@ impl SnapshotBlockIndex {
                 None => self.uuids.get(&id),
             },
             BlockKey::Text(id) => {
-                let key = (id.trim().to_ascii_lowercase(), id.to_owned());
+                let key = AuthoredId::folded(id);
                 match self.overlay.get(&key) {
                     Some(changed) => changed.as_ref(),
                     None => self.base.get(&key),
@@ -145,8 +146,7 @@ impl SnapshotBlockIndex {
             match id {
                 BlockKey::Uuid(id) => self.uuid_overlay.insert(id, next),
                 BlockKey::Text(id) => {
-                    Arc::make_mut(&mut self.overlay)
-                        .insert((id.trim().to_ascii_lowercase(), id.to_owned()), next);
+                    Arc::make_mut(&mut self.overlay).insert(AuthoredId::folded(id), next);
                 }
             }
         }
@@ -208,8 +208,7 @@ impl SnapshotBlockIndex {
         }
     }
 
-    /// Borrow ids until sorting/deduplication is complete, then allocate each
-    /// distinct key once and consume the sorted rows in one B+tree build.
+    /// Every id of `pages`: the UUIDs sorted, in one B+tree build.
     pub(super) fn build(pages: &Pages) -> Self {
         let mut uuids = Vec::new();
         let mut strings = Vec::new();
@@ -222,41 +221,33 @@ impl SnapshotBlockIndex {
         Self::from_rows(uuids, strings)
     }
 
-    pub(super) fn from_rows<K: AsRef<str> + Ord + Into<String>>(
+    /// Each id's slots come in order.
+    pub(super) fn from_rows<K: AsRef<str>>(
         mut uuids: Vec<(u128, usize)>,
         strings: Vec<(K, usize)>,
     ) -> Self {
-        pub(super) fn merge<K: Eq>(rows: Vec<(K, usize)>) -> Vec<(K, BlockOwners)> {
-            let mut entries: Vec<(K, BlockOwners)> = Vec::with_capacity(rows.len());
-            for (id, slot) in rows {
-                if let Some((_, owners)) = entries.last_mut().filter(|(key, _)| *key == id) {
-                    if owners.slots().last() != Some(&slot) {
-                        match owners {
-                            BlockOwners::One(first) => {
-                                *owners = BlockOwners::Many(Arc::new(vec![*first, slot]))
-                            }
-                            BlockOwners::Many(slots) => Arc::make_mut(slots).push(slot),
-                        }
-                    }
-                } else {
-                    entries.push((id, BlockOwners::One(slot)));
-                }
-            }
-            entries
-        }
         uuids.sort_unstable();
-        let mut strings: Vec<_> = strings
-            .into_iter()
-            .map(|(id, slot)| {
-                let id: String = id.into();
-                ((id.trim().to_ascii_lowercase(), id), slot)
-            })
-            .collect();
-        strings.sort_unstable();
+        uuids.dedup();
+        let owners = |rows: &[(u128, usize)]| match rows {
+            [(_, slot)] => BlockOwners::One(*slot),
+            _ => BlockOwners::Many(Arc::new(rows.iter().map(|row| row.1).collect())),
+        };
+        let ids = uuids.chunk_by(|a, b| a.0 == b.0);
+        let ids = ids.map(|rows| (rows[0].0, owners(rows))).collect();
+        // Few blocks have an id that is no UUID.
+        let mut base = SharedMap::<String, BlockOwners>::new();
+        for (id, slot) in strings {
+            let id = AuthoredId::folded(id.as_ref());
+            let mut slots = base.get(&id).map_or_else(Vec::new, |o| o.slots().to_vec());
+            if slots.last() != Some(&slot) {
+                slots.push(slot);
+                base.insert(id, BlockOwners::from_slots(slots).unwrap());
+            }
+        }
         Self {
-            uuids: inline_map::InlineMap::from_sorted_unique(merge(uuids)),
+            uuids: inline_map::InlineMap::from_sorted_unique(ids),
             uuid_overlay: inline_map::InlineMap::new(),
-            base: Arc::new(SharedMap::from_sorted_unique(merge(strings))),
+            base: Arc::new(base),
             overlay: Arc::new(SharedMap::new()),
         }
     }
@@ -266,41 +257,10 @@ impl SnapshotBlockIndex {
         self.owners(id).map(|owners| owners.slots()[0])
     }
 
-    /// Candidate owner slots for `needle`. Exact operands probe the exact key;
-    /// case-insensitive operands probe the folded UUID plus matching `(folded, exact)`
-    /// string range. Callers verify each candidate against the current block row.
-    /// Cost O(log I + matching string spellings + candidate owner slots).
+    /// Candidate owner slots for `needle`. Callers verify each candidate
+    /// against the current block row. Cost O(log I + candidate owner slots).
     pub(super) fn candidates(&self, needle: &tine_text::authored::IdOperand) -> Vec<usize> {
-        if !needle.is_case_insensitive() {
-            return self
-                .owners(needle.raw())
-                .map_or_else(Vec::new, |owners| owners.slots().to_vec());
-        }
-        let lower = needle.folded_key();
-        let mut slots: Vec<usize> = self
-            .owners(&lower)
-            .map_or_else(Vec::new, |owners| owners.slots().to_vec());
-        let start = (lower.clone(), String::new());
-        let strings = self
-            .base
-            .iter_from(&start)
-            .take_while(|((folded, _), _)| folded == &lower)
-            .filter(|(key, _)| self.overlay.get(*key).is_none())
-            .chain(
-                self.overlay
-                    .iter_from(&start)
-                    .take_while(|((folded, _), _)| folded == &lower)
-                    .filter_map(|(key, owners)| owners.as_ref().map(|owners| (key, owners))),
-            );
-        for ((_, exact), owners) in strings {
-            #[cfg(feature = "test-faults")]
-            tine_base::cost_counters::query_uuid_index_key(needle.raw());
-            if exact != &lower {
-                slots.extend_from_slice(owners.slots());
-            }
-        }
-        slots.sort_unstable();
-        slots.dedup();
-        slots
+        self.owners(needle.raw())
+            .map_or_else(Vec::new, |owners| owners.slots().to_vec())
     }
 }

@@ -32,7 +32,7 @@ import { isBlockMoving } from "../edits/moves";
 import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } from "../edits/properties";
 import { graphRewriteFrozen, onGraphRewriteThaw } from "../graphRewriteState";
 import { replayObservedChange, type ExternalChangeUi } from "../external";
-import { pageInstanceGeneration, recordOutline, rekeyPageInstance } from "../instance";
+import { pageInstanceGeneration, rekeyPageInstance } from "../instance";
 import { doc, loadedPage, loadedPageByPath, pageReadOnly, setPageId, type SlotName } from "../model";
 import { ownerFileOf } from "../../names";
 import { alwaysAskHolds, untakenTexts, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
@@ -173,7 +173,7 @@ const documentPort: DocumentPort = {
   holds: textPinned,
   holdsPush: (name, content) => alwaysAskHolds(name, content),
   tombstoned: (name) => deletedPages.has(name),
-  took(name, stamp) { invalidatePageRead(name); recordOutline(name, stamp, true); },
+  took(name) { invalidatePageRead(name); },
   published: (name, rev) => { baseRev.set(name, rev); },
   released: invalidatePageRead,
 };
@@ -187,7 +187,7 @@ function portFor(current: () => boolean): DocumentPort {
     ...documentPort,
     install: (name, content) => { if (current()) documentPort.install(name, content); },
     holdsPush: (name, content) => current() && documentPort.holdsPush(name, content),
-    took: (name, stamp) => { if (current()) documentPort.took(name, stamp); },
+    took: (name) => { if (current()) documentPort.took(name); },
     published: (name, rev) => { if (current()) documentPort.published(name, rev); },
     released: name => { if (current()) documentPort.released(name); },
   };
@@ -1239,7 +1239,8 @@ async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<
     // (compared by block identity, so a successful transfer keeps its nodes).
     for (const [name, text] of held) {
       const shown = client === c && loadedPage(name) ? pageToDto(name) : undefined;
-      if (shown !== undefined && !(shown && sameText(shown, text))) installWindowText(name, text);
+      // A text the move did not begin with holds another program's change.
+      if (shown !== undefined && !(shown && sameText(shown, text))) (sameText(text, before.get(name)!) ? installWindowText : installPageContent)(name, text);
     }
     setHostRevision((n) => n + 1);
     // The endpoints take input again: the storage A/B's `unfreeze` (bench only).

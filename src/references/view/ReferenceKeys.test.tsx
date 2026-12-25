@@ -9,7 +9,7 @@ import { bumpGraphEpoch } from "../../graphSession";
 import { resetStore } from "../../document";
 import { startEditing, endEdit } from "../../document/editorController";
 import type { ChangeSummary } from "../../changeSummary";
-import type { BlockDto, RefGroup } from "../../types";
+import type { BlockDto, WireGroup } from "../../types";
 import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { TaggedPages } from "./TaggedPages";
@@ -27,7 +27,7 @@ function publish(fields: Partial<ChangeSummary> = {}) {
   applyChangeSummary({ rev: String(++rev), full: false, pages: [], blocks: [], linksTo: [], textTo: [], tagsTo: [], tagTableTo: [], tagTableMembershipTo: [], refsTo: [], props: {}, inventoryChanged: false, ...fields });
   flushChangeKeys(true);
 }
-const group = (raw: string): RefGroup => ({ page: "Source", kind: "page", blocks: [{ id: "shown", raw, children: [], collapsed: false }] });
+const group = (raw: string): WireGroup => ({ page: "Source", kind: "page", blocks: [{ id: "shown", raw, children: [], collapsed: false }] });
 beforeEach(() => { resetStore(); bumpGraphEpoch(); rev = 0; publish(); });
 afterEach(() => { endEdit("blur"); dispose?.(); dispose = undefined; vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
@@ -37,7 +37,7 @@ it("a late larger answer cannot auto-collapse references while an edited result 
   const root = document.createElement("div"); document.body.append(root);
   dispose = render(() => <LinkedReferences name="Target" />, root);
   await vi.waitFor(() => expect(root.textContent).toContain("Retained original result"));
-  let finish!: (groups: RefGroup[]) => void;
+  let finish!: (groups: WireGroup[]) => void;
   read.mockImplementationOnce(() => new Promise(resolve => {
     const servedAt = String(rev);
     finish = value => resolve({ rev: servedAt, answer: value });

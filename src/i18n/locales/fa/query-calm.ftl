@@ -30,6 +30,5 @@ query-calm-collapse = جمع کردن همه
 query-calm-expand = باز کردن همه
 query-calm-select = انتخاب نتایج
 query-calm-select-result = انتخاب نتیجه
-query-calm-fold-failed = نتایج جمع نشدند.
 query-calm-results-changed = { $count } نتیجه از زمان اجرای پرس‌وجو تغییر کرده است؛ دوباره اجرا کنید
 query-calm-title-column = عنوان (همیشه نمایش داده می‌شود)

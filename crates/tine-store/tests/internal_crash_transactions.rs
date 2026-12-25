@@ -22,7 +22,6 @@ fn open(root: &Path) -> std::sync::Arc<Store> {
 
 fn page(name: &str, raw: &str) -> PageDto {
     PageDto {
-        stamp: None,
         name: name.into(),
         title: name.into(),
         kind: PageKind::Page,

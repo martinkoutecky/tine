@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal, Show, type JSX } from "solid-js";
@@ -38,7 +39,7 @@ function page(format: "md" | "org", roots: string[]): FeedPage {
     roots,
     format,
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
@@ -49,7 +50,7 @@ function node(
   parent: string | null,
   children: string[] = []
 ): Node {
-  return { id, raw, collapsed: false, parent, page: pageName, children };
+  return { id, raw, collapsed: false, parent, page: pageName, children, ...blockNow() };
 }
 
 function contextMenu(target: EventTarget): MouseEvent {

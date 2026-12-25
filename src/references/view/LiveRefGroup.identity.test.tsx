@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { editorIn, maybeEditorIn } from "../../tests/editorDriver";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -37,7 +38,7 @@ describe("reference row source identity", () => {
     const rows = [copy("Copied")];
     ensurePageLoaded(page("B", rows));
     if (surface === "query") ResultsTicket.capture().adopt(rows);
-    const { root, dispose } = mount(() => <LiveRefGroup page="B" kind="page" path="pages/B.md" blocks={rows} surface={surface} eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="B" kind="page" path="pages/B.md" blocks={rows} surface={surface} eager />);
     try {
       await expect.poll(() => root.textContent).toContain("Copied");
       expect(root.textContent).not.toContain("Original");
@@ -53,7 +54,7 @@ describe("reference row source identity", () => {
     const rows = [block("editable", "Editable"), copy("Copied")];
     ensurePageLoaded(page("B", rows));
     const uninstall = installKeybindings();
-    const { root, dispose } = mount(() => <LiveRefGroup page="B" kind="page" blocks={rows} surface={surface} eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="B" kind="page" blocks={rows} surface={surface} eager />);
     try {
       await expect.poll(() => root.querySelector('.ls-block:not(.ref-block)[data-block-id="editable"]')).not.toBeNull();
       const content = root.querySelector<HTMLElement>('[data-block-id="editable"] .block-content')!;
@@ -74,7 +75,7 @@ describe("reference row source identity", () => {
   it.each(["ref", "embed"] as const)("%s still edits an ordinary row on its source page", async (surface) => {
     const rows = [block("owned", "Source text")];
     ensurePageLoaded(page("B", rows));
-    const { root, dispose } = mount(() => <LiveRefGroup page="B" kind="page" blocks={rows} surface={surface} eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="B" kind="page" blocks={rows} surface={surface} eager />);
     try {
       await expect.poll(() => root.querySelector(".ls-block:not(.ref-block)")).not.toBeNull();
       const content = root.querySelector<HTMLElement>(".block-content")!;
@@ -99,14 +100,14 @@ describe("reference row source identity", () => {
 
   it("source navigation keeps the backend row's page when another page owns its UUID", () => {
     ensurePageLoaded(page("A", [copy("Original")]));
-    expect(blockRefTarget(U, { page: "B", kind: "page", path: "pages/B.md", blocks: [copy("Copied")] }))
+    expect(blockRefTarget(U, { page: "B", kind: "page", path: "pages/B.md", blocks: [copy("Copied")], ...readNow() }))
       .toEqual({ uuid: U, page: "B", pageKind: "page", path: "pages/B.md" });
   });
 
   it.each(["ref", "embed"] as const)("%s keeps its live row when Copy block ref stamps an authored identity", async (surface) => {
     const rows = [block("owned", "Source text")];
     ensurePageLoaded(page("B", rows));
-    const { root, dispose } = mount(() => <LiveRefGroup page="B" kind="page" blocks={rows} surface={surface} eager />);
+    const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="B" kind="page" blocks={rows} surface={surface} eager />);
     try {
       await expect.poll(() => root.querySelector(".ls-block:not(.ref-block)")).not.toBeNull();
       // Copy block ref uses the existing live key for the rest of the session.
@@ -120,7 +121,7 @@ describe("reference row source identity", () => {
     const rows = [{ ...block("owned", "TODO Source text"), marker: "TODO" }];
     ensurePageLoaded(page("B", rows));
     for (const descriptor of [{ kind: "journal" as const }, { kind: "page" as const, path: "pages/other.md" }]) {
-      const { root, dispose } = mount(() => <LiveRefGroup page="B" {...descriptor} blocks={rows} surface={surface} eager />);
+      const { root, dispose } = mount(() => <LiveRefGroup readAt={readNow().readAt} page="B" {...descriptor} blocks={rows} surface={surface} eager />);
       try {
         await expect.poll(() => root.textContent).toContain("Source text");
         expect(root.querySelector(".ls-block:not(.ref-block)")).toBeNull();

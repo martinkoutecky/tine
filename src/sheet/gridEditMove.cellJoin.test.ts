@@ -2,6 +2,7 @@
 // Delete at the end of the cell's text, removes that child reads the cell block and the child
 // only, however many children the cell has, and asks no caret navigation (`gridNeighbour`,
 // `gridEntry`) or visible-order walk (`prevVisible` or `nextVisible`).
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const probe = vi.hoisted(() => ({ visited: new Set<string>(), walks: 0 }));
@@ -34,7 +35,7 @@ beforeAll(async () => {
 beforeEach(() => resetStore());
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 /** A grid cell `c1` whose first child `k` holds `kRaw`, followed by `n` ordinary children. */
@@ -49,7 +50,7 @@ function load(kRaw: string, n: number) {
   for (const id of later) byId[id] = node(id, `Block ${id}`, "c1");
   setDoc({
     byId,
-    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["grid"], format: "md", readOnly: false, guide: false }],
+    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["grid"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Sheet"],
     loaded: true,
   });

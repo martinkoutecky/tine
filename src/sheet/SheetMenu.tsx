@@ -93,7 +93,7 @@ function sheetRows(menu: SheetMenuTarget, now: SheetState): Row[] {
 }
 
 export function SheetMenu(props: SheetMenuTarget & { close: () => void }): JSX.Element {
-  const target = liveWriteTarget(untrack(() => props.ownerId));
+  const target = liveWriteTarget(untrack(() => props.ownerId), "tree");
   const rows = () => {
     const now = props.read();
     return now ? sheetRows(props, now) : [];

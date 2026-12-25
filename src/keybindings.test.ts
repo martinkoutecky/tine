@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { fromRow } from "./names";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -581,9 +582,9 @@ describe("plugin command context", () => {
     setGraphMeta(pluginGraphMeta);
     setDoc({
       byId: {
-        block: { id: "block", raw: "Heading me", collapsed: false, parent: null, page: "Page", children: [] },
+        block: { id: "block", raw: "Heading me", collapsed: false, parent: null, page: "Page", children: [], ...blockNow() },
       },
-      pages: [{ name: "Page", kind: "page", title: "Page", preBlock: null, roots: ["block"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "Page", kind: "page", title: "Page", preBlock: null, roots: ["block"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Page"],
       loaded: true,
     });
@@ -613,8 +614,8 @@ describe("plugin command context", () => {
   it("a palette command chosen with no edited block runs without one, whatever is edited since", async () => {
     setGraphMeta(pluginGraphMeta);
     setDoc({
-      byId: { block: { id: "block", raw: "Edited since", collapsed: false, parent: null, page: "Page", children: [] } },
-      pages: [{ name: "Page", kind: "page", title: "Page", preBlock: null, roots: ["block"], format: "md", readOnly: false, guide: false }],
+      byId: { block: { id: "block", raw: "Edited since", collapsed: false, parent: null, page: "Page", children: [], ...blockNow() } },
+      pages: [{ name: "Page", kind: "page", title: "Page", preBlock: null, roots: ["block"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Page"],
       loaded: true,
     });
@@ -633,9 +634,9 @@ describe("plugin command context", () => {
     setGraphMeta(pluginGraphMeta);
     setDoc({
       byId: {
-        query: { id: "query", raw: "{{query (todo TODO DONE)}}\ntine.view:: table", collapsed: false, parent: null, page: "Sheet", children: [] },
+        query: { id: "query", raw: "{{query (todo TODO DONE)}}\ntine.view:: table", collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() },
       },
-      pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["query"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["query"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Sheet"],
       loaded: true,
     });
@@ -918,7 +919,7 @@ describe("block-selection commands", () => {
       blocks: [{
         raw: "Parent\ncollapsed:: true\nid:: 11111111-1111-1111-1111-111111111111",
         sourceFormat: "md",
-        children: [{ raw: "Child\nid:: 22222222-2222-2222-2222-222222222222", sourceFormat: "md" }],
+        children: [{ raw: "Child\nid:: 22222222-2222-2222-2222-222222222222", sourceFormat: "md" }], marks: blockNow(),
       }],
     });
     dispose();

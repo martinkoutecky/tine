@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { SheetTable, resetSheetRowVirtualizationForTests } from "./SheetTable";
@@ -9,9 +10,9 @@ beforeAll(initParser);
 afterEach(() => { vi.unstubAllGlobals(); resetNearObserverForTests(); resetStore(); document.body.innerHTML = ""; });
 function load() {
   setDoc({ byId: {
-    table: { id: "table", raw: "Table", collapsed: false, parent: null, page: "Sheet", children: ["row"] },
-    row: { id: "row", raw: "**row body**", collapsed: false, parent: "table", page: "Sheet", children: [] },
-  }, pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["table"], format: "md", readOnly: false, guide: false }], feed: ["Sheet"], loaded: true });
+    table: { id: "table", raw: "Table", collapsed: false, parent: null, page: "Sheet", children: ["row"], ...blockNow() },
+    row: { id: "row", raw: "**row body**", collapsed: false, parent: "table", page: "Sheet", children: [], ...blockNow() },
+  }, pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["table"], format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Sheet"], loaded: true });
 }
 function mount() {
   const root = document.createElement("div"); document.body.append(root);

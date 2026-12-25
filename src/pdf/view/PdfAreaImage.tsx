@@ -9,12 +9,11 @@ import "./PdfAreaImage.css";
  * image click follows the annotation, as OG's prefix-link does. */
 export function PdfAreaImage(props: {
   page: string;
-  highlightId: string;
-  hlPage: number;
-  stamp: string;
+  /** `annotationInfo`'s `areaImage`. */
+  image: string;
   onClick?: (event: MouseEvent) => void;
 }): JSX.Element {
-  const rel = () => `${highlightAssetOrName(props.page)}/${props.hlPage}_${props.highlightId}_${props.stamp}.png`;
+  const rel = () => `${highlightAssetOrName(props.page)}/${props.image}`;
   return <span class="pdf-area-image" onMouseDown={e => e.stopPropagation()}>
     <AssetImage source={mediaSource(localTarget({ text: assetDestination(rel()) }, "md-embed").route)} alt="" onClick={e => props.onClick?.(e)} />
   </span>;

@@ -63,7 +63,7 @@ export interface DocumentPort {
   /** The page was deleted in this window (delete tombstone). */
   tombstoned(name: string): boolean;
   /** Retire read applicability when the host takes this instance's text. */
-  took(name: string, stamp: string | undefined): void;
+  took(name: string): void;
   /** The host witnessed publication at `rev`: advance the disk
    * ancestor used by conflict review. Custody alone never advances it. */
   published(name: string, rev: string | null): void;
@@ -983,10 +983,10 @@ export class HostClient {
     if (answer.took) page.needed = answer.version;
     const takenHere = answer.took && instance === this.instanceOf(page);
     if (takenHere) {
-      const { rev, stamp } = mail.page.text.kind === "unchanged" ? mail.page.text : {};
+      const { rev } = mail.page.text.kind === "unchanged" ? mail.page.text : {};
       this.remember(page, rev, answer.version);
       if (rev) {
-        this.doc.took(page.name, stamp);
+        this.doc.took(page.name);
         if (!mail.page.conflict && instance !== null)
           page.pending.push({ instance, version: answer.version, rev });
       }

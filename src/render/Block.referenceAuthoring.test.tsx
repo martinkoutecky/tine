@@ -366,7 +366,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("reference authoring (%s editor)"
       kind: "page",
       blocks: [{
         id: "f8358fac-56bd-8bb1-ba45-bd7fd1ba2add",
-        raw: "test",
+        raw: properties ? `test\nid:: ${authoredId}` : "test",
         collapsed: false,
         children: [],
         ...(properties ? { properties } : {}),

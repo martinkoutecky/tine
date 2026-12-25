@@ -9,8 +9,8 @@
 use crate::block_regions::{at_head, parse, BlockRegions, Property};
 use crate::DocBlock;
 
-/// Typed lookup operand distinguishing exact authored/runtime spelling from
-/// ASCII-insensitive authored-only handle lookup.
+/// Typed lookup operand: an authored `id::`, however it is spelled, and for an
+/// `exact` one a runtime block UUID too.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IdOperand {
     exact: bool,
@@ -18,7 +18,7 @@ pub struct IdOperand {
 }
 
 impl IdOperand {
-    /// Exact spelling lookup (authored or runtime, case-sensitive).
+    /// Authored `id::`, or the runtime UUID with this very spelling.
     pub fn exact(raw: impl Into<String>) -> Self {
         Self {
             exact: true,
@@ -26,7 +26,7 @@ impl IdOperand {
         }
     }
 
-    /// CLI/write handle lookup: trimmed ASCII-insensitive, authored `id::` only.
+    /// CLI/write handle lookup: authored `id::` only.
     /// A runtime block UUID alone never satisfies a handle operand.
     pub fn handle(raw: impl Into<String>) -> Self {
         Self {
@@ -42,12 +42,7 @@ impl IdOperand {
 
     /// Folded index probe key: trimmed ASCII lowercase.
     pub fn folded_key(&self) -> String {
-        self.raw.trim().to_ascii_lowercase()
-    }
-
-    /// Whether candidate lookup scans the folded case-insensitive range.
-    pub fn is_case_insensitive(&self) -> bool {
-        !self.exact
+        AuthoredId::folded(&self.raw)
     }
 
     /// Whether a runtime block UUID may satisfy this operand.
@@ -57,11 +52,7 @@ impl IdOperand {
 
     /// Whether `authored` satisfies this operand's authored-ID relation.
     pub fn matches_authored(&self, authored: &str) -> bool {
-        if self.exact {
-            authored == self.raw
-        } else {
-            authored.trim().eq_ignore_ascii_case(self.raw.trim())
-        }
+        authored.trim().eq_ignore_ascii_case(self.raw.trim())
     }
 }
 
@@ -70,6 +61,12 @@ impl IdOperand {
 pub struct AuthoredId<'a>(&'a str);
 
 impl<'a> AuthoredId<'a> {
+    /// An id as every projection gives it. OG reads one as a UUID, so its case
+    /// does not count; here is the one place that says so.
+    pub fn folded(id: &str) -> String {
+        id.trim().to_ascii_lowercase()
+    }
+
     /// Borrow the parser's chosen ID, including legacy property drawers.
     pub fn of_doc_block(block: &'a DocBlock) -> Option<Self> {
         Self::of_regions(&block.projection().regions)
@@ -107,7 +104,7 @@ impl<'a> AuthoredId<'a> {
 
     /// Folded index key: trimmed ASCII lowercase.
     pub fn folded_key(&self) -> String {
-        self.0.trim().to_ascii_lowercase()
+        Self::folded(self.0)
     }
 
     /// Whether this authored ID satisfies `needle`.
@@ -139,7 +136,7 @@ pub(crate) fn hash_row(p: &Property, org: bool) -> bool {
 impl BlockRegions {
     pub(crate) fn chosen_id(&self, raw: &str, org: bool) -> Option<Box<Property>> {
         let mut row = self.id_rows(raw, org).find(|p| filled(p))?.clone();
-        row.value = row.value.trim().to_owned();
+        row.value = AuthoredId::folded(&row.value);
         Some(Box::new(row))
     }
 
@@ -208,7 +205,7 @@ impl BlockRegions {
         };
         let value = winner.value.as_str();
         self.remove_properties(raw, org, &|p| {
-            p.sheet_field && p.primary && is_id(&p.key) && p.value.trim() == value
+            p.sheet_field && p.primary && is_id(&p.key) && AuthoredId::folded(&p.value) == value
         })
     }
 
@@ -272,8 +269,8 @@ mod tests {
             let mut doc = DocBlock::new(raw.clone());
             doc.set_org(org);
             let r = parse(&raw, org);
-            assert_eq!(doc.property_value("ID"), Some("U"));
-            assert_eq!(AuthoredId::of_regions(&r).unwrap().as_str(), "U");
+            assert_eq!(doc.property_value("ID"), Some("u"));
+            assert_eq!(AuthoredId::of_regions(&r).unwrap().as_str(), "u");
             let same = raw.replace("one", "two");
             assert!(r.id_change(&raw, &same, org).is_none());
             for other in [
@@ -312,7 +309,7 @@ mod tests {
     fn operands_keep_exact_handle_and_runtime_rules_separate() {
         let id = AuthoredId(UPPER);
         assert!(id.matches(&IdOperand::exact(UPPER)));
-        assert!(!id.matches(&IdOperand::exact(LOWER)));
+        assert!(id.matches(&IdOperand::exact(LOWER)));
         assert!(id.matches(&IdOperand::handle(LOWER)));
         assert!(id.matches(&IdOperand::handle(format!("  {LOWER}  "))));
         assert!(!IdOperand::handle(LOWER).allows_runtime());
@@ -342,6 +339,7 @@ mod tests {
         let v = "750e8400-e29b-41d4-a716-446655440000";
         for (org, raw, want) in [
             (false, format!("one\nid:: {u}"), "one".to_string()),
+            (false, format!("one\nid:: {UPPER}"), "one".to_string()),
             (
                 false,
                 format!("one\nid:: \nid:: {u}\nid:: {v}"),

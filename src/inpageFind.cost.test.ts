@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 const listened = vi.hoisted(() => ({ ids: 0 }));
 const parsed = vi.hoisted(() => ({ blocks: 0, whole: 0 }));
@@ -48,8 +49,8 @@ it("a longer word listens to no block again, and an edit still moves the hits of
 
 it.each([[4000, ""], [8192, ""], [4000, "\nstatus:: [[active]] now\nowner:: someone"], [8192, "\nstatus:: [[active]] now\nowner:: someone"]])("the first letter reads each of %i blocks%j once, and the second none", (n, rows) => {
   const ids = Array.from({ length: n }, (_, i) => `n${i}`);
-  setDoc({ loaded: true, feed: ["P"], pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ids, format: "md", readOnly: false, guide: false }],
-    byId: Object.fromEntries(ids.map((id, i) => [id, { id, raw: (i % 10 ? `alpha ${n} ${i}` : `yxz ${n} ${i}`) + rows, collapsed: false, parent: null, page: "P", children: [] }])) });
+  setDoc({ loaded: true, feed: ["P"], pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ids, format: "md", readOnly: false, guide: false, ...pageNow() }],
+    byId: Object.fromEntries(ids.map((id, i) => [id, { id, raw: (i % 10 ? `alpha ${n} ${i}` : `yxz ${n} ${i}`) + rows, collapsed: false, parent: null, page: "P", children: [], ...blockNow() }])) });
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "P", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
   clearParseCache();
   openInPageFind();

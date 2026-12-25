@@ -61,7 +61,6 @@ fn page(shape: usize, first: impl Fn(usize) -> String, tails: [&str; 2]) -> Page
         title: "Note".into(),
         pre_block: None,
         blocks,
-        stamp: None,
         rev: None,
         format: Format::Md,
         read_only: false,

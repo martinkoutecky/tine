@@ -16,6 +16,7 @@ use tine_names::link::{AssetName, Link};
 use tine_names::{PageId, PageKind, PublishedSet};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
+use tine_text::authored::AuthoredId;
 use tine_text::block_regions::{block_id, embed_page};
 use tine_text::doc::{self, DocBlock};
 
@@ -105,7 +106,6 @@ impl<'a> RenderGraph<'a> {
                 page: page.name.clone(),
                 kind: page.kind,
                 format: Some(Format::from_path(page.id.as_str().as_ref())),
-                stamp: None,
                 blocks,
                 evidence: Vec::new(),
             },
@@ -486,13 +486,14 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             }
         }
         fn block_ref(&mut self, id: &str, label: Option<&str>, out: &mut String) {
-            match self.ctx.refs.get(id) {
+            let key = &AuthoredId::folded(id);
+            match self.ctx.refs.get(key) {
                 Some(t) => {
                     let text = label.map_or_else(|| esc(&t.text), esc);
                     out.push_str(&format!(
                         "<a class=\"ref block-ref\" href=\"{}.html#{}\">{text}</a>",
                         t.slug,
-                        fragment(id),
+                        fragment(key),
                     ));
                 }
                 None => {
@@ -1007,7 +1008,7 @@ fn render_query_with_title(
 /// Inline an `{{embed ((uuid))}}` or `{{embed [[Page]]}}`.
 fn render_embed(graph: &RenderGraph<'_>, arg: &str, ctx: &Ctx, depth: u8) -> String {
     if let Some(uuid) = arg.strip_prefix("((").and_then(|s| s.strip_suffix("))")) {
-        let uuid = uuid.trim();
+        let uuid = &AuthoredId::folded(uuid);
         if ctx.pages.is_some() && !ctx.refs.contains_key(uuid) {
             return "<div class=\"embed embed-missing\">Embedded content is not public.</div>"
                 .into();

@@ -15,7 +15,7 @@ import { cellSel, clearSelection } from "../actions";
 import { applyGraphChange, setRaw, setPageProperty, readPageProperty, node, undo, resetStore, endEdit } from "../document";
 
 const alpha = "{{embed [[Alpha]]}}", beta = "{{embed [[Beta]]}}", gamma = "{{embed [[Gamma]]}}";
-const alphaBlock = "{{embed ((Alpha))}}", betaBlock = "{{embed ((Beta))}}", macro = "{{mycold}}", other = "{{mybeta}}";
+const alphaBlock = "{{embed ((alpha))}}", betaBlock = "{{embed ((beta))}}", macro = "{{mycold}}", other = "{{mybeta}}";
 type Case = { label: string; before: string; after: string; keep: boolean };
 const cases: Case[] = ([
   ["pages", `${alpha} and ${beta}`, beta, false],
@@ -56,12 +56,14 @@ const grid = (id: string) => ({
   ...block(id, "Grid\ntine.view:: grid", [block(`row${id}`, "", [block(`cell${id}`, "F")])]),
   properties: [["tine.view", "grid"] as [string, string]],
 });
+/** The grid of page `name`; its key is in small letters, as every key is. */
+const gridOf = (name: string) => grid(name.toLowerCase());
 const pageOf = (name: string, blocks: unknown[], pre_block: string | null = null) =>
   ({ id: `pages/${name}.md`, name, title: name, kind: "page" as const, pre_block, blocks });
 const tick = async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); };
-const cellIn = (root: HTMLElement, id = "Alpha") => root.querySelector<HTMLElement>(`.sheet-cell[data-block-id="cell${id}"]`);
+const cellIn = (root: HTMLElement, id = "alpha") => root.querySelector<HTMLElement>(`.sheet-cell[data-block-id="cell${id}"]`);
 const press = () => !document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
-const selectCell = (root: HTMLElement, id = "Alpha") =>
+const selectCell = (root: HTMLElement, id = "alpha") =>
   setCellSel({ gridId: id, surfaceId: cellIn(root, id)!.dataset.sheetSurfaceId!, row: 0, col: 0 });
 const changed = (name: string) => applyGraphChange({ path: `pages/${name}.md`, name, kind: "page", created: false, removed: false });
 
@@ -101,19 +103,19 @@ it.each(runs)("$label $mode", async ({ label, before, after, keep, mode }) => {
   const root = open(name => name === "Host"
     ? pageOf(name, [block("host", header ? "Body" : label === "viaMacro" ? "{{middle}}" : inner ? "{{embed [[Middle]]}}" : raw)], header && raw ? `example:: ${raw}` : null)
     : name === "Middle" ? pageOf(name, [block("inner", inner ? raw : `${alpha} and ${beta}`)])
-    : name === "Other" ? pageOf(name, [block("empty", "Other")]) : pageOf(name, [grid(name)]), folded || mode === "card" || mode === "close");
+    : name === "Other" ? pageOf(name, [block("empty", "Other")]) : pageOf(name, [gridOf(name)]), folded || mode === "card" || mode === "close");
   const current = () => header ? readPageProperty("Host", "example") ?? "" : node(id)?.raw;
   await tick();
   if (back) {
-    if (label === "retarget") await vi.waitFor(() => expect(cellIn(root, "Beta")).toBeTruthy());
+    if (label === "retarget") await vi.waitFor(() => expect(cellIn(root, "beta")).toBeTruthy());
     await vi.waitFor(() => expect(current()).toBe(after));
     if (header) setPageProperty("Host", "example", before); else setRaw(id, before);
   }
   await tick();
   await vi.waitFor(() => expect(cellIn(root), root.textContent ?? "").toBeTruthy());
-  if (label === "switch") selectCell(root, "Beta");
+  if (label === "switch") selectCell(root, "beta");
   selectCell(root);
-  expect(cellSel()?.gridId).toBe("Alpha");
+  expect(cellSel()?.gridId).toBe("alpha");
   if (folded) { setAllRightSidebarItemsCollapsed(true); expect(cellIn(root)).toBeNull(); }
   if (mode === "close") root.querySelector<HTMLButtonElement>(".rs-close")!.click();
   else {
@@ -131,8 +133,8 @@ it.each(runs)("$label $mode", async ({ label, before, after, keep, mode }) => {
   const acts = keep && shown;
   expect(press()).toBe(acts);
   await tick();
-  expect(node("cellAlpha")?.raw).toBe(acts ? "" : "F");
-  if (node("cellBeta")) expect(node("cellBeta").raw).toBe("F");
+  expect(node("cellalpha")?.raw).toBe(acts ? "" : "F");
+  if (node("cellbeta")) expect(node("cellbeta").raw).toBe("F");
 });
 
 it("selecting a cell encodes none of its host's text", async () => {
@@ -149,7 +151,7 @@ it.each([
   ["a line arrives above the embed", [["0", "first"], ["1", "beside"], ["2", alpha]], false],
 ] as const)("a cell selected in an embed, then %s in the host page, then Delete", async (_what, after, keep) => {
   let blocks: readonly (readonly [string, string])[] = [["0", "beside"], ["1", alpha]];
-  const root = open(name => pageOf(name, name === "Host" ? blocks.map(([id, raw]) => block(id, raw)) : [grid(name)]), false);
+  const root = open(name => pageOf(name, name === "Host" ? blocks.map(([id, raw]) => block(id, raw)) : [gridOf(name)]), false);
   await vi.waitFor(() => expect(cellIn(root)).toBeTruthy());
   selectCell(root);
   blocks = after;
@@ -159,7 +161,7 @@ it.each([
   expect(!!cellSel()).toBe(keep);
   press();
   await tick();
-  expect(node("cellAlpha").raw).toBe(keep ? "" : "F");
+  expect(node("cellalpha").raw).toBe(keep ? "" : "F");
   expect(after.map(([id]) => node(id).raw)).toEqual(after.map(([, raw]) => raw));
 });
 
@@ -184,16 +186,16 @@ it.each(Object.keys(hosts).flatMap(where => Object.keys(typed).map(what => [wher
     vi.spyOn(window, "getComputedStyle").mockImplementation(el => (el as HTMLElement).style);
     const { host, pre } = hosts[where as keyof typeof hosts], [sel, want] = typed[what as keyof typeof typed];
     const rows = [["F", "G"], ["H"]].map((cells, row) => block(`row${row}`, "", cells.map((raw, col) => block(`c${row}${col}`, raw))));
-    const sheet = { ...grid("Alpha"), children: rows };
+    const sheet = { ...grid("alpha"), children: rows };
     const root = open(name => name === "Host" ? pageOf(name, [host], pre)
       : pageOf(name, name === "Middle" ? [block("inner", alpha)] : [sheet]), false);
     vi.mocked(backend().resolveBlocks).mockImplementation(async ids =>
       ids.map(id => ({ page: id, kind: "page" as const, path: `pages/${id}.md`, blocks: [sheet] })) as never);
     const first = () => root.querySelector<HTMLElement>('.sheet-cell[data-block-id="c00"]');
     await vi.waitFor(() => expect(first(), root.textContent ?? "").toBeTruthy());
-    setCellSel({ gridId: "Alpha", surfaceId: first()!.dataset.sheetSurfaceId!, ...sel } as never);
+    setCellSel({ gridId: "alpha", surfaceId: first()!.dataset.sheetSurfaceId!, ...sel } as never);
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(maybeEditorIn(root)?.value()).toBe("x"));
     endEdit("blur");
-    expect(node("Alpha").children.map(row => node(row).children.map(id => node(id).raw))).toEqual(want);
+    expect(node("alpha").children.map(row => node(row).children.map(id => node(id).raw))).toEqual(want);
   });
