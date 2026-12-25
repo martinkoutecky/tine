@@ -1,6 +1,7 @@
 import * as pdfjs from "pdfjs-dist";
 import { isMobilePlatform } from "../../nativeChrome";
 import { viewportOf } from "../../windowRealm";
+import { pdfPageSpace } from "./pdfPageSpace";
 import { pdfProbe } from "./pdfProbe";
 import { renderPdfPage } from "./pdfRenderTask";
 
@@ -58,12 +59,12 @@ export function createPdfTiles(onError: (error: unknown) => void) {
 
   function regions(view: View): Wanted[] {
     const { wrap, scroller, pageNumber, scale } = view;
-    const pageRect = wrap.getBoundingClientRect();
-    const scrollRect = scroller.getBoundingClientRect();
-    const left = Math.max(0, scrollRect.left - pageRect.left);
-    const top = Math.max(0, scrollRect.top - pageRect.top);
-    const right = Math.min(pageRect.width, scrollRect.right - pageRect.left);
-    const bottom = Math.min(pageRect.height, scrollRect.bottom - pageRect.top);
+    const space = pdfPageSpace(wrap);
+    const shown = space.rect(scroller.getBoundingClientRect());
+    const left = Math.max(0, shown.left);
+    const top = Math.max(0, shown.top);
+    const right = Math.min(space.width, shown.left + shown.width);
+    const bottom = Math.min(space.height, shown.top + shown.height);
     if (right <= left || bottom <= top || !wrap.isConnected) return [];
     const startX = Math.floor(left / TILE_CSS_SIZE);
     const endX = Math.floor((right - 1) / TILE_CSS_SIZE);

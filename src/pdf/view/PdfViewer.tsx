@@ -14,12 +14,14 @@ import { fromRow, highlight } from "../../names";
 import { activePane, current as currentRouter, open } from "../../navigation";
 import { pushToast } from "../../toasts";
 import { trackAssetWrite } from "../../document";
-import { areaHighlightPosition, assetKey, rectInPageSpace, rectWithSourceSpace, type PdfPageDimensions } from "../pdf";
+import { areaHighlightPosition, assetKey, rectInPageSpace, rectWithSourceSpace, HL_COLOR_BG, HL_COLOR_RGB,
+  type PdfPageDimensions } from "../pdf";
+import { pdfPageSpace } from "./pdfPageSpace";
 import { decideWheelZoomGesture, type WheelZoomGestureState } from "../../prefs/state";
 import type { Highlight, Rect } from "../../interface/ipc.gen";
 import { isMac } from "../../nativeChrome";
 import { touchCapable } from "../../inputCapability";
-import { pdfTakesOverPane } from "../../navigation/leaf";
+import { PDF_VIEW, pdfTakesOverPane } from "../../navigation/leaf";
 import { acquirePdfHighlightState } from "./pdfHighlightState";
 import { readOnlyPdfHighlights } from "./pdfReadOnlyHighlights";
 import { loadPdfAnnotations } from "./pdfAnnotationLoad";
@@ -37,7 +39,7 @@ import { pdfTextContent } from "./pdfTextContent";
 import { pdfProbe } from "./pdfProbe";
 import { createPdfPinch } from "./pdfPinch";
 import { createWheelZoomAccumulator, highestPriorityPage, PDF_PREFETCH_PAGES, PDF_ZOOM_SETTLE_MS } from "./pdfRenderQueue";
-import { COLOR_RGB, COLOR_RGBA, type PdfTheme } from "./pdfViewerPalette";
+import type { PdfTheme } from "./pdfViewerPalette";
 import { pref, setPref } from "../../prefs";
 export { PDF_FIND_TEXT_CACHE_BYTES, PDF_FIND_PAGE_TEXT_BYTES, PDF_FIND_MATCH_CAP } from "./pdfFind";
 import {
@@ -48,11 +50,11 @@ import {
   trackPdfMutation,
   type PdfOwnership,
 } from "../pdfOwnership";
-import { MAX_PDF_PAGES, PDF_CANVAS_CACHE_PIXEL_BUDGET,
+import { PDF_CANVAS_CACHE_PIXEL_BUDGET,
   PDF_CANVAS_CACHE_PAGE_CAP, isPdfPageRef,
   isPdfAreaModifier, pageDimensionsError, safeCanvasSize, cropPdfArea,
   errorMessage, renderPdfPage, type PendingArea, type PdfTarget } from "./pdfViewerPrimitives";
-import { newIntersectionObserver, requestFrame, useOwnerWindow } from "../../windowRealm";
+import { newIntersectionObserver, requestFrame, useOwnerWindow, windowOf } from "../../windowRealm";
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 export { PDF_CANVAS_CACHE_PIXEL_BUDGET, isPdfAreaModifier } from "./pdfViewerPrimitives";
@@ -346,9 +348,16 @@ export function PdfViewer(props: {
     pendingArea = null;
     setMenu(null);
   }
-  const clampScale = (s: number) => Math.min(4, Math.max(0.2, s));
-  const fitWidthScale = () => (dims[1] ? clampScale((scrollRef.clientWidth - 32) / dims[1].w) : 1);
-  const fitHeightScale = () => (dims[1] ? clampScale((scrollRef.clientHeight - 24) / dims[1].h) : 1);
+  // The room a page has in the scroller: its client size less its padding.
+  const fitScale = (axis: "w" | "h") => {
+    if (!dims[1]) return 1;
+    const css = windowOf(scrollRef).getComputedStyle(scrollRef);
+    const room = axis === "w" ? scrollRef.clientWidth - (parseFloat(css.paddingLeft) || 0) - (parseFloat(css.paddingRight) || 0)
+      : scrollRef.clientHeight - (parseFloat(css.paddingTop) || 0) - (parseFloat(css.paddingBottom) || 0);
+    return PDF_VIEW.zoom(room / dims[1][axis]);
+  };
+  const fitWidthScale = () => fitScale("w");
+  const fitHeightScale = () => fitScale("h");
 
   const viewState = createPdfViewState(() => ({ page: curPage(), scale: scale() }),
     (state) => props.onViewState?.(state),
@@ -725,7 +734,7 @@ export function PdfViewer(props: {
     setCurPage(page);
     setPageField(String(page));
     viewState.publish(page, scale()); // explicit navigation is already a committed intent
-    pageEls[page]?.scrollIntoView({ block: "start" });
+    showPage(page);
     requestImmediateText(page);
 
     if (!highlight) {
@@ -1135,8 +1144,8 @@ export function PdfViewer(props: {
     }
     pdfDoc = opened.doc;
     void opened.failure?.then((message) => { if (loadOwner()) failPdf(message); });
-    if (!Number.isSafeInteger(pdfDoc.numPages) || pdfDoc.numPages < 1 || pdfDoc.numPages > MAX_PDF_PAGES) {
-      failPdf(`This PDF reports an unsafe page count (${pdfDoc.numPages}); at most ${MAX_PDF_PAGES} pages can be displayed.`);
+    if (!Number.isSafeInteger(pdfDoc.numPages) || pdfDoc.numPages < 1 || pdfDoc.numPages > PDF_VIEW.maxPages) {
+      failPdf(`This PDF reports an unsafe page count (${pdfDoc.numPages}); at most ${PDF_VIEW.maxPages} pages can be displayed.`);
       return;
     }
     detachHighlightPrepare = highlightState.attachPrepare(highlightsForWrite);
@@ -1166,7 +1175,7 @@ export function PdfViewer(props: {
     dimsKnown.clear();
     dimsKnown.add(1);
     for (let n = 2; n <= doc.numPages; n++) dims[n] = { w: vp1.width, h: vp1.height };
-    setScale(props.scale != null ? clampScale(props.scale) : restoredScale != null ? clampScale(restoredScale) : fitWidthScale());
+    setScale(props.scale != null ? PDF_VIEW.zoom(props.scale) : restoredScale != null ? PDF_VIEW.zoom(restoredScale) : fitWidthScale());
     setNumPages(doc.numPages);
     buildLayout();
     const navigation = currentNavigation();
@@ -1240,7 +1249,7 @@ export function PdfViewer(props: {
       // reads as a framed area rather than a text shade.
       if (h.image != null) {
         const r = rectInPageSpace(h.position.bounding, dims[n]);
-        const rgb = COLOR_RGB[h.color] ?? COLOR_RGB.yellow;
+        const rgb = HL_COLOR_RGB[h.color] ?? HL_COLOR_RGB.yellow;
         const div = document.createElement("div");
         div.className = "pdf-hl pdf-hl-area";
         div.dataset.highlightId = h.id;
@@ -1267,7 +1276,7 @@ export function PdfViewer(props: {
         div.style.top = `${r.top * s}px`;
         div.style.width = `${r.width * s}px`;
         div.style.height = `${r.height * s}px`;
-        div.style.background = COLOR_RGBA[h.color] ?? COLOR_RGBA.yellow;
+        div.style.background = HL_COLOR_BG[h.color] ?? HL_COLOR_BG.yellow;
         div.style.cursor = "pointer";
         div.onclick = openEdit(h.id);
         div.oncontextmenu = openEdit(h.id);
@@ -1277,7 +1286,7 @@ export function PdfViewer(props: {
   }
 
   const zoomBy = (factor: number, origin?: { x: number; y: number }) => {
-    const next = Math.min(4, Math.max(0.4, Math.round(scale() * factor * 100) / 100));
+    const next = PDF_VIEW.zoom(Math.round(scale() * factor * 100) / 100);
     if (next === scale()) return;
     zoomOrigin = origin ?? null;
     setScale(next);
@@ -1481,11 +1490,9 @@ export function PdfViewer(props: {
   // platform modifier: Command on macOS, Shift elsewhere.
   const areaModifier = (e: MouseEvent) => isPdfAreaModifier(e, isMac);
   const areaPoint = (wrap: HTMLElement, e: MouseEvent) => {
-    const base = wrap.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(base.width, e.clientX - base.left)),
-      y: Math.max(0, Math.min(base.height, e.clientY - base.top)),
-    };
+    const space = pdfPageSpace(wrap);
+    const at = space.point(e.clientX, e.clientY);
+    return { x: Math.max(0, Math.min(space.width, at.x)), y: Math.max(0, Math.min(space.height, at.y)) };
   };
   const onAreaDown = (e: MouseEvent) => {
     pendingHighlight = null; // includes a scrollbar drag
@@ -1600,10 +1607,12 @@ export function PdfViewer(props: {
   };
 
   // --- page navigation -----------------------------------------------------
+  /** Every way to a page: its top at the top edge of the view. */
+  const showPage = (page: number) => pageEls[page]?.scrollIntoView({ block: "start" });
   const scrollToPage = (n: number) => {
     const np = numPages() || 1;
     const p = Math.max(1, Math.min(np, Math.floor(n) || 1));
-    if (pageEls[p]) scrollRef.scrollTop = pageEls[p].offsetTop;
+    showPage(p);
     requestImmediateText(p);
     setCurPage(p);
     setPageField(String(p));
@@ -1645,20 +1654,26 @@ export function PdfViewer(props: {
     if (zoomSettling) return;
     const np = numPages();
     if (!np) return;
-    const probe = scrollRef.scrollTop + scrollRef.clientHeight * 0.25;
     // Wrappers are in document order: binary-search the last one starting
-    // above the probe instead of reading every page's layout.
-    let n = 1, lo = 1, hi = np;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      const el = pageEls[mid];
-      if (!el) break;
-      if (el.offsetTop <= probe) {
-        n = mid;
-        lo = mid + 1;
-      } else hi = mid - 1;
-    }
-    setCurPage(n);
+    // above y instead of reading every page's layout.
+    const lastStartingAbove = (y: number) => {
+      let n = 1, lo = 1, hi = np;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const el = pageEls[mid];
+        if (!el) break;
+        if (el.offsetTop <= y) {
+          n = mid;
+          lo = mid + 1;
+        } else hi = mid - 1;
+      }
+      return n;
+    };
+    // The line that reads the page: a quarter of the view below its top, but no
+    // further than half the page at the top, so it lies on a page a jump put there.
+    // (+1: offsetTop is whole pixels, a scroll position need not be.)
+    const top = scrollRef.scrollTop, half = (pageEls[lastStartingAbove(top + 1)]?.offsetHeight ?? 0) / 2;
+    setCurPage(lastStartingAbove(top + Math.min(scrollRef.clientHeight * 0.25, half)));
   };
   const onScroll = () => {
     viewState.scroll();
