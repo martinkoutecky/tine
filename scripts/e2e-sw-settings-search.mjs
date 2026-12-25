@@ -40,6 +40,8 @@ try {
       await fields.first().waitFor();
       assert.equal(await search.inputValue(), "");
       await search.fill("diagram editors");
+      // The result can stand where the category was tapped, and a box ignores a second press that soon as a double-click.
+      await page.waitForTimeout(500);
       await page.locator(".settings-search-result").first().click();
       await page.locator('[data-setting-label="draw.io command"]').waitFor();
       assert.equal(await page.locator(".settings-advanced-toggle").getAttribute("aria-expanded"), "true");
