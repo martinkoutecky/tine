@@ -380,7 +380,8 @@ impl PagePlan<'_> {
     /// graph-relative path>`, then to `dst`, each a no-replace move with its
     /// directories synced. A failed second half moves the entry back; if that
     /// fails too, the bytes stay at the temporary entry and the next host
-    /// launch finishes the move ([`Store::complete_case_moves`]). An existing
+    /// launch finishes the move ([`Store::complete_case_moves`]). The error
+    /// also says when the way back failed or could not be synced. An existing
     /// temporary entry (an earlier unfinished move) refuses, moving nothing.
     fn respell_through_temporary(
         &self,
@@ -416,15 +417,23 @@ impl PagePlan<'_> {
         match second {
             Ok(()) => sync_move_dirs(self.store, &temp, dst),
             Err(error) => {
-                if self
-                    .door()
-                    .recheck_target(&undo.src, src)
+                let back = (self.door().recheck_target(&undo.src, src))
                     .and_then(|src| move_file_noreplace(&temp, &src))
-                    .is_ok()
-                {
-                    let _ = sync_move_dirs(self.store, &temp, src);
-                }
-                Err(error)
+                    .and_then(|()| {
+                        if fault!(self.store, CaseMoveUndoSyncIo) {
+                            return Err(io::Error::other("injected directory sync failure"));
+                        }
+                        sync_move_dirs(self.store, &temp, src)
+                    });
+                // Told as an error of its own, never as `back`'s: a directory
+                // sync failure means that the move happened, a collision that
+                // nothing moved.
+                Err(match back {
+                    Ok(()) => error,
+                    Err(back) => io::Error::other(format!(
+                        "{error}; could not confirm on disk that the file is back under its old name: {back}"
+                    )),
+                })
             }
         }
     }
