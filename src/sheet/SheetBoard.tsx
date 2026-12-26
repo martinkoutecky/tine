@@ -400,15 +400,24 @@ export function SheetBoard(props: {
     filter: config().filter,
   }));
 
+  /** Bring a standing column into view and select its first card, if it has one. */
+  const showColumn = (col: number) => {
+    const column = columns()[col];
+    boardElement?.querySelector(`[data-board-col="${col}"]`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    if (column.rows[0]) setCellSel({ gridId: props.ownerId, surfaceId, rowId: formulaRowKey(column.rows[0]),
+      columnId: boardColumnId(column.key), col, row: 0 });
+  };
+
   const commitNewTagColumn = (value: string): boolean => {
     const tag = value.trim();
-    const exists = hasTagMember(tagsOf(columns()), tag);
-    if (!isBareTagName(tag) || exists) {
+    const col = columns().findIndex((column) => column.key !== null && hasTagMember([column.key], tag));
+    if (col >= 0) showColumn(col);
+    else if (isBareTagName(tag)) addEmptyTagColumn(props.ownerId, tag);
+    else {
       setTagInputInvalid(true);
-      if (tag && !exists) pushToast(msg("sheet-sheet-board-invalid-tag-name"), "warn");
+      if (tag) pushToast(msg("sheet-sheet-board-invalid-tag-name"), "warn");
       return false;
     }
-    addEmptyTagColumn(props.ownerId, tag);
     setAddingTag(false);
     setTagInputInvalid(false);
     return true;

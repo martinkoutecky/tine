@@ -81,14 +81,36 @@ describe("spellings of one tag are one column", () => {
     } finally { document.elementFromPoint = previous; dispose(); }
   });
 
-  it("typing another spelling of a standing column makes no second column", () => {
-    loadTagBoard({ a: "First #Bug" });
+  it.each([
+    ["another spelling of a standing column", "First #Bug", "bug", "Bug1"],
+    ["the same spelling", "First #Bug", "Bug", "Bug1"],
+    ["a tag of two words", "First #[[two words]]", "Two Words", "two words1"],
+  ])("typing %s selects that column", (_name, raw, typed, header) => {
+    loadTagBoard({ a: raw });
     const { root, dispose } = mount();
     try {
-      addTag(root, "bug");
-      expect(headers(root)).toEqual(["Bug1"]);
+      addTag(root, typed);
+      expect(headers(root)).toEqual([header]);
       expect(emptyTagColumnsForBoard("board")).toEqual([]);
+      expect(root.querySelector(".sheet-board-add-tag-input")).toBeNull();
+      expect(root.querySelector('[data-block-id="a"]')!.classList.contains("sheet-cell-selected")).toBe(true);
     } finally { dispose(); }
+  });
+
+  it("typing the name of an added column that is still empty closes the box and keeps one column", () => {
+    loadTagBoard({ a: "First #Bug" });
+    const { root, dispose } = mount();
+    const scrolled: (string | null)[] = [];
+    const previous = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) { scrolled.push(this.textContent); };
+    try {
+      addTag(root, "bee");
+      scrolled.length = 0;
+      addTag(root, "Bee");
+      expect(headers(root)).toEqual(["Bug1", "bee0"]);
+      expect(root.querySelector(".sheet-board-add-tag-input")).toBeNull();
+      expect(scrolled).toEqual(["bee0"]);
+    } finally { HTMLElement.prototype.scrollIntoView = previous; dispose(); }
   });
 
   it("control: a new tag that is really new makes a column", () => {
