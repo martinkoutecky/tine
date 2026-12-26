@@ -123,7 +123,7 @@ pub(crate) async fn graph_link_identity(
             if let Some(slot) =
                 owner.and_then(|label| crate::state::slot_for_window(&state, &label).ok())
             {
-                return identify(&slot.store, &slot.root_key, &slot.key);
+                return identify(&slot.store, &slot.root_key, &slot.key, false);
             }
             let settings = crate::settings::read_settings_value(&app).unwrap_or_default();
             let (key, _) = Folder::read(&root).graph(&settings);
@@ -137,13 +137,14 @@ pub(crate) async fn graph_link_identity(
                 },
             )
             .map_err(|e| e.to_string())?;
-            identify(&store, &root, &key)
+            identify(&store, &root, &key, false)
         })
         .await
         .map_err(|e| e.to_string())?;
     }
     let slot = slot_for_context(&context)?;
-    tauri::async_runtime::spawn_blocking(move || identify(&slot.store, &slot.root_key, &slot.key))
+    let id = move || identify(&slot.store, &slot.root_key, &slot.key, false);
+    tauri::async_runtime::spawn_blocking(id)
         .await
         .map_err(|e| e.to_string())?
 }

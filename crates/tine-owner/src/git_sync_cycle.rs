@@ -18,7 +18,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use tine_engine::link_identity::ensure_link_identity;
 use tine_store::Store;
 
 use crate::git_autocommit::{commit_now, MESSAGE, GitEnvironment, Unusable, WorkerBinding};
@@ -93,16 +92,17 @@ pub(crate) fn on_worker(
     } else {
         cycle(slot, credentials, git)
     };
-    if id() != known {
-        slot.identified();
+    let now = id();
+    if now != known && matches!(now, Ok(Some(_))) {
+        slot.identify();
     }
     // The graph's id is made only once this device has what the others pushed, and
     // pushed at once: two that each committed one would have to be merged by hand.
     // A folder that takes no file stays without one.
     if !background
         && done.class == Class::Ok
-        && id() == Ok(None)
-        && ensure_link_identity(slot.store(), || slot.identified()).is_ok()
+        && now == Ok(None)
+        && slot.identify()
         && commit_now(slot.root_key(), MESSAGE, git).is_ok()
     {
         done = cycle(slot, credentials, git);

@@ -14,7 +14,7 @@ pub(super) struct OldBackups {
 
 /// On demand only. An archive's recorded root, rather than a basename guess,
 /// authorizes each old namespace, and the register that they may be offered to `graph`,
-/// in `folder` ([`register::Entry::is_offered`]); sealed bytes remain untouched.
+/// in `folder` ([`tine_owner::register::Entry::is_offered`]); sealed bytes remain untouched.
 pub(super) fn old_backup_roots(
     backups: &std::path::Path,
     settings: &serde_json::Value,
@@ -38,7 +38,7 @@ pub(super) fn old_backup_roots(
             let key = name.strip_suffix(".zips").unwrap_or(&name);
             let (old_label, hash) = key.rsplit_once('-')?;
             // A graph with this folder's id can have had another name.
-            let known = || register::whose(settings, &[], |of| of.backups() == key);
+            let known = || GraphKey::whose(settings, &[], |of| of.backups() == key);
             let same = || known().is_some_and(|(_, of)| of.id.is_some() && of.id == folder.id);
             (key != current
                 && (labels.contains(&Some(old_label)) || same())
@@ -57,7 +57,7 @@ pub(super) fn old_backup_roots(
                 naming::Namespace::Legacy => read_manifest(&latest.path)?.root,
             };
             let folders = [folder.place.as_str(), root.as_str()];
-            let owner = register::whose(settings, &folders, |key| key.backups() == name);
+            let owner = GraphKey::whose(settings, &folders, |key| key.backups() == name);
             let (graph, owner) = owner.filter(|(_, owner)| owner.is_offered(folder))?;
             Some(OldBackups {
                 graph,

@@ -65,8 +65,9 @@ pub trait WorkerBinding: Send + Sync {
     fn root_key(&self) -> &Path;
     fn store(&self) -> &Arc<tine_store::Store>;
     fn cancelled(&self) -> bool;
-    /// A cycle made or pulled the graph's id.
-    fn identified(&self);
+    /// The graph's id is due, or a pull brought it: make a missing one, and write down what
+    /// the folder says. Whether the graph has an id now.
+    fn identify(&self) -> bool;
     /// A pull's page operation on the bound page host; `Err` names why no
     /// host runs.
     fn apply_on_host(

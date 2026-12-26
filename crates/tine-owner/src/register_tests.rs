@@ -1,6 +1,7 @@
 use super::*;
 use serde_json::json;
 use std::fs;
+use tine_engine::link_identity::ensure_link_identity;
 
 const ID: &str = "7b0e2c1a-5d3f-4e8a-9c41-0123456789ab";
 const THIRD: &str = "22222222-2222-4222-8222-222222222222";
@@ -56,7 +57,7 @@ impl Disk {
     fn open(&mut self, path: &str) -> String {
         let folder = Folder::read(&self.at(path));
         let (key, _) = folder.graph(&self.settings);
-        arrive(&mut self.settings, &key, &folder);
+        folder.arrive(&mut self.settings, &key);
         assert_eq!(folder.graph(&self.settings), (key.clone(), None));
         let key = key.as_str().to_owned();
         let base = self.at("").display().to_string();
@@ -191,7 +192,7 @@ fn a_key_is_never_given_twice() {
         // The copy of the moved graph is remembered; a second copy differs from it.
         if n == 0 {
             let copy = Folder::read(&disk.at("notes0"));
-            arrive(&mut disk.settings, &key, &copy);
+            copy.arrive(&mut disk.settings, &key);
         }
         assert!(!given.contains(&key.id()), "{n}: {key:?}");
         given.push(key.id());
@@ -281,7 +282,7 @@ fn the_graph_of_an_earlier_container_keeps_its_name() {
     for n in ["2", "3"] {
         let (key, _) = folder(n).graph(&settings);
         assert_eq!(key.as_str(), path("1"));
-        arrive(&mut settings, &key, &folder(n));
+        folder(n).arrive(&mut settings, &key);
         // A new graph in the settings of a later day does not change it.
         settings["known_graphs"] = json!([]);
         // Its backups state the container of the day they were made.
@@ -348,7 +349,7 @@ fn without_a_list_a_graph_has_the_name_of_its_path() {
     let mut settings = json!({ "graphs": "?" });
     let folder = Folder::read(&disk.at("diary"));
     let key = folder.graph(&settings).0;
-    arrive(&mut settings, &key, &folder);
+    folder.arrive(&mut settings, &key);
     assert_eq!(settings, json!({ "graphs": "?" }));
 }
 
@@ -362,7 +363,7 @@ fn only_what_nobody_finds_is_abandoned() {
     let (origin, stored) = (key.as_str().to_owned(), key.backups());
     let asked = |settings: &Value| {
         let folders = ["/another/graph", origin.as_str()];
-        let (_, owner) = whose(settings, &folders, |key| key.backups() == stored)?;
+        let (_, owner) = GraphKey::whose(settings, &folders, |key| key.backups() == stored)?;
         let here = Folder::read(Path::new(folders[0]));
         owner.is_offered(&here).then(|| owner.called())
     };
@@ -393,11 +394,11 @@ fn an_unreadable_id_after_a_container_change() {
     let mut settings = json!({});
     let first = folder("1", Some(ID.into()), "5.0");
     let a = first.graph(&settings).0;
-    arrive(&mut settings, &a, &first);
+    first.arrive(&mut settings, &a);
     // The app is updated, that graph deleted, another made under its name.
     let second = folder("2", Some(OTHER.into()), "6.0");
     let b = second.graph(&settings).0;
-    arrive(&mut settings, &b, &second);
+    second.arrive(&mut settings, &b);
     assert_ne!(a, b);
     let blurred = folder("2", None, "6.0");
     assert_eq!(blurred.graph(&settings).0, b, "the second graph");
@@ -444,7 +445,8 @@ fn a_graph_whose_place_was_taken_is_not_gone() {
 }
 
 fn is_offered(settings: &Value, here: &Folder, key: &GraphKey) -> bool {
-    whose(settings, &[&here.place], |of| of == key).is_some_and(|(_, of)| of.is_offered(here))
+    GraphKey::whose(settings, &[&here.place], |of| of == key)
+        .is_some_and(|(_, of)| of.is_offered(here))
 }
 
 /// Android and network drives give no folder numbers. What is known about a graph stays
@@ -464,14 +466,14 @@ fn a_graph_displaced_where_folders_have_no_numbers_keeps_its_id() {
     for path in ["docs/notes", "b/notes", "third"] {
         let folder = read(&disk, path);
         let key = folder.graph(&disk.settings).0;
-        arrive(&mut disk.settings, &key, &folder);
+        folder.arrive(&mut disk.settings, &key);
         keys.push(key);
     }
     disk.rename("docs/notes", "docs/diary");
     // Tine moves B to where A was.
     disk.rename("b/notes", "docs/notes");
     let moved = read(&disk, "docs/notes");
-    arrive(&mut disk.settings, &keys[1], &moved);
+    moved.arrive(&mut disk.settings, &keys[1]);
     assert_eq!(moved.graph(&disk.settings).0, keys[1]);
     let back = read(&disk, "docs/diary");
     assert_ne!(back.graph(&disk.settings).0, keys[0], "nothing is attached");
@@ -516,7 +518,8 @@ fn a_graph_under_git_with_a_remote_gets_no_id_at_its_opening() {
     let id = |path: &str| {
         let root = disk.at(path);
         let store = Store::open(&root, Default::default()).unwrap().0;
-        let made = Folder::read(&root).identify(&store);
+        let due = Folder::read(&root).may_get_id();
+        let made = due.then(|| ensure_link_identity(&store, || {})).transpose();
         store.close();
         (made.is_ok(), root.join("logseq/tine-graph-id").exists())
     };
@@ -549,7 +552,7 @@ fn a_name_belongs_to_one_graph() {
     disk.settings["known_graphs"] = json!([{ "path": disk.at("c") }, { "path": disk.at("b") }]);
     let of = |path: &str| {
         let path = disk.at(path).display().to_string();
-        whose(&disk.settings, &[], |key| key.as_str() == path)
+        GraphKey::whose(&disk.settings, &[], |key| key.as_str() == path)
             .map(|(under, graph)| (under.0 == path, graph.key))
     };
     let a = Some((true, disk.at("a").display().to_string()));

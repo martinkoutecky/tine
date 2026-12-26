@@ -123,7 +123,7 @@ impl Fixture {
     /// Where the settings say the graph is.
     fn now(&self) -> PathBuf {
         let settings = self.settings();
-        let known = tine_owner::register::whose(&settings, &[], |key| *key == self.key());
+        let known = GraphKey::whose(&settings, &[], |key| *key == self.key());
         known.unwrap().1.called().into()
     }
 

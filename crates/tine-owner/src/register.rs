@@ -15,8 +15,8 @@
 //! never moved finds everything. An entry that is not understood is left as it is.
 //!
 //! **Cost.** [`Folder::read`] is one small file and one metadata probe; a folder that
-//! was renamed also probes the place it left. No function here reads or writes the
-//! settings file; [`Folder::identify`] alone writes, into the graph.
+//! was renamed also probes the place it left. Nothing here reads or writes the
+//! settings file, or writes into the graph.
 
 use std::path::{Path, PathBuf};
 
@@ -24,7 +24,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tine_base::graph_paths::ios_container_parts;
-use tine_engine::link_identity::ensure_link_identity;
 use tine_files::root_binding::folder_number;
 use tine_store::Store;
 
@@ -62,6 +61,24 @@ impl GraphKey {
     pub fn backups(&self) -> String {
         let digest = format!("{:x}", Sha256::digest(self.0.as_bytes()));
         self.name(|c| c.is_alphanumeric() || c == '-', &digest[..32])
+    }
+
+    /// Whose a thing is that is kept under a name; `names` says whether a key makes that name.
+    /// It is the graph with that key; else the graph now in the folder of that name, a known one
+    /// or one of `folders`. With it, the key that made the name.
+    pub fn whose(
+        settings: &Value,
+        folders: &[&str],
+        names: impl Fn(&GraphKey) -> bool,
+    ) -> Option<(Self, Entry)> {
+        let keys = written(settings).map(|entry| entry.key);
+        let paths = known(settings).chain(folders.iter().copied());
+        let mut all = keys.chain(paths.map(str::to_owned)).map(Self);
+        let under = all.find(|key| names(key))?;
+        let found = written(settings).find(|entry| entry.key == under.0);
+        let found = found.or_else(|| written(settings).find(|entry| entry.place == under.0));
+        let graph = found.unwrap_or_else(|| Entry::new(&under.0));
+        Some((under, graph))
     }
 }
 
@@ -164,16 +181,13 @@ impl Folder {
         Self { place, id, number }
     }
 
-    /// Give the graph here, open in `store`, an id if it has none. Not under Git with a
+    /// Whether the graph here has no id and may get one at an opening. Not under Git with a
     /// remote, or when Git cannot say: there a sync makes it, or Copy link, since two
-    /// devices that each committed one would have to be merged by hand. The opening writes
-    /// what it finds here down next.
-    pub fn identify(&self, store: &Store) -> Result<(), String> {
+    /// devices that each committed one would have to be merged by hand.
+    pub fn may_get_id(&self) -> bool {
         let repo = crate::git_open::discover(Path::new(&self.place));
         let alone = repo.and_then(|repo| Ok(repo.remotes()?.is_empty()));
-        let alone = alone.unwrap_or_else(|error| error.code() == git2::ErrorCode::NotFound);
-        let made = (self.id.is_none() && alone).then(|| ensure_link_identity(store, || {}));
-        made.transpose().map(drop)
+        self.id.is_none() && alone.unwrap_or_else(|e| e.code() == git2::ErrorCode::NotFound)
     }
 
     /// The graph in this folder, and the other place it was in when it moved outside
@@ -199,6 +213,33 @@ impl Folder {
             key = format!("{key}//{}", own.next().map_or("", String::as_str));
         }
         (GraphKey(key), None)
+    }
+
+    /// The graph `key` is in this folder, and no other graph is. Answers the place it
+    /// left. A part of the one settings write of an open or a move. A graph that was here before
+    /// keeps its id: nobody knows where it is.
+    pub fn arrive(&self, settings: &mut Value, key: &GraphKey) -> Option<String> {
+        let new = written(settings).all(|entry| entry.key != key.0);
+        if settings["graphs"].is_null() {
+            settings["graphs"] = json!([]);
+        }
+        let all = settings["graphs"].as_array_mut()?;
+        all.extend(new.then(|| json!(Entry::new(&key.0))));
+        let mut left = self.place.clone();
+        for written in all {
+            let Ok(mut entry) = Entry::deserialize(&*written) else {
+                continue;
+            };
+            if entry.key == key.0 {
+                std::mem::swap(&mut entry.place, &mut left);
+                entry.folder = self.number.1.clone().or(entry.folder);
+                entry.id = self.id.clone().or(entry.id);
+            } else if entry.place == self.place {
+                entry.place.clear();
+            }
+            *written = json!(entry);
+        }
+        Some(left).filter(|left| *left != self.place)
     }
 }
 
@@ -229,51 +270,6 @@ fn known(settings: &Value) -> impl Iterator<Item = &str> {
 fn written(settings: &Value) -> impl Iterator<Item = Entry> + '_ {
     let all = settings["graphs"].as_array().into_iter().flatten();
     all.filter_map(|entry| Entry::deserialize(entry).ok())
-}
-
-/// The graph `key` is in this folder, and no other graph is. Answers the place it
-/// left. A part of the one settings write of an open or a move. A graph that was here before
-/// keeps its id: nobody knows where it is.
-pub fn arrive(settings: &mut Value, key: &GraphKey, at: &Folder) -> Option<String> {
-    let new = written(settings).all(|entry| entry.key != key.0);
-    if settings["graphs"].is_null() {
-        settings["graphs"] = json!([]);
-    }
-    let all = settings["graphs"].as_array_mut()?;
-    all.extend(new.then(|| json!(Entry::new(&key.0))));
-    let mut left = at.place.clone();
-    for written in all {
-        let Ok(mut entry) = Entry::deserialize(&*written) else {
-            continue;
-        };
-        if entry.key == key.0 {
-            std::mem::swap(&mut entry.place, &mut left);
-            entry.folder = at.number.1.clone().or(entry.folder);
-            entry.id = at.id.clone().or(entry.id);
-        } else if entry.place == at.place {
-            entry.place.clear();
-        }
-        *written = json!(entry);
-    }
-    Some(left).filter(|left| *left != at.place)
-}
-
-/// Whose a thing is that is kept under a name; `names` says whether a key makes that name.
-/// It is the graph with that key; else the graph now in the folder of that name, a known one
-/// or one of `folders`. With it, the key that made the name.
-pub fn whose(
-    settings: &Value,
-    folders: &[&str],
-    names: impl Fn(&GraphKey) -> bool,
-) -> Option<(GraphKey, Entry)> {
-    let keys = written(settings).map(|entry| entry.key);
-    let paths = known(settings).chain(folders.iter().copied());
-    let mut all = keys.chain(paths.map(str::to_owned)).map(GraphKey);
-    let under = all.find(|key| names(key))?;
-    let found = written(settings).find(|entry| entry.key == under.0);
-    let found = found.or_else(|| written(settings).find(|entry| entry.place == under.0));
-    let graph = found.unwrap_or_else(|| Entry::new(&under.0));
-    Some((under, graph))
 }
 
 #[cfg(test)]

@@ -16,7 +16,7 @@ use tine_ops::pages::RenameReport;
 use tine_owner::git_autocommit::{GitEnvironment, WorkerBinding};
 use tine_owner::lease::{Claimed, Lease};
 #[cfg(desktop)]
-use tine_owner::register::{self, Folder, GraphKey};
+use tine_owner::register::{Folder, GraphKey};
 use tine_owner::wire::{CurrentPage, Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
 use tine_pagehost::{ApplyRefusal, PageHost};
@@ -55,8 +55,8 @@ impl WorkerBinding for GraphSlot {
             .load(std::sync::atomic::Ordering::Acquire)
     }
 
-    fn identified(&self) {
-        crate::settings::identified(&self.root_key, &self.key);
+    fn identify(&self) -> bool {
+        crate::settings::identify(&self.store, &self.root_key, &self.key, true).is_ok()
     }
 
     fn apply_on_host(&self, op: HostOp) -> Result<Result<(), ApplyRefusal>, String> {
@@ -118,7 +118,7 @@ impl tine_owner::verbs::Binding for GraphSlot {
         self.window.get().map_or_else(
             || Ok(CurrentPage::absent().payload()),
             |window| {
-                let id = crate::settings::identify(&self.store, &self.root_key, &self.key);
+                let id = crate::settings::identify(&self.store, &self.root_key, &self.key, false);
                 window.current_page(id)
             },
         )
@@ -186,7 +186,7 @@ pub(crate) fn settle(
     folder: &Folder,
     key: &GraphKey,
 ) -> Result<(), String> {
-    let known = register::whose(settings, &[], |known| known == key);
+    let known = GraphKey::whose(settings, &[], |known| known == key);
     if known.is_none_or(|(_, graph)| graph.called() == folder.place && graph.place().is_some()) {
         return Ok(());
     }

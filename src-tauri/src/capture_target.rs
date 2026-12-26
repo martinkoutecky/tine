@@ -13,7 +13,7 @@
 //! Resolution, cheapest first: the graph of that key among those that are open (this
 //! window's first), by the key each was opened with, so that its settings are not
 //! needed; otherwise the graph that the register says a thing under that name is of
-//! ([`register::whose`]), opened for this one write and closed again.
+//! ([`GraphKey::whose`]), opened for this one write and closed again.
 //!
 //! Refusal: a key that is no known graph on this device. Threat scenario
 //! (in scope, AGENTS.md storage trust boundary): plugins or web content running
@@ -29,7 +29,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tine_owner::register::{self, Folder};
+use tine_owner::register::{Folder, GraphKey};
 use tine_store::{OpenOptions, Store, WatchMode};
 
 use crate::state::{AppState, GraphSlot};
@@ -91,7 +91,7 @@ pub(crate) fn whose(
     let settings = settings()?;
     // Another graph can be in its folder by now.
     let is_there = |at: &Path| Folder::read(at).graph(&settings).0;
-    let known = register::whose(&settings, &[], |known| known.as_str() == key)
+    let known = GraphKey::whose(&settings, &[], |known| known.as_str() == key)
         .map(|(_, graph)| graph)
         .filter(|graph| !graph.is_given_up(&settings))
         .filter(|graph| graph.place().map(is_there) == Some(graph.key()));

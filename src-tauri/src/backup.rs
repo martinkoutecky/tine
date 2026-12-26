@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::Manager;
 use tine_names::file_kind::{is_asset_sidecar, is_graph_text};
-use tine_owner::register::{self, Folder, GraphKey};
+use tine_owner::register::{Folder, GraphKey};
 use tine_pagehost::RestoreFile;
 use tine_store::{Area, Store};
 

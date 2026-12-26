@@ -6,7 +6,7 @@ mod m4_environment_tests;
 use std::path::Path;
 use std::{fs, io};
 
-use tine_owner::register::{self, Folder, GraphKey};
+use tine_owner::register::{Folder, GraphKey};
 
 static CONTAINER_CHANGE: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
@@ -78,7 +78,7 @@ pub(crate) struct Orphan {
 }
 
 /// The unsaved texts under `drafts-v2` that are not kept under the name of the open graph
-/// `graph` and may be offered in its `folder` ([`register::Entry::is_offered`]).
+/// `graph` and may be offered in its `folder` ([`tine_owner::register::Entry::is_offered`]).
 pub(crate) fn find_orphans(
     data: &Path,
     settings: &serde_json::Value,
@@ -98,7 +98,7 @@ pub(crate) fn find_orphans(
         {
             continue;
         }
-        let owner = register::whose(settings, &[&folder.place], |key| key.id() == id);
+        let owner = GraphKey::whose(settings, &[&folder.place], |key| key.id() == id);
         if let Some((_, owner)) = owner.filter(|(_, owner)| owner.is_offered(folder)) {
             let old_root = owner.called();
             found.push(Orphan { id, old_root });
@@ -258,7 +258,7 @@ pub(crate) async fn recover_orphan_drafts(
         with_current_recovery_lease(&slot, || {
             let settings = crate::settings::read_register(&app)?;
             let folder = Folder::read(&slot.root_key);
-            let owner = register::whose(&settings, &[&folder.place], |key| key.id() == id);
+            let owner = GraphKey::whose(&settings, &[&folder.place], |key| key.id() == id);
             let owner = owner.filter(|(_, owner)| owner.is_offered(&folder));
             let (_, owner) = owner.ok_or("draft-recovery-no-longer-available")?;
             // This process has the lock of the open graph's own folder.

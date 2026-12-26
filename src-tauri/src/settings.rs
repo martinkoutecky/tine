@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::Manager;
 use tine_files::regular_file::read_app_text;
-use tine_owner::register::{self, Folder, GraphKey};
+use tine_owner::register::{Folder, GraphKey};
 
 static NATIVE_FRAME_ACTIVE: OnceLock<bool> = OnceLock::new();
 
@@ -331,28 +331,26 @@ fn remember_external_assets_approval_json(
 /// `json` itself says which graph that is, never a key read from settings before.
 pub(crate) fn arrive(json: &mut serde_json::Value, from: &Folder, folder: &Folder) {
     let (key, _) = from.graph(json);
-    if let Some(left) = register::arrive(json, &key, folder) {
+    if let Some(left) = folder.arrive(json, &key) {
         forget_graph_json(json, &left);
     }
     remember_graph_json(json, &folder.place);
 }
 
-/// The id of the graph `key`, open in `store`; made, and written down, if it has none.
+/// The id of the graph `key`, open in `store`; made if it has none. A `new` one, made here or
+/// pulled, is written down now, so that a folder renamed before the next open is still known.
 pub(crate) fn identify(
     store: &tine_store::Store,
     root: &std::path::Path,
     key: &GraphKey,
+    mut new: bool,
 ) -> Result<String, String> {
-    tine_engine::link_identity::ensure_link_identity(store, || identified(root, key))
-}
-
-/// The graph `key` got its id: its entry learns it now, so that a folder
-/// renamed before the next open is still known.
-pub(crate) fn identified(root: &std::path::Path, key: &GraphKey) {
-    let written = APP_DATA.get().map(|data| identified_at(data, root, key));
-    if let Some(Err(error)) = written {
+    let id = tine_engine::link_identity::ensure_link_identity(store, || new = true)?;
+    let data = APP_DATA.get().filter(|_| new);
+    if let Some(Err(error)) = data.map(|data| identified_at(data, root, key)) {
         crate::debug::diag_private("graph-id-not-recorded", error);
     }
+    Ok(id)
 }
 
 fn identified_at(
@@ -364,7 +362,7 @@ fn identified_at(
     update_settings_at(&settings_path_in(data), |json| {
         // The graph can have moved away from this folder meanwhile.
         if folder.graph(json).0 == *key {
-            register::arrive(json, key, &folder);
+            folder.arrive(json, key);
         }
     })
 }

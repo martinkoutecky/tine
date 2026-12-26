@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::{Emitter, Manager, State};
+use tine_engine::link_identity::ensure_link_identity;
 use tine_index::model::GraphMeta;
 use tine_owner::register::{Folder, GraphKey};
 use tine_store::{GraphRev, OpenError, OpenOptions, Store};
@@ -736,7 +737,8 @@ pub(crate) fn load_graph_locked(
     crate::seen::bound(app, &slot);
     crate::git_settings::bound(app, &slot);
     // The one write below records the id as well.
-    if let Some(Err(error)) = read.is_ok().then(|| folder.identify(&slot.store)) {
+    let due = read.is_ok() && folder.may_get_id();
+    if let Some(Err(error)) = due.then(|| ensure_link_identity(&slot.store, || {})) {
         crate::debug::diag_private("graph-id-not-written", error);
     }
     // The graph is bound above; a settings write that fails (disk full, EIO)

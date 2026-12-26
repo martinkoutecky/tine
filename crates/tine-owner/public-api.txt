@@ -144,7 +144,7 @@ pub const tine_owner::git_autocommit::UNTRACK_MESSAGE: &str
 pub trait tine_owner::git_autocommit::WorkerBinding: core::marker::Send + core::marker::Sync
 pub fn tine_owner::git_autocommit::WorkerBinding::apply_on_host(&self, tine_engine::transaction::host_op::HostOp) -> core::result::Result<core::result::Result<(), tine_pagehost::page_host::binding::apply::ApplyRefusal>, alloc::string::String>
 pub fn tine_owner::git_autocommit::WorkerBinding::cancelled(&self) -> bool
-pub fn tine_owner::git_autocommit::WorkerBinding::identified(&self)
+pub fn tine_owner::git_autocommit::WorkerBinding::identify(&self) -> bool
 pub fn tine_owner::git_autocommit::WorkerBinding::root_key(&self) -> &std::path::Path
 pub fn tine_owner::git_autocommit::WorkerBinding::store(&self) -> &alloc::sync::Arc<tine_store::store::Store>
 pub fn tine_owner::git_autocommit::around<T, E>(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment, impl core::ops::function::FnOnce() -> alloc::string::String, impl core::ops::function::FnOnce() -> core::result::Result<T, E>) -> core::result::Result<T, E>
@@ -565,8 +565,9 @@ pub struct tine_owner::register::Folder
 pub tine_owner::register::Folder::id: core::option::Option<alloc::string::String>
 pub tine_owner::register::Folder::place: alloc::string::String
 impl tine_owner::register::Folder
+pub fn tine_owner::register::Folder::arrive(&self, &mut serde_json::value::Value, &tine_owner::register::GraphKey) -> core::option::Option<alloc::string::String>
 pub fn tine_owner::register::Folder::graph(&self, &serde_json::value::Value) -> (tine_owner::register::GraphKey, core::option::Option<std::path::PathBuf>)
-pub fn tine_owner::register::Folder::identify(&self, &tine_store::store::Store) -> core::result::Result<(), alloc::string::String>
+pub fn tine_owner::register::Folder::may_get_id(&self) -> bool
 pub fn tine_owner::register::Folder::read(&std::path::Path) -> Self
 pub struct tine_owner::register::GraphKey(_)
 impl tine_owner::register::GraphKey
@@ -574,6 +575,7 @@ pub fn tine_owner::register::GraphKey::as_str(&self) -> &str
 pub fn tine_owner::register::GraphKey::backups(&self) -> alloc::string::String
 pub fn tine_owner::register::GraphKey::id(&self) -> alloc::string::String
 pub fn tine_owner::register::GraphKey::is_stated_by(&self, &str) -> bool
+pub fn tine_owner::register::GraphKey::whose(&serde_json::value::Value, &[&str], impl core::ops::function::Fn(&tine_owner::register::GraphKey) -> bool) -> core::option::Option<(Self, tine_owner::register::Entry)>
 impl core::clone::Clone for tine_owner::register::GraphKey
 pub fn tine_owner::register::GraphKey::clone(&self) -> tine_owner::register::GraphKey
 impl core::cmp::Eq for tine_owner::register::GraphKey
@@ -582,8 +584,6 @@ pub fn tine_owner::register::GraphKey::eq(&self, &tine_owner::register::GraphKey
 impl core::fmt::Debug for tine_owner::register::GraphKey
 pub fn tine_owner::register::GraphKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_owner::register::GraphKey
-pub fn tine_owner::register::arrive(&mut serde_json::value::Value, &tine_owner::register::GraphKey, &tine_owner::register::Folder) -> core::option::Option<alloc::string::String>
-pub fn tine_owner::register::whose(&serde_json::value::Value, &[&str], impl core::ops::function::Fn(&tine_owner::register::GraphKey) -> bool) -> core::option::Option<(tine_owner::register::GraphKey, tine_owner::register::Entry)>
 pub mod tine_owner::seen
 pub mod tine_owner::seen::last_changed
 pub enum tine_owner::seen::last_changed::Changed
