@@ -168,6 +168,10 @@ describe("topbar workspace placement", () => {
       await vi.waitFor(() => expect(button.disabled).toBe(false));
       button.click();
       expect(shareTarget()).toEqual({ page: "Project" });
+
+      // A Guide page is never shared, also before it has loaded.
+      mainPaneRouter.openPageTarget(fromRow({ name: "Tine-guide/Not loaded", pageKind: "page" }), { inPlace: true });
+      await vi.waitFor(() => expect(button.disabled).toBe(true));
     } finally {
       closeShareDialog();
       resetTabsToJournals();

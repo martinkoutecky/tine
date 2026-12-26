@@ -180,7 +180,7 @@ function errorText(error: unknown): string {
 
 /** Reduce an updater plugin failure to fixed stage/cause tokens before it
  * enters the always-on diagnostic report; the raw text never does. `phase` is
- * the call that failed (`check()`, `downloadAndInstall()`, `relaunch()`).
+ * the call that failed (`check()`, `download()` as "apply", `install()`, `relaunch()`).
  * Pure; O(length of the error's message chain, at most four links). */
 export function classifyUpdaterFailure(phase: UpdaterFailurePhase, error: unknown): UpdaterFailure {
   const text = errorText(error).toLowerCase();
@@ -202,12 +202,7 @@ export function classifyUpdaterFailure(phase: UpdaterFailurePhase, error: unknow
   if (/request|network|download|connect|connection|dns|tls|certificate|proxy|timed? ?out/.test(text)) {
     return { stage: "download", cause: "network" };
   }
-  if (/install|package|authentication|permission|access denied|binary|archive|rename/.test(text)) {
-    return { stage: "install", cause: "install_failed" };
-  }
-  // `downloadAndInstall` is one upstream call; with no classifiable cause, do
-  // not pretend to know which internal sub-step failed.
-  return { stage: "install", cause: "unknown" };
+  return { stage: "download", cause: "unknown" };
 }
 
 /** The error chain with URLs, credentials and paths replaced, bounded to 800

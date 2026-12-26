@@ -473,7 +473,6 @@ export interface MessageArgs {
   "conflicts-prose-both-edits-combined-offered-because-they-touch-different-parts-of": {};
   "conflicts-prose-conflict-copy": {};
   "conflicts-prose-copy-fallback": {};
-  "conflicts-prose-copy-month": { "month": number };
   "conflicts-prose-dated-copy": { "day": string | number; "month": string | number; "year": string | number };
   "conflicts-prose-day-files": { "count": string | number };
   "conflicts-prose-drop": {};

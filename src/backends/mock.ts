@@ -322,6 +322,9 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async pickFile() {
       return null;
     },
+    async fileName(path) {
+      return path.slice(path.lastIndexOf("/") + 1);
+    },
     async capturePhoto() {
       return { status: "cancelled" as const };
     },
