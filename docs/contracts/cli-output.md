@@ -576,8 +576,7 @@ branch. A same-branch concurrent commit still uses compare-and-swap retries.
   `pages` (one per page the run's agent commits touched: `page`, `reverted` (boolean), `rev`, `git` (as for
   `written`; the commit carries `Tine-Run: REVERT_RUN` and `Tine-Run-Revert: RUN`), `kept` (disclosure: blocks
   the revert left as the user has them, each `text` and `reason`: `changed-since` = the user changed it after the
-  agent, `no-base` = the merge could not place it, or it is a block the run added, left because an old block is
-  `unclear`; `unclear` = an old block not brought back because the agent
+  agent, `no-base` = the merge could not place it, `unclear` = an old block not brought back because the agent
   removed or rewrote it beyond pairing and the user has since changed or removed what the agent wrote; `text` is
   then the old block's first line), or `error` + `message` when that page was not reverted). The agent commits
   are undone newest first by a Concord three-way merge per page and one guarded write per page. Every page is

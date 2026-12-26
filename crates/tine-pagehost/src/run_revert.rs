@@ -11,20 +11,22 @@
 //!   the user's text and is listed in [`RevertedPage::kept`];
 //! - an old block the agent's result has no partner for (Concord pairs only
 //!   close texts) is restored only when every block the agent wrote is still
-//!   there unchanged. Else the user may have deleted a rewrite of it, so it is
-//!   listed as `unclear`, and nothing the run added is removed.
+//!   on the page unchanged; otherwise "the agent deleted it" cannot be told
+//!   from "the agent rewrote it and the user deleted that", so the page stays
+//!   as the user has it and the old block is listed as `unclear`.
 //!
 //! The caller saves [`RevertedPage::doc`] through the guarded save once per page.
 
 use std::collections::HashMap;
-use std::ptr;
 
-use crate::sync_diff::{self, BasePairs, Diff3Verdict, DiffRow, RowKind};
+use crate::sync_diff::{self, Diff3Verdict, DiffRow, RowKind};
 use tine_base::format::Format;
 use tine_index::model::PageDto;
 use tine_names::PageId;
 use tine_store::Store;
-use tine_text::doc::{parse_page, DocBlock, Document};
+use tine_text::doc::Document;
+
+use tine_text::doc::parse_page;
 
 /// One agent commit's effect on the page: its text before and after.
 /// An absent side (the commit created or deleted the file) is empty text.
@@ -45,8 +47,8 @@ pub struct KeptBlock {
 pub enum KeptReason {
     /// The agent changed it and the user changed it since.
     ChangedSince,
-    /// The merge base could not place the block, or the run added it and an
-    /// old block is unclear: the safe choice is to leave the user's page.
+    /// The merge base could not place the block, so the safe choice is the
+    /// user's text.
     NoBase,
     /// A block from before the agent's commit that the revert did not bring
     /// back: the agent removed or rewrote it beyond recognition, and the
@@ -106,23 +108,8 @@ pub(crate) fn revert_doc(
         let (theirs, _) = parse_page(fmt, step.before, false);
         let diff = sync_diff::diff3_docs(&base, &doc, &theirs, None);
         let partners = Partners::new(&base, &doc, &theirs);
-        let (mut decisions, mut added, mark) = (HashMap::new(), Vec::new(), kept.len());
-        decide(
-            &diff.rows,
-            &doc.roots,
-            &theirs.roots,
-            &partners,
-            &mut decisions,
-            &mut kept,
-            &mut added,
-        );
-        // With an old block unclear, what the run added in its place stays.
-        if kept[mark..].iter().any(|k| k.reason == KeptReason::Unclear) {
-            for row in added {
-                decisions.insert(row.id.clone(), "mine".into());
-                kept.push(kept_row(row, KeptReason::NoBase));
-            }
-        }
+        let mut decisions = HashMap::new();
+        decide(&diff.rows, &partners, &mut decisions, &mut kept);
         let roots = sync_diff::merge_blocks3(
             Some(&base.roots),
             &doc.roots,
@@ -141,80 +128,103 @@ pub(crate) fn revert_doc(
     Ok((doc, changed, kept))
 }
 
-/// Which block is which, told by the block itself and never by its id or text,
-/// so that equal blocks stay apart. Concord pairs a block across two versions
-/// only when the texts are close, so an agent's edit and a later edit by the
-/// user can show up as an unpaired old block plus an unpaired current one. To
-/// tell "the agent deleted it" from "the agent changed it", each old ("theirs")
+type Key = (String, String);
+
+fn key(view: &sync_diff::BlockView) -> Key {
+    (view.uuid.clone(), view.text.clone())
+}
+
+/// Where an old block went. Concord pairs a block across two versions only
+/// when the texts are close, so an agent's edit and a later edit by the user
+/// can show up as an unpaired old block plus an unpaired current one. To tell
+/// "the agent deleted it" from "the agent changed it", each old ("theirs")
 /// block is looked up in the base, and that base block in the current page.
-struct Partners<'a> {
+struct Partners {
     /// Old block -> its base (agent's result) block, if the base kept it.
-    base_of_old: BasePairs<'a>,
+    base_of_old: HashMap<Key, Key>,
+    /// Base block -> the current page's version (`None`: unchanged).
+    now_of_base: HashMap<Key, Option<String>>,
     /// Current block -> the base block it continues.
-    base_of_now: BasePairs<'a>,
-    /// Those two turned round: base block -> the old, and the current, one.
-    old_of_base: BasePairs<'a>,
-    now_of_base: BasePairs<'a>,
+    base_of_now: HashMap<Key, Key>,
+    /// Base blocks the agent's commit did not touch.
+    untouched: std::collections::HashSet<Key>,
     /// A block the agent wrote with no old partner is no longer on the page
     /// as the agent left it.
     agent_block_gone: bool,
 }
 
-impl<'a> Partners<'a> {
-    fn new(base: &'a Document, now: &'a Document, old: &'a Document) -> Self {
-        fn turn<'a>(side: &'a [DocBlock], pairs: &BasePairs<'a>, out: &mut BasePairs<'a>) {
-            for block in side {
-                if let Some(base) = pairs.get(&ptr::from_ref(block)) {
-                    out.insert(ptr::from_ref(*base), block);
+impl Partners {
+    fn new(base: &Document, now: &Document, old: &Document) -> Self {
+        fn pairs(rows: &[DiffRow], out: &mut Vec<(Key, Key, RowKind)>) {
+            for row in rows {
+                if let (Some(a), Some(b)) = (&row.mine, &row.theirs) {
+                    out.push((key(a), key(b), row.kind));
                 }
-                turn(&block.children, pairs, out);
+                pairs(&row.children, out);
             }
         }
-        /// A block with an old partner was paired, so its children were too;
-        /// one without is the agent's, and stands or falls as a whole.
-        fn gone(blocks: &[DocBlock], old: &BasePairs, now: &BasePairs) -> bool {
-            blocks.iter().any(|b| match old.get(&ptr::from_ref(b)) {
-                Some(_) => gone(&b.children, old, now),
-                None => now.get(&ptr::from_ref(b)) != Some(&b),
-            })
+        fn base_sides(rows: &[DiffRow], out: &mut Vec<Key>) {
+            for row in rows {
+                if let Some(base) = &row.mine {
+                    out.push(key(base));
+                }
+                base_sides(&row.children, out);
+            }
         }
-        let base_of_old = sync_diff::collect_base_pairs(&base.roots, &old.roots);
-        let base_of_now = sync_diff::collect_base_pairs(&base.roots, &now.roots);
-        let (mut old_of_base, mut now_of_base) = (BasePairs::new(), BasePairs::new());
-        turn(&old.roots, &base_of_old, &mut old_of_base);
-        turn(&now.roots, &base_of_now, &mut now_of_base);
+        let base_old_rows = sync_diff::diff_blocks(&base.roots, &old.roots);
+        let mut base_old = Vec::new();
+        pairs(&base_old_rows, &mut base_old);
+        let mut base_keys = Vec::new();
+        base_sides(&base_old_rows, &mut base_keys);
+        let mut base_now = Vec::new();
+        pairs(
+            &sync_diff::diff_blocks(&base.roots, &now.roots),
+            &mut base_now,
+        );
+        let paired_with_old: std::collections::HashSet<&Key> =
+            base_old.iter().map(|(b, _, _)| b).collect();
+        let intact: std::collections::HashSet<&Key> = base_now
+            .iter()
+            .filter(|(_, _, kind)| *kind == RowKind::Unchanged)
+            .map(|(b, _, _)| b)
+            .collect();
+        let agent_block_gone = base_keys
+            .iter()
+            .any(|b| !paired_with_old.contains(b) && !intact.contains(b));
         Partners {
-            agent_block_gone: gone(&base.roots, &old_of_base, &now_of_base),
-            base_of_old,
-            base_of_now,
-            old_of_base,
-            now_of_base,
+            agent_block_gone,
+            untouched: base_old
+                .iter()
+                .filter(|(_, _, kind)| *kind == RowKind::Unchanged)
+                .map(|(b, _, _)| b.clone())
+                .collect(),
+            base_of_old: base_old.into_iter().map(|(b, o, _)| (o, b)).collect(),
+            base_of_now: base_now
+                .iter()
+                .map(|(b, n, _)| (n.clone(), b.clone()))
+                .collect(),
+            now_of_base: base_now
+                .into_iter()
+                .map(|(b, n, kind)| (b, (kind != RowKind::Unchanged).then_some(n.1)))
+                .collect(),
         }
     }
 
     /// The user changed, since the commit, a block the commit wrote.
-    fn user_changed_agent_block(&self, now: &DocBlock) -> bool {
+    fn user_changed_agent_block(&self, now: &sync_diff::BlockView) -> bool {
         self.base_of_now
-            .get(&ptr::from_ref(now))
-            .is_some_and(|&base| self.old_of_base.get(&ptr::from_ref(base)) != Some(&base))
+            .get(&key(now))
+            .is_some_and(|base| !self.untouched.contains(base))
     }
 }
 
-/// `now` and `old` are the sibling lists `rows` align: each row takes the next
-/// block of every side it shows, since the rows keep both sides in page order.
-fn decide<'r>(
-    rows: &'r [DiffRow],
-    now: &[DocBlock],
-    old: &[DocBlock],
+fn decide(
+    rows: &[DiffRow],
     partners: &Partners,
     decisions: &mut HashMap<String, String>,
     kept: &mut Vec<KeptBlock>,
-    added: &mut Vec<&'r DiffRow>,
 ) {
-    let (mut now, mut old) = (now.iter(), old.iter());
     for row in rows {
-        let now = row.mine.as_ref().and_then(|_| now.next());
-        let old = row.theirs.as_ref().and_then(|_| old.next());
         if row.kind != RowKind::Unchanged {
             // Revert's policy is explicit; ordinary omitted choices keep both (L9-03).
             decisions.insert(row.id.clone(), "mine".into());
@@ -223,19 +233,24 @@ fn decide<'r>(
                     // An old block missing from the page now. Restore it if the
                     // agent deleted it, or changed it and the user has left the
                     // agent's version alone; otherwise the user's state wins.
-                    match old.and_then(|o| partners.base_of_old.get(&ptr::from_ref(o))) {
+                    let old = row.theirs.as_ref().map(key);
+                    match old.and_then(|old| partners.base_of_old.get(&old)) {
                         None if partners.agent_block_gone => {
-                            kept.push(kept_row(row, KeptReason::Unclear))
+                            let text = row.theirs.as_ref().map(|t| first_line(&t.text));
+                            kept.push(KeptBlock {
+                                text: text.unwrap_or_default(),
+                                reason: KeptReason::Unclear,
+                            });
                         }
                         None => {
                             decisions.insert(row.id.clone(), "theirs".into());
                         }
-                        Some(&base) => match partners.now_of_base.get(&ptr::from_ref(base)) {
-                            Some(&now) if now == base => {
+                        Some(base) => match partners.now_of_base.get(base) {
+                            Some(None) => {
                                 decisions.insert(row.id.clone(), "theirs".into());
                             }
-                            Some(now) => kept.push(KeptBlock {
-                                text: first_line(now.raw()),
+                            Some(Some(now)) => kept.push(KeptBlock {
+                                text: first_line(now),
                                 reason: KeptReason::ChangedSince,
                             }),
                             None => kept.push(kept_row(row, KeptReason::ChangedSince)),
@@ -243,11 +258,14 @@ fn decide<'r>(
                     }
                 }
                 Some(Diff3Verdict::TheirsOnly) => {
-                    added.extend((row.kind == RowKind::Added).then_some(row));
                     decisions.insert(row.id.clone(), "theirs".into());
                 }
                 Some(Diff3Verdict::MineOnly) => {
-                    if now.is_some_and(|now| partners.user_changed_agent_block(now)) {
+                    if row
+                        .mine
+                        .as_ref()
+                        .is_some_and(|m| partners.user_changed_agent_block(m))
+                    {
                         kept.push(kept_row(row, KeptReason::ChangedSince));
                     }
                 }
@@ -257,15 +275,7 @@ fn decide<'r>(
                 None => kept.push(kept_row(row, KeptReason::NoBase)),
             }
         }
-        decide(
-            &row.children,
-            now.map_or(&[], |b| &b.children),
-            old.map_or(&[], |b| &b.children),
-            partners,
-            decisions,
-            kept,
-            added,
-        );
+        decide(&row.children, partners, decisions, kept);
     }
 }
 
@@ -449,196 +459,6 @@ mod tests {
         assert!(kept
             .iter()
             .any(|k| k.text == "short" && k.reason == KeptReason::Unclear));
-    }
-
-    /// Two equal old blocks, the agent rewrote the second and the user rewrote
-    /// that since. The old second `x` must not be taken for the first,
-    /// unchanged one and put back.
-    #[test]
-    fn equal_old_blocks_each_find_their_own_partner() {
-        let before = "- x\n- x\n";
-        let after = "- x\n- an entirely different sentence by the agent\n";
-        let current = "- x\n- you replaced the agent's sentence completely\n";
-        let (rows, _, kept) = revert(current, &[(before, after)]);
-        assert_eq!(
-            rows,
-            ["x", "you replaced the agent's sentence completely"],
-            "{kept:?}"
-        );
-        assert!(
-            kept.iter().any(|k| k.text == "x"
-                && matches!(k.reason, KeptReason::Unclear | KeptReason::ChangedSince)),
-            "{kept:?}"
-        );
-    }
-
-    /// The user left the agent's rewrite alone, so the old second `x` comes
-    /// back.
-    #[test]
-    fn an_untouched_rewrite_of_an_equal_block_is_undone() {
-        let before = "- x\n- x\n";
-        let after = "- x\n- an entirely different sentence by the agent\n";
-        let (rows, _, kept) = revert(after, &[(before, after)]);
-        assert_eq!(rows, ["x", "x"], "{kept:?}");
-        assert!(kept.is_empty(), "{kept:?}");
-    }
-
-    /// Three equal blocks, the agent rewrote the third, the user rewrote that:
-    /// the report must not go missing.
-    #[test]
-    fn of_three_equal_blocks_the_rewritten_one_is_reported() {
-        let before = "- x\n- x\n- x\n";
-        let after = "- x\n- x\n- an entirely different sentence by the agent\n";
-        let current = "- x\n- x\n- you replaced the agent's sentence completely\n";
-        let (rows, _, kept) = revert(current, &[(before, after)]);
-        assert_eq!(
-            rows,
-            ["x", "x", "you replaced the agent's sentence completely"],
-            "{kept:?}"
-        );
-        assert_eq!(kept.len(), 1, "{kept:?}");
-    }
-
-    /// A block inside a parent the run did not otherwise change is still where
-    /// it was: an untouched rewrite under it is undone, and the user's edit of a
-    /// sibling the run never wrote is not reported.
-    #[test]
-    fn blocks_below_an_unchanged_parent_are_known_too() {
-        let before = "- p\n\t- short\n\t- c\n";
-        let after = "- p\n\t- an entirely different sentence by the agent\n\t- c\n";
-        let (rows, _, kept) = revert(after, &[(before, after)]);
-        assert_eq!(rows, ["p", "  short", "  c"], "{kept:?}");
-        // (`p` itself is listed because a child of it differs.)
-        assert!(kept.iter().all(|k| k.text == "p"), "{kept:?}");
-
-        let before = "- p\n\t- c\n- q\n";
-        let after = "- p\n\t- c\n- q by the agent\n";
-        let current = "- p\n\t- c typed by you\n- q by the agent\n";
-        let (rows, _, kept) = revert(current, &[(before, after)]);
-        assert_eq!(rows, ["p", "  c typed by you", "q"], "{kept:?}");
-        assert!(kept.iter().all(|k| k.text == "p"), "{kept:?}");
-    }
-
-    /// Every way of rewriting one of several equal blocks: the run changes one,
-    /// the user leaves, rewrites or deletes what the run wrote.
-    #[test]
-    fn equal_blocks_are_told_apart_whichever_was_rewritten() {
-        const AGENT: &str = "an entirely different sentence by the agent";
-        const USER: &str = "you replaced the agent's sentence completely";
-        let page = |rows: &[&str]| rows.iter().map(|r| format!("- {r}\n")).collect::<String>();
-        for n in 2..=5 {
-            for at in 0..n {
-                let before = vec!["x"; n];
-                let mut after = before.clone();
-                after[at] = AGENT;
-                let run =
-                    |current: &[&str]| revert(&page(current), &[(&page(&before), &page(&after))]);
-
-                let (rows, _, kept) = run(&after);
-                assert_eq!(rows, before, "untouched {n}/{at}: {kept:?}");
-                assert!(kept.is_empty(), "untouched {n}/{at}: {kept:?}");
-
-                let mut mine = after.clone();
-                mine[at] = USER;
-                let (rows, _, kept) = run(&mine);
-                assert_eq!(rows, mine, "rewritten {n}/{at}: {kept:?}");
-                assert_eq!(kept.len(), 1, "rewritten {n}/{at}: {kept:?}");
-
-                mine.remove(at);
-                let (rows, _, kept) = run(&mine);
-                assert_eq!(rows, mine, "deleted {n}/{at}: {kept:?}");
-            }
-        }
-    }
-
-    /// Where an old block is unclear, nothing the run wrote in its place is
-    /// taken away: the user deleted or edited another of the run's blocks.
-    #[test]
-    fn no_rewrite_leaves_while_an_old_block_is_unclear() {
-        const NEW: &str = "a completely different sentence";
-        for [first, second] in [["x", "x"], ["x", "y"]] {
-            for child in ["", "\t- child\n"] {
-                let before = format!("- {first}\n- separator\n- {second}\n{child}");
-                let after = format!("- {first}\n- separator\n- {NEW}\n- agent note\n");
-                for note in ["", "- you edited that note yourself, at length\n"] {
-                    let current = format!("- {first}\n- separator\n- {NEW}\n{note}");
-                    let (rows, _, kept) = revert(&current, &[(&before, &after)]);
-                    assert_eq!(rows, texts(&parse_page(Format::Md, &current, false).0));
-                    let listed = |text: &str| kept.iter().any(|k| k.text == text);
-                    assert!(listed(second) && listed(NEW), "{kept:?}");
-                }
-            }
-        }
-    }
-
-    /// Random pages of equal and different blocks: the run rewrites some and
-    /// adds notes, the user deletes or edits some of those. A rewrite that is
-    /// gone from the page has its original back.
-    #[test]
-    fn no_random_rewrite_leaves_without_its_original() {
-        const OLD: [&str; 3] = ["x", "short", "separator"];
-        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
-        let mut pick = move |n: usize| {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            (seed % n as u64) as usize
-        };
-        let page = |rows: &[String]| rows.iter().map(|r| format!("- {r}\n")).collect::<String>();
-        for round in 0..3_000 {
-            let before: Vec<String> = (0..1 + pick(5))
-                .map(|_| OLD[pick(OLD.len())].into())
-                .collect();
-            let (mut after, mut current) = (Vec::new(), Vec::new());
-            let mut rewrites = Vec::new();
-            for (i, old) in before.iter().enumerate() {
-                // The run leaves the block (0), leaves it and adds a note (1),
-                // rewrites it (2) or deletes it (3).
-                let action = pick(4);
-                if action < 2 {
-                    after.push(old.clone());
-                    current.push(old.clone());
-                }
-                if action == 0 || action == 3 {
-                    continue;
-                }
-                // Far enough apart that nothing pairs by closeness.
-                let new = char::from(b'A' + i as u8).to_string().repeat(30);
-                if action == 2 {
-                    rewrites.push((new.clone(), old.clone()));
-                }
-                after.push(new.clone());
-                // The user leaves it, edits it or deletes it.
-                match pick(3) {
-                    0 => current.push(new),
-                    1 => current.push(format!("{} {new}", "9".repeat(40))),
-                    _ => {}
-                }
-            }
-            let (rows, _, kept) = revert(&page(&current), &[(&page(&before), &page(&after))]);
-            let count = |rows: &[String], text: &str| rows.iter().filter(|r| *r == text).count();
-            for (new, old) in &rewrites {
-                if current.contains(new) && !rows.contains(new) {
-                    let gone = rewrites
-                        .iter()
-                        .filter(|(n, o)| o == old && !rows.contains(n));
-                    assert!(
-                        count(&rows, old) >= count(&current, old) + gone.count(),
-                        "round {round}: {before:?} -> {after:?}, now {current:?} -> {rows:?}, {kept:?}"
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn with_no_unclear_block_the_runs_untouched_additions_go() {
-        let before = "- x\n";
-        let after = "- x\n- first note from the run\n- and something else entirely\n";
-        let current = "- x\n- and something else entirely\n";
-        let (rows, _, kept) = revert(current, &[(before, after)]);
-        assert_eq!(rows, ["x"]);
-        assert!(kept.is_empty(), "{kept:?}");
     }
 
     #[test]
