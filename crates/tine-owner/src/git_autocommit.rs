@@ -48,6 +48,7 @@ use super::git_run::{
 use crate::git_open::discover;
 use crate::git_status::LastAttempt;
 use crate::git_worker_sync::{Credentials, Cycle, NoCredentials, SyncStatus};
+use crate::register::GraphKey;
 
 /// Device services used by Git writers: the commit author, the private log,
 /// and the device-local notices that remember each ignore-line attempt
@@ -55,8 +56,8 @@ use crate::git_worker_sync::{Credentials, Cycle, NoCredentials, SyncStatus};
 pub struct GitEnvironment {
     pub user_name: fn() -> String,
     pub log: fn(&'static str, String),
-    pub notice_dismissed: fn(&Path, &Path, &str) -> bool,
-    pub set_notice: fn(&Path, &Path, &str, bool) -> Result<(), String>,
+    pub notice_dismissed: fn(&Path, &GraphKey, &str) -> bool,
+    pub set_notice: fn(&Path, &GraphKey, &str, bool) -> Result<(), String>,
 }
 
 /// The graph binding retained weakly by its Git worker.
@@ -64,6 +65,9 @@ pub trait WorkerBinding: Send + Sync {
     fn root_key(&self) -> &Path;
     fn store(&self) -> &Arc<tine_store::Store>;
     fn cancelled(&self) -> bool;
+    /// The graph's id is due, or a pull brought it: make a missing one, and write down what
+    /// the folder says. Whether the graph has an id now.
+    fn identify(&self) -> bool;
     /// A pull's page operation on the bound page host; `Err` names why no
     /// host runs.
     fn apply_on_host(
@@ -104,7 +108,7 @@ const REPACK_RETRY: Duration = Duration::from_secs(10 * 60);
 /// Busy cycles over this long before Settings names a stale lock ([`held_lock`]).
 const STALE_LOCK_AFTER: Duration = Duration::from_secs(30 * 60);
 const STALE_LOCK_CYCLES: u32 = 3;
-/// The device-settings key (`tine-settings.json`), keyed by graph root.
+/// The device-settings key (`tine-settings.json`), keyed by graph.
 pub const SETTINGS_KEY: &str = "git_autocommit";
 pub const MESSAGE: &str = "Tine: autosave";
 /// The commit that stops tracking Tine's own `logseq/.tine-*` files (D-20261029-GT).
@@ -169,15 +173,10 @@ pub fn clamp_interval(minutes: u32) -> u32 {
     minutes.clamp(MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES)
 }
 
-/// The graph root's key in the settings map.
-fn settings_key(root: &Path) -> String {
-    root.to_string_lossy().into_owned()
-}
-
 /// This graph's settings from the device settings JSON (absent or malformed
 /// entries are the defaults: Off).
-pub fn settings_from_json(json: &serde_json::Value, root: &Path) -> GitSettings {
-    let entry = &json[SETTINGS_KEY][settings_key(root)];
+pub fn settings_from_json(json: &serde_json::Value, graph: &GraphKey) -> GitSettings {
+    let entry = &json[SETTINGS_KEY][graph.as_str()];
     let policy = serde_json::from_value(entry["policy"].clone()).unwrap_or_default();
     let interval = entry["interval_minutes"]
         .as_u64()
@@ -190,11 +189,11 @@ pub fn settings_from_json(json: &serde_json::Value, root: &Path) -> GitSettings 
 }
 
 /// Write this graph's settings into the device settings JSON.
-pub fn settings_into_json(json: &mut serde_json::Value, root: &Path, settings: GitSettings) {
+pub fn settings_into_json(json: &mut serde_json::Value, graph: &GraphKey, settings: GitSettings) {
     if !json[SETTINGS_KEY].is_object() {
         json[SETTINGS_KEY] = serde_json::json!({});
     }
-    json[SETTINGS_KEY][settings_key(root)] = serde_json::json!({
+    json[SETTINGS_KEY][graph.as_str()] = serde_json::json!({
         "policy": settings.policy,
         "interval_minutes": settings.interval.as_secs() / 60,
     });

@@ -1,6 +1,5 @@
 // Test support for styleKnobs.test.ts: the knob-table validator. Only the test
 // runs it (the built-in table is checked there), so it stays out of production.
-import { COLOR_RE } from "./prefs/themes/manifest";
 import { renderEnglish, type Msg } from "./i18n";
 import { HEX_ALPHA_RE, HEX_RE, type KnobOption, type StyleKnob } from "./prefs/styleKnobs";
 
@@ -90,7 +89,7 @@ export function validateKnobTable(table: readonly StyleKnob[]): string[] {
         break;
       }
       case "variable-color":
-        if (!(typeof knob.default === "string" && (knob.opacity ? HEX_ALPHA_RE : HEX_RE).test(knob.default) && COLOR_RE.test(knob.default))) problems.push(`${where}: default must be a hex colour`);
+        if (!(typeof knob.default === "string" && (knob.opacity ? HEX_ALPHA_RE : HEX_RE).test(knob.default))) problems.push(`${where}: default must be a hex colour`);
         break;
       default:
         problems.push(`${where}: unknown type ${JSON.stringify((knob as { type?: unknown }).type)}`);

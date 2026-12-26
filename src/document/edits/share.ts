@@ -132,7 +132,7 @@ async function shape(item: ShareContent, day: string, live: () => boolean, impor
 async function appendToDay(
   id: string, content: ShareContent, prior: ShareRecovery | null, inbox: ShareRecoveryStore, owner: WriteOwner,
 ): Promise<ShareAppend> {
-  const graph = graphMeta()?.root;
+  const graph = graphMeta()?.key;
   if (!graph) return stale;
   const reveal = !prior && content.source === "android";
   let prepared: ShareRecovery;

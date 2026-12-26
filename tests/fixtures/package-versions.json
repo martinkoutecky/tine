@@ -1,0 +1,12 @@
+{
+  "accepted": ["1.0.0", "0.1.2-beta.1", "1.0.0-a..b", "1.0.0-rc-", "1.0.0--x"],
+  "refused": [
+    "1.0.0-beta.",
+    "1.0.0-.beta",
+    "1.0.0-.",
+    "1.0.0-",
+    "01.0.0",
+    "1.0",
+    "1.0.0-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ]
+}

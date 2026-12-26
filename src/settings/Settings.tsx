@@ -55,7 +55,7 @@ import { CommentNameSetting } from "../comments/settingsViews";
 import { LinkSchemeSettings } from "./LinkSchemeSettings";
 import { AssetsTab } from "./AssetsSettings";
 import { GraphFolderSetting } from "./GraphFolderSetting";
-import { msg, render, t, type Msg } from "../i18n";
+import { formatWhen, msg, render, t, type Msg } from "../i18n";
 import { rankedSettingMatches, settingHighlight, advancedMatch, matchedDescription } from "./settingsSearch";
 import { settingEntries } from "./settingsRegistry";
 import { mediaEditorSetting, type SettingDescriptor } from "../prefs/settingsForm";
@@ -842,7 +842,7 @@ function EditorTab(props: { search: string }): JSX.Element {
               type="button"
               class="og-revert"
               onClick={() => {
-                resetLauncherRanking(graphMeta()?.session_id ?? "");
+                resetLauncherRanking(graphMeta());
                 pushToast(msg("settings-ui-ctrl-k-ranking-reset-for-this-graph"));
               }}
             >{t("settings-ui-reset-ranking")}</button>
@@ -1113,7 +1113,7 @@ function BackupsTab(): JSX.Element {
 
   const deleteOld = async (b: BackupInfo) => {
     const remove = backend().deleteOldBackups;
-    if (!remove || !b.old_root || !ready() || busy()) return;
+    if (!remove || !b.old_root || !b.deletable || !ready() || busy()) return;
     const owner = bindingOwner(() => alive);
     setBusy(true);
     try {
@@ -1186,7 +1186,7 @@ function BackupsTab(): JSX.Element {
                 </span>
                 <div class="settings-backup-actions">
                   <button class="settings-btn" disabled={!ready() || busy() || b.status !== "ok"} onClick={() => void restore(b)}>{t("settings-ui-restore")}</button>
-                  <Show when={b.old_root && backend().deleteOldBackups}><button class="settings-btn" disabled={!ready() || busy()} onClick={() => void deleteOld(b)}>{t("backup-delete-old")}</button></Show>
+                  <Show when={b.deletable && backend().deleteOldBackups}><button class="settings-btn" disabled={!ready() || busy()} onClick={() => void deleteOld(b)}>{t("backup-delete-old")}</button></Show>
                 </div>
               </div>
             )}
@@ -1437,7 +1437,7 @@ function MediaEditorsSection(): JSX.Element {
 // running binary is the latest, not a stale Syncthing copy.
 function buildStamp(): string {
   try {
-    return new Date(__BUILD_TIME__).toLocaleString();
+    return formatWhen(new Date(__BUILD_TIME__));
   } catch {
     return __BUILD_TIME__;
   }
@@ -1454,5 +1454,5 @@ function fmtStamp(s: string): string {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})$/);
   if (!m) return s;
   const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`);
-  return isNaN(d.getTime()) ? s : d.toLocaleString();
+  return isNaN(d.getTime()) ? s : formatWhen(d);
 }

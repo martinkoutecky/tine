@@ -77,11 +77,6 @@ export function QuickSwitcher(): JSX.Element {
   let originPageScope: QueryPageScope | null = null;
   const [currentPageScope, setCurrentPageScope] = createSignal<QueryPageScope | null>(null);
   let wasOpen = false;
-  // X11/WebKitGTK pastes the PRIMARY selection into the focused input on ANY
-  // middle-click (not cancelable from the row's mousedown). We want that paste
-  // only when the user middle-clicks the input itself — so a middle-click on a
-  // result row arms this, and the input's onPaste swallows the one that follows.
-  let swallowNextPaste = false;
   // Scroll the highlighted row into view as the cursor moves across sections.
   createEffect(() => {
     sel();
@@ -218,7 +213,7 @@ export function QuickSwitcher(): JSX.Element {
         adaptiveFavorite: !!isFavorite(hit.page.name),
       }));
     const rankedPages = rankLauncherItems(
-      graphMeta()?.session_id ?? "",
+      graphMeta(),
       q,
       allPages as Extract<Item, { t: "page" }>[],
     );
@@ -273,7 +268,7 @@ export function QuickSwitcher(): JSX.Element {
     }
     // Reveal the ranked pool in presentation-sized chunks.
     const rankedBlocks = rankLauncherItems(
-      graphMeta()?.session_id ?? "",
+      graphMeta(),
       q,
       all.map((entry) => entry.item).filter((item): item is Extract<Item, { t: "block" }> => item.t === "block"),
     );
@@ -366,7 +361,7 @@ export function QuickSwitcher(): JSX.Element {
 
   const recordChoice = (it: Item) => {
     if (it.t !== "page" && it.t !== "block") return;
-    recordLauncherActivation(graphMeta()?.session_id ?? "", query(), it.adaptiveIdentity);
+    recordLauncherActivation(graphMeta(), query(), it.adaptiveIdentity);
   };
 
   const chooseEmbryo = async (it: Item, paneId: string) => {
@@ -520,14 +515,6 @@ export function QuickSwitcher(): JSX.Element {
               setSel(0);
             }}
             onKeyDown={onKeyDown}
-            onPaste={(e) => {
-              // Middle-click-paste into the search bar stays allowed; only the
-              // paste triggered by middle-clicking a result row is swallowed.
-              if (swallowNextPaste) {
-                e.preventDefault();
-                swallowNextPaste = false;
-              }
-            }}
           />
           <div id="switcher-results" class="switcher-results" role="listbox" ref={resultsRef}>
             <For each={sections()}>
@@ -562,12 +549,6 @@ export function QuickSwitcher(): JSX.Element {
                             // middle-click autoscroll). A right press opens nothing.
                             e.preventDefault();
                             if (e.button > 1) return;
-                            if (e.button === 1) {
-                              // Swallow the PRIMARY-selection paste this click
-                              // triggers into the (still-focused) search input.
-                              swallowNextPaste = true;
-                              setTimeout(() => (swallowNextPaste = false), 200);
-                            }
                             chooseAt(it, whereOf(e, { allows: allows(it) }));
                           }}
                           onPointerDown={(e) => { if (it.t === "page") longPress.onPointerDown(e); }}

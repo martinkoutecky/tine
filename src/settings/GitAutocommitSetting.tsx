@@ -1,7 +1,7 @@
 import { settings } from "../prefs/settingsForm";
 import { settingDescription } from "../prefs/settingsForm";
 import { For, Show, createRenderEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { t } from "../i18n";
+import { formatWhen, t } from "../i18n";
 import { backend, type GitAutocommitStatus } from "../interface";
 import type { Policy } from "../interface/ipc.gen";
 import { graphMeta } from "../graphSession";
@@ -121,7 +121,7 @@ export function GitAutocommitSetting(): JSX.Element {
   };
   const signOut = () => void write(() => backend().gitSignOut(), (e) => t("git-settings-sign-out-failed", { error: e }));
 
-  const at = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString();
+  const at = (seconds: number) => formatWhen(seconds * 1000, "time");
   const syncing = () => SYNCS.includes(status()?.policy ?? "off");
   const problem = () => syncing() || status()?.setup_pending ? gitSyncProblem(status()?.last?.sync, graphMeta()?.root) : null;
   const conversionProblem = () => gitLineEndingsProblem(status()?.line_endings);

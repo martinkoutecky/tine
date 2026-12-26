@@ -1,5 +1,5 @@
 import { settingLabel, settingAttributes, settingDescription, settings } from "../prefs/settingsForm";
-import { msg, t } from "../i18n";
+import { formatWhen, msg, t } from "../i18n";
 // Settings → Help & diagnostics: the last error messages of this session,
 // newest first, each copyable. In memory only (src/errorToastHistory.ts); it is
 // not part of the diagnostic report because messages can name pages.
@@ -30,7 +30,7 @@ export function ErrorToastHistory(): JSX.Element {
             {(entry) => (
               <li class="diagnostics-error-row">
                 <time class="diagnostics-error-time" dateTime={new Date(entry.at).toISOString()}>
-                  {new Date(entry.at).toLocaleTimeString()}
+                  {formatWhen(entry.at, "time")}
                 </time>
                 <span class="diagnostics-error-text">{entry.text}</span>
                 <Show when={entry.count > 1}>

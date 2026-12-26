@@ -15,6 +15,8 @@ use tine_names::PageKind;
 use tine_ops::pages::RenameReport;
 use tine_owner::git_autocommit::{GitEnvironment, WorkerBinding};
 use tine_owner::lease::{Claimed, Lease};
+#[cfg(desktop)]
+use tine_owner::register::{Folder, GraphKey};
 use tine_owner::wire::{CurrentPage, Drafts, ErrorBody, Request};
 use tine_owner::OwnerError;
 use tine_pagehost::{ApplyRefusal, PageHost};
@@ -51,6 +53,10 @@ impl WorkerBinding for GraphSlot {
     fn cancelled(&self) -> bool {
         self.background_cancelled
             .load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    fn identify(&self) -> bool {
+        crate::settings::identify(&self.store, &self.root_key, &self.key, true).is_ok()
     }
 
     fn apply_on_host(&self, op: HostOp) -> Result<Result<(), ApplyRefusal>, String> {
@@ -111,7 +117,10 @@ impl tine_owner::verbs::Binding for GraphSlot {
     fn current_page(&self) -> Result<Value, ErrorBody> {
         self.window.get().map_or_else(
             || Ok(CurrentPage::absent().payload()),
-            |window| window.current_page(),
+            |window| {
+                let id = crate::settings::identify(&self.store, &self.root_key, &self.key, false);
+                window.current_page(id)
+            },
         )
     }
 
@@ -167,6 +176,29 @@ impl tine_owner::serve::ServeBinding for GraphSlot {
     }
 }
 
+/// Write down where the graph `key` is for `tine serve`, before anything uses what Tine keeps
+/// for it: until then that is offered to other graphs. A graph that is where it was, or that
+/// no settings know, needs no write.
+#[cfg(desktop)]
+pub(crate) fn settle(
+    settings_path: &Path,
+    settings: &Value,
+    folder: &Folder,
+    key: &GraphKey,
+) -> Result<(), String> {
+    let known = GraphKey::whose(settings, &[], |known| known == key);
+    if known.is_none_or(|(_, graph)| graph.called() == folder.place && graph.place().is_some()) {
+        return Ok(());
+    }
+    let arrive = |json: &mut _| crate::settings::arrive(json, folder, folder);
+    crate::settings::update_settings_at(settings_path, arrive).map_err(|error| {
+        let at = settings_path.display();
+        format!(
+            "This graph's folder was renamed, and its new place cannot be written to {at}: {error}"
+        )
+    })
+}
+
 #[cfg(desktop)]
 pub(crate) fn serve_graph(graph: &Path) -> Result<(), tine_owner::serve::ServeFailure> {
     // Before anything reads settings, as the app's startup does (§3.5).
@@ -174,24 +206,30 @@ pub(crate) fn serve_graph(graph: &Path) -> Result<(), tine_owner::serve::ServeFa
     tine_owner::serve::serve_graph(graph, |root, drafts| {
         let app_data = crate::app_identity::current_app_data_dir()
             .ok_or("no app data directory for crash drafts")?;
+        let settings_path = crate::settings::settings_path_in(&app_data);
+        let settings = crate::settings::read_settings_value_at(&settings_path).unwrap_or_default();
+        let folder = Folder::read(root);
+        let (key, was) = folder.graph(&settings);
+        was.map_or(Ok(()), |was| {
+            crate::root_identity::refuse_if_open_at(&was, false)
+        })?;
+        let approved = crate::settings::approved_external_assets_in(&settings, &key);
         let (store, _, _) = tine_store::Store::open(
             root,
             tine_store::OpenOptions {
-                approved_external_assets: crate::settings::approved_external_assets_in(
-                    &app_data, root,
-                ),
+                approved_external_assets: approved,
                 watch: crate::watcher::watch_mode_in(&app_data),
-                launch_checkpoint: Some(crate::graph::launch_checkpoint_path(&app_data, root)),
+                launch_checkpoint: Some(crate::graph::launch_checkpoint_path(&app_data, &key)),
             },
         )
         .map_err(|error| crate::graph::open_error_text(error, true))?;
-        let slot = Arc::new(GraphSlot::new(store, root.to_owned()));
-        let graph_id = crate::settings::host_graph_id(root);
-        let host = crate::graph::launch_host(&slot.store, &app_data, root, drafts, |_| {})?;
+        settle(&settings_path, &settings, &folder, &key)?;
+        let slot = Arc::new(GraphSlot::of(store, root.to_owned(), key));
+        let host = crate::graph::launch_host(&slot.store, &app_data, &slot.key, drafts, |_| {})?;
         *slot.host.write().unwrap() = crate::state::PageHostSlot::Running(host);
         let drafts = Drafts {
             app_data: app_data.display().to_string(),
-            graph_id,
+            graph_id: slot.key.id(),
         };
         Ok((slot, app_data, drafts))
     })

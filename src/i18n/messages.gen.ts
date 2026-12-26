@@ -473,7 +473,6 @@ export interface MessageArgs {
   "conflicts-prose-both-edits-combined-offered-because-they-touch-different-parts-of": {};
   "conflicts-prose-conflict-copy": {};
   "conflicts-prose-copy-fallback": {};
-  "conflicts-prose-copy-month": { "month": number };
   "conflicts-prose-dated-copy": { "day": string | number; "month": string | number; "year": string | number };
   "conflicts-prose-day-files": { "count": string | number };
   "conflicts-prose-drop": {};
@@ -2608,7 +2607,6 @@ export interface MessageArgs {
   "root-moved-draft-error": {};
   "root-moved-notice": {};
   "root-recovery-current-unsaved": {};
-  "root-recovery-earlier-location": {};
   "root-recovery-failed": { "error": string | number };
   "root-recovery-lock-unavailable": {};
   "root-recovery-moved-durability-unwitnessed": {};

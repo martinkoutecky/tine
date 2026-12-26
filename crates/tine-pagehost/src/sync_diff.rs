@@ -1186,13 +1186,15 @@ impl<'a> Anchor<'a> {
             })
             .collect()
     }
-    /// [`Anchor::all`], with each id and fingerprint read through `ids`.
-    fn memo(blocks: &'a [DocBlock], ids: &mut PersistedIds) -> Vec<Self> {
+    /// [`Anchor::all`], with each id read through `ids` and each block's
+    /// fingerprint taken from `prints`.
+    fn memo(blocks: &'a [DocBlock], prints: &[u64], ids: &mut PersistedIds) -> Vec<Self> {
         blocks
             .iter()
-            .map(|block| Anchor {
+            .zip(prints)
+            .map(|(block, &print)| Anchor {
                 id: ids.of(block),
-                fingerprint: Some(ids.fingerprint(block)),
+                fingerprint: Some(print),
                 block,
             })
             .collect()
@@ -1284,15 +1286,15 @@ fn hirschberg_pairs(
     );
 }
 
-fn anchor_fingerprint(block: &DocBlock) -> u64 {
+fn anchor_fingerprint(block: &DocBlock, id: &mut dyn FnMut(&DocBlock) -> Option<String>) -> u64 {
     use tine_base::hash::{fnv1a64_extend, FNV1A64_OFFSET_BASIS};
 
-    if let Some(id) = block.property("id") {
+    if let Some(id) = id(block) {
         return fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 1, id.as_bytes());
     }
     let mut hash = fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 2, block.raw().as_bytes());
     for child in &block.children {
-        hash = fnv1a64_extend(hash, &anchor_fingerprint(child).to_le_bytes());
+        hash = fnv1a64_extend(hash, &anchor_fingerprint(child, id).to_le_bytes());
     }
     hash
 }
@@ -1308,21 +1310,24 @@ pub use trimmed::{diff_blocks_trimmed, PersistedIds, TrimmedDiff};
 fn patience_pairs(mine: &[DocBlock], theirs: &[DocBlock]) -> Vec<(usize, usize)> {
     use std::collections::HashMap;
     let mut theirs_keys: HashMap<u64, (usize, usize)> = HashMap::new();
+    let id = &mut |block: &DocBlock| block.property("id");
     for (j, block) in theirs.iter().enumerate() {
         let entry = theirs_keys
-            .entry(anchor_fingerprint(block))
+            .entry(anchor_fingerprint(block, id))
             .or_insert((j, 0));
         entry.1 += 1;
     }
     let mut mine_counts: HashMap<u64, usize> = HashMap::new();
     for block in mine {
-        *mine_counts.entry(anchor_fingerprint(block)).or_default() += 1;
+        *mine_counts
+            .entry(anchor_fingerprint(block, id))
+            .or_default() += 1;
     }
     let candidates: Vec<(usize, usize)> = mine
         .iter()
         .enumerate()
         .filter_map(|(i, block)| {
-            let key = anchor_fingerprint(block);
+            let key = anchor_fingerprint(block, id);
             let &(j, theirs_count) = theirs_keys.get(&key)?;
             (mine_counts.get(&key) == Some(&1) && theirs_count == 1 && anchor_eq(block, &theirs[j]))
                 .then_some((i, j))

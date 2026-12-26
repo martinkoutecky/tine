@@ -9,3 +9,7 @@ const COLOR = new RegExp(PLUGIN_COLOR_PATTERN);
 export function acceptsPluginColor(value) {
   return typeof value === "string" && value.length <= 100 && COLOR.test(value);
 }
+/** A theme's colour: the same grammar, never empty, and blanks inside the parentheses allowed. */
+export function acceptsThemeColor(value) {
+  return typeof value === "string" && value !== "" && acceptsPluginColor(value.replace(/(\()\s+|\s+(?=\))/g, "$1"));
+}
