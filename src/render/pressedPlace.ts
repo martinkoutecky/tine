@@ -3,6 +3,7 @@ import { BUILTIN_HIDE, type HidePolicy } from "../text";
 import { blockRegions } from "../text/parse";
 import type { Span } from "../text/ast";
 import { claimedSpan, type Boundary } from "./shown";
+import { RENDERED_BLOCK_ATTR } from "./renderedSelection";
 import { beyondFinalGlyph, editorProjection, FOREIGN_SOURCE_ATTR, onLineOf, type LineBox } from "./spans";
 
 type Edge = "start" | "end";
@@ -220,6 +221,9 @@ function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, 
   }
 
   const drawn = table.leaves().map((leaf, i) => ({ leaf, i })).filter(({ leaf }) => leaf.rects.length);
+  // Beside the card that is all a finished block draws, a press names the nearer end of the source (code-wrapping.md).
+  const only = own || !content.hasAttribute(RENDERED_BLOCK_ATTR) ? null : content.querySelector("pre, .calc-block"), edge = only?.getBoundingClientRect();
+  if (edge?.height && card(only!) && drawn.every(({ leaf }) => only!.contains(leaf.node))) return y < (edge.top + edge.bottom) / 2 ? before(0) : after(view.buffer().length);
   // Code names a place of its body, also when it draws none.
   if (own && !drawn.some(({ leaf }) => own.text.contains(leaf.node))) return after(own.bodyStart + own.offset(range));
   if (!drawn.length) { // no layout (a test's document)

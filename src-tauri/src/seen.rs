@@ -4,7 +4,7 @@ use tine_owner::seen::{self as imp, SeenChanges};
 pub(crate) fn bound(app: &tauri::AppHandle, slot: &crate::state::GraphSlot) {
     if let Some(data) = crate::graph::checkpoint_app_data(app) {
         // Binding already runs off the UI thread. Failure never refuses a graph.
-        if let Err(error) = imp::initialize(&data, &slot.root_key) {
+        if let Err(error) = imp::initialize(&data, &slot.key, &slot.root_key) {
             crate::debug::diag_private("seen-initialize", error);
         }
     }
@@ -45,6 +45,7 @@ pub(crate) async fn get_page_changes(
         // The same "Your name" the git writers read (ADR 0078 identity).
         imp::changes(
             &data,
+            &slot.key,
             &slot.root_key,
             &page_key,
             &path,
@@ -66,7 +67,7 @@ pub(crate) async fn mark_page_seen(
     crate::state::off_ui(move || {
         let data =
             crate::graph::checkpoint_app_data(&app).ok_or("No app-data directory is available.")?;
-        imp::mark(&data, &slot.root_key, Some((&page_key, &path)))
+        imp::mark(&data, &slot.key, &slot.root_key, Some((&page_key, &path)))
     })
     .await
 }
@@ -80,7 +81,7 @@ pub(crate) async fn mark_graph_seen(
     crate::state::off_ui(move || {
         let data =
             crate::graph::checkpoint_app_data(&app).ok_or("No app-data directory is available.")?;
-        imp::mark(&data, &slot.root_key, None)
+        imp::mark(&data, &slot.key, &slot.root_key, None)
     })
     .await
 }
@@ -107,6 +108,7 @@ pub(crate) fn page_gone(
     for path in paths {
         if let Err(error) = imp::forget_page(
             &data,
+            &slot.key,
             &slot.root_key,
             key.as_ref().map(tine_names::PageKey::as_str),
             path,
@@ -141,7 +143,7 @@ pub(crate) async fn forget_seen_state(
     crate::state::off_ui(move || {
         let data =
             crate::graph::checkpoint_app_data(&app).ok_or("No app-data directory is available.")?;
-        imp::forget(&data, &slot.root_key)
+        imp::forget(&data, &slot.key, &slot.root_key)
     })
     .await
 }

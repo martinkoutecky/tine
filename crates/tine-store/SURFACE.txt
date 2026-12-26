@@ -22,8 +22,8 @@
 # read-only question about the user-picked parent, approved 2026-10-08.
 # Page host: the concept (STEP3 §7, commit 835713dcf, option (a)) was approved
 # by Martin 2026-10-10; A-R1 then cut PageHost::release (13 -> 12).
-# GH #181: read_link_identity_at takes a LinkProbe so a cold link can rule out a closed graph without opening
-# it (rule 3: parameter on the existing link question, not a sibling)
+# GH #181: link_target_possible_at rules out a closed graph for a cold link without opening it; read_link_identity_at
+# answers only which graph a folder is, for the callers that look for no target
 # L9-02: canonical_root can resolve a path, but cannot compare it with a retiring
 # Store's held physical witness. check_graph_root supplies that lifecycle check
 # before adoption; it exposes no path, inode, cache or new persisted identity.
@@ -36,7 +36,7 @@
 # parameter: it needs a directory and starts the watcher, writer and checkpoint that a page list
 # has no use for; the view's questions are the existing WholeGraph ones. Used by exports (no
 # temporary build graph and no re-read config).
-## Lifecycle (ceiling: 35)
+## Lifecycle (ceiling: 33)
 struct root_binding::BoundDirectory
 fn root_binding::BoundDirectory::new
 fn root_binding::BoundDirectory::root
@@ -82,11 +82,9 @@ struct store::OpenOptions
 # public so the engine shares the one identity file name and decoder with the store.
 const link_identity::NAME
 fn link_identity::decode
+fn link_identity::Store::link_target_possible_at
 fn link_identity::Store::read_link_identity_at
 enum link_identity::LinkProbe
-struct link_identity::LinkInspection
-field link_identity::LinkInspection.identity
-field link_identity::LinkInspection.target_possible
 
 ## Freshness (ceiling: 40)
 # The event envelope adds native-only fields around this same bounded

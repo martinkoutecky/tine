@@ -48,7 +48,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  setGraphMeta({ root: "/graphs/A" } as never);
+  setGraphMeta({ root: "/graphs/A", key: "/graphs/A" } as never);
 });
 
 afterEach(() => {
@@ -296,7 +296,7 @@ describe("mobile voice memo stopped after a graph switch", () => {
       first.dispose();
       // The graph switch: graph B replaces A in this window while recording.
       resetStore();
-      setGraphMeta({ root: "/graphs/B" } as never);
+      setGraphMeta({ root: "/graphs/B", key: "/graphs/B" } as never);
       loadSingle(page("Other", [blk("other-b", "in B")]));
       const b = loadedPage("Other")!.roots[0];
       startEditing(b, 0);

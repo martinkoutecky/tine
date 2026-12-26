@@ -5,7 +5,7 @@ import { writePreference, seedPreference, preferenceChangedElsewhere, preference
 import { pushToast } from "../toasts";
 import { latestOwner, readOwned, revisionOwner, writeOwned } from "../owned";
 import { activeLocale, msg } from "../i18n";
-import { filePref, pref, readFileBool, readFileString, setPref, updatePref } from "./index";
+import { filePref, pref, readFileBool, readFileString, setPref, updatePref, type Graph } from "./index";
 
 const PINYIN_KEY = "pinyin-page-matching";
 const pinyinWindow = crypto.randomUUID();
@@ -140,12 +140,12 @@ function bounded(records: ActivationRecord[], now: number): ActivationRecord[] {
 }
 
 export function recordLauncherActivation(
-  root: string,
+  graph: Graph,
   query: string,
   identity: string,
   now = Date.now(),
 ): void {
-  if (!enabled() || !root || !query.trim() || !identity) return;
+  if (!enabled() || !graph?.session_id || !query.trim() || !identity) return;
   const normalized = normalizeQuery(query);
   updatePref("launcherRanking", (stored) => {
     const store = valid(stored);
@@ -160,7 +160,7 @@ export function recordLauncherActivation(
     }
     store.records = bounded(store.records, now);
     return store;
-  }, root);
+  }, graph);
 }
 
 function frecency(record: ActivationRecord | undefined, now: number): number {
@@ -172,14 +172,14 @@ function frecency(record: ActivationRecord | undefined, now: number): number {
 }
 
 export function rankLauncherItems<T extends LauncherRankable>(
-  root: string,
+  graph: Graph,
   query: string,
   items: readonly T[],
   now = Date.now(),
 ): T[] {
-  if (!enabled() || !root || !query.trim() || items.length < 2) return [...items];
+  if (!enabled() || !graph?.session_id || !query.trim() || items.length < 2) return [...items];
   const normalized = normalizeQuery(query);
-  const records = valid(pref("launcherRanking", root)).records.filter((record) => record.query === normalized);
+  const records = valid(pref("launcherRanking", graph)).records.filter((record) => record.query === normalized);
   const byIdentity = new Map(records.map((record) => [record.identity, record]));
   return items
     .map((item, index) => ({ item, index, score: frecency(byIdentity.get(item.adaptiveIdentity), now) }))
@@ -199,6 +199,6 @@ export function rankLauncherItems<T extends LauncherRankable>(
     .map(({ item }) => item);
 }
 
-export function resetLauncherRanking(root: string): void {
-  if (root) setPref("launcherRanking", {}, root);
+export function resetLauncherRanking(graph: Graph): void {
+  setPref("launcherRanking", {}, graph);
 }

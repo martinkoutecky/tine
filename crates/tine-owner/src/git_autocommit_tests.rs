@@ -1125,7 +1125,7 @@ fn around_brackets_an_operation_with_two_commits_when_the_graph_autocommits() {
 
 #[test]
 fn settings_round_trip_through_the_device_settings_json() {
-    let root = Path::new("/graphs/Notes");
+    let root = &crate::register::tests::first_key(Path::new("/graphs/Notes"));
     let mut json = serde_json::json!({"backup_keep": 7});
     assert_eq!(settings_from_json(&json, root), GitSettings::default());
     settings_into_json(
@@ -1139,13 +1139,13 @@ fn settings_round_trip_through_the_device_settings_json() {
     assert_eq!(json["backup_keep"], 7);
     let read = settings_from_json(&json, root);
     assert_eq!((read.policy, read.interval), (Policy::Commit, minutes(25)));
-    json[SETTINGS_KEY][settings_key(root)]["interval_minutes"] = serde_json::json!(0);
+    json[SETTINGS_KEY][root.as_str()]["interval_minutes"] = serde_json::json!(0);
     assert_eq!(
         settings_from_json(&json, root).interval,
         minutes(1),
         "clamped"
     );
-    json[SETTINGS_KEY][settings_key(root)]["policy"] = serde_json::json!("sync-everything");
+    json[SETTINGS_KEY][root.as_str()]["policy"] = serde_json::json!("sync-everything");
     assert_eq!(
         settings_from_json(&json, root).policy,
         Policy::Off,
