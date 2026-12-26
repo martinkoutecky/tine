@@ -1,4 +1,4 @@
-.bullet-tooltip {
+.clock-tooltip.bullet-tooltip {
   pointer-events: none;
   white-space: pre-line;
   text-align: start;
