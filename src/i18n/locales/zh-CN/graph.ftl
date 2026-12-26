@@ -24,9 +24,19 @@ graph-a-rename-is-still-running-switch = 重命名仍在进行，请等待完成
 
 graph-waiting-for-tine-to-finish-saving = 正在等待 Tine 保存“{ $saving }”，完成后将打开此图谱…
 
-graph-recovered-unsaved-edits-on-page-s-tine = { $count ->
-    [one] 已恢复 { $count } 个页面的未保存编辑，Tine 正在保存：{ $pages }。
-   *[other] 已恢复 { $count } 个页面的未保存编辑，Tine 正在保存：{ $pages }。
+graph-recovered-unsaved-edits-on-page-s-tine = { $more ->
+    [0] 已恢复 { $count } 个页面的未保存编辑，Tine 正在保存：{ $pages }。
+   *[other] 已恢复 { $count } 个页面的未保存编辑，Tine 正在保存：{ $pages }，以及另外 { $more } 个页面。
+    }
+
+graph-text-without-page = { $more ->
+    [0] { $count } 个页面的文本从未保存到文件，或文件已不存在：{ $pages }。请将其保留为页面或丢弃。
+   *[other] { $count } 个页面的文本从未保存到文件，或文件已不存在：{ $pages }，以及另外 { $more } 个页面。请将其保留为页面或丢弃。
+    }
+
+graph-rename-left-pages = { $more ->
+    [0] Tine 在重命名或合并时中断，{ $count } 个旧名称的页面仍然保留：{ $pages }。请检查是否仍然需要。
+   *[other] Tine 在重命名或合并时中断，{ $count } 个旧名称的页面仍然保留：{ $pages }，以及另外 { $more } 个页面。请检查是否仍然需要。
     }
 
 graph-page-s-still-have-edits-that-are = { $count ->

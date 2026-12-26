@@ -1,34 +1,23 @@
 # s3.5 executable storage model
 
 This private, unwired module transcribes `storage-s35.qnt` s3.5, SHA-256
-`aae06e7e288a0869b1030c3ab258e915f28400b7b6ed3106b6a1a6e2708b059c`.
+`881b8a029682983da1972d5162447ff1d74d6b0ac331bee0a44f419747022458`.
 The scenario source is `scenarios-s35.inc` s3.5, SHA-256
-`bf9605a64f6a0f1ea7b9d2984191a7865ba0997df25f6990ceaf1324ee8c4960`.
+`26ab908020b172ba590b78a80f4e6cd1da32f784bb1127b0ef74b49c6c4157c4`.
 s3.4 adds durable external name claimants (`Sys.claimed`, `extClaim`), the
 absent-create admission guard and `name-slot-create-over-claim` tag (MNS).
-s3.5 restores a cancelling rename's source only when held (MRH).
 s3.3 adds `opApply` (host-only-writer P2): one host operation applying caller
 bytes to a page set, each page's expected bytes checked against the host's
 current bytes (`opCur`), with an optional move whose gates order the writes as
 a rename's do. Its mutants MEX/MAC/MAN/MAM drop the stale-base check, the clean
 check, the drafts and the move gates.
-Rename order is installed over the receiver, referrers and source. A page's
-publication witnesses its operation version. `pairing.rs` keeps the original
-source and certified receiver image in the durable operation record. Launch
-rebuilds the gates from surviving pairs and re-witnesses exact members. The
-source check requires the certified receiver before the trash step and again
-after directory sync. A durable Use Disk choice prevents replay of the
-cancelled removal. Recovery retains the preimage when the source needs
-restoration. The owner claim gates draft changes and paired removals.
-A vehicle can carry disjoint pairs with shared referrers. Its receivers
-publish before the referrers, and each source can finish once those effects
-are witnessed. A successful private rewrite retires the selected pair and
-its exclusive records. A failed rewrite keeps the old vehicle. On a strong
-filesystem launch has no receiver publication witness, so matching bytes
-alone keep a decided pair's unresolved custody in Restore or Retained.
-`orderHolds` includes exclusive ownership and exact receiver preflight.
-`renameResolves` includes durable preimage coverage alongside the existing
-invariant. `saving.rs` contains the ordinary save and draft transitions.
+While Tine runs, a rename's pages are written in order: new pages, links, old
+pages, each old page only beside its new page's text. Giving up a new page that
+was never written gives up the whole operation. `settle.rs` is what a start does
+with an operation a crash cut off: running again with its record's versions, or
+stopped with the old pages and links standing. It writes no page. The owner claim
+gates draft changes.
+`saving.rs` contains the ordinary save and draft transitions.
 It performs no I/O and has no clock, async tasks or production consumers.
 Replay establishes transcription evidence, not backend or native I/O conformance.
 
@@ -87,8 +76,8 @@ Generators never write into the supplied model directory or proof lanes.
 Quint calls take `$TINE_AGENTS/og/.tlc.lock`; `TINE_AGENTS` defaults to the
 repository's sibling `tine-agents` directory.
 
-Regenerate the 206 three-page scenarios, 15 five-page vehicle scenarios, four
-profile oracles, 57 model-mutant oracles and three-path random traces from the
+Regenerate the 264 three-page scenarios, 16 five-page vehicle scenarios, four
+profile oracles, 56 model-mutant oracles and three-path random traces from the
 repository root:
 
 ```sh
@@ -98,12 +87,11 @@ bash -c 'source scripts/env.sh; export CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 LA
 ```
 
 The generator checks the pinned source hashes and expands intermediate
-assertions, conditionals and refusal checks for 12,731 scenario outcomes. It
+assertions, conditionals and refusal checks for 15,936 scenario outcomes. It
 distinguishes pass, disabled action, failed assertion and test returned false.
 Quint also reports QNT508 when an expectation follows a disabled action. The
 generator reads the diagnostic message to classify that case. Each sweep
 mutant has a failing scenario.
-MRH fails the retired-source outcome assertion while the three invariants hold.
 MRN5 violates the restored-deletion completion assertion rather than the
 checked invariants (guarantee, orderHolds, renameResolves);
 MDE additionally executes the power-loss suffix to demonstrate A.

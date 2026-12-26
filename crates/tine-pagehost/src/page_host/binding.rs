@@ -14,7 +14,7 @@ use tine_engine::{HostEffect as Effect, HostExpected as Expected, HostOp, Input,
 use tine_index::model::PageDto;
 use tine_names::{FileId, PageId};
 use tine_store::host_seam::Stamp;
-use tine_store::{EditKind, FileRev, PageRefusal, Store, Why};
+use tine_store::{EditKind, FileRev, PageRefusal, Store, TypedOn, Why};
 use tine_text::doc::Document;
 
 /// The graph binding's page host. Every command carries the window
@@ -193,6 +193,11 @@ pub struct MailPage {
     pub version: u64,
     /// The buffer conflicts with the file on disk.
     pub conflict: bool,
+    /// The conflict is over a deleted page whose file could not be moved to
+    /// the trash, typed on since.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub unremoved: Option<bool>,
     /// The buffer is not known durable on disk.
     pub risk: bool,
     /// The last observed disk state: what Keep mine resolves against.
@@ -343,9 +348,14 @@ pub(super) struct Handoff {
     pub(super) kinds: Vec<EditKind>,
 }
 
-/// A submit's comparison source: the page's text, and the page the window last
-/// sent when that is the same text, with the block ids the window still uses.
-type Source = (Text, Option<Arc<Document>>);
+/// What a submit's page is serialized against.
+enum Source {
+    /// The text it was edited from, and the page the window last sent when that
+    /// is the same text, with the block ids the window still uses.
+    EditedFrom(Text, Option<Arc<Document>>),
+    /// A file "Keep mine" replaces with text that was typed on no file.
+    Replaced(Text),
+}
 
 /// What the bridge needs beside a mail, taken under the state mutex.
 pub(super) struct MailFacts {
@@ -881,9 +891,9 @@ pub(super) struct Launch {
 
 /// Whether a starting host owns its graph's device-local draft namespace.
 /// Its caller's owner claim answers it, once (the owner lock is the only
-/// serializer of the namespace): an `Unowned` host writes no draft and
-/// takes no paired destructive step, which fail typed (draft I/O stays
-/// down, and Retry cannot bring it up); its page saves are unchanged.
+/// serializer of the namespace): an `Unowned` host writes no draft, which
+/// fails typed (draft I/O stays down, and Retry cannot bring it up); its
+/// page saves are unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DraftOwnership {
     /// The caller holds the graph's owner lock: drafts as usual.
@@ -1140,6 +1150,8 @@ impl PageHost {
     /// version. A resolve compares with exactly the bytes its token names,
     /// which become its base: one snapshot, so the bytes checked are the
     /// bytes the resolve installs and replaces, whatever is observed later.
+    /// What the text was typed on is the page's answer (`Page::base`): typed on
+    /// no file, it was not edited from those bytes.
     /// A stale submit has no trustworthy source. So has a resolve whose token
     /// no longer names the observed disk state: the host no longer holds the
     /// bytes the user chose to overwrite, so it is admitted as stale input
@@ -1162,19 +1174,21 @@ impl PageHost {
             };
             match (resolve.as_ref(), host.pages.get(&key)) {
                 (Some(token), Some(page)) => match &page.obs {
-                    Some(obs) if DiskToken::of(obs) == *token => (
-                        spelling,
-                        Some((obs.clone(), None)),
-                        Some(obs.clone()),
-                        version,
-                    ),
+                    Some(obs) if DiskToken::of(obs) == *token => {
+                        let source = match page.base {
+                            Base::Known(None) => Source::Replaced(obs.clone()),
+                            _ => Source::EditedFrom(obs.clone(), None),
+                        };
+                        (spelling, Some(source), Some(obs.clone()), version)
+                    }
                     _ => (spelling, None, None, STALE),
                 },
                 (Some(_), None) => (spelling, None, None, STALE),
                 (None, Some(page)) if page.version == version => {
                     let sent = state.book.versions.get(&key).and_then(|v| v.get(&version));
                     let sent = sent.filter(|h| h.bytes == page.buf);
-                    let source = (page.buf.clone(), sent.map(|h| h.document.clone()));
+                    let sent = sent.map(|h| h.document.clone());
+                    let source = Source::EditedFrom(page.buf.clone(), sent);
                     (spelling, Some(source), None, version)
                 }
                 (None, _) => (spelling, None, None, version),
@@ -1194,10 +1208,13 @@ impl PageHost {
         kinds: &[EditKind],
     ) -> Result<(Text, Handoff), PageRefusal> {
         let file = PageId::from(spelling).file();
-        let old = source.and_then(|(text, _)| text.as_deref());
-        let sent = source.and_then(|(_, sent)| sent.as_deref());
+        let (old, typed_on) = match source {
+            Some(Source::EditedFrom(text, sent)) => (text, TypedOn::Old(sent.as_deref())),
+            Some(Source::Replaced(text)) => (text, TypedOn::NoFile),
+            None => (&None, TypedOn::Old(None)),
+        };
         let (raw, (doc, exact)) =
-            tine_engine::serialize_host_input(&self.store, &file, dto, old, sent)?;
+            tine_engine::serialize_host_input(&self.store, &file, dto, old.as_deref(), typed_on)?;
         let bytes: Text = Some(Arc::from(raw));
         let handoff = Handoff {
             session: Some(session),
@@ -1323,12 +1340,25 @@ impl PageHost {
     }
 
     /// `page_discard` (§3.1): the window consumed its unsent input first.
-    pub fn discard(&self, session: u64, id: u64, key: &str) -> Result<(), PageRefusal> {
+    /// `version` is the text it gives up; the page's newer text stays.
+    /// `keep`: makes a text listed without a file ([`Self::unsaved`]) the page.
+    pub fn discard(
+        &self,
+        session: u64,
+        id: u64,
+        key: &str,
+        version: u64,
+        keep: Option<bool>,
+    ) -> Result<(), PageRefusal> {
+        if keep == Some(true) {
+            let file = PageId::from(self.source(key, version, None).0).file();
+            tine_engine::check_admission(&self.store, &file, None, None, true)?;
+        }
         let request = Request {
             id,
             generation: 0,
             page: key.into(),
-            kind: RequestKind::Discard,
+            kind: RequestKind::Discard(version, keep),
         };
         self.admit(session, request, vec![])
     }

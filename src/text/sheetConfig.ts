@@ -144,7 +144,8 @@ export function fieldIdentity(field: FieldId): FieldId {
 }
 
 export interface SheetConfig {
-  view: SheetView | null;
+  /** What `tine.view` says, not what the block draws: ask {@link childrenSheetConfig} for that. */
+  viewProperty: SheetView | null;
   groupBy: string | null;
   header: boolean;
   colWidths: ReadonlyMap<number, number>;
@@ -283,7 +284,7 @@ export function sheetConfig(props: readonly [string, string][]): SheetConfig {
     }
   }
 
-  return { view, groupBy, header, colWidths, colAggregates, fields, filter };
+  return { viewProperty: view, groupBy, header, colWidths, colAggregates, fields, filter };
 }
 
 /** The children-source sheet a block owns, or `view: null`. A table/board view on a
@@ -293,8 +294,8 @@ export function sheetConfig(props: readonly [string, string][]): SheetConfig {
  * heading + {{query}} + tine.view:: board in ONE block. Grid stays children-source even
  * on a query block. ONE answer, shared by the live Block, the outline's visible order,
  * Find and the static export (I-12). */
-export function childrenSheetConfig(properties: readonly [string, string][], raw: string): SheetConfig {
+export function childrenSheetConfig(properties: readonly [string, string][], raw: string): SheetConfig & { view: SheetView | null } {
   const cfg = sheetConfig(properties);
-  if ((cfg.view === "table" || cfg.view === "board") && queryMacroExtents(raw).length > 0) return { ...cfg, view: null };
-  return cfg;
+  const view = cfg.viewProperty;
+  return { ...cfg, view: (view === "table" || view === "board") && queryMacroExtents(raw).length > 0 ? null : view };
 }

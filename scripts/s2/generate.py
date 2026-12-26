@@ -29,6 +29,12 @@ class Parser:
             a = self.expr(1); self.pop('else'); b = self.expr(1)
             x = ('if', c, a, b)
         elif t == '-': x = ('neg', self.expr(9))
+        elif t == '{':
+            fields = []
+            while self.peek() != '}':
+                field = self.pop(); self.pop(':'); fields.append((field, self.expr()))
+                if self.peek() == ',': self.pop()
+            self.pop('}'); x = ('record', fields)
         else: x = ('id',t)
         while True:
             t = self.peek()
@@ -54,10 +60,10 @@ def name(e):
     return e[1] if e[0]=='id' else None
 
 
-SHA = "aae06e7e288a0869b1030c3ab258e915f28400b7b6ed3106b6a1a6e2708b059c"
-SCENARIO_SHA = "bf9605a64f6a0f1ea7b9d2984191a7865ba0997df25f6990ceaf1324ee8c4960"
-SCENARIO_COUNT = 206
-VEHICLE_SCENARIO_SHA = "31890c96af88efae6b984b67853bdd6425426aa9444b9ef8323560c16984793c"
+SHA = "f5a924d9e8f9e4cf35c16a4cb36c2329e9909e5bf3bbc1a6bc2a127347c55240"
+SCENARIO_SHA = "acc3d947c9b5d8c829c97b4e846793d7486f7126a794ebf920f6dcbdb4cbf9f8"
+SCENARIO_COUNT = 279
+VEHICLE_SCENARIO_SHA = "a5b99a5b0532b9d615611284a0a143be4a5719216c872ff5817545ae1e15c37b"
 VEHICLE_PAGES = 5
 PROFILES = {
     "base": 'Set("crash", "power")',

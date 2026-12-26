@@ -630,16 +630,33 @@ fn move_open_graph<T>(
     })
 }
 
-/// Where the graph at `from` goes in `parent`: a name nothing has yet.
+fn planned(from: &Path, parent: &Path) -> io::Result<PathBuf> {
+    Ok(parent
+        .canonicalize()?
+        .join(from.file_name().unwrap_or_default()))
+}
+
+/// Where the graph at `from` goes in `parent`: its name, which nothing has yet.
 fn destination(from: &Path, parent: &Path) -> Result<PathBuf, MoveRefusal> {
-    let parent = parent
-        .canonicalize()
-        .map_err(|error| failed(parent, error))?;
-    let to = parent.join(from.file_name().unwrap_or_default());
-    if parent.starts_with(from) || fs::symlink_metadata(&to).is_ok() {
+    let to = planned(from, parent).map_err(|error| failed(parent, error))?;
+    if to.starts_with(from) || fs::symlink_metadata(&to).is_ok() {
         return Err(MoveRefusal::Occupied { path: shown(&to) });
     }
     Ok(to)
+}
+
+/// Where [`move_graph`] into `parent` puts the open graph, as the user is shown it.
+#[tine_interface::command]
+pub(crate) async fn move_destination(
+    parent: String,
+    state: GraphContext<'_>,
+) -> Result<String, String> {
+    let slot = crate::state::slot_for_context(&state)?;
+    crate::state::off_ui(move || {
+        let to = planned(&slot.root_key, Path::new(&parent)).map_err(|e| e.to_string())?;
+        Ok(tine_base::graph_paths::display_graph_path(&shown(&to)))
+    })
+    .await
 }
 
 /// Move the window's open graph into the folder `parent` and open it there.

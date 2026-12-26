@@ -57,7 +57,7 @@ export function pageProperties(
 /** OG `property-cp`: a property in `linkable` (the backend's effective
  *  `linkable_property_keys`: built-ins plus `:property/separated-by-commas`,
  *  minus ignored-reference keys) shows each comma item as a page link. */
-function isLinkablePropertyKey(key: string, linkable: readonly string[]): boolean {
+export function isLinkablePropertyKey(key: string, linkable: readonly string[]): boolean {
   return linkable.includes(propertyKeyNorm(key));
 }
 

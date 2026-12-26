@@ -237,6 +237,10 @@ unsaved-recovery-open-page = Open page
 
 unsaved-recovery-no-page-draft-is-available-in-this-window = No page draft is available in this window.
 
+unsaved-recovery-throw-away = Throw away
+
+unsaved-recovery-throw-away-confirmation = Throw away the text of “{ $name }”? The page has no file, so this is its only copy.
+
 unsaved-recovery-host-unreachable = Tine couldn't reach the save host to confirm all unsaved pages. Unsent edits and open pages in this window remain available below to copy.
 
 unsaved-recovery-loaded-fallback = Open pages in this window (copyable while the save host is unreachable)
@@ -312,6 +316,7 @@ unsaved-recovery-state =
     { $state ->
         [Saving] Saving
         [Conflict] Conflict
+        [NoFile] Has no file
        *[other] Not saved
     }
 unsaved-recovery-summary =

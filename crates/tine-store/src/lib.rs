@@ -128,7 +128,7 @@ mod thread_local_hosts_guard;
 mod transliteration;
 mod watch;
 pub mod write_door;
-pub use page_save::{Guarantee, Refusal, Why};
+pub use page_save::{Guarantee, Refusal, TypedOn, Why};
 #[cfg(not(target_arch = "wasm32"))]
 pub use publish::{DestinationOccupied, PublishDest, PublishFailed, PublishReceipt, SiteWriter};
 pub use store::change_summary::{QueryRegistration, QuerySubscription};

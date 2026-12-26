@@ -169,7 +169,7 @@ try {
   await launch();
   await browser.waitUntil(async () => await graphName() === "alpha", { timeout: 30_000, timeoutMsg: "the relaunch did not open alpha" });
   // The page is gone from disk, so its text is not saved without a choice.
-  await browser.waitUntil(async () => (await errorToasts()).some(t => t.text.includes(`${KEY} (changed on disk; open it to choose)`)),
+  await browser.waitUntil(async () => (await errorToasts()).some(t => /never saved to a file, or the file is gone: Repro 964\b/.test(t.text)),
     { timeout: 30_000, timeoutMsg: "the relaunch did not name the page as waiting for a choice" });
   assert(JSON.stringify(draftNamespaces("base mine")) === JSON.stringify(namespaces), "the draft is gone after the return");
   assert(!fs.existsSync(path.join(alpha, KEY)), "the return wrote the page's file");

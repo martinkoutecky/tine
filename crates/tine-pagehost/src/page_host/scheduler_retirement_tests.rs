@@ -13,7 +13,7 @@ pub(super) fn published_group(profile: &str) -> Driver {
     d
 }
 
-fn publish(d: &mut Driver, p: usize) {
+pub(super) fn publish(d: &mut Driver, p: usize) {
     let flush = if d.host.pages[&key(p)].buf.is_none() {
         "flushDel"
     } else {
@@ -52,6 +52,13 @@ fn whole_retirement_preserves_unpublished_siblings() {
             d.host.live_ops.values().next().unwrap().owed,
             BTreeSet::from([key(0), key(1)])
         );
+        assert_eq!(d.host.begin_draft_retiring(&key(2)), Disposition::Waiting);
+        // Page 1's text waits for the user, and nothing is owed.
+        publish(&mut d, 0);
+        run(
+            &mut d,
+            &[("extWriteD", json!([1, 1, true])), ("observe", json!([1]))],
+        );
         d.draft_retiring(2);
         assert_eq!(
             d.whole_retires, 0,
@@ -71,8 +78,10 @@ fn whole_retirement_preserves_unpublished_siblings() {
     }
 }
 
+/// While a rename still owes a save its record stands whole, and a start
+/// that finds it does the rest.
 #[test]
-fn unresolved_pair_retains_published_member_and_reinstalls_order() {
+fn an_unfinished_rename_keeps_a_published_members_record() {
     for profile in ["base", "R1", "weak", "all"] {
         let mut d = Driver::stepped(profile);
         run(&mut d, &[("opRename", json!([0, 2, [1], [[1, 3]]]))]);
@@ -82,13 +91,21 @@ fn unresolved_pair_retains_published_member_and_reinstalls_order() {
         assert!(d.host.worker.is_none());
         d.fault(false, false);
         assert!(d.step("launch", &[]));
-        assert!(d.oracle.next("flushDel", &[json!(0)]).is_none());
-        assert_eq!(d.host.start_save(&key(0)), Disposition::Waiting);
-        d.compare("recovered source waits for its witnesses");
+        d.settle();
+        // The start wrote nothing: the order begins again with the new page,
+        // whose save finds its own file there first.
+        for (name, args) in [
+            ("flush", vec![json!(2)]),
+            ("check", vec![]),
+            ("check", vec![]),
+        ] {
+            assert!(d.attempt(name, &args));
+        }
         publish(&mut d, 2);
         publish(&mut d, 1);
         publish(&mut d, 0);
-        assert_eq!(label(&d.host.fs.physical().alpha(&key(2), false)), 1);
+        let on = |p: usize| label(&d.host.fs.physical().alpha(&key(p), false));
+        assert_eq!([on(0), on(1), on(2)], [ABSENT, 3, 1]);
     }
 }
 

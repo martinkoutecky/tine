@@ -11,8 +11,6 @@ impl DraftWorker {
         self.given_up()
             || match &self.application {
                 Some(Application::Refresh(_) | Application::Operation { .. }) => false,
-                // Its pairs move to the new draft before the first unlink.
-                Some(Application::Rewrite(_)) => self.task.bytes.is_none(),
                 _ => true,
             }
     }
@@ -134,9 +132,6 @@ impl<F: HostIo> Host<F> {
                 }
                 let record = host.record(key, page);
                 let task = Vehicle::write(drafts::page_name(key), std::slice::from_ref(&record));
-                // L2 (RENAME-COST): the new record supersedes this page's
-                // record in its operation vehicle, which then retires.
-                let absorb = host.live_op(key).map(|op| host.absorb(&op, &keys));
                 host.worker = Some(DraftWorker {
                     effect: task.name.clone(),
                     refresh: Some(key.into()),
@@ -144,7 +139,7 @@ impl<F: HostIo> Host<F> {
                     before: durable.clone(),
                     task,
                     application: Some(Application::Refresh(record.clone())),
-                    remaining: absorb.unwrap_or_default(),
+                    remaining: VecDeque::new(),
                     allocator: false,
                     retry_copy: false,
                     records: vec![record],
@@ -157,28 +152,20 @@ impl<F: HostIo> Host<F> {
                 if previous.is_none() {
                     return Disposition::Disabled;
                 }
-                // A paired operation's records leave only through its
-                // settlement: the whole draft once nothing is owed, else a
-                // rewrite without the resolved pair whose source is `key`.
-                let ops: Vec<String> = (host.vehicles_of.get(key).into_iter().flatten())
+                // An operation's records leave together, once nothing is owed.
+                if host.op_waits(key) {
+                    return Disposition::Waiting;
+                }
+                let ops: BTreeSet<String> = (host.vehicles_of.get(key).into_iter().flatten())
                     .filter(|name| name.starts_with("op-"))
                     .cloned()
                     .collect();
-                for op in &ops {
-                    if host.retire_whole(op) || host.rewrite_pair(op, key) {
-                        return Disposition::Pending;
-                    }
+                if host.retire_whole(&ops) {
+                    return Disposition::Pending;
                 }
-                // The model's `retained`: a member of a paired draft that
-                // still owes a pair keeps its draft, never retired alone;
-                // it may go once that pair settles.
-                if host.pair_retains(key) {
-                    return Disposition::Waiting;
-                }
-                let op = host.live_op(key);
                 // L2 (RENAME-COST): this page's record leaves with its
                 // operation vehicle, after the other pages' copies.
-                let mut tasks = op.map(|op| host.absorb(&op, &keys)).unwrap_or_default();
+                let mut tasks = host.absorb(&ops);
                 tasks.extend(
                     host.older_vehicles(key, None)
                         .into_iter()
@@ -210,49 +197,39 @@ impl<F: HostIo> Host<F> {
         })
     }
 
-    /// RENAME-COST L1: retire operation vehicle `op` whole when none of its
-    /// pages owes its publication and each wants its record gone (not at
-    /// risk, the record its winner, not retained). False, with nothing
+    /// RENAME-COST L1: retire a page's operation vehicles `ops`, which owe
+    /// nothing, whole when each of their pages wants its record gone (not at
+    /// risk, the record its winner) or has a newer one. False, with nothing
     /// done, otherwise.
-    fn retire_whole(&mut self, op: &str) -> bool {
+    fn retire_whole(&mut self, ops: &BTreeSet<String>) -> bool {
         #[cfg(test)]
         if self.test.single_page_drafts {
             return false;
         }
-        let live = &self.live_ops[op];
-        let records = &self.drafts[op];
-        // A paired operation's record that a newer vehicle superseded is
-        // history: that vehicle holds the page's text (call 20's rewrite
-        // drops the settled pair with its own records only).
-        let paired = self.order.paired(op).is_some();
-        let whole = !logical::waits(&self.order, op, live)
-            && records.iter().all(|r| {
-                let winner = self.durable.get(&r.page).is_some_and(|w| w.wseq == r.wseq);
-                let superseded = self.durable.get(&r.page).is_some_and(|w| w.wseq > r.wseq);
-                (winner && !self.pages.get(&r.page).is_some_and(|p| p.risk))
-                    || (paired && superseded)
-            });
-        if !whole {
+        let records = ops.iter().flat_map(|op| &self.drafts[op]);
+        let mut records: Vec<_> = records.cloned().collect();
+        records.sort_by_key(|r| r.wseq);
+        let leaves = |r: &Record| {
+            let newest = self.durable.get(&r.page).map_or(0, |w| w.wseq);
+            newest > r.wseq || newest == r.wseq && !self.pages.get(&r.page).is_some_and(|p| p.risk)
+        };
+        if records.is_empty() || !records.iter().all(leaves) {
             return false;
         }
-        let pages: BTreeSet<PageKey> = live.versions.keys().cloned().collect();
-        let records = records.clone();
         let mut tasks: VecDeque<_> = records
             .iter()
             .flat_map(|r| self.older_vehicles(&r.page, Some(r.wseq)))
+            .chain(ops.iter().cloned())
             .map(Vehicle::remove)
             .collect();
-        tasks.push_back(Vehicle::remove(op.into()));
-        // A paired operation's decisions leave after it: one left behind by
-        // a crash once the operation is durably absent is cleanup only.
-        let decisions = self.order.paired(op).map(|p| p.decisions.clone());
-        tasks.extend((decisions.into_iter().flatten()).map(|(name, _)| Vehicle::remove(name)));
         let task = tasks.pop_front().unwrap();
         self.worker = Some(DraftWorker {
-            effect: op.into(),
+            effect: ops.first().unwrap().clone(),
             refresh: None,
-            pages,
-            before: records.into_iter().map(|r| (r.page.clone(), r)).collect(),
+            pages: records.iter().map(|r| r.page.clone()).collect(),
+            before: (records.iter())
+                .map(|r| (r.page.clone(), self.durable[&r.page].clone()))
+                .collect(),
             task,
             application: Some(Application::Retire),
             remaining: tasks,
@@ -267,217 +244,49 @@ impl<F: HostIo> Host<F> {
         true
     }
 
-    /// The resolved pairs of paired operation `op` a settlement rewrite
-    /// drops now, by index in the pairing (the model's `pairRewrite`
-    /// target, once per pair): the resolved pair whose source is `key`
-    /// first, and with it every other resolved pair the rewrite may drop,
-    /// so an operation that stalls with K settled pairs rewrites once, not
-    /// K times (PC-1). A pair may go when neither endpoint still owes the
-    /// publication of its record (that record is then the only copy of the
-    /// page's text, so the host keeps it; the model drops an endpoint's
-    /// record whatever its page holds). Every decision must be one this
-    /// code acts on, and the operation keeps at least one pair (all
-    /// resolved is whole retirement's, `retire_whole`).
-    pub(super) fn rewrite_target(&self, op: &str, key: &str) -> Option<Vec<usize>> {
-        let paired = self.order.paired(op)?;
-        let live = self.live_ops.get(op)?;
-        if paired.unreadable || !self.drafts.contains_key(op) {
-            return None;
-        }
-        let droppable = |p: &order::Pair| {
-            !p.phase.unresolved()
-                && !live.owed.contains(&p.receiver)
-                && !live.owed.contains(&p.source)
+    /// L2 (RENAME-COST): the vehicles that retire operation vehicles `ops`,
+    /// which owe nothing or whose page another operation took: a durable copy
+    /// of each record only they hold that its page still needs, then their
+    /// unlinks. What is owed stays one operation's; anything else at risk
+    /// is its page's own.
+    pub(super) fn absorb(&self, ops: &BTreeSet<String>) -> VecDeque<Vehicle> {
+        // A copy of it, or a newer operation's record of its page.
+        let elsewhere = |r: &Record| {
+            let names = self.vehicles_of.get(&r.page).into_iter().flatten();
+            let mut others = names.filter(|name| !ops.contains(*name));
+            others.any(|name| {
+                let taken = |wseq| name.starts_with("op-") && wseq > r.wseq;
+                let mut theirs = self.drafts[name].iter().filter(|o| o.page == r.page);
+                theirs.any(|o| o.wseq == r.wseq || taken(o.wseq))
+            })
         };
-        let first =
-            (paired.pairs.iter()).rposition(|p| p.source == key && !p.phase.unresolved())?;
-        if !droppable(&paired.pairs[first]) {
-            return None;
-        }
-        let mut dropped = vec![first];
-        dropped.extend(
-            (paired.pairs.iter().enumerate())
-                .filter(|(at, p)| *at != first && droppable(p))
-                .map(|(at, _)| at),
-        );
-        if dropped.len() == paired.pairs.len() {
-            dropped.pop();
-        }
-        (!dropped.is_empty()).then_some(dropped)
-    }
-
-    /// `key` is the source of a resolved pair a settlement rewrite drops
-    /// now (`rewrite_target`): a draft candidate although its operation
-    /// still waits. Only once no page of the operation owes its
-    /// publication: while it is still being saved its pairs settle in turn
-    /// and the draft retires whole, so a rewrite per settled pair would only
-    /// add writes (PC-3). This is scheduling policy, not the rewrite's own
-    /// precondition: the model's `pairRewrite` may run while a sibling's
-    /// page still owes, and the host refines it there (conformance).
-    pub(super) fn rewritable(&self, key: &str) -> bool {
-        let names = self.vehicles_of.get(key).into_iter().flatten();
-        names.filter(|name| name.starts_with("op-")).any(|name| {
-            self.live_ops.get(name).is_some_and(|op| op.owed.is_empty())
-                && self.rewrite_target(name, key).is_some()
-        })
-    }
-
-    /// The settlement rewrite (the model's `pairRewrite`, once per dropped
-    /// pair): replace paired operation draft `op` by a fresh one without the
-    /// resolved pairs `rewrite_target` names (the one whose source is `key`
-    /// first) and their endpoint records, keeping every other pair, its
-    /// decisions (rewritten for the new draft's request id and
-    /// member indexes) and the shared referrer records. The new draft and
-    /// those decisions are written first (fresh no-replace names, temp,
-    /// fsync, rename, private-directory sync); `op` and its decisions are
-    /// unlinked only after, so a failure or crash before that unlink leaves
-    /// `op` byte-identical, and launch ignores the uncommitted copy
-    /// (`drafts::Scan::rewrites`). The operation's pages are the worker's
-    /// until it ends. False, with nothing done, when no pair may go.
-    fn rewrite_pair(&mut self, op: &str, key: &str) -> bool {
-        #[cfg(test)]
-        if self.test.single_page_drafts {
-            return false;
-        }
-        let Some(targets) = self.rewrite_target(op, key) else {
-            return false;
-        };
-        let paired = &self.order.paired(op).unwrap();
-        let dropped: BTreeSet<u32> = (targets.iter())
-            .flat_map(|&at| [paired.pairs[at].member, paired.pairs[at].source_member])
-            .collect();
-        let records = &self.drafts[op];
-        let mut index = BTreeMap::new();
-        let mut kept = vec![];
-        for (i, record) in records.iter().enumerate() {
-            let i = i as u32;
-            if !dropped.contains(&i) {
-                index.insert(i, kept.len() as u32);
-                kept.push(record.clone());
+        let (mut owed, mut tasks) = (BTreeMap::<_, (_, Record)>::new(), VecDeque::new());
+        for op in ops {
+            for r in self.drafts.get(op).into_iter().flatten() {
+                let Some(page) = self.pages.get(&r.page).filter(|p| p.risk) else {
+                    continue;
+                };
+                let newest = self.durable.get(&r.page).is_some_and(|w| w.wseq == r.wseq);
+                if !(newest || page.base.makes_page(&page.buf)) || elsewhere(r) {
+                    continue;
+                }
+                if self.owes(&r.page, (r.version, r.bytes.is_none())) {
+                    let kept = owed.entry(&r.page).or_insert((op, r.clone()));
+                    if r.wseq > kept.1.wseq {
+                        *kept = (op, r.clone());
+                    }
+                } else if newest {
+                    let name = drafts::page_name(&r.page);
+                    tasks.push_back(Vehicle::write(name, std::slice::from_ref(r)).copied(op));
+                }
             }
         }
-        let pairs: drafts::Pairs = (paired.pairs.iter().enumerate())
-            .filter(|(i, _)| !targets.contains(i))
-            .map(|(_, p)| (index[&p.member], index[&p.source_member]))
-            .collect();
-        let id = uuid::Uuid::new_v4().into_bytes();
-        let new = drafts::op_vehicle(&id);
-        let copy = Vehicle::write_operation(new.clone(), &kept, &pairs).copied(op);
-        let mut tasks = VecDeque::from([copy]);
-        let mut decisions = BTreeMap::new();
-        for decision in paired.decisions.values() {
-            // `rewrite_target` admits only decisions this code acts on.
-            let Some(d) = decision else {
-                return false;
-            };
-            if dropped.contains(&d.member) {
-                continue;
-            }
-            let Some(&member) = index.get(&d.member) else {
-                return false;
-            };
-            let moved = drafts::Decision {
-                op: id,
-                member,
-                wseq: d.wseq,
-                choice: d.choice.clone(),
-            };
-            let file = drafts::decision_vehicle(&records[d.member as usize].page, &id, member);
-            tasks.push_back(Vehicle::write_decision(file.clone(), &moved));
-            decisions.insert(file, Some(moved));
+        let first = owed.values().next().map(|(op, _)| (*op).clone());
+        if let Some(op) = first {
+            let records: Vec<_> = owed.into_values().map(|(_, r)| r).collect();
+            tasks.push_back(Vehicle::write(drafts::op_name(), &records).copied(&op));
         }
-        tasks.push_back(Vehicle::remove(op.into()));
-        tasks.extend(paired.decisions.keys().cloned().map(Vehicle::remove));
-        let pages: BTreeSet<PageKey> = self.live_ops[op].versions.keys().cloned().collect();
-        let before = (pages.iter())
-            .filter_map(|page| Some((page.clone(), self.durable.get(page)?.clone())))
-            .collect();
-        let task = tasks.pop_front().unwrap();
-        self.worker = Some(DraftWorker {
-            effect: op.into(),
-            refresh: None,
-            pages,
-            before,
-            records: vehicle_records(&task),
-            task,
-            application: Some(Application::Rewrite(Box::new(Rewrite {
-                old: op.into(),
-                new,
-                id,
-                records: kept,
-                pairs,
-                decisions,
-                written: vec![],
-                failed: false,
-            }))),
-            remaining: tasks,
-            allocator: false,
-            retry_copy: false,
-            tidied: false,
-            failures: 0,
-            recover_notice: true,
-            rename: false,
-        });
-        true
-    }
-
-    /// A settlement rewrite's vehicle reached its terminal: record what it
-    /// made durable, abort on a failed write (unlinking what it wrote, so
-    /// the original stays the operation), and move the surviving pairs to
-    /// the new draft once every write is durable, before the original's
-    /// unlink. Then the next vehicle, or the application terminal.
-    fn rewrite_step(&mut self, worker: &mut DraftWorker) -> bool {
-        let Some(Application::Rewrite(rewrite)) = &mut worker.application else {
-            return false;
-        };
-        if worker.task.bytes.is_some() && !rewrite.failed {
-            if worker.task.stage == Stage::Present {
-                rewrite.written.push(worker.task.name.clone());
-            } else {
-                rewrite.failed = true;
-                worker.remaining = (rewrite.written.iter().rev().cloned())
-                    .map(Vehicle::remove)
-                    .collect();
-            }
-        }
-        let Some(next) = worker.remaining.pop_front() else {
-            return false;
-        };
-        if !rewrite.failed && next.bytes.is_none() && next.name == rewrite.old {
-            self.order.rewrite(
-                &rewrite.old,
-                rewrite.new.clone(),
-                rewrite.id,
-                &rewrite.records,
-                &rewrite.pairs,
-                std::mem::take(&mut rewrite.decisions),
-            );
-            let new = rewrite.new.clone();
-            self.repair_op(&new);
-        }
-        worker.records = vehicle_records(&next);
-        worker.retry_copy = false;
-        worker.task = next;
-        true
-    }
-
-    /// L2 (RENAME-COST): the vehicles that retire live operation vehicle
-    /// `op` once an effect supersedes or removes its records of `except`:
-    /// a durable copy of each other page's record, then its unlink. For
-    /// those pages a representation stutter (§2a rule 3).
-    pub(super) fn absorb(&self, op: &str, except: &BTreeSet<PageKey>) -> VecDeque<Vehicle> {
-        // A paired operation draft is immutable: a newer page draft wins for
-        // editor text without erasing the original obligation, and a pair's
-        // records never leave their pair as standalone records (a settled
-        // pair leaves only through its whole retirement, `retire_whole`).
-        if self.order.paired(op).is_some() {
-            return VecDeque::new();
-        }
-        let records = self.drafts[op].iter().filter(|r| !except.contains(&r.page));
-        let mut tasks: VecDeque<_> = records
-            .map(|r| Vehicle::write(drafts::page_name(&r.page), std::slice::from_ref(r)).copied(op))
-            .collect();
-        tasks.push_back(Vehicle::remove(op.into()));
+        tasks.extend(ops.iter().cloned().map(Vehicle::remove));
         tasks
     }
 
@@ -512,8 +321,8 @@ impl<F: HostIo> Host<F> {
         // Every rename writes a page, and so does an apply that is not only
         // deletions; a deletion's records have no bytes (M6 `renaming`).
         let rename = matches!(reply, Reply::Caller(_)) && records.iter().any(|r| r.bytes.is_some());
-        // A caller's operation with moves writes the paired operation draft
-        // (its pairing survives relaunch); everything else the legacy body.
+        // A caller's operation with moves writes the paired operation draft,
+        // which a start settles whole; everything else the legacy body.
         let pairs = gates
             .as_ref()
             .filter(|_| matches!(reply, Reply::Caller(_)))
@@ -626,17 +435,9 @@ impl<F: HostIo> Host<F> {
             self.worker = Some(worker);
             return Disposition::Pending;
         }
-        // A settlement rewrite runs its own vehicle sequence; with none
-        // left, its application terminal follows below.
-        if self.rewrite_step(&mut worker) {
-            self.worker = Some(worker);
-            return Disposition::Pending;
-        }
         if worker.retry_copy && worker.task.stage == Stage::Absent && worker.task.bytes.is_some() {
-            let name = drafts::page_name(&worker.records[0].page);
-            let mut copy = Vehicle::write(name, &worker.records);
-            copy.dated = worker.task.dated;
-            worker.task = copy;
+            // The same file again: what kind of record it is stays.
+            (worker.task.stage, worker.task.sync_failures) = (Stage::Temp, 0);
             self.worker = Some(worker);
             return Disposition::Pending;
         }
@@ -645,7 +446,7 @@ impl<F: HostIo> Host<F> {
         // owes its other pages (RENAME-COST L2).
         let removal = matches!(
             worker.application,
-            Some(Application::Removal | Application::Retire | Application::Rewrite(_))
+            Some(Application::Removal | Application::Retire)
         );
         if (removal || worker.task.bytes.is_none()) && !worker.remaining.is_empty() {
             let task = worker.remaining.pop_front().unwrap();
@@ -669,7 +470,7 @@ impl<F: HostIo> Host<F> {
         if worker.remaining.is_empty() && !worker.tidied {
             worker.tidied = true;
             // Launch may find identical highest-sequence copies left by a
-            // crash during explosion. Retain one, so repeated crashes cannot
+            // crash while they were copied. Retain one, so repeated crashes cannot
             // accumulate recovery vehicles without bound.
             for key in &worker.pages {
                 let mut vehicles = self.page_vehicles(key);
@@ -721,10 +522,6 @@ impl<F: HostIo> Host<F> {
             }
             #[cfg(not(test))]
             Application::Removal | Application::Retire => {}
-            // Committed at the original's durable unlink: the surviving
-            // pairs moved before it (`rewrite_step`), the retired pair left
-            // with it. A failed rewrite changed nothing.
-            Application::Rewrite(_) => {}
             Application::Operation {
                 pages,
                 records,
@@ -737,15 +534,6 @@ impl<F: HostIo> Host<F> {
                 let versions: BTreeMap<PageKey, u64> =
                     pages.iter().map(|(k, p)| (k.clone(), p.version)).collect();
                 if present {
-                    let paired = drafts::op_id(&worker.task.name).and_then(|id| {
-                        let moves = gates.as_ref()?.moves();
-                        let pairs = drafts::pairing(&records, moves)?;
-                        Some(order::PairedOp::new(id, &records, &pairs))
-                    });
-                    if let Some(paired) = paired {
-                        self.order.adopt(worker.task.name.clone(), paired);
-                        self.repair_op(&worker.task.name.clone());
-                    }
                     self.order.install(gates);
                     self.version = last_version;
                     for (key, page) in pages {
@@ -761,19 +549,15 @@ impl<F: HostIo> Host<F> {
                     #[cfg(test)]
                     self.events
                         .extend(records.iter().cloned().map(Event::Draft));
-                    // L2 (RENAME-COST): an older operation vehicle naming a
-                    // page this one writes retires now, after copies of its
-                    // other pages' records.
-                    let written: BTreeSet<PageKey> =
-                        records.iter().map(|r| r.page.clone()).collect();
-                    let older: BTreeSet<String> = written
-                        .iter()
-                        .flat_map(|key| self.vehicles_of.get(key).into_iter().flatten())
-                        .filter(|name| name.starts_with("op-") && **name != worker.task.name)
-                        .cloned()
-                        .collect();
-                    for op in older {
-                        worker.remaining.extend(self.absorb(&op, &written));
+                    // One record per page: an older operation gives up the
+                    // pages this one took, before its own record can go.
+                    if worker.task.name.starts_with("op-") {
+                        let of = |r: &Record| self.vehicles_of.get(&r.page).into_iter().flatten();
+                        let older = records.iter().flat_map(of);
+                        let older =
+                            older.filter(|n| n.starts_with("op-") && **n != worker.task.name);
+                        let older = older.cloned().collect();
+                        worker.remaining.extend(self.absorb(&older));
                     }
                     for record in &records {
                         worker.remaining.extend(
@@ -820,9 +604,6 @@ impl<F: HostIo> Host<F> {
             }
             Application::Refresh(_) => {
                 worker.recover_notice = false;
-                // The operation vehicle this refresh would have retired
-                // still holds the page's newest record (RENAME-COST L2).
-                worker.remaining.clear();
             }
             Application::Representation => {}
         }
@@ -839,8 +620,8 @@ impl<F: HostIo> Host<F> {
 }
 
 /// The records a queued vehicle writes (none for an unlink): a copy's phases
-/// lock their pages and a failed copy is rewritten from them.
-fn vehicle_records(task: &Vehicle) -> Vec<Record> {
+/// lock their pages.
+pub(super) fn vehicle_records(task: &Vehicle) -> Vec<Record> {
     task.bytes
         .as_ref()
         .and_then(|b| drafts::decode(b).ok())

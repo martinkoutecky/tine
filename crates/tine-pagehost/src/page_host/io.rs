@@ -44,55 +44,6 @@ pub(super) enum Witness {
     Unsupported,
 }
 
-/// A paired source's durability witness (`HostIo::source_witnessed`): the
-/// one producer of source evidence, mapped to D/W/U by
-/// `Host::source_original`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum SourceWitness {
-    /// One handle read, flushed and reread the file unchanged, every
-    /// directory from its own up to the graph root synced, and the path
-    /// still names that file afterwards.
-    Durable,
-    /// As `Durable`, but a directory sync reported `Unsupported` (NFS,
-    /// FUSE, Android shared storage), or the chain is a Windows one, where a
-    /// graph directory sync is no flush: the save path's weak witness.
-    Weak,
-    /// A step failed: custody is kept.
-    Failed(WitnessStep),
-}
-
-/// The witness step that failed (one `storage_diag` record each).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum WitnessStep {
-    /// The file or a directory of its chain failed the graph containment
-    /// check.
-    Containment,
-    /// The file could not be opened (Windows: for writing, which its flush
-    /// needs: a read-only attribute, an ACL or a sharing denial).
-    Open,
-    /// The first read or its metadata call failed.
-    Read,
-    /// The file's own flush failed.
-    FileSync,
-    /// The reread or its metadata call failed.
-    Reread,
-    /// The bytes were not the expected ones, or the file changed between
-    /// the read and the reread.
-    Changed,
-    /// A directory sync of the chain failed.
-    DirectorySync,
-    /// After the chain sync the path no longer names the same unchanged
-    /// file.
-    Replaced,
-}
-
-impl WitnessStep {
-    /// The step's `storage_diag` counter (`SOURCE_WITNESS_STEPS` names it).
-    pub(super) fn index(self) -> usize {
-        self as usize
-    }
-}
-
 /// `HostIo::page_publish`'s answer: published, or the page file no longer
 /// holds the expected bytes and nothing was renamed (the temp stays).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,6 +90,10 @@ pub struct DraftStatus {
     pub(crate) unavailable: Option<String>,
     pub(crate) unreadable: Vec<String>,
     pub(crate) unsaved: Vec<UnsavedPage>,
+    /// Files a cut-off rename or merge was to remove, which this launch found
+    /// and left standing: a new page's place was taken, or the old page had
+    /// changed.
+    pub(crate) left: Vec<String>,
 }
 
 /// A page whose text is not on disk yet, and why (STEP3 §9, B-QA).
@@ -150,6 +105,8 @@ pub struct UnsavedPage {
     pub(crate) key: String,
     /// Its file, relative to the graph root.
     pub(crate) path: String,
+    /// The version of its text, which an answer for that text names.
+    pub(crate) version: u64,
     /// Launch recovered it from a crash-recovery copy, and nothing changed
     /// it since: Tine is saving it.
     pub(crate) recovered: bool,
@@ -157,6 +114,9 @@ pub struct UnsavedPage {
     pub(crate) conflict: bool,
     /// Its saves keep failing (the save-error notice).
     pub(crate) failing: bool,
+    /// Its text, when the page has no file. In conflict it waits until the
+    /// user keeps it as a page or throws it away.
+    pub(crate) page: Option<Box<tine_index::model::PageDto>>,
 }
 
 /// One invocation exposes one publication phase. No filesystem access escapes
@@ -178,21 +138,9 @@ pub(super) trait HostIo {
     /// draft records launch recovers, by page key, once they are durable:
     /// before any page is published.
     fn launch_displaced(&mut self, _recovered: &[(&str, &super::drafts::Record)]) {}
-    /// Best effort only; it is not a publication or promise. Launch's one
-    /// directory pass also witnesses the decided `sources` (page, the bytes
-    /// launch read, each its pair's preimage): every source's file steps
-    /// first, one handle at a time, then one sync of each directory of
-    /// `pages` and `sources` up to the graph root, then each source's final
-    /// metadata check. The answer per source is `source_witnessed`'s.
-    fn graph_launch(
-        &mut self,
-        _pages: &std::collections::BTreeSet<String>,
-        sources: &[(String, Text)],
-    ) -> Vec<SourceWitness> {
-        (sources.iter())
-            .map(|(page, bytes)| self.source_witnessed(page, bytes))
-            .collect()
-    }
+    /// Sync the graph's directories once at launch. Best effort only; it is
+    /// not a publication or promise.
+    fn graph_launch(&mut self, pages: &std::collections::BTreeSet<String>);
     /// Release only this save's unpublished temporary vehicle at completion.
     fn page_finish(&mut self, _page: &str) {}
     fn read_page(&mut self, page: &str) -> IoResult<Text>;
@@ -211,32 +159,6 @@ pub(super) trait HostIo {
     /// before the containment check and the rename, with nothing between.
     fn page_publish(&mut self, page: &str, expected: Option<&[u8]>) -> IoResult<PagePublished>;
     fn page_sync(&mut self, page: &str) -> IoResult<Witness>;
-    /// A durability witness for the page's current file (a paired
-    /// receiver's check, which compares its bytes): it is still the file
-    /// this host's own save published and directory-synced, unchanged
-    /// since. Another program's bytes carry no witness, and a launch has
-    /// none. Adapter memory only. Production has no weak-graph exemption:
-    /// on a graph that reports no durability it still answers only from
-    /// its own publication, which is stricter than the model's weak
-    /// profile (the model certifies on bytes there), never weaker; only
-    /// the conformance ledger implements the model's exemption.
-    fn durable_page(&mut self, page: &str) -> bool;
-    /// A durability witness for a paired source's current file, expected
-    /// to hold `bytes` (`Host::source_original` asks only when those are its
-    /// pair's preimage): one handle reads the file, takes its metadata,
-    /// flushes it, rereads it and takes its metadata again (equal bytes and
-    /// stamps); then every directory from the file's own up to the graph
-    /// root is synced, root first; then the path must still name that
-    /// unchanged file. Asked anew at every custody decision, so a failed
-    /// step is never forgotten and an own save that synced only the page's
-    /// own directory pays no ancestor's debt. Every failure gets one
-    /// `storage_diag` record naming its step.
-    fn source_witnessed(&mut self, page: &str, bytes: &Text) -> SourceWitness;
-    /// The host no longer needs `page`'s durability witness (it is no
-    /// receiver of an unresolved pair): drop it, so the adapter's witnesses
-    /// stay bounded by the unresolved pairs and are not one per page ever
-    /// saved. A later own publication takes a new one.
-    fn release_durable(&mut self, _page: &str) {}
     /// Drop adapter-owned admission state after the host releases the key.
     fn release_admission(&mut self, _page: &str) {}
     /// The page file's alternate-extension twin (`.md` ↔ `.org`), if one
