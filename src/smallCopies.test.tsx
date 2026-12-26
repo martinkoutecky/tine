@@ -150,9 +150,19 @@ describe("a sync copy the core listed is worded by the date in its tag", () => {
     ["SFConflict me 2026-08-01-10-00-00", "Aug 1"],
     ["Alice's conflicted copy 2026-08-01", "Aug 1"],
   ])("%s", (tag, date) => { expect(humanizeSideLabel(tag, now)).toEqual({ text: `Sync copy · ${date}`, title: tag }); });
-  it("leaves a marker's branch name as it is written", () => {
-    const labels = sideLabels({ source: "vcs-markers", sides: [{ role: "theirs", label: "fix-2026-08-01" }] } as never);
-    expect(labels.theirs).toBe("fix-2026-08-01");
+  // The two-file day (`2026_06_18.md` and a stray) and a merge branch: a date in the name makes no sync copy.
+  it.each([
+    ["duplicate-journal", "2026-06-18.md"],
+    ["duplicate-journal", "20260618.md"],
+    ["vcs-markers", "fix-2026-08-01"],
+  ])("%s side %s is shown as written", (source, label) => {
+    const labels = sideLabels({ source, sides: [{ role: "theirs", label }] } as never);
+    expect([labels.theirs, labels.theirsTitle]).toEqual([label, undefined]);
+  });
+  it("words the side the core listed as a sync copy", () => {
+    const tag = "sync-conflict-20190201-124559-ABCDEFG";
+    const labels = sideLabels({ source: "sync-copy", sides: [{ role: "theirs", label: tag }] } as never);
+    expect([labels.theirs, labels.theirsTitle]).toEqual(["Sync copy · Feb 1 2019", tag]);
   });
 });
 
