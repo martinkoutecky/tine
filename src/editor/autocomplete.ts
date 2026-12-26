@@ -517,7 +517,7 @@ const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   { matchLabel: "Grid", labelMessage: UI_MESSAGES["editor-completion-grid"], action: "sheet-grid" },
   // "Table" alias: /table still ranks Tine's table first, as it did under that name.
   { matchLabel: "Tine table", labelMessage: UI_MESSAGES["editor-completion-table"], action: "sheet-table", key: "Table" },
-  { matchLabel: "Markdown table", labelMessage: UI_MESSAGES["editor-completion-markdown-table"], action: "markdown-table" },
+  { matchLabel: "Markdown table", labelMessage: UI_MESSAGES["editor-completion-markdown-table"], action: "markdown-table", insert: "|  |  |\n| --- | --- |\n|  |  |", caret: 2 },
   // "Kanban" alias: the fuzzy matcher scores label + key, so /kanban (and /kan)
   // surfaces the Board command even though its display name stays "Board".
   { matchLabel: "Board", labelMessage: UI_MESSAGES["editor-completion-board"], action: "sheet-board", key: "Kanban" },

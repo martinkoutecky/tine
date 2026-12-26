@@ -199,8 +199,8 @@ export function editorCompletions(props: CompletionAdapter) {
       COMMANDS.forEach((c) => {
         // /drawio launches an external editor — desktop only (GH #38).
         if (c.action === "drawio" && isMobilePlatform) return;
-        // A pipe table is Markdown.
-        if (c.action === "markdown-table" && props.format() !== "md") return;
+        // A pipe table is Markdown, and only as a block's whole text: what neighbouring lines become is the parser's call.
+        if (c.action === "markdown-table" && (props.format() !== "md" || t.start > 0 || t.end < text().length)) return;
         const s = q ? commandScore(q, c) : 1;
         if (s > 0)
           scored.push({ item: { get label() { return c.label; }, insert: c.insert, caret: c.caret, action: c.action, taskMarker: c.taskMarker }, s, idx: q ? c.matchTieOrder : c.bareOrder });
@@ -428,12 +428,6 @@ export function editorCompletions(props: CompletionAdapter) {
       }
       case "sheet-grid": case "sheet-table": case "sheet-board":
         replaceTrigger(""); applySheetViewSlashAction(props.id, item.action === "sheet-grid" ? "grid" : item.action === "sheet-table" ? "table" : "board"); return;
-      case "markdown-table": {
-        // A table starts and ends on its own lines; the caret lands in the first header cell.
-        const lead = text().slice(0, t.start).split("\n").at(-1)!.trim() ? "\n" : "";
-        const tail = text().slice(t.end).split("\n")[0].trim() ? "\n" : "";
-        replaceTrigger(`${lead}|  |  |\n| --- | --- |\n|  |  |${tail}`, lead.length + 2); return;
-      }
       case "date-picker": replaceTrigger(""); props.openJournal(); return;
       case "tomorrow": case "yesterday": case "today": case "thatday":
         runJournalSlash(item.action, node(props.id).page, replaceTrigger); return;

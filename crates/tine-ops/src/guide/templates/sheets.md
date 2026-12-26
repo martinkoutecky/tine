@@ -66,7 +66,7 @@ icon:: ▦
 	  owner:: Codex
 	  estimate:: 1
 - ### Create one yourself — table
-	- 1. On a block, type `/Table` and pick **Tine table** (or right-click an existing outline and choose **Show children as → Tine table**). The **Markdown table** entry beside it inserts an ordinary pipe table of text instead.
+	- 1. On a block, type `/Table` and pick **Tine table** (or right-click an existing outline and choose **Show children as → Tine table**). On an empty Markdown block the menu also offers **Markdown table**, which inserts an ordinary pipe table of text instead.
 	- 2. Use the ghost **+ Add row** and **+ Add column** buttons to build it out. Each row is a child bullet; each column is a property such as `owner::` or `estimate::`, edited right in the cells.
 	- A field rename preserves query aggregate configuration too: bare count, average, repeated aggregate entries, and unrelated segments stay in their original order.
 	- 3. Right-click a children-backed column header or double-click its name to rename the field and its dependent filter, group, aggregate, and formula references together. Ambiguous or colliding names are refused.
