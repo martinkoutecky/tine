@@ -1483,34 +1483,29 @@ fn seen_walk_cost_per_commit() {
     }
 }
 
-/// A history that holds a graph folder under `Notes/` and under `notes/`:
-/// what others changed, and bullet dates, are found for a page of either.
+/// A graph folder renamed only in case: what others changed, and bullet
+/// dates, are found under the name Git has it by.
 #[test]
-fn seen_and_bullet_dates_find_a_page_of_either_spelling_of_the_folder() {
+fn seen_and_bullet_dates_find_a_graph_folder_renamed_in_case() {
     let f = Fixture::new();
-    for folder in ["Notes/pages", "notes/pages"] {
-        fs::create_dir_all(f.root.join(folder)).unwrap();
-    }
-    let pages = [("pages/a.md", "Notes"), ("pages/b.md", "notes")];
-    for (page, folder) in pages {
-        f.commit(&format!("{folder}/{page}"), Some("- mine\n"), "Me");
-    }
+    let (page, held) = ("pages/a.md", "Notes/pages/a.md");
+    fs::create_dir_all(f.root.join("Notes/pages")).unwrap();
+    f.commit(held, Some("- mine\n"), "Me");
+    fs::rename(f.root.join("Notes"), f.root.join("notes")).unwrap();
     let graph = f.root.join("notes");
-    initialize(&f.data, &graph).unwrap();
-    for (page, folder) in pages {
-        f.commit(&format!("{folder}/{page}"), Some("- theirs\n"), "Other");
-    }
     let mut config = f.repo.config().unwrap();
     config.set_bool("core.ignorecase", true).unwrap();
-    for (page, _) in pages {
-        let seen = changes(&f.data, &graph, page, page, "- theirs\n", "Me").unwrap();
-        assert_eq!(seen.blocks.len(), 1, "{page}: {seen:?}");
-        let dates = last_changed::Cache::default()
-            .read_page_dates(&graph, page, "- theirs\n")
-            .unwrap();
-        let dates = serde_json::to_string(&*dates).unwrap();
-        assert!(dates.contains("\"committed\""), "{page}: {dates}");
-    }
+    initialize(&f.data, &graph).unwrap();
+    fs::rename(&graph, f.root.join("Notes")).unwrap();
+    f.commit(held, Some("- theirs\n"), "Other");
+    fs::rename(f.root.join("Notes"), &graph).unwrap();
+    let seen = changes(&f.data, &graph, page, page, "- theirs\n", "Me").unwrap();
+    assert_eq!(seen.blocks.len(), 1, "{seen:?}");
+    let dates = last_changed::Cache::default()
+        .read_page_dates(&graph, page, "- theirs\n")
+        .unwrap();
+    let dates = serde_json::to_string(&*dates).unwrap();
+    assert!(dates.contains("\"committed\""), "{dates}");
 }
 
 /// A page renamed only in case: others' changes and bullet dates are found.

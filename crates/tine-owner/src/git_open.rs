@@ -92,13 +92,6 @@ pub struct GraphFolder {
     pub fold: bool,
 }
 
-fn join(folder: &str, rest: &str) -> String {
-    match (folder, rest) {
-        ("", only) | (only, "") => only.to_owned(),
-        _ => format!("{folder}/{rest}"),
-    }
-}
-
 impl GraphFolder {
     /// The page (graph-relative) a Git path is, if it lies in the graph.
     pub fn page_of<'a>(&self, path: &'a [u8]) -> Option<&'a [u8]> {
@@ -112,52 +105,42 @@ impl GraphFolder {
 
     /// `page` under the disk's spelling: for what the disk decides.
     pub fn on_disk(&self, page: &str) -> String {
-        join(&self.name, page)
+        match self.name.as_str() {
+            "" => page.to_owned(),
+            name => format!("{name}/{page}"),
+        }
     }
 
-    /// The path under which `tree` holds the file `path`: at each level the
-    /// exact name first, else one Git takes for the same. A file it does not
-    /// hold goes into the folders it does hold, then the name as given.
+    /// The path under which `tree` holds `path`: at each level the exact name,
+    /// else one Git takes for the same; from the first level it does not hold,
+    /// the names as given.
     pub fn path_in_tree(
         &self,
         repo: &Repository,
         tree: Option<&git2::Tree<'_>>,
         path: &str,
     ) -> Result<String, git2::Error> {
-        let Some(tree) = tree.filter(|t| self.fold && t.get_path(Path::new(path)).is_err()) else {
+        let Some(tree) = tree.filter(|_| self.fold) else {
             return Ok(path.to_owned());
         };
-        let parts: Vec<&str> = path.split('/').collect();
-        let (held, at) = held_in(repo, tree, &parts)?;
-        Ok(join(&at, &parts[held..].join("/")))
-    }
-}
-
-/// How many of `parts` `tree` holds at the most, and under which path.
-fn held_in(
-    repo: &Repository,
-    tree: &git2::Tree<'_>,
-    parts: &[&str],
-) -> Result<(usize, String), git2::Error> {
-    let mut best = (0, String::new());
-    let Some((part, rest)) = parts.split_first() else {
-        return Ok(best);
-    };
-    let same = |name: &[u8]| name.eq_ignore_ascii_case(part.as_bytes());
-    let mut entries: Vec<_> = tree.iter().filter(|e| same(e.name_bytes())).collect();
-    entries.sort_by_key(|e| e.name_bytes() != part.as_bytes());
-    for entry in entries {
-        let below = match entry.kind() {
-            _ if rest.is_empty() => (0, String::new()),
-            Some(git2::ObjectType::Tree) => held_in(repo, &repo.find_tree(entry.id())?, rest)?,
-            _ => continue,
+        let (part, rest) = path
+            .split_once('/')
+            .map_or((path, None), |(p, r)| (p, Some(r)));
+        let same = |name: &[u8]| name.eq_ignore_ascii_case(part.as_bytes());
+        let found = tree.get_name(part);
+        let Some(entry) = found.or_else(|| tree.iter().find(|e| same(e.name_bytes()))) else {
+            return Ok(path.to_owned());
         };
-        if below.0 + 1 > best.0 {
-            let name = String::from_utf8_lossy(entry.name_bytes());
-            best = (below.0 + 1, join(&name, &below.1));
-        }
+        let name = String::from_utf8_lossy(entry.name_bytes()).into_owned();
+        let below = match rest {
+            Some(rest) if entry.kind() == Some(git2::ObjectType::Tree) => {
+                self.path_in_tree(repo, Some(&repo.find_tree(entry.id())?), rest)?
+            }
+            Some(rest) => rest.to_owned(),
+            None => return Ok(name),
+        };
+        Ok(format!("{name}/{below}"))
     }
-    Ok(best)
 }
 
 /// The graph's folder in the work tree: the one answer to "is the graph inside

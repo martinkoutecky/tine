@@ -1482,65 +1482,51 @@ mod tests {
     use super::*;
 
     /// A run's commit updates the one entry Git has for the page, not a case
-    /// twin of it: in a folder spelled otherwise than on disk, and in either
-    /// folder of a history that already has both.
+    /// twin of it, in a graph folder spelled otherwise than on disk.
     #[test]
     fn a_run_commit_updates_the_entry_git_has_not_a_case_twin() {
         use crate::git_autocommit::test_git::GIT;
-        // A volume that folds case cannot be given the second case.
-        let cases = if cfg!(target_os = "linux") { 2 } else { 1 };
-        for held in [
-            &["Notes/pages/a.md"][..],
-            &["Notes/pages/a.md", "notes/pages/b.md"][..],
-        ]
-        .into_iter()
-        .take(cases)
-        {
-            let dir = tempfile::tempdir().unwrap();
-            let git = Repository::init(dir.path()).unwrap();
-            std::fs::create_dir_all(dir.path().join("notes/pages")).unwrap();
-            let me = Signature::now("Martin", "martin@example.org").unwrap();
-            let mut index = git.index().unwrap();
-            let blob = git.blob(b"- a\n").unwrap();
-            for path in held {
-                index.add(&entry(path, blob)).unwrap();
-            }
-            index.write().unwrap();
-            let tree = git.find_tree(index.write_tree().unwrap()).unwrap();
-            git.commit(Some("HEAD"), &me, &me, "initial", &tree, &[])
-                .unwrap();
-            let mut config = git.config().unwrap();
-            config.set_str("user.name", "Martin").unwrap();
-            config.set_str("user.email", "martin@example.org").unwrap();
-            config.set_bool("core.ignorecase", true).unwrap();
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
-            config.set_bool("core.precomposeunicode", true).unwrap();
-            let repo = open_repo_at(&dir.path().join("notes"), &GIT).unwrap();
-            for path in held {
-                let page = PageId::from(path.split_once('/').unwrap().1);
-                std::fs::write(dir.path().join("notes").join(page.as_str()), "- a2\n").unwrap();
-                let run = (Some(&b"- a\n"[..]), Some(&b"- a2\n"[..]));
-                commit_pair(&repo, &page, run.0, run.1, "snapshot", "agent", "Agent")
-                    .map_err(|e| e.message)
-                    .unwrap();
-                let tree = git.head().unwrap().peel_to_commit().unwrap().tree().unwrap();
-                let at = |path: &str| tree.get_path(Path::new(path)).unwrap().id();
-                assert_eq!(git.find_blob(at(path)).unwrap().content(), b"- a2\n");
-            }
-            let mut listed = Vec::new();
-            git.head()
-                .unwrap()
-                .peel_to_tree()
-                .unwrap()
-                .walk(git2::TreeWalkMode::PreOrder, |dir, entry| {
-                    if entry.kind() == Some(git2::ObjectType::Blob) {
-                        listed.push(format!("{dir}{}", entry.name().unwrap()));
-                    }
-                    git2::TreeWalkResult::Ok
-                })
-                .unwrap();
-            assert_eq!(listed, held);
-        }
+        let path = "Notes/pages/a.md";
+        let dir = tempfile::tempdir().unwrap();
+        let git = Repository::init(dir.path()).unwrap();
+        std::fs::create_dir_all(dir.path().join("notes/pages")).unwrap();
+        let me = Signature::now("Martin", "martin@example.org").unwrap();
+        let mut index = git.index().unwrap();
+        let blob = git.blob(b"- a\n").unwrap();
+        index.add(&entry(path, blob)).unwrap();
+        index.write().unwrap();
+        let tree = git.find_tree(index.write_tree().unwrap()).unwrap();
+        git.commit(Some("HEAD"), &me, &me, "initial", &tree, &[])
+            .unwrap();
+        let mut config = git.config().unwrap();
+        config.set_str("user.name", "Martin").unwrap();
+        config.set_str("user.email", "martin@example.org").unwrap();
+        config.set_bool("core.ignorecase", true).unwrap();
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        config.set_bool("core.precomposeunicode", true).unwrap();
+        let repo = open_repo_at(&dir.path().join("notes"), &GIT).unwrap();
+        let page = PageId::from(path.split_once('/').unwrap().1);
+        std::fs::write(dir.path().join("notes").join(page.as_str()), "- a2\n").unwrap();
+        let run = (Some(&b"- a\n"[..]), Some(&b"- a2\n"[..]));
+        commit_pair(&repo, &page, run.0, run.1, "snapshot", "agent", "Agent")
+            .map_err(|e| e.message)
+            .unwrap();
+        let tree = git.head().unwrap().peel_to_commit().unwrap().tree().unwrap();
+        let at = |path: &str| tree.get_path(Path::new(path)).unwrap().id();
+        assert_eq!(git.find_blob(at(path)).unwrap().content(), b"- a2\n");
+        let mut listed = Vec::new();
+        git.head()
+            .unwrap()
+            .peel_to_tree()
+            .unwrap()
+            .walk(git2::TreeWalkMode::PreOrder, |dir, entry| {
+                if entry.kind() == Some(git2::ObjectType::Blob) {
+                    listed.push(format!("{dir}{}", entry.name().unwrap()));
+                }
+                git2::TreeWalkResult::Ok
+            })
+            .unwrap();
+        assert_eq!(listed, [path]);
     }
 
     /// A page renamed only in case, the graph the whole repository: a run

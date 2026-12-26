@@ -1536,7 +1536,7 @@ fn an_unreadable_tip_entry_for_a_temp_fails_the_round() {
     assert_eq!(absent.code(), git2::ErrorCode::NotFound);
 
     let mut index = repo.index().unwrap();
-    let result = keep_tip_for_scratch(&f.work.join(TEMP), Some(&tip), &mut index, TEMP);
+    let result = keep_tip_for_scratch(&f.work, Some(&tip), &mut index, TEMP);
     assert!(
         matches!(&result, Err(Unusable::Failed(m)) if m.contains(TEMP)),
         "{result:?}"
@@ -1630,81 +1630,45 @@ fn a_graph_folder_renamed_in_case_stays_one_folder_in_the_history() {
     assert_eq!(at("src/main.rs").as_deref(), Some("fn main() {}\n"));
 }
 
-/// A history the fault has already split: a change or a deletion in either
-/// folder is recorded, whichever way the disk spells the folder now.
+/// A history the fault has already split is not joined, and is no worse off:
+/// the disk's folder takes changes and deletions, down to its last file, and
+/// the other folder is left alone.
 #[test]
 #[cfg_attr(
     any(target_os = "macos", windows),
     ignore = "needs a volume that keeps two spellings apart"
 )]
-fn both_folders_of_a_split_history_take_changes_and_deletions() {
-    let f = fixture(&[
-        ("Notes/pages/a.md", "- a\n"),
-        ("Notes/pages/gone.md", "- gone\n"),
-        ("Notes/pages/later.md", "- later\n"),
-        ("Notes/pages/twice.md", "- old\n"),
-        ("notes/pages/b.md", "- b\n"),
-        ("notes/pages/gone2.md", "- gone\n"),
-        ("notes/pages/later2.md", "- later\n"),
-        ("notes/pages/twice.md", "- newer\n"),
-    ]);
+fn a_split_history_still_records_the_disk_folder() {
+    let f = fixture(&[("Notes/pages/a.md", "- a\n"), ("notes/pages/b.md", "- b\n")]);
     ignore_case(&f.repo, true);
-    for name in ["a", "later"] {
-        let page = format!("pages/{name}.md");
-        fs::rename(
-            f.work.join("Notes").join(&page),
-            f.work.join("notes").join(&page),
-        )
-        .unwrap();
-    }
     fs::remove_dir_all(f.work.join("Notes")).unwrap();
-    for (disk, text) in [("notes", "- one\n"), ("Notes", "- two\n")] {
-        if disk == "Notes" {
-            fs::rename(f.work.join("notes"), f.work.join("Notes")).unwrap();
-        }
-        let gone: &[&str] = match disk {
-            "notes" => &["gone.md", "gone2.md"],
-            _ => &["later.md", "later2.md"],
-        };
-        for name in gone {
-            let _ = fs::remove_file(f.work.join(disk).join("pages").join(name));
-        }
-        for name in ["a", "b", "twice"] {
-            write(&f.work, &format!("{disk}/pages/{name}.md"), text);
-        }
-        commit_now(&f.work.join(disk), MESSAGE, &GIT).unwrap();
-        for path in [
-            "Notes/pages/a.md",
-            "notes/pages/b.md",
-            "Notes/pages/twice.md",
-            "notes/pages/twice.md",
-        ] {
-            assert_eq!(at_head(&f.repo, path).as_deref(), Some(text), "{path}");
-        }
-    }
+    // The other folder keeps its entry in the index, as it does where a volume
+    // that folds case still has a file at that path: here it is no file at all.
+    fs::create_dir_all(f.work.join("notes/pages/a.md")).unwrap();
+    write(&f.work, "notes/pages/b.md", "- b2\n");
+    commit_now(&f.work.join("notes"), MESSAGE, &GIT).unwrap();
     assert_eq!(
         head_files(&f.repo),
-        [
-            "Notes/pages/a.md",
-            "Notes/pages/twice.md",
-            "notes/pages/b.md",
-            "notes/pages/twice.md"
-        ]
+        ["Notes/pages/a.md", "notes/pages/b.md"]
     );
+    assert_eq!(
+        at_head(&f.repo, "notes/pages/b.md").as_deref(),
+        Some("- b2\n")
+    );
+    fs::remove_file(f.work.join("notes/pages/b.md")).unwrap();
+    commit_now(&f.work.join("notes"), MESSAGE, &GIT).unwrap();
+    assert_eq!(head_files(&f.repo), ["Notes/pages/a.md"]);
 }
 
-/// A rename of the folder that is only staged: the commit holds the graph as
-/// the index does, not under both names.
+/// Tine's own files leave the history under the name Git has the folder by.
 #[test]
-fn a_staged_rename_in_case_does_not_double_the_graph() {
-    let f = fixture(&[("notes/pages/a.md", "- a\n")]);
-    let mut index = f.repo.index().unwrap();
-    let mut entry = index.get_path(Path::new("notes/pages/a.md"), 0).unwrap();
-    index.remove_path(Path::new("notes/pages/a.md")).unwrap();
-    entry.path = b"Notes/pages/a.md".to_vec();
-    index.add(&entry).unwrap();
-    index.write().unwrap();
+fn tine_own_files_are_untracked_in_a_folder_renamed_in_case() {
+    let f = fixture(&[
+        ("Notes/pages/a.md", "- a\n"),
+        ("Notes/logseq/.tine-device", "x\n"),
+    ]);
     ignore_case(&f.repo, true);
+    fs::rename(f.work.join("Notes"), f.work.join("notes")).unwrap();
     write(&f.work, "notes/pages/a.md", "- a2\n");
     commit_now(&f.work.join("notes"), MESSAGE, &GIT).unwrap();
     assert_eq!(head_files(&f.repo), ["Notes/pages/a.md"]);

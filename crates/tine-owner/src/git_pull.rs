@@ -219,10 +219,7 @@ fn pending_upstream(repo: &Repo) -> Option<(Oid, Oid)> {
 pub fn defers_autocommit(repo: &Repo) -> bool {
     if repo.check_top_folder().is_err() {
         #[cfg(any(test, feature = "test-hooks"))]
-        test_hook::resume_note(format_args!(
-            "not deferred: graph folder {:?}",
-            repo.folder.name
-        ));
+        test_hook::resume_note(format_args!("not deferred: graph {:?}", repo.folder.name));
         return false;
     }
     let Some((head, up)) = pending_upstream(repo) else {
@@ -810,7 +807,7 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
     let own_free = |commit: Oid| -> Result<git2::Tree<'_>, git2::Error> {
         let tree = repo.repo.find_commit(commit)?.tree()?;
         repo.repo
-            .find_tree(git_autocommit::without_tine_own(repo, &tree)?)
+            .find_tree(git_autocommit::without_tine_own(repo, &tree, "")?)
     };
     let trees = (|| Ok::<_, git2::Error>((own_free(head)?, own_free(up)?)))();
     let (h_tree, u_tree) = match trees {

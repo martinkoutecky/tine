@@ -2185,16 +2185,6 @@ note = "SB1 libgit2 metadata mutation: recheck graph and gitdir/commondir identi
 mutations = ".commit=2, .write_tree_to=1"
 
 [[site]]
-file = "crates/tine-owner/src/git_commit_tree.rs"
-fn = "with_changes"
-domain = "dotgit"
-guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_git"
-test = "crates/tine-owner/src/git_autocommit_tests.rs#both_folders_of_a_split_history_take_changes_and_deletions"
-oracle = false
-note = "Writes the tree objects of a commit: a tree with the graph's changes from the index, path by path (and an empty base tree on an unborn branch); check_git before the writes. Object writes only: no ref, index or work-tree write."
-mutations = ".create_updated=2, .write=1"
-
-[[site]]
 file = "crates/tine-owner/src/git_autocommit.rs"
 fn = "without_tine_own"
 domain = "dotgit"
@@ -2211,8 +2201,8 @@ domain = "dotgit"
 guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_git"
 test = "crates/tine-owner/src/git_autocommit_tests.rs#sb1_libgit_refuses_redirected_object_fanout"
 oracle = false
-note = "SB1 libgit2 metadata mutation: recheck graph and gitdir/commondir identity, object fanout and ref/reflog/index containment before invocation. No model oracle refinement; internal multi-syscall and check-to-call races remain. write_tree_to writes the index copy's trees so a new file can be named as Git names its folder; check_git before it."
-mutations = ".blob_writer=1, .commit=1, .write_tree_to=1"
+note = "SB1 libgit2 metadata mutation: recheck graph and gitdir/commondir identity, object fanout and ref/reflog/index containment before invocation. No model oracle refinement; internal multi-syscall and check-to-call races remain."
+mutations = ".blob_writer=1, .commit=1"
 
 [[site]]
 file = "crates/tine-owner/src/git_sync.rs"
