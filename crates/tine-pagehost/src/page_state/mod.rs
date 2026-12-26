@@ -20,7 +20,7 @@ mod settle;
 const ABSENT: i64 = -1;
 const NONE: i64 = -2;
 const UNKNOWN: i64 = -3;
-const MODEL_SHA: &str = "8110037b06b07c5f77c194176e876f325331c617af27b0f7d240b41b291ebdde";
+const MODEL_SHA: &str = "f5a924d9e8f9e4cf35c16a4cb36c2329e9909e5bf3bbc1a6bc2a127347c55240";
 type Text = i64; // Opaque equality labels, never arithmetic operands.
 type Pairs = BTreeSet<(usize, Text)>;
 
@@ -102,7 +102,7 @@ record!(Promise {
     saved: bool,
     ep: i64
 });
-record!(Ghost { vc: i64, promise: Vec<Promise>, ext: Vec<i64>, wrote: Vec<BTreeSet<(Text, i64)>>, owed: Pairs, guard: bool, seen: Vec<BTreeSet<Text>>, mine: BTreeSet<usize>, #[cfg_attr(test, serde(rename = "opRead"))] op_read: Vec<BTreeSet<Text>>, removed: Vec<BTreeSet<Text>>, #[cfg_attr(test, serde(rename = "delDurable"))] del_durable: Vec<BTreeSet<Text>>, obl: Obligations, renamed: BTreeSet<(usize, usize)>, #[cfg_attr(test, serde(rename = "orderOk"))] order_ok: bool, bad: BTreeSet<String> });
+record!(Ghost { vc: i64, promise: Vec<Promise>, ext: Vec<i64>, wrote: Vec<BTreeSet<(Text, i64)>>, owed: Pairs, guard: bool, seen: Vec<BTreeSet<Text>>, mine: BTreeSet<usize>, #[cfg_attr(test, serde(rename = "opRead"))] op_read: Vec<BTreeSet<Text>>, removed: Vec<BTreeSet<Text>>, #[cfg_attr(test, serde(rename = "delDurable"))] del_durable: Vec<BTreeSet<Text>>, doomed: Vec<Text>, obl: Obligations, renamed: BTreeSet<(usize, usize)>, #[cfg_attr(test, serde(rename = "orderOk"))] order_ok: bool, bad: BTreeSet<String> });
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Config {
@@ -248,6 +248,7 @@ fn init(config: Config) -> State {
             op_read: vec![BTreeSet::new(); count],
             removed: vec![BTreeSet::new(); count],
             del_durable: vec![BTreeSet::new(); count],
+            doomed: vec![NONE; count],
             obl: BTreeSet::new(),
             renamed: BTreeSet::new(),
             order_ok: true,
@@ -314,10 +315,21 @@ fn on_reply(x: &State, pg: &Page, out: &str, bytes: Text) -> Page {
     q
 }
 /// Quint: submitTo
-fn submit_to(x: &State, pg: &Page, t: Text, bv: i64, v: i64) -> Page {
+fn submit_to(x: &State, pg: &Page, t: Text, bv: i64, v: i64, carried: bool) -> Page {
     let mut q = pg.clone();
     if x.config.mutant("MIS") {
         return q;
+    }
+    // A page shown empty while its file still waits to be removed.
+    let gone = !carried
+        && pg.buf == ABSENT
+        && pg.base != ABSENT
+        && pg.base != UNKNOWN
+        && !x.config.mutant("MTypedOnOld");
+    if gone {
+        q.base = ABSENT;
+        q.conflict = pg.conflict || (pg.obs != ABSENT && pg.obs != NONE);
+        q.risk = pg.risk || q.conflict;
     }
     q.buf = t;
     q.typed = true;
@@ -328,6 +340,23 @@ fn submit_to(x: &State, pg: &Page, t: Text, bv: i64, v: i64) -> Page {
         q.risk = true;
     }
     q
+}
+/// Whether `p`'s text stands on a rename's new page.
+fn carried_page(s: &Sys, p: usize) -> bool {
+    s.carried[p] != nothing_carried(1)[0]
+}
+/// The ghost `doomed`: the file under a page shown empty when typed on.
+fn doom(g: &mut Ghost, p: usize, text: Text) {
+    if g.doomed.len() <= p {
+        g.doomed.resize(p + 1, NONE);
+    }
+    g.doomed[p] = text;
+}
+/// Quint: typedOnDeleted, over the state before the submit.
+fn typed_on_deleted(s: &Sys, g: &mut Ghost, p: usize) {
+    if s.pages[p].buf == ABSENT && !carried_page(s, p) && s.disk[p] != ABSENT {
+        doom(g, p, s.disk[p]);
+    }
 }
 /// Quint: ack
 fn ack(pr: &Promise, bytes: Text, ver: i64, saved: bool, ep: i64) -> Promise {
@@ -730,6 +759,7 @@ fn up_discard(x: &State, mut s: Sys, m: &Up, ok: bool, rok: bool) -> Option<Stat
         for q in std::iter::once(p).chain(others) {
             discard_page(x, &mut s, &mut g, q);
             g.mine.insert(q);
+            doom(&mut g, q, NONE);
         }
         let ver = s.pages[p].ver;
         ack_mail(&mut s, p, ok, ver, false);
@@ -754,13 +784,18 @@ fn up_submit(x: &State, mut s: Sys, m: &Up, ok: bool) -> Option<State> {
             ..pg.clone()
         }
     } else {
-        submit_to(x, &pg, m.t, m.bv, v1)
+        submit_to(x, &pg, m.t, m.bv, v1, carried_page(&s, p))
     };
     let stale = !resolve && m.bv != pg.ver;
     if !pg.held {
         g.bad.insert("request-to-unheld".into());
     } else {
         let took = nw.buf == m.t;
+        if resolve {
+            doom(&mut g, p, NONE);
+        } else {
+            typed_on_deleted(&s, &mut g, p);
+        }
         // Text typed on a page a rename is to remove ends that removal.
         if pg.buf == ABSENT && nw.buf != ABSENT && !x.config.mutant("MTypedWaits") {
             let carried = s.carried.clone();
@@ -815,9 +850,9 @@ fn up_op(x: &State, mut s: Sys, m: &Up, ok: bool, dok: bool) -> Option<State> {
     let vd = next(x.g.vc);
     let vs = next(vd);
     let mut g = x.g.clone();
-    let mut nb = submit_to(x, &b, m.t2, m.bv2, vd);
+    let mut nb = submit_to(x, &b, m.t2, m.bv2, vd, carried_page(&s, dst));
     nb.risk = true;
-    let na = submit_to(x, &a, m.t, m.bv, vs);
+    let na = submit_to(x, &a, m.t, m.bv, vs, carried_page(&s, src));
     let stale: BTreeSet<_> = [src, dst]
         .into_iter()
         .filter(|p| {
@@ -846,6 +881,8 @@ fn up_op(x: &State, mut s: Sys, m: &Up, ok: bool, dok: bool) -> Option<State> {
             if !x.config.mutant("MOD") {
                 s.drafts[dst] = draft_entry(&nb);
             }
+            typed_on_deleted(&s, &mut g, src);
+            typed_on_deleted(&s, &mut g, dst);
             let took_d = nb.buf == m.t2;
             let took_s = na.buf == m.t;
             s.pages[dst] = nb;

@@ -105,7 +105,7 @@ pub fn unchanged_save(
                     .collect(),
                 org: is_org,
             };
-            save_content(page, path, Some((candidate, &old, &opts)))
+            save_content(page, path, Some((candidate, &old, &opts)), true)
         })
     };
     match guarded_save(Some(candidate.as_bytes()), path, false, save) {
@@ -126,15 +126,18 @@ pub fn unchanged_save(
 /// and whether the parse kept the submitted outline and ids (K09). The CLI
 /// needs even a changed parse to explain a refusal. A window needs the changed
 /// page. `path` is the caller's resolved and locked path
-/// (M2: never re-resolved here); it names only the format.
+/// (M2: never re-resolved here); it names only the format. `edited`: whether
+/// `doc` was edited from `base`'s text, so that what an edit must not do to
+/// the page header is checked against it.
 pub(super) fn save_content(
     mut doc: Document,
     path: &Path,
     base: Option<(&str, &Document, &doc::SerializeOpts)>,
+    edited: bool,
 ) -> io::Result<(String, (Document, bool))> {
-    let old = base.map(|(_, old, _)| old);
+    let edited_from = base.map(|(_, old, _)| old).filter(|_| edited);
     let dto_is_org = Format::from_path(path).is_org();
-    if let Some(existing_doc) = old {
+    if let Some(existing_doc) = edited_from {
         if existing_doc
             .pre_block
             .as_deref()
