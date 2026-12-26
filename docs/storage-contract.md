@@ -1562,9 +1562,12 @@ has published durably (directory sync) at the operation's version, and the
 deletion waits for every other page (`page_host/order.rs`). Scenario: a disk
 error (a full disk, an I/O error) keeps failing the destination's save; the
 old file and every `[[Old]]` link keep resolving, and the rename finishes
-once the write succeeds. Just before the source's trash step the save reads the
-destination's file once: it must hold the text Tine last published there, else
-the source stays beside it (another program deleted or replaced the new page).
+once the write succeeds. Just before a save takes the source's file away, by the
+trash or under text typed on the old page, it reads the destination's file once:
+it must hold the text Tine last published there, else the source's file stays
+(another program deleted or replaced the new page) and typed text is in conflict
+with it (`SavePhase::Check`, `REG-OLD-PAGE-LAST-COPY`). While the destination is
+not written yet, typed text is saved at once. No other save reads more.
 An operation with moves writes one **operation draft** for all its pages, the
 ordinary `TINEDRF2` envelope whose body is an escape byte `0x00`, tag `0`, the
 ordered records and the zero-based `(destination, source)` record index pairs
@@ -1611,12 +1614,19 @@ order itself lives in memory only.
   and offers "Keep as page" and "Throw away" without opening it.
 - **A Discard names the version it throws away.** For another version it is
   refused (`Stale`) and decides nothing; the window shows the question again.
+  "Keep as page" and "Throw away" send the key and version of the listed entry
+  (`page_discard` with `keep`) and hold only while that page has no file: else
+  they are `Stale` too, and the list shows how it is now. "Keep as page" is
+  refused by name when another file has the name or the day
+  (`binding_listed_tests.rs`).
 - **Giving up a new page** that was not written yet (Use Disk, or a Discard of
   its page) gives up the whole operation: the old pages and the link pages take
-  their disk bytes again. Newer input typed into one of them stays.
+  their disk bytes again. Newer input typed into one of them stays. Another new
+  page's text goes only while its old page's file is there and holds what the
+  text was made from; a file that is not there holds no text.
 - **Text typed on the old page** of a running rename, or on any page an
   operation is removing, ends that removal and is saved like any other text,
-  also while the draft directory cannot be written. No later start removes that
+  also while the draft directory cannot be written, after the look above. No later start removes that
   page: its file is no longer as the operation found it.
 - Tag `1` files, the decisions Tine wrote until December 2026, are read and
   never written. Each one, a damaged one included, stops its operation at the

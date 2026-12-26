@@ -148,7 +148,7 @@ pub(super) fn send(host: &mut Host<ModelFs>, key: &str, kind: RequestKind) -> Di
 
 /// "Use disk" for the text `key` holds now.
 pub(super) fn gives_up<F: HostIo>(host: &Host<F>, key: &str) -> RequestKind {
-    RequestKind::Discard(host.pages.get(key).map_or(0, |page| page.version))
+    RequestKind::Discard(host.pages.get(key).map_or(0, |page| page.version), None)
 }
 
 pub(super) fn discard(host: &mut Host<ModelFs>, key: &str) -> Disposition {

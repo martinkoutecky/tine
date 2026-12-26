@@ -92,7 +92,7 @@ for (const [label, repaint] of repaints) {
     const { host, submit, release } = await heldFirstSubmit();
     // The host took the input; every save attempt fails (three, then the notice).
     vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 2 }]);
-    vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: false, conflict: false, failing: true, page: null }]);
+    vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, version: 1, recovered: false, conflict: false, failing: true, page: null }]);
     vi.spyOn(backend(), "pageWait").mockResolvedValue(false);
     vi.spyOn(backend(), "pageSaveNow").mockImplementation(async () => {
       host.notice(KEY, { failures: 3, saveError: true }, { version: 2, risk: true });

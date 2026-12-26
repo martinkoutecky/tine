@@ -36,9 +36,21 @@ impl Op {
             && pg.base != UNKNOWN
             && (pg.ver == self.records[p].ver || made)
     }
+    /// Quint: looks
+    fn looks(&self, s: &Sys, p: usize) -> bool {
+        let pg = &s.pages[p];
+        let asks = pg.conflict && pg.base != UNKNOWN || s.drafts[p].base == UNKNOWN;
+        self.records[p].bytes == ABSENT && pg.held && pg.risk && pg.buf != ABSENT && !asks
+    }
     /// Quint: owes
     pub(super) fn owes(&self, x: &State, s: &Sys) -> bool {
-        (0..s.pages.len()).any(|p| self.owed(x, s, p))
+        (0..s.pages.len()).any(|p| self.owed(x, s, p) || self.looks(s, p))
+    }
+    /// Quint: carries1
+    fn carries(&self, s: &mut Sys) {
+        for &(dst, src) in self.moves.iter().filter(|&&(_, src)| s.pages[src].held) {
+            s.carried[src] = (dst as i64, NONE);
+        }
     }
 }
 
@@ -124,6 +136,7 @@ pub(super) fn install(
         moves: moves.iter().map(|(&dst, &src)| (dst, src)).collect(),
         records: s.pages.iter().enumerate().map(record).collect(),
     };
+    op.carries(s);
     s.ops.push(op.clone());
     if !x.config.mutant("MTwoRecords") {
         absorb(x, s, |o| *o != op && footprint.iter().any(|&p| o.member(p)));
@@ -263,6 +276,7 @@ pub(super) fn launch(
     }
     g.obl = Obligations::new();
     for op in &going {
+        op.carries(&mut s);
         let gate = resumed(&s, op);
         g.obl.extend(gate_obligations(&gate));
         let removes = |src: usize| s.pages[src].held && s.pages[src].buf == ABSENT;

@@ -1014,11 +1014,11 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
     assert_eq!(fixture["model_sha256"], MODEL_SHA);
     assert_eq!(
         fixture["scenario_sha256"],
-        "26ab908020b172ba590b78a80f4e6cd1da32f784bb1127b0ef74b49c6c4157c4"
+        "e7edfc51b5a27faf15c0d1c8ba5fc054e35114cedc3d4b5f617adae2f73ae460"
     );
     let scenarios = fixture["scenarios"].as_object().unwrap();
-    assert_eq!(scenarios.len(), 280);
-    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 60);
+    assert_eq!(scenarios.len(), 289);
+    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 62);
     let mut comparisons = 0;
     let mut differences = Vec::new();
     for oracle in fixture["oracles"].as_array().unwrap() {
@@ -1041,7 +1041,7 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
             comparisons += 1;
         }
     }
-    assert_eq!(comparisons, 15936);
+    assert_eq!(comparisons, 16928);
     assert!(
         differences.is_empty(),
         "{} differences\n{}",
@@ -1085,6 +1085,8 @@ fn every_declared_mutant_is_caught() {
                 | "MSettleForgetsOld"
                 | "MNewPageSaves"
                 | "MGiveUpOne"
+                | "MGiveUpGone"
+                | "MTypedNoLook"
                 | "MTypedWaits"
                 | "MMadeWaits"
                 | "MMadeBlind"
@@ -1110,7 +1112,7 @@ fn every_declared_mutant_is_caught() {
         );
         count += 1;
     }
-    assert_eq!(count, 56);
+    assert_eq!(count, 58);
 }
 
 fn replay_traces(fixture: &Value) -> (usize, usize) {

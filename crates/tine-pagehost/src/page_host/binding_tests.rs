@@ -423,7 +423,7 @@ impl Live {
     /// "Use disk" for the text the page holds now.
     fn discard(&self, id: u64, key: &str) {
         let (session, version) = (self.host.session(), self.version(key));
-        self.host.discard(session, id, key, version).unwrap();
+        self.host.discard(session, id, key, version, None).unwrap();
     }
 
     fn answer(&self, key: &str, id: u64) -> PageMail {
@@ -2369,7 +2369,7 @@ fn a_discard_gives_up_only_the_text_it_names_and_an_old_session_discard_is_not_a
     let typed = live.answer(&key, id).page.unwrap().version;
     assert!(typed > page.version, "the submit moved the page's version");
     let (id, session) = (live.id(), live.host.session());
-    (live.host.discard(session, id, &key, page.version)).unwrap();
+    (live.host.discard(session, id, &key, page.version, None)).unwrap();
     let mail = live.answer(&key, id);
     assert!(
         matches!(
@@ -2397,7 +2397,7 @@ fn a_discard_gives_up_only_the_text_it_names_and_an_old_session_discard_is_not_a
     let old = live.host.session();
     live.host.window_reloaded();
     assert_eq!(
-        live.host.discard(old, live.id(), &key, 1),
+        live.host.discard(old, live.id(), &key, 1, None),
         Err(PageRefusal::NotAdmitted)
     );
     assert_eq!(live.disk(&key), "- one\n");
@@ -2925,6 +2925,7 @@ fn s9_draft_status_names_recovered_and_unsaved_pages() {
         vec![UnsavedPage {
             key: "pages/a.md".into(),
             path: "pages/a.md".into(),
+            version: live.version("pages/a.md"),
             recovered,
             conflict: false,
             failing,

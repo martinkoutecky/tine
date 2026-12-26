@@ -45,14 +45,19 @@ impl Driver {
         assert_eq!(pages, worker.before.keys().cloned().collect());
         for op in self.host.live_ops.values() {
             let expected: BTreeSet<_> = op
-                .versions
+                .records
                 .iter()
-                .filter(|(k, v)| {
+                .filter(|(k, (v, removes))| {
                     let page = &self.oracle.state()["s"]["pages"][index(k)];
+                    let typed = *removes && page["buf"] != ABSENT;
+                    let draft = &self.oracle.state()["s"]["drafts"][index(k)];
                     page["risk"] == true
-                        && page["conflict"] == false
-                        && (page["ver"] == self.version(**v)
-                            || page["base"] == ABSENT && page["buf"] != ABSENT)
+                        && (page["conflict"] == false
+                            && (page["ver"] == self.version(*v)
+                                || page["base"] == ABSENT && page["buf"] != ABSENT)
+                            || typed
+                                && (page["conflict"] == false || page["base"] == UNKNOWN)
+                                && draft["base"] != UNKNOWN)
                 })
                 .map(|(k, _)| k.clone())
                 .collect();

@@ -57,7 +57,10 @@ pub(super) fn given_up(x: &State, k: usize) -> Vec<usize> {
         let pg = &s.pages[q];
         q != k && pg.held && dirty(pg) && s.gates.iter().filter(runs).any(|gt| gt.vers[q] == pg.ver)
     };
-    let stands = |src: usize| s.pages[src].held && s.pages[src].base == s.disk[src];
+    let stands = |src: usize| {
+        let there = s.disk[src] != ABSENT || x.config.mutant("MGiveUpGone");
+        s.pages[src].held && s.pages[src].base == s.disk[src] && there
+    };
     (0..s.pages.len())
         .filter(|&q| !x.config.mutant("MGiveUpOne") && made(q) && partner(s, q).is_none_or(stands))
         .collect()
@@ -65,13 +68,11 @@ pub(super) fn given_up(x: &State, k: usize) -> Vec<usize> {
 /// Quint: discharge
 pub(super) fn discharge(s: &mut Sys, q: usize, ver: i64, bytes: Text) {
     s.carried[q] = (NONE, NONE);
+    for (_, text) in s.carried.iter_mut().filter(|(dst, _)| *dst == q as i64) {
+        *text = bytes;
+    }
     for gt in &mut s.gates {
         if gt.vers[q] != NONE && ver >= gt.vers[q] {
-            for &(_, src) in gt.moves.iter().filter(|&&(dst, _)| dst == q) {
-                if gt.open.contains(&src) {
-                    s.carried[src] = (q as i64, bytes);
-                }
-            }
             gt.open.remove(&q);
         }
     }

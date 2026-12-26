@@ -528,7 +528,7 @@ impl<F: ConformanceIo> Driver<F> {
                 self.windows[p].pend = false;
                 self.windows[p].sent = true;
                 let version = self.raw(self.windows[p].bv);
-                self.admit(p, RequestKind::Discard(version));
+                self.admit(p, RequestKind::Discard(version, None));
             }
             "wClose" => {
                 self.windows[p] = Window::default();
@@ -578,8 +578,17 @@ impl<F: ConformanceIo> Driver<F> {
                 self.twin_suffix = false;
                 assert_eq!(self.host.start_save(&key(p)), Disposition::Pending);
                 self.custody_stutter();
-                if name == "flush" && !self.stepped {
+                let looks = self.host.job.as_ref().unwrap().phase == SavePhase::Check;
+                if name == "flush" && !self.stepped && !looks {
                     self.host.advance_save();
+                }
+            }
+            // Text typed on an old page: the look at the new page, then the temp file.
+            "check" if self.edit_looks() => {
+                self.host.advance_save();
+                if self.host.job.is_some() {
+                    self.host.advance_save();
+                    return self.accept_stutter("publish", name);
                 }
             }
             // A check the model passes stutters until the host's Publish.
@@ -785,6 +794,12 @@ impl<F: ConformanceIo> Driver<F> {
             self.compare("launch representation");
         }
         true
+    }
+
+    /// An edit's save that looks at a page's new page before it writes.
+    fn edit_looks(&self) -> bool {
+        let looks = |j: &SaveJob| j.phase == SavePhase::Check && j.bytes.is_some();
+        self.host.job.as_ref().is_some_and(looks)
     }
 
     /// An edit save compares and renames in one host step (Publish), at the

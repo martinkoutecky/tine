@@ -1378,6 +1378,13 @@ export class HostClient {
     this.maybeClose(page);
   }
 
+  /** The user's answer for a text listed without a file (`keep`: it becomes that page). Unsent input goes first: it is another text. */
+  async decide({ key, version }: UnsavedPage, keep: boolean): Promise<PageRefusal | null> {
+    const open = this.nameOfKey(key);
+    if (open) await this.drain([open]);
+    return this.host.discard(this.session, this.nextId++, key, version, keep);
+  }
+
   /** Set by `retire`: a barrier over this client never succeeds again. */
   retired = false;
   private endRetirement: () => void = () => {};

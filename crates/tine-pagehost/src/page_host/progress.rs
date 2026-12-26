@@ -978,23 +978,23 @@ impl Reference {
         // waits while an operation vehicle naming it owes a publication.
         let mut live_ops = BTreeMap::new();
         for (name, records) in host.drafts.iter().filter(|(n, _)| n.starts_with("op-")) {
-            let versions: BTreeMap<PageKey, u64> = records
+            let records: BTreeMap<PageKey, (u64, bool)> = records
                 .iter()
-                .map(|r| (r.page.clone(), r.version))
+                .map(|r| (r.page.clone(), (r.version, r.bytes.is_none())))
                 .collect();
-            let owed = versions
+            let owed = records
                 .iter()
-                .filter(|(key, version)| logical::owes(host.pages.get(*key), **version))
+                .filter(|(key, record)| host.owes(key, **record))
                 .map(|(key, _)| key.clone())
                 .collect();
-            live_ops.insert(name.clone(), LiveOp { versions, owed });
+            live_ops.insert(name.clone(), LiveOp { records, owed });
         }
         assert_eq!(
             host.live_ops, live_ops,
             "RENAME-COST reference: live operation vehicles"
         );
         let op_waits = |key: &PageKey| {
-            (live_ops.values()).any(|op| op.versions.contains_key(key) && !op.owed.is_empty())
+            (live_ops.values()).any(|op| op.records.contains_key(key) && !op.owed.is_empty())
         };
         let drafted: BTreeSet<_> = if host.alive {
             let candidates = self.pages.keys().chain(self.logical.keys());

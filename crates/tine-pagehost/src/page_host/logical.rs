@@ -15,25 +15,14 @@ pub(super) fn newest_vehicles(scan: &drafts::Scan) -> BTreeMap<&str, Vec<&str>> 
     vehicles
 }
 
-/// RENAME-COST L1: whether a page held as `page` still owes the publication
-/// of an operation record at `version`. A page the operation makes owes it
-/// until it has a file, whatever is typed on it meanwhile. One that waits for
-/// the user owes none.
-pub(super) fn owes(page: Option<&Page>, version: u64) -> bool {
-    page.is_some_and(|p| {
-        let waits = p.conflict || p.base == Base::Unknown;
-        p.risk && !waits && (p.version == version || p.makes_page())
-    })
-}
-
 /// RENAME-COST L1: a durable operation vehicle retires whole once none of
 /// its pages still owes the publication of its record.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct LiveOp {
-    /// Each page the vehicle names, at its record's version.
-    pub(super) versions: BTreeMap<PageKey, u64>,
-    /// Pages held at risk, without a conflict, at their record's version:
-    /// the operation's saves still to publish.
+    /// Each page the vehicle names: its record's version, and whether the
+    /// operation removes it.
+    pub(super) records: BTreeMap<PageKey, (u64, bool)>,
+    /// The pages the operation still owes something ([`Host::owes`]).
     pub(super) owed: BTreeSet<PageKey>,
 }
 
@@ -117,8 +106,8 @@ impl<F: HostIo> Host<F> {
                 stale.insert(record.page.clone());
             }
         }
-        let new = self.drafts.get(&name).cloned().unwrap_or_default();
-        for record in new {
+        let own = self.drafts.get(&name).cloned();
+        for record in own.clone().into_iter().flatten() {
             work(Work::DraftRecords, 1);
             self.mark(&record.page);
             let names = self.vehicles_of.entry(record.page.clone()).or_default();
@@ -136,6 +125,26 @@ impl<F: HostIo> Host<F> {
             self.reindex(&page);
         }
         self.index_op(&name);
+        // A page's own record tells whether an operation still owes it.
+        for record in old.into_iter().chain(own).flatten() {
+            self.reindex_owed(&record.page);
+        }
+    }
+
+    /// RENAME-COST L1: whether `key` still owes an operation its record's
+    /// `(version, removes)`: its save (of a page the operation makes until it
+    /// has a file, whatever is typed on it), or, typed on where the operation
+    /// removes, a look at the new page. A page waiting for the user owes none.
+    pub(super) fn owes(&self, key: &str, (version, removes): (u64, bool)) -> bool {
+        let Some(p) = self.pages.get(key).filter(|p| p.risk) else {
+            return false;
+        };
+        let saves = !p.conflict && p.base != Base::Unknown;
+        saves && (p.version == version || p.makes_page())
+            || removes
+                && p.buf.is_some()
+                && (saves || p.base == Base::Unknown)
+                && (self.durable.get(key)).is_none_or(|r| r.base != Base::Unknown)
     }
 
     /// RENAME-COST L1: recompute operation vehicle `name`'s entry in
@@ -146,17 +155,17 @@ impl<F: HostIo> Host<F> {
             self.live_ops.remove(name);
             return;
         };
-        let versions: BTreeMap<PageKey, u64> = records
+        let records: BTreeMap<PageKey, (u64, bool)> = records
             .iter()
             .inspect(|_| work(Work::DraftRecords, 1))
-            .map(|r| (r.page.clone(), r.version))
+            .map(|r| (r.page.clone(), (r.version, r.bytes.is_none())))
             .collect();
-        let owed = versions
+        let owed = records
             .iter()
-            .filter(|(key, version)| owes(self.pages.get(*key), **version))
+            .filter(|(key, record)| self.owes(key, **record))
             .map(|(key, _)| key.clone())
             .collect();
-        self.live_ops.insert(name.into(), LiveOp { versions, owed });
+        self.live_ops.insert(name.into(), LiveOp { records, owed });
     }
 
     /// RENAME-COST L1: keep the owed sets of `key`'s operation vehicles in
@@ -166,17 +175,19 @@ impl<F: HostIo> Host<F> {
         let ops = self.vehicles_of.get(key).into_iter().flatten();
         let ops: Vec<String> = ops.filter(|n| n.starts_with("op-")).cloned().collect();
         for name in ops {
-            let Some(op) = self.live_ops.get_mut(&name) else {
+            let Some(op) = self.live_ops.get(&name) else {
                 continue;
             };
+            let owes = self.owes(key, op.records[key]);
+            let op = self.live_ops.get_mut(&name).unwrap();
             let idle = op.owed.is_empty();
-            if owes(self.pages.get(key), op.versions[key]) {
+            if owes {
                 op.owed.insert(key.into());
             } else {
                 op.owed.remove(key);
             }
             if idle != op.owed.is_empty() {
-                let pages: Vec<PageKey> = op.versions.keys().cloned().collect();
+                let pages: Vec<PageKey> = op.records.keys().cloned().collect();
                 for page in pages {
                     self.mark(&page);
                 }

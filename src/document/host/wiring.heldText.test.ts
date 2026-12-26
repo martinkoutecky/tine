@@ -15,7 +15,7 @@ import type { PageDto } from "../../types";
 const dto = (name: string, raw: string) => ({ name, kind: "page", title: name, id: `pages/${name}.md`, rev: raw,
   pre_block: null, blocks: [{ id: `block-${name}`, raw, collapsed: false, children: [] }] }) as unknown as PageDto & HostPageDto & { id: string };
 const held = (name: string, extra: Partial<UnsavedPage> = {}): UnsavedPage =>
-  ({ key: `pages/${name}.md`, path: `pages/${name}.md`, recovered: true, conflict: false, failing: false, page: null, ...extra });
+  ({ key: `pages/${name}.md`, path: `pages/${name}.md`, version: 1, recovered: true, conflict: false, failing: false, page: null, ...extra });
 const text = (name: string) => loadedPage(name)?.roots.map((id) => node(id)?.raw);
 
 /** The host's answer to every Open: `text` at `version`, now or when `answer()` is called. */
@@ -125,21 +125,41 @@ describe("the text of a page without a file", () => {
       expect.objectContaining({ name: "New", state: "NoFile", path: "pages/New.md", page: expect.objectContaining({ name: "New" }) })]);
   });
 
-  it("becomes that page when the user keeps it", async () => {
-    await hostHolding({ dto: dto("New", "first text"), version: 3, conflict: true, disk: { kind: "no-file" } });
-    const submit = vi.spyOn(backend(), "pageSubmit");
-    void decideWithoutFile("New", "pages/New.md", true);
-    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
-    expect(submittedPages(submit, "New")[0].blocks[0].raw).toBe("first text");
-    expect(submit.mock.calls[0][5]).toEqual({ kind: "no-file" });
+  it.each([true, false])("gets the answer for the file and the text the list showed (keep: %s)", async (keep) => {
+    const { delivery, open } = await hostHolding({ dto: dto("New", "first text"), version: 3 });
+    vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ ...page(), version: 3 }]);
+    const discard = vi.spyOn(backend(), "pageDiscard").mockImplementation(async (session, id, key) => {
+      setTimeout(() => delivery.deliver({ session, key, answer: { id, version: 4, took: keep, outcome: { kind: "applied" } }, page: null }), 0);
+      return null;
+    });
+    await decideWithoutFile((await readUnsavedReport()).entries[0], keep);
+    expect(discard.mock.calls.map((call) => call.slice(2))).toEqual([["pages/New.md", 3, keep]]);
+    expect(open).not.toHaveBeenCalled();
   });
 
-  it("is given up by the version it has, when the user throws it away", async () => {
-    await hostHolding({ dto: dto("New", "first text"), version: 3, conflict: true, disk: { kind: "no-file" } });
-    const discard = vi.spyOn(backend(), "pageDiscard");
-    void decideWithoutFile("New", "pages/New.md", false);
-    await vi.waitFor(() => expect(discard).toHaveBeenCalledOnce());
-    expect(discard.mock.calls[0].slice(2)).toEqual(["pages/New.md", 3]);
+  it("is another text once more was typed on the open page", async () => {
+    const host = await hostHolding({ dto: dto("New", "first text"), version: 3, conflict: true, disk: { kind: "no-file" } });
+    vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ ...page(), version: 3 }]);
+    const order: string[] = [];
+    vi.spyOn(backend(), "pageSubmit").mockImplementation(async (session, id, key, sent) => {
+      order.push(`typed: ${sent.blocks[0].raw}`);
+      setTimeout(() => host.delivery.deliver({ session, key, answer: { id, version: 4, took: true, outcome: { kind: "applied" } },
+        page: mailPage(4, null, { conflict: true, risk: true, disk: { kind: "no-file" }, text: { kind: "unchanged" } }) }), 0);
+      return null;
+    });
+    vi.spyOn(backend(), "pageDiscard").mockImplementation(async (session, id, key, version) => {
+      order.push(`answer for ${version}`);
+      setTimeout(() => host.delivery.deliver({ session, key, answer: { id, version: 4, took: false, outcome: { kind: "refused", reason: "stale" } }, page: null }), 0);
+      return null;
+    });
+    await bindHost({ held: [held("New", { conflict: true, page: dto("New", "first text") })] });
+    loadRoutedPage({ name: "New", kind: "page", title: "New", pre_block: null, blocks: [] });
+    await vi.waitFor(() => expect(text("New")).toEqual(["first text"]));
+    const [entry] = (await readUnsavedReport()).entries;
+    setRaw(loadedPage("New")!.roots[0], "first text and more");
+    await decideWithoutFile(entry, false);
+    expect(order).toEqual(["typed: first text and more", "answer for 3"]);
+    expect(text("New")).toEqual(["first text and more"]);
   });
 });
 

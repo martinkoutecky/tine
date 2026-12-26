@@ -582,6 +582,7 @@
   // It runs again: the same pages owe their saves, in the same order, under the same record.
   val runs = s.ops.length() == 1 and not(noMoves) and s.gates.length() == 1
     and touches(s, Set(0)) and touches(s, Set(1)) and touches(s, Set(2)) and gated(s, 0) and gated(s, 1) and not(gated(s, 2))
+  val settledBut0 = s.ops == List() and s.gates == List() and s.drafts.get(1) == NODRAFT and s.drafts.get(2) == NODRAFT
   val settled = s.ops == List() and s.gates == List() and PAGES.forall(p => s.drafts.get(p) == NODRAFT)
   val stopped = PAGES.forall(p => not(s.pages.get(p).held)) and s.trash.get(0) == Set() and s.disk.get(1) == 2 and settled
   // Its saves in order, then its record.
@@ -675,6 +676,26 @@
     .then(crash).then(launch).then(save(2)).then(save(1)).expect(s.disk.get(0) == 3 and s.disk.get(2) == 1 and s.trash.get(0) == Set() and s.gates == List() and ok)
   run ownTypedOnOldUnsaved = init.then(renLoaded).then(open(0)).then(typeIn(0, 3)).then(draftSync(0)).then(crash)
     .then(extWrite(2, 3)).then(launch).expect(s.pages.get(0).buf == 3 and s.pages.get(2).buf == 1 and s.disk.get(0) == 1 and ok)
+  // The new page was written, then text is typed under the old name: its save replaces the old text only while the new
+  // page's file holds that. Else the user decides, also after a start, and one answer is enough.
+  action oldTyped = renLoaded.then(save(2)).then(open(0)).then(typeIn(0, 3)).then(draftSync(0))
+  val oldAsks = s.pages.get(0).buf == 3 and s.pages.get(0).conflict and s.drafts.get(0).bytes == 3 and s.disk.get(0) == 1
+  run ownTypedOldNewDeleted = init.then(oldTyped).then(extWrite(2, ABSENT)).then(flush(0)).then(check)
+    .expect(not(s.job.on) and oldAsks and s.ops != List() and ok).then(save(1)).then(draftSync(0)).then(draftSync(1))
+    .expect(oldAsks and settledBut0 and ok).then(again).then(observe(0)).expect(oldAsks and s.disk.get(2) == ABSENT and ok)
+    .then(recv(0)).then(open(0)).then(wResolve(0, 3)).then(deliverUp(true)).then(save(0)).expect(s.disk.get(0) == 3 and ok)
+  run ownTypedOldNewReplaced = init.then(oldTyped).then(extWrite(2, 2)).then(flush(0)).then(check)
+    .expect(not(s.job.on) and oldAsks and s.disk.get(2) == 2 and ok)
+  // Killed before that save: the start keeps the old text as the new page's own question, or writes the new page again.
+  run ownTypedOldNewTaken = init.then(oldTyped).then(crash).then(extWrite(2, 2)).then(launch).then(save(0)).then(observe(2))
+    .expect(s.disk.get(0) == 3 and s.pages.get(2).buf == 1 and s.pages.get(2).conflict and s.disk.get(2) == 2 and ok)
+  run ownTypedOldNewAgain = init.then(oldTyped).then(crash).then(extWrite(2, ABSENT)).then(launch).then(save(2)).then(save(0))
+    .expect(s.disk.get(0) == 3 and s.disk.get(2) == 1 and ok)
+  run ownTypedOldNewStands = init.then(oldTyped).then(save(0)).expect(s.disk.get(0) == 3 and s.disk.get(2) == 1 and ok)
+    .then(extWrite(2, ABSENT)).then(typeIn(0, 2)).then(save(0)).expect(s.disk.get(0) == 2 and ok)
+  // Typed before the new page was written, saved after it: it takes the same old text away.
+  run ownTypedOldFirst = init.then(renLoaded).then(open(0)).then(typeIn(0, 3)).then(save(2)).then(extWrite(2, ABSENT))
+    .then(draftSync(0)).then(flush(0)).then(check).expect(oldAsks and ok)
   run ownTypedOnDeleted = init.then(open(0)).then(opDelete(0)).then(wRecv(0)).then(draftStore(false)).then(typeIn(0, 3)).then(save(0))
     .then(crash).then(launch).then(observe(0)).expect(s.disk.get(0) == 3 and s.pages.get(0).conflict and ok)
   // While Tine runs: the old page goes only beside its new one.
@@ -757,6 +778,7 @@
   run mMNewPageSaves = init.then(open(2)).then(typeIn(2, 3)).then(switchReq).then(draftSync(2)).then(crash).then(launch)
     .expect(s.pages.get(2).base == UNKNOWN)
   run mMGiveUpOne = init.then(renLoaded).then(open(2)).then(discard(2)).expect(s.pages.get(1).buf == 2)
+  run mMTypedNoLook = init.then(oldTyped).then(extWrite(2, ABSENT)).then(flush(0)).then(check).expect(not(s.job.on))
   run mMTypedWaits = init.then(renLoaded).then(open(0)).then(typeIn(0, 3)).expect(not(gated(s, 0)))
   run mMMadeWaits = init.then(make).then(again).expect(s.pages.get(2).base == ABSENT)
   run mMMadeBlind = init.then(make).then(crash).then(extWrite(2, 1)).then(launch).expect(s.pages.get(2).base == UNKNOWN)

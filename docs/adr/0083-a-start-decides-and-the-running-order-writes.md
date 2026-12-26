@@ -22,9 +22,11 @@ A start writes no page. It asks one question of each cut-off operation and puts
 the answer into the state the running host already knows how to go on from.
 
 1. While Tine runs the order is as before: new pages, links, old pages to the
-   trash. Just before an old page goes, Tine looks whether the new page's file
-   holds its text; if not, the old page stays. Giving up a new page that was not
-   written yet gives up the whole operation.
+   trash. Just before Tine removes or replaces an old page's file, it looks
+   whether the new page's file holds its text; if not, the old file stays.
+   Giving up a new page that was not written yet gives up the whole operation;
+   the text of another new page goes with it only while the old page's file is
+   there and holds what that text was made from.
 2. At a start the recovery folder is synced. Then, oldest first and before
    anything can touch a page: is every new page's place as the operation found
    it, or does its file hold its text? A place that cannot be read counts as
@@ -35,7 +37,9 @@ the answer into the state the running host already knows how to go on from.
    done again, except that a new page is saved once more.
 4. What was changed meanwhile keeps its change. Text typed on a new page or a
    link page goes with the operation. An old page that was changed or typed on
-   stays beside the new one. A link page changed by another program keeps its
+   stays beside the new one; if the new page's file no longer holds its text by
+   then, the text typed under the old name is in conflict with the old page's
+   file, and the user decides. A link page changed by another program keeps its
    text and its old link.
 5. No, a place was taken: the operation stops. The old pages and their links
    stand. A new page's text is dropped only when the old page's file holds the
@@ -52,14 +56,17 @@ the answer into the state the running host already knows how to go on from.
    does not change, and no start writes a record anew: a page's number and
    version after a start are the ones its record holds.
 9. A discard names the version it throws away. An answer given for another
-   version decides nothing.
+   version decides nothing. An answer in "Unsaved changes" is for the file, the
+   version and the missing file that the list showed; if one of them is no
+   longer so, it decides nothing either.
 10. The start says what it left: old pages that stay, and text without a file.
 
 Decision files of earlier versions are read, and stop their operation. None is
 written.
 
 Unit cost: unchanged on the way of a rename without a crash, less one read of
-the new page per removed page. A start reads the pages of a cut-off operation
+the new page per removed page; a save of text typed on an old page reads both
+pages first. A start reads the pages of a cut-off operation
 and writes nothing; the writes that follow are the running order's.
 
 ## Consequences

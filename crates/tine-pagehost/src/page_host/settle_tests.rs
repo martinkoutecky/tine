@@ -6,6 +6,9 @@ use super::*;
 #[path = "settle_loss_tests.rs"]
 mod settle_loss_tests;
 
+#[path = "old_page_tests.rs"]
+mod old_page_tests;
+
 const OLD: &str = "- old\n";
 const LINK: &str = "- see [[A]]\n";
 const RELINKED: &str = "- see [[C]]\n";

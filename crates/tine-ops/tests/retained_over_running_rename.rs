@@ -120,7 +120,7 @@ fn take_disk_for_two(f: &Fixture) {
             break m["page"]["version"].as_u64().unwrap();
         }
     };
-    (f.host.discard(session, id + 1, &key, version)).unwrap();
+    (f.host.discard(session, id + 1, &key, version, None)).unwrap();
 }
 
 #[test]

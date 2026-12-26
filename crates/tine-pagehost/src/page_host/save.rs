@@ -94,7 +94,7 @@ impl<F: HostIo> Host<F> {
             phase: if self.custody.contains_key(key) {
                 SavePhase::Custody
             } else {
-                Self::first_phase(&page.buf)
+                self.first_phase(key, &page.buf)
             },
             bytes: page.buf.clone(),
             base: page.base.clone(),
@@ -110,8 +110,9 @@ impl<F: HostIo> Host<F> {
         Disposition::Pending
     }
 
-    pub(super) fn first_phase(bytes: &Text) -> SavePhase {
-        if bytes.is_none() {
+    /// A save that takes away the file of a moved page checks first.
+    fn first_phase(&self, key: &str, bytes: &Text) -> SavePhase {
+        if bytes.is_none() || self.order.carrier(key).is_some() {
             SavePhase::Check
         } else {
             SavePhase::Temp
@@ -127,26 +128,22 @@ impl<F: HostIo> Host<F> {
             return Disposition::Waiting;
         }
         let mut keys = BTreeSet::from([job.page.clone()]);
-        // A moved page's removal also reads its new page: both path locks.
-        let carrier = self.order.carrier(&job.page);
-        keys.extend(
-            carrier
-                .filter(|_| job.bytes.is_none())
-                .map(|(r, _)| r.clone()),
-        );
+        // A moved page's save also reads its new page: both path locks.
+        keys.extend(self.order.carrier(&job.page).map(|(r, _)| r.clone()));
         if self.lacks_locks(&keys) {
             return Disposition::Waiting;
         }
         self.with_locks(&keys, |host| host.advance_save_locked())
     }
 
-    /// Whether `key` is a moved page whose new page's file no longer holds
-    /// the text Tine published there: the old page then stays beside it.
-    fn carrier_changed(&mut self, key: &str) -> Result<bool, IoFailure> {
-        match self.order.carrier(key).cloned() {
-            Some((receiver, text)) => Ok(self.fs.read_page(&receiver)? != text),
-            None => Ok(false),
-        }
+    /// `key`'s file, and whether it may go: a moved page's may not once its new
+    /// page's file no longer holds the text Tine published there.
+    fn looks(&mut self, key: &str) -> Result<(Text, bool), IoFailure> {
+        let bytes = self.fs.read_page(key)?;
+        Ok(match self.order.carrier(key) {
+            Some((receiver, Some(text))) => (bytes, self.fs.read_page(receiver)? == *text),
+            _ => (bytes, true),
+        })
     }
 
     /// A creation's twin check before the rename (STEP3 §3.2): a twin fails
@@ -201,7 +198,7 @@ impl<F: HostIo> Host<F> {
             // covers known markers only. That is R-STORAGE-ERROR.
             SavePhase::Custody => {
                 if self.settle(&key) {
-                    job.phase = Self::first_phase(&job.bytes);
+                    job.phase = self.first_phase(&key, &job.bytes);
                     None
                 } else {
                     let debt = self.custody.get_mut(&key).unwrap();
@@ -215,7 +212,7 @@ impl<F: HostIo> Host<F> {
                                 payload: payload.clone(),
                             });
                         }
-                        job.phase = Self::first_phase(&job.bytes);
+                        job.phase = self.first_phase(&key, &job.bytes);
                         None
                     } else {
                         Some(Outcome::Failed)
@@ -295,31 +292,33 @@ impl<F: HostIo> Host<F> {
                 }
                 None
             }
-            SavePhase::Check => match self.fs.read_page(&key) {
-                Ok(bytes) if job.base == Base::Known(bytes.clone()) => {
-                    // The new page, immediately before the trash step.
-                    match self.carrier_changed(&key) {
-                        Ok(true) => {
-                            if self.allocator_busy() {
-                                self.job = Some(job);
-                                return Disposition::Waiting;
-                            }
-                            self.order.discarded(&key);
-                            self.take_disk(&key, self.pages[&key].clone(), bytes);
-                            self.fs.page_finish(&key);
-                            return Disposition::Applied;
-                        }
-                        Err(e) => {
-                            cause = Some(e);
-                            Some(Outcome::Failed)
-                        }
-                        Ok(false) => {
-                            job.phase = SavePhase::Marker;
-                            None
-                        }
-                    }
+            SavePhase::Check => match self.looks(&key) {
+                Ok((bytes, _)) if job.base != Base::Known(bytes.clone()) => {
+                    return self.base_changed(job, bytes)
                 }
-                Ok(bytes) => return self.base_changed(job, bytes),
+                Ok((_, true)) => {
+                    let removes = job.bytes.is_none();
+                    job.phase = [SavePhase::Temp, SavePhase::Marker][removes as usize];
+                    None
+                }
+                Ok((bytes, false)) => {
+                    if self.allocator_busy() {
+                        self.job = Some(job);
+                        return Disposition::Waiting;
+                    }
+                    self.order.discarded(&key, false);
+                    let mut page = self.pages[&key].clone();
+                    if job.bytes.is_none() {
+                        self.take_disk(&key, page, bytes);
+                    } else {
+                        // Typed on it: the user decides over the old text.
+                        page.base = Base::Unknown;
+                        page.observe(bytes, self.version);
+                        self.set_page(&key, Some(page));
+                    }
+                    self.fs.page_finish(&key);
+                    return Disposition::Applied;
+                }
                 Err(e) => {
                     cause = Some(e);
                     Some(Outcome::Failed)

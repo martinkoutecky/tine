@@ -254,8 +254,8 @@ enum RequestKind {
         version: u64,
         resolve: Option<Text>,
     },
-    /// The version of the text it gives up.
-    Discard(u64),
+    /// The version of the text it gives up, or keeps as a page without a file.
+    Discard(u64, Option<bool>),
     Move {
         receiver: PageKey,
         source_text: Text,
@@ -1055,7 +1055,7 @@ impl<F: HostIo> Host<F> {
         }
         let mut keys = BTreeSet::from([request.page.clone()]);
         // A Discard of a rename's unwritten new page gives up all its pages.
-        if let RequestKind::Discard(_) = request.kind {
+        if let RequestKind::Discard(..) = request.kind {
             keys.extend(
                 self.order
                     .rename_of(&request.page)
@@ -1118,13 +1118,13 @@ impl<F: HostIo> Host<F> {
                     page.submit(bytes.clone(), *version, next);
                 }
                 if page.buf.is_some() && self.pages[key].buf.is_none() {
-                    self.order.discarded(key);
+                    self.order.discarded(key, true);
                 }
                 self.version = next;
                 self.set_submitted(key, page);
                 self.answer(request, key, true);
             }
-            RequestKind::Discard(version) => self.discard(request, *version),
+            RequestKind::Discard(version, keep) => self.discard(request, *version, *keep),
             RequestKind::Move {
                 receiver,
                 source_text,

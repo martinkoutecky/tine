@@ -434,7 +434,7 @@ pub(super) struct Vehicle {
     pub dated: Dated,
     pub stage: Stage,
     pub failures: u32,
-    sync_failures: u32,
+    pub sync_failures: u32,
 }
 
 impl Vehicle {

@@ -80,16 +80,16 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
   };
   const pages = () => report().entries;
   /** The answer for a text whose page has no file. */
-  const decide = async (name: string, path: string, keep: boolean) => {
+  const decide = async (entry: UnsavedReport["entries"][number], keep: boolean) => {
     if (busy()) return;
     setBusy(true);
     try {
       if (!keep) {
-        const sure = await readOwned(bindingOwner(() => alive), backend().confirm(t("unsaved-recovery-throw-away-confirmation", { name }),
+        const sure = await readOwned(bindingOwner(() => alive), backend().confirm(t("unsaved-recovery-throw-away-confirmation", { name: entry.name }),
           { title: t("unsaved-recovery-unsaved-changes"), okLabel: t("unsaved-recovery-throw-away"), cancelLabel: t("confirm-cancel") }));
         if (sure.kind === "stale" || !sure.value) return;
       }
-      await decideWithoutFile(name, path, keep);
+      await decideWithoutFile(entry, keep);
     } finally { setBusy(false); await refresh(); }
   };
   return <FloatingBox id="unsaved-recovery" at="centre" class="unsaved-recovery-panel" veilClass="modal-overlay" role="dialog"
@@ -105,9 +105,9 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
       <Show when={!looking() && report().complete && pages().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
       <For each={pages()}>{(entry) => <section class="unsaved-recovery-entry">
         <h3>{entry.name} — {t("unsaved-recovery-state", { state: entry.state })}</h3>
-        <Show when={entry.state !== "NoFile" || !entry.path} fallback={<>
-          <button class="settings-btn" type="button" disabled={busy()} onClick={() => void decide(entry.name, entry.path!, true)}>{t("conflict-overview-keep-as-page")}</button>
-          <button class="settings-btn" type="button" disabled={busy()} onClick={() => void decide(entry.name, entry.path!, false)}>{t("unsaved-recovery-throw-away")}</button>
+        <Show when={entry.state !== "NoFile"} fallback={<>
+          <button class="settings-btn" type="button" disabled={busy()} onClick={() => void decide(entry, true)}>{t("conflict-overview-keep-as-page")}</button>
+          <button class="settings-btn" type="button" disabled={busy()} onClick={() => void decide(entry, false)}>{t("unsaved-recovery-throw-away")}</button>
         </>}><button class="settings-btn" type="button" onClick={() => {
           const kind = loadedPage(entry.name)?.kind ?? "page";
           closeUnsavedRecovery();

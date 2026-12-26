@@ -105,6 +105,8 @@ pub struct UnsavedPage {
     pub(crate) key: String,
     /// Its file, relative to the graph root.
     pub(crate) path: String,
+    /// The version of its text, which an answer for that text names.
+    pub(crate) version: u64,
     /// Launch recovered it from a crash-recovery copy, and nothing changed
     /// it since: Tine is saving it.
     pub(crate) recovered: bool,

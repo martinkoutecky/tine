@@ -20,7 +20,7 @@ mod settle;
 const ABSENT: i64 = -1;
 const NONE: i64 = -2;
 const UNKNOWN: i64 = -3;
-const MODEL_SHA: &str = "881b8a029682983da1972d5162447ff1d74d6b0ac331bee0a44f419747022458";
+const MODEL_SHA: &str = "d40a4445b85439a54f25e5cae8fa94b515698ab17a78087cee56c4c75d9ad908";
 type Text = i64; // Opaque equality labels, never arithmetic operands.
 type Pairs = BTreeSet<(usize, Text)>;
 
@@ -763,8 +763,13 @@ fn up_submit(x: &State, mut s: Sys, m: &Up, ok: bool) -> Option<State> {
         let took = nw.buf == m.t;
         // Text typed on a page a rename is to remove ends that removal.
         if pg.buf == ABSENT && nw.buf != ABSENT && !x.config.mutant("MTypedWaits") {
+            let carried = s.carried.clone();
             obl_discarded(x, &mut g.obl, p);
             discarded(x, &mut s, p);
+            // Its save still looks at the new page.
+            if !x.config.mutant("MTypedNoLook") {
+                s.carried = carried;
+            }
         }
         s.pages[p] = nw;
         if x.config.mutant("MDO") {

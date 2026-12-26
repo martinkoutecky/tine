@@ -149,7 +149,7 @@ function hostPort(): HostPort {
       return refusal;
     },
     move: (session, id, source, receiver, kinds) => backend().pageMove(session, id, source, receiver, kinds).catch(failed),
-    discard: (session, id, key, version) => backend().pageDiscard(session, id, key, version).catch(failed),
+    discard: (session, id, key, version, keep) => backend().pageDiscard(session, id, key, version, keep).catch(failed),
     close: (session, id, key) => backend().pageClose(session, id, key).catch(failed),
     saveNow: (session, keys) => backend().pageSaveNow(session, keys).catch(ignoreSaveHintFailure),
     // One bounded wait (F1); a failed call is a failed barrier, never success.
@@ -595,6 +595,7 @@ export interface UnsavedEntry {
   state: UnsavedState;
   path: string | null;
   page: PageDto | null;
+  listed?: UnsavedPage; // "NoFile": what the answer is for
   /** The texts the page refused, as they were typed: never outline source. */
   refused?: string[];
 }
@@ -638,14 +639,15 @@ function loadedFallbackPages(entries: readonly UnsavedEntry[]): { name: string; 
  * with host truth (including unopened recovered drafts), discards retired-binding
  * replies, and on IPC failure returns `{ complete: false }` with local untaken
  * edits plus loaded pages as copyable fallbacks (never caching stale answers).
- * A page's entry lists the text it refused. O(pages + texts). */
+ * An entry lists the text its page refused, by file: two files can have one name. O(pages + texts). */
 export async function readUnsavedReport(): Promise<UnsavedReport> {
-  const report = await savedReport(), listed = new Map(report.entries.map((entry) => [entry.name, entry]));
+  const report = await savedReport();
+  const listed = new Map(report.entries.flatMap((entry) => [[entry.name, entry], [entry.path ?? entry.name, entry]]));
   for (const { page: name, text } of untakenTexts()) {
-    let entry = listed.get(name);
+    let entry = listed.get(loadedPage(name)?.id ?? name);
     if (!entry) {
       report.entries.push(entry = { name, state: "Not saved", path: loadedPage(name)?.id ?? null, page: null });
-      listed.set(name, entry);
+      listed.set(entry.path ?? name, entry);
     }
     if (entry.state === "Saving") entry.state = "Not saved"; // an older edit is being saved, not this text
     (entry.refused ??= []).push(text);
@@ -669,12 +671,13 @@ async function savedReport(): Promise<UnsavedReport> {
   const listedNames = new Set<string>();
   const untaken = [...preUntaken, ...localUntakenEntries(c)], untakenNames = new Set(untaken.map((local) => local.name));
   for (const h of hostPages) {
-    const name = c.nameOfKey(h.key) ?? loadedPageByPath(h.path)?.name ?? h.page?.name ?? h.path;
+    const mine = c.nameOfKey(h.key) ?? loadedPageByPath(h.path)?.name /* of that very file */, name = mine ?? h.page?.name ?? h.path;
     // Input the host has not taken is not being saved, whatever older text it is saving.
-    const state: UnsavedState = h.conflict ? h.page ? "NoFile" : "Conflict" : h.failing || untakenNames.has(name) ? "Not saved" : "Saving";
+    const state: UnsavedState = h.conflict ? h.page ? "NoFile" : "Conflict" : h.failing || untakenNames.has(mine ?? "") ? "Not saved" : "Saving";
     // The panel offers `page` as the draft: a copy only read from the file is not one.
-    byKey.set(h.key, { name, state, path: h.path, page: hostHolds(name) || hostBlocksReload(name) ? pageToDto(name) : h.page });
-    listedNames.add(name);
+    byKey.set(h.key, state === "NoFile" ? { name, state, path: h.path, page: h.page, listed: h }
+      : { name, state, path: h.path, page: mine && (hostHolds(mine) || hostBlocksReload(mine)) ? pageToDto(mine) : h.page });
+    if (mine) listedNames.add(mine);
   }
   for (const local of untaken) {
     if (listedNames.has(local.name)) continue;
@@ -1003,16 +1006,11 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
   return answer.took;
 }
 
-/** The user's answer for the text of a page without a file, opened here or
- * not: it becomes that page (`keep`), or it is given up. */
-export async function decideWithoutFile(name: string, path: string, keep: boolean): Promise<boolean> {
-  const c = host();
-  if (!c) return false;
-  const release = c.acquire(name, { at: { path } });
-  try {
-    await c.whenIdle(name);
-    return await resolveConflict(name, keep ? "mine" : "disk");
-  } finally { release(); }
+/** The user's answer for a listed text without a file, opened here or not: it becomes that page (`keep`), or it is
+ * given up. When the file or the text is no longer as listed, nothing is decided, and the list shows how it is now. */
+export async function decideWithoutFile({ name, listed }: UnsavedEntry, keep: boolean): Promise<void> {
+  const refusal = listed && await host()?.decide(listed, keep), say = (why: Msg) => pushToast(why, "error");
+  if (refusal) say(refusalMessage(name, refusal) ?? msg("document-wiring-changed-meanwhile-choose-again", { value1: name }));
 }
 
 /** The live-conflict draft of `name`: its text, the revision it was installed

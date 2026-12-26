@@ -56,7 +56,7 @@ impl<F: HostIo> Host<F> {
             for (new, old) in &moves {
                 if go {
                     decided.made.insert(new.page.clone());
-                } else if newest(old) && self.stands(old, &new.bytes) {
+                } else if newest(old) && self.stands(&old.page, &new.bytes) == Ok(true) {
                     // Its text is on the old page, and nothing is to replace it there.
                     decided.done.insert(new.page.clone());
                 }
@@ -137,9 +137,9 @@ impl<F: HostIo> Host<F> {
         Ok(base == Base::Known(self.fs.read_page(key)?))
     }
 
-    /// The page's file holds `text`. One that cannot be read holds none.
-    fn stands(&mut self, page: &Record, text: &Text) -> bool {
-        text.is_some() && self.fs.read_page(&page.page).as_ref() == Ok(text)
+    /// The page's file holds `text`. One that is not there holds none.
+    pub(super) fn stands(&mut self, page: &str, text: &Text) -> Result<bool, IoFailure> {
+        Ok(text.is_some() && self.fs.read_page(page)? == *text)
     }
 
     /// The new page's file holds its text, or its place is as the operation
@@ -147,6 +147,7 @@ impl<F: HostIo> Host<F> {
     /// finds out.
     fn may_write(&mut self, new: &Record, vehicles: &Newest) -> bool {
         new.bytes.is_some()
-            && (self.stands(new, &new.bytes) || self.unchanged(new, vehicles) != Ok(false))
+            && (self.stands(&new.page, &new.bytes) == Ok(true)
+                || self.unchanged(new, vehicles) != Ok(false))
     }
 }

@@ -60,10 +60,15 @@
   // Another new page's text stays when its old page no longer holds it.
   run ownVehicleGivenUpKeepsText = init.then(vehicleRuns).then(extWrite(1, 3)).then(vehicleOpen(2)).then(vehicleDiscard(2))
     .expect(s.pages.get(3).buf == 2 and s.pages.get(3).risk and s.pages.get(1).buf == 3 and vehicleSafe)
+  // Nor when its old page's file is gone: that page holds no text.
+  action vehicleGivenUpGone = vehicleRuns.then(extWrite(1, ABSENT)).then(observe(1)).then(vehicleOpen(2)).then(vehicleDiscard(2))
+  run ownVehicleGivenUpOldGone = init.then(vehicleGivenUpGone).expect(s.pages.get(3).buf == 2 and s.pages.get(3).risk and vehicleSafe)
+    .then(vehicleSave(3)).expect(s.disk.get(3) == 2 and s.disk.get(0) == 1 and s.pages.get(4).buf == 1 and vehicleSafe)
   // A page the operation makes without an old page is no link: stopped or not, it is written.
   run ownVehicleStopsButMakes = init.then(vehicleLoadAll).then(vehicleApply).then(crash).then(extWrite(3, 1)).then(launch)
     .expect(noMoves and s.disk.get(2) == ABSENT and s.pages.get(4).base == ABSENT and vehicleSafe)
     .then(vehicleSave(4)).expect(s.disk.get(4) == 3 and s.disk.get(0) == 1 and s.disk.get(1) == 2 and vehicleSafe)
 
   run mMOverlapMoves = init.then(if (MUTANT == "MOverlapMoves") vehicleLoad.then(vehicleOverlap) else noop).expect(disjointMoves)
+  run mMGiveUpGone = init.then(vehicleGivenUpGone).expect(s.pages.get(3).buf == 2)
   run mMSettleAny = init.then(vehicleCut).then(extWrite(3, 1)).then(launch).expect(vehicleStopped)

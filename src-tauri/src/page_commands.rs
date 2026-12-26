@@ -179,10 +179,11 @@ pub(crate) async fn page_discard(
     id: u64,
     key: String,
     version: u64,
+    keep: Option<bool>,
     ctx: GraphContext<'_>,
 ) -> Result<Option<PageRefusal>, String> {
     hosted(ctx, move |host| {
-        host.discard(session, id, &key, version).err()
+        host.discard(session, id, &key, version, keep).err()
     })
     .await
 }

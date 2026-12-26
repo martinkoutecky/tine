@@ -275,6 +275,7 @@ fn reported_unsaved(
             let text = host.holding(&key).without_file();
             let page = io::UnsavedPage {
                 path: host.fs.spelling(&key),
+                version,
                 recovered,
                 conflict,
                 failing: state.progress.notice(&key).save_error,

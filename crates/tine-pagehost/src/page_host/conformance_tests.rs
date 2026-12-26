@@ -551,10 +551,10 @@ fn all_s3_scenarios_in_four_profiles() {
     assert_eq!(published, expected);
     let expected = ["base", "R1", "weak", "all"].map(|p| format!("{p}/qOldDraftAfterStaleCrash"));
     assert_eq!(older, expected);
-    assert_eq!(comparisons, 1056);
+    assert_eq!(comparisons, 1084);
     assert_eq!(
         (actions, barriers, twins, occupied, queued, effective),
-        (13184, 18242, 4, 0, 0, 8)
+        (13936, 19298, 4, 0, 0, 8)
     );
     eprintln!("host scenarios: {comparisons} outcomes / {actions} actions / {barriers} barriers / {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames");
 }
@@ -606,7 +606,7 @@ pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>(
         }
     }
     assert_eq!(comparisons, 4 * run);
-    assert_eq!(run + skipped.len(), 16);
+    assert_eq!(run + skipped.len(), 18);
     assert!(
         mismatches.is_empty(),
         "{} host divergences\n{}",
@@ -899,7 +899,7 @@ fn ratchet(r: &Replayed, expected: &str) {
 fn committed_itf_traces_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/traces.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1298, barriers: 1917, twins: 1, occupied: 0, queued: 2, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 23, \"refusal-continuation/check\": 1, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/flush\": 1, \"refusal-continuation/rename\": 1, \"refusal-continuation/wEdit\": 1, \"refusal-continuation/wOpTo\": 1, \"refusal-continuation/wRecv\": 2, \"refusal-continuation/wResolve\": 1, \"twin-continuation/draftSync\": 1, \"twin-suffix/dirSync\": 1}, truncated: [], unreplayed: 0 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1298, barriers: 1923, twins: 1, occupied: 0, queued: 3, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 22, \"refusal-continuation/check\": 2, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/flush\": 2, \"refusal-continuation/rename\": 1, \"refusal-continuation/wEdit\": 1, \"refusal-continuation/wOpTo\": 1, \"refusal-continuation/wRecv\": 2, \"refusal-continuation/wResolve\": 1, \"twin-suffix/dirSync\": 1}, truncated: [], unreplayed: 0 }");
 }
 
 fn frozen_twin_then_delete() -> Value {

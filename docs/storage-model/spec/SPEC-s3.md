@@ -193,7 +193,7 @@ Checked by two invariants beside `guarantee`:
 first, before anything touches a page, and writes nothing (`settleOp`). For every new page the file holds its text,
 or its place is as the operation found it or cannot be read: then the operation runs again with its record, versions
 and gates, and the order above goes on, a failed write tried again as ever. An old page that was changed or typed on
-stays; a link page another program changed keeps its text. Else the operation stops: the sources and their links
+stays, and its save looks at the new page first; a link page another program changed keeps its text. Else the operation stops: the sources and their links
 stand, a new page's text is dropped only if its source's file holds the same text and is that page's unsaved text
 otherwise, and the record goes.
 A page an operation makes without an old page is asked the same question by itself. A record stays whole until each of

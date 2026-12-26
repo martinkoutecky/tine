@@ -2216,6 +2216,10 @@ key: string,
  */
 path: string, 
 /**
+ * The version of its text, which an answer for that text names.
+ */
+version: number, 
+/**
  * Launch recovered it from a crash-recovery copy, and nothing changed
  * it since: Tine is saving it.
  */
@@ -2464,7 +2468,7 @@ export interface Commands {
   page_close: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
   page_delete: { args: { session: number; name: string; kind: PageKind; expectedPath?: string | null }; result: PageOperation };
   page_delete_file: { args: { session: number; path: string; baseRev: string }; result: PageOperation };
-  page_discard: { args: { session: number; id: number; key: string; version: number }; result: PageRefusal | null };
+  page_discard: { args: { session: number; id: number; key: string; version: number; keep?: boolean | null }; result: PageRefusal | null };
   page_drafts_retry: { args: Record<string, never>; result: void };
   page_icons: { args: { names: Array<string> }; result: { [key in string]: string } };
   page_inventory: { args: Record<string, never>; result: Served<PageInventoryWire> };
@@ -2718,7 +2722,7 @@ export abstract class NativePassThrough {
   pageAliasGroup(name: IpcPayload<"page_alias_group">["name"]) { return this.call("page_alias_group", { name }); }
   pageBacklinkCounts() { return this.call("page_backlink_counts"); }
   pageClose(session: IpcPayload<"page_close">["session"], id: IpcPayload<"page_close">["id"], key: IpcPayload<"page_close">["key"]) { return this.call("page_close", { session, id, key }); }
-  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"], version: IpcPayload<"page_discard">["version"]) { return this.call("page_discard", { session, id, key, version }); }
+  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"], version: IpcPayload<"page_discard">["version"], keep?: IpcPayload<"page_discard">["keep"]) { return this.call("page_discard", { session, id, key, version, keep }); }
   pageDraftsRetry() { return this.call("page_drafts_retry"); }
   pageIcons(names: IpcPayload<"page_icons">["names"]) { return this.call("page_icons", { names }); }
   pageInventory() { return this.call("page_inventory"); }

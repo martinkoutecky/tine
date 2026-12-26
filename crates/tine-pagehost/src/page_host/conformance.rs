@@ -487,7 +487,7 @@ impl<F: ConformanceIo> Driver<F> {
                 match &r.kind {
                     RequestKind::Open => {}
                     RequestKind::Close => u["kind"] = json!("close"),
-                    RequestKind::Discard(version) => {
+                    RequestKind::Discard(version, _) => {
                         u["kind"] = json!("discard");
                         u["bv"] = json!(self.version(*version));
                     }
@@ -550,7 +550,7 @@ impl<F: ConformanceIo> Driver<F> {
             .collect();
         let carried: Vec<_> = (0..self.windows.len())
             .map(|p| match self.host.order.carrier(&key(p)) {
-                Some((new, text)) => json!([index(new), label(text)]),
+                Some((new, text)) => json!([index(new), text.as_ref().map_or(NONE, label)]),
                 None => json!([NONE, NONE]),
             })
             .collect();

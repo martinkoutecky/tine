@@ -59,7 +59,7 @@ pub(super) fn check(x: &State) -> Option<State> {
     let mut s = x.s.clone();
     let mut g = x.g.clone();
     let (dst, text) = s.carried[p];
-    let beside = j.bytes == ABSENT && dst != NONE && s.disk[dst as usize] != text;
+    let beside = text != NONE && s.disk[dst as usize] != text;
     let name = if d != j.base && !x.config.mutant("MC") && !x.config.mutant("MC1") {
         let v1 = next(g.vc);
         let nw = table(x, &s.pages[p], d, v1);
@@ -75,7 +75,12 @@ pub(super) fn check(x: &State) -> Option<State> {
     } else if beside && !x.config.mutant("MSkipPrecheck") {
         obl_discarded(x, &mut g.obl, p);
         discarded(x, &mut s, p);
-        discard_page(x, &mut s, &mut g, p);
+        if j.bytes == ABSENT {
+            discard_page(x, &mut s, &mut g, p);
+        } else {
+            s.pages[p].base = UNKNOWN;
+            s.pages[p] = table(x, &s.pages[p], d, next(g.vc));
+        }
         s.job = nojob();
         "beside"
     } else {

@@ -270,7 +270,7 @@ impl<F: HostIo> Host<F> {
                 if !(newest || page.makes_page()) || elsewhere(r) {
                     continue;
                 }
-                if logical::owes(Some(page), r.version) {
+                if self.owes(&r.page, (r.version, false)) {
                     let kept = owed.entry(&r.page).or_insert((op, r.clone()));
                     if r.wseq > kept.1.wseq {
                         *kept = (op, r.clone());
@@ -436,10 +436,8 @@ impl<F: HostIo> Host<F> {
             return Disposition::Pending;
         }
         if worker.retry_copy && worker.task.stage == Stage::Absent && worker.task.bytes.is_some() {
-            let name = drafts::page_name(&worker.records[0].page);
-            let mut copy = Vehicle::write(name, &worker.records);
-            copy.dated = worker.task.dated;
-            worker.task = copy;
+            // The same file again: what kind of record it is stays.
+            (worker.task.stage, worker.task.sync_failures) = (Stage::Temp, 0);
             self.worker = Some(worker);
             return Disposition::Pending;
         }
@@ -626,7 +624,7 @@ impl<F: HostIo> Host<F> {
 }
 
 /// The records a queued vehicle writes (none for an unlink): a copy's phases
-/// lock their pages and a failed copy is rewritten from them.
+/// lock their pages.
 pub(super) fn vehicle_records(task: &Vehicle) -> Vec<Record> {
     task.bytes
         .as_ref()

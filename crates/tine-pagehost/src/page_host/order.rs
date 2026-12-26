@@ -111,9 +111,9 @@ pub(super) struct Order {
     replies: BTreeMap<ReplyId, Slot>,
     next: u64,
     gates: Vec<Gates>,
-    /// The old pages a move may remove, each with its new page and the text
-    /// Tine last published there: the removal checks that file first.
-    carried: BTreeMap<PageKey, (PageKey, Text)>,
+    /// The old pages whose files Tine still has to take away, each with its new
+    /// page and the text Tine last published there: a save checks that first.
+    carried: BTreeMap<PageKey, (PageKey, Option<Text>)>,
     /// Applied moves' receivers, by source, until the source's actual
     /// eviction. Separate from disk ordering: cleanup can outlive its witnesses.
     release_receivers: BTreeMap<PageKey, PageKey>,
@@ -228,6 +228,7 @@ impl Order {
                 // handoff; do not retain a cycle between reused keys.
                 self.release_receivers.remove(dst);
                 self.release_receivers.insert(src.clone(), dst.clone());
+                self.carried.insert(src.clone(), (dst.clone(), None));
             }
         }
         self.gates.extend(gates);
@@ -241,6 +242,7 @@ impl Order {
 
     pub fn released(&mut self, key: &str) {
         self.release_receivers.remove(key);
+        self.carried.remove(key);
     }
 
     /// Whether `key`'s save waits for another page's witness.
@@ -255,8 +257,8 @@ impl Order {
             .any(|key| self.gates.iter().any(|g| g.versions.contains_key(key)))
     }
 
-    /// The new page, and its text, that `source`'s removal rests on.
-    pub fn carrier(&self, source: &str) -> Option<&(PageKey, Text)> {
+    /// The new page, and its text, that taking `source`'s file away rests on.
+    pub fn carrier(&self, source: &str) -> Option<&(PageKey, Option<Text>)> {
         self.carried.get(source)
     }
 
@@ -288,14 +290,12 @@ impl Order {
             }
         }
         self.carried.remove(key);
+        for (_, text) in self.carried.values_mut().filter(|(dst, _)| dst == key) {
+            *text = Some(bytes.clone());
+        }
         for g in &mut self.gates {
             if g.versions.get(key).is_some_and(|v| version >= *v) {
                 g.open.remove(key);
-                let moved = g.moves.iter().find(|(dst, _)| dst == key);
-                if let Some((_, src)) = moved.filter(|(_, src)| g.open.contains(src)) {
-                    let text = (key.to_owned(), bytes.clone());
-                    self.carried.insert(src.clone(), text);
-                }
             }
         }
         self.gates.retain(|g| !g.open.is_empty());
@@ -329,11 +329,11 @@ impl Order {
     }
 
     /// `key` no longer is what its rename made of it: discarded, kept beside
-    /// a changed new page, or typed on again. An unwritten new page ends the
-    /// whole order; any other page leaves it.
-    pub fn discarded(&mut self, key: &str) {
+    /// a changed new page, or typed on again (its save still looks at the new
+    /// page). An unwritten new page ends the whole order; any other leaves it.
+    pub fn discarded(&mut self, key: &str, typed: bool) {
         self.supersede(key);
-        self.carried.remove(key);
+        self.carried.retain(|old, _| typed || old != key);
         for g in &mut self.gates {
             if g.receiver(key) && g.open.contains(key) {
                 g.open.clear();
@@ -366,17 +366,29 @@ impl<F: HostIo> Host<F> {
     /// came from. `version` names the text given up; an answer for another one
     /// decides nothing. Refused when a read fails (SPEC-s2 §4.11 "discard failed"),
     /// these pages' included. In-scope scenario: a disk error.
-    pub(super) fn discard(&mut self, request: &Request, version: u64) {
+    /// `keep` answers for a text that waits without a file: only while it does.
+    pub(super) fn discard(&mut self, request: &Request, version: u64, keep: Option<bool>) {
         let key = &request.page;
-        let Some(page) = self.pages.get(key).cloned() else {
+        if !self.pages.contains_key(key) {
             return self.refused(request, key, Refusal::NotHeld);
-        };
-        if page.version != version {
-            return self.refused(request, key, Refusal::Stale);
         }
         let Ok(bytes) = self.fs.read_page(key) else {
             return self.refused(request, key, Refusal::ReadFailed);
         };
+        if keep.is_some() {
+            self.adopt_read(key, bytes.clone());
+        }
+        let mut page = self.pages[key].clone();
+        let waits = keep.is_none() || bytes.is_none() && page.conflict;
+        if page.version != version || !waits {
+            return self.refused(request, key, Refusal::Stale);
+        }
+        if keep == Some(true) {
+            self.version = self.next_version();
+            page.resolve(page.buf.clone(), None, self.version);
+            self.set_submitted(key, page);
+            return self.answer(request, key, true);
+        }
         let mut given_up = vec![];
         for (other, version) in self.order.rename_of(key).cloned().unwrap_or_default() {
             let made = |p: &Page| p.version == version && !p.clean();
@@ -386,10 +398,12 @@ impl<F: HostIo> Host<F> {
             let (page, old) = (page.clone(), self.order.partner(&other).cloned());
             let mut stands = true;
             if let Some(old) = old {
-                let Ok(now) = self.fs.read_page(&old) else {
+                let base = self.pages.get(&old).map(|p| p.base.clone());
+                let Some(Base::Known(t)) = base else { continue };
+                let Ok(now) = self.stands(&old, &t) else {
                     return self.refused(request, key, Refusal::ReadFailed);
                 };
-                stands = (self.pages.get(&old)).is_some_and(|p| p.base == Base::Known(now));
+                stands = now;
             }
             match self.fs.read_page(&other) {
                 Ok(bytes) if stands => given_up.push((other, page, bytes)),
@@ -400,7 +414,7 @@ impl<F: HostIo> Host<F> {
         self.take_disk(key, page, bytes);
         // The discarded page first: a waiting caller hears the page the user
         // discarded, not one that went with it.
-        self.order.discarded(key);
+        self.order.discarded(key, false);
         for (other, page, bytes) in given_up {
             self.take_disk(&other, page, bytes);
         }
@@ -560,18 +574,21 @@ mod tests {
         assert_eq!(o.rename_of("s1"), None);
         o.published("d2", 1, &None);
         assert_eq!(o.rename_of("d2"), None, "written: only itself");
-        o.discarded("d1");
+        o.discarded("d1", false);
         assert!(o.gates.is_empty() && o.carried.is_empty());
     }
 
-    /// Text typed on an old page waits for nothing, and its later removal
-    /// rests on no new page; the links still wait.
+    /// Text typed on an old page waits for nothing, but its save still rests
+    /// on the new page once that is written; the links still wait.
     #[test]
     fn a_source_typed_on_again_leaves_the_order() {
         let mut o = order(&[("d", "s")], &["d", "s", "r"]);
-        o.discarded("s");
+        o.discarded("s", true);
         assert!(!o.gated("s") && o.gated("r"));
+        assert_eq!(o.carrier("s"), Some(&("d".into(), None)));
         o.published("d", 1, &None);
-        assert!(!o.gated("r") && o.carrier("s").is_none());
+        assert!(!o.gated("r") && o.carrier("s") == Some(&("d".into(), Some(None))));
+        o.published("s", 2, &None);
+        assert!(o.carrier("s").is_none());
     }
 }

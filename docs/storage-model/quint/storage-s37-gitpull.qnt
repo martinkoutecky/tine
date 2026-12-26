@@ -8,7 +8,7 @@
 // page not written yet gives up the whole rename (that replaces the cancellation of s3.2 below). A text typed under
 // the old name is saved like any other. A recovered text without a file waits for the user.
 // Removed with it: the pair phases and decisions (rewrite, restore, resave after a relaunch) and their mutants, and
-// MRH, whose held-source guard went with the cancellation. New mutants: MSettle*, MNewPageSaves, MGiveUpOne, MTypedWaits, MMade*,
+// MRH, whose held-source guard went with the cancellation. New mutants: MSettle*, MNewPageSaves, MGiveUpOne, MGiveUpGone, MTypedWaits, MTypedNoLook, MMade*,
 // MFailEnds, MNotBusy, MTwoRecords.
 // Every operation has a record, and a page it makes is asked the same question by itself: written where its place is
 // free, else unsaved text. Only a text nobody but the user made waits for having no file.
@@ -135,7 +135,7 @@ module storage {
   pure val RACES: Set[str] = Set("crash", "power")
   // Deliberately broken variants, to show the properties catch losses. "none" is the spec.
   pure val MUTANT: str = "none"
-  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MNC': 'base', 'MPD': 'base', 'MGI': 'base', 'MGB': 'base', 'MGC': 'base', 'MGA': 'base', 'MGE': 'base', 'MGO': 'base', 'MGD': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base'}
+  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MNC': 'base', 'MPD': 'base', 'MGI': 'base', 'MGB': 'base', 'MGC': 'base', 'MGA': 'base', 'MGE': 'base', 'MGO': 'base', 'MGD': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MTypedNoLook': 'base', 'MGiveUpGone': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base'}
   // s3.4 additionally tests the isolated C3 mutant in the ordinary sweep.
   // SWEEP-CONTROL: {}
   // TLC bounds (tlc2.py rewrites these three lines).
@@ -204,7 +204,7 @@ module storage {
     w: int -> W, mb: int -> Mail, up: List[Up],
     gates: List[Gate],             // running renames' orders, in install order
     ops: List[Op],                 // the operations' durable records, oldest first
-    carried: int -> (int, int),    // per old page: its new page and the text Tine last published there (in memory)
+    carried: int -> (int, int),    // per old page whose file Tine has not taken away yet: its new page, and the text Tine last published there (NONE: none yet; in memory)
     owners: Set[int],              // 0 is this host; 1 is another claimant of the same namespace
     draftOK: bool
   }
@@ -325,7 +325,13 @@ module storage {
     val pg = sys.pages.get(p)
     member(op, p) and pg.held and pg.risk and not(pg.conflict) and pg.base != UNKNOWN
       and (pg.ver == op.records.get(p).ver or (makesPage(draftEntry(pg)) and MUTANT != "MMadeForgotten")) }
-  pure def owes(sys: Sys, op: Op): bool = PAGES.exists(p => owed(sys, op, p))
+  // Text typed on a page the operation removes: its save still looks at the new page, and a start needs the operation
+  // for that until the page's own record says it asks the user.
+  pure def looks(sys: Sys, op: Op, p: int): bool = {
+    val pg = sys.pages.get(p)
+    op.records.get(p).bytes == ABSENT and pg.held and pg.risk and pg.buf != ABSENT
+      and (not(pg.conflict) or pg.base == UNKNOWN) and sys.drafts.get(p).base != UNKNOWN }
+  pure def owes(sys: Sys, op: Op): bool = PAGES.exists(p => owed(sys, op, p) or looks(sys, op, p))
   pure def retained(sys: Sys, p: int): bool =
     sys.ops.foldl(false, (found, op) => found or (member(op, p) and owes(sys, op)))
   // The newest record of p in ops.
@@ -351,12 +357,15 @@ module storage {
       or (owed(sys, op, p) and (newest(sys, op, p) or makesPage(draftEntry(sys.pages.get(p)))))))
     val kept = { moves: Set(), records: PAGES.mapBy(p => if (left.contains(p)) recorded(gone, p) else NODRAFT) }
     takeOut(sys, gone, if (left == Set() or MUTANT == "MMadeOnce") ops else List(kept).concat(ops), left) }
+  // The old pages op still has to take away, each with its new page, which is not written yet.
+  pure def carries1(sys: Sys, op: Op): int -> (int, int) =
+    op.moves.filter(m => sys.pages.get(m._2).held).fold(sys.carried, (acc, m) => acc.set(m._2, (m._1, NONE)))
   // An operation's record, over the pages and drafts it leaves. A page belongs to one record: an older operation
   // gives up the pages this one takes (MTwoRecords: it keeps them).
   pure def install(sys: Sys, moves: int -> int, footprint: Set[int]): Sys = {
     val op = { moves: moves.keys().map(dst => (dst, moves.get(dst))),
       records: PAGES.mapBy(p => if (footprint.contains(p)) draftEntry(sys.pages.get(p)) else NODRAFT) }
-    val both = { ...sys, ops: sys.ops.append(op) }
+    val both = { ...sys, ops: sys.ops.append(op), carried: carries1(sys, op) }
     if (MUTANT == "MTwoRecords") both
     else absorb(both, o => o != op and footprint.exists(p => member(o, p))) }
   // A removal that leaves with its operation's record is no promise any more: no text goes with it.
@@ -370,21 +379,22 @@ module storage {
   pure def partner(sys: Sys, k: int): int =
     sys.gates.foldl(NONE, (acc, gt) => if (receivers(gt).contains(k) and gt.open.contains(k)) gateSource(gt, k) else acc)
   // The other pages of the running rename whose unwritten new page is k, still as the rename made them: giving
-  // k up gives them up too, but another new page only while its old page's file holds the text it came from.
+  // k up gives them up too, but another new page only while its old page's file is there and holds the text it came
+  // from (MGiveUpGone: a file that is not there holds it too).
   pure def madeWith(sys: Sys, k: int): Set[int] = PAGES.filter(q => q != k and
     sys.gates.foldl(false, (found, gt) => found or (receivers(gt).contains(k) and gt.open.contains(k)
       and gt.vers.get(q) != NONE and gt.vers.get(q) == sys.pages.get(q).ver))
     and sys.pages.get(q).held and dirty(sys.pages.get(q)))
   pure def givenUp(sys: Sys, k: int): Set[int] = if (MUTANT == "MGiveUpOne") Set() else madeWith(sys, k).filter(q => {
     val src = partner(sys, q)
-    src == NONE or (sys.pages.get(src).held and sys.pages.get(src).base == sys.disk.get(src)) })
+    src == NONE or (sys.pages.get(src).held and sys.pages.get(src).base == sys.disk.get(src)
+      and (sys.disk.get(src) != ABSENT or MUTANT == "MGiveUpGone")) })
   // q's witness at version ver: q leaves every order that installed it at ver or earlier; an emptied order ends.
-  // A new page's witness is what its old page's removal rests on (carried): the text published there last.
+  // A new page's witness is what taking its old page's file away rests on (carried): the text published there last.
   pure def discharge(sys: Sys, q: int, ver: int, bytes: int): Sys =
     { ...sys, carried: PAGES.mapBy(src =>
         if (src == q) NOCARRY
-        else if (sys.gates.foldl(false, (found, gt) => found or (gt.vers.get(q) != NONE and ver >= gt.vers.get(q)
-            and gt.open.contains(src) and gt.moves.contains((q, src))))) (q, bytes)
+        else if (sys.carried.get(src)._1 == q) (q, bytes)
         else sys.carried.get(src)),
       gates: sys.gates.foldl(List(), (acc, gt) => {
         val ng = if (gt.vers.get(q) != NONE and ver >= gt.vers.get(q)) { ...gt, open: gt.open.exclude(Set(q)) } else gt
@@ -575,8 +585,10 @@ module storage {
     if (not(pg.held)) commit(sys, { ...g, bad: g.bad.union(Set("request-to-unheld")) }, "uSubmit")
     else {
       // Text typed on a page a rename is to remove ends that removal and waits for nothing (MTypedWaits: it waits).
+      // Its save still looks at the new page (MTypedNoLook: it does not).
       val back = pg.buf == ABSENT and nw.buf != ABSENT and MUTANT != "MTypedWaits"
-      val kept = if (back) discarded(sys, m.p) else sys
+      val left = discarded(sys, m.p)
+      val kept = if (not(back)) sys else if (MUTANT == "MTypedNoLook") left else { ...left, carried: sys.carried }
       commit(ackMail({ ...kept, pages: pages }, m.p, ok, v1, nw.buf == m.t),
       { ...g, vc: v1, mine: if (stale) Set() else Set(m.p), owed: g.owed.exclude(Set((m.p, m.t))), bad: g.bad.union(taken),
               obl: if (back) oblDiscarded(sys, g.obl, m.p) else g.obl },
@@ -647,17 +659,19 @@ module storage {
     val p = s.job.p
     val d = s.disk.get(p)
     val v1 = g.vc + 1
-    // The old page's removal, just before its last step: its new page's file must hold the text Tine published
-    // there, else the old page stays beside it and takes its own file's bytes again.
-    val beside = s.job.bytes == ABSENT and s.carried.get(p) != NOCARRY and s.disk.get(s.carried.get(p)._1) != s.carried.get(p)._2
+    // Whatever takes the old page's file away looks first: its new page's file must hold the text Tine published
+    // there, else the old page stays beside it. A removal takes its own file's bytes again; typed text asks the user.
+    val beside = s.carried.get(p)._2 != NONE and s.disk.get(s.carried.get(p)._1) != s.carried.get(p)._2
     if (d != s.job.base and MUTANT != "MC" and MUTANT != "MC1") {
       val nw = table(s.pages.get(p), d, v1)
       val ns = { ...s, job: NOJOB, pages: s.pages.set(p, nw) }
       // MCV: a save that ends without publishing discharges the page's gates.
       commit(if (MUTANT == "MCV") discharge(ns, p, s.job.ver, s.job.bytes) else ns, { ...g, vc: if (nw.ver == v1) v1 else g.vc }, "mismatch")
     } else if (beside and MUTANT != "MSkipPrecheck")
-      commit({ ...discarded(s, p), job: NOJOB, pages: s.pages.set(p, tookDisk(s, p, v1)) },
-        { ...g, vc: v1, promise: g.promise.set(p, tookPromise(p, v1)), obl: oblDiscarded(s, g.obl, p) }, "beside")
+      commit({ ...discarded(s, p), job: NOJOB, pages: s.pages.set(p, if (s.job.bytes == ABSENT) tookDisk(s, p, v1)
+          else table({ ...s.pages.get(p), base: UNKNOWN }, d, v1)) },
+        { ...g, vc: if (s.job.bytes == ABSENT) v1 else g.vc, obl: oblDiscarded(s, g.obl, p),
+          promise: if (s.job.bytes == ABSENT) g.promise.set(p, tookPromise(p, v1)) else g.promise }, "beside")
     else commit({ ...s, job: { ...s.job, phase: 2 } },
       { ...g, guard: d == s.job.base, orderOk: g.orderOk and not(beside) }, "check") }
 
@@ -1041,7 +1055,7 @@ module storage {
     val up = { ...s, alive: true, owners: owners, pages: pages }
     // MNotBusy: the operation goes on, but nothing says so.
     val gates = if (MUTANT == "MNotBusy") List() else going.foldl(List(), (acc, op) => acc.append(resumed(up, op)))
-    val sys = { ...up, gates: gates }
+    val sys = going.foldl({ ...up, gates: gates }, (acc, op) => { ...acc, carried: carries1(acc, op) })
     val tidied = if (not(canDraft(sys))) sys
       else absorb(sys, op => if (op.moves == Set()) MUTANT == "MMadeOnce" else not(goes(s, op, unread)))
     // The text of a new page that is dropped stands on its old page: from now on it is that page's promise.

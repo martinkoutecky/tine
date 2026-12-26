@@ -1324,18 +1324,24 @@ impl PageHost {
 
     /// `page_discard` (§3.1): the window consumed its unsent input first.
     /// `version` is the text it gives up; the page's newer text stays.
+    /// `keep`: makes a text listed without a file ([`Self::unsaved`]) the page.
     pub fn discard(
         &self,
         session: u64,
         id: u64,
         key: &str,
         version: u64,
+        keep: Option<bool>,
     ) -> Result<(), PageRefusal> {
+        if keep == Some(true) {
+            let file = PageId::from(self.source(key, version, None).0).file();
+            tine_engine::check_admission(&self.store, &file, None, None, true)?;
+        }
         let request = Request {
             id,
             generation: 0,
             page: key.into(),
-            kind: RequestKind::Discard(version),
+            kind: RequestKind::Discard(version, keep),
         };
         self.admit(session, request, vec![])
     }

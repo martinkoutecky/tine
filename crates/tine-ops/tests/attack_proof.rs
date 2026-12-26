@@ -96,7 +96,7 @@ fn use_disk(host: &PageHost, mail: &Mail, page: &str) {
             break mail["page"]["version"].as_u64().unwrap();
         }
     };
-    host.discard(session, id + 1, key["key"].as_str().unwrap(), version)
+    host.discard(session, id + 1, key["key"].as_str().unwrap(), version, None)
         .unwrap();
     while mail.recv_timeout(wait).expect("an answer")["answer"]["id"] != id + 1 {}
 }

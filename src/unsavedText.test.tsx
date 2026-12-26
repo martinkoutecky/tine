@@ -124,7 +124,7 @@ it.each(["id:: violet", "collapsed:: violet", "custom_id:: violet", "tine.view::
 
 it.each([[false, "Not saved"], [true, "Conflict"]])("a page with refused text is not called Saving while an older edit is saved (conflict: %s)", async (conflict, state) => {
   await bindTestHost();
-  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: "pages/P.md", path: "pages/P.md", recovered: false, conflict, failing: false, page: null }]);
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: "pages/P.md", path: "pages/P.md", version: 1, recovered: false, conflict, failing: false, page: null }]);
   loadSingle({ id: "pages/P.md", name: "P", kind: "page", title: "P", pre_block: null, rev: "r0", blocks: [] });
   const unpin = drafts([["P", "refused"]]);
   try {

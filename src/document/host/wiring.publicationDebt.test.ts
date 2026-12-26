@@ -27,7 +27,7 @@ it("R1: a taken, unpublished page stays loaded, listed and unreloadable under wo
   const answers: ((published: boolean) => void)[] = [];
   let pending = true;
   vi.spyOn(backend(), "pageUnsaved").mockImplementation(async () =>
-    pending ? [{ key: "pages/P.md", path: "pages/P.md", recovered: false, conflict: false, failing: false, page: null }] : []);
+    pending ? [{ key: "pages/P.md", path: "pages/P.md", version: 1, recovered: false, conflict: false, failing: false, page: null }] : []);
   vi.spyOn(backend(), "pageWait").mockImplementation(() => new Promise((resolve) => { answers.push(published => resolve(published ? [] : false)); }));
   const submit = vi.spyOn(backend(), "pageSubmit");
   setRaw("P-block", "typed", { timetracking: false });
