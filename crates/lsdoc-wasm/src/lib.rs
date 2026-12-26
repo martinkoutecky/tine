@@ -283,27 +283,10 @@ pub fn authored_body_json(
     priority_end: usize,
     heading: bool,
 ) -> String {
-    use block_regions::Range;
-    use tine_text::render::authored::{body_lines, crumb_label};
-    let mut ranges: Vec<_> = metadata
-        .chunks_exact(2)
-        .map(|p| Range(p[0] as usize, p[1] as usize))
-        .collect();
-    ranges.sort_by_key(|range| range.0);
-    let byte = |at| editor_text::utf16_to_byte(raw, at);
-    let lines: Vec<_> = body_lines(
-        raw,
-        heading,
-        byte(marker_end),
-        Range(byte(priority_start), byte(priority_end)),
-        ranges.into_iter(),
-    )
-    .collect();
-    let label = crumb_label(std::borrow::Cow::Borrowed(&lines[0]));
-    // Where the first line stands in `raw`; none when it was put together from two parts.
-    let at = (lines[0].as_ptr() as usize).wrapping_sub(raw.as_ptr() as usize);
-    let at = (at < raw.len()).then_some(at);
-    json(&(&lines, (label != lines[0]).then_some(label), at))
+    let priority = (priority_start, priority_end);
+    json(&tine_text::render::authored::authored_body(
+        raw, heading, marker_end, priority, metadata,
+    ))
 }
 
 /// Markdown page header (the parser's page properties, whether they are the

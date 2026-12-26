@@ -2,6 +2,7 @@
 
 use crate::block_regions::{BlockRegions, Range};
 use crate::bound::trim_block_start;
+use crate::editor_text::utf16_to_byte;
 use std::borrow::Cow;
 use std::iter::{from_fn, once};
 
@@ -9,7 +10,7 @@ use std::iter::{from_fn, once};
 /// metadata and the blank prefix. The iterator reads only through the lines
 /// requested, plus the blank prefix and overlapping metadata. Metadata ranges
 /// arrive in source order.
-pub fn body_lines(
+fn body_lines(
     raw: &str,
     heading: bool,
     marker_end: usize,
@@ -74,6 +75,38 @@ pub fn body_lines(
     once(first).chain(lines)
 }
 
+/// The window's body of one block: its display lines, the crumb label where
+/// that is not the first line, and where the first line stands in `raw` (none
+/// when it was put together from two parts). `metadata` is pairs of UTF-8 bytes
+/// in any order; the header offsets are UTF-16, as the window holds them.
+pub fn authored_body<'a>(
+    raw: &'a str,
+    heading: bool,
+    marker_end: usize,
+    priority: (usize, usize),
+    metadata: &[u32],
+) -> (Vec<Cow<'a, str>>, Option<String>, Option<usize>) {
+    let mut ranges: Vec<_> = metadata
+        .chunks_exact(2)
+        .map(|p| Range(p[0] as usize, p[1] as usize))
+        .collect();
+    ranges.sort_by_key(|range| range.0);
+    let byte = |at| utf16_to_byte(raw, at);
+    let lines: Vec<_> = body_lines(
+        raw,
+        heading,
+        byte(marker_end),
+        Range(byte(priority.0), byte(priority.1)),
+        ranges.into_iter(),
+    )
+    .collect();
+    let label = crumb_label(Cow::Borrowed(&lines[0]));
+    let label = (label != lines[0]).then(|| label.into_owned());
+    let at = (lines[0].as_ptr() as usize).wrapping_sub(raw.as_ptr() as usize);
+    let at = (at < raw.len()).then_some(at);
+    (lines, label, at)
+}
+
 /// One ancestor's label from its held block regions. Stops at the first
 /// visible line and walks only the metadata that precedes or overlaps it.
 pub fn block_crumb<'a>(raw: &'a str, heading: bool, regions: &'a BlockRegions) -> Cow<'a, str> {
@@ -111,7 +144,7 @@ fn merge_ranges(
 }
 
 /// Visible text for a crumb, including the marker for a blank ancestor.
-pub fn crumb_label(line: Cow<'_, str>) -> Cow<'_, str> {
+fn crumb_label(line: Cow<'_, str>) -> Cow<'_, str> {
     if trim_block_start(&line).is_empty() {
         Cow::Borrowed("…")
     } else {
