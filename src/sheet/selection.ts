@@ -5,6 +5,7 @@ import { pushToast } from "../toasts";
 import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, endEdit, prepareEditEntry, startEditing } from "../document";
 import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, replaceCellSelection, selectBlock, selectCells, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
+import { hasTagMember } from "../names";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
 import { blockAt, containingGridCell } from "./gridNeighbour";
@@ -127,8 +128,9 @@ export function toggleAggregateFooterPinned(ownerId: string): void {
   setAggregateFooterPinned(ownerId, !aggregateFooterPinned(ownerId));
 }
 
-export function emptyTagColumnsForBoard(ownerId: string): readonly string[] {
-  return [...(emptyTagColumns[ownerId] ?? [])];
+/** The board's added tags that none of `columns` (the tags already standing) covers. */
+export function emptyTagColumnsForBoard(ownerId: string, columns: readonly string[] = []): readonly string[] {
+  return (emptyTagColumns[ownerId] ?? []).filter((tag) => !hasTagMember(columns, tag));
 }
 
 export function addEmptyTagColumn(ownerId: string, tag: string): void {
@@ -139,10 +141,10 @@ export function addEmptyTagColumn(ownerId: string, tag: string): void {
   writeEmptyTagColumns(ownerId, [...tags]);
 }
 
-export function pruneEmptyTagColumns(ownerId: string, persisted: ReadonlySet<string>): void {
+export function pruneEmptyTagColumns(ownerId: string, persisted: readonly string[]): void {
   const current = emptyTagColumns[ownerId];
   if (!current) return;
-  const nextTags = current.filter((tag) => !persisted.has(tag));
+  const nextTags = emptyTagColumnsForBoard(ownerId, persisted);
   if (nextTags.length === current.length) return;
   writeEmptyTagColumns(ownerId, nextTags.length ? nextTags : undefined);
 }

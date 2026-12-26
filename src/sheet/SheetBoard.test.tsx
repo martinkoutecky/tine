@@ -26,6 +26,7 @@ import { clearTransientLayersForTest, registerTransientLayer } from "../actions/
 import { ResultsTicket } from "../document/queryResultsEpoch";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { DRAG_SELECTION_CLASS } from "../actions/dragSelectionGuard";
+import { writeTagDelta } from "./fields";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));
 vi.mock("../document/host/wiring", () => new Proxy({}, {
@@ -1265,13 +1266,18 @@ describe("SheetBoard", () => {
       dispose();
     });
 
-    it("moves between two columns that differ in capitals under the same rule", () => {
-      move("Call #old", "old", "Old").dispose();
+    // No board has two columns for one tag, so only the write itself can be asked to respell it.
+    it("has one column for two capitalisations, and a respelling follows the same rule", () => {
+      loadSavedTagBoard({ move: "Call #old", peer: "Peer #Old" });
+      const { root, dispose } = mount(() => <Block id="board" />);
+      expect(root.querySelectorAll(".sheet-board-column:not(.sheet-board-add-tag-column)")).toHaveLength(1);
+      expect(writeTagDelta("move", { remove: "old", add: "Old" })).toBe(true);
       expect(doc.byId.move.raw).toBe("Call #Old");
+      dispose();
       document.body.innerHTML = "";
-      move("owner:: Alice\n#old\nBody", "old", "Old").dispose();
+      loadSavedTagBoard({ move: "owner:: Alice\n#old\nBody", peer: "Peer" });
+      expect(writeTagDelta("move", { remove: "old", add: "Old" })).toBe(false);
       expect(doc.byId.move.raw).toBe("owner:: Alice\n#old\nBody");
-      expect(toasts()).toHaveLength(1);
     });
 
     it("says so and writes nothing when the tag is only below the title", () => {
