@@ -448,14 +448,14 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async keptTexts(graph) { return { texts: [...keptTexts.get(graph ?? null)?.values() ?? []], unreadable: [] }; },
     async keepText(graph = null, kept, was) {
       const texts = keptTexts.get(graph) ?? new Map<string, typeof kept>();
-      const there = texts.get(kept.id)?.text;
-      if (there !== undefined && there !== kept.text && there !== was) return false;
+      const there = texts.get(kept.id)?.rev;
+      if (there !== undefined && there !== kept.rev && !was.includes(there)) return false;
       keptTexts.set(graph, texts.set(kept.id, structuredClone(kept)));
       return true;
     },
-    async dropKeptText(graph = null, id, shown) {
-      const texts = keptTexts.get(graph), there = texts?.get(id)?.text;
-      if (there !== undefined && there !== shown) return false;
+    async dropKeptText(graph = null, id, seen) {
+      const texts = keptTexts.get(graph), there = texts?.get(id)?.rev;
+      if (there !== undefined && !seen.includes(there)) return false;
       texts?.delete(id);
       return true;
     },

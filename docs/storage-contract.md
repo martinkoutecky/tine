@@ -2050,7 +2050,7 @@ failure alike. Proof `src-tauri/src/backup/restore.rs`
 
 A reply, a Quick Capture, custom CSS, a formula and a query edited as text are in
 no page until the user presses their button. They wait in Tine's app folder, one
-file each: `<app data>/kept-text/<graph key id>/<id>.json`, or `kept-text/device/`
+file each: `<app data>/kept-text/<graph key id>/<name>.json`, or `kept-text/device/`
 for a text of no graph (`src-tauri/src/kept_text.rs`; the window's owner is
 `src/keptText.ts`). They are never in the graph, and Tine never puts one on a
 page by itself.
@@ -2063,30 +2063,43 @@ page by itself.
 - **Removed** in two cases: thrown away with a visible button; or sent, and what
   it was sent to is saved. Killed between sending and saving, the text is offered
   again: twice is chosen over lost.
-- **Never overwritten unseen.** A write and a removal name the text they replace.
-  When the file holds another one (another window or process), it stays and the
-  new text gets its own file. One file lock, `kept-text.lock`, orders the steps
-  of all processes.
+- **Never overwritten unseen.** Every change of a text or of its place (a
+  capture's title, a new formula's name) is a new state, `rev`. A write and a
+  removal name the states their window has seen, those included whose write was
+  answered with an error. `kept_text.rs` alone compares them with the file: when it
+  holds another state (another window or process), it stays and the new text gets
+  its own file. One file lock, `kept-text.lock`, orders the steps of all processes.
+- **Written means written.** Before a close or a graph switch goes on, every text is
+  in its file as it stands then, also what was typed while an earlier write was
+  under way; one that could not be written is named.
+- **One name.** The file's name is the text's only name. A copy under another name
+  is a text of its own.
 - **Of its graph.** The folder is named by the graph's lasting key, so a renamed or
   moved graph keeps its texts and no other graph offers them. A graph copied to
   another disk is offered them with its unsaved pages ("Recover into this graph").
 - **Placed only when certain.** A text is shown in the box of its own block: the
-  loaded block it was typed at; after a restart the one with the same `id::`, else
-  the only block on that page with the same text. Otherwise it is in "Unsaved
+  loaded block it was typed at; after a restart the one with the same `id::`, on
+  whatever page the lookup of block references finds it; for a block without one,
+  the only block on its page with the same text. Otherwise it is in "Unsaved
   work" only, and a notice names it.
+- **From another version of Tine.** A text whose format or kind of box this Tine does
+  not know is listed with Copy and Throw away, stands in no box and is never
+  written again.
 - **Failures.** A full or read-only app folder: the text stays in the window,
   counts as unsaved, is tried again every 5 s, and holds a close and a graph
-  switch by name; kept files, pages and the start are not touched. A file that
-  cannot be read stays where it is and is named at every start.
+  switch by name; kept files, pages and the start are not touched. A file whose
+  text cannot be read stays where it is and is named at every start.
 
 | Taken for granted | When it is false |
 |---|---|
 | Tine is not killed within a second of the last key | That second is lost |
 | A new folder's name reaches the disk with its first file | After a power cut in that very second the graph's first kept text is lost |
+| The app folder can be written when a sent text's file is removed | The text is offered once more after the next start |
+| Nobody restores an old copy of the app folder over the present one | Texts sent since then are offered again |
 | Two blocks of one page with the same text and no `id::` are rare | The text is in the list only |
 
 Cost: per key O(waiting texts) in memory; at most one file write a second for the
-box typed in; a listing of two folders when a graph is opened, and every 500 ms
+box typed in; one block lookup per waiting text whose block has an `id::`; a listing of two folders when a graph is opened, and every 500 ms
 while "Unsaved work" is open.
 
 ## Memory graphs (browser core, export build)

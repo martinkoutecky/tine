@@ -1,15 +1,18 @@
 // Which block or page of the open graph a kept text (./keptText) belongs to now.
 //
 // While its page stays loaded a text follows its very block, whatever is typed in it. After a restart or a
-// reload the block is the one with the same `id::`, or the only one on that page with the same text. Any
-// other answer is no answer: the text is then in "Unsaved work" and in no box.
+// reload the block is the one with the same `id::`, on whatever page the lookup of block references finds it;
+// a block without one is the only one on its page with the same text. Any other answer is no answer: the text
+// is then in "Unsaved work" and in no box.
 //
-// Cost: a page is searched once per load and waiting text, never per key; a text is written again when the
-// block it belongs to changes.
-import { createEffect, createMemo, createRoot, untrack } from "solid-js";
-import { authoredBlockId, loadedPage, node, pageInstanceGeneration } from "./document";
-import { existingBlockId } from "./blockIdentity";
-import { backend } from "./interface";
+// Cost: one block lookup per waiting `id::`, again when that block changes. For a block without one a page is
+// searched once per load and waiting text, never per key, and the text is written again when the block changes.
+import { createEffect, createMemo, createRoot, mapArray, untrack } from "solid-js";
+import { authoredBlockId, loadedPage, node, pageInstanceGeneration, resolveBlockRef } from "./document";
+import { backend, readOr } from "./interface";
+import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
+import { changed } from "./changeKeys";
+import { createGraphResource } from "./graphResource";
 import { graphMeta } from "./graphSession";
 import { clearOnBindingInvalidated } from "./binding";
 import { bindingOwner, readOwned } from "./owned";
@@ -17,7 +20,7 @@ import { keepText, keptBox, loadKeptTexts, unreadableTexts, waitingTexts, type K
 import { msg, t } from "./i18n";
 import { pushToastUnique } from "./toasts";
 import { openUnsavedRecovery } from "./unsavedRecovery";
-import type { BlockDto, Format } from "./types";
+import type { BlockDto, PageKind } from "./types";
 
 type Seat = { block: string; generation: number | null };
 const seats = new Map<string, Seat>();
@@ -28,16 +31,17 @@ export function keptAt(id: string | undefined, page?: string): KeptAt | null {
   const block = id === undefined ? undefined : node(id);
   const on = loadedPage(block?.page ?? page ?? "");
   if (!on) return null;
-  if (!block) return { page: on.name, kind: on.kind };
+  const there = { page: on.name, kind: on.kind };
+  if (!block) return { on: "page", ...there };
   const authored = authoredBlockId(block.id);
-  return { page: on.name, kind: on.kind, raw: block.raw, ...(authored === null ? {} : { id: authored }) };
+  return { on: "block", ...there, ...(authored === null ? { raw: block.raw } : { id: authored }) };
 }
 
 const atOf = (place: KeptPlace): KeptAt | null => "at" in place ? place.at : null;
 
-/** The block of `blocks` that `at` names, if it is certain. */
-function find<T>(at: KeptAt, blocks: Iterable<T>, raw: (block: T) => string, authored: (block: T) => string | null): T | undefined {
-  const same = [...blocks].filter((block) => at.id === undefined ? raw(block) === at.raw : authored(block) === at.id);
+/** The one block of `blocks` with the text `raw`. */
+function only<T>(blocks: Iterable<T>, raw: string, rawOf: (block: T) => string): T | undefined {
+  const same = [...blocks].filter((block) => rawOf(block) === raw);
   return same.length === 1 ? same[0] : undefined;
 }
 
@@ -48,24 +52,38 @@ function* readBlocks(blocks: readonly BlockDto[]): Generator<BlockDto> {
   for (const block of blocks) { yield block; yield* readBlocks(block.children); }
 }
 
-function seat(text: Waiting, at: KeptAt): string | undefined {
+type Home = (id: string) => { page: string; pageKind: PageKind; path?: string } | undefined;
+function seat(text: Waiting, at: KeptAt, home: Home): string | undefined {
   const was = seats.get(text.id), block = was && node(was.block);
   if (block && pageInstanceGeneration(block.page) === was.generation) return was.block;
-  const page = loadedPage(at.page), generation = pageInstanceGeneration(at.page);
-  if (!page || page.kind !== at.kind) return undefined;
-  if (at.raw === undefined) return pageSeat(at.page);
-  const found = untrack(() => find(at, loadedBlocks(page.roots), (id) => node(id)?.raw ?? "", authoredBlockId));
-  if (found !== undefined) seats.set(text.id, { block: found, generation });
+  const page = loadedPage(at.page);
+  if (at.on === "page") return page?.kind === at.kind ? pageSeat(at.page) : undefined;
+  let found: string | null | undefined;
+  if ("id" in at) {
+    const there = home(at.id);
+    found = resolveBlockRef({ uuid: at.id, page: at.page, pageKind: at.kind }) ?? (there && resolveBlockRef({ uuid: at.id, ...there }));
+  } else if (page?.kind === at.kind) found = untrack(() => only(loadedBlocks(page.roots), at.raw, (id) => node(id)?.raw ?? ""));
+  if (!found) return undefined;
+  seats.set(text.id, { block: found, generation: pageInstanceGeneration(node(found).page) });
   return found;
 }
 const pageSeat = (page: string) => `page:${page}`;
 
 /** Where each text that belongs to a loaded page is. */
 const seated = createRoot(() => {
+  const ids = createMemo(() => [...new Set(waitingTexts().flatMap(({ place }) => { const at = atOf(place); return at && "id" in at ? [at.id] : []; }))]);
+  const homes = createMemo(mapArray(ids, (id) => {
+    const [group] = createGraphResource(() => `${id}\0${changed(`block:${id}`)}`, () => resolveBlockBatched(id));
+    return { id, group };
+  }));
+  const home: Home = (id) => {
+    const found = homes().find((one) => one.id === id), group = found && readOr(found.group, undefined, "kept text's block");
+    return group ? blockRefTarget(id, group) : undefined;
+  };
   const now = createMemo(() => {
     const found = new Map<string, string>();
     for (const text of waitingTexts()) {
-      const at = atOf(text.place), block = at && seat(text, at);
+      const at = atOf(text.place), block = at && seat(text, at, home);
       if (block) found.set(text.id, block);
     }
     return found;
@@ -95,17 +113,22 @@ export function keptBoxAt(id: string | undefined, page: string | undefined, mine
 export const replyWaits = (root: string): boolean =>
   waitingTexts().some((text) => text.place.kind === "reply" && seated().get(text.id) === root);
 
-/** Whether the place of `text` is gone, or cannot be told. Reads its page when that is not loaded. */
-export async function keptPlaceGone(text: Waiting): Promise<boolean> {
+/** The page that `text` belongs to now: null when its place is gone or cannot be told, undefined when it
+ *  belongs to none. Reads the page of a block without `id::` when that is not loaded. */
+export async function keptPage(text: Waiting): Promise<{ page: string; kind: PageKind } | null | undefined> {
+  if (text.place.kind === "other") return null;
   const at = atOf(text.place);
-  if (!at || untrack(seated).has(text.id)) return false;
-  const read = await readOwned(bindingOwner(), backend().getPage(at.page, at.kind));
-  if (read.kind === "stale") return false;
-  const page = read.value;
-  if (!page) return true;
-  if (at.raw === undefined) return false;
-  const format: Format = page.format ?? "md";
-  return !find(at, readBlocks(page.blocks), (block) => block.raw, (block) => existingBlockId(block.raw, format));
+  if (!at) return undefined;
+  const block = untrack(seated).get(text.id), on = block === undefined ? undefined : loadedPage(node(block)?.page ?? at.page);
+  if (on) return { page: on.name, kind: on.kind };
+  const owner = bindingOwner();
+  if ("id" in at) {
+    const found = await readOwned(owner, resolveBlockBatched(at.id));
+    return found.kind === "stale" ? undefined : found.value ? { page: found.value.page, kind: found.value.kind } : null;
+  }
+  const read = await readOwned(owner, backend().getPage(at.page, at.kind));
+  if (read.kind === "stale") return undefined;
+  return read.value && (at.on === "page" || only(readBlocks(read.value.blocks), at.raw, (block) => block.raw)) ? at : null;
 }
 
 /** What a text belongs to, in words. */
@@ -117,8 +140,7 @@ export function keptPlaceName(place: KeptPlace): string {
     case "reply": return t("kept-text-reply", { page });
     case "formula": return t("kept-text-formula", { page, name: place.name ?? place.typed ?? "", filter: place.mode === "filter" ? 1 : 0 });
     case "query": return t("kept-text-query", { page, placed: page ? 1 : 0 });
-    // A newer Tine's box.
-    default: return t("kept-text-other");
+    case "other": return t("kept-text-other");
   }
 }
 
@@ -128,7 +150,7 @@ export async function announceKeptTexts(): Promise<void> {
   await loadKeptTexts();
   const waits: Waiting[] = [];
   for (const text of untrack(waitingTexts)) {
-    if (text.place.kind === "capture" || await keptPlaceGone(text).catch(() => true)) waits.push(text);
+    if (text.place.kind === "capture" || await keptPage(text).then((page) => page === null, () => true)) waits.push(text);
   }
   if (graphMeta()?.key !== graph) return;
   const review = { sticky: true, action: { label: msg("document-review-unsaved"), run: () => openUnsavedRecovery() } };

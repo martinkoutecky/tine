@@ -2,24 +2,29 @@
 //! or a query that waits for its button. It waits here, in the app folder, never
 //! in the graph.
 //!
-//! Layout: `<app data>/kept-text/<graph id>/<id>.json`, one file per stretch of
+//! Layout: `<app data>/kept-text/<graph id>/<name>.json`, one file per stretch of
 //! typing. The graph id is the register's lasting name
 //! ([`GraphKey::id`]), so the texts follow a graph that moves; `device` holds
-//! those of no graph (Quick Capture, the CSS for every graph). An id is made when
-//! typing begins, and only text typed on from an entry replaces it.
+//! those of no graph (Quick Capture, the CSS for every graph). The file's name is
+//! the text's only name, so a copy under another name is a text of its own.
+//!
+//! **Which state of a text.** Every change of the text or of its place gets a new
+//! `rev` from the window that made it. Only [`write`] and [`remove`] decide whether
+//! a file still holds what a window has seen, and they compare that and nothing else.
 //!
 //! What an entry belongs to (`place`) is the window's to read; this store never
 //! looks inside. It works without a page host, so a stuck disk step of the graph
 //! does not hold it.
 //!
 //! **Failure.** Writes are atomic: a write cut short leaves the older text. A file
-//! that cannot be read is named in every listing and never touched.
+//! of another version is listed with its text and no place, and never written
+//! again. One whose text cannot be read is named in every listing and never touched.
 //!
 //! **Cost.** A write or a removal reads and replaces one small file. A listing
 //! reads the graph's own waiting texts.
 
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -32,7 +37,7 @@ use tine_files::regular_file::read_bounded;
 use tine_owner::register::GraphKey;
 
 use crate::settings;
-use crate::share_inbox::{older_than, valid_id, STALE_TMP};
+use crate::share_inbox::{older_than, STALE_TMP};
 
 const FOLDER: &str = "kept-text";
 const DEVICE: &str = "device";
@@ -45,8 +50,12 @@ const MAX_BYTES: u64 = 32 * 1024 * 1024;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct KeptText {
+    /// The name of its file.
     id: String,
-    /// What it belongs to, in the window's own words.
+    /// This state of it: another one after every change of `text` or `place`.
+    rev: String,
+    /// What it belongs to, in the window's own words; null when another version of
+    /// Tine wrote the file.
     #[cfg_attr(test, ts(type = "unknown"))]
     place: serde_json::Value,
     text: String,
@@ -58,15 +67,17 @@ pub(crate) struct KeptText {
 #[derive(Serialize, Deserialize)]
 struct Stored {
     version: u32,
-    #[serde(flatten)]
-    kept: KeptText,
+    rev: String,
+    place: serde_json::Value,
+    text: String,
+    at: i64,
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct KeptTexts {
     texts: Vec<KeptText>,
-    /// The files that are there and cannot be read.
+    /// The files that are there and whose text cannot be read.
     unreadable: Vec<String>,
 }
 
@@ -91,10 +102,17 @@ fn folder(data: &Path, graph: Option<&GraphKey>) -> PathBuf {
 
 fn file(folder: &Path, id: &str) -> Result<PathBuf, String> {
     // Scenario: a plugin in the WebView naming a file elsewhere.
-    if !valid_id(id) {
-        return Err(format!("not the id of a kept text: {id:?}"));
+    let mut parts = Path::new(id).components();
+    match (parts.next(), parts.next()) {
+        (Some(Component::Normal(name)), None) if name == id && !is_temp_name(id) => {
+            Ok(folder.join(id))
+        }
+        _ => Err(format!("not the name of a kept text: {id:?}")),
     }
-    Ok(folder.join(format!("{id}.json")))
+}
+
+fn digest(bytes: &[u8]) -> String {
+    format!("{:.16}", format!("{:x}", Sha256::digest(bytes)))
 }
 
 /// The text in `path`; `None` when there is no such file.
@@ -104,11 +122,34 @@ fn read(path: &Path) -> Result<Option<KeptText>, String> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(shown(path, error)),
     };
-    let stored: Stored = serde_json::from_slice(&bytes).map_err(|error| shown(path, error))?;
-    if stored.version != VERSION || path.file_stem() != Some(stored.kept.id.as_ref()) {
-        return Err(shown(path, "not a kept text of this version"));
+    let name = path.file_name().and_then(|name| name.to_str());
+    let id = name
+        .ok_or_else(|| shown(path, "not a Unicode name"))?
+        .into();
+    let value: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|error| shown(path, error))?;
+    let text = value["text"].as_str();
+    let text = text.ok_or_else(|| shown(path, "holds no text"))?.to_owned();
+    let at = value["at"].as_i64().unwrap_or(0);
+    if value["version"] == VERSION {
+        if let Ok(Stored { rev, place, .. }) = serde_json::from_value(value) {
+            return Ok(Some(KeptText {
+                id,
+                rev,
+                place,
+                text,
+                at,
+            }));
+        }
     }
-    Ok(Some(stored.kept))
+    Ok(Some(KeptText {
+        id,
+        // Whatever that version calls its states, other bytes are another one.
+        rev: digest(&bytes),
+        place: serde_json::Value::Null,
+        text,
+        at,
+    }))
 }
 
 fn make(folder: &Path) -> Result<(), String> {
@@ -125,7 +166,10 @@ fn make(folder: &Path) -> Result<(), String> {
 fn put(path: &Path, kept: &KeptText) -> Result<(), String> {
     let stored = Stored {
         version: VERSION,
-        kept: kept.clone(),
+        rev: kept.rev.clone(),
+        place: kept.place.clone(),
+        text: kept.text.clone(),
+        at: kept.at,
     };
     let bytes = serde_json::to_vec(&stored).map_err(|error| shown(path, error))?;
     if bytes.len() as u64 > MAX_BYTES {
@@ -135,17 +179,17 @@ fn put(path: &Path, kept: &KeptText) -> Result<(), String> {
     atomic_write_private(path, &bytes).map_err(|error| shown(path, error))
 }
 
-/// Keep `kept`, typed on from the text `was`. `false`: its file holds a text that
-/// this one was not typed on, and nothing is written.
-fn write(folder: &Path, kept: &KeptText, was: Option<&str>) -> Result<bool, String> {
+/// Keep `kept`. `was`: the states that its window knows the file can hold, none for a
+/// new text. `false`: the file holds another one, and nothing is written.
+fn write(folder: &Path, kept: &KeptText, was: &[String]) -> Result<bool, String> {
     let path = file(folder, &kept.id)?;
     let _turn = turn(folder)?;
     let other = match read(&path) {
-        // The same text is a write that arrived, though it was answered with an error.
-        Ok(Some(there)) => there.text != kept.text && Some(there.text.as_str()) != was,
+        // This very state is a write that arrived, though it was answered with an error.
+        Ok(Some(there)) => there.rev != kept.rev && !was.contains(&there.rev),
         Ok(None) => false,
         // What cannot be read any more is not written over either.
-        Err(_) if was.is_some() => true,
+        Err(_) if !was.is_empty() => true,
         Err(error) => return Err(error),
     };
     if other {
@@ -154,13 +198,13 @@ fn write(folder: &Path, kept: &KeptText, was: Option<&str>) -> Result<bool, Stri
     put(&path, kept).map(|()| true)
 }
 
-/// The text `shown` of `id` was sent, saved or thrown away. `false`: another text is
-/// there by now, and it stays.
-fn remove(folder: &Path, id: &str, shown_text: &str) -> Result<bool, String> {
+/// The text `id` was sent, saved or thrown away in one of the states `seen`. `false`:
+/// the file holds another one by now, and it stays.
+fn remove(folder: &Path, id: &str, seen: &[String]) -> Result<bool, String> {
     let path = file(folder, id)?;
     let _turn = turn(folder)?;
     match read(&path)? {
-        Some(there) if there.text != shown_text => return Ok(false),
+        Some(there) if !seen.contains(&there.rev) => return Ok(false),
         Some(_) => std::fs::remove_file(&path).map_err(|error| shown(&path, error))?,
         None if !folder.is_dir() => return Ok(true),
         // Removed before, though perhaps not for good.
@@ -223,19 +267,17 @@ fn take_css_draft(data: &Path, graph: Option<&GraphKey>) -> Result<(), String> {
         let draft: Draft = serde_json::from_str(left)
             .map_err(|error| shown(&settings_file, format!("{key}: {error}")))?;
         // By its content: an older Tine, used again, can leave another one.
-        let id = format!(
-            "{FROM_SETTINGS}{:.16}",
-            format!("{:x}", Sha256::digest(left))
-        );
+        let rev = digest(left.as_bytes());
         let place = serde_json::json!({ "kind": "css", "global": graph.is_none(), "saved": draft.saved, "revision": draft.revision });
         let text = draft.text;
         let kept = KeptText {
-            id,
+            id: format!("{FROM_SETTINGS}{rev}.json"),
+            rev,
             place,
             text,
             at: 0,
         };
-        write(&folder(data, graph), &kept, None)?;
+        write(&folder(data, graph), &kept, &[])?;
     }
     settings::update_settings_at(&settings_file, |json| {
         if json[&key] == left {
@@ -245,11 +287,16 @@ fn take_css_draft(data: &Path, graph: Option<&GraphKey>) -> Result<(), String> {
 }
 
 /// [`remove`], also for a draft that is still in the settings: it would come back.
-fn drop_text(data: &Path, graph: Option<&GraphKey>, id: &str, shown: &str) -> Result<bool, String> {
+fn drop_text(
+    data: &Path,
+    graph: Option<&GraphKey>,
+    id: &str,
+    seen: &[String],
+) -> Result<bool, String> {
     if id.starts_with(FROM_SETTINGS) {
         take_css_draft(data, graph)?;
     }
-    remove(&folder(data, graph), id, shown)
+    remove(&folder(data, graph), id, seen)
 }
 
 fn list_all(data: &Path, graph: Option<&GraphKey>) -> Result<KeptTexts, String> {
@@ -271,7 +318,7 @@ pub(crate) fn graphs_in(data: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Give the texts of the graph named `id` to `graph`. Ids are never the same, so none
+/// Give the texts of the graph named `id` to `graph`. Names are never the same, so none
 /// replaces another; one that cannot move stays, and is offered again.
 pub(crate) fn hand_texts_to(data: &Path, id: &str, graph: &GraphKey) -> Result<(), String> {
     let (old, new) = (data.join(FOLDER).join(id), folder(data, Some(graph)));
@@ -341,12 +388,12 @@ pub(crate) async fn kept_texts(
 pub(crate) async fn keep_text(
     graph: Option<String>,
     kept: KeptText,
-    was: Option<String>,
+    was: Vec<String>,
     app: tauri::AppHandle,
 ) -> Result<bool, String> {
     crate::state::off_ui(move || {
         let (data, graph) = asked_for(&app, graph.as_deref())?;
-        write(&folder(&data, graph.as_ref()), &kept, was.as_deref())
+        write(&folder(&data, graph.as_ref()), &kept, &was)
     })
     .await
 }
@@ -355,12 +402,12 @@ pub(crate) async fn keep_text(
 pub(crate) async fn drop_kept_text(
     graph: Option<String>,
     id: String,
-    shown: String,
+    seen: Vec<String>,
     app: tauri::AppHandle,
 ) -> Result<bool, String> {
     crate::state::off_ui(move || {
         let (data, graph) = asked_for(&app, graph.as_deref())?;
-        drop_text(&data, graph.as_ref(), &id, &shown)
+        drop_text(&data, graph.as_ref(), &id, &seen)
     })
     .await
 }

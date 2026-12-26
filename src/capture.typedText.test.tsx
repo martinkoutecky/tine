@@ -32,7 +32,7 @@ const throwAway = () => [...document.querySelectorAll<HTMLButtonElement>(".captu
 const escape = () => title().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 
 it("shows, whole, what an earlier start left: title, blocks and their nesting", async () => {
-  await backend().keepText(null, { id: "earlier", at: 1, text: "- one\n\t- two\n- three", place: { kind: "capture", title: "Later" } });
+  await backend().keepText(null, { id: "earlier.json", rev: "r", at: 1, text: "- one\n\t- two\n- three", place: { kind: "capture", title: "Later" } }, []);
   await mountCapture();
   await vi.waitFor(() => expect(raws()).toEqual([["one", ["two"]], ["three"]]));
   expect(title().value).toBe("Later");
@@ -76,6 +76,17 @@ it("a full disk keeps the window open, with the text and a message", async () =>
   escape();
   await vi.waitFor(() => expect(h.hide).toHaveBeenCalled());
   expect(await files()).toEqual([{ title: "Its page", text: "- a longer thought" }]);
+});
+
+it("shown again after another window gave the capture a new title, it shows that one, and the next key keeps it", async () => {
+  const [file] = (await backend().keptTexts(null)).texts;
+  await backend().keepText(null, { ...file, rev: "theirs", place: { kind: "capture", title: "Their page" } }, [file.rev]);
+  h.listeners.get("capture-shown")!({ payload: 2 });
+  await vi.waitFor(() => expect(title().value).toBe("Their page"));
+  expect(raws()).toEqual([["a longer thought"]]);
+  await typeText("a longer thought");
+  typeTitle("Its page");
+  await vi.waitFor(async () => expect(await files()).toEqual([{ title: "Its page", text: "- a longer thought" }]), { timeout: 2000 });
 });
 
 it("a capture that is sent stays kept until the graph window says it is saved", async () => {

@@ -118,9 +118,10 @@ export const safeClose = createSafeCloseCoordinator({
   },
   flushPdfWork: drainPdfWork,
   flushAll: async () => {
-    const pages = flushAll();
+    // The texts at once, and again what was typed while the pages were saved.
+    const [pagesSaved] = await Promise.all([flushAll(), flushKeptTexts()]);
     lostTexts = await flushKeptTexts();
-    return await pages && !lostTexts.length;
+    return pagesSaved && !lostTexts.length;
   },
   // GH #540: name the pages at risk; "Go back" opens the recovery panel (D-20261018-UI2c).
   // Single host-authoritative ask (`readUnsavedReport`): cached count feeds `recordDiscard`

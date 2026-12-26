@@ -856,9 +856,18 @@ error: string | null,
 seed: string | null, };
 export type JournalTitleFormatRefusal = "missing-year" | "short-year" | "missing-month-or-day" | "ambiguous-day";
 export type JournalTitleSetting = { journal_page_title_format: string, journal_title_format_refusal: JournalTitleFormatRefusal | null, journal_config_diagnostics: Array<string>, };
-export type KeptText = { id: string, 
+export type KeptText = { 
 /**
- * What it belongs to, in the window's own words.
+ * The name of its file.
+ */
+id: string, 
+/**
+ * This state of it: another one after every change of `text` or `place`.
+ */
+rev: string, 
+/**
+ * What it belongs to, in the window's own words; null when another version of
+ * Tine wrote the file.
  */
 place: unknown, text: string, 
 /**
@@ -867,7 +876,7 @@ place: unknown, text: string,
 at: number, };
 export type KeptTexts = { texts: Array<KeptText>, 
 /**
- * The files that are there and cannot be read.
+ * The files that are there and whose text cannot be read.
  */
 unreadable: Array<string>, };
 export type LastAttempt = { 
@@ -2410,7 +2419,7 @@ export interface Commands {
   diagnostic_timing_event: { args: { name: string; elapsedMs: number }; result: void };
   diagnostic_workspace_open: { args: { sequence: number; stage: WorkspaceFrontendStage; openElapsedMs: number }; result: void };
   dismiss_defender_hint: { args: Record<string, never>; result: void };
-  drop_kept_text: { args: { graph?: string | null; id: string; shown: string }; result: boolean };
+  drop_kept_text: { args: { graph?: string | null; id: string; seen: Array<string> }; result: boolean };
   duplicate_journal_diff: { args: { canonical: string; stray: string }; result: SyncConflictDiff | null };
   edit_asset_external: { args: { name: string; command: string }; result: void };
   edit_custom_css: { args: Record<string, never>; result: void };
@@ -2459,7 +2468,7 @@ export interface Commands {
   journal_content_days: { args: Record<string, never>; result: Array<number> };
   journal_day: { args: { day: number }; result: PagePathAnswer };
   journal_feed_page: { args: { limit: number; beforeDay?: number | null; waitForReferences?: boolean | null; throughDay?: number | null }; result: FeedPage<PageWire> };
-  keep_text: { args: { graph?: string | null; kept: KeptText; was?: string | null }; result: boolean };
+  keep_text: { args: { graph?: string | null; kept: KeptText; was: Array<string> }; result: boolean };
   kept_texts: { args: { graph?: string | null }; result: KeptTexts };
   legacy_drafts_file: { args: Record<string, never>; result: string | null };
   list_backups: { args: Record<string, never>; result: Array<BackupInfo> };
@@ -2692,7 +2701,7 @@ export abstract class NativePassThrough {
   detectMediaEditor(id: IpcPayload<"detect_media_editor">["id"]) { return this.call("detect_media_editor", { id }); }
   diagnosticSessionActive(active: IpcPayload<"diagnostic_session_active">["active"]) { return this.call("diagnostic_session_active", { active }); }
   dismissDefenderHint() { return this.call("dismiss_defender_hint"); }
-  dropKeptText(graph: IpcPayload<"drop_kept_text">["graph"], id: IpcPayload<"drop_kept_text">["id"], shown: IpcPayload<"drop_kept_text">["shown"]) { return this.call("drop_kept_text", { graph, id, shown }); }
+  dropKeptText(graph: IpcPayload<"drop_kept_text">["graph"], id: IpcPayload<"drop_kept_text">["id"], seen: IpcPayload<"drop_kept_text">["seen"]) { return this.call("drop_kept_text", { graph, id, seen }); }
   duplicateJournalDiff(canonical: IpcPayload<"duplicate_journal_diff">["canonical"], stray: IpcPayload<"duplicate_journal_diff">["stray"]) { return this.call("duplicate_journal_diff", { canonical, stray }); }
   editCustomCss() { return this.call("edit_custom_css"); }
   editGlobalCss() { return this.call("edit_global_css"); }
@@ -2731,7 +2740,7 @@ export abstract class NativePassThrough {
   inspectGraphAccess(path: IpcPayload<"inspect_graph_access">["path"], previous?: IpcPayload<"inspect_graph_access">["previous"]) { return this.call("inspect_graph_access", { path, previous }); }
   journalContentDays() { return this.call("journal_content_days"); }
   journalDay(day: IpcPayload<"journal_day">["day"]) { return this.call("journal_day", { day }); }
-  keepText(graph: IpcPayload<"keep_text">["graph"], kept: IpcPayload<"keep_text">["kept"], was?: IpcPayload<"keep_text">["was"]) { return this.call("keep_text", { graph, kept, was }); }
+  keepText(graph: IpcPayload<"keep_text">["graph"], kept: IpcPayload<"keep_text">["kept"], was: IpcPayload<"keep_text">["was"]) { return this.call("keep_text", { graph, kept, was }); }
   keptTexts(graph?: IpcPayload<"kept_texts">["graph"]) { return this.call("kept_texts", { graph }); }
   legacyDraftsFile() { return this.call("legacy_drafts_file"); }
   listBackups() { return this.call("list_backups"); }

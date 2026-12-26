@@ -147,7 +147,10 @@ function Capture() {
   const restore = async () => {
     await Promise.all([initParser(), loadKeptTexts()]);
     const waiting = waitingTexts().filter(({ place }) => place.kind === "capture");
-    if (kept() && !box.waiting() && !blank()) { setKept(undefined); clearScratch(); setTitle(""); }
+    // Thrown away, or changed, in another window. What is typed here is in the box at once, so only that differs.
+    const now = box.waiting();
+    const same = now?.text === scratchMarkdown() && now.place.kind === "capture" && now.place.title === title();
+    if (kept() && !same && !blank()) { setKept(undefined); clearScratch(); setTitle(""); }
     const root = roots()[0], text = waiting[0];
     if (!root || !text || text.place.kind !== "capture" || !blank()) return;
     batch(() => {

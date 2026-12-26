@@ -18,7 +18,7 @@ import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
 import type { PageDto, PageKind } from "../types";
 import { dropText, loadKeptTexts, unreadableTexts, waitingTexts, type Waiting } from "../keptText";
-import { keptPlaceGone, keptPlaceName } from "../keptPlace";
+import { keptPage, keptPlaceName } from "../keptPlace";
 import "../styles/unsavedRecovery.css";
 
 /** The page as source text: markup and properties kept, nothing expanded. */
@@ -56,23 +56,24 @@ export function UnsavedRecovery(): JSX.Element {
 
 /** A typed text that is in no page yet (`keptText.ts`). It is put on a page only from its own box, or copied. */
 function KeptEntry(props: { text: Waiting; open: (page: string, kind: PageKind) => void }): JSX.Element {
-  const [placeGone, setPlaceGone] = createSignal(false);
+  const [page, setPage] = createSignal<Awaited<ReturnType<typeof keptPage>>>();
   const [message, setMessage] = createSignal("");
   const name = () => keptPlaceName(props.text.place);
-  const at = () => "at" in props.text.place ? props.text.place.at : null;
-  onMount(() => void keptPlaceGone(props.text).then(setPlaceGone, () => setPlaceGone(true)));
+  onMount(() => void keptPage(props.text).then(setPage, () => setPage(null)));
   const throwAway = async () => {
+    // The answer is about the text that was shown with the question.
+    const { id, rev } = props.text;
     const sure = await readOwned(bindingOwner(), backend().confirm(t("kept-text-throw-away-confirmation", { name: name() }),
       { title: t("command-ui-unsaved-work"), okLabel: t("unsaved-recovery-throw-away"), cancelLabel: t("confirm-cancel") }));
-    if (sure.kind === "current" && sure.value) await dropText(props.text.id);
+    if (sure.kind === "current" && sure.value) await dropText(id, rev);
   };
   const copy = () => void writeClipboardText(props.text.text).then(() => setMessage(t("kept-text-copied")), () => setMessage(t("kept-text-not-copied")));
   return <section class="unsaved-recovery-entry kept-text-entry">
     <h4>{name()}</h4>
-    <Show when={placeGone()}><p>{t("kept-text-place-gone")}</p></Show>
+    <Show when={page() === null}><p>{t("kept-text-place-gone")}</p></Show>
     <pre tabIndex={0}>{props.text.text}</pre>
     <button class="settings-btn" type="button" onClick={copy}>{t("unsaved-recovery-copy-draft")}</button>
-    <Show when={!placeGone() && at()}>{(place) =>
+    <Show when={page()}>{(place) =>
       <button class="settings-btn" type="button" onClick={() => props.open(place().page, place().kind)}>{t("unsaved-recovery-open-page")}</button>}</Show>
     <button class="settings-btn" type="button" onClick={() => void throwAway()}>{t("unsaved-recovery-throw-away")}</button>
     <p role="status">{message()}</p>
@@ -107,6 +108,8 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
   };
   const ids = createMemo(() => waitingTexts().map((text) => text.id), [], { equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]) });
   const pages = () => report().entries;
+  /** Only texts that wait for their button: no page failed to save, and there is nothing to retry. */
+  const calm = () => report().complete && pages().length === 0 && ids().length > 0;
   const openHere = (target: ReturnType<typeof file> | ReturnType<typeof fromRow>) => {
     closeUnsavedRecovery();
     open(target, "here", { router: props.windowId === MAIN_WINDOW_ID ? paneRouter("main") : current(props.windowId), inPlace: true });
@@ -128,11 +131,11 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
     label={t("command-ui-unsaved-work")} dismiss={(reason) => { if (reason !== "explicit") closeUnsavedRecovery(); }}>
       <h2>{t("command-ui-unsaved-work")}</h2>
       <Show when={report().complete} fallback={<p role="alert">{t("unsaved-recovery-host-unreachable")}</p>}>
-        <p>{looking() ? t("references-loading") : t("unsaved-recovery-summary", { count: pages().length })}</p>
+        <Show when={looking() || !calm()}><p>{looking() ? t("references-loading") : t("unsaved-recovery-summary", { count: pages().length })}</p></Show>
       </Show>
       <DialogActions
         cancel={<button class="settings-btn" type="button" onClick={closeUnsavedRecovery}>{t("unsaved-recovery-keep-working")}</button>}
-        primary={<button class="settings-btn" type="button" disabled={busy()} onClick={() => void retry()}>{busy() ? t("unsaved-recovery-saving") : t("unsaved-recovery-retry-saving")}</button>} />
+        primary={<Show when={!calm()}><button class="settings-btn" type="button" disabled={busy()} onClick={() => void retry()}>{busy() ? t("unsaved-recovery-saving") : t("unsaved-recovery-retry-saving")}</button></Show>} />
       <p role="status">{message()}</p>
       <Show when={!looking() && report().complete && pages().length === 0 && ids().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
       <For each={pages()}>{(entry) => <section class="unsaved-recovery-entry">

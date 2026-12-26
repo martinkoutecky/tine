@@ -209,7 +209,7 @@ fn name_graphs(
 
 /// An item id: what the producers mint (a UUID), and nothing that could name
 /// another directory.
-pub(crate) fn valid_id(id: &str) -> bool {
+fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
         && id

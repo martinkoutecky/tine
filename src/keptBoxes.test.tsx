@@ -27,8 +27,8 @@ import { resetQueryTextOpenForTests } from "./prefs/navSettings";
 import { UnsavedRecovery } from "./components/UnsavedRecovery";
 import { closeUnsavedRecovery, openUnsavedRecovery } from "./unsavedRecovery";
 import { announceKeptTexts } from "./keptPlace";
-import { flushKeptTexts, loadKeptTexts, resetKeptTextsForTests, waitingTexts } from "./keptText";
-import type { BlockDto, GraphMeta, PageRead } from "./types";
+import { dropText, flushKeptTexts, loadKeptTexts, resetKeptTextsForTests, waitingTexts } from "./keptText";
+import type { BlockDto, GraphMeta, PageRead, RefGroup } from "./types";
 
 const THREAD = "Needle one\ntine.quote:: first";
 let starts = 0, file: PageRead, dispose: (() => void) | undefined;
@@ -50,12 +50,12 @@ const type = (selector: string, text: string) => {
 };
 const files = async () => (await backend().keptTexts("g")).texts.map(({ text }) => text).sort();
 
-async function start(blocks = page()): Promise<void> {
+async function start(blocks = page(), name = "P"): Promise<void> {
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(11);
   vi.spyOn(backend(), "queryFacets").mockResolvedValue([]);
   vi.spyOn(backend(), "printQuery").mockResolvedValue("@block and task is TODO");
-  file = { id: "pages/P.md", rev: "r0", name: "P", title: "P", kind: "page", format: "md", pre_block: null, blocks } as unknown as PageRead;
-  vi.spyOn(backend(), "getPage").mockImplementation(async (name) => name === "P" ? structuredClone(file) : null);
+  file = { id: `pages/${name}.md`, rev: "r0", name, title: name, kind: "page", format: "md", pre_block: null, blocks } as unknown as PageRead;
+  vi.spyOn(backend(), "getPage").mockImplementation(async (asked) => asked === name ? structuredClone(file) : null);
   let writes = 0;
   const host = await bindTestHost();
   loadSingle(structuredClone(file));
@@ -115,7 +115,7 @@ afterEach(async () => {
   safeClose.reset(); closeUnsavedRecovery(); endEdit("page-navigation");
   killed();
   vi.restoreAllMocks();
-  for (const { id: file, text } of (await backend().keptTexts("g")).texts) await backend().dropKeptText("g", file, text);
+  for (const { id: file, rev } of (await backend().keptTexts("g")).texts) await backend().dropKeptText("g", file, [rev]);
   setToasts([]); setGraphMeta(null);
 });
 
@@ -339,4 +339,142 @@ it("Throw away in the list asks, removes the one shown and leaves the other", as
   await vi.waitFor(async () => expect(await files()).toEqual(["two"]));
   expect(confirm).toHaveBeenCalledTimes(2);
   close();
+});
+
+const ID = "6507cd0f-0000-4000-8000-000000000001";
+const named = (raw: string) => `${raw}\nid:: ${ID}`;
+/** The lookup of block references: where the block with `ID` is, if it is anywhere. */
+const found = (on: string | null) => vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map((asked) =>
+  on !== null && asked === ID ? { page: on, kind: "page", path: `pages/${on}.md`, blocks: [block("thread", named(THREAD))] } as unknown as RefGroup : null));
+const drawOn = async (name: string, which: string) => {
+  draw(() => <CommentSurface main page={loadedPage(name)}><For each={loadedPage(name)?.roots}>{(root) => <Block id={root} />}</For></CommentSurface>);
+  await vi.waitFor(() => expect($(thread(which))).not.toBeNull());
+};
+const panel = () => {
+  openUnsavedRecovery();
+  const list = document.createElement("div");
+  document.body.append(list);
+  return render(() => <UnsavedRecovery />, list);
+};
+const buttons = () => [...document.querySelectorAll<HTMLButtonElement>(".unsaved-recovery-panel button")].map((button) => button.textContent);
+
+it.each(["Renamed", "Another page"])("a reply to a block with an id:: is in its thread on the page “%s”, also when the block's text changed", async (name) => {
+  await start([block("p", "first then last", [block("thread", named(THREAD))])]);
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  const [{ place }] = (await backend().keptTexts("g")).texts;
+  expect(place).toEqual({ kind: "reply", at: { on: "block", page: "P", kind: "page", id: ID } });
+  killed();
+  found(name);
+  await start([block("q", "above"), block("p", "first then last", [block("other", THREAD), block("thread", named("Changed\ntine.quote:: first"))])], name);
+  await drawOn(name, "thread");
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine"));
+  expect($<HTMLTextAreaElement>(thread("other"))!.value).toBe("");
+  await announceKeptTexts();
+  expect(toasts(), "its place is known").toEqual([]);
+});
+
+it("a block with an id:: that is on no loaded page: Unsaved work opens the page it is on now; gone, it says so", async () => {
+  await start([block("p", "first then last", [block("thread", named(THREAD))])]);
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  killed();
+  const lookup = found("Elsewhere");
+  await start([block("new", "nothing of it")]);
+  let close = panel();
+  await vi.waitFor(() => expect(buttons()).toContain("Open page"));
+  expect(document.body.textContent).not.toContain("can't tell where this belongs");
+  close();
+  lookup.mockRestore();
+  killed();
+  found(null);
+  await start([block("twin", THREAD)]);
+  close = panel();
+  await vi.waitFor(() => expect(document.body.textContent).toContain("can't tell where this belongs"));
+  expect(buttons()).not.toContain("Open page");
+  close();
+});
+
+it("a place says in words whether it is a block or a page", async () => {
+  await formula("add")();
+  type("textarea.formula-editor-textarea", "1");
+  await flushKeptTexts();
+  expect((await backend().keptTexts("g")).texts[0].place).toMatchObject({ at: { on: "block", raw: expect.stringContaining("Table") } });
+  $<HTMLButtonElement>(".formula-editor-btn:not(.primary)")!.click();
+  closeFormulaEditor();
+  openFormulaEditor({ mode: "add", ownerId: "none", schemaPage: "P", x: 10, y: 10, expr: "", formulas: [], fields: [] });
+  await wait(20);
+  type("textarea.formula-editor-textarea", "2");
+  await flushKeptTexts();
+  expect((await backend().keptTexts("g")).texts.map(({ place }) => place)).toMatchObject([{ at: { on: "page", page: "P", kind: "page" } }]);
+});
+
+it("Unsaved work with only such texts speaks of no page that failed to save and offers no Retry; with none it does as before", async () => {
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  let close = panel();
+  await wait(50);
+  expect(document.querySelectorAll(".kept-text-entry")).toHaveLength(1);
+  expect($(".unsaved-recovery-panel")!.textContent).not.toMatch(/affected page/);
+  expect(buttons()).not.toContain("Retry saving");
+  expect(buttons()).toContain("Keep working");
+  close();
+  await dropText(waitingTexts()[0].id);
+  close = panel();
+  await vi.waitFor(() => expect($(".unsaved-recovery-panel")!.textContent).toMatch(/affected page/));
+  expect(buttons()).toContain("Retry saving");
+  close();
+});
+
+it("a text of a newer Tine is in the list with Copy and Throw away, and in no box", async () => {
+  await backend().keepText("g", { id: "newer.json", rev: "n", place: null, text: "from tomorrow", at: 1 }, []);
+  await loadKeptTexts();
+  await comments();
+  expect([...document.querySelectorAll<HTMLTextAreaElement>("textarea.comment-reply-draft")].map((box) => box.value).join("")).toBe("");
+  const close = panel();
+  await vi.waitFor(() => expect($(".kept-text-entry pre")?.textContent).toBe("from tomorrow"));
+  expect($(".unsaved-recovery-panel [role=alert]")).toBeNull();
+  expect([...document.querySelectorAll(".kept-text-entry button")].map((button) => button.textContent)).toEqual(["Copy draft", "Throw away"]);
+  vi.spyOn(backend(), "confirm").mockResolvedValue(true);
+  [...document.querySelectorAll<HTMLButtonElement>(".kept-text-entry button")].at(-1)!.click();
+  await vi.waitFor(async () => expect(await files()).toEqual([]));
+  close();
+});
+
+it("another window names a capture anew while Throw away asks about the older one: the newer stays and is shown", async () => {
+  const titled = (title: string) => ({ id: "c.json", rev: title, place: { kind: "capture", title }, text: "- milk", at: 1 });
+  await backend().keepText(null, titled("Monday"), []);
+  const close = panel();
+  await vi.waitFor(() => expect($(".kept-text-entry h4")?.textContent).toContain("Monday"));
+  let answer!: (sure: boolean) => void;
+  vi.spyOn(backend(), "confirm").mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+  [...document.querySelectorAll<HTMLButtonElement>(".kept-text-entry button")].at(-1)!.click();
+  await backend().keepText(null, titled("Tuesday"), ["Monday"]);
+  await vi.waitFor(() => expect($(".kept-text-entry h4")!.textContent).toContain("Tuesday"), { timeout: 3000 });
+  answer(true);
+  await wait(50);
+  expect((await backend().keptTexts(null)).texts.map(({ rev }) => rev)).toEqual(["Tuesday"]);
+  expect($(".kept-text-entry h4")!.textContent).toContain("Tuesday");
+  await backend().dropKeptText(null, "c.json", ["Tuesday"]);
+  close();
+});
+
+it("a key typed while the pages are being saved is in its file before a close goes on", async () => {
+  await comments();
+  type(thread("thread"), "A");
+  await flushKeptTexts();
+  setRaw(id("row"), "Row two\nowner:: old");
+  const submit = backend().pageSaveNow.bind(backend());
+  let typed = false;
+  vi.spyOn(backend(), "pageSaveNow").mockImplementation(async (...args) => {
+    await wait(30);
+    if (!typed) { typed = true; type(thread("thread"), "AB"); }
+    return submit(...args);
+  });
+  expect(await safeClose.prepare()).toBe("accepted");
+  expect(typed).toBe(true);
+  expect(await files()).toEqual(["AB"]);
 });
