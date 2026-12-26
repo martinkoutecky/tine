@@ -59,7 +59,9 @@ import { editorCommandTable } from "./editorCommands";
 // Enter/Escape when autocomplete is closed to commit or dismiss the capture.
 
 export function Editor(props: { id: string; propertySession?: ReturnType<typeof propertyEditorSession> }): JSX.Element {
-  return <EditorGate {...props} surface={useContext(SurfaceContext)} scope={useContext(OutlineScopeContext)}
+  // Read once: in the JSX these are getters, which give a later event handler the default.
+  const surface = useContext(SurfaceContext), scope = useContext(OutlineScopeContext);
+  return <EditorGate {...props} surface={surface} scope={scope}
     classic={() => <EditorEngine {...props} />} />;
 }
 
@@ -488,6 +490,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       element: () => ref,
       selection: () => codeView.selection(ref.selectionStart, ref.selectionEnd),
       focused: () => !!ref && documentOf(ref).activeElement === ref,
+      focus: () => ref.focus({ preventScroll: true }),
     });
     onCleanup(unregisterHistoryTarget);
     focusMountedEditor(props.id, surfaceKey, () => ref, focusNow, text => {

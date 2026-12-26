@@ -1,4 +1,5 @@
-import { queryAllWindowsAll } from "../windowRealm";
+import { editingId, focusOpenEditor } from "../document";
+import { isElementTag } from "../windowRealm";
 import { offsetThroughRewrite } from "./caretThroughRewrite";
 /** A feed move can remount a block's editor under another day. Find its live
  * textarea before restoring the selection captured by the keyboard handler. */
@@ -9,9 +10,8 @@ export function restoreMovedSelection(
   end: number,
   direction: "forward" | "backward" | "none",
 ): void {
-  const live = old.isConnected ? old : queryAllWindowsAll<HTMLTextAreaElement>("textarea.block-editor")
-    .find((candidate) => candidate.closest("[data-block-id]")?.getAttribute("data-block-id") === blockId);
-  if (!live) return;
+  const live = old.isConnected ? old : editingId() === blockId ? focusOpenEditor() : undefined;
+  if (!isElementTag(live, "textarea")) return;
   live.focus();
   live.setSelectionRange(Math.min(start, live.value.length), Math.min(end, live.value.length), direction);
 }

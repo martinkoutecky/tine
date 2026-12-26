@@ -239,6 +239,7 @@ describe("editor_focus_missed (GH #939)", () => {
       surface: "probe",
       element: () => document.body,
       selection: () => ({ start: 0, end: 0 }),
+      focus: () => {},
     });
     try {
       await settle();

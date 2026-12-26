@@ -106,6 +106,7 @@ finishPageHeaderEdit
 flushAll
 flushAllUnsettled  # why: the graph switch reads why the barrier refused, to name the stuck pages (tine#1041); batch-fix-1041
 flushPage
+focusOpenEditor  # why: closing Find and a moved block give the keyboard to the editor that is open now, which only the editing state knows; batch/find-gives-back
 focusSurfaceFor  # why: document owns the moved focusSurfaceFor entry; batch/unit-finish-20-shell
 followPageIdentity  # why: a title:: name change moves home and favorites through the rename's Rust config step (FAV-RETITLE, I-12); batch-cm-favorites
 formatForBlock

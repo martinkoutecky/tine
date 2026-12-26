@@ -2,7 +2,7 @@ import { shownFolds, registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, resolveBlockRef, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
+import { mainPages, loadedPage, feedNames, resolveBlockRef, focusOpenEditor, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
 import { selectionText } from "./render";
 import { graphConfig } from "./graphSession";
@@ -13,7 +13,7 @@ import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute 
 import { captureBinding, stillBound } from "./binding";
 import { searchSubstringSpans } from "./query";
 import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, inPageFindOpen, setInPageFindOpen, setPreserveEditorBlur } from "./ui";
-import { activeDocument, activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
+import { activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
 
 export interface InPageFindMatch {
   blockId: string;
@@ -472,9 +472,8 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
     return;
   }
   queueMicrotask(() => {
-    const fallback = activeDocument().querySelector(".block-editor") as HTMLElement | null;
-    const el = target?.isConnected ? target : fallback;
-    el?.focus?.({ preventScroll: true });
+    // An open editor has the caret that counts; without one, back to where the keyboard was.
+    if (!focusOpenEditor() && target?.isConnected) target.focus?.({ preventScroll: true });
     setPreserveEditorBlur(false);
   });
 }

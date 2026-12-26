@@ -1,0 +1,159 @@
+// Closing Find gives the keyboard back to the editor that is open then, with the caret that editor has.
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { createSignal, For } from "solid-js";
+import { render } from "solid-js/web";
+import { InPageFind } from "./references/view/InPageFind";
+import { closeInPageFind, openInPageFind } from "./inpageFind";
+import { Block, SurfaceContext } from "./render/BlockView";
+import { endEdit, resetStore, startEditing } from "./document";
+import { loadSingle } from "./document/workingSet";
+import { resetPaneLayoutToSingle } from "./navigation/panes";
+import { initParser } from "./text/parse";
+import { editorIn, maybeEditorIn, editorsIn } from "./tests/editorDriver";
+import { onBothEditors } from "./tests/editorKind";
+
+beforeAll(async () => {
+  await initParser();
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+});
+
+let dispose: (() => void) | undefined;
+afterEach(() => {
+  closeInPageFind({ restoreFocus: false });
+  dispose?.(); dispose = undefined;
+  endEdit("page-navigation"); resetStore(); document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+/** Find over one page of blocks "a" and "b", drawn in the pane and, with `copy`, a second time in another surface.
+ *  `redraw` draws every block again, as a reload does. */
+function mount(copy = false) {
+  resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Close", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
+  loadSingle({ name: "Close", title: "Close", kind: "page", pre_block: null, blocks: [
+    { id: "a", raw: "first block", collapsed: false, children: [] },
+    { id: "b", raw: "second block", collapsed: false, children: [] },
+  ] });
+  const root = document.createElement("div"); document.body.append(root);
+  const [drawing, setDrawing] = createSignal(1);
+  const rows = () => <For each={[drawing()]}>{() => <><Block id="a" /><Block id="b" /></>}</For>;
+  dispose = render(() => <>
+    <div data-pane-id="main"><div id="main">{rows()}</div>
+      {copy ? <div id="other"><SurfaceContext.Provider value="other">{rows()}</SurfaceContext.Provider></div> : null}
+    </div>
+    <InPageFind />
+  </>, root);
+  const at = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+  return {
+    main: at("#main"),
+    other: () => at("#other"),
+    redraw: () => setDrawing(value => value + 1),
+    async find() {
+      openInPageFind(); await tick();
+      expect(document.activeElement).toBe(at(".inpage-find-input"));
+    },
+    /** The user goes back to Find's field, as after working in the page with Find open. */
+    back: () => at(".inpage-find-input").focus(),
+    async close(by: "Escape" | "button") {
+      if (by === "Escape") at(".inpage-find-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      else at(".inpage-find-bar .icon-btn[title^='Close']").click();
+      await tick();
+      expect(root.querySelector(".inpage-find-bar")).toBeNull();
+    },
+  };
+}
+
+async function edit(root: HTMLElement, id: string) {
+  startEditing(id, 0);
+  await vi.waitFor(() => expect(maybeEditorIn(root, id)).not.toBeNull());
+  await tick();
+  return editorIn(root, id);
+}
+
+onBothEditors(() => {
+  for (const by of ["Escape", "button"] as const) it(`${by} gives back the editor and its selection`, async () => {
+    const view = mount();
+    const editor = await edit(view.main, "a");
+    editor.select(2, 5);
+    await view.find();
+    await view.close(by);
+    expect(document.activeElement).toBe(editor.element);
+    expect(editor.selection()).toEqual([2, 5]);
+  });
+
+  it("gives the keyboard to the editor of a block that was drawn again, leaving its caret", async () => {
+    const view = mount();
+    const before = await edit(view.main, "a");
+    before.select(2, 5);
+    await view.find();
+    view.redraw();
+    await vi.waitFor(() => expect(maybeEditorIn(view.main, "a")?.element).not.toBe(before.element));
+    await tick();
+    const after = editorIn(view.main, "a");
+    after.select(1);
+    view.back();
+    await view.close("Escape");
+    expect(document.activeElement).toBe(after.element);
+    expect(after.selection()).toEqual([1, 1]);
+  });
+
+  it("leaves another block that was opened meanwhile focused", async () => {
+    const view = mount();
+    await edit(view.main, "a");
+    await view.find();
+    const second = await edit(view.main, "b");
+    second.select(3);
+    view.back();
+    await view.close("Escape");
+    expect(document.activeElement).toBe(second.element);
+    expect(second.selection()).toEqual([3, 3]);
+  });
+
+  it("leaves another copy of the block that was used meanwhile focused", async () => {
+    const view = mount(true);
+    const first = await edit(view.main, "a");
+    first.focus();
+    await view.find();
+    const copy = editorIn(view.other(), "a");
+    copy.focus();
+    copy.select(4);
+    view.back();
+    await view.close("Escape");
+    expect(document.activeElement).toBe(copy.element);
+    expect(document.activeElement).not.toBe(first.element);
+    expect(copy.selection()).toEqual([4, 4]);
+  });
+
+  it("gives the keyboard to a block opened while Find was open with nothing edited", async () => {
+    const view = mount();
+    await view.find();
+    const editor = await edit(view.main, "a");
+    view.back();
+    await view.close("Escape");
+    expect(document.activeElement).toBe(editor.element);
+  });
+
+  it.each([true, false])("opens no editor when none is open (edited before Find: %s)", async edited => {
+    const view = mount();
+    if (edited) await edit(view.main, "a");
+    await view.find();
+    endEdit("page-navigation");
+    await view.close("Escape");
+    expect(editorsIn(view.main)).toEqual([]);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("does not ask the browser to scroll to the editor", async () => {
+    const view = mount();
+    const editor = await edit(view.main, "a");
+    await view.find();
+    const focused = vi.spyOn(editor.element, "focus");
+    view.main.scrollTop = 40;
+    await view.close("Escape");
+    expect(view.main.scrollTop).toBe(40);
+    // CodeMirror passes its own preventScroll, which jsdom never reads.
+    if (editor.kind === "textarea") expect(focused).toHaveBeenCalledWith({ preventScroll: true });
+  });
+});
