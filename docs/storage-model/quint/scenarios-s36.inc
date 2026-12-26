@@ -706,8 +706,11 @@
   // Typed before the new page was written, saved after it: it takes the same old text away.
   run ownTypedOldFirst = init.then(renLoaded).then(open(0)).then(typeIn(0, 3)).then(save(2)).then(extWrite(2, ABSENT))
     .then(draftSync(0)).then(flush(0)).then(check).expect(oldAsks and ok)
-  run ownTypedOnDeleted = init.then(open(0)).then(opDelete(0)).then(wRecv(0)).then(draftStore(false)).then(typeIn(0, 3)).then(save(0))
-    .then(crash).then(launch).then(observe(0)).expect(s.disk.get(0) == 3 and s.pages.get(0).conflict and ok)
+  // Typed on a page whose file is still to be taken away: the file keeps the deleted text and Tine asks.
+  action shownDeleted = open(0).then(opDelete(0)).then(wRecv(0))
+  run ownTypedOnDeleted = init.then(shownDeleted).then(draftStore(false)).then(typeIn(0, 3))
+    .expect(s.disk.get(0) == 1 and s.pages.get(0).conflict and s.pages.get(0).buf == 3 and ok)
+    .then(crash).then(launch).then(observe(0)).expect(s.disk.get(0) == 1 and ok)
   // While Tine runs: the old page goes only beside its new one.
   action allButOld = renLoaded.then(save(2)).then(save(1))
   run ownRunningNewReplaced = init.then(allButOld).then(extWrite(2, 3)).then(flushDel(0)).then(check)
@@ -803,6 +806,7 @@
   run mMGiveUpOne = init.then(renLoaded).then(open(2)).then(discard(2)).expect(s.pages.get(1).buf == 2)
   run mMTypedNoLook = init.then(oldTyped).then(extWrite(2, ABSENT)).then(flush(0)).then(check).expect(not(s.job.on))
   run mMGivenUpOwes = init.then(givenUpTyped).expect(s.ops == List())
+  run mMTypedOnOld = init.then(shownDeleted).then(typeIn(0, 3)).then(if (s.pages.get(0).conflict) noop else save(0)).expect(ok)
   run mMTypedWaits = init.then(renLoaded).then(open(0)).then(typeIn(0, 3)).expect(not(gated(s, 0)))
   run mMMadeWaits = init.then(make).then(again).expect(s.pages.get(2).base == ABSENT)
   run mMMadeBlind = init.then(make).then(crash).then(extWrite(2, 1)).then(launch).expect(s.pages.get(2).base == UNKNOWN)

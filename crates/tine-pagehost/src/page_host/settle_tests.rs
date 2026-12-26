@@ -365,8 +365,10 @@ fn an_old_page_made_again_with_the_same_text_stays() {
     }
 }
 
-/// Each operation that removes a page, with the recovery folder broken: text
-/// typed on that page is saved, and no start removes it.
+/// Each operation that removes a page, with the recovery folder broken. Text
+/// typed under a renamed or merged page's old name is saved, and no start
+/// removes it. On a deleted page it is asked about, and the file keeps the
+/// deleted text until a start moves it to the trash.
 #[test]
 fn text_typed_on_a_page_an_operation_removes_is_saved_without_a_record() {
     const TYPED: &str = "- typed under the old name\n";
@@ -406,12 +408,23 @@ fn text_typed_on_a_page_an_operation_removes_is_saved_without_a_record() {
             // The host tries the record first, and saves when that fails.
             f.host.record_first("a.md");
             f.drain();
-            assert_eq!(f.save("a.md"), Outcome::Published, "{case}");
+            if case == "delete" {
+                assert!(f.host.pages["a.md"].conflict);
+                assert_eq!(at(&f, "a.md").as_deref(), Some(OLD));
+            } else {
+                assert_eq!(f.save("a.md"), Outcome::Published, "{case}");
+            }
             for broken in (0..4).map(|n| n < broken_starts) {
                 let faults = [Phase::DraftTemp, Phase::DraftUnlink].map(|phase| (phase, 9));
                 f = start_with(f, if broken { &faults } else { &[] });
                 assert!(run(&mut f, usize::MAX));
-                assert_eq!(at(&f, "a.md").as_deref(), Some(TYPED), "{case}");
+                if case != "delete" {
+                    assert_eq!(at(&f, "a.md").as_deref(), Some(TYPED), "{case}");
+                } else if let Some(left) = at(&f, "a.md") {
+                    assert_eq!(left, OLD);
+                } else {
+                    assert_eq!(trashed(&f), [OLD]);
+                }
                 let page = f.host.pages.get("a.md");
                 assert!(page.is_none_or(|p| p.clean() || p.conflict), "{case}");
                 if case != "delete" {

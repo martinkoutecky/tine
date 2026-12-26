@@ -222,7 +222,7 @@ impl<'a> PagePlan<'a> {
                     &file,
                     doc,
                     old.as_deref(),
-                    None,
+                    TypedOn::Old(None),
                     *markers == Markers::Resolve,
                 )?;
                 if matches!(base, SaveBase::CreateNew) {
@@ -643,13 +643,14 @@ pub fn check_admission(
 }
 
 /// Serialize an editor `PageDto` against `old` bytes under the store's content firewalls.
-/// `base`: the page with those bytes that `doc` was edited from, with its block ids.
-pub fn serialize_host_input(
+/// `typed_on`: whether `doc` was edited from those bytes, and then the page it
+/// was edited from, with its block ids.
+pub fn serialize_host_input<'a>(
     store: &Store,
     file: &FileId,
     doc: &PageDto,
     old: Option<&[u8]>,
-    base: Option<&Document>,
+    typed_on: impl Into<TypedOn<'a>>,
 ) -> Result<(Vec<u8>, (Document, bool)), Why> {
     let door = store.write_door();
     let tx = store.page_plan(None);
@@ -661,7 +662,7 @@ pub fn serialize_host_input(
         };
         door.check_root().is_err_and(moved).then_some(()).ok_or(why)
     })?;
-    tx.serialize_page_at(file, doc, old, base, false)
+    tx.serialize_page_at(file, doc, old, typed_on.into(), false)
 }
 
 impl PagePlan<'_> {
@@ -676,9 +677,10 @@ impl PagePlan<'_> {
         file: &FileId,
         doc: &PageDto,
         old: Option<&[u8]>,
-        base: Option<&Document>,
+        typed_on: TypedOn<'_>,
         resolving: bool,
     ) -> Result<(Vec<u8>, (Document, bool)), Why> {
-        self.door().serialize_page(file, doc, old, base, resolving)
+        self.door()
+            .serialize_page(file, doc, old, typed_on, resolving)
     }
 }

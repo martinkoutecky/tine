@@ -4197,9 +4197,9 @@ impl Graph {
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
-        base: Option<&Document>,
+        typed_on: crate::TypedOn<'_>,
     ) -> io::Result<(Vec<u8>, (Document, bool))> {
-        unchanged_save::parser_unwind(|| self.prepare_page_content(page, path, existing, base))
+        unchanged_save::parser_unwind(|| self.prepare_page_content(page, path, existing, typed_on))
             .map(|(content, doc)| (content.into_bytes(), doc))
     }
 
@@ -4209,15 +4209,19 @@ impl Graph {
 
     /// Bytes a save writes for `page` over `existing`: the one answer
     /// [`unchanged_save::save_content`], given the disk bytes' parse with the
-    /// runtime ids of `base`, the page `page` was edited from; without it, the
-    /// cached row's or a fresh read's.
+    /// runtime ids of the page `page` was edited from (`typed_on`); without
+    /// it, the cached row's or a fresh read's.
     fn prepare_page_content(
         &self,
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
-        base: Option<&Document>,
+        typed_on: crate::TypedOn<'_>,
     ) -> io::Result<(String, (Document, bool))> {
+        let (base, edited) = match typed_on {
+            crate::TypedOn::Old(base) => (base, true),
+            crate::TypedOn::NoFile => (None, false),
+        };
         // (A new journal's `path` was named by `path_for` using the graph's
         // `:journal/file-name-format` — so custom-format graphs create the correct
         // file for the day instead of a misplaced default-named duplicate.)
@@ -4241,6 +4245,7 @@ impl Graph {
             existing
                 .zip(old.as_ref())
                 .map(|(source, (old, opts))| (source, old, opts)),
+            edited,
         )?;
         if !exact {
             // The blocks the save made: no submitted block started on their

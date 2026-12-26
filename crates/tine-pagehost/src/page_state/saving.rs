@@ -104,6 +104,11 @@ pub(super) fn rename(x: &State) -> Option<State> {
         && !(x.g.seen[p].contains(&j.base)
             || x.g.wrote[p].iter().any(|w| w.0 == j.base)
             || x.g.op_read[p].contains(&j.base));
+    let overwrites = j.bytes != ABSENT
+        && j.bytes != j.base
+        && x.g.doomed.get(p) == Some(&j.base)
+        && x.s.disk[p] == j.base
+        && !x.s.trash[p].contains(&j.base);
     let mut s = x.s.clone();
     let mut g = x.g.clone();
     let del = j.bytes == ABSENT && x.s.disk[p] != ABSENT;
@@ -126,6 +131,9 @@ pub(super) fn rename(x: &State) -> Option<State> {
     }
     if unseen {
         g.bad.insert("G-overwrote-unseen".into());
+    }
+    if overwrites {
+        g.bad.insert("D-overwrote-deleted".into());
     }
     commit(x, s, g, "rename")
 }

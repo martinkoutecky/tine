@@ -1000,6 +1000,11 @@ version: number,
  */
 conflict: boolean, 
 /**
+ * The conflict is over a deleted page whose file could not be moved to
+ * the trash, typed on since.
+ */
+unremoved?: boolean, 
+/**
  * The buffer is not known durable on disk.
  */
 risk: boolean, 

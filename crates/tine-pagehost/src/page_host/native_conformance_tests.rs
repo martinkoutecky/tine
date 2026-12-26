@@ -711,7 +711,7 @@ fn native_committed_scenarios_in_four_profiles() {
     }
     assert_eq!(skipped, NATIVE_MODELFS_ONLY, "native exclusion ledger");
     assert_eq!(refinements, NATIVE_REFINEMENTS, "native refinement ledger");
-    assert_eq!((ran.len(), comparisons), (229, 896));
+    assert_eq!((ran.len(), comparisons), (230, 900));
     assert_eq!((twins, occupied, queued, effective), (4, 0, 0, 8));
     eprintln!(
         "native scenarios: {} selected, {comparisons} profile outcomes; {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames; ran={ran:?}; ModelFs-only={skipped:?}; refinement={refinements:?}", ran.len()
