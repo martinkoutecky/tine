@@ -186,9 +186,10 @@ pub(super) fn op_rename(
     if full && op_cur(&x.s, dst) != ABSENT {
         g.bad.insert("rename-clobbered-target".into());
     }
-    if full {
-        install_pairs(&mut s, &BTreeMap::from([(dst, src)]), &all3, versions[0]);
-    }
+    let moves = full.then(|| BTreeMap::from([(dst, src)]));
+    let drafted = s.drafts.clone();
+    install(x, &mut s, &moves.unwrap_or_default(), &all3);
+    ended(&mut g, &drafted, &s.drafts);
     commit(x, s, g, if full { "opRename" } else { "opRenameRefs" })
 }
 /// Quint: opDelete
@@ -215,6 +216,9 @@ pub(super) fn op_delete(x: &State, p: usize) -> Option<State> {
         g.promise[p] = ack(&g.promise[p], ABSENT, v1, false, 0);
     }
     s.pages[p] = np;
+    if !x.config.mutant("MDD") {
+        install(x, &mut s, &BTreeMap::new(), &BTreeSet::from([p]));
+    }
     g.vc = v1;
     g.mine = BTreeSet::from([p]);
     unrename(&mut g.renamed, &[p]);
@@ -292,8 +296,9 @@ pub(super) fn op_apply_moves(
         }
         s.pages[p] = np;
     }
+    let drafted = s.drafts.clone();
+    install(x, &mut s, moves, &ps);
     if !moves.is_empty() {
-        install_pairs(&mut s, moves, &ps, versions[0]);
         let gate = Gate {
             moves: moves.iter().map(|(&dst, &src)| (dst, src)).collect(),
             vers: (0..versions.len())
@@ -333,12 +338,12 @@ pub(super) fn op_apply_moves(
     if claimed_creates {
         g.bad.insert("name-slot-create-over-claim".into());
     }
+    ended(&mut g, &drafted, &s.drafts);
     commit(x, s, g, "opApply")
 }
 /// Quint: flushDel
 pub(super) fn flush_del(x: &State, p: usize) -> Option<State> {
     let pg = &x.s.pages[p];
-    let pair = x.s.pairs.iter().rfind(|pair| pair.source(p));
     if !x.s.alive
         || x.s.job.on
         || !pg.held
@@ -346,16 +351,12 @@ pub(super) fn flush_del(x: &State, p: usize) -> Option<State> {
         || pg.buf != ABSENT
         || !dirty(pg)
         || (!x.config.mutant("MDF") && gated(x, p))
-        || pair.is_some_and(|pair| {
-            pair.phase != Phase::Armed || (!can_draft(&x.s) && !x.config.mutant("MUnownedDelete"))
-        })
     {
         return None;
     }
     let mut s = x.s.clone();
     let mut g = x.g.clone();
     started(&mut g, p);
-    g.order_ok &= pair.is_none() || can_draft(&x.s);
     s.job = Job {
         on: true,
         p,

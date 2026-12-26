@@ -186,24 +186,26 @@ fn popups_of<R: tauri::Runtime>(
         .collect()
 }
 
+/// The part of a monitor a window may stand in (taskbars and panels excluded),
+/// in logical pixels.
+pub(crate) fn work_area(monitor: &tauri::Monitor) -> Area {
+    let scale = monitor.scale_factor().max(0.1);
+    let work = monitor.work_area();
+    let position = work.position.to_logical::<f64>(scale);
+    let size = work.size.to_logical::<f64>(scale);
+    Area {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    }
+}
+
 #[cfg(desktop)]
 fn monitor_areas<R: tauri::Runtime>(window: &tauri::Window<R>) -> (Vec<Area>, Vec<f64>) {
     let monitors = window.available_monitors().unwrap_or_default();
     let scales = monitors.iter().map(|m| m.scale_factor()).collect();
-    let areas = monitors
-        .iter()
-        .map(|m| {
-            let scale = m.scale_factor().max(0.1);
-            let pos = m.position().to_logical::<f64>(scale);
-            let size = m.size().to_logical::<f64>(scale);
-            Area {
-                x: pos.x,
-                y: pos.y,
-                width: size.width,
-                height: size.height,
-            }
-        })
-        .collect();
+    let areas = monitors.iter().map(work_area).collect();
     (areas, scales)
 }
 
@@ -691,6 +693,24 @@ mod tests {
         assert_eq!((placed.width, placed.height), (1920.0, 1080.0));
         // No monitor information: the saved size stands.
         assert_eq!(place(geometry(0.0, 0.0, 4000.0, 3000.0), &[]).width, 4000.0);
+    }
+
+    /// A window stands in the free part of its screen, and only `work_area`
+    /// reads where a monitor is.
+    #[test]
+    fn a_monitor_is_read_only_as_its_work_area() {
+        for source in [
+            include_str!("lib.rs"),
+            include_str!("workspace_windows.rs"),
+            include_str!("workspace_windows/popup_size.rs"),
+        ] {
+            for whole in [
+                concat!(".position()", ".to_logical"),
+                concat!(".size()", ".to_logical"),
+            ] {
+                assert!(!source.contains(whole), "{whole}");
+            }
+        }
     }
 
     #[test]

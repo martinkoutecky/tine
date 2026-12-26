@@ -38,7 +38,7 @@ beforeEach(async () => {
   // taken version and clears the page's save-error notice.
   vi.spyOn(backend(), "pageOwed").mockImplementation(async () => failing ? [{ key: PATH, version: 2 }] : []);
   vi.spyOn(backend(), "pageUnsaved").mockImplementation(async () =>
-    failing ? [{ key: PATH, path: PATH, recovered: false, conflict: false, failing: true }] : []);
+    failing ? [{ key: PATH, path: PATH, version: 1, recovered: false, conflict: false, failing: true, page: null }] : []);
   vi.spyOn(backend(), "pageWait").mockImplementation(async () => failing ? false : []);
   vi.spyOn(backend(), "pageSaveNow").mockImplementation(async (_session, keys) => {
     if (!failing) for (const key of keys) host.notice(key, {}, { version: 2 });
@@ -115,7 +115,7 @@ describe("unsaved-changes recovery (GH #540)", () => {
   });
 
   it("claims nothing before the host's first answer", async () => {
-    let answer!: (pages: { key: string; path: string; recovered: boolean; conflict: boolean; failing: boolean }[]) => void;
+    let answer!: (pages: { key: string; path: string; version: number; recovered: boolean; conflict: boolean; failing: boolean; page: null }[]) => void;
     vi.spyOn(backend(), "pageUnsaved").mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
     reviewToasts()[0].action!.run();
     const root = document.createElement("div");
@@ -125,7 +125,7 @@ describe("unsaved-changes recovery (GH #540)", () => {
       await vi.waitFor(() => expect(answer).toBeDefined());
       expect(document.body.textContent).toContain("Loading…");
       expect(document.body.textContent).not.toContain("No pending page drafts");
-      answer([{ key: PATH, path: PATH, recovered: false, conflict: false, failing: true }]);
+      answer([{ key: PATH, path: PATH, version: 1, recovered: false, conflict: false, failing: true, page: null }]);
       await vi.waitFor(() => expect(document.querySelector("h3")?.textContent).toBe("P — Not saved"));
       expect(document.body.textContent).not.toContain("Loading…");
     } finally {
@@ -163,7 +163,7 @@ describe("unsaved-changes recovery (GH #540)", () => {
 
   it("input the host has not taken is not saved, whatever older text it is saving", async () => {
     vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([
-      { key: PATH, path: PATH, recovered: false, conflict: false, failing: false },
+      { key: PATH, path: PATH, version: 1, recovered: false, conflict: false, failing: false, page: null },
     ]);
     const states = async () => (await readUnsavedReport()).entries.map((entry) => [entry.name, entry.state]);
     expect(await states()).toEqual([["P", "Saving"]]);
@@ -173,7 +173,7 @@ describe("unsaved-changes recovery (GH #540)", () => {
 
   it("includes host-held unopened recovered drafts via page_unsaved (c11)", async () => {
     vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([
-      { key: "pages/Unopened.md", path: "pages/Unopened.md", recovered: true, conflict: false, failing: false },
+      { key: "pages/Unopened.md", path: "pages/Unopened.md", version: 1, recovered: true, conflict: false, failing: false, page: null },
     ]);
     const report = await readUnsavedReport();
     expect(report.complete).toBe(true);
@@ -224,11 +224,11 @@ describe("unsaved-changes recovery (GH #540)", () => {
   });
 
   it("discards a slow page_unsaved reply from a retired graph binding (Quint M5)", async () => {
-    let finishUnsaved!: (pages: { key: string; path: string; recovered: boolean; conflict: boolean; failing: boolean }[]) => void;
+    let finishUnsaved!: (pages: { key: string; path: string; version: number; recovered: boolean; conflict: boolean; failing: boolean; page: null }[]) => void;
     vi.spyOn(backend(), "pageUnsaved").mockImplementation(() => new Promise((r) => { finishUnsaved = r; }));
     const pendingReport = readUnsavedReport();
     resetStore();
-    finishUnsaved([{ key: "pages/OldGraph.md", path: "pages/OldGraph.md", recovered: true, conflict: false, failing: false }]);
+    finishUnsaved([{ key: "pages/OldGraph.md", path: "pages/OldGraph.md", version: 1, recovered: true, conflict: false, failing: false, page: null }]);
     const report = await pendingReport;
     expect(report.complete).toBe(false);
     expect(report.entries).toEqual([]);

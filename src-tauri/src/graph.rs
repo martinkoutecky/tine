@@ -1123,7 +1123,7 @@ mod tests {
         assert_eq!(loaded["published_rev"], "9007199254740993");
         assert_eq!(
             loaded["draft_status"],
-            json!({"unavailable": null, "unreadable": [], "unsaved": []})
+            json!({"unavailable": null, "unreadable": [], "unsaved": [], "left": []})
         );
         assert_eq!(
             loaded.as_object().unwrap().get("config_problem"),

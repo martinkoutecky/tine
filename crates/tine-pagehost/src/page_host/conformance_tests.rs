@@ -174,6 +174,8 @@ fn review_h444_history_through_actual_host() {
             ("load", json!([2])),
             ("opRename", json!([0, 2, [], []])),
             ("extWriteD", json!([0, 2, true])),
+            // The answer names the text the rename left there.
+            ("wRecv", json!([0])),
             ("wDiscard", json!([0])),
             ("deliverUp", json!([true])),
             ("wRecv", json!([0])),
@@ -186,7 +188,9 @@ fn review_h444_history_through_actual_host() {
             ("deliverUp", json!([true])),
         ],
     );
-    assert_eq!(d.observed["g"]["promise"][0]["ver"], json!(9));
+    // The source left the rename when it was discarded itself.
+    assert_eq!(d.observed["g"]["promise"][0]["ver"], json!(6));
+    assert!(d.host.pages.values().all(Page::clean));
 }
 
 #[test]
@@ -547,21 +551,30 @@ fn all_s3_scenarios_in_four_profiles() {
     assert_eq!(published, expected);
     let expected = ["base", "R1", "weak", "all"].map(|p| format!("{p}/qOldDraftAfterStaleCrash"));
     assert_eq!(older, expected);
-    assert_eq!(comparisons, 824);
+    assert_eq!(comparisons, 1112);
     assert_eq!(
         (actions, barriers, twins, occupied, queued, effective),
-        (8484, 11426, 4, 0, 0, 8)
+        (14544, 20230, 4, 0, 0, 8)
     );
     eprintln!("host scenarios: {comparisons} outcomes / {actions} actions / {barriers} barriers / {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames");
 }
 
-pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>() {
+/// Runs what the adapter can; returns the names it `cannot`.
+pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>(
+    cannot: fn(&Value) -> bool,
+) -> Vec<String> {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/scenarios.json")).unwrap();
     assert_eq!(fixture["model_sha256"], Oracle::model_sha());
     let mut comparisons = 0;
     let mut mismatches = Vec::new();
+    let (mut run, mut skipped) = (0, Vec::new());
     for (name, pages) in fixture["scenario_pages"].as_object().unwrap() {
+        if cannot(&fixture["scenarios"][name]) {
+            skipped.push(name.clone());
+            continue;
+        }
+        run += 1;
         let program = fixture["scenarios"][name].as_array().unwrap();
         for oracle in fixture["oracles"]
             .as_array()
@@ -592,18 +605,20 @@ pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>() {
             comparisons += 1;
         }
     }
-    assert_eq!(comparisons, 60);
+    assert_eq!(comparisons, 4 * run);
+    assert_eq!(run + skipped.len(), 26);
     assert!(
         mismatches.is_empty(),
         "{} host divergences\n{}",
         mismatches.len(),
         mismatches.join("\n")
     );
+    skipped
 }
 
 #[test]
 fn vehicle_recovery_scenarios_in_four_profiles() {
-    vehicle_scenarios_through_host::<ModelFs>();
+    assert!(vehicle_scenarios_through_host::<ModelFs>(|_| false).is_empty());
 }
 
 #[test]
@@ -884,7 +899,7 @@ fn ratchet(r: &Replayed, expected: &str) {
 fn committed_itf_traces_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/traces.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1301, barriers: 2203, twins: 2, occupied: 0, queued: 2, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 28, \"refusal-continuation/wRecv\": 1, \"twin-continuation/draftSync\": 1, \"twin-continuation/observe\": 1, \"twin-suffix/dirSync\": 2}, truncated: [], unreplayed: 0 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1298, barriers: 1923, twins: 1, occupied: 0, queued: 3, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 22, \"refusal-continuation/check\": 2, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/flush\": 2, \"refusal-continuation/rename\": 1, \"refusal-continuation/wEdit\": 1, \"refusal-continuation/wOpTo\": 1, \"refusal-continuation/wRecv\": 2, \"refusal-continuation/wResolve\": 1, \"twin-suffix/dirSync\": 1}, truncated: [], unreplayed: 0 }");
 }
 
 fn frozen_twin_then_delete() -> Value {
@@ -1032,7 +1047,7 @@ fn generated_itf_traces_through_host() {
 fn committed_witnesses_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/witnesses.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 44, scripted: 8511, actions: 8534, barriers: 10729, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 45, scripted: 8517, actions: 8540, barriers: 10726, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }
 
 #[test]
@@ -1045,254 +1060,5 @@ fn short_witnesses_through_host() {
         .as_array_mut()
         .unwrap()
         .retain(|trace| trace["states"].as_array().unwrap().len() <= 100);
-    ratchet(&replay(&fixture, None), "Replayed { traces: 41, scripted: 502, actions: 525, barriers: 718, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
-}
-
-/// The directed paired-recovery vocabulary of the model's
-/// `scenarios-paired-recovery.inc`, as driver steps (each compared with the
-/// oracle): `admitted`, `writeMember`, `removeSource`, `openPairPage` and
-/// `takeDisk` expand exactly as there.
-fn paired(d: &mut Driver, macro_name: &str, p: usize) {
-    let save = |del: &str| {
-        vec![
-            (del.to_owned(), json!([p])),
-            ("check".into(), json!([])),
-            ("rename".into(), json!([])),
-            ("dirSync".into(), json!([true])),
-        ]
-    };
-    let steps: Vec<(String, Value)> = match macro_name {
-        "admitted" => vec![
-            ("load".into(), json!([0])),
-            ("load".into(), json!([1])),
-            ("load".into(), json!([2])),
-            ("opRename".into(), json!([0, 2, [1], [[1, 3]]])),
-        ],
-        "writeMember" => save("flush"),
-        "removeSource" => save("flushDel"),
-        "openPairPage" => vec![
-            ("wOpen".into(), json!([p])),
-            ("deliverUp".into(), json!([true])),
-            ("wRecv".into(), json!([p])),
-        ],
-        "takeDisk" => vec![
-            ("wDiscard".into(), json!([p])),
-            ("deliverUp".into(), json!([true])),
-            ("wRecv".into(), json!([p])),
-        ],
-        other => panic!("no paired macro {other}"),
-    };
-    for (name, args) in steps {
-        assert!(
-            d.step(&name, args.as_array().unwrap()),
-            "{macro_name}/{name}/{args}"
-        );
-    }
-}
-
-fn checked_members(profile: &str) -> Driver {
-    let mut d = Driver::new(profile, 3);
-    paired(&mut d, "admitted", 0);
-    paired(&mut d, "writeMember", 2);
-    paired(&mut d, "writeMember", 1);
-    d
-}
-
-/// Model `movedAndReplaced`: the source moved, then the receiver replaced
-/// before the post-check could witness it.
-fn moved_and_replaced(profile: &str) -> Driver {
-    let mut d = checked_members(profile);
-    run(
-        &mut d,
-        &[
-            ("flushDel", json!([0])),
-            ("check", json!([])),
-            ("rename", json!([])),
-            ("extWrite", json!([2, 3])),
-            ("dirSync", json!([true])),
-        ],
-    );
-    d
-}
-
-/// Capsule `ownPairVolatileReceiverIsNotCertified` (item 5): the receiver
-/// is replaced durably, then written back to the image volatilely. In a
-/// strong profile the source's pre-check holds (no durability witness for
-/// the bytes it compares); a weak graph gives no witness to wait for.
-#[test]
-fn s35_volatile_matching_receiver_is_not_certified() {
-    for profile in ["base", "R1", "weak", "all"] {
-        let mut d = checked_members(profile);
-        run(
-            &mut d,
-            &[
-                ("extWrite", json!([2, 3])),
-                ("extWriteD", json!([2, 1, false])),
-                ("flushDel", json!([0])),
-                ("check", json!([])),
-            ],
-        );
-        let s = d.abstract_state();
-        assert_eq!(s["disk"][0], json!(1), "{profile}");
-        if profile.contains("weak") || profile == "all" {
-            assert_eq!(s["job"]["phase"], json!(2), "{profile}");
-        } else {
-            assert_eq!(s["pairs"][0]["phase"], json!("held"), "{profile}");
-            assert_eq!(s["job"]["on"], json!(false), "{profile}");
-        }
-    }
-}
-
-/// Capsule `ownPairRestoresSourceAfterRacedReceiver` (item 4): Use Disk on
-/// a receiver replaced after the source moved records the choice, keeps
-/// the source's admitted preimage selectable across relaunch, and a guarded
-/// restoration writes it back over the absent slot.
-#[test]
-fn s35_restores_source_after_raced_receiver() {
-    for profile in ["base", "R1", "weak", "all"] {
-        let mut d = moved_and_replaced(profile);
-        paired(&mut d, "openPairPage", 2);
-        paired(&mut d, "takeDisk", 2);
-        run(&mut d, &[("crash", json!([])), ("launch", json!([]))]);
-        let s = d.abstract_state();
-        assert_eq!(s["pairs"][0]["phase"], json!("restore"), "{profile}");
-        assert_eq!(s["pairs"][0]["decision"], json!("cancelled"), "{profile}");
-        run(
-            &mut d,
-            &[("restoreSource", json!([0])), ("draftSync", json!([0]))],
-        );
-        paired(&mut d, "writeMember", 0);
-        let s = d.abstract_state();
-        assert_eq!(
-            (s["disk"][0].clone(), s["disk"][2].clone()),
-            (json!(1), json!(3)),
-            "{profile}"
-        );
-    }
-}
-
-/// The model's `ownPairOccupiedSourceRetainsPreimage` and
-/// `ownPairCannotRestoreOverClaimant`: restoration never writes over an
-/// occupied source slot or a claimant.
-#[test]
-fn s35_restoration_refuses_occupied_source() {
-    let mut d = moved_and_replaced("base");
-    run(&mut d, &[("extWrite", json!([0, 2]))]);
-    paired(&mut d, "openPairPage", 2);
-    paired(&mut d, "takeDisk", 2);
-    run(&mut d, &[("crash", json!([])), ("launch", json!([]))]);
-    let s = d.abstract_state();
-    assert_eq!(s["pairs"][0]["phase"], json!("retained"));
-    assert_eq!(s["pairs"][0]["records"][0]["base"], json!(1));
-    assert!(!d.step("restoreSource", &[json!(0)]));
-
-    let mut d = moved_and_replaced("base");
-    paired(&mut d, "openPairPage", 2);
-    paired(&mut d, "takeDisk", 2);
-    run(
-        &mut d,
-        &[
-            ("extClaim", json!([0, true])),
-            ("crash", json!([])),
-            ("launch", json!([])),
-        ],
-    );
-    assert!(!d.step("restoreSource", &[json!(0)]));
-}
-
-/// Item 1 across relaunch: Use Disk on the source of an admitted pair is a
-/// durable `sourceDisk` decision, so relaunch never reinstalls the
-/// source's deletion and the source keeps its disk text.
-#[test]
-fn s35_source_use_disk_survives_relaunch() {
-    for profile in ["base", "R1", "weak", "all"] {
-        let mut d = Driver::new(profile, 3);
-        paired(&mut d, "admitted", 0);
-        paired(&mut d, "openPairPage", 0);
-        paired(&mut d, "takeDisk", 0);
-        run(&mut d, &[("crash", json!([])), ("launch", json!([]))]);
-        let s = d.abstract_state();
-        assert_eq!(s["pairs"][0]["decision"], json!("sourceDisk"), "{profile}");
-        assert_eq!(s["disk"][0], json!(1), "{profile}");
-        assert!(!s["pages"][0]["held"].as_bool().unwrap(), "{profile}");
-    }
-}
-
-/// Call 21 (item 3): with draft I/O down (an unowned host keeps it down for
-/// good), a paired source's removal takes no destructive step; the model's
-/// `flushDel` needs `canDraft`.
-#[test]
-fn s35_paired_removal_waits_while_drafts_are_down() {
-    let mut d = checked_members("base");
-    d.host.fs.drafts_unsynced();
-    assert_eq!(d.host.start_save(&key(0)), Disposition::Disabled);
-    assert!(d.host.job.is_none());
-    assert_eq!(
-        label(
-            &d.host
-                .fs
-                .physical()
-                .files
-                .get(&format!("graph/{}", key(0)))
-                .cloned()
-        ),
-        1
-    );
-}
-
-/// One answer to "does the receiver hold its certified image" at launch:
-/// after Use Disk on a receiver replaced once the source moved (Restore),
-/// another program writes the image back without making it durable, then
-/// the process dies. The model's launch `cancelPhase` finds the receiver
-/// not certified (`stable` is not the image), so the pair stays Restore and
-/// its operation draft keeps the source's admitted text; a weak graph
-/// certifies on bytes. The host's launch asks the same answerer as its
-/// running checks, and no witness survives the relaunch.
-#[test]
-fn s35_launch_does_not_certify_a_volatile_matching_receiver() {
-    for profile in ["base", "R1", "weak", "all"] {
-        let mut d = moved_and_replaced(profile);
-        paired(&mut d, "openPairPage", 2);
-        paired(&mut d, "takeDisk", 2);
-        run(
-            &mut d,
-            &[
-                ("extWriteD", json!([2, 1, false])),
-                ("crash", json!([])),
-                ("launch", json!([])),
-            ],
-        );
-        let s = d.abstract_state();
-        let weak = profile.contains("weak") || profile == "all";
-        let phase = if weak { "cancelled" } else { "restore" };
-        assert_eq!(s["pairs"][0]["phase"], json!(phase), "{profile}");
-        assert_eq!(s["pairs"][0]["decision"], json!("cancelled"), "{profile}");
-        assert_eq!(s["disk"][2], json!(1), "{profile}");
-    }
-}
-
-/// The same answer in a running session: a witnessed receiver whose bytes
-/// equal its image again only by another program's volatile write is not
-/// certified, so Use Disk on it records the cancellation, as the model's
-/// `partner` does (before, `Order::use_disk` compared bytes only and wrote
-/// no decision, while the removal's pre-check held the pair).
-#[test]
-fn s35_use_disk_on_a_volatile_matching_receiver_decides_the_pair() {
-    for profile in ["base", "R1", "weak", "all"] {
-        let mut d = checked_members(profile);
-        run(
-            &mut d,
-            &[
-                ("extWrite", json!([2, 3])),
-                ("extWriteD", json!([2, 1, false])),
-            ],
-        );
-        paired(&mut d, "openPairPage", 2);
-        paired(&mut d, "takeDisk", 2);
-        let s = d.abstract_state();
-        let weak = profile.contains("weak") || profile == "all";
-        let decision = if weak { "none" } else { "cancelled" };
-        assert_eq!(s["pairs"][0]["decision"], json!(decision), "{profile}");
-        assert_eq!(s["disk"][0], json!(1), "{profile}");
-    }
+    ratchet(&replay(&fixture, None), "Replayed { traces: 42, scripted: 508, actions: 531, barriers: 715, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }
