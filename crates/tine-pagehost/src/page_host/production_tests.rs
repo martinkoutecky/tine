@@ -1686,11 +1686,16 @@ fn restart_after_marker_before_move_retires_the_missing_payload_marker() {
     relaunch(&mut f);
     assert_eq!(markers(&mut f), 0);
     assert!(f.host.custody.is_empty());
+    // The file was never moved: text typed now was typed on no file. The save
+    // finds the file, so the two are asked about and nothing is written.
     f.edit("a.md", "recreated");
-    reset_syncs();
-    assert_eq!(f.save("a.md"), Outcome::Published);
-    assert_eq!(syncs(), 1, "only the page's own temp");
-    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"recreated");
+    assert_eq!(f.host.start_save("a.md"), Disposition::Pending);
+    while f.host.job.is_some() {
+        f.host.advance_save();
+    }
+    assert!(f.host.pages["a.md"].conflict);
+    assert_eq!(f.host.start_save("a.md"), Disposition::Disabled);
+    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"A");
     assert_eq!(fs::read_dir(&f.trash).unwrap().count(), 0);
 }
 

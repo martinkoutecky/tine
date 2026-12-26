@@ -133,6 +133,8 @@ const paintCases = () => bothWays(open => paints.flatMap(([id, from, o1, to, o2]
 }))));
 /** The colours of 5 by 12 pixels of the page as the engine paints it. */
 async function pixels(p, { x, y }) {
+  // A frame first: Playwright's WebKit otherwise answers now and then with the picture from before the last change.
+  await p.eval(() => new Promise(done => requestAnimationFrame(() => setTimeout(done))));
   const png = await p.shot();
   return p.eval(async ([png, x, y]) => {
     const image = new Image();

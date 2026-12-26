@@ -135,7 +135,7 @@ module storage {
   pure val RACES: Set[str] = Set("crash", "power")
   // Deliberately broken variants, to show the properties catch losses. "none" is the spec.
   pure val MUTANT: str = "none"
-  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MNC': 'base', 'MPD': 'base', 'MGI': 'base', 'MGB': 'base', 'MGC': 'base', 'MGA': 'base', 'MGE': 'base', 'MGO': 'base', 'MGD': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MTypedNoLook': 'base', 'MGiveUpGone': 'base', 'MGiveUpTyped': 'base', 'MKeepsNew': 'base', 'MStartSkips': 'base', 'MGivenUpOwes': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base'}
+  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MNC': 'base', 'MPD': 'base', 'MGI': 'base', 'MGB': 'base', 'MGC': 'base', 'MGA': 'base', 'MGE': 'base', 'MGO': 'base', 'MGD': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MTypedNoLook': 'base', 'MGiveUpGone': 'base', 'MGiveUpTyped': 'base', 'MKeepsNew': 'base', 'MStartSkips': 'base', 'MGivenUpOwes': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base', 'MTypedOnOld': 'base'}
   // s3.4 additionally tests the isolated C3 mutant in the ordinary sweep.
   // SWEEP-CONTROL: {}
   // TLC bounds (tlc2.py rewrites these three lines).
@@ -224,6 +224,8 @@ module storage {
     opRead: int -> Set[int],              // s3: per page, file bytes a page operation computed its new text from
     removed: int -> Set[int],             // s3: per path, bytes a Tine delete removed from it
     delDurable: int -> Set[int],          // s3: the part of removed whose delete a directory sync made durable
+    doomed: int -> int,                   // per path: the file under a page that was shown empty when text was typed on it
+                                          // (NONE: none), until the user's own answer about it
     // s3.2: (page, dep, ver, dst): page's save may start only after dep published version ver (dst: its rename's
     // destination). Recorded by a full opRename, retired only by that publication or by a Discard that cancels
     // it; cleared by down. Independent of the gates.
@@ -270,10 +272,17 @@ module storage {
 
   // A window submit applied to a page: on the version it was typed on, an edit; otherwise a conflict whose
   // base is unknown (MST: applied as an edit anyway). MIS: the submit is answered but not applied.
-  pure def submitTo(pg: Page, t: int, bv: int, v: int): Page =
+  // A page shown empty while its file still waits to be removed has no file to type on: the file is not what was
+  // typed on, and the user is asked (MTypedOnOld: the base stays, and the typed text replaces the file). The old
+  // page of a rename (carried) keeps its base: that text stands on the new page.
+  pure def submitTo(pg: Page, t: int, bv: int, v: int, carried: bool): Page =
     if (MUTANT == "MIS") pg
-    else if (bv == pg.ver or MUTANT == "MST") { ...pg, buf: t, typed: true, ver: v }
-    else { ...pg, buf: t, base: UNKNOWN, typed: true, ver: v, conflict: true, risk: true }
+    else {
+      val gone = not(carried) and pg.buf == ABSENT and pg.base != ABSENT and pg.base != UNKNOWN and MUTANT != "MTypedOnOld"
+      val asks = pg.conflict or (gone and pg.obs != ABSENT and pg.obs != NONE)
+      val q = if (not(gone)) pg else { ...pg, base: ABSENT, conflict: asks, risk: pg.risk or asks }
+      if (bv == pg.ver or MUTANT == "MST") { ...q, buf: t, typed: true, ver: v }
+      else { ...q, buf: t, base: UNKNOWN, typed: true, ver: v, conflict: true, risk: true } }
 
   // A promise moves only forward in version; an ended promise keeps its version as a watermark.
   pure def ack(pr: Promise, bytes: int, ver: int, saved: bool, ep: int): Promise =
@@ -470,6 +479,7 @@ module storage {
     g' = { vc: 0, promise: PAGES.mapBy(_ => NOPROMISE), ext: PAGES.mapBy(_ => 0),
       wrote: PAGES.mapBy(_ => Set()), owed: Set(), guard: false,
       seen: PAGES.mapBy(_ => Set()), mine: Set(), opRead: PAGES.mapBy(_ => Set()), removed: PAGES.mapBy(_ => Set()), delDurable: PAGES.mapBy(_ => Set()),
+      doomed: PAGES.mapBy(_ => NONE),
       obl: Set(), renamed: Set(), orderOk: true, bad: Set() },
   }
 
@@ -582,8 +592,15 @@ module storage {
     // It names the text it throws away: one given for another version decides nothing.
     else if (not(rok) or m.bv != pg.ver) commit(ackMail(sys, m.p, ok, pg.ver, false), g, "uDiscardFail")
     else commit(ackMail(discarded({ ...sys, pages: pages1 }, m.p), m.p, ok, v1, false),
-      { ...g, vc: v1 + others.size(), promise: prom1, mine: others.union(Set(m.p)), obl: oblDiscarded(sys, g.obl, m.p) },
+      { ...g, vc: v1 + others.size(), promise: prom1, mine: others.union(Set(m.p)), obl: oblDiscarded(sys, g.obl, m.p),
+        doomed: PAGES.mapBy(q => if (q == m.p or others.contains(q)) NONE else g.doomed.get(q)) },
       "uDiscard") }
+
+  // The files that text typed on a page shown empty now stands over (the ghost `doomed`).
+  def typedOnDeleted(sys: Sys, ps: Set[int]): int -> int = PAGES.mapBy(q =>
+    if (ps.contains(q) and sys.pages.get(q).buf == ABSENT and sys.carried.get(q) == NOCARRY and sys.disk.get(q) != ABSENT)
+      sys.disk.get(q)
+    else g.doomed.get(q))
 
   // B'(2): a submitted text becomes the page's buffer.
   action upSubmit(sys: Sys, m: Up, ok: bool): bool = {
@@ -591,7 +608,7 @@ module storage {
     val v1 = g.vc + 1
     val resolve = m.ro != NONE
     val nw = if (resolve and MUTANT != "MIS") { ...pg, buf: m.t, base: m.ro, typed: true, ver: v1, conflict: pg.obs != m.ro, risk: pg.risk or pg.obs != m.ro }
-             else submitTo(pg, m.t, m.bv, v1)
+             else submitTo(pg, m.t, m.bv, v1, sys.carried.get(m.p) != NOCARRY)
     val stale = not(resolve) and m.bv != pg.ver
     val taken = if (nw.buf == m.t) Set() else Set("B'-submit-not-taken")
     // MDO: the request also drops the other page's buffer.
@@ -605,7 +622,8 @@ module storage {
       val kept = if (not(back)) sys else if (MUTANT == "MTypedNoLook") left else { ...left, carried: sys.carried }
       commit(ackMail({ ...kept, pages: pages }, m.p, ok, v1, nw.buf == m.t),
       { ...g, vc: v1, mine: if (stale) Set() else Set(m.p), owed: g.owed.exclude(Set((m.p, m.t))), bad: g.bad.union(taken),
-              obl: if (back) oblDiscarded(sys, g.obl, m.p) else g.obl },
+              obl: if (back) oblDiscarded(sys, g.obl, m.p) else g.obl,
+              doomed: if (resolve) g.doomed.set(m.p, NONE) else typedOnDeleted(sys, Set(m.p)) },
       if (resolve) "uResolve" else if (stale) "uStale" else "uSubmit") } }
 
   // A move: the receiving page's new text is written to the draft store first (dok: that write succeeded),
@@ -623,8 +641,8 @@ module storage {
     val b = sys.pages.get(dst)
     val vD = g.vc + 1
     val vS = g.vc + 2
-    val nb = { ...submitTo(b, m.t2, m.bv2, vD), risk: true }
-    val na = submitTo(a, m.t, m.bv, vS)
+    val nb = { ...submitTo(b, m.t2, m.bv2, vD, sys.carried.get(dst) != NOCARRY), risk: true }
+    val na = submitTo(a, m.t, m.bv, vS, sys.carried.get(src) != NOCARRY)
     val stale = Set(src, dst).filter(p => if (p == src) m.bv != a.ver else m.bv2 != b.ver)
     val drafted = if (MUTANT == "MOD") sys.drafts else sys.drafts.set(dst, draftEntry(nb))
     val owed = g.owed.exclude(Set((src, m.t), (dst, m.t2)))
@@ -632,7 +650,7 @@ module storage {
     else if (not(canDraft(sys)) or (not(dok) and MUTANT != "MOD") or (stale != Set() and MUTANT != "MSM"))
       commit(ackMail(ackMail(sys, dst, ok, b.ver, false), src, ok, a.ver, false), { ...g, owed: owed }, "uOpRefused")
     else commit(ackMail(ackMail({ ...sys, drafts: drafted, pages: sys.pages.set(dst, nb).set(src, na) }, dst, ok, vD, nb.buf == m.t2), src, ok, vS, na.buf == m.t),
-      { ...g, vc: vS, owed: owed, mine: Set(src, dst).exclude(stale),
+      { ...g, vc: vS, owed: owed, mine: Set(src, dst).exclude(stale), doomed: typedOnDeleted(sys, Set(src, dst)),
               wrote: g.wrote.set(dst, g.wrote.get(dst).union(Set((m.t2, vD)))),
               promise: g.promise.set(dst, ack(g.promise.get(dst), m.t2, vD, false, 0)),
               bad: g.bad.union(if (nb.buf == m.t2 and na.buf == m.t) Set() else Set("B'-submit-not-taken")) },
@@ -710,7 +728,11 @@ module storage {
       { ...g, guard: false, wrote: g.wrote.set(p, g.wrote.get(p).union(Set((s.job.bytes, s.job.ver)))),
               removed: if (del) g.removed.set(p, g.removed.get(p).union(Set(s.disk.get(p)))) else g.removed,
               bad: g.bad.union(if (violates) Set("C-overwrote-external") else Set())
-                            .union(if (unseen) Set("G-overwrote-unseen") else Set()) }, "rename") }
+                            .union(if (unseen) Set("G-overwrote-unseen") else Set())
+                            // D: a deleted text is in its file or in the trash, also when typed on.
+                            .union(if (s.job.bytes != ABSENT and s.job.bytes != b0 and g.doomed.get(p) == b0
+                                       and s.disk.get(p) == b0 and not(s.trash.get(p).contains(b0)))
+                                   Set("D-overwrote-deleted") else Set()) }, "rename") }
 
   // Directory fsync. On a weak filesystem it succeeds without making the rename durable (R3). A failure is
   // Uncertain. MRE: an Uncertain save is answered as clean.

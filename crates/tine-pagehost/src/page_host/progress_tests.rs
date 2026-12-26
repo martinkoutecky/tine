@@ -2127,6 +2127,7 @@ fn a_draft_holds_its_page_only_when_bytes_base_and_version_all_match() {
         risk: true,
         conflict: false,
         obs: None,
+        unremoved: false,
     };
     let record = |b: Text, base: Base, version: u64| Record {
         page: "a.md".into(),
