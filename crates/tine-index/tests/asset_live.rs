@@ -119,7 +119,8 @@ fn missing(text: &str, set: &BTreeSet<String>) -> Vec<String> {
                     if tine_text::render::builtin_macro(&name, false) == Some("img")
                         && !args.is_empty() =>
                 {
-                    classify(Destination::Text(&args[0]), Origin::ImgMacro)
+                    let first = &tine_text::render::img_args(&args)[0];
+                    classify(Destination::Text(first), Origin::ImgMacro)
                 }
                 _ => continue,
             };

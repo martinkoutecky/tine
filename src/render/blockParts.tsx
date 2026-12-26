@@ -1,3 +1,4 @@
+import { embedBlockTarget, embedMacroArg } from "../embedTarget";
 import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
 /** Small stateless pieces of the block view, split out of BlockView.tsx:
@@ -84,5 +85,5 @@ export function CalGlyph(): JSX.Element {
 /** A host whose whole body is `{{embed ((uuid))}}`: the block-embed shape whose
  *  macro host is suppressed and whose folded root ends at the host (GH #642). */
 export function isBlockEmbedMacro(m: { kind: string; inner: string } | null | undefined): boolean {
-  return m?.kind === "embed" && /^embed\s*\(\([^)]+\)\)\s*$/i.test(m.inner);
+  return m?.kind === "embed" && embedBlockTarget(embedMacroArg(m.inner)) !== null;
 }

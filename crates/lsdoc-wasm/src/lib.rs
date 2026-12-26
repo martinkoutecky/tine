@@ -277,11 +277,11 @@ pub fn header_tokens_json(raw: &str, is_org: bool) -> String {
 #[wasm_bindgen]
 pub fn authored_body_json(
     raw: &str,
-    is_org: bool,
     metadata: &[u32],
     marker_end: usize,
     priority_start: usize,
     priority_end: usize,
+    heading: bool,
 ) -> String {
     use block_regions::Range;
     use tine_text::render::authored::{body_lines, crumb_label};
@@ -293,7 +293,7 @@ pub fn authored_body_json(
     let byte = |at| editor_text::utf16_to_byte(raw, at);
     let lines: Vec<_> = body_lines(
         raw,
-        is_org,
+        heading,
         byte(marker_end),
         Range(byte(priority_start), byte(priority_end)),
         ranges.into_iter(),
@@ -1090,6 +1090,12 @@ pub fn is_query_macro_name(name: &str) -> bool {
 #[wasm_bindgen]
 pub fn builtin_macro(name: &str) -> String {
     String::from(tine_text::render::builtin_macro(name, false).unwrap_or(""))
+}
+
+/// The picture, width, height and class of an `{{img}}` macro's arguments.
+#[wasm_bindgen]
+pub fn img_args(args: Vec<String>) -> Vec<String> {
+    tine_text::render::img_args(&args)
 }
 
 /// The raw reader's literal grammar for a macro name; O(name bytes), no I/O.

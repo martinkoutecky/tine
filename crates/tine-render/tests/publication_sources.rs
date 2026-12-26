@@ -183,7 +183,7 @@ fn static_site(root: &Path, files: &[(&str, &str)]) -> BTreeMap<String, String> 
 }
 
 #[test]
-fn a_static_site_reads_macro_names_in_any_case_and_embeds_only_literal_video() {
+fn a_static_site_reads_macro_names_exactly_and_embeds_only_literal_video() {
     let _integration_guard = crate::integration_lock();
     let scratch = tempfile::tempdir().unwrap();
     let site = static_site(
@@ -195,7 +195,7 @@ fn a_static_site_reads_macro_names_in_any_case_and_embeds_only_literal_video() {
             ("logseq/config.edn", CONFIG),
             (
                 "pages/Host.md",
-                "public:: true\n\n- {{EMBED [[Target]]}}\n- {{Embed [[Secret]]}}\n- {{Namespace Target}}\n- {{Video https://youtu.be/dQw4w9WgXcQ}}\n- {{video-x https://youtu.be/dQw4w9WgXcQ}}\n",
+                "public:: true\n\n- {{embed [[Target]]}}\n- {{embed [[Secret]]}}\n- {{Embed [[Target]]}}\n- {{namespace Target}}\n- {{Video https://youtu.be/dQw4w9WgXcQ}}\n- {{video-x https://youtu.be/dQw4w9WgXcQ}}\n",
             ),
         ],
     );
@@ -203,8 +203,12 @@ fn a_static_site_reads_macro_names_in_any_case_and_embeds_only_literal_video() {
     assert!(html.contains("EMBEDDED BODY"), "{html}");
     assert!(html.contains("href=\"target-child.html\""), "{html}");
     assert!(!html.contains("PRIVATE BODY"), "{html}");
-    for raw in ["Video", "video-x"] {
-        let raw = format!("{{{{{raw} https://youtu.be/dQw4w9WgXcQ}}}}");
+    for raw in [
+        "Embed [[Target]]",
+        "Video https://youtu.be/dQw4w9WgXcQ",
+        "video-x https://youtu.be/dQw4w9WgXcQ",
+    ] {
+        let raw = format!("{{{{{raw}}}}}");
         assert!(html.contains(&raw), "{raw}: {html}");
     }
     assert!(!html.contains("<iframe"), "{html}");

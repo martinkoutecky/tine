@@ -76,7 +76,8 @@ fn target_as(row: &Value, origin: Origin) -> Link {
     let nodes = serde_json::to_value(&nodes).unwrap();
     if origin == Origin::ImgMacro {
         let macro_node = find(&nodes, "macro").unwrap();
-        let first = macro_node["args"][0].as_str().unwrap_or("");
+        let args: Vec<String> = serde_json::from_value(macro_node["args"].clone()).unwrap();
+        let first = &tine_text::render::img_args(&args)[0];
         return classify(Destination::Text(first), origin);
     }
     match find(&nodes, "link") {

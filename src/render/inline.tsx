@@ -62,7 +62,7 @@ import { touchPrimary } from "../inputCapability";
 import { blockRefTarget, resolveBlockBatched } from "../resolveBatch";
 import { SourceTaskCheckbox } from "./SourceTaskCheckbox";
 import { answerRead, blockRef, setRaw, flushPage, formatForPage, formatForBlock, node as docNode, pageHeaderProperties } from "../document";
-import { builtin_macro, nested_reference_ranges } from "../interface/wasm/lsdoc_wasm.js";
+import { builtin_macro, img_args, nested_reference_ranges } from "../interface/wasm/lsdoc_wasm.js";
 import { EmbedMacro, Invocation } from "./EmbedMacro";
 import { VideoMacro, TweetMacro, YoutubeTimestamp, ClozeMacro, ZoteroMacro } from "./MediaMacros";
 import { PeekPopup, PeekContext, capBlockTree } from "./PeekPopup";
@@ -93,15 +93,12 @@ import { createGraphResource } from "../graphResource";
 // The query arm prefers the RAW source slice (`rawMacro`): mldoc splits macro
 // arguments on commas and stops before the first `}`, so the AST body loses an
 // options map's closing brace and a literal comma.
-function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], rawMacro?: MacroExtent, span?: Span, sourceOffset?: number, written?: Span, shown = () => `{{${raw}}}`): JSX.Element {
+function renderMacroBody(raw: string, name: string, blockId?: string, userArgs: string[] = [], rawMacro?: MacroExtent, span?: Span, sourceOffset?: number, written?: Span, shown = () => `{{${raw}}}`): JSX.Element {
   const body = raw.trimStart();
   // A preview must not mount a live query editor through an inline macro.
-  if (useContext(PeekContext) && (rawMacro || isQueryMacroName(body.split(" ", 1)[0]))) return <code>{shown()}</code>;
+  if (useContext(PeekContext) && (rawMacro || isQueryMacroName(name))) return <code>{shown()}</code>;
   if (rawMacro) { const { QueryMacro } = slots(); return <QueryMacro body={`${rawMacro.name} ${rawMacro.argument}`} blockId={blockId} sourceExtent={rawMacro} sourceRaw={blockId ? docNode(blockId)?.raw.slice(rawMacro.start, rawMacro.end) : undefined} />; }
-  const um = /^(\S+)\s*([\s\S]*)$/.exec(body);
   const unknown = () => <span class="macro" {...(coarseSpanAttrs(span) ?? {})}>{shown()}</span>;
-  if (!um) return unknown();
-  const name = um[1];
   const drawn = (macro: JSX.Element) => <span data-macro={span?.join()}>{macro}</span>;
   switch (builtin_macro(name)) {
     case "query": { const { QueryMacro } = slots(); return <QueryMacro body={body} blockId={blockId} sourceOffset={sourceOffset} />; }
@@ -110,19 +107,19 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
     case "video": return drawn(<VideoMacro body={body} />);
     case "tweet": return drawn(<TweetMacro body={body} />);
     case "img": {
-      const target = localTarget({ text: userArgs?.[0] ?? "" }, "img-macro");
-      return drawn(drawImage(body, mediaSource(target.route), blockId));
+      const parts = img_args(userArgs);
+      const target = localTarget({ text: parts[0] ?? "" }, "img-macro");
+      return drawn(drawImage(parts, mediaSource(target.route), blockId));
     }
     case "cloze": return drawn(<ClozeMacro body={body} />);
     case "zotero": return drawn(<ZoteroMacro body={body} />);
     case "namespace": {
-      const root = body.replace(/^namespace\s+/i, "").trim();
+      const root = userArgs.join(", ").trim();
       if (!root) return unknown();
       const { NamespaceMacro } = slots();
       return drawn(<NamespaceMacro root={root} />);
     }
   }
-  const args = userArgs ?? (um[2].trim() ? um[2].split(",").map((a) => a.trim()) : []);
   // Tracked: a `:macros` edit in config.edn re-renders the blocks on screen
   // (a config change refreshes graphMeta, not the page data).
   const template = createMemo(() => {
@@ -132,7 +129,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
   return (
     <Show when={template() !== undefined ? { text: template()! } : undefined} keyed fallback={unknown()}>
       {(macro) => <Invocation.Provider value={written}>
-        {drawn(<UserMacroView name={name} template={macro.text} args={args} blockId={blockId} sourceOffset={sourceOffset} />)}
+        {drawn(<UserMacroView name={name} template={macro.text} args={userArgs} blockId={blockId} sourceOffset={sourceOffset} />)}
       </Invocation.Provider>}
     </Show>
   );
@@ -181,7 +178,7 @@ const paint: Paint<{ blockId: string | undefined; spanMode: boolean; macroExpans
     return <PageRef origin="written" name={nested?.name ?? tagText(s)} alias={label}
       blockId={blockId} tag spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />;
   },
-  macro: ({ blockId, spanMode, macroExpansion, source }, s) => renderMacroBody(macroBody(s), blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
+  macro: ({ blockId, spanMode, macroExpansion, source }, s) => renderMacroBody(macroBody(s), s.name, blockId, s.args, macroExpansion ? undefined : rawQueryMacro(s, blockId),
       hostSpan(s, spanMode, macroExpansion), s.span?.[0], macroExpansion ? useContext(Invocation) : s.span, s.span && source && (() => source(s.span!))),
   latex: ({ spanMode }, s) => <MathView tex={s.body} display={s.mode === "Displayed"} spanAttrs={spanMode ? coarseSpanAttrs(s.span) : undefined} />,
   timestamp: (_, s) => renderTimestamp(s),
@@ -216,7 +213,7 @@ export function renderInlines(
   if (inlines.some((s) => s.k === "macro" && isQueryMacroName(s.name))) {
     const raw = sourceRaw ?? (blockId ? docNode(blockId)?.raw : undefined);
     if (raw !== undefined) return <For each={queryItems(raw, format)(inlines)}>{({ inline, extent }) => extent
-      ? renderMacroBody(`${extent.name} ${extent.argument}`, blockId, undefined, extent)
+      ? renderMacroBody(`${extent.name} ${extent.argument}`, extent.name, blockId, undefined, extent)
       : draw(inline)}</For>;
   }
   return <For each={inlines}>{draw}</For>;
@@ -905,8 +902,8 @@ export function AssetImage(props: {
 // `{{img url left|right|center}}` (OG). Numeric W/H → px; left/right/center wrap
 // the image in an alignment span (float / centered block); a 4th non-align token is
 // treated as a user CSS class. Reuses AssetImage (graph assets + external URLs).
-function drawImage(body: string, source: MediaSource, blockId?: string): JSX.Element {
-  const [, w, h, style] = body.replace(/^img\s*/i, "").trim().split(/\s+/);
+function drawImage(parts: string[], source: MediaSource, blockId?: string): JSX.Element {
+  const [, w, h, style] = parts;
   const token = (h ? style : w)?.toLowerCase();
   const align = token && ["left", "right", "center"].includes(token) ? token : undefined;
   const px = (v?: string) => (v ? (/^\d+$/.test(v) ? `${v}px` : v) : undefined);

@@ -341,33 +341,28 @@ pub fn builtin_macro(name: &str, static_site: bool) -> Option<&'static str> {
     if tine_base::macro_names::is_query_macro_name(name.trim_end_matches('}')) {
         return Some("query");
     }
-    for (prefix, kind) in [
-        ("embed", "embed"),
-        ("youtube-timestamp", "youtube-timestamp"),
-        ("video", "video"),
-        ("youtube", "video"),
-        ("vimeo", "video"),
-        ("bilibili", "video"),
-        ("tweet", "tweet"),
-        ("twitter", "tweet"),
-        ("img", "img"),
-        ("cloze", "cloze"),
-        ("zotero-imported-file", "zotero"),
-        ("zotero-linked-file", "zotero"),
-        ("namespace", "namespace"),
-    ] {
-        if name
-            .get(..prefix.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
-            && !name
-                .as_bytes()
-                .get(prefix.len())
-                .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
-        {
-            return (!static_site || kind != "video" || name == "video").then_some(kind);
-        }
+    // Exact names, as Logseq compares them.
+    Some(match name {
+        "embed" => "embed",
+        "youtube-timestamp" => "youtube-timestamp",
+        "video" => "video",
+        "youtube" | "vimeo" | "bilibili" if !static_site => "video",
+        "tweet" | "twitter" => "tweet",
+        "img" => "img",
+        "cloze" => "cloze",
+        "zotero-imported-file" | "zotero-linked-file" => "zotero",
+        "namespace" => "namespace",
+        _ => return None,
+    })
+}
+
+/// The picture, width, height and class of an `{{img}}` macro: the parser's
+/// comma arguments; a single one is split at spaces (Tine's form). O(bytes).
+pub fn img_args(args: &[String]) -> Vec<String> {
+    match args {
+        [one] => one.split_whitespace().map(String::from).collect(),
+        _ => args.to_vec(),
     }
-    None
 }
 
 const YT: &str = "youtube.com";
@@ -415,6 +410,27 @@ pub fn window_vocabulary() -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use lsdoc::ast::{Block, Inline, Projection, Url};
+
+    #[test]
+    fn a_macro_is_built_in_by_its_exact_name() {
+        assert_eq!(super::builtin_macro("embed", false), Some("embed"));
+        for name in ["Embed", "embed-x", "embed((x))", "IMG"] {
+            assert_eq!(super::builtin_macro(name, false), None, "{name}");
+        }
+        assert_eq!(super::builtin_macro("youtube", true), None);
+        assert_eq!(super::builtin_macro("video", true), Some("video"));
+    }
+
+    #[test]
+    fn an_image_macro_reads_its_comma_arguments() {
+        let parts = |args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+            super::img_args(&args).join("|")
+        };
+        assert_eq!(parts(&["a b.png", "200"]), "a b.png|200");
+        assert_eq!(parts(&["a.png 100 80"]), "a.png|100|80");
+        assert_eq!(parts(&[]), "");
+    }
 
     /// The read's tree; these tests look at nodes, not positions.
     fn parse_block(raw: &str, is_org: bool) -> Vec<Block> {

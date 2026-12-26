@@ -115,14 +115,14 @@ function __tine_raw_absent_link_is_journal(name, file_format, title_format) {
  * The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
  * O(block bytes and metadata ranges), no parse.
  * @param {string} raw
- * @param {boolean} is_org
  * @param {Uint32Array} metadata
  * @param {number} marker_end
  * @param {number} priority_start
  * @param {number} priority_end
+ * @param {boolean} heading
  * @returns {string}
  */
-function __tine_raw_authored_body_json(raw, is_org, metadata, marker_end, priority_start, priority_end) {
+function __tine_raw_authored_body_json(raw, metadata, marker_end, priority_start, priority_end, heading) {
     let deferred3_0;
     let deferred3_1;
     try {
@@ -130,7 +130,7 @@ function __tine_raw_authored_body_json(raw, is_org, metadata, marker_end, priori
         const len0 = WASM_VECTOR_LEN;
         const ptr1 = passArray32ToWasm0(metadata, wasm.__wbindgen_malloc);
         const len1 = WASM_VECTOR_LEN;
-        const ret = wasm.authored_body_json(ptr0, len0, is_org, ptr1, len1, marker_end, priority_start, priority_end);
+        const ret = wasm.authored_body_json(ptr0, len0, ptr1, len1, marker_end, priority_start, priority_end, heading);
         deferred3_0 = ret[0];
         deferred3_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
@@ -584,6 +584,20 @@ function __tine_raw_highlight_page_name(asset_key) {
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
     }
+}
+
+/**
+ * The picture, width, height and class of an `{{img}}` macro's arguments.
+ * @param {string[]} args
+ * @returns {string[]}
+ */
+function __tine_raw_img_args(args) {
+    const ptr0 = passArrayJsValueToWasm0(args, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.img_args(ptr0, len0);
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
 }
 
 function __tine_raw_install_panic_hook() {
@@ -2469,6 +2483,7 @@ export const hidden_from_all_pages = __tineGuard("hidden_from_all_pages", __tine
 export const hide_policy_hides = __tineGuard("hide_policy_hides", __tine_raw_hide_policy_hides);
 export const highlight_page_asset = __tineGuard("highlight_page_asset", __tine_raw_highlight_page_asset);
 export const highlight_page_name = __tineGuard("highlight_page_name", __tine_raw_highlight_page_name);
+export const img_args = __tineGuard("img_args", __tine_raw_img_args);
 export const install_panic_hook = __tineGuard("install_panic_hook", __tine_raw_install_panic_hook);
 export const is_block_id = __tineGuard("is_block_id", __tine_raw_is_block_id);
 export const is_og_built_in_property = __tineGuard("is_og_built_in_property", __tine_raw_is_og_built_in_property);

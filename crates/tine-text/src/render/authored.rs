@@ -11,7 +11,7 @@ use std::iter::{from_fn, once};
 /// arrive in source order.
 pub fn body_lines(
     raw: &str,
-    is_org: bool,
+    heading: bool,
     marker_end: usize,
     priority: Range,
     metadata: impl Iterator<Item = Range>,
@@ -54,13 +54,17 @@ pub fn body_lines(
     });
 
     let mut first = lines.next().unwrap_or_default();
-    if !is_org {
-        let after_hashes = first.trim_start_matches('#');
-        if (1..=6).contains(&(first.len() - after_hashes.len())) && after_hashes.starts_with(' ') {
-            first = match first {
-                Cow::Borrowed(line) => Cow::Borrowed(&line[line.len() - after_hashes.len() + 1..]),
-                Cow::Owned(_) => Cow::Owned(after_hashes[1..].into()),
-            };
+    while trim_block_start(&first).is_empty() {
+        let Some(next) = lines.next() else { break };
+        first = next;
+    }
+    // Hashes go exactly where the parser found a heading, and never a tag's
+    // (a `heading::` property makes one too). After a marker they are already
+    // behind `from`.
+    if heading && marker_end == 0 {
+        let title = trim_block_start(&first).trim_start_matches('#');
+        if title.is_empty() || title.starts_with([' ', '\t']) {
+            first = Cow::Owned(title.trim_start().to_owned());
         }
     }
     while trim_block_start(&first).is_empty() {
@@ -72,7 +76,7 @@ pub fn body_lines(
 
 /// One ancestor's label from its held block regions. Stops at the first
 /// visible line and walks only the metadata that precedes or overlaps it.
-pub fn block_crumb<'a>(raw: &'a str, is_org: bool, regions: &'a BlockRegions) -> Cow<'a, str> {
+pub fn block_crumb<'a>(raw: &'a str, heading: bool, regions: &'a BlockRegions) -> Cow<'a, str> {
     let (tail, properties) = regions
         .property_regions
         .split_last()
@@ -86,7 +90,7 @@ pub fn block_crumb<'a>(raw: &'a str, is_org: bool, regions: &'a BlockRegions) ->
     let drawers = regions.drawers.iter().map(|drawer| drawer.range);
     let mut lines = body_lines(
         raw,
-        is_org,
+        heading,
         regions.header.marker_range.map_or(0, |range| range.1),
         regions.header.priority_range.unwrap_or_default(),
         merge_ranges(properties, merge_ranges(planning, drawers)),

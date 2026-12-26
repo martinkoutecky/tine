@@ -1072,6 +1072,7 @@ pub fn tine_text::render::authored::body_lines(&str, bool, usize, tine_text::blo
 pub fn tine_text::render::authored::crumb_label(alloc::borrow::Cow<'_, str>) -> alloc::borrow::Cow<'_, str>
 pub fn tine_text::render::builtin_macro(&str, bool) -> core::option::Option<&'static str>
 pub fn tine_text::render::flatten_search_blocks(&[lsdoc::projection::Block], impl core::ops::function::FnMut(&lsdoc::projection::Url, &str, &mut alloc::string::String)) -> alloc::string::String
+pub fn tine_text::render::img_args(&[alloc::string::String]) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::render::parse_block(&str, bool) -> tine_text::BlockText
 pub fn tine_text::render::parse_body(&str, bool) -> tine_text::BlockText
 pub fn tine_text::render::parse_projection(&str, bool) -> (tine_text::BlockText, lsdoc::projection::Refs)

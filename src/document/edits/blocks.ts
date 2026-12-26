@@ -1,3 +1,5 @@
+import { builtin_macro } from "../../interface/wasm/lsdoc_wasm.js";
+import { embedPageTarget } from "../../embedTarget";
 import { fileFold } from "../../modeHooks";
 import { graphConfig, graphEpoch } from "../../graphSession";
 import { msg, type Msg } from "../../i18n";
@@ -501,8 +503,7 @@ export function blockHasPageEmbed(id: string): boolean {
   const n = doc.byId[id];
   if (!n) return false;
   const macro = soleBlockMacro(n.raw, formatForBlock(id));
-  const target = macro?.args.join(", ").trim() ?? "";
-  return macro?.name === "embed" && target.startsWith("[[") && target.endsWith("]]");
+  return !!macro && builtin_macro(macro.name) === "embed" && embedPageTarget(macro.args.join(", ")) !== null;
 }
 
 /** A block whose body folds with its outline bullet even without children: a

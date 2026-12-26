@@ -1589,7 +1589,7 @@
       "case": "5.15",
       "format": "md",
       "origin": "img-macro",
-      "source": "{{IMG ../assets/photo.png}}",
+      "source": "{{img ../assets/photo.png}}",
       "owner": "attachment:photo.png",
       "today": {
         "renderer": "image:photo.png",

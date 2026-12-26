@@ -18,6 +18,7 @@
 //! coordinates, O(file bytes + AST nodes). Org directives are readable page
 //! properties, but never primary block properties for structural editing.
 
+use crate::parse_depth::{is_fence_marker_line, trim_fence_indent};
 use crate::property_keys::same_field;
 use lsdoc::ast::{Block, HeadParts, Span};
 use serde::{Deserialize, Serialize};
@@ -204,7 +205,7 @@ pub struct OpenFence {
 }
 
 fn opener_delim_end(opener: &str, limit: usize) -> usize {
-    let t = opener.trim_start();
+    let t = trim_fence_indent(opener);
     let lead = opener.len() - t.len();
     let c = t.as_bytes().first().copied();
     lead + if matches!(c, Some(b'`' | b'~')) {
@@ -247,9 +248,8 @@ fn open_fence(raw: &str, literals: &[Range]) -> Option<OpenFence> {
         if literals.get(cursor).is_some_and(|r| r.contains(start)) {
             continue;
         }
-        let t = line.trim_start();
-        let opens = t.starts_with("```")
-            || t.starts_with("~~~")
+        let t = trim_fence_indent(line);
+        let opens = is_fence_marker_line(line)
             || ["#+begin_src", "#+begin_example"]
                 .iter()
                 .any(|n| t.get(..n.len()).is_some_and(|h| h.eq_ignore_ascii_case(n)));

@@ -3,7 +3,7 @@
 
 import type { Format } from "../text/ast";
 import { MARKERS, headerTokens } from "../markers";
-import { BUILTIN_HIDE, acceptedPropertyLine, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, type PropFormat, labelText } from "../text";
+import { BUILTIN_HIDE, acceptedPropertyLine, facetsOf, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, type PropFormat, labelText } from "../text";
 import { blockRegions, parseBlock, parserReady, type BlockRegions } from "../text/parse";
 import {
   authored_body_json,
@@ -98,11 +98,12 @@ function authoredBody(raw: string, format: Format): AuthoredBody {
   const cached = regions && authoredBodies.get(regions);
   if (cached) return cached;
   const { marker, priority } = headerTokens(raw, format, regions?.header);
+  const heading = raw.trimStart().startsWith("#") && facetsOf(raw, format).headingLevel !== null;
   const metadata = regions
     ? [...regions.property_regions, ...regions.planning.map(token => token.line), ...regions.drawers.map(drawer => drawer.range)].flat()
     : [];
-  const body = JSON.parse(authored_body_json(raw, format === "org", Uint32Array.from(metadata),
-    marker?.end ?? 0, priority?.start ?? 0, priority?.end ?? 0)) as AuthoredBody;
+  const body = JSON.parse(authored_body_json(raw, Uint32Array.from(metadata),
+    marker?.end ?? 0, priority?.start ?? 0, priority?.end ?? 0, heading)) as AuthoredBody;
   if (regions) authoredBodies.set(regions, body);
   return body;
 }

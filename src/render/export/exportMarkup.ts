@@ -1,3 +1,4 @@
+import { builtin_macro } from "../../interface/wasm/lsdoc_wasm.js";
 import { editBlock, parseBlock, blockRegions, propertyValueInline } from "../../text/parse";
 import { isRenderHiddenProp } from "../block";
 import type { RenderedTextOptions } from "../renderedText";
@@ -131,7 +132,7 @@ function cleanInlineResolved(text: string, format: Format, options: MarkupExport
       }
       return "skip";
     }
-    if (n.k === "macro" && n.name.toLowerCase() === "embed" && embeds) {
+    if (n.k === "macro" && builtin_macro(n.name) === "embed" && embeds) {
       const nodes = options.resolveEmbed?.(n.name, n.args);
       if (nodes) patches.push({...r, text:"", embedded:nodes});
       return "skip";

@@ -3,7 +3,7 @@ import type { Format, Inline } from "../text/ast";
 import { parserReady } from "../text/parse";
 import { utf16ToUtf8ByteOffset } from "../text/utf16Cursor";
 import { utf8ToUtf16Cursor } from "../text/utf16Cursor";
-import { parse_inline_json } from "../interface/wasm/lsdoc_wasm.js";
+import { builtin_macro, parse_inline_json } from "../interface/wasm/lsdoc_wasm.js";
 import { isBareTagPrefix } from "../tags";
 import type { Trigger } from "./autocomplete";
 import { offsetInLiteral } from "../text";
@@ -21,7 +21,7 @@ function ownerAt(nodes: Inline[], source: string, at: number, byte = utf16ToUtf8
     if (!node.span || byte < node.span[0] || byte >= node.span[1]) continue;
     if (node.k === "macro") {
       const arg = node.args.length === 1 ? node.args[0] : undefined;
-      if (node.name === "embed" && arg !== undefined) {
+      if (builtin_macro(node.name) === "embed" && arg !== undefined) {
         // The macro AST supplies the argument text. Map it back to the source.
         const offset = utf8ToUtf16Cursor(source);
         const start = source.indexOf(arg, offset(node.span[0]) + 2 + node.name.length);

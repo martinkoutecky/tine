@@ -130,7 +130,9 @@ describe("isPropertyLine", () => {
 
 describe("visibleBody strips header chrome from the body text", () => {
   it("strips marker / priority / heading prefix from the first line", () => {
-    expect(visibleBody("TODO [#A] ## ship it", "md")).toEqual(["ship it"]);
+    expect(visibleBody("## TODO [#A] ship it", "md")).toEqual(["ship it"]);
+    // Hashes after the marker are no heading to the parser, so they show.
+    expect(visibleBody("TODO [#A] ## ship it", "md")).toEqual(["## ship it"]);
     expect(visibleBody("DOING write the doc", "md")).toEqual(["write the doc"]);
   });
   it("removes a standalone SCHEDULED/DEADLINE planning line (it's a date badge)", () => {

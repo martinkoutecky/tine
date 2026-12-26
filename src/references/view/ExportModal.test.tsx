@@ -61,21 +61,21 @@ describe("ExportModal content choice (GH #352)", () => {
   });
 
   it("classifies built-in macros and literal fallbacks through builtin_macro", async () => {
-    setGraphMeta({ macros: { Video: "X-$1", "zotero-imported-file": "X-$1", zotero: "X-$1", custom: "X-$1" } } as never);
+    setGraphMeta({ macros: { video: "X-$1", Video: "Y-$1", "zotero-imported-file": "X-$1", zotero: "X-$1", custom: "X-$1" } } as never);
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <ExportModal />, root);
     try {
       openExportNodesModal([
         {
-          raw: "{{Video [[u]]}} | {{img [[x]]}} | {{cloze a \\\\ b}} | {{zotero-imported-file a}} | {{zotero f}} | {{custom c}}",
+          raw: "{{video [[u]]}} | {{Video v}} | {{img [[x]]}} | {{cloze a \\\\ b}} | {{zotero-imported-file a}} | {{zotero f}} | {{custom c}}",
           format: "md",
           children: [],
         },
       ], 1);
       await vi.waitFor(() =>
         expect(document.querySelector<HTMLTextAreaElement>(".export-preview")?.value.trim())
-          .toBe("- u | x | a | a | X-f | X-c"),
+          .toBe("- u | Y-v | x | a | a | X-f | X-c"),
       );
     } finally { dispose(); }
   });

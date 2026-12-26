@@ -17,6 +17,7 @@
 //! (`tests/interface.rs` compares it with this module).
 
 use crate::bound::{self, admit_block_source, bounded_blocks};
+use crate::parse_depth::is_fence_marker_line;
 use crate::Format;
 use lsdoc::ast::{Block, HeadParts, Inline, Refs, Span};
 use std::ops::Range;
@@ -172,25 +173,16 @@ fn matching_code_close(bytes: &[u8], opener: usize, ticks: usize) -> Option<usiz
     None
 }
 
-fn fence_marker(line: &[u8]) -> Option<(u8, usize)> {
-    let indent = line.iter().take_while(|byte| **byte == b' ').count();
-    if indent > 3 || indent >= line.len() {
-        return None;
-    }
-    let marker = line[indent];
-    if marker != b'`' && marker != b'~' {
-        return None;
-    }
-    let len = run_len(line, indent, marker);
-    (len >= 3).then_some((marker, len))
-}
-
+/// The line-leading code spans holding `::`. Whether one stands in a fence is
+/// the parser's answer: it then comes back as no code node. Once a fence line
+/// has been passed, a span holding another one is left alone: hiding it could
+/// hide the closer of a fence the span stands in.
 fn discover_markdown_candidates(trimmed: &str) -> Vec<Candidate> {
     let bytes = trimmed.as_bytes();
     let mut candidates = Vec::new();
     let mut line_start = 0;
     let mut covered_until = 0;
-    let mut fence: Option<(u8, usize)> = None;
+    let mut fence_passed = false;
 
     while line_start < bytes.len() {
         let line_end = bytes[line_start..]
@@ -200,18 +192,8 @@ fn discover_markdown_candidates(trimmed: &str) -> Vec<Candidate> {
             .unwrap_or(bytes.len());
         let line = &bytes[line_start..line_end];
 
-        if line_start < covered_until {
-            // Fence-looking continuation text is still inside the selected code
-            // span and must not alter block-fence state for following lines.
-        } else if let Some((marker, minimum)) = fence {
-            if fence_marker(line)
-                .is_some_and(|(candidate, len)| candidate == marker && len >= minimum)
-            {
-                fence = None;
-            }
-        } else if let Some(marker) = fence_marker(line) {
-            fence = Some(marker);
-        } else {
+        // Continuation text inside the selected code span holds no candidate.
+        if line_start >= covered_until {
             let leading = line
                 .iter()
                 .take_while(|byte| **byte == b' ' || **byte == b'\t')
@@ -227,7 +209,11 @@ fn discover_markdown_candidates(trimmed: &str) -> Vec<Candidate> {
                         let has_separator = bytes[content_start..close]
                             .windows(2)
                             .any(|window| window == b"::");
-                        if has_separator {
+                        let holds_fence = trimmed[content_start..close]
+                            .split('\n')
+                            .skip(1)
+                            .any(is_fence_marker_line);
+                        if has_separator && !(fence_passed && holds_fence) {
                             candidates.push(Candidate {
                                 opener,
                                 ticks,
@@ -240,6 +226,7 @@ fn discover_markdown_candidates(trimmed: &str) -> Vec<Candidate> {
             }
         }
 
+        fence_passed |= is_fence_marker_line(&trimmed[line_start..line_end]);
         if line_end == bytes.len() {
             break;
         }
@@ -263,15 +250,23 @@ fn prepare(trimmed: &str, format: Format, untitled: bool) -> (String, Vec<Protec
     if format == Format::Org || !trimmed.contains('`') || !trimmed.contains("::") {
         return (input, Vec::new());
     }
-    let candidates = discover_markdown_candidates(trimmed);
-    if candidates.is_empty() {
-        return (input, Vec::new());
-    }
-    let mut bytes = std::mem::take(&mut input).into_bytes();
-    let mut protected = Vec::with_capacity(candidates.len());
-    for candidate in candidates {
-        let content_start = candidate.opener + candidate.ticks;
-        let (mut at, close) = (content_start + HEAD, candidate.close + HEAD);
+    let protected: Vec<_> = discover_markdown_candidates(trimmed)
+        .into_iter()
+        .map(|candidate| ProtectedCode {
+            start: candidate.opener + HEAD,
+            end: candidate.close + HEAD + candidate.ticks,
+            text: trimmed[candidate.opener + candidate.ticks..candidate.close].to_string(),
+        })
+        .collect();
+    (shield(input, &protected), protected)
+}
+
+/// `input` with the property separators of each protected span hidden.
+fn shield(input: String, protected: &[ProtectedCode]) -> String {
+    let mut bytes = input.into_bytes();
+    for code in protected {
+        let ticks = (code.end - code.start - code.text.len()) / 2;
+        let (mut at, close) = (code.start + ticks, code.end - ticks);
         while at < close {
             if bytes[at] == b':' && at + 1 < close && bytes[at + 1] == b':' {
                 bytes[at..at + 2].copy_from_slice(b";;");
@@ -288,14 +283,8 @@ fn prepare(trimmed: &str, format: Format, untitled: bool) -> (String, Vec<Protec
                 at += 1;
             }
         }
-        protected.push(ProtectedCode {
-            start: candidate.opener + HEAD,
-            end: close + candidate.ticks,
-            text: trimmed[content_start..candidate.close].to_string(),
-        });
     }
-    let input = String::from_utf8(bytes).expect("ASCII replacement preserves UTF-8");
-    (input, protected)
+    String::from_utf8(bytes).expect("ASCII replacement preserves UTF-8")
 }
 
 /// The head put before the trimmed stored text. `untitled` puts the text on
@@ -486,17 +475,27 @@ fn parse_framed(raw: &str, format: Format, untitled: bool) -> (Vec<Block>, Posit
         len: raw.len(),
     };
     let trimmed = &raw[positions.content_start()..];
-    let (input, protected) = prepare(trimmed, format, untitled);
+    let (mut input, mut protected) = prepare(trimmed, format, untitled);
     let lsdoc_format = if format == Format::Org { "org" } else { "md" };
-    let mut blocks = lsdoc::parse_with_source_parts(&input, lsdoc_format);
-    let mut restored = vec![false; protected.len()];
-    restore_blocks(&mut blocks, &protected, &mut restored);
-    if !restored.iter().all(|value| *value) {
-        // Fail closed: an unanticipated parser shape may retain lsdoc's original
-        // classification, but transformed bytes must never leak into the AST.
-        let input = format!("{}{trimmed}", head(format, untitled));
-        blocks = lsdoc::parse_with_source_parts(&input, "md");
-    }
+    let mut retried = false;
+    let blocks = loop {
+        let mut blocks = lsdoc::parse_with_source_parts(&input, lsdoc_format);
+        let mut restored = vec![false; protected.len()];
+        restore_blocks(&mut blocks, &protected, &mut restored);
+        if restored.iter().all(|value| *value) {
+            break blocks;
+        }
+        // A span that is no code node (it stands in a fence) is left as
+        // written and the rest hidden again. Fail closed after that:
+        // transformed bytes must never leak into the AST.
+        for at in (0..protected.len()).rev() {
+            if retried || !restored[at] {
+                protected.remove(at);
+            }
+        }
+        retried = true;
+        input = shield(format!("{}{trimmed}", head(format, untitled)), &protected);
+    };
     (bounded_blocks(blocks), positions)
 }
 
@@ -720,6 +719,25 @@ mod tests {
         // The hidden span is restored from the stored text.
         let tree = json(BlockText::titled("`a:: b` tail", MD).tree());
         assert!(tree.contains("a:: b") && !tree.contains("a;; b"), "{tree}");
+    }
+
+    /// The parser says where a fence ends: a longer opener is closed by any
+    /// three backticks, so the span after it is shielded, and a fenced line is
+    /// left alone.
+    #[test]
+    fn a_property_lookalike_is_shielded_outside_the_parsers_fences_only() {
+        let after = json(BlockText::titled("intro\n````\ncode\n```\n`a:: b` tail", MD).tree());
+        assert!(!after.contains("\"properties\""), "{after}");
+        assert!(
+            after.contains("a:: b") && !after.contains("a;; b"),
+            "{after}"
+        );
+        let both = json(BlockText::titled("```\n`a:: b` x\n```\n`c:: d` tail", MD).tree());
+        assert!(!both.contains("\"properties\""), "{both}");
+        assert!(
+            both.contains("a:: b` x") && both.contains("c:: d"),
+            "{both}"
+        );
     }
 
     /// Stored texts with leads of the trimmed set (and NEL, which it keeps),

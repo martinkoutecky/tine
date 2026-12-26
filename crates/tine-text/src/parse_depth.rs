@@ -170,12 +170,17 @@ pub fn within_limit(input: &str, max_depth: usize) -> bool {
     true
 }
 
+/// What lsdoc skips before a fence marker: a wide or no-break space is text.
+pub(crate) fn trim_fence_indent(line: &str) -> &str {
+    line.trim_start_matches([' ', '\t', '\r', '\n', '\x0c'])
+}
+
 /// Three backticks or three tildes at the start of the line, after lsdoc's
 /// OCaml-style trim (space, tab, CR, LF, FF). Byte-wise on purpose: this
 /// admission guard runs before the parser and must not grow a text recognizer
 /// the I-12 block-region ratchet counts.
-fn is_fence_marker_line(line: &str) -> bool {
-    let trimmed = line.trim_start_matches([' ', '\t', '\r', '\n', '\x0c']);
+pub(crate) fn is_fence_marker_line(line: &str) -> bool {
+    let trimmed = trim_fence_indent(line);
     matches!(
         trimmed.as_bytes(),
         [first @ (b'`' | b'~'), second, third, ..] if second == first && third == first
