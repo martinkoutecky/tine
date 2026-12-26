@@ -2,10 +2,9 @@ import { msg } from "../i18n";
 import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pushToast } from "../toasts";
-import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, editingId, endEdit, prepareEditEntry, startEditing } from "../document";
-import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, focusedEditorCommandBridge, replaceCellSelection, selectBlock, selectCells, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
+import { prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, endEdit, prepareEditEntry, startEditing } from "../document";
+import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, replaceCellSelection, selectBlock, selectCells, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
-import { graphOwner } from "../owned";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
 import { blockAt, containingGridCell } from "./gridNeighbour";
@@ -28,7 +27,7 @@ import {
   type SheetMoveDirection,
   type SheetRect,
 } from "./mutations";
-import { queryAllWindows, requestFrame } from "../windowRealm";
+import { queryAllWindows } from "../windowRealm";
 
 type CellSelInput = SheetCellCtx | CellSel;
 type SheetSelInput = SheetSel | CellSelInput;
@@ -74,7 +73,7 @@ export interface SheetViewAdapter {
   rowIdAt?: (row: number, col?: number) => string | null;
   columnIdAt?: (row: number, col: number) => string | null;
   cellForBlock?: (blockId: string) => CellSel | null;
-  startEditing?: (sel: CellSelInput, offset?: number | null) => boolean;
+  startEditing?: (sel: CellSelInput, offset?: Parameters<typeof startEditing>[1]) => boolean;
   activate?: (sel: CellSel) => boolean;
   overtype?: (sel: CellSel, text: string) => boolean;
   moveWithMod?: (sel: CellSel, dir: CellDirection) => boolean;
@@ -379,7 +378,7 @@ function drawnSelection(): SheetSel | null {
     const bounds = view!.bounds();
     return row < rowSpan(bounds) + edge && col < bounds.cols + edge;
   };
-  const hidden = () => sheetElement(sel, "")?.checkVisibility?.() === false;
+  const hidden = () => sheetElement(sel)?.checkVisibility?.() === false;
   if (view && !hidden() && (view.rowIdAt || (sel.kind === "range" ? inside(sel.anchor, 0) && inside(sel.focus, 0)
     : sel.kind === "cell" ? inside(sel, 0) : inside(sel.anchor, 1)))) return sel;
   clearCellSelection();
@@ -439,7 +438,7 @@ export function enterGridSelection(gridId: string, surfaceId: string): boolean {
   return true;
 }
 
-export function startCellEditing(sel: CellSelInput, offset?: number | null): boolean {
+export function startCellEditing(sel: CellSelInput, offset?: Parameters<typeof startEditing>[1]): boolean {
   const adapter = adapterFor(sel.gridId, sel.surfaceId);
   if (adapter?.startEditing) return adapter.startEditing(sel, offset);
   const blockId = cellBlockId(sel);
@@ -638,55 +637,19 @@ export function moveCellAfterEdit(sel: SheetCellCtx, dir: CellDirection | "tab-f
   else moveCellSelectionFrom(cell, dir);
 }
 
-function sheetElement(sel: { gridId: string; surfaceId: string }, cell: string): HTMLElement | null {
+function sheetElement(sel: { gridId: string; surfaceId: string }): HTMLElement | null {
   if (typeof document === "undefined") return null;
   const esc = (value: string) =>
     typeof CSS !== "undefined" && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, "\\$&");
   const surface = sel.surfaceId ? `[data-sheet-surface-id="${esc(sel.surfaceId)}"]` : "";
-  return queryAllWindows<HTMLElement>(`[data-sheet-grid-id="${esc(sel.gridId)}"]${surface}${cell}`);
-}
-const cellElement = (sel: CellSelInput) => sheetElement(sel, `.sheet-cell[data-row="${sel.row}"][data-col="${sel.col}"]`);
-
-function replaceThroughMountedEditor(sel: CellSelInput, text: string): void {
-  // The editor mounts a tick later and is found by grid coordinates, which are
-  // the same in every graph and for every editor. The typed text belongs to the
-  // editor the keystroke started, in the graph it started in (I-20).
-  const started = editingId();
-  const owner = graphOwner();
-  const apply = () => {
-    if (!owner() || editingId() !== started) return true;
-    const container = cellElement(sel);
-    const bridge = focusedEditorCommandBridge();
-    if (container && bridge?.blockId === started && bridge.replaceText?.(text, container)) return true;
-    const textarea = container?.querySelector("textarea.block-editor") as HTMLTextAreaElement | null;
-    if (!textarea) return false;
-    textarea.value = text;
-    textarea.setSelectionRange(text.length, text.length);
-    let ev: Event;
-    try {
-      ev = new InputEvent("input", { bubbles: true, inputType: "insertText", data: text });
-    } catch {
-      ev = new Event("input", { bubbles: true });
-    }
-    textarea.dispatchEvent(ev);
-    return true;
-  };
-  queueMicrotask(() => {
-    if (apply()) return;
-    if (typeof requestAnimationFrame === "function") requestFrame(cellElement(sel), () => apply());
-    else setTimeout(() => apply(), 0);
-  });
+  return queryAllWindows<HTMLElement>(`[data-sheet-grid-id="${esc(sel.gridId)}"]${surface}`);
 }
 
 function overtypeCell(sel: CellSel, text: string): boolean {
   const adapter = adapterFor(sel.gridId, sel.surfaceId);
   if (adapter?.overtype) return adapter.overtype(sel, text);
-  if (!cellBlockId(sel)) {
-    const made = materializeCell(sel.gridId, sel.row, sel.col);
-    if (!made) return true;
-  }
-  if (!startCellEditing(sel, 0)) return true;
-  replaceThroughMountedEditor(sel, text);
+  if (!cellBlockId(sel) && !materializeCell(sel.gridId, sel.row, sel.col)) return true;
+  startCellEditing(sel, { typed: text });
   return true;
 }
 
@@ -733,8 +696,7 @@ export function growSheetEdge(gridId: string, edge: "row" | "col", surfaceId: st
 function editInsertedFromSeam(sel: RowSeamSel | ColSeamSel, text: string | null): boolean {
   const target = seamInsertTarget(sel);
   if (!target) return true;
-  if (!startCellEditing(target, 0)) return true;
-  if (text !== null) replaceThroughMountedEditor(target, text);
+  startCellEditing(target, text === null ? 0 : { typed: text });
   return true;
 }
 

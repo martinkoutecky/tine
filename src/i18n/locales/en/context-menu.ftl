@@ -13,7 +13,7 @@ context-menu-child-view = { $active ->
        *[no] { "" }
     }{ $view ->
         [grid] Grid
-        [table] Table
+        [table] Tine table
        *[outline] Outline
     }
 context-menu-delete-page-label =
