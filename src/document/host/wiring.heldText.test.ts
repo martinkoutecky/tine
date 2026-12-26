@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { backend } from "../../interface/backend";
 import { initParser } from "../../text/parse";
 import { loadRoutedPage } from "../workingSet";
+import * as toasts from "../../toasts";
 import { unsettledPages } from "./wiring";
 import { bindHost, conflicts, decideWithoutFile, isConflicted, loadedPage, node, pageEditable, readUnsavedReport, resetStore, resolveConflict, setRaw } from "../index";
 import { bindTestHost, mailPage, submittedPages } from "./wiring.test.support";
@@ -160,6 +161,28 @@ describe("the text of a page without a file", () => {
     await decideWithoutFile(entry, false);
     expect(order).toEqual(["typed: first text and more", "answer for 3"]);
     expect(text("New")).toEqual(["first text and more"]);
+  });
+});
+
+describe("an answer the host refuses after the click", () => {
+  it.each([["read-failed", true], ["read-failed", false], ["stale", true], ["stale", false]] as const)("is said once: %s (page open: %s)", async (reason, open) => {
+    const host = await hostHolding({ dto: dto("New", "first text"), version: 3, conflict: true, disk: { kind: "no-file" } });
+    const entry = held("New", { conflict: true, version: 3, page: dto("New", "first text") });
+    vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([entry]);
+    vi.spyOn(backend(), "pageDiscard").mockImplementation(async (session, id, key) => {
+      setTimeout(() => host.delivery.deliver({ session, key, answer: { id, version: 3, took: false, outcome: { kind: "refused", reason } },
+        page: mailPage(3, null, { conflict: true, risk: true, disk: { kind: "no-file" }, text: { kind: "unchanged" } }) }), 0);
+      return null;
+    });
+    await bindHost({ held: [entry] });
+    if (open) {
+      loadRoutedPage({ name: "New", kind: "page", title: "New", pre_block: null, blocks: [] });
+      await vi.waitFor(() => expect(text("New")).toEqual(["first text"]));
+    }
+    const said = vi.spyOn(toasts, "pushToast");
+    await decideWithoutFile((await readUnsavedReport()).entries[0], true);
+    expect(said).toHaveBeenCalledOnce();
+    if (open) expect(text("New")).toEqual(["first text"]);
   });
 });
 

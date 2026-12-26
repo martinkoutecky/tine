@@ -26,7 +26,9 @@ the answer into the state the running host already knows how to go on from.
    whether the new page's file holds its text; if not, the old file stays.
    Giving up a new page that was not written yet gives up the whole operation;
    the text of another new page goes with it only while the old page's file is
-   there and holds what that text was made from.
+   there and holds what that text was made from. Only the running order says
+   whether the operation still runs: given up or done, its record goes, and text
+   typed on its pages afterwards has a record of its own.
 2. At a start the recovery folder is synced. Then, oldest first and before
    anything can touch a page: is every new page's place as the operation found
    it, or does its file hold its text? A place that cannot be read counts as

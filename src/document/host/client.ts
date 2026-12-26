@@ -957,7 +957,9 @@ export class HostClient {
     // Use disk gave up what was typed before it.
     if (request === "discard" && answer.outcome.kind !== "refused") this.unproved.gaveUp(page.name, clock, page.key);
     page.notice = mail.notice;
-    if (answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
+    // Of a page held only for an answer (`decide`), whoever answered says it.
+    const says = page.on || request === "open";
+    if (says && answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
     const result: Answered = { took: answer.took, refusal: answer.outcome.kind === "refused" ? answer.outcome.reason : null };
     for (const watch of page.watches) {
       // Use disk can retain ids on an equal install. End the watch before
@@ -971,7 +973,7 @@ export class HostClient {
     // Text held from before the host took this window's input must never be
     // installed over that input: the host's conflict carries the other side.
     if (answer.took) page.delivery = null;
-    if (!mail.page) {
+    if (!mail.page || !says) {
       // The host released the page (an Open whose read failed holds
       // nothing): a failed Open keeps the text and shows the refusal.
       this.unbind(page);
@@ -1258,8 +1260,8 @@ export class HostClient {
   private admitted(page: Page, id: number, refusal: PageRefusal | AliasOpenRefusal | null): void {
     if (page.phase.kind !== "sending" || page.phase.id !== id) return;
     if (refusal) {
+      if (page.on || page.phase.request === "open") page.refusal = refusal;
       page.phase = { kind: "idle" };
-      page.refusal = refusal;
       for (const watch of page.watches) if (watch.sent?.id === id) watch.sent = null;
       const stash = page.stash;
       page.stash = [];
@@ -1378,11 +1380,23 @@ export class HostClient {
     this.maybeClose(page);
   }
 
-  /** The user's answer for a text listed without a file (`keep`: it becomes that page). Unsent input goes first: it is another text. */
-  async decide({ key, version }: UnsavedPage, keep: boolean): Promise<PageRefusal | null> {
-    const open = this.nameOfKey(key);
-    if (open) await this.drain([open]);
-    return this.host.discard(this.session, this.nextId++, key, version, keep);
+  /** The user's answer for a text listed without a file, a request of its page like any other (`keep`: it becomes that
+   * page). Unsent input goes first: it is another text. A page not open here is held for the answer only. */
+  async decide({ key, path, version, page: listed }: UnsavedPage, keep: boolean): Promise<Answered> {
+    const name = this.nameOfKey(key) ?? listed?.name ?? key;
+    await this.drain([name]);
+    const page = this.byKey.get(key) ?? this.state(this.keyOf(name) ? key : name);
+    // Input still on its way, or a newer host text a pin keeps out of this window's page: not the text shown there.
+    if (this.busy(page.name) || (page.on && (page.version ?? 0) < version)) return { took: false, refusal: "stale" };
+    if (!page.on) { page.key = key; page.path = path; this.byKey.set(key, page); }
+    const text = keep && page.on ? this.doc.project(page.name) : null;
+    const answer = await this.request(page, keep ? "submit" : "discard",
+      (id) => this.host.discard(this.session, id, key, version, keep), [], text?.dto, text?.fold);
+    if (!page.on && this.pages.get(page.name) === page) {
+      this.unbind(page); // whoever asked for it or typed on it meanwhile opens it now
+      if (page.refs.size || page.editSeq > page.sentSeq) this.open(page); else this.maybeClose(page);
+    }
+    return answer;
   }
 
   /** Set by `retire`: a barrier over this client never succeeds again. */

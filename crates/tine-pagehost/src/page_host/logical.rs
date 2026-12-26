@@ -134,16 +134,17 @@ impl<F: HostIo> Host<F> {
     /// RENAME-COST L1: whether `key` still owes an operation its record's
     /// `(version, removes)`: its save (of a page the operation makes until it
     /// has a file, whatever is typed on it), or, typed on where the operation
-    /// removes, a look at the new page. A page waiting for the user owes none.
+    /// removes, a look at the new page. A page waiting for the user owes none,
+    /// once its own record says so. Whether a rename runs, its order says.
     pub(super) fn owes(&self, key: &str, (version, removes): (u64, bool)) -> bool {
         let Some(p) = self.pages.get(key).filter(|p| p.risk) else {
             return false;
         };
         let saves = !p.conflict && p.base != Base::Unknown;
-        saves && (p.version == version || p.makes_page())
+        saves && (p.version == version || p.makes_page()) && self.order.runs(key, version)
             || removes
                 && p.buf.is_some()
-                && (saves || p.base == Base::Unknown)
+                && (saves && self.order.carrier(key).is_some() || p.base == Base::Unknown)
                 && (self.durable.get(key)).is_none_or(|r| r.base != Base::Unknown)
     }
 
@@ -152,7 +153,10 @@ impl<F: HostIo> Host<F> {
     pub(super) fn index_op(&mut self, name: &str) {
         let records = self.drafts.get(name).filter(|_| name.starts_with("op-"));
         let Some(records) = records else {
-            self.live_ops.remove(name);
+            if let Some(op) = self.live_ops.remove(name) {
+                let gone = |v: &u64| op.records.values().any(|r| r.0 == *v);
+                self.order.renames.retain(|v| !gone(v));
+            }
             return;
         };
         let records: BTreeMap<PageKey, (u64, bool)> = records

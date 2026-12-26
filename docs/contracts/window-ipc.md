@@ -35,7 +35,8 @@ The ordered lane sequences request-ID-bearing `page_open`, `page_submit`,
 `page_move`, `page_discard`, and `page_close`. A resolved refusal means the
 request was refused admission. `page_discard` with `keep` answers for an entry of
 `page_unsaved` that has no file, by its key and version: `true` makes the text that
-page, `false` gives it up. Answers and pushes arrive on `onPageMail`.
+page, `false` gives it up. It is a request of its page like the others, open in the
+window or not: its answer is awaited, and a refusal shown. Answers and pushes arrive on `onPageMail`.
 `create_written_page` also uses the lane without a session or request ID. `page_delete`,
 `page_delete_file`, `page_save_now`, and `page_drafts_retry` run outside the
 lane without request IDs. The five-second `page_wait` budget caps the

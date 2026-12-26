@@ -238,3 +238,90 @@ fn a_copy_of_several_pages_is_read_again_after_its_first_write_failed() {
         assert_eq!(records(&f), 0);
     }
 }
+
+/// "Use disk" on the unwritten new page gives the rename up for good, whatever
+/// is typed under the old name or on a new page, and however long no save works.
+#[test]
+fn a_rename_given_up_stays_given_up_over_every_start() {
+    for shape in [Rename, Merge, Nested] {
+        for typed_on in ["a.md", "c.md", "e.md"] {
+            if typed_on == "e.md" && shape != Nested {
+                continue;
+            }
+            // Typed before the answer, or after it.
+            for before in [true, false] {
+                if before && typed_on == "c.md" {
+                    continue; // that text is what the answer gives up
+                }
+                for starts in 1..=3 {
+                    let case = format!("{shape:?} {typed_on} {before} {starts}");
+                    let mut f = moving(shape);
+                    let stood = at(&f, "c.md");
+                    let no_save = |f: &mut Fixture| {
+                        let faults = vec![io::ErrorKind::Other; 1000];
+                        f.host.fs.faults.insert(Phase::PageTemp, faults.into());
+                    };
+                    no_save(&mut f);
+                    let typed = |f: &mut Fixture| {
+                        f.edit(typed_on, TYPED);
+                        f.host.record_first(typed_on);
+                        f.drain();
+                    };
+                    if before {
+                        typed(&mut f);
+                    }
+                    fs::write(f.graph.join("c.md"), OTHER).unwrap();
+                    f.host.observe("c.md");
+                    let give_up = gives_up(&f.host, "c.md");
+                    f.send("c.md", give_up);
+                    if !before {
+                        typed(&mut f);
+                    }
+                    assert!(run(&mut f, usize::MAX));
+                    // What was in the way is gone again.
+                    match &stood {
+                        Some(text) => fs::write(f.graph.join("c.md"), text).unwrap(),
+                        None => fs::remove_file(f.graph.join("c.md")).unwrap(),
+                    }
+                    for _ in 0..starts {
+                        f = start(f);
+                        no_save(&mut f);
+                        assert!(run(&mut f, usize::MAX));
+                    }
+                    f.host.fs.faults.clear();
+                    assert!(run(&mut f, usize::MAX));
+                    assert_eq!(at(&f, "c.md"), stood, "{case}: it does not come back");
+                    assert_eq!(at(&f, "b.md").as_deref(), Some(LINK), "{case}");
+                    if typed_on != "a.md" {
+                        assert_eq!(at(&f, "a.md").as_deref(), Some(OLD), "{case}");
+                    }
+                    let left = texts(&f);
+                    assert!(left.iter().any(|t| t == TYPED), "{case}: {left:?}");
+                }
+            }
+        }
+    }
+}
+
+/// The rename is done but for text typed again under the old name: its record
+/// goes, so a later start asks nothing about the new page typed on since.
+#[test]
+fn a_rename_that_is_done_is_not_kept_by_more_typing_under_the_old_name() {
+    let mut f = moving(Rename);
+    assert_eq!(f.save("c.md"), Outcome::Published);
+    f.edit("a.md", TYPED);
+    assert_eq!(f.save("a.md"), Outcome::Published);
+    f.edit("a.md", "- typed again\n");
+    let faults = vec![io::ErrorKind::Other; 1000];
+    f.host.fs.faults.insert(Phase::PageTemp, faults.into());
+    assert_eq!(f.host.record_first("a.md"), Disposition::Pending);
+    f.drain();
+    f.host.fs.faults.clear();
+    assert_eq!(f.save("b.md"), Outcome::Published);
+    let faults = vec![io::ErrorKind::Other; 1000];
+    f.host.fs.faults.insert(Phase::PageTemp, faults.into());
+    assert!(run(&mut f, usize::MAX));
+    fs::write(f.graph.join("c.md"), OTHER).unwrap();
+    let mut f = start(f);
+    ends(&mut f, Some("- typed again\n"), RELINKED, Some(OTHER));
+}

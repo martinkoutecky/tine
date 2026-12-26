@@ -111,6 +111,8 @@ pub(super) struct Order {
     replies: BTreeMap<ReplyId, Slot>,
     next: u64,
     gates: Vec<Gates>,
+    /// The versions each rename gave its pages, until its record is gone.
+    pub(super) renames: BTreeSet<u64>,
     /// The old pages whose files Tine still has to take away, each with its new
     /// page and the text Tine last published there: a save checks that first.
     carried: BTreeMap<PageKey, (PageKey, Option<Text>)>,
@@ -223,6 +225,7 @@ impl Order {
     /// touch no other running order (`touches`).
     pub fn install(&mut self, gates: Option<Gates>) {
         if let Some(gates) = &gates {
+            self.renames.extend(gates.versions.values());
             for (dst, src) in &gates.moves {
                 // A later move back into an old source replaces that
                 // handoff; do not retain a cycle between reused keys.
@@ -243,6 +246,11 @@ impl Order {
     pub fn released(&mut self, key: &str) {
         self.release_receivers.remove(key);
         self.carried.remove(key);
+    }
+
+    /// Whether what gave `key` `version` still writes it: a rename only while it runs.
+    pub fn runs(&self, key: &str, version: u64) -> bool {
+        !self.renames.contains(&version) || self.gates.iter().any(|g| g.open.contains(key))
     }
 
     /// Whether `key`'s save waits for another page's witness.
@@ -350,6 +358,7 @@ impl Order {
     /// stopped or relaunched host.
     pub fn stop(&mut self) {
         self.gates.clear();
+        self.renames.clear();
         self.carried.clear();
         self.release_receivers.clear();
         self.publication_pending.clear();
@@ -390,12 +399,13 @@ impl<F: HostIo> Host<F> {
             return self.answer(request, key, true);
         }
         let mut given_up = vec![];
-        for (other, version) in self.order.rename_of(key).cloned().unwrap_or_default() {
-            let made = |p: &Page| p.version == version && !p.clean();
-            let Some(page) = self.pages.get(&other).filter(|p| made(p) && other != *key) else {
+        let rename = self.order.rename_of(key).cloned().unwrap_or_default();
+        for (other, version) in &rename {
+            let made = |p: &Page| p.version == *version && !p.clean();
+            let Some(page) = self.pages.get(other).filter(|p| made(p) && other != key) else {
                 continue;
             };
-            let (page, old) = (page.clone(), self.order.partner(&other).cloned());
+            let (page, old) = (page.clone(), self.order.partner(other).cloned());
             let mut stands = true;
             if let Some(old) = old {
                 let base = self.pages.get(&old).map(|p| p.base.clone());
@@ -405,7 +415,7 @@ impl<F: HostIo> Host<F> {
                 };
                 stands = now;
             }
-            match self.fs.read_page(&other) {
+            match self.fs.read_page(other) {
                 Ok(bytes) if stands => given_up.push((other, page, bytes)),
                 Ok(_) => {}
                 Err(_) => return self.refused(request, key, Refusal::ReadFailed),
@@ -416,8 +426,9 @@ impl<F: HostIo> Host<F> {
         // discarded, not one that went with it.
         self.order.discarded(key, false);
         for (other, page, bytes) in given_up {
-            self.take_disk(&other, page, bytes);
+            self.take_disk(other, page, bytes);
         }
+        rename.keys().for_each(|other| self.reindex_owed(other));
         self.answer(request, key, false);
     }
 

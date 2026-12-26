@@ -131,3 +131,78 @@ fn an_answer_decides_nothing_about_a_newer_text() {
         live.host.stop();
     }
 }
+
+/// More input for the page is on its way, at a window reload and when its graph
+/// opens again on the host that stayed: the page is still named with its text,
+/// so the window holds it, and no key typed too early takes the text's place.
+#[test]
+fn a_text_without_a_file_is_named_while_more_input_is_on_its_way() {
+    for input in ["edit", "move", "recording"] {
+        let (live, listed) = listed(&["pages/X.md", "pages/Y.md"]);
+        let (y, _) = live.open("pages/Y.md");
+        let version = |key: &str| {
+            (live.host.driver.shared)
+                .with_state_for_tests(|state| state.progress.host.pages[key].version)
+        };
+        let (x_at, y_at) = (listed.version, version(&y));
+        // Nothing admitted is applied, and no record is written.
+        live.pause(true);
+        let (host, session) = (&live.host, live.host.session());
+        if input == "edit" {
+            let more = live.submit(&listed.key, "- typed and more\n", x_at, None);
+            more.unwrap();
+        } else {
+            let dto = |page: &str, text: &str| {
+                let id = PageId::from(page);
+                let seam = live.store.host_seam();
+                (seam.page_dto_for_bytes(&id, text.as_bytes(), None).unwrap()).unwrap()
+            };
+            let from = (listed.key.as_str(), &dto("pages/X.md", TYPED), x_at);
+            let to = (y.as_str(), &dto("pages/Y.md", "- moved\n"), y_at);
+            let kinds = [EditKind::MoveBlocks];
+            host.move_blocks(session, live.id(), from, to, &kinds)
+                .unwrap();
+        }
+        if input == "recording" {
+            live.host.driver.shared.with_state_for_tests(|state| {
+                state.progress.with_host(|host| {
+                    let held = host.held.take(); // each step takes its own path locks
+                    host.test.paused = false;
+                    if host.applying.is_none() {
+                        assert_eq!(host.dequeue(), Disposition::Pending);
+                    }
+                    assert_eq!(host.apply_request(), Disposition::Pending);
+                    host.test.paused = true;
+                    host.held = held;
+                    assert!(host.recording("pages/X.md"));
+                });
+            });
+        }
+        let named = |when: &str| {
+            let now = entry(&live, "pages/X.md").unwrap();
+            let page = now
+                .page
+                .as_ref()
+                .unwrap_or_else(|| panic!("{input}, {when}: no name"));
+            assert_eq!(page.name, "X", "{input}, {when}");
+            let status = live.host.draft_status();
+            let mut held = status
+                .unsaved
+                .iter()
+                .filter(|held| held.path == "pages/X.md");
+            assert!(
+                held.next().unwrap().page.is_some(),
+                "{input}, {when}: at a binding"
+            );
+        };
+        named("typed");
+        live.host.window_reloaded();
+        named("reloaded");
+        live.pause(false);
+        until("the input is taken", || {
+            entry(&live, "pages/X.md").is_none_or(|now| now.version > x_at)
+        });
+        named("taken");
+        live.host.stop();
+    }
+}

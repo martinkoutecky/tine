@@ -208,7 +208,13 @@ fn command(
         "close" => json!(run.host.close(session, id, key).err()),
         "discard" => json!(run
             .host
-            .discard(session, id, key, arg["version"].as_u64().unwrap(), None)
+            .discard(
+                session,
+                id,
+                key,
+                arg["version"].as_u64().unwrap(),
+                arg["keep"].as_bool()
+            )
             .err()),
         "save" => {
             run.host.save_now(
@@ -240,6 +246,8 @@ fn command(
                 _ => Value::Null,
             }
         }
+        "unsaved" => json!(run.host.unsaved(session, Duration::from_secs(5))),
+        "held" => json!(run.host.draft_status().unsaved),
         "owed" => json!(run.host.owed(session, None).map(|owed| owed
             .into_iter()
             .map(|(key, version)| json!({"key":key,"version":version}))

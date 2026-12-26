@@ -25,6 +25,13 @@ impl Op {
     fn source(&self, p: usize) -> bool {
         self.moves.iter().any(|&(_, src)| src == p)
     }
+    /// Quint: stillWrites
+    fn still_writes(&self, x: &State, s: &Sys, p: usize) -> bool {
+        let mut gates = s.gates.iter();
+        x.config.mutant("MGivenUpOwes")
+            || self.moves.is_empty()
+            || gates.any(|gt| gt.open.contains(&p) && gt.vers[p] == self.records[p].ver)
+    }
     /// Quint: owed
     fn owed(&self, x: &State, s: &Sys, p: usize) -> bool {
         let pg = &s.pages[p];
@@ -35,16 +42,23 @@ impl Op {
             && !pg.conflict
             && pg.base != UNKNOWN
             && (pg.ver == self.records[p].ver || made)
+            && self.still_writes(x, s, p)
     }
     /// Quint: looks
-    fn looks(&self, s: &Sys, p: usize) -> bool {
+    fn looks(&self, x: &State, s: &Sys, p: usize) -> bool {
         let pg = &s.pages[p];
         let asks = pg.conflict && pg.base != UNKNOWN || s.drafts[p].base == UNKNOWN;
-        self.records[p].bytes == ABSENT && pg.held && pg.risk && pg.buf != ABSENT && !asks
+        let rests = s.carried[p] != NOCARRY || x.config.mutant("MGivenUpOwes");
+        self.records[p].bytes == ABSENT
+            && pg.held
+            && pg.risk
+            && pg.buf != ABSENT
+            && !asks
+            && (pg.base == UNKNOWN || rests)
     }
     /// Quint: owes
     pub(super) fn owes(&self, x: &State, s: &Sys) -> bool {
-        (0..s.pages.len()).any(|p| self.owed(x, s, p) || self.looks(s, p))
+        (0..s.pages.len()).any(|p| self.owed(x, s, p) || self.looks(x, s, p))
     }
     /// Quint: carries1
     fn carries(&self, s: &mut Sys) {
@@ -290,9 +304,15 @@ pub(super) fn launch(
         }
     }
     if can_draft(&s) {
-        absorb(x, &mut s, |op| {
-            !look.goes(op) && (!op.moves.is_empty() || mutant("MMadeOnce"))
-        });
+        // An operation that stops is no rename any more: what else it makes, it still writes.
+        let mut over = vec![];
+        for op in s.ops.iter_mut().filter(|op| !look.goes(op)) {
+            if !op.moves.is_empty() || mutant("MMadeOnce") {
+                op.moves.clear();
+                over.push(op.records.clone());
+            }
+        }
+        absorb(x, &mut s, |op| over.contains(&op.records));
     }
     for &p in &done {
         // What a weak disk lost again after a save (R3), and nothing saves

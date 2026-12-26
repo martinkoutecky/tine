@@ -91,14 +91,7 @@ impl<F: HostIo> Host<F> {
     /// A barrier that read `pages` alone vouched for a deletion before its
     /// file moved.
     pub(super) fn logical(&self, key: &str) -> Logical<'_> {
-        let in_flight = self
-            .worker
-            .as_ref()
-            .and_then(|worker| match &worker.application {
-                Some(Application::Operation { pages, .. }) => pages.get(key),
-                _ => None,
-            });
-        if let Some(page) = in_flight {
+        if let Some(page) = self.recorded_next(key) {
             return Logical::Admitted {
                 version: page.version,
                 conflict: page.conflict,
@@ -127,6 +120,14 @@ impl<F: HostIo> Host<F> {
             },
             (None, Some(page)) => Logical::Settled(page),
             (None, None) => Logical::Absent,
+        }
+    }
+
+    /// `key`'s page in the operation the draft worker is recording.
+    fn recorded_next(&self, key: &str) -> Option<&Page> {
+        match self.worker.as_ref()?.application.as_ref()? {
+            Application::Operation { pages, .. } => pages.get(key),
+            _ => None,
         }
     }
 
@@ -188,12 +189,10 @@ impl<'a, F: HostIo> Holding<'a, F> {
             .is_some_and(|page| !page.conflict && page.obs.as_ref() == Some(&page.buf))
     }
 
-    /// The text of [`Self::reported`], when its file was last seen to be absent.
+    /// The held text whose file was last seen absent, also with input on its way.
     pub(super) fn without_file(&self) -> Text {
-        match self.host.logical(self.key) {
-            Logical::Settled(page) if page.obs == Some(None) => page.buf.clone(),
-            _ => None,
-        }
+        let page = self.host.recorded_next(self.key).or(self.page())?;
+        page.buf.clone().filter(|_| page.obs == Some(None))
     }
 
     /// [`Self::reported`]'s conflict bit, read from the flag: no buffer compare.

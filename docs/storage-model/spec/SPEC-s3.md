@@ -202,7 +202,8 @@ its pages is done, and a page belongs to one record: a later operation takes it 
 
 A Discard names the version it gives up; for another version it is refused and decides nothing.
 A Discard of an unwitnessed destination gives up the whole operation: every page of it that still holds what the
-operation gave it takes its disk bytes. The source's deletion looks at the destination's file just before the trash
+operation gave it takes its disk bytes. An operation with moves owes a save only while its gates are there
+(`stillWrites`), so its record goes then, whatever is typed on its pages. The source's deletion looks at the destination's file just before the trash
 step and leaves the source beside one that no longer holds the text.
 
 Known, accepted effects (add to §3's list):

@@ -8,7 +8,7 @@
 // page not written yet gives up the whole rename (that replaces the cancellation of s3.2 below). A text typed under
 // the old name is saved like any other. A recovered text without a file waits for the user.
 // Removed with it: the pair phases and decisions (rewrite, restore, resave after a relaunch) and their mutants, and
-// MRH, whose held-source guard went with the cancellation. New mutants: MSettle*, MNewPageSaves, MGiveUpOne, MGiveUpGone, MTypedWaits, MTypedNoLook, MMade*,
+// MRH, whose held-source guard went with the cancellation. New mutants: MSettle*, MNewPageSaves, MGiveUpOne, MGiveUpGone, MTypedWaits, MTypedNoLook, MGivenUpOwes, MMade*,
 // MFailEnds, MNotBusy, MTwoRecords.
 // Every operation has a record, and a page it makes is asked the same question by itself: written where its place is
 // free, else unsaved text. Only a text nobody but the user made waits for having no file.
@@ -135,7 +135,7 @@ module storage {
   pure val RACES: Set[str] = Set("crash", "power")
   // Deliberately broken variants, to show the properties catch losses. "none" is the spec.
   pure val MUTANT: str = "none"
-  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MNC': 'base', 'MPD': 'base', 'MGI': 'base', 'MGB': 'base', 'MGC': 'base', 'MGA': 'base', 'MGE': 'base', 'MGO': 'base', 'MGD': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MTypedNoLook': 'base', 'MGiveUpGone': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base'}
+  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MNC': 'base', 'MPD': 'base', 'MGI': 'base', 'MGB': 'base', 'MGC': 'base', 'MGA': 'base', 'MGE': 'base', 'MGO': 'base', 'MGD': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MTypedNoLook': 'base', 'MGiveUpGone': 'base', 'MGivenUpOwes': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base'}
   // s3.4 additionally tests the isolated C3 mutant in the ordinary sweep.
   // SWEEP-CONTROL: {}
   // TLC bounds (tlc2.py rewrites these three lines).
@@ -319,18 +319,24 @@ module storage {
   pure def newest(sys: Sys, op: Op, p: int): bool = member(op, p) and sys.drafts.get(p) == op.records.get(p)
   // A text for a page that had no file.
   pure def makesPage(d: Draft): bool = d.bytes != NONE and d.bytes != ABSENT and d.base == ABSENT
+  // Whether op still has to write p, by the running order (an operation without moves has none). A rename that was
+  // given up, or is done, owes nothing, whatever is typed on its pages since (MGivenUpOwes: the pages alone tell).
+  pure def stillWrites(sys: Sys, op: Op, p: int): bool = MUTANT == "MGivenUpOwes" or op.moves == Set() or sys.gates.foldl(false,
+    (found, gt) => found or (gt.open.contains(p) and gt.vers.get(p) == op.records.get(p).ver))
   // A save of the operation is still to publish: a page at risk that does not wait for the user, as the operation left it, or
   // a page it makes that has no file yet, whatever was typed on it since.
   pure def owed(sys: Sys, op: Op, p: int): bool = {
     val pg = sys.pages.get(p)
     member(op, p) and pg.held and pg.risk and not(pg.conflict) and pg.base != UNKNOWN
-      and (pg.ver == op.records.get(p).ver or (makesPage(draftEntry(pg)) and MUTANT != "MMadeForgotten")) }
+      and (pg.ver == op.records.get(p).ver or (makesPage(draftEntry(pg)) and MUTANT != "MMadeForgotten"))
+      and stillWrites(sys, op, p) }
   // Text typed on a page the operation removes: its save still looks at the new page, and a start needs the operation
   // for that until the page's own record says it asks the user.
   pure def looks(sys: Sys, op: Op, p: int): bool = {
     val pg = sys.pages.get(p)
     op.records.get(p).bytes == ABSENT and pg.held and pg.risk and pg.buf != ABSENT
-      and (not(pg.conflict) or pg.base == UNKNOWN) and sys.drafts.get(p).base != UNKNOWN }
+      and (not(pg.conflict) or pg.base == UNKNOWN) and sys.drafts.get(p).base != UNKNOWN
+      and (pg.base == UNKNOWN or sys.carried.get(p) != NOCARRY or MUTANT == "MGivenUpOwes") }
   pure def owes(sys: Sys, op: Op): bool = PAGES.exists(p => owed(sys, op, p) or looks(sys, op, p))
   pure def retained(sys: Sys, p: int): bool =
     sys.ops.foldl(false, (found, op) => found or (member(op, p) and owes(sys, op)))
@@ -1056,8 +1062,12 @@ module storage {
     // MNotBusy: the operation goes on, but nothing says so.
     val gates = if (MUTANT == "MNotBusy") List() else going.foldl(List(), (acc, op) => acc.append(resumed(up, op)))
     val sys = going.foldl({ ...up, gates: gates }, (acc, op) => { ...acc, carried: carries1(acc, op) })
+    // An operation that stops is no rename any more: what else it makes, it still writes.
+    def stops(op: Op): bool = op.moves != Set() and not(goes(s, op, unread))
+    val over = s.ops.foldl(Set(), (acc, op) => if (stops(op) or (op.moves == Set() and MUTANT == "MMadeOnce")) acc.union(Set(op.records)) else acc)
     val tidied = if (not(canDraft(sys))) sys
-      else absorb(sys, op => if (op.moves == Set()) MUTANT == "MMadeOnce" else not(goes(s, op, unread)))
+      else absorb({ ...sys, ops: sys.ops.foldl(List(), (acc, op) => acc.append(if (stops(op)) { ...op, moves: Set() } else op)) },
+        op => over.contains(op.records))
     // The text of a new page that is dropped stands on its old page: from now on it is that page's promise.
     val moved = s.ops.foldl(Set(), (acc, op) => if (goes(s, op, unread)) acc else acc.union(op.moves)).filter(m => done.contains(m._1))
     val lost = moved.exists(m => s.disk.get(m._2) != s.drafts.get(m._1).bytes)

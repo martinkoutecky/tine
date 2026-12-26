@@ -1612,19 +1612,27 @@ order itself lives in memory only.
   and no operation of Tine made the page: the text waits for the user, whether
   the page was never saved or was deleted elsewhere, and after every later start
   too. `UnsavedPage::page` carries that text, so "Unsaved changes" names the page
-  and offers "Keep as page" and "Throw away" without opening it.
+  and offers "Keep as page" and "Throw away" without opening it. That holds as
+  long as the text has no file, also while more input for it is on its way
+  (`Holding::without_file`).
 - **A Discard names the version it throws away.** For another version it is
   refused (`Stale`) and decides nothing; the window shows the question again.
   "Keep as page" and "Throw away" send the key and version of the listed entry
   (`page_discard` with `keep`) and hold only while that page has no file: else
-  they are `Stale` too, and the list shows how it is now. "Keep as page" is
+  they are `Stale` too, and the list shows how it is now. The window sends the
+  answer as a request of that page, open or not (`HostClient.decide`): its reply
+  is awaited and counted, and a refusal is said once. "Keep as page" is
   refused by name when another file has the name or the day
   (`binding_listed_tests.rs`).
 - **Giving up a new page** that was not written yet (Use Disk, or a Discard of
   its page) gives up the whole operation: the old pages and the link pages take
   their disk bytes again. Newer input typed into one of them stays. Another new
   page's text goes only while its old page's file is there and holds what the
-  text was made from; a file that is not there holds no text.
+  text was made from; a file that is not there holds no text. From then on the
+  operation owes nothing: whether a rename still runs is read from its running
+  order (`Order::runs`), never from a page's text, so its record goes whatever is
+  typed on its pages, and that text has a record of its own (`old_page_tests.rs`,
+  `a_rename_given_up_stays_given_up_over_every_start`).
 - **Text typed on the old page** of a running rename, or on any page an
   operation is removing, ends that removal and is saved like any other text,
   also while the draft directory cannot be written, after the look above. No later start removes that
@@ -1641,6 +1649,7 @@ order itself lives in memory only.
   | The disk keeps what it said it had saved | A page may be older after a power cut |
   | Home and Favorites were saved too | They may still name the old page |
   | A finished record can be removed | Tine asks once more about that page; no text is lost, and the answer ends it |
+  | Tine lives until the record of a rename just given up is removed | The rename runs again at the next start, and "Use disk" gives it up again |
   | A page that cannot be written becomes writable, or the user gives its text up | Another rename of that rename's pages stays `Busy` |
   | No other program puts back exactly the text you typed on, with a wrong date | The newer text is saved over it |
   | The first save of text typed on a new page of a running rename works, or Tine lives until the next try | The rename stops: the old page and its links stay, the typed text waits, Tine asks once; no text is lost |

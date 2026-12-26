@@ -1009,8 +1009,10 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
 /** The user's answer for a listed text without a file, opened here or not: it becomes that page (`keep`), or it is
  * given up. When the file or the text is no longer as listed, nothing is decided, and the list shows how it is now. */
 export async function decideWithoutFile({ name, listed }: UnsavedEntry, keep: boolean): Promise<void> {
-  const refusal = listed && await host()?.decide(listed, keep), say = (why: Msg) => pushToast(why, "error");
-  if (refusal) say(refusalMessage(name, refusal) ?? msg("document-wiring-changed-meanwhile-choose-again", { value1: name }));
+  const c = host(), refusal = listed && (await c?.decide(listed, keep))?.refusal;
+  const why = refusal && refusalMessage(name, refusal), say = (text: Msg) => pushToast(text, "error");
+  // An open page says such a refusal itself (`reportProblems`).
+  if (refusal && !(why && c?.refusal(name) === refusal)) say(why || msg("document-wiring-changed-meanwhile-choose-again", { value1: name }));
 }
 
 /** The live-conflict draft of `name`: its text, the revision it was installed
