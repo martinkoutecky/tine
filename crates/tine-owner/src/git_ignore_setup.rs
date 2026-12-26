@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use tine_engine::WriteEngine;
 
-use crate::git_autocommit::{open_checked, prefix_of, GitEnvironment};
+use crate::git_autocommit::{open_checked, GitEnvironment};
 
 /// The `.gitignore` lines autocommit adds once per device and graph: the
 /// device-local notice key that remembers the attempt, the line, and the
@@ -74,10 +74,7 @@ pub fn prepare_git_ignore(
     let mut missing = Vec::new();
     for (_, line, probes) in &due {
         for probe in *probes {
-            let path = match prefix_of(&repo) {
-                prefix if prefix.is_empty() => (*probe).to_owned(),
-                prefix => format!("{prefix}/{probe}"),
-            };
+            let path = repo.folder.on_disk(probe);
             let ignored = git_ignores(&repo.repo, &path).map_err(|e| fail(e.to_string()))?;
             if !ignored {
                 missing.push(*line);

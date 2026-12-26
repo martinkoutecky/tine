@@ -1482,3 +1482,33 @@ fn seen_walk_cost_per_commit() {
         );
     }
 }
+
+/// A history that holds a graph folder under `Notes/` and under `notes/`:
+/// what others changed, and bullet dates, are found for a page of either.
+#[test]
+fn seen_and_bullet_dates_find_a_page_of_either_spelling_of_the_folder() {
+    let f = Fixture::new();
+    for folder in ["Notes/pages", "notes/pages"] {
+        fs::create_dir_all(f.root.join(folder)).unwrap();
+    }
+    let pages = [("pages/a.md", "Notes"), ("pages/b.md", "notes")];
+    for (page, folder) in pages {
+        f.commit(&format!("{folder}/{page}"), Some("- mine\n"), "Me");
+    }
+    let graph = f.root.join("notes");
+    initialize(&f.data, &graph).unwrap();
+    for (page, folder) in pages {
+        f.commit(&format!("{folder}/{page}"), Some("- theirs\n"), "Other");
+    }
+    let mut config = f.repo.config().unwrap();
+    config.set_bool("core.ignorecase", true).unwrap();
+    for (page, _) in pages {
+        let seen = changes(&f.data, &graph, page, page, "- theirs\n", "Me").unwrap();
+        assert_eq!(seen.blocks.len(), 1, "{page}: {seen:?}");
+        let dates = last_changed::Cache::default()
+            .read_page_dates(&graph, page, "- theirs\n")
+            .unwrap();
+        let dates = serde_json::to_string(&*dates).unwrap();
+        assert!(dates.contains("\"committed\""), "{page}: {dates}");
+    }
+}

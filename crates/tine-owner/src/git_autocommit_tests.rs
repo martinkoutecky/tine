@@ -1630,31 +1630,80 @@ fn a_graph_folder_renamed_in_case_stays_one_folder_in_the_history() {
     assert_eq!(at("src/main.rs").as_deref(), Some("fn main() {}\n"));
 }
 
-/// A history that already holds both spellings is not repaired: the folder
-/// Git had first (not the one the disk now spells) takes the changes.
+/// A history the fault has already split: a change or a deletion in either
+/// folder is recorded, whichever way the disk spells the folder now.
 #[test]
-fn a_history_with_both_spellings_gets_nothing_more_under_the_disks() {
+fn both_folders_of_a_split_history_take_changes_and_deletions() {
     let f = fixture(&[
         ("Notes/pages/a.md", "- a\n"),
-        ("notes/pages/twin.md", "- twin\n"),
+        ("Notes/pages/gone.md", "- gone\n"),
+        ("Notes/pages/later.md", "- later\n"),
+        ("Notes/pages/twice.md", "- old\n"),
+        ("notes/pages/b.md", "- b\n"),
+        ("notes/pages/gone2.md", "- gone\n"),
+        ("notes/pages/later2.md", "- later\n"),
+        ("notes/pages/twice.md", "- newer\n"),
     ]);
     ignore_case(&f.repo, true);
+    for name in ["a", "later"] {
+        let page = format!("pages/{name}.md");
+        fs::rename(
+            f.work.join("Notes").join(&page),
+            f.work.join("notes").join(&page),
+        )
+        .unwrap();
+    }
     fs::remove_dir_all(f.work.join("Notes")).unwrap();
-    write(&f.work, "notes/pages/a.md", "- a2\n");
-    write(&f.work, "notes/pages/b.md", "- b\n");
-    commit_now(&f.work.join("notes"), MESSAGE, &GIT).unwrap();
+    for (disk, text) in [("notes", "- one\n"), ("Notes", "- two\n")] {
+        if disk == "Notes" {
+            fs::rename(f.work.join("notes"), f.work.join("Notes")).unwrap();
+        }
+        let gone: &[&str] = match disk {
+            "notes" => &["gone.md", "gone2.md"],
+            _ => &["later.md", "later2.md"],
+        };
+        for name in gone {
+            let _ = fs::remove_file(f.work.join(disk).join("pages").join(name));
+        }
+        for name in ["a", "b", "twice"] {
+            write(&f.work, &format!("{disk}/pages/{name}.md"), text);
+        }
+        commit_now(&f.work.join(disk), MESSAGE, &GIT).unwrap();
+        for path in [
+            "Notes/pages/a.md",
+            "notes/pages/b.md",
+            "Notes/pages/twice.md",
+            "notes/pages/twice.md",
+        ] {
+            assert_eq!(at_head(&f.repo, path).as_deref(), Some(text), "{path}");
+        }
+    }
     assert_eq!(
         head_files(&f.repo),
         [
             "Notes/pages/a.md",
-            "Notes/pages/b.md",
-            "notes/pages/twin.md"
+            "Notes/pages/twice.md",
+            "notes/pages/b.md",
+            "notes/pages/twice.md"
         ]
     );
-    assert_eq!(
-        at_head(&f.repo, "Notes/pages/a.md").as_deref(),
-        Some("- a2\n")
-    );
+}
+
+/// A rename of the folder that is only staged: the commit holds the graph as
+/// the index does, not under both names.
+#[test]
+fn a_staged_rename_in_case_does_not_double_the_graph() {
+    let f = fixture(&[("notes/pages/a.md", "- a\n")]);
+    let mut index = f.repo.index().unwrap();
+    let mut entry = index.get_path(Path::new("notes/pages/a.md"), 0).unwrap();
+    index.remove_path(Path::new("notes/pages/a.md")).unwrap();
+    entry.path = b"Notes/pages/a.md".to_vec();
+    index.add(&entry).unwrap();
+    index.write().unwrap();
+    ignore_case(&f.repo, true);
+    write(&f.work, "notes/pages/a.md", "- a2\n");
+    commit_now(&f.work.join("notes"), MESSAGE, &GIT).unwrap();
+    assert_eq!(head_files(&f.repo), ["Notes/pages/a.md"]);
 }
 
 #[test]

@@ -33,7 +33,7 @@ use tine_names::PageId;
 
 use crate::git_autocommit::{failed, GitEnvironment, Unusable};
 use crate::git_identity::user_identity;
-use crate::git_open::{discover, graph_prefix};
+use crate::git_open::{discover, graph_folder, GraphFolder};
 use crate::verbs::Binding;
 use crate::wire::{ok, ErrorBody, ReplyKind};
 
@@ -201,15 +201,14 @@ fn check_repository(slot: &impl Binding) -> Result<(), ErrorBody> {
 /// Exact-path admission before a run can flush or save a page.
 pub(crate) fn check_page(slot: &impl Binding, page: &PageId) -> Result<(), ErrorBody> {
     let repo = open_repo(slot)?;
-    repo.check_raw_content(&repo.path_of(page))
+    repo.check_raw_content(&repo.folder.on_disk(page.as_str()))
 }
 
 /// The graph's repository, opened and checked for commits (git-sync DESIGN
 /// §3.1): not bare, no merge/rebase/cherry-pick in progress, on a branch.
 pub struct Repo {
     pub repo: Repository,
-    /// Path from the work tree root to the graph root ("" when equal).
-    pub prefix: PathBuf,
+    pub folder: GraphFolder,
     pub branch: String,
     pub guard: Arc<GitMutationGuard>,
 }
@@ -218,7 +217,7 @@ pub struct Repo {
 /// mutation. Parent repositories and linked worktrees retain their existing
 /// scope: Git's selected gitdir/commondir, never arbitrary redirected children.
 pub struct GitMutationGuard {
-    pub(crate) graph: tine_store::root_binding::BoundDirectory,
+    graph: tine_store::root_binding::BoundDirectory,
     worktree: tine_store::root_binding::BoundDirectory,
     directories: Vec<tine_store::root_binding::BoundDirectory>,
     store: Option<Arc<tine_store::Store>>,
@@ -349,7 +348,7 @@ pub(crate) fn admit_repo(root: &Path, git: &'static GitEnvironment) -> Result<Re
             "the repository is in the middle of a {state:?}; finish it first"
         )));
     }
-    let prefix = graph_prefix(&repo, root).map_err(Repository)?;
+    let folder = graph_folder(&repo, root).map_err(Repository)?;
     let head = repo.find_reference("HEAD").map_err(git_error)?;
     let Some(branch) = head.symbolic_target().ok().flatten().map(str::to_string) else {
         return Err(Repository(
@@ -361,7 +360,7 @@ pub(crate) fn admit_repo(root: &Path, git: &'static GitEnvironment) -> Result<Re
     guard.check_git(&repo, &branch).map_err(git_error)?;
     Ok(Repo {
         repo,
-        prefix,
+        folder,
         branch,
         guard: Arc::new(guard),
     })
@@ -370,7 +369,7 @@ pub(crate) fn admit_repo(root: &Path, git: &'static GitEnvironment) -> Result<Re
 impl Repo {
     /// Sync writes the whole work tree, so it needs the graph to be all of it (G5, ADR §1).
     pub(crate) fn check_top_folder(&self) -> Result<(), &'static str> {
-        if self.prefix.as_os_str().is_empty() {
+        if self.folder.name.is_empty() {
             return Ok(());
         }
         Err("sync needs the graph folder to be the repository's top folder; a pull would change files outside the graph")
@@ -405,11 +404,6 @@ impl Repo {
             return Err(LockRefusal::BranchChanged);
         }
         Ok(lock)
-    }
-
-    fn path_of(&self, page: &PageId) -> String {
-        let path = self.prefix.join(page.as_str());
-        path.to_string_lossy().replace('\\', "/")
     }
 
     pub fn tip(&self) -> Result<Option<git2::Commit<'_>>, ErrorBody> {
@@ -914,7 +908,7 @@ fn commit_pair(
     agent_msg: &str,
     author: &str,
 ) -> Result<Committed, ErrorBody> {
-    let path = repo.path_of(page);
+    let path = repo.folder.on_disk(page.as_str());
     // Recheck at the raw-object boundary, even after pre-save admission.
     repo.check_raw_content(&path)?;
     if repo
@@ -947,6 +941,10 @@ fn commit_pair(
             .as_ref()
             .map(|c| c.tree())
             .transpose()
+            .map_err(git_failed)?;
+        let path = repo
+            .folder
+            .path_in_tree(&repo.repo, tip_tree.as_ref(), page.as_str())
             .map_err(git_failed)?;
         let mode = repo.file_mode(tip_tree.as_ref(), &path);
         let mut parent = tip.clone();
@@ -1007,9 +1005,14 @@ fn commit_pair(
                 ),
             )
         };
+        let spellings = repo.folder.in_index(&lock.index);
+        let staged = repo
+            .folder
+            .paths_in_index(&lock.index, &spellings, page.as_str())
+            .swap_remove(0);
         let index = lock
             .set_committed(
-                &path,
+                &staged,
                 new_blob,
                 new.map_or(0, |b| b.len() as u32),
                 mode as u32,
@@ -1248,13 +1251,13 @@ pub(crate) fn revert_plan(slot: &impl Binding, id: &RunId) -> Result<Vec<PageSte
             .diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), None)
             .map_err(git_failed)?;
         for delta in diff.deltas() {
-            let Some(path) = delta.new_file().path().or(delta.old_file().path()) else {
+            let file = delta.new_file().path_bytes();
+            let Some(path) = file.or(delta.old_file().path_bytes()) else {
                 continue;
             };
-            let Ok(rel) = path.strip_prefix(&repo.prefix) else {
+            let Some(Ok(rel)) = repo.folder.page_of(path).map(std::str::from_utf8) else {
                 continue;
             };
-            let Some(rel) = rel.to_str() else { continue };
             let page = PageId::from(rel.replace('\\', "/"));
             let read = |oid: Oid| -> Result<Option<Vec<u8>>, ErrorBody> {
                 if oid.is_zero() {
@@ -1483,47 +1486,61 @@ pub mod lock_test_hook {
 mod tests {
     use super::*;
 
-    /// A run's commit names the page as Git spells the graph folder, not as
-    /// the disk does after a rename in case only.
+    /// A run's commit updates the one entry Git has for the page, not a case
+    /// twin of it: in a folder spelled otherwise than on disk, and in either
+    /// folder of a history that already has both.
     #[test]
     fn a_run_commit_updates_the_entry_git_has_not_a_case_twin() {
         use crate::git_autocommit::test_git::GIT;
-        let dir = tempfile::tempdir().unwrap();
-        let git = Repository::init(dir.path()).unwrap();
-        std::fs::create_dir_all(dir.path().join("notes/pages")).unwrap();
-        std::fs::write(dir.path().join("notes/pages/a.md"), "- a2\n").unwrap();
-        {
+        for held in [
+            &["Notes/pages/a.md"][..],
+            &["Notes/pages/a.md", "notes/pages/b.md"][..],
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let git = Repository::init(dir.path()).unwrap();
+            std::fs::create_dir_all(dir.path().join("notes/pages")).unwrap();
+            let me = Signature::now("Martin", "martin@example.org").unwrap();
+            let mut index = git.index().unwrap();
+            let blob = git.blob(b"- a\n").unwrap();
+            for path in held {
+                index.add(&entry(path, blob)).unwrap();
+            }
+            index.write().unwrap();
+            let tree = git.find_tree(index.write_tree().unwrap()).unwrap();
+            git.commit(Some("HEAD"), &me, &me, "initial", &tree, &[])
+                .unwrap();
             let mut config = git.config().unwrap();
             config.set_str("user.name", "Martin").unwrap();
             config.set_str("user.email", "martin@example.org").unwrap();
             config.set_bool("core.ignorecase", true).unwrap();
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             config.set_bool("core.precomposeunicode", true).unwrap();
+            let repo = open_repo_at(&dir.path().join("notes"), &GIT).unwrap();
+            for path in held {
+                let page = PageId::from(path.split_once('/').unwrap().1);
+                std::fs::write(dir.path().join("notes").join(page.as_str()), "- a2\n").unwrap();
+                let run = (Some(&b"- a\n"[..]), Some(&b"- a2\n"[..]));
+                commit_pair(&repo, &page, run.0, run.1, "snapshot", "agent", "Agent")
+                    .map_err(|e| e.message)
+                    .unwrap();
+                let tree = git.head().unwrap().peel_to_commit().unwrap().tree().unwrap();
+                let at = |path: &str| tree.get_path(Path::new(path)).unwrap().id();
+                assert_eq!(git.find_blob(at(path)).unwrap().content(), b"- a2\n");
+            }
+            let mut listed = Vec::new();
+            git.head()
+                .unwrap()
+                .peel_to_tree()
+                .unwrap()
+                .walk(git2::TreeWalkMode::PreOrder, |dir, entry| {
+                    if entry.kind() == Some(git2::ObjectType::Blob) {
+                        listed.push(format!("{dir}{}", entry.name().unwrap()));
+                    }
+                    git2::TreeWalkResult::Ok
+                })
+                .unwrap();
+            assert_eq!(listed, held);
         }
-        // Git has the folder as `Notes`.
-        let mut index = git.index().unwrap();
-        let blob = git.blob(b"- a\n").unwrap();
-        index.add(&entry("Notes/pages/a.md", blob)).unwrap();
-        index.write().unwrap();
-        let tree = git.find_tree(index.write_tree().unwrap()).unwrap();
-        let me = Signature::now("Martin", "martin@example.org").unwrap();
-        git.commit(Some("HEAD"), &me, &me, "initial", &tree, &[])
-            .unwrap();
-        let repo = open_repo_at(&dir.path().join("notes"), &GIT).unwrap();
-        commit_pair(
-            &repo,
-            &PageId::from("pages/a.md"),
-            Some(b"- a\n"),
-            Some(b"- a2\n"),
-            "snapshot",
-            "agent",
-            "Agent",
-        )
-        .map_err(|e| e.message)
-        .unwrap();
-        let tree = git.head().unwrap().peel_to_commit().unwrap().tree().unwrap();
-        let names: Vec<_> = tree.iter().map(|e| e.name().unwrap().to_owned()).collect();
-        assert_eq!(names, ["Notes"]);
     }
 
     fn entry(path: &str, id: Oid) -> git2::IndexEntry {

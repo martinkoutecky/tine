@@ -35,7 +35,7 @@ struct Entry {
 
 impl Cache {
     /// Read a page on hover. One HEAD ref read on hits; at most WALK_LIMIT
-    /// first-parent links on misses. No writes or status reads (index: `graph_prefix`).
+    /// first-parent links on misses. No file writes or index/status reads.
     /// Re-mapping changed working text costs one page parse/alignment.
     pub fn read_page_dates(
         &mut self,
@@ -46,7 +46,7 @@ impl Cache {
         relative(path)?;
         // No usable repository is no dates, silently: the user may never have
         // used git (GH #980). Failures past this point are real errors.
-        let Ok((repo, prefix)) = open(root) else {
+        let Ok((repo, folder)) = open(root) else {
             return Ok(Arc::new(Vec::new()));
         };
         let tip = head(&repo)?;
@@ -57,7 +57,8 @@ impl Cache {
         {
             let (doc, dates, at_head) = match derive_page_dates(
                 &repo,
-                &prefix.join(path),
+                &folder,
+                path,
                 Format::from_path(Path::new(path)),
                 tip,
                 current,
@@ -126,19 +127,20 @@ impl Cache {
 
 fn derive_page_dates(
     repo: &Repository,
-    path: &Path,
+    folder: &GraphFolder,
+    path: &str,
     format: Format,
     tip: Option<Oid>,
     current: &str,
 ) -> Result<(Document, HashMap<BlockPath, Changed>, bool), String> {
     let tip_blob = tip
-        .map(|oid| blob_id(repo, oid, path))
+        .map(|oid| blob_id(repo, oid, folder, path))
         .transpose()?
         .flatten();
     if tip_blob.is_none() {
         return Ok((Document::default(), HashMap::new(), current.is_empty()));
     }
-    let walk = Walk::new(repo, tip, tip_blob, None, path, None)?;
+    let walk = Walk::new(repo, tip, tip_blob, None, folder, path, None)?;
     let touching: Vec<_> = walk
         .links
         .iter()

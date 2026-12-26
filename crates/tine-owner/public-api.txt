@@ -158,7 +158,6 @@ pub fn tine_owner::git_autocommit::held_lock(&std::path::Path) -> core::option::
 pub fn tine_owner::git_autocommit::last_attempt(&std::path::Path) -> tine_owner::git_status::LastAttempt
 pub fn tine_owner::git_autocommit::lock_removed(&std::path::Path, bool) -> bool
 pub fn tine_owner::git_autocommit::open_checked(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<tine_owner::git_run::Repo, tine_owner::git_autocommit::Unusable>
-pub fn tine_owner::git_autocommit::prefix_of(&tine_owner::git_run::Repo) -> alloc::string::String
 pub fn tine_owner::git_autocommit::record_setup(&std::path::Path, impl core::ops::function::FnOnce() -> tine_owner::git_worker_sync::Cycle)
 pub fn tine_owner::git_autocommit::report_ignore_setup(&std::path::Path, core::result::Result<alloc::vec::Vec<&'static str>, (alloc::vec::Vec<&'static str>, alloc::string::String)>, &'static tine_owner::git_autocommit::GitEnvironment)
 pub fn tine_owner::git_autocommit::request_sync(&std::path::Path) -> bool

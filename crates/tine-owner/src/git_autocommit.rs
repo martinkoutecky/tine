@@ -45,7 +45,7 @@ use super::git_run::IndexLock;
 use super::git_run::{
     admit_repo, raw_content_conversion as converting, LockRefusal, Repo, CAS_ATTEMPTS, RUN_LOCK,
 };
-use crate::git_open::discover;
+use crate::git_open::{discover, join, GraphFolder};
 use crate::git_status::LastAttempt;
 use crate::git_worker_sync::{Credentials, Cycle, NoCredentials, SyncStatus};
 
@@ -303,7 +303,8 @@ pub fn check_config(repo: &Repo) -> Result<(), Unusable> {
     let flag = |key: &str| config.get_bool(key).ok();
     // `stage` checks every file it adds (`.gitattributes` applies by pattern).
     for sample in SAMPLE_PATHS {
-        if let Some(attr) = converting(&repo.repo, &repo.prefix.join(sample)).map_err(failed)? {
+        let path = repo.folder.on_disk(sample);
+        if let Some(attr) = converting(&repo.repo, Path::new(&path)).map_err(failed)? {
             return Err(Unusable::Conversion(format!("{attr} for {sample}")));
         }
     }
@@ -319,24 +320,11 @@ pub fn check_config(repo: &Repo) -> Result<(), Unusable> {
 
 /// Skip-worktree entries under the graph root (sparse checkout without the
 /// config flag, `git update-index --skip-worktree`).
-fn has_skip_worktree(index: &git2::Index, prefix: &str) -> bool {
+fn has_skip_worktree(index: &git2::Index, folder: &GraphFolder) -> bool {
     const SKIP_WORKTREE: u16 = 1 << 14;
-    index
-        .iter()
-        .any(|entry| entry.flags_extended & SKIP_WORKTREE != 0 && under(&entry.path, prefix))
-}
-
-/// `path` (work-tree relative, `/`-separated) lies under `prefix` ("" = the
-/// whole work tree), compared literally.
-fn under(path: &[u8], prefix: &str) -> bool {
-    prefix.is_empty()
-        || (path.len() > prefix.len()
-            && path.starts_with(prefix.as_bytes())
-            && path[prefix.len()] == b'/')
-}
-
-pub fn prefix_of(repo: &Repo) -> String {
-    repo.prefix.to_string_lossy().replace('\\', "/")
+    index.iter().any(|entry| {
+        entry.flags_extended & SKIP_WORKTREE != 0 && folder.page_of(&entry.path).is_some()
+    })
 }
 
 pub fn syncthing_temp(path: &[u8]) -> bool {
@@ -440,34 +428,53 @@ pub(crate) fn commit_locked(
     if crate::git_pull::defers_autocommit(&repo) {
         return Ok(Outcome::PullPending);
     }
-    let prefix = prefix_of(&repo);
+    let folder = &repo.folder;
     for _ in 0..CAS_ATTEMPTS {
         if EXITING.load(Ordering::Acquire) {
             return Err(Unusable::Quitting);
         }
         let mut lock = repo.lock_index(false).map_err(lock_refused)?;
-        if has_skip_worktree(&lock.index, &prefix) {
+        if has_skip_worktree(&lock.index, folder) {
             return Err(Unusable::Sparse);
         }
         let tip = repo.tip().map_err(|e| Unusable::Failed(e.message))?;
         let tip_tree = tip.as_ref().map(|c| c.tree()).transpose().map_err(failed)?;
-        stage(&repo, &prefix, tip_tree.as_ref(), &mut lock.index)?;
+        stage(&repo, tip_tree.as_ref(), &mut lock.index)?;
         repo.guard
             .check_git(&repo.repo, &repo.branch)
             .map_err(failed)?;
         let staged = lock.index.write_tree_to(&repo.repo).map_err(failed)?;
-        let tree = if prefix.is_empty() {
+        // Every spelling of the graph folder that the index or `tip` has is
+        // taken over from the index.
+        let staged_tree = repo.repo.find_tree(staged).map_err(failed)?;
+        let mut spellings = folder
+            .in_tree(&repo.repo, Some(&staged_tree))
+            .map_err(failed)?;
+        for name in folder
+            .in_tree(&repo.repo, tip_tree.as_ref())
+            .map_err(failed)?
+        {
+            if !spellings.contains(&name) {
+                spellings.push(name);
+            }
+        }
+        if spellings.is_empty() {
+            spellings.push(folder.name.clone());
+        }
+        let tree = if folder.name.is_empty() {
             staged
         } else {
-            let staged = repo.repo.find_tree(staged).map_err(failed)?;
-            let sub = entry_at(&staged, Path::new(&prefix))
-                .map_err(|e| Unusable::Failed(format!("{prefix}: {}", e.message())))?
-                .map(|e| e.id());
-            match sub {
-                Some(sub) => repo.tree_with(tip_tree.as_ref(), &prefix, Some(sub), 0o040000),
-                None => repo.tree_with(tip_tree.as_ref(), &prefix, None, 0o040000),
+            let mut tree = tip_tree.clone();
+            for name in &spellings {
+                let sub = entry_at(&staged_tree, Path::new(name))
+                    .map_err(|e| Unusable::Failed(format!("{name}: {}", e.message())))?
+                    .map(|e| e.id());
+                let id = repo
+                    .tree_with(tree.as_ref(), name, sub, 0o040000)
+                    .map_err(failed)?;
+                tree = Some(repo.repo.find_tree(id).map_err(failed)?);
             }
-            .map_err(failed)?
+            tree.map_or(staged, |t| t.id())
         };
         if tip_tree.as_ref().map(|t| t.id()) == Some(tree) {
             // The copy may hold refreshed entries; the index is left as it was.
@@ -476,11 +483,12 @@ pub(crate) fn commit_locked(
         // Tracked `logseq/.tine-*` files leave the history in a commit of
         // their own (D-20261029-GT), made only with a real change: two
         // devices untracking the same files must not diverge over that alone.
-        let untracked = tip_tree
-            .as_ref()
-            .map(|t| without_tine_own(&repo, t, &prefix))
-            .transpose()
-            .map_err(failed)?;
+        let mut untracked = tip_tree.as_ref().map(|t| t.id());
+        for name in &spellings {
+            let Some(id) = untracked else { break };
+            let tree = repo.repo.find_tree(id).map_err(failed)?;
+            untracked = Some(without_tine_own(&repo, &tree, name).map_err(failed)?);
+        }
         if untracked == Some(tree) {
             return Ok(Outcome::Clean);
         }
@@ -540,15 +548,10 @@ pub(crate) fn commit_locked(
 /// is how a file stays out.
 fn stage(
     repo: &Repo,
-    prefix: &str,
     tip: Option<&git2::Tree<'_>>,
     index: &mut git2::Index,
 ) -> Result<(), Unusable> {
-    let graph_start = if prefix.is_empty() {
-        0
-    } else {
-        prefix.len() + 1
-    };
+    let folder = &repo.folder;
     // A copied index can already contain one of Tine's own files staged by
     // another git program, or tracked from before they were left out.
     // Removing them here untracks them without touching disk. (Tine's temps
@@ -556,8 +559,9 @@ fn stage(
     let left_out: Vec<Vec<u8>> = index
         .iter()
         .filter(|e| {
-            under(&e.path, prefix)
-                && (syncthing_temp(&e.path[graph_start..]) || tine_own(&e.path[graph_start..]))
+            folder
+                .page_of(&e.path)
+                .is_some_and(|p| syncthing_temp(p) || tine_own(p))
         })
         .map(|e| e.path)
         .collect();
@@ -566,8 +570,11 @@ fn stage(
             .map_err(|_| Unusable::Failed("a left-out path is not UTF-8".into()))?;
         index.remove_path(Path::new(path)).map_err(failed)?;
     }
-    // Files are read by the disk's names, Git is told its own.
-    let disk = repo.guard.graph.root();
+    let workdir = repo
+        .repo
+        .workdir()
+        .ok_or_else(|| Unusable::Repository("the graph's repository is bare".into()))?
+        .to_path_buf();
     let mut options = StatusOptions::new();
     options
         .include_untracked(true)
@@ -576,8 +583,8 @@ fn stage(
         .exclude_submodules(true)
         .renames_head_to_index(false)
         .renames_index_to_workdir(false);
-    if !prefix.is_empty() {
-        options.pathspec(prefix).disable_pathspec_match(true);
+    if !folder.name.is_empty() {
+        options.pathspec(&folder.name).disable_pathspec_match(true);
     }
     let statuses = repo.repo.statuses(Some(&mut options)).map_err(failed)?;
     let filemode = repo
@@ -586,29 +593,28 @@ fn stage(
         .ok()
         .and_then(|c| c.get_bool("core.filemode").ok())
         .unwrap_or(cfg!(unix));
+    let spellings = folder.in_index(index);
     let mut scratch = Vec::new();
     for entry in statuses.iter() {
-        let mut path = entry.path_bytes().to_vec();
-        // A new file is listed with the disk's spelling of the graph folder.
-        if entry.status().contains(Status::WT_NEW) && path.len() > prefix.len() {
-            path[..prefix.len()].copy_from_slice(prefix.as_bytes());
-        }
-        if !under(&path, prefix) || path.ends_with(b"/") {
-            continue;
-        }
-        let Ok(path) = std::str::from_utf8(&path) else {
+        let Some(page) = folder.page_of(entry.path_bytes()) else {
             continue;
         };
-        let in_graph = &path.as_bytes()[graph_start..];
+        if page.ends_with(b"/") {
+            continue;
+        }
+        let Ok(page) = std::str::from_utf8(page) else {
+            continue;
+        };
         // The device-file rule comes first (`logseq/.tine-*`, ADR 0078 §2).
-        if syncthing_temp(in_graph) || tine_own(in_graph) || new_trash(in_graph, entry.status()) {
+        let bytes = page.as_bytes();
+        if syncthing_temp(bytes) || tine_own(bytes) || new_trash(bytes, entry.status()) {
             continue;
         }
         // Status lists every path whose index entry differs from `tip` or
         // from disk, so these are all the temps the candidate tree could
         // get wrong.
-        if tine_temp(path) {
-            scratch.push(path.to_owned());
+        if tine_temp(page) {
+            scratch.push(page.to_owned());
             continue;
         }
         if EXITING.load(Ordering::Acquire) {
@@ -624,17 +630,23 @@ fn stage(
         ) {
             continue;
         }
-        let full = disk.join(&path[graph_start..]);
-        match worktree_entry(&full).map_err(|e| Unusable::Failed(format!("{path}: {e}")))? {
-            None => index
-                .remove_path(Path::new(path))
-                .map_err(|e| Unusable::Failed(format!("{path}: {}", e.message())))?,
+        let disk = folder.on_disk(page);
+        let full = workdir.join(&disk);
+        let paths = folder.paths_in_index(index, &spellings, page);
+        match worktree_entry(&full).map_err(|e| Unusable::Failed(format!("{disk}: {e}")))? {
+            None => {
+                for path in &paths {
+                    index
+                        .remove_path(Path::new(path))
+                        .map_err(|e| Unusable::Failed(format!("{path}: {}", e.message())))?;
+                }
+            }
             Some(meta) if !meta.is_file() => {}
             Some(meta) => {
-                if let Some(attr) = converting(&repo.repo, Path::new(path)).map_err(failed)? {
-                    return Err(Unusable::Conversion(format!("{attr} for {path}")));
+                if let Some(attr) = converting(&repo.repo, Path::new(&disk)).map_err(failed)? {
+                    return Err(Unusable::Conversion(format!("{attr} for {disk}")));
                 }
-                let io = |e: std::io::Error| Unusable::Failed(format!("{path}: {e}"));
+                let io = |e: std::io::Error| Unusable::Failed(format!("{disk}: {e}"));
                 // Streamed: an asset is never held in memory whole.
                 let mut file = std::fs::File::open(&full).map_err(io)?;
                 repo.guard
@@ -650,15 +662,25 @@ fn stage(
                     .check_git(&repo.repo, &repo.branch)
                     .map_err(failed)?;
                 let id = writer.commit().map_err(failed)?;
-                let old_mode = index.get_path(Path::new(path), 0).map(|e| e.mode);
-                index
-                    .add(&entry_for(path, id, size, &meta, filemode, old_mode))
-                    .map_err(failed)?;
+                for path in &paths {
+                    let old_mode = index.get_path(Path::new(path), 0).map(|e| e.mode);
+                    index
+                        .add(&entry_for(path, id, size, &meta, filemode, old_mode))
+                        .map_err(failed)?;
+                }
             }
         }
     }
-    for path in scratch {
-        keep_tip_for_scratch(&disk.join(&path[graph_start..]), tip, index, &path)?;
+    if scratch.is_empty() {
+        return Ok(());
+    }
+    let tips = folder.in_tree(&repo.repo, tip).map_err(failed)?;
+    for page in scratch {
+        let full = workdir.join(folder.on_disk(&page));
+        let new = tips.iter().filter(|name| !spellings.contains(name));
+        for name in spellings.iter().chain(new) {
+            keep_tip_for_scratch(&full, tip, index, &join(name, &page))?;
+        }
     }
     Ok(())
 }
@@ -1372,9 +1394,8 @@ pub(crate) fn repository_status(
     git: &'static GitEnvironment,
 ) -> (bool, Option<String>, Option<(String, String)>) {
     let checked = open_checked(root, git).and_then(|repo| {
-        let prefix = prefix_of(&repo);
         if let Ok(index) = repo.repo.index() {
-            if has_skip_worktree(&index, &prefix) {
+            if has_skip_worktree(&index, &repo.folder) {
                 return Err(Unusable::Sparse);
             }
         }

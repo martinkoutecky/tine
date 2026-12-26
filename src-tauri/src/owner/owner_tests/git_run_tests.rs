@@ -702,38 +702,60 @@ fn seen_shows_a_squashed_runs_changes_after_a_mid_run_leave() {
 
 #[test]
 fn undoing_a_run_finds_its_commit_when_git_spells_the_graph_folder_otherwise() {
+    undo_in_a_folder_spelled_otherwise(false);
+    // And when the history has both folders, the page under the disk's one.
+    undo_in_a_folder_spelled_otherwise(true);
+}
+
+fn undo_in_a_folder_spelled_otherwise(split: bool) {
     let graph = Graph::new();
-    // Git has the folder as `Graph`; the disk now spells it `graph`.
+    // Git holds the page under `Graph`, or (split) under `graph` with another
+    // page under `Graph`; the disk spells the folder `graph`.
     let parent = graph.root.parent().unwrap().to_owned();
-    std::fs::rename(&graph.root, parent.join("Graph")).unwrap();
+    let held = if split { "graph" } else { "Graph" };
+    std::fs::rename(&graph.root, parent.join(held)).unwrap();
     let repo = Repository::init(&parent).unwrap();
     {
         let mut config = repo.config().unwrap();
         config.set_str("user.name", "Martin").unwrap();
         config.set_str("user.email", "martin@example.org").unwrap();
-        config.set_bool("core.ignorecase", true).unwrap();
     }
     let mut index = repo.index().unwrap();
     index
-        .add_all(["Graph/*"], git2::IndexAddOption::DEFAULT, None)
+        .add_all([format!("{held}/*")], git2::IndexAddOption::DEFAULT, None)
         .unwrap();
+    if split {
+        let mut twin = index.iter().next().unwrap();
+        twin.path = b"Graph/pages/other.md".to_vec();
+        index.add(&twin).unwrap();
+    }
     index.write().unwrap();
     let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
     let me = Signature::now("Martin", "martin@example.org").unwrap();
     repo.commit(Some("HEAD"), &me, &me, "initial", &tree, &[])
         .unwrap();
-    std::fs::rename(parent.join("Graph"), &graph.root).unwrap();
+    // Only now: until here the index compared names exactly.
+    let mut config = repo.config().unwrap();
+    config.set_bool("core.ignorecase", true).unwrap();
+    std::fs::rename(parent.join(held), &graph.root).unwrap();
     let slot = graph.slot();
     let before = disk(&graph, "pages/a.md");
 
     let run = begin(&slot);
     edit(&slot, &handle(&slot, "a", 1), "two, by the run", Some(&run));
+    let path = format!("{held}/pages/a.md");
+    let other = if split { "Graph" } else { "graph" };
+    let twin = |repo: &Repository| {
+        let tree = head(repo).tree().unwrap();
+        tree.get_path(std::path::Path::new(&format!("{other}/pages/a.md")))
+            .is_ok()
+    };
     assert_eq!(
-        file_at(&repo, &head(&repo), "Graph/pages/a.md"),
+        file_at(&repo, &head(&repo), &path),
         disk(&graph, "pages/a.md")
     );
     verb(&slot, "run.revert", json!({ "run": run })).unwrap();
     assert_eq!(disk(&graph, "pages/a.md"), before);
-    assert_eq!(file_at(&repo, &head(&repo), "Graph/pages/a.md"), before);
-    assert!(head(&repo).tree().unwrap().get_name("graph").is_none());
+    assert_eq!(file_at(&repo, &head(&repo), &path), before);
+    assert!(!twin(&repo));
 }

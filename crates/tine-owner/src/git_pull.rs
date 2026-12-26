@@ -219,7 +219,10 @@ fn pending_upstream(repo: &Repo) -> Option<(Oid, Oid)> {
 pub fn defers_autocommit(repo: &Repo) -> bool {
     if repo.check_top_folder().is_err() {
         #[cfg(any(test, feature = "test-hooks"))]
-        test_hook::resume_note(format_args!("not deferred: graph prefix {:?}", repo.prefix));
+        test_hook::resume_note(format_args!(
+            "not deferred: graph folder {:?}",
+            repo.folder.name
+        ));
         return false;
     }
     let Some((head, up)) = pending_upstream(repo) else {

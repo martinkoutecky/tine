@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
+use crate::git_open::GraphFolder;
 use git2::{ErrorCode, Oid, Repository};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -158,13 +159,13 @@ fn relative(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The run writer's discovery and graph prefix (`git_open`), without its write-side checks
+/// The run writer's discovery and graph folder (`git_open`), without its write-side checks
 /// (detached HEAD and index.lock do not prevent a read). Every way the graph
 /// has no usable repository (none, a `.git` file naming a missing directory, a
 /// bare one, a work tree that does not hold the graph, a repository another
 /// user owns) is one `Err` reason: the one classification of "git has nothing
 /// to say" that seen changes and bullet dates share (GH #980).
-fn open(root: &Path) -> Result<(Repository, PathBuf), String> {
+fn open(root: &Path) -> Result<(Repository, GraphFolder), String> {
     let repo = match crate::git_open::discover(root) {
         Ok(repo) => repo,
         Err(e) if e.code() == ErrorCode::NotFound => {
@@ -172,8 +173,8 @@ fn open(root: &Path) -> Result<(Repository, PathBuf), String> {
         }
         Err(e) => return Err(e.to_string()),
     };
-    let prefix = crate::git_open::graph_prefix(&repo, root)?;
-    Ok((repo, prefix))
+    let folder = crate::git_open::graph_folder(&repo, root)?;
+    Ok((repo, folder))
 }
 
 fn head(repo: &Repository) -> Result<Option<Oid>, String> {
@@ -297,14 +298,24 @@ pub fn forget(data: &Path, root: &Path) -> Result<(), String> {
     }
 }
 
-fn blob_id(repo: &Repository, commit: Oid, path: &Path) -> Result<Option<Oid>, String> {
+/// `page`'s blob in `commit`, under whichever spelling of the graph folder
+/// that commit holds it.
+fn blob_id(
+    repo: &Repository,
+    commit: Oid,
+    folder: &GraphFolder,
+    page: &str,
+) -> Result<Option<Oid>, String> {
     #[cfg(test)]
     last_changed::count(0);
     let tree = repo
         .find_commit(commit)
         .and_then(|c| c.tree())
         .map_err(|e| e.to_string())?;
-    match tree.get_path(path) {
+    let path = folder
+        .path_in_tree(repo, Some(&tree), page)
+        .map_err(|e| e.to_string())?;
+    match tree.get_path(Path::new(&path)) {
         Ok(e) if e.kind() == Some(git2::ObjectType::Blob) => Ok(Some(e.id())),
         Ok(_) => Err("seen page is not a regular git blob".into()),
         Err(e) if e.code() == ErrorCode::NotFound => Ok(None),
@@ -787,7 +798,8 @@ impl Walk {
         tip: Option<Oid>,
         tip_blob: Option<Oid>,
         base: Option<Oid>,
-        path: &Path,
+        folder: &GraphFolder,
+        path: &str,
         me: Option<&crate::git_identity::UserIdentity>,
     ) -> Result<Self, String> {
         let mut walk = Walk {
@@ -818,7 +830,7 @@ impl Walk {
                 Some(commit.parent_id(0).map_err(|e| e.to_string())?)
             };
             let before = parent
-                .map(|o| blob_id(repo, o, path))
+                .map(|o| blob_id(repo, o, folder, path))
                 .transpose()?
                 .flatten();
             walk.links.push(Link {
@@ -918,7 +930,7 @@ fn changes_in(
     name: &str,
 ) -> Result<SeenChanges, String> {
     relative(path)?;
-    let (repo, prefix) = match open(root) {
+    let (repo, folder) = match open(root) {
         Ok(r) => r,
         Err(reason) => return Ok(SeenChanges::unavailable(&reason)),
     };
@@ -942,16 +954,15 @@ fn changes_in(
     if base == tip {
         return Ok(result);
     }
-    let repo_path = prefix.join(path);
     let format = Format::from_path(Path::new(path));
     let tip_blob = tip
-        .map(|oid| blob_id(&repo, oid, &repo_path))
+        .map(|oid| blob_id(&repo, oid, &folder, path))
         .transpose()?
         .flatten();
     // First-parent history describes the successive page snapshots actually
     // integrated into this branch; a merge's resulting edits belong to its
     // author (ADR 0079). The walk is bounded in total (D-10).
-    let walk = Walk::new(&repo, tip, tip_blob, base, &repo_path, Some(&me))?;
+    let walk = Walk::new(&repo, tip, tip_blob, base, &folder, path, Some(&me))?;
     let mut located = walk.locate(&repo, base);
     if matches!(located, Located::Unrelated)
         && page.is_some()
@@ -981,7 +992,7 @@ fn changes_in(
             result.reason = Some(note.unwrap_or(HISTORY_TOO_LONG).into());
             result.baseline_commit = baseline.map(|o| o.to_string());
             let blob = baseline
-                .map(|oid| blob_id(&repo, oid, &repo_path))
+                .map(|oid| blob_id(&repo, oid, &folder, path))
                 .transpose()?
                 .flatten();
             (vec![blob, tip_blob], vec![true, true])
