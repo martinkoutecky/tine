@@ -11,14 +11,24 @@ import { documentOf } from "../windowRealm";
  *  and the caret still goes to the end of the new text (OG `edit-last-block-after-inserted!`, `:max`).
  *  At mount `focus` takes the request (`takeCaretFor`); later it gets the request's caret and leaves the
  *  request in place, so an editor that mounts for the block afterwards (a move to another journal day
- *  remounts it) still finds it. Call it while the editor's owner is live (onMount); the subscription ends
- *  with it. */
+ *  remounts it) still finds it. A request that began as typing over the block carries that text: the
+ *  editor that gets the focus takes it, once, and `typeOver` puts it in place of the editor's text.
+ *  Call it while the editor's owner is live (onMount); the subscription ends with it. */
 export function focusMountedEditor(
   id: string,
   surface: string,
   editor: () => HTMLElement,
   focus: (again?: { offset: CaretPos }) => void,
+  typeOver: (text: string) => void,
 ): void {
+  const take = (again?: { offset: CaretPos }) => {
+    const request = caretRequest(); // before `focus` takes it
+    focus(again);
+    if (request?.id !== id || request.typed === null) return;
+    const text = request.typed;
+    request.typed = null;
+    typeOver(text);
+  };
   const arbitrate = (again?: { offset: CaretPos }) => {
     // The stamp covers siblings in one render flush. The active surface also
     // covers a later mount, e.g. a retained page in a newly opened sidebar.
@@ -26,7 +36,7 @@ export function focusMountedEditor(
     const want = focusSurfaceFor(id)
       ?? (editingOwner() === null ? activeSurface() ?? undefined : undefined);
     if (want === undefined || want === surface) {
-      focus(again);
+      take(again);
       // Siblings mounting in this flush must still see the stamp.
       queueMicrotask(() => clearFocusSurface(id));
     } else {
@@ -37,7 +47,7 @@ export function focusMountedEditor(
         const active = documentOf(ref).activeElement;
         const taken = active?.matches('textarea.block-editor, [data-cm6-editor]');
         if (!taken) {
-          focus(again);
+          take(again);
           clearFocusSurface(id);
         }
       });

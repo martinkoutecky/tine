@@ -52,6 +52,21 @@ async function play(name, options, run) {
         window.visualViewport.dispatchEvent(new Event("resize"));
         window.visualViewport.dispatchEvent(new Event("scroll"));
       };
+      /** Scrolls only what a user can scroll: `scrollIntoView` also scrolls a box whose overflow is hidden. Then null
+       *  when the middle of `el` is in the window and can be pressed, else where it stands. */
+      window.reach = (el) => {
+        const user = (flow) => flow === "auto" || flow === "scroll";
+        const by = (from, to, low, high) => from < low ? from - low : Math.max(0, Math.min(to - high, from - low));
+        for (let pass = 0; pass < 8; pass += 1) for (let holder = el.parentElement; holder; holder = holder.parentElement) {
+          const flow = getComputedStyle(holder), a = el.getBoundingClientRect(), b = holder.getBoundingClientRect();
+          if (user(flow.overflowY)) holder.scrollTop += by(a.top, a.bottom, b.top, b.bottom);
+          if (user(flow.overflowX)) holder.scrollLeft += by(a.left, a.right, b.left, b.right);
+        }
+        const r = el.getBoundingClientRect();
+        const inside = r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+        return inside && el.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2))
+          ? null : [r.left, r.top, r.right, r.bottom].map(Math.round);
+      };
       window.viewListeners = [];
       const add = window.visualViewport.addEventListener.bind(window.visualViewport);
       window.visualViewport.addEventListener = (type, listener, how) => { window.viewListeners.push([type, listener]); add(type, listener, how); };
@@ -110,11 +125,8 @@ async function stands(page, selector, view, what) {
     const controls = [...el.querySelectorAll("button, .ctx-item, input")].filter((c) => !c.closest(".ctx-submenu-menu") && c.getClientRects().length);
     const last = controls.at(-1);
     if (!last || el.matches(".peek-popup, .lightbox-overlay")) return out;
-    el.scrollTop = el.scrollHeight;
-    last.scrollIntoView({ block: "nearest" });
-    const at = last.getBoundingClientRect(), hit = document.elementFromPoint(at.left + 12, at.top + at.height / 2);
-    if (!last.contains(hit) || at.bottom > view.bottom + 1) out.push(`last control "${last.textContent.slice(0, 20)}" at ${Math.round(at.top)}..${Math.round(at.bottom)} cannot be pressed`);
-    el.scrollTop = 0;
+    const lost = window.reach(last), at = last.getBoundingClientRect();
+    if (lost || at.bottom > view.bottom + 1) out.push(`last control "${last.textContent.slice(0, 20)}" at ${Math.round(at.top)}..${Math.round(at.bottom)} cannot be pressed`);
     return out;
   }, view);
   expect(!got.length, what, got);
@@ -208,10 +220,139 @@ try {
     }],
     ["notice", ".toast", ui(`(await at("/src/toasts.ts")).pushToast("A notice", "error");`)],
   ];
-  for (const [name, width, height, options] of [...sizes, ["keyboard", 390, 812, phone(390, 812)]]) for (let part = 0; part < 5; part += 1)
+  const short = [["reporter", 540, 600, { deviceScaleFactor: 2 }], ["split", 600, 400, {}], ["landscape", 844, 390, phone(844, 390)],
+    ["800x500", 800, 500, {}], ["640x480", 640, 480, {}], ["1024@150", 1024, 600, {}, 1.5], ["1280@150", 1280, 800, {}, 1.5],
+    ["1024@150-native", 683, 400, { deviceScaleFactor: 1.5 }], ["1280@150-native", 853, 533, { deviceScaleFactor: 1.5 }]];
+  const zoomed = (page, zoom) => zoom && page.evaluate(async (zoom) => (await import("/src/prefs/zoom.ts")).applyAndroidInterfaceZoom(zoom), zoom);
+  const speak = (page, language) => page.evaluate(async (language) => {
+    (await import("/src/i18n/preference.ts")).setUiLanguage(language);
+    if (language === "fa") document.documentElement.dir = "rtl";
+    await new Promise((done) => setTimeout(done, 400));
+  }, language);
+
+  // Settings: every item of the list and the buttons of the head can be reached and pressed.
+  for (const [name, width, height, options, zoom] of short) for (const language of ["en", "zh-CN", "fa"]) {
+    scenario(`settings ${name} ${language}`, { viewport: { width, height }, ...options }, async (page, name) => {
+      await zoomed(page, zoom);
+      await speak(page, language);
+      await ui(`ui.openSettings("appearance");`)(page, 0, 0);
+      await page.waitForSelector(".settings-close");
+      await page.waitForTimeout(300);
+      const got = await page.evaluate(() => {
+        const all = [...document.querySelectorAll(".settings-nav-item, .settings-search-input, .settings-maximize, .settings-close")].filter((el) => el.getClientRects().length);
+        return { count: all.length, lost: all.map((el) => [el.getAttribute("data-settings-tab") ?? el.className, window.reach(el)]).filter(([, at]) => at) };
+      });
+      expect(got.count > 10 && !got.lost.length, `${name}: everything can be reached`, got);
+      if (language === "fa") {
+        const [close, title] = [await rect(page, ".settings-close"), await rect(page, ".settings-pane-title")];
+        expect(close.right <= title.left + 1, `${name}: the close button is at the end edge`, { close, title });
+      }
+      const press = async (selector) => {
+        const at = await page.locator(selector).last().evaluate((el) => { window.reach(el); const r = el.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; });
+        await page.mouse.click(...at);
+        await page.waitForTimeout(200);
+      };
+      await press(".settings-nav-item");
+      expect(await page.locator(".settings-nav-item").last().evaluate((el) => el.classList.contains("active")), `${name}: the last item can be pressed`, null);
+      await press(".settings-maximize");
+      expect(await page.locator(".settings-maximize").getAttribute("aria-pressed") === "true", `${name}: Maximize can be pressed`, null);
+      await press(".settings-maximize");
+      await press(".settings-close");
+      expect(await page.locator(".settings-modal").count() === 0, `${name}: Close can be pressed`, null);
+    });
+  }
+  for (const [name, width, height, options, zoom] of [...short, ["640@150", 640, 480, {}, 1.5]]) {
+    scenario(`css editor ${name}`, { viewport: { width, height }, ...options }, async (page, name) => {
+      await zoomed(page, zoom);
+      await ui(`(await at("/src/prefs/cssEditor.ts")).openCssEditor(false, () => {});`)(page, 0, 0);
+      await page.waitForSelector(".css-editor textarea");
+      await page.waitForTimeout(300);
+      const got = await page.locator(".css-editor").evaluate((box) => {
+        const b = box.getBoundingClientRect();
+        return [...box.querySelectorAll("h2, textarea, button")].map((el) => [el.tagName, el.getBoundingClientRect()])
+          .filter(([tag, r]) => r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1 || tag === "TEXTAREA" && r.height < 20)
+          .map(([tag, r]) => [tag, r.top, r.bottom, b.top, b.bottom].map((v) => typeof v === "string" ? v : Math.round(v)));
+      });
+      expect(!got.length, `${name}: the editor and its buttons lie inside`, got);
+    });
+  }
+  // The first-run page: taller than the window, it still shows its title and close button on the way up.
+  for (const [name, width, height, options, zoom] of [["640x442", 640, 442, {}], ...short]) {
+    scenario(`welcome ${name}`, { viewport: { width, height }, ...options }, async (page, name) => {
+      await zoomed(page, zoom);
+      await ui(`ui.openWelcome();`)(page, 0, 0);
+      await page.waitForSelector(".welcome-close");
+      await page.waitForTimeout(300);
+      const got = await page.evaluate(() => [".welcome-title", ".welcome-close"].map((s) => [s, window.reach(document.querySelector(s))]).filter(([, at]) => at));
+      expect(!got.length, `${name}: the title and close button can be scrolled to`, got);
+      const at = await page.locator(".welcome-close").evaluate((el) => { window.reach(el); const r = el.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; });
+      await page.mouse.click(...at);
+      await page.waitForTimeout(200);
+      expect(await page.locator(".welcome-overlay").count() === 0, `${name}: Close can be pressed`, null);
+    });
+  }
+  // A wheel or a finger over a dialog, its list or its veil never moves the page behind.
+  for (const [width, height, options] of [[640, 480, {}], [375, 629, phone(375, 629)]]) {
+    scenario(`page stays ${width}x${height}`, { viewport: { width, height }, ...options }, async (page, name) => {
+      const cdp = options.hasTouch ? await page.context().newCDPSession(page) : null;
+      const moved = () => page.locator(".main-content").first().evaluate((el) => el.scrollTop);
+      const scroll = async (x, y) => {
+        for (let i = 0; i < 4; i += 1) {
+          if (cdp) {
+            const from = y, far = Math.min(300, y - 2), touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at === undefined ? [] : [{ x, y: at }] });
+            await touch("touchStart", from);
+            for (let step = 1; step <= 12; step += 1) { await touch("touchMove", from - far * step / 12); await page.waitForTimeout(16); }
+            await touch("touchEnd");
+          } else { await page.mouse.move(x, y); await page.mouse.wheel(0, 400); }
+          await page.waitForTimeout(100);
+        }
+      };
+      await page.locator(".main-content").first().evaluate((el) => { el.scrollTop = 0; });
+      await scroll(width / 2, height / 2);
+      expect(await moved() > 0, `${name}: control, the gesture moves the page`, await moved());
+      await page.waitForTimeout(1500); // a finger's fling dies out
+      for (const [what, selector, call] of [["settings", ".settings-modal", `ui.openSettings("appearance");`], ["export", ".export-modal", `ui.openExportModal([id]);`],
+        ["css editor", ".css-editor", `(await at("/src/prefs/cssEditor.ts")).openCssEditor(false, () => {});`]]) {
+        await page.locator(".main-content").first().evaluate((el) => { el.scrollTop = 0; });
+        await ui(call)(page, 0, 0);
+        await page.waitForSelector(selector);
+        await page.waitForTimeout(300);
+        const box = await rect(page, selector);
+        for (const [x, y] of [[(box.left + box.right) / 2, (box.top + box.bottom) / 2], [box.left + 20, box.bottom - 20], [3, height - 3]]) await scroll(x, y);
+        expect(await moved() === 0, `${name}: the page stays behind ${what}`, await moved());
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
+      }
+    });
+  }
+  scenario("clone dialog: Enter", phone(375, 629), async (page) => {
+    await page.evaluate(async () => {
+      const b = (await import("/src/interface/index.ts")).backend();
+      window.calls = { sign: 0, clone: 0 };
+      b.pickFolder = async () => "/parent";
+      b.gitSetupSignIn = async () => { window.calls.sign += 1; };
+      b.gitCloneGraph = async () => (window.calls.clone += 1) === 1 ? { kind: "auth-required" } : { kind: "cloned", root: "/parent/notes" };
+      (await import("/src/ui.ts")).openWelcome();
+    });
+    await page.locator(".welcome-choice").first().click();
+    await page.locator("input[type=url]").fill("https://example.com/me/notes.git");
+    await page.keyboard.press("Enter");
+    await page.locator("input[type=password]").waitFor();
+    await page.locator('input[autocomplete="username"]').fill("me");
+    await page.locator("input[type=password]").fill("secret");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(500);
+    const calls = await page.evaluate(() => window.calls);
+    expect(calls.sign === 1 && calls.clone === 2, "Enter in the token field signs in and clones", calls);
+  });
+
+  for (const [name, width, height, options, zoom] of [...sizes, ["keyboard", 390, 812, phone(390, 812)],
+    ["phone 360", 360, 640, phone(360, 640)], ["800x500", 800, 500, {}], ["640x480", 640, 480, {}],
+    ["1024@150", 683, 400, { deviceScaleFactor: 1.5 }], ["1280@150", 853, 533, { deviceScaleFactor: 1.5 }]]) for (let part = 0; part < 5; part += 1)
     scenario(`others ${name} ${part}`, { viewport: { width, height }, ...options }, async (page, name) => {
       const keyboard = name.includes("keyboard") ? 336 : 0;
       if (keyboard) await page.evaluate((height) => window.keyboard(height), keyboard);
+      await zoomed(page, zoom);
       for (const [what, selector, opened] of others.filter((_, i) => i % 5 === part)) {
         try {
           if (what === "notice") await page.addStyleTag({ content: ".toast { display: flex !important; }" });
