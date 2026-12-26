@@ -13,7 +13,10 @@ graph-tineoutline-can-only-open-folders-inside-on = TineOutline فقط می‌ت
 graph-pdf-changes-couldn-t-be-saved-the = تغییرات PDF ذخیره نشد؛ گراف کنونی همچنان باز است.
 graph-a-rename-is-still-running-switch = تغییر نامی هنوز در جریان است؛ پس از پایان آن گراف را عوض کنید.
 graph-waiting-for-tine-to-finish-saving = منتظر پایان ذخیرهٔ «{ $saving }» پیش از باز کردن این گراف…
-graph-recovered-unsaved-edits-on-page-s-tine = ویرایش‌های ذخیره‌نشدهٔ { $count } صفحه بازیابی شد و Tine در حال ذخیرهٔ آن‌هاست: { $pages }.
+graph-recovered-unsaved-edits-on-page-s-tine = { $more ->
+    [0] ویرایش‌های ذخیره‌نشدهٔ { $count } صفحه بازیابی شد و Tine در حال ذخیرهٔ آن‌هاست: { $pages }.
+   *[other] ویرایش‌های ذخیره‌نشدهٔ { $count } صفحه بازیابی شد و Tine در حال ذخیرهٔ آن‌هاست: { $pages }، و { $more } صفحهٔ دیگر.
+    }
 graph-page-s-still-have-edits-that-are = { $count } صفحه هنوز ویرایش‌هایی دارد که روی دیسک نیست؛ Tine به ذخیرهٔ آن‌ها ادامه می‌دهد: { $pages }.
 graph-tine-left-unreadable-crash-recovery-file-s-in-place = Tine { $count } فایل بازیابی خرابی ناخوانا را سر جایش گذاشت: { $files }.
 graph-crash-recovery-is-off-for-this-graph = بازیابی پس از خرابی برای این گراف خاموش است: { $unavailable }. ویرایش‌ها همچنان ذخیره می‌شوند.

@@ -89,7 +89,8 @@ fn saved(page: &PageDto, org: bool, base: bool) -> Vec<(String, String)> {
     let opts = opts.unwrap_or_default();
     let doc = tine_index::projection::page_dto_document(page, org);
     let (_, (parsed, exact)) =
-        unchanged_save::save_content(doc, path, base.then_some((source, &old, &opts))).unwrap();
+        unchanged_save::save_content(doc, path, base.then_some((source, &old, &opts)), true)
+            .unwrap();
     let mut out = Vec::new();
     walk(&parsed.roots, &mut out);
     assert!(!exact || out.iter().all(|(id, _)| !id.is_empty()));

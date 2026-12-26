@@ -346,8 +346,14 @@ impl WholeGraph {
         let path = graph.root.join(id.as_str());
         let old = graph.memory_bytes(&path).map_err(failed)?;
         let old = old.as_deref().map(Vec::as_slice);
-        let (bytes, (doc, exact)) =
-            crate::page_save::serialize_page_at(graph, &path, dto, old, None, false)?;
+        let (bytes, (doc, exact)) = crate::page_save::serialize_page_at(
+            graph,
+            &path,
+            dto,
+            old,
+            crate::TypedOn::Old(None),
+            false,
+        )?;
         let change = vec![(id.as_str().to_owned(), Some(bytes.clone()), Some(doc))];
         let change = self.replace_prepared(change).map_err(failed)?;
         Ok((bytes, change, exact))

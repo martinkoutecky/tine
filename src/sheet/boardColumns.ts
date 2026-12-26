@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { MARKERS, WORKFLOW_CHAIN } from "../markers";
+import { tagMemberKey } from "../names";
 import { fieldIdentity, schemaByIdentity, type FieldSpec } from "./config";
 import type { FormulaClock } from "./formula";
 import { groupKeysForBlock, isFieldId, isFormulaField, type FieldId } from "./fields";
@@ -42,9 +43,22 @@ export function buildBoardColumns<R extends FormulaEvalRow>(
   let hasNull = false;
   let hasFormulaError = false;
   const identity = fieldIdentity(groupBy);
+  // Spellings of one tag are one column, named by the first one seen; each spelling is asked about once.
+  const columnOfSpelling = new Map<string, string>();
+  const columnOfTag = new Map<string, string>();
+  const tagColumn = (spelling: string): string => {
+    let column = columnOfSpelling.get(spelling);
+    if (column === undefined) {
+      const tag = tagMemberKey(spelling);
+      columnOfTag.set(tag, (column = columnOfTag.get(tag) ?? spelling));
+      columnOfSpelling.set(spelling, column);
+    }
+    return column;
+  };
   for (const row of rows) {
     opts.onRow?.(row.id);
-    const rowKeys = opts.rowKeys?.(row) ?? groupKeysForBlock(row, groupBy, opts, identity);
+    const own = opts.rowKeys?.(row) ?? groupKeysForBlock(row, groupBy, opts, identity);
+    const rowKeys = groupBy === "tags" ? own.map((key) => (key === null ? null : tagColumn(key))) : own;
     keys.push(rowKeys[0] ?? null);
     const seenForRow = new Set<string | null>();
     for (const key of rowKeys) {

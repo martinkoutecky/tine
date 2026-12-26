@@ -106,10 +106,6 @@ struct Driver<F: ConformanceIo = ModelFs> {
     later: Vec<usize>,
     windows: Vec<Window>,
     pending_ids: Vec<Option<u64>>,
-    /// The raw version the window held at each admitted Discard, by
-    /// (generation, id): the model's `bv`, which the host's Discard does not
-    /// carry (`upDiscard` never reads it).
-    discard_versions: BTreeMap<(u64, u64), u64>,
     observed: Value,
     versions: BTreeMap<(u64, u64), i64>,
     record_versions: BTreeMap<u64, i64>,
@@ -186,7 +182,6 @@ impl<F: ConformanceIo> Driver<F> {
             later: vec![],
             windows: vec![Window::default(); count],
             pending_ids: vec![None; count],
-            discard_versions: BTreeMap::new(),
             observed,
             versions: BTreeMap::new(),
             record_versions: BTreeMap::new(),
@@ -224,6 +219,7 @@ impl<F: ConformanceIo> Driver<F> {
                 custody_errors: h.custody_errors.clone(),
                 custody_unknown: h.custody_unknown.clone(),
                 vehicle_debt: h.vehicle_debt.clone(),
+                left: h.left.clone(),
                 fs: h.fs.fork()?,
                 keys: h.keys.clone(),
                 locks: h.locks.clone(),
@@ -262,7 +258,6 @@ impl<F: ConformanceIo> Driver<F> {
             later: self.later.clone(),
             windows: self.windows.clone(),
             pending_ids: self.pending_ids.clone(),
-            discard_versions: self.discard_versions.clone(),
             observed: self.observed.clone(),
             versions: self.versions.clone(),
             record_versions: self.record_versions.clone(),
@@ -327,10 +322,10 @@ impl<F: ConformanceIo> Driver<F> {
 
     /// The model's next state, a launch with the dates its own ledger gives.
     pub(super) fn successor(&self, name: &str, args: &[Value]) -> Option<Oracle> {
-        if name == "launch" {
-            self.oracle.launch(&self.later)
-        } else {
-            self.oracle.next(name, args)
+        match name {
+            "launch" => self.oracle.launch(&self.later),
+            "launchUnread" => self.oracle.launch_unread(&self.later, args),
+            _ => self.oracle.next(name, args),
         }
     }
 
@@ -353,17 +348,20 @@ impl<F: ConformanceIo> Driver<F> {
     /// A physical step the model sees as a stutter learns against its
     /// current state.
     fn learn_versions(&mut self, model: &Value, previous_inc: u64, name: &str) {
-        if previous_inc != self.host.incarnation {
-            let surviving: BTreeSet<_> = drafts::scan(self.host.fs.draft_files(false))
-                .files
-                .values()
-                .flatten()
-                .map(|r| r.wseq)
-                .collect();
+        let inc = self.host.incarnation;
+        if previous_inc != inc {
+            // A page keeps its record's version over a start; the sequence of
+            // a record that was lost may be used again.
+            let files = drafts::scan(self.host.fs.draft_files(false)).files;
+            let records: Vec<_> = files.into_values().flatten().collect();
+            let surviving: BTreeSet<_> = records.iter().map(|r| r.wseq).collect();
             self.record_versions
                 .retain(|seq, _| surviving.contains(seq));
+            for r in records {
+                let known = self.record_versions[&r.wseq];
+                self.versions.insert((inc, r.version), known);
+            }
         }
-        let inc = self.host.incarnation;
         let mut shown: Vec<(u64, &Value)> = vec![];
         for p in 0..self.windows.len() {
             if let Some(pg) = self.host.pages.get(&key(p)) {
@@ -392,8 +390,10 @@ impl<F: ConformanceIo> Driver<F> {
             );
             self.versions.insert((inc, raw), v);
         }
-        let mut last = 0;
+        let (mut last, mut of) = (0, 0);
         for (&(i, raw), &v) in &self.versions {
+            last = if i == of { last } else { 0 };
+            of = i;
             assert!(
                 v > last,
                 "{name}: version map not order-preserving at ({i}, {raw})"
@@ -413,7 +413,10 @@ impl<F: ConformanceIo> Driver<F> {
     }
 
     fn abstract_state(&self) -> Value {
-        let drafts = self.host.logical_drafts();
+        let drafts = match self.tidied() {
+            Some(files) => drafts::logical(files.values()),
+            None => self.host.logical_drafts(),
+        };
         let pages: Vec<_> = (0..self.windows.len())
             .map(|p| {
                 self.host.pages.get(&key(p)).map_or_else(
@@ -438,6 +441,20 @@ impl<F: ConformanceIo> Driver<F> {
                     "ver":self.record_versions[&r.wseq]})
                     },
                 )
+            })
+            .collect();
+        let ops = self.abstract_ops();
+        // The records of an operation that is leaving stay with it.
+        let records: Vec<_> = (records.into_iter().enumerate())
+            .map(|(p, record)| {
+                let old = &self.observed["s"]["drafts"][p];
+                let of = |op: &Value| op["records"][p] == *old && old["bytes"] != NONE;
+                let gone = |op: &Value| of(op) && !self.on_disk(op);
+                if self.effect_pending() && ops.iter().any(gone) {
+                    old.clone()
+                } else {
+                    record
+                }
             })
             .collect();
         let mail: Vec<_> = (0..self.windows.len())
@@ -470,10 +487,9 @@ impl<F: ConformanceIo> Driver<F> {
                 match &r.kind {
                     RequestKind::Open => {}
                     RequestKind::Close => u["kind"] = json!("close"),
-                    RequestKind::Discard => {
+                    RequestKind::Discard(version, _) => {
                         u["kind"] = json!("discard");
-                        let version = self.discard_versions[&(r.generation, r.id)];
-                        u["bv"] = json!(self.version(version));
+                        u["bv"] = json!(self.version(*version));
                     }
                     RequestKind::Submit {
                         bytes,
@@ -532,140 +548,101 @@ impl<F: ConformanceIo> Driver<F> {
                 json!({"moves":moves,"vers":vers,"open":open})
             })
             .collect();
-        let pairs = self.abstract_pairs();
+        let carried: Vec<_> = (0..self.windows.len())
+            .map(|p| match self.host.order.carrier(&key(p)) {
+                Some((new, text)) => json!([index(new), text.as_ref().map_or(NONE, label)]),
+                None => json!([NONE, NONE]),
+            })
+            .collect();
         json!({"alive":self.host.alive,"claimed":self.claims(),"gates":gates,"disk":disk(false),
             "stable":disk(true),"drafts":records,"pages":pages,
             "mb":mail,"up":up,"job":job,"w":self.windows,
-            "pairs":pairs,"owners":if self.host.alive { vec![0] } else { vec![] },
-            "draftOK":true,
+            "ops":ops,"carried":carried,"owners":if self.host.alive { vec![0] } else { vec![] },
+            "draftOK":self.host.fs.draft_status().unavailable.is_none(),
             "trash":trash(&self.host.fs.physical().files),"trashStable":trash(&self.host.fs.physical().stable)})
     }
 
-    fn abstract_pairs(&self) -> Vec<Value> {
-        use order::PairPhase;
-        let installing = self
+    /// The vehicles once the worker has done what it still tidies: in the
+    /// model that is a part of the step whose outcome is known.
+    fn tidied(&self) -> Option<BTreeMap<String, Vec<Record>>> {
+        let worker = self.host.worker.as_ref().filter(|_| self.host.alive)?;
+        if self.effect_pending() {
+            return None;
+        }
+        let mut files: BTreeMap<_, _> = self.host.fs.draft_files(true).into_iter().collect();
+        for task in std::iter::once(&worker.task).chain(&worker.remaining) {
+            match &task.bytes {
+                Some(bytes) => files.insert(task.name.clone(), bytes.clone()),
+                None => files.remove(&task.name),
+            };
+        }
+        Some(drafts::scan(files.into_iter().collect()).files)
+    }
+
+    /// The operations' records on the disk, and one that is leaving it.
+    fn abstract_ops(&self) -> Vec<Value> {
+        let mut ops = self.recorded_ops();
+        // Like the logical draft records, one that is leaving stays until the
+        // worker's terminal: its physical unlink is an earlier worker turn.
+        if self.effect_pending() {
+            let old = self.observed["s"]["ops"].as_array().unwrap();
+            for (i, op) in old.iter().enumerate() {
+                if !ops.contains(op) {
+                    ops.insert(i, op.clone());
+                }
+            }
+        }
+        ops
+    }
+
+    /// Whether a worker still owes the model an effect. The tidying after a
+    /// start owes none: that start's own step took the old records away.
+    fn effect_pending(&self) -> bool {
+        let application = self
             .host
             .worker
             .as_ref()
-            .filter(|worker| worker.application.is_some() && worker.task.bytes.is_some())
-            .map(|worker| worker.task.name.as_str());
-        let files = self
-            .host
-            .fs
-            .draft_files(self.host.alive)
-            .into_iter()
-            .filter(|(name, _)| Some(name.as_str()) != installing)
+            .and_then(|w| w.application.as_ref());
+        application.is_some_and(|a| !matches!(a, Application::Representation))
+    }
+
+    fn on_disk(&self, op: &Value) -> bool {
+        self.recorded_ops().contains(op)
+    }
+
+    /// The operations' records on the disk, oldest first.
+    fn recorded_ops(&self) -> Vec<Value> {
+        let pending = |worker: &&DraftWorker| worker.application.is_some();
+        let worker = self.host.worker.as_ref().filter(pending);
+        let installing = worker.filter(|worker| worker.task.bytes.is_some());
+        let files = (self.host.fs.draft_files(self.host.alive).into_iter())
+            .filter(|(name, _)| installing.is_none_or(|worker| worker.task.name != *name))
             .collect();
-        let scan = drafts::scan(files);
-        let mut pairs = Vec::new();
-        for (name, members) in &scan.pairs {
-            let records = &scan.files[name];
-            let id = drafts::op_id(name).expect("paired vehicle has an operation id");
-            let ends: BTreeSet<_> = members
-                .iter()
-                .flat_map(|&(dst, src)| [dst as usize, src as usize])
-                .collect();
-            // Admission reserves one model version per page. Subtracting a
-            // member's slot recovers that reservation's start even after a rewrite.
-            let vehicle = records
-                .iter()
-                .map(|r| self.record_versions[&r.wseq] - index(&r.page) as i64)
-                .min()
-                .unwrap();
-            for &(receiver, source) in members {
-                let dst = index(&records[receiver as usize].page);
-                let src = index(&records[source as usize].page);
-                // By endpoints: a settlement rewrite moves the surviving
-                // pairs to its new draft before the original leaves.
-                let (dst_key, src_key) = (
-                    &records[receiver as usize].page,
-                    &records[source as usize].page,
-                );
-                let same =
-                    |pair: &&order::Pair| pair.receiver == *dst_key && pair.source == *src_key;
-                let live = (self.host.order.paired(name))
-                    .and_then(|op| op.pairs.iter().find(same))
-                    .or_else(|| self.host.order.live_pair(dst_key, src_key));
-                let took = |member| {
-                    scan.decisions.values().any(|d| {
-                        d.op == id && d.member == member && d.choice == drafts::Choice::TakeDisk
-                    })
-                };
-                let decision = if took(receiver) {
-                    "cancelled"
-                } else if took(source) {
-                    "sourceDisk"
-                } else if scan.blocking.values().any(|blocked| blocked == name) {
-                    "unreadable"
-                } else if scan
-                    .decisions
-                    .values()
-                    .any(|d| d.op == id && d.member == source && d.choice.superseding())
-                    && live.is_none_or(|pair| {
-                        // Durable before the newer text's save; the model's
-                        // decision is taken when that text publishes.
-                        !matches!(pair.phase, PairPhase::Armed | PairPhase::Held { .. })
-                    })
-                {
-                    "disarmed"
-                } else {
-                    "none"
-                };
-                let phase = match live.map(|pair| pair.phase) {
-                    Some(PairPhase::Held { removed: false }) => "held",
-                    Some(PairPhase::Held { removed: true }) => "moved",
-                    Some(PairPhase::Settled) => "settled",
-                    Some(PairPhase::Disarmed) => "disarmed",
-                    Some(PairPhase::Cancelled) => "cancelled",
-                    Some(PairPhase::Blocked) => "blocked",
-                    Some(PairPhase::Restore) => "restore",
-                    Some(PairPhase::Retained) => "retained",
-                    Some(PairPhase::Armed) | None => match decision {
-                        // Down, a decided pair's phase is its decision
-                        // until launch recomputes it (model `down`).
-                        "cancelled" => "cancelled",
-                        "sourceDisk" => "sourceDisk",
-                        "unreadable" => "blocked",
-                        "disarmed" => "disarmed",
-                        _ => "armed",
-                    },
-                };
+        let mut scan = drafts::scan(files);
+        if let Some(files) = self.tidied() {
+            scan.files = files;
+        }
+        let ops = scan
+            .files
+            .iter()
+            .filter(|(name, _)| name.starts_with("op-"));
+        let mut ops: Vec<_> = ops.collect();
+        ops.sort_by_key(|(_, records)| records[0].wseq);
+        (ops.into_iter())
+            .map(|(name, records)| {
+                let page = |member: u32| index(&records[member as usize].page);
+                let moves: BTreeSet<_> = (scan.pairs.get(name).into_iter().flatten())
+                    .map(|&(dst, src)| (page(dst), page(src)))
+                    .collect();
                 let mut footprint =
                     vec![json!({"bytes":NONE,"base":NONE,"ver":0}); self.windows.len()];
-                for (i, record) in records.iter().enumerate() {
-                    if ends.contains(&i) && i != receiver as usize && i != source as usize {
-                        continue;
-                    }
-                    footprint[index(&record.page)] = json!({
-                        "bytes":label(&record.bytes), "base":base(&record.base),
-                        "ver":self.record_versions[&record.wseq],
-                    });
+                for r in records {
+                    footprint[index(&r.page)] = json!({"bytes":label(&r.bytes),
+                        "base":base(&r.base),"ver":self.record_versions[&r.wseq]});
                 }
-                pairs.push(((vehicle, dst),
-                    json!({"vehicle":vehicle,"dst":dst,"src":src,"records":footprint,"phase":phase,"decision":decision})));
-            }
-        }
-        // Like the logical draft records, a pending logical removal retains
-        // its input vehicle until the application terminal. The physical
-        // unlink can already be durable at an earlier worker turn.
-        if self.host.worker.as_ref().is_some_and(|worker| {
-            matches!(
-                worker.application,
-                Some(Application::Removal | Application::Retire | Application::Rewrite(_))
-            )
-        }) {
-            for old in self.observed["s"]["pairs"].as_array().into_iter().flatten() {
-                let key = (
-                    old["vehicle"].as_i64().unwrap(),
-                    old["dst"].as_u64().unwrap() as usize,
-                );
-                if !pairs.iter().any(|(current, _)| *current == key) {
-                    pairs.push((key, old.clone()));
-                }
-            }
-        }
-        pairs.sort_by_key(|(seq, _)| *seq);
-        pairs.into_iter().map(|(_, pair)| pair).collect()
+                json!({"moves":moves,"records":footprint})
+            })
+            .collect()
     }
 
     fn trash_labels(&self, files: &BTreeMap<String, Arc<[u8]>>) -> Vec<BTreeSet<i64>> {
@@ -834,7 +811,14 @@ impl<F: ConformanceIo> Driver<F> {
                     }
                 }
             } else {
-                assert_eq!(value, &expected["s"][name], "{context}/{name}");
+                let (mut value, mut expected) = (value.clone(), expected["s"][name].clone());
+                if name == "ops" {
+                    // Each is asked for itself: their order says nothing.
+                    for ops in [&mut value, &mut expected] {
+                        (ops.as_array_mut().unwrap()).sort_by_key(Value::to_string);
+                    }
+                }
+                assert_eq!(value, expected, "{context}/{name}");
             }
         }
         self.barriers += 1;
@@ -1240,7 +1224,6 @@ impl<F: ConformanceIo> Driver<F> {
                                         | "planCreate"
                                         | "opDelete"
                                         | "opRename"
-                                        | "pairRewrite"
                                 )
                             )
                         {
@@ -1331,7 +1314,7 @@ fn run(d: &mut Driver, actions: &[(&str, Value)]) {
 pub(super) fn applies_next(worker: &DraftWorker) -> bool {
     let removal = matches!(
         worker.application,
-        Some(Application::Removal | Application::Retire | Application::Rewrite(_))
+        Some(Application::Removal | Application::Retire)
     );
     let retry = worker.retry_copy && worker.task.stage == Stage::Absent;
     worker.application.is_some()

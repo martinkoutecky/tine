@@ -108,7 +108,7 @@ it("GH #541: a conflict whose file was deleted on disk offers the whole-page cho
   // A review against "the file on disk now" has no file to open (the page
   // route fails on the missing path): both whole-page choices stay here.
   expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Keep mine", "Use disk version"]);
-  expect(host.textContent).toContain("was deleted on disk");
+  expect(host.textContent).toContain("has no file on disk");
   buttons[1].click();
   await vi.waitFor(() => expect(conflicts()).toEqual([]));
   expect(discard).toHaveBeenCalledOnce();
@@ -140,4 +140,19 @@ it("GH #541: Keep mine on a deleted file's conflict recreates it from the window
   const [, , key, dto, , resolve] = submit.mock.calls[0];
   expect([key, resolve]).toEqual(["pages/Gone.md", { kind: "no-file" }]);
   expect(dto.blocks.map((block) => block.raw)).toEqual(["mine"]);
+});
+
+it("a deleted page that could not be moved says so, not that the file changed, and offers no review", async () => {
+  loadFeed([{ id: "pages/Gone.md", name: "Gone", title: "Gone", kind: "page", pre_block: null, rev: "r1",
+    blocks: [{ id: "gone-1", raw: "new", collapsed: false, children: [] }] }]);
+  const test = await bindTestHost();
+  openAsLoaded(test);
+  await openInHost("Gone");
+  test.deliver({ key: "pages/Gone.md", answer: null, notice: { conflictReported: true },
+    page: { version: 2, conflict: true, unremoved: true, risk: true, disk: { kind: "file", rev: "old" }, text: { kind: "unchanged" } } });
+  endEdit("blur");
+  dispose = render(() => <ConflictBar />, host);
+  expect(host.textContent).toContain("couldn't be moved to the trash");
+  expect(host.textContent).not.toContain("changed on disk");
+  expect([...host.querySelectorAll("button")].map((button) => button.textContent?.trim())).toEqual(["Keep mine", "Use disk version"]);
 });

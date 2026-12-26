@@ -134,6 +134,8 @@ fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageM
     let page = mail.page.map(|page| MailPage {
         version: page.version,
         conflict: page.conflict,
+        unremoved: (page.conflict && page.unremoved && matches!(page.obs, Some(Some(_))))
+            .then_some(true),
         risk: page.risk,
         disk: page.obs.as_ref().map(DiskToken::of),
         text: match &page.buf {
