@@ -1633,6 +1633,10 @@ fn a_graph_folder_renamed_in_case_stays_one_folder_in_the_history() {
 /// A history the fault has already split: a change or a deletion in either
 /// folder is recorded, whichever way the disk spells the folder now.
 #[test]
+#[cfg_attr(
+    any(target_os = "macos", windows),
+    ignore = "needs a volume that keeps two spellings apart"
+)]
 fn both_folders_of_a_split_history_take_changes_and_deletions() {
     let f = fixture(&[
         ("Notes/pages/a.md", "- a\n"),
@@ -1707,6 +1711,10 @@ fn a_staged_rename_in_case_does_not_double_the_graph() {
 }
 
 #[test]
+#[cfg_attr(
+    any(target_os = "macos", windows),
+    ignore = "needs a volume that keeps two spellings apart"
+)]
 fn without_ignorecase_two_spellings_stay_two_folders() {
     let f = fixture(&[("Notes/pages/a.md", "- a\n")]);
     ignore_case(&f.repo, false);
@@ -1722,4 +1730,45 @@ fn without_ignorecase_two_spellings_stay_two_folders() {
         at_head(&f.repo, "Notes/pages/a.md").as_deref(),
         Some("- a\n")
     );
+}
+
+/// Let `other` open the file `name`, as it does on a volume that folds case.
+fn fold(root: &Path, name: &str, other: &str) {
+    let other = root.join(other);
+    if !other.exists() {
+        fs::create_dir_all(other.parent().unwrap()).unwrap();
+        fs::hard_link(root.join(name), other).unwrap();
+    }
+}
+
+/// A page renamed only in case stays one page.
+#[test]
+fn an_automatic_commit_adds_no_second_page_for_a_case_rename() {
+    let f = fixture(&[("pages/foo.md", "- a\n")]);
+    ignore_case(&f.repo, true);
+    fs::rename(f.work.join("pages/foo.md"), f.work.join("pages/Foo.md")).unwrap();
+    fold(&f.work, "pages/Foo.md", "pages/foo.md");
+    write(&f.work, "pages/Foo.md", "- a2\n");
+    commit_now(&f.work, MESSAGE, &GIT).unwrap();
+    assert_eq!(head_files(&f.repo), ["pages/foo.md"]);
+    assert_eq!(at_head(&f.repo, "pages/foo.md").as_deref(), Some("- a2\n"));
+}
+
+/// A folder inside the graph renamed only in case: a new page goes into the
+/// folder Git has, as `git add` puts it.
+#[test]
+fn a_new_page_goes_into_the_folder_git_has() {
+    for graph in ["", "notes/"] {
+        let f = fixture(&[(&format!("{graph}Pages/a.md"), "- a\n")]);
+        ignore_case(&f.repo, true);
+        let disk = |path: &str| f.work.join(format!("{graph}{path}"));
+        fs::rename(disk("Pages"), disk("pages")).unwrap();
+        fold(&f.work.join(graph), "pages/a.md", "Pages/a.md");
+        write(&f.work, &format!("{graph}pages/b.md"), "- b\n");
+        commit_now(&f.work.join(graph), MESSAGE, &GIT).unwrap();
+        assert_eq!(
+            head_files(&f.repo),
+            [format!("{graph}Pages/a.md"), format!("{graph}Pages/b.md")]
+        );
+    }
 }

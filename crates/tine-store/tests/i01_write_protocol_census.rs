@@ -257,6 +257,7 @@ impl<'ast> Visit<'ast> for Mutations {
                     | "blob_writer"
                     | "commit"
                     | "write_tree_to"
+                    | "create_updated"
                     | "reference"
                     | "reference_matching"
                     | "write"

@@ -45,7 +45,7 @@ use super::git_run::IndexLock;
 use super::git_run::{
     admit_repo, raw_content_conversion as converting, LockRefusal, Repo, CAS_ATTEMPTS, RUN_LOCK,
 };
-use crate::git_open::{discover, join, GraphFolder};
+use crate::git_open::{discover, GraphFolder};
 use crate::git_status::LastAttempt;
 use crate::git_worker_sync::{Credentials, Cycle, NoCredentials, SyncStatus};
 
@@ -78,7 +78,10 @@ use cadence::CommitCadence;
 use cadence::IDLE;
 #[path = "git_pack_index.rs"]
 mod pack_index;
+use commit_tree::with_changes;
 use pack_index::loose_object_count;
+#[path = "git_commit_tree.rs"]
+mod commit_tree;
 #[path = "git_repack.rs"]
 mod repack;
 #[cfg(test)]
@@ -347,20 +350,11 @@ pub(crate) fn new_trash(path: &[u8], status: Status) -> bool {
     status.contains(Status::WT_NEW) && path.starts_with(b"logseq/.recycle/")
 }
 
-/// `tree` without the graph's `logseq/.tine-*` entries (`prefix`: the graph
-/// root in the work tree, "" for the top folder).
-pub(crate) fn without_tine_own(
-    repo: &Repo,
-    tree: &git2::Tree<'_>,
-    prefix: &str,
-) -> Result<Oid, git2::Error> {
-    let logseq = if prefix.is_empty() {
-        "logseq".to_owned()
-    } else {
-        format!("{prefix}/logseq")
-    };
+/// `tree` without the graph's `logseq/.tine-*` entries (the graph the whole
+/// repository).
+pub(crate) fn without_tine_own(repo: &Repo, tree: &git2::Tree<'_>) -> Result<Oid, git2::Error> {
     let Some(entry) = tree
-        .get_path(Path::new(&logseq))
+        .get_path(Path::new("logseq"))
         .ok()
         .filter(|e| e.kind() == Some(git2::ObjectType::Tree))
     else {
@@ -385,7 +379,7 @@ pub(crate) fn without_tine_own(
     } else {
         None
     };
-    repo.tree_with(Some(tree), &logseq, left, 0o040000)
+    repo.tree_with(Some(tree), "logseq", left, 0o040000)
 }
 
 /// Whether the work-tree path `path` names one of Tine's own temp files; the
@@ -444,37 +438,20 @@ pub(crate) fn commit_locked(
             .check_git(&repo.repo, &repo.branch)
             .map_err(failed)?;
         let staged = lock.index.write_tree_to(&repo.repo).map_err(failed)?;
-        // Every spelling of the graph folder that the index or `tip` has is
-        // taken over from the index.
+        // In a folder of a larger repository the commit is `tip` with the
+        // graph's differences from the index, file by file as Git names them.
         let staged_tree = repo.repo.find_tree(staged).map_err(failed)?;
-        let mut spellings = folder
-            .in_tree(&repo.repo, Some(&staged_tree))
-            .map_err(failed)?;
-        for name in folder
-            .in_tree(&repo.repo, tip_tree.as_ref())
-            .map_err(failed)?
-        {
-            if !spellings.contains(&name) {
-                spellings.push(name);
-            }
-        }
-        if spellings.is_empty() {
-            spellings.push(folder.name.clone());
-        }
+        let diff = repo
+            .repo
+            .diff_tree_to_tree(tip_tree.as_ref(), Some(&staged_tree), None)
+            .map_err(|e| Unusable::Failed(format!("{}: {}", folder.name, e.message())))?;
         let tree = if folder.name.is_empty() {
             staged
         } else {
-            let mut tree = tip_tree.clone();
-            for name in &spellings {
-                let sub = entry_at(&staged_tree, Path::new(name))
-                    .map_err(|e| Unusable::Failed(format!("{name}: {}", e.message())))?
-                    .map(|e| e.id());
-                let id = repo
-                    .tree_with(tree.as_ref(), name, sub, 0o040000)
-                    .map_err(failed)?;
-                tree = Some(repo.repo.find_tree(id).map_err(failed)?);
-            }
-            tree.map_or(staged, |t| t.id())
+            with_changes(&repo, tip_tree.as_ref(), &diff, |path, _| {
+                folder.page_of(path).is_some()
+            })
+            .map_err(failed)?
         };
         if tip_tree.as_ref().map(|t| t.id()) == Some(tree) {
             // The copy may hold refreshed entries; the index is left as it was.
@@ -483,12 +460,12 @@ pub(crate) fn commit_locked(
         // Tracked `logseq/.tine-*` files leave the history in a commit of
         // their own (D-20261029-GT), made only with a real change: two
         // devices untracking the same files must not diverge over that alone.
-        let mut untracked = tip_tree.as_ref().map(|t| t.id());
-        for name in &spellings {
-            let Some(id) = untracked else { break };
-            let tree = repo.repo.find_tree(id).map_err(failed)?;
-            untracked = Some(without_tine_own(&repo, &tree, name).map_err(failed)?);
-        }
+        let own = |path: &[u8], removed| removed && folder.page_of(path).is_some_and(tine_own);
+        let untracked = tip_tree
+            .as_ref()
+            .map(|t| with_changes(&repo, Some(t), &diff, own))
+            .transpose()
+            .map_err(failed)?;
         if untracked == Some(tree) {
             return Ok(Outcome::Clean);
         }
@@ -593,7 +570,9 @@ fn stage(
         .ok()
         .and_then(|c| c.get_bool("core.filemode").ok())
         .unwrap_or(cfg!(unix));
-    let spellings = folder.in_index(index);
+    // As Git does, a new file goes into the folder the index has, whatever the
+    // disk calls it.
+    let mut held = None;
     let mut scratch = Vec::new();
     for entry in statuses.iter() {
         let Some(page) = folder.page_of(entry.path_bytes()) else {
@@ -614,7 +593,8 @@ fn stage(
         // from disk, so these are all the temps the candidate tree could
         // get wrong.
         if tine_temp(page) {
-            scratch.push(page.to_owned());
+            let held = String::from_utf8_lossy(entry.path_bytes()).into_owned();
+            scratch.push((folder.on_disk(page), held));
             continue;
         }
         if EXITING.load(Ordering::Acquire) {
@@ -632,15 +612,33 @@ fn stage(
         }
         let disk = folder.on_disk(page);
         let full = workdir.join(&disk);
-        let paths = folder.paths_in_index(index, &spellings, page);
-        match worktree_entry(&full).map_err(|e| Unusable::Failed(format!("{disk}: {e}")))? {
-            None => {
-                for path in &paths {
-                    index
-                        .remove_path(Path::new(path))
-                        .map_err(|e| Unusable::Failed(format!("{path}: {}", e.message())))?;
-                }
+        // The index's own path, or the disk's for a new file (`path_bytes`
+        // may be `HEAD`'s, after a staged rename).
+        let path = entry
+            .index_to_workdir()
+            .and_then(|d| d.old_file().path_bytes().map(<[u8]>::to_vec))
+            .unwrap_or_else(|| entry.path_bytes().to_vec());
+        let Ok(path) = std::str::from_utf8(&path) else {
+            continue;
+        };
+        let path = if folder.fold && status.contains(Status::WT_NEW) {
+            if held.is_none() {
+                repo.guard
+                    .check_git(&repo.repo, &repo.branch)
+                    .map_err(failed)?;
+                let id = index.write_tree_to(&repo.repo).map_err(failed)?;
+                held = Some(repo.repo.find_tree(id).map_err(failed)?);
             }
+            folder
+                .path_in_tree(&repo.repo, held.as_ref(), path)
+                .map_err(failed)?
+        } else {
+            path.to_owned()
+        };
+        match worktree_entry(&full).map_err(|e| Unusable::Failed(format!("{disk}: {e}")))? {
+            None => index
+                .remove_path(Path::new(&path))
+                .map_err(|e| Unusable::Failed(format!("{path}: {}", e.message())))?,
             Some(meta) if !meta.is_file() => {}
             Some(meta) => {
                 if let Some(attr) = converting(&repo.repo, Path::new(&disk)).map_err(failed)? {
@@ -662,25 +660,15 @@ fn stage(
                     .check_git(&repo.repo, &repo.branch)
                     .map_err(failed)?;
                 let id = writer.commit().map_err(failed)?;
-                for path in &paths {
-                    let old_mode = index.get_path(Path::new(path), 0).map(|e| e.mode);
-                    index
-                        .add(&entry_for(path, id, size, &meta, filemode, old_mode))
-                        .map_err(failed)?;
-                }
+                let old_mode = index.get_path(Path::new(&path), 0).map(|e| e.mode);
+                index
+                    .add(&entry_for(&path, id, size, &meta, filemode, old_mode))
+                    .map_err(failed)?;
             }
         }
     }
-    if scratch.is_empty() {
-        return Ok(());
-    }
-    let tips = folder.in_tree(&repo.repo, tip).map_err(failed)?;
-    for page in scratch {
-        let full = workdir.join(folder.on_disk(&page));
-        let new = tips.iter().filter(|name| !spellings.contains(name));
-        for name in spellings.iter().chain(new) {
-            keep_tip_for_scratch(&full, tip, index, &join(name, &page))?;
-        }
+    for (disk, path) in scratch {
+        keep_tip_for_scratch(&workdir.join(disk), tip, index, &path)?;
     }
     Ok(())
 }

@@ -84,20 +84,18 @@ pub fn discover(path: &Path) -> Result<Repository, git2::Error> {
     }
 }
 
-/// The graph's folder as Git paths name it; nothing else joins or strips it.
-/// Under `core.ignorecase` an index or a tree may hold it in other spellings
-/// (`Notes`, `notes`), some pages in each, so each is asked page by page.
+/// The graph's folder, and which Git paths name a file of it.
 pub struct GraphFolder {
     /// The disk's spelling, `/`-separated; "" is the work tree's top folder.
     pub name: String,
-    fold: bool,
+    /// `core.ignorecase`: names that differ in the case of ASCII letters are one.
+    pub fold: bool,
 }
 
-pub(crate) fn join(folder: &str, rest: &str) -> String {
-    if folder.is_empty() {
-        rest.to_owned()
-    } else {
-        format!("{folder}/{rest}")
+fn join(folder: &str, rest: &str) -> String {
+    match (folder, rest) {
+        ("", only) | (only, "") => only.to_owned(),
+        _ => format!("{folder}/{rest}"),
     }
 }
 
@@ -117,112 +115,49 @@ impl GraphFolder {
         join(&self.name, page)
     }
 
-    /// The folder's spellings in `index`, the disk's first.
-    pub fn in_index(&self, index: &git2::Index) -> Vec<String> {
-        if !self.fold {
-            return vec![self.name.clone()];
-        }
-        let mut found: Vec<String> = Vec::new();
-        for entry in index.iter().filter(|e| self.page_of(&e.path).is_some()) {
-            let folder = &entry.path[..self.name.len()];
-            if !found.iter().any(|s| s.as_bytes() == folder) {
-                found.push(String::from_utf8_lossy(folder).into_owned());
-            }
-        }
-        found.sort_by_key(|s| *s != self.name);
-        found
-    }
-
-    /// The folder's spellings in `tree`, the disk's first.
-    pub fn in_tree(
-        &self,
-        repo: &Repository,
-        tree: Option<&git2::Tree<'_>>,
-    ) -> Result<Vec<String>, git2::Error> {
-        if !self.fold {
-            return Ok(vec![self.name.clone()]);
-        }
-        let parts: Vec<&str> = self.name.split('/').collect();
-        let mut found = Vec::new();
-        if let Some(tree) = tree {
-            spellings_below(repo, tree, &parts, "", &mut found)?;
-        }
-        found.sort_by_key(|s| *s != self.name);
-        Ok(found)
-    }
-
-    /// Every path under which `index` holds `page` (`spellings` are its
-    /// [`Self::in_index`]), the disk's first; for a page it lacks, the one
-    /// path it goes to.
-    pub fn paths_in_index(
-        &self,
-        index: &git2::Index,
-        spellings: &[String],
-        page: &str,
-    ) -> Vec<String> {
-        let mut paths: Vec<String> = spellings
-            .iter()
-            .map(|s| join(s, page))
-            .filter(|p| index.get_path(Path::new(p), 0).is_some())
-            .collect();
-        if paths.is_empty() {
-            paths.push(join(spellings.first().unwrap_or(&self.name), page));
-        }
-        paths
-    }
-
-    /// The path under which a commit's `tree` holds `page`, or would get it:
-    /// the disk's spelling first.
+    /// The path under which `tree` holds the file `path`: at each level the
+    /// exact name first, else one Git takes for the same. A file it does not
+    /// hold goes into the folders it does hold, then the name as given.
     pub fn path_in_tree(
         &self,
         repo: &Repository,
         tree: Option<&git2::Tree<'_>>,
-        page: &str,
+        path: &str,
     ) -> Result<String, git2::Error> {
-        let disk = self.on_disk(page);
-        // Any error but "not there" is left for the caller's read to report.
-        let held = |p: &str| {
-            tree.is_some_and(|t| {
-                !matches!(t.get_path(Path::new(p)), Err(e) if e.code() == ErrorCode::NotFound)
-            })
+        let Some(tree) = tree.filter(|t| self.fold && t.get_path(Path::new(path)).is_err()) else {
+            return Ok(path.to_owned());
         };
-        if !self.fold || held(&disk) {
-            return Ok(disk);
-        }
-        let spellings = self.in_tree(repo, tree)?;
-        let found = spellings.iter().map(|s| join(s, page)).find(|p| held(p));
-        Ok(found
-            .or_else(|| spellings.first().map(|s| join(s, page)))
-            .unwrap_or(disk))
+        let parts: Vec<&str> = path.split('/').collect();
+        let (held, at) = held_in(repo, tree, &parts)?;
+        Ok(join(&at, &parts[held..].join("/")))
     }
 }
 
-fn spellings_below(
+/// How many of `parts` `tree` holds at the most, and under which path.
+fn held_in(
     repo: &Repository,
     tree: &git2::Tree<'_>,
     parts: &[&str],
-    at: &str,
-    found: &mut Vec<String>,
-) -> Result<(), git2::Error> {
+) -> Result<(usize, String), git2::Error> {
+    let mut best = (0, String::new());
     let Some((part, rest)) = parts.split_first() else {
-        found.push(at.to_owned());
-        return Ok(());
+        return Ok(best);
     };
-    for entry in tree.iter() {
-        let name = entry.name_bytes();
-        if entry.kind() != Some(git2::ObjectType::Tree)
-            || !name.eq_ignore_ascii_case(part.as_bytes())
-        {
-            continue;
-        }
-        let path = join(at, &String::from_utf8_lossy(name));
-        if rest.is_empty() {
-            found.push(path);
-        } else {
-            spellings_below(repo, &repo.find_tree(entry.id())?, rest, &path, found)?;
+    let same = |name: &[u8]| name.eq_ignore_ascii_case(part.as_bytes());
+    let mut entries: Vec<_> = tree.iter().filter(|e| same(e.name_bytes())).collect();
+    entries.sort_by_key(|e| e.name_bytes() != part.as_bytes());
+    for entry in entries {
+        let below = match entry.kind() {
+            _ if rest.is_empty() => (0, String::new()),
+            Some(git2::ObjectType::Tree) => held_in(repo, &repo.find_tree(entry.id())?, rest)?,
+            _ => continue,
+        };
+        if below.0 + 1 > best.0 {
+            let name = String::from_utf8_lossy(entry.name_bytes());
+            best = (below.0 + 1, join(&name, &below.1));
         }
     }
-    Ok(())
+    Ok(best)
 }
 
 /// The graph's folder in the work tree: the one answer to "is the graph inside
@@ -240,6 +175,6 @@ pub fn graph_folder(repo: &Repository, graph_root: &Path) -> Result<GraphFolder,
     })?;
     let name = disk.to_string_lossy().replace('\\', "/");
     let ignorecase = |c: git2::Config| c.get_bool("core.ignorecase").unwrap_or(false);
-    let fold = !name.is_empty() && repo.config().is_ok_and(ignorecase);
+    let fold = repo.config().is_ok_and(ignorecase);
     Ok(GraphFolder { name, fold })
 }

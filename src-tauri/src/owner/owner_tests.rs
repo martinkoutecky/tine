@@ -739,6 +739,10 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             include_str!("../../../crates/tine-owner/src/git_autocommit_tests.rs"),
         ),
         (
+            "git_commit_tree",
+            include_str!("../../../crates/tine-owner/src/git_commit_tree.rs"),
+        ),
+        (
             "git_commit_cadence",
             include_str!("../../../crates/tine-owner/src/git_commit_cadence.rs"),
         ),
@@ -921,7 +925,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         );
     }
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (dir, count) in [("src/owner", 7), ("../crates/tine-owner/src", 43)] {
+    for (dir, count) in [("src/owner", 7), ("../crates/tine-owner/src", 44)] {
         let files = std::fs::read_dir(app.join(dir))
             .unwrap()
             .filter(|entry| {

@@ -810,7 +810,7 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
     let own_free = |commit: Oid| -> Result<git2::Tree<'_>, git2::Error> {
         let tree = repo.repo.find_commit(commit)?.tree()?;
         repo.repo
-            .find_tree(git_autocommit::without_tine_own(repo, &tree, "")?)
+            .find_tree(git_autocommit::without_tine_own(repo, &tree)?)
     };
     let trees = (|| Ok::<_, git2::Error>((own_free(head)?, own_free(up)?)))();
     let (h_tree, u_tree) = match trees {

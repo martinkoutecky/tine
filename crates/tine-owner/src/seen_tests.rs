@@ -1512,3 +1512,23 @@ fn seen_and_bullet_dates_find_a_page_of_either_spelling_of_the_folder() {
         assert!(dates.contains("\"committed\""), "{page}: {dates}");
     }
 }
+
+/// A page renamed only in case: others' changes and bullet dates are found.
+#[test]
+fn seen_and_bullet_dates_find_a_page_renamed_in_case() {
+    let f = Fixture::new();
+    f.commit("pages/foo.md", Some("- mine\n"), "Me");
+    initialize(&f.data, &f.root).unwrap();
+    f.commit("pages/foo.md", Some("- theirs\n"), "Other");
+    let mut config = f.repo.config().unwrap();
+    config.set_bool("core.ignorecase", true).unwrap();
+    let page = "pages/Foo.md";
+    fs::rename(f.root.join("pages/foo.md"), f.root.join(page)).unwrap();
+    let dates = last_changed::Cache::default()
+        .read_page_dates(&f.root, page, "- theirs\n")
+        .unwrap();
+    let dates = serde_json::to_string(&*dates).unwrap();
+    assert!(dates.contains("\"committed\""), "{dates}");
+    let seen = changes(&f.data, &f.root, page, page, "- theirs\n", "Me").unwrap();
+    assert_eq!(seen.blocks.len(), 1, "{seen:?}");
+}

@@ -298,8 +298,7 @@ pub fn forget(data: &Path, root: &Path) -> Result<(), String> {
     }
 }
 
-/// `page`'s blob in `commit`, under whichever spelling of the graph folder
-/// that commit holds it.
+/// `page`'s blob in `commit`, under the path that commit holds it.
 fn blob_id(
     repo: &Repository,
     commit: Oid,
@@ -313,7 +312,7 @@ fn blob_id(
         .and_then(|c| c.tree())
         .map_err(|e| e.to_string())?;
     let path = folder
-        .path_in_tree(repo, Some(&tree), page)
+        .path_in_tree(repo, Some(&tree), &folder.on_disk(page))
         .map_err(|e| e.to_string())?;
     match tree.get_path(Path::new(&path)) {
         Ok(e) if e.kind() == Some(git2::ObjectType::Blob) => Ok(Some(e.id())),

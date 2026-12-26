@@ -908,16 +908,16 @@ fn commit_pair(
     agent_msg: &str,
     author: &str,
 ) -> Result<Committed, ErrorBody> {
-    let path = repo.folder.on_disk(page.as_str());
+    let disk = repo.folder.on_disk(page.as_str());
     // Recheck at the raw-object boundary, even after pre-save admission.
-    repo.check_raw_content(&path)?;
+    repo.check_raw_content(&disk)?;
     if repo
         .repo
-        .status_should_ignore(Path::new(&path))
+        .status_should_ignore(Path::new(&disk))
         .unwrap_or(false)
     {
         return Err(not_usable(format!(
-            "{path} is ignored by git; the run does not commit it"
+            "{disk} is ignored by git; the run does not commit it"
         )));
     }
     let agent = Signature::now(author, AGENT_EMAIL).map_err(git_failed)?;
@@ -944,7 +944,7 @@ fn commit_pair(
             .map_err(git_failed)?;
         let path = repo
             .folder
-            .path_in_tree(&repo.repo, tip_tree.as_ref(), page.as_str())
+            .path_in_tree(&repo.repo, tip_tree.as_ref(), &disk)
             .map_err(git_failed)?;
         let mode = repo.file_mode(tip_tree.as_ref(), &path);
         let mut parent = tip.clone();
@@ -1005,14 +1005,9 @@ fn commit_pair(
                 ),
             )
         };
-        let spellings = repo.folder.in_index(&lock.index);
-        let staged = repo
-            .folder
-            .paths_in_index(&lock.index, &spellings, page.as_str())
-            .swap_remove(0);
         let index = lock
             .set_committed(
-                &staged,
+                &path,
                 new_blob,
                 new.map_or(0, |b| b.len() as u32),
                 mode as u32,
@@ -1492,10 +1487,15 @@ mod tests {
     #[test]
     fn a_run_commit_updates_the_entry_git_has_not_a_case_twin() {
         use crate::git_autocommit::test_git::GIT;
+        // A volume that folds case cannot be given the second case.
+        let cases = if cfg!(target_os = "linux") { 2 } else { 1 };
         for held in [
             &["Notes/pages/a.md"][..],
             &["Notes/pages/a.md", "notes/pages/b.md"][..],
-        ] {
+        ]
+        .into_iter()
+        .take(cases)
+        {
             let dir = tempfile::tempdir().unwrap();
             let git = Repository::init(dir.path()).unwrap();
             std::fs::create_dir_all(dir.path().join("notes/pages")).unwrap();
@@ -1541,6 +1541,54 @@ mod tests {
                 .unwrap();
             assert_eq!(listed, held);
         }
+    }
+
+    /// A page renamed only in case, the graph the whole repository: a run
+    /// updates the one page Git has.
+    #[test]
+    fn a_run_on_a_page_renamed_in_case_updates_the_page_git_has() {
+        use crate::git_autocommit::test_git::GIT;
+        let dir = tempfile::tempdir().unwrap();
+        let git = Repository::init(dir.path()).unwrap();
+        std::fs::create_dir_all(dir.path().join("pages")).unwrap();
+        std::fs::write(dir.path().join("pages/foo.md"), "- a\n").unwrap();
+        let me = Signature::now("Martin", "martin@example.org").unwrap();
+        let mut index = git.index().unwrap();
+        index.add_path(Path::new("pages/foo.md")).unwrap();
+        index.write().unwrap();
+        let tree = git.find_tree(index.write_tree().unwrap()).unwrap();
+        git.commit(Some("HEAD"), &me, &me, "initial", &tree, &[])
+            .unwrap();
+        let mut config = git.config().unwrap();
+        config.set_str("user.name", "Martin").unwrap();
+        config.set_str("user.email", "martin@example.org").unwrap();
+        config.set_bool("core.ignorecase", true).unwrap();
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        config.set_bool("core.precomposeunicode", true).unwrap();
+        let (from, to) = ("pages/foo.md", "pages/Foo.md");
+        std::fs::rename(dir.path().join(from), dir.path().join(to)).unwrap();
+        std::fs::write(dir.path().join(to), "- a2\n").unwrap();
+        let repo = open_repo_at(dir.path(), &GIT).unwrap();
+        let run = (Some(&b"- a\n"[..]), Some(&b"- a2\n"[..]));
+        commit_pair(
+            &repo,
+            &PageId::from(to),
+            run.0,
+            run.1,
+            "snapshot",
+            "agent",
+            "Agent",
+        )
+        .map_err(|e| e.message)
+        .unwrap();
+        let tree = git.head().unwrap().peel_to_tree().unwrap();
+        let pages = tree.get_path(Path::new("pages")).unwrap();
+        let pages = git.find_tree(pages.id()).unwrap();
+        let names: Vec<_> = pages
+            .iter()
+            .map(|e| e.name().unwrap().to_owned())
+            .collect();
+        assert_eq!(names, ["foo.md"]);
     }
 
     fn entry(path: &str, id: Oid) -> git2::IndexEntry {
