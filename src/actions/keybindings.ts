@@ -36,7 +36,7 @@ import { carryDaysBack } from "./carry";
 import { parseJournalTitle, journalClock, localDayKey } from "../journal";
 import { undo, redo, toggleUndoRedoMode } from "../document";
 import { installBindings, isMac } from "./keys";
-import { editSelectedBlock, enterPaneSelectFromFocus, installDispatch, releaseHeldHandoffKey } from "./dispatch";
+import { editSelectedBlock, enterPaneSelectFromFocus, installDispatch } from "./dispatch";
 import { followLinkUnderCaret, openLinkUnderCaretInSidebar } from "./followLink";
 import { dispatchFocusedEditorCommand } from "./editorCommandBridge";
 import { bindingAlternatives } from "./shortcutBindings";
@@ -682,8 +682,6 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
   // go away with it. The dispatcher's are registered first, so each window keeps develop's listener order.
   const uninstallDispatch = installDispatch();
   const uninstallWindows = onEachWindow((win, id) => {
-    win.addEventListener("keyup", releaseHeldHandoffKey, true);
-    win.addEventListener("blur", releaseHeldHandoffKey);
     // GTK consumes graph-webview presses before they can reach the DOM.
     // On Windows the native hook filters commands forwarded from WebView2.
     const gtkMainHistory = nativeMainHistory && !webview2MouseHistory && id === MAIN_WINDOW_ID;
@@ -691,8 +689,6 @@ export function installKeybindings(overrides: Record<string, ShortcutBinding> = 
     const disposeMouse = installMouseHistory(win, win.document, navigateMouseHistory, historySource);
     if (id === MAIN_WINDOW_ID) mainMouse = disposeMouse;
     return () => {
-      win.removeEventListener("keyup", releaseHeldHandoffKey, true);
-      win.removeEventListener("blur", releaseHeldHandoffKey);
       if (mainMouse === disposeMouse) mainMouse = undefined;
       disposeMouse();
     };

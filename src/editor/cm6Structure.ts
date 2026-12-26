@@ -6,7 +6,7 @@ import { rowPosition, selectAtPosition, type EditorNavigationKey, type FoldView,
 import { editorCommandTable } from "./editorCommands";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, type Edit } from "../text";
 import { cellHost } from "./hosts";
-import { cm6ArrowLeave } from "./cm6ArrowLeave";
+import { cm6ArrowLeave, drawnLine, onEdgeLine } from "./cm6ArrowLeave";
 import { navigateBlockHorizontal, navigateBlockVertical } from "./editorNavigation";
 import { deleteEmptyCodeKey, outlineKeyIntent, type KeySplice, type StructuralWriters } from "./keyIntent";
 
@@ -56,10 +56,6 @@ export function cm6Structure(ctx: StructureContext) {
     v.dispatch(v.state.replaceSelection("\n"), { scrollIntoView: true, userEvent: "input" });
     return true;
   };
-  const atEdge = (v: EditorView, forward: boolean, last = v.state.doc.length) => {
-    const s = v.state.selection.main;
-    return v.moveToLineBoundary(EditorSelection.cursor(s.head), forward).head === (forward ? last : 0);
-  };
   const restore = (v: EditorView, s: CaretSelection) => {
     if (!ctx.current() || !v.dom.isConnected || editingId() !== ctx.id) return;
     const end = Math.min(s.end, v.state.doc.length), start = Math.min(s.start, end);
@@ -87,7 +83,7 @@ export function cm6Structure(ctx: StructureContext) {
     element: () => view().dom, text: () => view().state.doc.toString(), selection: () => selection(view()),
     commit: ctx.commit, edit: ctx.edit, closeCompletion: ctx.closeCompletion,
     splice: edit => spliceKey(view(), edit, "input"), softNewline: () => softNewline(view()),
-    atEdge: dir => atEdge(view(), dir > 0),
+    atEdge: dir => onEdgeLine(view(), dir > 0),
     restoreMoved: s => { const v = view(); return settled => {
       const active = v.dom.ownerDocument.activeElement;
       // A DOM reorder can clear the browser range while retaining focus. CM's
@@ -109,8 +105,8 @@ export function cm6Structure(ctx: StructureContext) {
   });
   const vertical = (v: EditorView, forward: boolean) => {
     const s = v.state.selection.main;
-    if (!s.empty || !atEdge(v, forward, forward ? cellHost().downEnd(ctx.id, ctx.cell, v.state.doc.toString(), s.head) : undefined)) return false;
-    const col = s.head - v.moveToLineBoundary(s, false).head;
+    if (!s.empty || !onEdgeLine(v, forward, forward ? cellHost().downEnd(ctx.id, ctx.cell, v.state.doc.toString(), s.head) : undefined)) return false;
+    const col = s.head - drawnLine(v, s).from;
     return navigateBlockVertical(forward, col, col, {
       id: ctx.id, surface: ctx.surface, navigationSurface: navSurface(), scope: ctx.scope, embedExit: ctx.embedExit,
       viewPrev: ctx.viewPrev, viewNext: ctx.viewNext, text: () => v.state.doc.toString(), commit: ctx.commit,
