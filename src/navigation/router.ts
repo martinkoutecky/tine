@@ -89,6 +89,8 @@ export interface PaneRouter {
   tabs: Accessor<Tab[]>;
   activeId: Accessor<string>;
   setScrollerElement(el: HTMLElement | null): void;
+  /** The element that scrolls this pane, while it has one. */
+  scroller(): HTMLElement | null;
   activeTab(): Tab;
   tabRoute(t: Tab): Route;
   route(): Route;
@@ -442,13 +444,8 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   function mainScroller(): HTMLElement | null {
-    if (scrollerElement) {
-      if (scrollerElement.isConnected) return scrollerElement;
-      scrollerElement = null;
-    }
-    if (typeof document === "undefined") return null; // no-DOM (unit tests)
-    // The journal feed scroller exists only in the main window.
-    return mainWindow.document.querySelector(".main-content");
+    // A pane without a scroller (a PDF) has none: never another pane's.
+    return scrollerElement?.isConnected ? scrollerElement : null;
   }
 
   /** Record the current scroll offset against the active tab's current route.
@@ -1095,6 +1092,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     tabs,
     activeId,
     setScrollerElement,
+    scroller: mainScroller,
     activeTab,
     tabRoute,
     route,

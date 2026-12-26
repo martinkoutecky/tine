@@ -163,6 +163,13 @@ function PluginSettingsForm(props: {
   );
 }
 
+/** Said beside the switch of a plugin that is switched on and does not run; a failure has its own line. */
+function NotRunning(props: { plugin: ManagedPlugin }): JSX.Element {
+  return <Show when={props.plugin.enabled && !props.plugin.running && !props.plugin.error}>
+    <span class="settings-hint">{registryState() === "unsafe" ? t("plugins-installed-plugins-are-held-until-a-signed") : t("plugins-starting")}</span>
+  </Show>;
+}
+
 /** Plugin settings rendering fails locally; Retry remounts only this tab. */
 export function PluginsTab(props: { target?: SettingDescriptor } = {}): JSX.Element {
   return <FailureBoundary region="Plugins"><PluginsTabContent target={props.target} /></FailureBoundary>;
@@ -280,10 +287,11 @@ function PluginsTabContent(props: { target?: SettingDescriptor }): JSX.Element {
                 <div class="settings-hint"><code>{plugin.manifest.id}</code> · v{plugin.manifest.version}</div>
               </div>
               <Toggle
-                on={plugin.enabled && plugin.running}
+                on={plugin.enabled}
                 disabled={busy() !== null}
                 onClick={() => void togglePlugin(plugin.manifest.id, plugin.manifest.version, plugin.enabled)}
               />
+              <NotRunning plugin={plugin} />
             </div>
             <p>{plugin.manifest.description}</p>
             <div class="settings-hint">
@@ -476,8 +484,9 @@ function PluginsTabContent(props: { target?: SettingDescriptor }): JSX.Element {
                     onClick={() => setSelectedPluginKey(`${plugin.manifest.id}@${plugin.manifest.version}`)}
                   >{(plugin.manifest.settings?.length ?? 0) > 0 ? t("plugins-open-settings") : t("plugins-details")}
                   </button>
+                  <NotRunning plugin={plugin} />
                   <Toggle
-                    on={plugin.enabled && plugin.running}
+                    on={plugin.enabled}
                     disabled={busy() !== null}
                     onClick={() => void togglePlugin(plugin.manifest.id, plugin.manifest.version, plugin.enabled)}
                   />
