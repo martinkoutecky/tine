@@ -107,16 +107,16 @@ async function updatePackaging(): Promise<UpdatePackaging> {
   }
 }
 
-/** Whether a package manager owns this copy's updates (`TINE_PACKAGED_BY`,
- * tine#187), for the About tab: the packager's name, "none", or "unknown" when
- * the probe cannot answer (the controls then stay as they were). Reads
- * `updatePackaging` semantics from the same `gpu_env()` answer. */
-export async function packagedBy(): Promise<{ name: string } | "none" | "unknown"> {
+/** Who updates this copy instead of Tine, for the About tab: its package manager
+ * by name (tine#187), the Microsoft Store, "none", or "unknown" when the probe
+ * cannot answer (the controls then stay as they were). One `gpu_env()` read. */
+export async function updatesComeFrom(): Promise<{ name: string } | "store" | "none" | "unknown"> {
   try {
     const env = await readOwned(ownedWhen(), backend().gpuEnv());
     if (env.kind !== "current") return "unknown";
-    const name = env.value.packaged_by;
-    return resolveUpdatePackaging(env.value) === "package-manager" && typeof name === "string" ? { name } : "none";
+    const packaging = resolveUpdatePackaging(env.value), name = env.value.packaged_by;
+    if (packaging === "package-manager" && typeof name === "string") return { name };
+    return packaging === "msix" ? "store" : packaging === "unknown" ? "unknown" : "none";
   } catch (error) {
     dbg(`update packager probe failed: ${String(error)}`);
     return "unknown";
@@ -142,17 +142,6 @@ async function updateMode(installer = false): Promise<UpdateMode> {
   const packaged = packaging === "msix" ? true : packaging === "unknown" ? "unknown" : false;
   if (resolvePackagedUpdateMode(packaged, installer) === "unavailable") return "unavailable";
   return packaging === "flatpak" || packaging === "portable" ? "manual" : "self";
-}
-
-/** Whether this build has MSIX package identity (the About tab). */
-export async function isMsixPackaged(): Promise<boolean | "unknown"> {
-  try {
-    const env = await readOwned(ownedWhen(), backend().gpuEnv());
-    return env.kind === "current" && typeof env.value.packaged === "boolean" ? env.value.packaged : "unknown";
-  } catch (error) {
-    dbg(`update package identity probe failed: ${String(error)}`);
-    return "unknown";
-  }
 }
 
 import type { UpdaterFailureCause, UpdaterFailureStage } from "./interface/ipc.gen";

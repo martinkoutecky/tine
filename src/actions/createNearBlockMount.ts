@@ -1,6 +1,6 @@
 import { listenForOutlinePrint, printingOutline } from "../navigation/leaf";
 import { createSignal, onCleanup, onMount } from "solid-js";
-import { observeNear, unobserveNear } from "../lazyObserve";
+import { observeNear } from "../lazyObserve";
 import { renderedBlocks } from "../modeHooks";
 
 /** One observer registration/cleanup per placeholder. Missing ids render eagerly;
@@ -14,8 +14,9 @@ export function createNearBlockMount(props: { blockId?: string }, latch: "captur
   const [near, setNear] = createSignal(blockId == null || renderedBlocks.has(blockId));
   let element: Element | undefined;
   let mounted = false;
+  let stop = () => {};
   function observe(el: Element) {
-    if (element && element !== el) unobserveNear(element);
+    if (element !== el) stop();
     element = el;
     // A placeholder can first appear after mount (for example after printing).
     // Its ref still precedes insertion, so admit it after this DOM commit.
@@ -28,13 +29,13 @@ export function createNearBlockMount(props: { blockId?: string }, latch: "captur
     if (element) register(element);
   });
   function register(el: Element) {
-    observeNear(el, () => {
+    stop = observeNear(el, () => {
       const id = latch === "current" ? props.blockId : blockId;
       if (id != null) renderedBlocks.add(id);
       setNear(true);
     }, "above");
   }
-  onCleanup(() => { mounted = false; if (element) unobserveNear(element); });
+  onCleanup(() => { mounted = false; stop(); });
   observe.near = () => near() || printingOutline();
   return observe;
 }

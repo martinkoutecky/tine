@@ -3,10 +3,10 @@
 // `extract-highlight`, `embed-asset-file`, `handle-payload`) and
 // `frontend/quick_capture.cljs` (`quick-capture`).
 import { describe, expect, it } from "vitest";
-import { asOutlineBlock, captureTime, extractHighlight, isLink, OG_TEXT_TEMPLATE, shapeShare, transformArgs, type ShapeContext } from "./shareShape";
+import { captureTime, extractHighlight, isLink, OG_TEXT_TEMPLATE, shapeShare, transformArgs, type ShapeContext } from "./shareShape";
 
 const md: ShapeContext = { time: "09:05", date: "Oct 10th, 2026", format: "md" };
-const prefix = "**09:05** [[quick capture]]:";
+const prefix = "- **09:05** [[quick capture]]:";
 
 describe("OG intent.cljs text helpers", () => {
   it("is-link matches a whole scheme URL only", () => {
@@ -50,16 +50,16 @@ describe("shapeShare per item type (Android: OG handle-result)", () => {
   });
   it("a lone image uses the media template", () => {
     expect(shapeShare({ source: "android", assets: ["![](../assets/photo.png)"] }, md)).toBe(`${prefix} ![](../assets/photo.png)`);
-    expect(shapeShare({ source: "android", assets: ["![](../assets/p.png)"] }, { ...md, mediaTemplate: "{date}: {url}" })).toBe("Oct 10th, 2026: ![](../assets/p.png)");
+    expect(shapeShare({ source: "android", assets: ["![](../assets/p.png)"] }, { ...md, mediaTemplate: "{date}: {url}" })).toBe("- Oct 10th, 2026: ![](../assets/p.png)");
   });
   it("text with images, or several images, joins the rich parts one per line (handle-payload)", () => {
     expect(shapeShare({ source: "android", text: "two", assets: ["![](../assets/a.png)", "![](../assets/b.png)"] }, md))
-      .toBe(`${prefix} two ![](../assets/a.png)\n![](../assets/b.png)`);
-    expect(shapeShare({ source: "ios", url: "https://x.org", assets: ["![](../assets/a.png)"] }, md)).toBe(`${prefix}  https://x.org\n![](../assets/a.png)`);
+      .toBe(`${prefix} two ![](../assets/a.png)\n  ![](../assets/b.png)`);
+    expect(shapeShare({ source: "ios", url: "https://x.org", assets: ["![](../assets/a.png)"] }, md)).toBe(`${prefix}  https://x.org\n  ![](../assets/a.png)`);
   });
   it("a custom text template replaces every placeholder occurrence literally", () => {
     const context = { ...md, textTemplate: "{date} — {text} ({text}) {url}" };
-    expect(shapeShare({ source: "android", text: "a $& b", assets: [] }, context)).toBe("Oct 10th, 2026 — a $& b (a $& b)");
+    expect(shapeShare({ source: "android", text: "a $& b", assets: [] }, context)).toBe("- Oct 10th, 2026 — a $& b (a $& b)");
   });
   it("the default template is OG's", () => {
     expect(OG_TEXT_TEMPLATE).toBe("**{time}** [[quick capture]]: {text} {url}");
@@ -72,11 +72,11 @@ describe("shapeShare per item type (Android: OG handle-result)", () => {
 describe("iOS share sheet (OG handle-payload)", () => {
   // Review round 1, finding 8: iOS items went through Android's transform-args.
   it("a URL shared as text survives OG's literal {text} template", () => {
-    expect(shapeShare({ source: "ios", text: "https://example.com", assets: [] }, { ...md, textTemplate: "{text}" })).toBe("https://example.com");
+    expect(shapeShare({ source: "ios", text: "https://example.com", assets: [] }, { ...md, textTemplate: "{text}" })).toBe("- https://example.com");
   });
   it("a lone image uses the :text template, never :media", () => {
     expect(shapeShare({ source: "ios", assets: ["![](../assets/photo.png)"] }, { ...md, textTemplate: "inbox {url}", mediaTemplate: "camera {url}" }))
-      .toBe("inbox ![](../assets/photo.png)");
+      .toBe("- inbox ![](../assets/photo.png)");
   });
   it("a web link stays the raw URL: no titled link and no video or tweet embed", () => {
     expect(shapeShare({ source: "ios", url: "https://x.org/p", title: "Page", assets: [] }, md)).toBe(`${prefix}  https://x.org/p`);
@@ -99,6 +99,6 @@ describe("helpers", () => {
     expect(captureTime(new Date(2026, 9, 10, 9, 5), "POSIX")).toBe("09:05");
   });
   it("multi-line content stays one block", () => {
-    expect(asOutlineBlock("a\nb")).toBe("- a\n  b");
+    expect(shapeShare({ source: "ios", text: "a\nb", assets: [] }, { ...md, textTemplate: "{text}" })).toBe("- a\n  b");
   });
 });
