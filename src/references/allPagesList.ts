@@ -1,7 +1,7 @@
 import type { Commands } from "../interface/ipc.gen";
 import type { PageEntry } from "../types";
 import { comparePageListNames, pageListLabels } from "../pages";
-import { nameFilter } from "../ui";
+import { nameFilter } from "../query";
 
 // The All Pages view's list logic (GH #335): which rows, in what order, and which
 // slice of them is on screen. Pure functions over the one shared page index

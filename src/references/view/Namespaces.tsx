@@ -5,7 +5,8 @@ import { type PaneRouter, linkAuxClick, linkMouseDown, open as openAt, whereOf }
 import type { PageKind } from "../../types";
 import { allPageNames, allPages } from "../../pages";
 import { installPageIndex } from "../../pageIndex";
-import { nameFilter, openPageContextMenu } from "../../ui";
+import { openPageContextMenu } from "../../ui";
+import { nameFilter } from "../../query";
 import { pageIcon } from "../../pageIconBatch";
 import { PageIcon } from "../../render/PageIcon";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";

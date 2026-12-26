@@ -2,7 +2,7 @@ import { focusOnMount } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
 import { t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from "solid-js";
-import { nameFilter } from "../ui";
+import { nameFilter } from "./searchQuery";
 
 // **The ONE listbox keyboard/ARIA controller the query sheet uses (§7.7, D-14).** It was a private `Listbox` …
 

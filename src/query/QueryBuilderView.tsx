@@ -45,7 +45,8 @@ import { answerCurrent, tick, type Stamp } from "../changeKeys";
 import { graphOwner, ownedWhen, readOwned } from "../owned";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
-import { nameFilter, queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
+import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
+import { nameFilter } from "./searchQuery";
 import { queryTextOpen, setQueryTextOpen as rememberTextOpen } from "../prefs/state";
 import { QueryDisplay } from "./QueryDisplay";
 import { t, msg } from "../i18n";
@@ -282,7 +283,7 @@ function QueryTextPane(props: {
 
   const find = nameFilter();
   /** The registry keys that CONTAIN the token an unknown identifier names. */
-  const vocabularyNear =(diagnostic: Diagnostic): string[] => {
+  const vocabularyNear = (diagnostic: Diagnostic): string[] => {
     if (diagnostic.kind !== "unknown_ident") return [];
     const span = spanFor(diagnostic);
     const token = span ? text().slice(span.start, span.end).replace(/["']/g, "").trim() : "";

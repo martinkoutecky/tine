@@ -8,7 +8,7 @@ import { effectiveTypeOf, registryRowFor } from "./index";
 import {
   QUERY_SORT_BUILTINS, queryColumnName, queryFieldEncodable, querySortFieldName, SHEET_BUILTIN_FIELDS,
 } from "../sheet";
-import { nameFilter } from "../ui";
+import { nameFilter } from "./searchQuery";
 
 export type VocabularyChoice =
   | { kind: "builtin"; leaf: BuilderLeafKind }

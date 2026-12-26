@@ -1,5 +1,5 @@
 import type { NamespaceNode } from "../names";
-import { nameFilter } from "../ui";
+import { nameFilter } from "../query";
 
 // The full Namespaces view's list logic (GH #335): which rows, in what order, with
 // what counts. Pure functions over the sidebar's namespace tree

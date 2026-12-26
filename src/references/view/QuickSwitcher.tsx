@@ -174,7 +174,7 @@ export function QuickSwitcher(): JSX.Element {
 
   const createResolution = createNamedResolution(() => {
     const name = query().trim();
-    return switcherOpen() && name && !commandsOnly() && !currentPageOnly() && !pagesOnly() && !contentOnly()
+    return switcherOpen() && name && !commandsOnly() && pagesWanted()
       ? { name, pageKind: "page" } : undefined;
   });
   const sections = createMemo<Section[]>(() => {
@@ -218,6 +218,12 @@ export function QuickSwitcher(): JSX.Element {
         adaptiveIdentity: `page:${hit.page.kind}:${hit.page.path || pageIdentityKey(hit.page.name)}`,
         adaptiveFavorite: !!isFavorite(hit.page.name),
       }));
+    // The page the names' owner says was typed is offered even when search does not find it.
+    const named = createResolution();
+    const owned = (named.kind === "existing" || (named.kind === "alias" && named.owners.length === 1)) && named.destination;
+    if (owned && !allPages.some((p) => p.t === "page" && p.path === owned.path))
+      allPages.unshift({ t: "page", name: owned.title, pageKind: owned.kind, path: owned.path, matchedAlias: named.kind === "alias" ? q : undefined,
+        adaptiveClass: "exact", adaptiveIdentity: `page:${owned.kind}:${owned.path}`, adaptiveFavorite: !!isFavorite(owned.title) });
     const rankedPages = rankLauncherItems(
       graphMeta()?.session_id ?? "",
       q,
@@ -235,8 +241,7 @@ export function QuickSwitcher(): JSX.Element {
       });
 
     // Create page, unless the names' owner says a page or an alias has the name.
-    const named = createResolution().kind;
-    if (!currentPageOnly() && !pagesOnly() && !contentOnly() && named !== "existing" && named !== "alias")
+    if (!currentPageOnly() && !pagesOnly() && !contentOnly() && named.kind !== "existing" && named.kind !== "alias")
       out.push({ header: "Create", items: [{ t: "create", name: q }] });
 
     // Commands matching the query.

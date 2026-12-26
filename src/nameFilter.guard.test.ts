@@ -54,7 +54,7 @@ function* production(root: string): Generator<string> {
   }
 }
 
-// Whether a name matches what was typed is `nameFilter`'s answer (src/ui.ts). Do not lower-case and compare.
+// Whether a name matches what was typed is `nameFilter`'s answer (src/query/searchQuery.ts). Do not lower-case and compare.
 it("no list compares a typed filter by lower-casing", () => {
   expect(lowerComparisons("const q = s.trim().toLowerCase(); xs.filter((x) => x.name.toLowerCase().includes(q))")).toBe(1);
   expect(lowerComparisons("const q = s.toLocaleLowerCase(); xs.filter((x) => x.lower.indexOf(q) >= 0)")).toBe(1);
