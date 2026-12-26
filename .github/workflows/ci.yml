@@ -31,6 +31,7 @@ on:
           - multiwindow
           - macos-print
           - window-size
+          - press
           - macos
           - linux
       purpose:
@@ -969,3 +970,30 @@ jobs:
             test-results/hosted-window-size
             !test-results/hosted-window-size/**/*.exe
           if-no-files-found: warn
+
+  # Focused proof (not part of `full`): the press and drag cases of
+  # scripts/check-press.mjs on the two desktops a Linux run cannot stand for,
+  # WebKit on a Mac and Chromium on Windows. Browser build over the mock.
+  press:
+    name: Focused / press and drag
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'press'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, engine: webkit }
+          - { os: windows-latest, engine: chromium }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.engine }}
+      - run: node scripts/check-press.mjs
+        env:
+          TINE_PRESS_ENGINES: ${{ matrix.engine }}
+          TINE_PRESS_PAGES: "2"

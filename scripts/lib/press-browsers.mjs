@@ -1,5 +1,7 @@
-// One page over one URL in Chromium or in WebKitGTK, with the same few verbs: real mouse input and script evaluation.
+// One page over one URL in Chromium or in WebKit, with the same few verbs: real mouse input and script evaluation.
+// WebKit is WebKitGTK through its own driver on Linux, and Playwright's WebKit elsewhere (on a Mac).
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import net from "node:net";
 
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -10,27 +12,31 @@ export const freePort = () => new Promise((resolve, reject) => {
   });
 });
 
-let chromium;
+const browsers = {};
 /** `ready` runs in the page: whether it is drawn. */
-export async function chromiumPage(url, size, { ready = () => !!window.ready, ...options } = {}) {
-  chromium ??= import("playwright").then(({ chromium }) => chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] }));
-  const context = await (await chromium).newContext({ viewport: size, ...options }), page = await context.newPage(), errors = [];
+async function playwrightPage(engine, url, size, { ready = () => !!window.ready, ...options } = {}) {
+  browsers[engine] ??= import("playwright").then(playwright => playwright[engine].launch(engine === "chromium" ? { args: ["--no-sandbox", "--disable-dev-shm-usage"] } : {}));
+  const context = await (await browsers[engine]).newContext({ viewport: size, ...options }), page = await context.newPage(), errors = [];
   page.on("pageerror", error => errors.push(String(error.stack).slice(0, 500)));
   await page.goto(url, { timeout: 120_000 });
   await page.waitForFunction(ready, undefined, { timeout: 120_000 });
   return {
-    name: "chromium", errors, raw: page, eval: (f, a) => page.evaluate(f, a), move: (x, y) => page.mouse.move(x, y),
+    name: engine, errors, raw: page, eval: (f, a) => page.evaluate(f, a), move: (x, y) => page.mouse.move(x, y),
     down: (clickCount = 1, button = "left") => page.mouse.down({ clickCount, button }),
     up: (clickCount = 1, button = "left") => page.mouse.up({ clickCount, button }),
     key: key => page.keyboard.press(key), keydown: key => page.keyboard.down(key), keyup: key => page.keyboard.up(key), type: text => page.keyboard.type(text),
     shot: async clip => (await page.screenshot({ clip })).toString("base64"), close: () => context.close(),
   };
 }
-export const closeChromium = async () => { if (chromium) await (await chromium).close(); };
+export const closeBrowsers = async () => { for (const browser of Object.values(browsers)) await (await browser).close(); };
+
+const gtk = process.platform === "linux";
+export const openPage = (engine, url, size, options) => engine === "webkit" && gtk ? webkitGtkPage(url, size, options) : playwrightPage(engine, url, size, options);
+
+export const missingDriver = engine => engine === "webkit" && gtk && !existsSync("/usr/bin/WebKitWebDriver");
 
 let display = 90 + (process.pid % 400);
-/** Null where WebKitGTK's driver or its browser is not installed. */
-export async function webkitPage(url, size, { ready = () => !!window.ready } = {}) {
+async function webkitGtkPage(url, size, { ready = () => !!window.ready } = {}) {
   const at = `:${display++}`, port = await freePort();
   const x = spawn("Xvfb", [at, "-screen", "0", "1280x1500x24", "-nolisten", "tcp"], { stdio: "ignore" });
   await sleep(700);
