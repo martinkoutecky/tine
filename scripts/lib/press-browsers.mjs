@@ -17,7 +17,9 @@ const browsers = {};
 async function playwrightPage(engine, url, size, { ready = () => !!window.ready, ...options } = {}) {
   browsers[engine] ??= import("playwright").then(playwright => playwright[engine].launch(engine === "chromium" ? { args: ["--no-sandbox", "--disable-dev-shm-usage"] } : {}));
   const context = await (await browsers[engine]).newContext({ viewport: size, ...options }), page = await context.newPage(), errors = [];
-  page.on("pageerror", error => errors.push(String(error.stack).slice(0, 500)));
+  // Not an error of the page: a ResizeObserver with more to report than one frame takes says so, and reports it in the next.
+  // A new WebKit hands Playwright that notice as if it had been thrown, with no stack.
+  page.on("pageerror", error => { if (!/^ResizeObserver loop /.test(error.message)) errors.push(String(error.stack || error.message).slice(0, 500)); });
   await page.goto(url, { timeout: 120_000 });
   await page.waitForFunction(ready, undefined, { timeout: 120_000 });
   return {
