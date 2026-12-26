@@ -4,6 +4,7 @@ import { backend } from "../interface";
 import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { editorCompletions } from "./editorCompletions";
 import { registerSlashCommands, slashCommands } from "./hosts";
+import { nameFilter } from "../query";
 
 const folds = vi.hoisted(() => new Map<string, number>());
 vi.mock("../text/searchFold", async (original) => {
@@ -20,12 +21,12 @@ afterEach(() => { registerSlashCommands(before!); setGraphMeta(null); vi.restore
 const setting = (on: boolean) => setGraphMeta({ enable_search_remove_accents: on } as never);
 const COMBINING = "Cafe\u0301"; // the same word as the one-character "Caf\u00e9"
 
-/** What one editor offers for `typed`, with `name` as a template, a plugin command and a property's value and key. */
-function editor(name: string) {
-  vi.spyOn(backend(), "listTemplates").mockResolvedValue([{ name, blocks: [] }] as never);
+/** What one editor offers for typed text, over the given names. Its first row is what Enter takes. */
+function editorOver(names: { templates?: string[]; plugins?: string[]; values?: string[]; keys?: string[] }) {
+  vi.spyOn(backend(), "listTemplates").mockResolvedValue((names.templates ?? []).map(name => ({ name, blocks: [] })) as never);
   vi.spyOn(backend(), "queryFacets").mockImplementation((async (ask: { keys?: true }) =>
-    ask.keys ? [[name, []]] : [["kind", [name]]]) as never);
-  registerSlashCommands({ list: () => [{ pluginId: "p", id: "c", title: `${name} command`, insertText: "" }], invoke: () => null });
+    ask.keys ? (names.keys ?? []).map(key => [key, []]) : [["kind", names.values ?? []]]) as never);
+  registerSlashCommands({ list: () => (names.plugins ?? []).map((title, i) => ({ pluginId: "p", id: `c${i}`, title, insertText: "" })), invoke: () => null });
   bumpGraphEpoch();
   let text = "";
   const { completion, dispose } = createRoot(dispose => ({ dispose, completion: editorCompletions({
@@ -38,13 +39,25 @@ function editor(name: string) {
     text = typed;
     await completion.updateAutocomplete();
     await new Promise(resolve => setTimeout(resolve)); // property values arrive after the first answer
-    return completion.acItems();
+    return completion.acItems().map(item => item.label);
   };
   return {
     dispose,
-    commands: async (query: string) => (await offered(`/${query}`)).map(item => item.label),
-    values: async (query: string) => (await offered(`kind:: ${query}`)).flatMap(item => item.label === name ? [name] : []),
-    keys: async (query: string) => (await offered(query)).flatMap(item => item.label === name ? [name] : []),
+    commands: (query: string) => offered(`/${query}`),
+    values: (query: string) => offered(`kind:: ${query}`),
+    keys: (query: string) => offered(`${query}::`),
+    bareKeys: offered,
+  };
+}
+
+/** One name as a template, a plugin command and a property's value and key. */
+function editor(name: string) {
+  const at = editorOver({ templates: [name], plugins: [`${name} command`], values: [name], keys: [name] });
+  const only = (labels: string[]) => labels.filter(label => label === name);
+  return {
+    ...at,
+    values: async (query: string) => only(await at.values(query)),
+    keys: async (query: string) => only(await at.bareKeys(query)),
   };
 }
 
@@ -87,4 +100,84 @@ it("folds a name once, not once per letter, and again when the accent setting ch
     await at.commands("caf");
     expect([folds.get(name), folds.get(`${name} command`)]).toEqual([2, 2]);
   } finally { at.dispose(); }
+});
+
+const ACUTE = "Caf\u00e9", PLAIN = "Cafe";
+const PAIRS = [[PLAIN, ACUTE], [ACUTE, PLAIN], [ACUTE.toLowerCase(), "cafe"], ["cafe", ACUTE.toLowerCase()],
+  ["file", "\ufb01le"], ["\ufb01le", "file"], ["Tine", "\uff34\uff49\uff4e\uff45"]];
+
+it.each(PAIRS)("puts the name written as typed (%j after %j) first, in every list", async (typed, other) => {
+  const names = [other, typed]; // the other spelling is listed first
+  const plugins = editorOver({ plugins: names });
+  try {
+    for (const on of [true, false]) {
+      setting(on);
+      expect((await plugins.commands(typed))[0], `plugin ${on}`).toBe(typed);
+    }
+  } finally { plugins.dispose(); }
+  const asKey = (name: string) => name.replace(/[A-Z]/g, c => c.toLowerCase()); // as the core lists keys
+  const lists = editorOver({ templates: names, values: names, keys: names.map(asKey) });
+  try {
+    for (const on of [true, false]) {
+      setting(on);
+      expect((await lists.commands(typed))[0], `template ${on}`).toBe(`Template: ${typed}`);
+      expect((await lists.values(typed))[0], `value ${on}`).toBe(typed);
+      expect((await lists.keys(typed))[0], `key ${on}`).toBe(asKey(typed));
+    }
+  } finally { lists.dispose(); }
+});
+
+it("puts the name written in the typed case before the same name in another case", async () => {
+  const at = editorOver({ values: ["cafe", PLAIN, "caf\u00e9", ACUTE] });
+  try {
+    setting(true);
+    expect((await at.values(PLAIN))[0]).toBe(PLAIN);
+    expect((await at.values(ACUTE))[0]).toBe(ACUTE);
+  } finally { at.dispose(); }
+  const other = editorOver({ values: ["cafe", "caf\u00e9"] });
+  try {
+    expect((await other.values(ACUTE))[0], "no name in that case: the same spelling").toBe("caf\u00e9");
+  } finally { other.dispose(); }
+});
+
+it("puts an exactly typed template or plugin command before a built-in that only reads the same", async () => {
+  setting(true);
+  const template = editorOver({ templates: ["D\u00f3ne"] });
+  try {
+    expect((await template.commands("D\u00f3ne"))[0]).toBe("Template: D\u00f3ne");
+    expect((await template.commands("DONE"))[0]).toBe("DONE");
+  } finally { template.dispose(); }
+  const plugin = editorOver({ plugins: ["todo"] });
+  try { expect((await plugin.commands("todo"))[0]).toBe("todo"); } finally { plugin.dispose(); }
+  const listed = editorOver({ templates: ["tem"], plugins: ["Tem"] }); // "tem" also lists every template
+  try { expect((await listed.commands("tem"))[0]).toBe("Template: tem"); } finally { listed.dispose(); }
+});
+
+// Full-width and ASCII brackets, accent signs on their own, a combining mark on its own, and the ignored punctuation.
+it.each(["\uff08", "\u00b4", "\u00a8", "\u0301", "(", "[", "_"])("finds only names that contain %j when that is typed", async (sign) => {
+  const at = editorOver({ values: ["alpha beta", `x${sign}y`], keys: ["alpha beta"], templates: ["alpha beta"], plugins: ["alpha beta"] });
+  try {
+    for (const on of [true, false]) {
+      setting(on);
+      const values = await at.values(sign);
+      expect(values.slice(0, -1), `value ${on}`).toEqual([`x${sign}y`]); // then Create
+    }
+  } finally { at.dispose(); }
+});
+
+it.each(["\u0301", "_"])("offers no command for %j, which no command's name contains", async (sign) => {
+  const at = editorOver({ templates: ["alpha beta"], plugins: ["alpha beta"] });
+  try {
+    for (const on of [true, false]) {
+      setting(on);
+      expect(await at.commands(sign), `${on}`).toEqual([]);
+    }
+  } finally { at.dispose(); }
+});
+
+it("lets a list filter find only names that contain a sign the fold drops", () => {
+  setting(true);
+  for (const sign of ["\u0301", "\u00b4"]) {
+    expect(["alpha beta", `x${sign}y`].filter(nameFilter()(sign))).toEqual([`x${sign}y`]);
+  }
 });

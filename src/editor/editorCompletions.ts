@@ -2,7 +2,7 @@ import { createEffect, createSignal, on, onCleanup, untrack } from "solid-js";
 import { backend } from "../interface";
 import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
-import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
+import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, asWritten, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
 import { answerRead, node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
 import { pinyinMatchingEnabled } from "../prefs/state";
@@ -223,7 +223,7 @@ export function editorCompletions(props: CompletionAdapter) {
       });
       if (q) {
         tmpls.forEach((tp, j) => {
-          const s = showAllTemplates ? 1 : fuzzyScore(q, tp.name, listNames);
+          const s = showAllTemplates && !asWritten(q, tp.name) ? 1 : fuzzyScore(q, tp.name, listNames);
           if (s > 0)
             scored.push({
               item: { get label() { return translate("editor-block-template", { name: String(tp.name) }); }, templateNodes: tp.blocks },

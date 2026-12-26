@@ -123,7 +123,10 @@ export function savedDslToFriendlySearch(dsl: string): string | null {
 export function nameFilter() {
   const folds = nameFolds();
   return (typed: string): ((name: string) => boolean) => {
-    const [needle, fold] = folds(typed.trim(), searchRemoveAccents());
-    return needle ? (name) => fold(name).includes(needle) : () => true;
+    const written = typed.trim().normalize("NFC");
+    if (!written) return () => true;
+    const [needle, fold] = folds(written, searchRemoveAccents());
+    // A sign the fold leaves nothing of (an accent alone) is looked for as written.
+    return needle.trim() ? (name) => fold(name).includes(needle) : (name) => name.normalize("NFC").includes(written);
   };
 }

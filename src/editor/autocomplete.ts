@@ -623,12 +623,20 @@ function strLenDistance(a: string, b: string): number {
   return 1 - (maxed - mined) / maxed;
 }
 
+/** How closely `name` is written as `typed`: 2 exactly, 1 but for case, 0 when it only reads the same. */
+export function asWritten(typed: string, name: string): number {
+  const [a, b] = [typed.normalize("NFC"), name.normalize("NFC")];
+  return a === b ? 2 : a.toLowerCase() === b.toLowerCase() ? 1 : 0;
+}
+
 const builtIn = nameFolds();
-/** OG's fuzzy score, reading case and accents as search does. Pass `folds` for a list whose names change. */
+/** OG's fuzzy score, reading case and accents as search does; among equals, the name written as typed wins. Pass `folds` for a list whose names change. */
 export function fuzzyScore(query: string, str: string, folds = builtIn): number {
   const [oq, fold] = folds(query, searchRemoveAccents()), os = fold(str);
   const q = cleanStr(oq);
   const s = cleanStr(os);
+  // A sign that leaves nothing to match (a bracket, an accent alone) is looked for as written.
+  if (!q && query) return str.normalize("NFC").includes(query.normalize("NFC")) ? MAX + strLenDistance(query, str) : 0;
   let qi = 0;
   let si = 0;
   let mult = 1;
@@ -638,7 +646,7 @@ export function fuzzyScore(query: string, str: string, folds = builtIn): number 
       // All query chars matched (as a subsequence). Add the length-distance tie-
       // breaker and the exact-substring boost (on the un-cleaned folded text,
       // like OG).
-      return score + strLenDistance(query, str) + (os.includes(oq) ? MAX : 0);
+      return score + strLenDistance(query, str) + (os.includes(oq) ? MAX : 0) + asWritten(query, str);
     }
     if (si >= s.length) return 0; // query left over, string exhausted → no match
     if (q[qi] === s[si]) {
