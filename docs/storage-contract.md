@@ -350,7 +350,9 @@ the published inventory, references, and direct page reads use that one
 effective name. A file named for a logical page wins over a second file that
 claims the same name through `title::`. Editing a title rekeys the published
 name without moving the file; a view of the renamed page stays as it is, with
-its open editor. New page filenames use a reversible, injective
+its open editor. A window holds one working copy of a file: a read that calls a
+loaded file by another name is made again once the window's text is in the file,
+and then the loaded page takes the file's name. New page filenames use a reversible, injective
 Windows-safe codec; existing noncanonical paths remain pinned.
 
 The feed and an explicit journal-day open select the physical claimant by

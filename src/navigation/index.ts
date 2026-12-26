@@ -1,5 +1,5 @@
 export { linkAuxClick, linkMouseDown, open, routedPage, whereOf, type OpenTarget, type Where } from "./open";
-export { admitWrittenRoute, adoptPageRead, followChangedIdentity } from "./writtenAdmission";
+export { admitWrittenRoute, adoptPageRead, followChangedIdentity, followFileInViews } from "./writtenAdmission";
 export { createPinnedPathRecovery, refusedPageOpen, type PinnedPathRefusal } from "./pinnedPathRecovery";
 /** The focused pane's router: the current window's, or `windowId`'s. */
 export { focusedRouter as current } from "./panes";

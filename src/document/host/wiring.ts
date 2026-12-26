@@ -574,6 +574,23 @@ export function hostBlocksReload(name: string): boolean {
   return early.has(name) || transferPages.has(name) || (!!c && (c.busy(name) || c.owes(name) || c.conflicted(name)));
 }
 
+/** Resolves true once the window's text of the loaded file `path` is in it (at
+ * once when none is on its way), and false when it cannot get there: a conflict
+ * or a failed save. Only waits: the text goes when it would have gone anyway. */
+export async function whenPublished(path: string): Promise<boolean> {
+  const c = host(), name = () => loadedPageByPath(path)?.name;
+  const stuck = (page: string) => isConflicted(page) || !!c?.notice(page)?.saveError;
+  await new Promise<void>((resolve) => createRoot((dispose) => createEffect(() => {
+    hostRevision();
+    const page = name();
+    if (page && hostBlocksReload(page) && !stuck(page) && (!c || c.busy(page) || !c.owes(page))) return;
+    resolve();
+    queueMicrotask(dispose);
+  })));
+  const page = name();
+  return !page || !c || !stuck(page) && c.takenPublished(page);
+}
+
 /** The host holds the page for this window: its mail is the page's authority. */
 export function hostHolds(name: string): boolean {
   const c = host();

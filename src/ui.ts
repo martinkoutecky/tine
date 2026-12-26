@@ -508,19 +508,9 @@ export function removeDeletedFileFromNavigation(target: PageLocation, { pathless
   if (nextSidebar.length !== rightSidebar().length) setRightSidebar(nextSidebar);
 }
 
-/** Re-key one resolved page identity in Recent and the sidebar, deduplicating
- * destinations even if the source is absent. O(recents² + sidebar items). */
-export function renamePageInNavigation(from: PageLocation, to: PageLocation): void;
-export function renamePageInNavigation(from: string, to: string): void;
-export function renamePageInNavigation(fromOrName: PageLocation | string, toOrName: PageLocation | string) {
-  const from: PageLocation = typeof fromOrName === "string"
-    ? { name: fromOrName, pageKind: "page" }
-    : fromOrName;
-  const to: PageLocation = typeof toOrName === "string"
-    ? { name: toOrName, pageKind: from.pageKind }
-    : toOrName;
-  followPagesInNavigation((page) => page.pageKind === from.pageKind && page.name === from.name
-    && (from.path === undefined || page.path === from.path) ? to : null);
+/** Re-key a page's name in Recent and the sidebar. O(recents² + sidebar items). */
+export function renamePageInNavigation(from: string, to: string): void {
+  followPagesInNavigation((page) => page.pageKind === "page" && page.name === from ? { name: to, pageKind: "page" } : null);
 }
 
 /** Re-key the recent and sidebar entries of every page `follow` moved (a
@@ -539,22 +529,20 @@ export function followPagesInNavigation(follow: PageFollower): void {
     scheduleSessionSave();
   }
 
-  const seenSidebar = new Set<string>();
-  const nextSidebar: SidebarItem[] = [];
+  const nextSidebar: SidebarItem[] = [], followed = new Map<string, SidebarItem>();
   for (const item of rightSidebar()) {
     const to = item.kind === "page" && item.written ? undefined : follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
     const next: SidebarItem = !to ? item : item.kind === "page"
       ? { kind: "page", collapsed: item.collapsed, name: to.name, pageKind: to.pageKind, path: to.path }
       : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
-    if (next !== item) renamedCards.set(copyCard(item, next), sidebarCard(item));
-    const key = sidebarItemKey(next);
-    if (seenSidebar.has(key)) continue;
-    seenSidebar.add(key);
     nextSidebar.push(next);
+    if (next === item) continue;
+    copyCard(item, next);
+    const key = sidebarItemKey(next);
+    if (!followed.has(key)) followed.set(key, next);
   }
-  if (nextSidebar.some((item, i) => item !== rightSidebar()[i]) || nextSidebar.length !== rightSidebar().length) {
-    setRightSidebar(nextSidebar);
-  }
+  // A followed card takes the place of another card with that name: it may be the one being typed in.
+  if (followed.size) setRightSidebar(nextSidebar.filter((item) => (followed.get(sidebarItemKey(item)) ?? item) === item));
 }
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.
@@ -732,18 +720,19 @@ interface HistorySidebarContext {
   items: SidebarItem[];
 }
 
-// A card whose page got another name, and the card it first was.
-const renamedCards = new WeakMap<SidebarItem, SidebarItem>();
-/** The identity of an item's card: unchanged while its page is renamed. */
-export const sidebarCard = (item: SidebarItem): SidebarItem => renamedCards.get(item) ?? item;
-
-/** Mounted address for editing, focus and Find. Keep the spelling even if collection keys collide. */
-export function sidebarSurface(current: SidebarItem): `sidebar:${string}` {
-  const item = sidebarCard(current);
-  if (item.kind === "block") return `sidebar:block:${item.uuid}`;
-  if (item.kind === "query") return item.scope === "graph"
-    ? "sidebar:query:graph" : `sidebar:query:${item.pageKind}:${item.page}`;
-  return item.written ? `sidebar:written:${item.name}` : `sidebar:page:${item.pageKind}:${item.name}`;
+const sidebarCards = new WeakMap<SidebarItem, number>();
+let sidebarCardCount = 0;
+/** A card's address for editing, focus and Find: its number. It says nothing about
+ * what the card shows, so it stays when the page gets another name (`sameCard`). */
+export function sidebarSurface(item: SidebarItem): `sidebar:${number}` {
+  if (!sidebarCards.has(item)) sidebarCards.set(item, ++sidebarCardCount);
+  return `sidebar:${sidebarCards.get(item)!}`;
+}
+/** `next` is the card `item` with other content. */
+function sameCard<T extends SidebarItem>(item: SidebarItem, next: T): T {
+  sidebarSurface(item);
+  sidebarCards.set(next, sidebarCards.get(item)!);
+  return next;
 }
 
 /** One slot per page (the names owner's key), as OG keeps one card per page (`state.cljs` `sidebar-add-block!`). */
@@ -802,7 +791,7 @@ function rankCards(items: SidebarItem[], restored = false) {
 }
 function copyCard(item: SidebarItem, copy: SidebarItem = { ...item }) {
   sidebarOrder.set(copy, sidebarOrder.get(item) ?? 0);
-  return copy;
+  return sameCard(item, copy);
 }
 const [rightSidebar, setRightSidebarRaw] = createSignal(rankCards(pref("rightSidebarItems").filter(validSidebarItem)));
 const [rightSidebarFocusRequest, setRightSidebarFocusRequest] = graphScopedSignal<{ surface: ReturnType<typeof sidebarSurface> }>();
@@ -1035,7 +1024,7 @@ export function completeActiveLeftNavigation(): boolean {
   return true;
 }
 export function setRightSidebarItemCollapsed(idx: number, collapsed: boolean) {
-  setRightSidebar(rightSidebar().map((item, i) => i === idx ? { ...item, collapsed } : item));
+  setRightSidebar(rightSidebar().map((item, i) => i === idx ? sameCard(item, { ...item, collapsed }) : item));
 }
 export function setAllRightSidebarItemsCollapsed(collapsed: boolean) {
   setRightSidebar(rightSidebar().map(item => copyCard(item, { ...item, collapsed })));
@@ -1049,7 +1038,7 @@ export function closeAllRightSidebarItems() {
 /** Keep only item `idx`, expanded (GH #462; og-1.0.0 state.cljs `sidebar-remove-rest!`). */
 export function closeOtherRightSidebarItems(idx: number) {
   const item = rightSidebar()[idx];
-  if (item) setRightSidebar([{ ...item, collapsed: false }]);
+  if (item) setRightSidebar([sameCard(item, { ...item, collapsed: false })]);
 }
 /** Collapse every item except `idx`, which is left as it is (GH #462; og-1.0.0
  *  state.cljs `sidebar-block-collapse-rest!`). */

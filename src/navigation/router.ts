@@ -112,8 +112,6 @@ export interface PaneRouter {
   updateActiveQuery(patch: QueryRoutePatch): void;
   settleActiveBlock(): void;
   replaceActiveRoute(route: Route): void;
-  /** Whether `b` is the entry `a` with its page under another name (same file). O(1). */
-  renamedEntry(a: Route, b: Route): boolean;
   resetTabsToJournals(): void;
   /** Show `shown` in place of the current entry, without history (the layout's one-feed settlement). */
   showInstead(shown: Route): void;
@@ -350,9 +348,6 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   // session is restored from disk on launch anyway). Capped so it can't grow without
   // bound over a long session.
   const closedTabs: { history: Route[]; pos: number }[] = [];
-
-  // An entry whose page got another name, and the entry it first was.
-  const renamedFrom = new WeakMap<Route, Route>();
 
   // ---- per-route scroll restoration (Firefox-style) ------------------------
   //
@@ -778,31 +773,28 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     route.kind === "page" && route.name === target.name && route.pageKind === target.pageKind
       && (target.path !== undefined ? route.path === target.path : route.path === undefined);
 
-  /** Point every history entry (open and closed tabs) that shows a page `follow` moved at its new place. */
-  function rewritePages(follow: PageFollower, moved?: (from: Route, to: Route) => void) {
+  /** Point every history entry (open and closed tabs) that shows a page `follow` moved at its new place.
+   *  It is the same entry: it keeps its scroll place. */
+  function rewritePages(follow: PageFollower) {
+    const ownedScroll = scrollOwner === routeVisit();
     const rewrite = (r: Route): Route => {
       if (r.kind !== "page") return r;
       const to = follow(r);
       if (!to) return r;
       const next: Route = { kind: "page", path: undefined, ...to, block: r.block, blockPos: r.blockPos };
-      moved?.(r, next);
+      const top = scrollByRoute.get(r), place = anchorByRoute.get(r);
+      if (top !== undefined) scrollByRoute.set(next, top);
+      if (place) anchorByRoute.set(next, place);
       return next;
     };
     commit(tabs().map((tab) => ({ ...tab, history: tab.history.map(rewrite) })));
     for (const closed of closedTabs) closed.history = closed.history.map(rewrite);
+    if (ownedScroll) scrollOwner = routeVisit();
     persist();
   }
 
-  /** `to` names the same file: the entry keeps its view and its scroll place. */
   function rewritePageTarget(from: PageLocation, to: PageLocation) {
-    const ownedScroll = scrollOwner === routeVisit();
-    rewritePages((page) => targetIdentityMatches({ kind: "page", ...page }, from) ? to : null, (old, next) => {
-      renamedFrom.set(next, renamedFrom.get(old) ?? old);
-      const top = scrollByRoute.get(old), place = anchorByRoute.get(old);
-      if (top !== undefined) scrollByRoute.set(next, top);
-      if (place) anchorByRoute.set(next, place);
-    });
-    if (ownedScroll) scrollOwner = routeVisit();
+    rewritePages((page) => targetIdentityMatches({ kind: "page", ...page }, from) ? to : null);
   }
 
   function removePageTarget(target: PageLocation, deletedPath?: string) {
@@ -1136,7 +1128,6 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     updateActiveQuery,
     settleActiveBlock,
     replaceActiveRoute,
-    renamedEntry: (a, b) => renamedFrom.has(b) && sameRoute(renamedFrom.get(b)!, renamedFrom.get(a) ?? a),
     showInstead,
     resetTabsToJournals,
     zoomOut,

@@ -826,6 +826,12 @@ export class HostClient {
     return file?.rev == null ? null : file.path;
   }
 
+  /** Whether what the host took of page `name` published. Sends nothing. */
+  async takenPublished(name: string): Promise<boolean> {
+    const page = this.pages.get(name);
+    return !page?.key || !this.owing(page) || this.published([{ key: page.key, version: page.needed! }]);
+  }
+
   /** `publication`'s answer for a window leaving this graph for another
    * (tine#1041): true once the host says every need either published or is a
    * page no window has worked on, left to the exact draft the next launch recovers.

@@ -7,7 +7,7 @@ import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingT
 import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
 import { dragSidebarEdge, setLeftSidebarReserve } from "../sidebarSizing";
 import { For, Match, Show, Switch, batch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarFocusRequest, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarCard, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
+import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarFocusRequest, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "./sidebarReplace";
 import "../styles/rightSidebarReorder.css";
 import { graphEpoch } from "../graphSession";
@@ -152,11 +152,10 @@ export function RightSidebar(): JSX.Element {
               <div class="rs-empty">{t("right-sidebar-nothing-open-shift-click-a-page-or-block")}</div>
             }
           >
-            <For each={rightSidebar().map(sidebarCard)}>
-              {(card, i) => {
+            <For each={rightSidebar().map(sidebarSurface)}>
+              {(key, i) => {
                 // A row is its card; a rename of its page changes the item, not the row.
-                const item = createMemo(() => rightSidebar().find((it) => sidebarCard(it) === card) ?? card);
-                const key = sidebarSurface(card);
+                const item = createMemo<SidebarItem>((shown) => rightSidebar().find((it) => sidebarSurface(it) === key) ?? shown!);
                 ownSelectionSurface(key);
                 const collapse = (control: HTMLButtonElement) => {
                   const doc = documentOf(control);

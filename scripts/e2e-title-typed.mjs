@@ -40,6 +40,9 @@ for (const name of ["Run", "Pauses", "Loaded", "Unloaded", "Shown", "Hidden", "O
 }
 // The sidebar shows a page's properties when they are its first bullet.
 put("pages/Side.md", "- x:: y\n- second row\n");
+// Its heading in Shown's Linked References opens a card that has a name and no file.
+put("pages/Referrer.md", "- x:: y\n- see [[Shown]]\n");
+put("pages/Linked.md", `x:: y\n\n${Array.from({ length: 60 }, (_, i) => `- line ${i}${i % 10 === 3 ? " [[Linked]]" : ""}`).join("\n")}\n`);
 put("pages/OrgPage.org", "#+title: OrgPage\n\n* body of OrgPage\n");
 
 const env = {
@@ -99,15 +102,26 @@ async function assertTyping(title, label) {
   assert.equal(state.caret, state.text.length, `${label}: the caret`);
 }
 async function assertPage(expected, label) {
-  await browser.waitUntil(async () => (await currentPageTitle(browser)) === expected, { timeout: 8000, timeoutMsg: `${label}: page is not ${expected}` });
-}
-const fileHas = (file, title, label) => assert.ok(read(file).includes(`title:: ${title}\n`), `${label}: ${file} holds ${JSON.stringify(read(file))}`);
-/** A completion list takes Escape and the arrows for itself: close it first. */
-async function closeCompletion() {
-  if (await browser.$(".autocomplete, .ac-popup").isExisting()) {
-    await browser.keys("Escape");
-    await sleep(300);
+  try {
+    await browser.waitUntil(async () => (await currentPageTitle(browser)) === expected, { timeout: 8000 });
+  } catch {
+    const shown = await browser.execute(() => document.querySelector(".main-content")?.textContent?.slice(0, 200));
+    assert.fail(`${label}: page is ${JSON.stringify(await currentPageTitle(browser))}, not ${expected}; focus ${JSON.stringify(await focusedEditor())}; shown ${JSON.stringify(shown)}`);
   }
+}
+/** The save comes on its own time: wait for it. */
+async function fileContains(file, text, label) {
+  for (const until = Date.now() + 8000; !read(file).includes(text) && Date.now() < until;) await sleep(100);
+  assert.ok(read(file).includes(text), `${label}: ${file} holds ${JSON.stringify(read(file))}`);
+}
+const fileHas = (file, title, label) => fileContains(file, `title:: ${title}\n`, label);
+/** A completion list takes Escape and the arrows for itself: close it first. It can open a moment after the last key. */
+async function closeCompletion() {
+  const list = browser.$(".autocomplete, .ac-popup");
+  const opened = await list.waitForExist({ timeout: 400, interval: 50 }).catch(() => false);
+  if (!opened) return;
+  await browser.keys("Escape");
+  await list.waitForExist({ reverse: true, timeout: 5000 });
 }
 
 const word = "abcdefghijklmnopqrstuvwxyzabcdefghijklmn";
@@ -119,7 +133,7 @@ const cases = {
     await sleep(2500);
     await assertTyping(word, "40 letters without a pause");
     await assertPage(word, "named while typing");
-    fileHas("pages/Run.md", word, "40 letters");
+    await fileHas("pages/Run.md", word, "40 letters");
   },
   async threePauses() {
     await open("Pauses");
@@ -133,7 +147,7 @@ const cases = {
     }
     await sleep(2500);
     await assertPage(title, "named while typing");
-    fileHas("pages/Pauses.md", title, "three pauses");
+    await fileHas("pages/Pauses.md", title, "three pauses");
   },
   async bodyAfterLeaving() {
     for (const how of BODY) {
@@ -143,6 +157,7 @@ const cases = {
       await type(`title:: ${to}`, 30);
       // Leave at once, so that the save that renames comes while typing below.
       if (how === "enter") {
+        await closeCompletion();
         await browser.keys(["Shift", "Enter"]);
         await browser.keys("Enter");
       }
@@ -158,8 +173,8 @@ const cases = {
       const focused = await focusedEditor();
       assert.ok(focused?.text.includes(word), `${how}: the body editor holds ${JSON.stringify(focused)}`);
       await assertPage(to, how);
-      fileHas(`pages/${from}.md`, to, how);
-      assert.ok(read(`pages/${from}.md`).includes(word), `${how}: ${JSON.stringify(read(`pages/${from}.md`))}`);
+      await fileHas(`pages/${from}.md`, to, how);
+      await fileContains(`pages/${from}.md`, word, how);
     }
   },
   async otherPagesName() {
@@ -237,7 +252,7 @@ const cases = {
       if (how === "page") await open(to);
       await sleep(700);
       await assertPage(to, how);
-      fileHas(`pages/${from}.md`, to, how);
+      await fileHas(`pages/${from}.md`, to, how);
       const names = await browser.execute(() => ({
         body: document.body.textContent,
         listed: [...document.querySelectorAll(".tab-title, .nav-page")].map((item) => item.textContent?.trim()),
@@ -279,7 +294,51 @@ const cases = {
     await type(`title:: ${word}`);
     await sleep(2500);
     await assertTyping(word, "in the sidebar");
-    fileHas("pages/Side.md", word, "sidebar");
+    await fileHas("pages/Side.md", word, "sidebar");
+  },
+  async sidebarFromReferences() {
+    // Opened by a heading in Linked References the card has only a name, no file.
+    await open("Shown");
+    await browser.waitUntil(() => browser.execute(() => [...document.querySelectorAll(".linked-references *")]
+      .some((item) => item.children.length === 0 && item.textContent?.trim() === "Referrer")), { timeout: 10_000, timeoutMsg: "no Referrer heading in Linked References" });
+    await browser.execute(() => {
+      const title = [...document.querySelectorAll(".linked-references *")].find((item) => item.children.length === 0 && item.textContent?.trim() === "Referrer");
+      title.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+    });
+    const first = ".right-sidebar .rs-item:first-child .ls-block .block-content-wrapper";
+    await browser.waitUntil(() => browser.execute(() => document.querySelector(".right-sidebar .rs-item-title")?.textContent?.trim() === "Referrer"), { timeout: 5000 });
+    await browser.$(first).waitForExist({ timeout: 5000 });
+    await editProperties(".right-sidebar .rs-item:first-child", first);
+    await type("title:: ");
+    for (const part of ["gj to tj ", "abcdefghij", "klmnopqrst"]) {
+      await type(part);
+      await sleep(2500);
+    }
+    await assertTyping("gj to tj abcdefghijklmnopqrst", "in a card opened from Linked References");
+    await fileHas("pages/Referrer.md", "gj to tj abcdefghijklmnopqrst", "card without a file");
+  },
+  async back() {
+    // The old name is an empty page now, and Back from it shows the renamed one.
+    await open("Linked");
+    await browser.execute(() => { document.querySelector(".main-content").scrollTop = 0; });
+    await editProperties();
+    await type("title:: Renamed");
+    await sleep(2500);
+    await blurEditor(browser, ".page-blocks");
+    await assertPage("Renamed", "titled");
+    await browser.execute(() => { document.querySelector(".main-content").scrollTop = 600; });
+    await sleep(700);
+    const place = await browser.execute(() => document.querySelector(".main-content").scrollTop);
+    assert.ok(place > 200, `scrolled to ${place} of ${await browser.execute(() => { const e = document.querySelector(".main-content"); return `${e.scrollHeight}/${e.clientHeight}`; })}`);
+    await open("Linked");
+    await assertPage("Linked", "the old name");
+    assert.ok(!(await browser.execute(() => document.querySelector(".page-blocks").textContent)).includes("line 5"), "an empty page");
+    await browser.keys(["Alt", "ArrowLeft"]);
+    await assertPage("Renamed", "Back");
+    await sleep(1000);
+    assert.ok((await browser.execute(() => document.querySelector(".page-blocks").textContent)).includes("line 5"), "Back shows the page's text");
+    const again = await browser.execute(() => document.querySelector(".main-content").scrollTop);
+    assert.ok(Math.abs(again - place) < 60, `scroll place ${again}, was ${place}`);
   },
   async killed() {
     await open("Killed");
@@ -289,7 +348,7 @@ const cases = {
     // The whole process group at once: nothing gets to close or save.
     process.kill(-driver.pid, "SIGKILL");
     await stop();
-    fileHas("pages/Killed.md", "Half typ", "killed");
+    await fileHas("pages/Killed.md", "Half typ", "killed");
     await start();
     await open("Half typ");
     assert.ok((await browser.execute(() => document.body.textContent)).includes("second row"));

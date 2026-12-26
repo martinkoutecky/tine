@@ -1,4 +1,4 @@
-import { admitWrittenRoute, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, rewritePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext, PageLoadError } from "../navigation";
+import { admitWrittenRoute, createPinnedPathRecovery, adoptPageRead, followChangedIdentity, followFileInViews, refusedPageOpen, resolveRouteBlock, sameRoute, pageTargetFromFeedPage, pageTargetFromRoute, type PaneRouter, type PinnedPathRefusal, removePageTargetAcrossPanes, current as currentRouter, linkAuxClick, linkMouseDown, open, whereOf, readJournalTarget, PaneContext, PageLoadError } from "../navigation";
 import { PageIcon } from "./PageIcon";
 import { nestedLabel } from "./inline";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "./journalFeedRead";
@@ -13,7 +13,7 @@ import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, emptyPage, mainPages, pageInstanceGeneration, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, hasUnsavedText, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal, editingId, endEditForSurface, startEditing } from "../document";
-import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation, pageActions } from "../ui";
+import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, removeDeletedFileFromNavigation, pageActions } from "../ui";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
 import { changed } from "../changeKeys";
@@ -47,11 +47,8 @@ import { markSeenOnLeave } from "../seen/leave";
 import { createGraphResource } from "../graphResource";
 
 installPageIdentityNavigation((from, to) => {
-  // Rewrite both pinned and formerly pathless routes to the exact file owner.
   // The document working set publishes the new logical name afterward.
-  renamePageInNavigation(from, to);
-  rewritePageTargetAcrossPanes(from, to);
-  rewritePageTargetAcrossPanes({ name: from.name, pageKind: from.pageKind }, to);
+  followFileInViews(from, to);
   followChangedIdentity(from, to);
 });
 
@@ -339,12 +336,13 @@ export function PageView(): JSX.Element {
   let surfaceAlive = true;
   onCleanup(() => { surfaceAlive = false; });
   const [ready, setReady] = createSignal(false);
-  // Keep the route whose asynchronous load actually completed separate from the
+  // Keep the view whose asynchronous load actually completed separate from the
   // router's desired route. A cached large page is already present in doc.pages;
   // rendering directly from currentRoute() let it mount once immediately and
   // again around the loader transition. Besides doubling warm-navigation work,
   // an older rejected request could replace a newer page with its error state.
-  const [loadedRoute, setLoadedRoute] = createSignal<ReturnType<PaneRouter["route"]> | null>(null);
+  type View = { route: ReturnType<PaneRouter["route"]>; tab: string; intent: number; file?: string; block?: string };
+  const [loadedView, setLoadedView] = createSignal<View | null>(null);
   const [loadError, setLoadError] = createSignal<string | null>(null);
   const [loadRetry, setLoadRetry] = createSignal(0);
 
@@ -353,13 +351,22 @@ export function PageView(): JSX.Element {
   // route — without this, route() would re-fire this loader, remount the feed via
   // setReady(false), and reset scroll to the top.
   const currentRoute = createMemo(() => router.route(), undefined, { equals: sameRoute });
-  // The view shows a file, not a name: once loaded, it stands still while that
-  // file gets another name, so nothing is loaded again and no edit ends.
-  const view = createMemo<ReturnType<PaneRouter["route"]>>((held) => {
-    const r = currentRoute();
-    return held && untrack(loadedRoute) === held && router.renamedEntry(held, r) ? held : r;
+  // The view shows a file, not a name: once loaded, it stands still while its
+  // route, without a navigation, gives that file another name. So nothing is
+  // loaded again and no edit ends.
+  const view = createMemo<View>((held) => {
+    const route = router.route(), tab = router.activeId(), intent = router.routeIntentRevision();
+    const next: View = { route, tab, intent };
+    if (route.kind === "page") {
+      const id = loadedPage(route.name)?.id;
+      next.file = route.path === undefined || route.path === id ? id : undefined;
+      next.block = route.block;
+    }
+    const stays = held && (sameRoute(held.route, route) || (untrack(loadedView) === held && !untrack(loadError)
+      && next.file !== undefined && next.file === held.file && next.block === held.block && tab === held.tab && intent === held.intent));
+    return stays ? Object.assign(held, { file: undefined, block: undefined }, next) : next;
   });
-  ownSelectionSurface(paneSurface(pane.paneId), view, undefined, { equals: sameRoute });
+  ownSelectionSurface(paneSurface(pane.paneId), view, undefined, { equals: (a, b) => sameRoute(a.route, b.route) });
   // A refused path-pinned route recovers when its exact file returns (GH #863).
   const pinnedPath = createPinnedPathRecovery(currentRoute, () => setLoadRetry(value => value + 1));
   // Leaving a routed page marks it seen (ADR 0079).
@@ -377,7 +384,7 @@ export function PageView(): JSX.Element {
   createEffect(() => {
     loadRetry();
     const at = view();
-    const r = untrack(currentRoute);
+    const r = at.route;
     const epoch = graphEpoch(); // reload when the open graph changes
     const tabId = router.activeId();
     const revision = router.routeIntentRevision();
@@ -387,7 +394,7 @@ export function PageView(): JSX.Element {
     const routeOwner = graphOwner(owned);
     let cancelRetry: (() => void) | undefined; onCleanup(() => { requestLive = false; cancelRetry?.(); });
     setReady(false);
-    setLoadedRoute(null);
+    setLoadedView(null);
     setLoadError(null);
     const publication = pinnedPath.begin();
     // Surface keys are STATIC per pane (matching PaneLeaf's frozen provider
@@ -408,7 +415,7 @@ export function PageView(): JSX.Element {
         if (r.kind === "query" || r.kind === "pdf" || r.kind === "invalid" || r.kind === "conflicts" || r.kind === "all-pages" || r.kind === "namespaces" || r.kind === "all-graphs") {
           // Query workspaces are rendered by PaneLeaf, not PageView. Keep this
           // guard so the page loader never interprets a virtual route as a file.
-          setLoadedRoute(at);
+          setLoadedView(at);
           setReady(true);
           return;
         } else if (r.kind === "journals") {
@@ -470,7 +477,7 @@ export function PageView(): JSX.Element {
           if (isGuide(r.name)) {
             await ensureGuidePagesLoaded(true);
             if (!owned()) return;
-            setLoadedRoute(at);
+            setLoadedView(at);
             setReady(true);
             router.restoreScrollFor(r);
             return;
@@ -504,14 +511,14 @@ export function PageView(): JSX.Element {
           if (result.kind === "current" ? !result.value : !matches(loadedPage(r.name), fromRow(r))) return;
         }
         if (!owned()) return;
-        setLoadedRoute(at);
+        setLoadedView(at);
         setReady(true);
         // Put the scroll back where it was when we last left this entry (back/
         // forward, or returning to this tab). A new page has no saved offset → top.
         router.restoreScrollFor(r);
       } catch (e) {
         if (!owned()) return;
-        setLoadedRoute(at);
+        setLoadedView(at);
         setLoadError(String(e));
         setReady(true);
         if (pathRefusal) cancelRetry = pinnedPath.refuse(publication, pathRefusal, r, owned);
@@ -686,8 +693,8 @@ export function PageView(): JSX.Element {
     if (r.kind === "page" && r.blockPos && zoomValid()) router.settleActiveBlock();
   });
   const contentReady = () => {
-    const at = loadedRoute();
-    return !!at && ready() && at === view() && (at.kind !== "journals" || isLoaded() || !!feedRefusal());
+    const at = loadedView();
+    return !!at && ready() && at === view() && (at.route.kind !== "journals" || isLoaded() || !!feedRefusal());
   };
   const renderDay = (p: FeedPage) => <PageSection page={p} routed={currentRoute().kind === "page"}>
     {/* OG page/today-queries and journal: queries precede agenda. */}
