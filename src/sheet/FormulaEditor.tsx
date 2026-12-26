@@ -3,7 +3,8 @@ import { DialogActions } from "../components/DialogActions";
 import { For, Show, createEffect, createMemo, createSignal, onMount, type JSX } from "solid-js";
 import { closeFormulaEditor, formulaEditor, type FormulaEditorHome, type FormulaEditorTarget } from "../ui";
 import { propertyHomeEditable, setBlockProperty, setPageProperty, node as docNode } from "../document";
-import { astToExpr, encodeFormulaExpr, formulaNameValid, parseFormula, type Ast, type BinaryOp } from ".";
+import { astToExpr, encodeFormulaExpr, parseFormula, type Ast, type BinaryOp } from ".";
+import { newFormulaNameValid } from "./formula";
 import { FloatingBox } from "../actions/FloatingBox";
 import { refuseStaleWrite } from "../binding";
 
@@ -243,7 +244,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
   const nameError = () => {
     if (props.target.mode !== "add") return null;
     const value = name().trim();
-    if (!formulaNameValid(value)) return "Use lowercase letters, digits, and hyphens.";
+    if (!newFormulaNameValid(value)) return "Use lowercase letters, digits, and hyphens.";
     if (existingNames().has(value)) return "A formula with this name already exists.";
     return null;
   };
@@ -753,12 +754,7 @@ function CommitTextInput(props: { placeholder: string; onCommit: (value: string)
       placeholder={props.placeholder}
       value={value()}
       onInput={(e) => setValue(e.currentTarget.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          commit();
-        }
-      }}
+      onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
     />
   );
 }
@@ -776,12 +772,7 @@ function CommitNumberInput(props: { onCommit: (value: number) => void }): JSX.El
       placeholder={t("formula-number-literal")}
       value={value()}
       onInput={(e) => setValue(e.currentTarget.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          commit();
-        }
-      }}
+      onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
     />
   );
 }
@@ -829,12 +820,7 @@ function TransformPick(props: {
                 next[index()] = e.currentTarget.value;
                 setValues(next);
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  commit();
-                }
-              }}
+              onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
             />
           )}
         </For>
@@ -870,12 +856,7 @@ function RawCommitInput(props: { source: string; onCommit: (ast: Ast) => void })
         classList={{ invalid: !!error() }}
         value={value()}
         onInput={(e) => setValue(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            commit();
-          }
-        }}
+        onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
         onBlur={commit}
       />
       <Show when={error()}>

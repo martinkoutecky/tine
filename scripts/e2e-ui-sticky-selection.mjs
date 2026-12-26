@@ -111,17 +111,23 @@ try {
   proof.observations.push({ revealed });
   if (revealed.targetTop < revealed.noticeBottom) failures.push(`SEEN-STICKY: revealed block is covered: ${JSON.stringify(revealed)}`);
   await browser.execute(() => { document.querySelector(".main-content").scrollTop = 0; });
-  await browser.execute(() => {
+  // A real press on the last line, where the caret is wanted: CM6 draws only the lines near the window.
+  const lastLine = await browser.execute(() => {
     const block = [...document.querySelectorAll(".main-content .block-content")].find(el => el.textContent.includes("Long block"));
-    block.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+    block.scrollIntoView({ block: "end" });
+    const box = block.getBoundingClientRect();
+    return { x: Math.round(box.left + 40), y: Math.round(box.bottom - 8) };
   });
+  await browser.performActions([{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
+    { type: "pointerMove", duration: 0, origin: "viewport", x: lastLine.x, y: lastLine.y },
+    { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 },
+  ] }]);
   await browser.$(`.main-content ${editorSelector}`).waitForExist();
   await selectText("Selection target", "Selection target".length, 450);
-  await browser.$(".main-content .sel-toolbar").waitForExist();
+  await browser.$(".sel-toolbar").waitForExist();
   const measure = () => browser.execute(selector => {
     const ta = document.querySelector(`.main-content ${selector}`);
-    const toolbar = document.querySelector(".main-content .sel-toolbar").getBoundingClientRect();
+    const toolbar = document.querySelector(".sel-toolbar").getBoundingClientRect();
     const pane = document.querySelector(".main-content").getBoundingClientRect();
     const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight), box = ta.getBoundingClientRect();
     const range = ta instanceof HTMLTextAreaElement ? null : window.getSelection().getRangeAt(0).getBoundingClientRect();
