@@ -419,7 +419,7 @@ export function installDispatch(): () => void {
     // block's editor with that range selected; without this the
     // keypress reaches no editor and dies silently.
     if (selectionKeys && (e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
-        && runCommand<boolean>("render/open-selection", () => spendKey(documentOf(e).defaultView!))) {
+        && runCommand<boolean>("render/open-selection", () => spendKey(documentOf(e).defaultView!, e.key))) {
       e.preventDefault();
       resetSeq();
       return;

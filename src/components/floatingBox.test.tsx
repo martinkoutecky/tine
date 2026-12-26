@@ -18,6 +18,7 @@ import { closeContextMenu, closePageProps, contextMenu, openBlockProps, openCont
 import { authorMarksHidden } from "../prefs/state";
 import { codeWrapping } from "../codeDisplay";
 import { closeUnsavedRecovery, openUnsavedRecovery } from "../unsavedRecovery";
+import { registerCommands } from "../actions";
 import { UnsavedRecovery } from "./UnsavedRecovery";
 
 const quit = vi.hoisted(() => vi.fn());
@@ -265,12 +266,44 @@ it.each(["Enter", " "])("a box that closes while %j is down takes the rest of th
   expect(typed("keypress", opener, name)).toBe(false);
 });
 
+/** Another key, pressed and released while the first one stays down. */
+const tapShift = () => { typed("keydown", document.activeElement!, "Shift"); typed("keyup", document.activeElement!, "Shift"); };
+
+it("Shift tapped while Enter stays down does not bring Enter back to life", async () => {
+  const opener = document.getElementById("opener")!;
+  opener.focus();
+  open.panel();
+  typed("keydown", document.activeElement!, "Enter");
+  tapShift();
+  closePageProps();
+  await settle();
+  expect(rest("Enter")).toEqual([true, true, true]);
+});
+
+it("a selection handed to the editor on a repeat, after another key, takes the rest of that Delete", () => {
+  const hand = vi.fn((hold: () => void) => { hold(); return true; });
+  registerCommands("render", { "render/open-selection": hand });
+  const body = document.body;
+  key(body, { key: "Delete", ctrlKey: true }); // nothing takes it
+  tapShift();
+  key(body, { key: "Delete", repeat: true }); // Ctrl is up: the selection opens in its editor
+  expect(hand).toHaveBeenCalledTimes(1);
+  const editor = body.appendChild(document.createElement("textarea")), reached = vi.fn();
+  editor.addEventListener("keydown", reached);
+  tapShift();
+  expect(typed("keydown", editor, "Delete", true)).toBe(true);
+  expect(reached.mock.calls.filter(([event]) => event.key === "Delete")).toEqual([]);
+  typed("keyup", editor, "Delete");
+  expect(typed("keydown", editor, "Delete")).toBe(false); // pressed anew
+});
+
 it("a key released before its box closes, and a key of another kind, are left alone", async () => {
   open.panel();
   typed("keydown", document.activeElement!, "Enter");
   typed("keyup", document.activeElement!, "Enter");
   closePageProps();
   await settle();
+  expect(typed("keydown", document.body, "Enter")).toBe(false); // pressed anew
   expect(typed("keypress", document.body, "Enter")).toBe(false);
   open.panel();
   typed("keydown", document.activeElement!, "x");

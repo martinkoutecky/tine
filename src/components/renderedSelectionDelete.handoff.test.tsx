@@ -265,11 +265,11 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor", kind => {
       expect(reached).toHaveLength(1);
     });
 
-    it("another key ends the hold", () => {
+    it("another key pressed meanwhile does not end the hold", () => {
       const { editor, reached } = openOnB("Delete");
       editor.keydown({ key: "ArrowLeft" });
       editor.keydown({ key: "Delete", repeat: true });
-      expect(reached.map(e => e.key)).toEqual(["ArrowLeft", "Delete"]);
+      expect(reached.map(e => e.key)).toEqual(["ArrowLeft"]);
     });
   });
 });

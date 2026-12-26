@@ -124,30 +124,29 @@ const holders = new WeakMap<Element, (held: boolean) => void>();
 const noPress = () => ({ time: -Infinity, x: 0, y: 0, on: null as Element | null, spot: { left: 0, top: 0, right: 0, bottom: 0 }, opened: null as Element | null, movedAt: -Infinity, stray: false, spent: false });
 const presses = new WeakMap<object, ReturnType<typeof noPress>>();
 const pressIn = (win: object) => presses.get(win) ?? presses.set(win, noPress()).get(win)!;
-/* The key that is down, and whether it has done its work: then it does nothing more until it is released, by its
-   keypress, its repeats or, Space, its release, whatever has the focus by then. */
-const keysDown = new WeakMap<object, { down: KeyboardEvent; spent: boolean }>();
-/** For whoever moves the focus away from under a key that is down. O(1). */
-export function spendKey(win: object): void {
-  const held = keysDown.get(win);
-  if (!held) return;
-  held.down.preventDefault(); // nothing once its keydown is over
-  held.spent = true;
+/* The keys, by window, that have done their work: such a key does nothing more, by its keypress, its repeats or,
+   Space, its release, whatever has the focus by then, until it is released or pressed anew. */
+const spentKeys = new WeakMap<object, Set<string>>();
+/** `key` has done its work: what is left of the press does nothing, the event now being handled included. For whoever
+ *  moves the focus away from under it. O(1). */
+export function spendKey(win: Window, key: string): void {
+  (spentKeys.get(win) ?? spentKeys.set(win, new Set()).get(win)!).add(key);
+  const now = win.event as KeyboardEvent | undefined;
+  if (now?.key === key) now.preventDefault();
 }
 const CONTROL = "button, a, input, select, textarea, label, [role], .ctx-item";
 onEachWindow((win) => {
   if (typeof win.addEventListener !== "function") return;
   const press = pressIn(win);
   const key = (event: KeyboardEvent) => {
-    if (event.type === "keydown" && !event.repeat) { keysDown.set(win, { down: event, spent: false }); return; }
-    const held = keysDown.get(win);
-    if (held?.down.key !== event.key) return;
-    if (event.type === "keyup") keysDown.delete(win);
-    if (!held.spent) return;
+    const spent = spentKeys.get(win);
+    if (event.type === "keydown" && !event.repeat) spent?.delete(event.key);
+    if (!spent?.has(event.key)) return;
+    if (event.type === "keyup") spent.delete(event.key);
     event.preventDefault();
     if (event.type === "keydown") event.stopImmediatePropagation();
   };
-  const dropped = () => keysDown.delete(win); // the release goes elsewhere
+  const dropped = () => spentKeys.delete(win); // the release goes elsewhere
   const pressed = (event: PointerEvent) => {
     press.spent = false;
     const target = event.target as Element, on = target.closest?.(CONTROL) ?? target, inBox = !!target.closest?.(".floating-veil");
@@ -376,7 +375,7 @@ function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
     if (caret?.isCollapsed && !box.contains(caret.anchorNode)) caret.removeAllRanges();
     onCleanup(() => {
       // The focus goes back to what opened the box: an Enter or Space still down must not press it.
-      if (/^(Enter| )$/.test(keysDown.get(win)?.down.key ?? "")) spendKey(win);
+      for (const name of ["Enter", " "]) spendKey(win, name);
       queueMicrotask(() => {
         const now = doc.activeElement;
         if (!now || now === doc.body || box.contains(now)) {
