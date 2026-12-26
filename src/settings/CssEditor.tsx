@@ -21,7 +21,7 @@ export function CssEditor(): JSX.Element {
         <h2 style={{ margin: "0" }}>{session().global ? t("css-global-file") : t("css-graph-file")}</h2>
         <textarea aria-label={t("css-editor-title")} spellcheck={false} value={cssEditorText()} disabled={cssEditorBusy() || graphTransitioning()}
           onInput={(event) => setCssEditorText(event.currentTarget.value)}
-          style={{ width: "100%", "min-height": "25vh", "font-family": "monospace", flex: "1", "box-sizing": "border-box" }} />
+          style={{ width: "100%", "min-height": "3em", "font-family": "monospace", flex: "1", "box-sizing": "border-box" }} />
         <Show when={cssEditorProblem()}><div role="alert" style={{ "max-height": "20vh", overflow: "auto" }}>{cssEditorProblem()}</div></Show>
         <DialogActions
           aux={<>

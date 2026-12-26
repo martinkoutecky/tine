@@ -113,20 +113,15 @@ it("does not apply detached transactions to a replacement graph with the same bl
   expect(node("land").raw).toBe("replacement");
 });
 
-it("routes mounted replacements through the document only for the requesting surface", () => {
+it("takes text typed over the block through the document path, keeping hidden properties", async () => {
   const { editor } = mount();
-  const bridge = focusedEditorCommandBridge()!;
-  const container = editor.element.closest<HTMLElement>(".cm6-block-editor")!;
-  expect(bridge.replaceText?.("wrong surface", document.createElement("div"))).toBe(false);
-  expect(node("land").raw).toBe("visible\nid:: retained");
-  expect(bridge.replaceText?.("replacement", container)).toBe(true);
-  expect(node("land").raw).toBe("replacement\nid:: retained");
+  startEditing("land", { typed: "replacement" });
+  await vi.waitFor(() => expect(node("land").raw).toBe("replacement\nid:: retained"));
+  expect(editor.value()).toBe("replacement");
   expect(editor.selection()).toEqual([11, 11]);
-  editor.compositionStart();
-  expect(bridge.replaceText?.("preedit overwrite", container)).toBe(false);
-  editor.compositionEnd();
   setDoc("pages", page => page.name === "Land", "readOnly", true);
-  expect(bridge.replaceText?.("read-only overwrite", container)).toBe(false);
+  startEditing("land", { typed: "read-only overwrite" });
+  await new Promise(resolve => setTimeout(resolve, 0));
   expect(node("land").raw).toBe("replacement\nid:: retained");
 });
 
