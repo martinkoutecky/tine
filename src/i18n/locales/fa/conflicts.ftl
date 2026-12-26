@@ -80,6 +80,7 @@ conflict-bar-unsaved-notice =
         [1] <strong>«{ $name }» روی دیسک فایلی ندارد</strong>. تغییرات ذخیره‌نشدهٔ شما نوشته نشد.
        *[other] <strong>«{ $name }» روی دیسک تغییر کرد</strong>. تغییرات ذخیره‌نشدهٔ شما نوشته نشد.
     }
+conflict-bar-not-removed-notice = <strong>صفحهٔ حذف‌شدهٔ «{ $name }» به زباله‌دان منتقل نشد.</strong> آنچه پس از آن در آن نوشتید ذخیره نشده است. «نگه داشتن نسخهٔ من» آن را ذخیره می‌کند و متن حذف‌شده را به زباله‌دان می‌برد؛ «استفاده از نسخهٔ دیسک» صفحهٔ حذف‌شده را بدون آن برمی‌گرداند.
 conflict-overview-orphan-source = رونوشت همگام‌سازی · { $tag } · صفحه‌اش دیگر وجود ندارد
 conflict-overview-discard-confirmation = رونوشت تعارض «{ $name }» دور انداخته شود؟{ "\u000A\u000A" }به logseq/.recycle می‌رود (قابل بازیابی). «{ $page }» کنونی همان‌طور می‌ماند.
 conflict-resolution-trash-confirmation = فایل روزنوشت «{ $name }» به زباله‌دان برود؟{ "\u000A\u000A" }تکرار فایل دیگری برای همان روز است. به logseq/.recycle می‌رود (قابل بازیابی).

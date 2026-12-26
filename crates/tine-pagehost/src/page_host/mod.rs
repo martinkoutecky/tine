@@ -179,6 +179,9 @@ struct Page {
     conflict: bool,
     /// Outer None means no observation; inner None means observed no file.
     obs: Option<Text>,
+    /// Typed while the page's deletion was unfinished: what its conflict is
+    /// about. Held in memory only; a start no longer knows it.
+    unremoved: bool,
 }
 
 impl Page {
@@ -186,7 +189,19 @@ impl Page {
         !self.typed && !self.risk && self.base == Base::Known(self.buf.clone())
     }
 
-    fn submit(&mut self, bytes: Text, base_version: u64, version: u64) {
+    /// Take the window's `bytes`, typed on `base_version`. A page shown empty
+    /// while its file still waits to be removed has no file to type on; a
+    /// rename's old page (`carried`) keeps its base, since that text stands on
+    /// the new page.
+    fn submit(&mut self, bytes: Text, base_version: u64, version: u64, carried: bool) {
+        if !carried && self.buf.is_none() && matches!(self.base, Base::Known(Some(_))) {
+            self.unremoved = !self.conflict;
+            self.base = Base::Known(None);
+            // The deleted text was seen in the file: ask now, also while the
+            // save that would find it cannot even start.
+            self.conflict |= matches!(self.obs, Some(Some(_)));
+            self.risk |= self.conflict;
+        }
         if self.version != base_version {
             self.base = Base::Unknown;
             self.conflict = true;
@@ -205,6 +220,7 @@ impl Page {
         self.conflict = self.obs != Some(base.clone());
         self.base = Base::Known(base);
         self.risk |= self.conflict;
+        self.unremoved = false;
     }
 
     /// Take the page's buffer at `version` and mark it at risk.
@@ -224,6 +240,7 @@ impl Page {
         self.base = Base::Known(bytes);
         self.typed = false;
         self.risk = false;
+        self.unremoved = false;
     }
 
     /// SPEC read table: compare base, cleanliness, then buffer, in that order.
@@ -244,6 +261,7 @@ impl Page {
             self.conflict = true;
             self.risk = true;
         }
+        self.unremoved &= self.conflict;
     }
 }
 
@@ -1006,6 +1024,7 @@ impl<F: HostIo> Host<F> {
             risk: false,
             conflict: false,
             obs: Some(bytes),
+            unremoved: false,
         }
     }
 
@@ -1117,7 +1136,8 @@ impl<F: HostIo> Host<F> {
                 if let Some(base) = resolve {
                     page.resolve(bytes.clone(), base.clone(), next);
                 } else {
-                    page.submit(bytes.clone(), *version, next);
+                    let carried = self.order.carrier(key).is_some();
+                    page.submit(bytes.clone(), *version, next, carried);
                 }
                 if page.buf.is_some() && self.pages[key].buf.is_none() {
                     self.order.discarded(key, true);
@@ -1147,8 +1167,14 @@ impl<F: HostIo> Host<F> {
                 let vs = vd.checked_add(1).expect("host version exhausted");
                 let mut source = a;
                 let mut target = b;
-                source.submit(source_text.clone(), *source_version, vs);
-                target.submit(receiver_text.clone(), *receiver_version, vd);
+                let carried = |key: &str| self.order.carrier(key).is_some();
+                source.submit(source_text.clone(), *source_version, vs, carried(key));
+                target.submit(
+                    receiver_text.clone(),
+                    *receiver_version,
+                    vd,
+                    carried(receiver),
+                );
                 target.hold();
                 let record = self.record(receiver, &target);
                 self.install_operation(
@@ -1372,6 +1398,7 @@ impl<F: HostIo> Host<F> {
                         risk: true,
                         conflict: false,
                         obs: None,
+                        unremoved: false,
                     }),
                 );
             }

@@ -151,22 +151,26 @@ function holdRow(row: HTMLElement, home: HTMLElement | null, by: number) {
     if (e.detail < 2 && !row.contains(e.target as Node)) doc.addEventListener("mouseup", held.release, { once: true, capture: true });
   };
   const key = (e: KeyboardEvent) => { if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) held.release(); };
+  // Room after the last thing in `home`, not padding of `home` itself: a new WebKit leaves that out of what a flex
+  // column scrolls, and the page's scroller is one.
+  const end = home?.lastElementChild as HTMLElement | null | undefined;
   const held = { release() {
     row.style.marginTop = "";
-    if (home) home.style.paddingBottom = home.style.scrollbarWidth = "";
+    if (home) home.style.scrollbarWidth = "";
+    if (end) end.style.marginBottom = "";
     doc.removeEventListener("mousedown", next, true);
     doc.removeEventListener("keydown", key, true);
     doc.removeEventListener("mouseup", held.release, true);
     if (heldRow === held) heldRow = undefined;
   } };
   if (by > 0) row.style.marginTop = `${by}px`;
-  else if (home) {
+  else if (home && end) {
     // A scroll bar that comes with the room would take width from the text.
     if (home.scrollHeight <= home.clientHeight) home.style.scrollbarWidth = "none";
     const room = home.clientHeight - by;
-    home.style.paddingBottom = `${room}px`;
+    end.style.marginBottom = `${room}px`;
     home.scrollTop -= by;
-    home.style.paddingBottom = `${room - (home.scrollHeight - home.clientHeight - home.scrollTop)}px`;
+    end.style.marginBottom = `${room - (home.scrollHeight - home.clientHeight - home.scrollTop)}px`;
   }
   doc.addEventListener("mousedown", next, true);
   doc.addEventListener("keydown", key, true);
