@@ -30,8 +30,8 @@ type Index<R> = BTreeMap<PageKey, (Text, u64, R)>;
 /// What the host holds for one key ([`Host::holding`]). Outside the state
 /// machine, its methods are the only reads, for the doors above, of the
 /// key's applied page (clean, risk, conflict, version, buffer), its logical
-/// state, its durable draft and whether that is an exact copy, a paired
-/// draft's retention, busy, the requests naming it, vehicle debt and
+/// state, its durable draft and whether that is an exact copy, a running
+/// rename's record, busy, the requests naming it, vehicle debt and
 /// `release_blocked`. Each method reads only the facts its formula names.
 /// Each door keeps its own policy (close, retire, evict, switch, restore,
 /// departure); they are side by side here, not merged.
@@ -91,14 +91,7 @@ impl<F: HostIo> Host<F> {
     /// A barrier that read `pages` alone vouched for a deletion before its
     /// file moved.
     pub(super) fn logical(&self, key: &str) -> Logical<'_> {
-        let in_flight = self
-            .worker
-            .as_ref()
-            .and_then(|worker| match &worker.application {
-                Some(Application::Operation { pages, .. }) => pages.get(key),
-                _ => None,
-            });
-        if let Some(page) = in_flight {
+        if let Some(page) = self.recorded_next(key) {
             return Logical::Admitted {
                 version: page.version,
                 conflict: page.conflict,
@@ -127,6 +120,14 @@ impl<F: HostIo> Host<F> {
             },
             (None, Some(page)) => Logical::Settled(page),
             (None, None) => Logical::Absent,
+        }
+    }
+
+    /// `key`'s page in the operation the draft worker is recording.
+    fn recorded_next(&self, key: &str) -> Option<&Page> {
+        match self.worker.as_ref()?.application.as_ref()? {
+            Application::Operation { pages, .. } => pages.get(key),
+            _ => None,
         }
     }
 
@@ -186,6 +187,12 @@ impl<'a, F: HostIo> Holding<'a, F> {
     pub(super) fn on_disk(&self) -> bool {
         self.page()
             .is_some_and(|page| !page.conflict && page.obs.as_ref() == Some(&page.buf))
+    }
+
+    /// The held text whose file was last seen absent, also with input on its way.
+    pub(super) fn without_file(&self) -> Text {
+        let page = self.host.recorded_next(self.key).or(self.page())?;
+        page.buf.clone().filter(|_| page.obs == Some(None))
     }
 
     /// [`Self::reported`]'s conflict bit, read from the flag: no buffer compare.
@@ -271,8 +278,8 @@ impl<'a, F: HostIo> Holding<'a, F> {
 
     /// The host's stop may leave the key (`can_switch`): no page, a clean
     /// one or one at risk; one at risk only as its exact durable draft;
-    /// otherwise no durable draft, unless a paired draft still owing a
-    /// settlement keeps its records for the next launch, which reinstalls it.
+    /// otherwise no durable draft, unless a running rename's record holds it:
+    /// the next launch settles that rename.
     pub(super) fn switch_may_leave(&self) -> bool {
         let (host, key) = (self.host, self.key);
         let page = self.page();
@@ -281,7 +288,7 @@ impl<'a, F: HostIo> Holding<'a, F> {
         page.is_none_or(|p| p.clean() || p.risk)
             && match page.filter(|p| p.risk) {
                 Some(p) => host.exact_copy(key, p),
-                None => host.draft_of(key).is_none() || host.pair_retains(key),
+                None => host.draft_of(key).is_none() || host.op_waits(key),
             }
     }
 

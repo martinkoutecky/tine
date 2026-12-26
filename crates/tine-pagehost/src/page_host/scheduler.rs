@@ -45,13 +45,19 @@ impl Driver {
         assert_eq!(pages, worker.before.keys().cloned().collect());
         for op in self.host.live_ops.values() {
             let expected: BTreeSet<_> = op
-                .versions
+                .records
                 .iter()
-                .filter(|(k, v)| {
+                .filter(|(k, (v, removes))| {
                     let page = &self.oracle.state()["s"]["pages"][index(k)];
+                    let typed = *removes && page["buf"] != ABSENT;
+                    let draft = &self.oracle.state()["s"]["drafts"][index(k)];
                     page["risk"] == true
-                        && page["conflict"] == false
-                        && page["ver"] == self.version(**v)
+                        && (page["conflict"] == false
+                            && (page["ver"] == self.version(*v)
+                                || page["base"] == ABSENT && page["buf"] != ABSENT)
+                            || typed
+                                && (page["conflict"] == false || page["base"] == UNKNOWN)
+                                && draft["base"] != UNKNOWN)
                 })
                 .map(|(k, _)| k.clone())
                 .collect();
@@ -97,38 +103,10 @@ impl Driver {
                 if let Some(pages) = retired {
                     assert_eq!(name, "draftSync");
                     let terminal = self.abstract_state();
-                    let removed_pairs: Vec<_> = self.observed["s"]["pairs"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .filter(|old| !terminal["pairs"].as_array().unwrap().contains(old))
-                        .map(|pair| pair["src"].clone())
-                        .collect();
-                    if let [src] = removed_pairs.as_slice() {
-                        self.finish_projection(
-                            "pairRewrite",
-                            &[src.clone(), json!(true)],
-                            terminal,
-                        );
-                        return;
-                    }
-                    // This terminal is atomic physically. Its virtual cuts
-                    // remove exactly one record at a time; all other fields
-                    // already have their observed terminal values. Check each
-                    // against an enabled model step, including its ghosts.
-                    let mut projected = terminal.clone();
-                    projected["drafts"] = self.observed["s"]["drafts"].clone();
-                    for page in pages {
-                        let p = index(&page);
-                        assert_eq!(self.oracle.state()["s"]["pages"][p]["risk"], false);
-                        projected["drafts"][p] = terminal["drafts"][p].clone();
-                        self.finish_projection("draftSync", &[json!(p)], projected.clone());
-                    }
-                    assert_eq!(
-                        projected, terminal,
-                        "whole retirement changed only its records"
-                    );
-                    self.compare("whole retirement physical terminal");
+                    // An operation's records leave together, in one step.
+                    assert_ne!(terminal["ops"], self.observed["s"]["ops"]);
+                    let page = json!(index(pages.iter().next().unwrap()));
+                    self.finish_projection("draftSync", &[page], terminal);
                 } else {
                     self.finish(&name, &args);
                 }
@@ -526,7 +504,7 @@ fn restart_redoes_custody_before_marker_retires_and_before_recreation() {
         d.host.fs.calls.clear();
         run(&mut d, &[("launch", json!([]))]);
         let launch = d.host.fs.calls.clone();
-        // Launch explodes the deletion's surviving operation vehicle.
+        // The start keeps the deletion in an operation vehicle of its own.
         d.settle();
         assert_eq!(
             launch[..2],
@@ -576,7 +554,7 @@ fn failing_custody_fails_saves_until_the_three_failure_escape() {
     d.fault(false, false);
     d.host.fs.inject(Phase::TrashSync, [Fault::Before]);
     run(&mut d, &[("launch", json!([]))]);
-    // Launch explodes the deletion's surviving operation vehicle.
+    // The start keeps the deletion in an operation vehicle of its own.
     d.settle();
     run(&mut d, &[("observe", json!([0]))]);
     d.settle();
@@ -979,13 +957,22 @@ fn one_post_unlink_sync_failure_completes_cleanup_retirement_removal_and_op_reti
                 );
             }
             _ => {
-                // RENAME-COST L2: a refresh that supersedes the operation
-                // vehicle's record retires the vehicle.
+                // RENAME-COST L2: a removal retires its page's operation
+                // vehicle too.
                 assert!(d.step("opDelete", &[json!(0)]));
                 d.settle();
                 run(&mut d, &[("wRecv", json!([0]))]);
                 edit(&mut d, 0, 2);
-                assert!(d.step("draftSync", &[json!(0)]));
+                risk_draft(&mut d, 0);
+                run(
+                    &mut d,
+                    &[
+                        ("wDiscard", json!([0])),
+                        ("deliverUp", json!([true])),
+                        ("wRecv", json!([0])),
+                        ("draftSync", json!([0])),
+                    ],
+                );
                 for _ in 0..80 {
                     let w = d.host.worker.as_ref().unwrap();
                     if w.task.name.starts_with("op-") {
@@ -1101,7 +1088,7 @@ fn loaded_delete_external_write_keeps_captured_base_and_blocks_publication() {
 }
 
 #[test]
-fn loaded_rename_external_target_creation_recovers_and_blocks_publication() {
+fn loaded_rename_external_target_creation_stops_the_rename_at_the_start() {
     let mut d = Driver::stepped("base");
     let args = [json!(0), json!(2), json!([]), json!([])];
     assert!(d.step("opRename", &args));
@@ -1113,17 +1100,10 @@ fn loaded_rename_external_target_creation_recovers_and_blocks_publication() {
     d.fault(true, false);
     assert!(d.step("launch", &[]));
     d.settle();
-    assert_eq!(d.host.pages[&key(2)].buf, text(1));
-    assert_eq!(d.host.pages[&key(2)].base, Base::Known(None));
-    assert_eq!(
-        label(&d.host.fs.files.get(&format!("graph/{}", key(2))).cloned()),
-        3
-    );
-    assert!(d.attempt("flush", &[json!(2)]));
-    assert!(d.attempt("check", &[]));
-    assert!(d.attempt("check", &[]));
-    assert!(d.host.pages[&key(2)].conflict);
-    assert!(d.host.job.is_none());
+    // The old page holds the text, so nothing waits.
+    assert!(d.host.pages.is_empty() && d.host.fs.draft_files(true).is_empty());
+    let on = |p: usize| label(&d.host.fs.files.get(&format!("graph/{}", key(p))).cloned());
+    assert_eq!([on(0), on(2)], [1, 3]);
 }
 
 #[test]
@@ -1296,8 +1276,7 @@ fn r1_every_constituent_cut_of_a_deletion_refines_the_oracle() {
 #[test]
 fn a_crash_during_a_removal_copy_leaves_the_removal_unapplied() {
     let mut d = Driver::stepped("base");
-    // The removal-copy protocol operates on an unpaired vehicle. An
-    // unresolved pair keeps its original vehicle intact.
+    // Nothing is owed, and page 1's text waits: it needs its own copy.
     run(
         &mut d,
         &[(
@@ -1311,14 +1290,16 @@ fn a_crash_during_a_removal_copy_leaves_the_removal_unapplied() {
         )],
     );
     d.settle();
-    assert!(d.attempt("flush", &[json!(2)]));
-    while d.host.job.as_ref().unwrap().phase == SavePhase::Temp {
-        assert!(d.attempt("check", &[]));
-    }
-    assert!(d.attempt("check", &[]));
-    assert!(d.attempt("rename", &[]));
-    assert!(d.attempt("dirSync", &[json!(true)]));
-    run(&mut d, &[("draftSync", json!([2]))]);
+    retirement::publish(&mut d, 2);
+    retirement::publish(&mut d, 0);
+    run(
+        &mut d,
+        &[
+            ("extWriteD", json!([1, 1, true])),
+            ("observe", json!([1])),
+            ("draftSync", json!([2])),
+        ],
+    );
     for _ in 0..3 {
         d.tick_draft();
     }
@@ -1326,6 +1307,6 @@ fn a_crash_during_a_removal_copy_leaves_the_removal_unapplied() {
     d.fault(true, false);
     run(&mut d, &[("launch", json!([]))]);
     d.settle();
-    run(&mut d, &[("draftSync", json!([0]))]);
-    d.settle();
+    // Page 2's record is still there.
+    assert!(d.host.logical_drafts().contains_key(&key(2)));
 }

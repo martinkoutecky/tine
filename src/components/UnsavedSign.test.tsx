@@ -34,7 +34,7 @@ const sign = (root: HTMLElement) => root.querySelector(".unsaved-sign")!;
 
 it("names a recovered page nobody has opened, in the main window and a separate one", async () => {
   await bindTestHost();
-  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: true, failing: false }]);
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, version: 1, recovered: true, conflict: true, failing: false, page: null }]);
   vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 3 }]);
   vi.spyOn(backend(), "pageWait").mockResolvedValue({ refused: [KEY] });
   vi.useFakeTimers();
@@ -78,7 +78,7 @@ it("names a recovered page nobody has opened, in the main window and a separate 
 
 it("sits above the editing dock while it is up", async () => {
   await bindTestHost();
-  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: true, failing: false }]);
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, version: 1, recovered: true, conflict: true, failing: false, page: null }]);
   vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 3 }]);
   vi.spyOn(backend(), "pageWait").mockResolvedValue({ refused: [KEY] });
   vi.useFakeTimers();
@@ -97,7 +97,7 @@ it("sits above the editing dock while it is up", async () => {
 
 it("does not name a recovered page whose text the host saves", async () => {
   await bindTestHost();
-  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: false, failing: false }]);
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, version: 1, recovered: true, conflict: false, failing: false, page: null }]);
   vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 3 }]);
   vi.spyOn(backend(), "pageWait").mockResolvedValue([{ key: KEY, path: KEY, version: 3, rev: "r" }]);
   vi.useFakeTimers();

@@ -223,7 +223,7 @@ fn assert_recovered_text_is_preserved(existing: bool, ownership: DraftOwnership)
         .draft_status()
         .unsaved
         .iter()
-        .any(|page| page.path == PATH && page.recovered && page.conflict == existing)
+        .any(|page| page.path == PATH && page.recovered && page.conflict)
     {
         assert!(
             Instant::now() < deadline,

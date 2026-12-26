@@ -16,6 +16,7 @@ import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owne
 import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch, graphTransitioning, setGraphTransitioning, setGraphStopped } from "./graphSession";
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
+import { openUnsavedRecovery } from "./unsavedRecovery";
 import { restartTine } from "./update";
 import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, installDayTemplate, type PageFollower, type RenameTarget, endEdit } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
@@ -393,7 +394,7 @@ export async function loadGraphPath(
   retireGraphCssEditor();
   unfreeze?.();
   unfreeze = null;
-  await bindHost();
+  await bindHost({ held: result.draft_status?.unsaved });
   reportDraftStatus(result.draft_status ?? null);
   void reportLegacyDrafts();
   // restoreSession below reads the registry of the graph it opens; a refresh of
@@ -469,8 +470,12 @@ function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): v
     pushToast(msg("graph-some-pages-couldn-t-be-saved-resolve"), "error");
     return;
   }
-  const shown = reason.files.slice(0, 3);
-  pushToast(msg("graph-switch-refused-pages", { pages: shown.join(", "), more: reason.files.length - shown.length }), "error");
+  pushToast(msg("graph-switch-refused-pages", firstOf(reason.files)), "error");
+}
+
+/** The first three of `names`, and how many more there are. */
+function firstOf(names: readonly string[]): { pages: string; more: number } {
+  return { pages: names.slice(0, 3).join(", "), more: Math.max(names.length - 3, 0) };
 }
 
 /** Crash-draft storage the new host could not use (STEP3 §4): saves keep
@@ -478,17 +483,24 @@ function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): v
  * recovered at the next launch (M1, Q-P1-2), so the desktop offers Restart.
  * The pages whose text is not on disk yet are named at every open (SPEC-s2
  * §4.11): what launch recovered (STEP3 §9), and what a host kept from a
- * closed window still holds, with why (B-QA). */
+ * closed window still holds, with why (B-QA). Text whose page has no file waits
+ * for the user, and the old pages a cut-off rename left are named. */
 function reportDraftStatus(status: DraftStatus | null): void {
   const unsaved = status?.unsaved ?? [];
   // A recovered page in conflict is saved only once the user chooses.
   const saving = (page: (typeof unsaved)[number]) => page.recovered && !page.conflict;
   const recovered = unsaved.filter(saving);
   if (recovered.length) {
-    pushToast(msg("graph-recovered-unsaved-edits-on-page-s-tine", { count: recovered.length, pages: recovered.map((page) => page.path).join(", ") }),
+    pushToast(msg("graph-recovered-unsaved-edits-on-page-s-tine", { count: recovered.length, ...firstOf(recovered.map((page) => page.path)) }),
       "info", { sticky: true });
   }
-  const held = unsaved.filter((page) => !saving(page));
+  const waiting = unsaved.filter((page) => page.conflict && page.page);
+  if (waiting.length) {
+    pushToast(msg("graph-text-without-page", { count: waiting.length, ...firstOf(waiting.map((page) => page.page!.name)) }), "error",
+      { sticky: true, action: { label: msg("document-review-unsaved"), run: () => openUnsavedRecovery() } });
+  }
+  if (status?.left.length) pushToast(msg("graph-rename-left-pages", { count: status.left.length, ...firstOf(status.left) }), "info", { sticky: true });
+  const held = unsaved.filter((page) => !saving(page) && !waiting.includes(page));
   if (held.length) {
     const why = (page: (typeof held)[number]) => page.conflict ? " (changed on disk; open it to choose)"
       : page.failing ? " (saving fails)" : "";

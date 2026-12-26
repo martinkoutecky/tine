@@ -154,7 +154,7 @@ mock-conflicts-this-device = This device
 conflict-bar-live-notice = <strong>“{ $name }” changed on disk while you were editing it.</strong> Your edits are kept; review them against the disk version on the page.
 conflict-bar-unsaved-notice =
     { $deleted ->
-        [1] <strong>“{ $name }” was deleted on disk</strong>. Your unsaved changes weren't written.
+        [1] <strong>“{ $name }” has no file on disk</strong>. Your unsaved changes weren't written.
        *[other] <strong>“{ $name }” changed on disk</strong>. Your unsaved changes weren't written.
     }
 conflict-overview-orphan-source = sync copy · { $tag } · its page no longer exists

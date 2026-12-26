@@ -881,9 +881,9 @@ pub(super) struct Launch {
 
 /// Whether a starting host owns its graph's device-local draft namespace.
 /// Its caller's owner claim answers it, once (the owner lock is the only
-/// serializer of the namespace): an `Unowned` host writes no draft and
-/// takes no paired destructive step, which fail typed (draft I/O stays
-/// down, and Retry cannot bring it up); its page saves are unchanged.
+/// serializer of the namespace): an `Unowned` host writes no draft, which
+/// fails typed (draft I/O stays down, and Retry cannot bring it up); its
+/// page saves are unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DraftOwnership {
     /// The caller holds the graph's owner lock: drafts as usual.
@@ -1323,12 +1323,25 @@ impl PageHost {
     }
 
     /// `page_discard` (§3.1): the window consumed its unsent input first.
-    pub fn discard(&self, session: u64, id: u64, key: &str) -> Result<(), PageRefusal> {
+    /// `version` is the text it gives up; the page's newer text stays.
+    /// `keep`: makes a text listed without a file ([`Self::unsaved`]) the page.
+    pub fn discard(
+        &self,
+        session: u64,
+        id: u64,
+        key: &str,
+        version: u64,
+        keep: Option<bool>,
+    ) -> Result<(), PageRefusal> {
+        if keep == Some(true) {
+            let file = PageId::from(self.source(key, version, None).0).file();
+            tine_engine::check_admission(&self.store, &file, None, None, true)?;
+        }
         let request = Request {
             id,
             generation: 0,
             page: key.into(),
-            kind: RequestKind::Discard,
+            kind: RequestKind::Discard(version, keep),
         };
         self.admit(session, request, vec![])
     }
