@@ -78,7 +78,7 @@ import { focusedSurfaceOwner, holdReadingPlace } from "./navigation";
 import { anchorDecision, isGuide } from "./names";
 import { parserFailed } from "./text/parse";
 import { warnIfSoftwareRendering } from "./gpu";
-import { initSmoothScroll } from "./prefs/smoothScroll";
+import { initSmoothScroll, smoothScroller } from "./prefs/smoothScroll";
 import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePrompt, openSelectedComment, probeGraphGit } from "./comments";
 import { MobileKeyboardToolbar, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { dbg, recordDiagnostic, recordSessionActive } from "./debug";
@@ -352,6 +352,7 @@ function PaneScroller(props: {
   };
   onMount(() => {
     onCleanup(holdReadingPlace(scroller));
+    onCleanup(smoothScroller(scroller));
     measure();
     const cancelFrame = requestFrame(scroller, measure);
     const observer = newResizeObserver(scroller, measure);

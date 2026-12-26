@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+- A switched-on plugin that is not running now shows On and says so beside its switch; the expanded audio player plays at the speed it names; a new formula name its own chip could not read is refused; Help opens the documentation; smooth scrolling works in every pane, also after a PDF.
+
 - PDF: with Tine's zoom above or below 100 %, a new highlight now stands on the words or rectangle you chose (marks made before stay as saved). Find marks the right letters after an `İ`; fit to height shows the whole page; the page box and the outline go to a page's top as links do; zoom now runs from 20 % to 400 % in every way of zooming; a tab linked to an impossible page survives a restart; and a highlight has one strength on the page and in your notes.
 
 - Text you typed that is still not in the file after a minute is now named in a strip at the bottom of every Tine window, with the time you typed it (or "earlier" for text kept from before) and a way to review it, whatever kept it from being saved (#1146).

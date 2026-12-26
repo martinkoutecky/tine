@@ -64,6 +64,7 @@ async function mount(count = 2000, nested = false, branched = false, collapse?: 
   const pane = document.createElement("div"); pane.dataset.paneId = "main";
   const host = document.createElement("div"); host.className = "main-content";
   pane.append(host); document.body.append(pane);
+  mainPaneRouter.setScrollerElement(host); // as App.tsx does for a pane's scroller
   const disposeRender = render(() => <CollapseSurfaceContext.Provider value={collapse ?? null}><PageView /></CollapseSurfaceContext.Provider>, host);
   const disposeKeys = installKeybindings();
   const dispose = () => { disposeKeys(); disposeRender(); };
