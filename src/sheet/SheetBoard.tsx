@@ -52,7 +52,7 @@ import { isBareTagName } from "../tags";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
 
 import { elementFromPointIn, windowOf } from "../windowRealm";
-interface RowRecord extends FormulaEvalRow {}
+type RowRecord = FormulaEvalRow;
 
 type BoardColumn = BoardColumnOf<RowRecord>;
 
@@ -88,7 +88,7 @@ export function SheetBoard(props: {
    *  one column holding every result. An ordinary board has no such state. */
   const ungrouped = () => props.rowSource === "query" && props.groupBy === "";
   const childRows = createMemo(() => (docNode(props.ownerId)?.children ?? [])
-    .map(id => ({ id, page: docNode(props.ownerId)?.page ?? "", stamp: undefined })));
+    .map(id => ({ id, page: docNode(props.ownerId)?.page ?? "" })));
   const childFields = createRecordFieldsMemo(childRows, () => false);
   const [drag, setDrag] = createSignal<{ id: string; col: number; row: number; overCol: number | null } | null>(null);
   let boardElement: HTMLDivElement | undefined;
@@ -804,7 +804,7 @@ function BoardCard(props: {
     if (field === "priority") cycleField(props.row.id, "priority");
     else if (field === "scheduled" || field === "deadline") {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      openDatePicker(props.row.id, field, rect.left, rect.bottom + 4, liveWriteTarget(props.row));
+      openDatePicker(props.row.id, field, rect.left, rect.bottom + 4, liveWriteTarget(props.row, "block"));
     }
   };
   const openCellMenu = (e: MouseEvent) => {

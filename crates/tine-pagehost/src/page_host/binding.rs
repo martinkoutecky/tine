@@ -168,10 +168,6 @@ pub enum MailText {
         /// The buffer's revision.
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         rev: Option<FileRev>,
-        /// The outline stamp of a text the host took: the index's own.
-        #[cfg_attr(feature = "ts", ts(optional))]
-        #[serde(skip_serializing_if = "Option::is_none")]
-        stamp: Option<String>,
     },
     /// The page has no file.
     NoFile,
@@ -337,12 +333,14 @@ pub struct PublishedRevision {
 }
 
 /// One keyed parse per submission, shared by early mail and publication.
-struct Handoff {
-    session: u64,
-    bytes: Text,
-    document: Arc<Document>,
-    exact: bool,
-    kinds: Vec<EditKind>,
+#[derive(Clone, Default)]
+pub(super) struct Handoff {
+    /// The window that submitted it; none: an operation made it.
+    pub(super) session: Option<u64>,
+    pub(super) bytes: Text,
+    pub(super) document: Arc<Document>,
+    pub(super) exact: bool,
+    pub(super) kinds: Vec<EditKind>,
 }
 
 /// A submit's comparison source: the page's text, and the page the window last
@@ -451,6 +449,8 @@ pub(super) struct Book {
     /// or its save job is that version (Q8): a conflict or failing-save loop
     /// holds the live entries, never the edit history.
     versions: BTreeMap<PageKey, BTreeMap<u64, Handoff>>,
+    /// The texts the running operation gives its pages, until it is applied.
+    pub(super) made: BTreeMap<PageKey, Handoff>,
     /// Edit kinds taken since the page's last publication (OG-RULES Rule 8).
     kinds: BTreeMap<PageKey, Vec<EditKind>>,
     /// The notice each subscribed page's window last received.
@@ -549,6 +549,14 @@ impl Book {
                 .claimed
                 .push((key.clone(), host.fs.spelling(&key), observed));
         }
+        let operation = (host.worker.as_ref()).and_then(|worker| worker.application.as_ref());
+        if !matches!(operation, Some(Application::Operation { .. })) {
+            for (key, handoff) in std::mem::take(&mut self.made) {
+                let page = (host.pages.get(&key)).filter(|page| page.buf == handoff.bytes);
+                let versions = page.map(|page| (page.version, self.versions.entry(key)));
+                versions.map(|(at, all)| all.or_default().entry(at).or_insert(handoff));
+            }
+        }
         let mut answered = BTreeMap::new();
         let mut refused = BTreeMap::new();
         for event in &events {
@@ -597,7 +605,7 @@ impl Book {
                         key: page.clone(),
                         spelling: progress.host.fs.spelling(page),
                         bytes: bytes.clone(),
-                        writer_session: handoff.map(|h| h.session),
+                        writer_session: handoff.and_then(|h| h.session),
                         own: Some((*version, handoff.map(|h| h.document.clone()))),
                         stamp: progress.host.fs.take_stamp(page),
                     });
@@ -667,16 +675,21 @@ impl Book {
         });
         let pages = &host.pages;
         let job = host.job.as_ref().map(|job| (&job.page, job.version));
-        self.versions.retain(|page, versions| {
-            versions.retain(|version, _| {
-                work(Work::Book, 1);
-                pages.get(page).is_some_and(|p| p.version == *version)
-                    || job == Some((page, *version))
-            });
-            !versions.is_empty()
-        });
         let keys: Vec<_> = host.outbox.keys().cloned().collect();
         work(Work::Book, keys.len());
+        // No other page has a version that this step ended.
+        let saved = delivery.publications.iter().map(|sent| sent.key.clone());
+        for page in moved.into_iter().chain(saved).chain(keys.iter().cloned()) {
+            let versions = self.versions.entry(page.clone()).or_default();
+            versions.retain(|version, _| {
+                work(Work::Book, 1);
+                pages.get(&page).is_some_and(|p| p.version == *version)
+                    || job == Some((&page, *version))
+            });
+            if versions.is_empty() {
+                self.versions.remove(&page);
+            }
+        }
         for page in keys {
             let Some(mail) = host.receive(&page) else {
                 continue;
@@ -1187,7 +1200,7 @@ impl PageHost {
             tine_engine::serialize_host_input(&self.store, &file, dto, old, sent)?;
         let bytes: Text = Some(Arc::from(raw));
         let handoff = Handoff {
-            session,
+            session: Some(session),
             bytes: bytes.clone(),
             document: Arc::new(doc),
             exact,

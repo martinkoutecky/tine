@@ -2,6 +2,7 @@
 // 1,992 are not. A one-level press reads no DTO of an undrawn group, asks each drawn group for its roots once per
 // level it walks, and reruns no drawn row's fold; a late root's first draw takes one snapshot and reads its fold as
 // often as a root drawn with no press does.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block, SurfaceContext } from "../render/BlockView";
@@ -76,9 +77,9 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const settle = async () => { for (let i = 0; i < 4; i++) await tick(); };
 const run = (id: string) => paletteCommands().find((c) => c.id === id)!.run();
 const node = (id: string, page: string, parent: string | null, children: string[] = []): StoreNode =>
-  ({ id, raw: `TODO ${id}`, collapsed: false, parent, page, children });
+  ({ id, raw: `TODO ${id}`, collapsed: false, parent, page, children, ...blockNow() });
 const pageOf = (name: string, roots: string[]): FeedPage =>
-  ({ name, kind: "page", title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false });
+  ({ name, kind: "page", title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() });
 
 const LIVE = 8, TOTAL = 2000;
 /** One hit with one child per page; hit 0 is a leaf, so it keeps no entry after a press. Undrawn DTOs count
@@ -96,7 +97,7 @@ function load() {
     pages.push(pageOf(`P${i}`, [`h${i}`]));
     const dto: BlockDto = { id: `h${i}`, raw: `TODO h${i}`, marker: "TODO", collapsed: false,
       children: leaf ? [] : [{ id: `c${i}`, raw: `TODO c${i}`, collapsed: false, children: [] }] };
-    groups.push({ page: `P${i}`, kind: "page", blocks: [dto] });
+    groups.push({ page: `P${i}`, kind: "page", blocks: [dto], ...readNow() });
   }
   setDoc({ byId, pages, feed: ["Tasks"], loaded: true });
   vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));

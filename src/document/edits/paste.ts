@@ -165,6 +165,9 @@ export function pasteClipboardPayload(
       return null;
     }
     if (grant && !change.movedIds) pushToast(msg("paste-pasted-as-a-copy-references-to-these-blocks"), "error");
+    if (change.movedIds) change.marks = new Map(slot.blocks.flatMap(function own(block): [string, ClipboardBlock["marks"]][] {
+      return [[block.key!, block.marks], ...block.children.flatMap(own)];
+    }));
     commitOutlineChange(change, "clipboard-paste", [target.page], change.movedIds ?? []);
     if (change.movedIds) pairWithCut(slot.blocks[0].key!);
     return change.focus?.key ?? null;

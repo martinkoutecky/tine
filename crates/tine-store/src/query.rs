@@ -14,12 +14,12 @@ use tine_index::model::{
     BacklinkFilterContext, BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, BlockPreview,
     RefGroup, ReferenceBlockEvidence, ReferenceKind, TemplateDto,
 };
-use tine_index::projection::block_to_shallow_dto;
-use tine_index::projection::{block_to_bounded_dto, subtree_node_count};
+use tine_index::projection::{block_to_bounded_dto, block_to_shallow_dto};
 use tine_index::query::{AdvancedResult, QueryExportBatch, QueryExportResult, QueryExportSpec};
 use tine_names::refs;
 use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
+use tine_text::authored::AuthoredId;
 use tine_text::doc::{DocBlock, Document};
 use tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS;
 pub(crate) mod eval;
@@ -430,11 +430,9 @@ fn collect(
     .groups
 }
 
-/// A page's result group: the one constructor, so every answer carries the
-/// stamp of the document its rows were read from.
+/// A page's result group.
 pub(crate) fn result_group(
     entry: &PageEntry,
-    doc: &std::sync::Arc<Document>,
     blocks: Vec<BlockDto>,
     evidence: Vec<ReferenceBlockEvidence>,
 ) -> RefGroup {
@@ -442,7 +440,6 @@ pub(crate) fn result_group(
         page: entry.name.clone(),
         kind: entry.kind,
         format: entry.source_format(),
-        stamp: Some(crate::model::outline::stamp(doc)),
         blocks,
         evidence,
     }
@@ -497,10 +494,7 @@ fn collect_bounded(
                 &mut matched,
             );
             if !matched.is_empty() {
-                groups.push((
-                    entry.date_key,
-                    result_group(entry, doc, matched, Vec::new()),
-                ));
+                groups.push((entry.date_key, result_group(entry, matched, Vec::new())));
             }
         }
         // OG parity (components/block.cljs:3521 `sort-by :block/journal-day >`): order the
@@ -1227,7 +1221,7 @@ fn collect_reference_occurrences_bounded(
                     group.evidence.extend(evidence);
                 } else {
                     by_name.insert(key, groups.len());
-                    groups.push((entry.date_key, result_group(entry, doc, blocks, evidence)));
+                    groups.push((entry.date_key, result_group(entry, blocks, evidence)));
                 }
             }
         }
@@ -1521,7 +1515,7 @@ pub(crate) fn backlink_filter_context(
 /// `get-block-referenced-blocks` (no self-page exclusion at the block level).
 #[cfg(test)]
 pub(crate) fn block_referrers(graph: &ReadSnapshot, uuid: &str) -> Vec<RefGroup> {
-    let u = uuid.trim();
+    let u = &*AuthoredId::folded(uuid);
     if u.is_empty() {
         return Vec::new();
     }
@@ -1539,7 +1533,7 @@ pub(crate) fn block_referrers_bounded(
     max_rows: usize,
     max_bytes: usize,
 ) -> BoundedGroups {
-    let u = uuid.trim();
+    let u = &*AuthoredId::folded(uuid);
     if u.is_empty() {
         return BoundedGroups {
             groups: Vec::new(),
@@ -1721,7 +1715,7 @@ pub(crate) fn page_affects_unlinked(
 /// Whether this page contains a referrer to one block UUID. This is the exact
 /// predicate used by `block_referrers_bounded`, without DTO construction.
 pub(crate) fn page_affects_block_referrers(uuid: &str, doc: &Document) -> bool {
-    let uuid = uuid.trim();
+    let uuid = &*AuthoredId::folded(uuid);
     if uuid.is_empty() {
         return false;
     }
@@ -2145,7 +2139,7 @@ pub(crate) fn resolve_blocks_bounded(
     max_bytes: usize,
 ) -> (Vec<Option<RefGroup>>, bool, usize) {
     use std::collections::{BTreeMap, HashMap, HashSet};
-    type Want<'a> = (&'a (PageEntry, std::sync::Arc<Document>), HashSet<&'a str>);
+    type Want<'a> = (&'a (PageEntry, std::sync::Arc<Document>), HashSet<String>);
     let mut by_page: BTreeMap<usize, Want<'_>> = BTreeMap::new();
     for id in uuids {
         if let Some((slot, page)) = graph.block_owner_page(id, active_only) {
@@ -2153,10 +2147,10 @@ pub(crate) fn resolve_blocks_bounded(
                 .entry(slot)
                 .or_insert_with(|| (page, HashSet::new()))
                 .1
-                .insert(id.as_str());
+                .insert(AuthoredId::folded(id));
         }
     }
-    let mut resolved: HashMap<&str, RefGroup> = HashMap::new();
+    let mut resolved: HashMap<String, RefGroup> = HashMap::new();
     let mut resolved_budget = ConstructionBudget::new(max_rows, max_bytes);
     for ((entry, doc), want) in by_page.values() {
         resolve_ids_in_page(entry, doc, want, &mut resolved, &mut resolved_budget);
@@ -2166,7 +2160,7 @@ pub(crate) fn resolve_blocks_bounded(
     let output = uuids
         .iter()
         .map(|u| {
-            let group = resolved.get(u.as_str())?;
+            let group = resolved.get(&AuthoredId::folded(u))?;
             let block = group.blocks.first()?;
             output_budget
                 .admit_estimated(
@@ -2379,13 +2373,9 @@ pub(crate) fn export_query_subtrees(
                         omitted_nodes = omitted_nodes.saturating_add(1);
                         continue;
                     };
-                    let total_nodes = subtree_node_count(block);
-                    let before_nodes = remaining_nodes;
-                    let dto =
+                    let (dto, omitted) =
                         block_to_bounded_dto(block, &mut remaining_nodes, &mut remaining_bytes);
-                    let emitted = before_nodes.saturating_sub(remaining_nodes);
-                    omitted_nodes =
-                        omitted_nodes.saturating_add(total_nodes.saturating_sub(emitted));
+                    omitted_nodes = omitted_nodes.saturating_add(omitted);
                     let Some(mut dto) = dto else {
                         continue;
                     };
@@ -2402,7 +2392,6 @@ pub(crate) fn export_query_subtrees(
                             page: root.page,
                             kind: root.kind,
                             format: root.format,
-                            stamp: None,
                             blocks: vec![dto],
                             evidence: Vec::new(),
                         });
@@ -2437,27 +2426,19 @@ pub(crate) fn preview_block_with_budget(
     max_nodes: usize,
     max_bytes: usize,
 ) -> Option<BlockPreview> {
-    let max_nodes = max_nodes.max(1);
-    let max_bytes = max_bytes.max(1);
     // The exact block index names the answering page (see `resolve_blocks`).
     let (_, (entry, doc)) = graph.block_owner_page(needle.raw(), true)?;
     touch_page();
     let (block, comment) = export_hydration::blocks_with_comment_context(&doc.roots)
         .find(|(block, _)| tine_text::authored::AuthoredId::matches_doc_block(block, needle))?;
-    let total = subtree_node_count(block);
-    let mut remaining_nodes = max_nodes;
-    let mut remaining_bytes = max_bytes;
-    let blocks = block_to_bounded_dto(block, &mut remaining_nodes, &mut remaining_bytes)
-        .map(|mut dto| {
-            dto.comment = comment;
-            dto
-        })
-        .into_iter()
-        .collect::<Vec<_>>();
-    let emitted = max_nodes - remaining_nodes;
+    let (mut dto, truncated) =
+        block_to_bounded_dto(block, &mut max_nodes.max(1), &mut max_bytes.max(1));
+    if let Some(dto) = &mut dto {
+        dto.comment = comment;
+    }
     Some(BlockPreview {
-        group: result_group(entry, doc, blocks, Vec::new()),
-        truncated: total.saturating_sub(emitted),
+        group: result_group(entry, dto.into_iter().collect(), Vec::new()),
+        truncated,
     })
 }
 
@@ -2517,11 +2498,11 @@ pub(crate) fn block_pages_walked() -> usize {
 
 /// Walk `doc` once, resolving every still-unresolved id in `want` that is a
 /// block's uuid or persisted `id::`. First block in walk order wins per id.
-fn resolve_ids_in_page<'a>(
+fn resolve_ids_in_page(
     entry: &PageEntry,
     doc: &std::sync::Arc<Document>,
-    want: &std::collections::HashSet<&'a str>,
-    resolved: &mut std::collections::HashMap<&'a str, RefGroup>,
+    want: &std::collections::HashSet<String>,
+    resolved: &mut std::collections::HashMap<String, RefGroup>,
     budget: &mut ConstructionBudget,
 ) {
     touch_page();
@@ -2531,7 +2512,7 @@ fn resolve_ids_in_page<'a>(
         let authored = tine_text::authored::AuthoredId::of_doc_block(b).map(|id| id.as_str());
         let uuid = b.uuid.text();
         for key in [Some(&*uuid), authored].into_iter().flatten() {
-            let Some(&id) = want.get(key) else {
+            let Some(id) = want.get(key) else {
                 continue;
             };
             if resolved.contains_key(id) {
@@ -2543,8 +2524,8 @@ fn resolve_ids_in_page<'a>(
             }
             if budget.admit_estimated(&entry.name, shallow_dto_estimated_bytes(b, &[])) {
                 resolved.insert(
-                    id,
-                    result_group(entry, doc, vec![result_dto(b)], Vec::new()),
+                    id.clone(),
+                    result_group(entry, vec![result_dto(b)], Vec::new()),
                 );
             }
         }

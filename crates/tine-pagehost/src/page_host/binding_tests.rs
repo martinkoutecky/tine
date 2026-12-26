@@ -25,6 +25,10 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+#[path = "key_asis_tests.rs"]
+mod key_asis_tests;
+#[path = "one_key_tests.rs"]
+mod one_key_tests;
 #[path = "retirement_tests.rs"]
 mod retirement_tests;
 #[path = "runtime_id_own_save_tests.rs"]
@@ -71,7 +75,7 @@ impl Unit {
         let key = PageKey::from("a.md");
         let id = self.progress.host.last_admitted + 1;
         let handoff = Handoff {
-            session: self.book.session,
+            session: Some(self.book.session),
             bytes: text(bytes),
             exact: true,
             document: Arc::new(Document {

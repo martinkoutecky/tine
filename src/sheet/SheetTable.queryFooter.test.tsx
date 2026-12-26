@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -18,9 +19,9 @@ beforeAll(() => initParser());
 afterEach(() => { resetStore(); resetSharedQueryResultsForTests(); setContextMenu(null); document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
 function mount(view: ViewSettings, statistics?: QueryStatistics, property = "cost", settings = "") {
-  setDoc({ byId: { query: { id: "query", raw: `{{query (task TODO)}}${settings}`, children: [], parent: null, page: "Sheet", collapsed: false } },
-    pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }], feed: ["Sheet"], loaded: true });
-  const groups: RefGroup[] = [{ page: "Results", kind: "page", blocks: [{ id: "r1", raw: "Visible row", properties: [[property, "2"]], children: [], collapsed: false }] }];
+  setDoc({ byId: { query: { id: "query", raw: `{{query (task TODO)}}${settings}`, children: [], parent: null, page: "Sheet", collapsed: false, ...blockNow() } },
+    pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Sheet"], loaded: true });
+  const groups: RefGroup[] = [{ page: "Results", kind: "page", blocks: [{ id: "r1", raw: "Visible row", properties: [[property, "2"]], children: [], collapsed: false }], ...readNow() }];
   let current!: () => ViewSettings;
   let setCurrent!: (next: ViewSettings) => ViewSettings;
   const apply = vi.fn((next: ViewSettings) => setCurrent(next));
@@ -42,10 +43,10 @@ const statistics: QueryStatistics = {
 
 describe("query table footer", () => {
   it("receives complete statistics through the live query macro", async () => {
-    setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}\ntine.view:: table\ntine.col-aggregates:: cost=sum", children: [], parent: null, page: "Sheet", collapsed: false } },
-      pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }], feed: ["Sheet"], loaded: true });
+    setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}\ntine.view:: table\ntine.col-aggregates:: cost=sum", children: [], parent: null, page: "Sheet", collapsed: false, ...blockNow() } },
+      pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Sheet"], loaded: true });
     backendReadsQueries({ "(task TODO)": { form: "(task TODO)", view: { view: "table", columns: ["cost"], aggregates: [["cost", "sum"]] } } });
-    const groups: RefGroup[] = [{ page: "Results", kind: "page", blocks: [{ id: "r1", raw: "TODO Visible row\ncost:: 2", properties: [["cost", "2"]], children: [], collapsed: false }] }];
+    const groups: RefGroup[] = [{ page: "Results", kind: "page", blocks: [{ id: "r1", raw: "TODO Visible row\ncost:: 2", properties: [["cost", "2"]], children: [], collapsed: false }], ...readNow() }];
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
     vi.spyOn(backend(), "printQuery").mockResolvedValue("(task TODO)");
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: { ...blockRunResult(groups), statistics } });

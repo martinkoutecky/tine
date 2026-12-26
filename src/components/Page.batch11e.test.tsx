@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -40,10 +41,10 @@ function mount(node: () => JSX.Element): { root: HTMLDivElement; dispose: () => 
   return { root, dispose };
 }
 function page(name: string, kind: "page" | "journal", roots: string[], preBlock: string | null = null): FeedPage {
-  return { name, kind, title: name, preBlock, roots, format: "md", readOnly: false, guide: false };
+  return { name, kind, title: name, preBlock, roots, format: "md", readOnly: false, guide: false, ...pageNow() };
 }
 function node(id: string, raw: string, pageName: string): StoreNode {
-  return { id, raw, collapsed: false, parent: null, page: pageName, children: [] };
+  return { id, raw, collapsed: false, parent: null, page: pageName, children: [], ...blockNow() };
 }
 function journalDto(name: string, raw = name): PageDto {
   return { name, kind: "journal", title: name, pre_block: null,

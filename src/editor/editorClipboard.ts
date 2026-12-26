@@ -49,6 +49,9 @@ export interface EditorClipboardAdapter {
 /** One clipboard, paste, paste-as-link, paste-plain and empty-selection copy-ref
  * policy for both editors. Text updates delegate through the engine adapter;
  * outline and identity changes go through the document commands. */
+/** The key that copies as Tine ships; a person can give it to a command. */
+export const isCopyKey = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && shortcutKey(e) === "c";
+
 export function editorClipboard(ctx: EditorClipboardAdapter) {
   const available = () => ctx.ready() && !ctx.composing();
   const plainPaste = plainTextPaste();
@@ -104,7 +107,7 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
   };
   const keydown = (e: EditorOriginalKey): boolean => {
     if (plainPaste.keydown(e, capturePlainPaste)) return e.defaultPrevented;
-    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || shortcutKey(e) !== "c") return false;
+    if (!isCopyKey(e)) return false;
     const s = ctx.snapshot();
     if (s.from !== s.to) return false;
     ctx.commit(s.text); void copyBlockLink(ctx.id, "ref"); return true;

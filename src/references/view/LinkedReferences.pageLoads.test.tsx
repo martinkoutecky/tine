@@ -4,7 +4,7 @@ import { backend } from "../../interface/backend";
 import { ensurePageLoaded, resetStore, setRaw } from "../../document";
 import { resetNearObserverForTests } from "../../lazyObserve";
 import { resetReferenceSectionState } from "../referenceSectionState";
-import type { BlockDto, PageRead, RefGroup } from "../../types";
+import type { BlockDto, PageRead, WireGroup } from "../../types";
 import { LinkedReferences } from "./LinkedReferences";
 import { queueReferenceCommit, queueReferenceRead } from "../referenceAdmission";
 
@@ -24,7 +24,7 @@ const page = (name: string, blocks: BlockDto[]): PageRead => ({
 });
 
 it.each([null, 'filters:: {"Hub" true}'])("loading one source page leaves every other Linked References group's DOM untouched (filters=%s)", async (filters) => {
-  const groups: RefGroup[] = Array.from({ length: 6 }, (_, n) => ({
+  const groups: WireGroup[] = Array.from({ length: 6 }, (_, n) => ({
     page: `Source ${n}`, kind: "page", blocks: [{ ...block(`row-${n}`), tags: ["Hub"], breadcrumb: ["Parent"] }],
   }));
   ensurePageLoaded({ ...page("Hub", [block("hub")]), pre_block: filters });

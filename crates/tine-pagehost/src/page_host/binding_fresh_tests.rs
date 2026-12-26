@@ -335,7 +335,7 @@ fn view_image(view: &tine_store::WholeGraph) -> String {
     for query in TQL {
         out.push_str(&format!("tql {query:?} {}\n", tql(view, query)));
     }
-    out
+    probes::view_by_place(view, out)
 }
 
 /// The store's image: its current view's, then the live cache's own

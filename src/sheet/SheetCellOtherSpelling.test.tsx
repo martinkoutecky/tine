@@ -1,4 +1,5 @@
 // Sheet edit gestures keep each authored property spelling.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -38,11 +39,11 @@ afterEach(() => {
 });
 
 function page(roots: string[], format: "md" | "org" = "md"): FeedPage {
-  return { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots, format, readOnly: false, guide: false };
+  return { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots, format, readOnly: false, guide: false, ...pageNow() };
 }
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 function load(byId: Record<string, StoreNode>, root: string, format: "md" | "org" = "md") {
@@ -396,7 +397,7 @@ describe("after a write the control shows the saved value and the gesture is ove
       expect(doc.byId.r1.raw).toBe(raw);
       expect(saveFixture.markDirty).not.toHaveBeenCalled();
       expect(toasts().filter((toast) => toast.kind === "error").map((toast) => [toast.message, toast.count ?? 1]))
-        .toEqual([["Properties drawer has no parser-owned closer", 1]]);
+        .toEqual([["This block has text after :END:. Put :END: on its own line, then try again.", 1]]);
     } finally { dispose(); }
   });
 

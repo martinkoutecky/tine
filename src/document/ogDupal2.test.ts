@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { beforeAll, afterEach, expect, it } from "vitest";
 import { initParser } from "../text/parse";
 import { resetStore } from ".";
@@ -8,9 +9,9 @@ beforeAll(() => initParser());
 afterEach(resetStore);
 it("feed, capture page and scoped navigation share collapsed and opaque-sheet gates, retaining their missing-id policies", () => {
   const node = (id: string, children: string[] = [], raw = id): Node =>
-    ({ id, raw, parent: null, children, page: "A", collapsed: id === "fold" });
+    ({ id, raw, parent: null, children, page: "A", collapsed: id === "fold", ...blockNow() });
   const page: FeedPage = { name: "A", title: "A", kind: "page", roots: ["open", "fold", "sheet", "missing"],
-    preBlock: null, format: "md", readOnly: false, guide: false };
+    preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() };
   setDoc({ pages: [page], feed: ["A"], loaded: true, byId: {
     open: node("open", ["child"]), child: node("child"),
     fold: node("fold", ["hidden"]), hidden: node("hidden"),

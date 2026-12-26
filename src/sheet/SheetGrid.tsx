@@ -1,8 +1,9 @@
+import { copyIn, folded } from "../actions";
 import { t } from "../i18n";
 import { isSelected, ownSelectionSurface, sheetSurfaceKey, editingInSheet, cellSel, cellOwner, cellIsSelected, cellIsInLegacyRange, takeBulletPress, takeTextPress, type SheetCellCtx, type SheetSel } from "../actions";
 import { noteRenderedCommentCell } from "../comments";
 import { registerFindSheet, sheetFindChild } from "./find";
-import { sheetClickOffset, sheetCellMenu } from "./interactions";
+import { sheetCellMenu } from "./interactions";
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import { blockPageReadOnly, childIds, depthOf, formatForBlock, node as docNode, editingId, editingOwner, startEditing } from "../document";
 import { authoredBlockExcerpt } from "../render/block";
@@ -29,12 +30,12 @@ import {
   sheetGridIdFromEventTarget,
 } from "./pointerSelection";
 import { setColumnWidth } from "./mutations";
-import { SHEET_CELL_HIDE, splitProps } from "../text";
+import { SHEET_CELL_HIDE } from "../text";
 import { sheetMenuOpener } from "./SheetMenu";
 import { open } from "../navigation";
 import { blockBackgroundColor } from "../blockColors";
 import { Editor } from "../editor/ClassicBlockEditor";
-import { Rendered, SurfaceContext, detectMacro } from "../render";
+import { Rendered, SurfaceContext, detectMacro, drawingOf } from "../render";
 import { SheetTable } from "./SheetTable";
 import { SheetBoard } from "./SheetBoard";
 import { SheetAggregateFooterCell, useSheetFooterCorner } from "./SheetAggregateFooter";
@@ -391,7 +392,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
         if (!n) return;
         const body = clickedBody ?? el?.querySelector<HTMLDivElement>(".sheet-cell-body") ?? undefined;
         captureStableColumns();
-        const offset = sheetClickOffset(e, body, n.raw, SHEET_CELL_HIDE) ?? splitProps(n.raw, SHEET_CELL_HIDE).visible.length;
+        const offset = body ? drawingOf(body, n.raw, formatForBlock(blockId), SHEET_CELL_HIDE).pressed(e) : null;
         setCellSel(cell);
         startEditing(blockId, offset, cellOwner(cell));
       });
@@ -689,13 +690,11 @@ function SheetGridCell(props: { gridId: string; surfaceId: string; cell: MatrixC
     const blockId = props.cell.blockId;
     if (!blockId) return;
     const node = docNode(blockId);
-    const offset = node ? sheetClickOffset(e, contentRef, node.raw, SHEET_CELL_HIDE) : null;
-    startCellEditing(sel(), offset ?? undefined);
+    startCellEditing(sel(), node && contentRef ? drawingOf(contentRef, node.raw, formatForBlock(blockId), SHEET_CELL_HIDE).pressed(e) : null);
   };
   const removeCtx = () => ({
     rowId: docNode(props.gridId)?.children[props.cell.row],
-    gridId: props.gridId,
-    col: props.cell.col,
+    column: true,
   });
   const openCellMenu = (e: MouseEvent) => {
     const blockId = props.cell.blockId;
@@ -796,16 +795,16 @@ function SheetBlock(props: {
     if (!takeTextPress(e, "nested-cell")) return;
     const n = node();
     if (!n) return;
-    const fallback = splitProps(n.raw, SHEET_CELL_HIDE).visible.length;
     setCellSel(props.cell);
-    startEditing(props.id, sheetClickOffset(e, contentRef, n.raw, SHEET_CELL_HIDE) ?? fallback, cellOwner(props.cell));
+    startEditing(props.id, contentRef ? drawingOf(contentRef, n.raw, fmt(), SHEET_CELL_HIDE).pressed(e) : null, cellOwner(props.cell));
   };
 
+  const holdsBody = () => children().length > 0 || config()?.view === "grid" || config()?.view === "table" || config()?.view === "board";
   return (
     <Show when={node()}>
       {(n) => (
         <>
-          <div class="sheet-cell-line" classList={{ selected: !!props.nested && isSelected(props.id) }}>
+          <div class="sheet-cell-line" data-find-folded={folded(copyIn(null, props.id)) && holdsBody() ? "" : undefined} classList={{ selected: !!props.nested && isSelected(props.id) }}>
             <Show when={props.nested}>
               {/* The page's bullet: a block inside a cell is an ordinary child block (ADR 0031). */}
               <span
@@ -850,7 +849,7 @@ function SheetBlock(props: {
               </Show>
             </div>
           </div>
-          <Show when={!node()?.collapsed && (children().length > 0 || config()?.view === "grid" || config()?.view === "table" || config()?.view === "board")}>
+          <Show when={!folded(copyIn(null, props.id)) && holdsBody()}>
             <SheetContainerOverlayContext.Provider value={null}>
               <Switch>
                 <Match when={config()?.view === "grid"}>

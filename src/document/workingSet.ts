@@ -1,12 +1,13 @@
 import { type PageDto, type BlockDto, type PageKind, type PageRead } from "../types";
 import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names";
 import { holdsCommittedFile, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
-import { activatePageInstance, OutlineChange, type Hold, outlineKnown, pageInstanceGenerations, recordOutline, retirePageInstance } from "./instance";
-import { planningHold, recordingHolds } from "./resultWriteTarget";
+import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
+import { heldTargets } from "./resultWriteTarget";
 import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
-import { clearCollapseEpochs, doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
-import { batch, untrack } from "solid-js";
-import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, formatOfFile, lonePlaceholder, type WorkingPage } from "./convert";
+import { doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
+import { batch } from "solid-js";
+import { pageClock } from "./queryResultsEpoch";
+import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, lonePlaceholder, type WorkingPage } from "./convert";
 import { notifyDocumentChange } from "./changeNotice";
 import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./history";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, invalidateBinding } from "../binding";
@@ -15,11 +16,11 @@ import { backend } from "../interface";
 import { sidebar } from "./sidebar";
 import { bumpPageInventoryRev } from "../graphSession";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "./editorController";
-import { existingBlockId } from "../blockIdentity";
 import { clearSeededFacets } from "../text";
 import { clearParseCache } from "../text/parse";
 import { isBlockMoving } from "./edits/moves";
 import { ensureEmptyBlock } from "./edits/blocks";
+import { keepPlace } from "./edits/identity";
 import { missing_feed_head } from "../interface/wasm/lsdoc_wasm.js";
 import { localDayKey } from "../journal";
 import { graphRewriteFrozen } from "./graphRewriteState";
@@ -68,14 +69,13 @@ export function rekeyPageIdentityByPath(id: string, newName: string, ownSaved = 
 
 /** Only walk the written page, never all observed grids. Collect before and
  * after a replacement so removed and newly supplied row identities both fire. */
-function matrixRowsForPage(name: string, see?: (id: string, raw: string) => void): string[] {
+function matrixRowsForPage(name: string): string[] {
   const ids: string[] = [];
   const visit = (roots: readonly string[]) => {
     for (const id of roots) {
       ids.push(id);
       const node = doc.byId[id];
       if (!node) continue;
-      see?.(id, node.raw);
       visit(node.children);
     }
   };
@@ -83,7 +83,10 @@ function matrixRowsForPage(name: string, see?: (id: string, raw: string) => void
   return ids;
 }
 
-function upsertPage(dto: WorkingPage, own = false, made = false) {
+/** `by`: whose text it is: another program's, or Tine's in a file; the shown page put together by this window; or the
+ * host's answer to this window's own save. */
+function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outside") {
+  const own = by === "save";
   invalidatePageRead(dto.name);
   // A real page with this name exists again → lift any delete tombstone so edits
   // to the freshly-(re)created page save normally.
@@ -98,9 +101,8 @@ function upsertPage(dto: WorkingPage, own = false, made = false) {
   // refresh the save baseline and keep the working copy + undo intact. A GENUINE
   // external change (content differs) still reloads + invalidates (data-safety #42).
   // Equal text under other block keys (an outside change put back) is replaced:
-  // no later answer could name a block of this copy.
+  // no later answer could name those blocks of this copy.
   if (existing && pageContentMatches(dto, existing) && dtoHasSameKeys(dto, existing)) {
-    recordOutline(dto.name, dto.stamp, true);
     adoptFileKind(dto);
     adoptPageDay(dto, existing);
     setBaseRev(dto.name, dto.rev ?? null);
@@ -112,42 +114,30 @@ function upsertPage(dto: WorkingPage, own = false, made = false) {
   // drop those entries. (A first load has no prior entries → no-op.)
   const replacing = !!existing;
   // Admission has already protected unsaved input and pinned compositions.
-  // Keep an unchanged editor mounted; if its own block changes, carry its
-  // context to that block's new copy with the caret clamped. The old editor's
-  // removal blur neither writes nor ends the carried edit (`replacedUnderEditor`).
-  const carried = existing ? editorOnPage(dto) : null;
-  const holds = existing && !made ? holdsOn(dto.name) : [];
-  const change = holds.length ? OutlineChange.before(dto.name, holds.flatMap((hold) => hold.ids)) : undefined;
-  const matrixRows = matrixRowsForPage(dto.name, change?.old);
+  // Keep an unchanged editor mounted; if its own block changes (it is another node), reopen it on
+  // that block with the caret clamped, or, the block gone, close it. The old
+  // editor's removal blur neither writes nor ends it (`replacedUnderEditor`).
+  const matrixRows = matrixRowsForPage(dto.name);
   let after: string[] = [];
   const sameFile = existing && existing.id === dto.id && existing.kind === dto.kind;
-  const sameOutline = !!sameFile && existing.format === (dto.format ?? "md");
-  const edited = editingId();
-  // Carry only an editor whose own loaded block changes. An offscreen update
-  // keeps the focused textarea and its native selection exactly as they are.
-  const editorChanges = edited && carried && (!sameFile || carried.key !== edited || !dtoHasSameEditor(dto, edited));
+  const id = editingId(), was = id ? doc.byId[id] : undefined, editor = { id: id!, first: existing?.roots[0] === id, context: captureHistoryEditorContext() };
   // Record the load baseline (the on-disk rev) so saves conflict against it.
   setBaseRev(dto.name, dto.rev ?? null);
   batch(() => {
     if (own) reshapeHistory(dto.name);
-    if (editorChanges) endEdit("external-reload");
+    const at = own ? null : activatePageInstance(dto.name);
     const write = () => writeWholePages([dto.name], (s) => {
-      if (sameFile) { reconcileLoadedPage(dto, s); return; }
+      // Also the first own save of a new page: it has a file now, and is the same page.
+      if (sameFile || own && existing) { reconcileLoadedPage(dto, s, by === "outside" ? at : null); return; }
       purgePageNodes(s, dto.name);
-      const fp = toFeedPage(dto, s.byId);
+      const fp = toFeedPage(dto, s.byId, at ?? pageClock());
       const i = s.pages.findIndex((p) => p.name === dto.name);
       if (i >= 0) s.pages[i] = fp;
       else s.pages.push(fp);
     });
     if (replacing) write(); else hydrateWorkingSet(write);
-    if (editorChanges) reopenEditor(dto, carried);
-    if (!own) activatePageInstance(dto.name);
-    // The blocks this window's own save split off have new keys: no older row names them.
-    const continued = (!made || !!dto.stamp) && recordOutline(dto.name, dto.stamp, false, sameOutline ? carried?.same : []);
-    after = matrixRowsForPage(dto.name, change?.now);
-    // In the same batch: no reader sees the new outline with the old keys.
-    const answer = change?.done(sameOutline, continued);
-    for (const hold of holds) hold.advance(answer!);
+    after = matrixRowsForPage(dto.name);
+    if (was?.page === dto.name && doc.byId[id!] !== was) { endEdit("external-reload"); reopenEditor(dto, editor); }
   });
   notifyDocumentChange({ kind: "rows", rows: [...matrixRows, ...after] });
   if (replacing && !own) invalidateUndoForPage(dto.name);
@@ -168,28 +158,19 @@ function adoptPageDay(dto: WorkingPage, existing: ReadonlyFeedPage): void {
   }
 }
 
-function dtoHasSameEditor(dto: PageDto, id: string): boolean {
-  const current = doc.byId[id];
-  if (current.originatedFromPageHeader || (dto.format ?? "md") !== loadedPage(dto.name)?.format) return false;
-  const visit = (blocks: BlockDto[], parent: string | null): boolean => blocks.some(block =>
-    (block.id === id && block.raw === current.raw && block.collapsed === current.collapsed && parent === current.parent)
-      || visit(block.children, block.id));
-  return visit(dto.blocks, null);
-}
-
 /** Install the page host's text (or, for null, its "no file") as loaded page
  * `name`'s content: the slot keeps its name and title, and takes the text's
  * kind (a host read's is the store's answer for the file); `path` names the
  * file when the page had none and the host supplies file content. A no-file
  * reply's path is only a creation proposal. Only `host/wiring.ts` calls this. */
 export function installPageContent(name: string, dto: PageDto | null, path?: string | null, own = false): void {
-  upsertPage(hostPageText(name, dto, path), own);
+  upsertPage(hostPageText(name, dto, path), own ? "save" : "outside");
 }
 
 /** `installPageContent` of a text this window made from the shown page (a move
- * put back, a landed alias draft): unstamped, it keeps the page's outlines. */
+ * put back, a landed alias draft), whose blocks keep their keys. */
 export function installWindowText(name: string, dto: PageDto): void {
-  upsertPage(hostPageText(name, dto), false, true);
+  upsertPage(hostPageText(name, dto), "window");
 }
 
 function hostPageText(name: string, dto: PageDto | null, path?: string | null): WorkingPage {
@@ -198,71 +179,20 @@ function hostPageText(name: string, dto: PageDto | null, path?: string | null): 
   // created page is (ORG-CREATED-FORMAT): on an Org graph the host resolves a
   // new page to `.org`, so its first edits must be spelled as Org.
   const file = page?.id ?? path ?? null;
-  const text = dto ?? emptyPage(name, page?.kind ?? "page", file ? formatOfFile(file) : page?.format);
+  const text = dto ?? { format: page?.format, ...emptyPage(name, page?.kind ?? "page", file) };
   return { ...text, name, kind: dto?.kind ?? page?.kind ?? text.kind, title: page?.title ?? text.title,
     id: page?.id ?? (dto ? path ?? undefined : undefined), rev: dto ? dto.rev : null,
     day: page?.day, proposalPath: page?.proposalPath };
 }
 
-type CarriedEditor = { context: ReturnType<typeof captureHistoryEditorContext>; key: string | null; first: boolean; same: string[] };
-
-/** Which key each loaded block of `ids` has in `dto`, a text read from outside: where its `id::`, or without one its
- *  whole text, stands once in both outlines; else its own place, when nothing before it changed and the text there is its
- *  own, or, for a block without an `id::`, a new one that took its place in a page of as many blocks. Null: not proven, so
- *  no caller may take a block near it. One walk of both outlines, whatever the number of `ids`. */
-function keysIn(dto: PageDto, ids: readonly string[]): (string | null)[] {
-  type Line = { id: string; raw: string; depth: number };
-  const old: Line[] = [], now: Line[] = [], format = dto.format ?? "md";
-  const shown = (key: string, depth: number) => {
-    const { raw, children, originatedFromPageHeader } = doc.byId[key];
-    if (!originatedFromPageHeader) old.push({ id: key, raw, depth });
-    children.forEach((child) => shown(child, depth + 1));
-  };
-  const read = ({ id, raw, children }: BlockDto, depth: number) => { now.push({ id, raw, depth }); children.forEach((child) => read(child, depth + 1)); };
-  loadedPage(dto.name)!.roots.forEach((key) => shown(key, 0));
-  dto.blocks.forEach((block) => read(block, 0));
-  const own = ids.map((id) => existingBlockId(doc.byId[id].raw, format)), byId = own.some(Boolean);
-  const name = (raw: string) => { const id = byId && existingBlockId(raw, format); return id ? `id ${id}` : `text ${raw}`; };
-  const names = ids.map((id) => name(doc.byId[id].raw)), wanted = new Set(names);
-  /** The key under each wanted name; null when it stands there twice. */
-  const stand = (lines: Line[]) => {
-    const at = new Map<string, string | null>();
-    for (const { id, raw } of lines) { const key = name(raw); if (wanted.has(key)) at.set(key, at.has(key) ? null : id); }
-    return at;
-  };
-  const was = stand(old), is = stand(now), places = new Map(old.map(({ id }, at) => [id, at]));
-  let same = 0;
-  while (same < old.length && old[same].raw === now[same]?.raw && old[same].depth === now[same].depth) same++;
-  // Only the first line that differs can hold a new text in place, so this search runs once at most.
-  const taken = ({ raw }: Line) => { const id = existingBlockId(raw, format); return old.some((line) => line.raw === raw || !!id && line.raw.includes(id) && existingBlockId(line.raw, format) === id); };
-  return ids.map((id, i) => {
-    const at = places.get(id), found = is.get(names[i]);
-    if (at === undefined) return null;
-    if (found && was.get(names[i])) return found;
-    return at < same || at === same && now[at]?.depth === old[at].depth && !own[i] && found === undefined
-      && now.length === old.length && !taken(now[at]) ? now[at].id : null;
-  });
-}
-
-/** The open editor on loaded page `dto.name`, its block's key in `dto`, and which of that block
- *  and its ancestors keep theirs. */
-function editorOnPage(dto: PageDto & { id?: string }): CarriedEditor | null {
-  const id = editingId(), page = loadedPage(dto.name);
-  if (!id || !page || doc.byId[id]?.page !== dto.name) return null;
-  // Null without a mounted editor surface (no caret to keep): reopen at the start.
-  const path: string[] = [];
-  for (let up: string | null = id; up; up = doc.byId[up].parent) path.push(up);
-  const keys = keysIn(dto, path);
-  return { context: captureHistoryEditorContext(), key: keys[0], first: page.roots[0] === id, same: path.filter((up, i) => keys[i] === up) };
-}
-
-/** Reopen a carried editor in replaced page `dto`, on its own block only; the
- *  first block of a page with no file any more goes to its seeded bullet. */
-function reopenEditor(dto: PageDto, { context, key, first }: CarriedEditor): void {
-  const id = key ?? (!first || loadedPage(dto.name)!.roots.length || dto.rev != null ? null : ensureEmptyBlock(dto.name));
-  if (!id || doc.byId[id]?.page !== dto.name) return;
-  if (context) restoreHistoryEditorContext({ ...context, blockId: id }, doc.byId[id].raw.length);
-  else startEditing(id, 0);
+/** Reopen the editor on its own block in replaced page `dto`; the first block of
+ *  a page with no file any more goes to its seeded bullet. Gone: say so. */
+function reopenEditor(dto: PageDto, { id, first, context }: { id: string; first: boolean; context: ReturnType<typeof captureHistoryEditorContext> }): void {
+  const seeded = first && !loadedPage(dto.name)!.roots.length && dto.rev == null, block = seeded ? ensureEmptyBlock(dto.name) : id;
+  if (!block || doc.byId[block]?.page !== dto.name) pushToastUnique(msg("document-block-changed"), "error");
+  // Null without a mounted editor surface (no caret to keep): open at the start.
+  else if (context) restoreHistoryEditorContext({ ...context, blockId: block }, doc.byId[block].raw.length);
+  else startEditing(block, 0);
 }
 
 /** Whether a reload DTO carries the SAME content (page-property pre-block + every
@@ -293,12 +223,13 @@ function pageContentMatches(dto: PageDto & { id?: string }, page: ReadonlyFeedPa
   return dto.blocks.length === roots.length && dto.blocks.every((b, i) => eq(b, roots[i]));
 }
 
-/** For a DTO of the same content: whether its blocks have the loaded keys too.
- * A page the window made has no stamp and keeps the keys it shows. */
+/** For a DTO of the same content: whether its blocks have the loaded keys too. A page whose header draft cannot be
+ * saved yet stays as it is. */
 function dtoHasSameKeys(dto: PageDto, page: ReadonlyFeedPage): boolean {
   const eq = (blocks: BlockDto[], ids: readonly string[]): boolean =>
     blocks.every((block, i) => block.id === ids[i] && eq(block.children, doc.byId[ids[i]].children));
-  return dto.stamp === undefined || eq(dto.blocks, foldMarkedPageHeader(page)!.rootIds);
+  const folded = foldMarkedPageHeader(page);
+  return !folded || eq(dto.blocks, folded.rootIds);
 }
 
 /** Why a requested page file did not take its name slot (GH #254 family;
@@ -362,8 +293,8 @@ export function ensurePageLoaded(dto: WorkingPage, write = false): PageLoadRefus
     // Same file does not mean same content: a merge can publish while this
     // window holds only a loaded copy. Reuse the feed's guarded replacement
     // and deferred replay; unchanged revisions need no body comparison.
-    // Equal bytes can still name other blocks (their keys): the stamp says.
-    if (dto.rev !== undefined && (dto.rev !== baseRevFor(dto.name) || !untrack(() => outlineKnown(dto.name, dto.stamp)))) return upsertUnlessDirty(dto, !write);
+    // Equal bytes can name other blocks: an outside change that was put back gave a line a new key.
+    if (dto.rev !== undefined && (dto.rev !== baseRevFor(dto.name) || !dtoHasSameKeys(dto, existing))) return upsertUnlessDirty(dto, !write);
     adoptFileKind(dto);
     return null;
   }
@@ -484,7 +415,6 @@ export function loadGuidePages(dtos: PageDto[]) {
  *  dirty, not conflicted — and is silently lost at close. */
 export function forgetPage(name: string) {
   const matrixRows = matrixRowsForPage(name);
-  for (const hold of holdsOn(name)) hold.advance(OutlineChange.lost);
   feedTargets.delete(name);
   forgetSaveState(name);
   // The page is leaving the working set; a stale undo snapshot must not be able to
@@ -569,18 +499,23 @@ export async function deletePage(
 // open in the right sidebar, the page being edited, and any page with unsaved
 // edits are all kept (evicting a dirty page would lose those edits).
 const WORKING_SET_CAP = 80;
-let paneRouteProvider: () => readonly { readonly kind: string; readonly name?: string }[] = () => [];
-export function registerPaneRouteProvider(provider: () => readonly { readonly kind: string; readonly name?: string }[]) {
+type RouteOfTab = { readonly kind: string; readonly name?: string; readonly block?: string; readonly pageKind?: PageKind; readonly path?: string; readonly blockPos?: readonly number[] };
+let paneRouteProvider: () => readonly RouteOfTab[] = () => [], tabRouteProvider = paneRouteProvider;
+/** The route each pane shows, and every route the tabs hold. */
+export function registerPaneRouteProvider(provider: () => readonly RouteOfTab[], tabs: () => readonly RouteOfTab[] = provider) {
   paneRouteProvider = provider;
+  tabRouteProvider = tabs;
 }
-let selectedRootsProvider: () => Hold = () => ({ ids: [], advance: () => {} });
-/** The block selection's held roots. Eviction keeps their pages loaded; an install tells them their new keys. */
-export function registerSelectedRootsProvider(provider: () => Hold) {
+/** Page `name` leaves the working set: the session still saves the places its tabs are zoomed on. */
+function keepZoomedPlaces(name: string): void {
+  for (const { kind, name: page, pageKind, path, block, blockPos } of tabRouteProvider())
+    if (kind === "page" && page === name && block && pageKind && !blockPos) keepPlace({ uuid: block, page, pageKind, path });
+}
+let selectedRootsProvider: () => readonly string[] = () => [];
+/** The block selection's held roots. Eviction keeps their pages loaded. */
+export function registerSelectedRootsProvider(provider: () => readonly string[]) {
   selectedRootsProvider = provider;
 }
-/** The selection and the open date picker, whose pages eviction keeps loaded. */
-const holds = () => [selectedRootsProvider(), planningHold(), ...recordingHolds()].filter((hold) => hold !== undefined);
-const holdsOn = (name: string) => untrack(holds).filter((hold) => hold.ids.some((id) => doc.byId[id]?.page === name));
 /** Text the user typed that its page does not have, and that no save can send.
  * `parts` says which pieces of typing this is: an object each, the same one for
  * as long as that piece is the same, a new one for the next (a cell opened again
@@ -647,7 +582,8 @@ function pinnedPages(includeFeed = true): Set<string> {
   for (const name of unsettledPages()) pin.add(name);
   const ed = editingId();
   if (ed && doc.byId[ed]) pin.add(doc.byId[ed].page);
-  for (const { ids } of holds()) for (const id of ids) if (doc.byId[id]) pin.add(doc.byId[id].page);
+  // The selection, the open date picker and the recordings write to their blocks later.
+  for (const id of [...selectedRootsProvider(), ...heldTargets()]) if (doc.byId[id]) pin.add(doc.byId[id].page);
   return pin;
 }
 
@@ -669,6 +605,7 @@ export function retireFeedPages(offscreen: readonly string[]): string[] {
       const i = state.pages.findIndex(page => page.name === name);
       if (i < 0) continue;
       for (const id of matrixRowsForPage(name)) matrixRows.push(id);
+      keepZoomedPlaces(name);
       purgePageNodes(state, name);
       state.pages.splice(i, 1);
       retired.push(name);
@@ -713,6 +650,7 @@ export function evictIfNeeded() {
         continue;
       }
       for (const id of matrixRowsForPage(name)) matrixRows.push(id);
+      keepZoomedPlaces(name);
       purgePageNodes(s, name);
       s.pages.splice(i, 1);
       evicted.push(name);
@@ -740,7 +678,6 @@ export function resetStore() {
   notifyDocumentChange({ kind: "reset" });
   for (const name of pageInstanceGenerations.keys()) retirePageInstance(name);
   setDoc({ byId: {}, pages: [], feed: [], loaded: false });
-  clearCollapseEpochs();
   endEdit("graph-switch");
 }
 

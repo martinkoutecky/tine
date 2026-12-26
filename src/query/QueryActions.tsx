@@ -1,6 +1,12 @@
-import { Show, createSignal, createUniqueId, type JSX } from "solid-js";
+import { Show, createMemo, createSignal, createUniqueId, type JSX } from "solid-js";
 import { t } from "../i18n";
 import { FloatingBox } from "../actions/FloatingBox";
+
+export interface QueryFoldActions {
+  /** Which of the two would change something in what the query shows. */
+  offered: () => { collapse: boolean; expand: boolean };
+  run: (collapsed: boolean) => void;
+}
 
 /** One native disclosure works with pointer, keyboard and touch. Actions live
  * here; the host owns all reads and the existing guarded writes. */
@@ -12,8 +18,7 @@ export function QueryActions(props: {
   search: () => void;
   export: () => void;
   share: () => void;
-  fold?: (collapsed: boolean) => void;
-  folded?: boolean;
+  fold?: QueryFoldActions;
 }): JSX.Element {
   const [open, setOpen] = createSignal(false);
   const id = `query-actions-${createUniqueId()}`;
@@ -33,9 +38,13 @@ export function QueryActions(props: {
         <button type="button" onClick={() => run(() => props.edit("text"))}>{t("query-calm-text")}</button>
       </Show>
       <button type="button" disabled={!props.results} onClick={() => run(props.copy)}>{t("query-calm-copy")}</button>
-      <Show when={props.fold}>
-        <button type="button" disabled={!props.results} onClick={() => run(() => props.fold?.(!props.folded))}>{t(props.folded ? "query-calm-expand" : "query-calm-collapse")}</button>
-      </Show>
+      <Show when={props.fold}>{fold => {
+        const offered = createMemo(() => fold().offered());
+        return <>
+          <button type="button" disabled={!offered().collapse} onClick={() => run(() => fold().run(true))}>{t("query-calm-collapse")}</button>
+          <button type="button" disabled={!offered().expand} onClick={() => run(() => fold().run(false))}>{t("query-calm-expand")}</button>
+        </>;
+      }}</Show>
       <button type="button" onClick={() => run(props.search)}>{t("query-calm-search")}</button>
       <button type="button" disabled={!props.results} onClick={() => run(props.export)}>{t("query-calm-export")}</button>
       <button type="button" onClick={() => run(props.share)}>{t("query-calm-share")}</button>

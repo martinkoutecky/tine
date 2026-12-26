@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
@@ -54,7 +55,7 @@ async function mount(surface: string, kind: "page" | "block" = "page", withHeade
     blocks: [{ ...dto.blocks[0], children: [] }] }]);
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => surface.startsWith("ref:")
-    ? <LiveRefGroup page="Host" kind="page" path={host.id} blocks={host.blocks} surface="ref" eager />
+    ? <LiveRefGroup readAt={readNow().readAt} page="Host" kind="page" path={host.id} blocks={host.blocks} surface="ref" eager />
     : <SurfaceContext.Provider value={surface}><Block id="host" /></SurfaceContext.Provider>, root);
   await vi.waitFor(() => expect(root.querySelector('.embed-block [data-block-id="todo"]:not(.ref-block)')).not.toBeNull());
   const embed = root.querySelector(".embed-block")!;
@@ -109,7 +110,7 @@ it("an embed's read-only copy preserves source folds while hydration is unavaila
   const getPage = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
   const root = document.createElement("div"); document.body.append(root);
   const rows = [leaf("folded", "Definitions", [leaf("hidden", "Hidden definition")], true)];
-  const dispose = render(() => <LiveRefGroup page="Unavailable" kind="page" blocks={rows} surface="embed" eager />, root);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page="Unavailable" kind="page" blocks={rows} surface="embed" eager />, root);
   try {
     await vi.waitFor(() => expect(root.textContent).toContain("Definitions"));
     expect(root.textContent).not.toContain("Hidden definition");

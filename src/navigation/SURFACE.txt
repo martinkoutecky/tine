@@ -33,7 +33,6 @@ createWindowLayout
 current  # why: the focused pane's router, the one answer to which pane is current; batch-crate-wnavigation-2
 currentLayoutWindowId
 decodeNavIntent  # why: decode sheet and keyboard gestures; batch-crate-wnavigation-7b
-discardWorkspaceRestoreEvidence  # why: reset graph recovery; batch-navigation
 dispatchAppBack  # why: dispatch the iOS swipe; batch-navigation
 dropWindowLayout
 exitAndroidActivity  # why: finish the Android activity; batch-navigation

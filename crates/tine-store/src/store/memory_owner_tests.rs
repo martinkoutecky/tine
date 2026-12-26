@@ -38,7 +38,7 @@ fn find<'a>(blocks: &'a mut [BlockDto], name: &str) -> &'a mut BlockDto {
 pub(crate) type Edit = fn(&mut PageDto);
 
 /// The review's cases: each puts an unkeyed block at the position whose
-/// positional id a kept block holds (the authored-id block among them).
+/// first-load key a kept block holds (the authored-id block among them).
 pub(crate) fn edits() -> [(&'static str, Edit); 3] {
     [
         ("prepend a root", |dto| {

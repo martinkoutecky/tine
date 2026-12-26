@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -158,7 +159,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
     const group: RefGroup = {
       page: "Anchor Page",
       kind: "page",
-      blocks: [{ id: "58900000-0000-4000-8000-0000000000a1", raw: "referenced content", collapsed: false, children: [] }],
+      blocks: [{ id: "58900000-0000-4000-8000-0000000000a1", raw: "referenced content", collapsed: false, children: [] }], ...readNow(),
     };
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map((id) => (id === "58900000-0000-4000-8000-0000000000a1" ? group : null)));
     const m = mount(() =>
@@ -255,7 +256,7 @@ describe("modified-click contract on internal links (GH #283)", () => {
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Query Owner",
       kind: "page",
-      blocks: [{ id: "query-hit", raw: "TODO row", collapsed: false, children: [] }],
+      blocks: [{ id: "query-hit", raw: "TODO row", collapsed: false, children: [] }], ...readNow(),
     }]) });
     backendReadsQueries({
       "(task TODO) {:table-view? true}": { form: "(task TODO)", opts: "{:table-view? true}", legacy_table: true },
@@ -313,7 +314,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
     const group: RefGroup = {
       page: "Anchor Page",
       kind: "page",
-      blocks: [{ id: "58900000-0000-4000-8000-0000000000a1", raw: "referenced content", collapsed: false, children: [] }],
+      blocks: [{ id: "58900000-0000-4000-8000-0000000000a1", raw: "referenced content", collapsed: false, children: [] }], ...readNow(),
     };
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map((id) => (id === "58900000-0000-4000-8000-0000000000a1" ? group : null)));
     const m = mount(() =>
@@ -421,7 +422,7 @@ describe("Alt+click opens the link in the other pane (GH #438)", () => {
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Query Owner",
       kind: "page",
-      blocks: [{ id: "query-hit", raw: "TODO row", collapsed: false, children: [] }],
+      blocks: [{ id: "query-hit", raw: "TODO row", collapsed: false, children: [] }], ...readNow(),
     }]) });
     backendReadsQueries({
       "(task TODO) {:table-view? true}": { form: "(task TODO)", opts: "{:table-view? true}", legacy_table: true },

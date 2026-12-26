@@ -8,6 +8,7 @@
 //!     equals the highlight id.
 
 use tine_base::edn::{self, Edn};
+use tine_text::authored::AuthoredId;
 use tine_text::doc::{DocBlock, Document};
 mod sidecar;
 use serde::{Deserialize, Serialize};
@@ -218,11 +219,12 @@ fn rect_to(r: &Rect) -> Edn {
     }
 }
 
-fn highlight_id(e: &Edn) -> Option<&str> {
+/// A highlight's id, as the `id::` of its note block is read: its case does not count.
+fn highlight_id(e: &Edn) -> Option<String> {
     match e {
-        Edn::Str(id) => Some(id),
+        Edn::Str(id) => Some(AuthoredId::folded(id)),
         Edn::Tagged(tag, value) if tag == "uuid" => match value.as_ref() {
-            Edn::Str(id) => Some(id),
+            Edn::Str(id) => Some(AuthoredId::folded(id)),
             _ => None,
         },
         _ => None,
@@ -240,7 +242,7 @@ fn id_to(id: &str) -> Edn {
 }
 
 fn highlight_from(e: &Edn) -> Option<Highlight> {
-    let id = highlight_id(e.get("id")?)?.to_string();
+    let id = highlight_id(e.get("id")?)?;
     let page = e.get("page")?.as_i64()?;
     let pos = e.get("position")?;
     let position = Position {
@@ -435,7 +437,7 @@ fn merge_highlight(existing: Option<&Edn>, h: &Highlight) -> Edn {
 pub fn write_highlights(highlights: &[Highlight], existing_edn: &str) -> String {
     let form = sidecar_form(existing_edn);
     let root = form.as_ref().map(edn::Form::value);
-    let existing_by_id: HashMap<&str, &Edn> = root
+    let existing_by_id: HashMap<String, &Edn> = root
         .as_ref()
         .and_then(|r| r.get("highlights"))
         .and_then(Edn::as_vec)
@@ -463,7 +465,7 @@ pub fn write_highlights(highlights: &[Highlight], existing_edn: &str) -> String 
             let claimed = entry
                 .get("id")
                 .and_then(highlight_id)
-                .is_some_and(|id| owned.contains(id));
+                .is_some_and(|id| owned.contains(id.as_str()));
             if highlight_from(entry).is_none() && !claimed {
                 hl_items.insert(index.min(hl_items.len()), entry.clone());
             }
@@ -895,6 +897,29 @@ mod tests {
             color: "yellow".into(),
             text: Some("some highlighted text".into()),
             image: None,
+        }
+    }
+
+    #[test]
+    fn a_note_keeps_its_text_whatever_the_case_of_the_highlights_id() {
+        const UPPER: &str = "6A5604F8-A337-4336-A711-2BA6BC14FBFD";
+        for (sidecar, note) in [
+            (UPPER.to_owned(), UPPER.to_owned()),
+            (UPPER.to_owned(), UPPER.to_lowercase()),
+            (UPPER.to_lowercase(), UPPER.to_owned()),
+        ] {
+            let edn = format!(
+                r##"{{:highlights [{{:id #uuid "{sidecar}" :page 1 :position {{:bounding {{:x1 1.0 :y1 1.0 :x2 2.0 :y2 2.0 :width 10.0 :height 10.0}} :rects () :page 1}} :content {{:text "t"}} :properties {{:color "yellow"}}}}]}}"##
+            );
+            let highlights = parse_highlights(&edn);
+            assert_eq!(highlights.len(), 1);
+            let page = tine_text::doc::parse(&format!(
+                "- my note\n  ls-type:: annotation\n  hl-page:: 1\n  id:: {note}\n\t- below\n"
+            ));
+            let merged = merge_hls_page(Some(&page), "a.pdf", "a", &highlights);
+            assert_eq!(merged.roots.len(), 1, "{sidecar} {note}");
+            assert!(merged.roots[0].raw().starts_with("my note"));
+            assert_eq!(merged.roots[0].children.len(), 1);
         }
     }
 

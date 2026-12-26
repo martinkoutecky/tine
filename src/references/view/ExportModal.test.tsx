@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ExportModal } from "./ExportModal";
@@ -18,7 +19,7 @@ beforeAll(async () => {
 
 describe("ExportModal content choice (GH #352)", () => {
   const node = (id: string, raw: string, parent: string | null, page = "P", children: string[] = []): StoreNode => ({
-    id, raw, collapsed: false, parent, page, children,
+    id, raw, collapsed: false, parent, page, children, ...blockNow(),
   });
 
   beforeEach(() => {
@@ -30,8 +31,8 @@ describe("ExportModal content choice (GH #352)", () => {
         org: node("org", "*bold* /it/ text", null, "O"),
       },
       pages: [
-        { name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false },
-        { name: "O", kind: "page", title: "O", preBlock: null, roots: ["org"], format: "org", readOnly: false, guide: false },
+        { name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false, ...pageNow() },
+        { name: "O", kind: "page", title: "O", preBlock: null, roots: ["org"], format: "org", readOnly: false, guide: false, ...pageNow() },
       ],
       feed: ["P", "O"],
       loaded: true,
@@ -157,7 +158,7 @@ describe("ExportModal content choice (GH #352)", () => {
 
 describe("ExportModal formats", () => {
   const node = (id: string, raw: string, parent: string | null, children: string[]): StoreNode => ({
-    id, raw, collapsed: false, parent, page: "P", children,
+    id, raw, collapsed: false, parent, page: "P", children, ...blockNow(),
   });
 
   beforeEach(() => {
@@ -167,7 +168,7 @@ describe("ExportModal formats", () => {
         root: node("root", "Root [[Page]] **bold**\nproperty:: hidden", null, ["child"]),
         child: node("child", "Child", "root", []),
       },
-      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["P"],
       loaded: true,
     });

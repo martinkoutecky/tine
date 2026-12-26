@@ -1,4 +1,5 @@
 // Sheet cells write each authored property line and preserve its key spelling.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as parser from "../text/parse";
 import { resetStore, setBlockProperty, withUndoUnit } from "../document";
@@ -27,8 +28,8 @@ afterEach(() => {
 });
 
 function load(raw: string, format: "md" | "org" = "md") {
-  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["r"], format, readOnly: false, guide: false };
-  const node: Node = { id: "r", raw, collapsed: false, parent: null, page: "Sheet", children: [] };
+  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["r"], format, readOnly: false, guide: false, ...pageNow() };
+  const node: Node = { id: "r", raw, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() };
   setDoc({ byId: { r: node }, pages: [page], feed: ["Sheet"], loaded: true });
 }
 
@@ -142,6 +143,6 @@ describe("setBlockProperty (non-cell callers)", () => {
     expect(doc.byId.r.raw).toBe(raw);
     expect(undoTopTag()).toBeNull();
     expect(saveFixture.markDirty).not.toHaveBeenCalled();
-    expect(errors()).toEqual(["Properties drawer has no parser-owned closer"]);
+    expect(errors()).toEqual(["This block has text after :END:. Put :END: on its own line, then try again."]);
   });
 });

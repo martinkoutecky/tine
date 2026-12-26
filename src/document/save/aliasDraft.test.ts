@@ -29,16 +29,23 @@ const draft = (raws: string[]) => ({ ...page("Draft", raws, "x"), id: undefined,
  * file. `during` runs while the owner's save is being submitted. */
 function ownerFile(host: TestHost, initial: string[], during?: (writes: number) => void) {
   const disk = { raws: initial.slice(), rev: "owner-0", writes: 0, version: 1, conflict: false };
+  const loaded = loadedPage("Owner")?.roots[0];
+  /** The file as the host reads it; the line the window has loaded is there under its key. */
+  const owner = () => {
+    const read = page("Owner", disk.raws, disk.rev), at = loaded ? disk.raws.indexOf(initial[0]) : -1;
+    if (at >= 0) read.blocks[at].id = loaded!;
+    return read;
+  };
   const api = backend();
   const submit = api.pageSubmit.bind(api);
   // A conflicted page is never published (`page_wait` is false on a conflict).
   vi.spyOn(api, "pageWait").mockImplementation(async (_session, needs) => disk.conflict && needs.some((n) => n.key === OWNER) ? false : []);
-  vi.spyOn(api, "getPageByPath").mockImplementation(async () => page("Owner", disk.raws, disk.rev));
+  vi.spyOn(api, "getPageByPath").mockImplementation(async () => owner());
   vi.spyOn(api, "pageOpen").mockImplementation(async (_session, id, target) => {
     if (target.path === null && target.name === "Draft") return { reason: "alias" as const, owners: [OWNER] };
     const key = target.path ?? `pages/${target.name}.md`;
     if (key === OWNER) {
-      queueMicrotask(() => host.deliver({ key, page: mailPage(disk.version, page("Owner", disk.raws, disk.rev)),
+      queueMicrotask(() => host.deliver({ key, page: mailPage(disk.version, owner()),
         answer: { id, version: disk.version, took: false, outcome: { kind: "applied" } } }));
       return { key, path: key, baselineEntry: true };
     }

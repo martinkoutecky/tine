@@ -364,7 +364,7 @@ impl Graph {
     /// The owner's publication of held `key` (R1): its bytes (None: no
     /// file) become the page's index, and its row is derived from them, in
     /// one critical section. `doc` is the Document the bytes were
-    /// serialized from, when the owner has it (R8, E104). Returns the entry
+    /// serialized from, when the owner has it (R8, E104), and whether it is their parse. Returns the entry
     /// named from the bytes (the derived row's, when one was derived), None
     /// when the page has no row. `Err` when no host holds `key`: the caller
     /// publishes as for disk.
@@ -373,7 +373,7 @@ impl Graph {
         &self,
         key: &str,
         bytes: Option<Arc<[u8]>>,
-        doc: Option<&Document>,
+        doc: Option<(&Document, bool)>,
     ) -> Result<Option<PageEntry>, ()> {
         let path = self.root.join(self.held.spellings().spelling(key));
         let rev = bytes
@@ -394,6 +394,10 @@ impl Graph {
         if self.cache_built() && self.cached_rev(&path) != rev {
             row = (bytes.as_deref())
                 .and_then(|bytes| self.claimed_row(key, bytes, doc, claim.take()));
+        }
+        let saved = doc.map(|(doc, _)| doc);
+        if saved.is_some() {
+            self.note_homes(&path, saved);
         }
         let mut guard = self.derived.cache.write().unwrap();
         #[cfg(any(test, feature = "test-faults"))]
@@ -442,23 +446,16 @@ impl Graph {
                     // The owner's absence or withheld row: settled like a transition.
                     None => {
                         self.settle(&mut guard, self.authority(&path), &path, before);
-                        if bytes.is_some() {
-                            if let Some(doc) = doc {
-                                self.held.remember(key, &Arc::new(doc.clone()));
-                            }
+                        if let (Some(_), Some(doc)) = (&bytes, saved) {
+                            self.held.remember(key, &Arc::new(doc.clone()));
                         }
                     }
                 }
             } else if bytes.is_some() {
-                let reference = match doc {
-                    Some(doc) => {
-                        let saved = Arc::new(doc.clone());
-                        self.held.remember(key, &saved);
-                        Some(saved)
-                    }
-                    None => self.held.document(key),
-                };
-                if let Some(reference) = reference {
+                if let Some(doc) = saved {
+                    self.held.remember(key, &Arc::new(doc.clone()));
+                }
+                if let Some(reference) = self.held.document(key) {
                     let mut gap = self.derived.cold_moves.lock().unwrap();
                     gap.ids.pending.insert(path.clone(), reference);
                 }

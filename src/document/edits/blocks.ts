@@ -1,14 +1,12 @@
+import { fileFold } from "../../modeHooks";
 import { graphConfig, graphEpoch } from "../../graphSession";
 import { msg, type Msg } from "../../i18n";
 import { blockWritable, pageWritable, writeFoldBatch } from "./properties";
 import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, loadedPage, type SlotName } from "../model";
 
-/** Reveal a search result without creating an edit, undo entry, or save. */
-export function revealNode(id: string): void {
-  if (doc.byId[id]?.collapsed) setDoc("byId", id, "collapsed", false);
-}
 import { applyMarkerTransition } from "../../logbook";
 import { sidebar } from "../sidebar";
+import { newMarks } from "../convert";
 import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
@@ -209,7 +207,7 @@ export function splitBlock(
     key: id,
     raw_offset: visibleOffsetToRawByte(live ?? raw, offset, live === undefined ? hiddenProperties : hideKeys([]), format),
     force_child: forceChild,
-    children_visible: node.children.length > 0 && !(occurrenceCollapsed ?? node.collapsed),
+    children_visible: node.children.length > 0 && !(occurrenceCollapsed ?? fileFold.drawn(id, node.collapsed)),
     keep_start_in_scope: keepStartInScope, intent, editor_text: live,
   }, [node.page], pending && { id, raw: pending.raw }, hiddenProperties);
   if ("refused" in change) {
@@ -491,7 +489,7 @@ export function ensureEmptyBlock(pageName: SlotName, opts: { afterProperties?: b
   if (page.roots.length && !onlyPropertyRoot) return null;
   const id = freshId();
   editPages([pageName], (s) => {
-    s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [] };
+    s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [], ...newMarks() };
     s.pages[s.pages.findIndex((p) => p.name === pageName)].roots.push(id);
   });
   return id;

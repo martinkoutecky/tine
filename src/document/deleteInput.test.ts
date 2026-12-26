@@ -1,5 +1,6 @@
 // Audit L9-06: refuse input at the store boundary while deletion is in flight,
 // then resume tracking ordinary edits when deletion does not apply.
+import { blockNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
@@ -44,7 +45,7 @@ async function typeDuringRefusedDelete(outcome: PageOperation | "throw") {
   expect(writeField("d1", "state", "TODO")).toBe(false);
   expect(insertOutlineChildren("d1", [{ raw: "blocked child", children: [] }])).toBeNull();
   expect(await pasteClipboardPayload("d1", { op: "copy", generation: 1, graph: "", text: "pasted", sourcePages: [],
-    blocks: [{ raw: "pasted", sourceFormat: "md", children: [] }] })).toBeNull();
+    blocks: [{ raw: "pasted", sourceFormat: "md", children: [], marks: blockNow() }] })).toBeNull();
   expect(doc.byId.d1.raw).toBe("before");
   expect(doc.byId.d1.children).toEqual([]);
   expect(loadedPage("Doomed")!.preBlock).toBeNull();

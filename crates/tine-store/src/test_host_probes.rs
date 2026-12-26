@@ -341,7 +341,13 @@ pub fn view_slot_rel_paths(view: &WholeGraph) -> Vec<Option<PageId>> {
 }
 
 pub fn view_snapshot_image(view: &WholeGraph, probes: &[&str]) -> String {
-    crate::model::index_oracle::snapshot_image(&view.graph, probes)
+    let image = crate::model::index_oracle::snapshot_image(&view.graph, probes);
+    view_by_place(view, image)
+}
+
+/// `answers` of `view` with each block's key as its place, to compare two stores.
+pub fn view_by_place(view: &WholeGraph, answers: String) -> String {
+    crate::model::index_oracle::by_place(&view.graph, answers)
 }
 
 pub fn view_referenced_assets(view: &WholeGraph) -> Arc<HashSet<String>> {
@@ -946,7 +952,8 @@ pub fn fresh_capture_image(store: &Store, view: &WholeGraph, probes: &[&str]) ->
         None,
         &[],
     );
-    crate::model::index_oracle::snapshot_image(&fresh, probes)
+    let image = crate::model::index_oracle::snapshot_image(&fresh, probes);
+    crate::model::index_oracle::by_place(&fresh, image)
 }
 
 pub fn pick_pages(view: &WholeGraph) -> (String, String) {

@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { maybeEditorIn, editorsIn, type EditorDriver } from "../tests/editorDriver";
 import { cellSel } from "../actions";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -74,12 +75,12 @@ function page(roots: string[], preBlock: string | null = null): FeedPage {
     roots,
     format: "md",
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 function doubleClick(target: EventTarget): MouseEvent {
@@ -298,8 +299,8 @@ describe("SheetTable", () => {
       feed: ["Sheet"], loaded: true,
     });
     const groups: RefGroup[] = [
-      { page: "Twin", kind: "page", blocks: [{ id: shared, raw: "Page DTO", collapsed: false, children: [] }] },
-      { page: "Twin", kind: "journal", blocks: [{ id: shared, raw: "Journal DTO", collapsed: false, children: [] }] },
+      { page: "Twin", kind: "page", blocks: [{ id: shared, raw: "Page DTO", collapsed: false, children: [] }], ...readNow() },
+      { page: "Twin", kind: "journal", blocks: [{ id: shared, raw: "Journal DTO", collapsed: false, children: [] }], ...readNow() },
     ];
     const { root, dispose } = mount(() => <SheetTable ownerId="table" rowSource="query" groups={groups} />);
     expect([...root.querySelectorAll(".sheet-title-cell .sheet-cell-body")].map((el) => el.textContent?.trim()))
@@ -443,7 +444,7 @@ describe("SheetTable", () => {
     let indexed = 0;
     __sheetTableTestHooks.onIndexRow = () => indexed++;
     const { dispose } = mount(() => (
-      <SheetTable ownerId="table" rowSource="query" groups={[{ page: "Remote", kind: "page", blocks }]} />
+      <SheetTable ownerId="table" rowSource="query" groups={[{ page: "Remote", kind: "page", blocks, ...readNow() }]} />
     ));
     setCellSel({ gridId: "table", surfaceId: "main", rowId: "page\0Remote\0q0", columnId: "title", row: 0, col: 0 });
     expect(indexed).toBe(5_000);
@@ -458,7 +459,7 @@ describe("SheetTable", () => {
     const b = { id: "live-b", raw: "Beta", collapsed: false, children: [] };
     const remote: FeedPage = {
       name: "Remote", kind: "page", title: "Remote", preBlock: null, roots: [a.id, b.id],
-      format: "md", readOnly: false, guide: false,
+      format: "md", readOnly: false, guide: false, ...pageNow(),
     };
     setDoc({
       byId: {
@@ -468,7 +469,7 @@ describe("SheetTable", () => {
       },
       pages: [page(["table"]), remote], feed: ["Sheet"], loaded: true,
     });
-    const group = (blocks: typeof filler): RefGroup[] => [{ page: remote.name, kind: "page", blocks }];
+    const group = (blocks: typeof filler): RefGroup[] => [{ page: remote.name, kind: "page", blocks, ...readNow() }];
     const [groups, setGroups] = createSignal(group([a, b, ...filler]));
     const { root, dispose } = mount(() => <SheetTable ownerId="table" rowSource="query" groups={groups()} />);
     setCellRangeSelection("table", { row: 0, col: 0 }, { row: 1, col: 0 }, "main");
@@ -496,7 +497,7 @@ describe("SheetTable", () => {
     }));
     const remote: FeedPage = {
       name: "Remote", kind: "page", title: "Remote", preBlock: null, roots: [target],
-      format: "md", readOnly: false, guide: false,
+      format: "md", readOnly: false, guide: false, ...pageNow(),
     };
     setDoc({
       byId: {
@@ -508,7 +509,7 @@ describe("SheetTable", () => {
     let indexed = 0;
     __sheetTableTestHooks.onIndexRow = () => indexed++;
     const { dispose } = mount(() => (
-      <SheetTable ownerId="table" rowSource="query" groups={[{ page: remote.name, kind: "page", blocks }]} />
+      <SheetTable ownerId="table" rowSource="query" groups={[{ page: remote.name, kind: "page", blocks, ...readNow() }]} />
     ));
     expect(indexed).toBe(100_000);
     for (let i = 0; i < 50; i++) {
@@ -806,7 +807,7 @@ describe("SheetTable", () => {
         children: [],
         tags: ["Tag"],
         properties: [["first", "one"], ["second", "2"]],
-      }],
+      }], ...readNow(),
     }];
     const pageSchema = () => <SheetTable ownerId="tag-page:Tag" rowSource="query" groups={groups} schemaPage="Sheet" />;
     const pageHome = mount(pageSchema);
@@ -1063,7 +1064,7 @@ describe("SheetTable", () => {
     setRaw("table", "Table\ntine.view:: table\ntine.fields:: occurrence=number", { timetracking: false });
     const groups: RefGroup[] = [{ page: "Sheet", kind: "page", blocks: [{
       id: "r1", raw: doc.byId.r1.raw, collapsed: false, children: [], properties: [["occurrence", "2"]],
-    }] }];
+    }], ...readNow() }];
     const query = mount(() => <>
       <SheetTable ownerId="table" rowSource="query" groups={groups} />
       <ContextMenu />
@@ -1189,7 +1190,7 @@ describe("SheetTable", () => {
             tags: ["Tag"],
             properties: [["owner", "Martin"]],
           },
-        ],
+        ], ...readNow(),
       },
     ];
     const { root, dispose } = mount(() => (
@@ -1231,7 +1232,7 @@ describe("SheetTable", () => {
             tags: ["Tag"],
             properties: [],
           },
-        ],
+        ], ...readNow(),
       },
     ];
     const { root, dispose } = mount(() => (
@@ -1932,7 +1933,7 @@ describe("SheetTable", () => {
       loaded: true,
     });
     const groups: RefGroup[] = [
-      { page: "Sheet", kind: "page", blocks: [{ id: "r1", raw: doc.byId.r1.raw, collapsed: false, children: [], marker: "TODO", properties: [["owner", "Martin"]] }] },
+      { page: "Sheet", kind: "page", blocks: [{ id: "r1", raw: doc.byId.r1.raw, collapsed: false, children: [], marker: "TODO", properties: [["owner", "Martin"]] }], ...readNow() },
     ];
 
     const { root, dispose } = mount(() => <SheetTable ownerId="q" rowSource="query" groups={groups} />);

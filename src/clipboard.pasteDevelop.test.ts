@@ -8,6 +8,7 @@
 // with a control or invisible character through the parser (Logseq's reading) and develop's line reader did not, the
 // run is pinned by class and outcome in `fixtures/paste-develop-exceptions.json`, as are cuts with free repeated
 // IDs or valueless rows that can now move. Every other run equals develop's.
+import { blockNow } from "./tests/shownNow.test.support";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -182,7 +183,7 @@ async function viaSlot(c: Case, op: "copy" | "cut", source: Format, target: Form
   } else {
     await seed([host]);
     const payload: ClipboardPayloadData = {
-      blocks: [{ raw: c.raw, sourceFormat: source, children: c.child ? [{ raw: c.child, sourceFormat: source, children: [] }] : [] }],
+      blocks: [{ raw: c.raw, sourceFormat: source, children: c.child ? [{ raw: c.child, sourceFormat: source, children: [], marks: blockNow() }] : [], marks: blockNow() }],
       sourcePages: [],
     };
     await copyBlockOutline("copy", "- T", payload);

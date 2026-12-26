@@ -4,7 +4,7 @@ import { commitRemoval, prepareReferenceChangeNotice, removalExit } from "./bloc
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, visibleOrder } from "../tree";
-import { doc, editPages, bumpCollapseEpochs, writeRaw } from "../model";
+import { doc, editPages, writeRaw } from "../model";
 import { commitBlockEdit, commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
 import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
@@ -64,7 +64,6 @@ export function indentRoots(ids: readonly string[], scope: OutlineScope | null) 
     return;
   }
   commitOutlineChange(change, "indent-sel");
-  bumpCollapseEpochs([newParent]);
 }
 
 /** Outdent the subtree roots `ids`; a scope's force-expanded root keeps its children. */

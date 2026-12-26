@@ -237,6 +237,7 @@ describe("editor_focus_missed (GH #939)", () => {
       get blockId() { reads++; return "other-939"; },
       owner: null,
       surface: "probe",
+      element: () => document.body,
       selection: () => ({ start: 0, end: 0 }),
     });
     try {

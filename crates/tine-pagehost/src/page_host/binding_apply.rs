@@ -176,6 +176,7 @@ impl PageHost {
         let ended = || ApplyRefusal::Refused;
         let mut effects = BTreeMap::new();
         let mut spellings = BTreeMap::new();
+        let mut made = BTreeMap::new();
         for (page, effect, expected) in &op.pages {
             let (key, spelling, _, proved) = self.try_identify(page).ok_or_else(ended)?;
             // `open`'s invalid-target refusal: a path that is not a page file
@@ -200,6 +201,15 @@ impl PageHost {
                 Expected::Bytes(bytes) => Some(bytes.clone()),
                 Expected::Absent => None,
             };
+            // Its blocks get their keys here, from the text it was made from, and
+            // keep them whatever another program writes before it is saved.
+            if let (Some(new), Some(old)) = (&new, &old) {
+                let (seam, page) = (self.store.host_seam(), PageId::from(spelling.as_str()));
+                if let Some(document) = seam.rewritten_document(&page, old, new) {
+                    let handoff: &mut Handoff = made.entry(key.clone()).or_default();
+                    (handoff.bytes, handoff.document) = (Some(new.clone()), Arc::new(document));
+                }
+            }
             // Two spellings of one entry (a case-folding volume) are one page.
             if effects.insert(key.clone(), (new, old)).is_some() {
                 return Err(ApplyRefusal::Refused);
@@ -276,6 +286,7 @@ impl PageHost {
         let slot = loop {
             let (effects, admission_keys, moved) = (effects.clone(), keys.clone(), moved.clone());
             let kinds = kinds.clone();
+            let made = made.clone();
             let shared = shared.clone();
             let store = store.clone();
             let creations = creations.clone();
@@ -385,6 +396,7 @@ impl PageHost {
                         for kind in &kinds {
                             state.book.took(keys.iter().cloned(), *kind);
                         }
+                        state.book.made = made.clone();
                         Wait::Ready(Ok(Admitted::Slot(ReplySlot::new(shared.clone(), id))))
                     }
                     (Disposition::Waiting | Disposition::Pending, _) => {

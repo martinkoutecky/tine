@@ -1,3 +1,4 @@
+import { blockNow } from "./tests/shownNow.test.support";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { cutBlocks } from "./actions/cut";
@@ -14,7 +15,7 @@ import { clearClipboardPayload, peekClipboardPayload, type ClipboardPayloadData 
 import { consumeClipboardCutGrant } from "./document/clipboardSlot";
 
 const payload: ClipboardPayloadData = {
-  blocks: [{ raw: "raw\nid:: 11111111-1111-1111-1111-111111111111", sourceFormat: "md", children: [] }],
+  blocks: [{ raw: "raw\nid:: 11111111-1111-1111-1111-111111111111", sourceFormat: "md", children: [], marks: blockNow() }],
   sourcePages: [{ name: "Page", kind: "page", path: "pages/page.md", generation: 7 }],
 };
 

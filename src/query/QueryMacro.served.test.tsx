@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { batch } from "solid-js";
 import { render } from "solid-js/web";
@@ -5,7 +6,7 @@ import { backend, type Backend } from "../interface/backend";
 import { invalidateBinding } from "../binding";
 import { answerCurrent, flushChangeKeys, releaseOutsideChange, tick } from "../changeKeys";
 import { applyChangeSummary, setChangeSummaryBaseline } from "../changeSummary";
-import { resetStore } from "../document";
+import { answerRead, resetStore } from "../document";
 import { setDoc } from "../document/model";
 import { graphIdentity, graphReads } from "../backends/graphForwards";
 import { bumpGraphEpoch, graphMeta, setGraphMeta } from "../graphSession";
@@ -59,7 +60,7 @@ function register(revision: () => string) {
 function block(text: string) {
   return blockRunResult([{ page: "Plans", kind: "page", blocks: [
     { id: text, raw: text, collapsed: false, children: [] },
-  ] }]);
+  ], ...readNow() }]);
 }
 
 it.each([false, true])("same-revision replies use the window day during clock lag (both families: %s)", async both => {
@@ -97,7 +98,9 @@ it.each([false, true])("same-revision replies use the window day during clock la
   const deref = WeakRef.prototype.deref;
   const collected = vi.spyOn(WeakRef.prototype, "deref").mockImplementation(function (this: WeakRef<object>) {
     const value = deref.call(this);
-    return value === firstOwn ? undefined : value;
+    // The window keeps its own copy of an answer, around the same blocks.
+    const blocks = (served: unknown) => { const answer = (served as Served<QueryResult> | undefined)?.answer; return answer?.anchor === "block" ? answer.groups[0]?.blocks : undefined; };
+    return blocks(value) && blocks(value) === blocks(firstOwn) ? undefined : value;
   });
   clockDay = nextDay;
   const second = mount();
@@ -221,7 +224,7 @@ it("mixedTwinTest stamps the combined rows at the older view and rereads the old
   const mixed = await bothFamilies(graphOwner(), {
     scope: "mixed-proof", key: "twin-proof", floor: 1n, query, view,
     context: { day: journalClock.shown() },
-    own: { rev: "1", answer: block("Block view 1") },
+    own: await answerRead(async () => ({ rev: "1", answer: block("Block view 1") })),
   });
   expect(mixed?.both.pages[0]?.name).toBe("Page view 2");
   expect(mixed?.blockGroups[0]?.blocks[0]?.raw).toBe("Block view 1");

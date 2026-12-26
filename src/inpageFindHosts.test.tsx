@@ -1,3 +1,4 @@
+import { blockNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
 import { resetStore } from "./document";
@@ -16,7 +17,7 @@ it.each(["opening", "mounting"] as const)("pending-host timing budget: %s on a 1
   const roots = Array.from({ length: 10_000 }, (_, i) => `budget-${i}`);
   setDoc({ byId: Object.fromEntries(roots.map((id, i) => [id, {
     id, raw: i < 200 ? `{{query (task TODO)}} result ${i}` : `ordinary outline block ${i}`,
-    children: [], parent: null, page: "Budget", collapsed: false,
+    children: [], parent: null, page: "Budget", collapsed: false, ...blockNow(),
   }])) });
   const scope = document.createElement("div");
   const hosts = roots.slice(0, 200).map(id => {
@@ -77,8 +78,8 @@ it.each(["md", "org"] as const)("counts parser hosts, including inline queries, 
 
 it("patches mount deltas and serves repeated counts without rewalking or parsing the outline", () => {
   setDoc({ byId: {
-    embed: { id: "embed", raw: "{{embed [[Source]]}}", children: [], parent: null, page: "Host", collapsed: false },
-    query: { id: "query", raw: "{{query (task TODO)}}", children: [], parent: null, page: "Host", collapsed: false },
+    embed: { id: "embed", raw: "{{embed [[Source]]}}", children: [], parent: null, page: "Host", collapsed: false, ...blockNow() },
+    query: { id: "query", raw: "{{query (task TODO)}}", children: [], parent: null, page: "Host", collapsed: false, ...blockNow() },
   } });
   const parse = vi.spyOn(facets, "parseBody");
   const scope = document.createElement("div");
@@ -137,7 +138,7 @@ it("patches mount deltas and serves repeated counts without rewalking or parsing
 // Review HOLD on d7244ed23: journal days are separate scopes sharing one pane element; discovery walked it once per day.
 it("walks a pane shared by many journal-day scopes once when the inventory builds", () => {
   const days = Array.from({ length: 32 }, (_, i) => `day-${i}`);
-  setDoc({ byId: Object.fromEntries(days.map(id => [id, { id, raw: "{{embed [[Source]]}}", children: [], parent: null, page: id, collapsed: false }])) });
+  setDoc({ byId: Object.fromEntries(days.map(id => [id, { id, raw: "{{embed [[Source]]}}", children: [], parent: null, page: id, collapsed: false, ...blockNow() }])) });
   const pane = document.createElement("div");
   document.body.append(pane);
   const walk = vi.spyOn(pane, "querySelectorAll");
@@ -152,7 +153,7 @@ it("walks a pane shared by many journal-day scopes once when the inventory build
 
 // Review HOLD on f43757ae2: a query table renders 200 rows and a load-more control; the rest is not searched yet.
 it("counts a host whose table or board still offers more rows as unsearched", () => {
-  setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}", children: [], parent: null, page: "Host", collapsed: false } } });
+  setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}", children: [], parent: null, page: "Host", collapsed: false, ...blockNow() } } });
   const scope = document.createElement("div");
   document.body.append(scope);
   createRoot(dispose => {

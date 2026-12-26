@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PageView } from "../render/Page";
@@ -74,8 +75,8 @@ it.each(["config diagnostic", "Sections lookup error", "Sections read error", "p
     });
     backendReadsQueries({ "(task TODO)": { form: "(task TODO)" } });
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([
-      { page: source.name, kind: source.kind, path: source.id, blocks: [task] },
-      ...Array.from({ length: 32 }, (_, i) => ({ page: `Source ${i}`, kind: source.kind, blocks: [{ ...task, id: `task-${i}` }] })),
+      { page: source.name, kind: source.kind, path: source.id, blocks: [task], ...readNow() },
+      ...Array.from({ length: 32 }, (_, i) => ({ page: `Source ${i}`, kind: source.kind, blocks: [{ ...task, id: `task-${i}` }], ...readNow() })),
     ]) });
     vi.spyOn(backend(), "getPageByPath").mockImplementation(async path => path === source.id ? source : null);
   }
@@ -132,8 +133,8 @@ it.each(journalSurfaces.flatMap(surface => removalKeys.map(action => ({ ...surfa
     const sections: PageRead = {
       ...source, id: "pages/Sections.md", name: "Sections", title: "Sections", blocks: [{ ...task, raw: "{{query (task TODO)}}" }],
     };
-    const group = { page: source.name, kind: source.kind, path: source.id, blocks: [task] };
-    const otherGroup = { page: otherSource.name, kind: otherSource.kind, path: otherSource.id, blocks: [otherTask] };
+    const group = { page: source.name, kind: source.kind, path: source.id, blocks: [task], ...readNow() };
+    const otherGroup = { page: otherSource.name, kind: otherSource.kind, path: otherSource.id, blocks: [otherTask], ...readNow() };
     if (surface === "Journals Sections query") vi.mocked(locateSectionsPages).mockResolvedValueOnce([sections.name]);
     setGraphMeta({
       disable_scheduled_and_deadline_query: surface !== "agenda",
@@ -265,7 +266,7 @@ it("keeps supported simple and advanced results usable beside an unsupported que
       id: source === advanced ? "advanced-hit" : "simple-hit",
       raw: source === advanced ? "TODO Advanced result" : "TODO Simple result",
       collapsed: false, children: [],
-    }] }]) };
+    }], ...readNow() }]) };
   });
   setGraphMeta({ disable_scheduled_and_deadline_query: true, default_journal_queries: [
     { title: "Simple", body: "query (task TODO)", error: null },
@@ -320,7 +321,7 @@ it("hides a default journal query with no results, as OG does, but keeps a refus
     if (source !== "(task LATER)") return { rev: "0", answer: blockRunResult([]) };
     return { rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
       id: "later-hit", raw: "LATER Kept result", collapsed: false, children: [],
-    }] }]) };
+    }], ...readNow() }]) };
   });
   setGraphMeta({ disable_scheduled_and_deadline_query: true, default_journal_queries: [
     { title: "Empty simple", body: "query (task TODO)", error: null },

@@ -91,7 +91,7 @@ same shape: one engine, with storage behind an interface.
   the unit suite about 40% slower.
 - Screenshot and smoke scripts that run against the mock build it with `npm run build:mock`. Scripts that used to
   patch mock source at load time use fixture files or URL flags instead.
-- The core gives each block a positional id (its file and sibling path). Scripts name a fixture block by its
+- The core gives each block a key derived from its file and its place in the page's outline. Scripts name a fixture block by its
   text and ask the core for its id (`scripts/lib/mock-block-ids.mjs`); `id::` uuids in the fixture files are what
   block references and embeds name.
 - Settings changes in the browser preview do not reach `loadGraph` until Decision 6's follow-up.

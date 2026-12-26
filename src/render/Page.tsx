@@ -12,7 +12,7 @@ import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../na
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
-import { admitRead, emptyPage, mainPages, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, isDirty, isSaving, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, isConflicted, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal, editingId, endEditForSurface, startEditing } from "../document";
+import { admitRead, emptyPage, mainPages, pageInstanceGeneration, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, hasUnsavedText, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal, editingId, endEditForSurface, startEditing } from "../document";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, renamePageInNavigation, removeDeletedFileFromNavigation, pageActions } from "../ui";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
@@ -101,7 +101,7 @@ function feedHasActiveEdit(): boolean {
 
 function pageHasActiveEdit(name: string): boolean {
   const edited = editingId();
-  return !!(edited && docNode(edited)?.page === name) || isDirty(name) || isSaving(name) || isConflicted(name) || isBlockMoving(name);
+  return !!(edited && docNode(edited)?.page === name) || hasUnsavedText(name) || isBlockMoving(name);
 }
 
 /** A journal the backend skipped as unreadable is named, never silently
@@ -663,6 +663,15 @@ export function PageView(): JSX.Element {
     return p && target && matches(p, target) ? [p] : [];
   };
   const zoomValid = () => resolveRouteBlock(router.route());
+  // The block this view stood on went away in an outside change (its page stands there read anew): say so.
+  createEffect((stood: { route: ReturnType<typeof router.route>; instance: number | null } | undefined) => {
+    const route = router.route(), block = zoomValid();
+    const instance = route.kind === "page" && loadedPage(route.name) ? pageInstanceGeneration(route.name) : null;
+    if (block) return { route, instance };
+    if (instance === null || !stood || !sameRoute(stood.route, route)) return stood;
+    if (stood.instance !== instance) pushToast(msg("document-block-changed"), "error");
+    return undefined;
+  });
   // A restored zoom is saved by position (navigation never writes an `id::`); settle it
   // into the block's live key once its page has loaded.
   createEffect(() => {

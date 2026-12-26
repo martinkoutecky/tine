@@ -35,7 +35,6 @@ fn open(root: &Path) -> Arc<Store> {
 
 fn page(raw: &str) -> PageDto {
     PageDto {
-        stamp: None,
         name: "Merge".into(),
         title: "Merge".into(),
         kind: PageKind::Page,

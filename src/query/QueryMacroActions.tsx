@@ -7,10 +7,9 @@ import type { PageEntry, RefGroup, QueryPublicationRequest } from "../types";
 import { openQueryExport } from "../ui";
 import { pushToastUnique } from "../toasts";
 import { t } from "../i18n";
-import { QueryActions } from "./QueryActions";
+import { QueryActions, type QueryFoldActions } from "./QueryActions";
 import { ShareIcon } from "../references";
 import { openQueryResultsCopy } from "./queryResultsCopy";
-import { queryResultsHaveCollapsed } from "./QueryCollapse";
 import { QuickShareExportActions } from "../references";
 import { formatQueryMacro } from "../text";
 
@@ -27,7 +26,7 @@ export function QueryMacroActions(props: {
   /** The inline editor is open: the gear closes it instead of opening it again (GH #850). */
   editOpen?: () => boolean;
   closeEdit?: () => void;
-  fold?: (collapsed: boolean) => void;
+  fold?: QueryFoldActions;
   export: () => void;
   exportRequest?: () => QueryPublicationRequest;
   /** The block asks for "Pages and blocks" (`tine.result-kinds`); Search then shows both families. */
@@ -77,7 +76,6 @@ export function QueryMacroActions(props: {
       </button>
     </Show>
     <QueryActions editable={props.editable} results={props.results} edit={props.edit} fold={props.fold}
-      folded={queryResultsHaveCollapsed(props.groups())}
       copy={() => { void openQueryResultsCopy(props.groups(), props.pages()); }} search={search} export={props.export} share={props.share} />
   </>;
 }

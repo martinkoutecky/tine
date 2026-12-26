@@ -1005,11 +1005,7 @@ export type MailText = { "kind": "unchanged",
 /**
  * The buffer's revision.
  */
-rev?: FileRev | null, 
-/**
- * The outline stamp of a text the host took: the index's own.
- */
-stamp?: string, } | { "kind": "no-file" } | { "kind": "page", 
+rev?: FileRev | null, } | { "kind": "no-file" } | { "kind": "page", 
 /**
  * The parsed page.
  */
@@ -1186,11 +1182,6 @@ pre_block: string | null,
  * Ordered root blocks.
  */
 blocks: Array<BlockDto>, 
-/**
- * Outline stamp of these blocks ([`PageDto::outline_stamp`]);
- * none on a page the window made. Ignored by saves.
- */
-stamp?: string, 
 /**
  * Raw-byte `FileRev` string of the on-disk content when loaded. The store's
  * guarded save uses the separate `SaveBase` argument, not this field;
@@ -1379,11 +1370,6 @@ pre_block: string | null,
  * Ordered root blocks.
  */
 blocks: Array<BlockDto>, 
-/**
- * Outline stamp of these blocks ([`PageDto::outline_stamp`]);
- * none on a page the window made. Ignored by saves.
- */
-stamp?: string, 
 /**
  * Raw-byte `FileRev` string of the on-disk content when loaded. The store's
  * guarded save uses the separate `SaveBase` argument, not this field;
@@ -1635,10 +1621,6 @@ kind: PageKind,
  */
 path: string, 
 /**
- * The source page's outline stamp, as on a result group.
- */
-stamp?: string, 
-/**
  * Matched block.
  */
 block: BlockDto, 
@@ -1815,11 +1797,6 @@ kind: PageKind,
  * Source file format, when available.
  */
 format?: Format, 
-/**
- * The source page's outline stamp ([`PageDto::outline_stamp`]);
- * none for groups the store did not build.
- */
-stamp?: string, 
 /**
  * Matching blocks or projected subtrees.
  */

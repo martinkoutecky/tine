@@ -40,7 +40,8 @@ export interface HeaderToken {
   end: number;
 }
 
-/** The accepted header tokens with a position; `unplaced` when an accepted one has none. */
+/** The accepted header tokens with a position; `unplaced` when an accepted one has none: a writer then leaves
+ *  the text unchanged instead of adding a second token. */
 export interface HeaderTokens {
   marker: HeaderToken | null;
   priority: HeaderToken | null;
@@ -86,13 +87,6 @@ export function headerTokens(raw: string, format: "md" | "org" = "md", header?: 
     memo = { raw, format, tokens: { marker: token(header.marker, header.marker_range), priority: token(header.priority, header.priority_range), unplaced } };
   }
   return memo.tokens;
-}
-
-/** Whether a writer may splice at the header tokens: false when the parser accepted a marker or
- *  priority it gives no position for, so the writer leaves the text unchanged instead of adding a
- *  second token. */
-export function headerSpliceable(raw: string): boolean {
-  return !headerTokens(raw).unplaced;
 }
 
 /** The leading task marker the parser accepted, with its UTF-16 span, or null. */

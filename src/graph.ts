@@ -18,7 +18,7 @@ import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, 
 import { dismissToast, pushToast } from "./toasts";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { restartTine } from "./update";
-import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, installDayTemplate, type PageFollower, type PageLocation, type RenameTarget, endEdit } from "./document";
+import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, installDayTemplate, type PageFollower, type RenameTarget, endEdit } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -554,7 +554,7 @@ async function reportLegacyDrafts(): Promise<void> {
  *  `rename-page-aux` re-keys Recent for each moved child; its sidebar holds the
  *  page entity, which survives the move). `reopened`: the page the initiating
  *  dialog reopens under its new name itself, so its routes leave the panes. */
-export function refreshAfterRename(follow: PageFollower, reopened?: PageLocation): void {
+export function refreshAfterRename(follow: PageFollower, reopened?: ReturnType<PageFollower>): void {
   if (reopened) removePageTargetAcrossPanes(reopened);
   rewritePagesAcrossPanes(follow);
   followPagesInNavigation(follow);
