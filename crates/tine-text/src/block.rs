@@ -148,6 +148,9 @@ struct Candidate {
     opener: usize,
     ticks: usize,
     close: usize,
+    /// Hiding it would hide a fence line, which may close a fence it stands
+    /// in: the parser is asked first.
+    may_be_fenced: bool,
 }
 
 fn run_len(bytes: &[u8], at: usize, byte: u8) -> usize {
@@ -174,15 +177,12 @@ fn matching_code_close(bytes: &[u8], opener: usize, ticks: usize) -> Option<usiz
 }
 
 /// The line-leading code spans holding `::`. Whether one stands in a fence is
-/// the parser's answer: it then comes back as no code node. Once a fence line
-/// has been passed, a span holding another one is left alone: hiding it could
-/// hide the closer of a fence the span stands in.
+/// the parser's answer, never worked out here.
 fn discover_markdown_candidates(trimmed: &str) -> Vec<Candidate> {
     let bytes = trimmed.as_bytes();
     let mut candidates = Vec::new();
     let mut line_start = 0;
     let mut covered_until = 0;
-    let mut fence_passed = false;
 
     while line_start < bytes.len() {
         let line_end = bytes[line_start..]
@@ -213,11 +213,12 @@ fn discover_markdown_candidates(trimmed: &str) -> Vec<Candidate> {
                             .split('\n')
                             .skip(1)
                             .any(is_fence_marker_line);
-                        if has_separator && !(fence_passed && holds_fence) {
+                        if has_separator {
                             candidates.push(Candidate {
                                 opener,
                                 ticks,
                                 close,
+                                may_be_fenced: holds_fence,
                             });
                             covered_until = close + ticks;
                         }
@@ -226,7 +227,6 @@ fn discover_markdown_candidates(trimmed: &str) -> Vec<Candidate> {
             }
         }
 
-        fence_passed |= is_fence_marker_line(&trimmed[line_start..line_end]);
         if line_end == bytes.len() {
             break;
         }
@@ -250,15 +250,40 @@ fn prepare(trimmed: &str, format: Format, untitled: bool) -> (String, Vec<Protec
     if format == Format::Org || !trimmed.contains('`') || !trimmed.contains("::") {
         return (input, Vec::new());
     }
-    let protected: Vec<_> = discover_markdown_candidates(trimmed)
-        .into_iter()
-        .map(|candidate| ProtectedCode {
+    let mut protected = Vec::new();
+    for candidate in discover_markdown_candidates(trimmed) {
+        let code = ProtectedCode {
             start: candidate.opener + HEAD,
             end: candidate.close + HEAD + candidate.ticks,
             text: trimmed[candidate.opener + candidate.ticks..candidate.close].to_string(),
-        })
-        .collect();
+        };
+        // Asked with the earlier spans hidden, whose fence lines then open
+        // nothing. One parse per such span.
+        if candidate.may_be_fenced {
+            let probe = shield(input.clone(), &protected);
+            let blocks = bounded_blocks(lsdoc::parse_with_source_parts(&probe, "md"));
+            if fenced_at(&blocks, code.start) {
+                continue;
+            }
+        }
+        protected.push(code);
+    }
     (shield(input, &protected), protected)
+}
+
+/// Whether the parser has a fenced block over the offset `at`. O(nodes).
+fn fenced_at(blocks: &[Block], at: usize) -> bool {
+    fn in_item(item: &lsdoc::ast::ListItem, at: usize) -> bool {
+        fenced_at(&item.content, at) || item.items.iter().any(|item| in_item(item, at))
+    }
+    blocks.iter().any(|block| match block {
+        Block::Src {
+            span: Some(span), ..
+        } => (span.0..span.1).contains(&at),
+        Block::Quote { children, .. } | Block::Custom { children, .. } => fenced_at(children, at),
+        Block::List { items, .. } => items.iter().any(|item| in_item(item, at)),
+        _ => false,
+    })
 }
 
 /// `input` with the property separators of each protected span hidden.
@@ -726,6 +751,22 @@ mod tests {
     /// left alone.
     #[test]
     fn a_property_lookalike_is_shielded_outside_the_parsers_fences_only() {
+        // A closed fence before a span whose next line starts like a fence.
+        for marker in ["```", "~~~"] {
+            let text =
+                format!("{marker}\ncode\n{marker}\nintro\n`a:: b\n{marker}inside continued` tail");
+            let tree = json(BlockText::titled(&text, MD).tree());
+            assert!(!tree.contains("\"properties\""), "{tree}");
+            assert!(tree.contains("a:: b") && !tree.contains("a;; b"), "{tree}");
+        }
+        // Two such spans: the first's fence line pairs with the second's until hidden.
+        let two = "```\nx\n```\ny\n`a:: b\n```i` t\n`c:: d\n```j` u";
+        let tree = json(BlockText::titled(two, MD).tree());
+        assert!(!tree.contains("\"properties\""), "{tree}");
+        // A span inside a fence that it holds the closer of stays fenced.
+        let inside = "```\n```\n```\n`a:: b\n```\ntail`";
+        let tree = json(BlockText::titled(inside, MD).tree());
+        assert!(tree.matches("\"src\"").count() == 2, "{tree}");
         let after = json(BlockText::titled("intro\n````\ncode\n```\n`a:: b` tail", MD).tree());
         assert!(!after.contains("\"properties\""), "{after}");
         assert!(

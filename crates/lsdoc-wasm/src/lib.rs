@@ -1213,10 +1213,7 @@ pub fn query_suffix_json(raw: &str, is_org: bool, base: usize) -> String {
 /// tree admission. O(value bytes); null refuses excessive depth, no I/O.
 #[wasm_bindgen]
 pub fn parse_inline_json(raw: &str, is_org: bool) -> String {
-    json(&bound::parse_inline_bounded(
-        raw,
-        if is_org { "org" } else { "md" },
-    ))
+    block_text::inline_json(raw, is_org)
 }
 
 /// How a tag naming `name` is written (`tine_text::tags::tag_for`).

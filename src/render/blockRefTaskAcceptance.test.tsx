@@ -28,6 +28,8 @@ function setupTaskTarget(id: string, raw: string, refText: string, format: "md" 
     id,
     raw,
     marker: (() => { const parsed = parseBody(raw, format)[0]; return parsed && "marker" in parsed ? parsed.marker ?? undefined : undefined; })(),
+    // As the core sends it.
+    heading_level: (() => { const parsed = parseBody(raw, format)[0]; return parsed && "size" in parsed ? parsed.size ?? undefined : undefined; })(),
     collapsed: false,
     children: [],
     properties: [["id", id]] as [string, string][],
@@ -187,6 +189,21 @@ describe("block-reference task state rendering (GH #518)", () => {
     try {
       await vi.waitFor(() => expect(host.querySelector(".block-ref")?.textContent?.trim()).toBe("just a note"));
       expect(host.querySelector(".block-ref .block-marker")).toBeNull();
+    } finally {
+      dispose();
+    }
+  });
+});
+
+describe("block-reference preview headings", () => {
+  it.each([
+    ["c0", "TODO ## title\n## body heading\nTODO plain", "TODO ## titlebody headingTODO plain"],
+    ["c1", "## title\n> quoted", "title> quoted"],
+  ])("%s: hashes of %j are dropped only from the block's headings", async (tail, raw, shown) => {
+    const id = `51800000-0000-4000-8000-0000000000${tail}`;
+    const { host, dispose } = setupTaskTarget(id, raw, `((${id}))`);
+    try {
+      await vi.waitFor(() => expect(host.querySelector(".block-ref")?.textContent?.trim()).toBe(shown));
     } finally {
       dispose();
     }

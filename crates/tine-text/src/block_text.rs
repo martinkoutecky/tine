@@ -218,7 +218,6 @@ pub fn push_properties(
     (raw, is_org): (&str, bool),
     trees: bool,
 ) {
-    use lsdoc::ast::{Block, Inline};
     let json = |field: &(&str, &str, Option<usize>)| {
         serde_json::to_string(field).expect("strings and a number serialize")
     };
@@ -228,22 +227,23 @@ pub fn push_properties(
         bundle.push_str(if more { "," } else { ",\"properties\":[" });
         bundle.push_str(&json(&(key, value, at)));
         if trees {
-            let line = BlockText::titled(value, text_format(is_org));
-            let written = matches!(line.tree(), [Block::Bullet { marker: None, priority: None, size: None, inline, .. }]
-                if matches!(&inline[..], [Inline::Plain { text, .. }] if text == value));
             bundle.pop();
             bundle.push(',');
-            bundle.push_str(&if written {
-                "null".to_string()
-            } else {
-                line.json()
-            });
+            bundle.push_str(&inline_json(value, is_org));
             bundle.push(']');
         }
     });
     if bundle.len() != start {
         bundle.push(']');
     }
+}
+
+/// The inline run of a one-line text that is no block body, `null` where the
+/// parser refuses it. O(text bytes).
+pub fn inline_json(text: &str, is_org: bool) -> String {
+    let format = if is_org { "org" } else { "md" };
+    let run = crate::bound::parse_inline_bounded(text, format);
+    serde_json::to_string(&run).expect("a parsed run serializes")
 }
 
 /// What a reader of a block's drawn text needs, from one read: `{"blocks": tree, "properties": …}` with the tree and the

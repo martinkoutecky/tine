@@ -942,7 +942,8 @@ describe("InlineText", () => {
 
   it.each([
     ["> quote", "quote"],
-    ["---", "---"],
+    // Inline text like any other, so the dashes get their usual glyph.
+    ["---", "—"],
     ["| a | b |", "a"],
     ["[^1]: def", "def"],
     ["$$E=mc^2$$", "mc"],

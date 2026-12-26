@@ -4,6 +4,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { InlineText } from "./inline";
+import { AncestorCrumb } from "./AncestorCrumb";
+import { renderedBlockText } from "./renderedText";
+
+const PLAIN = { typographicGlyphs: false, stripLinks: false, removeTags: false, removeProperties: false };
 
 beforeAll(() => initParser());
 
@@ -39,5 +43,42 @@ describe("an unknown macro is drawn as written", () => {
     const dispose = render(() => <InlineText text={text} />, host);
     expect(host.querySelector("span.macro")?.textContent).toBe(text);
     dispose();
+  });
+});
+
+// A line already taken out of its block is not read as a block again.
+describe("a trail or preview line keeps the hashes its block shows", () => {
+  const shows = (view: () => unknown) => {
+    const host = document.createElement("div");
+    const dispose = render(view as () => Element, host);
+    const text = host.textContent;
+    dispose();
+    return text;
+  };
+  it.each([
+    ["TODO ## foo", "## foo"],
+    ["#\t## Example", "## Example"],
+    ["# ## Example", "## Example"],
+    ["## foo", "foo"],
+  ])("the trail of %j", (raw, want) => {
+    expect(shows(() => <AncestorCrumb id="a" raw={raw} />)).toBe(want);
+  });
+  it.each(["## foo", "TODO TODO buy", "> quoted"])("the line %j is drawn as written", text => {
+    expect(shows(() => <InlineText text={text} />)).toBe(text);
+  });
+  it("Find reads a property value as the row draws it", () => {
+    expect(renderedBlockText("x\nnote:: ## **a**", "md", PLAIN, "find").text).toContain("## a");
+  });
+});
+
+describe("Replace writes a PDF mark that starts with a heading", () => {
+  it.each(["## ", "#\t", ""])("%j", hashes => {
+    const raw = `${hashes}needle here\nls-type:: annotation\nhl-page:: 3`;
+    for (const output of ["find", "pieces"] as const) {
+      const found = renderedBlockText(raw, "md", PLAIN, output);
+      expect(found.text).toBe("needle here");
+    }
+    const [piece] = renderedBlockText(raw, "md", PLAIN, "pieces").pieces;
+    expect([piece.write, piece.span]).toEqual(["any", [hashes.length, hashes.length + "needle here".length]]);
   });
 });

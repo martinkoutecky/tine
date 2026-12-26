@@ -1230,7 +1230,9 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
       { name: "prop-block-ref", raw: `body\nkey:: ((${refId})) 6501f00a`, query: "6501f00a", writable: [1], allAfter: `body\nkey:: ((${refId})) X`, allReplaced: 1, allSkipped: 1 },
       { name: "prop-macro", raw: "body\nkey:: {{cloze needle}} needle", writable: [1], allAfter: "body\nkey:: {{cloze needle}} X", allReplaced: 1, allSkipped: 1 },
       { name: "prop-emph-markers", raw: "body\nkey:: **needle**", query: "**", writable: [], allAfter: "body\nkey:: **needle**", allReplaced: 0, allSkipped: 0 },
-      { name: "prop-html", raw: "body\nkey:: <b>needle</b> needle", writable: [0], allAfter: "body\nkey:: <b>needle</b> X", allReplaced: 1, allSkipped: 0 },
+      // The HTML is written one at a time, and only where its row is drawn; Replace All leaves it.
+      { name: "prop-html", raw: "body\nkey:: <b>needle</b> needle", modes: ["read"], writable: [0, 1], allAfter: "body\nkey:: <b>needle</b> X", allReplaced: 1, allSkipped: 1 },
+      { name: "prop-html", raw: "body\nkey:: <b>needle</b> needle", modes: ["edit", "title"], writable: [1], allAfter: "body\nkey:: <b>needle</b> X", allReplaced: 1, allSkipped: 1 },
       { name: "prop-preblock-alias", raw: "title:: needle\nalias:: needle", writable: [0], allAfter: "title:: X\nalias:: needle", allReplaced: 1, allSkipped: 1 },
       { name: "prop-icon-asset", raw: "body\nicon:: ../assets/needle.png", writable: [], allAfter: "body\nicon:: ../assets/needle.png", allReplaced: 0, allSkipped: 1 },
       { name: "prop-org-link", raw: "body\n:PROPERTIES:\n:note: [[needle]] needle\n:END:", format: "org", writable: [1], allAfter: "body\n:PROPERTIES:\n:note: [[needle]] X\n:END:", allReplaced: 1, allSkipped: 1 },

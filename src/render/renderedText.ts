@@ -387,16 +387,16 @@ const hiccupText = (s: { v: string; span?: Span }) => {
   return html === null ? emit(s.v, "single", s.span, { span: s.span }) : htmlText(html, s.span);
 };
 
-/** The inline run of a one-line text (a property value, a breadcrumb), given the text or its tree; empty when it has none
- *  and is drawn as written. */
-export function inlineRun(line: string | Block[], format: Format): Inline[] {
-  return (typeof line === "string" ? parseBlock(line, format === "org") : line).flatMap(b => isInlineFlow(b) ? b.inline : []);
+/** The inline run of a one-line text (a property value, a breadcrumb); empty when it has none and is drawn as written.
+ *  `bodyLine`: a later line of a block's body, so a heading there is still to be read. */
+export function inlineRun(line: string, format: Format, bodyLine = false): Inline[] {
+  return parseBlock(line, format === "org", bodyLine || "line").flatMap(b => isInlineFlow(b) ? b.inline : []);
 }
 
 /** The text a line drawn by itself shows (`InlineText`): the inline run of `tree`, or its source. `base` is its first byte in
  *  the block; without one it is only read. */
-function lineText(text: string, base: number | undefined, o: RenderedTextOptions, host?: PieceHost, tree: string | Block[] | null = text): string {
-  const run = tree === null ? [] : inlineRun(tree, collector!.format);
+function lineText(text: string, base: number | undefined, o: RenderedTextOptions, host?: PieceHost, tree: string | Inline[] | null = text): string {
+  const run = typeof tree === "string" ? inlineRun(tree, collector!.format) : tree ?? [];
   if (!run.length && !collector!.pieces) return text;
   let read: Uint8Array | undefined;
   const bytes = () => read ??= UTF8.encode(text);
@@ -405,8 +405,8 @@ function lineText(text: string, base: number | undefined, o: RenderedTextOptions
 }
 
 /** The text a property row draws for its value (`propertyValueFace`). `base` is the value's first byte in the block, if known;
- *  `tree` the value's own, where the block's read gave it. */
-function propertyValue(key: string, value: string, base: number | undefined, o: RenderedTextOptions, tree?: Block[] | null): string {
+ *  `tree` the value's own run, where the block's read gave it. */
+function propertyValue(key: string, value: string, base: number | undefined, o: RenderedTextOptions, tree?: Inline[] | null): string {
   const face = propertyValueFace(key, value, collector!.format, o.linkableProperties ?? []), host = { property: key, selector: ".prop-value" };
   // An icon's path names a file: Replace leaves it alone.
   return typeof face !== "string" ? emit(face.join(", "), "none", undefined, host)

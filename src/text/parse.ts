@@ -118,8 +118,8 @@ const soleMacroCache = new WeakMap<Block[], MacroInline | null>();
 const ownNumberedCache = new WeakSet<Block[]>();
 export const parsedOwnNumbered = (blocks: Block[]): boolean => ownNumberedCache.has(blocks);
 /** The core's answer for one field: `start`, the first byte of its value in the block's text, null when not known, and from
- *  {@link parseShown} the tree of its value, null where the value is drawn as written. */
-type Field = [key: string, value: string, start?: number | null, tree?: Block[] | null];
+ *  {@link parseShown} the inline run of its value, null where the value is drawn as written. */
+type Field = [key: string, value: string, start?: number | null, tree?: Inline[] | null];
 const propertiesCache = new WeakMap<Block[], Field[]>();
 const EMPTY_PROPERTIES: readonly Field[] = [];
 export const parsedPropertiesOf = (blocks: Block[]): readonly Field[] => propertiesCache.get(blocks) ?? EMPTY_PROPERTIES;
@@ -202,11 +202,15 @@ function bumpParseStats(hit: boolean) {
 /** Parse one block body (the blockView-stripped `view.lines.join("\n")`) into
  *  lsdoc's render AST. Synchronous — `initParser()` must have resolved first.
  *  `untitled`: text that is no block (a page's opening text), read with an
- *  empty title so nothing is lifted off its first line as a block header. */
-export function parseBlock(text: string, isOrg: boolean, untitled = false): Block[] {
+ *  empty title so nothing is lifted off its first line as a block header.
+ *  `"line"`: a one-line text that is no block body (a property value, a breadcrumb,
+ *  a preview line), read as inline markup alone: no marker, heading or other block
+ *  opener, which whoever took the line out of its block has already read. */
+export function parseBlock(text: string, isOrg: boolean, untitled: boolean | "line" = false): Block[] {
   if (!ready()) {
     throw new Error("parseBlock called before initParser() resolved");
   }
+  if (untitled === "line") return readLine(text, isOrg);
   const key = readKey(text, isOrg, untitled);
   const hit = cache.get(key);
   if (hit !== undefined) {
@@ -239,8 +243,23 @@ export function parseBlock(text: string, isOrg: boolean, untitled = false): Bloc
   return cache.remember(key, bundle.blocks, json.length);
 }
 
+/** {@link parseBlock} of a line: one paragraph holding its inline run, empty when the parser refuses it. */
+function readLine(text: string, isOrg: boolean): Block[] {
+  const key = (isOrg ? "io\n" : "im\n") + text;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  let json = "null";
+  try {
+    json = parse_inline_json(text, isOrg);
+  } catch {
+    __tineReinstantiate();
+  }
+  const inline = (JSON.parse(json) as Inline[] | null) ?? [];
+  return cache.remember(key, [{ kind: "paragraph", inline }], json.length);
+}
+
 /** {@link parseBlock} for a reader of the drawn text alone, over every block of a page: the same tree and fields, with the
- *  tree of each field's value, and without what only an edit, a drawing or a place in the source asks for. Not kept. O(block bytes). */
+ *  run of each field's value, and without what only an edit, a drawing or a place in the source asks for. Not kept. O(block bytes). */
 export function parseShown(raw: string, isOrg: boolean): Block[] {
   const refusedKey = (isOrg ? "xo\n" : "xm\n") + raw, refused = cache.get(refusedKey) ?? refusedRead(raw, isOrg);
   if (refused) return refused;

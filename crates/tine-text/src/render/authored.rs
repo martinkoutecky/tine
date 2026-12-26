@@ -65,7 +65,12 @@ fn body_lines(
     if heading && marker_end == 0 {
         let title = trim_block_start(&first).trim_start_matches('#');
         if title.is_empty() || title.starts_with([' ', '\t']) {
-            first = Cow::Owned(title.trim_start().to_owned());
+            // Cut in place: the line's place in `raw` is read off its slice.
+            let cut = first.len() - title.trim_start().len();
+            first = match first {
+                Cow::Borrowed(line) => Cow::Borrowed(&line[cut..]),
+                Cow::Owned(line) => Cow::Owned(line[cut..].into()),
+            };
         }
     }
     while trim_block_start(&first).is_empty() {
