@@ -680,11 +680,7 @@ impl<F: HostIo> Host<F> {
             }
         }
         if let Some(task) = worker.remaining.pop_front() {
-            worker.records = task
-                .bytes
-                .as_ref()
-                .and_then(|b| drafts::decode(b).ok())
-                .unwrap_or_default();
+            worker.records = vehicle_records(&task);
             worker.retry_copy = task.bytes.is_some();
             worker.task = task;
             self.worker = Some(worker);

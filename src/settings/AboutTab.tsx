@@ -11,7 +11,7 @@ import { platformKind } from "../platform";
 import { checkForUpdateNow, openReleasesPage, isMsixPackaged, packagedBy } from "../update";
 import { checkForUpdatesAutomatically, setCheckForUpdatesAutomatically, initUpdateSettings } from "../prefs/state";
 import { openExternal } from "../components/primitives";
-import { t, msg, render, type Msg } from "../i18n";
+import { formatWhen, t, msg, render, type Msg } from "../i18n";
 
 const WEBSITE = "https://tine.page";
 const REPO = "https://github.com/martinkoutecky/tine";
@@ -25,7 +25,7 @@ const SUPPORT_EMAIL = "mailto:support@tine.page";
 // checkout — the commit row is hidden then.
 function buildStamp(): string {
   try {
-    return new Date(__BUILD_TIME__).toLocaleString();
+    return formatWhen(new Date(__BUILD_TIME__));
   } catch {
     return __BUILD_TIME__;
   }

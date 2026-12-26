@@ -1,6 +1,6 @@
 import { settingLabel, settingAttributes, settings } from "../../prefs/settingsForm";
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { msg, t } from "../../i18n";
+import { formatWhen, msg, t } from "../../i18n";
 import { backend } from "../../interface";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, writeOwned, type WriteOwner } from "../../owned";
 import { pushToast } from "../../toasts";
@@ -217,7 +217,7 @@ export function QuickShareSettings(): JSX.Element {
   };
   const openApplications = () => void readOwned(graphOwner(), backend().openExternal(GITHUB_APPLICATION_SETTINGS))
     .catch((failure) => setError(quickShareErrorText(failure)));
-  const date = (iso: string) => { const parsed = new Date(iso); return Number.isNaN(parsed.getTime()) ? iso : parsed.toLocaleDateString(); };
+  const date = (iso: string) => { const parsed = new Date(iso); return Number.isNaN(parsed.getTime()) ? iso : formatWhen(parsed, "date"); };
 
   return (
     <div class="quick-share-settings">

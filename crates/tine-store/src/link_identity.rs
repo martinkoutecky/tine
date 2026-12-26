@@ -9,10 +9,8 @@ use std::path::Path;
 /// The link identity file, in the graph's meta area.
 pub const NAME: &str = "tine-graph-id";
 
-/// Which external-link question to inspect before opening a known graph.
+/// Which link target to look for in a known graph before opening it.
 pub enum LinkProbe<'a> {
-    /// Read only the graph identity, without inspecting target files.
-    Identity,
     /// Rule out graphs whose text cannot contain this block UUID.
     Block {
         /// The requested block UUID.
@@ -29,14 +27,6 @@ pub enum LinkProbe<'a> {
     },
 }
 
-/// Identity errors remain independent of conservative target discovery.
-pub struct LinkInspection {
-    /// Existing identity, absence, or the unchanged identity inspection error.
-    pub identity: Result<Option<String>, String>,
-    /// False only for a definite target miss; true for identity-only or uncertainty.
-    pub target_possible: bool,
-}
-
 /// The identity the file's `bytes` hold.
 pub fn decode(bytes: &[u8]) -> Result<String, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "Graph link identity is not UTF-8")?;
@@ -46,6 +36,34 @@ pub fn decode(bytes: &[u8]) -> Result<String, String> {
 }
 
 impl Store {
+    /// The id of the graph in the folder `root`: what `logseq/tine-graph-id` holds,
+    /// whatever the graph's layout. Whether the graph may be opened is the open's
+    /// answer. `None`: there is none. Never writes, and leaves a file it cannot
+    /// read as it is. O(path components + 128 bounded bytes).
+    pub fn read_link_identity_at(root: &Path) -> Result<Option<String>, String> {
+        let root = Store::canonical_root(root).map_err(|e| e.to_string())?;
+        let path = root.join("logseq").join(NAME);
+        match std::fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.to_string()),
+            Ok(meta) if !meta.is_file() || meta.len() > 128 => {
+                return Err("Invalid graph link identity file".into())
+            }
+            Ok(_) => {}
+        }
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)
+            .map_err(|e| e.to_string())?
+            .take(129)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        if bytes.len() > 128 {
+            return Err("Graph link identity is too large".into());
+        }
+        decode(&bytes).map(Some)
+    }
+
     /// Conservative, read-only probe for a link into a closed graph. A false
     /// result rules out its target without starting a Store, watcher or graph
     /// parse. Runtime UUID candidates retain full lookup without scanning.
@@ -55,29 +73,14 @@ impl Store {
     /// Store lookup. No persistent index or graph writes. Cost O(graph bytes)
     /// for blocks, O(files + preamble bytes) for pages; bounded per file by the
     /// existing parse-input limit and one 64 KiB streaming buffer for blocks.
-    /// Identity-only inspection is O(path components + 128 bounded bytes).
-    /// Missing identity is None; identity errors do not suppress target probes.
-    /// The identity is what `logseq/tine-graph-id` under the root holds,
-    /// whatever the graph's layout: whether the graph may be opened is the
-    /// open's answer, which the caller reports for the copy the identity names.
-    pub fn read_link_identity_at(root: &Path, probe: LinkProbe<'_>) -> LinkInspection {
-        let identity = read_identity(root);
+    pub fn link_target_possible_at(root: &Path, probe: LinkProbe<'_>) -> bool {
         let (block, page, approved_external_assets) = match probe {
-            LinkProbe::Identity => {
-                return LinkInspection {
-                    identity,
-                    target_possible: true,
-                }
-            }
             LinkProbe::Block {
                 id,
                 approved_external_assets,
             } => {
                 if tine_index::projection::may_be_runtime_block_id(id) {
-                    return LinkInspection {
-                        identity,
-                        target_possible: true,
-                    };
+                    return true;
                 }
                 (Some(id), None, approved_external_assets)
             }
@@ -86,7 +89,7 @@ impl Store {
                 approved_external_assets,
             } => (None, Some(name), approved_external_assets),
         };
-        let target_possible = Self::canonical_root(root)
+        Self::canonical_root(root)
             .ok()
             .and_then(|root| {
                 let graph = crate::model::Graph::open_checked_with_assets_inner(
@@ -99,73 +102,40 @@ impl Store {
                 }
                 graph.closed_graph_target_possible(block, page).ok()
             })
-            .unwrap_or(true);
-        LinkInspection {
-            identity,
-            target_possible,
-        }
+            .unwrap_or(true)
     }
-}
-
-// Never reconstruct an established identity or write while inspecting it.
-fn read_identity(root: &Path) -> Result<Option<String>, String> {
-    let root = Store::canonical_root(root).map_err(|e| e.to_string())?;
-    let path = root.join("logseq").join(NAME);
-    match std::fs::symlink_metadata(&path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(e.to_string()),
-        Ok(meta) if !meta.is_file() || meta.len() > 128 => {
-            return Err("Invalid graph link identity file".into())
-        }
-        Ok(_) => {}
-    }
-    use std::io::Read;
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .map_err(|e| e.to_string())?
-        .take(129)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    if bytes.len() > 128 {
-        return Err("Graph link identity is too large".into());
-    }
-    decode(&bytes).map(Some)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn link_inspection_keeps_identity_errors_separate_from_probe_uncertainty() {
+    fn a_target_is_ruled_out_or_uncertain_whatever_the_identity_says() {
         let temp = tempfile::tempdir().unwrap();
         std::fs::create_dir(temp.path().join("logseq")).unwrap();
         std::fs::write(temp.path().join("logseq/tine-graph-id"), "torn").unwrap();
-        let identity = Store::read_link_identity_at(temp.path(), LinkProbe::Identity);
-        assert!(identity.identity.is_err());
-        assert!(identity.target_possible);
-        let missing = Store::read_link_identity_at(
+        assert!(Store::read_link_identity_at(temp.path()).is_err());
+        let missing = Store::link_target_possible_at(
             temp.path(),
             LinkProbe::Block {
                 id: "11111111-1111-4111-8111-111111111111",
                 approved_external_assets: None,
             },
         );
-        assert!(missing.identity.is_err());
-        assert!(!missing.target_possible);
+        assert!(!missing);
         std::fs::write(
             temp.path().join("logseq/config.edn"),
             "{:pages-directory \"../outside\"}",
         )
         .unwrap();
-        let uncertain = Store::read_link_identity_at(
+        let uncertain = Store::link_target_possible_at(
             temp.path(),
             LinkProbe::Page {
                 name: "Missing",
                 approved_external_assets: None,
             },
         );
-        assert!(uncertain.identity.is_err());
-        assert!(uncertain.target_possible);
+        assert!(uncertain);
     }
 
     #[cfg(unix)]
@@ -206,20 +176,16 @@ mod tests {
                 Store::open(&root, Default::default()).is_err(),
                 "{name}: the open refuses"
             );
-            let read = Store::read_link_identity_at(&root, LinkProbe::Identity);
-            assert_eq!(read.identity, Ok(Some(id.to_string())), "{name}");
-            let probed = Store::read_link_identity_at(
+            let read = Store::read_link_identity_at(&root);
+            assert_eq!(read, Ok(Some(id.to_string())), "{name}");
+            let probed = Store::link_target_possible_at(
                 &root,
                 LinkProbe::Page {
                     name: "Missing",
                     approved_external_assets: Some(outer.path()),
                 },
             );
-            assert_eq!(probed.identity, Ok(Some(id.to_string())), "{name}");
-            assert!(
-                probed.target_possible,
-                "{name}: a refused graph is never ruled out"
-            );
+            assert!(probed, "{name}: a refused graph is never ruled out");
         }
     }
 }

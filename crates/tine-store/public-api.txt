@@ -240,13 +240,9 @@ pub enum tine_store::link_identity::LinkProbe<'a>
 pub tine_store::link_identity::LinkProbe::Block
 pub tine_store::link_identity::LinkProbe::Block::approved_external_assets: core::option::Option<&'a std::path::Path>
 pub tine_store::link_identity::LinkProbe::Block::id: &'a str
-pub tine_store::link_identity::LinkProbe::Identity
 pub tine_store::link_identity::LinkProbe::Page
 pub tine_store::link_identity::LinkProbe::Page::approved_external_assets: core::option::Option<&'a std::path::Path>
 pub tine_store::link_identity::LinkProbe::Page::name: &'a str
-pub struct tine_store::link_identity::LinkInspection
-pub tine_store::link_identity::LinkInspection::identity: core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String>
-pub tine_store::link_identity::LinkInspection::target_possible: bool
 pub const tine_store::link_identity::NAME: &str
 pub fn tine_store::link_identity::decode(&[u8]) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub mod tine_store::model
@@ -852,13 +848,14 @@ pub fn tine_store::store::Store::page_of(&self, &tine_names::identity::PageId, &
 impl tine_store::store::Store
 pub fn tine_store::store::Store::journal_feed_file(&self, tine_names::identity::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::Store
+pub fn tine_store::store::Store::link_target_possible_at(&std::path::Path, tine_store::link_identity::LinkProbe<'_>) -> bool
+pub fn tine_store::store::Store::read_link_identity_at(&std::path::Path) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String>
+impl tine_store::store::Store
 pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter<'_>) -> core::result::Result<(), tine_base::io_error::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::read_is_current(&self, &tine_names::identity::FileId, &std::fs::File) -> core::result::Result<bool, tine_store::store::StoreError>
-impl tine_store::store::Store
-pub fn tine_store::store::Store::read_link_identity_at(&std::path::Path, tine_store::link_identity::LinkProbe<'_>) -> tine_store::link_identity::LinkInspection
 impl tine_store::store::Store
 pub fn tine_store::store::Store::referenced_assets(&self) -> std::io::error::Result<alloc::sync::Arc<std::collections::hash::set::HashSet<alloc::string::String>>>
 impl tine_store::store::Store
@@ -1666,13 +1663,14 @@ pub fn tine_store::store::Store::page_of(&self, &tine_names::identity::PageId, &
 impl tine_store::store::Store
 pub fn tine_store::store::Store::journal_feed_file(&self, tine_names::identity::Day) -> core::option::Option<tine_names::identity::PageId>
 impl tine_store::store::Store
+pub fn tine_store::store::Store::link_target_possible_at(&std::path::Path, tine_store::link_identity::LinkProbe<'_>) -> bool
+pub fn tine_store::store::Store::read_link_identity_at(&std::path::Path) -> core::result::Result<core::option::Option<alloc::string::String>, alloc::string::String>
+impl tine_store::store::Store
 pub fn tine_store::store::Store::plan_view(&self) -> core::result::Result<tine_store::PlanView, tine_store::store::LoadError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::publish(&self, tine_store::publish::PublishDest<'_>, &mut dyn core::ops::function::FnMut(&mut tine_store::publish::SiteWriter<'_>) -> core::result::Result<(), tine_base::io_error::IoError>) -> core::result::Result<tine_store::publish::PublishReceipt, tine_store::publish::PublishFailed>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::read_is_current(&self, &tine_names::identity::FileId, &std::fs::File) -> core::result::Result<bool, tine_store::store::StoreError>
-impl tine_store::store::Store
-pub fn tine_store::store::Store::read_link_identity_at(&std::path::Path, tine_store::link_identity::LinkProbe<'_>) -> tine_store::link_identity::LinkInspection
 impl tine_store::store::Store
 pub fn tine_store::store::Store::referenced_assets(&self) -> std::io::error::Result<alloc::sync::Arc<std::collections::hash::set::HashSet<alloc::string::String>>>
 impl tine_store::store::Store

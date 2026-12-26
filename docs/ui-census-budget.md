@@ -68,6 +68,7 @@ to print every count with the labels of the controls counted.
 - 2026-12-25, GH #1003: `menu.query` 8→9 and `menu.query.readonly` 5→6 for the decided separate
   **Collapse all** and **Expand all** items, each enabled when it would change something, in
   place of one item whose label flipped.
+- GH #1046: `slash.menu` 53→54 for **Markdown table** (beside Tine's own table).
 - 2026-11-15, D-20261115-ALF / GH #892 (Martin: "put it under fine tuning"): `settings.appearance.advanced`
   18→19 for the one **Author marks** Fine-tuning row (Tint or Thread). It stays behind Advanced; the
   alternative, a custom.css-only look, was declined because `custom.css` cannot add the window class.

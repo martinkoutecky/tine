@@ -44,6 +44,8 @@ pub fn create_demo_graph(
             "quick-capture.png".to_string(),
             QUICK_CAPTURE_PNG.to_vec(),
         ),
+        // A graph made in a folder that another graph used is told from it at once.
+        tine_engine::link_identity::new_link_identity(),
     ];
     let format = config.journal_format();
     for template in GUIDE_TEMPLATES {

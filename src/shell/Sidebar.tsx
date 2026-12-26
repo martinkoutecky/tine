@@ -18,7 +18,7 @@ import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type 
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { backend } from "../interface";
 import { graphOwner, ownedWhen, readOwned, writeOwned } from "../owned";
-import { allPageNames } from "../pageIndex";
+import { allPageNames, isNamespaceName, isNamespacePage } from "../pageIndex";
 import { SidebarTitle } from "../render/SidebarTitle";
 import { NamespaceTree } from "../references/view/Namespace";
 import { CloneGraphDialog } from "../components/CloneGraphDialog";
@@ -210,7 +210,7 @@ export function Sidebar(props: {
           </button>
         </div>
 
-        <Show when={allPageNames().some((name) => name.includes("/"))}><div class="nav-section">
+        <Show when={allPageNames().some((name) => isNamespaceName(name) && isNamespacePage(name))}><div class="nav-section">
           <div
             class="nav-section-header nav-first-level nav-section-toggle"
             onClick={() => setShowNs(!showNs())}
@@ -236,15 +236,6 @@ export function Sidebar(props: {
       </div>
     </div>
   );
-}
-
-// Display name for the active graph = basename of its root folder (OG shows the
-// same). Falls back to "No graph" when none is loaded (e.g. mock/first run).
-function graphDisplayName(): string {
-  const root = graphMeta()?.display_root ?? graphMeta()?.root;
-  if (!root) return t("navigation-prose-no-graph");
-  const base = root.replace(/[/\\]+$/, "").split(/[/\\]/).pop();
-  return base || root;
 }
 
 export interface KnownGraphOpenDeps {
@@ -295,6 +286,14 @@ export function GraphSwitcher(props: {
   createEffect(() => {
     if (menuOpen()) void refetch();
   });
+
+  // The graph's folder name, as the known-graph rows have it (OG shows the same).
+  const root = () => graphMeta()?.display_root ?? graphMeta()?.root;
+  const [folderName] = createResource(root, (path) => backend().fileName(path));
+  const graphDisplayName = () => {
+    const path = root();
+    return path ? readOr(folderName, undefined, "graph name") || path : t("navigation-prose-no-graph");
+  };
 
   // A little narrower than its button.
   const edges = () => {

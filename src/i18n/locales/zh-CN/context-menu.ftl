@@ -12,7 +12,7 @@ context-menu-child-view = { $active ->
    *[no] { "" }
     }{ $view ->
     [grid] 网格
-    [table] 表格
+    [table] Tine 表格
    *[outline] 大纲
     }
 

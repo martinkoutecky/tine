@@ -118,8 +118,8 @@ pub fn tine_owner::git_autocommit::Unusable::fmt(&self, &mut core::fmt::Formatte
 impl core::marker::StructuralPartialEq for tine_owner::git_autocommit::Unusable
 pub struct tine_owner::git_autocommit::GitEnvironment
 pub tine_owner::git_autocommit::GitEnvironment::log: fn(&'static str, alloc::string::String)
-pub tine_owner::git_autocommit::GitEnvironment::notice_dismissed: fn(&std::path::Path, &std::path::Path, &str) -> bool
-pub tine_owner::git_autocommit::GitEnvironment::set_notice: fn(&std::path::Path, &std::path::Path, &str, bool) -> core::result::Result<(), alloc::string::String>
+pub tine_owner::git_autocommit::GitEnvironment::notice_dismissed: fn(&std::path::Path, &tine_owner::register::GraphKey, &str) -> bool
+pub tine_owner::git_autocommit::GitEnvironment::set_notice: fn(&std::path::Path, &tine_owner::register::GraphKey, &str, bool) -> core::result::Result<(), alloc::string::String>
 pub tine_owner::git_autocommit::GitEnvironment::user_name: fn() -> alloc::string::String
 pub struct tine_owner::git_autocommit::GitSettings
 pub tine_owner::git_autocommit::GitSettings::interval: core::time::Duration
@@ -144,6 +144,7 @@ pub const tine_owner::git_autocommit::UNTRACK_MESSAGE: &str
 pub trait tine_owner::git_autocommit::WorkerBinding: core::marker::Send + core::marker::Sync
 pub fn tine_owner::git_autocommit::WorkerBinding::apply_on_host(&self, tine_engine::transaction::host_op::HostOp) -> core::result::Result<core::result::Result<(), tine_pagehost::page_host::binding::apply::ApplyRefusal>, alloc::string::String>
 pub fn tine_owner::git_autocommit::WorkerBinding::cancelled(&self) -> bool
+pub fn tine_owner::git_autocommit::WorkerBinding::identify(&self) -> bool
 pub fn tine_owner::git_autocommit::WorkerBinding::root_key(&self) -> &std::path::Path
 pub fn tine_owner::git_autocommit::WorkerBinding::store(&self) -> &alloc::sync::Arc<tine_store::store::Store>
 pub fn tine_owner::git_autocommit::around<T, E>(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment, impl core::ops::function::FnOnce() -> alloc::string::String, impl core::ops::function::FnOnce() -> core::result::Result<T, E>) -> core::result::Result<T, E>
@@ -162,14 +163,14 @@ pub fn tine_owner::git_autocommit::record_setup(&std::path::Path, impl core::ops
 pub fn tine_owner::git_autocommit::report_ignore_setup(&std::path::Path, core::result::Result<alloc::vec::Vec<&'static str>, (alloc::vec::Vec<&'static str>, alloc::string::String)>, &'static tine_owner::git_autocommit::GitEnvironment)
 pub fn tine_owner::git_autocommit::request_sync(&std::path::Path) -> bool
 pub fn tine_owner::git_autocommit::set_settings(&std::path::Path, tine_owner::git_autocommit::GitSettings)
-pub fn tine_owner::git_autocommit::settings_from_json(&serde_json::value::Value, &std::path::Path) -> tine_owner::git_autocommit::GitSettings
-pub fn tine_owner::git_autocommit::settings_into_json(&mut serde_json::value::Value, &std::path::Path, tine_owner::git_autocommit::GitSettings)
+pub fn tine_owner::git_autocommit::settings_from_json(&serde_json::value::Value, &tine_owner::register::GraphKey) -> tine_owner::git_autocommit::GitSettings
+pub fn tine_owner::git_autocommit::settings_into_json(&mut serde_json::value::Value, &tine_owner::register::GraphKey, tine_owner::git_autocommit::GitSettings)
 pub fn tine_owner::git_autocommit::start_worker(alloc::sync::Arc<dyn tine_owner::git_autocommit::WorkerBinding>, tine_owner::git_autocommit::GitSettings, alloc::sync::Arc<dyn tine_owner::git_worker_sync::Credentials>, &'static tine_owner::git_autocommit::GitEnvironment)
 pub fn tine_owner::git_autocommit::syncthing_temp(&[u8]) -> bool
 pub fn tine_owner::git_autocommit::tine_own(&[u8]) -> bool
 pub fn tine_owner::git_autocommit::tine_temp(&str) -> bool
 pub mod tine_owner::git_ignore_setup
-pub fn tine_owner::git_ignore_setup::prepare_git_ignore(&tine_store::store::Store, &std::path::Path, core::option::Option<&std::path::Path>, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<alloc::vec::Vec<&'static str>, (alloc::vec::Vec<&'static str>, alloc::string::String)>
+pub fn tine_owner::git_ignore_setup::prepare_git_ignore(&tine_store::store::Store, &std::path::Path, &tine_owner::register::GraphKey, core::option::Option<&std::path::Path>, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<alloc::vec::Vec<&'static str>, (alloc::vec::Vec<&'static str>, alloc::string::String)>
 pub mod tine_owner::git_pull
 pub enum tine_owner::git_pull::Held
 pub tine_owner::git_pull::Held::Busy(alloc::string::String)
@@ -214,7 +215,7 @@ pub fn tine_owner::git_pull::defers_autocommit(&tine_owner::git_run::Repo) -> bo
 pub fn tine_owner::git_pull::pull(&dyn tine_owner::git_autocommit::WorkerBinding, &'static tine_owner::git_autocommit::GitEnvironment) -> tine_owner::git_pull::PullOutcome
 pub mod tine_owner::git_setup
 pub fn tine_owner::git_setup::finish_setup(&std::path::Path, &str, core::option::Option<&std::path::Path>, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<(), alloc::string::String>
-pub fn tine_owner::git_setup::init_graph(&tine_store::store::Store, &std::path::Path, &std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<(), alloc::string::String>
+pub fn tine_owner::git_setup::init_graph(&tine_store::store::Store, &std::path::Path, &tine_owner::register::GraphKey, &std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<(), alloc::string::String>
 pub mod tine_owner::git_stale_lock
 pub enum tine_owner::git_stale_lock::Refusal
 pub tine_owner::git_stale_lock::Refusal::Changed
@@ -493,7 +494,7 @@ pub fn tine_owner::lease::Lease::gate(&self) -> &alloc::sync::Arc<tine_owner::en
 pub fn tine_owner::lease::Lease::has_endpoint(&self) -> bool
 pub fn tine_owner::lease::claim(&std::path::Path, &str) -> tine_owner::lease::Claim
 pub fn tine_owner::lease::claim_for_app(&std::path::Path, tine_owner::wire::Drafts, core::time::Duration, impl core::ops::function::FnMut(&str), impl core::ops::function::FnMut(&tine_owner::OwnerError)) -> core::result::Result<core::option::Option<tine_owner::lease::Claimed>, alloc::string::String>
-pub fn tine_owner::lease::draft_ownership(core::option::Option<&tine_owner::lease::Claimed>) -> tine_pagehost::page_host::binding::DraftOwnership
+pub fn tine_owner::lease::draft_ownership(bool) -> tine_pagehost::page_host::binding::DraftOwnership
 pub fn tine_owner::lease::hello(&std::path::Path, &str) -> tine_owner::wire::Hello
 pub mod tine_owner::lock
 pub struct tine_owner::lock::OwnerLock
@@ -515,7 +516,6 @@ pub fn tine_owner::namespace::GraphPaths::fmt(&self, &mut core::fmt::Formatter<'
 pub struct tine_owner::namespace::Namespace
 impl tine_owner::namespace::Namespace
 pub fn tine_owner::namespace::Namespace::graph(&self, &std::path::Path) -> core::result::Result<tine_owner::namespace::GraphPaths, tine_owner::OwnerError>
-pub fn tine_owner::namespace::Namespace::graph_id(&self, &str) -> core::result::Result<tine_owner::namespace::GraphPaths, tine_owner::OwnerError>
 pub fn tine_owner::namespace::Namespace::resolve() -> core::result::Result<Self, tine_owner::OwnerError>
 pub fn tine_owner::namespace::check_socket_path(&std::path::Path) -> core::result::Result<(), tine_owner::OwnerError>
 pub fn tine_owner::namespace::directory() -> core::result::Result<std::path::PathBuf, tine_owner::OwnerError>
@@ -545,6 +545,44 @@ pub fn tine_owner::query_export::Args::serialize<__S>(&self, __S) -> core::resul
 impl<'de> serde_core::de::Deserialize<'de> for tine_owner::query_export::Args
 pub fn tine_owner::query_export::Args::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_owner::query_export::publish(&tine_store::store::Store, tine_owner::query_export::Args, &[(alloc::string::String, alloc::vec::Vec<u8>)]) -> core::result::Result<tine_render::publication_options::ExportReceipt, alloc::string::String>
+pub mod tine_owner::register
+pub struct tine_owner::register::Entry
+pub tine_owner::register::Entry::id: core::option::Option<alloc::string::String>
+impl tine_owner::register::Entry
+pub fn tine_owner::register::Entry::called(&self) -> alloc::string::String
+pub fn tine_owner::register::Entry::is_given_up(&self, &serde_json::value::Value) -> bool
+pub fn tine_owner::register::Entry::is_offered(&self, &tine_owner::register::Folder) -> bool
+pub fn tine_owner::register::Entry::key(&self) -> tine_owner::register::GraphKey
+pub fn tine_owner::register::Entry::place(&self) -> core::option::Option<&std::path::Path>
+impl core::default::Default for tine_owner::register::Entry
+pub fn tine_owner::register::Entry::default() -> tine_owner::register::Entry
+impl serde_core::ser::Serialize for tine_owner::register::Entry
+pub fn tine_owner::register::Entry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for tine_owner::register::Entry
+pub fn tine_owner::register::Entry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub struct tine_owner::register::Folder
+pub tine_owner::register::Folder::id: core::option::Option<alloc::string::String>
+pub tine_owner::register::Folder::place: alloc::string::String
+impl tine_owner::register::Folder
+pub fn tine_owner::register::Folder::arrive(&self, &mut serde_json::value::Value, &tine_owner::register::GraphKey) -> core::option::Option<alloc::string::String>
+pub fn tine_owner::register::Folder::graph(&self, &serde_json::value::Value) -> (tine_owner::register::GraphKey, core::option::Option<std::path::PathBuf>)
+pub fn tine_owner::register::Folder::may_get_id(&self) -> bool
+pub fn tine_owner::register::Folder::read(&std::path::Path) -> Self
+pub struct tine_owner::register::GraphKey(_)
+impl tine_owner::register::GraphKey
+pub fn tine_owner::register::GraphKey::as_str(&self) -> &str
+pub fn tine_owner::register::GraphKey::backups(&self) -> alloc::string::String
+pub fn tine_owner::register::GraphKey::id(&self) -> alloc::string::String
+pub fn tine_owner::register::GraphKey::is_stated_by(&self, &str) -> bool
+pub fn tine_owner::register::GraphKey::whose(&serde_json::value::Value, &[&str], impl core::ops::function::Fn(&tine_owner::register::GraphKey) -> bool) -> core::option::Option<(Self, tine_owner::register::Entry)>
+impl core::clone::Clone for tine_owner::register::GraphKey
+pub fn tine_owner::register::GraphKey::clone(&self) -> tine_owner::register::GraphKey
+impl core::cmp::Eq for tine_owner::register::GraphKey
+impl core::cmp::PartialEq for tine_owner::register::GraphKey
+pub fn tine_owner::register::GraphKey::eq(&self, &tine_owner::register::GraphKey) -> bool
+impl core::fmt::Debug for tine_owner::register::GraphKey
+pub fn tine_owner::register::GraphKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_owner::register::GraphKey
 pub mod tine_owner::seen
 pub mod tine_owner::seen::last_changed
 pub enum tine_owner::seen::last_changed::Changed
@@ -604,11 +642,11 @@ impl core::fmt::Debug for tine_owner::seen::SeenRemoved
 pub fn tine_owner::seen::SeenRemoved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl serde_core::ser::Serialize for tine_owner::seen::SeenRemoved
 pub fn tine_owner::seen::SeenRemoved::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub fn tine_owner::seen::changes(&std::path::Path, &std::path::Path, &str, &str, &str, &str) -> core::result::Result<tine_owner::seen::SeenChanges, alloc::string::String>
-pub fn tine_owner::seen::forget(&std::path::Path, &std::path::Path) -> core::result::Result<(), alloc::string::String>
-pub fn tine_owner::seen::forget_page(&std::path::Path, &std::path::Path, core::option::Option<&str>, core::option::Option<&str>) -> core::result::Result<(), alloc::string::String>
-pub fn tine_owner::seen::initialize(&std::path::Path, &std::path::Path) -> core::result::Result<(), alloc::string::String>
-pub fn tine_owner::seen::mark(&std::path::Path, &std::path::Path, core::option::Option<(&str, &str)>) -> core::result::Result<(), alloc::string::String>
+pub fn tine_owner::seen::changes(&std::path::Path, &tine_owner::register::GraphKey, &std::path::Path, &str, &str, &str, &str) -> core::result::Result<tine_owner::seen::SeenChanges, alloc::string::String>
+pub fn tine_owner::seen::forget(&std::path::Path, &tine_owner::register::GraphKey, &std::path::Path) -> core::result::Result<(), alloc::string::String>
+pub fn tine_owner::seen::forget_page(&std::path::Path, &tine_owner::register::GraphKey, &std::path::Path, core::option::Option<&str>, core::option::Option<&str>) -> core::result::Result<(), alloc::string::String>
+pub fn tine_owner::seen::initialize(&std::path::Path, &tine_owner::register::GraphKey, &std::path::Path) -> core::result::Result<(), alloc::string::String>
+pub fn tine_owner::seen::mark(&std::path::Path, &tine_owner::register::GraphKey, &std::path::Path, core::option::Option<(&str, &str)>) -> core::result::Result<(), alloc::string::String>
 pub mod tine_owner::serve
 pub enum tine_owner::serve::ServeFailure
 pub tine_owner::serve::ServeFailure::Claim(tine_owner::OwnerError)
@@ -883,5 +921,4 @@ pub trait tine_owner::Answer: core::marker::Send + core::marker::Sync
 pub fn tine_owner::Answer::answer_verb(&self, &tine_owner::wire::Request) -> core::result::Result<serde_json::value::Value, tine_owner::wire::ErrorBody>
 pub fn tine_owner::command_name() -> &'static str
 pub fn tine_owner::graph_hash(&std::path::Path) -> u64
-pub fn tine_owner::session_id(&std::path::Path) -> alloc::string::String
 pub fn tine_owner::set_command_name(core::option::Option<&std::ffi::os_str::OsStr>)

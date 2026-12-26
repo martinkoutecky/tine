@@ -245,23 +245,18 @@ pub fn claim_for_app(
 
 /// The one answer to "does this host own the graph's draft namespace"
 /// (call 21): the owner lock is its only serializer. On desktop a host owns
-/// its drafts exactly when the claim holds the lock; with no lease (the lock
+/// its drafts exactly when it has the lock, `locked`; with no lease (the lock
 /// call failed or is unsupported) it starts with drafts unowned: no draft
 /// writes and no paired destructive step, page saves unchanged. Every start
 /// (the window binding, `tine serve`) passes this answer, none recomputes it.
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
-pub fn draft_ownership(claimed: Option<&Claimed>) -> tine_pagehost::DraftOwnership {
-    match claimed {
-        Some(_) => tine_pagehost::DraftOwnership::Owned,
-        None => tine_pagehost::DraftOwnership::Unowned,
-    }
-}
-
+///
 /// Mobile runs one app process per graph container and has no command-line
 /// owner, so the app is the only driver of its drafts and owns them.
-#[cfg(any(target_os = "android", target_os = "ios"))]
-pub fn draft_ownership(_claimed: Option<&Claimed>) -> tine_pagehost::DraftOwnership {
-    tine_pagehost::DraftOwnership::Owned
+pub fn draft_ownership(locked: bool) -> tine_pagehost::DraftOwnership {
+    match locked || cfg!(any(target_os = "android", target_os = "ios")) {
+        true => tine_pagehost::DraftOwnership::Owned,
+        false => tine_pagehost::DraftOwnership::Unowned,
+    }
 }
 
 impl Claimed {

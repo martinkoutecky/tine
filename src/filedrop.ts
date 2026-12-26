@@ -15,26 +15,21 @@ import { interfaceZoom } from "./prefs/state";
 import { pushToast } from "./toasts";
 import { reportStaleAsset } from "./assetLanding";
 import { captureBinding } from "./binding";
-import { bindingOwner, readOwned, writeOwned } from "./owned";
+import { bindingOwner, ownedWhen, readOwned, writeOwned } from "./owned";
 import { graphMeta } from "./graphSession";
 import type { OutlineNode } from "./text";
 import { MAIN_WINDOW_ID, mainWindow, windowById } from "./windowRealm";
 
 const MAX_DROPPED_CELLS = 5000;
 
-function basename(path: string): string {
-  return path.split(/[\\/]/).pop() ?? "";
-}
-
-function delimitedKind(path: string): DelimitedKind | null {
-  const lower = basename(path).toLowerCase();
+function delimitedKind(name: string): DelimitedKind | null {
+  const lower = name.toLowerCase();
   if (lower.endsWith(".csv")) return "csv";
   if (lower.endsWith(".tsv")) return "tsv";
   return null;
 }
 
-function titleWithoutExtension(path: string, kind: DelimitedKind): string {
-  const name = basename(path);
+function titleWithoutExtension(name: string, kind: DelimitedKind): string {
   return name.slice(0, Math.max(0, name.length - kind.length - 1)) || "Dropped table";
 }
 
@@ -108,20 +103,24 @@ export async function installFileDrop(): Promise<() => void> {
       const nodes: OutlineNode[] = [];
       let storedAssets = 0;
       for (const path of paths) {
-        const kind = delimitedKind(path);
+        // A path's name belongs to no graph, so no graph switch makes it stale.
+        const named = await readOwned(ownedWhen(() => true), backend().fileName(path));
+        if (named.kind === "stale") return;
+        const fileName = named.value;
+        const kind = delimitedKind(fileName);
         if (kind) {
           const result = await readOwned(owner, backend().readTextFile(path));
           if (result.kind === "stale") return;
           const matrix = parseDelimitedText(result.value, kind);
           const cells = delimitedCellCount(matrix);
           if (cells > MAX_DROPPED_CELLS) {
-            pushToast(msg("filedrop-has-cells-csv-tsv-drops-are-limited-to", { fileName: String(basename(path)), cells: String(cells), cellLimit: String(MAX_DROPPED_CELLS) }), "error");
+            pushToast(msg("filedrop-has-cells-csv-tsv-drops-are-limited-to", { fileName, cells: String(cells), cellLimit: String(MAX_DROPPED_CELLS) }), "error");
             continue;
           }
-          nodes.push(matrixGridNode(titleWithoutExtension(path, kind), matrix));
+          nodes.push(matrixGridNode(titleWithoutExtension(fileName, kind), matrix));
           continue;
         }
-        const orig = basename(path) || undefined;
+        const orig = fileName || undefined;
         const result = await writeOwned(owner, trackAssetWrite(backend().importAsset(path, assetFileName(orig), binding.backendGeneration)));
         if (result.kind === "stale") { storedAssets++; continue; }
         const saved = result.value;

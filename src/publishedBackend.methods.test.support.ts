@@ -64,6 +64,7 @@ export const PUBLISHED_ANSWERED_METHODS = [
 ] as const;
 
 export const PUBLISHED_CONSTANT_METHODS = [
+  "fileName",
   "graphBindingGeneration",
   "appPlatform",
   "localClock",

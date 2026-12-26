@@ -318,8 +318,10 @@ coordinates, no lock-in.
   blocks.
 - **Tag-page tables** — a tag page with tagged references can opt into a table
   view (`tine.tag-table:: true`) and add new tagged rows to today's journal.
-- **Slash commands** — `/grid`, `/table`, and `/board` convert the current block
-  into the corresponding sheet face.
+- **Slash commands** — `/grid`, `/table` (**Tine table**), and `/board`
+  convert the current block into the corresponding sheet face. On an empty
+  Markdown block `/table` also lists **Markdown table**, which inserts an
+  editable pipe table.
 - **Safety** — every grid gesture is a single undo step, and grid pages are
   byte-exact round-trip tested (md and org).
 

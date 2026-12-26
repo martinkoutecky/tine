@@ -669,14 +669,29 @@ fn seen_shows_a_squashed_runs_changes_after_a_mid_run_leave() {
     let slot = graph.slot();
     let repo = repo(&graph);
     let initial = head(&repo).id();
-    seen::initialize(&graph.app_data, &graph.root).unwrap();
+    seen::initialize(&graph.app_data, &slot.key, &graph.root).unwrap();
 
     let run = begin(&slot);
     edit(&slot, &handle(&slot, "a", 1), "two, by the run", Some(&run));
-    seen::mark(&graph.app_data, &graph.root, Some(("a", "pages/a.md"))).unwrap();
+    seen::mark(
+        &graph.app_data,
+        &slot.key,
+        &graph.root,
+        Some(("a", "pages/a.md")),
+    )
+    .unwrap();
     edit(&slot, &handle(&slot, "a", 0), "one, by the run", Some(&run));
     let open = |text: &str| {
-        seen::changes(&graph.app_data, &graph.root, "a", "pages/a.md", text, "a").unwrap()
+        seen::changes(
+            &graph.app_data,
+            &slot.key,
+            &graph.root,
+            "a",
+            "pages/a.md",
+            text,
+            "a",
+        )
+        .unwrap()
     };
     let before = open(&disk(&graph, "pages/a.md"));
     assert_eq!(before.blocks.len(), 1, "{before:?}");
