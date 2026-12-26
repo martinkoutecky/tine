@@ -53,7 +53,8 @@ impl Disk {
         fs::rename(self.at(from), self.at(to)).unwrap();
     }
 
-    /// Open the folder as Tine does, answering whose it is.
+    /// Open the folder as Tine does, answering whose it is. The key spells the folder as
+    /// the system does, which is checked here; the tests write it with `/`.
     fn open(&mut self, path: &str) -> String {
         let folder = Folder::read(&self.at(path));
         let (key, _) = folder.graph(&self.settings);
@@ -61,7 +62,10 @@ impl Disk {
         assert_eq!(folder.graph(&self.settings), (key.clone(), None));
         let key = key.as_str().to_owned();
         let base = self.at("").display().to_string();
-        key.strip_prefix(&base).unwrap().to_owned()
+        let named = key.strip_prefix(&base).unwrap();
+        let folder = named.split("//").next().unwrap();
+        assert!(!cfg!(windows) || !folder.contains('/'), "{named}");
+        named.replace(std::path::MAIN_SEPARATOR, "/")
     }
 
     fn place(&self, key: &str) -> String {

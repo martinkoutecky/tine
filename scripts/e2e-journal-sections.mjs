@@ -123,7 +123,8 @@ for (const [caseIndex, [format, collision]] of [["md", false], ["md", true], ["o
         .find(node => node.textContent?.includes("Sections config fixture"));
       if (!host) throw new Error("seeded query block is absent");
       host.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-      host.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+      // The press replaces the drawn block: only the window still hears the release.
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
     });
     const editor = await browser.$(editorSelector(".main-content"));
     await editor.waitForExist({ timeout: 10_000 });

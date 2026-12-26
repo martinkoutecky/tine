@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { remote } from "webdriverio";
 import { openJournals, openPageByName } from "./lib/e2e-navigation.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
+import { BLOCK_EDITOR } from "./lib/e2e-block-editor.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -122,7 +123,7 @@ try {
   await browser.saveScreenshot(path.join(run, "reloaded.png"));
   journey = "edit retired-then-reloaded day and verify guarded save";
   await browser.$("[data-feed-day] .block-content").click();
-  const editor = await browser.$(".block-editor"); await editor.waitForExist({ timeout: 5000 });
+  const editor = await browser.$(BLOCK_EDITOR); await editor.waitForExist({ timeout: 5000 });
   await editor.click();
   await browser.keys(["End"]);
   await browser.keys(" edited after reload");

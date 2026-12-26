@@ -207,53 +207,30 @@ try {
   const calendarFocus = await browser.execute(() => document.activeElement?.getAttribute("title"));
   if (calendarFocus !== "Go to date") throw new Error(`calendar Escape restored focus to ${calendarFocus}`);
 
-  // The selection toolbar intentionally keeps focus in the textarea. Its More
-  // menu must peel without collapsing the selected range or exiting editing.
-  // The overflow is driven by the editor container (260px), not the viewport
-  // directly. Use a phone-width viewport so the real responsive layout crosses
-  // that container-query boundary.
+  // In a narrow editor the desktop toolbar, which stands in the window, keeps every
+  // button in sight (the "…" menu is a touch screen's: scripts/check-floating-boxes.mjs).
   await browser.setWindowSize(320, 800);
   await closeNarrowDrawer(browser);
   await clickBlock(1, "end");
-  const selectedBefore = await withEditor(browser, "", editor => {
-    if (!editor?.focused) return null;
-    editor.select(0, Math.min(5, editor.value.length));
-    return { value: editor.value, start: editor.start, end: editor.end };
-  });
-  if (!selectedBefore || selectedBefore.start === selectedBefore.end) {
-    throw new Error(`could not prepare selection-overflow proof: ${JSON.stringify(selectedBefore)}`);
-  }
-  // The native window has a desktop minimum width, so WebDriver cannot make
-  // this named container as narrow as a phone/tablet split can. Constrain the
-  // live editor container itself to exercise the production container query.
   await withEditor(browser, "", editor => {
-    if (!editor?.focused) return false;
-    const wrap = editor.element.closest(".editor-wrap");
-    if (!(wrap instanceof HTMLElement)) return false;
-    wrap.style.width = "240px";
-    return true;
+    editor.element.closest(".editor-wrap").style.width = "240px";
+    editor.select(0, Math.min(5, editor.value.length));
   });
-  const selectionMore = await browser.$(".sel-toolbar-more");
-  await selectionMore.waitForDisplayed({ timeout: 5_000 });
-  await selectionMore.click();
-  await browser.$(".sel-toolbar-overflow").waitForExist({ timeout: 5_000 });
-  await browser.keys([Key.Escape]);
-  await browser.$(".sel-toolbar-overflow").waitForExist({ reverse: true, timeout: 5_000 });
-  const selectedAfter = await withEditor(browser, "", editor => {
-    return editor?.focused ? {
-      value: editor.value,
-      start: editor.start,
-      end: editor.end,
-      editing: !!editor.element.closest(".block-main.editing"),
-    } : null;
+  await browser.$(".sel-toolbar").waitForDisplayed({ timeout: 5_000 });
+  const toolbar = await browser.execute(() => {
+    const bar = document.querySelector(".sel-toolbar").getBoundingClientRect();
+    const missing = ["bold", "strikethrough", "highlight"].filter(action => {
+      const button = document.querySelector(`.sel-toolbar > [data-selection-action="${action}"], .sel-toolbar-secondary [data-selection-action="${action}"]`);
+      const r = button?.getBoundingClientRect();
+      return !r?.width || !button.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    return { missing, whole: bar.left >= 0 && bar.top >= 0 && bar.right <= innerWidth && bar.bottom <= innerHeight };
   });
-  if (!selectedAfter || !selectedAfter.editing || selectedAfter.value !== selectedBefore.value
-    || selectedAfter.start !== selectedBefore.start || selectedAfter.end !== selectedBefore.end) {
-    throw new Error(`selection overflow Escape changed its editor: ${JSON.stringify({ selectedBefore, selectedAfter })}`);
+  if (toolbar.missing.length || !toolbar.whole) {
+    throw new Error(`selection toolbar is not whole in a narrow editor: ${JSON.stringify(toolbar)}`);
   }
   await browser.execute(() => {
-    const wrap = document.querySelector(".editor-wrap[style]");
-    if (wrap instanceof HTMLElement) wrap.style.removeProperty("width");
+    document.querySelector(".editor-wrap[style]")?.style.removeProperty("width");
   });
   await browser.setWindowSize(1400, 1000);
 

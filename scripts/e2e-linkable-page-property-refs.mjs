@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { remote } from "webdriverio";
 import { currentPageTitle, openPageByName } from "./lib/e2e-navigation.mjs";
+import { editorSelector, editorState, selectEditor } from "./lib/e2e-block-editor.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = process.env.TINE_APP || path.join(ROOT, "target/debug/tine");
@@ -75,15 +76,13 @@ try {
   const before = await rowMarkup();
   if (!before) throw new Error("GH753: missing initial page-property row");
   await browser.$(".main-content .linked-references .page-property-reference-row:last-child .prop-value").click();
-  const editor = await browser.$(".main-content .linked-references textarea");
+  const scope = ".main-content .linked-references";
+  const editor = await browser.$(editorSelector(scope));
   await editor.waitForDisplayed({ timeout: 10_000 });
   await editor.click();
-  await browser.execute(() => {
-    const textarea = document.querySelector(".main-content .linked-references textarea");
-    const start = textarea.value.indexOf("val12");
-    if (start < 0) throw new Error("GH753: initial property value missing in editor");
-    textarea.setSelectionRange(start, start + "val12".length);
-  });
+  const start = (await editorState(browser, scope)).value.indexOf("val12");
+  if (start < 0) throw new Error("GH753: initial property value missing in editor");
+  await selectEditor(browser, start, start + "val12".length, scope);
   await browser.keys("val13");
   await browser.$(".main-content .linked-references .reference-page").click();
   await browser.waitUntil(() => fs.readFileSync(SOURCE, "utf8").includes("aad:: val13"), {

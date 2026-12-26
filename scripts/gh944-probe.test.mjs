@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { installAgendaProbe, summarizeKeys } from './lib/gh944-probe.mjs';
+import { BLOCK_EDITOR } from './lib/e2e-block-editor.mjs';
 
 test('captures a single animation-frame dip even when both endpoints agree, and distinguishes row text from replacement', async () => {
   const dom = new JSDOM('<div class="main-content"><div id="outside">unrelated</div><div class="agenda-block"><div class="query-block"><div class="ls-block">task</div></div></div><div class="ls-block"><textarea class="block-editor"></textarea></div></div>', { runScripts: 'outside-only' });
@@ -15,7 +16,7 @@ test('captures a single animation-frame dip even when both endpoints agree, and 
     const editor = w.document.querySelector('textarea');
     editor.closest('.ls-block').getBoundingClientRect = () => ({ height: editorHeight });
     editor.focus();
-    w.eval(`(${installAgendaProbe.toString()})()`);
+    w.eval(`(${installAgendaProbe.toString()})(${JSON.stringify(BLOCK_EDITOR)})`);
     const probe = w.__gh944;
     probe.begin('a');
     w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'a' }));
@@ -83,7 +84,7 @@ test('detects a hidden query inside its still-mounted agenda container, includin
     let frame;
     w.requestAnimationFrame = callback => { frame = callback; return 1; };
     w.cancelAnimationFrame = () => {};
-    w.eval(`(${installAgendaProbe.toString()})()`);
+    w.eval(`(${installAgendaProbe.toString()})(${JSON.stringify(BLOCK_EDITOR)})`);
     const container = w.document.querySelector('.agenda-block');
     const section = container.firstElementChild;
     frame();

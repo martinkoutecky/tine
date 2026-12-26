@@ -12,6 +12,8 @@ use tine_names::rename::RenameMap;
 
 #[path = "binding_crash_tests.rs"]
 mod crash_tests;
+#[path = "binding_listed_tests.rs"]
+mod listed_tests;
 #[cfg(target_os = "linux")]
 #[path = "binding_read_back_tests.rs"]
 mod read_back_tests;
@@ -288,13 +290,12 @@ fn a_stop_carries_a_gated_rename_by_its_draft() {
     assert!(host.stop_finish().is_ok());
 }
 
-/// In-memory cancellation: the window discards the unwitnessed destination
-/// while the caller waits. The source takes its disk bytes again (it is
-/// never trashed), the order ends, and the caller hears Superseded, not
-/// success. The referrer's rewrite is then an ordinary save of a link to a
-/// page that does not exist (plain Logseq).
+/// The window discards the new page before it was written, while the caller
+/// waits: that gives up the whole rename. The old page is never trashed, no
+/// link names a page that does not exist, the order ends, and the caller
+/// hears Superseded, not success.
 #[test]
-fn a_discard_of_the_unwitnessed_destination_cancels_the_rename() {
+fn a_discard_of_the_unwritten_new_page_gives_up_the_whole_rename() {
     let live = graph();
     live.faults(Phase::PageTemp, 10_000);
     let renamed = std::thread::scope(|scope| {
@@ -302,22 +303,26 @@ fn a_discard_of_the_unwitnessed_destination_cancels_the_rename() {
         until("the rename is admitted", || census(&live.host).0 == 1);
         let (key, _) = live.open(NEW);
         let id = live.id();
-        live.host.discard(live.host.session(), id, &key).unwrap();
+        live.discard(id, &key);
         live.answer(&key, id);
         caller.join().unwrap()
     });
     assert_eq!(renamed, Err(RenameRefusal::Superseded(PageId::from(NEW))));
     assert_eq!(census(&live.host), (0, 0));
     clear_faults(&live);
-    until("the referrer saves", || {
-        fs::read_to_string(live.root.join(REF)).unwrap() == "- see [[New]]\n"
-    });
-    std::thread::sleep(Duration::from_millis(500));
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(live.disk(REF), "- see [[Old]]\n");
     assert_eq!(
         live.disk(OLD),
         "- old\n",
         "a cancelled rename never trashes src"
     );
+    let (_, page) = live.open(REF);
+    assert!(!page.risk && !page.conflict);
+    let MailText::Page { dto } = &page.text else {
+        panic!("an open answer carries the page: {:?}", page.text);
+    };
+    assert_eq!(dto.blocks[0].raw, "see [[Old]]");
     assert!(!live.root.join(NEW).exists());
     live.host.stop();
 }

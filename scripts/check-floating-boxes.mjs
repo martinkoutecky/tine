@@ -5,6 +5,7 @@
 //   FLOATING_BOXES_ROOT=<another checkout>  looks at that one instead
 //   FLOATING_BOXES_TABLE=1                  prints where every other box stands
 import { chromium } from "playwright";
+import { chromiumPage, closeChromium, sleep, webkitPage } from "./lib/press-browsers.mjs";
 import { createServer } from "vite";
 import fs from "node:fs";
 import path from "node:path";
@@ -118,10 +119,14 @@ async function stands(page, selector, view, what) {
     const r = el.getBoundingClientRect(), out = [];
     if (r.left < view.left - 1 || r.top < view.top - 1 || r.right > view.right + 1 || r.bottom > view.bottom + 1)
       out.push(`stands at ${[r.left, r.top, r.right, r.bottom].map(Math.round)} in ${[view.left, view.top, view.right, view.bottom]}`);
+    // A box that lets the mouse through is hit only for this look at what lies over it.
+    const through = getComputedStyle(el).pointerEvents === "none";
+    if (through) el.style.pointerEvents = "auto";
     for (const [x, y] of [[r.left + 6, r.top + 6], [r.right - 6, r.top + 6], [(r.left + r.right) / 2, (r.top + r.bottom) / 2], [r.left + 6, r.bottom - 6], [r.right - 6, r.bottom - 6]]) {
       const hit = document.elementFromPoint(x, y);
       if (!el.contains(hit)) out.push(`covered at ${Math.round(x)},${Math.round(y)} by ${hit?.className || hit?.tagName}`);
     }
+    if (through) el.style.pointerEvents = "";
     const controls = [...el.querySelectorAll("button, .ctx-item, input")].filter((c) => !c.closest(".ctx-submenu-menu") && c.getClientRects().length);
     const last = controls.at(-1);
     if (!last || el.matches(".peek-popup, .lightbox-overlay")) return out;
@@ -130,6 +135,62 @@ async function stands(page, selector, view, what) {
     return out;
   }, view);
   expect(!got.length, what, got);
+}
+
+/** What the two engines do by themselves with a press and with a key: the second half of a double-click, a press after
+ *  the box is gone, and what is left of the Enter or Space that closed one. */
+async function bothEngines() {
+  const url = `http://localhost:${port}/`, size = { width: 1280, height: 800 };
+  for (const [engine, start] of [["chromium", chromiumPage], ["webkit", webkitPage]]) {
+    const page = await start(url, size, { ready: () => !!document.querySelector("[data-block-id]") });
+    if (!page) { console.log("WebKitGTK is not installed: its engine was not looked at"); continue; }
+    try {
+      await sleep(700);
+      const open = () => page.eval(() => [...document.querySelectorAll(".floating-box")].map((el) => el.className));
+      const middle = (selector) => page.eval((selector) => {
+        const r = document.querySelector(selector).getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      }, selector);
+      const press = async (selector) => { await page.move(...await middle(selector)); await page.down(1); await page.up(1); };
+      const escape = async () => { await page.key("Escape"); await sleep(700); };
+      const trigger = "[data-page-actions-trigger]";
+      await press(trigger);
+      await sleep(60);
+      await page.key("Escape");
+      await sleep(60);
+      await press(trigger);
+      await sleep(300);
+      expect((await open()).some((name) => name.includes("ctx-menu")), `${engine}: press, Escape, press at once: the menu is open`, await open());
+      await escape();
+      await page.move(...await middle(trigger));
+      // WebKitGTK counts the clicks of one request only; it leaves the button down.
+      if (page.clicks) { await page.clicks(2); await page.up(2); } else for (const n of [1, 2]) { await page.down(n); await page.up(n); }
+      await sleep(300);
+      expect((await open()).some((name) => name.includes("ctx-menu")), `${engine}: a double-click leaves the menu open`, await open());
+      await escape();
+      for (const key of ["Enter", " "]) {
+        await press(trigger);
+        await sleep(300);
+        await press('[data-page-action-id="page-properties"]');
+        await sleep(300);
+        await page.eval((key) => {
+          const field = document.querySelector(".page-props-panel .pp-input");
+          field.focus();
+          if (key === " ") field.addEventListener("keydown", (event) => {
+            if (event.key === " ") import("/src/ui.ts").then((ui) => ui.closePageProps());
+          });
+        }, key);
+        await page.key(key);
+        await sleep(500);
+        const left = await open();
+        expect(!left.length, `${engine}: ${JSON.stringify(key)} closes the panel and nothing opens`, left);
+        await escape();
+      }
+    } finally {
+      await page.close();
+    }
+  }
+  await closeChromium();
 }
 
 const sizes = [["desktop", 1280, 800, {}], ["split", 600, 400, {}], ["small phone", 375, 629, phone(375, 629)],
@@ -794,6 +855,48 @@ try {
     const got = await page.evaluate(() => navigator.clipboard.readText());
     expect(got !== "OLD" && got.length > 0 && await page.locator(MENU).count() === 1, "Ctrl+C with the menu open copies the chosen block", got);
   });
+  // The key that closed a box does nothing more: the button that gets the focus back is not pressed. Held down, closed
+  // by a field, by Space too, and closed only after the field has "saved".
+  scenario("the key that closes a box", desktop, async (page) => {
+    const trigger = page.locator("[data-page-actions-trigger]").first();
+    await page.evaluate(async () => { window.ui = await import("/src/ui.ts"); });
+    for (const [key, later] of [["Enter", false], [" ", false], ["Enter", true], [" ", true]]) {
+      await trigger.click();
+      await page.locator('[data-page-action-id="page-properties"]').click();
+      await page.locator(".page-props-panel .pp-input").first().focus();
+      if (key === " " || later) await page.locator(".page-props-panel .pp-input").first().evaluate((field, [key, later]) => {
+        field.addEventListener("keydown", (event) => {
+          if (event.key !== key || event.repeat) return;
+          event.stopPropagation();
+          if (later) setTimeout(() => window.ui.closePageProps(), 30); else window.ui.closePageProps();
+        });
+      }, [key, later]);
+      await page.keyboard.down(key);
+      await page.waitForTimeout(150);
+      await page.keyboard.down(key); // the key repeats
+      await page.keyboard.up(key);
+      await page.waitForTimeout(300);
+      const left = await page.evaluate(() => [document.querySelectorAll(".floating-box").length, !!document.activeElement?.matches("[data-page-actions-trigger]")]);
+      expect(left[0] === 0 && left[1], `${JSON.stringify(key)}${later ? " on a box that closes later" : ""} closes and nothing opens`, left);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(600);
+    }
+  });
+  scenario("a press after the box is gone", desktop, async (page) => {
+    const box = await page.locator("[data-page-actions-trigger]").first().boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(60);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(60);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(200);
+    expect(await page.locator(MENU).count() === 1, "press, Escape, press at once: the menu is open", null);
+  });
+  scenario("the box on a bullet", desktop, async (page) => {
+    await page.locator(".bullet-container >> visible=true").first().hover();
+    const tip = await page.locator(".bullet-tooltip").evaluate((el) => [getComputedStyle(el).pointerEvents, getComputedStyle(el).whiteSpace]);
+    expect(tip[0] === "none" && tip[1] === "pre-line", "lets the mouse through and keeps its line break", tip);
+  });
   scenario("a double-click opens a box", desktop, async (page) => {
     await open(page, "none", 0, 0);
     await bulletMenu(page);
@@ -937,6 +1040,19 @@ try {
       return !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
     }).length);
     expect(await page.locator(".sel-toolbar-overflow button").count() > 0 && !hidden, "its buttons can be pressed", hidden);
+    const actions = await page.locator(".sel-toolbar-overflow button").evaluateAll((all) => all.map((el) => el.dataset.selectionAction));
+    expect(["strikethrough", "highlight"].every((action) => actions.includes(action))
+      && await page.locator('.sel-toolbar-mobile > [data-selection-action="bold"]').isVisible(), "bold, strikethrough and highlight are offered", actions);
+    const state = () => page.evaluate(() => {
+      const view = document.querySelector(".cm-content")?.cmTile?.root?.view, box = document.querySelector("textarea.block-editor");
+      const range = view ? view.state.selection.main : null;
+      return view ? [view.state.doc.toString(), range.from, range.to] : [box?.value, box?.selectionStart, box?.selectionEnd];
+    });
+    const before = await state();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    expect(await page.locator(".sel-toolbar-overflow").count() === 0 && before[2] > before[1] && String(await state()) === String(before),
+      "Escape closes the menu alone: the editor and its selection stay", { before, now: await state() });
   });
   for (const [section, stop] of [["themes", ".settings-pane .settings-btn"], ["diagnostics", ".help-links summary"]])
     scenario(`Tab through Settings, ${section}`, desktop, async (page) => {
@@ -963,6 +1079,7 @@ try {
   // One page first, so that the server has transformed the modules once.
   await queue.shift()?.();
   await Promise.all([1, 2, 3, 4, 5, 6].map(async () => { while (queue.length) await queue.shift()(); }));
+  if (only.test("both engines")) await bothEngines();
 } finally {
   await browser.close();
   await server.close();

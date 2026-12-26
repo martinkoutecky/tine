@@ -125,9 +125,12 @@ try {
   await openPageByName(browser, "Operations");
   const passage = await browser.execute(() => {
     const body = [...document.querySelectorAll(".main-content .block-content")].find(el => el.textContent.startsWith("Tasks"));
-    const leaf = body.querySelector("[data-so]");
-    const rect = leaf.getBoundingClientRect();
-    return { start: Math.round(rect.left + rect.width * 0.2), end: Math.round(rect.left + rect.width * 0.8), y: Math.round(rect.top + rect.height / 2) };
+    // The drawn edges of the word "Tasks": the drag asks for exactly those characters.
+    const word = document.createRange();
+    const text = document.createTreeWalker(body.querySelector("[data-so]"), NodeFilter.SHOW_TEXT).nextNode();
+    word.setStart(text, 0); word.setEnd(text, "Tasks".length);
+    const rect = word.getBoundingClientRect();
+    return { start: Math.ceil(rect.left), end: Math.floor(rect.right), y: Math.round(rect.top + rect.height / 2) };
   });
   await browser.performActions([{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
     { type: "pointerMove", duration: 0, origin: "viewport", x: passage.start, y: passage.y },
@@ -135,28 +138,8 @@ try {
     { type: "pointerMove", duration: 300, origin: "viewport", x: passage.end, y: passage.y },
     { type: "pointerUp", button: 0 },
   ] }]);
-  const dragged = await selectedText() ?? await browser.execute(() => window.getSelection()?.toString());
-  let passed = dragged;
-  if (!classic) {
-    // EXPECTED FAILURE, a fault of the CM6 editor: a drag that starts on rendered
-    // text selects nothing (the old editor extends the selection). Pinned, so the
-    // fix makes this line fail: then delete the second drag and check this one.
-    if (dragged !== "") throw new Error(`expected CM6 drag fault did not occur: ${JSON.stringify(dragged)}`);
-    // The editor is open now, so a drag inside it still checks what a drag publishes.
-    const inside = await browser.execute(() => {
-      const view = document.querySelector('[data-block-editor="cm6"] .cm-content').cmTile.root.view;
-      const from = view.coordsAtPos(0), to = view.coordsAtPos("Tasks".length);
-      return { start: Math.ceil(from.left), end: Math.floor(to.left), y: Math.round((from.top + from.bottom) / 2) };
-    });
-    await browser.performActions([{ type: "pointer", id: "mouse-inside", parameters: { pointerType: "mouse" }, actions: [
-      { type: "pointerMove", duration: 0, origin: "viewport", x: inside.start, y: inside.y },
-      { type: "pointerDown", button: 0 },
-      { type: "pointerMove", duration: 300, origin: "viewport", x: inside.end, y: inside.y },
-      { type: "pointerUp", button: 0 },
-    ] }]);
-    passed = await selectedText();
-  }
-  if (!passed || !"Tasks".includes(passed)) throw new Error(`Mouse drag did not select a bounded passage: ${JSON.stringify(passed)}`);
+  const passed = await selectedText() ?? await browser.execute(() => window.getSelection()?.toString());
+  if (passed !== "Tasks") throw new Error(`Mouse drag did not select exactly the dragged word: ${JSON.stringify(passed)}`);
   const dragSelection = JSON.parse(execFileSync("python3", ["scripts/read-primary-selection.py"], { env, encoding: "utf8" }));
   proof.dragSelection = { expected: passed, ...dragSelection };
   if (dragSelection.text !== passed || (dragSelection.html && (dragSelection.html.includes("unrelated marker") || dragSelection.html.includes("helpful")))) throw new Error("Drag PRIMARY contains text outside the selected passage");

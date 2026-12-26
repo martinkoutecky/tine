@@ -108,7 +108,7 @@ it("GH #541: a conflict whose file was deleted on disk offers the whole-page cho
   // A review against "the file on disk now" has no file to open (the page
   // route fails on the missing path): both whole-page choices stay here.
   expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Keep mine", "Use disk version"]);
-  expect(host.textContent).toContain("was deleted on disk");
+  expect(host.textContent).toContain("has no file on disk");
   buttons[1].click();
   await vi.waitFor(() => expect(conflicts()).toEqual([]));
   expect(discard).toHaveBeenCalledOnce();

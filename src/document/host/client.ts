@@ -162,7 +162,7 @@ interface Page {
   delivery: PendingDelivery | null;
   /** Load-retry waiters waiting for this page to become replaceable (`onHostPageReady`). */
   readyWaiters: Map<string, () => void>;
-  /** The latest version the host took from this window: what must publish (S1). */
+  /** The latest version the host took from this window or held unsaved at its Open: what must publish (S1). */
   needed: number | null;
   /** Nonconflicted inputs the host took and no proof has published yet. */
   pending: PendingBases;
@@ -455,8 +455,9 @@ export class HostClient {
   }
 
   /** Publication debt (J6; REVIEW-3b-P2b B1/R1): a version the host took from
-   * this window that no true publication answer has discharged. Every path that
-   * lets go of a loaded page consults it (guard: publicationDebt.guard.test.ts). */
+   * this window, or held unsaved when the page opened, that no true publication
+   * answer has discharged. Every path that lets go of a loaded page consults it
+   * (guard: publicationDebt.guard.test.ts). */
   owes(name: string): boolean {
     const page = this.pages.get(name);
     return !!page && this.owing(page);
@@ -548,8 +549,9 @@ export class HostClient {
   }
 
   /** Take disk (R4): wait for the outstanding request, consume the unsent input
-   * (as the user asked), then discard. Input typed during that wait is not what
-   * the user gave up: "review-stale", and nothing is discarded. */
+   * (as the user asked), then discard the version it shows. Input typed during
+   * that wait is not what the user gave up: "review-stale", and nothing is
+   * discarded; nor is a text the host holds at another version ("stale"). */
   async discard(name: string): Promise<Answered | "review-stale"> {
     const page = this.pages.get(name);
     if (!page?.on) return { took: false, refusal: "not-open" };
@@ -560,7 +562,7 @@ export class HostClient {
     page.sentSeq = page.editSeq;
     page.kinds = [];
     this.unproved.sent(name); // text typed from here on is not what is given up
-    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!));
+    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!, page.version ?? STALE_VERSION));
   }
 
   /** A two-page move (model `wOpTo`): both endpoints open, idle and clean. The
@@ -955,7 +957,9 @@ export class HostClient {
     // Use disk gave up what was typed before it.
     if (request === "discard" && answer.outcome.kind !== "refused") this.unproved.gaveUp(page.name, clock, page.key);
     page.notice = mail.notice;
-    if (answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
+    // Of a page held only for an answer (`decide`), whoever answered says it.
+    const says = page.on || request === "open";
+    if (says && answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
     const result: Answered = { took: answer.took, refusal: answer.outcome.kind === "refused" ? answer.outcome.reason : null };
     for (const watch of page.watches) {
       // Use disk can retain ids on an equal install. End the watch before
@@ -969,7 +973,7 @@ export class HostClient {
     // Text held from before the host took this window's input must never be
     // installed over that input: the host's conflict carries the other side.
     if (answer.took) page.delivery = null;
-    if (!mail.page) {
+    if (!mail.page || !says) {
       // The host released the page (an Open whose read failed holds
       // nothing): a failed Open keeps the text and shows the refusal.
       this.unbind(page);
@@ -977,7 +981,12 @@ export class HostClient {
       if (!page.refs.size && page.editSeq === page.sentSeq && !this.hasPending(page)) this.drop(page);
       return;
     }
-    if (request === "open") page.on = true;
+    if (request === "open") {
+      page.on = true;
+      // Text the host held from before is not in its file yet: let go now, the
+      // page would be read from that file again.
+      if (mail.page.risk && !mail.page.conflict) page.needed = mail.page.version;
+    }
     // A took answer is this request's text: it is the baseline of the page
     // instance that sent it, never of a same-name replacement loaded since.
     if (answer.took) page.needed = answer.version;
@@ -1251,8 +1260,8 @@ export class HostClient {
   private admitted(page: Page, id: number, refusal: PageRefusal | AliasOpenRefusal | null): void {
     if (page.phase.kind !== "sending" || page.phase.id !== id) return;
     if (refusal) {
+      if (page.on || page.phase.request === "open") page.refusal = refusal;
       page.phase = { kind: "idle" };
-      page.refusal = refusal;
       for (const watch of page.watches) if (watch.sent?.id === id) watch.sent = null;
       const stash = page.stash;
       page.stash = [];
@@ -1369,6 +1378,25 @@ export class HostClient {
     if (page.timer) { clearTimeout(page.timer); page.timer = null; }
     page.burst = null;
     this.maybeClose(page);
+  }
+
+  /** The user's answer for a text listed without a file, a request of its page like any other (`keep`: it becomes that
+   * page). Unsent input goes first: it is another text. A page not open here is held for the answer only. */
+  async decide({ key, path, version, page: listed }: UnsavedPage, keep: boolean): Promise<Answered> {
+    const name = this.nameOfKey(key) ?? listed?.name ?? key;
+    await this.drain([name]);
+    const page = this.byKey.get(key) ?? this.state(this.keyOf(name) ? key : name);
+    // Input still on its way, or a newer host text a pin keeps out of this window's page: not the text shown there.
+    if (this.busy(page.name) || (page.on && (page.version ?? 0) < version)) return { took: false, refusal: "stale" };
+    if (!page.on) { page.key = key; page.path = path; this.byKey.set(key, page); }
+    const text = keep && page.on ? this.doc.project(page.name) : null;
+    const answer = await this.request(page, keep ? "submit" : "discard",
+      (id) => this.host.discard(this.session, id, key, version, keep), [], text?.dto, text?.fold);
+    if (!page.on && this.pages.get(page.name) === page) {
+      this.unbind(page); // whoever asked for it or typed on it meanwhile opens it now
+      if (page.refs.size || page.editSeq > page.sentSeq) this.open(page); else this.maybeClose(page);
+    }
+    return answer;
   }
 
   /** Set by `retire`: a barrier over this client never succeeds again. */

@@ -8,7 +8,7 @@ import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCle
 import { blockPageReadOnly, childIds, depthOf, formatForBlock, node as docNode, editingId, editingOwner, startEditing } from "../document";
 import { authoredBlockExcerpt } from "../render/block";
 import { effectiveHeadingLevel, facetsOf } from "../text";
-import { sheetConfig } from "./config";
+import { childrenSheetConfig, sheetConfig } from "./config";
 import {
   buildMatrixWindow,
   noteMatrixWindowColumns,
@@ -774,7 +774,7 @@ function SheetBlock(props: {
     const value = facets();
     return value ? effectiveHeadingLevel(value, depthOf(props.id)) : null;
   });
-  const config = createMemo(() => (facets() ? sheetConfig(facets()!.properties) : null));
+  const config = createMemo(() => (facets() ? childrenSheetConfig(facets()!.properties, node()!.raw) : null));
   const macro = createMemo(() => {
     const n = node();
     return n ? detectMacro(n.raw, fmt()) : null;

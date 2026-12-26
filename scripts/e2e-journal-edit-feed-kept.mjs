@@ -21,6 +21,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { remote } from "webdriverio";
 import { openJournals, openPageByName } from "./lib/e2e-navigation.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
+import { BLOCK_EDITOR } from "./lib/e2e-block-editor.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
 import { installAccountHome, assertAppLease } from "./lib/e2e-account-home.mjs";
 import { ensurePrivateSessionBus } from "./lib/e2e-session-bus.mjs";
@@ -132,12 +133,12 @@ try {
 
   journey = "edit the older journal's text and end editing";
   await browser.$(`[data-feed-day="${before.editedName}"] .block-content`).click();
-  const editor = await browser.$(".block-editor");
+  const editor = await browser.$(BLOCK_EDITOR);
   await editor.waitForExist({ timeout: 5000 });
   await browser.keys(["End"]);
   await browser.keys(" edited in a journal");
   await browser.keys(["Escape"]);
-  await browser.waitUntil(() => browser.execute(() => !document.querySelector(".block-editor")),
+  await browser.waitUntil(() => browser.execute(selector => !document.querySelector(selector), BLOCK_EDITOR),
     { timeout: 5000, timeoutMsg: "editing did not end" });
   const saved = await waitForFileText(days[EDITED], (text) => text.includes(`${marker} edited in a journal`));
   if (!saved.includes(`Feed day ${EDITED} row 23`)) throw new Error("save lost a sibling row");

@@ -27,7 +27,60 @@ fn observed_gate_obligations(gate: &Value) -> BTreeSet<(usize, usize, i64, usize
     obligations
 }
 
+/// Quint: tookPromise
+fn took_disk(g: &mut Value, p: usize, page: &Value) {
+    let pr = &g["promise"][p];
+    let live = pr["on"] == true
+        && !(pr["saved"] == true && g["ext"][p].as_i64().unwrap() > pr["ep"].as_i64().unwrap());
+    if !live || pr["bytes"] != page["buf"] {
+        g["promise"][p]["on"] = json!(false);
+        g["promise"][p]["ver"] = page["ver"].clone();
+    }
+}
+
+/// Quint: oblDiscarded
+fn left_order(obl: &mut BTreeSet<(usize, usize, i64, usize)>, before: &Value, p: usize) {
+    let mut ended = BTreeSet::new();
+    for gt in before["s"]["gates"].as_array().unwrap() {
+        let moves: Vec<(usize, usize)> = serde_json::from_value(gt["moves"].clone()).unwrap();
+        let open = gt["open"].as_array().unwrap().contains(&json!(p));
+        if open && moves.iter().any(|&(dst, _)| dst == p) {
+            ended.extend(moves.iter().map(|&(dst, _)| dst));
+        }
+    }
+    obl.retain(|o| !(o.0 == p || o.1 == p || ended.contains(&o.3)));
+}
+
 impl<F: ConformanceIo> Driver<F> {
+    /// A start writes, moves and removes no page: what it holds again is the
+    /// model's, and the ghost only ends promises.
+    fn finish_launch(&mut self, name: &str, args: &[Value], mut after: Value) {
+        let next = self.successor(name, args).unwrap();
+        let ghost = next.state()["g"].clone();
+        for event in std::mem::take(&mut self.host.events) {
+            assert!(
+                !matches!(event, Event::Renamed { .. } | Event::Removed { .. }),
+                "{name}: the start changed a page"
+            );
+        }
+        for field in ["disk", "stable", "trash"] {
+            assert_eq!(
+                after["s"][field], self.observed["s"][field],
+                "{name}: the start changed {field}"
+            );
+        }
+        after["g"] = ghost;
+        self.observed = after;
+        self.oracle = next;
+        self.compare_projection(&self.observed["s"].clone(), name);
+        assert!(
+            self.oracle.observed_guarantee(&self.observed),
+            "{name}/guarantee"
+        );
+        self.saves_start_only_where_the_model_may();
+        self.actions += 1;
+    }
+
     pub(super) fn step(&mut self, name: &str, args: &[Value]) -> bool {
         self.host.fs.physical().assert_no_escapes();
         let result = self.step_inner(name, args);
@@ -245,21 +298,6 @@ impl<F: ConformanceIo> Driver<F> {
                 self.compare("refused operation save schedule stutter");
                 return self.accept_stutter(kind, name);
             }
-            if name == "restoreSource" {
-                let before = self.untouched();
-                let result = self
-                    .host
-                    .restore_source(&key(args[0].as_u64().unwrap() as usize));
-                self.mutate_refusal(name);
-                assert_ne!(
-                    result,
-                    Disposition::Applied,
-                    "{name}: host restored past the model"
-                );
-                self.assert_untouched(&before, name);
-                self.compare("restoration refusal stutter");
-                return false;
-            }
             if name == "opRename" {
                 // R5/A-W1: oracle refs describe actual effects, whereas the
                 // public host input supplies candidates. Independently derive
@@ -323,52 +361,7 @@ impl<F: ConformanceIo> Driver<F> {
                 self.compare("terminated twin save suffix stutter");
                 return self.accept_stutter(kind, name);
             }
-            if name == "pairRewrite" {
-                let before = self.untouched();
-                let src = args[0].as_u64().unwrap() as usize;
-                // The host's retirement entry first refreshes a page that
-                // owes its own draft (the model's separate `draftSync`), so
-                // there the refusal is that no pair of it may leave.
-                let refresh = self.host.pages.get(&key(src)).is_some_and(|p| p.risk)
-                    && self.oracle.next("draftSync", &[json!(src)]).is_some();
-                if refresh {
-                    assert!(
-                        !self.host.rewritable(&key(src)),
-                        "host offers a rewrite of a pair the oracle retains"
-                    );
-                    // The outcome itself (rcd-complete F6): a live owner's
-                    // model refuses only when no resolved pair has this
-                    // source, so the host keeps none either, whatever the
-                    // page owes (once the refresh lands, `rewrite_target`
-                    // would otherwise drop it). `rewritable` alone passes
-                    // here on the owed page whatever the pair's phase.
-                    let oracle = self.oracle.state();
-                    let s = &oracle["s"];
-                    let owner = s["alive"] == true
-                        && s["owners"]
-                            .as_array()
-                            .is_some_and(|o| o.contains(&json!(0)));
-                    if owner {
-                        let names = self.host.vehicles_of.get(&key(src)).into_iter().flatten();
-                        let resolved = names
-                            .filter_map(|name| self.host.order.paired(name))
-                            .flat_map(|op| op.pairs.iter())
-                            .any(|p| p.source == key(src) && !p.phase.unresolved());
-                        assert!(
-                            !resolved,
-                            "host keeps a resolved pair of {src} the oracle has none of"
-                        );
-                    }
-                } else {
-                    let disposition = self.host.begin_draft_retiring(&key(src));
-                    assert_ne!(
-                        disposition,
-                        Disposition::Pending,
-                        "host begins retirement of a pair the oracle retains"
-                    );
-                }
-                self.assert_untouched(&before, name);
-            } else if apply {
+            if apply {
                 let before = self.untouched();
                 let (eff, plan, moves) = apply_args(name, args);
                 let endpoints: BTreeSet<_> =
@@ -535,8 +528,7 @@ impl<F: ConformanceIo> Driver<F> {
                 self.windows[p].pend = false;
                 self.windows[p].sent = true;
                 let version = self.raw(self.windows[p].bv);
-                let id = self.admit(p, RequestKind::Discard);
-                (self.discard_versions).insert((self.host.generation, id), version);
+                self.admit(p, RequestKind::Discard(version, None));
             }
             "wClose" => {
                 self.windows[p] = Window::default();
@@ -586,8 +578,17 @@ impl<F: ConformanceIo> Driver<F> {
                 self.twin_suffix = false;
                 assert_eq!(self.host.start_save(&key(p)), Disposition::Pending);
                 self.custody_stutter();
-                if name == "flush" && !self.stepped {
+                let looks = self.host.job.as_ref().unwrap().phase == SavePhase::Check;
+                if name == "flush" && !self.stepped && !looks {
                     self.host.advance_save();
+                }
+            }
+            // Text typed on an old page: the look at the new page, then the temp file.
+            "check" if self.edit_looks() => {
+                self.host.advance_save();
+                if self.host.job.is_some() {
+                    self.host.advance_save();
+                    return self.accept_stutter("publish", name);
                 }
             }
             // A check the model passes stutters until the host's Publish.
@@ -654,39 +655,6 @@ impl<F: ConformanceIo> Driver<F> {
                 self.drain(name, args, old_inc, old_version);
                 return true;
             }
-            "pairRewrite" => {
-                let disposition = self.host.begin_draft_retiring(&key(p));
-                if disposition == Disposition::Pending {
-                    if b(1) {
-                        self.compare("settlement rewrite pending");
-                        self.drain(name, args, old_inc, old_version);
-                        return true;
-                    }
-                    let phase = if self.host.worker.as_ref().unwrap().task.bytes.is_some() {
-                        Phase::DraftTemp
-                    } else {
-                        Phase::DraftUnlink
-                    };
-                    self.host.fs.physical_mut().inject(phase, [Fault::Before]);
-                    for _ in 0..200 {
-                        self.host.advance_draft();
-                        if self
-                            .host
-                            .worker
-                            .as_ref()
-                            .is_some_and(|worker| worker.failures > 0)
-                        {
-                            break;
-                        }
-                        self.compare("settlement rewrite before failed write");
-                    }
-                    assert!(self
-                        .host
-                        .worker
-                        .as_ref()
-                        .is_some_and(|worker| worker.failures > 0));
-                }
-            }
             "opDelete" => {
                 assert_eq!(self.host.delete(&key(p)), Disposition::Pending);
                 self.compare("delete pending");
@@ -744,9 +712,6 @@ impl<F: ConformanceIo> Driver<F> {
                     .fs
                     .external(&key(p), text(v(1)), name == "extWrite" || b(2));
             }
-            "restoreSource" => {
-                assert_eq!(self.host.restore_source(&key(p)), Disposition::Applied);
-            }
             "windowCrash" => {
                 self.host.window_crash();
                 self.windows.fill(Window::default());
@@ -754,7 +719,9 @@ impl<F: ConformanceIo> Driver<F> {
             }
             "crash" => {
                 self.twin_suffix = false;
+                let down = self.host.fs.physical().down;
                 self.host.fs.crash();
+                self.host.fs.physical_mut().down = down;
                 self.host.stop();
                 self.fresh_binding();
                 self.windows.fill(Window::default());
@@ -769,7 +736,9 @@ impl<F: ConformanceIo> Driver<F> {
                 };
                 let keep = keep.into_iter().map(key).collect();
                 self.refine_power_cuts(&keep, &successor.as_ref().unwrap().state()["s"]["trash"]);
+                let down = self.host.fs.physical().down;
                 self.host.fs.power(&keep, false);
+                self.host.fs.physical_mut().down = down;
                 self.host.stop();
                 self.fresh_binding();
                 self.windows.fill(Window::default());
@@ -793,25 +762,44 @@ impl<F: ConformanceIo> Driver<F> {
             //   vehicles stay cleanup debt until that sync: a stop aborts
             //   naming their pages, where the model has none left
             //   (REVIEW-3b-P1 R2, `production_tests::review_p1_m2_..`).
-            "launch" => {
+            "launch" | "launchUnread" => {
                 for recovered in self.host.recovered_keys() {
                     self.register(index(&recovered));
                 }
                 self.later = self.written_later();
+                if name == "launchUnread" {
+                    let unread: BTreeSet<usize> = serde_json::from_value(args[1].clone()).unwrap();
+                    self.host.fs.physical_mut().unread = unread.into_iter().map(key).collect();
+                }
                 self.host.launch();
                 self.register_versions(name, args, old_inc);
                 self.finish(name, args);
-                while !self.stepped && self.host.worker.is_some() {
-                    self.host.advance_draft();
-                    self.compare("launch representation");
-                }
-                return true;
+                let done = self.represent();
+                self.host.fs.physical_mut().unread.clear();
+                return done;
             }
+            "draftStore" if b(0) => self.host.fs.drafts_reprobe().unwrap(),
+            "draftStore" => self.host.fs.drafts_unsynced(),
             _ => panic!("unsupported host action {name}"),
         }
         self.register_versions(name, args, old_inc);
         self.finish(name, args);
         true
+    }
+
+    /// The copies a start still makes: none is a model step.
+    fn represent(&mut self) -> bool {
+        while !self.stepped && self.host.worker.is_some() {
+            self.host.advance_draft();
+            self.compare("launch representation");
+        }
+        true
+    }
+
+    /// An edit's save that looks at a page's new page before it writes.
+    fn edit_looks(&self) -> bool {
+        let looks = |j: &SaveJob| j.phase == SavePhase::Check && j.bytes.is_some();
+        self.host.job.as_ref().is_some_and(looks)
     }
 
     /// An edit save compares and renames in one host step (Publish), at the
@@ -947,6 +935,11 @@ impl<F: ConformanceIo> Driver<F> {
                         let resolve = u["ro"].as_i64().unwrap() != NONE;
                         let stale = !resolve && u["bv"] != before["s"]["pages"][p]["ver"];
                         owed.remove(&(p, u["t"].as_i64().unwrap()));
+                        // Text typed on a page a rename is to remove ends that removal.
+                        let removal = before["s"]["pages"][p]["buf"] == ABSENT;
+                        if removal && actual["pages"][p]["buf"] != ABSENT {
+                            left_order(&mut obl, &before, p);
+                        }
                         if !stale {
                             mine.insert(p);
                         }
@@ -971,61 +964,16 @@ impl<F: ConformanceIo> Driver<F> {
                         }
                     }
                     "discard" => {
-                        // A running rename's unwitnessed destination: its
-                        // Discard may also revert the source.
-                        let partner =
-                            before["s"]["gates"]
-                                .as_array()
-                                .unwrap()
-                                .iter()
-                                .filter(|gt| gt["open"].as_array().unwrap().contains(&json!(p)))
-                                .find_map(|gt| {
-                                    gt["moves"].as_array().unwrap().iter().find_map(|m| {
-                                        (m[0] == p).then(|| m[1].as_u64().unwrap() as usize)
-                                    })
-                                })
-                                // Or a durable pair's receiver (model `partner`):
-                                // the source revert is checked by its version.
-                                .or_else(|| {
-                                    before["s"]["pairs"].as_array().unwrap().iter().find_map(
-                                        |pair| {
-                                            (pair["dst"] == p)
-                                                .then(|| pair["src"].as_u64().unwrap() as usize)
-                                        },
-                                    )
-                                });
+                        // A running rename's unwritten new page gives up the
+                        // whole rename: every page the step changed.
                         if actual["pages"][p]["ver"] != before["s"]["pages"][p]["ver"] {
-                            for p in [Some(p), partner].into_iter().flatten() {
-                                let page = &actual["pages"][p];
-                                if page["ver"] == before["s"]["pages"][p]["ver"] {
-                                    continue;
-                                }
-                                mine.insert(p);
-                                let pr = &g["promise"][p];
-                                let live = pr["on"] == true
-                                    && !(pr["saved"] == true
-                                        && g["ext"][p].as_i64().unwrap()
-                                            > pr["ep"].as_i64().unwrap());
-                                if !live || pr["bytes"] != page["buf"] {
-                                    g["promise"][p]["on"] = json!(false);
-                                    g["promise"][p]["ver"] = page["ver"].clone();
+                            for q in 0..self.windows.len() {
+                                if actual["pages"][q]["ver"] != before["s"]["pages"][q]["ver"] {
+                                    mine.insert(q);
+                                    took_disk(g, q, &actual["pages"][q]);
                                 }
                             }
-                            let cancelled = partner.filter(|&src| {
-                                actual["pairs"].as_array().unwrap().iter().any(|pair| {
-                                    pair["dst"] == p
-                                        && pair["src"] == src
-                                        && pair["decision"] == "cancelled"
-                                }) || (obl.iter().any(|o| o.1 == p && o.3 == p)
-                                    && !actual["gates"].as_array().unwrap().iter().any(|gt| {
-                                        gt["moves"].as_array().unwrap().contains(&json!([p, src]))
-                                    }))
-                            });
-                            obl.retain(|o| {
-                                !(o.0 == p
-                                    || o.1 == p
-                                    || cancelled.is_some_and(|src| o.0 == src || o.3 == p))
-                            });
+                            left_order(&mut obl, &before, p);
                             tag = "uDiscard";
                         } else {
                             tag = "uDiscardFail";
@@ -1078,6 +1026,15 @@ impl<F: ConformanceIo> Driver<F> {
             }
             "check" => {
                 g["guard"] = json!(self.host.job.is_some());
+                let j = &before["s"]["job"];
+                let p = j["p"].as_u64().unwrap() as usize;
+                let unchanged = before["s"]["disk"][p] == j["base"];
+                if self.host.job.is_none() && j["bytes"] == ABSENT && unchanged {
+                    // The new page's file no longer holds its text.
+                    took_disk(g, p, &actual["pages"][p]);
+                    left_order(&mut obl, &before, p);
+                    tag = "beside";
+                }
             }
             "rename" => {
                 let j = &before["s"]["job"];
@@ -1101,11 +1058,6 @@ impl<F: ConformanceIo> Driver<F> {
                 g["guard"] = json!(false);
             }
             "saveFail" => g["guard"] = json!(false),
-            "launch" => {
-                for gate in actual["gates"].as_array().unwrap() {
-                    obl.extend(observed_gate_obligations(gate));
-                }
-            }
             "extWrite" | "extWriteD" => {
                 renamed.retain(|r| r.0 != p && r.1 != p);
                 g["ext"][p] = json!(self.host.fs.physical().epochs[&key(p)]);
@@ -1146,7 +1098,13 @@ impl<F: ConformanceIo> Driver<F> {
             }
             _ => {}
         }
-        for event in std::mem::take(&mut self.host.events) {
+        let launching = matches!(name, "launch" | "launchUnread");
+        let events = if launching {
+            vec![]
+        } else {
+            std::mem::take(&mut self.host.events)
+        };
+        for event in events {
             match event {
                 Event::Renamed {
                     page,
@@ -1208,6 +1166,9 @@ impl<F: ConformanceIo> Driver<F> {
                 }
                 _ => {}
             }
+        }
+        if matches!(name, "launch" | "launchUnread") {
+            return self.finish_launch(name, args, after);
         }
         g["mine"] = json!(mine);
         g["owed"] = json!(owed);
