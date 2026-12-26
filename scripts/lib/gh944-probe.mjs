@@ -1,5 +1,5 @@
 // Self-contained for WebDriver.execute; all geometry is in CSS pixels.
-export function installAgendaProbe() {
+export function installAgendaProbe(blockEditor) {
   const findContainer = () => document.querySelector('.agenda-block');
   const find = () => findContainer()?.querySelector('.query-block');
   const rows = () => [...(find()?.querySelectorAll('.ls-block') ?? [])];
@@ -9,7 +9,7 @@ export function installAgendaProbe() {
   let observedAgenda = findContainer();
   const sample = source => {
     const box = find()?.getBoundingClientRect();
-    const editor = document.activeElement?.matches('textarea.block-editor') ? document.activeElement : null;
+    const editor = document.activeElement?.matches(blockEditor) ? document.activeElement : null;
     return { t: performance.now(), source, top: box?.top ?? null, height: box?.height ?? null,
       rowIds: rows().map(row => row.dataset.blockId),
       editorHeight: editor?.closest('.ls-block')?.getBoundingClientRect().height ?? null,

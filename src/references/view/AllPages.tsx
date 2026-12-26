@@ -8,6 +8,7 @@ import { allPages, pageListLabels } from "../../pages";
 import { installPageIndex, referenceOnlyPages } from "../../pageIndex";
 import { hidden_from_all_pages } from "../../interface/wasm/lsdoc_wasm";
 import { openPageContextMenu } from "../../ui";
+import { nameFilter } from "../../query";
 import { pageIcon } from "../../pageIconBatch";
 import { PageIcon } from "../../render/PageIcon";
 import { newResizeObserver } from "../../windowRealm";
@@ -66,9 +67,10 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
     return [...files, ...listablePages(referenceOnlyPages(), journals())];
   });
   const labels = createMemo(() => pageListLabels(listed() ?? []));
+  const find = nameFilter();
   const rows = createMemo<AllPagesRow[]>(() => {
     const pages = listed();
-    return pages ? buildAllPagesRows(pages, filter(), sort(), labels(), modified(), backlinks()) : [];
+    return pages ? buildAllPagesRows(pages, filter(), sort(), labels(), modified(), backlinks(), find) : [];
   });
   const range = createMemo(() => visibleRange(scrollTop(), viewport(), ALL_PAGES_ROW_HEIGHT, rows().length));
   const slice = createMemo(() => rows().slice(range().start, range().end));

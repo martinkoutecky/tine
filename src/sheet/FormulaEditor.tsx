@@ -753,12 +753,7 @@ function CommitTextInput(props: { placeholder: string; onCommit: (value: string)
       placeholder={props.placeholder}
       value={value()}
       onInput={(e) => setValue(e.currentTarget.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          commit();
-        }
-      }}
+      onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
     />
   );
 }
@@ -776,12 +771,7 @@ function CommitNumberInput(props: { onCommit: (value: number) => void }): JSX.El
       placeholder={t("formula-number-literal")}
       value={value()}
       onInput={(e) => setValue(e.currentTarget.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          commit();
-        }
-      }}
+      onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
     />
   );
 }
@@ -829,12 +819,7 @@ function TransformPick(props: {
                 next[index()] = e.currentTarget.value;
                 setValues(next);
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  commit();
-                }
-              }}
+              onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
             />
           )}
         </For>
@@ -870,12 +855,7 @@ function RawCommitInput(props: { source: string; onCommit: (ast: Ast) => void })
         classList={{ invalid: !!error() }}
         value={value()}
         onInput={(e) => setValue(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            commit();
-          }
-        }}
+        onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
         onBlur={commit}
       />
       <Show when={error()}>

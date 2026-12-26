@@ -1,8 +1,7 @@
-import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { node, setRaw, type PendingEdit } from "../document";
 import type { EditorNavigationKey, SheetCellCtx } from "../actions";
-import { cm6ArrowLeave } from "./cm6ArrowLeave";
+import { cm6ArrowLeave, drawnLine, onEdgeLine } from "./cm6ArrowLeave";
 import { cellHost } from "./hosts";
 import { sheetKeyIntent, type KeyMode } from "./keyIntent";
 import type { HidePolicy } from "../text";
@@ -22,10 +21,8 @@ export function cm6SheetKeys(id: string, cell: SheetCellCtx, commit: (text: stri
         const leave = cm6ArrowLeave(e.key, v);
         if (leave) return { move: leave === "forward" ? "right" : "left", col: 0 };
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;
-        const cursor = EditorSelection.cursor(s.head), rowStart = v.moveToLineBoundary(cursor, false).head;
-        if (e.key === "ArrowUp" && rowStart === 0) return { move: "up", col: s.head - rowStart };
-        if (e.key === "ArrowDown" && v.moveToLineBoundary(cursor, true).head === cellHost().downEnd(id, cell, v.state.doc.toString(), s.head)) return { move: "down", col: s.head - rowStart };
-        return null;
+        const down = e.key === "ArrowDown", last = down ? cellHost().downEnd(id, cell, v.state.doc.toString(), s.head) : undefined;
+        return onEdgeLine(v, down, last) ? { move: down ? "down" : "up", col: s.head - drawnLine(v, s).from } : null;
       },
     });
     if (handled || grid) return handled;

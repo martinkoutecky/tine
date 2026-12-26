@@ -46,6 +46,7 @@ import { graphOwner, ownedWhen, readOwned } from "../owned";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
+import { nameFilter } from "./searchQuery";
 import { queryTextOpen, setQueryTextOpen as rememberTextOpen } from "../prefs/state";
 import { QueryDisplay } from "./QueryDisplay";
 import { t, msg } from "../i18n";
@@ -280,15 +281,16 @@ function QueryTextPane(props: {
   };
   onMount(() => props.handle?.({ focus: () => textarea?.focus(), select }));
 
+  const find = nameFilter();
   /** The registry keys that CONTAIN the token an unknown identifier names. */
   const vocabularyNear = (diagnostic: Diagnostic): string[] => {
     if (diagnostic.kind !== "unknown_ident") return [];
     const span = spanFor(diagnostic);
     const token = span ? text().slice(span.start, span.end).replace(/["']/g, "").trim() : "";
     if (token.length < 2) return [];
-    const needle = token.toLowerCase();
+    const matches = find(token), written = token.toLowerCase();
     return (props.vocabulary?.() ?? [])
-      .filter((key) => key.toLowerCase().includes(needle) && key.toLowerCase() !== needle)
+      .filter((key) => matches(key) && key.toLowerCase() !== written)
       .slice(0, 4);
   };
 
