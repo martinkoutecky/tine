@@ -103,7 +103,7 @@ describe("Settings → Graph shows the graph folder (GH #447)", () => {
   });
 
   // The capability follows the build's platform: the native reveal commands
-  // exist for cfg(desktop) only (platform.rs reveal_page_source).
+  // exist for cfg(desktop) only (shell_handoff.rs shell_reveal).
   for (const [platform, expected] of [["desktop", true], ["ios", false], ["android", false]] as const) {
     it(`a ${platform} build ${expected ? "can" : "cannot"} reveal folders`, async () => {
       (globalThis as { __TINE_PLATFORM__?: string }).__TINE_PLATFORM__ = platform;

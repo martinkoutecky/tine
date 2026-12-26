@@ -270,6 +270,7 @@ export const PUBLISHED_REFUSED_METHODS = [
   "setGitAutocommit",
   "gitInitGraph",
   "graphHome",
+  "moveDestination",
   "moveGraph",
   "deleteOldGraphCopy",
   "gitFinishSetup",

@@ -2,7 +2,9 @@ use crate::capture_asset::{import_asset_blocking, save_asset_blocking};
 #[cfg(desktop)]
 use crate::debug::diag_private;
 #[cfg(desktop)]
-use crate::platform::{open_page_source, opener_command, reveal_page_source, spawn_reaped};
+use crate::platform::{opener_command, spawn_reaped};
+#[cfg(desktop)]
+use crate::shell_handoff::{shell_open, shell_reveal};
 use crate::state::{
     capture_quick_switch_slot, slot_for_bound_window, slot_for_context, AppState, GraphContext,
     GraphSlot,
@@ -607,7 +609,7 @@ pub(crate) async fn reveal_export(path: String) -> Result<(), String> {
             if !path.is_absolute() || !path.is_dir() {
                 return Err("export folder is unavailable".into());
             }
-            reveal_page_source(path)
+            shell_reveal(path)
         })
         .await
         .map_err(|e| e.to_string())?
@@ -875,13 +877,10 @@ pub(crate) async fn read_custom_css(state: GraphContext<'_>) -> Result<String, S
 /// editor hand-off, so they refuse before touching the graph. Rust owns the path;
 /// the WebView supplies none. Cost: O(path components) plus one small create.
 #[tine_interface::command]
-pub(crate) async fn edit_custom_css(
-    app: tauri::AppHandle,
-    state: GraphContext<'_>,
-) -> Result<(), String> {
+pub(crate) async fn edit_custom_css(state: GraphContext<'_>) -> Result<(), String> {
     #[cfg(not(desktop))]
     {
-        let _ = (app, state);
+        let _ = state;
         Err(
             "custom.css opens in a desktop editor; edit logseq/custom.css in the graph folder"
                 .into(),
@@ -893,7 +892,7 @@ pub(crate) async fn edit_custom_css(
             tine_ops::custom_css::ensure_custom_css(store).map_err(|error| error.to_string())
         })
         .await?;
-        crate::css_files::open_css_with_os(app, path).await
+        crate::css_files::open_css_with_os(path).await
     }
 }
 
@@ -1530,7 +1529,7 @@ pub(crate) async fn open_graph_file(
                 &path,
                 purpose,
                 &mut crate::outside_file::Fs,
-                open_page_source,
+                shell_open,
             )
         })
         .await
@@ -1562,20 +1561,13 @@ pub(crate) async fn open_asset(name: String, state: GraphContext<'_>) -> Result<
 fn open_asset_with_os(name: &str, target: &std::path::Path, editing: bool) -> Result<(), String> {
     #[cfg(desktop)]
     {
-        #[cfg(target_os = "linux")]
-        let prog = "xdg-open";
-        #[cfg(target_os = "macos")]
-        let prog = "open";
-        #[cfg(target_os = "windows")]
-        let prog = "explorer";
-        let (tag, action, q) = if editing {
-            ("edit-asset", "edit_asset_external", "opener ")
+        let (tag, action) = if editing {
+            ("edit-asset", "edit_asset_external")
         } else {
-            ("open-asset", "open_asset", "")
+            ("open-asset", "open_asset")
         };
-        let shown = target.display();
-        diag_private(tag, format!("{action}: {name} -> {shown} ({q}{prog})"));
-        spawn_reaped(opener_command(prog).arg(&target))
+        diag_private(tag, format!("{action}: {name} -> {}", target.display()));
+        shell_open(target)
     }
     // Mobile: opening an asset in an external app uses a platform intent; stub for now (M1).
     #[cfg(not(desktop))]
@@ -1611,9 +1603,9 @@ fn open_page_source_with_os(target: &std::path::Path, reveal: bool) -> Result<()
     #[cfg(desktop)]
     {
         if reveal {
-            reveal_page_source(&target)
+            shell_reveal(&target)
         } else {
-            open_page_source(&target)
+            shell_open(&target)
         }
     }
     #[cfg(not(desktop))]

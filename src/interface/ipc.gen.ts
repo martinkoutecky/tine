@@ -2470,6 +2470,7 @@ export interface Commands {
   merge_duplicate_journal_day: { args: { canonical: string; stray: string; saveFirst?: string | null }; result: void };
   merge_live_conflict: { args: { path: string; page: PageInput; conflictRev: string; mergeBaseRev?: string | null; decisions: { [key in string]: string }; preChoice?: string | null }; result: PageDto };
   merge_pages: { args: { src: string; dst: string; saveFirst?: string | null }; result: void };
+  move_destination: { args: { parent: string }; result: string };
   move_graph: { args: { parent: string; consumedLastId: number }; result: MoveGraphReply };
   name_snapshot: { args: Record<string, never>; result: string };
   open_asset: { args: { name: string }; result: void };
@@ -2734,6 +2735,7 @@ export abstract class NativePassThrough {
   markGraphSeen() { return this.call("mark_graph_seen"); }
   markPageSeen(pageKey: IpcPayload<"mark_page_seen">["pageKey"], path: IpcPayload<"mark_page_seen">["path"]) { return this.call("mark_page_seen", { pageKey, path }); }
   mergeLiveConflict(path: IpcPayload<"merge_live_conflict">["path"], page: IpcPayload<"merge_live_conflict">["page"], conflictRev: IpcPayload<"merge_live_conflict">["conflictRev"], mergeBaseRev: IpcPayload<"merge_live_conflict">["mergeBaseRev"], decisions: IpcPayload<"merge_live_conflict">["decisions"], preChoice?: IpcPayload<"merge_live_conflict">["preChoice"]) { return this.call("merge_live_conflict", { path, page, conflictRev, mergeBaseRev, decisions, preChoice }); }
+  moveDestination(parent: IpcPayload<"move_destination">["parent"]) { return this.call("move_destination", { parent }); }
   nameSnapshot() { return this.call("name_snapshot"); }
   orphanDrafts() { return this.call("orphan_drafts"); }
   ownerFlushAnswer(id: IpcPayload<"owner_flush_answer">["id"], saved: IpcPayload<"owner_flush_answer">["saved"], bindingGeneration: IpcPayload<"owner_flush_answer">["bindingGeneration"]) { return this.call("owner_flush_answer", { id, saved, bindingGeneration }); }

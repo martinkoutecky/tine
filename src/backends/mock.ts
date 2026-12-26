@@ -171,6 +171,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return { path: "/mock", in_app_storage: false };
     },
     async graphHome() { return { in_app_storage: false, removed_with_app: false, old_copy: null }; },
+    moveDestination: () => Promise.reject(new Error("The browser mock has no graph folder to move.")),
     moveGraph: () => Promise.reject(new Error("The browser mock has no graph folder to move.")),
     async deleteOldGraphCopy() { return false; },
     graphBindingGeneration: () => 1,
