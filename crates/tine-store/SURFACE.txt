@@ -296,7 +296,7 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 96)
+## Transaction steps (ceiling: 97)
 # finish-17a split (150 -> 100): the write engine (`transaction`, `tx_error`, `commit_retry`)
 # left `tine-store` for `crates/tine-engine`. What remains here is the store's refusal
 # vocabulary (`page_save`, `io_error`) and the write door (`write_door`, fenced to `tine-engine`
@@ -304,6 +304,9 @@ enum store::StoreError
 enum page_save::Refusal
 enum page_save::Why
 enum page_save::Guarantee
+# Ceiling +1: what a save's document was typed on, a parameter of the one page serializer
+# (`Door::serialize_page`); no existing type says it.
+enum page_save::TypedOn
 # Write door surface for the write engine (fenced by tests/write_door_guard.rs).
 const model::TRASH_REL
 enum model::Withdrawal
@@ -697,12 +700,12 @@ use crate::model::PARSE_INPUT_MAX_BYTES
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).
 # finish-17a split (28 -> 24): transaction re-exports moved to `tine-engine`; `Guarantee`,
 # `Refusal`, `Why` stay re-exported from `page_save`.
-use crate::page_save::{Guarantee,Refusal,Why}
+use crate::page_save::{Guarantee,Refusal,TypedOn,Why}
 use write_door::crate::launch_diag::SaveTiming
 use write_door::crate::model::unchanged_save::unchanged_save
 use write_door::crate::model::write_rules::{atomic_copy_file_new,atomic_copy_new,atomic_write,atomic_write_new,is_trash_rel,move_file_noreplace,read_parse_bytes_observed,remove_graph_dir,remove_graph_file,replace_if,trash_file,trash_stamp,validate_parse_bytes_for_path,Withdrawal,TRASH_REL,}
 use write_door::crate::model::write_target::WriteTarget
-use write_door::crate::page_save::{config_write_failure,content_refusal,page_save_target,Guarantee,Refusal,Why,}
+use write_door::crate::page_save::{config_write_failure,content_refusal,page_save_target,Guarantee,Refusal,TypedOn,Why,}
 use write_door::crate::store::apply::Landing
 use write_door::crate::store::page_read::DayPath
 use write_door::crate::store::writing::{PageLocks,Writing}

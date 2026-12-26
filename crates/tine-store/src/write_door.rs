@@ -36,7 +36,7 @@ pub use crate::store::page_read::DayPath;
 pub use crate::store::writing::{PageLocks, Writing};
 // What a guarded write answers when it does not write, and the one page serializer.
 pub use crate::page_save::{
-    config_write_failure, content_refusal, page_save_target, Guarantee, Refusal, Why,
+    config_write_failure, content_refusal, page_save_target, Guarantee, Refusal, TypedOn, Why,
 };
 // Stateless rules, as they are (homes: tine-files E1, tine-text and tine-names E2).
 pub use crate::launch_diag::SaveTiming;
@@ -336,11 +336,11 @@ impl<'a> Door<'a> {
         file: &FileId,
         doc: &PageDto,
         old: Option<&[u8]>,
-        base: Option<&Document>,
+        typed_on: TypedOn<'_>,
         resolving: bool,
     ) -> Result<(Vec<u8>, (Document, bool)), Why> {
         let path = self.0.graph.root.join(file.as_str());
-        crate::page_save::serialize_page_at(&self.0.graph, &path, doc, old, base, resolving)
+        crate::page_save::serialize_page_at(&self.0.graph, &path, doc, old, typed_on, resolving)
     }
 
     /// Record one commit's timing in the launch diagnostics.
