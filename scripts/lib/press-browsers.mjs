@@ -66,7 +66,7 @@ export async function webkitPage(url, size, { ready = () => !!window.ready } = {
     const act = (id, type, actions, parameters) => call("POST", `${session}/actions`, { actions: [{ type, id, actions, ...(parameters && { parameters }) }] });
     const mouse = action => act("mouse", "pointer", [action], { pointerType: "mouse" });
     const button = { left: 0, middle: 1, right: 2 };
-    const code = key => ({ Enter: "\uE007", Shift: "\uE008", Backspace: "\uE003", Delete: "\uE017", ArrowRight: "\uE014", ArrowLeft: "\uE012", Escape: "\uE00C", F4: "\uE034" })[key] ?? key;
+    const code = key => ({ Enter: "\uE007", Shift: "\uE008", Backspace: "\uE003", Delete: "\uE017", ArrowRight: "\uE014", ArrowLeft: "\uE012", ArrowUp: "\uE013", ArrowDown: "\uE015", Escape: "\uE00C", F4: "\uE034" })[key] ?? key;
     const press = key => act("keys", "key", [{ type: "keyDown", value: code(key) }, { type: "keyUp", value: code(key) }]);
     return {
       name: "webkit", errors: [], eval: evaluate, move: (x, y) => mouse({ type: "pointerMove", duration: 0, x: Math.round(x), y: Math.round(y) }),
