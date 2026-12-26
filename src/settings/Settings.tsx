@@ -55,7 +55,7 @@ import { CommentNameSetting } from "../comments/settingsViews";
 import { LinkSchemeSettings } from "./LinkSchemeSettings";
 import { AssetsTab } from "./AssetsSettings";
 import { GraphFolderSetting } from "./GraphFolderSetting";
-import { msg, render, t, type Msg } from "../i18n";
+import { formatWhen, msg, render, t, type Msg } from "../i18n";
 import { rankedSettingMatches, settingHighlight, advancedMatch, matchedDescription } from "./settingsSearch";
 import { settingEntries } from "./settingsRegistry";
 import { mediaEditorSetting, type SettingDescriptor } from "../prefs/settingsForm";
@@ -1437,7 +1437,7 @@ function MediaEditorsSection(): JSX.Element {
 // running binary is the latest, not a stale Syncthing copy.
 function buildStamp(): string {
   try {
-    return new Date(__BUILD_TIME__).toLocaleString();
+    return formatWhen(new Date(__BUILD_TIME__));
   } catch {
     return __BUILD_TIME__;
   }
@@ -1454,5 +1454,5 @@ function fmtStamp(s: string): string {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})$/);
   if (!m) return s;
   const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`);
-  return isNaN(d.getTime()) ? s : d.toLocaleString();
+  return isNaN(d.getTime()) ? s : formatWhen(d);
 }

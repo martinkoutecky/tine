@@ -44,7 +44,7 @@ it("binds the second file of a drop to the generation captured at drop time", as
   const uninstall = await installFileDrop();
   try {
     const dropped = drag.listener!({ payload: { type: "drop", paths: ["/tmp/first.png", "/tmp/second.png"], position: { x: 1, y: 1 } } });
-    expect(writes).toEqual([1]);
+    await vi.waitFor(() => expect(writes).toEqual([1])); // the file's name is asked first
     generation = 2;
     finishFirst("first.png");
     await dropped;

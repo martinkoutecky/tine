@@ -769,7 +769,8 @@ describe("update checks", () => {
     ["check", "connection failed because the target machine actively refused it", "manifest_fetch", "network"],
     ["apply", "download failed: connection reset", "download", "network"],
     ["apply", "minisign signature verification failed", "signature_verification", "invalid_signature"],
-    ["apply", "Failed to install package", "install", "install_failed"],
+    ["apply", "Failed to install package", "download", "unknown"],
+    ["install", "Failed to install package", "install", "install_failed"],
     ["relaunch", "process restart refused", "relaunch", "relaunch_failed"],
   ] as const)("classifies %s failures without retaining their free-form text", async (phase, message, stage, cause) => {
     const { update } = await loadUpdate({ platform: "desktop" });
