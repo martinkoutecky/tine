@@ -86,17 +86,31 @@ pub fn discover(path: &Path) -> Result<Repository, git2::Error> {
 
 /// The path from the work tree root to the graph root ("" when equal): the
 /// one answer to "is the graph inside this repository's work tree", compared
-/// canonically. The work tree is git's ([`discover`]).
+/// canonically. The work tree is git's ([`discover`]). Under `core.ignorecase`
+/// the index spells it; of two spellings there, the one the disk does not use.
 pub fn graph_prefix(repo: &Repository, graph_root: &Path) -> Result<PathBuf, String> {
     let workdir = repo.workdir().ok_or("the graph's repository is bare")?;
     let root = std::fs::canonicalize(graph_root).map_err(|e| e.to_string())?;
     let workdir = std::fs::canonicalize(workdir).map_err(|e| e.to_string())?;
-    root.strip_prefix(&workdir)
-        .map(Path::to_path_buf)
-        .map_err(|_| {
-            format!(
-                "the graph is not inside its repository's work tree ({})",
-                workdir.display()
-            )
-        })
+    let disk = root.strip_prefix(&workdir).map_err(|_| {
+        format!(
+            "the graph is not inside its repository's work tree ({})",
+            workdir.display()
+        )
+    })?;
+    let ignorecase = |c: git2::Config| c.get_bool("core.ignorecase").unwrap_or(false);
+    if disk.as_os_str().is_empty() || !repo.config().is_ok_and(ignorecase) {
+        return Ok(disk.to_path_buf());
+    }
+    let name = disk.to_string_lossy().replace('\\', "/").into_bytes();
+    let n = name.len();
+    let other = repo.index().map_err(|e| e.to_string())?.iter().find(|e| {
+        e.path.get(n) == Some(&b'/')
+            && e.path[..n] != name[..]
+            && e.path[..n].eq_ignore_ascii_case(&name)
+    });
+    Ok(other.map_or_else(
+        || disk.to_path_buf(),
+        |e| String::from_utf8_lossy(&e.path[..n]).into_owned().into(),
+    ))
 }

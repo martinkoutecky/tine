@@ -218,7 +218,7 @@ pub struct Repo {
 /// mutation. Parent repositories and linked worktrees retain their existing
 /// scope: Git's selected gitdir/commondir, never arbitrary redirected children.
 pub struct GitMutationGuard {
-    graph: tine_store::root_binding::BoundDirectory,
+    pub(crate) graph: tine_store::root_binding::BoundDirectory,
     worktree: tine_store::root_binding::BoundDirectory,
     directories: Vec<tine_store::root_binding::BoundDirectory>,
     store: Option<Arc<tine_store::Store>>,
@@ -1482,6 +1482,66 @@ pub mod lock_test_hook {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A run's commit names the page as Git spells the graph folder, not as
+    /// the disk does after a rename in case only.
+    #[test]
+    fn a_run_commit_updates_the_entry_git_has_not_a_case_twin() {
+        use crate::git_autocommit::test_git::GIT;
+        let dir = tempfile::tempdir().unwrap();
+        let git = Repository::init(dir.path()).unwrap();
+        std::fs::create_dir_all(dir.path().join("notes/pages")).unwrap();
+        std::fs::write(dir.path().join("notes/pages/a.md"), "- a2\n").unwrap();
+        {
+            let mut config = git.config().unwrap();
+            config.set_str("user.name", "Martin").unwrap();
+            config.set_str("user.email", "martin@example.org").unwrap();
+            config.set_bool("core.ignorecase", true).unwrap();
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            config.set_bool("core.precomposeunicode", true).unwrap();
+        }
+        // Git has the folder as `Notes`.
+        let mut index = git.index().unwrap();
+        let blob = git.blob(b"- a\n").unwrap();
+        index.add(&entry("Notes/pages/a.md", blob)).unwrap();
+        index.write().unwrap();
+        let tree = git.find_tree(index.write_tree().unwrap()).unwrap();
+        let me = Signature::now("Martin", "martin@example.org").unwrap();
+        git.commit(Some("HEAD"), &me, &me, "initial", &tree, &[])
+            .unwrap();
+        let repo = open_repo_at(&dir.path().join("notes"), &GIT).unwrap();
+        commit_pair(
+            &repo,
+            &PageId::from("pages/a.md"),
+            Some(b"- a\n"),
+            Some(b"- a2\n"),
+            "snapshot",
+            "agent",
+            "Agent",
+        )
+        .map_err(|e| e.message)
+        .unwrap();
+        let tree = git.head().unwrap().peel_to_commit().unwrap().tree().unwrap();
+        let names: Vec<_> = tree.iter().map(|e| e.name().unwrap().to_owned()).collect();
+        assert_eq!(names, ["Notes"]);
+    }
+
+    fn entry(path: &str, id: Oid) -> git2::IndexEntry {
+        git2::IndexEntry {
+            ctime: git2::IndexTime::new(0, 0),
+            mtime: git2::IndexTime::new(0, 0),
+            dev: 0,
+            ino: 0,
+            mode: 0o100644,
+            uid: 0,
+            gid: 0,
+            file_size: 0,
+            id,
+            flags: 0,
+            flags_extended: 0,
+            path: path.as_bytes().to_vec(),
+        }
+    }
 
     #[test]
     fn run_ids_round_trip_and_reject_junk() {

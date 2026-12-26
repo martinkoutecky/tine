@@ -699,3 +699,41 @@ fn seen_shows_a_squashed_runs_changes_after_a_mid_run_leave() {
     assert_eq!(after.baseline_commit, Some(initial.to_string()));
     assert_eq!(after.blocks.len(), 2, "both run edits show: {after:?}");
 }
+
+#[test]
+fn undoing_a_run_finds_its_commit_when_git_spells_the_graph_folder_otherwise() {
+    let graph = Graph::new();
+    // Git has the folder as `Graph`; the disk now spells it `graph`.
+    let parent = graph.root.parent().unwrap().to_owned();
+    std::fs::rename(&graph.root, parent.join("Graph")).unwrap();
+    let repo = Repository::init(&parent).unwrap();
+    {
+        let mut config = repo.config().unwrap();
+        config.set_str("user.name", "Martin").unwrap();
+        config.set_str("user.email", "martin@example.org").unwrap();
+        config.set_bool("core.ignorecase", true).unwrap();
+    }
+    let mut index = repo.index().unwrap();
+    index
+        .add_all(["Graph/*"], git2::IndexAddOption::DEFAULT, None)
+        .unwrap();
+    index.write().unwrap();
+    let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
+    let me = Signature::now("Martin", "martin@example.org").unwrap();
+    repo.commit(Some("HEAD"), &me, &me, "initial", &tree, &[])
+        .unwrap();
+    std::fs::rename(parent.join("Graph"), &graph.root).unwrap();
+    let slot = graph.slot();
+    let before = disk(&graph, "pages/a.md");
+
+    let run = begin(&slot);
+    edit(&slot, &handle(&slot, "a", 1), "two, by the run", Some(&run));
+    assert_eq!(
+        file_at(&repo, &head(&repo), "Graph/pages/a.md"),
+        disk(&graph, "pages/a.md")
+    );
+    verb(&slot, "run.revert", json!({ "run": run })).unwrap();
+    assert_eq!(disk(&graph, "pages/a.md"), before);
+    assert_eq!(file_at(&repo, &head(&repo), "Graph/pages/a.md"), before);
+    assert!(head(&repo).tree().unwrap().get_name("graph").is_none());
+}

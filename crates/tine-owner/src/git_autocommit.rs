@@ -566,11 +566,8 @@ fn stage(
             .map_err(|_| Unusable::Failed("a left-out path is not UTF-8".into()))?;
         index.remove_path(Path::new(path)).map_err(failed)?;
     }
-    let workdir = repo
-        .repo
-        .workdir()
-        .ok_or_else(|| Unusable::Repository("the graph's repository is bare".into()))?
-        .to_path_buf();
+    // Files are read by the disk's names, Git is told its own.
+    let disk = repo.guard.graph.root();
     let mut options = StatusOptions::new();
     options
         .include_untracked(true)
@@ -591,11 +588,15 @@ fn stage(
         .unwrap_or(cfg!(unix));
     let mut scratch = Vec::new();
     for entry in statuses.iter() {
-        let path = entry.path_bytes();
-        if !under(path, prefix) || path.ends_with(b"/") {
+        let mut path = entry.path_bytes().to_vec();
+        // A new file is listed with the disk's spelling of the graph folder.
+        if entry.status().contains(Status::WT_NEW) && path.len() > prefix.len() {
+            path[..prefix.len()].copy_from_slice(prefix.as_bytes());
+        }
+        if !under(&path, prefix) || path.ends_with(b"/") {
             continue;
         }
-        let Ok(path) = std::str::from_utf8(path) else {
+        let Ok(path) = std::str::from_utf8(&path) else {
             continue;
         };
         let in_graph = &path.as_bytes()[graph_start..];
@@ -623,7 +624,7 @@ fn stage(
         ) {
             continue;
         }
-        let full = workdir.join(path);
+        let full = disk.join(&path[graph_start..]);
         match worktree_entry(&full).map_err(|e| Unusable::Failed(format!("{path}: {e}")))? {
             None => index
                 .remove_path(Path::new(path))
@@ -657,7 +658,7 @@ fn stage(
         }
     }
     for path in scratch {
-        keep_tip_for_scratch(&workdir, tip, index, &path)?;
+        keep_tip_for_scratch(&disk.join(&path[graph_start..]), tip, index, &path)?;
     }
     Ok(())
 }
@@ -706,12 +707,12 @@ fn worktree_entry(full: &Path) -> std::io::Result<Option<std::fs::Metadata>> {
 /// reading `tip` or removing the index entry fails the round. Costs one
 /// `lstat`, and runs only for a temp git status lists.
 fn keep_tip_for_scratch(
-    workdir: &Path,
+    full: &Path,
     tip: Option<&git2::Tree<'_>>,
     index: &mut git2::Index,
     path: &str,
 ) -> Result<(), Unusable> {
-    let on_disk = worktree_entry(&workdir.join(path))
+    let on_disk = worktree_entry(full)
         .map_err(|e| Unusable::Failed(format!("{path}: {e}")))?
         // A folder where the temp was: the file is gone.
         .is_some_and(|meta| !meta.is_dir());

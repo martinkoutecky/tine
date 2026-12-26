@@ -1536,7 +1536,7 @@ fn an_unreadable_tip_entry_for_a_temp_fails_the_round() {
     assert_eq!(absent.code(), git2::ErrorCode::NotFound);
 
     let mut index = repo.index().unwrap();
-    let result = keep_tip_for_scratch(&f.work, Some(&tip), &mut index, TEMP);
+    let result = keep_tip_for_scratch(&f.work.join(TEMP), Some(&tip), &mut index, TEMP);
     assert!(
         matches!(&result, Err(Unusable::Failed(m)) if m.contains(TEMP)),
         "{result:?}"
@@ -1580,4 +1580,97 @@ fn an_unreadable_graph_subtree_fails_the_round() {
     assert_eq!(head(&repo).id(), before);
     let page = at_head(&repo, "notes/graph/pages/a.md");
     assert_eq!(page.as_deref(), Some("- a\n"));
+}
+
+fn head_files(repo: &Repository) -> Vec<String> {
+    let mut listed = Vec::new();
+    head(repo)
+        .tree()
+        .unwrap()
+        .walk(git2::TreeWalkMode::PreOrder, |dir, entry| {
+            if entry.kind() == Some(git2::ObjectType::Blob) {
+                listed.push(format!("{dir}{}", entry.name().unwrap_or("?")));
+            }
+            git2::TreeWalkResult::Ok
+        })
+        .unwrap();
+    listed
+}
+
+fn ignore_case(repo: &Repository, on: bool) {
+    let mut config = repo.config().unwrap();
+    config.set_bool("core.ignorecase", on).unwrap();
+}
+
+/// A folder renamed only in case (`Notes` to `notes`) on a volume that folds
+/// case: the history keeps Git's one folder. Linux cannot fold case, so the
+/// rename is real and `core.ignorecase` is set by hand.
+#[test]
+fn a_graph_folder_renamed_in_case_stays_one_folder_in_the_history() {
+    let f = fixture(&[
+        ("Notes/pages/a.md", "- a\n"),
+        ("Notes/pages/gone.md", "- gone\n"),
+        ("src/main.rs", "fn main() {}\n"),
+    ]);
+    ignore_case(&f.repo, true);
+    fs::rename(f.work.join("Notes"), f.work.join("notes")).unwrap();
+    write(&f.work, "notes/pages/a.md", "- a2\n");
+    write(&f.work, "notes/pages/b.md", "- b\n");
+    fs::remove_file(f.work.join("notes/pages/gone.md")).unwrap();
+    write(&f.work, "src/main.rs", "fn main() { changed }\n");
+    let outcome = commit_now(&f.work.join("notes"), MESSAGE, &GIT).unwrap();
+    assert!(matches!(outcome, Outcome::Committed(_)), "{outcome:?}");
+    assert_eq!(
+        head_files(&f.repo),
+        ["Notes/pages/a.md", "Notes/pages/b.md", "src/main.rs"]
+    );
+    let at = |path| at_head(&f.repo, path);
+    assert_eq!(at("Notes/pages/a.md").as_deref(), Some("- a2\n"));
+    assert_eq!(at("Notes/pages/b.md").as_deref(), Some("- b\n"));
+    assert_eq!(at("src/main.rs").as_deref(), Some("fn main() {}\n"));
+}
+
+/// A history that already holds both spellings is not repaired: the folder
+/// Git had first (not the one the disk now spells) takes the changes.
+#[test]
+fn a_history_with_both_spellings_gets_nothing_more_under_the_disks() {
+    let f = fixture(&[
+        ("Notes/pages/a.md", "- a\n"),
+        ("notes/pages/twin.md", "- twin\n"),
+    ]);
+    ignore_case(&f.repo, true);
+    fs::remove_dir_all(f.work.join("Notes")).unwrap();
+    write(&f.work, "notes/pages/a.md", "- a2\n");
+    write(&f.work, "notes/pages/b.md", "- b\n");
+    commit_now(&f.work.join("notes"), MESSAGE, &GIT).unwrap();
+    assert_eq!(
+        head_files(&f.repo),
+        [
+            "Notes/pages/a.md",
+            "Notes/pages/b.md",
+            "notes/pages/twin.md"
+        ]
+    );
+    assert_eq!(
+        at_head(&f.repo, "Notes/pages/a.md").as_deref(),
+        Some("- a2\n")
+    );
+}
+
+#[test]
+fn without_ignorecase_two_spellings_stay_two_folders() {
+    let f = fixture(&[("Notes/pages/a.md", "- a\n")]);
+    ignore_case(&f.repo, false);
+    write(&f.work, "notes/pages/b.md", "- b\n");
+    write(&f.work, "Notes/pages/a.md", "- changed outside the graph\n");
+    let outcome = commit_now(&f.work.join("notes"), MESSAGE, &GIT).unwrap();
+    assert!(matches!(outcome, Outcome::Committed(_)), "{outcome:?}");
+    assert_eq!(
+        head_files(&f.repo),
+        ["Notes/pages/a.md", "notes/pages/b.md"]
+    );
+    assert_eq!(
+        at_head(&f.repo, "Notes/pages/a.md").as_deref(),
+        Some("- a\n")
+    );
 }

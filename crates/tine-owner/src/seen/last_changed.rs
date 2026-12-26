@@ -35,7 +35,7 @@ struct Entry {
 
 impl Cache {
     /// Read a page on hover. One HEAD ref read on hits; at most WALK_LIMIT
-    /// first-parent links on misses. No file writes or index/status reads.
+    /// first-parent links on misses. No writes or status reads (index: `graph_prefix`).
     /// Re-mapping changed working text costs one page parse/alignment.
     pub fn read_page_dates(
         &mut self,
