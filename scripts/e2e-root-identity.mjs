@@ -3,9 +3,10 @@
 // Before that: opens that fail leave the window its graph. After it: the same
 // graph on another disk, and an id that Copy link made before a rename.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import net from "node:net";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
@@ -20,7 +21,20 @@ const root = path.resolve(import.meta.dirname,"..");
 const artifacts = path.resolve(process.env.E2E_ARTIFACT_DIR || path.join(root,"artifacts/og-root-identity-r3/native"));
 fs.mkdirSync(artifacts,{ recursive:true });
 const run = fs.mkdtempSync(path.join(artifacts,"run-"));
-const old = path.join(run,"old/notes"), moved = path.join(run,"new/notes");
+// Opening a graph gives it an id only without a Git remote, and the artifact
+// folder may be in a checkout. So the graphs stand elsewhere, some on a second
+// disk of this computer, where a folder's number says nothing.
+const graphs = fs.mkdtempSync(path.join(os.tmpdir(),"tine-root-identity-"));
+const disk = fs.mkdtempSync("/dev/shm/tine-root-identity-"), copied = path.join(disk,"diary");
+process.on("exit",()=>{ for (const dir of [graphs,disk]) fs.rmSync(dir,{ recursive:true,force:true }); });
+for (const dir of [graphs,disk]) {
+  // Across file systems, as the app looks.
+  const git = spawnSync("git",["-C",dir,"rev-parse","--absolute-git-dir"],
+    { encoding:"utf8",env:{ ...process.env,LC_ALL:"C",GIT_DISCOVERY_ACROSS_FILESYSTEM:"1" } });
+  if (git.status===0) throw new Error(`This journey needs graphs without Git, but the repository ${git.stdout.trim()} holds ${dir}. Set TMPDIR to a folder outside any Git checkout.`);
+  if (!git.stderr?.includes("not a git repository")) throw new Error(`Git did not say whether a repository holds ${dir}: ${git.error || git.stderr}`);
+}
+const old = path.join(graphs,"old/notes"), moved = path.join(graphs,"new/notes");
 for (const dir of ["pages","journals","logseq","assets"]) fs.mkdirSync(path.join(old,dir),{ recursive:true });
 for (const dir of ["data","config","cache"]) fs.mkdirSync(path.join(run,dir));
 const ownerFixture = installAccountHome(run);
@@ -29,11 +43,9 @@ fs.writeFileSync(path.join(old,"pages/A.md"),"- before move\n");
 fs.writeFileSync(path.join(old,"logseq/config.edn"),"{}\n");
 // A folder inside the open graph whose layout Tine refuses, once it reads it.
 const unsafe = '{:pages-directory "../outside"}\n';
-const inside = path.join(old,"inside"), renamed = path.join(run,"old/renamed");
+const inside = path.join(old,"inside"), renamed = path.join(graphs,"old/renamed");
 fs.mkdirSync(path.join(inside,"logseq"),{ recursive:true });
 fs.writeFileSync(path.join(inside,"logseq/config.edn"),unsafe);
-// A second disk of this computer, where a folder's number says nothing.
-const disk = fs.mkdtempSync("/dev/shm/tine-root-identity-"), copied = path.join(disk,"diary");
 // cargo test also produces target/debug/tine without custom-protocol. Pin this
 // run's built app across crash/relaunch instead of racing that shared output.
 const app = path.join(run,"tine");
@@ -182,7 +194,7 @@ try {
   await crash();
   // With its id the renamed folder is this graph again and nothing is offered. A
   // graph that lost it, like one of an earlier Tine, is another one to this device.
-  fs.renameSync(path.join(moved,"logseq/tine-graph-id"),path.join(run,"lost-id"));
+  fs.renameSync(path.join(moved,"logseq/tine-graph-id"),path.join(graphs,"lost-id"));
 
   stage="reopening the moved graph offers explicit orphan recovery, and Not now does not discard it";
   await launch(moved);
@@ -234,7 +246,7 @@ try {
 
   stage="a graph on another disk, with another name, starts as a new one and its old backups are listed there";
   fs.cpSync(moved,copied,{ recursive:true });
-  fs.renameSync(moved,path.join(run,"new/unplugged"));
+  fs.renameSync(moved,path.join(graphs,"new/unplugged"));
   const settings=()=>JSON.parse(fs.readFileSync(path.join(data,"tine-settings.json"),"utf8"));
   const kept=fs.readdirSync(path.join(data,"sessions")).filter(name=>name.endsWith(".json"));
   await launch(copied);
@@ -248,7 +260,7 @@ try {
   await crash();
 
   stage="under Git with a remote, Copy link gives the graph an id that follows the next rename";
-  const shared=path.join(run,"shared/notes"), later=path.join(run,"shared/diary");
+  const shared=path.join(graphs,"shared/notes"), later=path.join(graphs,"shared/diary");
   fs.cpSync(copied,shared,{ recursive:true, filter:from=>!from.endsWith("tine-graph-id") });
   execFileSync("git",["init","-q",shared]);
   execFileSync("git",["-C",shared,"remote","add","origin","git@example.org:me/notes.git"]);
@@ -272,6 +284,4 @@ try {
   console.error(`FAIL ${stage}: ${error}`); process.exitCode=1;
 } finally {
   await crash(); fs.closeSync(log); console.log(`Artifacts: ${run}`);
-  // Not an artifact: memory of this computer.
-  fs.rmSync(disk,{ recursive:true,force:true });
 }
