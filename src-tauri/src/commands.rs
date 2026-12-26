@@ -3,6 +3,7 @@ use crate::capture_asset::{import_asset_blocking, save_asset_blocking};
 use crate::debug::diag_private;
 #[cfg(desktop)]
 use crate::platform::{opener_command, spawn_reaped};
+#[cfg(desktop)]
 use crate::shell_handoff::{shell_open, shell_reveal};
 use crate::state::{
     capture_quick_switch_slot, slot_for_bound_window, slot_for_context, AppState, GraphContext,
