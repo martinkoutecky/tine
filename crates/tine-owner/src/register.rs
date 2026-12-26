@@ -203,14 +203,23 @@ impl Folder {
 }
 
 /// Whether both paths are one folder of this app's documents, before and after
-/// iOS gave the app another container.
+/// iOS gave the app another container. Only there has the app one container at a time:
+/// on any other system these are two folders.
 fn is_container_rebase(old: &str, new: &str) -> bool {
     let parts = |path| ios_container_parts(Path::new(path));
     match (parts(old), parts(new)) {
+        _ if !on_ios() => false,
         (Some((a, id, rel)), Some((b, next, other))) => a == b && id != next && rel == other,
         _ => false,
     }
 }
+
+#[cfg(not(test))]
+fn on_ios() -> bool {
+    cfg!(target_os = "ios")
+}
+#[cfg(test)]
+use tests::on_ios;
 
 fn known(settings: &Value) -> impl Iterator<Item = &str> {
     let graphs = settings["known_graphs"].as_array().into_iter().flatten();

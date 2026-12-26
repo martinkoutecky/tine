@@ -443,6 +443,40 @@ fn a_graph_whose_old_place_another_one_took() {
     );
 }
 
+/// Two copied iPhone backups side by side on a desktop, whose paths differ only in the
+/// container's id. Both folders are there, so they are two graphs, whether the second has
+/// the same id or none, and whether the first is in the register or an earlier Tine knew it.
+#[cfg(not(target_os = "ios"))]
+#[test]
+fn two_copied_iphone_containers_on_a_desktop_are_two_graphs() {
+    for id in [Some(ID), None] {
+        for registered in [true, false] {
+            let d = Disk::new();
+            let at = |n: &str| {
+                let container = n.repeat(8) + "-1111-1111-1111-111111111111";
+                format!("Containers/Data/Application/{container}/Documents/Notes")
+            };
+            let first = d.graph(&at("1"), Some(ID));
+            let key = d.open(&first);
+            d.text(&key, "typed");
+            d.backup(&first, &key);
+            if !registered {
+                update_settings_at(&d.file(), |json| json["graphs"] = json!([])).unwrap();
+            }
+            let second = d.graph(&at("2"), id);
+            let copy = d.open(&second);
+            assert_ne!(copy, key, "{id:?} {registered}");
+            assert_eq!((d.has_text(&copy), d.backups(&copy)), (None, 0));
+            assert!(!copy.is_stated_by(key.as_str()));
+            assert_eq!(d.offers(&second, &copy), vec![]);
+            assert_eq!(d.old(&second, &copy), vec![]);
+            assert_eq!(d.open(&first), key);
+            assert_eq!(d.has_text(&key).as_deref(), Some("typed"));
+            assert_eq!(d.backups(&key), 1);
+        }
+    }
+}
+
 /// B lives elsewhere and its first path is its name for good. A, renamed to that path,
 /// never gets B's things from `tine serve`, also when the settings take no write.
 #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]

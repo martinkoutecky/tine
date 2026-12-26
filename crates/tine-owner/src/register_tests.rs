@@ -6,6 +6,15 @@ const ID: &str = "7b0e2c1a-5d3f-4e8a-9c41-0123456789ab";
 const THIRD: &str = "22222222-2222-4222-8222-222222222222";
 const OTHER: &str = "11111111-2222-4333-8444-555555555555";
 
+thread_local! {
+    /// The iOS cases run on every host: a test says that this is iOS.
+    static IOS: std::cell::Cell<bool> = const { std::cell::Cell::new(cfg!(target_os = "ios")) };
+}
+
+pub(super) fn on_ios() -> bool {
+    IOS.get()
+}
+
 fn first(settings: &Value) -> Entry {
     written(settings).next().unwrap()
 }
@@ -257,6 +266,7 @@ fn a_link_left_at_the_old_place_changes_no_name() {
 /// iOS gives the app another container, before and after the first entry.
 #[test]
 fn the_graph_of_an_earlier_container_keeps_its_name() {
+    IOS.set(true);
     let prefix = if cfg!(windows) { "C:" } else { "" };
     let path = |n: &str| {
         let id = n.repeat(8) + "-1111-1111-1111-111111111111";
@@ -281,6 +291,37 @@ fn the_graph_of_an_earlier_container_keeps_its_name() {
         assert!(!key.is_stated_by(&format!("{}/other", path("1"))));
     }
     assert_eq!(written(&settings).count(), 1);
+}
+
+/// Two paths that differ only in the container's id are one graph on iOS and two anywhere
+/// else, whatever is known about the first and whatever the second says of itself.
+#[test]
+fn only_ios_gives_a_graph_another_container() {
+    for ios in [true, false] {
+        IOS.set(ios);
+        for registered in [true, false] {
+            for id in [Some(ID), None] {
+                let mut disk = Disk::new();
+                let at = |n: &str| {
+                    let container = n.repeat(8) + "-1111-1111-1111-111111111111";
+                    format!("Containers/Data/Application/{container}/Documents/Notes")
+                };
+                disk.graph(&at("1"), Some(ID));
+                disk.graph(&at("2"), id);
+                let path = disk.at(&at("1")).display().to_string();
+                if registered {
+                    disk.open(&at("1"));
+                } else {
+                    disk.settings = json!({ "known_graphs": [{ "path": path }] });
+                }
+                let second = disk.open(&at("2"));
+                let own = if ios { "1" } else { "2" };
+                assert_eq!(second, at(own), "{ios} {registered} {id:?}");
+                let key = first_key(&disk.at(&at("2")));
+                assert_eq!(key.is_stated_by(&path), ios);
+            }
+        }
+    }
 }
 
 /// Damaged or lost settings, and a list an unknown version wrote.
@@ -340,6 +381,7 @@ fn only_what_nobody_finds_is_abandoned() {
 /// of the second cannot be read for once.
 #[test]
 fn an_unreadable_id_after_a_container_change() {
+    IOS.set(true);
     let prefix = if cfg!(windows) { "C:" } else { "" };
     let folder = |n: &str, id: Option<String>, number: &str| {
         Folder {
