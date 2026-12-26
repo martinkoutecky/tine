@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { activeLocale, msg } from "../i18n";
 // Device-local spellcheck preferences (persisted in tine-settings.json via the
 // generic app_bool/app_string backend for atomic, WebView-independent state).
 // Read at startup by initSpellcheckSettings(); the
@@ -70,7 +70,7 @@ export function toggleSpellcheckLanguage(code: string, on: boolean): void {
 export function languageDisplayName(code: string): string {
   const bcp = code.replace(/_/g, "-");
   try {
-    const dn = new Intl.DisplayNames([navigator.language || "en"], {
+    const dn = new Intl.DisplayNames([activeLocale()], {
       type: "language",
       languageDisplay: "standard",
     });

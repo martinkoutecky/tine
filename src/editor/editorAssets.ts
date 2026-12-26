@@ -337,7 +337,9 @@ export function editorAssets(ctx: OpenEditor & {
     if (picked.kind === "stale" || !picked.value) return; const path = picked.value;
     try {
       // Store with a timestamped name (keeps the original + a sortable insert time).
-      const orig = path.split(/[\\/]/).pop() || undefined;
+      const named = await readOwned(ownedWhen(() => ctx.mounted()), backend().fileName(path));
+      if (named.kind === "stale") return;
+      const orig = named.value || undefined;
       const saved = await writeOwned(owner, trackAssetWrite(importAsset(path, assetFileName(orig), editorToken.binding.backendGeneration)));
       if (saved.kind === "current") insertStoredAssets(editorToken, [{ stored: saved.value, label: orig }]);
     } catch (error) {

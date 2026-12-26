@@ -894,6 +894,7 @@ pub mod tine_text::property_keys
 pub const tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub const tine_text::property_keys::LINKABLE_BUILT_IN_PROPERTY_KEYS: &[&str]
 pub fn tine_text::property_keys::block_property_key_formats(&str) -> u8
+pub fn tine_text::property_keys::hidden(&str, &[alloc::string::String]) -> bool
 pub fn tine_text::property_keys::is_og_built_in_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_og_linkable_property_key(&str) -> bool
 pub fn tine_text::property_keys::is_page_alias_property_key(&str) -> bool

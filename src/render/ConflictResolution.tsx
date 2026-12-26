@@ -69,7 +69,9 @@ function segLabel(text: string, fallback: string): string {
 export function sideLabels(conflict: ReviewConflict): { mine: string; theirs: string; theirsTitle?: string; base?: string } {
   const of = (role: "mine" | "theirs" | "base") => conflict.sides.find((s) => s.role === role)?.label ?? "";
   const markers = conflict.source === "vcs-markers";
-  const theirs = humanizeSideLabel(of("theirs") || (markers ? t("conflicts-prose-merged-side") : t("conflicts-prose-conflict-copy")));
+  // Only a side the core listed as a sync copy is worded as one; any other label is a name, shown as written.
+  const written = of("theirs") || (markers ? t("conflicts-prose-merged-side") : t("conflicts-prose-conflict-copy"));
+  const theirs: { text: string; title?: string } = conflict.source === "sync-copy" ? humanizeSideLabel(written) : { text: written };
   if (conflict.source === "live-save") return { mine: of("mine") || t("live-conflicts-your-unsaved-edits"), theirs: of("theirs") || t("live-conflicts-the-file-on-disk-now") };
   return {
     mine: of("mine") || (markers ? t("conflicts-prose-local-side") : t("mock-conflicts-this-device")),
