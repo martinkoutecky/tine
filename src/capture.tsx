@@ -18,8 +18,7 @@ import { captureContentHeight } from "./captureFit";
 import { render } from "solid-js/web";
 import { For, Show, batch, createSignal, createEffect, onCleanup, onMount, untrack } from "solid-js";
 import { initParser } from "./text/parse";
-import { parseOutline } from "./text";
-import { flushKeptTexts, keptBox, loadKeptTexts, waitingTexts } from "./keptText";
+import { flushKeptTexts, keptBox, type KeptPlace } from "./keptText";
 import { initLinkDefault, initSpellcheckSettings, initRefCompletionSettings, initPasteSettings } from "./prefs/state";
 import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, installTextareaPrimarySelectionGuard, preloadChosenEditor } from "./editor";
@@ -134,7 +133,10 @@ function Capture() {
 
   // What is typed here waits in src/keptText.ts until it is filed or thrown away; the outline shows it.
   const [kept, setKept] = createSignal<string>();
-  const box = keptBox((text) => text.id === kept(), () => ({ kind: "capture", title: title() }), setKept);
+  const place = (): KeptPlace => ({ kind: "capture", title: title() });
+  const box = keptBox((text) => text.id === kept(), place, setKept);
+  /** Any capture that waits, the newest first. */
+  const left = keptBox((text) => text.place.kind === "capture", place);
   const scratchMarkdown = () => roots().map((r) => blockSubtreeMarkdown(r)).join("\n");
   const blank = () => !title().trim() && scratchNodes().every((node) => !node.raw.trim());
   createEffect(() => {
@@ -145,18 +147,18 @@ function Capture() {
   });
   /** Show the capture that waits, unless something is typed here; and nothing that was thrown away elsewhere. */
   const restore = async () => {
-    await Promise.all([initParser(), loadKeptTexts()]);
-    const waiting = waitingTexts().filter(({ place }) => place.kind === "capture");
+    await Promise.all([initParser(), box.read()]);
+    const text = left.waiting();
     // Thrown away, or changed, in another window. What is typed here is in the box at once, so only that differs.
     const now = box.waiting();
     const same = now?.text === scratchMarkdown() && now.place.kind === "capture" && now.place.title === title();
     if (kept() && !same && !blank()) { setKept(undefined); clearScratch(); setTitle(""); }
-    const root = roots()[0], text = waiting[0];
+    const root = roots()[0];
     if (!root || !text || text.place.kind !== "capture" || !blank()) return;
     batch(() => {
       setKept(text.id);
       setTitle(text.place.kind === "capture" ? text.place.title : "");
-      const last = insertOutlineAfter(root, parseOutline(text.text));
+      const last = insertOutlineAfter(root, createCaptureScratchPage(undefined, text.text).blocks);
       if (!last) return;
       deleteBlock(root);
       startEditing(last, docNode(last)!.raw.length, null);

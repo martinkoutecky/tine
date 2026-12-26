@@ -11,15 +11,17 @@ import { backend } from "../interface";
 import { bindingOwner, readOwned } from "../owned";
 import { fromFile as file, fromRow } from "../names";
 import { current, open, paneRouter } from "../navigation";
-import { writeClipboardText } from "../actions";
+import { registerCommands, writeClipboardText } from "../actions";
 import { FloatingBox } from "../actions/FloatingBox";
 import { MAIN_WINDOW_ID, useWindowId } from "../windowRealm";
-import { closeUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
+import { closeUnsavedRecovery, openUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
 import type { PageDto, PageKind } from "../types";
 import { dropText, loadKeptTexts, unreadableTexts, waitingTexts, type Waiting } from "../keptText";
 import { keptPage, keptPlaceName } from "../keptPlace";
 import "../styles/unsavedRecovery.css";
+
+registerCommands("recovery", { "ui/unsaved-work": () => openUnsavedRecovery() });
 
 /** The page as source text: markup and properties kept, nothing expanded. */
 export function recoveryDraftText(page: PageDto): string {

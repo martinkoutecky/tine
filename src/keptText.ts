@@ -12,11 +12,12 @@
 //
 // A text belongs to the graph it was typed in, by the graph's lasting key, or to none (Quick Capture, the
 // CSS for every graph). Cost: work is O(waiting texts) per key; blocks and pages write nothing here.
-import { createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
+import { createComponent, createSignal, getOwner, onCleanup, untrack, type Accessor, type JSX } from "solid-js";
 import { backend, isPublishedExport } from "./interface";
 import { graphMeta } from "./graphSession";
 import { reportUiFailure } from "./uiFailure";
 import { dbg } from "./debug";
+import { KeptDraftNotice } from "./components/KeptDraftNotice";
 import type { PageKind } from "./types";
 
 /** Where a text belongs in the graph. A block that has an `id::` is found by it wherever it is now, and `page`
@@ -269,14 +270,18 @@ export function loadKeptTexts(): Promise<void> {
   });
 }
 
-/** A box whose text is kept. */
+/** A box whose text is kept: everything that such a box asks or says. */
 export interface KeptBox {
   /** For `data-typed`: only this module makes one. */
   readonly kept: "kept";
+  /** Read what waits in the app folder. */
+  read(): Promise<void>;
   /** The newest text that waits for this box. */
   waiting: Accessor<Waiting | undefined>;
   /** Whether that text was begun before the box was opened. */
   waited: Accessor<boolean>;
+  /** Stands over the box while that is so: what is shown is not the saved version, which is one click away. */
+  notice(): JSX.Element;
   /** What the box holds now; null when that is nothing to keep. */
   type(text: string | null): void;
   /** Thrown away with a visible button. */
@@ -287,16 +292,18 @@ export interface KeptBox {
 }
 
 /** The box that `mine` names, for text that belongs to `place`. `typed` hears the id of what is typed.
- *  Disposing the box leaves it. */
+ *  Disposing the box leaves it. One made only to ask what waits costs nothing: it owns no computation. */
 export function keptBox(mine: (text: Waiting) => boolean, place: () => KeptPlace, typed?: (id: string) => void): KeptBox {
-  const waiting = createMemo(() => waitingTexts().find(mine));
+  const waiting = () => waitingTexts().find(mine);
   const id = () => untrack(waiting)?.id;
-  const leave = () => { const mine = last ?? id(); if (mine) void settle(mine); };
+  // Only what was typed here: another box of the same text writes its own.
+  const leave = () => { if (last) void settle(last); };
   let last: string | undefined, begun: string | undefined;
-  onCleanup(leave);
+  if (getOwner()) onCleanup(leave);
   return {
-    kept: "kept", waiting, leave,
+    kept: "kept", read: loadKeptTexts, waiting, leave,
     waited: () => { const text = waiting(); return !!text && text.id !== begun; },
+    notice() { return createComponent(KeptDraftNotice, { box: this }); },
     type(text) {
       if (text === null) return this.drop();
       const mine = id() ?? (begun = newFile());

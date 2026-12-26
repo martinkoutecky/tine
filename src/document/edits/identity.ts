@@ -8,6 +8,7 @@ import { blockWritable } from "./properties";
 import { isConflicted, markDirty, settleWithWitness } from "../host/wiring";
 import { backend } from "../../interface";
 import { ensurePageLoaded } from "../workingSet";
+import { pageInstanceGeneration } from "../instance";
 import { editBlock, type BlockIdentityFacts } from "../../text/parse";
 
 export { existingBlockId } from "../../blockIdentity";
@@ -29,6 +30,28 @@ export function blockExternalId(id: string, facts?: BlockIdentityFacts): string 
 export function authoredBlockId(id: string, facts?: BlockIdentityFacts): string | null {
   const node = doc.byId[id];
   return node ? existingBlockId(node.raw, formatForBlock(id), facts) : null;
+}
+
+/** What finds a block again after its page was loaded anew or Tine was started again: its `id::` wherever it
+ * is, or for a block without one its text on that page. */
+export type BlockAddress = { page: string; kind: PageKind } & ({ id: string } | { raw: string });
+
+/** The loaded block `id`, held until its page is loaded anew: the next load can give its key to another block.
+ * `here`: it is still that block, whatever was typed in it. `address`: what finds it later, as it is now.
+ * O(1); an address costs O(block bytes) when its facts are not cached. */
+export function holdBlock(id: string): { readonly id: string; here(): boolean; address(): BlockAddress | null } {
+  const instance = () => { const node = doc.byId[id]; return node ? pageInstanceGeneration(node.page) : null; };
+  const held = instance();
+  return {
+    id,
+    here: () => held !== null && instance() === held,
+    address() {
+      const node = doc.byId[id], page = node && loadedPage(node.page);
+      if (!page) return null;
+      const authored = authoredBlockId(id);
+      return { page: page.name, kind: page.kind, ...(authored === null ? { raw: node.raw } : { id: authored }) };
+    },
+  };
 }
 
 export interface LoadedBlockRef {

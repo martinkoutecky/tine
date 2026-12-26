@@ -14,6 +14,7 @@ import { flushAll } from "./document/host/wiring";
 import { endEdit } from "./document/editorController";
 import { deleteBlock, loadedPage, node, setRaw } from "./document";
 import { setGraphMeta } from "./graphSession";
+import { runGlobalCommand } from "./actions/keybindings";
 import { dismissTopTransient } from "./actions/transientLayers";
 import { FormulaEditor } from "./sheet/FormulaEditor";
 import { closeFormulaEditor, openFormulaEditor } from "./ui";
@@ -338,6 +339,16 @@ it("Throw away in the list asks, removes the one shown and leaves the other", as
   [...entry.querySelectorAll("button")].at(-1)!.click();
   await vi.waitFor(async () => expect(await files()).toEqual(["two"]));
   expect(confirm).toHaveBeenCalledTimes(2);
+  close();
+});
+
+it("the command Unsaved work opens the list", async () => {
+  const list = document.createElement("div");
+  document.body.append(list);
+  const close = render(() => <UnsavedRecovery />, list);
+  expect($(".unsaved-recovery-panel")).toBeNull();
+  expect(runGlobalCommand("ui/unsaved-work")).toBe(true);
+  await vi.waitFor(() => expect($(".unsaved-recovery-panel")).not.toBeNull());
   close();
 });
 

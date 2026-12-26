@@ -21,8 +21,7 @@ import { node, formatForBlock, threadRootOf, editingId, editingSurface, endEdit 
 import { replyFocusRequest } from "../commentReplyFocus";
 import { newResizeObserver, requestFrame, viewportOf } from "../../windowRealm";
 import { t } from "../../i18n";
-import { drawThread } from "../commentMargin";
-import { replyWaits } from "../../keptPlace";
+import { drawThread, replyWaits } from "../commentMargin";
 import { useResolvedComments } from "./CommentResolutionScope";
 import { NO_COMMENT_CHILDREN, type CommentChildren } from "../commentChildren";
 import { useCommentReview } from "../commentReview";

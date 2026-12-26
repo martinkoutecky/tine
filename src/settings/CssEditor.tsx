@@ -1,5 +1,5 @@
 import { Show, createEffect, onCleanup, type JSX } from "solid-js";
-import { cssEditorSession, cssEditorText, setCssEditorText, cssEditorProblem, cssEditorBusy, cssEditorBox, saveCssEditor, leaveCssEditor, closeCssEditor, cancelCssEditor, reloadCssEditor, checkCssEditorDisk } from "../prefs/cssEditor";
+import { cssEditorSession, cssEditorText, setCssEditorText, cssEditorProblem, cssEditorBusy, saveCssEditor, leaveCssEditor, closeCssEditor, cancelCssEditor, reloadCssEditor, checkCssEditorDisk } from "../prefs/cssEditor";
 import { DialogActions } from "../components/DialogActions";
 import { FloatingBox } from "../actions/FloatingBox";
 import { t } from "../i18n";
@@ -19,8 +19,8 @@ export function CssEditor(): JSX.Element {
       <FloatingBox id="css-editor" at="centre" veilClass="modal-overlay" class="settings-modal css-editor" role="dialog" label={t("css-editor-title")}
         dismiss={leaveCssEditor}>
         <h2 style={{ margin: "0" }}>{session().global ? t("css-global-file") : t("css-graph-file")}</h2>
-        <textarea data-typed={cssEditorBox.kept} aria-label={t("css-editor-title")} spellcheck={false} value={cssEditorText()} disabled={cssEditorBusy() || graphTransitioning()}
-          onInput={(event) => setCssEditorText(event.currentTarget.value)} onBlur={cssEditorBox.leave}
+        <textarea data-typed={session().box.kept} aria-label={t("css-editor-title")} spellcheck={false} value={cssEditorText()} disabled={cssEditorBusy() || graphTransitioning()}
+          onInput={(event) => setCssEditorText(event.currentTarget.value)} onBlur={session().box.leave}
           style={{ width: "100%", "min-height": "3em", "font-family": "monospace", flex: "1", "box-sizing": "border-box" }} />
         <Show when={cssEditorProblem()}><div role="alert" style={{ "max-height": "20vh", overflow: "auto" }}>{cssEditorProblem()}</div></Show>
         <DialogActions

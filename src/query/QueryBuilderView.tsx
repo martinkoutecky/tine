@@ -46,7 +46,6 @@ import { answerCurrent, tick, type Stamp } from "../changeKeys";
 import { bindingOwner, graphOwner, ownedWhen, readOwned } from "../owned";
 import { flushPage, node } from "../document";
 import { keptBoxAt } from "../keptPlace";
-import { KeptDraftNotice } from "../components/KeptDraftNotice";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
@@ -312,7 +311,7 @@ function QueryTextPane(props: {
       <label class="query-text-pane-label" for={undefined}>
         {props.dialect === "tql" ? t("query-query-builder-query-text") : t("query-query-builder-raw-query-dsl")}
       </label>
-      <KeptDraftNotice box={box} />
+      {box.notice()}
       <textarea
         ref={textarea}
         data-typed={box.kept}

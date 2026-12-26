@@ -1,23 +1,18 @@
-import { batch, createRoot, createSignal } from "solid-js";
-import { dropText, keptBox, loadKeptTexts, waitingTexts } from "../keptText";
+import { batch, createSignal } from "solid-js";
+import { keptBox } from "../keptText";
 import { backend, isPublishedExport } from "../interface";
 import { graphOwner, bindingOwner, ownedWhen, readOwned, writeOwned, type WriteOwner } from "../owned";
 import { applyCustomCss, applyGlobalCss, customCssVersion } from "./customCss";
 import { pushToast } from "../toasts";
 import { msg, t } from "../i18n";
-import { clearOnBindingInvalidated } from "../binding";
 import { reportUiFailure } from "../uiFailure";
 
-type CssSession = { global: boolean; revision?: string; saved: string; owner: WriteOwner };
+/** `box` has what is typed (src/keptText.ts); the rest is the file as it was read. */
+type CssSession = { global: boolean; revision?: string; saved: string; owner: WriteOwner; box: ReturnType<typeof keptBox> };
 const [session, setSession] = createSignal<CssSession | null>(null);
 export const cssEditorSession = session;
-// What is typed waits in src/keptText.ts; the session is the file as it was read.
-export const cssEditorBox = createRoot(() => keptBox(
-  ({ place }) => place.kind === "css" && place.global === session()?.global,
-  () => { const { global, saved, revision } = session()!; return { kind: "css", global, saved, revision }; },
-));
-export const cssEditorText = (): string => session() ? cssEditorBox.waiting()?.text ?? session()!.saved : "";
-export const setCssEditorText = (text: string): void => { if (session()) cssEditorBox.type(text === session()!.saved ? null : text); };
+export const cssEditorText = (): string => { const now = session(); return now ? now.box.waiting()?.text ?? now.saved : ""; };
+export const setCssEditorText = (text: string): void => { const now = session(); now?.box.type(text === now.saved ? null : text); };
 export const [cssEditorProblem, setCssEditorProblem] = createSignal("");
 export const [cssEditorBusy, setCssEditorBusy] = createSignal(false);
 let saving: Promise<boolean> | null = null;
@@ -28,7 +23,6 @@ let opening = 0;
 export function retireGraphCssEditor(): void {
   if (session() && !session()!.global) { ++opening; setSession(null); setCssEditorBusy(false); }
 }
-clearOnBindingInvalidated(retireGraphCssEditor);
 
 /** Desktop handoff for the two fixed CSS paths. Native code owns creation and
  * path selection; opener errors always reach the existing error toast. */
@@ -55,14 +49,18 @@ export async function openCssEditor(global: boolean, closeSettings: () => void):
   try {
     const result = await readOwned(requestOwner, backend().readCssFile(global));
     if (result.kind !== "current") return;
-    if ((await readOwned(requestOwner, loadKeptTexts())).kind !== "current") return;
+    const box = keptBox(
+      ({ place }) => place.kind === "css" && place.global === global,
+      () => { const { saved, revision } = session()!; return { kind: "css", global, saved, revision }; },
+    );
+    if ((await readOwned(requestOwner, box.read())).kind !== "current") return;
     const file = result.value;
-    let draft = waitingTexts().find(({ place }) => place.kind === "css" && place.global === global);
+    let draft = box.waiting();
     // Tine ended after the save and before the draft was removed.
-    if (draft?.text === file.text) { void dropText(draft.id); draft = undefined; }
+    if (draft?.text === file.text) { box.drop(); draft = undefined; }
     const typedOn = draft?.place.kind === "css" ? draft.place : { saved: file.text, revision: file.revision };
-    cssEditorBox.leave();
-    setSession({ global, owner, saved: typedOn.saved, revision: typedOn.revision ?? undefined });
+    session()?.box.leave();
+    setSession({ global, owner, saved: typedOn.saved, revision: typedOn.revision ?? undefined, box });
     setCssEditorProblem(draft ? t("css-draft-recovered") : "");
     closeSettings();
   } catch (error) {
@@ -85,7 +83,7 @@ export function saveCssEditor(): Promise<boolean> {
       const result = await writeOwned(owner, backend().saveCssFile(current.global, text, current.revision ?? null));
       if (result.kind !== "current") return false;
       batch(() => {
-        cssEditorBox.drop();
+        current.box.drop();
         setSession({ ...current, revision: result.value, saved: text });
       });
       setCssEditorProblem("");
@@ -108,7 +106,7 @@ export function saveCssEditor(): Promise<boolean> {
 /** Escape, Back, a click beside the editor: it closes and keeps what is typed. */
 export function leaveCssEditor(): void {
   if (cssEditorBusy()) return;
-  cssEditorBox.leave();
+  session()?.box.leave();
   ++opening;
   setSession(null);
 }
@@ -124,7 +122,7 @@ async function throwAway(current: CssSession, question: string, action: string):
   const answer = await readOwned(ownedWhen(current.owner), backend().confirm(question,
     { title: t("css-editor-title"), okLabel: action, cancelLabel: t("confirm-keep-editing") }));
   if (answer.kind !== "current" || !answer.value || session() !== current || cssEditorBusy()) return false;
-  cssEditorBox.drop();
+  current.box.drop();
   return true;
 }
 

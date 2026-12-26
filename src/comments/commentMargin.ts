@@ -6,10 +6,15 @@
 
 import { editingId, startEditing, formatForBlock, node as docNode } from "../document";
 import { commentMarginHidden, forceCommentMarginShown, persistCommentMarginHidden } from "../prefs/state";
-import { replyWaits } from "../keptPlace";
+import { keptBoxAt } from "../keptPlace";
 import { threadRootOf } from "./margin";
 import { pushToast } from "../toasts";
 import { msg } from "../i18n";
+
+/** The box of a reply to the comment `root`: its text is kept until it is sent. */
+export const replyBox = (root: string) => keptBoxAt(root, undefined, (place) => place.kind === "reply", (at) => ({ kind: "reply", at: at! }));
+/** Whether an unsent reply waits in the thread of the comment `root`. */
+export const replyWaits = (root: string): boolean => !!replyBox(root).waiting();
 
 // The threads that are drawn now, one entry per place that draws them.
 const drawn = new Set<{ readonly root: string }>();

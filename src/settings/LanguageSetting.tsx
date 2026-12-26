@@ -1,14 +1,14 @@
 import { settingLabel, settingAttributes, settingDescription } from "../prefs/settingsForm";
 import { settings } from "../prefs/settingsForm";
 import { For, type JSX } from "solid-js";
-import { LOCALES, negotiateLocale, t } from "../i18n";
-import { setUiLanguage, systemLanguages, uiLanguagePreference } from "../i18n/preference";
+import { LOCALES, t } from "../i18n";
+import { setUiLanguage, systemLocale, uiLanguagePreference } from "../i18n/preference";
 
 /** Settings → Appearance: the UI language (tine#107). Each language is listed by
  * its own name; "System default" names the language the system resolves to. A
  * device preference; the graph's content is never translated. */
 export function LanguageSetting(): JSX.Element {
-  const systemName = () => LOCALES.find((entry) => entry.tag === negotiateLocale("", systemLanguages()))?.name ?? "English";
+  const systemName = () => LOCALES.find((entry) => entry.tag === systemLocale())?.name ?? "English";
   return (
     // The descriptor supplies the localized label and stable navigation ID.
     <div class="settings-field" {...settingAttributes(settings["settings-language-label"])}>

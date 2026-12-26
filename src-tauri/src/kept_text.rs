@@ -30,9 +30,9 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::Manager;
-use tine_files::atomic_file::{atomic_write_private, is_temp_name};
+use tine_files::atomic_file::{atomic_write_private, TempTag};
 use tine_files::directory_durability::sync_private_directory;
-use tine_files::file_lock::{lock_exclusive_until, FileLock};
+use tine_files::file_lock::lock_exclusive_until;
 use tine_files::regular_file::read_bounded;
 use tine_owner::register::GraphKey;
 
@@ -81,14 +81,15 @@ pub(crate) struct KeptTexts {
     unreadable: Vec<String>,
 }
 
-/// A comparison and the write or removal it allows are one step, whatever window or
-/// process asks: held while they run.
-fn turn(folder: &Path) -> Result<FileLock, String> {
+/// `step`, a comparison and the write or removal it allows, without another step of any
+/// window or process in between.
+fn in_turn<T>(folder: &Path, step: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     let store = folder.parent().expect("a folder of the store");
     let lock = store.with_extension("lock");
     let deadline = Instant::now() + Duration::from_secs(5);
     let held = lock_exclusive_until(&lock, deadline).map_err(|error| shown(&lock, error))?;
-    held.ok_or_else(|| shown(&lock, "held by another Tine"))
+    let _held = held.ok_or_else(|| shown(&lock, "held by another Tine"))?;
+    step()
 }
 
 fn shown(path: &Path, error: impl std::fmt::Display) -> String {
@@ -104,7 +105,7 @@ fn file(folder: &Path, id: &str) -> Result<PathBuf, String> {
     // Scenario: a plugin in the WebView naming a file elsewhere.
     let mut parts = Path::new(id).components();
     match (parts.next(), parts.next()) {
-        (Some(Component::Normal(name)), None) if name == id && !is_temp_name(id) => {
+        (Some(Component::Normal(name)), None) if name == id && !TempTag::Private.is_temp(id) => {
             Ok(folder.join(id))
         }
         _ => Err(format!("not the name of a kept text: {id:?}")),
@@ -183,35 +184,37 @@ fn put(path: &Path, kept: &KeptText) -> Result<(), String> {
 /// new text. `false`: the file holds another one, and nothing is written.
 fn write(folder: &Path, kept: &KeptText, was: &[String]) -> Result<bool, String> {
     let path = file(folder, &kept.id)?;
-    let _turn = turn(folder)?;
-    let other = match read(&path) {
-        // This very state is a write that arrived, though it was answered with an error.
-        Ok(Some(there)) => there.rev != kept.rev && !was.contains(&there.rev),
-        Ok(None) => false,
-        // What cannot be read any more is not written over either.
-        Err(_) if !was.is_empty() => true,
-        Err(error) => return Err(error),
-    };
-    if other {
-        return Ok(false);
-    }
-    put(&path, kept).map(|()| true)
+    in_turn(folder, || {
+        let other = match read(&path) {
+            // This very state is a write that arrived, though it was answered with an error.
+            Ok(Some(there)) => there.rev != kept.rev && !was.contains(&there.rev),
+            Ok(None) => false,
+            // What cannot be read any more is not written over either.
+            Err(_) if !was.is_empty() => true,
+            Err(error) => return Err(error),
+        };
+        if other {
+            return Ok(false);
+        }
+        put(&path, kept).map(|()| true)
+    })
 }
 
 /// The text `id` was sent, saved or thrown away in one of the states `seen`. `false`:
 /// the file holds another one by now, and it stays.
 fn remove(folder: &Path, id: &str, seen: &[String]) -> Result<bool, String> {
     let path = file(folder, id)?;
-    let _turn = turn(folder)?;
-    match read(&path)? {
-        Some(there) if !seen.contains(&there.rev) => return Ok(false),
-        Some(_) => std::fs::remove_file(&path).map_err(|error| shown(&path, error))?,
-        None if !folder.is_dir() => return Ok(true),
-        // Removed before, though perhaps not for good.
-        None => {}
-    }
-    sync_private_directory(folder).map_err(|error| shown(folder, error))?;
-    Ok(true)
+    in_turn(folder, || {
+        match read(&path)? {
+            Some(there) if !seen.contains(&there.rev) => return Ok(false),
+            Some(_) => std::fs::remove_file(&path).map_err(|error| shown(&path, error))?,
+            None if !folder.is_dir() => return Ok(true),
+            // Removed before, though perhaps not for good.
+            None => {}
+        }
+        sync_private_directory(folder).map_err(|error| shown(folder, error))?;
+        Ok(true)
+    })
 }
 
 fn list(folder: &Path) -> Result<KeptTexts, String> {
@@ -224,7 +227,7 @@ fn list(folder: &Path) -> Result<KeptTexts, String> {
     for entry in entries {
         let path = entry.map_err(|error| shown(folder, error))?.path();
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        if is_temp_name(&name) {
+        if TempTag::Private.is_temp(&name) {
             if older_than(&path, STALE_TMP) {
                 let _ = std::fs::remove_file(&path);
             }
@@ -325,15 +328,16 @@ pub(crate) fn hand_texts_to(data: &Path, id: &str, graph: &GraphKey) -> Result<(
     if !old.is_dir() {
         return Ok(());
     }
-    let _turn = turn(&new)?;
-    make(&new)?;
-    for text in std::fs::read_dir(&old).map_err(|error| shown(&old, error))? {
-        let text = text.map_err(|error| shown(&old, error))?;
-        tine_files::no_replace::move_file_noreplace(&text.path(), &new.join(text.file_name()))
-            .map_err(|error| shown(&text.path(), error))?;
-    }
-    sync_private_directory(&new).map_err(|error| shown(&new, error))?;
-    std::fs::remove_dir(&old).map_err(|error| shown(&old, error))
+    in_turn(&new, || {
+        make(&new)?;
+        for text in std::fs::read_dir(&old).map_err(|error| shown(&old, error))? {
+            let text = text.map_err(|error| shown(&old, error))?;
+            tine_files::no_replace::move_file_noreplace(&text.path(), &new.join(text.file_name()))
+                .map_err(|error| shown(&text.path(), error))?;
+        }
+        sync_private_directory(&new).map_err(|error| shown(&new, error))?;
+        std::fs::remove_dir(&old).map_err(|error| shown(&old, error))
+    })
 }
 
 /// Whether the app folder `data` holds a kept text. An error says yes.

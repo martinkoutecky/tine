@@ -1,9 +1,10 @@
 // The one holder of typed text that is in no page yet, against a file store that can fail, answer late, or
 // belong to two windows at once.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createEffect, createRoot } from "solid-js";
 import { backend } from "./interface/backend";
 import { setGraphMeta } from "./graphSession";
-import { dropText, flushKeptTexts, keepText, loadKeptTexts, resetKeptTextsForTests, sentText, settle, unreadableTexts, waitingTexts, type KeptPlace } from "./keptText";
+import { dropText, flushKeptTexts, keepText, keptBox, loadKeptTexts, resetKeptTextsForTests, sentText, settle, unreadableTexts, waitingTexts, type KeptPlace } from "./keptText";
 import { setToasts, toasts } from "./toasts";
 import type { GraphMeta } from "./types";
 
@@ -48,6 +49,25 @@ it("a box that is left is written at that moment, not when the second is over", 
   keepText(id, reply, "one two");
   await settle(id);
   expect(await files()).toEqual(["one two"]);
+});
+
+it("a box made again and again only to ask what waits, as a thread's marker is, brings no write forward", async () => {
+  const place = (): KeptPlace => reply, mine = ({ place }: { place: KeptPlace }) => place.kind === "reply";
+  const box = keptBox(mine, place);
+  box.type("a");
+  await vi.advanceTimersByTimeAsync(1);
+  const keep = vi.spyOn(backend(), "keepText");
+  const stop = createRoot((dispose) => {
+    createEffect(() => void keptBox(mine, place).waiting());
+    return dispose;
+  });
+  for (const text of ["ab", "abc", "abcd"]) { box.type(text); await vi.advanceTimersByTimeAsync(10); }
+  stop();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(keep).not.toHaveBeenCalled();
+  box.leave();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await files()).toEqual(["abcd"]);
 });
 
 it("a sent text goes only once what it was sent to is saved; killed before that it is offered again, killed after it is not", async () => {

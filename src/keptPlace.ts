@@ -8,7 +8,7 @@
 // Cost: one block lookup per waiting `id::`, again when that block changes. For a block without one a page is
 // searched once per load and waiting text, never per key, and the text is written again when the block changes.
 import { createEffect, createMemo, createRoot, mapArray, untrack } from "solid-js";
-import { authoredBlockId, loadedPage, node, pageInstanceGeneration, resolveBlockRef } from "./document";
+import { holdBlock, loadedPage, node, resolveBlockRef } from "./document";
 import { backend, readOr } from "./interface";
 import { blockRefTarget, resolveBlockBatched } from "./resolveBatch";
 import { changed } from "./changeKeys";
@@ -22,19 +22,15 @@ import { pushToastUnique } from "./toasts";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import type { BlockDto, PageKind } from "./types";
 
-type Seat = { block: string; generation: number | null };
-const seats = new Map<string, Seat>();
+const seats = new Map<string, ReturnType<typeof holdBlock>>();
 clearOnBindingInvalidated(() => seats.clear());
 
 /** How a place names the block `id`, or the page of that name when no such block is loaded. */
 export function keptAt(id: string | undefined, page?: string): KeptAt | null {
-  const block = id === undefined ? undefined : node(id);
-  const on = loadedPage(block?.page ?? page ?? "");
-  if (!on) return null;
-  const there = { page: on.name, kind: on.kind };
-  if (!block) return { on: "page", ...there };
-  const authored = authoredBlockId(block.id);
-  return { on: "block", ...there, ...(authored === null ? { raw: block.raw } : { id: authored }) };
+  const address = id === undefined ? null : holdBlock(id).address();
+  if (address) return { on: "block", ...address };
+  const on = loadedPage(page ?? "");
+  return on ? { on: "page", page: on.name, kind: on.kind } : null;
 }
 
 const atOf = (place: KeptPlace): KeptAt | null => "at" in place ? place.at : null;
@@ -54,8 +50,8 @@ function* readBlocks(blocks: readonly BlockDto[]): Generator<BlockDto> {
 
 type Home = (id: string) => { page: string; pageKind: PageKind; path?: string } | undefined;
 function seat(text: Waiting, at: KeptAt, home: Home): string | undefined {
-  const was = seats.get(text.id), block = was && node(was.block);
-  if (block && pageInstanceGeneration(block.page) === was.generation) return was.block;
+  const was = seats.get(text.id);
+  if (was?.here()) return was.id;
   const page = loadedPage(at.page);
   if (at.on === "page") return page?.kind === at.kind ? pageSeat(at.page) : undefined;
   let found: string | null | undefined;
@@ -64,7 +60,7 @@ function seat(text: Waiting, at: KeptAt, home: Home): string | undefined {
     found = resolveBlockRef({ uuid: at.id, page: at.page, pageKind: at.kind }) ?? (there && resolveBlockRef({ uuid: at.id, ...there }));
   } else if (page?.kind === at.kind) found = untrack(() => only(loadedBlocks(page.roots), at.raw, (id) => node(id)?.raw ?? ""));
   if (!found) return undefined;
-  seats.set(text.id, { block: found, generation: pageInstanceGeneration(node(found).page) });
+  seats.set(text.id, holdBlock(found));
   return found;
 }
 const pageSeat = (page: string) => `page:${page}`;
@@ -104,14 +100,9 @@ export function keptBoxAt(id: string | undefined, page: string | undefined, mine
   const at = () => id !== undefined && node(id) ? id : page === undefined ? undefined : pageSeat(page);
   const here = (text: Waiting) => atOf(text.place) ? at() !== undefined && seated().get(text.id) === at() : at() === undefined;
   return keptBox((text) => mine(text.place) && here(text), () => place(keptAt(id, page)), (text) => {
-    const block = id === undefined ? undefined : node(id);
-    if (block) seats.set(text, { block: block.id, generation: pageInstanceGeneration(block.page) });
+    if (id !== undefined && node(id)) seats.set(text, holdBlock(id));
   });
 }
-
-/** Whether an unsent reply waits in the thread of the comment `root`. */
-export const replyWaits = (root: string): boolean =>
-  waitingTexts().some((text) => text.place.kind === "reply" && seated().get(text.id) === root);
 
 /** The page that `text` belongs to now: null when its place is gone or cannot be told, undefined when it
  *  belongs to none. Reads the page of a block without `id::` when that is not loaded. */

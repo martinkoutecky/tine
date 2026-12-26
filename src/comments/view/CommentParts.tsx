@@ -13,8 +13,7 @@ import { anchorQuote } from "../comments";
 import { commentDateOf, type QuoteSelector, facetsOf } from "../../text";
 import { AUTHOR_TINTS, authorTint } from "../commentIdentity";
 import { blockWritable, flushPage, formatForBlock, node as docNode, threadRootOf } from "../../document";
-import { drawThread } from "../commentMargin";
-import { keptBoxAt, replyWaits } from "../../keptPlace";
+import { drawThread, replyBox, replyWaits } from "../commentMargin";
 import { commentFromReplyDraft, deleteComment, submitReply, setThreadResolved } from "../commentActions";
 import { runWithCommentName } from "../commentNamePrompt";
 import { linkMouseDown } from "../../navigation";
@@ -146,7 +145,7 @@ export function CommentActions(props: { id: string; folded: boolean; toggleFold:
 /** No document node exists while composing: abandoning an empty draft costs
  * zero writes. Once submitted it is an ordinary editable child block. */
 export function CommentComposer(props: { id: string; surface: string; card?: () => HTMLElement | null | undefined; collapsed?: () => boolean; expand?: () => void }): JSX.Element {
-  const box = keptBoxAt(props.id, undefined, (place) => place.kind === "reply", (at) => ({ kind: "reply", at: at! }));
+  const box = replyBox(props.id);
   const draft = () => box.waiting()?.text ?? "";
   const setDraft = (text: string) => box.type(text.trim() ? text : null);
   const [expanded, setExpanded] = createSignal(false);

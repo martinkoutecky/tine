@@ -1,6 +1,6 @@
 import { type BlockDto, type Format, type PageDto, type RefGroup } from "../types";
 import { type ReadonlyNode, Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
-import { facetsFromDto, acquireSeededFacets, trimBlockTrailingSpace, headerForFold, hides, commentEditorHide, titleSpan } from "../text";
+import { facetsFromDto, acquireSeededFacets, trimBlockTrailingSpace, headerForFold, hides, commentEditorHide, parseOutline, titleSpan, type OutlineNode } from "../text";
 import { blockRegions } from "../text/parse";
 import { utf8ByteLength } from "../text/utf16Cursor";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
@@ -31,9 +31,12 @@ export function inFileFormat(dto: PageDto, path: string): PageDto {
   return { ...dto, format: formatOfFile(path) };
 }
 
-export function captureScratchPage(name: string, blockId: string): PageDto {
+/** Quick Capture's page: one empty block, or the outline that `text` is. Its first block is `blockId`. */
+export function captureScratchPage(name: string, blockId: string, text?: string): PageDto {
   if (!blockId.trim()) throw new Error("Quick Capture scratch block id must not be empty");
-  return { name, kind: "page", title: name, pre_block: null, blocks: [{ id: blockId, raw: "", collapsed: false, children: [] }], rev: null };
+  const block = ({ raw, children }: OutlineNode, id = freshId()): BlockDto => ({ id, raw, collapsed: false, children: children.map((child) => block(child)) });
+  const outline = text === undefined ? [{ raw: "", children: [] }] : parseOutline(text);
+  return { name, kind: "page", title: name, pre_block: null, blocks: outline.map((node, at) => block(node, at ? undefined : blockId)), rev: null };
 }
 
 export function captureEmptyPage(name: string, kind: "journal" | "page"): PageDto {

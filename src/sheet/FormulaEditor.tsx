@@ -9,8 +9,6 @@ import { FloatingBox } from "../actions/FloatingBox";
 import { refuseStaleWrite } from "../binding";
 import { bindingOwner } from "../owned";
 import { keptBoxAt } from "../keptPlace";
-import { KeptDraftNotice } from "../components/KeptDraftNotice";
-import type { KeptBox } from "../keptText";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {
@@ -213,7 +211,7 @@ function transformAst(object: Ast, spec: TransformSpec, values: readonly string[
 /** What the raw fields inside the builder do with a key: it goes at once into the text that is kept, while the
  *  builder stays drawn from the expression before it, so the field keeps its caret. */
 interface RawTyping {
-  readonly box: KeptBox;
+  readonly box: ReturnType<typeof keptBoxAt>;
   /** `put` places an expression where the field stands. */
   type(text: string, put: (ast: Ast) => void): void;
   /** The builder is drawn from the kept text again; what does not parse is shown as text. */
@@ -387,7 +385,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
         }}
       >
         <div class="formula-editor-head">{modeLabel()}</div>
-        <KeptDraftNotice box={box} />
+        {box.notice()}
         <Show when={props.target.mode === "add"}>
           <label class="formula-editor-label">
             {t("formula-name")}<input
