@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tauri::Manager;
 use tine_files::regular_file::read_app_text;
-use tine_owner::session_id;
+use tine_owner::register::{Folder, GraphKey};
 
 static NATIVE_FRAME_ACTIVE: OnceLock<bool> = OnceLock::new();
 
@@ -229,6 +229,14 @@ pub(crate) fn your_name() -> String {
         .unwrap_or_else(|| pref.default().to_owned())
 }
 
+/// The device settings that say which graph is which. Settings that cannot be read are
+/// an error, never empty ones: a graph would lose its name, or be taken for abandoned.
+pub(crate) fn read_register(app: &tauri::AppHandle) -> Result<serde_json::Value, String> {
+    let path = settings_path(app).ok_or("no app-data dir")?;
+    let read = read_settings_at(&path).map_err(|error| error.to_string())?;
+    Ok(read.unwrap_or_default())
+}
+
 /// The device-settings JSON, if it can be read and parsed.
 pub(crate) fn read_settings_value(app: &tauri::AppHandle) -> Option<serde_json::Value> {
     settings_path(app).and_then(|path| read_settings_value_at(&path))
@@ -244,30 +252,26 @@ fn graph_display_name(path: &str) -> String {
 }
 
 fn parse_known_graphs(json: &serde_json::Value) -> Vec<KnownGraph> {
-    json.get("known_graphs")
-        .cloned()
-        .and_then(|value| serde_json::from_value(value).ok())
-        .unwrap_or_default()
+    let graphs = json["known_graphs"].as_array().into_iter().flatten();
+    graphs
+        .filter_map(|graph| serde::Deserialize::deserialize(graph).ok())
+        .collect()
 }
 
 fn remember_graph_json(json: &mut serde_json::Value, path: &str) {
-    let mut graphs = parse_known_graphs(json);
-    graphs.retain(|graph| graph.path != path);
-    graphs.insert(
-        0,
-        KnownGraph {
-            path: path.to_string(),
-            name: graph_display_name(path),
-        },
-    );
-    json["known_graphs"] = serde_json::to_value(graphs).unwrap_or_default();
+    forget_graph_json(json, path);
+    let graph = serde_json::json!({ "path": path, "name": graph_display_name(path) });
+    match json["known_graphs"].as_array_mut() {
+        Some(graphs) => graphs.insert(0, graph),
+        None => json["known_graphs"] = serde_json::json!([graph]),
+    }
     json["last_graph_path"] = serde_json::Value::String(path.to_string());
 }
 
 fn forget_graph_json(json: &mut serde_json::Value, path: &str) {
-    let mut graphs = parse_known_graphs(json);
-    graphs.retain(|graph| graph.path != path);
-    json["known_graphs"] = serde_json::to_value(graphs).unwrap_or_default();
+    if let Some(graphs) = json["known_graphs"].as_array_mut() {
+        graphs.retain(|graph| graph["path"] != path);
+    }
 }
 
 fn external_assets_approvals(
@@ -279,29 +283,25 @@ fn external_assets_approvals(
         .unwrap_or_default()
 }
 
-/// The trust grant is deliberately device-local and keyed by BOTH canonical
-/// graph root and canonical external target. It never enters graph content, and
+/// The trust grant is deliberately device-local and keyed by BOTH the
+/// graph and canonical external target. It never enters graph content, and
 /// a retargeted symlink/junction therefore cannot inherit the old grant.
 pub(crate) fn approved_external_assets(
     app: &tauri::AppHandle,
     graph_root: &std::path::Path,
 ) -> Option<PathBuf> {
-    approved_external_assets_in(&app.path().app_data_dir().ok()?, graph_root)
+    let json = read_settings_value(app)?;
+    let (key, _) = Folder::read(graph_root).graph(&json);
+    approved_external_assets_in(&json, &key)
 }
 
-/// `approved_external_assets` for a process without a Tauri handle
-/// (`tine serve`), from the same settings file under `app_data`.
+/// `approved_external_assets` of the graph `key` in the device settings `json`.
 pub(crate) fn approved_external_assets_in(
-    app_data: &std::path::Path,
-    graph_root: &std::path::Path,
+    json: &serde_json::Value,
+    key: &GraphKey,
 ) -> Option<PathBuf> {
-    let key = graph_root.display().to_string();
-    read_settings_value_at(&settings_path_in(app_data)).and_then(|json| {
-        external_assets_approvals(&json)
-            .get(&key)
-            .and_then(serde_json::Value::as_str)
-            .map(PathBuf::from)
-    })
+    let approved = external_assets_approvals(json);
+    approved.get(key.as_str())?.as_str().map(PathBuf::from)
 }
 
 pub(crate) fn remember_external_assets_approval(
@@ -309,24 +309,69 @@ pub(crate) fn remember_external_assets_approval(
     graph_root: &std::path::Path,
     assets_root: &std::path::Path,
 ) -> Result<(), String> {
-    let graph = graph_root.display().to_string();
+    let folder = Folder::read(graph_root);
     let assets = assets_root.display().to_string();
     update_settings(app, |json| {
+        let (graph, _) = folder.graph(json);
         remember_external_assets_approval_json(json, &graph, &assets)
     })
 }
 
-fn remember_external_assets_approval_json(json: &mut serde_json::Value, graph: &str, assets: &str) {
+fn remember_external_assets_approval_json(
+    json: &mut serde_json::Value,
+    graph: &GraphKey,
+    assets: &str,
+) {
     let mut approvals = external_assets_approvals(json);
-    approvals.insert(
-        graph.to_string(),
-        serde_json::Value::String(assets.to_string()),
-    );
+    approvals.insert(graph.as_str().to_owned(), assets.into());
     json["external_assets_approvals"] = serde_json::Value::Object(approvals);
 }
 
-pub(crate) fn remember_graph(app: &tauri::AppHandle, path: &str) -> Result<(), String> {
-    update_settings(app, |json| remember_graph_json(json, path))
+/// The graph in the folder `from` is in `folder` from now on, and is the last one used.
+/// `json` itself says which graph that is, never a key read from settings before.
+pub(crate) fn arrive(json: &mut serde_json::Value, from: &Folder, folder: &Folder) {
+    let (key, _) = from.graph(json);
+    if let Some(left) = folder.arrive(json, &key) {
+        forget_graph_json(json, &left);
+    }
+    remember_graph_json(json, &folder.place);
+}
+
+/// The id of the graph `key`, open in `store`; made if it has none. A `new` one, made here or
+/// pulled, is written down now, so that a folder renamed before the next open is still known.
+pub(crate) fn identify(
+    store: &tine_store::Store,
+    root: &std::path::Path,
+    key: &GraphKey,
+    mut new: bool,
+) -> Result<String, String> {
+    let id = tine_engine::link_identity::ensure_link_identity(store, || new = true)?;
+    let data = APP_DATA.get().filter(|_| new);
+    if let Some(Err(error)) = data.map(|data| identified_at(data, root, key)) {
+        crate::debug::diag_private("graph-id-not-recorded", error);
+    }
+    Ok(id)
+}
+
+fn identified_at(
+    data: &std::path::Path,
+    root: &std::path::Path,
+    key: &GraphKey,
+) -> Result<(), String> {
+    let folder = Folder::read(root);
+    update_settings_at(&settings_path_in(data), |json| {
+        // The graph can have moved away from this folder meanwhile.
+        if folder.graph(json).0 == *key {
+            folder.arrive(json, key);
+        }
+    })
+}
+
+/// Write down that the graph found in `opened` is open there: the folder as it was when
+/// the open asked whose it is, since an open can give it an id.
+pub(crate) fn remember_graph(app: &tauri::AppHandle, opened: &Folder) -> Result<(), String> {
+    let now = Folder::read(std::path::Path::new(&opened.place));
+    update_settings(app, |json| arrive(json, opened, &now))
 }
 
 #[tine_interface::command]
@@ -345,13 +390,13 @@ pub(crate) fn list_known_graphs(app: tauri::AppHandle) -> Vec<DisplayKnownGraph>
 #[tine_interface::command]
 pub(crate) async fn forget_known_graph(path: String, app: tauri::AppHandle) -> Result<(), String> {
     crate::state::off_ui(move || {
+        let folder = Folder::read(std::path::Path::new(&path));
+        let (graph, _) = folder.graph(&read_register(&app)?);
         update_settings(&app, |json| forget_graph_json(json, &path))?;
         crate::spotlight::forget(&app, &path);
         // Best-effort, after the removal itself; never fails it (ADR 0070).
-        crate::graph::forget_launch_checkpoint(
-            crate::graph::checkpoint_app_data(&app).as_deref(),
-            &path,
-        );
+        let app_data = crate::graph::checkpoint_app_data(&app);
+        crate::graph::forget_launch_checkpoint(app_data.as_deref(), &graph);
         Ok(())
     })
     .await
@@ -483,7 +528,7 @@ pub(crate) fn get_app_bool(
     slot_for_context(&state)
         .ok()
         .zip(app.path().app_data_dir().ok())
-        .is_some_and(|(slot, dir)| master_crossing_notice_dismissed(&dir, &slot.root_key))
+        .is_some_and(|(slot, dir)| master_crossing_notice_dismissed(&dir, &slot.key))
 }
 
 pub(crate) fn device_bool(app: &tauri::AppHandle, pref: FilePref<bool, &str>) -> bool {
@@ -492,9 +537,9 @@ pub(crate) fn device_bool(app: &tauri::AppHandle, pref: FilePref<bool, &str>) ->
         .unwrap_or(pref.default)
 }
 
-fn notices_id(root: &std::path::Path) -> String {
-    let id = session_id(root);
-    format!("{}-notices.json", id.strip_suffix(".json").unwrap_or(&id))
+fn notices_path(dir: &std::path::Path, graph: &GraphKey) -> PathBuf {
+    let name = format!("{}-notices.json", graph.id());
+    dir.join("sessions").join(name)
 }
 
 fn parse_notices(text: &str) -> serde_json::Value {
@@ -523,17 +568,13 @@ fn load_notices_at(path: &std::path::Path) -> serde_json::Value {
     }
 }
 
-fn master_crossing_notice_dismissed(dir: &std::path::Path, root: &std::path::Path) -> bool {
-    notice_dismissed(dir, root, "query-crossing")
+fn master_crossing_notice_dismissed(dir: &std::path::Path, graph: &GraphKey) -> bool {
+    notice_dismissed(dir, graph, "query-crossing")
 }
 
 /// Whether the graph's notices record lists `notice` as dismissed.
-pub(crate) fn notice_dismissed(
-    dir: &std::path::Path,
-    root: &std::path::Path,
-    notice: &str,
-) -> bool {
-    load_notices_at(&dir.join("sessions").join(notices_id(root)))["dismissed"]
+pub(crate) fn notice_dismissed(dir: &std::path::Path, graph: &GraphKey, notice: &str) -> bool {
+    load_notices_at(&notices_path(dir, graph))["dismissed"]
         .as_array()
         .is_some_and(|keys| keys.iter().any(|key| key.as_str() == Some(notice)))
 }
@@ -545,11 +586,11 @@ static NOTICES_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// the next dismissal. I/O errors refuse the write and are reported to the user.
 pub(crate) fn set_notice_at(
     dir: &std::path::Path,
-    root: &std::path::Path,
+    graph: &GraphKey,
     notice: &str,
     value: bool,
 ) -> Result<(), String> {
-    let path = dir.join("sessions").join(notices_id(root));
+    let path = notices_path(dir, graph);
     tine_files::atomic_file::atomic_update(&path, &NOTICES_LOCK, |text| {
         let mut json = parse_notices(text);
         let mut keys = json["dismissed"].as_array().cloned().unwrap_or_default();
@@ -565,10 +606,10 @@ pub(crate) fn set_notice_at(
 
 fn set_crossing_notice_at(
     dir: &std::path::Path,
-    root: &std::path::Path,
+    graph: &GraphKey,
     value: bool,
 ) -> Result<(), String> {
-    set_notice_at(dir, root, "query-crossing", value)
+    set_notice_at(dir, graph, "query-crossing", value)
 }
 
 #[tine_interface::command]
@@ -584,8 +625,7 @@ pub(crate) async fn set_app_bool(
             .path()
             .app_data_dir()
             .map_err(|error| error.to_string())?;
-        return crate::state::off_ui(move || set_crossing_notice_at(&dir, &slot.root_key, value))
-            .await;
+        return crate::state::off_ui(move || set_crossing_notice_at(&dir, &slot.key, value)).await;
     }
     crate::state::off_ui(move || {
         update_settings(&app, |json| {
@@ -641,28 +681,10 @@ fn legacy_session_path(app: &tauri::AppHandle) -> Option<PathBuf> {
         .map(|d| d.join("tine-session.json"))
 }
 
-/// The graph id the page host keys its crash drafts by: `session_id`
-/// without its `.json` suffix. The app's host and `tine serve` must use the
-/// same one, or they would not recover each other's drafts (CLI PROTOCOL §3.5).
-pub(crate) fn host_graph_id(root: &std::path::Path) -> String {
-    let id = session_id(root);
-    id.strip_suffix(".json").unwrap_or(&id).to_owned()
-}
-
-fn session_path(app: &tauri::AppHandle, root: &std::path::Path) -> Option<PathBuf> {
-    app.path()
-        .app_data_dir()
-        .ok()
-        .map(|d| d.join("sessions").join(session_id(root)))
-}
-
-fn workspaces_path(app: &tauri::AppHandle, root: &std::path::Path) -> Option<PathBuf> {
-    let id = session_id(root);
-    let stem = id.strip_suffix(".json").unwrap_or(&id);
-    app.path()
-        .app_data_dir()
-        .ok()
-        .map(|d| d.join("sessions").join(format!("{stem}-workspaces.json")))
+/// One of the graph's files under `sessions`: its session, or its workspaces.
+fn session_path(app: &tauri::AppHandle, graph: &GraphKey, suffix: &str) -> Option<PathBuf> {
+    let sessions = app.path().app_data_dir().ok()?.join("sessions");
+    Some(sessions.join(format!("{}{suffix}", graph.id())))
 }
 
 fn blank_session_json() -> serde_json::Value {
@@ -793,8 +815,8 @@ pub(crate) fn load_workspaces(
     state: GraphContext<'_>,
 ) -> Result<String, String> {
     let slot = slot_for_context(&state)?;
-    let session = session_path(&app, &slot.root_key).ok_or("no app-data dir")?;
-    let path = workspaces_path(&app, &slot.root_key).ok_or("no app-data dir")?;
+    let session = session_path(&app, &slot.key, ".json").ok_or("no app-data dir")?;
+    let path = session_path(&app, &slot.key, "-workspaces.json").ok_or("no app-data dir")?;
     load_workspaces_at(&path, &session)
 }
 
@@ -804,7 +826,7 @@ pub(crate) async fn save_workspaces(
     state: GraphContext<'_>,
 ) -> Result<WorkspaceSaveOutcome, String> {
     let slot = slot_for_context(&state)?;
-    let path = workspaces_path(&app, &slot.root_key).ok_or("no app-data dir")?;
+    let path = session_path(&app, &slot.key, "-workspaces.json").ok_or("no app-data dir")?;
     crate::state::off_ui(move || save_workspaces_at(&path, &data)).await
 }
 
@@ -834,7 +856,7 @@ pub(crate) fn load_session(
     state: GraphContext<'_>,
 ) -> Result<Option<String>, String> {
     let slot = slot_for_context(&state)?;
-    let path = session_path(&app, &slot.root_key).ok_or("no app-data dir")?;
+    let path = session_path(&app, &slot.key, ".json").ok_or("no app-data dir")?;
     if !session_present(&path)? {
         let _migration = SESSION_MIGRATION_LOCK.lock().unwrap();
         if !session_present(&path)? {
@@ -869,7 +891,7 @@ pub(crate) async fn save_session(
     state: GraphContext<'_>,
 ) -> Result<(), String> {
     let slot = slot_for_context(&state)?;
-    let path = session_path(&app, &slot.root_key).ok_or("no app-data dir")?;
+    let path = session_path(&app, &slot.key, ".json").ok_or("no app-data dir")?;
     // Taken before the first await, in invocation order.
     let ticket = SESSION_TICKET.fetch_add(1, Ordering::Relaxed);
     tauri::async_runtime::spawn_blocking(move || {
@@ -937,6 +959,42 @@ fn atomic_write_session_with_sync(
 mod tests {
     use super::*;
 
+    /// The id comes while the graph is open (Git made or pulled it), and the folder
+    /// is renamed before the next open.
+    #[test]
+    fn an_id_that_comes_after_the_open_is_known_at_the_next_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = std::fs::canonicalize(dir.path()).unwrap();
+        let (old, new) = (base.join("a"), base.join("b"));
+        std::fs::create_dir_all(old.join("logseq")).unwrap();
+        let settings = || read_settings_value_at(&settings_path_in(&base)).unwrap();
+        let folder = Folder::read(&old);
+        let (key, _) = folder.graph(&serde_json::Value::Null);
+        update_settings_at(&settings_path_in(&base), |json| {
+            arrive(json, &folder, &folder)
+        })
+        .unwrap();
+        let id = "11111111-1111-4111-8111-111111111111\n";
+        std::fs::write(old.join("logseq/tine-graph-id"), id).unwrap();
+        identified_at(&base, &old, &key).unwrap();
+        std::fs::rename(&old, &new).unwrap();
+        assert_eq!(
+            Folder::read(&new).graph(&settings()),
+            (key.clone(), Some(old.clone()))
+        );
+
+        // Once the graph is elsewhere, a late word from its old folder changes nothing.
+        update_settings_at(&settings_path_in(&base), |json| {
+            arrive(json, &Folder::read(&new), &Folder::read(&new));
+        })
+        .unwrap();
+        let before = settings();
+        std::fs::create_dir_all(old.join("logseq")).unwrap();
+        std::fs::write(old.join("logseq/tine-graph-id"), id).unwrap();
+        identified_at(&base, &old, &key).unwrap();
+        assert_eq!(settings(), before);
+    }
+
     /// GH #1042: a script saved the settings with a UTF-8 byte-order mark.
     /// Readers see the user's values, and a write keeps every other key.
     #[test]
@@ -986,19 +1044,17 @@ mod tests {
     #[test]
     fn master_notice_read_is_graph_keyed_and_rollback_preserves_all_bytes() {
         let temp = tempfile::tempdir().unwrap();
-        let root = std::path::Path::new("/one/graph");
-        let id = session_id(root);
-        let path = temp.path().join("sessions").join(format!(
-            "{}-notices.json",
-            id.strip_suffix(".json").unwrap()
-        ));
+        let root = &crate::state::first_key(std::path::Path::new("/one/graph"));
+        let path = temp
+            .path()
+            .join("sessions/graph-48ae07d7fc3ef989-notices.json");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let master_bytes = br#"{ "dismissed": ["query-crossing", "future-notice"], "future": 1 }"#;
         std::fs::write(&path, master_bytes).unwrap();
         assert!(master_crossing_notice_dismissed(temp.path(), root));
         assert!(!master_crossing_notice_dismissed(
             temp.path(),
-            std::path::Path::new("/two/graph")
+            &crate::state::first_key(std::path::Path::new("/two/graph"))
         ));
         assert_eq!(std::fs::read(&path).unwrap(), master_bytes);
         let rollback: serde_json::Value =
@@ -1012,8 +1068,8 @@ mod tests {
     #[test]
     fn a_second_notice_is_independent_of_the_crossing_notice() {
         let temp = tempfile::tempdir().unwrap();
-        let graph = std::path::Path::new("/one/graph");
-        let other = std::path::Path::new("/two/graph");
+        let graph = &crate::state::first_key(std::path::Path::new("/one/graph"));
+        let other = &crate::state::first_key(std::path::Path::new("/two/graph"));
         set_crossing_notice_at(temp.path(), graph, true).unwrap();
         assert!(!notice_dismissed(
             temp.path(),
@@ -1052,8 +1108,9 @@ mod tests {
         std::fs::write(&page, b"- unchanged\r\n").unwrap();
         let settings = temp.path().join("tine-settings.json");
         std::fs::write(&settings, br#"{"queryCrossingNoticeDismissed":true}"#).unwrap();
-        let other = temp.path().join("other");
-        let path = temp.path().join("sessions").join(notices_id(&graph));
+        let other = crate::state::first_key(&temp.path().join("other"));
+        let graph = crate::state::first_key(&graph);
+        let path = notices_path(temp.path(), &graph);
         set_crossing_notice_at(temp.path(), &graph, true).unwrap();
         assert!(master_crossing_notice_dismissed(temp.path(), &graph));
         assert!(!master_crossing_notice_dismissed(temp.path(), &other));
@@ -1166,10 +1223,8 @@ mod tests {
 
     #[test]
     fn session_ids_separate_same_named_graphs() {
-        assert_ne!(
-            session_id(std::path::Path::new("/one/graph")),
-            session_id(std::path::Path::new("/two/graph"))
-        );
+        let id = |root| crate::state::first_key(std::path::Path::new(root)).id();
+        assert_ne!(id("/one/graph"), id("/two/graph"));
     }
 
     #[test]
@@ -1235,9 +1290,10 @@ mod tests {
     #[test]
     fn external_asset_approvals_are_device_local_and_target_specific() {
         let mut json = serde_json::json!({ "unrelated": true });
-        remember_external_assets_approval_json(&mut json, "/graphs/a", "/media/one");
-        remember_external_assets_approval_json(&mut json, "/graphs/b", "/media/two");
-        remember_external_assets_approval_json(&mut json, "/graphs/a", "/media/retargeted");
+        let [a, b] = ["/graphs/a", "/graphs/b"].map(|p| crate::state::first_key(p.as_ref()));
+        remember_external_assets_approval_json(&mut json, &a, "/media/one");
+        remember_external_assets_approval_json(&mut json, &b, "/media/two");
+        remember_external_assets_approval_json(&mut json, &a, "/media/retargeted");
 
         let approvals = external_assets_approvals(&json);
         assert_eq!(approvals["/graphs/a"], "/media/retargeted");

@@ -1,4 +1,6 @@
 import { msg, render, t } from "../i18n/index";
+import { searchFold } from "../text";
+import { searchRemoveAccents } from "../ui";
 // Friendly search metadata, membership and evidence come from tine-query::search_query via wasm.
 // Initialize the app parser before calling this synchronous door. Parsing costs
 // O(query bytes + bounded compilation); membership O(text × terms); evidence
@@ -115,4 +117,20 @@ export function savedDslToFriendlySearch(dsl: string): string | null {
     } else out += char;
   }
   return out;
+}
+
+/** Which names a typed filter finds, as search does. Keep one per list: it folds each name once per accent setting. */
+export function nameFilter() {
+  let folded = new Map<string, string>(), foldedWith: boolean | undefined;
+  return (typed: string): ((name: string) => boolean) => {
+    const accents = searchRemoveAccents();
+    if (accents !== foldedWith) [folded, foldedWith] = [new Map(), accents];
+    const names = folded, needle = typed.trim() && searchFold(typed.trim(), accents);
+    if (!needle) return () => true;
+    return (name) => {
+      let fold = names.get(name);
+      if (fold === undefined) names.set(name, (fold = searchFold(name, accents)));
+      return fold.includes(needle);
+    };
+  };
 }

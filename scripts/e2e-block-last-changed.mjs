@@ -76,7 +76,8 @@ try {
     await bullet.moveTo();
     // The box opens once the pointer has rested on the bullet: it is not there yet.
     const boxText = async () => {
-      const box = await bullet.$('[role="tooltip"]');
+      // The box stands at the end of the window, not inside the bullet.
+      const box = await browser.$('body .bullet-tooltip[role="tooltip"]');
       return (await box.isDisplayed()) ? box.getText() : "";
     };
     await browser.waitUntil(async () => (await boxText()).includes(expected), {

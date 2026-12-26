@@ -69,6 +69,7 @@ matcherMatches
 mergeQueryAggregateValue
 moveAcross
 moveSibling
+nameFilter  # why: page lists filter names as the query pickers do; batch-filters
 namespaceFilter
 nextResultIndex  # why: quick switcher wraps result selection; batch-crate-wfeatures-F1b
 normalizeFriendlyPageMatchScope

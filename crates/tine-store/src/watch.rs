@@ -1263,10 +1263,17 @@ impl WatchHandle {
     /// platform with coarse change times (GH #863 D2 tests).
     #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn forge_unchanged_observation_for_tests(&self, path: &Path, racy: bool) {
+        // The store holds real paths; a temp folder may be reached through a
+        // link (macOS), so the caller's spelling is not the key.
+        let folder = fs::canonicalize(path.parent().unwrap()).unwrap();
+        let path = &folder.join(path.file_name().unwrap());
         let metadata = fs::symlink_metadata(path).unwrap();
         let mut stamp = Stamp::from_metadata(&metadata).unwrap();
         let mut snapshot = self.core.snapshot.lock().unwrap();
-        stamp.rev = snapshot.get(path).and_then(|old| old.rev.clone());
+        let old = snapshot
+            .get(path)
+            .expect("the store observed this file under this path");
+        stamp.rev = old.rev.clone();
         snapshot.insert(path.to_path_buf(), stamp);
         let mut set = self.core.racy.lock().unwrap();
         if racy {

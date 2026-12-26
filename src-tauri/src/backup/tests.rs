@@ -1,4 +1,5 @@
 use super::*;
+use crate::state::first_key;
 
 fn scratch(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("tine-tauri-{tag}-{}", std::process::id()));
@@ -22,6 +23,14 @@ struct Graph {
     source: BackupSource,
 }
 
+/// The backup source of a graph no settings know.
+pub(super) fn source_of(
+    store: &Store,
+    root: &std::path::Path,
+) -> Result<BackupSource, (ErrorKind, String)> {
+    BackupSource::from_store(store, root, &first_key(root))
+}
+
 impl Graph {
     fn new(tag: &str) -> Self {
         let root = scratch(tag);
@@ -31,8 +40,8 @@ impl Graph {
         }
         write(&graph.join("pages/A.md"), "- a\n");
         let store = Store::open(&graph, Default::default()).unwrap().0;
-        let source = BackupSource::from_store(&store, &graph).unwrap();
-        let base = root.join("app/backups").join(root_backup_id(&source.root));
+        let source = source_of(&store, &graph).unwrap();
+        let base = root.join("app/backups").join(source.graph.backups());
         Self {
             root,
             graph,
@@ -111,7 +120,7 @@ impl Graph {
 /// The newest zip in listing order (stamp, then numeric counter): a path's
 /// lexical order puts `<stamp>.zip` after `<stamp>-2.zip`.
 fn newest_zip_in(base: &std::path::Path, graph: &std::path::Path) -> PathBuf {
-    let listed = list_backups_from_base(base, graph);
+    let listed = list_backups_from_base(base, &first_key(graph));
     let id = &listed
         .iter()
         .find(|info| info.id.starts_with("zip:"))
@@ -186,7 +195,7 @@ fn a_launch_backup_is_one_zip_an_independent_reader_opens() {
     let manifest = verified(&path).manifest;
     assert_eq!(manifest.schema, archive::ZIP_SCHEMA);
     assert_eq!(manifest.writer, SNAPSHOT_WRITER);
-    assert_eq!(manifest.root, g.source.root.display().to_string());
+    assert_eq!(manifest.root, g.source.graph.as_str().to_owned());
     let python = archive::tests::python_zip_digests(&path);
     let manifest_sha = &python[archive::MANIFEST_NAME];
     expected.insert(archive::MANIFEST_NAME.into(), manifest_sha.clone());
@@ -494,7 +503,7 @@ fn a_crash_leaves_a_partial_or_a_complete_zip() {
     let names = g.zip_names();
     assert_eq!(names.len(), 1);
     assert!(names[0].starts_with(naming::PARTIAL_PREFIX), "{names:?}");
-    assert!(list_backups_from_base(&g.base, &g.graph).is_empty());
+    assert!(list_backups_from_base(&g.base, &g.source.graph).is_empty());
     assert!(g.snap("", BACKUP_KEEP_DEFAULT).failure.is_none());
     let names = g.zip_names();
     assert_eq!(names.len(), 1);
@@ -512,7 +521,7 @@ fn a_crash_leaves_a_partial_or_a_complete_zip() {
         g.snap("", BACKUP_KEEP_DEFAULT)
     }));
     assert!(crashed.is_err());
-    let listed = list_backups_from_base(&g.base, &g.graph);
+    let listed = list_backups_from_base(&g.base, &g.source.graph);
     assert_eq!(listed.len(), 2);
     assert_eq!(listed[0].status, "ok");
     let newest = g.newest_zip();
@@ -597,7 +606,7 @@ fn every_publication_boundary_keeps_the_fallback_until_a_keeper_settles() {
                 g.zip_names()
             );
             assert_eq!(fallback.is_dir(), !renamed, "{case}");
-            assert!(list_backups_from_base(&g.base, &g.graph)
+            assert!(list_backups_from_base(&g.base, &g.source.graph)
                 .iter()
                 .all(|info| info.status == "ok"));
             g.close();
@@ -618,7 +627,7 @@ fn backup_writer_child() {
     let refuse = std::env::var_os("TINE_BACKUP_CHILD_REFUSE_NOREPLACE").is_some();
     tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(refuse));
     let store = Store::open(&graph, Default::default()).unwrap().0;
-    let source = BackupSource::from_store(&store, &graph).unwrap();
+    let source = source_of(&store, &graph).unwrap();
     hook(
         "zip_rename",
         Hook::Run(Box::new(|| {
@@ -1300,7 +1309,7 @@ fn listing_shows_both_namespaces_with_ids_and_status() {
         g.zips().file_name().unwrap().to_string_lossy(),
         format!("{}.zips", g.base.file_name().unwrap().to_string_lossy())
     );
-    let canonical = g.source.root.display().to_string();
+    let canonical = g.source.graph.as_str().to_owned();
     let snapshot = g.base.join("2026-09-01_00-00-00");
     std::fs::create_dir_all(snapshot.join("pages")).unwrap();
     write_manifest(
@@ -1319,7 +1328,7 @@ fn listing_shows_both_namespaces_with_ids_and_status() {
     .unwrap();
     assert!(g.snap("", BACKUP_KEEP_DEFAULT).failure.is_none());
     std::fs::write(g.zips().join("2026-09-02_00-00-00.zip"), b"torn").unwrap();
-    let mut listed = list_backups_from_base(&g.base, &g.graph);
+    let mut listed = list_backups_from_base(&g.base, &g.source.graph);
     let rows: Vec<(&str, &str)> = listed
         .iter()
         .map(|info| (info.id.as_str(), info.status))
@@ -1364,7 +1373,7 @@ fn listing_never_reads_snapshot_payloads() {
         &snapshot,
         &SnapshotManifest {
             schema: LEGACY_SNAPSHOT_SCHEMA,
-            root: g.source.root.display().to_string(),
+            root: g.source.graph.as_str().to_owned(),
             journals_dir: "journals".into(),
             pages_dir: "pages".into(),
             graph_text_policy: None,
@@ -1389,7 +1398,7 @@ fn listing_never_reads_snapshot_payloads() {
     std::fs::write(&zip, &bytes).unwrap();
 
     PAYLOAD_HASH_READS.with(|reads| reads.set(0));
-    let listed = list_backups_from_base(&g.base, &g.graph);
+    let listed = list_backups_from_base(&g.base, &g.source.graph);
     assert_eq!(
         PAYLOAD_HASH_READS.with(|reads| reads.get()),
         0,
@@ -1440,7 +1449,7 @@ fn launch_backup_cost_on_corpus() {
         while !store.is_graph_ready().unwrap() {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        let source = BackupSource::from_store(&store, &graph).unwrap();
+        let source = source_of(&store, &graph).unwrap();
         let before = files_under(&backups);
         BACKUP_OPS.with(|ops| ops.borrow_mut().clear());
         // Linux: return freed heap to the OS, then "5" resets the peak RSS
@@ -1452,7 +1461,7 @@ fn launch_backup_cost_on_corpus() {
         let _ = std::fs::write("/proc/self/clear_refs", "5");
         let rss_before = proc_status_kib("VmRSS");
         let started = std::time::Instant::now();
-        let base = backups.join(root_backup_id(&source.root));
+        let base = backups.join(source.graph.backups());
         let outcome = write_snapshot(
             &base,
             &store,
@@ -1509,7 +1518,7 @@ fn launch_backup_cost_on_corpus() {
     };
     pages[..3].iter().for_each(edit);
     run("three-edits", BACKUP_KEEP_DEFAULT);
-    let base = backups.join(root_backup_id(&graph));
+    let base = backups.join(first_key(&graph).backups());
     let newest = newest_zip_in(&base, &graph);
     let mut damaged = std::fs::read(&newest).unwrap();
     let middle = damaged.len() / 2;
@@ -1576,7 +1585,7 @@ fn a_headless_launch_backup_is_one_verified_zip_and_a_stop_cancels_it() {
     let base = |slot: &GraphSlot| {
         app_data
             .join("backups")
-            .join(root_backup_id(&slot.root_key))
+            .join(first_key(&slot.root_key).backups())
     };
 
     let slot = open(&graph);
@@ -1584,7 +1593,7 @@ fn a_headless_launch_backup_is_one_verified_zip_and_a_stop_cancels_it() {
         .expect("a readable graph starts the worker")
         .join()
         .unwrap();
-    let names: Vec<_> = list_backups_from_base(&base(&slot), &slot.root_key)
+    let names: Vec<_> = list_backups_from_base(&base(&slot), &slot.key)
         .into_iter()
         .filter(|info| info.status == "ok")
         .collect();
@@ -1626,7 +1635,7 @@ fn a_headless_restart_with_a_recent_zip_preserves_the_backup_slots() {
     );
     let slot = Arc::new(GraphSlot::new(
         Store::open(&g.graph, Default::default()).unwrap().0,
-        g.source.root.clone(),
+        PathBuf::from(g.source.graph.as_str()),
     ));
     slot.finish_startup_warm(slot.begin_startup_warm());
     launch_backup_headless(slot.clone(), g.root.join("app"))
@@ -1751,8 +1760,8 @@ fn backup_root_ids_do_not_conflate_punctuation() {
     let underscore = root.join("a_b");
     std::fs::create_dir_all(&dash).unwrap();
     std::fs::create_dir_all(&underscore).unwrap();
-    assert_ne!(root_backup_id(&dash), root_backup_id(&underscore));
-    assert_eq!(root_backup_id(&dash), root_backup_id(&dash));
+    assert_ne!(first_key(&dash).backups(), first_key(&underscore).backups());
+    assert_eq!(first_key(&dash).backups(), first_key(&dash).backups());
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -1803,10 +1812,10 @@ fn backup_source_refuses_retargeted_external_assets() {
         },
     )
     .unwrap();
-    assert!(BackupSource::from_store(&store, &root).is_ok());
+    assert!(source_of(&store, &root).is_ok());
     std::fs::remove_file(root.join("assets")).unwrap();
     std::os::unix::fs::symlink(&second, root.join("assets")).unwrap();
-    assert!(BackupSource::from_store(&store, &root).is_err());
+    assert!(source_of(&store, &root).is_err());
     store.close();
     let _ = std::fs::remove_dir_all(root);
     let _ = std::fs::remove_dir_all(first);

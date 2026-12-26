@@ -92,7 +92,7 @@ async function shareCommand<T>(command: string, args?: Record<string, unknown>, 
 /** A bound graph's store (the app ingests only after the graph loaded). */
 const bindStore = () => loadSingle({ name: "Other", kind: "page", title: "Other", id: "pages/Other.md", pre_block: null, blocks: [] });
 const bindGraph = (root: string) =>
-  setGraphMeta({ root, pages_dir: "pages", journals_dir: "journals", assets_dir: "assets", preferred_format: "md",
+  setGraphMeta({ root, key: root, pages_dir: "pages", journals_dir: "journals", assets_dir: "assets", preferred_format: "md",
     journal_page_title_format: "MMM do, yyyy" } as any);
 /** The "disk" as the page host sees it: journal `name` lives at `journals/<name>.md`. */
 const disk: FakeDisk = {
@@ -385,6 +385,29 @@ it("does not navigate if the graph changes during the final acknowledgement", as
   recovery.commit = async (id) => { inbox.delete(id); resetStore(); bindGraph("/B"); };
   await ingestShares();
   expect(currentRouter().route()).toMatchObject({ kind: "page", name: "Other" });
+});
+
+it("a share that waited while the graph moved lands in the graph's new folder", async () => {
+  setGraphMeta({ ...graphMeta()!, key: "/g" as never });
+  writeFile(day(), ["earlier note"]);
+  share("a", "shared text");
+  commitFails = true;
+  saveFails = true;
+  await ingestShares();
+  expect(inbox.get("a")?.prepared).toMatchObject({ graph: "/g" });
+  commitFails = false;
+  saveFails = false;
+  await restart("/moved/g");
+  setGraphMeta({ ...graphMeta()!, key: "/g" as never });
+  await ingestShares();
+  expect(inbox.has("a")).toBe(false);
+  expect(journal().join("\n")).toContain("shared text");
+  // The folder it left is another graph since.
+  share("b", "later", { prepared: { graph: "/g", day: day(), markdown: "- later", assets: [], armed: null, written: false } });
+  await restart("/g");
+  setGraphMeta({ ...graphMeta()!, key: "/g//2" as never });
+  await ingestShares();
+  expect(inbox.has("b")).toBe(true);
 });
 
 it("the mobile Guide explains the share landing and preserves in-app capture context", () => {

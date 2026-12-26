@@ -3,6 +3,7 @@ use crate::git_autocommit::{self as autocommit, GitEnvironment};
 use crate::git_ignore_setup::prepare_git_ignore;
 use crate::git_status::report_setup;
 use crate::git_sync::{self, credentials::Tokens};
+use crate::register::GraphKey;
 use crate::{git_open, git_run};
 use std::path::Path;
 use std::sync::{atomic::AtomicBool, Arc};
@@ -12,6 +13,7 @@ use std::sync::{atomic::AtomicBool, Arc};
 pub fn init_graph(
     store: &tine_store::Store,
     root: &Path,
+    graph: &GraphKey,
     data: &Path,
     git: &'static GitEnvironment,
 ) -> Result<(), String> {
@@ -59,7 +61,7 @@ pub fn init_graph(
             .map_err(|e| e.message().to_owned())?;
         // The same Store revision check, atomic write and staging exclusions
         // used when autocommit is enabled. No page bytes are written here.
-        let setup = prepare_git_ignore(store, root, Some(data), git);
+        let setup = prepare_git_ignore(store, root, graph, Some(data), git);
         if let Err((_, message)) = &setup {
             return Err(message.clone());
         }

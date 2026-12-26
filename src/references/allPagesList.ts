@@ -1,6 +1,7 @@
 import type { Commands } from "../interface/ipc.gen";
 import type { PageEntry } from "../types";
 import { comparePageListNames, pageListLabels } from "../pages";
+import { nameFilter } from "../query";
 
 // The All Pages view's list logic (GH #335): which rows, in what order, and which
 // slice of them is on screen. Pure functions over the one shared page index
@@ -71,7 +72,7 @@ export function listablePages(pages: readonly PageEntry[], includeJournals: bool
   return includeJournals ? pages.slice() : pages.filter((page) => page.kind === "page");
 }
 
-/** Filter by name (case-insensitive substring) then sort. A page without a day (or without a
+/** Filter by name (`find`, the list's own `nameFilter`) then sort. A page without a day (or without a
  *  recorded time) sorts after every page that has one, in both directions of that column. Ties keep path order, so
  *  the order is total and stable. O(k log k) for the k kept pages. `label` is the
  *  disambiguator over ALL listed pages (`pageListLabels`): the caller builds it once
@@ -83,9 +84,10 @@ export function buildAllPagesRows(
   label: (page: PageEntry) => string = pageListLabels(pages as PageEntry[]),
   modified: ModifiedTimes = new Map(),
   backlinks: ReadonlyMap<string, number> = new Map(),
+  find: ReturnType<typeof nameFilter> = nameFilter(),
 ): AllPagesRow[] {
-  const needle = filter.trim().toLowerCase();
-  const kept = needle ? pages.filter((page) => page.name.toLowerCase().includes(needle)) : pages.slice();
+  const matches = find(filter);
+  const kept = pages.filter((page) => matches(page.name));
   const direction = sort.desc ? -1 : 1;
   return kept.sort((a, b) => {
     if (sort.key === "day") {

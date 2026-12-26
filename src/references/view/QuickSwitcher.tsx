@@ -24,7 +24,8 @@ import { SearchResultRow } from "./SearchResultRow";
 import type { MatchSpan, PageKind, QueryExecution, Served } from "../../types";
 import type { ObjectiveMatchClass } from "../../interface/ipc.gen";
 import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../prefs/state";
-import { createNamedResolution } from "../../nameIndex";
+import { createNamedResolution, nameIdentity } from "../../nameIndex";
+import { pageIdentityKey } from "../../pageIdentity";
 import type { QueryPageScope } from "../../types";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { createGraphResource } from "../../graphResource";
@@ -168,8 +169,7 @@ export function QuickSwitcher(): JSX.Element {
 
   const createResolution = createNamedResolution(() => {
     const name = query().trim();
-    return switcherOpen() && name && !commandsOnly() && !currentPageOnly() && !pagesOnly() && !contentOnly()
-      ? { name, pageKind: "page" } : undefined;
+    return switcherOpen() && name && !commandsOnly() && pagesWanted() ? { name, pageKind: "page" } : undefined;
   });
   const sections = createMemo<Section[]>(() => {
     const q = query().trim();
@@ -190,7 +190,7 @@ export function QuickSwitcher(): JSX.Element {
         pageKind: r.kind,
         path: r.path,
         adaptiveClass: "exact",
-        adaptiveIdentity: `page:${r.kind}:${r.path || r.name.toLocaleLowerCase()}`,
+        adaptiveIdentity: `page:${r.kind}:${r.path || pageIdentityKey(r.name)}`,
         adaptiveFavorite: !!isFavorite(r.name),
       }));
       if (recents.length) out.push({ header: "Recent", items: recents });
@@ -199,7 +199,7 @@ export function QuickSwitcher(): JSX.Element {
 
     // Page and block membership, diagnostics, and match evidence now come from
     // one Rust QueryPlan execution. Commands/create remain launcher providers.
-    const allPages: Item[] = currentPageOnly() || contentOnly() ? [] : (graphResults()?.hits ?? [])
+    let allPages: Item[] = currentPageOnly() || contentOnly() ? [] : (graphResults()?.hits ?? [])
       .filter((hit) => hit.entity === "page")
       .map((hit) => ({
         t: "page",
@@ -209,11 +209,18 @@ export function QuickSwitcher(): JSX.Element {
         spans: hit.evidence.flatMap((evidence) => evidence.spans),
         matchedAlias: hit.matched_alias ?? undefined,
         adaptiveClass: hit.match_class ?? "substring",
-        adaptiveIdentity: `page:${hit.page.kind}:${hit.page.path || hit.page.name.toLocaleLowerCase()}`,
+        adaptiveIdentity: `page:${hit.page.kind}:${hit.page.path || pageIdentityKey(hit.page.name)}`,
         adaptiveFavorite: !!isFavorite(hit.page.name),
       }));
+    // The owner's page for what was typed is offered unless search found a file of it; the owner says which rows are that page.
+    const named = createResolution();
+    const owned = (named.kind === "existing" || (named.kind === "alias" && named.owners.length === 1)) && named.destination;
+    const isOwned = (p: Item) => !!owned && p.t === "page" && nameIdentity(p.name) === nameIdentity(owned.title);
+    if (owned && !allPages.some((p) => p.t === "page" && p.path && isOwned(p)))
+      allPages = [{ t: "page", name: owned.title, pageKind: owned.kind, path: owned.path, matchedAlias: named.kind === "alias" ? q : undefined,
+        adaptiveClass: "exact", adaptiveIdentity: `page:${owned.kind}:${owned.path}`, adaptiveFavorite: !!isFavorite(owned.title) }, ...allPages.filter((p) => !isOwned(p))];
     const rankedPages = rankLauncherItems(
-      graphMeta()?.session_id ?? "",
+      graphMeta(),
       q,
       allPages as Extract<Item, { t: "page" }>[],
     );
@@ -228,9 +235,8 @@ export function QuickSwitcher(): JSX.Element {
         truncated: graphResults()?.has_more?.pages ? "pages" : undefined,
       });
 
-    // Create page (when no exact match exists).
-    const exact = pageItems.some((p) => p.t === "page" && p.adaptiveClass === "exact");
-    if (!currentPageOnly() && !pagesOnly() && !contentOnly() && (!exact || createResolution().kind === "absent"))
+    // Create page, unless the names' owner says a page or an alias has the name.
+    if (!currentPageOnly() && !pagesOnly() && !contentOnly() && named.kind !== "existing" && named.kind !== "alias")
       out.push({ header: "Create", items: [{ t: "create", name: q }] });
 
     // Commands matching the query.
@@ -260,7 +266,7 @@ export function QuickSwitcher(): JSX.Element {
           crumb: hit.block.breadcrumb ?? [],
           spans: hit.evidence.flatMap((evidence) => evidence.spans),
           adaptiveClass: hit.match_class ?? "body_evidence",
-          adaptiveIdentity: `block:${hit.kind}:${hit.path || hit.page.toLocaleLowerCase()}:${hit.block.id}`,
+          adaptiveIdentity: `block:${hit.kind}:${hit.path || pageIdentityKey(hit.page)}:${hit.block.id}`,
           adaptiveFavorite: !!isFavorite(hit.page),
         },
         onCur: currentPageOnly() || !!(curRoute && sameDestination(curRoute, hitRoute, sameRoute)),
@@ -268,7 +274,7 @@ export function QuickSwitcher(): JSX.Element {
     }
     // Reveal the ranked pool in presentation-sized chunks.
     const rankedBlocks = rankLauncherItems(
-      graphMeta()?.session_id ?? "",
+      graphMeta(),
       q,
       all.map((entry) => entry.item).filter((item): item is Extract<Item, { t: "block" }> => item.t === "block"),
     );
@@ -361,7 +367,7 @@ export function QuickSwitcher(): JSX.Element {
 
   const recordChoice = (it: Item) => {
     if (it.t !== "page" && it.t !== "block") return;
-    recordLauncherActivation(graphMeta()?.session_id ?? "", query(), it.adaptiveIdentity);
+    recordLauncherActivation(graphMeta(), query(), it.adaptiveIdentity);
   };
 
   const chooseEmbryo = async (it: Item, paneId: string) => {
@@ -461,7 +467,6 @@ export function QuickSwitcher(): JSX.Element {
       e.preventDefault();
       move(-1);
     } else if (e.key === "Enter") {
-      e.preventDefault();
       const it = flat()[sel()];
       // GH #463: Enter's modifiers mean what the row's click means.
       if (it) chooseAt(it, whereOf(e, { allows: allows(it) }));

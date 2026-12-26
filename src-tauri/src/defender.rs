@@ -292,7 +292,7 @@ pub(crate) async fn defender_hint(
 ) -> Result<DefenderHint, String> {
     let (slot, dir) = graph_context(&ctx, &app)?;
     let shown = tauri::async_runtime::spawn_blocking(move || {
-        if crate::settings::notice_dismissed(&dir, &slot.root_key, NOTICE_KEY) {
+        if crate::settings::notice_dismissed(&dir, &slot.key, NOTICE_KEY) {
             return false;
         }
         let realtime = probe_cached();
@@ -313,10 +313,8 @@ pub(crate) async fn dismiss_defender_hint(
     ctx: crate::state::GraphContext<'_>,
 ) -> Result<(), String> {
     let (slot, dir) = graph_context(&ctx, &app)?;
-    crate::state::off_ui(move || {
-        crate::settings::set_notice_at(&dir, &slot.root_key, NOTICE_KEY, true)
-    })
-    .await
+    crate::state::off_ui(move || crate::settings::set_notice_at(&dir, &slot.key, NOTICE_KEY, true))
+        .await
 }
 
 /// The click on "Add an exclusion for this graph folder". Never called without
@@ -330,7 +328,7 @@ pub(crate) async fn add_defender_exclusion(
     tauri::async_runtime::spawn_blocking(move || {
         let outcome = add_exclusion(&slot.root_key);
         if outcome == ExclusionOutcome::Added {
-            crate::settings::set_notice_at(&dir, &slot.root_key, NOTICE_KEY, true)?;
+            crate::settings::set_notice_at(&dir, &slot.key, NOTICE_KEY, true)?;
         }
         Ok(outcome)
     })

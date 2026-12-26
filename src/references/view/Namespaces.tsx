@@ -6,6 +6,7 @@ import type { PageKind } from "../../types";
 import { allPageNames, allPages } from "../../pages";
 import { installPageIndex } from "../../pageIndex";
 import { openPageContextMenu } from "../../ui";
+import { nameFilter } from "../../query";
 import { pageIcon } from "../../pageIconBatch";
 import { PageIcon } from "../../render/PageIcon";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
@@ -50,7 +51,8 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
   const totals = createMemo(() => namespaceTotals(entries()));
   const open = createMemo(() => expanded() ?? defaultExpanded(entries()));
   const filtering = () => filter().trim() !== "";
-  const matches = createMemo(() => (filtering() ? matchingEntries(entries(), filter()) : []));
+  const find = nameFilter();
+  const matches = createMemo(() => (filtering() ? matchingEntries(entries(), filter(), find) : []));
   const shown = createMemo(() => (filtering() ? matches() : visibleEntries(entries(), open())));
   const range = createMemo(() => visibleRange(scrollTop(), viewport(), NAMESPACES_ROW_HEIGHT, shown().length));
   const slice = createMemo(() => shown().slice(range().start, range().end));
