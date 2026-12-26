@@ -162,6 +162,10 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       if (value === null) appStrings.delete(key);
       else appStrings.set(key, value);
     },
+    // Nothing typed on a published site is ever saved.
+    async keptTexts() { return { texts: [], unreadable: [] }; },
+    async keepText() { return true; },
+    async dropKeptText() { return true; },
     async setUiLocale() {},
     async loadSession() {
       return session;

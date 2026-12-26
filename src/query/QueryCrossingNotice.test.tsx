@@ -18,6 +18,7 @@ import { openCalmQuery } from "../tests/calmQueryActions";
 //      keyed by graph (D-11) and silences the NEXT crossing.
 //  C4  A save that does not cross says nothing.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetKeptTextsForTests } from "../keptText";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
@@ -47,7 +48,7 @@ beforeEach(() => {
   resetQueryTextOpenForTests(true);
 });
 
-afterEach(() => {
+afterEach(() => { resetKeptTextsForTests();
   setToasts([]);
   vi.restoreAllMocks();
   resetSharedQueryResultsForTests();

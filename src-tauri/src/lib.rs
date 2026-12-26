@@ -51,6 +51,7 @@ mod i18n_shell;
 mod identity_follow;
 #[cfg(target_os = "ios")]
 mod ios_folder_picker;
+mod kept_text;
 #[cfg(target_os = "linux")]
 mod linux_clipboard;
 #[cfg(target_os = "linux")]
@@ -698,6 +699,9 @@ tine_interface::commands! {
         backup::list_backups => _,
         backup::restore::restore_backup,
         drafts::legacy_drafts_file => _,
+        kept_text::kept_texts => _,
+        kept_text::keep_text => _,
+        kept_text::drop_kept_text => _,
         #[ordered] plugins::install_plugin,
         #[ordered] plugins::uninstall_plugin => _,
         plugins::list_installed_plugins => _,

@@ -70,3 +70,4 @@ comment-replies = { $count ->
     [one] { $count } reply
    *[other] { $count } replies
     }
+comment-reply-waits = Unsent reply

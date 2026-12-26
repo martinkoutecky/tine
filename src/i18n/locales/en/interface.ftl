@@ -324,3 +324,35 @@ unsaved-recovery-summary =
         [one] { NUMBER($count, useGrouping: 0) } affected page. Review or copy your drafts before closing. Copying does not save the graph.
        *[other] { NUMBER($count, useGrouping: 0) } affected pages. Review or copy your drafts before closing. Copying does not save the graph.
     }
+kept-text-capture = { $named ->
+    [0] Quick Capture
+   *[other] Quick Capture “{ $title }”
+    }
+kept-text-reply = Reply to a comment on “{ $page }”
+kept-text-formula = { $filter ->
+    [1] Filter on “{ $page }”
+   *[other] Formula “{ $name }” on “{ $page }”
+    }
+kept-text-query = { $placed ->
+    [0] Query text
+   *[other] Query text on “{ $page }”
+    }
+kept-text-other = Text from a newer version of Tine
+kept-text-list = { $count ->
+    [one] { NUMBER($count, useGrouping: 0) } text you have not sent or saved
+   *[other] { NUMBER($count, useGrouping: 0) } texts you have not sent or saved
+    }
+kept-text-place-gone = Tine can't tell where this belongs any more, so it waits only here. Copy it to use it.
+kept-text-throw-away-confirmation = Throw away “{ $name }”? This is the only copy of the text.
+kept-text-copied = Copied.
+kept-text-not-copied = Could not copy. Select the text and copy it yourself.
+kept-text-draft = This is a draft you have not saved.
+kept-text-show-saved = Throw it away and show the saved version
+kept-text-waits = { $count ->
+    [one] A text you typed is waiting: { $places }.
+   *[other] { NUMBER($count, useGrouping: 0) } texts you typed are waiting: { $places }.
+    }
+kept-text-unreadable = { $count ->
+    [one] A file with text you typed can't be read, and was left in place: { $files }
+   *[other] { NUMBER($count, useGrouping: 0) } files with text you typed can't be read, and were left in place: { $files }
+    }

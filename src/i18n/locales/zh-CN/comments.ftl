@@ -66,3 +66,4 @@ comment-collapse = 折叠
 comment-expand = 展开
 comment-collapse-all = 折叠此块的所有评论
 comment-replies = { $count } 条回复
+comment-reply-waits = 未发送的回复

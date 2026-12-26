@@ -144,3 +144,4 @@ graph-move-refused = { $reason ->
     [not-opened] The graph was not moved: Tine couldn't switch to the copy, which stays at { $detail }.
    *[failed] The graph was not moved. ({ $detail })
     }
+graph-switch-refused-texts = Text you typed couldn't be kept in Tine's app folder, so the graph was not switched: { $places }. Copy it, or free some disk space.

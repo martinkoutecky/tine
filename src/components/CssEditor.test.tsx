@@ -1,46 +1,45 @@
 import { closeSettings } from "../ui";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setGraphMeta } from "../graphSession";
+import type { GraphMeta } from "../types";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { CssEditor } from "../settings/CssEditor";
-import { openCssEditor, closeCssEditor, setCssEditorText, flushCssEditor, cssEditorText, cssEditorProblem, checkCssEditorDisk, retireGraphCssEditor } from "../prefs/cssEditor";
+import { openCssEditor, setCssEditorText, saveCssEditor, cssEditorText, cssEditorProblem, checkCssEditorDisk, leaveCssEditor } from "../prefs/cssEditor";
+import { flushKeptTexts, resetKeptTextsForTests, waitingTexts, dropText } from "../keptText";
 import { installBackgroundFlush } from "../backgroundFlush";
 import { dismissTopTransient } from "../actions/transientLayers";
 
+// The CSS of a graph needs an open one.
+beforeEach(() => { setGraphMeta({ key: "g", root: "/g" } as unknown as GraphMeta); });
 afterEach(async () => {
-  retireGraphCssEditor();
-  vi.spyOn(backend(), "saveCssFile").mockResolvedValue("cleanup");
-  await closeCssEditor();
+  leaveCssEditor();
+  await Promise.all(waitingTexts().map(({ id }) => dropText(id)));
+  resetKeptTextsForTests();
+  setGraphMeta(null);
   vi.restoreAllMocks();
   document.body.innerHTML = "";
 });
 
 describe("in-app stylesheet editor", () => {
-  it.each([false, true])("background flush preserves a recoverable %s global draft with its original revision", async (global) => {
-    const storage = new Map<string, string>();
-    vi.spyOn(backend(), "getAppString").mockImplementation(async key => storage.get(key) ?? "");
-    vi.spyOn(backend(), "setAppString").mockImplementation(async (key, value) => { if (value === null) storage.delete(key); else storage.set(key, value); });
+  it.each([false, true])("what was typed (global: %s) comes back with its original revision after a restart, and no flush saves it", async (global) => {
     const read = vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text: "before", revision: "base" });
     const save = vi.spyOn(backend(), "saveCssFile").mockRejectedValue(new Error("conflict"));
     await openCssEditor(global, closeSettings);
     setCssEditorText("recover me");
-    const stop = installBackgroundFlush({ endEdit: () => {}, flushAll: flushCssEditor, closeInFlight: () => false, isHidden: () => true });
+    const stop = installBackgroundFlush({ endEdit: () => {}, flushAll: async () => !(await flushKeptTexts()).length, closeInFlight: () => false, isHidden: () => true });
     document.dispatchEvent(new Event("freeze"));
-    await vi.waitFor(() => expect(save).toHaveBeenCalledWith(global, "recover me", "base"));
-    await vi.waitFor(() => expect(cssEditorProblem()).toContain("could not be saved"));
+    await vi.waitFor(async () => expect((await backend().keptTexts(global ? null : "g")).texts.map(({ text }) => text)).toEqual(["recover me"]));
     stop();
-    const capsule = [...storage.entries()].find(([, value]) => value.includes("recover me"));
-    expect(capsule).toBeDefined();
-    // Retire the rendering session to model WebView loss; recover from app settings.
-    if (!global) retireGraphCssEditor();
-    else { save.mockResolvedValueOnce("cleanup"); await closeCssEditor(); }
-    // Keep the captured recovery capsule for the simulated restart.
-    storage.set(capsule![0], capsule![1]);
+    expect(save).not.toHaveBeenCalled();
+    leaveCssEditor();
+    resetKeptTextsForTests();
     read.mockResolvedValue({ text: "external", revision: "changed" });
     await openCssEditor(global, closeSettings);
     expect(cssEditorText()).toBe("recover me");
-    await flushCssEditor();
+    await saveCssEditor();
     expect(save).toHaveBeenLastCalledWith(global, "recover me", "base");
+    expect(cssEditorText(), "a refused save keeps it").toBe("recover me");
   });
   it("a failed attempt to open the other file keeps the current editor usable", async () => {
     const read = vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text: "before", revision: "base" });
@@ -49,11 +48,10 @@ describe("in-app stylesheet editor", () => {
     await openCssEditor(true, closeSettings);
     setCssEditorText("mine");
     const save = vi.spyOn(backend(), "saveCssFile").mockResolvedValue("next");
-    expect(await flushCssEditor()).toBe(true);
+    expect(await saveCssEditor()).toBe(true);
     expect(save).toHaveBeenCalledWith(false, "mine", "base");
   });
   it.each([false, true])("reads, edits and guarded-saves the %s global layer", async (global) => {
-    vi.spyOn(backend(), "getAppString").mockResolvedValue("");
     const read = vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text: "before", revision: "base" });
     const save = vi.spyOn(backend(), "saveCssFile").mockImplementation(async () => {
       read.mockResolvedValue({ text: "after", revision: "next" });
@@ -69,7 +67,7 @@ describe("in-app stylesheet editor", () => {
     [...document.querySelectorAll("button")].find((button) => button.textContent === "Save")!.click();
     await vi.waitFor(() => expect(save).toHaveBeenCalledWith(global, "after", "base"));
     await vi.waitFor(() => expect(cssEditorProblem()).toBe(""));
-    await flushCssEditor();
+    await saveCssEditor();
     expect(cssEditorText()).toBe("after");
     dispose();
   });
@@ -82,7 +80,7 @@ describe("in-app stylesheet editor", () => {
     await checkCssEditorDisk(false);
     expect(cssEditorProblem()).toContain("changed outside");
     const save = vi.spyOn(backend(), "saveCssFile").mockRejectedValue(new Error("conflict"));
-    expect(await flushCssEditor()).toBe(false);
+    expect(await saveCssEditor()).toBe(false);
     expect(save).toHaveBeenCalledWith(false, "mine", "base");
     expect(cssEditorText()).toBe("mine");
     expect(cssEditorProblem()).toContain("could not be saved");
@@ -91,9 +89,6 @@ describe("in-app stylesheet editor", () => {
 
 describe("CSS editor action placement (D-20261018-UI2b)", () => {
   async function mount(text = "before") {
-    const storage = new Map<string, string>();
-    vi.spyOn(backend(), "getAppString").mockImplementation(async key => storage.get(key) ?? "");
-    vi.spyOn(backend(), "setAppString").mockImplementation(async (key, value) => { if (value === null) storage.delete(key); else storage.set(key, value); });
     vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text, revision: "base" });
     const save = vi.spyOn(backend(), "saveCssFile").mockResolvedValue("next");
     await openCssEditor(false, closeSettings);
@@ -107,7 +102,7 @@ describe("CSS editor action placement (D-20261018-UI2b)", () => {
     };
     const labels = () => [...document.querySelectorAll(".dialog-actions button")].map((button) => button.textContent?.trim());
     const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>(".dialog-actions button")].find((b) => b.textContent?.trim() === label)!;
-    return { root, dispose, type, labels, button, save, storage };
+    return { root, dispose, type, labels, button, save };
   }
 
   it("reads [Reload] ... [Cancel][Save & close], with the primary last", async () => {
@@ -120,18 +115,16 @@ describe("CSS editor action placement (D-20261018-UI2b)", () => {
     dispose();
   });
 
-  it("an outside click closes a clean editor and does nothing when edits are unsaved", async () => {
+  it.each(["escape", "back", "a click beside"] as const)("%s closes the editor without a question, keeps the text and never saves the file", async (way) => {
     const { dispose, type, save } = await mount();
+    const ask = vi.spyOn(backend(), "confirm");
     type("changed");
-    document.querySelector<HTMLElement>(".modal-overlay")!.click();
-    await Promise.resolve();
-    expect(save).not.toHaveBeenCalled();
-    expect(document.querySelector(".modal-overlay")).not.toBeNull();
-    expect(cssEditorText()).toBe("changed");
-    type("before");
-    document.querySelector<HTMLElement>(".modal-overlay")!.click();
+    if (way === "a click beside") document.querySelector<HTMLElement>(".modal-overlay")!.click();
+    else expect(dismissTopTransient(way)).toBe(true);
     await vi.waitFor(() => expect(document.querySelector(".modal-overlay")).toBeNull());
-    expect(save).not.toHaveBeenCalled();
+    await openCssEditor(false, closeSettings);
+    expect(cssEditorText()).toBe("changed");
+    expect([ask.mock.calls.length, save.mock.calls.length]).toEqual([0, 0]);
     dispose();
   });
 
@@ -153,34 +146,15 @@ describe("CSS editor action placement (D-20261018-UI2b)", () => {
     dispose();
   });
 
-  it("confirmed Cancel discards the edits without saving and drops a recovery draft that was really written", async () => {
-    const { dispose, type, button, save, storage } = await mount();
+  it("confirmed Cancel throws the text away without saving, also where it was kept", async () => {
+    const { dispose, type, button, save } = await mount();
     vi.spyOn(backend(), "confirm").mockResolvedValue(true);
     type("changed");
-    // A failed save leaves a dirty recovery capsule behind (this is what Cancel must clean up).
-    save.mockRejectedValueOnce(new Error("conflict"));
-    expect(await flushCssEditor()).toBe(false);
-    expect([...storage.values()].some((value) => value.includes("changed")), "the capsule is seeded").toBe(true);
+    expect(await flushKeptTexts()).toEqual([]);
     button("Cancel").click();
     await vi.waitFor(() => expect(document.querySelector(".modal-overlay")).toBeNull());
-    expect(save).toHaveBeenCalledTimes(1); // only the failed attempt; Cancel never writes the file
-    expect([...storage.values()].some((value) => value.includes("changed"))).toBe(false);
-    dispose();
-  });
-
-  it("Esc behaves like Cancel: it asks when edits are unsaved, and closes a clean editor without asking", async () => {
-    const { dispose, type, save } = await mount();
-    const ask = vi.spyOn(backend(), "confirm").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    type("changed");
-    expect(dismissTopTransient("escape")).toBe(true);
-    await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
-    expect(ask.mock.calls[0][1]).toMatchObject({ okLabel: "Discard changes", cancelLabel: "Keep editing" });
-    await Promise.resolve();
-    expect(document.querySelector(".modal-overlay"), "declining keeps the editor open").not.toBeNull();
-    expect(dismissTopTransient("escape")).toBe(true);
-    await vi.waitFor(() => expect(document.querySelector(".modal-overlay")).toBeNull());
-    expect(ask).toHaveBeenCalledTimes(2);
     expect(save).not.toHaveBeenCalled();
+    await vi.waitFor(async () => expect((await backend().keptTexts("g")).texts).toEqual([]));
     dispose();
   });
 

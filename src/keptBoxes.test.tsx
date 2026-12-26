@@ -1,0 +1,342 @@
+// What is typed into a box that waits for its button, from the box itself: a reply, a formula, a query as
+// text. Tine is killed (nothing runs any more, only the files are left), the box is closed in each way, the
+// page changes, the text is sent. Custom CSS: components/CssEditor.test.tsx; Quick Capture:
+// capture.typedText.test.tsx; the real files and a real kill: src-tauri/src/kept_text_tests.rs.
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { render } from "solid-js/web";
+import { createSignal, For, Show, type JSX } from "solid-js";
+import { safeClose } from "./App";
+import { backend } from "./interface/backend";
+import { installDiskHost } from "./diskHost.test.support";
+import { bindTestHost } from "./document/host/wiring.test.support";
+import { loadSingle, resetStore } from "./document/workingSet";
+import { flushAll } from "./document/host/wiring";
+import { endEdit } from "./document/editorController";
+import { deleteBlock, loadedPage, node, setRaw } from "./document";
+import { setGraphMeta } from "./graphSession";
+import { dismissTopTransient } from "./actions/transientLayers";
+import { FormulaEditor } from "./sheet/FormulaEditor";
+import { closeFormulaEditor, openFormulaEditor } from "./ui";
+import { CommentSurface } from "./comments/view/CommentSurface";
+import { Block } from "./render/BlockView";
+import { initParser, blockRegions } from "./text/parse";
+import { setToasts, toasts } from "./toasts";
+import { QueryBuilder, type BuilderSession } from "./query/QueryBuilderView";
+import { taskFilter } from "./query/queryBuilder";
+import { resetQueryTextOpenForTests } from "./prefs/navSettings";
+import { UnsavedRecovery } from "./components/UnsavedRecovery";
+import { closeUnsavedRecovery, openUnsavedRecovery } from "./unsavedRecovery";
+import { announceKeptTexts } from "./keptPlace";
+import { flushKeptTexts, loadKeptTexts, resetKeptTextsForTests, waitingTexts } from "./keptText";
+import type { BlockDto, GraphMeta, PageRead } from "./types";
+
+const THREAD = "Needle one\ntine.quote:: first";
+let starts = 0, file: PageRead, dispose: (() => void) | undefined;
+/** Block ids are new in each start, as they are in Tine. */
+const id = (name: string) => `${name}-${starts}`;
+const block = (name: string, raw: string, children: BlockDto[] = []): BlockDto => ({ id: id(name), raw, children, collapsed: false,
+  properties: blockRegions(raw, "md").properties.filter((p) => p.primary).map((p) => [p.key, p.value]) } as BlockDto);
+const page = (): BlockDto[] => [
+  block("p", "first then last", [block("thread", THREAD), block("other", "Needle two\ntine.quote:: last")]),
+  block("table", "Table\ntine.view:: table\ntine.formula.sum:: owner", [block("row", "Row one\nowner:: old")]),
+  block("query", "{{query (task TODO)}}"),
+];
+const $ = <E extends HTMLElement>(selector: string) => document.querySelector<E>(selector);
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const type = (selector: string, text: string) => {
+  const box = $<HTMLTextAreaElement>(selector)!;
+  box.focus(); box.value = text;
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+};
+const files = async () => (await backend().keptTexts("g")).texts.map(({ text }) => text).sort();
+
+async function start(blocks = page()): Promise<void> {
+  vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(11);
+  vi.spyOn(backend(), "queryFacets").mockResolvedValue([]);
+  vi.spyOn(backend(), "printQuery").mockResolvedValue("@block and task is TODO");
+  file = { id: "pages/P.md", rev: "r0", name: "P", title: "P", kind: "page", format: "md", pre_block: null, blocks } as unknown as PageRead;
+  vi.spyOn(backend(), "getPage").mockImplementation(async (name) => name === "P" ? structuredClone(file) : null);
+  let writes = 0;
+  const host = await bindTestHost();
+  loadSingle(structuredClone(file));
+  installDiskHost(host, { read: () => structuredClone(file), write: (_name, dto) => {
+    file = { ...structuredClone(dto), id: file.id, rev: `w${++writes}` } as PageRead;
+    return file.rev!;
+  } });
+  setGraphMeta({ key: "g", root: "/g" } as unknown as GraphMeta);
+  await loadKeptTexts();
+}
+/** Nothing of this start runs any more. */
+function killed(): void {
+  dispose?.(); dispose = undefined;
+  closeFormulaEditor(); resetKeptTextsForTests(); resetStore();
+  document.body.innerHTML = ""; starts++;
+}
+function draw(view: () => JSX.Element): void {
+  dispose?.();
+  const root = document.createElement("main");
+  root.className = "main-content"; root.dataset.paneId = "main";
+  document.body.append(root);
+  Object.defineProperty(root, "clientWidth", { value: 1400 });
+  dispose = render(view, root);
+}
+
+interface Box { name: string; open(): Promise<void>; field: string; text: string; cancel: string; shown?: string; beside?: string }
+const thread = (which: string) => `textarea.comment-reply-draft[data-reply-root="${id(which)}"]`;
+const formula = (mode: "add" | "edit") => async () => {
+  closeFormulaEditor();
+  draw(() => <FormulaEditor />);
+  openFormulaEditor({ mode, ownerId: id("table"), x: 10, y: 10, expr: mode === "edit" ? "owner" : "", formulas: [["sum", "owner"]], fields: [],
+    ...(mode === "edit" ? { name: "sum", home: { kind: "block", id: id("table") } } : {}) });
+  await wait(20);
+  if (!$("textarea.formula-editor-textarea")) $(".formula-editor-raw-toggle")!.click();
+};
+const comments = async () => {
+  draw(() => <CommentSurface main page={loadedPage("P")}><For each={loadedPage("P")?.roots}>{(root) => <Block id={root} />}</For></CommentSurface>);
+  await vi.waitFor(() => expect($(thread("thread"))).not.toBeNull());
+};
+const query = async (inline = false) => {
+  resetQueryTextOpenForTests(true);
+  const [now, setNow] = createSignal<BuilderSession>({ query: { anchor: "block", filter: taskFilter(["TODO"]), source: { kind: "tql", original: "x" } }, view: {}, warnings: [], dialect: "tql" } as unknown as BuilderSession);
+  draw(() => <QueryBuilder session={now} onChange={setNow} blockId={id("query")} inline={inline} openRequest={() => inline ? { n: 1, tab: "text" } : null} />);
+  $(".qs-gear")?.click();
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(".query-text-pane-input")?.value).toBeTruthy());
+};
+const BOXES: Box[] = [
+  { name: "a reply", open: comments, get field() { return thread("thread"); }, text: "a reply\nof two lines", cancel: ".comment-composer.expanded .comment-composer-footer button" },
+  { name: "a new formula", open: formula("add"), field: "textarea.formula-editor-textarea", text: 'owner + "half', cancel: ".formula-editor-btn:not(.primary)", beside: ".formula-editor-overlay" },
+  { name: "a formula of a column", open: formula("edit"), field: "textarea.formula-editor-textarea", text: "owner + ", cancel: ".formula-editor-btn:not(.primary)", beside: ".formula-editor-overlay" },
+  { name: "a query as text", open: () => query(), field: ".query-text-pane-input", text: "@block and content has", cancel: ".query-text-pane-dismiss" },
+];
+
+beforeAll(async () => { await initParser(); HTMLElement.prototype.scrollIntoView = () => {}; });
+beforeEach(() => start());
+afterEach(async () => {
+  safeClose.reset(); closeUnsavedRecovery(); endEdit("page-navigation");
+  killed();
+  vi.restoreAllMocks();
+  for (const { id: file, text } of (await backend().keptTexts("g")).texts) await backend().dropKeptText("g", file, text);
+  setToasts([]); setGraphMeta(null);
+});
+
+it.each(BOXES)("$name: killed a second after the last key, it is back in its box and in the list", async (box) => {
+  await box.open();
+  type(box.field, "x");
+  type(box.field, box.text);
+  await wait(1050);
+  killed();
+  await start();
+  await box.open();
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(box.field)?.value).toBe(box.text));
+  openUnsavedRecovery();
+  const list = document.createElement("div");
+  document.body.append(list);
+  const close = render(() => <UnsavedRecovery />, list);
+  await vi.waitFor(() => {
+    expect(document.querySelectorAll(".kept-text-entry")).toHaveLength(1);
+    expect($(".kept-text-entry pre")!.textContent).toBe(box.text);
+    expect($(".kept-text-entry h4")!.textContent).toContain("P");
+  });
+  close();
+});
+
+const WAYS: Record<string, (box: Box) => void> = {
+  Escape: (box) => { $(box.field)!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); dismissTopTransient("escape"); },
+  Back: () => { dismissTopTransient("back"); },
+  "a click beside it": (box) => {
+    const beside = box.beside ? $(box.beside)! : document.body;
+    for (const event of ["pointerdown", "mousedown"]) beside.dispatchEvent(new MouseEvent(event, { bubbles: true, button: 0 }));
+    $(box.field)?.blur();
+    beside.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
+  },
+  "its page going away": () => { dispose?.(); dispose = undefined; },
+  "a close": () => { void safeClose.prepare(); },
+};
+it.each(BOXES.flatMap((box) => Object.keys(WAYS).map((way) => ({ name: box.name, way, box }))))("$name: $way writes it at that moment and keeps it", async ({ box, way }) => {
+  await box.open();
+  const confirm = vi.spyOn(backend(), "confirm");
+  type(box.field, "x");
+  await wait(20);
+  type(box.field, box.text);
+  WAYS[way](box);
+  await vi.waitFor(async () => expect(await files()).toEqual([box.text]), { timeout: 400 });
+  expect(confirm).not.toHaveBeenCalled();
+  killed();
+  await start();
+  await box.open();
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(box.field)?.value).toBe(box.text));
+});
+
+it.each(BOXES)("$name: its Cancel throws it away without a question, for good", async (box) => {
+  await (box.name === "a query as text" ? query(true) : box.open());
+  const confirm = vi.spyOn(backend(), "confirm");
+  type(box.field, box.text);
+  await wait(50);
+  $(box.cancel)!.click();
+  await vi.waitFor(async () => expect(await files()).toEqual([]), { timeout: 400 });
+  expect(confirm).not.toHaveBeenCalled();
+  killed();
+  await start();
+  expect(waitingTexts()).toEqual([]);
+});
+
+it.each(BOXES.slice(1))("$name: opened with a draft it says so, and shows the saved version on one click", async (box) => {
+  await box.open();
+  const saved = $<HTMLTextAreaElement>(box.field)!.value;
+  expect($(".kept-draft-notice")).toBeNull();
+  type(box.field, box.text);
+  expect($(".kept-draft-notice"), "not while it is typed the first time").toBeNull();
+  WAYS.Escape(box);
+  await flushKeptTexts();
+  killed();
+  await start();
+  await box.open();
+  await vi.waitFor(() => expect($(".kept-draft-notice")).not.toBeNull());
+  $(".kept-draft-saved")!.click();
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(box.field)?.value).toBe(saved));
+  await vi.waitFor(async () => expect(await files()).toEqual([]));
+});
+
+it("a raw field inside the formula builder counts, also while its text is no expression", async () => {
+  const open = async () => {
+    closeFormulaEditor();
+    draw(() => <FormulaEditor />);
+    openFormulaEditor({ mode: "edit", ownerId: id("table"), x: 10, y: 10, name: "sum", expr: "!done && owner", formulas: [], fields: [], home: { kind: "block", id: id("table") } });
+    await wait(20);
+  };
+  await open();
+  const field = "input.formula-builder-raw-inline, input.formula-builder-raw-input";
+  expect($(field)).not.toBeNull();
+  type(field, "!don");
+  type(field, "!(don");
+  expect($<HTMLInputElement>(field)!.value, "the field keeps what is typed").toBe("!(don");
+  await wait(1050);
+  killed();
+  await start();
+  await open();
+  const shown = $<HTMLTextAreaElement>("textarea.formula-editor-textarea")!.value;
+  expect(shown).toContain("!(don");
+  expect(shown, "the rest of the expression is still there").toContain("owner");
+});
+
+it("a reply goes back to its own thread when the page around it changed, and follows the comment that was edited", async () => {
+  await comments();
+  type(thread("thread"), "mine");
+  setRaw(id("thread"), "Needle one, edited\ntine.quote:: first");
+  await flushKeptTexts();
+  killed();
+  await start([block("new", "a block above"), block("p", "first then last", [block("other", "Needle two\ntine.quote:: last"), block("thread", "Needle one, edited\ntine.quote:: first")])]);
+  await comments();
+  expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine");
+  expect($<HTMLTextAreaElement>(thread("other"))!.value).toBe("");
+  expect(document.querySelectorAll(".comment-reply-waits").length, "the thread shows that a reply waits").toBeGreaterThan(0);
+});
+
+it.each([
+  ["gone", () => [block("p", "first then last", [block("other", "Needle two\ntine.quote:: last")])]],
+  ["there twice", () => [block("p", "first then last", [block("other", THREAD), block("twin", THREAD)])]],
+])("a reply whose comment is %s waits in the list only, and a notice names it", async (_how, blocks) => {
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  killed();
+  await start(blocks());
+  draw(() => <CommentSurface main page={loadedPage("P")}><For each={loadedPage("P")?.roots}>{(root) => <Block id={root} />}</For></CommentSurface>);
+  await vi.waitFor(() => expect($(thread("other"))).not.toBeNull());
+  expect([...document.querySelectorAll<HTMLTextAreaElement>("textarea.comment-reply-draft")].map((box) => box.value).join("")).toBe("");
+  await announceKeptTexts();
+  expect(toasts()).toHaveLength(1);
+  expect(waitingTexts().map(({ text }) => text)).toEqual(["mine"]);
+});
+
+it("the comment deleted while Tine runs: the reply is in no other box and stays in the list", async () => {
+  await comments();
+  type(thread("thread"), "mine");
+  deleteBlock(id("thread"));
+  await wait(20);
+  expect($<HTMLTextAreaElement>(thread("other"))!.value).toBe("");
+  expect(waitingTexts().map(({ text }) => text)).toEqual(["mine"]);
+});
+
+it("a waiting reply, formula or query brings no notice when the graph is opened", async () => {
+  await comments();
+  type(thread("thread"), "mine");
+  await formula("edit")();
+  type("textarea.formula-editor-textarea", "owner + 1");
+  await flushKeptTexts();
+  killed();
+  await start();
+  await announceKeptTexts();
+  expect(waitingTexts()).toHaveLength(2);
+  expect(toasts()).toEqual([]);
+});
+
+it("a sent reply is in the page once, and its text goes only when the page is saved", async () => {
+  localStorage.setItem("tine.comment-name-asked", "1");
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  $(thread("thread"))!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+  await wait(20);
+  const ask = $<HTMLInputElement>(".comment-name-prompt input");
+  if (ask) { ask.value = "Ann"; ask.dispatchEvent(new Event("input", { bubbles: true })); ask.form?.requestSubmit(); }
+  await vi.waitFor(() => expect(node(id("thread")).children).toHaveLength(1));
+  expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("");
+  await vi.waitFor(async () => expect(await files()).toEqual([]), { timeout: 3000 });
+  expect(JSON.stringify(file.blocks), "saved before its copy went").toContain("mine");
+});
+
+it("a saved formula takes its draft with it", async () => {
+  await formula("edit")();
+  type("textarea.formula-editor-textarea", "owner + 1");
+  await flushKeptTexts();
+  expect($<HTMLButtonElement>(".formula-editor-btn.primary")!.disabled).toBe(false);
+  $<HTMLFormElement>(".formula-editor form")!.requestSubmit();
+  expect($(".formula-editor")).toBeNull();
+  expect(node(id("table")).raw).toContain("owner + 1");
+  await vi.waitFor(async () => expect(await files()).toEqual([]), { timeout: 3000 });
+  expect(JSON.stringify(file.blocks)).toContain("owner + 1");
+});
+
+it("a text that cannot be written holds a close, by name; one that is written does not", async () => {
+  await comments();
+  const confirm = vi.spyOn(backend(), "confirm").mockResolvedValue(false);
+  type(thread("thread"), "mine");
+  const full = vi.spyOn(backend(), "keepText").mockRejectedValue(new Error("no space left"));
+  expect(await safeClose.prepare()).toBe("rejected");
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(confirm.mock.calls[0][0]).toContain("P");
+  safeClose.reset(); closeUnsavedRecovery();
+  expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine");
+  full.mockRestore();
+  expect(await safeClose.prepare()).toBe("accepted");
+  expect(confirm).toHaveBeenCalledTimes(1);
+});
+
+it("typing in a block writes nothing to the store", async () => {
+  const keep = vi.spyOn(backend(), "keepText");
+  for (let n = 0; n < 100; n++) setRaw(id("row"), `Row ${"x".repeat(n)}\nowner:: old`);
+  await flushAll();
+  expect(keep).not.toHaveBeenCalled();
+});
+
+it("Throw away in the list asks, removes the one shown and leaves the other", async () => {
+  await comments();
+  type(thread("thread"), "one");
+  type(thread("other"), "two");
+  await flushKeptTexts();
+  openUnsavedRecovery();
+  const list = document.createElement("div");
+  document.body.append(list);
+  const close = render(() => <Show when={true}><UnsavedRecovery /></Show>, list);
+  await vi.waitFor(() => expect(document.querySelectorAll(".kept-text-entry")).toHaveLength(2));
+  const entry = [...document.querySelectorAll(".kept-text-entry")].find((one) => one.querySelector("pre")!.textContent === "one")!;
+  const confirm = vi.spyOn(backend(), "confirm").mockResolvedValueOnce(false).mockResolvedValue(true);
+  [...entry.querySelectorAll("button")].at(-1)!.click();
+  await wait(20);
+  expect(await files()).toEqual(["one", "two"]);
+  [...entry.querySelectorAll("button")].at(-1)!.click();
+  await vi.waitFor(async () => expect(await files()).toEqual(["two"]));
+  expect(confirm).toHaveBeenCalledTimes(2);
+  close();
+});

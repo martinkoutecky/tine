@@ -1614,7 +1614,7 @@ order itself lives in memory only.
   when the text was typed: saved. Changed: both are kept and Tine asks. No file,
   and no operation of Tine made the page: the text waits for the user, whether
   the page was never saved or was deleted elsewhere, and after every later start
-  too. `UnsavedPage::page` carries that text, so "Unsaved changes" names the page
+  too. `UnsavedPage::page` carries that text, so "Unsaved work" names the page
   and offers "Keep as page" and "Throw away" without opening it. That holds as
   long as the text has no file, also while more input for it is on its way
   (`Holding::without_file`).
@@ -2045,6 +2045,49 @@ relaunched host's session (`reloaded`) on success and on a partial restore
 failure alike. Proof `src-tauri/src/backup/restore.rs`
 `a_restore_holds_the_host_gate_until_one_fresh_host_runs`,
 `a_retirement_waits_for_the_restore_it_raced`.
+
+## Text that waits for a button (ADR 0084)
+
+A reply, a Quick Capture, custom CSS, a formula and a query edited as text are in
+no page until the user presses their button. They wait in Tine's app folder, one
+file each: `<app data>/kept-text/<graph key id>/<id>.json`, or `kept-text/device/`
+for a text of no graph (`src-tauri/src/kept_text.rs`; the window's owner is
+`src/keptText.ts`). They are never in the graph, and Tine never puts one on a
+page by itself.
+
+- **Written** through a private temporary file, fsync and rename, at the first
+  key, then at most once a second while typing goes on, and at once when the box
+  is left: Escape, Back, a click beside it, focus loss, its view going away, a
+  graph switch, a close. A kill loses at most the last second. A box writes only
+  its own text; typing in blocks writes nothing here.
+- **Removed** in two cases: thrown away with a visible button; or sent, and what
+  it was sent to is saved. Killed between sending and saving, the text is offered
+  again: twice is chosen over lost.
+- **Never overwritten unseen.** A write and a removal name the text they replace.
+  When the file holds another one (another window or process), it stays and the
+  new text gets its own file. One file lock, `kept-text.lock`, orders the steps
+  of all processes.
+- **Of its graph.** The folder is named by the graph's lasting key, so a renamed or
+  moved graph keeps its texts and no other graph offers them. A graph copied to
+  another disk is offered them with its unsaved pages ("Recover into this graph").
+- **Placed only when certain.** A text is shown in the box of its own block: the
+  loaded block it was typed at; after a restart the one with the same `id::`, else
+  the only block on that page with the same text. Otherwise it is in "Unsaved
+  work" only, and a notice names it.
+- **Failures.** A full or read-only app folder: the text stays in the window,
+  counts as unsaved, is tried again every 5 s, and holds a close and a graph
+  switch by name; kept files, pages and the start are not touched. A file that
+  cannot be read stays where it is and is named at every start.
+
+| Taken for granted | When it is false |
+|---|---|
+| Tine is not killed within a second of the last key | That second is lost |
+| A new folder's name reaches the disk with its first file | After a power cut in that very second the graph's first kept text is lost |
+| Two blocks of one page with the same text and no `id::` are rare | The text is in the list only |
+
+Cost: per key O(waiting texts) in memory; at most one file write a second for the
+box typed in; a listing of two folders when a graph is opened, and every 500 ms
+while "Unsaved work" is open.
 
 ## Memory graphs (browser core, export build)
 

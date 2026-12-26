@@ -231,7 +231,7 @@ fn guide_explains_margin_comments() {
         "speech bubble at the right edge",
         "click its **Reply…** box at the bottom",
         "**Enter** and **Shift+Enter** insert a line break",
-        "**Escape** or **Cancel** discards the draft",
+        "**Cancel** throws the draft away",
         "empty reply creates no block and does not save the page",
         "short quote inside that same thread",
         "deletes that comment and its replies",

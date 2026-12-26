@@ -318,3 +318,26 @@ unsaved-recovery-summary = { $count ->
     [one] { NUMBER($count, useGrouping: 0) } 个页面受影响。关闭前请检查或复制草稿。复制不会保存图谱。
    *[other] { NUMBER($count, useGrouping: 0) } 个页面受影响。关闭前请检查或复制草稿。复制不会保存图谱。
     }
+kept-text-capture = { $named ->
+    [0] 快速捕获
+   *[other] 快速捕获“{ $title }”
+    }
+kept-text-reply = 对“{ $page }”中评论的回复
+kept-text-formula = { $filter ->
+    [1] “{ $page }”中的筛选
+   *[other] “{ $page }”中的公式“{ $name }”
+    }
+kept-text-query = { $placed ->
+    [0] 查询文本
+   *[other] “{ $page }”中的查询文本
+    }
+kept-text-other = 来自较新版本 Tine 的文本
+kept-text-list = { NUMBER($count, useGrouping: 0) } 段尚未发送或保存的文本
+kept-text-place-gone = Tine 已无法确定这段文本属于哪里，因此它只保留在此处。请复制后使用。
+kept-text-throw-away-confirmation = 要丢弃“{ $name }”吗？这是该文本的唯一副本。
+kept-text-copied = 已复制。
+kept-text-not-copied = 无法复制。请选中文本并自行复制。
+kept-text-draft = 这是您尚未保存的草稿。
+kept-text-show-saved = 丢弃草稿并显示已保存的版本
+kept-text-waits = 有 { NUMBER($count, useGrouping: 0) } 段您输入的文本在等待处理：{ $places }。
+kept-text-unreadable = 有 { NUMBER($count, useGrouping: 0) } 个保存您输入文本的文件无法读取，已原样保留：{ $files }

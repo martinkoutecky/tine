@@ -2036,7 +2036,7 @@ mod query_guide_tests {
             "with the page's properties as text underneath; press the pencil beside a result to edit those properties",
             "reveal the pencil (**Edit query**) and **⋯**",
             "**Done** (at the bottom right of the builder)",
-            "**Cancel** beside it drops unsaved text",
+            "**Cancel** beside it throws the unsaved text away",
             "and **Pages and blocks** travel with it",
             "a query whose top level is **Any of** says so above its rows",
             "**Grouped by**",
@@ -3070,11 +3070,11 @@ mod asset_manifest_tests {
         assert!(guide.contains("says it can't confirm the capture and keeps the text"));
         assert!(guide.contains("**Add text** reminder"));
         assert!(guide.contains("never reached a graph"));
-        assert!(guide.contains("After a refused filing, **Esc** keeps the text too"));
-        assert!(guide.contains("reopen the capture box to file it into the current graph"));
+        assert!(guide.contains("Only filing the capture or **Throw away** in the box ends them"));
+        assert!(guide.contains("reopen the capture box to see it again"));
         assert!(guide.contains("previous graph"));
         assert!(guide.contains("without clearing its text or retry identity"));
-        assert!(guide.contains("does not survive quitting"));
+        assert!(guide.contains("After you quit Tine the text is still there, as a new capture"));
     }
 
     /// GH #807: a reader pressed the filing key (Ctrl+Shift+Enter) in another app and
@@ -3089,7 +3089,7 @@ mod asset_manifest_tests {
             .markdown;
         assert!(guide.contains("Tine does not register a system-wide hotkey itself"));
         assert!(guide.contains("Keep Quick Capture ready"));
-        assert!(guide.contains("hides the box and keeps the draft"));
+        assert!(guide.contains("hide the box and keep them too"));
         assert!(guide.contains("first time you open"));
         assert!(guide.contains("does nothing"));
         assert!(guide.contains("works *inside* the capture box"));

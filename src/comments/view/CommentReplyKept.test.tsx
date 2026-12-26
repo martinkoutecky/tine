@@ -1,5 +1,6 @@
 // A typed reply is kept until it is sent or cancelled, whatever stops drawing its box.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { resetKeptTextsForTests } from "../../keptText";
 import { render } from "solid-js/web";
 import { createSignal, For, Show } from "solid-js";
 import { CommentSurface } from "./CommentSurface";
@@ -20,7 +21,7 @@ import { corePage, outlineFile } from "../../document/coreKeys.test.support";
 let dispose: (() => void) | undefined;
 beforeAll(async () => { await initParser(); if (!Range.prototype.getClientRects) Range.prototype.getClientRects = () => [] as unknown as DOMRectList; HTMLElement.prototype.scrollIntoView = () => {}; });
 beforeEach(async () => { answerOpensFromDocument(await bindTestHost()); persistCommentMarginHidden(false); });
-afterEach(() => { closeInPageFind({ restoreFocus: false }); setInPageFindQuery(""); endEdit("page-navigation"); dispose?.(); resetStore(); document.body.replaceChildren(); vi.restoreAllMocks(); });
+afterEach(() => { resetKeptTextsForTests(); closeInPageFind({ restoreFocus: false }); setInPageFindQuery(""); endEdit("page-navigation"); dispose?.(); resetStore(); document.body.replaceChildren(); vi.restoreAllMocks(); });
 
 const b = (id: string, raw: string, children: BlockDto[] = []): BlockDto => ({ id, raw, children, collapsed: raw.includes("collapsed:: true"),
   properties: blockRegions(raw, "md").properties.filter(p => p.primary).map(p => [p.key, p.value]) });
@@ -78,9 +79,11 @@ it("keeps a typed reply through a fold by hand and through leaving the page", as
 it("does not bring back a sent or a cancelled reply", async () => {
   mount();
   await openOuter();
-  for (const key of [{ key: "Escape" }, { key: "Enter", ctrlKey: true }]) {
+  const cancel = () => { box()!.focus(); box()!.closest(".comment-composer")!.querySelector<HTMLButtonElement>(".comment-composer-footer button")!.click(); };
+  const send = () => box()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+  for (const end of [cancel, send]) {
     type("gone");
-    box()!.dispatchEvent(new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true }));
+    end();
     await tick();
     setOnPage(false); await tick();
     setOnPage(true);

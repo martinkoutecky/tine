@@ -6,6 +6,7 @@ import {
   createSignal,
   createUniqueId,
   onCleanup,
+  on,
   onMount,
   untrack,
   type JSX,
@@ -42,7 +43,10 @@ import {
 } from "./QuerySheet";
 import { sharedQueryResult } from "./queryResultCache";
 import { answerCurrent, tick, type Stamp } from "../changeKeys";
-import { graphOwner, ownedWhen, readOwned } from "../owned";
+import { bindingOwner, graphOwner, ownedWhen, readOwned } from "../owned";
+import { flushPage, node } from "../document";
+import { keptBoxAt } from "../keptPlace";
+import { KeptDraftNotice } from "../components/KeptDraftNotice";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
@@ -126,8 +130,10 @@ function QueryTextPane(props: {
   visible: () => boolean;
   /** A successful parse of the current revision: the new filter/anchor, ready to be shown. */
   onParsed: (query: Query) => void;
+  /** The block the query is in, if it is in one: the pane's text waits for it (`keptText.ts`). */
+  blockId?: string;
   /** Commit the last-good parse. Enabled only when the current revision parsed. */
-  onCommit: (query: Query) => void;
+  onCommit: (query: Query) => void | Promise<boolean>;
   onStale: (stale: boolean) => void;
   /** Published while mounted so the sheet above can bring the user here. */
   handle?: (handle: PaneHandle | null) => void;
@@ -136,10 +142,9 @@ function QueryTextPane(props: {
   /** The registry's keys, for the honest "what vocabulary exists" hint an unknown identifier gets. */
   vocabulary?: () => string[];
   /** Inline panels only: close the panel. It sits just left of Save, as Cancel while the draft holds
-   *  unsaved text (leaving discards it) and as Done once nothing is pending. */
+   *  unsaved text (which it throws away) and as Done once nothing is pending. */
   dismiss?: () => void;
 }): JSX.Element {
-  const [draft, setDraft] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [pending, setPending] = createSignal(false);
   const [good, setGood] = createSignal<Query | null>(null);
@@ -193,19 +198,34 @@ function QueryTextPane(props: {
     return landed.query === current.query && landed.view === current.view ? landed : undefined;
   };
 
-  // A session arriving from outside the pane (a chip edit, a save landing, a different block) invalidates …
-  createEffect(() => {
-    props.session();
-    setRevision((n) => n + 1);
+  const box = keptBoxAt(props.blockId, undefined,
+    (place) => place.kind === "query" && (props.blockId !== undefined || place.saved === printedNow()?.text),
+    (at) => ({ kind: "query", at, saved: printedNow()?.text ?? "" }));
+  const draft = createMemo(() => box.waiting()?.text ?? null);
+
+  // Another text, or a session from outside the pane (a chip edit, a save landing), invalidates every answer.
+  createEffect(on([props.session, draft], ([session, source], before) => {
+    const mine = revision() + 1;
+    setRevision(mine);
     setGoodRevision(null);
     clearTimeout(timer);
-    setDraft(null);
-    setError(null);
     setDiagnostics(null);
+    if (source === null || session !== before?.[0]) {
+      setError(null);
+      setGood(null);
+      props.onStale(false);
+    }
     setPending(false);
-    setGood(null);
-    props.onStale(false);
-  });
+    if (source === null) return;
+    // The pane is not an options editor (§4.3.1).
+    if (source.trim().endsWith("}")) {
+      setError(t("query-options-map-warning"));
+      props.onStale(true);
+      return;
+    }
+    setPending(true);
+    timer = setTimeout(() => void run(source, mine), PANE_DEBOUNCE_MS);
+  }));
 
   const text = () => draft() ?? printedNow()?.text ?? "";
   const refusal = () => (draft() === null ? printedNow()?.refusal ?? null : null);
@@ -243,22 +263,15 @@ function QueryTextPane(props: {
     props.onParsed(parsed.query);
   };
 
-  const onInput = (next: string) => {
-    setDraft(next);
-    const mine = revision() + 1;
-    setRevision(mine);
-    setGoodRevision(null);
-    setDiagnostics(null);
-    clearTimeout(timer);
-    // The pane is not an options editor (§4.3.1).
-    if (next.trim().endsWith("}")) {
-      setPending(false);
-      setError(t("query-options-map-warning"));
-      props.onStale(true);
-      return;
-    }
-    setPending(true);
-    timer = setTimeout(() => void run(next, mine), PANE_DEBOUNCE_MS);
+  /** The box is left; the query as it is saved is no draft. */
+  const leave = () => draft() === printedNow()?.text ? box.drop() : box.leave();
+  const commit = async () => {
+    const query = good(), text = draft();
+    if (!query) return;
+    const page = props.blockId === undefined ? undefined : node(props.blockId)?.page, here = bindingOwner();
+    if (await props.onCommit(query) === false || draft() !== text) return;
+    if (page === undefined) box.drop();
+    else box.sent(async () => here() && flushPage(page));
   };
 
   /** Only a good parse OF THE CURRENT REVISION is saveable. */
@@ -299,8 +312,10 @@ function QueryTextPane(props: {
       <label class="query-text-pane-label" for={undefined}>
         {props.dialect === "tql" ? t("query-query-builder-query-text") : t("query-query-builder-raw-query-dsl")}
       </label>
+      <KeptDraftNotice box={box} />
       <textarea
         ref={textarea}
+        data-typed={box.kept}
         class="qb-input query-text-pane-input"
         classList={{ "query-text-pane-invalid": !!error() }}
         rows={3}
@@ -309,7 +324,8 @@ function QueryTextPane(props: {
         aria-invalid={error() ? "true" : undefined}
         value={text()}
         disabled={!!refusal()}
-        onInput={(event) => onInput(event.currentTarget.value)}
+        onInput={(event) => box.type(event.currentTarget.value)}
+        onBlur={leave}
       />
       <div class="query-text-pane-status">
         <Show when={refusal()}>
@@ -326,7 +342,7 @@ function QueryTextPane(props: {
           class="query-text-pane-actions"
           cancel={<Show when={props.dismiss}>
             {(dismiss) => (
-              <button type="button" class="qc-done query-text-pane-dismiss" onClick={() => dismiss()()}>
+              <button type="button" class="qc-done query-text-pane-dismiss" onClick={() => { box.drop(); dismiss()(); }}>
                 {draft() !== null ? t("query-calm-cancel") : t("query-calm-done")}</button>
             )}
           </Show>}
@@ -334,7 +350,7 @@ function QueryTextPane(props: {
             type="button"
             class="qb-commit query-text-pane-save"
             disabled={!savable()}
-            onClick={() => { const q = good(); if (q) props.onCommit(q); }}
+            onClick={() => void commit()}
           >
             {t("query-query-builder-save-query-text")}</button>} />
       </div>
@@ -802,6 +818,7 @@ export function QueryBuilder(props: {
       <Show when={textOpen()} fallback={<Show when={props.notice}>{(render) => render()()}</Show>}>
         <QueryTextPane
           session={props.session}
+          blockId={props.blockId}
           dialect={props.paneDialect ?? "tql"}
           visible={sheetOpen}
           vocabulary={vocabulary}
@@ -816,7 +833,7 @@ export function QueryBuilder(props: {
             // Save becomes disabled as the session is replaced; focus the
             // textarea first so native WebKit cannot drop focus onto the body.
             if (props.inline) paneHandle()?.focus();
-            void change({ query: carryForward(parsed), view: current.view });
+            return change({ query: carryForward(parsed), view: current.view });
           }}
           onStale={(value) => {
             setStale(value);

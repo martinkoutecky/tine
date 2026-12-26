@@ -6,6 +6,7 @@ import { changeCodeWrapping, codeWrapping } from "../codeDisplay";
 import { openWorkspaceCreation } from "../workspaceCreation";
 import { showWorkspaces, zoomReset, toggleAuthorMarks } from "../prefs/state";
 import { adjustSidebarWidth } from "../sidebarSizing";
+import { openUnsavedRecovery } from "../unsavedRecovery";
 import { openCssEditor, openCssInDefaultApp } from "../prefs/cssEditor";
 import { isMobilePlatform } from "../nativeChrome";
 import { openCurrentPageInNewWindow, workspaceWindowsSupported } from "../workspaceWindows";
@@ -136,6 +137,7 @@ const COMMANDS: CommandDef[] = [
   // command. Tine additionally exposes app/quit for remapping. macOS keeps Cmd+Q
   // in its native menu, with no second default handler here.
   { id: "app/quit", binding: isMac || isMobilePlatform ? "" : "mod+q", label: msg("command-app-quit"), scope: "global", overBoxes: true, available: () => isTauri() && !isMobilePlatform, run: () => { if (!isMobilePlatform) requestAppQuit(); }, global: true },
+  { id: "ui/unsaved-work", binding: "", label: msg("command-ui-unsaved-work"), scope: "global", overBoxes: false, run: () => openUnsavedRecovery(), global: true },
   { id: "ui/toggle-code-block-wrap", binding: "", label: msg("command-ui-toggle-code-block-wrap"), scope: "global", overBoxes: true, run: () => changeCodeWrapping(!codeWrapping()), global: true },
   { id: "editor/edit-selected-block", binding: "", label: msg("command-editor-edit-selected-block"), scope: "global", overBoxes: false, select: true, run: () => { editSelectedBlock(); }, global: true },
   { id: "go/search", binding: "mod+k", label: msg("command-go-search"), scope: "global", overBoxes: false, run: () => openSwitcherKeepingSelection({ pluginBlock: currentPluginBlock() }), global: true },

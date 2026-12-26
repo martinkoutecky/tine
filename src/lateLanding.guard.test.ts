@@ -13,6 +13,8 @@ function productionSources(dir: string): string[] {
 
 // Named rule exemptions are pinned to exact backend method counts below.
 const EXEMPT: Record<string, string> = {
+  "src/keptText.ts#step": "a typed text is written and removed for the graph it was typed in, whatever is open by then; the text's own record takes the answer and names its graph; src/keptText.test.ts",
+  "src/keptText.ts#loadKeptTexts": "texts of no graph and of the asked graph; the answer is dropped when another graph is open, and a failure is named in the list; src/keptText.test.ts",
   "src/editor/editorAssets.ts#editorAssets.capturePhotoCmd": "asset editor token checks binding before insertion; an import failure is always reported",
   "src/editor/editorAssets.ts#editorAssets.voiceMemoToggle": "native recorder must be cancelled from a stale start result; the recording landing taken before the start guards insertion",
   "src/editor/editorAssets.ts#editorAssets.finishVoiceMemo": "the captured file is imported into the graph the recording began in; a stop or import failure is always reported",
@@ -57,6 +59,8 @@ const EXEMPT: Record<string, string> = {
 // Exact backend methods and occurrence counts inside each exempt function.
 // A new call to the same method or any new method must fail the guard.
 const EXEMPT_CALLS: Record<string, string[]> = {
+  "src/keptText.ts#step": ["keepText", "dropKeptText"],
+  "src/keptText.ts#loadKeptTexts": ["keptTexts", "keptTexts"],
   "src/editor/editorAssets.ts#editorAssets.capturePhotoCmd": ["capturePhoto"],
   "src/editor/editorAssets.ts#editorAssets.voiceMemoToggle": ["startRecording"],
   "src/editor/editorAssets.ts#editorAssets.finishVoiceMemo": ["stopRecording"],
@@ -110,6 +114,7 @@ const PREF_READERS = new Map([["readFileBool", "getAppBool"], ["readFileString",
 // Durable backend operations are classified by interface verb, including names
 // such as rename and paste that a write-prefix expression cannot recognize.
 const DURABLE_BACKEND_METHODS = new Set([
+  "keepText", "dropKeptText",
   "gitCloneGraph", "gitInitGraph", "gitSetupSignIn", "gitFinishSetup",
   "markPageSeen", "markGraphSeen", "forgetSeenState",
   "retryOwnerProtection",
@@ -139,6 +144,7 @@ const DURABLE_BACKEND_METHODS = new Set([
 // transient OS controls, or graph-binding controls. Adding a method requires
 // an explicit durable/non-durable decision in the census test below.
 const NON_DURABLE_BACKEND_METHODS = new Set([
+  "keptTexts",
   "getPageLastChanged",
   "getPageChanges",
   "ownerProtectionStatus",

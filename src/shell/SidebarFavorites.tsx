@@ -75,7 +75,7 @@ function GroupName(props: { row: number; name: string; held: () => boolean; onTy
     props.onTyping(false);
     if (field.value !== shown && !placeOf(favoritesLayout(), props.row)) pushToast(msg("favorites-group-is-no-longer-there", { group: shown, name: field.value }), "error");
   });
-  return <input ref={field} class="nav-fav-group-name" size={Math.max(props.name.length, 4)}
+  return <input data-typed="leave" ref={field} class="nav-fav-group-name" size={Math.max(props.name.length, 4)}
     aria-label={t("sidebar-favorites-rename-group", { groupName: props.name })}
     onFocus={() => props.onTyping(true)} onChange={save}
     onBlur={() => { save(); if (!props.held()) props.onTyping(false); }} />;

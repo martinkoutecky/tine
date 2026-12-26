@@ -16,14 +16,16 @@ import { captureContentHeight } from "./captureFit";
 // window never writes the graph itself — it never sets doc.loaded, so the
 // persistence engine's saves are no-ops here).
 import { render } from "solid-js/web";
-import { For, Show, createSignal, createEffect, onCleanup, onMount } from "solid-js";
+import { For, Show, batch, createSignal, createEffect, onCleanup, onMount, untrack } from "solid-js";
 import { initParser } from "./text/parse";
+import { parseOutline } from "./text";
+import { flushKeptTexts, keptBox, loadKeptTexts, waitingTexts } from "./keptText";
 import { initLinkDefault, initSpellcheckSettings, initRefCompletionSettings, initPasteSettings } from "./prefs/state";
 import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, installTextareaPrimarySelectionGuard, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
-import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode, endEdit, startEditing } from "./document";
+import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, insertOutlineAfter, setRaw, node as docNode, endEdit, startEditing } from "./document";
 import { installKeybindings } from "./actions/keybindings";
 import { imeOwnsKey } from "./base/shortcutKey";
 import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
@@ -128,6 +130,34 @@ function Capture() {
     if (first) for (const c of [...first.children]) deleteBlock(c);
     setRaw(rid, "");
     startEditing(rid, 0, null);
+  };
+
+  // What is typed here waits in src/keptText.ts until it is filed or thrown away; the outline shows it.
+  const [kept, setKept] = createSignal<string>();
+  const box = keptBox((text) => text.id === kept(), () => ({ kind: "capture", title: title() }), setKept);
+  const scratchMarkdown = () => roots().map((r) => blockSubtreeMarkdown(r)).join("\n");
+  const blank = () => !title().trim() && scratchNodes().every((node) => !node.raw.trim());
+  createEffect(() => {
+    if (!ready()) return;
+    const text = blank() ? null : scratchMarkdown(), typedTitle = title();
+    const now = untrack(box.waiting);
+    if (text === null || now?.text !== text || now.place.kind === "capture" && now.place.title !== typedTitle) box.type(text);
+  });
+  /** Show the capture that waits, unless something is typed here; and nothing that was thrown away elsewhere. */
+  const restore = async () => {
+    await Promise.all([initParser(), loadKeptTexts()]);
+    const waiting = waitingTexts().filter(({ place }) => place.kind === "capture");
+    if (kept() && !box.waiting() && !blank()) { setKept(undefined); clearScratch(); setTitle(""); }
+    const root = roots()[0], text = waiting[0];
+    if (!root || !text || text.place.kind !== "capture" || !blank()) return;
+    batch(() => {
+      setKept(text.id);
+      setTitle(text.place.kind === "capture" ? text.place.title : "");
+      const last = insertOutlineAfter(root, parseOutline(text.text));
+      if (!last) return;
+      deleteBlock(root);
+      startEditing(last, docNode(last)!.raw.length, null);
+    });
   };
 
   const refit = () => {
@@ -237,7 +267,7 @@ function Capture() {
     void requestTheme();
     void requestShortcuts();
     const owner = latestOwner(captureScope, "policy", () => captureAlive);
-    const result = await readOwned(owner, Promise.all([initCm6EditorSetting().then(loadedEditor), initLinkDefault(), refreshCaptureConfig(owner)]));
+    const result = await readOwned(owner, Promise.all([initCm6EditorSetting().then(loadedEditor), initLinkDefault(), refreshCaptureConfig(owner), restore()]));
     if (result.kind === "stale") return;
     // The editor opened at startup (before the stored CodeMirror choice was
     // read) or before a Settings change: replace it with the kind the setting
@@ -265,6 +295,12 @@ function Capture() {
   // ends them (a native close request hides too: native refuses that show).
   endCaptureShow();
   const hideWindow = async () => {
+    // A text that is in no file yet keeps the window open, and says so.
+    if ((await flushKeptTexts()).length) {
+      setCaptureStatus("error");
+      setCaptureMessage(t("ui-failure-kept-text"));
+      return;
+    }
     latestOwner(captureScope, "policy");
     endCaptureShow();
     blurGate.disarm();
@@ -341,7 +377,6 @@ function Capture() {
   const submitScope = {};
   let submitAlive = true;
   onCleanup(() => { submitAlive = false; });
-  const scratchMarkdown = () => roots().map((r) => blockSubtreeMarkdown(r)).join("\n");
   let scratchRevision = 0;
   let composing = false;
   let afterComposition: (() => void) | undefined;
@@ -355,8 +390,10 @@ function Capture() {
   // window and no `focusout` (seen in scripts/e2e-capture.mjs), so the window
   // blur ends it too.
   const endCompositionOnFocusLoss = () => { if (composing) endComposition(); };
-  window.addEventListener("blur", endCompositionOnFocusLoss);
-  onCleanup(() => window.removeEventListener("blur", endCompositionOnFocusLoss));
+  for (const leave of [endCompositionOnFocusLoss, box.leave]) {
+    window.addEventListener("blur", leave);
+    onCleanup(() => window.removeEventListener("blur", leave));
+  }
   const scratchNodes = (): Array<{ id: string; raw: string }> => {
     const nodes: Array<{ id: string; raw: string }> = [];
     const visit = (id: string) => {
@@ -548,6 +585,7 @@ function Capture() {
     })();
   };
 
+  /** Escape: the window closes and keeps the text. */
   const cancel = () => {
     latestOwner(submitScope, "capture");
     disposePendingCapture();
@@ -557,13 +595,10 @@ function Capture() {
     if (retry || unconfirmedText) {
       setCaptureStatus("error");
       if (retry && !previousGraph() && !unproved()) setCaptureMessage(t("capture-retry-unconfirmed"));
-      void hideWindow();
-      return;
+    } else {
+      setCaptureStatus("idle");
+      setCaptureMessage("");
     }
-    setCaptureStatus("idle");
-    setCaptureMessage("");
-    clearScratch();
-    setTitle("");
     void hideWindow();
   };
 
@@ -582,6 +617,15 @@ function Capture() {
     setPreviousGraph(false);
     setUnproved(false);
     setCaptureStatus("idle");
+  };
+
+  const throwAway = () => {
+    if (pendingCapture) return;
+    startNewCapture();
+    unconfirmedText = false;
+    setCaptureMessage("");
+    clearScratch();
+    setTitle("");
   };
 
   const captureApi: CaptureApi = {
@@ -681,8 +725,8 @@ function Capture() {
             blurGate.focusChanged(true);
             scheduleFit();
           } else {
-            // Dismiss on blur. The draft is preserved (only Esc/submit clear it)
-            // so an accidental focus loss can't lose text. A newly mapped
+            // Dismiss on blur. The text is kept (only filing it or Throw away ends it)
+            // so an accidental focus loss can't lose it. A newly mapped
             // window may emit an initial false transition before the WM honors
             // activation; wait until this show has actually held focus.
             if (blurGate.focusChanged(false)) void hideWindow();
@@ -706,6 +750,7 @@ function Capture() {
           <input
             ref={titleRef}
             class="capture-title"
+            data-typed={box.kept}
             type="text"
             value={title()}
             placeholder={t("capture-page-title-optional-if-empty-appended-to-today")}
@@ -732,9 +777,10 @@ function Capture() {
               <For each={roots()}>{(rid) => <Block id={rid} />}</For>
             </div>
           </OutlineBlankOwner.Provider>
-          <Show when={!bindingAlternatives(submitBinding()).length}>
+          <Show when={!blank() || !bindingAlternatives(submitBinding()).length}>
             <div class="capture-actions">
-              <button type="button" onClick={submit} disabled={captureStatus() === "saving"}>{t("capture-file-capture")}</button>
+              <Show when={!blank()}><button type="button" onClick={throwAway} disabled={captureStatus() === "saving"}>{t("unsaved-recovery-throw-away")}</button></Show>
+              <Show when={!bindingAlternatives(submitBinding()).length}><button type="button" onClick={submit} disabled={captureStatus() === "saving"}>{t("capture-file-capture")}</button></Show>
             </div>
           </Show>
           <Show when={captureMessage()}>

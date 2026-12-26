@@ -77,7 +77,7 @@ pub(crate) struct Orphan {
     pub(crate) old_root: String,
 }
 
-/// The unsaved texts under `drafts-v2` that are not kept under the name of the open graph
+/// The unsaved texts, of pages and of boxes ([`crate::kept_text`]), that are not kept under the name of the open graph
 /// `graph` and may be offered in its `folder` ([`tine_owner::register::Entry::is_offered`]).
 pub(crate) fn find_orphans(
     data: &Path,
@@ -86,16 +86,17 @@ pub(crate) fn find_orphans(
     folder: &Folder,
 ) -> Vec<Orphan> {
     let dirs = fs::read_dir(data.join("drafts-v2")).into_iter().flatten();
+    let pages = dirs.flatten().filter(|entry| {
+        entry.file_type().is_ok_and(|kind| kind.is_dir())
+            && !tine_pagehost::drafts_dir_empty(&entry.path()).unwrap_or(false)
+    });
+    let pages = pages.filter_map(|entry| entry.file_name().into_string().ok());
+    let mut ids: Vec<_> = pages.chain(crate::kept_text::graphs_in(data)).collect();
+    ids.sort();
+    ids.dedup();
     let mut found = vec![];
-    for entry in dirs.flatten() {
-        let Some(id) = entry.file_name().to_str().map(str::to_owned) else {
-            continue;
-        };
-        if id == graph.id()
-            || !valid_graph_id(&id)
-            || !entry.file_type().is_ok_and(|kind| kind.is_dir())
-            || tine_pagehost::drafts_dir_empty(&entry.path()).unwrap_or(false)
-        {
+    for id in ids {
+        if id == graph.id() || !valid_graph_id(&id) {
             continue;
         }
         let owner = GraphKey::whose(settings, &[&folder.place], |key| key.id() == id);
@@ -104,7 +105,6 @@ pub(crate) fn find_orphans(
             found.push(Orphan { id, old_root });
         }
     }
-    found.sort_by(|a, b| a.id.cmp(&b.id));
     found
 }
 
@@ -265,6 +265,11 @@ pub(crate) async fn recover_orphan_drafts(
             let old = owner.place().filter(|place| *place != slot.root_key);
             let _lock = old.map(orphan_owner_lock).transpose()?;
             crate::backup::restore_hosted(&slot.host, consumed_last_id, || {
+                crate::kept_text::hand_texts_to(&data, &id, &slot.key)?;
+                let pages = data.join("drafts-v2").join(&id);
+                if tine_pagehost::drafts_dir_empty(&pages).unwrap_or(false) {
+                    return Ok(());
+                }
                 recover_namespace(&data, &id, &slot, &state.graphs.read().unwrap())
             })
         })
@@ -594,6 +599,18 @@ mod tests {
         kept(data.path(), &key);
         assert_eq!(offers(&settings, &copy), vec![offer]);
         assert_eq!(open(&mut settings, &new), copy, "not taken without a word");
+
+        // A text that waited in a box is offered alike, and goes over with its file.
+        fs::remove_dir_all(data.path().join("drafts-v2")).unwrap();
+        assert_eq!(offers(&settings, &copy), vec![]);
+        let reply = |graph: &GraphKey| data.path().join("kept-text").join(graph.id());
+        fs::create_dir_all(reply(&key)).unwrap();
+        fs::write(reply(&key).join("a.json"), b"a reply").unwrap();
+        assert_eq!(offers(&settings, &copy).len(), 1);
+        crate::kept_text::hand_texts_to(data.path(), &key.id(), &copy).unwrap();
+        assert_eq!(fs::read(reply(&copy).join("a.json")).unwrap(), b"a reply");
+        assert_eq!(offers(&settings, &copy), vec![]);
+        kept(data.path(), &key);
 
         // Declined, and the drive is back: it has lost nothing.
         fs::rename(base.join("unplugged"), base.join("drive")).unwrap();

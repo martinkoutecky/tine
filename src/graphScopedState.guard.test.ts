@@ -158,6 +158,10 @@ const COLLECTION_RULE = "I-21: module Map/Set state must end with its graph or h
   + "exemplar src/modeHooks.ts renderedBlocks and src/binding.ts clearOnBindingInvalidated. "
   + "The existing collection baseline may only shrink";
 const BOUNDED_COLLECTIONS: Record<string, string> = {
+  "src/keptText.ts#files": "one entry per typed text that waits for its button; a sent or thrown away text and one of a graph that is not open leave it; a text still to be written must outlive its graph's window, so it carries its own graph key",
+  "src/keptText.ts#gone": "the files removed since the last listing was asked for; every listing clears it first",
+  "src/comments/commentMargin.ts#drawn": "one entry per mounted reply composer; its Solid cleanup removes it",
+  "src/backends/mock.ts#keptTexts": "the browser mock's app folder; the desktop app has the files instead",
   "src/prefs/smoothScroll.ts#scrollers": "one entry per mounted pane scroller; PaneScroller registers on mount and its Solid cleanup deletes it; no graph payload",
   "src/document/model.ts#pageNamesByKey": "one entry per loaded page identity, rebuilt with the existing membership index; eviction and resetStore remove the same rows, bounded by doc.pages rather than session history",
   "src/document/model.ts#pageNamesByPath": "one entry per loaded physical owner, rebuilt with the existing membership index; eviction and resetStore remove the same rows, bounded by doc.pages rather than session history",

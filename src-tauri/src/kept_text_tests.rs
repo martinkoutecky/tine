@@ -1,0 +1,299 @@
+use super::*;
+use std::fs;
+use std::io::{BufRead, BufReader};
+
+fn kept(id: &str, text: &str) -> KeptText {
+    KeptText {
+        id: id.into(),
+        place: serde_json::json!({ "kind": "reply", "page": "Notes" }),
+        text: text.into(),
+        at: 7,
+    }
+}
+
+fn texts(folder: &Path) -> Vec<String> {
+    let found = list(folder).unwrap();
+    assert_eq!(found.unreadable, Vec::<String>::new());
+    found.texts.into_iter().map(|kept| kept.text).collect()
+}
+
+const CHILD: &str = "TINE_TEST_KEPT_TEXT";
+
+/// The child types without a pause: each text goes on from the one before, and is
+/// told to the parent once it is kept. Every tenth is sent, and that is told too.
+#[test]
+fn a_killed_process_leaves_the_last_kept_text_whole_and_no_sent_one() {
+    if let Some(folder) = std::env::var_os(CHILD) {
+        let folder = PathBuf::from(folder);
+        let mut was: Option<String> = None;
+        for n in 0.. {
+            if n % 10 == 9 {
+                let sent = was.take().unwrap();
+                assert!(remove(&folder, "typed", &sent).unwrap());
+                println!("KEPT {n} -");
+                continue;
+            }
+            let text = format!("{n}:{}", "žluť ".repeat(4000));
+            assert!(write(&folder, &kept("typed", &text), was.as_deref()).unwrap());
+            println!("KEPT {n} {n}");
+            was = Some(text);
+        }
+    }
+    for round in 1..=12 {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("kept-text/notes");
+        let mut child = std::process::Command::new(tine_store::test_binary::own_test_binary())
+            .args([
+                "--exact",
+                "kept_text::tests::a_killed_process_leaves_the_last_kept_text_whole_and_no_sent_one",
+                "--nocapture",
+            ])
+            .env(CHILD, &folder)
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut told = BufReader::new(child.stdout.take().unwrap()).lines();
+        let mut last = None;
+        let mut hear = |line: String| {
+            // The harness prints on the first line too.
+            let Some((_, said)) = line.split_once("KEPT ") else {
+                return;
+            };
+            let (n, left) = said.split_once(' ').unwrap();
+            last = Some((n.parse::<usize>().unwrap(), left.to_owned()));
+        };
+        for _ in 0..round * 7 {
+            hear(told.next().expect("the child stopped by itself").unwrap());
+        }
+        child.kill().unwrap();
+        assert!(!child.wait().unwrap().success());
+        told.map_while(Result::ok).for_each(&mut hear);
+        let (n, left) = last.unwrap();
+        // What was told, or the step after it, which had no time to be told.
+        let step = |n: usize| (n % 10 != 9).then(|| n.to_string());
+        let told_last = Some(left).filter(|left| left != "-");
+        assert_eq!(told_last, step(n));
+        let found: Vec<_> = texts(&folder);
+        assert!(found.len() <= 1, "one stretch of typing is one text");
+        let found = found.first().map(|text| {
+            let (n, rest) = text.split_once(':').unwrap();
+            assert_eq!(rest, "žluť ".repeat(4000), "the text is whole");
+            n.to_owned()
+        });
+        assert!(
+            found == step(n) || found == step(n + 1),
+            "round {round}: told {n}, found {found:?}"
+        );
+    }
+}
+
+#[test]
+fn a_text_that_was_not_typed_on_from_the_kept_one_does_not_replace_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("kept-text/g");
+    assert!(write(&folder, &kept("a", "one"), None).unwrap());
+    assert!(write(&folder, &kept("a", "one two"), Some("one")).unwrap());
+    // Another start of Tine went on from "one" as well.
+    assert!(!write(&folder, &kept("a", "one three"), Some("one")).unwrap());
+    assert!(!write(&folder, &kept("a", "new"), None).unwrap());
+    assert!(write(&folder, &kept("b", "one three"), None).unwrap());
+    assert_eq!(texts(&folder), ["one two", "one three"]);
+    // Throw away removes the text that was shown, and no other.
+    assert!(!remove(&folder, "a", "one").unwrap());
+    assert!(remove(&folder, "a", "one two").unwrap());
+    assert!(remove(&folder, "a", "one two").unwrap(), "gone is gone");
+    assert_eq!(texts(&folder), ["one three"]);
+}
+
+#[test]
+fn a_file_that_cannot_be_read_is_named_kept_and_never_written_over() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("kept-text/g");
+    assert!(write(&folder, &kept("good", "good"), None).unwrap());
+    let newer =
+        serde_json::json!({ "version": 2, "id": "newer", "place": 1, "text": "t", "at": 1 });
+    let bad = [
+        ("cut", b"{\"version\":1,\"id\":\"cut\",\"te".to_vec()),
+        ("newer", newer.to_string().into_bytes()),
+        ("renamed", fs::read(folder.join("good.json")).unwrap()),
+    ];
+    for (name, bytes) in &bad {
+        fs::write(folder.join(format!("{name}.json")), bytes).unwrap();
+    }
+    let found = list(&folder).unwrap();
+    assert_eq!(found.texts, [kept("good", "good")]);
+    let mut unreadable = found.unreadable;
+    unreadable.sort();
+    let path = |name| folder.join(format!("{name}.json")).display().to_string();
+    assert_eq!(unreadable, bad.each_ref().map(|(name, _)| path(name)));
+    // Typing goes on beside it.
+    assert!(!write(&folder, &kept("cut", "more"), Some("text")).unwrap());
+    assert!(write(&folder, &kept("cut", "more"), None).is_err());
+    assert!(remove(&folder, "cut", "text").is_err());
+    for (name, bytes) in &bad {
+        assert_eq!(
+            fs::read(folder.join(format!("{name}.json"))).unwrap(),
+            *bytes
+        );
+    }
+}
+
+/// A folder of the store that is a file fails every call, for any user.
+#[test]
+fn a_folder_that_takes_no_writes_fails_the_write_and_harms_nothing() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join(FOLDER), b"in the way").unwrap();
+    let folder = folder(temp.path(), None);
+    assert!(write(&folder, &kept("a", "text"), None).is_err());
+    assert!(list(&folder).is_err(), "never passed over");
+    assert_eq!(fs::read(temp.path().join(FOLDER)).unwrap(), b"in the way");
+    assert!(any_in(temp.path()));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_write_that_fails_leaves_the_older_text() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("kept-text/g");
+    assert!(write(&folder, &kept("a", "older"), None).unwrap());
+    let mode = |mode| fs::set_permissions(&folder, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o500);
+    // Root writes anywhere.
+    let refused = fs::write(folder.join("probe"), b"").is_err();
+    let result = write(&folder, &kept("a", "older and newer"), Some("older"));
+    let removed = remove(&folder, "a", "older");
+    mode(0o700);
+    if refused {
+        assert!(result.is_err() && removed.is_err());
+        assert_eq!(texts(&folder), ["older"]);
+    }
+}
+
+#[test]
+fn only_a_leftover_write_of_yesterday_is_cleared() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("kept-text/g");
+    assert!(write(&folder, &kept("a", "text"), None).unwrap());
+    let leftover = |seq| {
+        let tag = tine_files::atomic_file::TempTag::Private;
+        let path = tine_files::atomic_file::temp_path(&folder.join("a.json"), seq, tag);
+        fs::write(&path, b"{\"ver").unwrap();
+        path
+    };
+    let (fresh, old) = (leftover(1), leftover(2));
+    let yesterday = std::time::SystemTime::now() - STALE_TMP * 2;
+    let file = fs::File::options().write(true).open(&old).unwrap();
+    file.set_modified(yesterday).unwrap();
+    assert_eq!(texts(&folder), ["text"]);
+    assert!(fresh.exists() && !old.exists());
+}
+
+#[test]
+fn an_id_names_no_other_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("kept-text/g");
+    for id in ["", "../a", "a/b", "a.b", "..", "a\\b"] {
+        assert!(write(&folder, &kept(id, "text"), None).is_err(), "{id}");
+        assert!(remove(&folder, id, "text").is_err(), "{id}");
+    }
+    assert!(!folder.exists());
+}
+
+#[test]
+fn a_css_draft_an_older_tine_left_in_the_settings_is_kept() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    let settings_file = settings::settings_path_in(data);
+    let graph = crate::state::first_key(Path::new("/graphs/notes"));
+    let of_graph = format!("css_draft_graph_v1:{}", graph.as_str());
+    settings::update_settings_at(&settings_file, |json| {
+        json["css_draft_global_v1"] = r#"{"text":"b{}","saved":"","revision":"r1"}"#.into();
+        json[&of_graph] = r#"{"text":"i{}","saved":"a{}"}"#.into();
+        json["css_draft_graph_v1:/graphs/other"] = "not json".into();
+        json["theme"] = "dark".into();
+    })
+    .unwrap();
+    for (key, text, saved) in [(None, "b{}", ""), (Some(&graph), "i{}", "a{}")] {
+        for _ in 0..2 {
+            let found = list_all(data, key).unwrap();
+            assert_eq!(found.unreadable, Vec::<String>::new());
+            assert_eq!(found.texts.len(), 1);
+            assert_eq!(found.texts[0].text, text);
+            assert_eq!(found.texts[0].place["saved"], saved);
+            assert_eq!(found.texts[0].place["global"], key.is_none());
+        }
+        assert!(drop_text(data, key, &found_id(data, key), text).unwrap());
+        assert_eq!(list_all(data, key).unwrap(), KeptTexts::default());
+    }
+    let other = crate::state::first_key(Path::new("/graphs/other"));
+    assert_eq!(list_all(data, Some(&other)).unwrap().unreadable.len(), 1);
+    let left = settings::read_settings_value_at(&settings_file).unwrap();
+    assert_eq!(
+        left,
+        serde_json::json!({ "css_draft_graph_v1:/graphs/other": "not json", "theme": "dark" })
+    );
+}
+
+fn found_id(data: &Path, graph: Option<&GraphKey>) -> String {
+    list_all(data, graph).unwrap().texts[0].id.clone()
+}
+
+/// An older Tine was used again and left a second draft; and one that cannot leave the
+/// settings is not said to be thrown away, for it would come back.
+#[test]
+fn every_css_draft_left_in_the_settings_is_kept_once() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    let settings_file = settings::settings_path_in(data);
+    let leave = |text: &str| {
+        let draft = serde_json::json!({ "text": text, "saved": "", "revision": null }).to_string();
+        settings::update_settings_at(&settings_file, |json| {
+            json["css_draft_global_v1"] = draft.clone().into();
+        })
+        .unwrap();
+    };
+    let listed = || -> Vec<_> {
+        let found = list_all(data, None).unwrap().texts;
+        found.into_iter().map(|kept| kept.text).collect()
+    };
+    leave("first");
+    assert_eq!(listed(), ["first"]);
+    leave("second");
+    let mut both = listed();
+    both.sort();
+    assert_eq!(both, ["first", "second"]);
+
+    let id = found_id(data, None);
+    fs::write(&settings_file, b"{ cut").unwrap();
+    assert_eq!(list_all(data, None).unwrap().unreadable.len(), 1);
+    let first = list_all(data, None).unwrap().texts[0].text.clone();
+    assert!(drop_text(data, None, &id, &first).is_err());
+}
+
+/// Two processes, or two windows, type on from the same text at once: one goes on, and
+/// the other is told that it did not.
+#[test]
+fn of_two_that_type_on_at_once_only_one_goes_on() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("kept-text/g");
+    for round in 0..50 {
+        let id = format!("r{round}");
+        assert!(write(&folder, &kept(&id, "one"), None).unwrap());
+        let on = |more: &'static str| {
+            let (folder, id) = (folder.clone(), id.clone());
+            std::thread::spawn(move || write(&folder, &kept(&id, more), Some("one")).unwrap())
+        };
+        let (a, b) = (on("one two"), on("one three"));
+        assert_ne!(a.join().unwrap(), b.join().unwrap());
+    }
+}
+
+#[test]
+fn a_write_that_arrived_though_it_failed_is_no_other_text() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("kept-text/g");
+    assert!(write(&folder, &kept("a", "one two"), None).unwrap());
+    assert!(write(&folder, &kept("a", "one two"), Some("one")).unwrap());
+    assert_eq!(texts(&folder), ["one two"]);
+}

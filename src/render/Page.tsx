@@ -1025,7 +1025,7 @@ function PageSection(props: { page: FeedPage; routed: boolean; children?: JSX.El
         <Show
           when={!renaming()}
           fallback={
-            <input
+            <input data-typed="leave"
               class="page-title-input"
               value={newName()}
               ref={(el) => queueMicrotask(() => (el.focus(), el.select()))}

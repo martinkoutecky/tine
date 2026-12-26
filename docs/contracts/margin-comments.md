@@ -81,7 +81,7 @@ reference counts and Find remain unchanged.
   (a viewer who chose it sees the default once). In a popup substitutes the
   medium tier for the wide tier, including in Wide mode; phone widths still use
   the bottom sheet. It applies live on every comment surface without changing
-  the graph. Switching preserves unsent reply drafts by thread and surface, just
+  the graph. Switching preserves unsent replies, just
   as crossing tier widths does. Show/Hide comments takes precedence over either
   display choice. Changing the preference costs one local preference write
   and an O(1) tier comparison per mounted surface, with no graph I/O or IPC;
@@ -120,7 +120,7 @@ reference counts and Find remain unchanged.
   tier. Swipe horizontally or use the
   previous/next controls to move between passages; same-passage threads stay
   grouped. Only the shown passage's threads are mounted; the block's composers
-  retain drafts across navigation through the entry's draft leases. The chip
+  show the waiting reply again after navigation (`src/keptText.ts`). The chip
   shows a comment glyph without a count (its accessible name still states the
   number of own open roots) and remains reachable when the
   block is folded. Show/Hide comments removes these entry points and surfaces.
@@ -178,7 +178,10 @@ reference counts and Find remain unchanged.
   open completion popup retain their existing priority. Body Enter is unchanged.
 - Reply drafts keep Enter as a newline; Ctrl/Cmd+Enter or the visible Send button
   posts the draft as a direct child of its thread root through the document door.
-  An empty draft never writes. Escape/Cancel discards the draft.
+  An empty draft never writes. Cancel throws the draft away; Escape, Back and
+  leaving the box keep it. An unsent reply waits in `src/keptText.ts`, outside the
+  graph, and its thread's header and marker say so. It returns to the comment it
+  was typed under, also after a restart (`src/keptPlace.ts`).
 - A collapsed body block shows an outlined “N below” chip for open thread roots
   on descendant body blocks. Own threads and all replies are excluded; a root
   with `tine.resolved:: true` is excluded from this count. The chip expands the
@@ -192,10 +195,8 @@ reference counts and Find remain unchanged.
   and passage header in the margin, popover and sheet. File order
   breaks ties. Stale and ambiguous selectors remain separate cards. Each root
   retains its messages, actions and reply composer; disk structure is unchanged.
-  A composer remounted during regrouping or width changes retains its unsent
-  draft for that thread and surface. Compact entry keeps drafts while its source
-  row remains mounted, including closing and reopening the thread view; leaving
-  the surface releases the state, and graph switches clear it. Opening one
+  A thread has one unsent text, shown by every composer of that thread, on every
+  surface; no composer owns it, so none loses it by unmounting. Opening one
   passage mounts that passage's cards only (1 group and 1 card at 4, 16 and 64
   single-thread passages in the counter test, was 4/16/64); moving to another
   passage mounts it then.

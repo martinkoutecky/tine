@@ -451,7 +451,7 @@ function Modal(props: { request: ExportRequest }): JSX.Element {
         <div class="export-head">{t("export-modal-copy-export")}<span class="export-count">{t("export-modal-block-count", { count: blockCount })}</span>
         </div>
 
-        <textarea class="export-preview" readonly spellcheck={false} value={payload()} />
+        <textarea data-typed="none" class="export-preview" readonly spellcheck={false} value={payload()} />
 
         <div class="export-opts">
           {/* OG 1.0.0 exposes Text/OPML/HTML together at

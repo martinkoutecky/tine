@@ -161,7 +161,6 @@ workspace-windows-couldn-t-open-a-new-window = پنجرهٔ جدید باز نش
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = تغییرات فضای کار دیده می‌شوند، اما همگام‌سازی پوشه ناموفق بود؛ شاید با قطع برق از بین بروند.
 zoom-could-not-apply-interface-zoom = بزرگ‌نمایی رابط اعمال نشد.
 ui-failure-custom-css = custom.css خوانده نشد. هیچ CSS سفارشی‌ای اعمال نشد؛ اگر تازه ویرایشش کردید، نسخهٔ قبلی همچنان برقرار است. فایل را اصلاح و دوباره ذخیره کنید.
-ui-failure-css-draft = رونوشت بازیابی CSSی که ویرایش می‌کنید نگه داشته نشد. فایل ذخیره نشد؛ پیش از بستن ویرایشگر تغییراتتان را کپی کنید.
 ui-failure-asset-read = فایلی از پیوست‌های این گراف خوانده نشد. شاید ناخوانا باشد.
 ui-failure-page-refresh = صفحه پس از تغییر تازه نشد. برای دیدن آخرین نسخه دوباره بازش کنید.
 ui-failure-logbook = ورودی ردگیری زمان خوانده یا به‌روز نشد.

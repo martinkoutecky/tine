@@ -125,8 +125,10 @@ export const PERSISTED_FORMATS = Object.freeze([
   "git-credentials-json",
   // D-20261028-SG, seen design rev 2; docs/adr/0079.
   "seen-git-json",
+  // Texts of boxes that wait for a button; docs/adr/0084 (acceptance pending).
+  "kept-text-json",
 ]);
-export const PINNED_FORMAT_COUNT = 35;
+export const PINNED_FORMAT_COUNT = 36;
 // Writer sites Martin approved after the base, each with its ADR. Only an
 // approved format may add sites here; the count is exact, not a budget.
 export const APPROVED_WRITER_SITES = Object.freeze({

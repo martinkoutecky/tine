@@ -12,18 +12,19 @@ import { t, activeLocale } from "../../i18n";
 import { anchorQuote } from "../comments";
 import { commentDateOf, type QuoteSelector, facetsOf } from "../../text";
 import { AUTHOR_TINTS, authorTint } from "../commentIdentity";
-import { blockWritable, formatForBlock, node as docNode, threadRootOf } from "../../document";
-import { registerReplyDraft } from "../commentMargin";
+import { blockWritable, flushPage, formatForBlock, node as docNode, threadRootOf } from "../../document";
+import { drawThread } from "../commentMargin";
+import { keptBoxAt, replyWaits } from "../../keptPlace";
 import { commentFromReplyDraft, deleteComment, submitReply, setThreadResolved } from "../commentActions";
 import { runWithCommentName } from "../commentNamePrompt";
 import { linkMouseDown } from "../../navigation";
 import { commentMarginHidden } from "../../prefs/state";
 import { openContextMenu } from "../../ui";
+import { bindingOwner } from "../../owned";
 import { QuoteHighlightContext, createQuotedSourceRanges, type QuoteCoverage, type QuotedRange } from "../quoteHighlight";
 import type { Format } from "../../text/ast";
 import type { CommentChildren } from "../commentChildren";
 import { consumeReplyFocus, replyFocusRequest } from "../commentReplyFocus";
-import { commentDraftState } from "../commentDraftState";
 import { threadResolved } from "../commentResolution";
 
 /** Whether the block under `parentId` belongs to a comment's thread: some
@@ -74,6 +75,7 @@ export function CommentHeader(props: { id: string; author: string | null; folded
     <Show when={date()}>{date => <time class="comment-date" dateTime={date()} title={new Intl.DateTimeFormat(activeLocale(), { dateStyle: "long", timeStyle: "short" }).format(new Date(date()))}>
       {new Intl.DateTimeFormat(activeLocale(), { dateStyle: "short", timeStyle: "short" }).format(new Date(date()))}
     </time>}</Show>
+    <Show when={replyWaits(props.id)}><span class="comment-reply-waits">{t("comment-reply-waits")}</span></Show>
     <CommentActions id={props.id} folded={props.folded} toggleFold={props.toggleFold} />
   </div>;
 }
@@ -144,9 +146,11 @@ export function CommentActions(props: { id: string; folded: boolean; toggleFold:
 /** No document node exists while composing: abandoning an empty draft costs
  * zero writes. Once submitted it is an ordinary editable child block. */
 export function CommentComposer(props: { id: string; surface: string; card?: () => HTMLElement | null | undefined; collapsed?: () => boolean; expand?: () => void }): JSX.Element {
-  const { draft, setDraft, expanded, setExpanded } = commentDraftState(props.id);
-  // Hiding the margin would unmount this textarea and its unsent text.
-  onCleanup(registerReplyDraft(() => draft(), props.id));
+  const box = keptBoxAt(props.id, undefined, (place) => place.kind === "reply", (at) => ({ kind: "reply", at: at! }));
+  const draft = () => box.waiting()?.text ?? "";
+  const setDraft = (text: string) => box.type(text.trim() ? text : null);
+  const [expanded, setExpanded] = createSignal(false);
+  onCleanup(drawThread(props.id));
   let input!: HTMLTextAreaElement;
   const [focused, setFocused] = createSignal(false);
   const layerId = `comment-draft-${createUniqueId()}`;
@@ -168,29 +172,36 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
       consumeReplyFocus();
     });
   }));
-  const cancel = () => { setDraft(""); setExpanded(false); input.blur(); };
+  /** The box goes back to one line, with what is typed in it. */
+  const leave = () => { box.leave(); setExpanded(false); input.blur(); };
+  const cancel = () => { box.drop(); leave(); };
+  const sent = (id: string) => {
+    const page = docNode(id)!.page, here = bindingOwner();
+    box.sent(async () => here() && flushPage(page));
+    leave();
+  };
   createEffect(() => {
     if (!focused() || !expanded()) return;
-    onCleanup(registerTransientLayer({ id: layerId, root: () => input.parentElement, dismiss: () => { cancel(); return true; } }));
+    onCleanup(registerTransientLayer({ id: layerId, root: () => input.parentElement, dismiss: () => { leave(); return true; } }));
   });
   // The first reply of a person with no name asks for one first (tine#841); the
   // draft stays in the composer while the dialog is open.
-  const submit = () => { if (draft().trim()) runWithCommentName(() => { if (submitReply(props.id, draft())) cancel(); }); };
+  const submit = () => { if (draft().trim()) runWithCommentName(() => { const id = submitReply(props.id, draft()); if (id) sent(id); }); };
   return <Show when={blockWritable(props.id)}><Show when={!props.collapsed?.()}>
     <div class="comment-composer" classList={{ expanded: expanded() }} onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
-      <textarea ref={input} class="comment-reply-draft" data-reply-root={props.id} rows={expanded() ? 3 : 1}
+      <textarea ref={input} class="comment-reply-draft" data-typed={box.kept} data-reply-root={props.id} rows={expanded() ? 3 : 1}
         placeholder={t("comment-reply-placeholder")} aria-label={t("comment-reply-placeholder")}
         value={draft()} onInput={e => setDraft(e.currentTarget.value)}
         onFocus={() => { setFocused(true); setExpanded(true); }}
-        onBlur={e => { setFocused(false); if (!draft().trim() && !e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) setExpanded(false); }}
+        onBlur={e => { setFocused(false); box.leave(); if (!draft().trim() && !e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) setExpanded(false); }}
         onKeyDown={e => {
           e.stopPropagation();
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r") {
             e.preventDefault();
             const { selectionStart, selectionEnd } = input;
-            if (draft().trim()) runWithCommentName(() => { if (commentFromReplyDraft(props.id, draft(), selectionStart, selectionEnd, props.surface)) cancel(); });
+            if (draft().trim()) runWithCommentName(() => { const id = commentFromReplyDraft(props.id, draft(), selectionStart, selectionEnd, props.surface); if (id) sent(id); });
           }
-          else if (e.key === "Escape") { e.preventDefault(); cancel(); }
+          else if (e.key === "Escape") { e.preventDefault(); leave(); }
           else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !imeOwnsKey(e)) { e.preventDefault(); submit(); }
         }} />
       <Show when={expanded()}><DialogActions class="comment-composer-footer"

@@ -51,7 +51,7 @@ const MAX_PREPARED_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_RESOURCES: usize = 32;
 /// A producer finishes an item in well under a second; one that is still a
 /// `.tmp-` directory after a day was interrupted.
-const STALE_TMP: Duration = Duration::from_secs(24 * 60 * 60);
+pub(crate) const STALE_TMP: Duration = Duration::from_secs(24 * 60 * 60);
 /// How long a commit tombstone outlives its item (Android redelivery window).
 const TOMBSTONE_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 const TOMBSTONE_PREFIX: &str = ".committed-";
@@ -209,7 +209,7 @@ fn name_graphs(
 
 /// An item id: what the producers mint (a UUID), and nothing that could name
 /// another directory.
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
         && id
@@ -298,7 +298,7 @@ fn read_item(dir: &Path, id: &str) -> Result<ItemWire, String> {
     })
 }
 
-fn older_than(path: &Path, age: Duration) -> bool {
+pub(crate) fn older_than(path: &Path, age: Duration) -> bool {
     std::fs::symlink_metadata(path)
         .and_then(|meta| meta.modified())
         .ok()
