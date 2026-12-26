@@ -623,15 +623,23 @@ function strLenDistance(a: string, b: string): number {
   return 1 - (maxed - mined) / maxed;
 }
 
+/** A name as written, however its accents are stored: two names with the same form are one name. */
+export const writtenForm = (name: string): string => name.normalize("NFC");
+
 /** How closely `name` is written as `typed`: 2 exactly, 1 but for case, 0 when it only reads the same. */
 export function asWritten(typed: string, name: string): number {
-  const [a, b] = [typed.normalize("NFC"), name.normalize("NFC")];
+  const [a, b] = [writtenForm(typed), writtenForm(name)];
   return a === b ? 2 : a.toLowerCase() === b.toLowerCase() ? 1 : 0;
 }
 
+/** The score of the name that was typed: above every other, and whether or not it would match by score. */
+export const TYPED = Number.MAX_VALUE;
+
 const builtIn = nameFolds();
-/** OG's fuzzy score, reading case and accents as search does; among equals, the name written as typed wins. Pass `folds` for a list whose names change. */
-export function fuzzyScore(query: string, str: string, folds = builtIn): number {
+/** OG's fuzzy score, reading case and accents as search does; the typed name scores `TYPED`, then a name in the typed case wins.
+ *  Pass `folds` for a list whose names change, and `typed` where the list does not take names as written for the same. */
+export function fuzzyScore(query: string, str: string, folds = builtIn, typed = asWritten(query, str) === 2): number {
+  if (typed && query) return TYPED;
   const [oq, fold] = folds(query, searchRemoveAccents()), os = fold(str);
   const q = cleanStr(oq);
   const s = cleanStr(os);
@@ -684,7 +692,7 @@ export function codeLanguageItems(query: string): CodeLanguageItem[] {
 /** Fuzzy score for a command against `query`: the best of its label and its
  *  optional short `key` (so a one-letter query can surface it first). */
 export function commandScore(query: string, c: Command): number {
-  return Math.max(commandLabelScore(query, c), c.key ? fuzzyScore(query, c.key) : 0);
+  return Math.max(commandLabelScore(query, c), c.key ? fuzzyScore(query, c.key, builtIn, false) : 0); // an alias is not its name
 }
 
 // Keep the established English-keyword scores for ASCII input; also search

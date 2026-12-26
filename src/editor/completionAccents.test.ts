@@ -5,6 +5,7 @@ import { bumpGraphEpoch, setGraphMeta } from "../graphSession";
 import { editorCompletions } from "./editorCompletions";
 import { registerSlashCommands, slashCommands } from "./hosts";
 import { nameFilter } from "../query";
+import { propertyKeyFold } from "./autocomplete";
 
 const folds = vi.hoisted(() => new Map<string, number>());
 vi.mock("../text/searchFold", async (original) => {
@@ -179,5 +180,79 @@ it("lets a list filter find only names that contain a sign the fold drops", () =
   setting(true);
   for (const sign of ["\u0301", "\u00b4"]) {
     expect(["alpha beta", `x${sign}y`].filter(nameFilter()(sign))).toEqual([`x${sign}y`]);
+  }
+});
+
+it("takes the key that is the typed one by the key rule, and the value written as typed", async () => {
+  setting(true);
+  const at = editorOver({ keys: ["my-cafe", "my-caf\u00e9"], values: ["[_", "_"] });
+  try {
+    expect((await at.keys("my_caf\u00e9"))[0]).toBe("my-caf\u00e9");
+    expect((await at.values("_"))[0]).toBe("_");
+  } finally { at.dispose(); }
+});
+
+it("keeps a value that already stands in the line when it is typed again", async () => {
+  setting(true);
+  const at = editorOver({ values: ["cafe", "caf\u00e9"] });
+  try {
+    expect((await at.values("caf\u00e9, caf\u00e9"))[0]).toBe("caf\u00e9");
+  } finally { at.dispose(); }
+});
+
+it("offers to create a value that is listed only in another case, after that one", async () => {
+  setting(true);
+  const at = editorOver({ values: [PLAIN] });
+  try {
+    expect(await at.values("cafe")).toEqual([PLAIN, 'Create "cafe"']);
+    expect(await at.values(PLAIN)).toEqual([PLAIN]);
+  } finally { at.dispose(); }
+});
+
+it("puts a template or plugin command before a built-in that has the typed text only as a short alias", async () => {
+  const at = editorOver({ templates: ["Kanban"] });
+  try { expect((await at.commands("Kanban"))[0]).toBe("Template: Kanban"); } finally { at.dispose(); }
+});
+
+// Names that read alike: every mix of accent (none, one character, combining), case, separator, bracket and width.
+const ALIKE = ["e", "\u00e9", "e\u0301"].flatMap(e => ["c", "C", "\uff43"].flatMap(c => ["-", "_"].flatMap(sep =>
+  ["", "["].map(open => `${open}my${sep}${c}af${e}`))));
+/** One spelling per name of a list, by what that list counts as the same name. */
+const distinct = (names: string[], same: (name: string) => string) => [...new Map(names.map(name => [same(name), name])).values()];
+const written = (name: string) => name.normalize("NFC");
+
+it.each([true, false])("never takes another name than the typed one while that one is listed (accents ignored: %s)", async (on) => {
+  setting(on);
+  const signs = ["_", "[_", "[", "-", "(", "\uff08", "\u00b4", "\u0301"];
+  const values = distinct([...signs, ...ALIKE], written);
+  const keys = distinct(ALIKE.filter(name => !name.startsWith("[")).map(propertyKeyFold), name => name);
+  const commands = distinct(ALIKE.filter(name => !name.startsWith("[")), written); // a `/` query holds no bracket
+  for (const order of [(list: string[]) => list, (list: string[]) => list.slice().reverse()]) {
+    const lists = editorOver({ values: order(values), keys: order(keys), templates: order(commands) });
+    try {
+      const wrong: string[] = [];
+      for (const name of values) {
+        for (const typed of [name, `${name}, ${name}`]) {
+          const first = (await lists.values(typed))[0];
+          if (written(first ?? "") !== written(name)) wrong.push(`value ${typed} -> ${first}`);
+        }
+      }
+      for (const typed of ALIKE.filter(name => !name.startsWith("["))) {
+        const first = (await lists.keys(typed))[0];
+        if (first !== propertyKeyFold(typed)) wrong.push(`key ${typed} -> ${first}`);
+        const template = (await lists.commands(typed))[0];
+        if (written(template ?? "") !== written(`Template: ${typed}`)) wrong.push(`template ${typed} -> ${template}`);
+      }
+      expect(wrong).toEqual([]);
+    } finally { lists.dispose(); }
+    const plugins = editorOver({ plugins: order(commands) });
+    try {
+      const wrong: string[] = [];
+      for (const typed of commands) {
+        const first = (await plugins.commands(typed))[0];
+        if (written(first ?? "") !== written(typed)) wrong.push(`plugin ${typed} -> ${first}`);
+      }
+      expect(wrong).toEqual([]);
+    } finally { plugins.dispose(); }
   }
 });

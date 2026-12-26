@@ -10,7 +10,7 @@ const OTHER_QUESTIONS: Record<string, [number, string]> = {
   "src/settings/HelpShortcuts.tsx": [1, "the search in Settings, over interface text"],
   "src/settings/settingsSearch.ts": [4, "the search in Settings, over interface text"],
   "src/editor/autocomplete.ts": [1, "which of the names that match is written as typed, for their order"],
-  "src/editor/editorCompletions.ts": [2, "is a typed property value already offered (accents tell values apart); does /t spell the keyword template"],
+  "src/editor/editorCompletions.ts": [1, "does /t spell the keyword template"],
   "src/i18n/index.ts": [2, "language tags"],
   "src/names/selection.ts": [1, "a file id against a path"],
   "src/query/queryBuilder.ts": [2, "a value against the words for true and false"],

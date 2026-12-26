@@ -2,7 +2,7 @@ import { createEffect, createSignal, on, onCleanup, untrack } from "solid-js";
 import { backend } from "../interface";
 import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
-import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, asWritten, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
+import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, asWritten, writtenForm, TYPED, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
 import { answerRead, node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
 import { pinyinMatchingEnabled } from "../prefs/state";
@@ -112,12 +112,13 @@ export function editorCompletions(props: CompletionAdapter) {
   };
   const propertyValueItems = (key: string, query: string, used: readonly string[] = []): AcItem[] => {
     const values = propertyCompletion.values(key);
-    const q = query.trim(), excluded = new Set(used.map(value => value.toLocaleLowerCase()));
-    const ranked: AcItem[] = values.map((value, index) => ({ value, index, score: q ? fuzzyScore(q, value, listNames) : 1 }))
-      .filter(({ value, score }) => score > 0 && !excluded.has(value.toLocaleLowerCase()))
-      .sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 100)
-      .map(({ value }) => ({ label: value, propertyValue: value }));
-    if (q && !values.some(value => value.toLowerCase() === q.toLowerCase()))
+    const q = query.trim(), excluded = new Set(used.map(writtenForm));
+    const scored = values.map((value, index) => ({ value, index, score: q ? fuzzyScore(q, value, listNames) : 1 }))
+      // A value already in the line is offered again only when it is what is being typed.
+      .filter(({ value, score }) => score === TYPED || score > 0 && !excluded.has(writtenForm(value)))
+      .sort((a, b) => b.score - a.score || a.index - b.index);
+    const ranked: AcItem[] = scored.slice(0, 100).map(({ value }) => ({ label: value, propertyValue: value }));
+    if (q && scored[0]?.score !== TYPED)
       ranked.push({ get label() { return translate("editor-block-create", { name: String(q) }); }, propertyValue: q });
     return ranked;
   };
@@ -148,14 +149,14 @@ export function editorCompletions(props: CompletionAdapter) {
       }
       if (!keys || !requestOwner()) return;
       const q = t.query.trim();
-      const ranked = keys
-        .map((key, index) => ({ key, index, score: q ? fuzzyScore(q, key, listNames) : 1 }))
-        .filter(({ score }) => score > 0)
-        .sort((left, right) => right.score - left.score || left.index - right.index)
-        .slice(0, 100)
-        .map(({ key }) => ({ label: key, propertyName: key }));
       const created = t.query && propertyKeyFold(t.query); // `::` alone asks before the parser is ready
-      if (created && !keys.includes(created)) {
+      // Listed keys are in the key rule's form, so the typed key is the one equal to the typed text's form.
+      const scored = keys
+        .map((key, index) => ({ key, index, score: key === created ? TYPED : q ? fuzzyScore(q, key, listNames, false) : 1 }))
+        .filter(({ score }) => score > 0)
+        .sort((left, right) => right.score - left.score || left.index - right.index);
+      const ranked = scored.slice(0, 100).map(({ key }) => ({ label: key, propertyName: key }));
+      if (created && scored[0]?.score !== TYPED) {
         ranked.unshift({ get label() { return translate("editor-block-create", { name: String(created) }); }, propertyName: created });
       }
       setAcItems(ranked);
