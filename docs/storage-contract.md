@@ -66,19 +66,17 @@ compared. Another program's version there, written in place or put there
 as a new file, ends the save as not done:
 - nothing is written over that version, and the page keeps the user's text,
   which gets a recovery copy;
-- the next read of the file (the watcher's, or the retry's comparison) makes the
-  page an ordinary conflict between the two. Text typed meanwhile is part of the
-  user's side; a page in conflict is not saved again, so there is one question;
+- from the moment Tine's file was in place its text is what the page is made
+  from: the other version is an ordinary outside change after that save, and
+  meets the page as "Another program's change" below says. Typing on never asks
+  about Tine's own text;
 - exactly the same bytes are the save, whoever wrote them last;
-- **the text the page held before the save is overwritten without a question**,
-  also where another program put it back on purpose (a revert, a sync client
-  restoring its version). A file that returns to the text the user typed on is
-  never a conflict, at this moment as at any other: the save runs again and puts
-  the user's text there. The other program's text is the one from before the save;
+- the text the page held before the save, put there on purpose or by a program
+  that read it before, stands too, and the page names the words that went;
 - a write Tine makes without showing the page (a rename's linking pages, a
-  capture, a date shift) is told "not written yet". Its text waits as that page's
-  conflict, also after a restart; a rename keeps the old page until its new page
-  and linking pages are saved or their conflicts answered, then ends.
+  capture, a date shift) hears that another version stands in its place. A rename keeps the old page
+  until its new page and linking pages are saved or their questions answered,
+  then ends.
 
 Not covered: the ordinary rename's window above (Windows, and file systems
 without an exchange), where the other version is overwritten before the read back
@@ -86,8 +84,7 @@ can see it; a version that lands after the last check, which is an ordinary
 outside change; a write in place that keeps the size within one tick of the file
 system's clock after the bytes were read, or sets the modification time back to
 what it was before the stamp is taken; a program that is still rewriting the same text when the last read ends, which
-leaves the save undone (it runs again; text typed before that meets Tine's own
-text as a conflict, as after any save that could not be confirmed); and a kill between the read back and
+leaves the save undone (it runs again); and a kill between the read back and
 the recovery copy, which is text not yet recorded, as before any save.
 
 **What an interrupted save leaves is evidence of a text, never of a page's
@@ -139,32 +136,55 @@ form through one parser (`parse_temp_name`), the second through
 `is_fixed_temp_name`, and skip both: the rename onto the real name is the
 change.
 
-Live conflict review uses the revision the editor loaded or last proved
-published as its disk ancestor. A host acknowledgment takes custody of input;
-it does not advance that ancestor before publication. The existing publication
-wait returns the host's actual own-publication revision and version, including
-when a newer save covers a skipped version. Each receipt carries the key's
-current graph-relative path at that check. After a journal move, navigation waits
-for the receiver's accepted version and opens that path. Overlapping replies install that
-evidence on the same loaded instance without regressing an installed disk
-revision, including reloads whose parsed content is identical. A new disk token in
-the host's mail (one that differs from the previous mail's) that names a taken
-revision's bytes proves the oldest pending revision with those bytes too, so an
-older save stays the ancestor when only a newer save's wait runs; a repeated
-token is the host's retained observation and proves nothing. A wait's witness
-proves the newest pending revision at or below the version it published,
-whenever the wait started. The review compares the open
-draft with the file as it is now (`live_conflict_diff`; `base_rev` names the
-revision the editor loaded, `conflict_rev` the file's bytes). The window reads it
-again only when the host takes newer input of that page or sees its file change;
-nothing on another page reads or copies it. Reading it has the host look at a
-file change its watcher missed, so an equal file ends the conflict (GH #1090).
-Pending
-revisions are kept only until such a proof or an install. The wait keeps
-its bounded timeout and session checks and does O(requested pages) bookkeeping;
-it adds no file reads or IPC calls. Review is
-three-way when the optional Concord ledger still holds the ancestor's bytes;
-otherwise it keeps both sides for a two-way review.
+**Another program's change to a page Tine holds (GH #964).** The host holds
+three texts of a page: what it was made from (`Page::base`), its own (`buf`) and
+the file's. A page with nothing unsaved takes the file; nothing is compared. An
+outside write under unsaved text is only noted. When the save is due and the
+file is not what the page was made from, the host joins the three
+(`Host::join_outside`, `Page::join`, `tine_text::page_join`):
+- **The wait.** The join waits until the file has stood still for 2 s, and at
+  most until 10 s after the first text it holds back; a flush, hiding, closing
+  or stopping does not wait. Text that waits is in its recovery record at once.
+  A page file younger than 2 s at an Open, at a start or just before a save
+  waits too: the program may not have finished.
+- **The base** becomes Tine's own text when its rename succeeds, whatever the
+  read back finds.
+- **The join** takes both sides' changes to the list of blocks as Git joins
+  lines; new blocks at one place both stay, the user's first. In one block both
+  sides' words are joined where a word neither changed stands between them.
+  Whatever else both changed is a question, and so is what one side changed
+  where the other took it away, a state, priority, date or property one side
+  changed in a block the other changed otherwise, and a result in which a block
+  stands under another parent than its writer gave it. Layout alone never asks,
+  and the file keeps its own.
+- **A question** is about those places only: what the page was made from becomes
+  the file's text with only them as they were, and the review
+  (`live_conflict_diff`, `PageHost::base_text`) shows no other. No part of the
+  page is saved while it asks. The review is read again when the host takes
+  newer input of that page or sees its file change, never for another page.
+- **A window that is behind** (the host's text went on under what it sent) is
+  answered `behind` and sends its text again with the text it was typed on
+  (`page_submit`'s `from`); the host makes that change in its page by the same
+  join. Nothing typed is written over text it was not typed on, and nothing is
+  refused for good.
+- **Taken words.** When a program, within a minute of a save, writes a page
+  without words Tine had just saved, the page and the file are as it wrote, and
+  the page names those blocks with **Put back** and **Leave out**
+  (`MailNotice::taken`, `page_answer_taken`). In memory only: up to three texts
+  of each page saved in the last minute, and nothing of the answer is kept. The
+  window keeps a page open for that minute.
+- "Always ask before applying an external change" asks instead of joining.
+
+Not covered: a program that writes in place and pauses for longer than the
+wait, or during a flush, a close or a stop; a late program whose read is older
+than a minute (its text stands, unnamed); a kill in the half second before a
+recovery record is made. A crash may bring a question back that the join or the
+user had settled just before. Cost: none for a key press; a save asks the file's
+date once or twice more and reads and parses nothing more unless the file
+changed; an outside write under a page with nothing unsaved compares two texts
+only within a minute of a save. Proof: `crates/tine-text/tests/page_join.rs`
+(random page pairs), `page_host/outside_random_tests.rs` (random sequences of
+typing, saves, programs, deletions, kills), `docs/storage-model/quint/outside.py`.
 
 A failed config read opens the graph read-only: existing files remain readable,
 and transactions reject mutations before disk steps. `Store::config().problem`
@@ -1589,8 +1609,8 @@ order itself lives in memory only.
     on the disk yet); nothing else that was finished is done again. Text typed
     on a new page or a link page goes with the operation. An old page that was
     typed on stays beside the new one. The start decides nothing about a page
-    another program changed: the running order meets it, so Tine asks and the
-    old page's file stays until the answer, as without a crash.
+    another program changed: the running order meets it, so the two are joined
+    or Tine asks, and the old page's file stays until then, as without a crash.
   - No for one of them: the operation stops. The old pages and their links
     stand. A new page's text is dropped only while the old page still has its
     own text (`Host::keeps`, below); else it is that page's unsaved text. The
@@ -1599,7 +1619,7 @@ order itself lives in memory only.
   A crash or power cut anywhere asks the same question at the next start.
   `DraftStatus::left` names the old pages that stay, and the window says so
   once (`graph-rename-left-pages`). One that another program changed is not
-  among them while its rename goes on: Tine asks about it instead.
+  among them while its rename goes on: it is joined, or Tine asks about it.
 - **One record per page.** An operation that takes a page over (a rename, a
   merge, a deletion) takes it out of the older record (`absorb`), and its own
   record does not go before that. A record stays whole until each of its pages
@@ -1611,7 +1631,7 @@ order itself lives in memory only.
   page since is its newest text and goes with it (`Scan::made`, `start_base`;
   `made_page_kill.rs`, `a_pull_killed_at_each_write_ends_with_all_of_its_pages`).
 - **One recovered page.** Its file holds the text: done. Its file is as it was
-  when the text was typed: saved. Changed: both are kept and Tine asks. No file,
+  when the text was typed: saved. Changed: the two are joined, or Tine asks. No file,
   and no operation of Tine made the page: the text waits for the user, whether
   the page was never saved or was deleted elsewhere, and after every later start
   too. `UnsavedPage::page` carries that text, so "Unsaved changes" names the page
@@ -1744,7 +1764,8 @@ Transport bytes are unchanged. Proof
 **Sessions.** Every host launch and every `page_window_reloaded` draws a
 process-unique session; the reload answers it with `next_id`, one past the
 host's last admitted request. Every mutating page command (`page_open`,
-`page_submit`, `page_move`, `page_discard`, `page_close`, `page_delete`)
+`page_submit`, `page_move`, `page_discard`, `page_answer_taken`, `page_close`,
+`page_delete`)
 carries the session and is not admitted under any other (`NotAdmitted`; a
 delete answers `Refused`), so a command from an earlier window, owner
 binding or host instance never applies. Mail carries the session it was
@@ -1756,24 +1777,14 @@ collected under, and the window drops mail of any other. A driver that ended
 `e101_every_host_instance_and_reload_draws_a_fresh_session`.
 
 **Live conflicts (GH #875).** Every successful disk observation uses the host's
-exact-byte read table: disk equal to the saved base clears the conflict while
-retaining unsaved input; disk equal to the serialized editor buffer advances
-the base and clears the conflict. The buffer equals the disk exactly when
-Keep mine would leave the file byte for byte as it is (GH #1090,
-`HostIo::keeps_file`, the serializer call Keep mine makes, laid out over that
-file): other indentation, line endings, a missing last newline or a byte order
-mark is the file's own layout. The page then holds the file's bytes at its
-unchanged version, so the window's text, block ids and input in flight stand.
-In the storage model, whose texts have no layout, that is the same text.
-Blank lines between blocks or at the end and spaces at a line's end are not
-layout: Keep mine writes other bytes, so the conflict stays and the review shows
-them. Once the file held exactly the draft's text the draft was saved; what
-another program writes afterwards is an ordinary change on disk. Differing versions retain both the conflict
-and the editor buffer. A taken input that remains conflicted schedules one
-fresh observation, even without another watcher event; the last observation
-alone cannot authorize retirement. Failed reads keep the input and conflict
-and use the existing observation retry/error path. Comparison is over the
-save serializer's bytes (including Org), never the resolver's block similarity.
+exact-byte read table: disk equal to the text the page was made from clears the
+conflict while retaining unsaved input; disk equal to the page's own text
+advances the base and clears it. Other bytes are joined when the save is due
+(above), which settles a file that differs only in layout: the page takes the
+file's. A taken input that remains conflicted schedules one fresh observation,
+even without another watcher event; the last observation alone cannot authorize
+retirement. Failed reads keep the input and conflict and use the existing
+observation retry/error path.
 Every live conflict offers Keep mine and Use disk version, on the banner and in
 the review; only that press drops the draft, as it is at the press: text typed
 while the window still waits for the host's answer to an earlier save stays, and
@@ -1790,7 +1801,7 @@ for both 1-block and 60-block pages. Proof: `page_host/driver_tests.rs`
 `page_host/mutation_tests.rs`
 `gh875_later_delivery_retires_only_exact_buffer_or_saved_base_matches`,
 `page_host/binding_path_tests.rs`
-`gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file`,
+`gh1090_a_file_with_all_that_was_typed_stands_without_a_question`,
 `gh1090_typing_across_the_ending_saves_in_the_files_layout`, and
 `scripts/e2e-beta-conflict-875.mjs`.
 

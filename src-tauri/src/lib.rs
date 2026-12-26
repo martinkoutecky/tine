@@ -852,6 +852,7 @@ tine_interface::commands! {
         #[ordered] page_commands::page_submit => _,
         #[ordered] page_commands::page_move => _,
         #[ordered] page_commands::page_discard => _,
+        #[ordered] page_commands::page_answer_taken => _,
         #[ordered] page_commands::page_close => _,
         page_commands::page_delete,
         page_commands::page_delete_file,

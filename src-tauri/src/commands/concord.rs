@@ -272,37 +272,30 @@ pub(crate) async fn resolve_vcs_marker_conflict(
     .map_err(|error| error.to_string())?
 }
 
-/// The Concord ledger's retained texts of one page: the candidates a live-draft
-/// review looks up its base in (by the draft's revision). Empty when there is
-/// no ledger or it cannot answer (2-way review).
-pub(crate) fn page_bases(slot: &GraphSlot, path: &str) -> Vec<String> {
-    slot.concord_ledger
-        .get()
-        .map(|ledger| ledger.page_bases(path))
-        .unwrap_or_default()
+/// The base of the page host's question about `path` (`PageHost::base_text`).
+fn asked_base(slot: &GraphSlot, path: &str) -> Result<Option<String>, String> {
+    let base = |host: &tine_pagehost::PageHost| host.base_text(&tine_names::PageId::from(path));
+    crate::page_commands::with_host(slot, base)
 }
 
 /// Review a live editor draft whose guarded save was refused against the file
-/// at `path` as it is now (og 8e). `base_rev` is the revision the editor
-/// loaded; the ledger text with that revision makes the review 3-way. The
+/// at `path` as it is now (og 8e), over the base its page host asks with. The
 /// answer's `conflict_rev` is the disk revision shown (`"absent"` for a missing
 /// file). Read-only.
 #[tine_interface::command]
 pub(crate) async fn live_conflict_diff(
     path: String,
     page: crate::page_commands::PageInput,
-    base_rev: Option<String>,
     state: GraphContext<'_>,
 ) -> Result<tine_pagehost::sync_diff::SyncConflictDiff, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let bases = page_bases(&slot, &path);
+        let base = asked_base(&slot, &path)?;
         tine_pagehost::live_conflict::live_conflict_diff(
             &slot.store,
             &path,
             &page.0,
-            base_rev.as_deref(),
-            &bases,
+            base.as_deref(),
         )
         .map_err(|e| e.to_string())
     })
@@ -327,18 +320,14 @@ pub(crate) async fn merge_live_conflict(
 ) -> Result<tine_index::model::PageDto, String> {
     let slot = slot_for_context(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let bases = if merge_base_rev.is_some() {
-            page_bases(&slot, &path)
-        } else {
-            Vec::new()
-        };
+        let base = asked_base(&slot, &path)?;
         tine_pagehost::live_conflict::merge_live_conflict(
             &slot.store,
             &path,
             &page.0,
             &conflict_rev,
             merge_base_rev.as_deref(),
-            &bases,
+            base.as_deref(),
             &decisions,
             pre_choice.as_deref().unwrap_or("union"),
         )

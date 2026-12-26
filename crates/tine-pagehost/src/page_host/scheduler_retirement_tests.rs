@@ -59,6 +59,7 @@ fn whole_retirement_preserves_unpublished_siblings() {
             &mut d,
             &[("extWriteD", json!([1, 1, true])), ("observe", json!([1]))],
         );
+        d.host.start_save(&key(1));
         d.draft_retiring(2);
         assert_eq!(
             d.whole_retires, 0,

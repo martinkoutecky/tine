@@ -114,6 +114,9 @@ pub(super) fn rename(x: &State) -> Option<State> {
         g.removed[p].insert(x.s.disk[p]);
     }
     s.disk[p] = j.bytes;
+    if x.texts.is_some() {
+        s.pages[p].base = j.bytes;
+    }
     s.job.phase = 3;
     s.job.ep = g.ext[p];
     if x.config.mutant("MPR") {

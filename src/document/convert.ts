@@ -185,7 +185,9 @@ function flatten(
     const childIds = flatten(d.children, key, pageName, byId, format, mark, retain);
     // Same structural key, same loaded block: leave its live object alone.
     // Changed blocks still get a new object, retiring deferred editor actions.
-    if (retain && existing && existing.page === pageName && existing.raw === d.raw
+    const typed = retain && existing?.page === pageName ? unsavedBlank(existing) : "";
+    const raw = typed && d.raw.at(-1) === existing!.raw.at(-1 - typed.length) ? d.raw + typed : d.raw;
+    if (retain && existing && existing.page === pageName && existing.raw === raw
       && existing.collapsed === d.collapsed && existing.parent === parent
       && !existing.originatedFromPageHeader) {
       if (existing.loadedRaw !== d.raw) existing.loadedRaw = d.raw;
@@ -199,7 +201,7 @@ function flatten(
     if (d.id) acquireSeededFacets(d.raw, format, facetsFromDto(d), () => doc.byId[key]);
     byId[key] = {
       id: key,
-      raw: d.raw,
+      raw,
       loadedRaw: d.raw,
       ...mark(d, existing?.page === pageName ? unwrap(existing) : undefined),
       collapsed: d.collapsed,
@@ -294,6 +296,12 @@ function textToSave(n: ReadonlyNode): string {
     if (own.some((p) => p.line[1] === end && hides(hide, p.key, properties))) raw = n.raw;
   }
   return raw;
+}
+
+/** The blanks at the end of `n` that its saves leave out: they stay in the editor when the page's text comes in again. */
+function unsavedBlank(n: ReadonlyNode): string {
+  const saved = textToSave(n);
+  return n.raw.startsWith(saved) ? n.raw.slice(saved.length) : "";
 }
 
 function toDto(id: string): BlockDto {

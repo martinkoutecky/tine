@@ -37,6 +37,7 @@ impl PageHost {
             drafts,
             mail: Arc::new(Mutex::new(Box::new(mail))),
             kinds: Arc::new(Mutex::new(Box::new(kinds))),
+            asks: Arc::new(Mutex::new(Box::new(|| false))),
         })
     }
 
@@ -61,6 +62,7 @@ impl PageHost {
         let mut io = ProductionIo::attach_bound(bound, app_data, graph_id, owned);
         let spellings = io.spellings().clone();
         io.storage_diag = storage_diag.clone();
+        io.asks = launch.asks.clone();
         io.store = Arc::downgrade(store);
         let mut host = Host::new(io, BTreeMap::new());
         host.storage_diag = storage_diag;

@@ -118,7 +118,9 @@ fn overloaded_ledger_keeps_conflict_inventory_and_two_way_resolution_working() {
     save(&slot, "pages/Desk.md", "Desktop");
     pump(&slot, &sub);
     let ledger = slot.concord_ledger.get().unwrap();
-    assert!(!ledger.page_bases("pages/Desk.md").is_empty());
+    assert!(!ledger
+        .conflict_bases("pages/Desk.md", "pages/Desk.md")
+        .is_empty());
     let (tx, _paused_disk) = mpsc::channel();
     *ledger.tx.lock().unwrap() = Some(tx);
     for _ in 0..QUEUE_MAX_ITEMS + 2 {
@@ -140,7 +142,9 @@ fn overloaded_ledger_keeps_conflict_inventory_and_two_way_resolution_working() {
     );
     let bases = ledger.conflict_bases(COPY, "pages/Desk.md");
     assert!(bases.is_empty());
-    assert!(ledger.page_bases("pages/Desk.md").is_empty());
+    assert!(ledger
+        .conflict_bases("pages/Desk.md", "pages/Desk.md")
+        .is_empty());
     let diff = conflicts::sync_conflict_diff(&slot.store, "pages/Desk.md", COPY, &bases)
         .unwrap()
         .unwrap();
@@ -931,100 +935,4 @@ fn a_master_layout_ledger_tree_is_byte_identical_after_og_opens_saves_and_prunes
     assert_eq!(tree(&app_data.join("concord-ledger")), before);
     drop(slot);
     let _ = std::fs::remove_dir_all(dir);
-}
-
-/// og 8e through the ledger the commands read: the editor loaded "Desktop 5"
-/// (a Tine save the ledger recorded) and deleted " 5"; another editor appended
-/// " kk" on disk. The live review finds the editor's base by revision, is
-/// 3-way with a `merged` proposal, and the apply writes the composed body at
-/// the reviewed disk revision. With an unusable ledger the same review is
-/// 2-way and still resolves (the ledger never blocks a resolve).
-#[test]
-fn a_live_draft_conflict_reviews_three_way_against_the_editors_ledger_base() {
-    use tine_pagehost::live_conflict::{live_conflict_diff, merge_live_conflict};
-    for (label, usable) in [("live-ledger", true), ("live-no-ledger", false)] {
-        let dir = scratch(label);
-        std::fs::write(dir.join("graph/pages/Desk.md"), body("seed")).unwrap();
-        let app_data = if usable {
-            dir.join("appdata")
-        } else {
-            std::fs::write(dir.join("appdata-file"), "not a directory").unwrap();
-            dir.join("appdata-file")
-        };
-        let (slot, sub) = open_slot(&dir, app_data);
-        save(&slot, "pages/Desk.md", "Desktop 5");
-        pump(&slot, &sub);
-        let read = slot.store.page(&PageId::from("pages/Desk.md")).unwrap();
-        let base_rev: String = read.rev.into();
-        let mut draft = read.doc;
-        draft.blocks[1].raw = format!("Desktop\nid:: {ID}");
-        external(&slot, "pages/Desk.md", &body("Desktop 5 kk"));
-        pump(&slot, &sub);
-        let bases = crate::concord::page_bases(&slot, "pages/Desk.md");
-        let diff = live_conflict_diff(
-            &slot.store,
-            "pages/Desk.md",
-            &draft,
-            Some(&base_rev),
-            &bases,
-        )
-        .unwrap();
-        assert_eq!(diff.three_way, usable, "{label}");
-        let decisions = preselected(&diff);
-        assert_eq!(decisions.values().any(|d| d == "merged"), usable, "{label}");
-        // Step 3b R6: the merge alone is read-only and composes exactly what
-        // the apply writes, the base found by the review's name for it.
-        let merged = merge_live_conflict(
-            &slot.store,
-            "pages/Desk.md",
-            &draft,
-            &diff.conflict_rev,
-            diff.merge_base_rev.as_deref(),
-            &bases,
-            &decisions,
-            "union",
-        )
-        .unwrap();
-        assert_eq!(
-            std::fs::read_to_string(dir.join("graph/pages/Desk.md")).unwrap(),
-            body("Desktop 5 kk"),
-            "{label}: the merge wrote"
-        );
-        // The apply (STEP3 R6): the window submits the merged page through
-        // its page host guarded by the reviewed disk revision; here the same
-        // guarded write over the transaction.
-        let mut tx = slot
-            .store
-            .page_plan(Some(tine_store::EditKind::ReplacePage));
-        tx.save_page(
-            &[tine_store::EditKind::ReplacePage],
-            &PageId::from("pages/Desk.md"),
-            SaveBase::Existing(tine_store::FileRev::from(diff.conflict_rev.clone())),
-            &merged,
-        );
-        assert!(matches!(
-            {
-                let app = tempfile::tempdir().unwrap();
-                let host =
-                    tine_pagehost::PageHost::start_for_tests(&slot.store, app.path()).unwrap();
-                host.apply(tx.plan().unwrap())
-            },
-            Ok(())
-        ));
-        let written = std::fs::read_to_string(dir.join("graph/pages/Desk.md")).unwrap();
-        if usable {
-            assert_eq!(written, body("Desktop kk"));
-        } else {
-            for text in ["- Desktop\n", "Desktop 5 kk"] {
-                assert!(written.contains(text), "{text:?} lost: {written}");
-            }
-        }
-        let raws = |page: &tine_index::model::PageDto| -> Vec<String> {
-            page.blocks.iter().map(|block| block.raw.clone()).collect()
-        };
-        let reread = slot.store.page(&PageId::from("pages/Desk.md")).unwrap();
-        assert_eq!(raws(&merged), raws(&reread.doc), "{label}");
-        drop(slot);
-        let _ = std::fs::remove_dir_all(dir);
-    }
 }

@@ -119,7 +119,7 @@ fn m3_c3_c4_model_parent_loss_refines_external_absence_and_conflict() {
                     assert_eq!(d.host.advance_save(), Disposition::Pending);
                 }
                 run(&mut d, &[("check", json!([]))]);
-                assert!(d.host.pages[&key(0)].conflict);
+                assert!(d.host.pages[&key(0)].apart());
                 d.stepped = false;
                 run(&mut d, &[("draftSync", json!([0]))]);
                 assert_eq!(

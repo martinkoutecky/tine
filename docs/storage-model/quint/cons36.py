@@ -2,8 +2,9 @@
 """s3.6 vs s3.5: unchanged old scenarios x every profile x every old mutant.
 
 Only the two precisely named claimed-creating-flush refusals may differ, and
-the two saves that s3.5 ends Published over another program's bytes, and the
-older draft that s3.6 offers instead of saving (`later`).
+the two saves that s3.5 ends Published over another program's bytes, the
+older draft that s3.6 offers instead of saving (`later`), and the scenarios in
+which a text typed on an older version now has that version as its base.
 No scenario, invariant, mutant or bound is changed to perform this comparison.
 Run at repository root; raw Quint outputs stay under artifacts/sb1-model/cons36.
 """
@@ -13,6 +14,9 @@ import os
 from pathlib import Path
 import re
 import run
+
+
+SCENARIOS = 278
 
 
 def compare(case):
@@ -26,19 +30,20 @@ def compare(case):
         errors = dict(re.findall(r'\n\s+\d+\) (\w+):\n\s+Error \[(QNT\d+)\]', output))
         assert set(errors) == set(failed), (model, case, failed, errors)
         outcomes = {**dict.fromkeys(passed, 'pass'), **errors}
-        assert len(outcomes) == 264, (model, case, len(outcomes))
+        assert len(outcomes) == SCENARIOS, (model, case, len(outcomes))
         results.append(outcomes)
     old, new = results
     diffs = {name: (old[name], new[name]) for name in old if old[name] != new[name]}
     expected = dict.fromkeys(['ownSlotClaimAfterAdmission', 'qDeleteBeforeReply',
                               'qExternalBetweenRenameAndReply'], ('pass', 'QNT513'))
-    expected['qOldDraftAfterStaleCrash'] = ('pass', 'QNT508')
+    expected |= dict.fromkeys(['qOldDraftAfterStaleCrash', 'qStaleExternalReverts', 'qStaleRestoredUnseen',
+                               'qTypeDuringDiscard'], ('pass', 'QNT508'))
     if mutant == 'MNS':
         expected['ownSlotMutantTwoFiles'] = ('QNT508', 'QNT513')
     # A mutant that already fails a named scenario in s3.5 leaves nothing to refuse there.
     expected = {name: pair for name, pair in expected.items() if old[name] == pair[0]}
     assert diffs == expected, (case, diffs, expected)
-    return f'{profile}/{mutant}: 264 outcomes, {len(diffs)} intended refusals, 0 other differences', len(diffs)
+    return f'{profile}/{mutant}: {SCENARIOS} outcomes, {len(diffs)} intended refusals, 0 other differences', len(diffs)
 
 
 if __name__ == '__main__':
@@ -54,5 +59,5 @@ if __name__ == '__main__':
             total += differences
             print(message, flush=True)
     assert total == 872
-    print(f'PASS: {len(cases)} cases x 264 scenarios = {len(cases)*264} comparisons; '
+    print(f'PASS: {len(cases)} cases x {SCENARIOS} scenarios = {len(cases)*SCENARIOS} comparisons; '
           f'{total} intended new refusals; 0 unexpected differences')

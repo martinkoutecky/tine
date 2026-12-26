@@ -88,6 +88,21 @@ impl<F: ConformanceIo> Driver<F> {
         result
     }
 
+    fn based_by(&self, name: &str, args: &[Value]) -> bool {
+        let state = &self.oracle.state()["s"];
+        let first = &state["up"][0];
+        let version = first["p"]
+            .as_u64()
+            .map(|p| &state["pages"][p as usize]["ver"]);
+        match name {
+            "dirSync" => args[0] == json!(false) || args[0] == json!(0),
+            "deliverUp" => {
+                first["kind"] == "submit" && first["ro"] == NONE && Some(&first["bv"]) != version
+            }
+            _ => false,
+        }
+    }
+
     fn step_inner(&mut self, name: &str, args: &[Value]) -> bool {
         // M3: a scripted successful platform flush can still fail the new
         // publication-identity check. Select the existing Uncertain successor
@@ -160,6 +175,7 @@ impl<F: ConformanceIo> Driver<F> {
             return self.publish();
         }
         let successor = self.oracle.next(name, args);
+        self.based |= self.based_by(name, args);
         if successor.is_none() {
             let continuation = self.continuation();
             if let Some(kind) = continuation.filter(|_| matches!(name, "extWrite" | "extWriteD")) {
@@ -289,8 +305,10 @@ impl<F: ConformanceIo> Driver<F> {
                     } else {
                         self.host.start_save(&page)
                     };
+                    // A page apart from its file is joined with it at most.
+                    let joined = name.starts_with("flush") && self.host.job.is_none();
                     assert!(
-                        matches!(result, Disposition::Disabled | Disposition::Waiting),
+                        joined || matches!(result, Disposition::Disabled | Disposition::Waiting),
                         "{name}: host accepted disabled save after admission stutter: {result:?}"
                     );
                 }

@@ -40,9 +40,14 @@ fn key(p: usize) -> String {
     format!("{p:04}.md")
 }
 
+/// The model's texts are opaque: bytes the host finds nothing in to join.
+fn text(label: &str) -> Text {
+    Some(Arc::from([b"\xff", label.as_bytes()].concat()))
+}
+
 fn value(t: &Text) -> i64 {
-    t.as_ref()
-        .map_or(-1, |b| std::str::from_utf8(b).unwrap().parse().unwrap())
+    let label = |b: &Arc<[u8]>| std::str::from_utf8(&b[1..]).unwrap().parse().unwrap();
+    t.as_ref().map_or(-1, label)
 }
 
 fn model_host(profile: &str) -> Host<ModelFs> {
@@ -67,6 +72,7 @@ fn submit(d: &Test, receive: &mpsc::Receiver<Delivered>, p: usize, bytes: &str) 
             bytes: text(bytes),
             version,
             resolve: None,
+            from: None,
         },
     );
     answered(receive, id);

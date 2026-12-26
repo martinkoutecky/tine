@@ -88,14 +88,16 @@ pub(super) fn index(key: &str) -> usize {
     key.trim_end_matches(".md").parse().unwrap()
 }
 
+/// The model's texts are opaque, only equal or not: bytes that are no text,
+/// so that the host has nothing in them to join and asks.
 pub(super) fn text(label: i64) -> Text {
-    (label != ABSENT).then(|| Arc::from(label.to_string().into_bytes()))
+    (label != ABSENT).then(|| Arc::from([b"\xff", label.to_string().as_bytes()].concat()))
 }
 
 pub(super) fn label(bytes: &Text) -> i64 {
-    bytes
-        .as_ref()
-        .map_or(ABSENT, |b| std::str::from_utf8(b).unwrap().parse().unwrap())
+    bytes.as_ref().map_or(ABSENT, |b| {
+        std::str::from_utf8(&b[1..]).unwrap().parse().unwrap()
+    })
 }
 
 pub(super) fn base(base: &Base) -> i64 {

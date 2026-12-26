@@ -293,6 +293,7 @@ export const PUBLISHED_REFUSED_METHODS = [
   "pageOpen",
   "pageSubmit",
   "pageMove",
+  "pageAnswerTaken",
   "pageDiscard",
   "pageClose",
   "pageDelete",

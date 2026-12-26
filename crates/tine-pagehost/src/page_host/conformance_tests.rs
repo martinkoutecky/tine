@@ -144,6 +144,7 @@ fn queued_refusal_mutant_without_oracle_input_is_rejected() {
             bytes: text(3),
             version: d.host.pages[&key(0)].version,
             resolve: None,
+            from: None,
         },
     );
     d.step(
@@ -235,7 +236,8 @@ fn review_unknown_observation_resolution_through_actual_host() {
             &[("deliverUp", json!([true])), ("wRecv", json!([0]))],
         );
         assert_eq!(d.observed["s"]["pages"][0]["buf"], json!(1));
-        assert_eq!(d.observed["s"]["pages"][0]["base"], json!(UNKNOWN));
+        // The text the window typed on, not one it was never shown.
+        assert_eq!(d.observed["s"]["pages"][0]["base"], json!(2));
     }
 }
 
@@ -470,6 +472,14 @@ fn m3_identity_refinement_requires_the_adapter_to_refuse() {
     .is_err());
 }
 
+/// The scenarios that expect a base nobody knows for a text that came in late.
+/// s3.6 knows it: the text it was typed on.
+pub(super) const BASE_RULE: [&str; 3] = [
+    "qStaleExternalReverts",
+    "qStaleRestoredUnseen",
+    "qTypeDuringDiscard",
+];
+
 #[test]
 fn all_s3_scenarios_in_four_profiles() {
     let fixture: Value =
@@ -516,7 +526,13 @@ fn all_s3_scenarios_in_four_profiles() {
             } else if outcome != Err("twin-saveFail-refinement") {
                 let observed = outcome.map_or_else(|e| e, |_| "pass");
                 let expected = &oracle["outcomes"][name];
-                if expected != observed {
+                if BASE_RULE.contains(&name.as_str()) {
+                    assert_eq!(
+                        (expected, observed),
+                        (&json!("pass"), "assertion"),
+                        "{name}"
+                    );
+                } else if expected != observed {
                     mismatches.push(format!(
                         "{profile}/{name}: expected {expected}, observed {observed}"
                     ));
@@ -899,7 +915,7 @@ fn ratchet(r: &Replayed, expected: &str) {
 fn committed_itf_traces_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/traces.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1298, barriers: 1923, twins: 1, occupied: 0, queued: 3, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 22, \"refusal-continuation/check\": 2, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/flush\": 2, \"refusal-continuation/rename\": 1, \"refusal-continuation/wEdit\": 1, \"refusal-continuation/wOpTo\": 1, \"refusal-continuation/wRecv\": 2, \"refusal-continuation/wResolve\": 1, \"twin-suffix/dirSync\": 1}, truncated: [], unreplayed: 0 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1261, actions: 1276, barriers: 1893, twins: 1, occupied: 0, queued: 3, effective: 0, save_kinds: 0, stutters: {\"base-continuation/check\": 1, \"base-continuation/dirSync\": 2, \"base-continuation/flush\": 1, \"base-continuation/rename\": 2, \"publish/check\": 20, \"refusal-continuation/check\": 2, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/flush\": 2, \"refusal-continuation/rename\": 1, \"refusal-continuation/wEdit\": 1, \"refusal-continuation/wOpTo\": 1, \"refusal-continuation/wRecv\": 2, \"refusal-continuation/wResolve\": 1, \"twin-suffix/dirSync\": 1}, truncated: [\"truncated/switchFin@24:all/-\"], unreplayed: 19 }");
 }
 
 fn frozen_twin_then_delete() -> Value {
@@ -1047,7 +1063,7 @@ fn generated_itf_traces_through_host() {
 fn committed_witnesses_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/witnesses.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 45, scripted: 8517, actions: 8540, barriers: 10726, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 45, scripted: 8517, actions: 8540, barriers: 10725, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"base-continuation/flush\": 1, \"publish/check\": 26}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }
 
 #[test]
@@ -1060,5 +1076,5 @@ fn short_witnesses_through_host() {
         .as_array_mut()
         .unwrap()
         .retain(|trace| trace["states"].as_array().unwrap().len() <= 100);
-    ratchet(&replay(&fixture, None), "Replayed { traces: 42, scripted: 508, actions: 531, barriers: 715, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 42, scripted: 508, actions: 531, barriers: 714, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"base-continuation/flush\": 1, \"publish/check\": 26}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }

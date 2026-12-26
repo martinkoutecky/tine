@@ -21,7 +21,7 @@ import { pageToDto } from "./convert";
 import { initParser } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
 import { setToasts, toasts } from "../toasts";
-import { bindTestHost } from "./host/wiring.test.support";
+import { aMinute, bindTestHost, movableTime } from "./host/wiring.test.support";
 import { transferInProgress, unsettledPages } from "./host/wiring";
 import { installDiskHost } from "../diskHost.test.support";
 import type { BlockDto, PageDto } from "../types";
@@ -79,6 +79,7 @@ async function leave(name: string): Promise<void> {
   setDoc("feed", doc.feed.filter((each) => each !== name)); // a day in the feed never leaves this way
   endEdit("external-reload"); // nor does the page being edited
   await vi.waitFor(() => expect(unsettledPages()).not.toContain(name));
+  await aMinute();
   leaving = name;
   evictIfNeeded();
   leaving = "";
@@ -116,6 +117,7 @@ async function pressAll(check: () => void): Promise<void> {
 
 beforeAll(() => initParser());
 async function start(): Promise<void> {
+  movableTime();
   serial = 0; route = "A"; leaving = "";
   setToasts([]);
   vi.spyOn(backend(), "writeRich").mockResolvedValue();
@@ -148,6 +150,7 @@ function stop(): void {
   setGraphMeta(null);
   setToasts([]);
   vi.restoreAllMocks();
+  vi.useRealTimers();
 }
 beforeEach(start);
 afterEach(stop);
@@ -249,8 +252,9 @@ describe.each([["global", false], ["page only", true]] as const)("Undo and Redo,
   const drops: Record<string, () => unknown> = {
     "deleted": async () => { expect(await deletePage("A", "journal", "journals/A.md")).toBe(true); files.delete("A"); },
     "forgotten": () => forgetPage("A"),
-    "renamed": () => {
+    "renamed": async () => {
       installPageIdentityNavigation(() => {});
+      await aMinute();
       expect(rekeyPageIdentityByPath("journals/A.md", "A2")).toBe(true);
       files.set("A2", { ...files.get("A")!, name: "A2" }); files.delete("A");
     },
@@ -494,6 +498,7 @@ it("retiring a day of the feed drops its steps with the older ones they rest on"
   indentBlock(key("b2"), 0);
   await move("a2", "b4");
   await saved();
+  await aMinute();
   unpin.forEach((release) => release());
   const extra = Array.from({ length: 10 }, (_, i) => ({ ...page("A", [block("x")]), id: `journals/E${i}.md`, name: `E${i}`, title: `E${i}`, day: 20260101 + i }) as never);
   loadFeed([...NAMES.map((name) => structuredClone(files.get(name)!)), ...extra]);

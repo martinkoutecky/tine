@@ -40,17 +40,11 @@ impl<F: HostIo> Host<F> {
     /// have moved the index past them since (V3, REVIEW-3a).
     pub(super) fn adopt_read(&mut self, key: &str, bytes: Text) -> bool {
         let mut page = self.pages[key].clone();
-        if let (Some(draft), Some(disk)) = (&page.buf, &bytes) {
-            // GH #1090: Keep mine would leave this file as it is, so there is
-            // nothing to decide. The page takes the file's layout at its own
-            // version: the window's text, and what it types on it, stand.
-            if !page.clean()
-                && draft != disk
-                && page.base != Base::Known(bytes.clone())
-                && self.fs.keeps_file(key, draft, disk)
-            {
-                page.buf = bytes.clone();
-            }
+        // Any text but the one Tine saved there, and that one too once
+        // another had taken its place: a program begins with it again.
+        let own = page.base == Base::Known(bytes.clone()) && !page.unjoined && !page.conflict;
+        if !own && page.obs.as_ref() != Some(&bytes) {
+            self.events.push(Event::Outside(key.into()));
         }
         page.observe(bytes.clone(), self.next_version());
         if page == self.pages[key] {
@@ -81,24 +75,29 @@ impl<F: HostIo> Host<F> {
         let Some(page) = self.pages.get(key).cloned() else {
             return Disposition::Disabled;
         };
-        if page.clean() || page.conflict {
+        if page.clean() || page.waits_for_user() {
             return Disposition::Disabled;
+        }
+        if page.unjoined {
+            return self.join_outside(key);
         }
         // A running rename's order (option 2): its witness wakes the driver.
         if self.order.gated(key) {
             return Disposition::Waiting;
         }
-        let bench = tine_base::bench_events::save_begin(page.version, || self.fs.spelling(key));
+        let first = page.first.map(|first| (first.text, first.version));
+        let (bytes, version) = first.unwrap_or((page.buf, page.version));
+        let bench = tine_base::bench_events::save_begin(version, || self.fs.spelling(key));
         self.job = Some(SaveJob {
             page: key.into(),
             phase: if self.custody.contains_key(key) {
                 SavePhase::Custody
             } else {
-                self.first_phase(key, &page.buf)
+                self.first_phase(key, &bytes)
             },
-            bytes: page.buf.clone(),
-            base: page.base.clone(),
-            version: page.version,
+            bytes,
+            base: page.base,
+            version,
             #[cfg(test)]
             epoch: 0,
             removed: None,
@@ -107,6 +106,36 @@ impl<F: HostIo> Host<F> {
             collisions: 0,
             bench,
         });
+        Disposition::Pending
+    }
+
+    /// The save of `key` is due and another program wrote its file: join the
+    /// two texts. The save itself is the next step, unless the page asks.
+    fn join_outside(&mut self, key: &str) -> Disposition {
+        let keys = BTreeSet::from([key.into()]);
+        if self.lacks_locks(&keys) {
+            return Disposition::Waiting;
+        }
+        let mut page = self.pages[key].clone();
+        let (Base::Known(before), Some(theirs)) = (page.base.clone(), page.obs.clone()) else {
+            unreachable!("only a read of the file, over a known base, is joined");
+        };
+        let (from, buf) = (page.version, page.buf.clone());
+        if buf == before {
+            self.order.replaced(key, from, &buf);
+        }
+        let asks = self.fs.always_asks();
+        page.join(self.format(key), &before, &theirs, asks);
+        if page.buf != buf {
+            page.version = self.next_version();
+            self.version = page.version;
+            self.events.push(Event::Joined {
+                page: key.into(),
+                from,
+                version: page.version,
+            });
+        }
+        self.with_locks(&keys, |host| host.set_page(key, Some(page)));
         Disposition::Pending
     }
 
@@ -362,13 +391,7 @@ impl<F: HostIo> Host<F> {
                 }
                 match movement.result {
                     Ok(()) => {
-                        self.order.renamed(&key, job.version, job.bytes.as_deref());
-                        #[cfg(test)]
-                        self.events.push(Event::Renamed {
-                            page: key.clone(),
-                            bytes: job.bytes.clone(),
-                            version: job.version,
-                        });
+                        self.edit_renamed(&job);
                         // A restored deletion moved nothing; its marker owes nothing.
                         job.phase = if job.removed.is_some() {
                             SavePhase::TrashSync
@@ -520,6 +543,16 @@ impl<F: HostIo> Host<F> {
     fn edit_renamed(&mut self, job: &SaveJob) {
         self.order
             .renamed(&job.page, job.version, job.bytes.as_deref());
+        if let Base::Known(was) = &job.base {
+            self.events.push(Event::Saved {
+                page: job.page.clone(),
+                was: was.clone(),
+                now: job.bytes.clone(),
+            });
+        }
+        let mut page = self.pages[&job.page].clone();
+        page.renamed(&job.bytes);
+        self.set_page(&job.page, Some(page));
         #[cfg(test)]
         self.events.push(Event::Renamed {
             page: job.page.clone(),

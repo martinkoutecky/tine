@@ -113,6 +113,7 @@ fn recovered_page_at_depth(depth: Option<tine_store::Depth>, cold: bool) {
             drafts: DraftOwnership::Owned,
             mail: Arc::new(Mutex::new(Box::new(|_| {}))),
             kinds: Arc::new(Mutex::new(Box::new(|_, _| {}))),
+            asks: Arc::new(Mutex::new(Box::new(|| false))),
         })
         .unwrap()
     });

@@ -315,14 +315,21 @@ impl<F: HostIo> Host<F> {
     /// the record's base may hold it because the record's text was never
     /// saved, which saves it now without a question, or because the base was
     /// saved again later: then it is unknown, so the record's text is offered
-    /// as a conflict and never replaces the file by itself. The page's file is
-    /// read only when it is later than the record (`vehicles`, by page).
+    /// as a conflict and never replaces the file by itself. It is unknown too
+    /// for the text of a save that was not confirmed: any other text in the
+    /// file can be the one from before that save, back after a power cut. The
+    /// page's file is read only for these two (`vehicles`: by page, which files
+    /// may be earlier than it).
     pub(super) fn recovered_base(
         &mut self,
         record: &Record,
         vehicles: &BTreeMap<&str, Vec<&str>>,
     ) -> Base {
         let key = &record.page;
+        if record.bytes.is_some() && record.base == Base::Known(record.bytes.clone()) {
+            let there = self.fs.read_page(key).as_ref() == Ok(&record.bytes);
+            return [Base::Unknown, record.base.clone()][there as usize].clone();
+        }
         // Identical copies: the oldest tells when the record was made.
         if !(vehicles[key.as_str()].iter()).any(|name| self.fs.saved_since(key, name)) {
             return record.base.clone();

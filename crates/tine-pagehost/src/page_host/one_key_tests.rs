@@ -91,13 +91,10 @@ fn a_move_whose_first_page_is_in_conflict_and_the_file_wins() {
     // P's own save waits until the other program has written.
     live.pause(true);
     send(&live, &p_key, &from, opened.version);
-    let text = "- a\n- b\n- c\n- d\n";
+    let text = "- a\n- b changed\n- c\n";
     live.replace_externally(p, text);
     live.pause(false);
-    let mail = live.wait(&p_key, "conflict", |mail| {
-        mail.page.as_ref().is_some_and(|page| page.conflict)
-    });
-    let page = mail.page.unwrap();
+    let page = live.until_it_asks(&p_key);
     let id = live
         .submit(&p_key, text, page.version, Some(&token(text)))
         .unwrap();

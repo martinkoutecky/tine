@@ -1,7 +1,14 @@
-//! Character-level three-way merge over one block body, for the Direct Files
-//! conflict resolver. [`merge_disjoint`] produces a merged body that is only
-//! ever PRE-SELECTED for the user to confirm, never auto-applied, which is why
-//! it may use the relaxed collision rule of [`hunks_collide_relaxed`].
+//! Three-way merges over one block's text. [`join_text`] joins what two sides
+//! did to it, word by word, and says which places both changed.
+//! [`merge_disjoint`] is for the Direct Files conflict resolver: character by
+//! character, a body that is only ever PRE-SELECTED for the user to confirm,
+//! never auto-applied, which is why it may use the relaxed collision rule of
+//! [`hunks_collide_relaxed`].
+
+use crate::block_regions::{header_of, raw_range, Range};
+use crate::block_text::{text_format, Coords};
+use crate::BlockText;
+use lsdoc::ast::{Block, Inline};
 
 /// Inputs larger than this (per text, in bytes) get no merge proposal
 /// without diffing; the bounded search below stays cheap.
@@ -23,6 +30,236 @@ struct Hunk {
     base_start: usize,
     base_end: usize,
     replacement: String,
+}
+
+/// A stretch of a joined text ([`join_text`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Piece {
+    /// At most one side changed it, or both the same way.
+    Settled(String),
+    /// Both sides changed it: what it was, and what each side made of it.
+    Disputed {
+        before: String,
+        mine: String,
+        theirs: String,
+    },
+}
+
+/// One unit of a block's text: a word, a character that is none, or an inline
+/// piece as the parser returns it. `fixed`: it is not running text (a task's
+/// state, a priority, a date, a property, a drawer).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Word<'a> {
+    text: &'a str,
+    fixed: bool,
+}
+
+/// What `mine` and `theirs` each made of the block text `before`, joined.
+/// Changes are joined where an untouched word stands between them. A change of
+/// anything but running text on one side, and any other change on the other,
+/// are one dispute; so is a text the parser gives no pieces for, or a joined
+/// one it reads as other pieces than those it was made of. Two parses and one
+/// more of the result; O(text) and the diffs.
+pub fn join_text(before: &str, mine: &str, theirs: &str, is_org: bool) -> Vec<Piece> {
+    if before == mine || mine == theirs {
+        return vec![Piece::Settled(theirs.into())];
+    }
+    if before == theirs {
+        return vec![Piece::Settled(mine.into())];
+    }
+    joined_words(before, mine, theirs, is_org).unwrap_or_else(|| {
+        vec![Piece::Disputed {
+            before: before.into(),
+            mine: mine.into(),
+            theirs: theirs.into(),
+        }]
+    })
+}
+
+fn joined_words(before: &str, mine: &str, theirs: &str, is_org: bool) -> Option<Vec<Piece>> {
+    let [base, ours, others] = [before, mine, theirs].map(|text| words(text, is_org));
+    let (base, ours, others) = (base?, ours?, others?);
+    let sides = [changes(&base, &ours)?, changes(&base, &others)?];
+    let fixed = |side: &[Change]| {
+        let mut all = side
+            .iter()
+            .flat_map(|c| base[c.0.clone()].iter().chain(c.1));
+        all.any(|word| word.fixed)
+    };
+    if sides[0] != sides[1] && sides.iter().any(|side| fixed(side)) {
+        return None;
+    }
+    let text = |words: &[Word]| words.iter().map(|word| word.text).collect::<String>();
+    let (mut out, mut made, mut at, mut next) = (Vec::new(), Vec::new(), 0, [0, 0]);
+    while let Some(start) = (0..2)
+        .filter_map(|s| Some(sides[s].get(next[s])?.0.start))
+        .min()
+    {
+        // The changes with no untouched word between them.
+        let (from, mut end) = (next, start);
+        while let Some(s) = (0..2).find(|&s| {
+            sides[s].get(next[s]).is_some_and(|c| {
+                c.0.start <= end || !base[end..c.0.start].iter().any(|word| is_word(word.text))
+            })
+        }) {
+            end = end.max(sides[s][next[s]].0.end);
+            next[s] += 1;
+        }
+        let version = |s: usize| {
+            let (mut words, mut at) = (Vec::new(), start);
+            for (range, new) in &sides[s][from[s]..next[s]] {
+                words.extend_from_slice(&base[at..range.start]);
+                words.extend_from_slice(new);
+                at = range.end;
+            }
+            words.extend_from_slice(&base[at..end]);
+            words
+        };
+        made.extend_from_slice(&base[at..start]);
+        out.push(Piece::Settled(text(&base[at..start])));
+        let changed = |s: usize| from[s] < next[s];
+        let [a, b] = [version(0), version(1)];
+        if changed(0) && changed(1) && a != b {
+            out.push(Piece::Disputed {
+                before: text(&base[start..end]),
+                mine: text(&a),
+                theirs: text(&b),
+            });
+        } else {
+            let version = if changed(0) { a } else { b };
+            out.push(Piece::Settled(text(&version)));
+            made.extend(version);
+        }
+        at = end;
+    }
+    made.extend_from_slice(&base[at..]);
+    out.push(Piece::Settled(text(&base[at..])));
+    let asks = out.iter().any(|p| matches!(p, Piece::Disputed { .. }));
+    (asks || words(&text(&made), is_org)? == made).then_some(out)
+}
+
+pub(crate) fn is_word(text: &str) -> bool {
+    text.chars().any(char::is_alphanumeric)
+}
+
+/// A replaced range of the words before, and the words there now.
+type Change<'a> = (std::ops::Range<usize>, &'a [Word<'a>]);
+
+/// The changes from `base` to `target`; `None` when they are too far apart.
+fn changes<'a>(base: &[Word], target: &'a [Word<'a>]) -> Option<Vec<Change<'a>>> {
+    let gaps = gaps(base, target)?.into_iter();
+    Some(gaps.map(|(was, now)| (was, &target[now])).collect())
+}
+
+/// The stretches in which `target` differs from `base`, as ranges of both;
+/// `None` when the bounded search gives up.
+pub(crate) fn gaps<T: PartialEq>(
+    base: &[T],
+    target: &[T],
+) -> Option<Vec<(std::ops::Range<usize>, std::ops::Range<usize>)>> {
+    let same = |(a, b): &(&T, &T)| a == b;
+    let head = base.iter().zip(target).take_while(same).count();
+    let (b, t) = (&base[head..], &target[head..]);
+    let tail = (b.iter().rev().zip(t.iter().rev()).take_while(same)).count();
+    let (b, t) = (&b[..b.len() - tail], &t[..t.len() - tail]);
+    let (mut out, mut at) = (Vec::new(), (head, head));
+    for (x, y) in lcs_matches(b, t)?.into_iter().chain([(b.len(), t.len())]) {
+        let (x, y) = (x + head, y + head);
+        if at != (x, y) {
+            out.push((at.0..x, at.1..y));
+        }
+        at = (x + 1, y + 1);
+    }
+    Some(out)
+}
+
+/// A block's text in its units: running text is what the parser returns as
+/// plain, and a stretch between two such texts is one piece. `None` when it
+/// does not say where something fixed is.
+fn words(raw: &str, is_org: bool) -> Option<Vec<Word<'_>>> {
+    let read = || BlockText::titled(raw, text_format(is_org));
+    #[cfg(not(target_arch = "wasm32"))]
+    let read = std::panic::catch_unwind(read).ok()?;
+    #[cfg(target_arch = "wasm32")]
+    let read = read();
+    let place = |span: &Option<_>| raw_range(raw, span, Coords::Block(read.positions()));
+    let header = header_of(read.tree(), Some(read.positions()));
+    let (mut plain, mut fixed) = (Vec::new(), Vec::new());
+    if header.marker.is_some() {
+        fixed.push(header.marker_range?);
+    }
+    if header.priority.is_some() {
+        fixed.push(header.priority_range?);
+    }
+    for block in read.tree() {
+        let inline = match block {
+            Block::Paragraph { inline, .. }
+            | Block::Heading { inline, .. }
+            | Block::Bullet { inline, .. } => inline,
+            Block::Properties { span, .. }
+            | Block::Drawer { span, .. }
+            | Block::Directive { span, .. } => {
+                fixed.push(place(span)?);
+                continue;
+            }
+            _ => continue,
+        };
+        for item in inline {
+            match item {
+                Inline::Plain { span, .. }
+                | Inline::Break { span }
+                | Inline::HardBreak { span } => plain.extend(place(span)),
+                Inline::Timestamp { span, .. } => fixed.push(place(span)?),
+                _ => {}
+            }
+        }
+    }
+    let word = |text| Word { text, fixed: false };
+    let (mut out, mut at) = (Vec::new(), 0);
+    for Range(start, end) in plain.into_iter().chain([Range(raw.len(), raw.len())]) {
+        // What stands between, cut where something fixed begins or ends.
+        let between = fixed.iter().flat_map(|f| [f.0, f.1]);
+        let mut cuts: Vec<_> = between.filter(|cut| at < *cut && *cut < start).collect();
+        cuts.extend([at, start]);
+        cuts.sort_unstable();
+        for cut in cuts.windows(2) {
+            let text = raw.get(cut[0]..cut[1])?;
+            let fixed = fixed.iter().any(|f| f.0 <= cut[0] && cut[1] <= f.1);
+            if text.trim().is_empty() {
+                out.extend(running(text).into_iter().map(word));
+            } else {
+                out.push(Word { text, fixed });
+            }
+        }
+        out.extend(running(raw.get(start..end)?).into_iter().map(word));
+        at = end;
+    }
+    Some(out)
+}
+
+/// A block's text without what is not running text: its pieces, or all of it
+/// when the parser gives none.
+pub(crate) fn said(raw: &str, is_org: bool) -> Vec<&str> {
+    let Some(words) = words(raw, is_org) else {
+        return vec![raw];
+    };
+    let said = words.into_iter().filter(|word| !word.fixed);
+    said.map(|word| word.text).collect()
+}
+
+/// Runs of letters and digits, and every other character alone; a character of
+/// a script written without spaces stands alone too.
+pub(crate) fn running(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let joins = |c: char| c.is_alphanumeric() && c < '\u{2e80}';
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let run = rest.find(|c| !joins(c)).unwrap_or(rest.len());
+        let (text, after) = rest.split_at(run.max(first.len_utf8()));
+        out.push(text);
+        rest = after;
+    }
+    out
 }
 
 /// Three-way merge of two edits of `base` whose hunks are disjoint under the
@@ -81,7 +318,7 @@ fn diff_hunks(base: &[char], target: &[char]) -> Option<Vec<Hunk>> {
 
 /// Longest common subsequence as `(base_index, target_index)` match pairs,
 /// via Myers O(ND) with a bounded distance. `None` when the bound is hit.
-fn lcs_matches(base: &[char], target: &[char]) -> Option<Vec<(usize, usize)>> {
+pub(crate) fn lcs_matches<T: PartialEq>(base: &[T], target: &[T]) -> Option<Vec<(usize, usize)>> {
     if base.is_empty() && target.is_empty() {
         // With both sides empty the bound is 0, so `v` holds a single cell and
         // step 0 indexes one past it. Every other shape gives bound >= 1.
@@ -352,6 +589,6 @@ mod tests {
         // `base == mine`/`base == theirs`, so neither can reach this. The
         // guard belongs to the module rather than to its callers, because a
         // future caller of `diff_hunks` would inherit the panic silently.
-        assert_eq!(lcs_matches(&[], &[]), Some(Vec::new()));
+        assert_eq!(lcs_matches::<char>(&[], &[]), Some(Vec::new()));
     }
 }

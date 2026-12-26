@@ -35,6 +35,11 @@ mod model_fs;
 mod native_cost;
 mod operations;
 mod order;
+#[cfg(test)]
+mod outside_case_tests;
+#[cfg(test)]
+mod outside_random_tests;
+mod page;
 mod production;
 #[cfg(test)]
 mod production_tests;
@@ -45,6 +50,7 @@ mod save;
 mod settle;
 #[cfg(test)]
 mod state_census_tests;
+mod taken;
 #[cfg(test)]
 mod tests;
 // The name is historical: this is now an edit-kind census of host operations.
@@ -59,10 +65,12 @@ use holding::Logical;
 use io::{ErrorKind, HostIo, IoFailure, Witness};
 use logical::LiveOp;
 use order::{Gates, OperationReply, Reply, ReplyId};
+use page::{Base, Page};
 use save::SaveJob;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex};
+use tine_base::format::Format;
 use tine_files::storage_diag::StorageCounters;
 
 type Text = Option<Arc<[u8]>>;
@@ -156,97 +164,6 @@ struct Retire {
     failures: u32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-enum Base {
-    Known(Text),
-    Unknown,
-}
-
-impl Base {
-    /// `text` on this base is for a page that has no file.
-    fn makes_page(&self, text: &Text) -> bool {
-        *self == Base::Known(None) && text.is_some()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Page {
-    buf: Text,
-    base: Base,
-    version: u64,
-    typed: bool,
-    risk: bool,
-    conflict: bool,
-    /// Outer None means no observation; inner None means observed no file.
-    obs: Option<Text>,
-}
-
-impl Page {
-    fn clean(&self) -> bool {
-        !self.typed && !self.risk && self.base == Base::Known(self.buf.clone())
-    }
-
-    fn submit(&mut self, bytes: Text, base_version: u64, version: u64) {
-        if self.version != base_version {
-            self.base = Base::Unknown;
-            self.conflict = true;
-            self.risk = true;
-        }
-        self.buf = bytes;
-        self.typed = true;
-        self.version = version;
-    }
-
-    /// Keep mine, leaving a conflict unless the disk observation matches `base`.
-    fn resolve(&mut self, bytes: Text, base: Text, version: u64) {
-        self.buf = bytes;
-        self.typed = true;
-        self.version = version;
-        self.conflict = self.obs != Some(base.clone());
-        self.base = Base::Known(base);
-        self.risk |= self.conflict;
-    }
-
-    /// Take the page's buffer at `version` and mark it at risk.
-    fn take(&mut self, version: u64) {
-        self.version = version;
-        self.typed = true;
-        self.risk = true;
-    }
-
-    /// The page holds text that is not safely on disk: it keeps a draft.
-    fn hold(&mut self) {
-        self.risk = true;
-    }
-
-    /// Its save of `bytes` published: they are the base, nothing is owed.
-    fn published(&mut self, bytes: Text) {
-        self.base = Base::Known(bytes);
-        self.typed = false;
-        self.risk = false;
-    }
-
-    /// SPEC read table: compare base, cleanliness, then buffer, in that order.
-    fn observe(&mut self, bytes: Text, version: u64) {
-        self.obs = Some(bytes.clone());
-        if self.base == Base::Known(bytes.clone()) {
-            self.conflict = false;
-        } else if self.clean() {
-            self.buf = bytes.clone();
-            self.base = Base::Known(bytes);
-            self.version = version;
-            self.conflict = false;
-            self.typed = false;
-        } else if self.buf == bytes {
-            self.base = Base::Known(bytes);
-            self.conflict = false;
-        } else {
-            self.conflict = true;
-            self.risk = true;
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum RequestKind {
     Open,
@@ -255,6 +172,8 @@ enum RequestKind {
         bytes: Text,
         version: u64,
         resolve: Option<Text>,
+        /// The text it was typed on, once the page has gone on past `version`.
+        from: Option<Text>,
     },
     /// The version of the text it gives up, or keeps as a page without a file.
     Discard(u64, Option<bool>),
@@ -391,6 +310,20 @@ enum Event {
         page: PageKey,
         bytes: Text,
     },
+    /// Another program wrote the page's file.
+    Outside(PageKey),
+    /// A save's rename landed: the page's file held `was`, and now holds `now`.
+    Saved {
+        page: PageKey,
+        was: Text,
+        now: Text,
+    },
+    /// Tine rewrote the text of version `from`: joined with another one.
+    Joined {
+        page: PageKey,
+        from: u64,
+        version: u64,
+    },
     /// A disk read found the bytes the page already holds: nothing to
     /// index, but that read is the owner's latest observation, so the
     /// publication consumer aligns the watcher's stamp with it (A-H1).
@@ -425,6 +358,9 @@ enum Event {
 pub(crate) enum Refusal {
     /// A submit or discard for a page the host does not hold.
     NotHeld,
+    /// A submit typed on an older text than the page's, without that text:
+    /// the window sends it again with it.
+    Behind,
     /// A discard whose disk read failed (SPEC-s2 §4.11 "discard failed").
     ReadFailed,
     /// A move whose versions were no longer current.
@@ -702,8 +638,15 @@ impl<F: HostIo> Host<F> {
         }
         // The model pushes only fields visible to the client, not risk/base.
         let visible = |p: &Option<Page>| {
-            p.as_ref()
-                .map(|p| (p.buf.clone(), p.version, p.obs.clone(), p.conflict))
+            p.as_ref().map(|p| {
+                (
+                    p.buf.clone(),
+                    p.version,
+                    p.obs.clone(),
+                    p.conflict,
+                    p.unjoined,
+                )
+            })
         };
         if visible(&previous) != visible(&current) && self.subscriptions.contains(key) {
             let answer = self.outbox.get(key).and_then(|m| m.answer.clone());
@@ -716,6 +659,17 @@ impl<F: HostIo> Host<F> {
                 },
             );
         }
+    }
+
+    /// The save of `key` is due: whether the page asks, its texts joined.
+    #[cfg(test)]
+    fn asks(&mut self, key: &str) -> bool {
+        self.start_save(key);
+        self.pages[key].waits_for_user()
+    }
+
+    fn format(&self, key: &str) -> Format {
+        Format::from_path(self.fs.spelling(key).as_ref())
     }
 
     fn next_version(&self) -> u64 {
@@ -1005,6 +959,8 @@ impl<F: HostIo> Host<F> {
             typed: false,
             risk: false,
             conflict: false,
+            unjoined: false,
+            first: None,
             obs: Some(bytes),
         }
     }
@@ -1095,6 +1051,7 @@ impl<F: HostIo> Host<F> {
                 if !self.pages.contains_key(key) {
                     if let Ok(bytes) = self.fs.read_page(key) {
                         self.version = self.next_version();
+                        self.note_fresh_file(key);
                         self.set_page(key, Some(Self::initial_page(bytes, self.version)));
                     }
                 }
@@ -1107,6 +1064,7 @@ impl<F: HostIo> Host<F> {
                 bytes,
                 version,
                 resolve,
+                from,
             } => {
                 let Some(mut page) = self.pages.get(key).cloned() else {
                     self.refused(request, key, Refusal::NotHeld);
@@ -1116,8 +1074,15 @@ impl<F: HostIo> Host<F> {
                 let next = self.next_version();
                 if let Some(base) = resolve {
                     page.resolve(bytes.clone(), base.clone(), next);
+                } else if page.version == *version {
+                    page.submit(bytes.clone(), next);
+                } else if let Some(from) = from {
+                    let asks = self.fs.always_asks();
+                    page.submit_behind(self.format(key), from, bytes.clone(), next, asks);
                 } else {
-                    page.submit(bytes.clone(), *version, next);
+                    self.refused(request, key, Refusal::Behind);
+                    self.finish_request(request);
+                    return Disposition::Refused;
                 }
                 if page.buf.is_some() && self.pages[key].buf.is_none() {
                     self.order.discarded(key, true);
@@ -1147,8 +1112,8 @@ impl<F: HostIo> Host<F> {
                 let vs = vd.checked_add(1).expect("host version exhausted");
                 let mut source = a;
                 let mut target = b;
-                source.submit(source_text.clone(), *source_version, vs);
-                target.submit(receiver_text.clone(), *receiver_version, vd);
+                source.submit(source_text.clone(), vs);
+                target.submit(receiver_text.clone(), vd);
                 target.hold();
                 let record = self.record(receiver, &target);
                 self.install_operation(
@@ -1163,6 +1128,16 @@ impl<F: HostIo> Host<F> {
         }
         self.finish_request(request);
         Disposition::Applied
+    }
+
+    /// Whether another program wrote `key`'s file a moment ago, even a text
+    /// the host knows: it may not be done with it.
+    fn note_fresh_file(&mut self, key: &str) -> bool {
+        let fresh = (self.fs.page_age(key)).is_some_and(|age| age < progress::STILL_MS);
+        if fresh {
+            self.events.push(Event::Outside(key.into()));
+        }
+        fresh
     }
 
     fn refuse_move(&mut self, request: &Request, receiver: &str, why: Refusal) -> Disposition {
@@ -1371,6 +1346,8 @@ impl<F: HostIo> Host<F> {
                         typed: true,
                         risk: true,
                         conflict: false,
+                        unjoined: false,
+                        first: None,
                         obs: None,
                     }),
                 );
@@ -1388,6 +1365,7 @@ impl<F: HostIo> Host<F> {
                 let base = host.start_base(record, &vehicles, &decided);
                 let page = host.pages[key].clone();
                 host.set_page(key, Some(Page { base, ..page }));
+                host.note_fresh_file(key);
             }
             decided
         });

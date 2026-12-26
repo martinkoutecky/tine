@@ -44,6 +44,17 @@ fn type_into(live: &Live, page: &str, body: &str) -> u64 {
     live.answer(&key, id).page.map_or(0, |page| page.version)
 }
 
+/// Nothing waits any more for a page file, written a moment ago, to stand still.
+fn until_joined(live: &Live) {
+    until("the pages' files stand still", || {
+        (live.host.driver.shared).with_state_for_tests(|state| {
+            let host = &state.progress.host;
+            let waits = |page: &Page| page.waits_for_user() || page.clean();
+            host.pages.values().all(waits) && host.job.is_none() && host.worker.is_none()
+        })
+    });
+}
+
 fn phase(name: &str) -> Phase {
     use Phase::*;
     [
@@ -301,6 +312,7 @@ fn crash(case: &str) -> Option<Reopened> {
         .collect();
     eprintln!("CRASH {case}: offered: {offered:?}");
     settle();
+    until_joined(&live);
     let reopened = Reopened { live, offered };
     for (path, bytes) in reopened.files() {
         eprintln!("CRASH {case}: later: {path} = {}", label(&bytes));

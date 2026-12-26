@@ -87,6 +87,8 @@ pub(super) struct ProductionIo {
     /// the file as the publication read left it (GH #811), or why that read
     /// does not vouch for the save.
     publications: BTreeMap<String, Result<FileStamp, UncertainProof>>,
+    /// The file each page's last save left.
+    saved: BTreeMap<String, FileStamp>,
     /// Each page key's current graph-relative spelling (STEP3 §2): a key
     /// resolved through a case alias at registration, or moved by the alias
     /// spelling move (Q4). The one table (B1); the store's held index reads
@@ -98,6 +100,8 @@ pub(super) struct ProductionIo {
     /// The graph's storage counters (the host's, set at launch): which
     /// publication proof an Uncertain page save could not make (GH #811).
     pub(super) storage_diag: std::sync::Arc<StorageCounters>,
+    /// The setting "always ask", read when it matters.
+    pub(super) asks: super::binding::AlwaysAsks,
     /// Draft I/O is down (plan v3 §4, B-Q1): every draft effect fails
     /// without touching the filesystem until a re-probe succeeds.
     down: Option<Down>,
@@ -177,11 +181,13 @@ impl ProductionIo {
             paths: BTreeMap::new(),
             stamps: BTreeMap::new(),
             publications: BTreeMap::new(),
+            saved: BTreeMap::new(),
             spellings: Default::default(),
             quarantines: BTreeMap::new(),
             directories: BTreeMap::new(),
             launch_warnings: vec![],
             storage_diag: Default::default(),
+            asks: std::sync::Arc::new(std::sync::Mutex::new(Box::new(|| false))),
             down: None,
             untouchable: Default::default(),
             trash_chains: BTreeMap::new(),
@@ -678,7 +684,9 @@ impl HostIo for ProductionIo {
 
     fn page_finish(&mut self, page: &str) {
         self.page_temps.remove(page);
-        self.publications.remove(page);
+        if let Some(Ok(saved)) = self.publications.remove(page) {
+            self.saved.insert(page.into(), saved);
+        }
     }
 
     fn read_page(&mut self, page: &str) -> IoResult<Text> {
@@ -821,22 +829,21 @@ impl HostIo for ProductionIo {
         Ok(None)
     }
 
-    fn keeps_file(&self, page: &str, draft: &[u8], disk: &[u8]) -> bool {
-        // Two texts that differ in more than layout, the usual conflict,
-        // never meet: no parse for them.
-        let text = |bytes: &&u8| !b" \t\r\n\xef\xbb\xbf-*".contains(bytes);
-        if !draft.iter().filter(text).eq(disk.iter().filter(text)) {
-            return false;
-        }
-        let Some(store) = self.store.upgrade() else {
-            return false;
-        };
-        let id = tine_names::PageId::from(self.spellings.spelling(page));
-        let Ok(Some(dto)) = store.host_seam().page_dto_for_bytes(&id, draft, None) else {
-            return false;
-        };
-        tine_engine::serialize_host_input(&store, &id.file(), &dto, Some(disk), None)
-            .is_ok_and(|(kept, _)| kept == disk)
+    fn always_asks(&self) -> bool {
+        (self
+            .asks
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()))()
+    }
+
+    fn page_age(&self, page: &str) -> Option<u64> {
+        let path = self.page_path(page);
+        let written = fs::metadata(&path).ok()?.modified().ok()?;
+        let age = tine_base::clock::system_now()
+            .duration_since(written)
+            .ok()?;
+        let own = (self.saved.get(page)).is_some_and(|saved| saved.still_at(&path).is_ok());
+        u64::try_from(age.as_millis()).ok().filter(|_| !own)
     }
 
     fn page_owner(

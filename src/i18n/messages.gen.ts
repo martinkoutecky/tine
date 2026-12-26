@@ -396,8 +396,11 @@ export interface MessageArgs {
   "confirm-restore-backup": {};
   "confirm-trash-asset-title": {};
   "confirm-uninstall": {};
+  "conflict-bar-leave-out": {};
   "conflict-bar-live-notice": { "name": string | number };
+  "conflict-bar-put-back": {};
   "conflict-bar-review": {};
+  "conflict-bar-taken": { "more": number; "name": string | number; "words": string | number };
   "conflict-bar-unsaved-notice": { "deleted": number; "name": string | number };
   "conflict-choice-keep-mine": {};
   "conflict-choice-use-disk-version": {};

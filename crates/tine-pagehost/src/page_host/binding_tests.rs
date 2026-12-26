@@ -90,6 +90,7 @@ impl Unit {
             bytes: text(bytes),
             version,
             resolve,
+            from: None,
         };
         self.progress.with_host(|h| send(h, &key, kind));
         self.collect()
@@ -112,9 +113,14 @@ fn own(delivery: &Delivery) -> Vec<&Publication> {
 #[test]
 fn q8_a_conflict_loop_retains_only_live_handoffs_and_a_late_publication_gets_its_document() {
     let mut u = Unit::new();
-    // Stale input: a conflict with an unknown base, so no save runs.
-    u.submit("stale", STALE, None, "stale");
-    assert!(u.progress.host.pages["a.md"].conflict);
+    // The page asks, so no save runs.
+    u.submit("mine", u.version(), None, "mine");
+    u.progress.with_host(|h| {
+        h.fs.external("a.md", text("theirs"), true);
+        h.observe("a.md");
+        assert!(h.asks("a.md"));
+    });
+    u.collect();
     for i in 0..200 {
         let version = u.version();
         u.submit(
@@ -181,6 +187,7 @@ fn r3_an_answer_carries_text_only_when_the_page_moved_past_the_submit() {
                 bytes: text("T"),
                 version,
                 resolve: None,
+                from: None,
             },
         };
         assert_eq!(h.admit(request), Disposition::Applied);
@@ -206,6 +213,7 @@ fn a_refused_answer_is_typed_in_its_mail() {
         bytes: text("x"),
         version: 1,
         resolve: None,
+        from: None,
     };
     u.progress.with_host(|h| {
         h.subscriptions.insert("b.md".into());
@@ -285,6 +293,13 @@ fn bound_page_saves_reach_store_diagnostics() {
     live.host.stop();
 }
 
+/// The file's writer is done with it.
+fn written_long_ago(path: &Path) {
+    let hour_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
+    let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+    file.set_modified(hour_ago).unwrap();
+}
+
 impl Live {
     fn new(files: &[(&str, &str)]) -> Self {
         Self::with(files, false)
@@ -331,6 +346,7 @@ impl Live {
         for (path, body) in files {
             fs::create_dir_all(graph.join(path).parent().unwrap()).unwrap();
             fs::write(graph.join(path), body).unwrap();
+            written_long_ago(&graph.join(path));
         }
         Self::resume(dir, checkpoint, watch, drafts)
     }
@@ -473,6 +489,28 @@ impl Live {
                 &[EditKind::SaveBlock],
             )
             .map(|()| id)
+    }
+
+    /// Submit `body`, typed on the older text `from`, as a window that is
+    /// behind does.
+    fn submit_from(&self, key: &str, body: &str, from: &str) -> u64 {
+        let (dto, from) = (self.dto(key, body), self.dto(key, from));
+        self.submit_dto_from(key, &dto, &from)
+    }
+
+    fn submit_dto_from(&self, key: &str, dto: &PageDto, from: &PageDto) -> u64 {
+        let (id, session) = (self.id(), self.host.session());
+        let kinds = [EditKind::SaveBlock];
+        (self.host)
+            .submit_inner(session, id, key, dto, STALE, None, Some(from), &kinds)
+            .unwrap();
+        id
+    }
+
+    /// The page asks: its save was due, and both sides changed one place.
+    fn until_it_asks(&self, key: &str) -> MailPage {
+        let asks = |mail: &PageMail| mail.page.as_ref().is_some_and(|page| page.conflict);
+        self.wait(key, "a question", asks).page.unwrap()
     }
 
     fn external(&self, key: &str, body: &str) -> MailPage {
@@ -951,7 +989,7 @@ fn f9_create_checks_run_at_open_of_a_page_with_no_file() {
 /// was shown disk A; C is observed before its Keep mine over A serializes;
 /// A returns between serialization and application. The old token is stale
 /// input (E27, a declared conservative deviation): the corrupt bytes, which
-/// were never checked against A, never reach disk, the page stays
+/// were never checked against A, never reach the page, which stays
 /// conflicted, and the follow-up resolve against A runs the firewall and
 /// refuses.
 fn q1_trace(
@@ -967,9 +1005,9 @@ fn q1_trace(
     let shown = live.external(&key, a);
     assert!(!shown.conflict);
     // Input typed before A arrived: a conflict over disk A.
-    let id = live.submit(&key, mine, opened.version, None).unwrap();
-    let page = live.answer(&key, id).page.unwrap();
-    assert!(page.conflict);
+    assert!(shown.version > opened.version);
+    live.submit_from(&key, mine, start);
+    let page = live.until_it_asks(&key);
     assert_eq!(page.disk, Some(token(a)));
     // The firewall's verdicts the trace depends on: against A it refuses,
     // against C it passes.
@@ -995,7 +1033,7 @@ fn q1_trace(
     let held = lock.lock().unwrap();
     let id = live
         .submit(&key, corrupt, current.version, Some(&token(a)))
-        .expect("an old token is admitted as stale input, not refused");
+        .expect("an old token is refused where the page is, not here");
     fs::write(live.root.join(&key), a).unwrap();
     let deadline = Instant::now() + Duration::from_secs(20);
     let owed = || {
@@ -1009,16 +1047,18 @@ fn q1_trace(
         std::thread::sleep(Duration::from_millis(10));
     }
     drop(held);
-    let page = live.answer(&key, id).page.unwrap();
+    let mail = live.answer(&key, id);
+    assert!(
+        !mail.answer.unwrap().took,
+        "Q1/A-A1: an old token decides nothing"
+    );
+    let page = mail.page.unwrap();
     assert_eq!(
         page.disk,
         Some(token(a)),
         "the cut: A is current at application"
     );
-    assert!(
-        page.conflict,
-        "Q1/A-A1: an old token's request stays conflicted"
-    );
+    assert!(page.conflict, "the question stands");
     settle();
     assert_eq!(
         live.disk(&key),
@@ -1039,7 +1079,7 @@ fn q1_trace(
 fn q1_keep_mine_over_a_changed_disk_compares_only_with_its_token_markdown_header() {
     q1_trace(
         "pages/p.md",
-        ("- start\n", "- mine\n"),
+        ("- start\n", "- start, mine\n"),
         "A:: XX\nB:: XX\n",
         "A:: XX\n\n- B:: XX\n",
         "A:: XX\n\n- B:: XX\n- mine\n",
@@ -1062,9 +1102,8 @@ fn q1_keep_mine_over_a_changed_disk_compares_only_with_its_token_org_roundtrip()
 /// Q1, the conflict-cleared case: the window was shown disk X, then disk
 /// went back to the page's base and the conflict cleared before its Keep
 /// mine arrived. The token names bytes the host no longer holds, so the
-/// request is stale input: a conflict with an unknown base, never an
-/// ordinary save serialized against nothing (that would bypass the GH #163
-/// firewall over the header page now on disk).
+/// request is refused, never an ordinary save serialized against nothing (that
+/// would bypass the GH #163 firewall over the header page now on disk).
 #[cfg(unix)]
 #[test]
 fn q1_an_old_token_after_the_conflict_cleared_is_stale_input() {
@@ -1078,29 +1117,29 @@ fn q1_an_old_token_after_the_conflict_cleared_is_stale_input() {
     // typed over base A/B.
     mode(0o555);
     let id = live
-        .submit(&key, "A:: XX\nB:: XX\n\n- typed\n", opened.version, None)
+        .submit(&key, "A:: XX\nB:: YY\n\n- typed\n", opened.version, None)
         .unwrap();
     live.answer(&key, id);
-    let shown = live.external(&key, "- other\n");
-    assert!(shown.conflict);
-    let current = live.external(&key, header);
-    assert!(
-        !current.conflict,
-        "disk back at the base clears the conflict"
-    );
+    live.external(&key, "- other\n");
+    live.until_it_asks(&key);
+    live.external(&key, header);
+    let current = live.wait(&key, "disk back at the base clears the conflict", |mail| {
+        mail.page.as_ref().is_some_and(|page| !page.conflict)
+    });
+    let current = current.page.unwrap();
     let corrupt = "A:: XX\n\n- B:: XX\n- typed\n";
     let id = live
         .submit(&key, corrupt, current.version, Some(&token("- other\n")))
         .unwrap();
-    let page = live.answer(&key, id).page.unwrap();
-    mode(0o755);
-    assert!(page.conflict, "Q1: an old token is stale input");
+    let refused = !live.answer(&key, id).answer.unwrap().took;
+    assert!(refused, "Q1: an old token is stale input");
     settle();
     assert_eq!(
         live.disk(&key),
         header,
         "the header page was never rewritten"
     );
+    mode(0o755);
     live.host.stop();
 }
 
@@ -2414,16 +2453,12 @@ fn wait_published_reports_a_conflicted_text_only_when_keep_mine_wrote_it() {
         let live = Live::new(&[("pages/a.md", "- one\n")]);
         let (key, opened) = live.open("pages/a.md");
         let theirs = "- theirs\n";
-        assert!(!live.external(&key, theirs).conflict);
-        let mine = "- one\n- captured\n";
-        let id = live.submit(&key, mine, opened.version, None).unwrap();
-        let mail = live.answer(&key, id);
-        let (answer, page) = (mail.answer.unwrap(), mail.page.unwrap());
-        assert!(
-            answer.took && page.conflict,
-            "the host took the text, in conflict"
-        );
-        let taken = answer.version;
+        assert!(live.external(&key, theirs).version > opened.version);
+        let mine = "- one, captured\n";
+        let id = live.submit_from(&key, mine, "- one\n");
+        let answer = live.answer(&key, id).answer.unwrap();
+        assert!(answer.took, "the host took the text");
+        let (taken, page) = (answer.version, live.until_it_asks(&key));
         let resolved = if keep {
             let id = live.submit(&key, mine, page.version, Some(&token(theirs)));
             live.answer(&key, id.unwrap()).answer.unwrap().version
@@ -2454,7 +2489,7 @@ fn wait_published_reports_a_conflicted_text_only_when_keep_mine_wrote_it() {
             key: "pages/a.md".into(),
             path: "pages/a.md".into(),
             version: kept,
-            rev: Some(FileRev::from_bytes(b"- one\n- captured\n")),
+            rev: Some(FileRev::from_bytes(b"- one, captured\n")),
         }],
         "Keep mine reports the version it wrote"
     );
@@ -2976,12 +3011,7 @@ fn i1c_a_removal_back_at_the_baseline_lifts_the_conflict_and_the_edit_saves() {
     let id = live.submit(&key, "- two\n", page.version, None).unwrap();
     live.answer(&key, id);
     fs::remove_file(live.root.join(&key)).unwrap();
-    let removed = live.wait(&key, "removal", |mail| {
-        mail.page
-            .as_ref()
-            .is_some_and(|page| page.disk == Some(DiskToken::NoFile))
-    });
-    assert!(removed.page.unwrap().conflict);
+    assert_eq!(live.until_it_asks(&key).disk, Some(DiskToken::NoFile));
     assert!(live.external(&key, "- other\n").conflict);
     assert!(!live.external(&key, "- one\n").conflict);
     live.host

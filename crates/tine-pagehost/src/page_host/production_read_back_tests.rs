@@ -1,6 +1,7 @@
 //! A save is done only when the bytes it reads back are the bytes it wrote.
 //! Another program's version put there first, in place or as a new file, leaves
-//! the save undone: the text stays, and meets that version as a conflict.
+//! the save undone: the text stays until that version is read, which was
+//! written over Tine's own and stands; what was typed since is joined with it.
 use super::*;
 
 /// How another program puts its version on the page's path.
@@ -73,14 +74,9 @@ fn published_events(f: &Fixture) -> usize {
     f.host.events.iter().filter(published).count()
 }
 
-/// The save is not done, and once the file is read the page holds "mine"
-/// against `theirs`, which is untouched.
-pub(super) fn assert_undone_and_a_conflict(
-    mut f: Fixture,
-    way: Way,
-    when: When,
-    theirs: &'static str,
-) -> Fixture {
+/// The save is not done, and once the file is read `theirs` stands, in the
+/// file and on the page.
+pub(super) fn assert_undone(mut f: Fixture, way: Way, when: When, theirs: &'static str) -> Fixture {
     let case = format!("{way:?} {when:?} {theirs}");
     f.edit("a.md", "mine");
     let (outcome, step) = save_with_delivery(&mut f, way, when, theirs);
@@ -88,32 +84,65 @@ pub(super) fn assert_undone_and_a_conflict(
     assert!(step.is_some(), "{case}: the notice names the check");
     assert_eq!(published_events(&f), 0, "{case}");
     assert!(f.host.pages["a.md"].risk, "{case}: owes a recovery copy");
-    f.host.observe("a.md");
-    let page = &f.host.pages["a.md"];
-    assert!(page.conflict, "{case}");
-    assert_eq!(page.buf, text("mine"), "{case}");
-    assert_eq!(page.obs, Some(text(theirs)), "{case}: the other side");
-    let disk = fs::read(f.graph.join("a.md")).unwrap();
-    assert_eq!(disk, theirs.as_bytes(), "{case}");
+    assert_the_file_stands(&mut f, theirs);
     f
 }
 
 /// Scenario: an external editor or a sync client puts its version of the page
 /// there while Tine reads its own save back; then the watcher.
 #[test]
-fn a_version_landing_in_the_read_back_leaves_the_text_unsaved_and_is_a_conflict() {
+fn a_version_landing_in_the_read_back_leaves_the_text_unsaved_until_it_is_read() {
     // The same size as "mine", and another one.
     for theirs in ["text", "theirs, longer"] {
         for (way, when) in deliveries() {
-            assert_undone_and_a_conflict(Fixture::new(), way, when, theirs);
+            assert_undone(Fixture::new(), way, when, theirs);
         }
     }
 }
 
-/// The next save attempt finds the conflict too, where no watcher reports the
-/// other version, and writes nothing over it.
+/// The folder's sync fails after a save, and a power cut brings the old file
+/// back: the text is offered at the next start.
 #[test]
-fn the_retry_of_an_undone_save_finds_the_conflict_without_a_watcher() {
+fn a_power_cut_after_an_unconfirmed_save_loses_no_text() {
+    let mut f = Fixture::new();
+    f.edit("a.md", "mine");
+    f.host
+        .fs
+        .faults
+        .insert(Phase::PageSync, vec![io::ErrorKind::Other].into());
+    let outcome = f.save("a.md");
+    let f = drafted_after_uncertain(f, outcome);
+    fs::write(f.graph.join("a.md"), "A").unwrap();
+    let mut f = f.cold_reopen();
+    f.host.observe("a.md");
+    assert_eq!(f.host.pages["a.md"].buf, text("mine"));
+    assert!(f.host.asks("a.md"));
+}
+
+/// Typing goes on after a save that another program's version met: it is
+/// typed on Tine's own text, so both texts are in the file, and Tine asks
+/// nothing.
+#[test]
+fn typing_on_after_an_undone_save_keeps_both_texts_and_asks_nothing() {
+    for (way, when) in deliveries() {
+        let mut f = Fixture::new();
+        f.edit("a.md", "- mine\n- last\n");
+        let theirs = "- mine\n- last\n- theirs\n";
+        let (outcome, _) = save_with_delivery(&mut f, way, when, theirs);
+        assert_eq!(outcome, Outcome::Uncertain, "{way:?} {when:?}");
+        type_on(&mut f, "- mine, typed on\n- last\n");
+        f.host.observe("a.md");
+        assert!(!f.host.asks("a.md"), "{way:?} {when:?}");
+        assert_eq!(f.save("a.md"), Outcome::Published);
+        let disk = fs::read_to_string(f.graph.join("a.md")).unwrap();
+        assert_eq!(disk, "- mine, typed on\n- last\n- theirs\n");
+    }
+}
+
+/// The next save attempt finds the other version too, where no watcher
+/// reports it, and writes nothing over it.
+#[test]
+fn the_retry_of_an_undone_save_finds_the_other_version_without_a_watcher() {
     for (way, when) in deliveries() {
         let mut f = Fixture::new();
         f.edit("a.md", "mine");
@@ -122,9 +151,7 @@ fn the_retry_of_an_undone_save_finds_the_conflict_without_a_watcher() {
         while f.host.job.is_some() {
             f.host.advance_save();
         }
-        assert!(f.host.pages["a.md"].conflict, "{way:?} {when:?}");
-        assert_eq!(f.host.pages["a.md"].buf, text("mine"));
-        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"theirs");
+        assert_the_file_stands(&mut f, "theirs");
         assert_eq!(f.host.start_save("a.md"), Disposition::Disabled);
     }
 }
@@ -141,25 +168,21 @@ fn a_version_landing_in_the_read_back_is_offered_against_the_text_after_a_restar
         f.host.observe("a.md");
         let page = &f.host.pages["a.md"];
         assert_eq!(page.buf, text("mine"), "{case}");
-        assert!(page.conflict, "{case}");
+        assert!(f.host.asks("a.md"), "{case}");
         assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"theirs", "{case}");
     }
 }
 
-/// Another program puts back what the page held before: nothing the text was
-/// not typed on, so the text is saved again without a question, as when it
-/// comes back at any other moment.
+/// Another program puts back what the page held before: it stands, as when it
+/// comes back at any other moment after the save.
 #[test]
-fn the_text_the_page_held_before_is_no_conflict_and_the_save_runs_again() {
+fn the_text_the_page_held_before_stands_when_another_program_puts_it_back() {
     for (way, when) in deliveries() {
         let mut f = Fixture::new();
         f.edit("a.md", "mine");
         let (outcome, _) = save_with_delivery(&mut f, way, when, "A");
         assert_eq!(outcome, Outcome::Uncertain, "{way:?} {when:?}");
-        f.host.observe("a.md");
-        assert!(!f.host.pages["a.md"].conflict, "{way:?} {when:?}");
-        assert_eq!(f.save("a.md"), Outcome::Published);
-        assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"mine");
+        assert_the_file_stands(&mut f, "A");
     }
 }
 
@@ -210,6 +233,7 @@ fn type_on(f: &mut Fixture, bytes: &str) {
         bytes: text(bytes),
         version,
         resolve: None,
+        from: None,
     };
     f.send("a.md", kind);
 }
@@ -291,11 +315,7 @@ fn assert_found_in_the_second_read(theirs: &'static str, when: When) {
         PUBLICATION_READ_HOOK.set(Some(Box::new(move || act(&path))));
     });
     assert_eq!(outcome, Outcome::Uncertain, "{when:?} {theirs}");
-    f.host.observe("a.md");
-    let page = &f.host.pages["a.md"];
-    assert!(page.conflict, "{when:?} {theirs}");
-    assert_eq!(page.buf, text("mine"));
-    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), theirs.as_bytes());
+    assert_the_file_stands(&mut f, theirs);
 }
 
 /// Write `bytes` in place with the modification time the file has had.
@@ -326,11 +346,7 @@ fn a_page_emptied_around_the_read_with_one_time_is_not_saved() {
     let empty = |path: &Path| write_keeping_the_time(path, "");
     let (outcome, _) = save_with_read_hook(&mut f, "a.md", arm, empty);
     assert_eq!(outcome, Outcome::Uncertain);
-    f.host.observe("a.md");
-    let page = &f.host.pages["a.md"];
-    assert!(page.conflict);
-    assert_eq!(page.buf, text("mine"));
-    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"");
+    assert_the_file_stands(&mut f, "");
 }
 
 /// A file cut short or grown (here past what Tine reads of a page) after the

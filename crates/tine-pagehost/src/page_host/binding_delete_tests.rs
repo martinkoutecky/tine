@@ -230,13 +230,11 @@ fn a_conflicted_delete_of_an_externally_deleted_file_keeps_the_input_recoverable
     // the page has nothing to delete but must copy the draft first.
     let local = "- local draft\n";
     let live = Live::new(&[("pages/a.md", "- base\n")]);
-    let (key, page) = live.open("pages/a.md");
+    let (key, _) = live.open("pages/a.md");
     fs::remove_file(live.root.join(&key)).unwrap();
-    let id = live.submit(&key, local, page.version, None).unwrap();
+    let id = live.submit_from(&key, local, "- base\n");
     live.answer(&key, id);
-    live.wait(&key, "conflict", |mail| {
-        mail.page.as_ref().is_some_and(|p| p.conflict)
-    });
+    live.until_it_asks(&key);
     let page_id = PageId::from(key.clone());
     let trash = live.root.join("logseq/.recycle");
     fs::create_dir_all(trash.parent().unwrap()).unwrap();

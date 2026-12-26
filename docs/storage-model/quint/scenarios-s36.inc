@@ -40,8 +40,9 @@
     .expect(s.pages.get(0).buf == 2 and s.pages.get(0).conflict and s.w.get(0).text == 2 and s.w.get(0).conf and ok)
   run qStaleResolve = qStaleSubmit.then(wResolve(0, 2)).then(deliverUp(true)).then(wRecv(0)).then(save(0))
     .expect(s.disk.get(0) == 2 and ok)
+  // The file is again what the text was typed on: nothing to ask.
   run qStaleExternalReverts = qStaleSubmit.then(extWrite(0, 1)).then(observe(0))
-    .expect(s.pages.get(0).conflict and ok)
+    .expect(not(s.pages.get(0).conflict) and ok).then(save(0)).expect(s.disk.get(0) == 2 and ok)
   // A push does not replace unsent input; the answer to a request does not either.
   run qPushKeepsTyping = init.then(open(0)).then(wEdit(0, 2)).then(extWrite(0, 3)).then(observe(0)).then(wRecv(0))
     .expect(s.w.get(0).text == 2 and s.w.get(0).pend and ok)
@@ -115,7 +116,8 @@
   run qOpenFailRetry = qOpenFail.then(open(0)).expect(ok and s.w.get(0).on and s.pages.get(0).held)
   run qDiscardReadFails = init.then(open(0)).then(typeIn(0, 2)).then(wDiscard(0)).then(deliverUp(false)).then(wRecv(0))
     .expect(ok and s.pages.get(0).buf == 2 and s.w.get(0).text == 2)
-  run qStaleRestoredUnseen = qStaleSubmit.then(drafts).then(crash).then(launch).expect(ok and s.pages.get(0).base == UNKNOWN)
+  run qStaleRestoredUnseen = qStaleSubmit.then(drafts).then(crash).then(launch).expect(ok and s.pages.get(0).base == 1)
+    .then(flush(0)).then(check).expect(s.pages.get(0).conflict and s.disk.get(0) == 3 and ok)
   run qWindowCrashQueuedMove = init.then(open(0)).then(open(1)).then(wOp(0, 3, 3)).then(windowCrash).then(deliverUp(true))
     .then(crash).then(launch).expect(ok and s.pages.get(1).buf == 3)
 
@@ -139,8 +141,7 @@
   run mMOD = init.then(move).then(crash).expect(ok)
   run mMIS = init.then(open(0)).then(typeIn(0, 2)).expect(ok)
   run mMDQ = init.then(open(0)).then(wEdit(0, 2)).then(wSend(0)).then(windowCrash).expect(ok)
-  run mMRB = qStaleSubmit.then(drafts).then(crash).then(launch).then(flush(0)).then(check)
-    .then(if (s.job.on) rename else noop).expect(ok)
+  run mMRB = ownTypedOldNewDeleted
   run mMAK = init.then(open(0)).then(wEdit(0, 2)).then(wSend(0)).then(extWrite(0, 3)).then(observe(0)).then(wRecv(0)).expect(ok)
   run mMDO = init.then(open(0)).then(open(1)).then(typeIn(0, 2)).then(typeIn(1, 3)).expect(ok)
   run mMBD = mMRB
@@ -176,7 +177,7 @@
   // over the deletion the user has not seen.
   run qTypeDuringDiscard = init.then(open(0)).then(wDiscard(0)).then(wEdit(0, 3)).then(extWrite(0, ABSENT))
     .then(deliverUp(true)).then(wRecv(0)).then(wSend(0)).then(deliverUp(true))
-    .expect(ok and s.pages.get(0).conflict and s.pages.get(0).base == UNKNOWN)
+    .expect(ok and s.pages.get(0).conflict and s.pages.get(0).base == 1)
   run mMDA = init.then(open(0)).then(wDiscard(0)).then(wEdit(0, 3)).then(extWrite(0, ABSENT))
     .then(deliverUp(true)).then(wRecv(0)).then(wSend(0)).then(deliverUp(true))
     .then(if (s.pages.get(0).conflict) noop else flush(0)).then(if (s.job.on) check else noop)
@@ -882,8 +883,18 @@
     .expect(s.pages.get(0).conflict and s.pages.get(0).buf == 1 and s.disk.get(0) == 3 and ok)
   run ownReadBackSame = replacedSave(2).then(dirSync(true))
     .expect(clean(s.pages.get(0)) and s.disk.get(0) == 2 and ok)
-  run ownReadBackBase = replacedSave(1).then(dirSync(false)).then(save(0))
-    .expect(clean(s.pages.get(0)) and s.disk.get(0) == 2 and ok)
+  // The older text again, written after Tine's: the next save sees another program's text, not its own base.
+  run ownReadBackBase = replacedSave(1).then(dirSync(false)).then(flush(0)).then(check)
+    .expect(s.pages.get(0).conflict and s.pages.get(0).buf == 2 and s.disk.get(0) == 1 and ok)
+  // After an unconfirmed save the text typed on is one with Tine's own text in the file.
+  run ownUnconfirmedTyping = init.then(open(0)).then(typeIn(0, 2)).then(flush(0)).then(publishIo(false))
+    .then(typeIn(0, 3)).then(observe(0)).expect(not(s.pages.get(0).conflict) and ok)
+    .then(save(0)).expect(s.disk.get(0) == 3 and ok)
+  // The power goes after a save that was not confirmed and takes its rename back: the text is offered, not given up.
+  run ownUnconfirmedCut = init.then(open(0)).then(typeIn(0, 2)).then(flush(0)).then(publishIo(false)).then(drafts)
+    .then(power(false, false)).then(launch)
+    .expect(s.disk.get(0) == 1 and s.pages.get(0).base == UNKNOWN and s.pages.get(0).buf == 2 and ok)
+  run mMUnconfirmedOver = ownUnconfirmedCut
   run mMRO = replacedSave(3).then(dirSync(MUTANT == "MRO")).then(observe(0)).expect(s.pages.get(0).buf == 2)
   run ownProgressThree = init.then(open(0)).then(typeIn(0, 3))
     .then(open(1)).then(typeIn(1, 3)).then(plainCreate)

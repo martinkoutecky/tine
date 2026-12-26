@@ -329,7 +329,7 @@ fn a_discard_of_the_unwritten_new_page_gives_up_the_whole_rename() {
 
 /// D4, no chaining: an operation over a page of a running order waits
 /// until that order ends, even over a clean, witnessed page. Here the window
-/// sends stale input to the referrer, so it conflicts and the order (whose
+/// changes what another program changed in the referrer, so it conflicts and the order (whose
 /// source waits for it) keeps running after the destination published. A rename
 /// caller not admitted within `OPERATION_WAIT` hears Busy and leaves no
 /// slot; a deletion is Waiting at once.
@@ -338,10 +338,9 @@ fn an_operation_over_a_running_order_is_busy_until_the_order_ends() {
     let live = graph();
     live.faults(Phase::PageTemp, 10_000);
     assert!(rename(&live.host, &live.store).is_err());
-    let (key, _) = live.open(REF);
-    // STALE (0): input on a version the window never saw becomes a conflict.
-    let id = live.submit(&key, "- typed\n", 0, None).unwrap();
-    live.answer(&key, id);
+    // Another program changes the very line the rename changes.
+    fs::write(live.root.join(REF), "- theirs\n").unwrap();
+    clear_faults(&live);
     until("the referrer conflicts", || {
         live.host.driver.shared.with_state_for_tests(|state| {
             state
@@ -352,7 +351,6 @@ fn an_operation_over_a_running_order_is_busy_until_the_order_ends() {
                 .is_some_and(|p| p.conflict)
         })
     });
-    clear_faults(&live);
     until("the destination publishes", || live.root.join(NEW).exists());
     // Witnessed: published and released (no window holds it), or clean.
     until("the destination is witnessed", || {

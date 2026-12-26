@@ -210,7 +210,12 @@ fn conflict_with(rel: &str, base: &str, disk: &str, crossed: bool) -> (Live, Pag
     } else {
         live.submits_wait();
     }
-    let version = send(&live, &key, &draft, page.version, None);
+    let version = if crossed {
+        let id = live.submit_dto_from(&key, &draft, dto);
+        live.answer(&key, id).answer.unwrap().version
+    } else {
+        send(&live, &key, &draft, page.version, None)
+    };
     if !crossed {
         observe();
     }
@@ -238,18 +243,29 @@ fn send(live: &Live, key: &str, draft: &PageDto, version: u64, resolve: Option<&
 /// The held page's text, conflict and version, once its work has run.
 fn held(live: &Live, key: &str) -> (String, bool, u64) {
     settle();
+    let apart = || {
+        let key = key.to_owned();
+        (live.host.driver.shared)
+            .with_state_for_tests(move |state| state.progress.host.pages[&key].unjoined)
+    };
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while apart() {
+        assert!(Instant::now() < deadline, "the save was never due");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    settle();
     let state = live.host.driver.shared.state_for_tests();
     let page = &state.progress.host.pages[key];
     let text = String::from_utf8(page.buf.as_deref().unwrap().to_vec()).unwrap();
     (text, page.conflict, page.version)
 }
 
-/// GH #1090: a conflict ends by itself exactly when Keep mine would leave the
-/// file byte for byte as it is, whichever of the typed text and the file
-/// change the host saw first. Otherwise it stays, the review shows a
-/// difference, and Keep mine writes other bytes.
+/// GH #1090: a file that has all that was typed, with other line ends, blanks
+/// or blocks of its own, stands byte for byte without a question, whichever of
+/// the typed text and the file change the host saw first. Where both changed
+/// one place Tine asks, the review shows it, and Keep mine writes other bytes.
 #[test]
-fn gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file() {
+fn gh1090_a_file_with_all_that_was_typed_stands_without_a_question() {
     let (md, org, titled) = (
         ("pages/a.md", "- base\n- parent\n\t- child\n"),
         ("pages/a.org", "* base\n* parent\n** child\n"),
@@ -269,11 +285,11 @@ fn gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file() {
         (org, "* typed\r\n* parent\r\n** child\r\n", ends),
         (org, "* typed\n* parent\n** child", ends),
         (md, "- other\n- parent\n\t- child\n", !ends),
-        (md, "- typed\n\n- parent\n\t- child\n", !ends),
-        (md, "- typed\n- parent\n\t- child\n\n", !ends),
-        (md, "- typed  \n- parent\n\t- child\n", !ends),
-        (md, "- typed\n- parent\n- child\n", !ends),
-        (org, "* typed\n\n* parent\n** child\n", !ends),
+        (md, "- typed\n\n- parent\n\t- child\n", ends),
+        (md, "- typed\n- parent\n\t- child\n\n", ends),
+        (md, "- typed  \n- parent\n\t- child\n", ends),
+        (md, "- typed\n- parent\n- child\n", ends),
+        (org, "* typed\n\n* parent\n** child\n", ends),
     ];
     std::thread::scope(|scope| {
         for ((rel, base), disk, ends) in cases {
@@ -287,14 +303,9 @@ fn gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file() {
                     if ends {
                         return;
                     }
-                    let review = crate::live_conflict::live_conflict_diff(
-                        &live.store,
-                        &key,
-                        &draft,
-                        None,
-                        &[],
-                    )
-                    .unwrap();
+                    let review =
+                        crate::live_conflict::live_conflict_diff(&live.store, &key, &draft, None)
+                            .unwrap();
                     assert!(!review.blocks_identical, "{case}: the review shows it");
                     send(&live, &key, &draft, version, Some(&token(disk)));
                     let (text, conflict, _) = held(&live, &key);
@@ -307,9 +318,8 @@ fn gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file() {
     });
 }
 
-/// GH #1090: a conflict that ended in the file's own layout changes neither the
-/// window's version nor its block ids, so what the user types on it is an
-/// ordinary save in that layout.
+/// GH #1090: a conflict that ended in the file's own layout keeps the window's
+/// block ids, and what the user types on it is an ordinary save in that layout.
 #[test]
 fn gh1090_typing_across_the_ending_saves_in_the_files_layout() {
     // The two files another program delivers differ in length: `deliver` gives
@@ -323,21 +333,23 @@ fn gh1090_typing_across_the_ending_saves_in_the_files_layout() {
         "- other\n- parent\n\t- child\n",
         false,
     );
-    let (_, conflict, version) = held(&live, &key);
-    assert!(conflict);
+    assert!(held(&live, &key).1);
     // The watcher misses this one: reading the review has the host look.
-    deliver(&live, &key, b"- typed\n- parent\n  - child\n");
-    crate::live_conflict::live_conflict_diff(&live.store, &key, &draft, None, &[]).unwrap();
+    let layout = "- typed\n- parent\n  - child\n";
+    deliver(&live, &key, layout.as_bytes());
+    crate::live_conflict::live_conflict_diff(&live.store, &key, &draft, None).unwrap();
     let mail = live.wait(&key, "the conflict ends", |mail| {
-        mail.page.as_ref().is_some_and(|page| !page.conflict)
+        let page = mail.page.as_ref();
+        page.is_some_and(|page| !page.conflict && page.disk == Some(token(layout)))
     });
-    let MailText::Page { dto } = mail.page.unwrap().text else {
+    let page = mail.page.unwrap();
+    let MailText::Page { dto } = page.text else {
         panic!("the page's text")
     };
     assert_eq!(dto.blocks[0].id, draft.blocks[0].id);
     assert_eq!(dto.blocks[1].children[0].id, draft.blocks[1].children[0].id);
     draft.blocks[0].raw = "typed on".into();
-    send(&live, &key, &draft, version, None);
+    send(&live, &key, &draft, page.version, None);
     let typed_on = "- typed on\n- parent\n  - child\n";
     assert_eq!(held(&live, &key).0, typed_on);
     assert!(!held(&live, &key).1);
@@ -364,9 +376,9 @@ fn keep_mine_after_a_missed_delivery_overwrites_nothing() {
 #[test]
 fn gh1090_a_standing_conflict_keeps_the_draft() {
     let (live, key, draft) = conflict_with("pages/a.md", "- base\n", "- theirs\n", true);
-    for disk in ["- typed\n\n", "- typed \n", "- third\n"] {
+    for disk in ["- second\n", "- third\n", "- typed, too\n"] {
         deliver(&live, &key, disk.as_bytes());
-        crate::live_conflict::live_conflict_diff(&live.store, &key, &draft, None, &[]).unwrap();
+        crate::live_conflict::live_conflict_diff(&live.store, &key, &draft, None).unwrap();
         let (text, conflict, _) = held(&live, &key);
         assert_eq!((text.as_str(), conflict), ("- typed\n", true), "{disk:?}");
         assert_eq!(live.disk(&key), disk);
@@ -1047,7 +1059,7 @@ fn no_revalidate() {
         (live, proposal)
     };
     // A file that took the day before the open is the page: the window's text,
-    // typed on no version of it, becomes a conflict with both sides.
+    // typed on no version of it, is joined with it.
     for arrived in [own, alternate] {
         let (live, proposal) = vacant();
         deliver(&live, arrived, bytes);
@@ -1059,9 +1071,9 @@ fn no_revalidate() {
         assert_eq!(opened.path, arrived);
         let page = live.answer(&opened.key, request).page.unwrap();
         assert!(matches!(page.disk, Some(DiskToken::File(_))));
-        let request = live.submit(&opened.key, "- my edit\n", 0, None).unwrap();
-        assert!(live.answer(&opened.key, request).page.unwrap().conflict);
-        assert_eq!(fs::read(live.root.join(arrived)).unwrap(), bytes);
+        live.submit_from(&opened.key, "- my edit\n", "");
+        let both = ["- my edit\n", std::str::from_utf8(bytes).unwrap()].concat();
+        live.until_disk(arrived, &both);
         assert_eq!(live.root.join(own).exists(), arrived == own);
     }
     // Two files for the day are refused by name.

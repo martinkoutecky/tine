@@ -481,13 +481,18 @@ fn start_host(
         .path()
         .app_data_dir()
         .map_err(|error| format!("no app data directory for crash drafts: {error}"))?;
-    launch_host(
+    let host = launch_host(
         store,
         &app_data,
         graph,
         drafts,
         crate::page_commands::page_mail_sink(app.clone(), window_label.to_string()),
-    )
+    )?;
+    let app = app.clone();
+    host.asks_when(move || {
+        crate::settings::device_bool(&app, crate::settings::file_prefs::CONCORD_ALWAYS_ASK)
+    });
+    Ok(host)
 }
 
 /// Start a graph's page host, the only writer of its page edits: crash drafts

@@ -560,13 +560,13 @@ interface BackendAdaptations {
   publishedPage?(title: string): Promise<NativePageEntry | null>;
   getPage(name: string, kind?: PageKind): Promise<WindowRead<Commands["get_page"]["result"]>>;
   pageSubmit(session: Submit["session"], id: Submit["id"], key: Submit["key"], dto: Submit["dto"],
-    version: Submit["version"], resolve: Required<Submit>["resolve"], kinds: EditKinds): Promise<Commands["page_submit"]["result"]>;
+    version: Submit["version"], resolve: Required<Submit>["resolve"], kinds: EditKinds, from?: Submit["from"]): Promise<Commands["page_submit"]["result"]>;
   pageMove(session: number, id: number, source: Commands["page_move"]["args"]["source"],
     receiver: Commands["page_move"]["args"]["receiver"], kinds: EditKinds): Promise<Commands["page_move"]["result"]>;
   queryFacets(scope: FacetScope): Promise<Commands["query_facets"]["result"]>;
   setPreferredWorkflow(workflow: GraphMeta["preferred_workflow"]): Promise<void>;
   setPreferredFormat(format: GraphMeta["preferred_format"]): Promise<void>;
-  liveConflictDiff(path: string, page: PageDto, baseRev: string | null): Promise<Commands["live_conflict_diff"]["result"]>;
+  liveConflictDiff(path: string, page: PageDto): Promise<Commands["live_conflict_diff"]["result"]>;
   mergeLiveConflict(path: string, page: PageDto, conflictRev: string, mergeBaseRev: string | undefined,
     decisions: Record<string, MergeDecision>, preChoice: MergePreChoice): Promise<Commands["merge_live_conflict"]["result"]>;
   captureQuickSwitch(query: string, limit: number, transliteration?: boolean): Promise<Commands["capture_quick_switch"]["result"] | PageEntry[]>;

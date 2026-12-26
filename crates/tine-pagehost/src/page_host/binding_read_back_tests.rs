@@ -28,31 +28,27 @@ fn held(live: &Live, page: &str) -> Option<(String, bool)> {
     })
 }
 
-fn until_conflict(live: &Live, page: &str) {
-    until("the page conflicts", || {
-        held(live, page).is_some_and(|(_, conflict)| conflict)
+/// Nothing is asked, `page` is `text` in Tine and in its file, and it names
+/// `taken`, the words of Tine's save that went with it.
+fn until_it_stands(live: &Live, page: &str, text: &str, taken: &[&str]) {
+    until("the page is as its file", || {
+        held(live, page).is_none_or(|now| now == (text.into(), false)) && live.disk(page) == text
     });
+    settle();
+    assert!(held(live, page).is_none_or(|now| now == (text.into(), false)));
+    assert_eq!(live.disk(page), text);
+    let named = live.host.driver.shared.with_state_for_tests(|state| {
+        let taken = state.progress.written.taken(page);
+        taken.map_or_else(Vec::new, |taken| taken.blocks)
+    });
+    assert_eq!(named, taken);
 }
 
-fn answer_conflict(live: &Live, page: &str, keep_mine: bool, theirs: &str) {
-    let (key, held) = live.open(page);
-    assert!(held.conflict);
-    let id = if keep_mine {
-        let mine = self::held(live, page).unwrap().0;
-        live.submit(&key, &mine, held.version, Some(&token(theirs)))
-            .unwrap()
-    } else {
-        let id = live.id();
-        live.discard(id, &key);
-        id
-    };
-    live.answer(&key, id);
-}
-
-/// The user types on: during the save, and after the conflict appeared.
+/// The user types on: during the save, and once the page shows the other
+/// version. What was typed on is in the file beside that version.
 /// Scenario: an external editor saves the page while Tine reads it back.
 #[test]
-fn typing_on_after_an_undone_save_keeps_all_text_and_asks_once() {
+fn typing_on_after_an_undone_save_keeps_both_texts_and_asks_nothing() {
     for during in [true, false] {
         let live = Live::new(&[(OTHER, "- base\n")]);
         let (key, page) = live.open(OTHER);
@@ -64,70 +60,50 @@ fn typing_on_after_an_undone_save_keeps_all_text_and_asks_once() {
         deliver_in_the_next_read_back(&live, OTHER, THEIRS);
         let id = live.submit(&key, "- typed\n", page.version, None).unwrap();
         let mut version = live.answer(&key, id).answer.unwrap().version;
-        if during {
+        let typed_on = if during {
             live.until_disk(OTHER, THEIRS);
+            "- typed\n"
         } else {
-            until_conflict(&live, OTHER);
-        }
-        let mut texts = vec![];
+            until_it_stands(&live, OTHER, THEIRS, &["typed"]);
+            version = live.version(&key);
+            THEIRS
+        };
         for n in 0..5 {
-            let body = format!("- typed\n- and on {n}\n");
+            let body = format!("{typed_on}- and on {n}\n");
             let id = live.submit(&key, &body, version, None).unwrap();
             version = live.answer(&key, id).answer.unwrap().version;
-            texts.push(body);
         }
-        until_conflict(&live, OTHER);
-        settle();
-        let last = texts.pop().unwrap();
-        assert_eq!(held(&live, OTHER), Some((last.clone(), true)), "{during}");
-        assert_eq!(live.disk(OTHER), THEIRS, "{during}");
-        // One question: no copies, and no save was tried again after it.
+        let both = format!("{THEIRS}- and on 4\n");
+        until_it_stands(&live, OTHER, &both, &["typed"]);
         let names = fs::read_dir(live.root.join("pages")).unwrap().count();
-        assert_eq!(names, 1, "{during}");
-        let saves = live.store.diagnostics()["storage"]["pageSaves"].clone();
-        assert_eq!(
-            (&saves["uncertain"], &saves["published"]),
-            (&1.into(), &0.into())
-        );
-        answer_conflict(&live, OTHER, true, THEIRS);
-        live.until_disk(OTHER, &last);
+        assert_eq!(names, 1, "{during}: no copies");
         live.host.stop();
     }
 }
 
 /// One page written for the user without showing it (a capture's or the
 /// command line's block, a date shift): the caller hears it is not written,
-/// the text waits as the page's conflict, also after a restart, and one
-/// answer ends it.
+/// and the other version stands, also after a restart.
 #[test]
-fn an_unseen_pages_write_that_was_replaced_waits_as_its_conflict() {
-    for restart in [false, true] {
-        let mut live = Live::new(&[(OTHER, "- base\n")]);
-        let page = PageId::from(OTHER);
-        let rev = live.store.read(&page.file(), None).unwrap().1;
-        deliver_in_the_next_read_back(&live, OTHER, THEIRS);
-        let mut plan = live.store.page_plan(Some(EditKind::ReplacePage));
-        plan.replace_page_bytes(&page, rev, b"- base\n- added\n".to_vec());
-        let applied = live.host.apply(plan.plan().unwrap());
-        assert!(
-            matches!(
-                applied,
-                Err(super::super::super::apply::ApplyRefusal::Unwritten(_)
-                    | super::super::super::apply::ApplyRefusal::Uncertain)
-            ),
-            "{applied:?}"
-        );
-        until_conflict(&live, OTHER);
-        assert_eq!(live.disk(OTHER), THEIRS);
-        if restart {
-            live = restarted(live);
-            until_conflict(&live, OTHER);
-        }
-        assert_eq!(held(&live, OTHER), Some(("- base\n- added\n".into(), true)));
-        answer_conflict(&live, OTHER, true, THEIRS);
-        live.until_disk(OTHER, "- base\n- added\n");
-        live.host.stop();
-    }
+fn an_unseen_pages_write_that_was_replaced_is_no_success_and_asks_nothing() {
+    let live = Live::new(&[(OTHER, "- base\n")]);
+    let page = PageId::from(OTHER);
+    let rev = live.store.read(&page.file(), None).unwrap().1;
+    deliver_in_the_next_read_back(&live, OTHER, THEIRS);
+    let mut plan = live.store.page_plan(Some(EditKind::ReplacePage));
+    plan.replace_page_bytes(&page, rev, b"- base\n- added\n".to_vec());
+    let applied = live.host.apply(plan.plan().unwrap());
+    assert!(
+        matches!(
+            applied,
+            Err(super::super::super::apply::ApplyRefusal::Superseded(_))
+        ),
+        "{applied:?}"
+    );
+    until_it_stands(&live, OTHER, THEIRS, &["added"]);
+    let live = restarted(live);
+    until_it_stands(&live, OTHER, THEIRS, &[]);
+    live.host.stop();
 }
 
 fn restarted(live: Live) -> Live {
@@ -143,18 +119,14 @@ fn restarted(live: Live) -> Live {
 }
 
 /// A rename whose new page, or a page linking to it, is replaced by another
-/// program before Tine read it back: the old page stays until that conflict
-/// is answered, and then the rename ends, a restart in between or not.
+/// program before Tine read it back: that version stands, and the rename ends,
+/// a restart in between or not. The old page's text stays in one of its two
+/// files.
 #[test]
-fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
+fn a_rename_with_a_replaced_page_ends_and_keeps_that_version() {
     for (page, theirs) in [(NEW, THEIRS), (REF, "- see [[Old]]\n- theirs\n")] {
-        for (keep_mine, restart) in [(true, false), (false, false), (true, true), (false, true)] {
-            let case = format!("{page} keep mine {keep_mine} restart {restart}");
-            // The test build's check of the draft schedule panics here for any
-            // conflict on a renamed page's new file, this one or another.
-            if page == NEW && !keep_mine && restart {
-                continue;
-            }
+        for restart in [false, true] {
+            let case = format!("{page} restart {restart}");
             let mut live = graph();
             if page == NEW {
                 deliver_in_the_next_read_back(&live, page, theirs);
@@ -168,21 +140,14 @@ fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
             assert!(
                 matches!(
                     renamed,
-                    Err(RenameRefusal::Unwritten(_) | RenameRefusal::Uncertain)
+                    Err(RenameRefusal::Superseded(_)
+                        | RenameRefusal::Unwritten(_)
+                        | RenameRefusal::Uncertain)
                 ),
                 "{case}: {renamed:?}"
             );
-            until_conflict(&live, page);
-            assert_eq!(live.disk(OLD), "- old\n", "{case}: the old page waits");
-            assert_eq!(live.disk(page), theirs, "{case}");
             if restart {
                 live = restarted(live);
-            }
-            // With the new page's place taken the start stops the rename.
-            if !(restart && page == NEW) {
-                until_conflict(&live, page);
-                assert_eq!(live.disk(OLD), "- old\n", "{case}: the old page waits");
-                answer_conflict(&live, page, keep_mine, theirs);
             }
             until(&format!("{case}: nothing is owed"), || {
                 live.host.driver.shared.with_state_for_tests(|state| {
@@ -191,14 +156,11 @@ fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
                     !dirty && host.job.is_none() && host.worker.is_none() && host.drafts.is_empty()
                 })
             });
+            assert_eq!(live.disk(page), theirs, "{case}");
             let disk = |page: &str| fs::read_to_string(live.root.join(page)).ok();
-            // The renamed page's text is under one of its two names.
-            assert!([OLD, NEW]
-                .iter()
-                .any(|at| disk(at).as_deref() == Some("- old\n")));
-            if page == REF {
-                assert_eq!(disk(OLD), None, "{case}: the rename ended");
-            }
+            let old = if page == NEW { OLD } else { NEW };
+            assert_eq!(disk(old).as_deref(), Some("- old\n"), "{case}");
+            assert_eq!(disk(OLD).is_some(), page == NEW, "{case}");
             live.host.stop();
         }
     }
@@ -232,6 +194,89 @@ fn typing_on_at_once_after_the_same_text_was_rewritten_asks_nothing() {
         live.submit(&key, later, version, None).unwrap();
         live.until_disk(OTHER, later);
         assert_eq!(held(&live, OTHER), Some((later.into(), false)));
+        live.host.stop();
+    }
+}
+
+/// An older page written back just after a save: the window hears the words
+/// that went, and its answer puts them back into the page as it is by then, or
+/// leaves them out; the page's text comes to it either way.
+#[test]
+fn the_answer_puts_taken_words_back_or_leaves_them_out() {
+    for put_back in [true, false] {
+        let (old, typed) = ("- one\n- two\n", "- one\n- two typed\n");
+        let live = Live::new(&[(OTHER, old)]);
+        let (key, page) = live.open(OTHER);
+        let id = live.submit(&key, typed, page.version, None).unwrap();
+        live.answer(&key, id);
+        live.until_disk(OTHER, typed);
+        settle();
+        fs::write(live.root.join(OTHER), old).unwrap();
+        let named = live.wait(&key, "the words", |mail| !mail.notice.taken.is_empty());
+        assert_eq!(named.notice.taken, ["two typed"]);
+        assert!(!named.page.unwrap().conflict);
+        // Another write in between; what it did stays.
+        live.external(&key, "- one more\n- two\n");
+        let (id, session) = (live.id(), live.host.session());
+        (live.host)
+            .answer_taken(session, id, &key, put_back)
+            .unwrap();
+        let text = if put_back {
+            let answer = live.answer(&key, id);
+            assert!(answer.answer.unwrap().took && answer.notice.taken.is_empty());
+            "- one more\n- two typed\n"
+        } else {
+            live.wait(&key, "no words", |mail| mail.notice.taken.is_empty());
+            "- one more\n- two\n"
+        };
+        until_it_stands(&live, OTHER, text, &[]);
+        live.host.stop();
+    }
+}
+
+/// Nothing changed since: the words come back to the page's window as well,
+/// although what the host made of them is just what it was given.
+#[test]
+fn words_put_back_into_the_same_older_page_are_shown() {
+    let live = Live::new(&[(OTHER, "- one\n")]);
+    let (key, page) = live.open(OTHER);
+    let id = live
+        .submit(&key, "- one typed\n", page.version, None)
+        .unwrap();
+    live.answer(&key, id);
+    live.until_disk(OTHER, "- one typed\n");
+    settle();
+    fs::write(live.root.join(OTHER), "- one\n").unwrap();
+    live.wait(&key, "the words", |mail| !mail.notice.taken.is_empty());
+    let (id, session) = (live.id(), live.host.session());
+    (live.host).answer_taken(session, id, &key, true).unwrap();
+    let MailText::Page { dto } = live.answer(&key, id).page.unwrap().text else {
+        panic!("the page's text");
+    };
+    assert_eq!(dto.blocks[0].raw, "one typed");
+    until_it_stands(&live, OTHER, "- one typed\n", &[]);
+    live.host.stop();
+}
+
+/// "Always ask": an outside write beside typed text is the user's to join.
+#[test]
+fn always_ask_asks_where_both_texts_could_stand() {
+    for asks in [true, false] {
+        let live = Live::new(&[(OTHER, "- one\n- two\n")]);
+        live.host.asks_when(move || asks);
+        let (key, page) = live.open(OTHER);
+        live.submits_wait();
+        let id = live
+            .submit(&key, "- one\n- two mine\n", page.version, None)
+            .unwrap();
+        live.answer(&key, id);
+        fs::write(live.root.join(OTHER), "- one theirs\n- two\n").unwrap();
+        if asks {
+            live.until_it_asks(&key);
+            assert_eq!(live.disk(OTHER), "- one theirs\n- two\n");
+        } else {
+            live.until_disk(OTHER, "- one theirs\n- two mine\n");
+        }
         live.host.stop();
     }
 }

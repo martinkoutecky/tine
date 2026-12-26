@@ -26,24 +26,16 @@ fn gh964_owner_write_then_typing_on_the_previous_version_preserves_both_sides() 
         .unwrap();
     assert_eq!(live.disk(&key), cli);
     // The window has not consumed the owner's push. Its next input still
-    // belongs to the version the successful flush left in that window.
+    // belongs to the version the successful flush left in that window, which
+    // the host says; then it comes with the text it was typed on.
     let id = live.submit(&key, typed, opened.version, None).unwrap();
-    let mail = live.answer(&key, id);
-    assert!(mail.answer.as_ref().unwrap().took);
-    let state = mail.page.unwrap();
-    assert!(state.conflict);
-    let MailText::Unchanged { rev, .. } = state.text else {
-        panic!("the taken input must remain the window's text");
-    };
-    assert_eq!(rev, Some(tine_store::FileRev::from_bytes(typed.as_bytes())));
-    assert_eq!(
-        live.host.flush_input(&[page.clone()]),
-        Err(unsaved_at(page))
-    );
-    assert_eq!(live.disk(&key), cli);
-    live.host.driver.shared.with_state_for_tests(|state| {
-        assert_eq!(state.progress.host.pages[&key].buf, text(typed));
-    });
+    let refused = live.answer(&key, id).answer.unwrap();
+    let reason = Refusal::Behind;
+    assert_eq!(refused.outcome, AnswerOutcome::Refused { reason });
+    let id = live.submit_from(&key, typed, before);
+    assert!(live.answer(&key, id).answer.unwrap().took);
+    live.host.flush_input(&[page]).unwrap();
+    assert_eq!(live.disk(&key), "- user typed\n- agent changed\n");
     live.host.stop();
 }
 

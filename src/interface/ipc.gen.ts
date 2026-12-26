@@ -17,7 +17,7 @@ export type AnswerOutcome = { "kind": "applied" } | { "kind": "refused",
  * Why.
  */
 reason: AnswerRefusal, };
-export type AnswerRefusal = "not-held" | "read-failed" | "stale" | "draft-failed";
+export type AnswerRefusal = "not-held" | "behind" | "read-failed" | "stale" | "draft-failed";
 export type AppPlatform = "android" | "ios" | "desktop";
 export type AssetChangedBatch = { 
 /**
@@ -989,7 +989,12 @@ observeError: boolean,
  * (the creating save's owner checks, §3.2, Q9): it failed creation, or appeared beside
  * it. Cleared once a later save publishes.
  */
-twin?: string | null, };
+twin?: string | null, 
+/**
+ * The blocks, as Tine had saved them, that another program took words out
+ * of within a minute, until [`PageHost::answer_taken`].
+ */
+taken: Array<string>, };
 export type MailPage = { 
 /**
  * The host version of the buffer.
@@ -2454,7 +2459,7 @@ export interface Commands {
   list_spellcheck_dictionaries: { args: Record<string, never>; result: Array<string> };
   list_template_names: { args: Record<string, never>; result: Array<string> };
   list_templates: { args: { name?: string | null }; result: Array<TemplateDto> };
-  live_conflict_diff: { args: { path: string; page: PageInput; baseRev?: string | null }; result: SyncConflictDiff };
+  live_conflict_diff: { args: { path: string; page: PageInput }; result: SyncConflictDiff };
   load_graph: { args: { path: string }; result: LoadGraphResult };
   load_plugin_registry_cache: { args: Record<string, never>; result: PluginRegistryCacheLoad };
   load_session: { args: Record<string, never>; result: string | null };
@@ -2478,6 +2483,7 @@ export interface Commands {
   owner_flush_answer: { args: { id: number; saved: boolean; bindingGeneration: number }; result: void };
   owner_protection_status: { args: Record<string, never>; result: OwnerProtectionIssue | null };
   page_alias_group: { args: { name: string }; result: AliasGroupWire };
+  page_answer_taken: { args: { session: number; id: number; key: string; putBack: boolean }; result: PageRefusal | null };
   page_backlink_counts: { args: Record<string, never>; result: Served<[Array<[string, number]>, Array<[string, number]>]> };
   page_close: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
   page_delete: { args: { session: number; name: string; kind: PageKind; expectedPath?: string | null }; result: PageOperation };
@@ -2492,7 +2498,7 @@ export interface Commands {
   page_owed: { args: { session: number; paths?: Array<string> | null }; result: Array<OwedPage> | null };
   page_print_html: { args: { name: string; opts: PrintOpts; sheets: Array<SheetExport> }; result: string };
   page_save_now: { args: { session: number; keys: Array<string> }; result: void };
-  page_submit: { args: { session: number; id: number; key: string; dto: PageInput; version: number; resolve?: DiskToken | null; kinds: Array<EditKind> }; result: PageRefusal | null };
+  page_submit: { args: { session: number; id: number; key: string; dto: PageInput; version: number; resolve?: DiskToken | null; kinds: Array<EditKind>; from?: PageInput | null }; result: PageRefusal | null };
   page_unsaved: { args: { session: number }; result: Array<UnsavedPage> | null };
   page_wait: { args: { session: number; needs: Array<PublishedNeed>; boundMs: number; departure: boolean }; result: PublishedWait | null };
   page_window_reloaded: { args: Record<string, never>; result: Reloaded };
@@ -2721,7 +2727,7 @@ export abstract class NativePassThrough {
   listOrphanAssets() { return this.call("list_orphan_assets"); }
   listSpellcheckDictionaries() { return this.call("list_spellcheck_dictionaries", {}); }
   listTemplateNames() { return this.call("list_template_names"); }
-  liveConflictDiff(path: IpcPayload<"live_conflict_diff">["path"], page: IpcPayload<"live_conflict_diff">["page"], baseRev?: IpcPayload<"live_conflict_diff">["baseRev"]) { return this.call("live_conflict_diff", { path, page, baseRev }); }
+  liveConflictDiff(path: IpcPayload<"live_conflict_diff">["path"], page: IpcPayload<"live_conflict_diff">["page"]) { return this.call("live_conflict_diff", { path, page }); }
   loadPluginRegistryCache() { return this.call("load_plugin_registry_cache"); }
   loadSession() { return this.call("load_session"); }
   loadWorkspaces() { return this.call("load_workspaces"); }
@@ -2734,6 +2740,7 @@ export abstract class NativePassThrough {
   ownerFlushAnswer(id: IpcPayload<"owner_flush_answer">["id"], saved: IpcPayload<"owner_flush_answer">["saved"], bindingGeneration: IpcPayload<"owner_flush_answer">["bindingGeneration"]) { return this.call("owner_flush_answer", { id, saved, bindingGeneration }); }
   ownerProtectionStatus() { return this.call("owner_protection_status"); }
   pageAliasGroup(name: IpcPayload<"page_alias_group">["name"]) { return this.call("page_alias_group", { name }); }
+  pageAnswerTaken(session: IpcPayload<"page_answer_taken">["session"], id: IpcPayload<"page_answer_taken">["id"], key: IpcPayload<"page_answer_taken">["key"], putBack: IpcPayload<"page_answer_taken">["putBack"]) { return this.call("page_answer_taken", { session, id, key, putBack }); }
   pageBacklinkCounts() { return this.call("page_backlink_counts"); }
   pageClose(session: IpcPayload<"page_close">["session"], id: IpcPayload<"page_close">["id"], key: IpcPayload<"page_close">["key"]) { return this.call("page_close", { session, id, key }); }
   pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"], version: IpcPayload<"page_discard">["version"], keep?: IpcPayload<"page_discard">["keep"]) { return this.call("page_discard", { session, id, key, version, keep }); }
@@ -2745,7 +2752,7 @@ export abstract class NativePassThrough {
   pageOwed(session: IpcPayload<"page_owed">["session"], paths?: IpcPayload<"page_owed">["paths"]) { return this.call("page_owed", { session, paths }); }
   pagePrintHtml(name: IpcPayload<"page_print_html">["name"], opts: IpcPayload<"page_print_html">["opts"], sheets: IpcPayload<"page_print_html">["sheets"]) { return this.call("page_print_html", { name, opts, sheets }); }
   pageSaveNow(session: IpcPayload<"page_save_now">["session"], keys: IpcPayload<"page_save_now">["keys"]) { return this.call("page_save_now", { session, keys }); }
-  pageSubmit(session: IpcPayload<"page_submit">["session"], id: IpcPayload<"page_submit">["id"], key: IpcPayload<"page_submit">["key"], dto: IpcPayload<"page_submit">["dto"], version: IpcPayload<"page_submit">["version"], resolve: IpcPayload<"page_submit">["resolve"], kinds: IpcPayload<"page_submit">["kinds"]) { return this.call("page_submit", { session, id, key, dto, version, resolve, kinds }); }
+  pageSubmit(session: IpcPayload<"page_submit">["session"], id: IpcPayload<"page_submit">["id"], key: IpcPayload<"page_submit">["key"], dto: IpcPayload<"page_submit">["dto"], version: IpcPayload<"page_submit">["version"], resolve: IpcPayload<"page_submit">["resolve"], kinds: IpcPayload<"page_submit">["kinds"], from?: IpcPayload<"page_submit">["from"]) { return this.call("page_submit", { session, id, key, dto, version, resolve, kinds, from }); }
   pageUnsaved(session: IpcPayload<"page_unsaved">["session"]) { return this.call("page_unsaved", { session }); }
   pageWait(session: IpcPayload<"page_wait">["session"], needs: IpcPayload<"page_wait">["needs"], boundMs: IpcPayload<"page_wait">["boundMs"], departure: IpcPayload<"page_wait">["departure"]) { return this.call("page_wait", { session, needs, boundMs, departure }); }
   pageWindowReloaded() { return this.call("page_window_reloaded"); }
@@ -2887,7 +2894,7 @@ export async function invokeNativeShowKeyboard(): Promise<void> {
 }
 
 export const COMMAND_POLICY = {
-  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "change_favorites", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
+  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "change_favorites", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_answer_taken", "page_close", "page_discard", "page_move", "page_open", "page_submit", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
   refreshRead: new Set(["block_referrers", "get_backlink_filter_context", "get_backlinks", "get_unlinked_refs", "journal_content_days", "journal_feed_page", "list_template_names", "list_templates", "page_backlink_counts", "page_icons", "page_modified", "preview_block", "query_parse", "query_registry", "query_run", "resolve_blocks", "run_graph_search"]) as ReadonlySet<string>,
   diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "diagnostic_workspace_open", "save_diagnostic_report"]) as ReadonlySet<string>,
   timed: new Set(["get_backlinks", "get_page", "get_page_by_path", "journal_feed_page", "page_inventory", "search"]) as ReadonlySet<string>,

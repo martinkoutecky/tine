@@ -1,3 +1,9 @@
+// 2026-12-26, both changes are kept (s3.6): the base is the file's text as Tine knows it from the moment a rename
+// succeeds, not only once the save is confirmed, so what is typed after an unconfirmed save is never compared with an
+// older text. And a text typed on an older version comes with that older text (g.texts), which is its base: UNKNOWN
+// is left for what a start finds. `conflict` says here that the file holds a text the page is not made from. The host
+// joins the two when the save is due and asks only where both changed one place; to this model texts are opaque, so
+// it always asks. What is joined, and when, is in outside.qnt.
 // 2026-12-25, one rule for a cut-off rename or merge (s3.5, s3.6 and s3.7 alike). `launch` asks each such operation
 // one question before anything else reads or writes a page, and writes no page itself. Every new page's file must hold
 // its text or the place be as it was: then the operation is running again, in the order of s3.2 below, with the same
@@ -124,7 +130,7 @@ module storage {
   pure val RACES: Set[str] = Set("crash", "power")
   // Deliberately broken variants, to show the properties catch losses. "none" is the spec.
   pure val MUTANT: str = "none"
-  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MLR': 'base', 'MRO': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MNC': 'base', 'MPD': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MTypedNoLook': 'base', 'MGiveUpGone': 'base', 'MGiveUpTyped': 'base', 'MKeepsNew': 'base', 'MStartSkips': 'base', 'MGivenUpOwes': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base'}
+  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MUnconfirmedOver': 'base', 'MLR': 'base', 'MRO': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MNC': 'base', 'MPD': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MTypedNoLook': 'base', 'MGiveUpGone': 'base', 'MGiveUpTyped': 'base', 'MKeepsNew': 'base', 'MStartSkips': 'base', 'MGivenUpOwes': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base'}
   // s3.4 additionally tests the isolated C3 mutant in the ordinary sweep.
   // SWEEP-CONTROL: {}
   // TLC bounds (tlc2.py rewrites these three lines).
@@ -207,6 +213,7 @@ module storage {
     renamed: Set[(int, int)],             // s3.2: (src, dst) of a full rename whose source had a file, until down or
                                           // a later change of either
     orderOk: bool,                        // s3.2: no save started with an unretired obligation
+    texts: int -> int,                    // each version's text
     bad: Set[str]                         // violated transition properties, recorded by the step
   }
   var g: Ghost
@@ -229,7 +236,9 @@ module storage {
   // §2: apply a read of the path (bytes v) to a page. nv is the version a load gets.
   pure def table(pg: Page, v: int, nv: int): Page =
     val q = { ...pg, obs: v }
-    if (MUTANT == "MQ" and v == q.buf) { ...q, base: v, conflict: false, risk: false, typed: false }
+    // The same file again answers no question.
+    if (pg.conflict and pg.obs == v and v != q.buf and pg.base != UNKNOWN) pg
+    else if (MUTANT == "MQ" and v == q.buf) { ...q, base: v, conflict: false, risk: false, typed: false }
     else if (v == q.base) { ...q, conflict: false }
     else if (clean(q) or (MUTANT == "MLO" and not(q.risk))) { ...q, buf: v, base: v, ver: nv, conflict: false, typed: false }
     // Equal bytes advance the base but publish nothing: the input is still Tine's to save (an external change
@@ -244,12 +253,15 @@ module storage {
     else if (out == "Uncertain" and MUTANT == "MLS") { ...pg, base: bytes, typed: false, risk: false }
     else { ...pg, risk: true }
 
-  // A window submit applied to a page: on the version it was typed on, an edit; otherwise a conflict whose
-  // base is unknown (MST: applied as an edit anyway). MIS: the submit is answered but not applied.
-  pure def submitTo(pg: Page, t: int, bv: int, v: int): Page =
+  // A window submit applied to a page: on the version it was typed on, an edit (MST: on any version). A text typed
+  // on an older one was made from that one's text, from: over a clean page that is its base; over a page with text
+  // of its own the two are apart. MIS: the submit is answered but not applied.
+  pure def submitTo(pg: Page, t: int, bv: int, v: int, from: int): Page =
+    val q = { ...pg, buf: t, typed: true, ver: v }
     if (MUTANT == "MIS") pg
-    else if (bv == pg.ver or MUTANT == "MST") { ...pg, buf: t, typed: true, ver: v }
-    else { ...pg, buf: t, base: UNKNOWN, typed: true, ver: v, conflict: true, risk: true }
+    else if (bv == pg.ver or MUTANT == "MST" or t == pg.buf) q
+    else if (clean(pg)) { ...q, base: from, obs: pg.buf, conflict: from != pg.buf, risk: from != pg.buf }
+    else { ...q, conflict: true, risk: true }
 
   // A promise moves only forward in version; an ended promise keeps its version as a watermark.
   pure def ack(pr: Promise, bytes: int, ver: int, saved: bool, ep: int): Promise =
@@ -439,7 +451,9 @@ module storage {
       s' = { ...dated(s, nsys, name), mb: mb },
       // G: a window's text (received or typed) is seen. A conflict's file bytes are seen only once the user
       // resolves against them (wResolve): shown in the conflict view, they are not yet decided on.
-      g' = { ...ng, promise: np, mine: Set(), seen: PAGES.mapBy(p => { val w = nsys.w.get(p)
+      g' = { ...ng, promise: np, mine: Set(),
+             texts: PAGES.fold(ng.texts, (acc, p) => val b = nsys.pages.get(p) if (b.held) acc.put(b.ver, b.buf) else acc),
+             seen: PAGES.mapBy(p => { val w = nsys.w.get(p)
                ng.seen.get(p).union(Set(w.text).filter(x => w.on and (x == ABSENT or TEXTS.contains(x)))) }),
              bad: ng.bad.union(if (PAGES.forall(p => keptB(p, nsys, np, ng.mine, name))) Set() else Set("B-unsaved-replaced"))
                         .union(if (PAGES.forall(p => keptW(p, nsys, ng.owed, name))) Set() else Set("B'-window-replaced")) },
@@ -456,7 +470,7 @@ module storage {
     g' = { vc: 0, promise: PAGES.mapBy(_ => NOPROMISE), ext: PAGES.mapBy(_ => 0),
       wrote: PAGES.mapBy(_ => Set()), owed: Set(), guard: false,
       seen: PAGES.mapBy(_ => Set()), mine: Set(), opRead: PAGES.mapBy(_ => Set()), removed: PAGES.mapBy(_ => Set()), delDurable: PAGES.mapBy(_ => Set()),
-      obl: Set(), renamed: Set(), orderOk: true, bad: Set() },
+      obl: Set(), renamed: Set(), orderOk: true, texts: Map(), bad: Set() },
   }
 
   // ================================================================ the window (user actions and requests)
@@ -571,13 +585,15 @@ module storage {
       { ...g, vc: v1 + others.size(), promise: prom1, mine: others.union(Set(m.p)), obl: oblDiscarded(sys, g.obl, m.p) },
       "uDiscard") }
 
+  // The text a window typed on, which it sends along.
+  def typedOn(bv: int): int = if (g.texts.keys().contains(bv)) g.texts.get(bv) else UNKNOWN
   // B'(2): a submitted text becomes the page's buffer.
   action upSubmit(sys: Sys, m: Up, ok: bool): bool = {
     val pg = sys.pages.get(m.p)
     val v1 = g.vc + 1
     val resolve = m.ro != NONE
     val nw = if (resolve and MUTANT != "MIS") { ...pg, buf: m.t, base: m.ro, typed: true, ver: v1, conflict: pg.obs != m.ro, risk: pg.risk or pg.obs != m.ro }
-             else submitTo(pg, m.t, m.bv, v1)
+             else submitTo(pg, m.t, m.bv, v1, typedOn(m.bv))
     val stale = not(resolve) and m.bv != pg.ver
     val taken = if (nw.buf == m.t) Set() else Set("B'-submit-not-taken")
     // MDO: the request also drops the other page's buffer.
@@ -609,8 +625,8 @@ module storage {
     val b = sys.pages.get(dst)
     val vD = g.vc + 1
     val vS = g.vc + 2
-    val nb = { ...submitTo(b, m.t2, m.bv2, vD), risk: true }
-    val na = submitTo(a, m.t, m.bv, vS)
+    val nb = { ...submitTo(b, m.t2, m.bv2, vD, typedOn(m.bv2)), risk: true }
+    val na = submitTo(a, m.t, m.bv, vS, typedOn(m.bv))
     val stale = Set(src, dst).filter(p => if (p == src) m.bv != a.ver else m.bv2 != b.ver)
     val drafted = if (MUTANT == "MOD") sys.drafts else sys.drafts.set(dst, draftEntry(nb))
     val owed = g.owed.exclude(Set((src, m.t), (dst, m.t2)))
@@ -688,7 +704,8 @@ module storage {
     // removes it). The move becomes durable with the directory sync, like the path (dirSync, power).
     val del = s.job.bytes == ABSENT and s.disk.get(p) != ABSENT
     val ntrash = if (del and MUTANT != "MDT") s.trash.set(p, s.trash.get(p).union(Set(s.disk.get(p)))) else s.trash
-    val ns = { ...s, disk: s.disk.set(p, s.job.bytes), trash: ntrash, job: { ...s.job, phase: 3, ep: g.ext.get(p) } }
+    val ns = { ...s, disk: s.disk.set(p, s.job.bytes), trash: ntrash, job: { ...s.job, phase: 3, ep: g.ext.get(p) },
+      pages: s.pages.set(p, { ...s.pages.get(p), base: s.job.bytes }) }
     // MPR: the witness is taken at the file step instead of the directory sync's Published.
     commit(if (MUTANT == "MPR") discharge(ns, p, s.job.ver, s.job.bytes) else ns,
       { ...g, guard: false, wrote: g.wrote.set(p, g.wrote.get(p).union(Set((s.job.bytes, s.job.ver)))),
@@ -986,10 +1003,14 @@ module storage {
   // unknown base (MRB: rebased onto the disk), so it is never saved until resolved or discarded. So is a draft whose
   // page file holds the draft's base but was written after it: that text was saved again later (MLR: ignored). A file
   // that is gone has no date.
+  // So is a text recorded over itself, one of a save that was not confirmed: the file may be the one from before it,
+  // back after a power cut (MUnconfirmedOver: it is given up for that file).
   // So is the text of a page that has no file: it was never written, or deleted elsewhere since, and a start cannot
   // tell (MNewPageSaves: it is saved without a question).
   pure def recoveredBase(sys: Sys, p: int, d: Draft, unread: Set[int]): int =
     if (MUTANT == "MRB" and d.base == UNKNOWN) sys.disk.get(p)
+    else if (d.base == d.bytes and d.bytes != ABSENT and MUTANT != "MUnconfirmedOver")
+      (if (unread.contains(p) or sys.disk.get(p) != d.bytes) UNKNOWN else d.base)
     else if (sys.later.contains(p) and sys.disk.get(p) != ABSENT and MUTANT != "MLR"
       and (unread.contains(p) or (sys.disk.get(p) == d.base and d.bytes != d.base))) UNKNOWN
     else d.base

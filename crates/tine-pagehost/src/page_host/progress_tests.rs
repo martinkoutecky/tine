@@ -48,6 +48,7 @@ fn failed_refresh(p: &mut Timed) {
     p.with_host(|h| {
         h.fs.external("a.md", text("theirs"), true);
         assert_eq!(h.observe("a.md"), Disposition::Applied);
+        assert!(h.asks("a.md"));
     });
     p.host.fs.inject(Phase::DraftTemp, [Fault::Before]);
     pump(p);
@@ -156,6 +157,7 @@ fn review_r2_single_retryable_sync_failure_does_not_report_conflict_early() {
     p.with_host(|h| {
         h.fs.external("a.md", text("theirs"), true);
         h.observe("a.md");
+        assert!(h.asks("a.md"));
     });
     for _ in 0..3 {
         poll(&mut p);
@@ -186,6 +188,7 @@ fn capped_draft_backoff() -> Timed {
         edit(h, "b.md", "healthy b");
         h.fs.external("a.md", text("theirs"), true);
         h.observe("a.md");
+        assert!(h.asks("a.md"));
     });
     p.host.fs.inject(Phase::DraftSync, [Fault::Before; 100]);
     for _ in 0..40 {
@@ -313,6 +316,7 @@ fn absorbing(p: &mut Timed) {
         for page in ["a.md", "c.md"] {
             h.fs.external(page, text("theirs"), true);
             h.observe(page);
+            assert!(h.asks(page));
         }
     });
     for _ in 0..16 {
@@ -466,6 +470,7 @@ fn review_f3_cleanup_sync_backs_off_at_a_fixed_clock() {
     p.with_host(|h| {
         h.fs.external("a.md", text("theirs"), true);
         h.observe("a.md");
+        assert!(h.asks("a.md"));
     });
     p.host.fs.inject(Phase::DraftSync, [Fault::Before; 100]);
     for _ in 0..30 {
@@ -562,6 +567,7 @@ fn review_f3_every_retained_effect_uses_backoff_and_missing_sync_only() {
                 p.with_host(|h| {
                     h.fs.external("a.md", text("theirs"), true);
                     h.observe("a.md");
+                    assert!(h.asks("a.md"));
                 });
                 if effect == "retirement" {
                     pump(&mut p);
@@ -898,6 +904,7 @@ fn conflict_indicator_waits_for_applied_draft_or_visible_draft_failure() {
         p.with_host(|h| {
             h.fs.external("a.md", text("theirs"), true);
             assert_eq!(h.observe("a.md"), Disposition::Applied);
+            assert!(h.asks("a.md"));
         });
         assert!(p.host.outbox["a.md"].page.as_ref().unwrap().conflict);
         assert!(!p.notice("a.md").conflict_reported);
@@ -928,6 +935,7 @@ fn at_risk_refreshes_coalesce_for_500_ms_and_capture_the_latest_edit() {
     p.with_host(|h| {
         h.fs.external("a.md", text("theirs"), true);
         h.observe("a.md");
+        assert!(h.asks("a.md"));
     });
     pump(&mut p);
     for (now, bytes) in [(100, "second"), (200, "last")] {
@@ -967,7 +975,8 @@ fn at_risk_refreshes_coalesce_for_500_ms_and_capture_the_latest_edit() {
                 RequestKind::Submit {
                     bytes: text("resolved"),
                     version: h.pages["a.md"].version,
-                    resolve: Some(text("theirs"))
+                    resolve: Some(text("theirs")),
+                    from: None,
                 }
             ),
             Disposition::Applied
@@ -983,6 +992,7 @@ fn refresh_cooldown_is_measured_from_the_actual_temp_write() {
     p.with_host(|h| {
         h.fs.external("a.md", text("theirs"), true);
         h.observe("a.md");
+        assert!(h.asks("a.md"));
     });
     assert_eq!(poll(&mut p), Disposition::Pending);
     time(&p, 1000);
@@ -1043,6 +1053,8 @@ fn stale_same_bytes_draft_does_not_report_a_new_conflict_before_refresh() {
         p.with_host(|h| {
             h.fs.external("a.md", text("theirs"), true);
             h.observe("a.md");
+            // The page holds what the other program wrote before: it asks nothing.
+            assert_eq!(h.asks("a.md"), !changed_base);
         });
         assert!(!p.notice("a.md").conflict_reported);
         time(&p, 899);
@@ -1050,7 +1062,12 @@ fn stale_same_bytes_draft_does_not_report_a_new_conflict_before_refresh() {
         assert!(!p.notice("a.md").conflict_reported);
         time(&p, 900);
         pump(&mut p);
-        assert!(p.notice("a.md").conflict_reported);
+        assert_eq!(p.notice("a.md").conflict_reported, !changed_base);
+        if changed_base {
+            assert_eq!(p.host.pages["a.md"].buf, text("theirs"));
+            assert!(p.host.logical_drafts().is_empty());
+            continue;
+        }
         let record = &p.host.logical_drafts()["a.md"];
         assert_eq!(record.version, p.host.pages["a.md"].version);
         assert_eq!(record.base, p.host.pages["a.md"].base);
@@ -1151,6 +1168,7 @@ fn a_refused_move_is_answered_once_and_drops_no_later_input() {
                             bytes: text(&format!("typed {typed}")),
                             version: h.pages["a.md"].version,
                             resolve: None,
+                            from: None,
                         },
                     };
                     assert_eq!(h.admit(request), Disposition::Applied);
@@ -1311,7 +1329,8 @@ fn queued_requests_dequeue_apply_answer_and_then_save_on_the_clock() {
                 kind: RequestKind::Submit {
                     bytes: text("queued"),
                     version: h.pages["a.md"].version,
-                    resolve: None
+                    resolve: None,
+                    from: None,
                 }
             }),
             Disposition::Applied
@@ -1589,6 +1608,7 @@ fn a_switch_drafts_a_conflicted_page_at_once() {
     p.with_host(|h| {
         h.fs.external("a.md", text("theirs"), true);
         assert_eq!(h.observe("a.md"), Disposition::Applied);
+        assert!(h.asks("a.md"));
     });
     begin_stop(&mut p, false);
     p.host.fs.calls.clear();
@@ -1841,6 +1861,7 @@ fn m4_r2_a_stop_and_launch_rebuild_from_the_readable_directory() {
     p.with_host(|h| {
         h.fs.external("a.md", text("theirs"), true);
         h.observe("a.md");
+        assert!(h.asks("a.md"));
     });
     for _ in 0..3 {
         poll(&mut p);
@@ -1950,6 +1971,7 @@ fn rename_cost_removal_copy_failure_keeps_the_sibling_through_progress() {
     saved(&mut h, "c.md");
     h.fs.external("b.md", text("foreign b"), true);
     assert_eq!(h.observe("b.md"), Disposition::Applied);
+    assert!(h.asks("b.md"));
     assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
     h.receive("a.md");
     let mut p = Progress::new(h, ManualClock(Cell::new(0)));
@@ -1970,6 +1992,7 @@ fn rename_cost_removal_copy_failure_keeps_the_sibling_through_progress() {
     saved(&mut h, "c.md");
     h.fs.external("b.md", text("foreign b"), true);
     assert_eq!(h.observe("b.md"), Disposition::Applied);
+    assert!(h.asks("b.md"));
     assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
     h.receive("a.md");
     let mut p = Progress::new(h, ManualClock(Cell::new(0)));
@@ -2126,6 +2149,8 @@ fn a_draft_holds_its_page_only_when_bytes_base_and_version_all_match() {
         typed: true,
         risk: true,
         conflict: false,
+        unjoined: false,
+        first: None,
         obs: None,
     };
     let record = |b: Text, base: Base, version: u64| Record {

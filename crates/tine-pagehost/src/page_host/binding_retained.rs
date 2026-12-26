@@ -467,6 +467,12 @@ impl PageHost {
         *self.launch.mail.lock().unwrap() = Box::new(mail);
     }
 
+    /// How this host learns whether the user wants to be asked before another
+    /// program's change is joined with unsaved text.
+    pub fn asks_when(&self, asks: impl Fn() -> bool + Send + 'static) {
+        *self.launch.asks.lock().unwrap() = Box::new(asks);
+    }
+
     /// Abort the stop: admission reopens and the pages keep their state.
     pub fn stop_abort(&self) {
         let abort = |state: &mut HostState| state.progress.with_host(|host| host.switch_abort());
@@ -548,5 +554,60 @@ impl PageHost {
                 StopState::Ended => return Err((Box::new(host), BTreeSet::new())),
             }
         }
+    }
+}
+
+pub(in crate::page_host) fn stop_state<F: HostIo, C: Clock>(
+    progress: &Progress<F, C>,
+    book: &Book,
+) -> StopState {
+    let host = &progress.host;
+    let Some(stopping) = &progress.stopping else {
+        return StopState::Waiting;
+    };
+    let mut affected = progress.draft_error_pages();
+    // R2: known vehicles draft I/O cannot clear while it is down.
+    affected.extend(host.vehicle_debt.iter().cloned());
+    if stopping.restore {
+        // A restore aborts where its flush would fail today (§7 step 3).
+        affected.extend(stopping.failed.iter().cloned());
+        let keys = host.held_keys().chain(host.custody.keys());
+        affected.extend(
+            keys.filter(|key| {
+                host.holding(key).restore_blocks()
+                    || !host.custody_errors(key).is_empty()
+                    || book.index_error(key)
+            })
+            .cloned(),
+        );
+        if affected.is_empty() && host.custody_unknown.is_some() {
+            return StopState::Aborted(affected);
+        }
+    }
+    if !affected.is_empty() {
+        return StopState::Aborted(affected);
+    }
+    // Readiness waits for every save the stop owes first, whatever the
+    // caller polls (V1): a page's exact draft from an earlier failure is a
+    // switch's fallback only once this stop's save of it failed.
+    if progress.owes_save_first() {
+        return StopState::Waiting;
+    }
+    // A restore closes only over completed work (§7 step 3, V1, V5): every
+    // page saved, no recoverable draft, no custody debt, and every
+    // publication delivered and indexed. A clean page needs no save (Q5).
+    let complete = !stopping.restore
+        || (host
+            .held_keys()
+            .all(|key| host.holding(key).restore_complete())
+            && host.logical_drafts().is_empty()
+            && host.custody.is_empty()
+            && host.retire.is_empty()
+            && book.retry.is_empty()
+            && !book.delivering);
+    if host.can_switch() && complete {
+        StopState::Ready
+    } else {
+        StopState::Waiting
     }
 }

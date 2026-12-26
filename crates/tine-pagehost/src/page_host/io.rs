@@ -144,11 +144,13 @@ pub(super) trait HostIo {
     /// Release only this save's unpublished temporary vehicle at completion.
     fn page_finish(&mut self, _page: &str) {}
     fn read_page(&mut self, page: &str) -> IoResult<Text>;
-    /// Whether Keep mine of `draft` would leave the page's file, holding
-    /// `disk`, byte for byte as it is: the save serializer's own answer for
-    /// the draft over those bytes, as Keep mine asks it (`PageHost::source`).
-    /// The abstract model's texts carry no layout: only equal ones would.
-    fn keeps_file(&self, _page: &str, _draft: &[u8], _disk: &[u8]) -> bool {
+    /// How long ago another program wrote the page's file, in milliseconds, by
+    /// its date. None too for the file this host saved.
+    fn page_age(&self, _page: &str) -> Option<u64> {
+        None
+    }
+    /// The user wants to be asked before another program's change is taken.
+    fn always_asks(&self) -> bool {
         false
     }
     /// Write and flush the page's temp, dated after each of `records` (the

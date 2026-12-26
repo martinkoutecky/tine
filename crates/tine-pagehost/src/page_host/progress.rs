@@ -1,6 +1,7 @@
 //! Clock-driven policy over the same physical phases. No model rules, timers,
 //! threads or production adapters live here; the caller supplies a monotonic
 //! clock, invokes with_host at mutation boundaries, and polls on wakeup.
+use super::taken::{Taken, Written};
 use super::*;
 
 pub(super) trait Clock {
@@ -20,6 +21,8 @@ pub(super) struct Notice {
     /// page next publishes or is released.
     pub dropped: bool,
     pub conflict_reported: bool,
+    /// Another program wrote back an older page within a minute of a save.
+    pub taken: Option<Taken>,
     /// Trash payloads whose custody error is sticky (REVIEW-2b-r2 V3): set by
     /// the escape or a third failed retirement, kept across later saves and
     /// Discard, cleared only when that marker is retired.
@@ -37,6 +40,11 @@ struct Timing {
     /// reference, §4.4): until the page is clean the debounce is skipped; a
     /// failure's backoff is not.
     urgent: bool,
+    /// The caller waits for this save, or its window goes: it does not wait
+    /// for a file another program may still be writing.
+    hurried: bool,
+    /// When another program last wrote the file.
+    outside: Option<u64>,
     retry: Option<u64>,
     last_draft: Option<u64>,
     notice: Notice,
@@ -62,6 +70,12 @@ pub(super) struct Stopping {
 /// recorded before the next save.
 const SLOW_STEP_MS: u64 = 1000;
 
+/// A save over a file another program writes waits until it has not changed
+/// for this long: a program may write it in parts.
+pub(super) const STILL_MS: u64 = 2000;
+/// The longest a page's unsaved text waits for that.
+const LONGEST_WAIT_MS: u64 = 10_000;
+
 pub(super) fn backoff(failures: u32) -> u64 {
     let delays = [100, 300, 1000, 3000, 10000, 30000];
     delays[(failures as usize - 1).min(delays.len() - 1)]
@@ -74,6 +88,8 @@ impl Timing {
             first: None,
             last: now,
             urgent: false,
+            hurried: false,
+            outside: None,
             retry: None,
             last_draft: None,
             notice: Notice::default(),
@@ -81,6 +97,24 @@ impl Timing {
     }
 
     fn deadline(&self) -> Option<u64> {
+        let due = self.due()?;
+        Some(self.still().map_or(due, |still| due.max(still)))
+    }
+
+    /// When the file will have stood still for [`STILL_MS`], or this page's
+    /// text has waited [`LONGEST_WAIT_MS`] for it.
+    fn still(&self) -> Option<u64> {
+        let (first, outside) = (self.first?, self.outside?);
+        let still = (outside + STILL_MS).min(first + LONGEST_WAIT_MS);
+        (!self.hurried).then_some(still)
+    }
+
+    /// How long the page's text is unsaved.
+    fn waited(&self, now: u64) -> u64 {
+        self.first.map_or(0, |first| now.saturating_sub(first))
+    }
+
+    fn due(&self) -> Option<u64> {
         self.retry.or_else(|| {
             self.first.map(|first| {
                 if self.urgent {
@@ -96,9 +130,15 @@ impl Timing {
     /// first and last, a changed buffer advances last, clean ends the save's
     /// timing and its diagnosis.
     fn visit(&mut self, page: &Page, changed: bool, now: u64) {
-        if page.clean() {
+        if page.waits_for_user() {
+            // The time the user takes to answer is no wait of the text, and
+            // whoever was in a hurry has had an answer.
+            self.first = None;
+            self.hurried = false;
+        } else if page.clean() {
             self.first = None;
             self.urgent = false;
+            self.hurried = false;
             self.retry = None;
             // An unapplied operation can fail while its old pages remain
             // clean. Keep its surfaced draft error across unrelated calls.
@@ -173,7 +213,8 @@ fn apply_events(
                 let t = times.get_mut(page).unwrap();
                 t.notice = Notice::default();
                 t.retry = None;
-                t.first = (!pages[page].clean()).then_some(now);
+                let page = &pages[page];
+                t.first = (!page.clean() && !page.waits_for_user()).then_some(now);
                 t.last = now;
             }
             Event::SaveOutcome {
@@ -195,6 +236,12 @@ fn apply_events(
                 t.notice.save_error = t.notice.failures >= 3;
                 if let Some(failed) = failed.as_deref_mut() {
                     failed.insert(page.clone());
+                }
+            }
+            Event::Outside(page) => {
+                touched.insert(page.clone());
+                if let Some(t) = times.get_mut(page) {
+                    t.outside = Some(now);
                 }
             }
             Event::OperationDropped(dropped) => {
@@ -309,6 +356,8 @@ pub(super) struct Progress<F: HostIo, C: Clock> {
     /// record before its own save. A little after that save's end, since a
     /// window's input is admitted only once the slow step lets go.
     waited_until: u64,
+    /// What other programs took out of the pages, as the pages name it.
+    pub written: Written,
     /// Set by the binding when a switch or restore closes admission; ends
     /// with the switch confirmation (abort or stop).
     pub stopping: Option<Stopping>,
@@ -351,6 +400,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             save_cursor: None,
             slow: false,
             waited_until: 0,
+            written: Written::default(),
             stopping: None,
             stuck: BTreeSet::new(),
             #[cfg(test)]
@@ -378,6 +428,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
     pub fn notice(&self, key: &str) -> Notice {
         Notice {
             custody_error: self.host.custody_errors(key),
+            taken: self.written.taken(key),
             ..self
                 .times
                 .get(key)
@@ -390,9 +441,9 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
     /// is: urgency lasts while the page stays dirty (R1).
     pub fn save_now(&mut self, keys: &[PageKey]) {
         for key in keys {
-            let dirty = self.host.pages.get(key).is_some_and(|page| !page.clean());
-            if let Some(t) = self.times.get_mut(key).filter(|_| dirty) {
-                t.urgent = true;
+            let dirty = self.host.pages.get(key).filter(|page| !page.clean());
+            if let Some((t, page)) = self.times.get_mut(key).zip(dirty) {
+                (t.urgent, t.hurried) = (true, !page.waits_for_user());
             }
             #[cfg(test)]
             self.reference.save_now(key);
@@ -442,7 +493,8 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             .saves
             .iter()
             .inspect(|_| work(Work::Candidates, 1))
-            .filter(|key| !host.holds_up(key) && !host.order.gated(key))
+            .filter(|key| !host.holds_up(key))
+            .filter(|key| host.pages[*key].unjoined || !host.order.gated(key))
             .filter_map(|key| self.times[key].deadline());
         let refreshes = self
             .drafted
@@ -473,7 +525,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             .as_ref()
             .is_some_and(|s| !s.failed.contains(key))
             && !page.clean()
-            && !page.conflict
+            && !page.waits_for_user()
             // R3: a page a running rename gates is carried by its draft.
             && !self.host.order.gated(key)
     }
@@ -559,7 +611,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             if *urgent && !page.clean() {
                 t.urgent = true;
             }
-            let (dirty, clean) = (!page.clean() && !page.conflict, page.clean());
+            let (dirty, clean) = (!page.clean() && !page.waits_for_user(), page.clean());
             for (set, member) in [(&mut self.saves, dirty), (&mut self.clean, clean)] {
                 if member {
                     set.insert(key.clone());
@@ -569,6 +621,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             }
         }
         let events = &self.host.events[self.events_seen..];
+        self.written.follow(events, now);
         let failed = self.stopping.as_mut().map(|s| &mut s.failed);
         let touched = apply_events(
             events,
@@ -767,14 +820,25 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             let stopping = self.save_first(&key, &self.host.pages[&key]);
             let deadline = self.times[&key].deadline();
             let due = stopping || deadline.is_some_and(|deadline| now >= deadline);
+            // A program that begins with the very text the file had is seen by
+            // the file's date alone. O(1) file reads of its date.
+            let t = &self.times[&key];
+            let waits = !stopping && !t.hurried && t.waited(now) < LONGEST_WAIT_MS;
+            if due && waits && self.host.note_fresh_file(&key) {
+                self.reconcile();
+                return Disposition::Applied;
+            }
             // A kill during this save must not leave an older record as the
             // page's newest text on disk; and a text that waited behind a
             // slow save has waited long enough without a record. The save
             // waits until that record is durable or given up, no longer.
+            // Text that waits for a file to stand still is recorded at once.
+            let t = &self.times[&key];
+            let held = t.still().is_some_and(|still| now < still);
             let record = self.host.draft_of(&key);
             let owed = match record {
-                Some(record) => due && record.bytes != self.host.pages[&key].buf,
-                None => (self.times[&key].first).is_some_and(|first| first < self.waited_until),
+                Some(record) => (due || held) && record.bytes != self.host.pages[&key].buf,
+                None => held || t.first.is_some_and(|first| first < self.waited_until),
             };
             if owed && self.recordable(&key) {
                 let result = self.record_first(&key, now);
@@ -888,9 +952,9 @@ struct Reference {
 impl Reference {
     /// R1: only a dirty held page is hurried.
     fn save_now(&mut self, key: &str) {
-        let dirty = self.pages.get(key).is_some_and(|page| !page.clean());
-        if let Some(t) = self.times.get_mut(key).filter(|_| dirty) {
-            t.urgent = true;
+        let dirty = self.pages.get(key).filter(|page| !page.clean());
+        if let Some((t, page)) = self.times.get_mut(key).zip(dirty) {
+            (t.urgent, t.hurried) = (true, !page.waits_for_user());
         }
     }
 
@@ -963,7 +1027,7 @@ impl Reference {
         let pages = self.pages.iter();
         let saves = pages
             .clone()
-            .filter(|(_, page)| !page.clean() && !page.conflict);
+            .filter(|(_, page)| !page.clean() && !page.waits_for_user());
         let clean = pages.filter(|(_, page)| page.clean());
         let keys = |pages: &mut dyn Iterator<Item = (&PageKey, &Page)>| {
             pages.map(|(key, _)| key.clone()).collect::<BTreeSet<_>>()

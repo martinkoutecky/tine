@@ -34,6 +34,8 @@ export interface PageFacts {
   kind: PageKind;
   format: Format;
   rev: BaselineRev;
+  /** The host text the page's text was typed on: what was last installed, loaded or taken. */
+  text: PageDto;
 }
 
 const OWN = Symbol();
@@ -64,9 +66,10 @@ export interface DocumentPort {
   tombstoned(name: string): boolean;
   /** Retire read applicability when the host takes this instance's text. */
   took(name: string): void;
-  /** The host witnessed publication at `rev`: advance the disk
-   * ancestor used by conflict review. Custody alone never advances it. */
+  /** The page's text is in its file, at `rev`. */
   published(name: string, rev: string | null): void;
+  /** What is typed on the page from now on is typed on `text` (`PageFacts.text`). */
+  typedOn(name: string, text: PageDto): void;
   /** Retire read applicability when the host releases this window's page. */
   released(name: string): void;
 }
@@ -77,10 +80,12 @@ export interface AssetWrites {
 }
 
 type Request = "open" | "submit" | "move" | "discard" | "close";
+/** The text a request hands over, whether it was `behind` (sent with the text it
+ * was typed on), and the kinds of the typing it sends again when it proves to be. */
+interface SentText { dto: PageDto; behind?: boolean; kinds?: readonly EditKind[] }
 type Phase =
   | { kind: "idle" }
-  | { kind: "sending"; id: number; request: Request; editSeq: number; instance: number | null; clock: number }
-  | { kind: "inFlight"; id: number; request: Request; editSeq: number; instance: number | null; clock: number };
+  | { kind: "sending" | "inFlight"; id: number; request: Request; editSeq: number; instance: number | null; clock: number; text?: SentText };
 
 type Refusal = PageRefusal | AliasOpenRefusal | string;
 
@@ -146,7 +151,8 @@ interface Page {
   path: string | null;
   /** The host holds the page for this window (model `on`). */
   on: boolean;
-  /** The host version the window's text is authored on (model `bv`); null: none. */
+  /** The host version the window's text is authored on (model `bv`); null: the
+   * page has gone on, so its input is sent with the text it was typed on. */
   version: number | null;
   editSeq: number;
   sentSeq: number;
@@ -164,16 +170,14 @@ interface Page {
   readyWaiters: Map<string, () => void>;
   /** The latest version the host took from this window or held unsaved at its Open: what must publish (S1). */
   needed: number | null;
-  /** Nonconflicted inputs the host took and no proof has published yet. */
-  pending: PendingBases;
-  /** Last installed or witnessed-publication version on a loaded instance. */
-  reviewBase: { instance: number; version: number } | null;
   /** The highest taken version a publication wait answered true for (J6). */
   waited: number | null;
   /** The taken version a publication wait is running for (J6). */
   waiting: number | null;
   /** The pause before a publication wait is asked again after a false answer. */
   retry: ReturnType<typeof setTimeout> | null;
+  /** Runs while the page stays open for its last save (`SAVED_OPEN_MS`). */
+  saved: ReturnType<typeof setTimeout> | null;
   /** The kind a page not loaded yet is created as (`createPage`). */
   hint?: PageKind;
   refusal: Refusal | null;
@@ -201,44 +205,13 @@ const SEND_MAX_WAIT_MS = 1000;
 /** After a false publication answer no terminal notice explains (a failed call,
  * a host that ended), the window asks again this much later. */
 const PUBLICATION_RETRY_MS = 1000;
+/** A page stays open this long after its last save, as long as the host names
+ * the words another program takes out of it (`MailNotice.taken`). */
+const SAVED_OPEN_MS = 60_000;
 
-/** A nonconflicted input the host took: loaded instance, taken version, buffer revision. */
-type PendingBase = { instance: number; version: number; rev: string };
-
-/** Pending review ancestors, oldest (lowest version) first. A proof settles a
- * prefix, so each entry is inspected a bounded number of times; a disk
- * revision is matched by a count per revision, never by a scan (PRINCIPLES 2). */
-export class PendingBases {
-  private list: PendingBase[] = [];
-  private head = 0;
-  private revs = new Map<string, number>();
-
-  push(base: PendingBase): void {
-    this.list.push(base);
-    this.revs.set(base.rev, (this.revs.get(base.rev) ?? 0) + 1);
-  }
-
-  /** The oldest pending entry with these bytes, settled with every older one. */
-  takeRev(rev: string): PendingBase | null {
-    if (!this.revs.has(rev)) return null;
-    for (;;) { const base = this.shift(); if (base.rev === rev) return base; }
-  }
-
-  /** The newest pending entry at or below `version`, settled with every older one. */
-  takeVersion(version: number): PendingBase | null {
-    let base: PendingBase | null = null;
-    while (this.head < this.list.length && this.list[this.head].version <= version) base = this.shift();
-    return base;
-  }
-
-  private shift(): PendingBase {
-    const base = this.list[this.head++];
-    const left = this.revs.get(base.rev)! - 1;
-    if (left) this.revs.set(base.rev, left); else this.revs.delete(base.rev);
-    if (this.head * 2 >= this.list.length) { this.list = this.list.slice(this.head); this.head = 0; }
-    return base;
-  }
-}
+/** A page's text and outline, without keys. */
+const wordsOf = (dto: PageDto) =>
+  JSON.stringify({ ...dto, pre_block: dto.pre_block?.trimEnd() || null }, ["pre_block", "blocks", "raw", "children"]);
 
 function sameToken(a: DiskToken | null | undefined, b: DiskToken | null | undefined): boolean {
   return !!a && !!b && a.kind === b.kind && (a.kind === "no-file" || a.rev === (b as { rev: string }).rev);
@@ -280,6 +253,7 @@ export class HostClient {
     readonly host: HostPort,
     readonly doc: DocumentPort,
     readonly assets: AssetWrites,
+    private readonly savedOpenMs = SAVED_OPEN_MS,
   ) {}
 
   /** Bind to a session (`page_window_reloaded`): request ids continue above the host's watermark. */
@@ -581,7 +555,8 @@ export class HostClient {
     const clock = this.editClock;
     for (const page of [a, b]) this.edited(page);
     const id = this.nextId++;
-    for (const page of [a, b]) page.phase = { kind: "sending", id, request: "move", editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock };
+    for (const [page, dto] of [[a, sourceDto], [b, receiverDto]] as const)
+      page.phase = { kind: "sending", id, request: "move", editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock, text: { dto } };
     this.sent(a, id, sourceDto, folds[0]);
     this.sent(b, id, receiverDto, folds[1]);
     const answers = Promise.all([a, b].map((page) => new Promise<Answered>((resolve) => page.answered.push(resolve))));
@@ -683,16 +658,18 @@ export class HostClient {
     // and the next review reads the disk afresh.
     page.delivery = null;
     this.edited(page);
-    this.doc.install(page.name, { kind: "page", dto: merged });
-    return this.request(page, "submit", (id) =>
-      this.host.submit(this.session, id, page.key!, merged, ticket.version ?? STALE_VERSION, ticket.disk, ["replace-page"]), [], merged, fold);
+    this.put(page, merged);
+    const answer = await this.request(page, "submit", (id) =>
+      this.host.submit(this.session, id, page.key!, merged, ticket.version ?? STALE_VERSION, ticket.disk, ["replace-page"]), { dto: merged }, fold);
+    // The file changed since the review: the question stands, on the page as it was.
+    return answer.refusal === "behind" ? "review-stale" : answer;
   }
 
   // ------------------------------------------------------------- creation (R4)
 
   /** Create a page: open it, require the disk state the caller expects (none by
    * default: an existing file is "exists" and nothing is written; an `expected`
-   * token that no longer holds sends the text stale, so it becomes a conflict),
+   * token that no longer holds is refused as "behind", and nothing is written),
    * submit due now, and return once the answered version is published. */
   async createPage(name: string, dto: PageDto,
     options: { kinds?: EditKinds; expected?: DiskToken; refusedNow?: () => string | null; at?: { path: string; day?: number }; requireExpected?: boolean } = {}):
@@ -717,10 +694,10 @@ export class HostClient {
       if (options.expected ? !current && options.requireExpected : !current || page.observed?.held) return { kind: "exists" };
       // The page is held in the format of its host-supplied file path (ORG-CREATED-FORMAT).
       const held = inFileFormat(dto, page.path!);
-      this.doc.install(name, { kind: "page", dto: held });
+      const from = this.put(page, held);
       this.edited(page);
       const answer = await this.request(page, "submit", (id) => this.host.submit(this.session, id, page.key!, held,
-        current ? page.version ?? STALE_VERSION : STALE_VERSION, null, options.kinds ?? ["create-page"]), [], held);
+        current ? page.version ?? STALE_VERSION : STALE_VERSION, null, options.kinds ?? ["create-page"], current ? from : null), { dto: held });
       if (!answer.took || page.needed === null) return { kind: "refused", refusal: answer.refusal };
       const version = page.needed;
       await this.saveNow([page.key!]);
@@ -860,10 +837,7 @@ export class HostClient {
         const saved = covered.get(key);
         if (!saved) continue;
         const { page } = saved;
-        // The host's own-publication witness settles every pending revision
-        // at or below the version it published, whenever the wait started.
-        const base = page && this.byKey.get(key) === page ? page.pending.takeVersion(version) : null;
-        if (page && base) this.proved(page, base.instance, version, rev);
+        if (page && this.byKey.get(key) === page && this.known(page)?.version === version) this.doc.published(page.name, rev);
       }
       this.onChange();
       return result;
@@ -951,15 +925,26 @@ export class HostClient {
   private answer(page: Page, mail: PageMail): void {
     const answer = mail.answer!;
     this.consumed = Math.max(this.consumed, answer.id);
-    const { request, instance, clock } = page.phase as { request: Request; instance: number | null; clock: number };
+    const { request, instance, clock, text } = page.phase as Exclude<Phase, { kind: "idle" }>;
     page.phase = { kind: "idle" };
+    const behind = answer.outcome.kind === "refused" && answer.outcome.reason === "behind";
+    if (behind && mail.page && page.on && text?.kinds) {
+      // The page went on under this input: again, with the text it was typed on.
+      page.version = null;
+      page.notice = mail.notice;
+      page.sentSeq = Math.min(page.sentSeq, page.editSeq - 1);
+      for (const kind of text.kinds) if (!page.kinds.includes(kind)) page.kinds.push(kind);
+      this.observe(page, mail.page);
+      this.send(page);
+      if (page.phase.kind !== "idle") return;
+    }
     if (answer.took && (request === "submit" || request === "move") && page.key) this.unproved.took(page.name, clock, answer.version, page.key);
     // Use disk gave up what was typed before it.
     if (request === "discard" && answer.outcome.kind !== "refused") this.unproved.gaveUp(page.name, clock, page.key);
     page.notice = mail.notice;
     // Of a page held only for an answer (`decide`), whoever answered says it.
     const says = page.on || request === "open";
-    if (says && answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
+    if (says && answer.outcome.kind === "refused" && !behind) page.refusal = answer.outcome.reason;
     const result: Answered = { took: answer.took, refusal: answer.outcome.kind === "refused" ? answer.outcome.reason : null };
     for (const watch of page.watches) {
       // Use disk can retain ids on an equal install. End the watch before
@@ -994,19 +979,18 @@ export class HostClient {
     if (takenHere) {
       const { rev } = mail.page.text.kind === "unchanged" ? mail.page.text : {};
       this.remember(page, rev, answer.version);
-      if (rev) {
-        this.doc.took(page.name);
-        if (!mail.page.conflict && instance !== null)
-          page.pending.push({ instance, version: answer.version, rev });
-      }
+      if (rev) this.doc.took(page.name);
+      if (text) this.doc.typedOn(page.name, text.dto);
     }
-    // After the took revision is pending, so a disk that already holds it proves it.
+    // After the took revision is known, so a disk that already holds it proves it.
     this.observe(page, mail.page);
     const content = this.contentOf(mail.page);
     const newer = page.editSeq > page.sentSeq;
     // A refusal's text is the rollback of the window's own request; a discard,
     // move or close answer is no external change: none of them is asked.
-    const own = request === "submit" && takenHere && answer.version === mail.page.version;
+    // Nor is a text joined with what the page had gone on to this window's own.
+    const joined = text ? !!text.behind && content?.kind === "page" && wordsOf(content.dto) !== wordsOf(text.dto) : request === "submit";
+    const own = request === "submit" && takenHere && !joined && answer.version === mail.page.version;
     if (own && content?.kind === "page") content.own = OWN;
     const asks = !own && (request === "open" || request === "submit") && answer.outcome.kind !== "refused" && asksAlways(mail.page);
     const kept = newer || this.holds(page, content);
@@ -1014,10 +998,10 @@ export class HostClient {
     if (kept || asked) {
       // Local input (or a component draft) newer than this request keeps its
       // text. It moves to the answer's version only when the host took the
-      // request's text; an Open grants a version only by the baseline rule (D-b),
+      // request's text and joined nothing else with it; an Open grants a version only by the baseline rule (D-b),
       // never to text kept instead of the answer's ("always ask"); otherwise it
       // keeps the version it was typed on.
-      if (answer.took) page.version = answer.version;
+      if (answer.took) page.version = joined ? null : answer.version;
       else if (!asked && request === "open" && this.openGrants(page, mail.page)) page.version = mail.page.version;
       if (!newer && content) page.delivery = { kind: "mail", content, version: mail.page.version, asks };
       else if (page.delivery?.kind === "mail" || (content?.kind === "page" && page.delivery?.kind === "removed")) page.delivery = null;
@@ -1052,8 +1036,8 @@ export class HostClient {
 
   /** A hold ended (unpin, an editor left, a block move finished, or the user took
    * the held external change when `acceptPush`): install held content if no local
-   * input exists and nothing is outstanding; input typed meanwhile keeps its
-   * version, so it is sent stale and becomes a conflict. */
+   * input exists and nothing is outstanding; input typed meanwhile is sent with
+   * the text it was typed on. */
   release(name: string, acceptPush = false): void {
     const page = this.pages.get(name);
     if (!page) return;
@@ -1068,7 +1052,7 @@ export class HostClient {
     let page = this.pages.get(name);
     if (!page) {
       page = { name, key: null, path: null, on: false, version: null, editSeq: 0, sentSeq: 0, phase: { kind: "idle" }, stash: [],
-        baseline: null, observed: null, notice: null, delivery: null, readyWaiters: new Map(), needed: null, pending: new PendingBases(), reviewBase: null, waited: null, waiting: null, retry: null, refusal: null, refs: new Set(),
+        baseline: null, observed: null, notice: null, delivery: null, readyWaiters: new Map(), needed: null, waited: null, waiting: null, retry: null, saved: null, refusal: null, refs: new Set(),
         kinds: [], timer: null, burst: null, waiters: [], answered: [], watches: [] };
       this.pages.set(name, page);
     }
@@ -1115,8 +1099,7 @@ export class HostClient {
   private open(page: Page, at?: { path: string; day?: number }): void {
     if (page.on || page.phase.kind !== "idle" || this.rebinding) return;
     const facts = this.doc.facts(page.name);
-    const known = this.installed.get(page.name);
-    const mine = known && facts && known.instance === facts.instance ? known : null;
+    const mine = this.known(page);
     const baseline = facts ? { ...facts, rev: mine?.rev ?? facts.rev, version: mine?.version ?? null, entry: false } : null;
     page.baseline = baseline;
     page.refusal = null;
@@ -1146,7 +1129,8 @@ export class HostClient {
    * buffer is the disk's bytes, and those bytes are the ones the input's text
    * was installed from, on the same entry, kind, format and page instance.
    * Anything else (unknown revision, a held or notice-only observation, another
-   * file with the same bytes) keeps no version: the input is sent stale. */
+   * file with the same bytes) keeps no version: the input is sent with the text
+   * it was typed on. */
   private openGrants(page: Page, mail: MailPage): boolean {
     const base = page.baseline;
     if (!base || this.doc.facts(page.name)?.instance !== base.instance) return false;
@@ -1167,25 +1151,19 @@ export class HostClient {
       held: text.kind === "page" || (text.kind === "unchanged" && (!!text.rev || !!page.observed?.held)) };
     // Host observation proving the file exists supersedes any deferred removal (Quint C7).
     if (mail.disk?.kind === "file" && page.delivery?.kind === "removed") page.delivery = null;
-    // A new disk observation holding a pending revision's bytes proves the
-    // oldest such revision published; it and every older one are settled. A
+    // A new disk observation holding the text's bytes proves it published. A
     // repeated token is the host's retained observation, which a completed save
     // does not refresh: it may predate the input whose bytes it matches.
-    const disk = mail.disk;
-    if (!fresh || disk?.kind !== "file") return;
-    const base = page.pending.takeRev(disk.rev);
-    if (base) this.proved(page, base.instance, base.version, base.rev);
+    const disk = mail.disk, known = this.known(page);
+    if (!fresh || disk?.kind !== "file" || known?.rev.kind !== "file" || known.rev.rev !== disk.rev) return;
+    if (page.key && known.version !== null) this.unproved.proved(page.key, known.version);
+    this.doc.published(page.name, disk.rev);
   }
 
-  /** Review uses the newest revision proven published on this loaded instance,
-   * never an unpublished submission or an ancestor older than installed disk
-   * content (including an identical-content reload). */
-  private proved(page: Page, instance: number, version: number, rev: string | null): void {
-    if (page.key) this.unproved.proved(page.key, version);
-    if (instance !== this.instanceOf(page)) return;
-    if (page.reviewBase?.instance === instance && page.reviewBase.version >= version) return;
-    this.doc.published(page.name, rev);
-    page.reviewBase = { instance, version };
+  /** What this client last installed or had taken on the page's loaded instance. */
+  private known(page: Page) {
+    const known = this.installed.get(page.name);
+    return known && known.instance === this.instanceOf(page) ? known : null;
   }
 
   private contentOf(mail: MailPage): Content | null {
@@ -1198,9 +1176,6 @@ export class HostClient {
     this.doc.install(page.name, content);
     page.version = version;
     page.delivery = null;
-    page.pending = new PendingBases();
-    const instance = this.instanceOf(page);
-    page.reviewBase = instance === null ? null : { instance, version };
     this.remember(page, content.kind === "no-file" ? null : content.dto.rev ?? undefined, version);
   }
 
@@ -1232,21 +1207,30 @@ export class HostClient {
     const { dto } = text;
     const kinds = page.kinds.length ? page.kinds : ["replace-page" as const];
     page.kinds = [];
+    const from = page.version === null ? this.doc.facts(page.name)?.text ?? null : null;
     void this.request(page, "submit", (id) => this.host.submit(this.session, id, page.key!, dto,
-      page.version ?? STALE_VERSION, null, [kinds[0], ...kinds.slice(1)]), kinds, dto, text.fold);
+      page.version ?? STALE_VERSION, null, [kinds[0], ...kinds.slice(1)], from), { dto, behind: !!from, kinds }, text.fold);
   }
 
-  /** Capture synchronously and send; resolves with the request's answer. `dto` is
+  /** Show `dto`, made in this window from the page's text and not the host's yet. */
+  private put(page: Page, dto: PageDto): PageDto | null {
+    const from = this.doc.facts(page.name)?.text ?? null;
+    this.doc.install(page.name, { kind: "page", dto });
+    if (from) this.doc.typedOn(page.name, from);
+    return from;
+  }
+
+  /** Capture synchronously and send; resolves with the request's answer. `text` is
    * the page text this request hands to the host, when it hands one, and `fold`
    * the root its producer folded into its pre-block. */
   private request(page: Page, request: Request, call: (id: number) => Promise<PageRefusal | null>,
-    kinds: readonly EditKind[] = [], dto?: PageDto, fold: Fold | null = null): Promise<Answered> {
+    text?: SentText, fold: Fold | null = null): Promise<Answered> {
     const id = this.nextId++;
-    if (dto) this.sent(page, id, dto, fold);
-    page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock };
+    if (text) this.sent(page, id, text.dto, fold);
+    page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock, text };
     const answered = new Promise<Answered>((resolve) => page.answered.push(resolve));
     void call(id).then((refusal) => {
-      if (refusal) for (const kind of kinds) if (!page.kinds.includes(kind)) page.kinds.push(kind);
+      if (refusal) for (const kind of text?.kinds ?? []) if (!page.kinds.includes(kind)) page.kinds.push(kind);
       this.admitted(page, id, refusal);
     });
     // A clean page (a close, a discard) turns busy here: say so, or the
@@ -1346,6 +1330,7 @@ export class HostClient {
       if (page.waiting !== page.needed && !page.retry) this.awaitPublication(page, page.key!, page.needed!);
       return;
     }
+    if (page.saved || page.notice?.taken.length) return;
     void this.request(page, "close", (id) => this.host.close(this.session, id, page.key!));
   }
 
@@ -1358,6 +1343,10 @@ export class HostClient {
     void this.published([{ key, version }]).then((published) => {
       if (page.waiting === version) page.waiting = null;
       if (this.pages.get(page.name) !== page) return;
+      if (published && this.savedOpenMs) {
+        if (page.saved) clearTimeout(page.saved);
+        page.saved = setTimeout(() => { page.saved = null; this.maybeClose(page); }, this.savedOpenMs);
+      }
       if (!published && !this.terminal(page)) {
         page.retry = setTimeout(() => { page.retry = null; this.maybeClose(page); }, PUBLICATION_RETRY_MS);
       }
@@ -1391,12 +1380,28 @@ export class HostClient {
     if (!page.on) { page.key = key; page.path = path; this.byKey.set(key, page); }
     const text = keep && page.on ? this.doc.project(page.name) : null;
     const answer = await this.request(page, keep ? "submit" : "discard",
-      (id) => this.host.discard(this.session, id, key, version, keep), [], text?.dto, text?.fold);
+      (id) => this.host.discard(this.session, id, key, version, keep), text ?? undefined, text?.fold);
     if (!page.on && this.pages.get(page.name) === page) {
       this.unbind(page); // whoever asked for it or typed on it meanwhile opens it now
       if (page.refs.size || page.editSeq > page.sentSeq) this.open(page); else this.maybeClose(page);
     }
     return answer;
+  }
+
+  /** The user's answer about the words another program took out of the page
+   * (`MailNotice.taken`): `putBack` makes them part of the page as it is now,
+   * once what was typed since is in the file. */
+  async answerTaken(name: string, putBack: boolean): Promise<Answered> {
+    await this.drain([name]);
+    const page = this.pages.get(name);
+    if (putBack && page?.key && page.version !== null) {
+      await this.saveNow([page.key]);
+      await this.published([{ key: page.key, version: page.version }]);
+    }
+    if (!page?.on || page.phase.kind !== "idle") return { took: false, refusal: "stale" };
+    const call = (id: number) => this.host.answerTaken(this.session, id, page.key!, putBack);
+    if (putBack) return this.request(page, "submit", call);
+    return { took: false, refusal: await call(this.nextId++) };
   }
 
   /** Set by `retire`: a barrier over this client never succeeds again. */
@@ -1421,6 +1426,7 @@ export class HostClient {
     this.unwatch(page);
     if (page.timer) clearTimeout(page.timer);
     if (page.retry) clearTimeout(page.retry);
+    if (page.saved) clearTimeout(page.saved);
     if (page.key) this.byKey.delete(page.key);
     page.delivery = null;
     page.readyWaiters.clear();

@@ -12,7 +12,7 @@ fn clean_and_conflicted_pages_independently_disable_saving() {
     edit(&mut h, "a.md", "mine");
     h.fs.external("a.md", text("theirs"), true);
     assert_eq!(h.observe("a.md"), Disposition::Applied);
-    assert!(h.pages["a.md"].conflict);
+    assert!(h.asks("a.md"));
     assert_eq!(h.start_save("a.md"), Disposition::Disabled);
     assert!(h.job.is_none());
 }
@@ -25,7 +25,7 @@ fn gh875_later_delivery_retires_only_exact_buffer_or_saved_base_matches() {
         edit(&mut h, "a.md", "mine");
         h.fs.external("a.md", text("theirs"), true);
         assert_eq!(h.observe("a.md"), Disposition::Applied);
-        assert!(h.pages["a.md"].conflict);
+        assert!(h.asks("a.md"));
         h.fs.external("a.md", text(delivered), true);
         assert_eq!(h.observe("a.md"), Disposition::Applied);
         assert_eq!(h.pages["a.md"].conflict, conflicted);
@@ -199,7 +199,8 @@ fn review_f7_missing_backend_refusal_guards_are_called_directly() {
             RequestKind::Submit {
                 bytes: text("unheld"),
                 version: 0,
-                resolve: None
+                resolve: None,
+                from: None,
             }
         ),
         Disposition::Refused
@@ -796,7 +797,7 @@ fn guard_conflict_never_rewinds_an_unrelated_newer_version() {
     assert_eq!(h.start_save("a.md"), Disposition::Pending);
     assert_eq!(h.advance_save(), Disposition::Pending);
     assert_eq!(h.advance_save(), Disposition::Applied);
-    assert!(h.pages["a.md"].conflict);
+    assert!(h.asks("a.md"));
     assert_eq!(h.version, version);
     assert_eq!(h.load("c.md"), Disposition::Applied);
     assert_eq!(h.pages["c.md"].version, version + 1);

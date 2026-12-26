@@ -94,6 +94,7 @@ impl Fixture {
                 bytes: Some(Arc::from(bytes.as_bytes())),
                 version,
                 resolve: None,
+                from: None,
             },
         );
     }
@@ -246,7 +247,7 @@ fn save_around_directory_sync(
 }
 
 #[test]
-fn a_return_to_the_old_bytes_before_directory_sync_leaves_the_edit_unsaved() {
+fn a_return_to_the_old_bytes_before_directory_sync_is_no_save() {
     let mut f = Fixture::new();
     f.edit("a.md", "P");
     let version = f.host.pages["a.md"].version;
@@ -265,8 +266,12 @@ fn a_return_to_the_old_bytes_before_directory_sync_leaves_the_edit_unsaved() {
     assert_eq!(page.obs, Some(text("A")));
     assert_eq!(page.buf, text("P"));
     assert!(!page.clean(), "seeing the rename did not complete the save");
-    assert_eq!(f.save("a.md"), Outcome::Published);
-    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"P");
+    // Another program put the old text there after Tine's own.
+    f.host.observe("a.md");
+    assert!(!f.host.asks("a.md"));
+    assert!(f.host.pages["a.md"].clean());
+    assert_eq!(f.host.pages["a.md"].buf, text("A"));
+    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"A");
 }
 
 /// GH #811: an Android 16 phone's saves all ended Uncertain and the toast
@@ -466,9 +471,7 @@ fn gh811_an_in_place_write_during_the_publication_read_reaches_the_watcher() {
         tine_store::test_host_probes::stamp_rev(&stamp),
         Some(&tine_store::FileRev::from_bytes(b"mine"))
     );
-    f.host.observe("a.md");
-    assert!(f.host.pages["a.md"].conflict);
-    assert_eq!(f.host.pages["a.md"].buf, text("mine"));
+    assert_the_file_stands(&mut f, "MINE");
 }
 
 /// Another program's `bytes` renamed over `path`, with the modification time
@@ -570,36 +573,51 @@ fn drafted_after_uncertain(mut f: Fixture, outcome: Outcome) -> Fixture {
     f
 }
 
-/// The replacement above is a conflict once the page is read, not a silent
-/// reload over the saved text.
-fn assert_a_conflict_when_read(f: &mut Fixture) {
+/// "mine" was in the file and `theirs` took its place: the page is the file's,
+/// without a question about Tine's own text, and the host tells what it had
+/// saved there, so that the page can name the words that went.
+fn assert_the_file_stands(f: &mut Fixture, theirs: &str) {
     f.host.observe("a.md");
     let page = &f.host.pages["a.md"];
-    assert!(page.conflict);
-    assert_eq!(page.buf, text("mine"));
-    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"text");
+    assert!(
+        page.risk && page.buf == text("mine"),
+        "seen, not yet joined"
+    );
+    assert!(!f.host.asks("a.md"));
+    assert_eq!(f.host.pages["a.md"].buf, text(theirs));
+    assert!(f.host.pages["a.md"].clean());
+    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), theirs.as_bytes());
+    let saved = Event::Saved {
+        page: "a.md".into(),
+        was: text("A"),
+        now: text("mine"),
+    };
+    let events: Vec<_> = f.host.events.iter().collect();
+    let saved = events.iter().position(|e| **e == saved);
+    let seen = |e: &&Event| matches!(e, Event::Observed { bytes, .. } if *bytes == text(theirs));
+    assert!(saved.is_some_and(|n| events[n..].iter().any(|e| seen(e))));
 }
 
 /// Scenario: sync delivery between rename and sync, then the watcher, on a
 /// Windows disk and on a WSL folder.
 #[cfg(unix)]
 #[test]
-fn gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read() {
+fn gh1033_a_same_size_and_time_replacement_is_seen_when_read() {
     for wsl in [false, true] {
         tine_files::stamp::windows_stamps::enable(wsl);
         let mut f = replaced_before_the_directory_sync(Fixture::new());
-        assert_a_conflict_when_read(&mut f);
+        assert_the_file_stands(&mut f, "text");
     }
 }
 
 #[cfg(unix)]
-fn assert_a_replacement_during_the_read_is_a_conflict(after_the_bytes: bool) {
+fn assert_a_replacement_during_the_read_is_seen(after_the_bytes: bool) {
     for wsl in [false, true] {
         tine_files::stamp::windows_stamps::enable(wsl);
         let mut f = replaced_during_the_publication_read(Fixture::new(), after_the_bytes);
         let proof = &f.host.storage_diag.snapshot()["pageSaves"]["uncertainProof"];
         assert_eq!(proof["changedFields"]["identityFile"], 1, "wsl={wsl}");
-        assert_a_conflict_when_read(&mut f);
+        assert_the_file_stands(&mut f, "text");
     }
 }
 
@@ -607,15 +625,15 @@ fn assert_a_replacement_during_the_read_is_a_conflict(after_the_bytes: bool) {
 /// the watcher, on a Windows disk and on a WSL folder.
 #[cfg(unix)]
 #[test]
-fn gh1033_a_replacement_before_the_read_backs_first_byte_is_a_conflict() {
-    assert_a_replacement_during_the_read_is_a_conflict(false);
+fn gh1033_a_replacement_before_the_read_backs_first_byte_is_seen() {
+    assert_a_replacement_during_the_read_is_seen(false);
 }
 
 /// Scenario: the same delivery after the read's last byte.
 #[cfg(unix)]
 #[test]
-fn gh1033_a_replacement_after_the_read_backs_last_byte_is_a_conflict() {
-    assert_a_replacement_during_the_read_is_a_conflict(true);
+fn gh1033_a_replacement_after_the_read_backs_last_byte_is_seen() {
+    assert_a_replacement_during_the_read_is_seen(true);
 }
 
 /// Scenario: the same delivery before the directory sync, then Tine is restarted.
@@ -681,9 +699,8 @@ fn a_save_after_a_missed_replacement_is_a_conflict_and_overwrites_nothing() {
             f.host.advance_save();
         }
     }
-    let page = &f.host.pages["a.md"];
-    assert!(f.host.job.is_none() && page.conflict);
-    assert_eq!(page.buf, text("mine, typed on"));
+    assert!(f.host.job.is_none() && f.host.asks("a.md"));
+    assert_eq!(f.host.pages["a.md"].buf, text("mine, typed on"));
     assert_eq!(fs::read(&path).unwrap(), b"text");
 }
 
@@ -737,7 +754,7 @@ fn gh1033_an_in_place_write_that_keeps_size_and_time_is_a_conflict_without_file_
             .unwrap();
     });
     let mut f = drafted_after_uncertain(f, outcome);
-    assert_a_conflict_when_read(&mut f);
+    assert_the_file_stands(&mut f, "text");
 }
 
 /// The check after a save reads the page once where the folder gives no file
@@ -765,7 +782,7 @@ fn storage_diagnostics_count_base_revision_refusal_once() {
     f.host.advance_save();
     f.host.advance_save();
     assert!(f.host.job.is_none());
-    assert!(f.host.pages["a.md"].conflict);
+    assert!(f.host.asks("a.md"));
     assert_eq!(
         f.host.storage_diag.snapshot()["pageSaves"]["failedOrRefused"],
         1
@@ -1061,7 +1078,7 @@ fn a_failed_save_carries_its_platform_step_and_os_error() {
 }
 
 #[test]
-fn create_race_after_guard_is_no_replace_and_then_observes_conflict() {
+fn create_race_after_guard_is_no_replace_and_then_joins_both() {
     // Also where the storage refuses the no-replace flag (GH #538: Android
     // shared storage, NFS): the fallback's absence check keeps the occupant.
     for flag_refused in [false, true] {
@@ -1071,26 +1088,24 @@ fn create_race_after_guard_is_no_replace_and_then_observes_conflict() {
 
 fn create_race_after_guard(flag_refused: bool) {
     let mut f = Fixture::new();
-    f.edit("c.md", "mine");
+    f.edit("c.md", "- mine\n");
     assert_eq!(f.host.start_save("c.md"), Disposition::Pending);
     f.host.advance_save(); // synced temp
-    fs::write(f.graph.join("c.md"), b"other").unwrap();
+    fs::write(f.graph.join("c.md"), b"- other\n").unwrap();
     tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(flag_refused));
     f.host.advance_save(); // the publication's read finds the occupant
     tine_files::no_replace::REFUSE_NOREPLACE_FLAG.with(|flag| flag.set(false));
-    assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"other");
+    assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"- other\n");
     // Develop failed one attempt here and observed the conflict after it;
-    // the publication now reads the occupant first: a conflict, no failure.
+    // the publication now reads the occupant first: no failure.
     assert!(!f.host.events.iter().any(|e| matches!(
         e,
         Event::SaveOutcome { page, outcome: Outcome::Failed, .. } if page == "c.md"
     )));
     assert!(f.host.job.is_none());
-    assert!(f.host.pages["c.md"].conflict);
-    assert_eq!(
-        f.host.pages["c.md"].buf.as_deref(),
-        Some(b"mine".as_slice())
-    );
+    // Both programs began the page: it has both texts, the user's first.
+    assert!(!f.host.asks("c.md"));
+    assert_eq!(f.host.pages["c.md"].buf, text("- mine\n- other\n"));
 }
 
 #[test]
@@ -1260,7 +1275,7 @@ fn guarded_save_abandonment_cleans_only_its_own_unpublished_temp() {
     fs::write(f.graph.join("a.md"), b"external").unwrap();
     f.host.advance_save();
     assert!(f.host.job.is_none());
-    assert!(f.host.pages["a.md"].conflict);
+    assert!(f.host.asks("a.md"));
     assert!(fs::read_dir(&f.graph).unwrap().all(|entry| !entry
         .unwrap()
         .file_name()
@@ -1394,6 +1409,7 @@ fn every_deletion_producer_takes_the_one_delete_phase() {
                         bytes: None,
                         version,
                         resolve: None,
+                        from: None,
                     },
                 );
             }
@@ -1971,6 +1987,7 @@ fn second_deletion_with_owed_custody_keeps_both_payloads() {
                 bytes: None,
                 version,
                 resolve: Some(Some(Arc::from(b"second".as_slice()))),
+                from: None,
             },
         );
         assert_eq!(f.host.observe("a.md"), Disposition::Applied);

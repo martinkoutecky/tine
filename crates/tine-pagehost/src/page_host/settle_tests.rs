@@ -89,21 +89,21 @@ fn run(f: &mut Fixture, mut cuts: usize) -> bool {
         cuts -= 1;
         f.host.advance_draft();
     }
-    for _ in 0..3 {
+    for _ in 0..5 {
         let keys = ["c.md", "d.md", "e.md", "b.md", "a.md"];
         for key in keys
             .into_iter()
             .filter(|key| f.host.keys.contains(key))
             .collect::<Vec<_>>()
         {
-            if f.host.start_save(key) == Disposition::Pending {
-                while f.host.job.is_some() {
-                    if cuts == 0 {
-                        return false;
-                    }
-                    cuts -= 1;
-                    f.host.advance_save();
+            // Or go on with the save an earlier run was cut off in.
+            f.host.start_save(key);
+            while f.host.job.is_some() {
+                if cuts == 0 {
+                    return false;
                 }
+                cuts -= 1;
+                f.host.advance_save();
             }
         }
         for key in keys

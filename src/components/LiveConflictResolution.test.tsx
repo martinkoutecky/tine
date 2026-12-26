@@ -121,7 +121,7 @@ describe("Concord live-draft conflicts (og 8e)", () => {
       mergedPage(draft, "mine + theirs"));
     const { root, dispose } = mount(conflict);
     await tick();
-    expect(api.liveConflictDiff).toHaveBeenCalledWith(PATH, expect.objectContaining({ name: "P" }), "r1");
+    expect(api.liveConflictDiff).toHaveBeenCalledWith(PATH, expect.objectContaining({ name: "P" }));
     expect(vi.mocked(api.liveConflictDiff).mock.calls[0][1].blocks[0].raw).toBe("mine");
     apply(root);
     await tick();

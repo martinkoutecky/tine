@@ -133,6 +133,7 @@ fn text_typed_on_an_old_page_asks_when_the_new_page_is_gone() {
                     bytes: text(TYPED),
                     version: f.host.pages["a.md"].version,
                     resolve: Some(text(OLD)),
+                    from: None,
                 },
             );
             ends(&mut f, Some(TYPED), RELINKED, other);
@@ -154,10 +155,13 @@ fn no_kill_loses_the_old_text_or_the_one_typed_over_it() {
                 }
                 let (left, case) = (texts(&f), format!("{shape:?} {other:?} cut {cuts}"));
                 assert!(left.iter().any(|t| t == TYPED), "{case}: {left:?}");
-                let old = |t: &String| t == OLD || t == shape.new_text();
+                let both = "- other\n- old\n";
+                let old = |t: &String| [OLD, shape.new_text(), both].contains(&t.as_str());
                 assert!(left.iter().any(old), "{case}: {left:?}");
                 if let Some(other) = other {
-                    assert_eq!(at(&f, "c.md").as_deref(), Some(other), "{case}");
+                    let now = at(&f, "c.md");
+                    let joined = shape == Merge && now.as_deref() == Some(both);
+                    assert!(joined || now.as_deref() == Some(other), "{case}: {now:?}");
                 }
                 if done {
                     break;
@@ -291,6 +295,7 @@ fn a_page_changed_while_its_rename_runs_asks_with_a_kill_or_without() {
                         bytes: held.buf.clone(),
                         version: held.version,
                         resolve: Some(text(OTHER)),
+                        from: None,
                     };
                     let answer = if keep {
                         answer
@@ -349,9 +354,9 @@ fn a_rename_given_up_keeps_the_new_page_whose_old_page_was_typed_on() {
 }
 
 /// The key typed on the old page is on its way when the rename is given up:
-/// Tine asks about it, and the old page's file keeps its text.
+/// it was typed on the text the old page has again, and is saved there.
 #[test]
-fn text_on_its_way_to_an_old_page_asks_once_the_rename_is_given_up() {
+fn text_on_its_way_to_an_old_page_is_saved_once_the_rename_is_given_up() {
     for shape in [Nested, NestedMerge] {
         for cuts in 0.. {
             let mut f = moving(shape);
@@ -364,15 +369,18 @@ fn text_on_its_way_to_an_old_page_asks_once_the_rename_is_given_up() {
                     bytes: text(TYPED),
                     version,
                     resolve: None,
+                    from: Some(text(CHILD)),
                 },
             );
             f.host.record_first("d.md");
             f.drain();
             let done = run(&mut f, cuts);
-            for _ in 0..2 {
-                waits(&f, "d.md", TYPED);
+            for again in 0..2 {
                 let kept = ["a.md", "b.md", "c.md", "d.md"].map(|key| at(&f, key));
-                let want = [OLD, LINK, OTHER, CHILD].map(|t| Some(t.to_string()));
+                let cut = again == 0 && !done && kept[3].as_deref() == Some(CHILD);
+                assert!(!cut || f.host.pages["d.md"].buf == text(TYPED));
+                let typed = if cut { CHILD } else { TYPED };
+                let want = [OLD, LINK, OTHER, typed].map(|t| Some(t.to_string()));
                 assert_eq!(kept, want, "{shape:?} cut {cuts}");
                 // Killed before the record went, the second new page may be kept too.
                 let (now, (stood, second)) = (at(&f, "e.md"), shape.second());

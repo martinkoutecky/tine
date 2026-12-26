@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+- When another program, a sync tool or the `tine` command changes a page while you type in it, both changes are now kept, on the page and in the file, also in the same block when they touch different words; your caret, a word being composed and an open code block stay. Tine asks only about what both sides changed, and shows only that. When a program writes an older page back within a minute of a save, a quiet notice names the words that went, with **Put back** and **Leave out** ([#964](https://github.com/martinkoutecky/tine/issues/964)).
 - A panel or dialog closed with Enter or Space no longer presses the button that opened it (Enter in a field of a page's properties opened the page menu again); a press right after Escape counts; the box on a bullet lets the mouse through and shows two lines again.
 - A switched-on plugin that is not running now shows On and says so beside its switch; the expanded audio player plays at the speed it names; a new formula name its own chip could not read is refused; Help opens the documentation; smooth scrolling works in every pane, also after a PDF.
 

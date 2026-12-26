@@ -11,6 +11,7 @@ import { baseRevFor } from "../document/host/wiring";
 import { conflictedInHost, openAsLoaded, openInHost, reportConflict } from "./hostConflict.test.support";
 import { conflictReviewRequest } from "../liveConflicts";
 import { ConflictOverview } from "./ConflictOverview";
+import { pageToDto as loadedPageDto } from "../document/convert";
 import { ConflictQueueBadge } from "../shell/Sidebar";
 import type { PaneRouter } from "../navigation/router";
 
@@ -140,4 +141,30 @@ it("GH #541: Keep mine on a deleted file's conflict recreates it from the window
   const [, , key, dto, , resolve] = submit.mock.calls[0];
   expect([key, resolve]).toEqual(["pages/Gone.md", { kind: "no-file" }]);
   expect(dto.blocks.map((block) => block.raw)).toEqual(["mine"]);
+});
+
+it("names the words another program took out of a page, and puts them back or leaves them out", async () => {
+  loadFeed([{ id: "pages/Live.md", name: "Live", title: "Live", kind: "page", pre_block: null, rev: "r1",
+    blocks: [{ id: "live-1", raw: "older", collapsed: false, children: [] }] }]);
+  const test = await bindTestHost();
+  openAsLoaded(test);
+  await openInHost("Live");
+  const answered = vi.spyOn(backend(), "pageAnswerTaken").mockResolvedValue(null);
+  dispose = render(() => <ConflictBar />, host);
+  const says = (taken: string[]) => test.notice("pages/Live.md", { taken });
+  for (const [at, putBack] of [[0, true], [1, false]] as const) {
+    says(["just  typed\nhere", "and there"]);
+    await vi.waitFor(() => expect(host.querySelector(".conflict-quiet .conflict-msg")?.textContent)
+      .toBe("Another program took words you had just written out of “Live”: “just typed here” and in 1 more block"));
+    expect(conflicts()).toEqual([]);
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>(".conflict-quiet button")];
+    expect(buttons.map((button) => button.textContent)).toEqual(["Put back", "Leave out"]);
+    buttons[at].click();
+    await vi.waitFor(() => expect(answered.mock.calls.at(-1)?.slice(2)).toEqual(["pages/Live.md", putBack]));
+    if (putBack) test.deliver({ key: "pages/Live.md", answer: { id: answered.mock.calls[0][1], version: 3, took: true, outcome: { kind: "applied" } },
+      page: mailPage(3, { ...loadedPageDto("Live")!, blocks: [{ id: "live-1", raw: "older, typed", collapsed: false, children: [] }] }) });
+    else says([]);
+    await vi.waitFor(() => expect(host.querySelector(".conflict-quiet")).toBeNull());
+    expect(node("live-1")?.raw).toBe("older, typed");
+  }
 });

@@ -17,7 +17,7 @@ let listener: ((mail: PageMail) => void) | null = null;
 let session = 0;
 
 export const NOTICE: MailNotice = { failures: 0, saveError: false, operation: null, osError: null, draftError: false, dropped: false,
-  conflictReported: false, custodyError: false, indexError: false, observeError: false, twin: null };
+  conflictReported: false, custodyError: false, indexError: false, observeError: false, twin: null, taken: [] };
 
 export interface TestHost {
   /** The bound session (mail for another session is dropped by the client). */
@@ -87,3 +87,10 @@ export function mailPage(version: number, dto: PageDto | null, extra: Partial<Ma
 export function submittedPages(spy: { mock: { calls: unknown[][] } }, name?: string): PageDto[] {
   return spy.mock.calls.map((call) => call[3] as PageDto).filter((dto) => name === undefined || dto.name === name);
 }
+
+/** Timers that `aMinute` moves on; time also passes by itself. Undone by `vi.useRealTimers()`. */
+export function movableTime(): void {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+}
+/** A minute after its last save the window lets a page go (`SAVED_OPEN_MS`). */
+export const aMinute = () => vi.advanceTimersByTimeAsync(60_000);

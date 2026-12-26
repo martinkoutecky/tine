@@ -145,7 +145,7 @@ fn command(
 ) -> Value {
     let op = arg["op"].as_str().unwrap();
     if op == "reset" {
-        *oracle = crate::page_state::conformance::Oracle::new("base", 1);
+        *oracle = crate::page_state::conformance::Oracle::of_host("base", 1);
         if let Some(old) = live.take() {
             old.host.stop();
         }
@@ -321,7 +321,7 @@ fn command(
 #[ignore = "JSON-lines peer driven by src/document/host/nativeConformance.test.ts"]
 fn native_window_peer() {
     let (mut live, mut subscription) = (None, None);
-    let mut oracle = crate::page_state::conformance::Oracle::new("base", 1);
+    let mut oracle = crate::page_state::conformance::Oracle::of_host("base", 1);
     for line in std::io::stdin().lock().lines() {
         let arg: Value = serde_json::from_str(&line.unwrap()).unwrap();
         let value = command(&mut live, &mut subscription, &mut oracle, arg);

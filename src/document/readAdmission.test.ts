@@ -9,7 +9,7 @@ import { baseRevFor } from "./host/wiring";
 import type { PageDto } from "../types";
 import { flushPage, hostHolds } from "./host/wiring";
 import { setRaw } from "./edits/blocks";
-import { bindTestHost } from "./host/wiring.test.support";
+import { aMinute, bindTestHost, movableTime } from "./host/wiring.test.support";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
 import { invalidatePageRead } from "./readAdmission";
 import { forgetPage } from "./workingSet";
@@ -17,7 +17,7 @@ import { pageIdentityKey } from "../pageIdentity";
 import { applyGraphChangesBulk } from "./external";
 
 beforeAll(() => initParser());
-afterEach(() => { resetStore(); vi.restoreAllMocks(); });
+afterEach(() => { resetStore(); vi.restoreAllMocks(); vi.useRealTimers(); });
 const page = (text: string): PageDto & { id: string } => ({ name: "Fresh", title: "Fresh", kind: "page", id: "pages/Fresh.md",
   rev: text, pre_block: null, blocks: [{ id: "fresh-block", raw: text, collapsed: false, children: [] }] });
 const shown = () => loadedPage("Fresh")?.roots.map(id => doc.byId[id].raw);
@@ -35,6 +35,7 @@ function asynchronousInstallationIsRejected() {
 void asynchronousInstallationIsRejected;
 
 for (const [name, load] of Object.entries(loaders)) it(`${name}: a delayed A read cannot replace saved B after release`, async () => {
+  movableTime();
   ensurePageLoaded(page("A"));
   const host = await bindTestHost();
   answerOpensFromDocument(host);
@@ -45,6 +46,7 @@ for (const [name, load] of Object.entries(loaders)) it(`${name}: a delayed A rea
   const request = admitRead(bindingOwner(), read, dto => [dto.name], load);
   setRaw("fresh-block", "B", { timetracking: false });
   expect(await flushPage("Fresh")).toBe(true);
+  await aMinute();
   await vi.waitFor(() => expect(hostHolds("Fresh")).toBe(false));
   deliver(page("A"));
   await request;

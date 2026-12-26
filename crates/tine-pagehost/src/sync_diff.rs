@@ -521,7 +521,7 @@ fn merged_body(
     if base_mine.raw() != base_theirs.raw() {
         return None;
     }
-    let text = crate::text_merge::merge_disjoint(base_mine.raw(), mine.raw(), theirs.raw())?;
+    let text = tine_text::text_merge::merge_disjoint(base_mine.raw(), mine.raw(), theirs.raw())?;
     merged_body_is_valid(&text, mine.is_org()).then_some(text)
 }
 

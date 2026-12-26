@@ -36,7 +36,6 @@ pub mod sync_diff;
 #[cfg(test)]
 #[path = "../../tine-store/src/test_cfg.rs"]
 mod test_cfg;
-mod text_merge;
 #[cfg(test)]
 use tine_store::Store;
 #[cfg(test)]

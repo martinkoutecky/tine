@@ -98,7 +98,7 @@ function hostClientViolations(all: Sources): string[] {
 // The page host's per-page commands (`page_commands.rs`): the window's one client
 // issues them. Graph-level `onGraphOpenWaiting` and `pageDraftsRetry` are graph
 // lifecycle and stay in graph.ts.
-const PAGE_HOST_COMMANDS = new Set(["pageWindowReloaded", "pageOpen", "pageSubmit", "pageMove", "pageDiscard",
+const PAGE_HOST_COMMANDS = new Set(["pageWindowReloaded", "pageOpen", "pageSubmit", "pageMove", "pageDiscard", "pageAnswerTaken",
   "pageClose", "pageDelete", "pageWait", "pageSaveNow", "pageOwed", "pageUnsaved", "onPageMail"]);
 function backendWriteViolations(all: Sources): string[] {
   const bad: string[] = [];

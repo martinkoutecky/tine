@@ -170,7 +170,8 @@ pub(super) fn edit(host: &mut Host<ModelFs>, key: &str, bytes: &str) {
             RequestKind::Submit {
                 bytes: text(bytes),
                 version,
-                resolve: None
+                resolve: None,
+                from: None,
             }
         ),
         Disposition::Applied
@@ -239,6 +240,7 @@ fn custody_survives_dequeue_and_window_generation_change() {
             bytes: text("unsaved"),
             version,
             resolve: None,
+            from: None,
         },
     };
     h.admit(request.clone());
@@ -267,9 +269,10 @@ fn outbox_coalesces_newest_push_with_unread_answer() {
 }
 
 #[test]
-fn stale_submit_keeps_unknown_base_and_equal_byte_read_keeps_risk() {
+fn a_late_submit_keeps_the_text_it_was_typed_on_and_equal_byte_read_keeps_risk() {
     let mut h = host();
     open(&mut h, "a.md");
+    let typed_on = h.pages["a.md"].buf.clone();
     let old = h.pages["a.md"].version;
     h.fs.external("a.md", text("external"), true);
     h.observe("a.md");
@@ -280,15 +283,16 @@ fn stale_submit_keeps_unknown_base_and_equal_byte_read_keeps_risk() {
             bytes: text("mine"),
             version: old,
             resolve: None,
+            from: Some(typed_on.clone()),
         },
     );
-    assert_eq!(h.pages["a.md"].base, Base::Unknown);
-    assert!(h.pages["a.md"].conflict);
+    assert_eq!(h.pages["a.md"].base, Base::Known(typed_on));
+    assert!(h.pages["a.md"].unjoined);
     h.fs.external("a.md", text("mine"), true);
     h.observe("a.md");
     assert_eq!(h.pages["a.md"].base, Base::Known(text("mine")));
     assert!(h.pages["a.md"].risk && h.pages["a.md"].typed);
-    assert!(!h.pages["a.md"].conflict);
+    assert!(!h.pages["a.md"].apart());
 }
 
 #[test]
@@ -541,7 +545,7 @@ fn save_guard_mismatch_and_uncertain_never_report_clean() {
     h.fs.external("a.md", text("external"), true);
     h.advance_save_at(1);
     assert!(h.job.is_none());
-    assert!(h.pages["a.md"].conflict && h.pages["a.md"].risk);
+    assert!(h.asks("a.md") && h.pages["a.md"].risk);
     let version = h.pages["a.md"].version;
     send(
         &mut h,
@@ -550,6 +554,7 @@ fn save_guard_mismatch_and_uncertain_never_report_clean() {
             bytes: text("mine"),
             version,
             resolve: Some(text("external")),
+            from: None,
         },
     );
     h.start_save("a.md");
@@ -558,7 +563,8 @@ fn save_guard_mismatch_and_uncertain_never_report_clean() {
     h.fs.inject(Phase::PageSync, [Fault::Before]);
     h.advance_save_at(1);
     assert!(h.pages["a.md"].risk && h.pages["a.md"].typed);
-    assert_eq!(h.pages["a.md"].base, Base::Known(text("external")));
+    // What is typed from here on is typed on this file.
+    assert_eq!(h.pages["a.md"].base, Base::Known(text("mine")));
     assert_eq!(h.fs.files["graph/a.md"].as_ref(), b"mine");
     assert_eq!(h.fs.stable["graph/a.md"].as_ref(), b"external");
 }
@@ -650,6 +656,7 @@ fn operation_vehicle_stands_through_a_refresh_and_its_removal_retries_failed_cop
         saved(&mut h, "b.md");
         h.fs.external("c.md", text("foreign c"), true);
         assert_eq!(h.observe("c.md"), Disposition::Applied);
+        assert!(h.asks("c.md"));
         h.fs.inject(Phase::DraftTemp, [Fault::Before]);
         assert_eq!(h.begin_draft("b.md"), Disposition::Pending);
         drain(&mut h);
@@ -748,6 +755,7 @@ fn switch_waits_for_final_answer_and_durable_draft_removal() {
             bytes: text("mine"),
             version,
             resolve: None,
+            from: None,
         },
     );
     assert_eq!(h.switch_ready(h.last_applied), Disposition::Waiting);
@@ -1338,6 +1346,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
         ("progress.rs", include_str!("progress.rs")),
         ("production_guard.rs", include_str!("production_guard.rs")),
         ("save.rs", include_str!("save.rs")),
+        ("taken.rs", include_str!("taken.rs")),
         ("settle.rs", include_str!("settle.rs")),
     ];
     // Every runtime file joins this scan; other files are the adapter or a module
@@ -1508,7 +1517,7 @@ fn v3_a_save_mismatch_back_to_the_old_observation_publishes_it() {
         let epoch = h.fs.epochs.get("a.md").copied().unwrap_or(0);
         h.advance_save_at(epoch);
     }
-    assert!(h.pages["a.md"].conflict);
+    assert!(h.asks("a.md"));
     assert_eq!(
         h.fs.files["graph/a.md"],
         Arc::from(&b"A"[..]),
@@ -1742,7 +1751,7 @@ fn rename_cost_removal_first_copy_failure_preserves_sibling_after_crash() {
             saved(&mut h, "c.md");
             h.fs.external("b.md", text("foreign b"), true);
             assert_eq!(h.observe("b.md"), Disposition::Applied);
-            assert!(h.pages["b.md"].conflict);
+            assert!(h.asks("b.md"));
             assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
             h.receive("a.md");
             assert!(!h.op_waits("a.md"));
@@ -1774,7 +1783,7 @@ fn a_paired_removal_copies_nothing_and_keeps_the_sibling_after_crash() {
             saved(&mut h, "c.md");
             h.fs.external("b.md", text("foreign b"), true);
             assert_eq!(h.observe("b.md"), Disposition::Applied);
-            assert!(h.pages["b.md"].conflict);
+            assert!(h.asks("b.md"));
             assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
             h.receive("a.md");
             // Use Disk on the source decided its pair (`sourceDisk`, model
@@ -1807,6 +1816,7 @@ fn rename_cost_removal_first_copy_requires_sibling_path_lock() {
     saved(&mut h, "c.md");
     h.fs.external("b.md", text("foreign b"), true);
     assert_eq!(h.observe("b.md"), Disposition::Applied);
+    assert!(h.asks("b.md"));
     assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
     h.held = Some(BTreeSet::from(["a.md".into()]));
     assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Pending);

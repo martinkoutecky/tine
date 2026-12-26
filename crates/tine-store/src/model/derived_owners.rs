@@ -397,7 +397,8 @@ impl Graph {
         }
         let saved = doc.map(|(doc, _)| doc);
         if saved.is_some() {
-            self.note_homes(&path, saved);
+            // A joined text has blocks beside the window's own.
+            self.note_homes(&path, row.as_ref().map(|(_, doc, _)| &**doc).or(saved));
         }
         let mut guard = self.derived.cache.write().unwrap();
         #[cfg(any(test, feature = "test-faults"))]

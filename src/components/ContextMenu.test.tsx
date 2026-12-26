@@ -25,7 +25,8 @@ import { reloadPage } from "../document/workingSet";
 import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
 import { commentMarginHidden, persistCommentMarginHidden } from "../prefs/commentMarginPref";
 import { setConflictInventory } from "../conflictQueue";
-import { setBaseRev, untombstone } from "../document/host/wiring";
+import { pageToDto } from "../document/convert";
+import { setBaseText, untombstone } from "../document/host/wiring";
 import { isFavorite, seedFavorites } from "../favorites";
 import * as nameIndex from "../nameIndex";
 
@@ -380,7 +381,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     load();
     setDoc("pages", 0, "id", "pages/笔记集/P.md");
     const host = await bindTestHost();
-    setBaseRev("P", "rev-loaded");
+    setBaseText({ ...pageToDto("P")!, rev: "rev-loaded" });
     seedFavorites(["P"]);
     setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [{
       id: "name:p", source: "duplicate-name", page_name: "P", page_path: "pages/P.md", kind: "page",
@@ -421,7 +422,7 @@ describe("BlockMenu — convert an outline into a grid (Show children as →)", 
     const twin = "pages/x.md";
     setDoc("pages", 0, "id", twin);
     const host = await bindTestHost();
-    setBaseRev("P", "rev-loaded");
+    setBaseText({ ...pageToDto("P")!, rev: "rev-loaded" });
     setConflictInventory({ sync_conflicts: [], vcs_markers: [], queue: [{
       id: "name:p", source: "duplicate-name", page_name: "P", page_path: winner, kind: "page",
       sides: [

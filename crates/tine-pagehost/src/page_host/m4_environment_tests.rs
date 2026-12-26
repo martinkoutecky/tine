@@ -9,7 +9,8 @@ use tine_engine::WriteEngine;
 
 const PAGE: &str = "pages/a.md";
 const OLD: &[u8] = b"- original\n";
-const INPUT: &[u8] = b"- admitted input\n";
+/// The block of `OLD`, typed on.
+const INPUT: &[u8] = b"- original input\n";
 const EXTERNAL: &[u8] = b"- external complete version\n";
 const KEYS: [&str; 3] = [PAGE, "pages/new.md", "pages/changed.md"];
 
@@ -57,6 +58,7 @@ fn edit<F: HostIo>(h: &mut Host<F>, key: &str) {
             bytes: bytes(INPUT),
             version,
             resolve: None,
+            from: None,
         },
     );
 }
@@ -77,7 +79,7 @@ fn draft<F: HostIo>(h: &mut Host<F>, key: &str) {
     assert!(h.worker.is_none());
     assert_eq!(
         drafts::scan(h.fs.draft_files(true)).logical[key].bytes,
-        bytes(INPUT)
+        h.pages[key].buf
     );
 }
 
@@ -106,7 +108,7 @@ fn recovered<F: HostIo>(h: &mut Host<F>) {
         assert!(h.pages[key].risk);
         save(h, key);
         if key == KEYS[2] {
-            assert!(h.pages[key].conflict);
+            assert!(h.asks(key));
             assert_eq!(h.fs.read_page(key).unwrap(), bytes(EXTERNAL));
         } else if key == KEYS[1] {
             // No file: never written, or deleted elsewhere. The user decides.
@@ -234,6 +236,19 @@ fn m4_c5_native_moved_root_keeps_physical_orphans_and_recovers_after_adoption() 
     );
 }
 
+/// What the page shows for a file read when `prefix` bytes of `EXTERNAL` were
+/// in it: a bullet alone is a new, empty block, a longer line another block
+/// beside the one asked about.
+fn shows(h: &Host<impl HostIo>, prefix: usize, typed_new: bool) -> bool {
+    let text = std::str::from_utf8(h.pages[PAGE].buf.as_deref().unwrap()).unwrap();
+    let mut blocks: Vec<_> = text.lines().filter(|line| *line != "-").collect();
+    blocks.sort_unstable();
+    let theirs = prefix > 1 || typed_new;
+    let mut expected = Vec::from_iter(theirs.then_some("- external complete version"));
+    expected.push("- original input");
+    blocks == expected
+}
+
 #[test]
 fn m4_c7_model_partial_external_reads_conflict_without_publishing() {
     for prefix in [0, 1, EXTERNAL.len() - 1] {
@@ -261,11 +276,14 @@ fn m4_c7_model_partial_external_reads_conflict_without_publishing() {
                 );
             }
             save(&mut h, PAGE);
-            assert!(h.pages[PAGE].conflict);
+            // Typed on a page still empty, the text is new beside the file's.
+            let both = at_open && prefix == 0;
+            let page = &h.pages[PAGE].clone();
+            assert_eq!(h.asks(PAGE), !both, "{prefix} {at_open} {page:?}");
             if !at_open {
                 assert_eq!(h.pages[PAGE].obs, Some(bytes(&EXTERNAL[..prefix])));
             }
-            assert_eq!(h.pages[PAGE].buf, bytes(INPUT));
+            assert!(shows(&h, prefix, both));
             // The publication compared and refused: nothing was renamed.
             assert!(!h
                 .events
@@ -343,7 +361,7 @@ fn m4_c7_native_in_place_writer_during_read_conflicts_and_keeps_input() {
                 assert_eq!(h.start_save(PAGE), Disposition::Pending);
                 assert_eq!(h.advance_save(), Disposition::Pending); // temp
                 assert_eq!(h.advance_save(), Disposition::Applied); // torn read
-                assert!(h.pages[PAGE].conflict);
+                assert!(h.asks(PAGE));
                 assert_eq!(h.pages[PAGE].obs, Some(bytes(&EXTERNAL[..prefix])));
             }
             // Release even if a later assertion fails: no stranded writer.
@@ -352,8 +370,9 @@ fn m4_c7_native_in_place_writer_during_read_conflicts_and_keeps_input() {
             if at_open {
                 save(&mut h, PAGE);
             }
-            assert!(h.pages[PAGE].conflict);
-            assert_eq!(h.pages[PAGE].buf, bytes(INPUT));
+            let both = at_open && prefix == 0;
+            assert_eq!(h.asks(PAGE), !both);
+            assert!(shows(&h, prefix, both));
             assert_eq!(fs::read(&path).unwrap(), EXTERNAL);
             assert!(!h
                 .events
@@ -450,9 +469,11 @@ fn assert_model_aliases_refused(pairs: &[(&str, &str)]) {
         edit(&mut h, "creating-key");
         h.fs.external(existing, bytes(OLD), true);
         save(&mut h, "creating-key");
-        assert!(h.pages["creating-key"].conflict);
         assert_eq!(h.fs.alpha(existing, false), bytes(OLD));
         assert!(!h.fs.calls.contains(&Phase::PageRename));
+        // Two texts for a page that had none: the next save has both.
+        assert!(!h.asks("creating-key"));
+        assert_eq!(h.pages["creating-key"].buf, bytes(&[INPUT, OLD].concat()));
         draft(&mut h, "creating-key");
         h.fs.assert_no_escapes();
 

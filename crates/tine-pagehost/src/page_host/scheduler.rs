@@ -302,7 +302,15 @@ impl Driver {
         if !self.publishes(name) && self.oracle.next(name, args).is_none() {
             match name {
                 "flush" | "flushDel" => {
-                    assert_eq!(self.host.start_save(&key(p)), Disposition::Disabled)
+                    // A page apart from its file is joined with it at most.
+                    let running = self.host.job.is_some();
+                    let mail = self.host.outbox.get(&key(p)).cloned();
+                    self.host.start_save(&key(p));
+                    assert_eq!(self.host.job.is_some(), running);
+                    // The model says "apart" for both, and sends no mail.
+                    if mail.is_none() {
+                        self.host.outbox.remove(&key(p));
+                    }
                 }
                 "opDelete" if self.host.alive && !self.host.busy(&key(p)) => {
                     assert_eq!(self.host.delete_loaded(&key(p)), Disposition::Refused);
@@ -807,13 +815,13 @@ fn edit_local_submit(d: &mut Driver, p: usize, t: i64) {
 }
 
 #[test]
-fn equal_bytes_known_and_unknown_refresh_every_retirement_cut_both_orders() {
-    for unknown in [false, true] {
+fn equal_bytes_in_time_and_late_refresh_every_retirement_cut_both_orders() {
+    for late in [false, true] {
         for cut in 0..10 {
             for (power, keep) in [(false, false), (true, false), (true, true)] {
                 let mut d = Driver::stepped("base");
                 open(&mut d, 0);
-                if unknown {
+                if late {
                     run(
                         &mut d,
                         &[
@@ -826,7 +834,9 @@ fn equal_bytes_known_and_unknown_refresh_every_retirement_cut_both_orders() {
                             ("wRecv", json!([0])),
                         ],
                     );
-                    assert_eq!(d.host.pages[&key(0)].base, Base::Unknown);
+                    // Typed on 1, sent once the file held 3.
+                    assert_eq!(d.host.pages[&key(0)].base, Base::Known(text(1)));
+                    assert!(d.host.pages[&key(0)].apart());
                 } else {
                     edit(&mut d, 0, 2);
                 }
@@ -1083,7 +1093,7 @@ fn loaded_delete_external_write_keeps_captured_base_and_blocks_publication() {
         3
     );
     run(&mut d, &[("flushDel", json!([0])), ("check", json!([]))]);
-    assert!(d.host.pages[&key(0)].conflict);
+    assert!(d.host.pages[&key(0)].apart());
     assert!(d.host.job.is_none());
 }
 
@@ -1294,12 +1304,11 @@ fn a_crash_during_a_removal_copy_leaves_the_removal_unapplied() {
     retirement::publish(&mut d, 0);
     run(
         &mut d,
-        &[
-            ("extWriteD", json!([1, 1, true])),
-            ("observe", json!([1])),
-            ("draftSync", json!([2])),
-        ],
+        &[("extWriteD", json!([1, 1, true])), ("observe", json!([1]))],
     );
+    // The two texts have nothing to join: page 1 asks.
+    d.host.start_save(&key(1));
+    run(&mut d, &[("draftSync", json!([2]))]);
     for _ in 0..3 {
         d.tick_draft();
     }

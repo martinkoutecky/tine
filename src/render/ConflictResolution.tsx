@@ -93,7 +93,7 @@ async function readDiff(c: ReviewConflict, alive: () => boolean): Promise<DiffRe
       // editor still holds it, so later typing is never replaced unseen.
       const open = liveConflictDraft(c.page_name);
       if (!c.live || !open) return { diff: null };
-      const read = await readOwned(owner, backend().liveConflictDiff(c.page_path, open.page, open.baseRev));
+      const read = await readOwned(owner, backend().liveConflictDiff(c.page_path, open.page));
       return read.kind === "current" ? { diff: read.value, draft: open.page, generation: open.generation } : { diff: null };
     }
     if (c.source === "vcs-markers") {

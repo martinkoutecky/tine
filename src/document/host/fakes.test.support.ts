@@ -20,13 +20,14 @@ export function textOf(dto: PageDto | null | undefined): string {
 }
 
 export const NOTICE: MailNotice = { failures: 0, saveError: false, operation: null, osError: null, draftError: false, dropped: false,
-  conflictReported: false, custodyError: false, indexError: false, observeError: false, twin: null };
+  conflictReported: false, custodyError: false, indexError: false, observeError: false, twin: null, taken: [] };
 
 export type Call =
   | { cmd: "open"; id: number; name: string; kind: PageKind; path: string | null }
-  | { cmd: "submit"; id: number; key: string; dto: PageDto; version: number; resolve: DiskToken | null; kinds: EditKinds }
+  | { cmd: "submit"; id: number; key: string; dto: PageDto; version: number; resolve: DiskToken | null; kinds: EditKinds; from: PageDto | null }
   | { cmd: "move"; id: number; source: [string, PageDto, number]; receiver: [string, PageDto, number] }
   | { cmd: "discard"; id: number; key: string }
+  | { cmd: "answerTaken"; id: number; key: string; putBack: boolean }
   | { cmd: "close"; id: number; key: string }
   | { cmd: "saveNow"; keys: string[] }
   | { cmd: "wait"; needs: PublishedNeed[]; departure: boolean }
@@ -89,8 +90,8 @@ export class FakeHost implements HostPort {
     return admitted;
   }
 
-  submit(_session: number, id: number, key: string, dto: PageDto, version: number, resolve: DiskToken | null, kinds: EditKinds) {
-    this.calls.push({ cmd: "submit", id, key, dto, version, resolve, kinds });
+  submit(_session: number, id: number, key: string, dto: PageDto, version: number, resolve: DiskToken | null, kinds: EditKinds, from: PageDto | null = null) {
+    this.calls.push({ cmd: "submit", id, key, dto, version, resolve, kinds, from });
     const admitted = this.admit(id, this.refuse);
     this.answerLater(this.calls[this.calls.length - 1], admitted);
     return admitted;
@@ -108,6 +109,11 @@ export class FakeHost implements HostPort {
     const admitted = this.admit(id, this.refuse);
     this.answerLater(this.calls[this.calls.length - 1], admitted);
     return admitted;
+  }
+
+  answerTaken(_session: number, id: number, key: string, putBack: boolean) {
+    this.calls.push({ cmd: "answerTaken", id, key, putBack });
+    return this.admit(id, this.refuse);
   }
 
   close(_session: number, id: number, key: string) {
@@ -152,7 +158,7 @@ export class FakeHost implements HostPort {
   }
 }
 
-interface DocPage { dto: PageDto; instance: number; path: string | null; kind: PageKind; format: Format; rev: BaselineRev }
+interface DocPage { dto: PageDto; typedOn: PageDto; instance: number; path: string | null; kind: PageKind; format: Format; rev: BaselineRev }
 
 export class FakeDoc implements DocumentPort {
   pages = new Map<string, DocPage>();
@@ -164,7 +170,7 @@ export class FakeDoc implements DocumentPort {
   /** Load a page as the loader would (a new instance). */
   load(dto: PageDto, path: string | null = `pages/${dto.name}.md`, rev: BaselineRev = dto.rev === undefined
     ? { kind: "unknown" } : dto.rev === null ? { kind: "no-file" } : { kind: "file", rev: dto.rev }): void {
-    this.pages.set(dto.name, { dto, instance: ++this.instances, path, kind: dto.kind, format: dto.format ?? "md", rev });
+    this.pages.set(dto.name, { dto, typedOn: dto, instance: ++this.instances, path, kind: dto.kind, format: dto.format ?? "md", rev });
   }
 
   /** A user edit to the page's text (the caller also notes it with the client). */
@@ -177,7 +183,7 @@ export class FakeDoc implements DocumentPort {
 
   facts(name: string): PageFacts | null {
     const doc = this.pages.get(name);
-    return doc ? { instance: doc.instance, path: doc.path, kind: doc.kind, format: doc.format, rev: doc.rev } : null;
+    return doc ? { instance: doc.instance, path: doc.path, kind: doc.kind, format: doc.format, rev: doc.rev, text: doc.typedOn } : null;
   }
 
   dto(name: string): PageDto | null { return this.pages.get(name)?.dto ?? null; }
@@ -194,7 +200,7 @@ export class FakeDoc implements DocumentPort {
     const doc = this.pages.get(name);
     const dto = content.kind === "page" ? content.dto : page(name);
     if (!doc) { this.load(dto, `pages/${name}.md`); return; }
-    doc.dto = dto;
+    doc.dto = doc.typedOn = dto;
   }
 
   holds(name: string): boolean { return this.held.has(name); }
@@ -204,6 +210,7 @@ export class FakeDoc implements DocumentPort {
   /** Proven publications' revisions, in order. */
   readonly publishedRevs: [string, string | null][] = [];
   published(name: string, rev: string | null): void { this.publishedRevs.push([name, rev]); }
+  typedOn(name: string, text: PageDto): void { this.pages.get(name)!.typedOn = text; }
   released(_name: string): void {}
 }
 
@@ -254,11 +261,12 @@ export function heldVersion(client: HostClient, name: string): number | null {
 }
 
 /** A bound client over fresh fakes. */
-export async function setup(): Promise<{ host: FakeHost; doc: FakeDoc; assets: FakeAssets; client: HostClient }> {
+/** `savedOpenMs`: how long a page stays open after its save; at once by default. */
+export async function setup(savedOpenMs = 0): Promise<{ host: FakeHost; doc: FakeDoc; assets: FakeAssets; client: HostClient }> {
   const host = new FakeHost();
   const doc = new FakeDoc();
   const assets = new FakeAssets();
-  const client = new HostClient(host, doc, assets);
+  const client = new HostClient(host, doc, assets, savedOpenMs);
   await client.bind();
   return { host, doc, assets, client };
 }

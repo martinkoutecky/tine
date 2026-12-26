@@ -77,7 +77,8 @@ impl Shape {
 
 /// How a row ends: finished; finished beside an old page another program
 /// changed, about which Tine asks; or stopped, with the new page's text beside
-/// (it waits as unsaved text) or not (the old page still has its text).
+/// (it waits as unsaved text, or is [`joined`] with what another program wrote
+/// into its file) or not (the old page still has its text).
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum End {
     Done,
@@ -178,6 +179,17 @@ fn left(shape: Shape, row: &Row) -> Vec<(&'static str, Option<&'static str>)> {
     writes
 }
 
+/// The page of an operation that is over, made from a file another program has
+/// rewritten since: both changes are in it, as in any page.
+fn joined(shape: Shape, row: &Row) -> Option<(&'static str, &'static str)> {
+    let waits = shape.end(row) == Waits && row.3 == Some(OTHER);
+    match shape {
+        Merge if waits => Some(("c.md", "- other\n- old\n")),
+        Pull if row.2 == Some(CHANGED) => Some(("a.md", "- changed\n- pulled\n")),
+        _ => None,
+    }
+}
+
 /// How many pages Tine asks about at the row's end.
 fn questions(shape: Shape, row: &Row, waits: &Pages) -> usize {
     waits.len() + usize::from(shape != Pull && shape.end(row) == Asks)
@@ -206,6 +218,10 @@ fn expected(shape: Shape, row: &Row) -> (Pages, Pages) {
             let kept = if theirs { &mut waits } else { &mut pages };
             kept.insert(key.into(), text.into());
         }
+        if let Some((key, text)) = joined(shape, row) {
+            waits.remove(key);
+            pages.insert(key.into(), text.into());
+        }
         return (pages, waits);
     }
     match shape.end(row) {
@@ -221,26 +237,42 @@ fn expected(shape: Shape, row: &Row) -> (Pages, Pages) {
                 pages.insert("e.md".into(), CHILD.into());
             }
         }
-        Waits => {
-            waits.insert("c.md".into(), new.into());
-        }
+        Waits => match joined(shape, row) {
+            Some((key, text)) => _ = pages.insert(key.into(), text.into()),
+            None => _ = waits.insert("c.md".into(), new.into()),
+        },
         Stands => assert_eq!(pages["a.md"], old),
     }
     (pages, waits)
+}
+
+/// What an operation adds to the text `was`.
+fn adds(new: &str, was: &str) -> String {
+    let added = new.split_inclusive('\n').filter(|line| !was.contains(line));
+    added.collect()
+}
+
+/// `now` is `text`, or it joined with another program's.
+fn holds(now: &str, text: &str) -> bool {
+    text.lines().all(|line| now.lines().any(|l| l == line))
 }
 
 /// No text is gone: the new page's is a page's, waits or is still recorded;
 /// the old page's stands, or was moved beside a page or text holding the new
 /// one; and what another program wrote stands.
 fn nothing_lost(shape: Shape, row: &Row, pages: &Pages, held: &Pages, trash: &[String]) {
-    let (old, _, new) = shape.texts();
-    let anywhere = |text: &str| pages.values().chain(held.values()).any(|t| t == text);
+    let (old, target, new) = shape.texts();
+    let (new, pulled) = (&adds(new, target.unwrap_or("")), &adds(PULLED, old));
+    let anywhere = |text: &str| {
+        let mut texts = pages.values().chain(held.values());
+        texts.any(|now| holds(now, text))
+    };
     assert!(
         anywhere(new) || shape != Pull && anywhere(old),
         "{shape:?} {row:?}: {pages:?} {held:?}"
     );
     if shape == Pull {
-        assert!(anywhere(PULLED) && anywhere(CHILD), "{row:?}: {held:?}");
+        assert!(anywhere(pulled) && anywhere(CHILD), "{row:?}: {held:?}");
     } else if row.2.is_none() {
         assert!(anywhere(old) || trash.iter().any(|t| t == old), "{row:?}");
     }
@@ -249,7 +281,8 @@ fn nothing_lost(shape: Shape, row: &Row, pages: &Pages, held: &Pages, trash: &[S
     }
     for (key, text) in [("a.md", row.2), ("c.md", row.3)] {
         if let Some(text) = text.filter(|text| !text.is_empty()) {
-            assert_eq!(pages.get(key).map(String::as_str), Some(text), "{row:?}");
+            let now = pages.get(key);
+            assert!(now.is_some_and(|now| holds(now, text)), "{row:?}: {now:?}");
         }
     }
 }
@@ -773,7 +806,8 @@ fn a_page_written_at_any_call_of_the_start_is_not_replaced() {
                         files.any(|(k, b)| k.starts_with("trash/") && **b == *text.as_bytes())
                     };
                     let case = format!("{shape:?}, {}, {key} at {call}: {pages:?}", row.0);
-                    let theirs = pages.get(key).is_some_and(|text| text == THEIRS);
+                    // Alone, or joined with the operation's text.
+                    let theirs = pages.get(key).is_some_and(|text| holds(text, THEIRS));
                     let removed = shape != Pull && ["a.md", "d.md"].contains(&key) && trash(THEIRS);
                     assert!(theirs || removed, "{case}");
                     let ours = row.1 || written.is_some_and(|n: usize| call > n + 1);
@@ -781,14 +815,15 @@ fn a_page_written_at_any_call_of_the_start_is_not_replaced() {
                     if key == "c.md" && ours || key == "a.md" && stands {
                         continue;
                     }
-                    let (old, _, new) = shape.texts();
+                    let (old, target, new) = shape.texts();
+                    let new = &adds(new, target.unwrap_or(""));
                     let mut texts = pages.values().chain(held.values());
                     // Taken before the start's look: the old page has its own text.
                     let links_stand = key == "b.md" || pages["b.md"] == LINK;
                     let stopped = shape != Pull && links_stand;
                     let kept = stopped && pages.get("a.md").is_some_and(|text| text == old);
                     assert!(
-                        texts.any(|text| text == new) || trash(new) || kept,
+                        texts.any(|text| holds(text, new)) || trash(new) || kept,
                         "{case} {held:?}"
                     );
                 }

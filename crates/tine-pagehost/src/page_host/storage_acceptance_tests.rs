@@ -175,13 +175,13 @@ fn uncertain_save_recovers_physical_draft_on_cold_reopen() {
 
 /// GH #1033, on NTFS and on a WSL folder: another program's file of the same
 /// size, with a copy of the page's modification time, takes the page's place
-/// after the rename. The page's text stays, as a conflict.
+/// after the rename. It is seen, and stands.
 #[test]
 #[ignore = "F-M3S-1: requires TINE_STORAGE_ACCEPT_ROOT on the volume under acceptance"]
 fn a_same_size_and_time_replacement_keeps_the_text() {
     on_volume("a_same_size_and_time_replacement_keeps_the_text", |f| {
         let mut f = replaced_before_the_directory_sync(f);
-        assert_a_conflict_when_read(&mut f);
+        assert_the_file_stands(&mut f, "text");
         f
     });
 }
@@ -218,7 +218,7 @@ fn a_replacement_during_the_publication_read_keeps_the_text() {
                     return f;
                 }
                 let mut f = replaced_during_the_publication_read(f, after_the_bytes);
-                assert_a_conflict_when_read(&mut f);
+                assert_the_file_stands(&mut f, "text");
                 f
             },
         );
@@ -231,13 +231,13 @@ fn a_replacement_during_the_publication_read_keeps_the_text() {
 #[test]
 #[ignore = "F-M3S-1: requires TINE_STORAGE_ACCEPT_ROOT on the volume under acceptance"]
 fn a_version_landing_in_the_read_back_keeps_the_text() {
-    use production_read_back_tests::{assert_undone_and_a_conflict, deliveries, Way};
+    use production_read_back_tests::{assert_undone, deliveries, Way};
     for (way, when) in deliveries() {
         on_volume("a_version_landing_in_the_read_back_keeps_the_text", |f| {
             if way == Way::NewFile && !replaces_an_open_file(f.root.path()) {
                 return f;
             }
-            assert_undone_and_a_conflict(f, way, when, "theirs")
+            assert_undone(f, way, when, "theirs")
         });
     }
 }

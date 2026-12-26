@@ -33,7 +33,8 @@ def decode(v):
         return int(v['#bigint'])
     if '#map' in v:
         pairs = sorted(v['#map'], key=lambda kv: decode(kv[0]))
-        assert [decode(k) for k, _ in pairs] == list(range(len(pairs)))
+        if [decode(k) for k, _ in pairs] != list(range(len(pairs))):
+            return {decode(k): decode(x) for k, x in pairs}
         return [decode(x) for _, x in pairs]
     if '#set' in v:
         return sorted(decode(x) for x in v['#set'])

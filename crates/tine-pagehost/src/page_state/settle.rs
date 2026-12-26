@@ -191,6 +191,9 @@ impl Look<'_> {
         let since = self.later.contains(&p) && now != ABSENT;
         if self.x.config.mutant("MRB") && d.base == UNKNOWN {
             now
+        } else if self.x.texts.is_some() && d.base == d.bytes && d.bytes != ABSENT {
+            let there = !self.unread.contains(&p) && now == d.bytes;
+            [UNKNOWN, d.base][there as usize]
         } else if since && (self.unread.contains(&p) || now == d.base && d.bytes != d.base) {
             UNKNOWN
         } else {

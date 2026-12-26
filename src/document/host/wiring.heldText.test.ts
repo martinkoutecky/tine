@@ -5,7 +5,7 @@ import { loadRoutedPage } from "../workingSet";
 import * as toasts from "../../toasts";
 import { unsettledPages } from "./wiring";
 import { bindHost, conflicts, decideWithoutFile, isConflicted, loadedPage, node, pageEditable, readUnsavedReport, resetStore, resolveConflict, setRaw } from "../index";
-import { bindTestHost, mailPage, submittedPages } from "./wiring.test.support";
+import { aMinute, bindTestHost, mailPage, movableTime, submittedPages } from "./wiring.test.support";
 import type { MailPage, PageDto as HostPageDto, PublishedWait, UnsavedPage } from "../../interface/ipc.gen";
 import type { PageDto } from "../../types";
 
@@ -36,7 +36,7 @@ async function hostHolding(page: Partial<MailPage> & { dto: PageDto; version: nu
 
 beforeAll(() => initParser());
 beforeEach(() => { resetStore(); });
-afterEach(() => { resetStore(); vi.restoreAllMocks(); });
+afterEach(() => { resetStore(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe("text the host holds beside a file when the window opens", () => {
   it("is in the page as soon as it loads, and a key pressed before that changes nothing", async () => {
@@ -61,6 +61,7 @@ describe("text the host holds beside a file when the window opens", () => {
   });
 
   it("stays in the page while its file still has the old text, however often the page is opened", async () => {
+    movableTime();
     const host = await hostHolding({ dto: dto("P", "recovered"), version: 7 });
     const saved = Promise.withResolvers<PublishedWait>();
     const wait = vi.spyOn(backend(), "pageWait").mockReturnValue(saved.promise);
@@ -72,9 +73,11 @@ describe("text the host holds beside a file when the window opens", () => {
     loadRoutedPage(dto("P", "on disk"));
     expect(text("P")).toEqual(["recovered"]);
     expect(unsettledPages()).toEqual(["P"]);
-    // Saved: the window lets the page go.
+    // Saved: the window lets the page go a minute later.
     expect(close).not.toHaveBeenCalled();
     saved.resolve([{ key: "pages/P.md", version: 7, path: "pages/P.md", rev: "recovered" }]);
+    await vi.waitFor(() => expect(unsettledPages()).toEqual([]));
+    await aMinute();
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
     expect(host.open).toHaveBeenCalledOnce();
   });

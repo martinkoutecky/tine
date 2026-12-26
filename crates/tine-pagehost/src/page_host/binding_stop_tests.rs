@@ -160,7 +160,7 @@ fn an_orphan_stop_over_an_undraftable_conflict_aborts_and_keeps_the_input() {
     let (key, page) = live.open("pages/a.md");
     live.external(&key, "- theirs\n");
     live.faults(super::io::Phase::DraftTemp, 1000);
-    live.submit(&key, "- mine\n", page.version, None).unwrap();
+    live.submit_from(&key, "- mine\n", "- one\n");
     assert_eq!(
         live.until_orphan_stop(),
         StopState::Aborted(BTreeSet::from([key.clone()]))

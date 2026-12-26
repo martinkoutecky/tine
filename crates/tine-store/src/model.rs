@@ -3462,9 +3462,8 @@ impl Graph {
     /// precedence over the row, just as in `owned_row`.
     pub(crate) fn dto_of(&self, e: &PageEntry, text: &str, own: Option<&Document>) -> PageDto {
         let (mut doc, observed) = parse_page_unkeyed(e, text);
-        if own.is_some() {
-            keep_ids(&mut doc, own);
-            assign_doc_runtime_ids(&mut doc.roots, e.rel_path_str());
+        if let Some(own) = own {
+            self.key_own(&e.path, &mut doc, own);
         } else {
             self.kept_row(&e.path, &mut doc);
             self.key_blocks(&e.path, &mut doc.roots);
@@ -4227,7 +4226,9 @@ impl Graph {
             #[cfg(feature = "test-faults")]
             tine_base::cost_counters::old_source_parse();
             let (mut old, opts) = parse_page(format, source, true);
-            if !keep_ids(&mut old, base) {
+            if let Some(base) = base {
+                self.key_own(path, &mut old, base);
+            } else {
                 let row = self.with_cached(path, |row| row.map(|(_, row)| Arc::clone(row)));
                 keep_ids(&mut old, row.flatten().as_deref());
                 assign_doc_runtime_ids(&mut old.roots, &self.rel_path(path));

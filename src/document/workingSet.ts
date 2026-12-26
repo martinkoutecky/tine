@@ -3,7 +3,7 @@ import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names
 import { holdsCommittedFile, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { heldTargets } from "./resultWriteTarget";
-import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone } from "./host/wiring";
+import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseText, unsettledPages, untombstone } from "./host/wiring";
 import { doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { pageClock } from "./queryResultsEpoch";
@@ -17,6 +17,7 @@ import { sidebar } from "./sidebar";
 import { bumpPageInventoryRev } from "../graphSession";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "./editorController";
 import { clearSeededFacets } from "../text";
+import { BUILTIN_HIDE, splitProps } from "../text/properties";
 import { clearParseCache } from "../text/parse";
 import { isBlockMoving } from "./edits/moves";
 import { ensureEmptyBlock } from "./edits/blocks";
@@ -105,7 +106,7 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
   if (existing && pageContentMatches(dto, existing) && dtoHasSameKeys(dto, existing)) {
     adoptFileKind(dto);
     adoptPageDay(dto, existing);
-    setBaseRev(dto.name, dto.rev ?? null);
+    setBaseText(dto);
     return;
   }
   // Replacing an already-loaded copy means the page's content changed under us
@@ -115,14 +116,14 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
   const replacing = !!existing;
   // Admission has already protected unsaved input and pinned compositions.
   // Keep an unchanged editor mounted; if its own block changes (it is another node), reopen it on
-  // that block with the caret clamped, or, the block gone, close it. The old
+  // that block with the caret beside the same words, or, the block gone, close it. The old
   // editor's removal blur neither writes nor ends it (`replacedUnderEditor`).
   const matrixRows = matrixRowsForPage(dto.name);
   let after: string[] = [];
   const sameFile = existing && existing.id === dto.id && existing.kind === dto.kind;
-  const id = editingId(), was = id ? doc.byId[id] : undefined, editor = { id: id!, first: existing?.roots[0] === id, context: captureHistoryEditorContext() };
+  const id = editingId(), was = id ? doc.byId[id] : undefined, editor = { id: id!, raw: was?.raw ?? "", first: existing?.roots[0] === id, context: captureHistoryEditorContext() };
   // Record the load baseline (the on-disk rev) so saves conflict against it.
-  setBaseRev(dto.name, dto.rev ?? null);
+  setBaseText(dto);
   batch(() => {
     if (own) reshapeHistory(dto.name);
     const at = own ? null : activatePageInstance(dto.name);
@@ -185,13 +186,35 @@ function hostPageText(name: string, dto: PageDto | null, path?: string | null): 
     day: page?.day, proposalPath: page?.proposalPath };
 }
 
+/** Where a caret at `at` in `was` is in `now`, the text another program changed: beside the same words. */
+export function carriedOffset(was: string, now: string, at: number): number {
+  const shorter = Math.min(was.length, now.length);
+  let head = 0, tail = 0;
+  while (head < shorter && was[head] === now[head]) head++;
+  if (at <= head) return at;
+  while (tail < shorter - head && was[was.length - 1 - tail] === now[now.length - 1 - tail]) tail++;
+  if (at > was.length - tail) return now.length - (was.length - at);
+  // Changed on both sides of it: after as much of the text before it as is still there.
+  const start = Math.max(head, at - 200);
+  for (let from = start; from === start || from <= at - 3; from++) {
+    const found = now.indexOf(was.slice(from, at), head);
+    if (found >= 0) return found + at - from;
+  }
+  return at === was.length - tail ? now.length - tail : head;
+}
+
 /** Reopen the editor on its own block in replaced page `dto`; the first block of
  *  a page with no file any more goes to its seeded bullet. Gone: say so. */
-function reopenEditor(dto: PageDto, { id, first, context }: { id: string; first: boolean; context: ReturnType<typeof captureHistoryEditorContext> }): void {
+function reopenEditor(dto: PageDto, { id, raw, first, context }: { id: string; raw: string; first: boolean; context: ReturnType<typeof captureHistoryEditorContext> }): void {
   const seeded = first && !loadedPage(dto.name)!.roots.length && dto.rev == null, block = seeded ? ensureEmptyBlock(dto.name) : id;
   if (!block || doc.byId[block]?.page !== dto.name) pushToastUnique(msg("document-block-changed"), "error");
   // Null without a mounted editor surface (no caret to keep): open at the start.
-  else if (context) restoreHistoryEditorContext({ ...context, blockId: block }, doc.byId[block].raw.length);
+  else if (context) {
+    const [was, now] = [raw, doc.byId[block].raw].map((text) => splitProps(text, BUILTIN_HIDE, dto.format).visible);
+    const at = (offset: number) => carriedOffset(was, now, offset), { selectionStart, selectionEnd, codeBodyStart } = context;
+    restoreHistoryEditorContext({ ...context, blockId: block, selectionStart: at(selectionStart), selectionEnd: at(selectionEnd),
+      ...(codeBodyStart !== undefined && { codeBodyStart: at(codeBodyStart) }) }, now.length);
+  }
   else startEditing(block, 0);
 }
 

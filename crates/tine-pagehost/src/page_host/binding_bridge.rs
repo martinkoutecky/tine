@@ -181,6 +181,10 @@ fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageM
             index_error: facts.binding.index_error,
             observe_error: facts.binding.observe_error,
             twin: facts.binding.twin,
+            taken: facts
+                .notice
+                .taken
+                .map_or_else(Vec::new, |taken| taken.blocks),
         },
     }
 }

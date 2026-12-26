@@ -19,9 +19,7 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
         // The linking page conflicts, so the old page's removal waits.
         live.faults(Phase::PageTemp, 10_000);
         assert!(rename(&live.host, &live.store).is_err());
-        let (key, _) = live.open(REF);
-        let id = live.submit(&key, "- typed\n", 0, None).unwrap();
-        live.answer(&key, id);
+        fs::write(live.root.join(REF), "- theirs\n").unwrap();
         clear_faults(live);
         live.until_disk(NEW, "- old\n");
         until("the new page is saved", || {
@@ -70,10 +68,10 @@ fn starts(case: &str, page: &str, check: impl Fn(&Live, &str)) {
         let case = format!("{case}, start {start}");
         assert_eq!(live.disk(page), TYPED, "{case}");
         // A question may be asked about it. The page takes input meanwhile.
-        let unsaved = live.host.draft_status().unsaved;
-        for held in unsaved.iter().filter(|held| held.path == page) {
-            assert!(held.conflict, "{case}: {unsaved:?}");
-        }
+        until(&format!("{case}: nothing but a question"), || {
+            let unsaved = live.host.draft_status().unsaved;
+            (unsaved.iter()).all(|held| held.path != page || held.conflict)
+        });
         check(&live, &case);
         dir = copied(live);
     }

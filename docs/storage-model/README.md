@@ -89,15 +89,28 @@ to its launch (`conformance::Oracle::launch`), from the physical ledger's dates.
 
 And in s3.6 a text's save reads its file back: `dirSync(true)` (Published) needs
 the path to hold the save's bytes, else only `dirSync(false)` (Uncertain) is
-possible, and the next `observe` makes the page a conflict. `ownReadBackOther`,
-`ownReadBackOtherConflict`, `ownReadBackOtherKilled`, `ownReadBackOtherTyping`,
-`ownReadBackSame` and `ownReadBackBase` pin the outcomes; the mutant `MRO` does
+possible. `ownReadBackOther`, `ownReadBackOtherConflict`, `ownReadBackOtherKilled`,
+`ownReadBackOtherTyping`, `ownReadBackSame` and `ownReadBackBase` pin the outcomes; the mutant `MRO` does
 not compare and loses the text. The guard only removes behaviours. Two old
 scenarios, `qDeleteBeforeReply` and `qExternalBetweenRenameAndReply`, end their
 save Published over another program's change in s3.5; s3.6 refuses that step, and
 its scenario file takes the Uncertain one. The host's conformance driver already
 took that step for such a write (`conformance_step.rs`). s3.7-gitpull does not
-have this rule or `later` yet.
+have this rule, `later` or the next one yet.
+
+And s3.6 keeps both changes when another program writes a page its user typed
+in (2026-12-26). A page's base is Tine's text from the moment its rename
+succeeds, confirmed or not, and a text typed on an older version comes with that
+version's text, which is its base (`Ghost.texts`); `UNKNOWN` is left for what a
+start finds. A start also gives a text recorded over itself (a save that was not
+confirmed) an unknown base when its file holds anything else, which may be what
+a power cut brought back (`MUnconfirmedOver`). Texts here are opaque, so the
+model can only say that two are apart and always asks. What the host joins, when
+it waits and what a question is about are in **`quint/outside.qnt`**, whose texts
+are a few blocks: `python3 docs/storage-model/quint/outside.py` runs its
+properties over random runs and shows that each of six mutants breaks one. Both
+are random runs and named scenarios, not proofs; the Lean theorem is about s3.5
+and does not have these rules. `Oracle::of_host` in `page_state` has them.
 
 `replay/replay36.py` exports 36 semantic endpoints from actual Quint ITF tests
 (nine scenarios in four profiles). It hash-links both the model and scenarios

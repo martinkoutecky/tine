@@ -1013,7 +1013,7 @@ fn complementary_deletions_offer_no_merged_body() {
     let mine = parse("- b\n");
     let theirs = parse("- a\n");
     assert_eq!(
-        crate::text_merge::merge_disjoint("ab", "b", "a").as_deref(),
+        tine_text::text_merge::merge_disjoint("ab", "b", "a").as_deref(),
         Some(""),
         "the merge itself composes, so the gate is what is under test"
     );
@@ -1038,7 +1038,7 @@ fn diff3_offers_no_merged_body_whose_reparse_would_split() {
     assert_eq!(base.roots.len(), 1);
     assert_eq!(theirs.roots.len(), 1);
     assert_eq!(
-        crate::text_merge::merge_disjoint(
+        tine_text::text_merge::merge_disjoint(
             &base.roots[0].raw(),
             &mine.roots[0].raw(),
             theirs.roots[0].raw()

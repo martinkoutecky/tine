@@ -33,12 +33,10 @@ fn open(root: &Path) -> Arc<Store> {
 }
 
 /// The editor's draft: the page as loaded, with block `index` retyped.
-fn draft(store: &Store, index: usize, text: &str) -> (PageDto, String) {
-    let read = store.page(&PageId::from(PAGE)).unwrap();
-    let mut page = read.doc;
+fn draft(store: &Store, index: usize, text: &str) -> PageDto {
+    let mut page = store.page(&PageId::from(PAGE)).unwrap().doc;
     page.blocks[index].raw = text.to_owned();
-    let rev: String = read.rev.into();
-    (page, rev)
+    page
 }
 
 /// The review's apply as the window does it (STEP3 R6): the read-only merge,
@@ -54,7 +52,7 @@ fn apply(
     draft: &PageDto,
     conflict_rev: &str,
     merge_base_rev: Option<&str>,
-    bases: &[String],
+    base: Option<&str>,
     decisions: &HashMap<String, String>,
     pre_choice: &str,
 ) -> std::io::Result<PageDto> {
@@ -64,7 +62,7 @@ fn apply(
         draft,
         conflict_rev,
         merge_base_rev,
-        bases,
+        base,
         decisions,
         pre_choice,
     )?;
@@ -122,7 +120,7 @@ fn decisions(diff: &tine_pagehost::sync_diff::SyncConflictDiff) -> HashMap<Strin
 }
 
 /// The editor loaded BASE and retyped one block while another editor retyped a
-/// different one. With the ledger's copy of BASE the review is 3-way, each
+/// different one. With BASE the review is 3-way, each
 /// side's edit arrives pre-selected, and Apply writes both edits through one
 /// guarded save at the reviewed disk revision.
 #[test]
@@ -131,13 +129,12 @@ fn a_live_conflict_uses_the_editor_base_and_guarded_resolution() {
     let root = scratch("three-way");
     fs::write(root.join(PAGE), BASE).unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 1, "the plan for tomorrow");
+    let page = draft(&store, 1, "the plan for tomorrow");
     external(&root, "- the shared intro lines\n- the plan for today\n");
-    let bases = vec!["- unrelated\n".to_owned(), BASE.to_owned()];
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &bases).unwrap();
+    let base = BASE;
+    let diff = live_conflict_diff(&store, PAGE, &page, Some(base)).unwrap();
     assert!(diff.three_way);
     assert!(diff.merge_base_rev.is_some());
-    assert_eq!(diff.base_rev, base_rev);
     let disk_rev: String =
         FileRev::from_bytes(fs::read(root.join(PAGE)).unwrap().as_slice()).into();
     assert_eq!(diff.conflict_rev, disk_rev);
@@ -148,7 +145,7 @@ fn a_live_conflict_uses_the_editor_base_and_guarded_resolution() {
         &page,
         &diff.conflict_rev,
         diff.merge_base_rev.as_deref(),
-        &bases,
+        Some(base),
         &chosen,
         "union",
     )
@@ -163,7 +160,7 @@ fn a_live_conflict_uses_the_editor_base_and_guarded_resolution() {
     let _ = fs::remove_dir_all(root);
 }
 
-/// No retained text has the draft's revision: the review is 2-way, nothing is
+/// What the draft was made from is not known: the review is 2-way, nothing is
 /// pre-selected (keep both), and a forged `"merged"` decision refuses.
 #[test]
 fn without_the_editor_base_the_review_is_two_way_and_keeps_both() {
@@ -171,10 +168,9 @@ fn without_the_editor_base_the_review_is_two_way_and_keeps_both() {
     let root = scratch("two-way");
     fs::write(root.join(PAGE), BASE).unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 1, "the plan, revised here");
+    let page = draft(&store, 1, "the plan, revised here");
     external(&root, "- shared intro\n- the plan, revised there\n");
-    let foreign = vec!["- shared intro\n- the plan, another text\n".to_owned()];
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &foreign).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None).unwrap();
     assert!(!diff.three_way && diff.merge_base_rev.is_none());
     let chosen = decisions(&diff);
     let mut forged = chosen.clone();
@@ -187,7 +183,7 @@ fn without_the_editor_base_the_review_is_two_way_and_keeps_both() {
         &page,
         &diff.conflict_rev,
         None,
-        &foreign,
+        None,
         &forged,
         "union",
     )
@@ -198,7 +194,7 @@ fn without_the_editor_base_the_review_is_two_way_and_keeps_both() {
         &page,
         &diff.conflict_rev,
         None,
-        &foreign,
+        None,
         &chosen,
         "union",
     )
@@ -222,9 +218,9 @@ fn a_newer_external_write_refuses_and_writes_nothing_until_rereviewed() {
     let root = scratch("newer");
     fs::write(root.join(PAGE), BASE).unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 1, "the plan, revised here");
+    let page = draft(&store, 1, "the plan, revised here");
     external(&root, "- shared intro\n- first outside edit\n");
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None).unwrap();
     external(&root, "- shared intro\n- second outside edit\n");
     let err = apply(
         &store,
@@ -232,7 +228,7 @@ fn a_newer_external_write_refuses_and_writes_nothing_until_rereviewed() {
         &page,
         &diff.conflict_rev,
         None,
-        &[],
+        None,
         &decisions(&diff),
         "union",
     )
@@ -242,7 +238,7 @@ fn a_newer_external_write_refuses_and_writes_nothing_until_rereviewed() {
         fs::read_to_string(root.join(PAGE)).unwrap(),
         "- shared intro\n- second outside edit\n"
     );
-    let fresh = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let fresh = live_conflict_diff(&store, PAGE, &page, None).unwrap();
     assert_ne!(fresh.conflict_rev, diff.conflict_rev);
     apply(
         &store,
@@ -250,7 +246,7 @@ fn a_newer_external_write_refuses_and_writes_nothing_until_rereviewed() {
         &page,
         &fresh.conflict_rev,
         None,
-        &[],
+        None,
         &decisions(&fresh),
         "union",
     )
@@ -263,11 +259,11 @@ fn a_newer_external_write_refuses_and_writes_nothing_until_rereviewed() {
     let _ = fs::remove_dir_all(root);
 }
 
-/// The ledger moved between review and apply (sync delivery or an honest
+/// The page's base moved between review and apply (sync delivery or an honest
 /// concurrent instance): a `"merged"` row refuses rather than composing a body
 /// against a base the user did not see; the draft and disk are untouched.
 #[test]
-fn a_stale_ledger_base_refuses_a_merged_row_and_loses_nothing() {
+fn a_stale_base_refuses_a_merged_row_and_loses_nothing() {
     let _integration_guard = crate::integration_lock();
     let root = scratch("stale-base");
     const ID: &str = "aaaaaaaa-0000-0000-0000-0000000000e8";
@@ -275,20 +271,20 @@ fn a_stale_ledger_base_refuses_a_merged_row_and_loses_nothing() {
     let base = body("Desktop 5");
     fs::write(root.join(PAGE), &base).unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 1, &format!("Desktop\nid:: {ID}"));
+    let page = draft(&store, 1, &format!("Desktop\nid:: {ID}"));
     external(&root, &body("Desktop 5 kk"));
-    let bases = vec![base.to_owned()];
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &bases).unwrap();
+    let base = base.as_str();
+    let diff = live_conflict_diff(&store, PAGE, &page, Some(base)).unwrap();
     let chosen = decisions(&diff);
     assert!(chosen.values().any(|d| d == "merged"), "{:?}", diff.rows);
-    for moved in [vec![], vec!["- shared intro\n- other\n".to_owned()]] {
+    for moved in [None, Some("- shared intro\n- other\n")] {
         let err = apply(
             &store,
             PAGE,
             &page,
             &diff.conflict_rev,
             diff.merge_base_rev.as_deref(),
-            &moved,
+            moved,
             &chosen,
             "union",
         )
@@ -306,7 +302,7 @@ fn a_stale_ledger_base_refuses_a_merged_row_and_loses_nothing() {
         &page,
         &diff.conflict_rev,
         diff.merge_base_rev.as_deref(),
-        &bases,
+        Some(base),
         &chosen,
         "union",
     )
@@ -319,8 +315,7 @@ fn a_stale_ledger_base_refuses_a_merged_row_and_loses_nothing() {
 }
 
 /// Step 3b R6: the merge the page host's client submits is read-only. A
-/// `"merged"` row reads the retained text the review named, wherever the
-/// ledger now lists it among newer texts; the disk is untouched.
+/// `"merged"` row reads the base the review named; the disk is untouched.
 #[test]
 fn a_merge_reads_the_reviewed_base_by_its_name_and_writes_nothing() {
     let _integration_guard = crate::integration_lock();
@@ -330,26 +325,18 @@ fn a_merge_reads_the_reviewed_base_by_its_name_and_writes_nothing() {
     let base = body("Desktop 5");
     fs::write(root.join(PAGE), &base).unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 1, &format!("Desktop\nid:: {ID}"));
+    let page = draft(&store, 1, &format!("Desktop\nid:: {ID}"));
     external(&root, &body("Desktop 5 kk"));
-    let diff = live_conflict_diff(
-        &store,
-        PAGE,
-        &page,
-        Some(&base_rev),
-        std::slice::from_ref(&base),
-    )
-    .unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base)).unwrap();
     let chosen = decisions(&diff);
     assert!(chosen.values().any(|d| d == "merged"), "{:?}", diff.rows);
-    let grown = vec![body("Desktop 6"), base];
     let merged = merge_live_conflict(
         &store,
         PAGE,
         &page,
         &diff.conflict_rev,
         diff.merge_base_rev.as_deref(),
-        &grown,
+        Some(&base),
         &chosen,
         "union",
     )
@@ -372,9 +359,9 @@ fn an_absent_file_review_is_read_only_and_apply_recreates_only_if_still_absent()
     let root = scratch("absent");
     fs::write(root.join(PAGE), BASE).unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 1, "retained draft");
+    let page = draft(&store, 1, "retained draft");
     fs::remove_file(root.join(PAGE)).unwrap();
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None).unwrap();
     assert_eq!(diff.conflict_rev, ABSENT);
     assert!(
         !root.join(PAGE).exists(),
@@ -387,7 +374,7 @@ fn an_absent_file_review_is_read_only_and_apply_recreates_only_if_still_absent()
         &page,
         ABSENT,
         None,
-        &[],
+        None,
         &decisions(&diff),
         "mine",
     )
@@ -401,7 +388,7 @@ fn an_absent_file_review_is_read_only_and_apply_recreates_only_if_still_absent()
         &page,
         ABSENT,
         None,
-        &[],
+        None,
         &decisions(&diff),
         "mine",
     )
@@ -424,9 +411,9 @@ fn keep_both_never_hands_the_window_two_blocks_under_one_key() {
     let root = scratch("unique-keys");
     fs::write(root.join(PAGE), "- alpha\n- beta\n- gamma\n").unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 0, "alpha MINE");
+    let page = draft(&store, 0, "alpha MINE");
     external(&root, "- alpha\n- beta\n- gamma DISK\n");
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None).unwrap();
     let mut chosen = HashMap::new();
     fn all_both(rows: &[DiffRow], out: &mut HashMap<String, String>) {
         for row in rows {
@@ -441,7 +428,7 @@ fn keep_both_never_hands_the_window_two_blocks_under_one_key() {
         &page,
         &diff.conflict_rev,
         None,
-        &[],
+        None,
         &chosen,
         "union",
     )

@@ -3271,6 +3271,10 @@ html[data-mobile-editing-dock] .app-container {
   background: color-mix(in srgb, var(--marker-todo, #e5484d) 10%, var(--bg-primary));
   font-size: 13px;
 }
+.conflict-quiet {
+  border-color: var(--border-color);
+  background: var(--bg-secondary);
+}
 .conflict-msg {
   color: var(--text-primary);
 }

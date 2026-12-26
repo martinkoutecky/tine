@@ -297,6 +297,12 @@ impl Order {
                 }
             }
         }
+        self.written(key, version, bytes);
+    }
+
+    /// `key`'s file held what `version` gave it: the order goes on, also when
+    /// another program has written that file since.
+    fn written(&mut self, key: &str, version: u64, bytes: &Text) {
         self.carried.remove(key);
         for (_, text) in self.carried.values_mut().filter(|(dst, _)| dst == key) {
             *text = Some(bytes.clone());
@@ -307,6 +313,13 @@ impl Order {
             }
         }
         self.gates.retain(|g| !g.open.is_empty());
+    }
+
+    /// Another program replaced `key`'s file after Tine's rename of it, before
+    /// Tine read it back: no success for its caller, and the order goes on.
+    pub fn replaced(&mut self, key: &str, version: u64, bytes: &Text) {
+        self.supersede(key);
+        self.written(key, version, bytes);
     }
 
     /// The publication consumer successfully indexed an own save. Keep this

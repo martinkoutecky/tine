@@ -126,6 +126,9 @@ struct Driver<F: ConformanceIo = ModelFs> {
     stutters: BTreeMap<String, usize>,
     /// Negative control: the next refusal of this action mutates a component.
     refusal_mutant: Option<(&'static str, RefusalMutant)>,
+    /// A save ended Uncertain or a text came in late: s3.6's base for them
+    /// is another than that of s3.5, which wrote the scripts.
+    based: bool,
     /// Set when replay must end this trace at a lifecycle divergence.
     truncated: Option<String>,
     stepped: bool,
@@ -173,7 +176,7 @@ impl Driver<ModelFs> {
 impl<F: ConformanceIo> Driver<F> {
     fn new_with_io(profile: &str, count: usize) -> Self {
         let fs = F::fresh(profile, count);
-        let oracle = Oracle::new(profile, count);
+        let oracle = Oracle::of_host(profile, count);
         let observed = oracle.state(); // Only the model's fixed init state.
         Self {
             // STEP3 §2: keys register dynamically, as the binding opens them.
@@ -199,6 +202,7 @@ impl<F: ConformanceIo> Driver<F> {
             twin_suffix: false,
             stutters: BTreeMap::new(),
             refusal_mutant: None,
+            based: false,
             truncated: None,
             stepped: false,
             prepare_operations: false,
@@ -275,6 +279,7 @@ impl<F: ConformanceIo> Driver<F> {
             twin_suffix: self.twin_suffix,
             stutters: self.stutters.clone(),
             refusal_mutant: self.refusal_mutant,
+            based: self.based,
             truncated: self.truncated.clone(),
             stepped: self.stepped,
             prepare_operations: self.prepare_operations,
@@ -427,7 +432,7 @@ impl<F: ConformanceIo> Driver<F> {
                     |pg| {
                         json!({"held":true,"buf":label(&pg.buf),"base":base(&pg.base),
                     "ver":self.version(pg.version),"typed":pg.typed,"risk":pg.risk,
-                    "conflict":pg.conflict,"obs":pg.obs.as_ref().map_or(NONE,label)})
+                    "conflict":pg.apart(),"obs":pg.obs.as_ref().map_or(NONE,label)})
                     },
                 )
             })
@@ -469,7 +474,7 @@ impl<F: ConformanceIo> Driver<F> {
                     "ver":m.page.as_ref().map_or(0,|p| self.version(p.version)),
                     "text":m.page.as_ref().map_or(ABSENT,|p| label(&p.buf)),
                     "obs":m.page.as_ref().map_or(ABSENT,|p| p.obs.as_ref().map_or(NONE,label)),
-                    "conf":m.page.as_ref().is_some_and(|p|p.conflict),
+                    "conf":m.page.as_ref().is_some_and(|p|p.apart()),
                     "ack":m.answer.as_ref().map_or(-1,|a|self.version(a.version)),
                     "took":m.answer.as_ref().is_some_and(|a|a.took)})
                     },
@@ -495,6 +500,7 @@ impl<F: ConformanceIo> Driver<F> {
                         bytes,
                         version,
                         resolve,
+                        ..
                     } => {
                         u["kind"] = json!("submit");
                         u["t"] = json!(label(bytes));
@@ -703,6 +709,8 @@ impl<F: ConformanceIo> Driver<F> {
             Some("refusal-continuation")
         } else if self.twin_failures > 0 || self.owner_failures > 0 {
             Some("twin-continuation")
+        } else if self.based {
+            Some("base-continuation")
         } else {
             None
         }
@@ -873,7 +881,7 @@ impl<F: ConformanceIo> Driver<F> {
         let mut nw = w.clone();
         let pg = mail.page.as_ref();
         let obs = pg.map_or(ABSENT, |p| p.obs.as_ref().map_or(NONE, label));
-        let conf = pg.is_some_and(|p| p.conflict);
+        let conf = pg.is_some_and(|p| p.apart());
         if ack && pg.is_none() {
             nw = Window::default();
         } else if ack && w.pend {
@@ -1107,6 +1115,7 @@ impl<F: ConformanceIo> Driver<F> {
                 version: self.raw(w.bv),
                 // NONE is the model's absent resolution token, not bytes.
                 resolve: resolve.and_then(|_| (w.obs != NONE).then(|| text(w.obs))),
+                from: Some(text(self.oracle.text(w.bv))),
             },
         );
         true
@@ -1166,7 +1175,9 @@ impl<F: ConformanceIo> Driver<F> {
             let Some(mut probe) = self.fork() else {
                 return;
             };
-            if probe.host.start_save(&key(p)) == Disposition::Pending {
+            // Joining the page with its file is no save.
+            let started = probe.host.start_save(&key(p)) == Disposition::Pending;
+            if started && probe.host.job.is_some() {
                 assert!(
                     ["flush", "flushDel"]
                         .iter()

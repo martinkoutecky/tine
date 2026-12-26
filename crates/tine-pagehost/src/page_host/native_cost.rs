@@ -146,6 +146,7 @@ fn measure_anonymized_draft_unit_cost() {
                 bytes: Some(bytes.clone().into()),
                 version,
                 resolve: None,
+                from: None,
             },
         );
         host.fs
@@ -214,6 +215,7 @@ fn measure_anonymized_draft_unit_cost() {
                 bytes: Some(bytes.clone().into()),
                 version,
                 resolve: None,
+                from: None,
             },
         );
         assert_eq!(host.begin_draft(page), Disposition::Pending);
@@ -246,6 +248,7 @@ fn measure_anonymized_draft_unit_cost() {
                         bytes: Some(bytes.clone().into()),
                         version,
                         resolve: None,
+                        from: None,
                     },
                 );
             });

@@ -3,8 +3,8 @@ import type { Backend } from "../../interface";
 import type { OwedPage, PublishedNeed, PublishedWait, UnsavedPage } from "../../interface/ipc.gen";
 
 /** The host's "this request carries no current version" (`binding.rs` `STALE`):
- * input sent on it is admitted as stale and becomes a conflict, never a write
- * over text it did not see. Host versions start at 1. */
+ * input sent on it brings the text it was typed on, or is refused; it never
+ * writes over text it did not see. Host versions start at 1. */
 export const STALE_VERSION = 0;
 
 /** The commands the client issues (P1 supplies them as Tauri commands). Every
@@ -18,6 +18,7 @@ export interface HostPort {
   submit: Backend["pageSubmit"];
   move: Backend["pageMove"];
   discard: Backend["pageDiscard"];
+  answerTaken: Backend["pageAnswerTaken"];
   close: Backend["pageClose"];
   // The publication queries are the session's (REVIEW-3b-P1 F1): a result never
   // vouches for another session's pages.

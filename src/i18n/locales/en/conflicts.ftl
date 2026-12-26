@@ -157,6 +157,16 @@ conflict-bar-unsaved-notice =
         [1] <strong>“{ $name }” has no file on disk</strong>. Your unsaved changes weren't written.
        *[other] <strong>“{ $name }” changed on disk</strong>. Your unsaved changes weren't written.
     }
+# Another program took words out of the page just after Tine saved them; the page and its file are as it wrote them.
+# $words is the first block that lost some, as it was saved; $more counts the other blocks that lost some.
+conflict-bar-taken =
+    Another program took words you had just written out of “{ $name }”: “{ $words }”{ $more ->
+        [0] { "" }
+        [one] { " " }and in 1 more block
+       *[other] { " " }and in { NUMBER($more, useGrouping: 0) } more blocks
+    }
+conflict-bar-put-back = Put back
+conflict-bar-leave-out = Leave out
 conflict-overview-orphan-source = sync copy · { $tag } · its page no longer exists
 conflict-overview-discard-confirmation = Discard the conflict copy “{ $name }”?{ "\u000A\u000A" }It moves to logseq/.recycle (recoverable). The current “{ $page }” is left as-is.
 conflict-resolution-trash-confirmation = Move the journal file “{ $name }” to the trash?{ "\u000A\u000A" }It's a duplicate of another file for the same day. It moves to logseq/.recycle (recoverable).

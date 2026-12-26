@@ -24,7 +24,7 @@ export type PageHostGraph = Pick<MockGraph, "current" | "reset">;
 export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
   const listeners = new Set<(mail: PageMail) => void>();
   const notice = { failures: 0, saveError: false, operation: null, osError: null, draftError: false, dropped: false, conflictReported: false, custodyError: false,
-    indexError: false, observeError: false, twin: null };
+    indexError: false, observeError: false, twin: null, taken: [] };
   let nextId = 1;
   const NOT_ADMITTED: PageRefusal = { reason: "not-admitted" };
   const revision = (s: MockGraphSession, version: number) => `preview-${s.session}-${version}`;
@@ -100,6 +100,8 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
       admit(id);
       return request(NOT_ADMITTED, async (s) => await send(s, key, await view(s, key), id) ? null : NOT_ADMITTED);
     },
+    // The preview never takes words out of a page.
+    async pageAnswerTaken() { return NOT_ADMITTED; },
     // A close is never answered (model upClose), as on the native host.
     async pageClose(_session, id, key) { admit(id); dayProposals.delete(key); return null; },
     // The core resolves and deletes in one call: only the name's one claimant,

@@ -33,11 +33,10 @@ fn open(root: &Path) -> Arc<Store> {
     Arc::new(Store::open(root, Default::default()).unwrap().0)
 }
 
-fn draft(store: &Store, index: usize, text: &str) -> (PageDto, String) {
-    let read = store.page(&PageId::from(PAGE)).unwrap();
-    let mut page = read.doc;
+fn draft(store: &Store, index: usize, text: &str) -> PageDto {
+    let mut page = store.page(&PageId::from(PAGE)).unwrap().doc;
     page.blocks[index].raw = text.to_owned();
-    (page, read.rev.into())
+    page
 }
 
 fn external(root: &Path, text: &str) {
@@ -160,9 +159,9 @@ fn l9_03_a_missing_decision_never_drops_a_theirs_only_block() {
     let root = scratch("l9-03");
     fs::write(root.join(PAGE), BASE).unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 1, "the plan for tomorrow");
+    let page = draft(&store, 1, "the plan for tomorrow");
     external(&root, &format!("{BASE}- {THEIRS_ONLY}\n"));
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None).unwrap();
     assert!(
         diff.rows.iter().any(|r| r.kind == RowKind::Removed
             && r.theirs
@@ -176,7 +175,7 @@ fn l9_03_a_missing_decision_never_drops_a_theirs_only_block() {
         &page,
         &diff.conflict_rev,
         None,
-        &[],
+        None,
         &HashMap::new(),
         "union",
     );
@@ -192,7 +191,7 @@ fn l9_03_a_missing_decision_never_drops_a_theirs_only_block() {
     );
 }
 
-/// L9-03 control: the UI's seeded decisions, 3-way review (ledger base), merge
+/// L9-03 control: the UI's seeded decisions, 3-way review (with the base), merge
 /// without a "merged" row (so the merge aligns 2-way). The ids the review
 /// published must still cover the theirs-only block.
 #[test]
@@ -201,10 +200,9 @@ fn l9_03_control_seeded_three_way_decisions_keep_a_theirs_only_block() {
     let root = scratch("l9-03c");
     fs::write(root.join(PAGE), BASE).unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 1, "the plan for tomorrow");
+    let page = draft(&store, 1, "the plan for tomorrow");
     external(&root, &format!("{BASE}- {THEIRS_ONLY}\n"));
-    let bases = vec![BASE.to_owned()];
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &bases).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, Some(BASE)).unwrap();
     assert!(diff.three_way);
     let mut chosen = HashMap::new();
     seeded(&diff.rows, &mut chosen);
@@ -214,7 +212,7 @@ fn l9_03_control_seeded_three_way_decisions_keep_a_theirs_only_block() {
         &page,
         &diff.conflict_rev,
         diff.merge_base_rev.as_deref(),
-        &bases,
+        Some(BASE),
         &chosen,
         "union",
     )
@@ -241,11 +239,11 @@ fn l9_04_keep_mine_leaves_a_recoverable_copy_of_the_external_version() {
     let root = scratch("l9-04");
     fs::write(root.join(PAGE), BASE).unwrap();
     let store = open(&root);
-    let (page, base_rev) = draft(&store, 1, "the plan for tomorrow");
+    let page = draft(&store, 1, "the plan for tomorrow");
     let external_text =
         "- the shared intro line\n- the plan for today, as the other editor wrote it\n";
     external(&root, external_text);
-    let diff = live_conflict_diff(&store, PAGE, &page, Some(&base_rev), &[]).unwrap();
+    let diff = live_conflict_diff(&store, PAGE, &page, None).unwrap();
     let mut chosen = HashMap::new();
     seeded(&diff.rows, &mut chosen);
     for v in chosen.values_mut() {
@@ -257,7 +255,7 @@ fn l9_04_keep_mine_leaves_a_recoverable_copy_of_the_external_version() {
         &page,
         &diff.conflict_rev,
         None,
-        &[],
+        None,
         &chosen,
         "mine",
     )

@@ -139,12 +139,15 @@ pub(crate) async fn page_submit(
     version: u64,
     resolve: Option<DiskToken>,
     kinds: Vec<EditKind>,
+    from: Option<PageInput>,
     ctx: GraphContext<'_>,
 ) -> Result<Option<PageRefusal>, String> {
     hosted(ctx, move |host| {
         host.admitted(session, &key)
             .and_then(|admission| {
-                host.submit_admitted(&admission, id, &dto.0, version, resolve.as_ref(), &kinds)
+                let from = from.as_ref().map(|from| &from.0);
+                let resolve = resolve.as_ref();
+                host.submit_admitted(&admission, id, &dto.0, version, resolve, from, &kinds)
             })
             .err()
     })
@@ -184,6 +187,21 @@ pub(crate) async fn page_discard(
 ) -> Result<Option<PageRefusal>, String> {
     hosted(ctx, move |host| {
         host.discard(session, id, &key, version, keep).err()
+    })
+    .await
+}
+
+/// The user's answer to a page's notice of the words another program took out.
+#[tine_interface::command]
+pub(crate) async fn page_answer_taken(
+    session: u64,
+    id: u64,
+    key: String,
+    put_back: bool,
+    ctx: GraphContext<'_>,
+) -> Result<Option<PageRefusal>, String> {
+    hosted(ctx, move |host| {
+        host.answer_taken(session, id, &key, put_back).err()
     })
     .await
 }

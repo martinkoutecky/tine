@@ -123,8 +123,8 @@ fn reshape_conflict_and_reviewed_submit() {
     let MailText::Page { dto } = page.text else {
         panic!()
     };
-    let mut window = *dto;
-    window.blocks[0].raw = "first\n* nested".into();
+    let (typed_on, mut window) = (dto.clone(), *dto);
+    window.blocks[0].raw = "first, mine\n* nested".into();
     let outside = "* outside\n* last\n";
     let external = live.external(&key, outside);
     let submit = |v, resolve| {
@@ -144,12 +144,14 @@ fn reshape_conflict_and_reviewed_submit() {
         assert!(reply.answer.unwrap().took);
         reply.page.unwrap()
     };
-    let stale = submit(page.version, None);
-    assert!(stale.conflict);
+    assert!(external.version > page.version);
+    let id = live.submit_dto_from(&key, &window, &typed_on);
+    let stale = live.answer(&key, id).page.unwrap();
+    let asks = live.until_it_asks(&key);
     assert_eq!(live.disk(&key), outside);
-    let reviewed = submit(stale.version, external.disk.as_ref());
+    let reviewed = submit(asks.version, external.disk.as_ref());
     assert!(!reviewed.conflict);
-    let merged = "* first\n* nested\n* last\n";
+    let merged = "* first, mine\n* nested\n* last\n";
     live.until_disk(&key, merged);
     live.until_indexed(&key, merged);
     for answer in [stale, reviewed] {
@@ -194,7 +196,8 @@ fn reshape_waits_for_the_previous_save_job() {
                 kind: RequestKind::Submit {
                     bytes: reshaped.clone(),
                     version,
-                    resolve: None
+                    resolve: None,
+                    from: None,
                 }
             }),
             Disposition::Applied

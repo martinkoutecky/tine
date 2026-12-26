@@ -132,6 +132,10 @@ struct State {
     g: Ghost,
     #[cfg_attr(test, serde(skip))]
     config: Config,
+    /// Each version's text, for s3.6's rule about a text typed on an older
+    /// one and a base that moves with the file; None: s3.5, which has neither.
+    #[cfg_attr(test, serde(skip))]
+    texts: Option<BTreeMap<i64, Text>>,
 }
 
 fn nopage() -> Page {
@@ -217,6 +221,7 @@ fn init(config: Config) -> State {
         .collect();
     State {
         config,
+        texts: None,
         s: Sys {
             alive: true,
             claimed: BTreeSet::new(),
@@ -279,7 +284,9 @@ fn draft_entry(pg: &Page) -> Draft {
 fn table(x: &State, pg: &Page, v: Text, nv: i64) -> Page {
     let mut q = pg.clone();
     q.obs = v;
-    if x.config.mutant("MQ") && v == q.buf {
+    if x.texts.is_some() && pg.conflict && pg.obs == v && v != q.buf {
+        // The same file again answers no question.
+    } else if x.config.mutant("MQ") && v == q.buf {
         q.base = v;
         q.conflict = false;
         q.risk = false;
@@ -322,8 +329,18 @@ fn submit_to(x: &State, pg: &Page, t: Text, bv: i64, v: i64) -> Page {
     q.buf = t;
     q.typed = true;
     q.ver = v;
-    if bv != pg.ver && !x.config.mutant("MST") {
-        q.base = UNKNOWN;
+    let from = x.texts.as_ref().map(|texts| texts[&bv]);
+    if from.is_some() && t == pg.buf {
+        // Nothing to join.
+    } else if bv != pg.ver && from.is_some() && clean(pg) {
+        q.base = from.unwrap();
+        q.conflict = q.base != pg.buf;
+        q.risk |= q.conflict;
+        q.obs = pg.buf;
+    } else if bv != pg.ver && !x.config.mutant("MST") {
+        if from.is_none() {
+            q.base = UNKNOWN;
+        }
         q.conflict = true;
         q.risk = true;
     }
@@ -502,10 +519,15 @@ fn commit(x: &State, mut ns: Sys, mut ng: Ghost, name: &str) -> Option<State> {
     }
     ng.promise = np;
     ng.mine.clear();
+    let mut texts = x.texts.clone();
+    if let Some(texts) = &mut texts {
+        texts.extend(ns.pages.iter().map(|page| (page.ver, page.buf)));
+    }
     Some(State {
         s: ns,
         g: ng,
         config: x.config.clone(),
+        texts,
     })
 }
 
@@ -1277,8 +1299,20 @@ pub(crate) mod conformance {
             }))
         }
 
+        /// The model the host follows: s3.6's base and late texts.
+        pub(crate) fn of_host(profile: &str, pages: usize) -> Self {
+            let mut oracle = Self::new(profile, pages);
+            oracle.0.texts = Some(BTreeMap::new());
+            oracle
+        }
+
         pub(crate) fn state(&self) -> Value {
             serde_json::to_value(&self.0).unwrap()
+        }
+
+        /// The text of a version of a page.
+        pub(crate) fn text(&self, version: i64) -> i64 {
+            self.0.texts.as_ref().unwrap()[&version]
         }
 
         pub(crate) fn next(&self, name: &str, args: &[Value]) -> Option<Self> {
@@ -1307,6 +1341,7 @@ pub(crate) mod conformance {
         pub(crate) fn observed_guarantee(&self, observed: &Value) -> bool {
             let mut state: State = serde_json::from_value(observed.clone()).unwrap();
             state.config = self.0.config.clone();
+            state.texts = self.0.texts.clone();
             checked(&state)
         }
 
@@ -1322,6 +1357,7 @@ pub(crate) mod conformance {
         pub(crate) fn eval_observed(&self, expression: &Value, observed: &Value) -> Value {
             let mut state: State = serde_json::from_value(observed.clone()).unwrap();
             state.config = self.0.config.clone();
+            state.texts = self.0.texts.clone();
             tests::eval(expression, &state)
         }
     }

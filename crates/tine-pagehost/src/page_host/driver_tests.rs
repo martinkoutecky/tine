@@ -125,7 +125,7 @@ fn gh875_a_conflicted_submit_rechecks_exact_current_disk_bytes() {
         edit(&mut h, "a.md", "mine");
         h.fs.external("a.md", text("theirs"), true);
         assert_eq!(h.observe("a.md"), Disposition::Applied);
-        assert!(h.pages["a.md"].conflict);
+        assert!(h.asks("a.md"));
         h.fs.external("a.md", text(disk), true);
         let version = h.pages["a.md"].version;
         let (mut d, _, receive) = spawn(h);
@@ -136,6 +136,7 @@ fn gh875_a_conflicted_submit_rechecks_exact_current_disk_bytes() {
                 bytes: text(submitted),
                 version,
                 resolve: None,
+                from: None,
             },
         );
         answered(&receive, id);
@@ -414,6 +415,7 @@ fn a_lock_retry_that_passes_while_the_driver_plans_its_sleep_still_wakes_it() {
             bytes: text("mine"),
             version,
             resolve: None,
+            from: None,
         },
     );
     let applied = Instant::now() + Duration::from_secs(5);
@@ -461,7 +463,7 @@ fn a_blocked_dirty_page_contributes_no_deadline_and_the_driver_sleeps() {
         if blocked_by == "conflict" {
             h.fs.external("a.md", text("theirs"), true);
             assert_eq!(h.observe("a.md"), Disposition::Applied);
-            assert!(h.pages["a.md"].conflict);
+            assert!(h.asks("a.md"));
         }
         let (mut d, clock, _receive) = spawn(h);
         // Long past every save deadline.

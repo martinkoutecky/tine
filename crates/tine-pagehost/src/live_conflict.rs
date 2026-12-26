@@ -6,12 +6,12 @@
 //! disk revision (STEP3 R6); that shared submit boundary stages the recovery
 //! copy (L9-04). The draft lives in the editor or in the host across a restart.
 //!
-//! Base: the Concord ledger's retained text whose revision equals the draft's
-//! `base_rev` (the bytes the editor loaded or last saved). With it the review is
-//! 3-way and its rows carry suggestions, and names that text by its sha256
-//! (`merge_base_rev`); without it (evicted, unreadable, never recorded) it is
-//! 2-way and nothing is pre-selected. Never an authority: only a `"merged"`
-//! decision reads the base at merge time, by that name.
+//! Base: what the page host joined last, the file's text with only the places
+//! it asks about as they were (`PageHost::base_text`), so the review shows those
+//! places. Its rows carry suggestions, and it names that text by its sha256
+//! (`merge_base_rev`); without it (a recovered draft) the review is 2-way and
+//! nothing is pre-selected. Only a `"merged"` decision reads the base at merge
+//! time, by that name.
 //!
 //! A missing file is its own disk revision, `"absent"`: the merge refuses when
 //! anything (even an empty file) appeared since the review.
@@ -61,16 +61,6 @@ fn token(text: &str) -> String {
     format!("{:x}", Sha256::digest(text.as_bytes()))
 }
 
-/// The retained text the draft was edited from, and its identity token.
-/// `None` when no candidate has the draft's revision.
-fn base_for<'a>(bases: &'a [String], base_rev: Option<&str>) -> Option<(&'a str, String)> {
-    let wanted = base_rev?;
-    let base = bases
-        .iter()
-        .find(|text| String::from(FileRev::from_bytes(text.as_bytes())) == wanted)?;
-    Some((base.as_str(), token(base)))
-}
-
 fn sides(
     path: &FileId,
     draft: &PageDto,
@@ -89,8 +79,8 @@ fn sides(
     (fmt, mine, theirs)
 }
 
-/// Review `draft` (the editor's page, loaded at `base_rev`) against the file at
-/// `path` as it is now. `bases` are the ledger's retained texts of that page.
+/// Review `draft` (the editor's page) against the file at `path` as it is now,
+/// over `base` (`PageHost::base_text`).
 /// `conflict_rev` is the disk revision the review shows (or [`ABSENT`]); the
 /// resolve requires it back. The read first has the host look at a file change
 /// it missed, so a file Keep mine would leave as it is ends the conflict.
@@ -99,8 +89,7 @@ pub fn live_conflict_diff(
     store: &Store,
     path: &str,
     draft: &PageDto,
-    base_rev: Option<&str>,
-    bases: &[String],
+    base: Option<&str>,
 ) -> io::Result<SyncConflictDiff> {
     let file = id(store, path)?;
     if let Some(page) = store.as_page(&file) {
@@ -109,16 +98,16 @@ pub fn live_conflict_diff(
     }
     let now = disk(store, &file)?;
     let (fmt, mine, theirs) = sides(&file, draft, &now);
-    let mut diff = match base_for(bases, base_rev) {
-        Some((base, token)) => {
-            let base = parse_page(fmt, base, false).0;
+    let mut diff = match base {
+        Some(text) => {
+            let base = parse_page(fmt, text, false).0;
             let mut diff = sync_diff::diff3_docs(&base, &mine, &theirs, None);
-            diff.merge_base_rev = Some(token);
+            diff.merge_base_rev = Some(token(text));
             diff
         }
         None => sync_diff::diff_docs(&mine, &theirs),
     };
-    diff.base_rev = base_rev.unwrap_or_default().to_owned();
+    diff.base_rev = diff.merge_base_rev.clone().unwrap_or_default();
     diff.conflict_rev = disk_rev(&now);
     Ok(diff)
 }
@@ -126,14 +115,14 @@ pub fn live_conflict_diff(
 /// Compose the result of the user's per-row `decisions` for the reviewed
 /// live conflict, read-only: the page as the editor installs it, without a
 /// revision. The review showed the disk at `conflict_rev` ([`ABSENT`] for a
-/// missing file); a `"merged"` row reads the retained text the review named
-/// `merge_base_rev`. Refusals:
+/// missing file); a `"merged"` row reads `base`, which must be the text the
+/// review named `merge_base_rev`. Refusals:
 /// - the disk moved since the review (`live conflict changed on disk`,
 ///   scenario: an external-editor race, sync-service delivery, or an honest
 ///   concurrent instance writing after the review) — the UI refreshes the
 ///   review;
-/// - a `"merged"` row whose reviewed base is no longer retained (`merge base
-///   changed since the review`, same scenarios moving the ledger);
+/// - a `"merged"` row over another base than the reviewed one (`merge base
+///   changed since the review`, same scenarios);
 /// - an Org file on disk that does not round-trip (malformed imported content).
 ///
 /// The caller writes the result guarded by `conflict_rev`, so a write after
@@ -146,7 +135,7 @@ pub fn merge_live_conflict(
     draft: &PageDto,
     conflict_rev: &str,
     merge_base_rev: Option<&str>,
-    bases: &[String],
+    base: Option<&str>,
     decisions: &HashMap<String, String>,
     pre_choice: &str,
 ) -> io::Result<PageDto> {
@@ -166,7 +155,7 @@ pub fn merge_live_conflict(
     }
     let (fmt, mine, theirs) = sides(&file, draft, &now);
     let base_doc = match (merge_base_rev, decisions.values().any(|d| d == "merged")) {
-        (Some(wanted), true) => match bases.iter().find(|text| token(text) == wanted) {
+        (Some(wanted), true) => match base.filter(|text| token(text) == wanted) {
             Some(base) => Some(parse_page(fmt, base, false).0),
             None => {
                 return Err(io::Error::new(

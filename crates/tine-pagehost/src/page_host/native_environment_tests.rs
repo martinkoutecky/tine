@@ -46,6 +46,7 @@ fn edit<F: HostIo>(h: &mut Host<F>) {
             bytes: bytes(INPUT),
             version,
             resolve: None,
+            from: None,
         },
     );
 }
@@ -499,7 +500,7 @@ fn m3_c3_c4_native_and_model_do_not_publish_a_stale_recreation() {
                     );
                 }
                 assert!(
-                    n.h.pages[PAGE].conflict && m.pages[PAGE].conflict,
+                    n.h.pages[PAGE].apart() && m.pages[PAGE].apart(),
                     "base guard must see parent loss"
                 );
                 assert_eq!(n.alpha(SPELLING), None);

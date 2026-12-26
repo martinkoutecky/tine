@@ -51,6 +51,7 @@ fn saving_from(base: Option<&[u8]>) -> Host<ModelFs> {
             bytes,
             version,
             resolve: None,
+            from: None,
         },
     );
     assert_eq!(h.start_save(PAGE), Disposition::Pending);
@@ -81,20 +82,24 @@ fn a_write_before_the_renaming_step_is_a_conflict_and_kept() {
     h.fs.external(PAGE, text(OTHER), true);
     finish(&mut h);
     assert_eq!(h.fs.alpha(PAGE, false), text(OTHER));
-    assert!(h.pages[PAGE].conflict);
+    assert!(h.asks(PAGE));
     assert_eq!(h.pages[PAGE].buf, text(INPUT));
     assert!(!h.fs.files.contains_key(&format!("temp/page/{PAGE}")));
 }
 
 /// A new page: an occupant that appears inside the publication, after the
-/// creation guard, is never replaced; the save reads it and conflicts.
+/// creation guard, is never replaced; the save reads it, and the next one
+/// writes both texts.
 #[test]
-fn an_occupant_inside_a_creates_publication_is_kept_and_a_conflict() {
+fn an_occupant_inside_a_creates_publication_is_kept_with_the_page() {
     let mut h = saving_from(None);
     h.fs.in_publish.push((PAGE.into(), text(OTHER), true));
     finish(&mut h);
     assert!(h.fs.in_publish.is_empty(), "the hook ran");
     assert_eq!(h.fs.alpha(PAGE, false), text(OTHER));
-    assert!(h.pages[PAGE].conflict);
     assert_eq!(h.pages[PAGE].buf, text(INPUT));
+    assert!(!h.asks(PAGE));
+    assert_eq!(h.start_save(PAGE), Disposition::Pending);
+    finish(&mut h);
+    assert_eq!(h.fs.alpha(PAGE, false), text(&[INPUT, OTHER].concat()));
 }

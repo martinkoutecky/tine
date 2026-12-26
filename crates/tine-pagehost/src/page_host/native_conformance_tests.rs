@@ -700,9 +700,14 @@ fn native_committed_scenarios_in_four_profiles() {
                 refinements.push(format!("{profile}/{name}:{reason}"));
                 continue;
             }
+            let late = super::tests::BASE_RULE.contains(&name.as_str());
             assert_eq!(
                 outcome.map_or_else(|e| e, |_| "pass"),
-                oracle["outcomes"][name],
+                if late {
+                    "assertion"
+                } else {
+                    oracle["outcomes"][name].as_str().unwrap()
+                },
                 "native {profile}/{name}"
             );
             comparisons += 1;

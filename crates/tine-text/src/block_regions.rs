@@ -517,7 +517,7 @@ pub fn from_blocks_with_planning(
 
 /// The accepted header of a block's first node, its tokens placed by their
 /// parts in a block read (`positions`; none for a whole document).
-fn header_of(blocks: &[Block], positions: Option<Positions>) -> Header {
+pub(crate) fn header_of(blocks: &[Block], positions: Option<Positions>) -> Header {
     let Some(
         Block::Bullet {
             marker,

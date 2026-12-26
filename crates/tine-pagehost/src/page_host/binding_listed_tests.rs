@@ -13,8 +13,8 @@ fn listed(pages: &[&str]) -> (Live, UnsavedPage) {
     let live = Live::new(&files);
     for (page, text) in pages.iter().zip([TYPED, OTHER_TEXT]) {
         let (key, _) = live.open(page);
-        let id = live.submit(&key, text, 0, None).unwrap();
-        live.answer(&key, id);
+        live.submit_from(&key, text, "- was\n");
+        live.until_it_asks(&key);
     }
     fs::remove_file(live.root.join(pages[0])).unwrap();
     until("the text is listed without a file", || {

@@ -78,7 +78,7 @@ pub struct Reloaded {
 ///     path: &tine_names::PageId,
 ///     dto: &tine_index::model::PageDto,
 /// ) {
-///     let _ = host.submit_admitted(path, 1, dto, 1, None, &[tine_store::EditKind::EditBlock]);
+///     let _ = host.submit_admitted(path, 1, dto, 1, None, None, &[tine_store::EditKind::EditBlock]);
 /// }
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -267,6 +267,9 @@ pub struct MailNotice {
     /// it. Cleared once a later save publishes.
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub twin: Option<String>,
+    /// The blocks, as Tine had saved them, that another program took words out
+    /// of within a minute, until [`PageHost::answer_taken`].
+    pub taken: Vec<String>,
 }
 
 /// `page-mail` (§3.3). The window checks `session` before applying anything.
@@ -337,6 +340,8 @@ pub struct PublishedRevision {
 pub(super) struct Handoff {
     /// The window that submitted it; none: an operation made it.
     pub(super) session: Option<u64>,
+    /// The version's text: the document's, or, joined with another program's
+    /// change, one whose blocks take the document's keys.
     pub(super) bytes: Text,
     pub(super) document: Arc<Document>,
     pub(super) exact: bool,
@@ -559,10 +564,15 @@ impl Book {
         }
         let mut answered = BTreeMap::new();
         let mut refused = BTreeMap::new();
+        let pages = &progress.host.pages;
+        let at = |page: &PageKey, version| {
+            let page = pages.get(page).filter(|page| page.version == version);
+            page.map(|page| page.buf.clone())
+        };
         for event in &events {
             match event {
                 Event::Answer { page, answer } => {
-                    let Some(handoff) = self.pending.remove(&(page.clone(), answer.id)) else {
+                    let Some(mut handoff) = self.pending.remove(&(page.clone(), answer.id)) else {
                         continue;
                     };
                     if answer.took {
@@ -572,10 +582,25 @@ impl Book {
                         for kind in &handoff.kinds {
                             self.took([page.clone()], *kind);
                         }
+                        if let Some(text) = at(page, answer.version) {
+                            handoff.bytes = text;
+                        }
                         self.versions
                             .entry(page.clone())
                             .or_default()
                             .insert(answer.version, handoff);
+                    }
+                }
+                Event::Joined {
+                    page,
+                    from,
+                    version,
+                } => {
+                    if let Some(versions) = self.versions.get_mut(page) {
+                        let sent = versions.get(from).filter(|sent| sent.session.is_some());
+                        if let Some((bytes, sent)) = at(page, *version).zip(sent.cloned()) {
+                            versions.insert(*version, Handoff { bytes, ..sent });
+                        }
                     }
                 }
                 Event::Published {
@@ -877,6 +902,7 @@ pub(super) struct Launch {
     pub(super) drafts: DraftOwnership,
     pub(super) mail: MailSink,
     pub(super) kinds: KindsSink,
+    pub(super) asks: AlwaysAsks,
 }
 
 /// Whether a starting host owns its graph's device-local draft namespace.
@@ -1140,11 +1166,10 @@ impl PageHost {
     /// version. A resolve compares with exactly the bytes its token names,
     /// which become its base: one snapshot, so the bytes checked are the
     /// bytes the resolve installs and replaces, whatever is observed later.
-    /// A stale submit has no trustworthy source. So has a resolve whose token
-    /// no longer names the observed disk state: the host no longer holds the
-    /// bytes the user chose to overwrite, so it is admitted as stale input
-    /// (`STALE`; the model's `submitTo` makes it a conflict with an unknown
-    /// base) and the window is shown the newer disk to resolve again.
+    /// A stale submit has only the one it brings along, and a resolve has none
+    /// when its token no longer names the observed disk state: the host no longer holds the
+    /// bytes the user chose to overwrite, so the host refuses it (`STALE`) and
+    /// the window is shown the newer disk to resolve again.
     fn source(
         &self,
         key: &str,
@@ -1223,7 +1248,7 @@ impl PageHost {
         resolve: Option<&DiskToken>,
         kinds: &[EditKind],
     ) -> Result<(), PageRefusal> {
-        self.submit_inner(session, id, key, dto, version, resolve, kinds)
+        self.submit_inner(session, id, key, dto, version, resolve, None, kinds)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1235,9 +1260,14 @@ impl PageHost {
         dto: &PageDto,
         version: u64,
         resolve: Option<&DiskToken>,
+        from: Option<&PageDto>,
         kinds: &[EditKind],
     ) -> Result<(), PageRefusal> {
-        let (spelling, source, base, version) = self.source(key, version, resolve);
+        let (spelling, mut source, base, mut version) = self.source(key, version, resolve);
+        if let Some(from) = from {
+            let (text, made) = self.serialize(session, &spelling, from, None, &[])?;
+            (source, version) = (Some((text, Some(made.document))), STALE);
+        }
         let (bytes, handoff) = self.serialize(session, &spelling, dto, source.as_ref(), kinds)?;
         // L9-04: every live resolution, including whole-page Keep mine, keeps
         // the reviewed disk bytes before any submit can publish over them.
@@ -1253,6 +1283,7 @@ impl PageHost {
                 bytes,
                 version,
                 resolve: base,
+                from: source.filter(|_| from.is_some()).map(|(text, _)| text),
             },
         };
         self.admit(session, request, vec![(key.into(), handoff)])
@@ -1300,7 +1331,9 @@ impl PageHost {
     }
 
     /// Submit edits using a sealed [`Admission`] returned by [`Self::open`],
-    /// [`Self::open_journal_proposal`], or [`Self::admitted`].
+    /// [`Self::open_journal_proposal`], or [`Self::admitted`]. One the host
+    /// refused as `behind` brings `from`, the page it was typed on, and what
+    /// it changed there is made in the page as it is now.
     #[allow(clippy::too_many_arguments)]
     pub fn submit_admitted(
         &self,
@@ -1309,6 +1342,7 @@ impl PageHost {
         dto: &PageDto,
         version: u64,
         resolve: Option<&DiskToken>,
+        from: Option<&PageDto>,
         kinds: &[EditKind],
     ) -> Result<(), PageRefusal> {
         self.submit_inner(
@@ -1318,6 +1352,7 @@ impl PageHost {
             dto,
             version,
             resolve,
+            from,
             kinds,
         )
     }
@@ -1358,58 +1393,6 @@ impl PageHost {
     }
 }
 
-pub(super) fn stop_state<F: HostIo, C: Clock>(progress: &Progress<F, C>, book: &Book) -> StopState {
-    let host = &progress.host;
-    let Some(stopping) = &progress.stopping else {
-        return StopState::Waiting;
-    };
-    let mut affected = progress.draft_error_pages();
-    // R2: known vehicles draft I/O cannot clear while it is down.
-    affected.extend(host.vehicle_debt.iter().cloned());
-    if stopping.restore {
-        // A restore aborts where its flush would fail today (§7 step 3).
-        affected.extend(stopping.failed.iter().cloned());
-        let keys = host.held_keys().chain(host.custody.keys());
-        affected.extend(
-            keys.filter(|key| {
-                host.holding(key).restore_blocks()
-                    || !host.custody_errors(key).is_empty()
-                    || book.index_error(key)
-            })
-            .cloned(),
-        );
-        if affected.is_empty() && host.custody_unknown.is_some() {
-            return StopState::Aborted(affected);
-        }
-    }
-    if !affected.is_empty() {
-        return StopState::Aborted(affected);
-    }
-    // Readiness waits for every save the stop owes first, whatever the
-    // caller polls (V1): a page's exact draft from an earlier failure is a
-    // switch's fallback only once this stop's save of it failed.
-    if progress.owes_save_first() {
-        return StopState::Waiting;
-    }
-    // A restore closes only over completed work (§7 step 3, V1, V5): every
-    // page saved, no recoverable draft, no custody debt, and every
-    // publication delivered and indexed. A clean page needs no save (Q5).
-    let complete = !stopping.restore
-        || (host
-            .held_keys()
-            .all(|key| host.holding(key).restore_complete())
-            && host.logical_drafts().is_empty()
-            && host.custody.is_empty()
-            && host.retire.is_empty()
-            && book.retry.is_empty()
-            && !book.delivering);
-    if host.can_switch() && complete {
-        StopState::Ready
-    } else {
-        StopState::Waiting
-    }
-}
-
 impl Drop for PageHost {
     /// Stop and join the driver (its last step's results have been
     /// delivered), then hand every held page's index back to the watcher,
@@ -1436,7 +1419,12 @@ use bridge::Bridge;
 
 #[path = "binding_retained.rs"]
 mod retained;
+#[cfg(test)]
+pub(super) use retained::stop_state;
 
+#[path = "binding_outside.rs"]
+mod outside;
+pub(super) use outside::AlwaysAsks;
 #[path = "binding_publication.rs"]
 mod publication;
 

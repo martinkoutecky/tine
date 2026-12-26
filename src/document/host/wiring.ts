@@ -56,9 +56,11 @@ let client: HostClient | null = null;
 let bound = false;
 /** Edits made before the binding's session is known, replayed at bind. */
 const early = new Map<string, EditKind[]>();
-/** The file revision each loaded page's text was installed from (Concord's
- * ledger base, and the document port's baseline facts). */
+/** The file revision each loaded page's text was installed from or saved as
+ * (page reads, Quick Capture, and the document port's baseline facts). */
 const baseRev = new Map<string, string | null>();
+/** The host text each loaded page's text was typed on (`PageFacts.text`). */
+const typedOn = new Map<string, PageDto>();
 /** Pages being deleted or deleted here: no input until refusal or reload. */
 const deletedPages = new Set<string>();
 /** Transfer endpoints (§8): frozen, with the host's text held apart from the display. */
@@ -143,12 +145,13 @@ function hostPort(): HostPort {
       if ("reason" in reply && reply.reason === "alias") queueAliasLanding(page.name, reply.owners);
       return reply;
     },
-    submit: async (session, id, key, dto, version, resolve, kinds) => {
-      const refusal = await backend().pageSubmit(session, id, key, dto, version, resolve, kinds).catch(failed);
+    submit: async (session, id, key, dto, version, resolve, kinds, from) => {
+      const refusal = await backend().pageSubmit(session, id, key, dto, version, resolve, kinds, from).catch(failed);
       if (!refusal) admittedText(key, dto);
       return refusal;
     },
     move: (session, id, source, receiver, kinds) => backend().pageMove(session, id, source, receiver, kinds).catch(failed),
+    answerTaken: (session, id, key, putBack) => backend().pageAnswerTaken(session, id, key, putBack).catch(failed),
     discard: (session, id, key, version, keep) => backend().pageDiscard(session, id, key, version, keep).catch(failed),
     close: (session, id, key) => backend().pageClose(session, id, key).catch(failed),
     saveNow: (session, keys) => backend().pageSaveNow(session, keys).catch(ignoreSaveHintFailure),
@@ -170,7 +173,7 @@ const documentPort: DocumentPort = {
     const rev: BaselineRev = !page.id || known === null ? { kind: "no-file" }
       : known === undefined ? { kind: "unknown" } : { kind: "file", rev: known };
     return { instance, path: page.id ?? page.proposalPath ?? null, proposalDay: !page.id && page.proposalPath ? page.day : undefined,
-      kind: page.kind, format: page.format ?? "md", rev };
+      kind: page.kind, format: page.format ?? "md", rev, text: typedOn.get(name) ?? { ...emptyPage(name, page.kind), format: page.format } };
   },
   project(name) {
     // A planned move's held-apart text: its fold travels with the move's steps.
@@ -190,7 +193,13 @@ const documentPort: DocumentPort = {
   holdsPush: (name, content) => alwaysAskHolds(name, content),
   tombstoned: (name) => deletedPages.has(name),
   took(name) { invalidatePageRead(name); },
-  published: (name, rev) => { baseRev.set(name, rev); },
+  published(name, rev) {
+    baseRev.set(name, rev);
+    // A page created here is its file from the save on.
+    const path = rev !== null && !loadedPage(name)?.id && client?.pathOf(name);
+    if (path && loadedPage(name)) setPageId(name, path);
+  },
+  typedOn: (name, text) => { typedOn.set(name, text); },
   released: invalidatePageRead,
 };
 
@@ -205,6 +214,7 @@ function portFor(current: () => boolean): DocumentPort {
     holdsPush: (name, content) => current() && documentPort.holdsPush(name, content),
     took: (name) => { if (current()) documentPort.took(name); },
     published: (name, rev) => { if (current()) documentPort.published(name, rev); },
+    typedOn: (name, text) => { if (current()) documentPort.typedOn(name, text); },
     released: name => { if (current()) documentPort.released(name); },
   };
 }
@@ -282,6 +292,7 @@ clearOnBindingInvalidated(() => {
   bound = false;
   early.clear();
   baseRev.clear();
+  typedOn.clear();
   deletedPages.clear();
   transferPages.clear();
   speculation.clear();
@@ -425,6 +436,19 @@ installOwnPublication(() => {
 export type ConflictReason = { kind: "disk-changed"; observedRev?: string | null;
   /** Which two texts the host last compared (`HostClient.comparison`); null when there is no file. */
   comparison: string | null };
+/** A page and its blocks that lost words to another program just after a save. */
+export interface Taken { name: string; blocks: string[] }
+const [takenList, setTakenList] = createSignal<Taken[]>([]);
+/** The pages whose words another program took out, until the user answers
+ * ([`answerTaken`]) or the session ends. */
+export const takenWords = takenList;
+
+/** Put the words back into the page as it is now, or leave them out. */
+export async function answerTaken(name: string, putBack: boolean): Promise<void> {
+  const answer = await host()?.answerTaken(name, putBack);
+  if (answer?.refusal) pushToast(msg("document-wiring-changed-meanwhile-choose-again", { value1: name }), "info");
+}
+
 /** "NoFile": the text of a page without one, which waits for the user. */
 export type UnsavedState = "Saving" | "Conflict" | "NoFile" | "Not saved";
 
@@ -442,6 +466,12 @@ function hostChanged(): void {
   const shown = bound && c ? names.filter((name) => c.conflicted(name) && c.notice(name)?.conflictReported) : [];
   const current = conflictList();
   if (shown.length !== current.length || shown.some((name, i) => name !== current[i])) setConflictList(shown);
+  const taken = names.flatMap((name) => {
+    const blocks = c!.notice(name)?.taken;
+    return blocks?.length ? [{ name, blocks }] : [];
+  });
+  const named = takenList();
+  if (taken.length !== named.length || taken.some(({ name, blocks }, i) => name !== named[i].name || blocks !== named[i].blocks)) setTakenList(taken);
   const compared = shown.map((name) => `${name}\u0000${c!.comparison(name)}`).join("\u0001");
   if (compared !== comparisonKey) {
     comparisonKey = compared;
@@ -823,15 +853,19 @@ export function rekeyPage(oldName: string, newName: string): void {
   const rev = baseRev.get(oldName);
   baseRev.delete(oldName);
   if (rev !== undefined) baseRev.set(newName, rev);
+  const text = typedOn.get(oldName);
+  typedOn.delete(oldName);
+  if (text) typedOn.set(newName, text);
   const pending = early.get(oldName);
   early.delete(oldName);
   if (pending) early.set(newName, pending);
   if (titleIntents.delete(oldName)) titleIntents.add(newName);
 }
 
-/** The page's text was replaced from a file read (load or reload) at `rev`. */
-export function setBaseRev(name: string, rev: string | null): void {
-  baseRev.set(name, rev);
+/** The page's text was replaced from a file read (load or reload). */
+export function setBaseText(text: PageDto): void {
+  baseRev.set(text.name, text.rev ?? null);
+  typedOn.set(text.name, text);
 }
 
 export function baseRevFor(name: string): string | null | undefined {
@@ -845,6 +879,7 @@ export function untombstone(name: string): void {
 /** The page's loaded text leaves the working set (eviction, forget). */
 export function forgetSaveState(name: string): void {
   baseRev.delete(name);
+  typedOn.delete(name);
   early.delete(name);
   titleIntents.delete(name);
   landedAliasDrafts.delete(name);
@@ -1015,14 +1050,13 @@ export async function decideWithoutFile({ name, listed }: UnsavedEntry, keep: bo
   if (refusal && !(why && c?.refusal(name) === refusal)) say(why || msg("document-wiring-changed-meanwhile-choose-again", { value1: name }));
 }
 
-/** The live-conflict draft of `name`: its text, the revision it was installed
- * from (the Concord ledger base) and its exact loaded instance. None when the
+/** The live-conflict draft of `name`: its text and its exact loaded instance. None when the
  * file was deleted on disk: there is no file to review against or open, so the
  * conflict bar's whole-page choices resolve it (GH #541). */
-export function liveConflictDraft(name: string): { page: PageDto; baseRev: string | null; generation: number } | null {
+export function liveConflictDraft(name: string): { page: PageDto; generation: number } | null {
   if (!isConflicted(name) || host()?.disk(name)?.kind === "no-file") return null;
   const page = pageToDto(name), generation = pageInstanceGeneration(name);
-  return page && generation !== null ? { page, baseRev: baseRev.get(name) ?? null, generation } : null;
+  return page && generation !== null ? { page, generation } : null;
 }
 
 /** True when two drafts carry the same editable content and identity. */
