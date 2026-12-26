@@ -343,7 +343,6 @@ pub tine_files::storage_diag::StorageCounters::uncertain: core::sync::atomic::At
 impl tine_files::storage_diag::StorageCounters
 pub fn tine_files::storage_diag::StorageCounters::adopted(&self, tine_files::storage_diag::DraftAdoptionReason)
 pub fn tine_files::storage_diag::StorageCounters::snapshot(&self) -> serde_json::value::Value
-pub fn tine_files::storage_diag::StorageCounters::source_witness_failed(&self, usize)
 pub fn tine_files::storage_diag::StorageCounters::uncertain_proof(&self, tine_files::storage_diag::UncertainProof)
 impl core::default::Default for tine_files::storage_diag::StorageCounters
 pub fn tine_files::storage_diag::StorageCounters::default() -> tine_files::storage_diag::StorageCounters

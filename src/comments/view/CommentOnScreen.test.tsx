@@ -31,6 +31,7 @@ function mount(width: number, popup: boolean, outer = "outer") {
   ] });
   current().openPageTarget(fromRow({ name: "Review", pageKind: "page" }));
   const pane = document.createElement("main"); pane.className = "main-content"; pane.dataset.paneId = "main"; document.body.append(pane);
+  current().setScrollerElement(pane); // as App.tsx does for a pane's scroller
   Object.defineProperty(pane, "clientWidth", { value: width });
   const box = document.createElement("input"); box.id = "box"; document.body.append(box);
   dispose = render(() => <CommentSurface main page={loadedPage("Review")}><For each={loadedPage("Review")?.roots}>{id => <Block id={id} />}</For></CommentSurface>, pane);

@@ -82,18 +82,7 @@ pub(super) fn fresh_placement(size: Option<[f64; 2]>, area: Option<Area>) -> Pla
 /// validated dimensions unclamped. Session-restored rectangles bypass this.
 pub(super) fn placement(window: &tauri::Window) -> Placement {
     let size = remembered(window.app_handle()).lock().unwrap().size;
-    let area = window.current_monitor().ok().flatten().map(|monitor| {
-        let scale = monitor.scale_factor();
-        let work = monitor.work_area();
-        let position = work.position.to_logical::<f64>(scale);
-        let size = work.size.to_logical::<f64>(scale);
-        Area {
-            x: position.x,
-            y: position.y,
-            width: size.width,
-            height: size.height,
-        }
-    });
+    let area = (window.current_monitor().ok().flatten()).map(|m| super::work_area(&m));
     fresh_placement(size, area)
 }
 

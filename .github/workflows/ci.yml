@@ -388,7 +388,7 @@ jobs:
           </assembly>
           '@
           Push-Location src-tauri
-          & $exe backup:: file_lock:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private
+          & $exe backup:: file_lock:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private shell_handoff::
           $code = $LASTEXITCODE
           Pop-Location
           exit $code
@@ -443,7 +443,7 @@ jobs:
       # embeds Info.plist on macOS and the lib test fails to link
       # (`_EMBED_INFO_PLIST` already defined).
       - name: macOS backup, file-lock and owner tests (A-ONE-HOST, A-DRAFT-DURABLE)
-        run: "cargo test --no-fail-fast -p tine --lib --features custom-protocol -- backup:: file_lock_tests:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private --nocapture"
+        run: "cargo test --no-fail-fast -p tine --lib --features custom-protocol -- backup:: file_lock_tests:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private shell_handoff:: --nocapture"
       - name: macOS tine-files and tine-owner tests (page replace exchange, file lock, owner protocol)
         if: ${{ !cancelled() }}
         run: cargo test --no-fail-fast -p tine-files -p tine-owner

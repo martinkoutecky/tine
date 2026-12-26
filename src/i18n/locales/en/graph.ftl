@@ -18,9 +18,17 @@ graph-pdf-changes-couldn-t-be-saved-the = PDF changes couldn't be saved — the 
 graph-a-rename-is-still-running-switch = A rename is still running — switch graphs once it finishes.
 graph-waiting-for-tine-to-finish-saving = Waiting for Tine to finish saving “{ $saving }” before opening this graph…
 # English retains the existing "(s)" wording; translations may inflect by count.
-graph-recovered-unsaved-edits-on-page-s-tine = { $count ->
-    [one] Recovered unsaved edits on { $count } page(s) — Tine is saving them: { $pages }.
-   *[other] Recovered unsaved edits on { $count } page(s) — Tine is saving them: { $pages }.
+graph-recovered-unsaved-edits-on-page-s-tine = { $more ->
+    [0] Recovered unsaved edits on { $count } page(s) — Tine is saving them: { $pages }.
+   *[other] Recovered unsaved edits on { $count } page(s) — Tine is saving them: { $pages }, and { $more } more.
+    }
+graph-text-without-page = { $more ->
+    [0] The text of { $count } page(s) was never saved to a file, or the file is gone: { $pages }. Keep it as a page or throw it away.
+   *[other] The text of { $count } page(s) was never saved to a file, or the file is gone: { $pages }, and { $more } more. Keep it as a page or throw it away.
+    }
+graph-rename-left-pages = { $more ->
+    [0] Tine was cut off while renaming or merging, and { $count } page(s) under an old name stay: { $pages }. Check whether you still need them.
+   *[other] Tine was cut off while renaming or merging, and { $count } page(s) under an old name stay: { $pages }, and { $more } more. Check whether you still need them.
     }
 # English retains the existing "(s)" wording; translations may inflect by count.
 graph-page-s-still-have-edits-that-are = { $count ->

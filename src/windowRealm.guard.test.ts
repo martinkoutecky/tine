@@ -101,10 +101,6 @@ const REALM_ALLOW: Record<string, string> = {
     "Printing runs from a hidden frame in the main window, which owns the OS print dialog and the bundle's stylesheets.",
   "src/navigation/router.ts mainWindow.addEventListener":
     "Mobile history back (popstate) is installed only on iOS/Android, where main is the only window.",
-  "src/navigation/router.ts mainWindow.document.querySelector":
-    "Fallback only before a pane registered its scroller (App.tsx setScrollerElement does so in every window); main's feed is the pre-multiwindow default.",
-  "src/prefs/smoothScroll.ts mainWindow.document.querySelector":
-    "The experimental opt-in Lenis smoother is one instance on main's feed scroller; workspace windows scroll natively (declared gap in RECEIPT-OG-MW).",
   "src/workspaceWindows.ts mainWindow.document":
     "Main's document is the single stylesheet/attribute source mirrored into every workspace window.",
   "src/workspaceWindows.ts mainWindow.addEventListener":

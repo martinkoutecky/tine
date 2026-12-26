@@ -10,11 +10,10 @@ pub(super) fn observe(x: &State, p: usize) -> Option<State> {
     if !x.s.alive || !pg.held || locked(x, p) {
         return None;
     }
-    let mut s = x.s.clone();
-    resume_pair(&x.config, &mut s, p);
-    if nw == *pg && s.pairs == x.s.pairs {
+    if nw == *pg {
         return None;
     }
+    let mut s = x.s.clone();
     let mut g = x.g.clone();
     if nw.ver == v1 {
         g.vc = v1;
@@ -59,50 +58,35 @@ pub(super) fn check(x: &State) -> Option<State> {
     let d = x.s.disk[p];
     let mut s = x.s.clone();
     let mut g = x.g.clone();
-    let exact = d == j.bytes && awaits(&s, p) && !x.config.mutant("MNoResave");
-    let pair = s
-        .pairs
-        .iter()
-        .rfind(|pair| j.bytes == ABSENT && pair.source(p));
-    let diverged = pair.filter(|pair| !pair.certified(&s.disk, &s.stable, x.config.weak));
-    let v1 = next(g.vc);
-    let name = if d != j.base && !exact && !x.config.mutant("MC") && !x.config.mutant("MC1") {
+    let (dst, text) = s.carried[p];
+    let beside = text != NONE && s.disk[dst as usize] != text;
+    let name = if d != j.base && !x.config.mutant("MC") && !x.config.mutant("MC1") {
+        let v1 = next(g.vc);
         let nw = table(x, &s.pages[p], d, v1);
         if nw.ver == v1 {
             g.vc = v1;
         }
         s.pages[p] = nw;
         s.job = nojob();
-        resume_pair(&x.config, &mut s, p);
         if x.config.mutant("MCV") {
-            discharge(&mut s, p, j.ver);
+            discharge(&mut s, p, j.ver, j.bytes);
         }
         "mismatch"
-    } else if let Some(pair) = diverged.filter(|_| !x.config.mutant("MSkipPrecheck")) {
-        let dst = pair.dst;
-        let phase = if pair.restorable(&s.disk, &s.trash) {
-            Phase::Moved
+    } else if beside && !x.config.mutant("MSkipPrecheck") {
+        obl_discarded(x, &mut g.obl, p);
+        discarded(x, &mut s, p);
+        if j.bytes == ABSENT {
+            discard_page(x, &mut s, &mut g, p);
         } else {
-            Phase::Held
-        };
-        if s.pages[dst].held {
-            s.pages[dst] = table(x, &s.pages[dst], s.disk[dst], v1);
-            if s.pages[dst].ver == v1 {
-                g.vc = v1;
-            }
-        }
-        for pair in s.pairs.iter_mut().filter(|pair| pair.source(p)) {
-            pair.phase = phase;
+            s.pages[p].base = UNKNOWN;
+            s.pages[p] = table(x, &s.pages[p], d, next(g.vc));
         }
         s.job = nojob();
-        "pairHeld"
+        "beside"
     } else {
-        if exact {
-            s.job.base = d;
-        }
         s.job.phase = 2;
-        g.guard = d == j.base || exact;
-        g.order_ok &= diverged.is_none();
+        g.guard = d == j.base;
+        g.order_ok &= !beside;
         "check"
     };
     commit(x, s, g, name)
@@ -133,7 +117,7 @@ pub(super) fn rename(x: &State) -> Option<State> {
     s.job.phase = 3;
     s.job.ep = g.ext[p];
     if x.config.mutant("MPR") {
-        discharge(&mut s, p, j.ver);
+        discharge(&mut s, p, j.ver, j.bytes);
     }
     g.guard = false;
     g.wrote[p].insert((j.bytes, j.ver));
@@ -182,11 +166,10 @@ pub(super) fn dir_sync(x: &State, ok: bool) -> Option<State> {
     if ok {
         g.promise[p] = ack(&g.promise[p], j.bytes, j.ver, true, j.ep);
         obl_published(&mut g.obl, p, j.ver);
-        published_pair(x, &mut s, &mut g, p, j.bytes);
     }
     // s3.2: Published is the witness (MPR took it at the file step; MCV at any end).
     if (ok && !x.config.mutant("MPR")) || x.config.mutant("MCV") {
-        discharge(&mut s, p, j.ver);
+        discharge(&mut s, p, j.ver, j.bytes);
     }
     commit(x, s, g, "dirSync")
 }
@@ -202,7 +185,14 @@ pub(super) fn save_fail(x: &State) -> Option<State> {
     s.job = nojob();
     g.guard = false;
     if x.config.mutant("MCV") {
-        discharge(&mut s, j.p, j.ver);
+        discharge(&mut s, j.p, j.ver, j.bytes);
+    }
+    if x.config.mutant("MFailEnds") {
+        for p in (0..s.drafts.len()).filter(|&p| retained(x, p)) {
+            s.drafts[p] = nodraft();
+        }
+        s.gates.clear();
+        s.ops.clear();
     }
     commit(x, s, g, "saveFail")
 }
@@ -220,6 +210,12 @@ pub(super) fn draft_sync(x: &State, p: usize) -> Option<State> {
     if e.bytes != NONE {
         g.wrote[p].insert((e.bytes, e.ver));
         g.promise[p] = ack(&g.promise[p], e.bytes, e.ver, false, 0);
+    } else {
+        retire(x, &mut s, p);
+    }
+    ended(&mut g, &x.s.drafts, &s.drafts);
+    if e.bytes == NONE && !x.config.mutant("MDropRetained") {
+        e = recorded(&s.ops, p);
     }
     s.drafts[p] = e;
     commit(x, s, g, "draftWrite")

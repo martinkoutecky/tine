@@ -637,14 +637,13 @@ export function PageView(): JSX.Element {
   // that relayout ourselves once the feed has content. Invisible + a no-op where
   // the quirk doesn't occur (Linux/WebKitGTK, Chromium). Runs on the journals
   // route whenever the feed transitions to non-empty.
-  // A workspace window can show a journals feed too: nudge the scroller in the
-  // window this page renders into.
+  // The pane that shows the feed knows its scroller, in whichever window it is.
   const ownerWindow = useOwnerWindow();
   createEffect(() => {
     if (currentRoute().kind !== "journals") return;
     if (!isLoaded() || feedNames().length === 0) return; // re-runs when the feed populates
     requestFrame(ownerWindow, () => {
-      const el = ownerWindow.document.querySelector<HTMLElement>(".main-content");
+      const el = router.scroller();
       if (!el) return;
       void el.scrollHeight; // read: flush pending layout
       const prev = el.style.overflowY;

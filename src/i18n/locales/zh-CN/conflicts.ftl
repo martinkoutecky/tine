@@ -149,7 +149,7 @@ mock-conflicts-this-device = 本设备
 conflict-bar-live-notice = <strong>你编辑“{ $name }”时，磁盘上的文件发生了更改。</strong>你的编辑仍保留，请在页面上与磁盘版本对比。
 
 conflict-bar-unsaved-notice = { $deleted ->
-    [1] <strong>磁盘上的“{ $name }”已删除</strong>。未保存的更改尚未写入。
+    [1] <strong>磁盘上没有“{ $name }”的文件</strong>。未保存的更改尚未写入。
    *[other] <strong>磁盘上的“{ $name }”发生了更改</strong>。未保存的更改尚未写入。
     }
 

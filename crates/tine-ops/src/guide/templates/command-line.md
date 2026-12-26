@@ -69,6 +69,6 @@ icon:: ⌨️
 - ## Output for people and scripts
 	- Read and write commands print text to stdout by default, with outline addresses such as `1.2` for a second child. Add `--json` for a single JSON result on stdout with schema `tine.cli/1`, for example `tine pages --graph ~/notes --json`.
 	- Successful commands exit 0. Failed commands print errors to stderr; `--json` makes owner and connection errors a JSON error envelope there. Invalid usage exits 2, a missing or ambiguous page/block exits 3, a still-busy owner exits 4, endpoint/startup failures exit 5, a `stale` or refused write exits 6 and a write whose draft could not be saved exits 7 (in both cases nothing changed), and a write whose outcome is pending or unknown exits 8: read the page before retrying. Check the exit status and read any diagnostics or truncation notices before treating results as complete.
-	- The [command-line output contract](https://github.com/martinkoutecky/tine/blob/og/docs/contracts/cli-output.md) documents JSON fields, limits, error codes and the full exit-code table.
+	- The [command-line output contract](https://github.com/martinkoutecky/tine/blob/HEAD/docs/contracts/cli-output.md) documents JSON fields, limits, error codes and the full exit-code table.
 - ## Full reference
 	- Every command and subcommand has `--help`, for example `tine export live --help`. Linux `.deb` and `.rpm` packages also install the same generated reference for `man tine`.

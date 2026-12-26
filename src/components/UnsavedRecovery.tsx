@@ -6,7 +6,9 @@ import { DialogActions } from "./DialogActions";
 // retry the ordinary save, open the page (its conflict bar resolves it), or copy
 // the draft. Copying is read-only and never acknowledges a save.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { flushAll, loadedPage, readUnsavedReport, type UnsavedReport } from "../document";
+import { decideWithoutFile, flushAll, loadedPage, readUnsavedReport, type UnsavedReport } from "../document";
+import { backend } from "../interface";
+import { bindingOwner, readOwned } from "../owned";
 import { fromFile as file, fromRow } from "../names";
 import { current, open, paneRouter } from "../navigation";
 import { writeClipboardText } from "../actions";
@@ -77,6 +79,19 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
     }
   };
   const pages = () => report().entries;
+  /** The answer for a text whose page has no file. */
+  const decide = async (entry: UnsavedReport["entries"][number], keep: boolean) => {
+    if (busy()) return;
+    setBusy(true);
+    try {
+      if (!keep) {
+        const sure = await readOwned(bindingOwner(() => alive), backend().confirm(t("unsaved-recovery-throw-away-confirmation", { name: entry.name }),
+          { title: t("unsaved-recovery-unsaved-changes"), okLabel: t("unsaved-recovery-throw-away"), cancelLabel: t("confirm-cancel") }));
+        if (sure.kind === "stale" || !sure.value) return;
+      }
+      await decideWithoutFile(entry, keep);
+    } finally { setBusy(false); await refresh(); }
+  };
   return <FloatingBox id="unsaved-recovery" at="centre" class="unsaved-recovery-panel" veilClass="modal-overlay" role="dialog"
     label={t("unsaved-recovery-unsaved-changes")} dismiss={(reason) => { if (reason !== "explicit") closeUnsavedRecovery(); }}>
       <h2>{t("unsaved-recovery-unsaved-changes")}</h2>
@@ -90,11 +105,14 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
       <Show when={!looking() && report().complete && pages().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
       <For each={pages()}>{(entry) => <section class="unsaved-recovery-entry">
         <h3>{entry.name} — {t("unsaved-recovery-state", { state: entry.state })}</h3>
-        <button class="settings-btn" type="button" onClick={() => {
+        <Show when={entry.state !== "NoFile"} fallback={<>
+          <button class="settings-btn" type="button" disabled={busy()} onClick={() => void decide(entry, true)}>{t("conflict-overview-keep-as-page")}</button>
+          <button class="settings-btn" type="button" disabled={busy()} onClick={() => void decide(entry, false)}>{t("unsaved-recovery-throw-away")}</button>
+        </>}><button class="settings-btn" type="button" onClick={() => {
           const kind = loadedPage(entry.name)?.kind ?? "page";
           closeUnsavedRecovery();
           open(entry.path ? file(entry.path, entry.name, kind) : fromRow({ name: entry.name, pageKind: kind }), "here", { router: props.windowId === MAIN_WINDOW_ID ? paneRouter("main") : current(props.windowId), inPlace: true });
-        }}>{entry.state === "Conflict" ? t("unsaved-recovery-open-page-to-resolve-the-conflict") : t("unsaved-recovery-open-page")}</button>
+        }}>{entry.state === "Conflict" ? t("unsaved-recovery-open-page-to-resolve-the-conflict") : t("unsaved-recovery-open-page")}</button></Show>
         <Show when={entry.page || entry.refused} fallback={<p>{t("unsaved-recovery-no-page-draft-is-available-in-this-window")}</p>}>
           <RecoveryDraft page={entry.page} refused={entry.refused} />
         </Show>

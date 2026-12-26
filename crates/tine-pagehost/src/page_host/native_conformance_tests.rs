@@ -4,9 +4,7 @@
 //! API witnesses, not power-cut evidence. Power and speculative `.fail()` forks
 //! stay ModelFs-only, explicitly excluded by the corpus selector below.
 use super::*;
-use crate::page_host::io::{
-    DraftStatus, IoResult, MoveResult, PagePublished, SourceWitness, Witness,
-};
+use crate::page_host::io::{DraftStatus, IoResult, MoveResult, PagePublished, Witness};
 use crate::page_host::production::ProductionIo;
 use std::fs;
 use std::io;
@@ -98,19 +96,6 @@ struct NativeFs {
 }
 
 impl NativeFs {
-    /// A source witness's native answer, which the ledger's model of the
-    /// same input must match: both hold the original (D or W: a weak
-    /// ledger graph over a strong native one), or both failed.
-    fn agree(&self, page: &str, native: SourceWitness, ledger: SourceWitness) -> SourceWitness {
-        let failed = |w: SourceWitness| matches!(w, SourceWitness::Failed(_));
-        assert_eq!(
-            failed(native),
-            failed(ledger),
-            "source witness of {page}: native {native:?}, ledger {ledger:?}"
-        );
-        native
-    }
-
     fn check_readable(&self) {
         for p in 0..self.count {
             let twin = self.graph.join(format!("{p:04}.org"));
@@ -326,18 +311,8 @@ impl HostIo for NativeFs {
     fn launch_displaced(&mut self, recovered: &[(&str, &super::drafts::Record)]) {
         self.native.launch_displaced(recovered);
     }
-    fn graph_launch(
-        &mut self,
-        pages: &BTreeSet<String>,
-        sources: &[(String, Text)],
-    ) -> Vec<SourceWitness> {
-        let native = self.native.graph_launch(pages, sources);
-        (sources.iter().zip(native))
-            .map(|((page, bytes), native)| {
-                let ledger = self.ledger.source_witnessed(page, bytes);
-                self.agree(page, native, ledger)
-            })
-            .collect()
+    fn graph_launch(&mut self, pages: &BTreeSet<String>) {
+        self.native.graph_launch(pages);
     }
     fn page_finish(&mut self, page: &str) {
         self.ledger.page_finish(page);
@@ -371,29 +346,6 @@ impl HostIo for NativeFs {
             |fs| fs.page_sync(page),
             |fs| fs.page_sync(page),
         )
-    }
-    fn durable_page(&mut self, page: &str) -> bool {
-        // The ledger is the refined model's answer; the native adapter must
-        // not certify more than it does.
-        let ledger = self.ledger.durable_page(page);
-        let native = self.native.durable_page(page);
-        assert!(
-            !native || ledger || self.ledger.weak_graph,
-            "native witness beyond the ledger: {page}"
-        );
-        ledger
-    }
-    fn source_witnessed(&mut self, page: &str, bytes: &Text) -> SourceWitness {
-        // The native witness is the answer; the ledger models the same
-        // witness input (and a durable witness's flush), so it must agree.
-        let native = self.native.source_witnessed(page, bytes);
-        let ledger = self.ledger.source_witnessed(page, bytes);
-        self.agree(page, native, ledger)
-    }
-    fn release_durable(&mut self, page: &str) {
-        // Only the native witness is bounded; the ledger's is the model's
-        // physical durability, which no release changes.
-        self.native.release_durable(page);
     }
     fn trash_payload(&self, page: &str, id: &str) -> String {
         self.native.trash_payload(page, id)
@@ -544,6 +496,19 @@ fn excluded(program: &Value) -> Option<&'static str> {
     {
         return Some("power");
     }
+    if values.first().and_then(Value::as_str) == Some("action")
+        && values.get(1).and_then(Value::as_str) == Some("launchUnread")
+    {
+        return Some("unread-start");
+    }
+    // A start in a folder that was never synced knows no record as durable,
+    // so the records it left cannot be read off the host
+    // (`binding_old_name_tests.rs` has these cases with real kills).
+    if values.first().and_then(Value::as_str) == Some("action")
+        && values.get(1).and_then(Value::as_str) == Some("draftStore")
+    {
+        return Some("folder-down");
+    }
     values.iter().find_map(excluded)
 }
 
@@ -552,7 +517,6 @@ fn excluded(program: &Value) -> Option<&'static str> {
 /// ModelFs-only scenarios, with the `excluded` reason.
 const NATIVE_MODELFS_ONLY: &[&str] = &[
     "mMDE:power",
-    "mMForgetChoice:power",
     "mMLS:power",
     "mMQ:power",
     "mMRE:power",
@@ -572,6 +536,7 @@ const NATIVE_MODELFS_ONLY: &[&str] = &[
     "ownMergeSrcWaits:fork-probe",
     "ownMergeSrcWaitsUncertain:fork-probe",
     "ownOrderAcceptedAcrossCrash:fork-probe",
+    "ownOrderDiscardDst:fork-probe",
     "ownOrderFailingDstKeepsSrc:fork-probe",
     "ownOrderRefWaitsForDst:fork-probe",
     "ownOrderSrcWaitsForDst:fork-probe",
@@ -579,6 +544,16 @@ const NATIVE_MODELFS_ONLY: &[&str] = &[
     "ownOrderUncertainDstHolds:fork-probe",
     "ownRenamePower:power",
     "ownSlotPowerKeepsClaim:power",
+    "ownStartCutInNew:power",
+    "ownStartCutInOld:power",
+    "ownStartFinishesPower:power",
+    "ownStartKeepsRecord:folder-down",
+    "ownStartNewUnsynced:power",
+    "ownStartUnread:unread-start",
+    "ownStartUnreadOld:unread-start",
+    "ownStartUnreadTaken:unread-start",
+    "ownTypedOnDeleted:folder-down",
+    "ownTypedOnOldNoRecord:folder-down",
     "qBareRenameDraftDiscarded:power",
     "qCrashForgetsUncertain:power",
     "qCrashForgetsUncertainCold:power",
@@ -736,7 +711,7 @@ fn native_committed_scenarios_in_four_profiles() {
     }
     assert_eq!(skipped, NATIVE_MODELFS_ONLY, "native exclusion ledger");
     assert_eq!(refinements, NATIVE_REFINEMENTS, "native refinement ledger");
-    assert_eq!((ran.len(), comparisons), (167, 648));
+    assert_eq!((ran.len(), comparisons), (229, 896));
     assert_eq!((twins, occupied, queued, effective), (4, 0, 0, 8));
     eprintln!(
         "native scenarios: {} selected, {comparisons} profile outcomes; {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames; ran={ran:?}; ModelFs-only={skipped:?}; refinement={refinements:?}", ran.len()
@@ -745,56 +720,7 @@ fn native_committed_scenarios_in_four_profiles() {
 
 #[test]
 fn native_vehicle_recovery_scenarios_in_four_profiles() {
-    super::tests::vehicle_scenarios_through_host::<NativeFs>();
-}
-
-/// The s3.6 model's two source-witness traces (`ownFailedWitnessRetains`,
-/// `ownUnstableWitnessCancels`), as the phase rule's inputs: the native
-/// witness is the answer and the ledger's model of the same input agrees.
-#[test]
-fn s36_source_witness_traces_native_and_ledger() {
-    use crate::page_host::io::WitnessStep;
-    let decide = |fs: &mut NativeFs, receiver: Text| {
-        let (page, preimage) = (key(0), text(1));
-        let bytes = fs.read_page(&page).unwrap();
-        let original = Host::<NativeFs>::source_original(&preimage, &bytes, || {
-            fs.source_witnessed(&page, &bytes)
-        });
-        // The receiver's divergent bytes are no certified image.
-        let certified = receiver == text(1);
-        order::cancel_phase(original, &bytes, certified, false)
-    };
-    // 1. A durable matching source, a failing root sync, a divergent receiver: Retained.
-    let mut fs = NativeFs::fresh("base", 3);
-    fs.external(&key(2), text(3), true);
-    let root = fs.graph.clone();
-    fs.native
-        .sync_faults
-        .insert(root.clone(), io::ErrorKind::Other);
-    fs.ledger
-        .witness_faults
-        .insert(key(0), WitnessStep::DirectorySync);
-    assert_eq!(
-        fs.ledger.stable.get(&format!("graph/{}", key(0))).cloned(),
-        text(1)
-    );
-    assert_eq!(decide(&mut fs, text(3)), order::PairPhase::Retained);
-    // ... and once the fault clears, the same choice cancels.
-    fs.native.sync_faults.remove(&root);
-    fs.ledger.witness_faults.remove(&key(0));
-    assert_eq!(decide(&mut fs, text(3)), order::PairPhase::Cancelled);
-
-    // 2. The matching bytes are not yet durable: a successful witness makes them so, and cancels.
-    let mut fs = NativeFs::fresh("base", 3);
-    fs.external(&key(0), text(3), true);
-    fs.external(&key(0), text(1), false);
-    fs.external(&key(2), text(3), true);
-    let stable = format!("graph/{}", key(0));
-    assert_eq!(fs.ledger.stable.get(&stable).cloned(), text(3));
-    assert_eq!(decide(&mut fs, text(3)), order::PairPhase::Cancelled);
-    assert_eq!(
-        fs.ledger.stable.get(&stable).cloned(),
-        text(1),
-        "the witness's durability transition"
-    );
+    let skipped =
+        super::tests::vehicle_scenarios_through_host::<NativeFs>(|p| excluded(p) == Some("power"));
+    assert_eq!(skipped, ["ownVehicleFinishesAfterPower"]);
 }
