@@ -2,7 +2,7 @@ import { shownFolds, registerCommands } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, resolveBlockRef, focusOpenEditor, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
+import { mainPages, loadedPage, feedNames, resolveBlockRef, returnKeyboard, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
 import { selectionText } from "./render";
 import { graphConfig } from "./graphSession";
@@ -13,7 +13,7 @@ import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute 
 import { captureBinding, stillBound } from "./binding";
 import { searchSubstringSpans } from "./query";
 import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, inPageFindOpen, setInPageFindOpen, setPreserveEditorBlur } from "./ui";
-import { activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
+import { activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, onEachWindow, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
 
 export interface InPageFindMatch {
   blockId: string;
@@ -430,6 +430,21 @@ function findScopes(): { id: string; roots: readonly string[]; format: Format }[
   return scopes;
 }
 
+/** Closing Find puts the keyboard where it last was outside Find's bar: noted at Ctrl+F and at every focus since. */
+function noteReturnPlace(at: EventTarget | null) {
+  const el = at as HTMLElement | null;
+  if (el && el !== bodyOf(el.ownerDocument) && !el.closest?.(".inpage-find-bar")) restoreFocusEl = el;
+}
+
+let stopNoting: (() => void) | undefined;
+function noteFocusWhileOpen() {
+  stopNoting ??= onEachWindow((win) => {
+    const note = (event: Event) => noteReturnPlace(event.target);
+    win.addEventListener("focusin", note, true);
+    return () => win.removeEventListener("focusin", note, true);
+  });
+}
+
 export function openInPageFind() {
   // Capture before the find input takes focus. Test line breaks before trimming:
   // even a selection ending at the next line's start is a multiline selection.
@@ -440,7 +455,8 @@ export function openInPageFind() {
     ? input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
     : selectionText(selectionOf());
   const seed = /[\r\n\u2028\u2029]/.test(selection) ? "" : selection.trim();
-  if (typeof document !== "undefined") restoreFocusEl = activeElement() as HTMLElement | null;
+  noteReturnPlace(activeElement());
+  noteFocusWhileOpen();
   batch(() => {
     state.setPaneId(notesPaneId(focusedPaneId()));
     setPreserveEditorBlur(true);
@@ -460,6 +476,8 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   const restoreFocus = opts.restoreFocus !== false;
   const target = restoreFocusEl;
   restoreFocusEl = null;
+  stopNoting?.();
+  stopNoting = undefined;
   batch(() => {
     setInPageFindOpen(false);
     state.setActiveIndex(-1);
@@ -472,8 +490,7 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
     return;
   }
   queueMicrotask(() => {
-    // An open editor has the caret that counts; without one, back to where the keyboard was.
-    if (!focusOpenEditor() && target?.isConnected) target.focus?.({ preventScroll: true });
+    returnKeyboard(target);
     setPreserveEditorBlur(false);
   });
 }

@@ -106,7 +106,6 @@ finishPageHeaderEdit
 flushAll
 flushAllUnsettled  # why: the graph switch reads why the barrier refused, to name the stuck pages (tine#1041); batch-fix-1041
 flushPage
-focusOpenEditor  # why: closing Find and a moved block give the keyboard to the editor that is open now, which only the editing state knows; batch/find-gives-back
 focusSurfaceFor  # why: document owns the moved focusSurfaceFor entry; batch/unit-finish-20-shell
 followPageIdentity  # why: a title:: name change moves home and favorites through the rename's Rust config step (FAV-RETITLE, I-12); batch-cm-favorites
 formatForBlock
@@ -236,6 +235,7 @@ resolveResultRow  # why: moved to its owner; batch/unit-finish-19a-moves
 restoreHistoryEditorContext  # why: document owns the moved restoreHistoryEditorContext entry; batch/unit-finish-20-shell
 restoreTodayJournalInFeed
 retireFeedPages  # why: releases measured offscreen journal documents through the shared safety gate; batch-og-l10-03
+returnKeyboard  # why: closing Find and a moved block give the keyboard to a place or the editor open now, which only the editing state knows; batch/find-gives-back
 seenPageSnapshot  # why: "changed since you last looked" sends the page's unsaved-inclusive text to the git read and maps block paths back to runtime ids (ADR 0079); batch-og-seen-ui
 selectedJournalDay  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 selectionOrder  # why: the visible order a block selection is resolved against, a read of the outline; batch-crate-wactions-1

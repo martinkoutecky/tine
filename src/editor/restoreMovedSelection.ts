@@ -1,4 +1,4 @@
-import { editingId, focusOpenEditor } from "../document";
+import { editingId, returnKeyboard } from "../document";
 import { isElementTag } from "../windowRealm";
 import { offsetThroughRewrite } from "./caretThroughRewrite";
 /** A feed move can remount a block's editor under another day. Find its live
@@ -10,7 +10,7 @@ export function restoreMovedSelection(
   end: number,
   direction: "forward" | "backward" | "none",
 ): void {
-  const live = old.isConnected ? old : editingId() === blockId ? focusOpenEditor() : undefined;
+  const live = old.isConnected ? old : editingId() === blockId ? returnKeyboard() : undefined;
   if (!isElementTag(live, "textarea")) return;
   live.focus();
   live.setSelectionRange(Math.min(start, live.value.length), Math.min(end, live.value.length), direction);

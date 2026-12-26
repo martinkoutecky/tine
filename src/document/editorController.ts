@@ -172,10 +172,13 @@ function currentEditor(): HistoryEditorTarget | undefined {
     ?? candidates.find((target) => target.owner === owner && here(target)) ?? candidates.find(here) ?? candidates[0];
 }
 
-/** Gives the keyboard to the editor that is open now and returns its element; opens none. */
-export function focusOpenEditor(): Element | undefined {
-  const target = currentEditor();
-  target?.focus();
+/** Gives the keyboard back to `last`, where it was: an editor there takes it with its own caret, and the editor open
+ *  now takes it if that place is gone. Opens none; returns the editor's element when an editor took it. */
+export function returnKeyboard(last?: HTMLElement | null): Element | undefined {
+  const place = last?.isConnected ? last : null;
+  const target = place ? [...historyEditorTargets].find((editor) => editor.element().contains(place)) : currentEditor();
+  if (target) target.focus();
+  else place?.focus({ preventScroll: true });
   return target?.element();
 }
 

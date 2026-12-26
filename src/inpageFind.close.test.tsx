@@ -28,9 +28,10 @@ afterEach(() => {
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-/** Find over one page of blocks "a" and "b", drawn in the pane and, with `copy`, a second time in another surface.
+/** Find over one page of blocks "a" and "b", drawn in the pane beside a filter field and a button. `copy` draws the
+ *  blocks a second time, in another surface or ("same") in the pane's own, as a reference group does.
  *  `redraw` draws every block again, as a reload does. */
-function mount(copy = false) {
+function mount(copy: boolean | "same" = false) {
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Close", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
   loadSingle({ name: "Close", title: "Close", kind: "page", pre_block: null, blocks: [
     { id: "a", raw: "first block", collapsed: false, children: [] },
@@ -40,8 +41,9 @@ function mount(copy = false) {
   const [drawing, setDrawing] = createSignal(1);
   const rows = () => <For each={[drawing()]}>{() => <><Block id="a" /><Block id="b" /></>}</For>;
   dispose = render(() => <>
-    <div data-pane-id="main"><div id="main">{rows()}</div>
-      {copy ? <div id="other"><SurfaceContext.Provider value="other">{rows()}</SurfaceContext.Provider></div> : null}
+    <div data-pane-id="main"><div id="main">{rows()}{copy === "same" ? rows() : null}</div>
+      <input id="filter" /><button id="other-button">other</button>
+      {copy === true ? <div id="other"><SurfaceContext.Provider value="other">{rows()}</SurfaceContext.Provider></div> : null}
     </div>
     <InPageFind />
   </>, root);
@@ -81,6 +83,35 @@ onBothEditors(() => {
     await view.close(by);
     expect(document.activeElement).toBe(editor.element);
     expect(editor.selection()).toEqual([2, 5]);
+  });
+
+  for (const field of ["#filter", "#other-button"]) for (const again of ["Ctrl+F", "a click"])
+    it(`goes back to ${field}, left for Find by ${again}, not to the block still open behind it`, async () => {
+      const view = mount();
+      const editor = await edit(view.main, "a");
+      editor.select(2, 5);
+      await view.find();
+      const place = view.main.parentElement!.querySelector<HTMLElement>(field)!;
+      place.focus();
+      if (again === "Ctrl+F") await view.find();
+      else view.back();
+      await view.close("Escape");
+      expect(document.activeElement).toBe(place);
+      expect(maybeEditorIn(view.main, "a")).not.toBeNull();
+    });
+
+  it("goes back to the second of two copies in one surface, where the caret was", async () => {
+    const view = mount("same");
+    startEditing("a", 0);
+    await vi.waitFor(() => expect(editorsIn(view.main)).toHaveLength(2));
+    await tick();
+    const [, second] = editorsIn(view.main);
+    second.focus();
+    second.select(4);
+    await view.find();
+    await view.close("Escape");
+    expect(document.activeElement).toBe(second.element);
+    expect(second.selection()).toEqual([4, 4]);
   });
 
   it("gives the keyboard to the editor of a block that was drawn again, leaving its caret", async () => {
