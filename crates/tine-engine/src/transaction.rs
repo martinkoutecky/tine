@@ -67,6 +67,7 @@ use tine_text::doc::Document;
 
 #[cfg(test)]
 use crate::write_door::FaultPoint;
+use crate::write_door::TypedOn;
 use crate::write_door::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, content_refusal,
     move_file_noreplace, remove_graph_file, replace_if, trash_file, trash_stamp, Door, Withdrawal,

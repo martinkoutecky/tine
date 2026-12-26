@@ -845,6 +845,39 @@ fn h_the_two_answers_about_a_deleted_page() {
     }
 }
 
+/// The typed text was not edited from the deleted file, so its header properties
+/// do not make "Keep mine" refuse a block property.
+#[test]
+fn h_keep_mine_is_not_compared_with_the_deleted_file() {
+    let _guard = crate::integration_lock();
+    for (page, old, typed) in [
+        (
+            "pages/b.md",
+            "tags:: x\n\n- old\n",
+            "- new\n- more\n  status:: active\n",
+        ),
+        (
+            "pages/b.org",
+            "#+TAGS: x\n* old\n",
+            "* new\n* more\n:PROPERTIES:\n:status: active\n:END:\n",
+        ),
+    ] {
+        let graph = Graph::new(&[(page, old)]);
+        graph.writable("logseq", false);
+        let (store, host, mail) = start(graph.0.path());
+        host.delete(None, &PageId::from(page), Some(old.as_bytes()));
+        let mut window = Window::open(&store, &host, &mail, page);
+        window.send(typed, None).unwrap();
+        assert_eq!(window.settled(500)["conflict"], true, "{page}");
+        graph.writable("logseq", true);
+        let disk: DiskToken = serde_json::from_value(window.held["page"]["disk"].clone()).unwrap();
+        window.send(typed, Some(&disk)).unwrap();
+        window.settled(1500);
+        assert_eq!(graph.read(page).as_deref(), Some(typed), "{page}");
+        assert_eq!(graph.trashed(old), 1, "{page}: {}", graph.show());
+    }
+}
+
 /// Nobody typed: the page goes to the trash by itself, once.
 #[test]
 fn h_an_untouched_page_is_moved_once_its_folder_can_be_written() {

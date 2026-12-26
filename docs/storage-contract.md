@@ -1647,10 +1647,13 @@ order itself lives in memory only.
 - **Text typed on a page whose deletion is not finished** (by a deletion, a
   pull or another operation that moves no page) was typed on no file
   (`Page::submit`). The deleted text stands nowhere else, so its file is not
-  replaced: the removal ends, both texts are kept and Tine asks. The record
-  holds the text as typed on no file, so this holds after any number of starts.
-  "Keep mine" copies the file into the trash first and is refused while that
-  fails; "Use disk" leaves the file. Until an answer the typed text stays on the
+  replaced: the removal ends, both texts are kept and Tine asks, also after any
+  number of starts. "Keep mine" copies the file into the trash first and is
+  refused while that fails; "Use disk" leaves the file. "Keep mine" is checked
+  as an edit of the file (header properties neither dropped nor moved into the
+  outline) only where the text was not typed on no file. A start reads such a
+  record as typed on an unknown text, so after it "Keep mine" is checked against
+  the file again and can be refused. Until an answer the typed text stays on the
   page, unsaved, and typing goes on. While it runs, Tine names the unfinished
   deletion in the question; after a restart it no longer knows that (proof
   `crates/tine-ops/tests/attack_proof.rs`, `h_…`; model `ownTypedOnDeleted`,

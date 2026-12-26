@@ -979,7 +979,7 @@ fn q1_trace(
             live.host.session(),
             &key,
             &dto,
-            Some(&(text(bytes), None)),
+            Some(&Source::EditedFrom(text(bytes), None)),
             &[],
         )
     };
