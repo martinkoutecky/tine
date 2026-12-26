@@ -142,6 +142,9 @@ try {
   await toggle.click();
   await browser.waitUntil(async () => (await toggle.getAttribute("aria-checked")) === "false", { timeout: 5000 });
   await browser.keys(["Escape"]);
+  // The first Escape closed only "Advanced"; the box on top has the keys.
+  await browser.keys(["Escape"]);
+  await browser.$(".settings-modal").waitForExist({ reverse: true, timeout: 5000 });
   await search("bj");
   await browser.waitUntil(() => browser.execute(() => !document.body.textContent.includes("Searching…")), { timeout: 10000 });
   if ((await names()).includes("北京")) throw Error("disabled matching retained Han result");

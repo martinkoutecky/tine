@@ -1769,6 +1769,7 @@ export interface MessageArgs {
   "plugins-signed-registry-automated-deterministic-and-no-tools": {};
   "plugins-signed-review-record": { "note": string | number };
   "plugins-source-derived-port": {};
+  "plugins-starting": {};
   "plugins-stored-on-this-device-only-plugin-settings": {};
   "plugins-the-audit-also-caught-that-an-earlier": {};
   "plugins-the-report-could-not-be-fetched-and": {};

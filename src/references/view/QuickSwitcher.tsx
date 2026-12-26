@@ -467,7 +467,6 @@ export function QuickSwitcher(): JSX.Element {
       e.preventDefault();
       move(-1);
     } else if (e.key === "Enter") {
-      e.preventDefault();
       const it = flat()[sel()];
       // GH #463: Enter's modifiers mean what the row's click means.
       if (it) chooseAt(it, whereOf(e, { allows: allows(it) }));

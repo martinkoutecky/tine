@@ -8,7 +8,9 @@ sidebar surfaces, with either editor selected. Note source is unchanged.
 Code editing follows D-20261114-CS879 in both editors: clicking a code card
 edits only its body with hidden delimiters; clicking elsewhere in the block,
 including its edge or language label, opens the entire source with visible
-delimiters. Keyboard block entry opens source. Source keeps ordinary block
+delimiters. Beside a card that is all the block draws, a press opens the source
+at its nearer end; in a block that draws more, it names the nearest place.
+Keyboard block entry opens source. Source keeps ordinary block
 presentation regardless of surrounding prose, and moving the caret never
 enters code view. Escape or boundary navigation from code reveals source;
 mode changes alone preserve every source byte. Reload, undo and keyboard zoom

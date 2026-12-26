@@ -23,10 +23,11 @@
   position: fixed;
   z-index: var(--layer-box);
   box-sizing: border-box;
-  pointer-events: auto;
 }
 .floating-box:focus { outline: none; }
+/* What a box looks like and does with the mouse is for its own class to say, in whatever order the style sheets come. */
 :where(.floating-box) {
+  pointer-events: auto;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+- A panel or dialog closed with Enter or Space no longer presses the button that opened it (Enter in a field of a page's properties opened the page menu again); a press right after Escape counts; the box on a bullet lets the mouse through and shows two lines again.
+- A switched-on plugin that is not running now shows On and says so beside its switch; the expanded audio player plays at the speed it names; a new formula name its own chip could not read is refused; Help opens the documentation; smooth scrolling works in every pane, also after a PDF.
+
 - PDF: with Tine's zoom above or below 100 %, a new highlight now stands on the words or rectangle you chose (marks made before stay as saved). Find marks the right letters after an `İ`; fit to height shows the whole page; the page box and the outline go to a page's top as links do; zoom now runs from 20 % to 400 % in every way of zooming; a tab linked to an impossible page survives a restart; and a highlight has one strength on the page and in your notes.
 
 - Text you typed that is still not in the file after a minute is now named in a strip at the bottom of every Tine window, with the time you typed it (or "earlier" for text kept from before) and a way to review it, whatever kept it from being saved (#1146).
@@ -20,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Settings: the caret starts in the search box (not on a touch screen), Up, Down and Enter work in the results, and "System" in the Mode switch stays on one line. The spelling section says which system does the checking and offers dictionaries only on Linux. Tine now says so when it cannot read its settings file, and the graph menu (on macOS also the File menu) has New window for this graph and Open another graph in a new window. (GH #996, #1007, #1114, #1115, #1042, #1108)
 
 ### Fixed
+- In a block with two writing directions, such as a Persian, Arabic or Hebrew task, Up on its first line and Down on its last line now go to the next block; before, the caret could stay inside the line. This also holds for lines that wrap.
 - A `TINE://` link written in capitals opens instead of showing an error. In Chinese Tine the calendar names its months and days in Chinese, and times are written in Tine's language, not the system's. A conflict copy from Seafile or an older Syncthing is labelled with its date. A file or graph folder with `\` in its name keeps it on Linux and macOS. `**bold**` or a minus at the start of a block stays in the previews of duplicate days and sync copies. Tine's own `tine.*` properties are no longer offered while typing. A theme with a malformed colour, or a plugin version the install would refuse, is now refused when it is read.
 - With accents ignored in searches, the filters of All pages, Namespaces and the query builder now find "Café" when you type `cafe`, as page completion does. The quick switcher no longer offers to create a page, day or alias that exists but offers that page (typing `2026-12-25` offers that day), and remembers a page that has no file once, however its name is written.
 - In a short window, or at a large interface size, the whole list on the left of Settings can be scrolled, its close and maximize buttons stay inside the window, the custom CSS editor's buttons stay inside its box, and a first-run page taller than the window scrolls up to its title and close button ([#1140](https://github.com/martinkoutecky/tine/issues/1140)).
