@@ -43,7 +43,7 @@ it("keeps mutable native block and inline visitors in their established owners",
   const files = ["tine-text/src/block", "tine-text/src/render", "tine-render/src/render",
     "tine-render/src/render/query_source", "tine-render/src/publication_snapshot/source"];
   expect(files.flatMap(file => visitors(read("../../crates/" + file + ".rs")))).toEqual([
-    "restore_blocks", "restore_bare_task", "walk_inlines_mut", "restore_arguments",
+    "restore_bare_task", "walk_inlines_mut", "restore_arguments",
   ]);
   for (const type of ["Block", "ListItem", "Table"]) {
     expect(visitors("fn second(nodes: &mut [" + type + "]) {}")).toEqual(["second"]);

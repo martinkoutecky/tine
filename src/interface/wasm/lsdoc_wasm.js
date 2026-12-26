@@ -113,29 +113,31 @@ function __tine_raw_absent_link_is_journal(name, file_format, title_format) {
 /**
  * Authored display lines from the window's already parsed source offsets.
  * The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
- * O(block bytes and metadata ranges), no parse.
+ * O(block bytes and metadata ranges); one parse when `headings` is not given.
  * @param {string} raw
  * @param {Uint32Array} metadata
  * @param {number} marker_end
  * @param {number} priority_start
  * @param {number} priority_end
- * @param {boolean} heading
+ * @param {Uint32Array | null} [headings]
  * @returns {string}
  */
-function __tine_raw_authored_body_json(raw, metadata, marker_end, priority_start, priority_end, heading) {
-    let deferred3_0;
-    let deferred3_1;
+function __tine_raw_authored_body_json(raw, metadata, marker_end, priority_start, priority_end, headings) {
+    let deferred4_0;
+    let deferred4_1;
     try {
         const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
         const ptr1 = passArray32ToWasm0(metadata, wasm.__wbindgen_malloc);
         const len1 = WASM_VECTOR_LEN;
-        const ret = wasm.authored_body_json(ptr0, len0, ptr1, len1, marker_end, priority_start, priority_end, heading);
-        deferred3_0 = ret[0];
-        deferred3_1 = ret[1];
+        var ptr2 = isLikeNone(headings) ? 0 : passArray32ToWasm0(headings, wasm.__wbindgen_malloc);
+        var len2 = WASM_VECTOR_LEN;
+        const ret = wasm.authored_body_json(ptr0, len0, ptr1, len1, marker_end, priority_start, priority_end, ptr2, len2);
+        deferred4_0 = ret[0];
+        deferred4_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 
@@ -1329,9 +1331,7 @@ function __tine_raw_parse_block_bundle_json(raw, is_org, untitled) {
  * Read one block's stored text into lsdoc's render tree, serialized to JSON with
  * stored positions ([`BlockText::json`]).
  *
- * Mirrors `tine_text::render::parse_block` exactly: both call the same read,
- * OG-compatible parsing plus Tine's deliberate correction for line-leading
- * Markdown inline code containing `::`.
+ * Mirrors `tine_text::render::parse_block` exactly: both call the same read.
  * @param {string} raw
  * @param {boolean} is_org
  * @returns {string}

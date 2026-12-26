@@ -273,7 +273,7 @@ pub fn header_tokens_json(raw: &str, is_org: bool) -> String {
 
 /// Authored display lines from the window's already parsed source offsets.
 /// The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
-/// O(block bytes and metadata ranges), no parse.
+/// O(block bytes and metadata ranges); one parse when `headings` is not given.
 #[wasm_bindgen]
 pub fn authored_body_json(
     raw: &str,
@@ -281,11 +281,15 @@ pub fn authored_body_json(
     marker_end: usize,
     priority_start: usize,
     priority_end: usize,
-    heading: bool,
+    headings: Option<Vec<u32>>,
 ) -> String {
     let priority = (priority_start, priority_end);
     json(&tine_text::render::authored::authored_body(
-        raw, heading, marker_end, priority, metadata,
+        raw,
+        headings.as_deref(),
+        marker_end,
+        priority,
+        metadata,
     ))
 }
 
@@ -343,9 +347,7 @@ pub fn mime_from_path(path: &str) -> String {
 /// Read one block's stored text into lsdoc's render tree, serialized to JSON with
 /// stored positions ([`BlockText::json`]).
 ///
-/// Mirrors `tine_text::render::parse_block` exactly: both call the same read,
-/// OG-compatible parsing plus Tine's deliberate correction for line-leading
-/// Markdown inline code containing `::`.
+/// Mirrors `tine_text::render::parse_block` exactly: both call the same read.
 #[wasm_bindgen]
 pub fn parse_block_json(raw: &str, is_org: bool) -> String {
     BlockText::titled(raw, text_format(is_org)).json()
@@ -633,9 +635,10 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
         drawers,
         id: id.map(Box::new),
         quarantined: get(regions, "quarantined").as_bool().unwrap_or(true),
-        // No edit reads these two.
+        // No edit reads these three.
         literal_blocks: Vec::new(),
         open_fence: None,
+        headings: Vec::new(),
         headline_end: given("headline_end").map(|v| offset(raw, &v)).transpose()?,
         opaque_regions: (opaque.iter().filter_map(JsValue::as_f64))
             .map(|at| at as usize)

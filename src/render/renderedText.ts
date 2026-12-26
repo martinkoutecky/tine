@@ -387,10 +387,9 @@ const hiccupText = (s: { v: string; span?: Span }) => {
   return html === null ? emit(s.v, "single", s.span, { span: s.span }) : htmlText(html, s.span);
 };
 
-/** The inline run of a one-line text (a property value, a breadcrumb); empty when it has none and is drawn as written.
- *  `bodyLine`: a later line of a block's body, so a heading there is still to be read. */
-export function inlineRun(line: string, format: Format, bodyLine = false): Inline[] {
-  return parseBlock(line, format === "org", bodyLine || "line").flatMap(b => isInlineFlow(b) ? b.inline : []);
+/** The inline run of a one-line text (a property value, a breadcrumb); empty when it has none and is drawn as written. */
+export function inlineRun(line: string, format: Format): Inline[] {
+  return parseBlock(line, format === "org", "line").flatMap(b => isInlineFlow(b) ? b.inline : []);
 }
 
 /** The text a line drawn by itself shows (`InlineText`): the inline run of `tree`, or its source. `base` is its first byte in
@@ -502,7 +501,7 @@ export function shownBlock<C>(b: Block, o: RenderedTextOptions | null, p?: Block
       const drawn = c ? [...new Map(b.props.map(([k], i) => [propertyKeyNorm(k), i])).values()] : b.props.map((_, i) => i);
       let emitted = 0;
       return drawn.flatMap(i => {
-        const [k, v, start, tree]: [string, string, (number | null)?, (Block[] | null)?] = b.props[i]; // as the core answered the field
+        const [k, v, start, tree]: [string, string, (number | null)?, (Inline[] | null)?] = b.props[i]; // as the core answered the field
         if (isRenderHiddenProp(k, o.hiddenProperties)) return [];
         if (emitted++) emit("\n");
         if (!c) return [`${k}:: ${v}`];

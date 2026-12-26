@@ -108,6 +108,8 @@ export interface BlockRegions {
   open_fence: RegionOpenFence | null;
   /** lsdoc's headline end when it is not the first line's end (Rust `BlockRegions::headline_end`). */
   headline_end: number | null;
+  /** Where each heading's text begins (Rust `BlockRegions::headings`). */
+  headings: number[];
   /** Org property regions shown as text (Rust `BlockRegions::opaque_regions`); absent when none. */
   opaque_regions?: number[];
 }
@@ -158,7 +160,7 @@ function quarantine(key: string, text: string): Block[] {
   regionCache.set(blocks, { header: { marker: null, priority: null, heading: null, marker_range: null, priority_range: null },
     literals: [[0, new TextEncoder().encode(text).length]], property_regions: [], properties: [],
     planning: [], drawers: [], id: null, quarantined: true, literal_blocks: [], open_fence: null,
-    headline_end: null });
+    headline_end: null, headings: [] });
   return cache.remember(key, blocks, text.length * 2 + 512);
 }
 

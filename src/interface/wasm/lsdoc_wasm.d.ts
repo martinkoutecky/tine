@@ -25,9 +25,9 @@ export function absent_link_is_journal(name: string, file_format: string, title_
 /**
  * Authored display lines from the window's already parsed source offsets.
  * The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
- * O(block bytes and metadata ranges), no parse.
+ * O(block bytes and metadata ranges); one parse when `headings` is not given.
  */
-export function authored_body_json(raw: string, metadata: Uint32Array, marker_end: number, priority_start: number, priority_end: number, heading: boolean): string;
+export function authored_body_json(raw: string, metadata: Uint32Array, marker_end: number, priority_start: number, priority_end: number, headings?: Uint32Array | null): string;
 
 /**
  * Parser-boundary negative-only prefilter; true still needs drawer ownership.
@@ -344,9 +344,7 @@ export function parse_block_bundle_json(raw: string, is_org: boolean, untitled: 
  * Read one block's stored text into lsdoc's render tree, serialized to JSON with
  * stored positions ([`BlockText::json`]).
  *
- * Mirrors `tine_text::render::parse_block` exactly: both call the same read,
- * OG-compatible parsing plus Tine's deliberate correction for line-leading
- * Markdown inline code containing `::`.
+ * Mirrors `tine_text::render::parse_block` exactly: both call the same read.
  */
 export function parse_block_json(raw: string, is_org: boolean): string;
 
@@ -530,7 +528,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_nameindex_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
-    readonly authored_body_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
+    readonly authored_body_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
     readonly builtin_macro: (a: number, b: number) => [number, number];

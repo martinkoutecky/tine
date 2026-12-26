@@ -60,6 +60,7 @@ describe("a trail or preview line keeps the hashes its block shows", () => {
     ["#\t## Example", "## Example"],
     ["# ## Example", "## Example"],
     ["## foo", "foo"],
+    ["status:: open\n## Results", "Results"],
   ])("the trail of %j", (raw, want) => {
     expect(shows(() => <AncestorCrumb id="a" raw={raw} />)).toBe(want);
   });

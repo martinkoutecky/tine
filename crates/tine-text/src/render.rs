@@ -15,9 +15,8 @@ use lsdoc::ast::{Block, Inline, ListItem, Span, Url};
 
 pub mod authored;
 
-/// Read one block's stored text the way OG feeds mldoc ([`BlockText::titled`]):
-/// a line-leading Markdown inline-code span containing `::` is code, not block
-/// metadata. The tree's first node is the bullet/heading carrying the block
+/// Read one block's stored text the way OG feeds mldoc ([`BlockText::titled`]).
+/// The tree's first node is the bullet/heading carrying the block
 /// header (marker / priority / heading size); any continuation constructs
 /// follow as sibling nodes. [`BlockText::positions`] places them in `raw`.
 pub fn parse_block(raw: &str, is_org: bool) -> BlockText {
@@ -576,17 +575,25 @@ mod tests {
             _ => false,
         }));
 
-        let multiline = parse_projection("`a:: b\ncontinued` tail", false);
-        let Block::Bullet { inline, .. } = &multiline.blocks[0] else {
-            panic!("expected a bullet: {:?}", multiline.blocks)
-        };
-        assert!(inline
-            .iter()
-            .any(|node| matches!(node, Inline::Code { text, .. } if text == "a:: b\ncontinued"),));
-        assert!(multiline
+        assert_text_not_code("`a:: b\ncontinued` tail");
+    }
+
+    /// Over a line end, a span holding `::` is text with its backticks, like
+    /// every other such span; no line of it is a property.
+    fn assert_text_not_code(raw: &str) {
+        let projection = parse_projection(raw, false);
+        assert!(projection
             .blocks
             .iter()
             .all(|block| !matches!(block, Block::Properties { .. })));
+        assert!(
+            !format!("{:?}", projection.blocks).contains("Code {"),
+            "{:?}",
+            projection.blocks
+        );
+        assert!(crate::block_regions::parse(raw, false)
+            .property_regions
+            .is_empty());
     }
 
     #[test]
@@ -605,22 +612,13 @@ mod tests {
 
     #[test]
     fn multiline_guard_handles_other_tick_runs_and_does_not_leak_fence_state() {
-        let double = parse_projection("``a:: b\ncontinued`` tail", false);
-        let Block::Bullet { inline, .. } = &double.blocks[0] else {
-            panic!("expected a bullet: {:?}", double.blocks)
-        };
-        assert!(inline
-            .iter()
-            .any(|node| matches!(node, Inline::Code { text, .. } if text == "a:: b\ncontinued"),));
-
-        let nested_ticks = parse_projection("`a:: b\n``inside``\ncontinued` tail", false);
-        let Block::Bullet { inline, .. } = &nested_ticks.blocks[0] else {
-            panic!("expected a bullet: {:?}", nested_ticks.blocks)
-        };
-        assert!(inline.iter().any(|node| matches!(
-            node,
-            Inline::Code { text, .. } if text == "a:: b\n``inside``\ncontinued"
-        )));
+        assert_text_not_code("``a:: b\ncontinued`` tail");
+        // The inner pair is its own span; nothing around it is a property.
+        assert!(
+            crate::block_regions::parse("`a:: b\n``inside``\ncontinued` tail", false)
+                .property_regions
+                .is_empty()
+        );
 
         let fence_like = parse_projection("`a:: b\n```inside\ncontinued` tail\n`x:: y`", false);
         assert!(fence_like.blocks.iter().all(

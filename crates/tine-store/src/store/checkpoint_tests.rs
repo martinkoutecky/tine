@@ -1800,13 +1800,13 @@ fn the_golden_body_is_pinned_to_format() {
     let digest: String = sha256(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         (FORMAT, digest.as_str()),
-        (56, GOLDEN),
+        (57, GOLDEN),
         "ADR 0070: the checkpoint body changed; bump FORMAT and re-pin GOLDEN"
     );
 }
 
 #[cfg(unix)]
-const GOLDEN: &str = "46386519fd8450cb0f87923aa49b493626b863114a92cbace624a3fce3d5723e";
+const GOLDEN: &str = "2e7701dff370122c6baea5c9081a38a0374fb258ea62fb97fa5ca2f8a3941cd6";
 
 /// GH #623 (FORMAT 6): which cached pages carried a VCS anchor line travels
 /// in the checkpoint, so a warm launch answers the conflict inventory with no

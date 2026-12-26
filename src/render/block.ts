@@ -3,10 +3,12 @@
 
 import type { Format } from "../text/ast";
 import { MARKERS, headerTokens } from "../markers";
-import { BUILTIN_HIDE, acceptedPropertyLine, facetsOf, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, type PropFormat, labelText } from "../text";
-import { blockRegions, parseBlock, parserReady, type BlockRegions } from "../text/parse";
+import { BUILTIN_HIDE, acceptedPropertyLine, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, type PropFormat, labelText } from "../text";
+import { blockRegions, parseBlock, parserReady, refusedRead, type BlockRegions } from "../text/parse";
+import { reportUiFailure } from "../uiFailure";
 import {
   authored_body_json,
+  __tineReinstantiate,
   linkable_property_names,
   split_linkable_property as splitLinkableProperty,
   is_render_hidden_prop as isRenderHiddenPropNative,
@@ -98,12 +100,23 @@ function authoredBody(raw: string, format: Format): AuthoredBody {
   const cached = regions && authoredBodies.get(regions);
   if (cached) return cached;
   const { marker, priority } = headerTokens(raw, format, regions?.header);
-  const heading = raw.trimStart().startsWith("#") && facetsOf(raw, format).headingLevel !== null;
   const metadata = regions
     ? [...regions.property_regions, ...regions.planning.map(token => token.line), ...regions.drawers.map(drawer => drawer.range)].flat()
     : [];
-  const body = JSON.parse(authored_body_json(raw, Uint32Array.from(metadata),
-    marker?.end ?? 0, priority?.start ?? 0, priority?.end ?? 0, heading)) as AuthoredBody;
+  // With no regions, the core reads the line itself in the same call, and only where it can be a heading:
+  // a heading's hashes are followed by space or the line's end.
+  const unread = !needsRegions && format === "md" && /#(?=[\s#]|$)/.test(raw) && !refusedRead(raw, false);
+  const read = (headings: Uint32Array | undefined) => JSON.parse(authored_body_json(raw, Uint32Array.from(metadata),
+    marker?.end ?? 0, priority?.start ?? 0, priority?.end ?? 0, headings)) as AuthoredBody;
+  let body: AuthoredBody;
+  try {
+    body = read(unread ? undefined : Uint32Array.from(regions?.headings ?? []));
+  } catch (error) {
+    if (!unread) throw error;
+    __tineReinstantiate(); // the parser gave up on this line: it shows as written
+    reportUiFailure("marker-read", error);
+    body = read(new Uint32Array());
+  }
   if (regions) authoredBodies.set(regions, body);
   return body;
 }

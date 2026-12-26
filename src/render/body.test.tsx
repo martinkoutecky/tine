@@ -187,9 +187,11 @@ describe("AstBody (no-IO degrade path)", () => {
       raw: "`a:: b\ncontinued` tail",
       blockId: "multiline-inline-code-property-lookalike",
     }));
-    expect(multiline).toContain("<code");
-    expect(multiline).toContain("a:: b\ncontinued");
-    expect(multiline).toContain("tail");
+    // Over a line end it is text with its backticks, whole and visible.
+    expect(multiline).not.toContain("<code");
+    expect(multiline).toContain("`a:: b");
+    expect(multiline).toContain("continued` tail");
+    expect(multiline).not.toContain("block-props");
   });
 });
 

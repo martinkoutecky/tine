@@ -174,11 +174,8 @@ fn collect_reference_matches<'a, M, T>(
 }
 
 fn crumb_line_label(block: &DocBlock) -> (Cow<'_, str>, &str) {
-    let mut label = tine_text::render::authored::block_crumb(
-        block.raw(),
-        block.heading_level().is_some(),
-        &block.projection().regions,
-    );
+    let mut label =
+        tine_text::render::authored::block_crumb(block.raw(), &block.projection().regions);
     // Keep the previous maximum UTF-8 payload before the ranked search
     // bridge's whole-reply check, including the ellipsis.
     const MAX_TEXT_BYTES: usize = 240;

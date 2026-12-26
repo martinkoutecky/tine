@@ -396,6 +396,9 @@ pub struct BlockRegions {
     /// closer. The editor shows them as text, and a merge refuses them.
     #[serde(default)]
     pub opaque_regions: Vec<usize>,
+    /// Where each heading's text begins (past its `#` run, task word and
+    /// priority), in source order: the block's title and every heading below it.
+    pub headings: Vec<usize>,
     /// Index in `property_regions` of trailing Markdown rows recovered from a
     /// final quote's lazy continuation (GH #721/#895). Transient (not in wire).
     #[serde(skip)]
@@ -412,7 +415,7 @@ impl Serialize for BlockRegions {
         let swallowed = s.is_human_readable() && self.swallowed_region.0.is_some();
         let mut out = s.serialize_struct(
             "BlockRegions",
-            11 + usize::from(opaque) + usize::from(swallowed),
+            12 + usize::from(opaque) + usize::from(swallowed),
         )?;
         out.serialize_field("header", &self.header)?;
         out.serialize_field("literals", &self.literals)?;
@@ -428,6 +431,7 @@ impl Serialize for BlockRegions {
         if opaque {
             out.serialize_field("opaque_regions", &self.opaque_regions)?;
         }
+        out.serialize_field("headings", &self.headings)?;
         if swallowed {
             out.serialize_field("swallowed_region", &self.swallowed_region.0)?;
         }

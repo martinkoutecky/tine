@@ -1068,14 +1068,14 @@ function MediaEmbed(props: {
  *  wasm parser (src/text/parse.ts) and renders the inline run; `blockId` is
  *  threaded to inline `{{query}}` macros so they can rewrite the owning block.
  *  Pass a null format to display text whose source format is unknown. */
-export function InlineText(props: { text: string; blockId?: string; format?: Format | null; macroExpansion?: boolean; bodyLine?: boolean }): JSX.Element {
+export function InlineText(props: { text: string; blockId?: string; format?: Format | null; macroExpansion?: boolean }): JSX.Element {
   // Only parse once the wasm parser is ready — the read THROWS otherwise, and
   // unlike AstBody these callers (property values, breadcrumbs, ref previews, PDF
   // annotations) have no error boundary. When the parser isn't ready, OR when the
   // parser refuses the line, fall back to the literal text so the content is
   // never dropped.
   const inlines = createMemo(() =>
-    props.format === null || !parserReady() ? null : inlineRun(props.text, props.format ?? "md", props.bodyLine));
+    props.format === null || !parserReady() ? null : inlineRun(props.text, props.format ?? "md"));
   return (
     <Show when={inlines() && inlines()!.length > 0} fallback={<EmojiText text={props.text} />}>
       {renderInlines(inlines()!, props.blockId, false, props.macroExpansion ?? false, props.format ?? undefined, props.text)}
@@ -1280,7 +1280,7 @@ function BlockRefView(props: { face: Extract<Face, { kind: "ref" }>; blockId?: s
               {(line, index) => (
                 <>
                   <Show when={index() > 0}><br /></Show>
-                  <InlineText text={line} format={fmt()} bodyLine={index() > 0} />
+                  <InlineText text={line} format={fmt()} />
                 </>
               )}
             </For>}>
