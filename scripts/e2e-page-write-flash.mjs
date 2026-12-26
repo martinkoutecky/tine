@@ -11,6 +11,7 @@ import { remote } from "webdriverio";
 import { accountHomeFixture, assertAppLease } from "./lib/e2e-account-home.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
+import { BLOCK_EDITOR, editorSelector, selectEditor, withEditor } from "./lib/e2e-block-editor.mjs";
 import { tauriCapabilities, webdriverServerArgs } from "./e2e-capabilities.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -71,12 +72,12 @@ async function cli(args) {
 let browser, stage = "startup";
 const shot = name => execFileSync("import", ["-window", "root", path.join(out, name)], { env: fixture.env });
 async function probe() {
-  await browser.execute(() => {
+  await browser.execute(blockEditor => {
     const prior = window.__pageFlash; prior?.observer.disconnect(); if (prior) prior.stop = true;
     const container = document.querySelector(".main-content .page-blocks");
     const containers = [...document.querySelectorAll(".main-content .page-blocks, .right-sidebar .rs-item-body")];
     const rows = containers.flatMap(body => [...body.querySelectorAll(".ls-block")]);
-    const editor = container.querySelector("textarea");
+    const editor = container.querySelector(blockEditor);
     const scroller = document.querySelector(".main-content");
     const scrollPositions = [...document.querySelectorAll(".main-content, .right-sidebar")].map(el => ({ el, top: el.scrollTop }));
     const p = window.__pageFlash = { container, containers, rows, editor, scroller, scrollPositions, top: scroller.scrollTop,
@@ -102,16 +103,16 @@ async function probe() {
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-  });
+  }, BLOCK_EDITOR);
 }
-const state = () => browser.execute(() => {
-  const p = window.__pageFlash, editor = document.querySelector(".main-content textarea");
+const state = () => withEditor(browser, ".main-content", editor => {
+  const p = window.__pageFlash;
   return { rows: p.rows.length, retained: p.rows.filter(row => row.isConnected).length, containerRetained: p.container.isConnected,
     removed: p.removed, mutations: p.mutations, mutationDetails: p.mutationDetails, blankFrames: p.blankFrames, replacedFrames: p.replacedFrames, frames: p.frames,
-    scrollDelta: p.scroller.scrollTop - p.top, editorRetained: !!p.editor && p.editor === editor,
+    scrollDelta: p.scroller.scrollTop - p.top, editorRetained: !!p.editor && p.editor === editor?.element,
     scrollDeltas: p.scrollPositions.map(({ el, top }) => el.scrollTop - top),
-    selection: editor ? [editor.selectionStart, editor.selectionEnd] : null,
-    focused: !!editor && document.activeElement === editor,
+    selection: editor ? [editor.start, editor.end] : null,
+    focused: !!editor?.focused,
     surfaces: p.containers.map(body => ({ surface: body.closest("[data-pane-id]")?.getAttribute("data-pane-id") || "sidebar",
       retained: body.isConnected })) };
 });
@@ -136,9 +137,9 @@ try {
       && !!document.querySelector(".right-sidebar .rs-item-body .ls-block")), { timeout: 20000 });
   }
   await browser.$(`.main-content [data-block-ref="${uuid(1)}"] .block-content`).click();
-  await browser.waitUntil(() => browser.execute(() => !!document.querySelector(".main-content textarea")), { timeout: 10000 });
+  await browser.waitUntil(() => browser.execute(selector => !!document.querySelector(selector), editorSelector(".main-content")), { timeout: 10000 });
+  await selectEditor(browser, 3, 9, ".main-content");
   await browser.execute(() => {
-    const editor = document.querySelector(".main-content textarea"); editor.focus(); editor.setSelectionRange(3, 9);
     for (const scroller of document.querySelectorAll(".main-content, .right-sidebar")) scroller.scrollTop = 40;
   });
   await browser.performActions([{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions: [
