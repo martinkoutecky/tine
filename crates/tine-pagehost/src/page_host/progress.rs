@@ -589,7 +589,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             let Some(t) = self.times.get_mut(key) else {
                 self.stuck.remove(key);
                 if self.host.alive {
-                    Self::draft_membership(&mut self.drafted, &self.host, stopping, key);
+                    Self::draft_membership(&mut self.drafted, &self.host, key);
                 }
                 continue;
             };
@@ -607,7 +607,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
                 self.stuck.remove(key);
             }
             if self.host.alive {
-                Self::draft_membership(&mut self.drafted, &self.host, stopping, key);
+                Self::draft_membership(&mut self.drafted, &self.host, key);
             }
         }
         #[cfg(test)]
@@ -617,27 +617,13 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
     /// `key` is a draft candidate iff its desired draft (the page at risk,
     /// else none) differs from its live logical draft (B1: absent keys too).
     /// RENAME-COST L1: a page with no desired draft keeps its record in its
-    /// operation vehicle while that still owes a publication, except during
-    /// a stop: the stop saves what it can and drafts the rest, so no owe is
-    /// paid in this incarnation, and the vehicle explodes as before the
-    /// change (REVIEW-rename-cost F1: a failing or gated page's owe otherwise
-    /// kept a published page's record, and the stop waited forever).
-    fn draft_membership(
-        drafted: &mut BTreeSet<PageKey>,
-        host: &Host<F>,
-        stopping: bool,
-        key: &str,
-    ) {
+    /// operation vehicle while that still owes a publication, also at a stop
+    /// (`Holding::switch_may_leave`).
+    fn draft_membership(drafted: &mut BTreeSet<PageKey>, host: &Host<F>, key: &str) {
         let draft = host.draft_of(key);
         let differs = match host.pages.get(key).filter(|page| page.risk) {
             Some(page) => !draft.is_some_and(|r| r.holds(page)),
-            // A resolved pair's source is a candidate for its settlement
-            // rewrite while its operation still waits for a sibling.
-            None => {
-                draft.is_some()
-                    && (host.rewritable(key)
-                        || !host.pair_retains(key) && (stopping || !host.op_waits(key)))
-            }
+            None => draft.is_some() && !host.op_waits(key),
         };
         if differs {
             drafted.insert(key.into());
@@ -730,10 +716,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
         }
         let now = self.clock.now_ms();
         // Draft candidates, held or with draft vehicles only (D-10), in key
-        // order. A stop explodes an operation vehicle only once no
-        // save-first is owed (§6 step 3: save before any draft); the saves
-        // usually retire it whole (REVIEW-rename-cost R3-1).
-        let deferring = self.stopping.is_some() && self.owes_save_first();
+        // order. A stop saves before it writes any draft (§6 step 3).
         let mut next = next_after(&self.drafted, None);
         while let Some(key) = next {
             work(Work::Candidates, 1);
@@ -743,8 +726,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
                     .last_draft
                     .is_none_or(|last| now >= last.checked_add(500).expect("clock exhausted"))
             });
-            let later = desired.is_none() && deferring && self.host.op_waits(&key);
-            if due && !later && !desired.is_some_and(|page| self.held_back(&key, page)) {
+            if due && !desired.is_some_and(|page| self.held_back(&key, page)) {
                 let result = self.host.begin_draft_retiring(&key);
                 if self.host.lock_request.is_some() {
                     return Disposition::Waiting;
@@ -847,16 +829,13 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
 
     /// Whether `key`'s unsaved text can be recorded before its save: never
     /// in a stop (which saves first), and not while records cannot be
-    /// written. The save does not wait for a record that cannot be made. A
-    /// page without a file has none: left behind, it would bring the page
-    /// back after another device deleted it.
+    /// written. The save does not wait for a record that cannot be made.
     fn recordable(&self, key: &str) -> bool {
         let host = &self.host;
         self.stopping.is_none()
             && host.worker.is_none()
             && self.saves.contains(key)
             && host.pages[key].buf.is_some()
-            && host.pages[key].base != Base::Known(None)
             && !host.busy(key)
             && !host.order.gated(key)
             && !self.draft_error_names(key)
@@ -999,35 +978,29 @@ impl Reference {
         // waits while an operation vehicle naming it owes a publication.
         let mut live_ops = BTreeMap::new();
         for (name, records) in host.drafts.iter().filter(|(n, _)| n.starts_with("op-")) {
-            let versions: BTreeMap<PageKey, u64> = records
+            let records: BTreeMap<PageKey, (u64, bool)> = records
                 .iter()
-                .map(|r| (r.page.clone(), r.version))
+                .map(|r| (r.page.clone(), (r.version, r.bytes.is_none())))
                 .collect();
-            let owed = versions
+            let owed = records
                 .iter()
-                .filter(|(key, version)| logical::owes(host.pages.get(*key), **version))
+                .filter(|(key, record)| host.owes(key, **record))
                 .map(|(key, _)| key.clone())
                 .collect();
-            live_ops.insert(name.clone(), LiveOp { versions, owed });
+            live_ops.insert(name.clone(), LiveOp { records, owed });
         }
         assert_eq!(
             host.live_ops, live_ops,
             "RENAME-COST reference: live operation vehicles"
         );
         let op_waits = |key: &PageKey| {
-            (live_ops.iter()).any(|(name, op)| {
-                op.versions.contains_key(key) && logical::waits(&host.order, name, op)
-            })
+            (live_ops.values()).any(|op| op.records.contains_key(key) && !op.owed.is_empty())
         };
         let drafted: BTreeSet<_> = if host.alive {
             let candidates = self.pages.keys().chain(self.logical.keys());
             let differs = |key: &&PageKey| match self.pages.get(*key).filter(|page| page.risk) {
                 Some(page) => !self.logical.get(*key).is_some_and(|r| r.holds(page)),
-                None => {
-                    self.logical.contains_key(*key)
-                        && (host.rewritable(key)
-                            || !host.pair_retains(key) && (p.stopping.is_some() || !op_waits(key)))
-                }
+                None => self.logical.contains_key(*key) && !op_waits(key),
             };
             candidates.filter(differs).cloned().collect()
         } else {

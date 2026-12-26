@@ -9,7 +9,7 @@ import { sharedQueryResult } from "../../query/queryResultCache";
 import { doc, loadedPage, setDoc } from "../model";
 import { pageToDto, toFeedPage } from "../convert";
 import { ensurePageLoaded, installPageIdentityNavigation, reloadPageIfStillSafe, resetStore } from "../workingSet";
-import { bindHost, markDirty } from "./wiring";
+import { bindHost, consumedAnswer, decideWithoutFile, markDirty, pageFrozen, readUnsavedReport } from "./wiring";
 import { HostClient } from "./client";
 import { settle } from "./settle";
 import { beginPageHeaderEdit, finishPageHeaderEdit } from "../edits/properties";
@@ -18,7 +18,7 @@ import { redo, undo } from "../history";
 import { runSequence } from "./planner";
 import { createMemo, createRoot } from "solid-js";
 import type { PageDto } from "../../types";
-import type { PageMail } from "../../interface/ipc.gen";
+import type { PageMail, UnsavedPage } from "../../interface/ipc.gen";
 import type { PageRefusal, PublishedRevision } from "../../interface/ipc.gen";
 import { buildPeer, NativePeer, random, semantics, TARGET, type NativeImage, type NativeReply } from "./nativeConformance.test.support";
 
@@ -82,7 +82,8 @@ beforeAll(async () => {
   vi.spyOn(b, "pageSubmit").mockImplementation((session, id, key, dto, version, resolve, kinds) =>
     enqueue({ op: "submit", session, id, key, dto, version, resolve, kinds }));
   vi.spyOn(b, "pageClose").mockImplementation((session, id, key) => enqueue({ op: "close", session, id, key }));
-  vi.spyOn(b, "pageDiscard").mockImplementation((session, id, key) => enqueue({ op: "discard", session, id, key }));
+  vi.spyOn(b, "pageDiscard").mockImplementation((session, id, key, version, keep) => enqueue({ op: "discard", session, id, key, version, keep }));
+  vi.spyOn(b, "pageUnsaved").mockImplementation(session => peer.rpc({ op: "unsaved", session }));
   vi.spyOn(b, "pageSaveNow").mockImplementation(async (session, keys) => { await peer.rpc({ op: "save", session, keys }); });
   vi.spyOn(b, "pageWait").mockImplementation((session, needs) => new Promise(resolve => {
     const start = () => { void peer.rpc<PublishedRevision[] | false | null>({ op: "wait", session, needs }).then(resolve); };
@@ -160,6 +161,65 @@ it("a header's removal, Undo and Redo write the exact outline through the native
     release();
     vi.useRealTimers();
   }
+}, 60_000);
+
+/** "first text" waits in the native host for the page Alpha, whose file is gone. */
+async function textWithoutFile(): Promise<{ session: number; dto: PageDto; version: number }> {
+  resetStore(); queued = []; holdCounts = false;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const initial = await peer.rpc<NativeImage>({ op: "reset" });
+  bumpGraphEpoch();
+  const { session } = await peer.rpc<{ session: number }>({ op: "reload" });
+  const path = "pages/Alpha.md", dto = structuredClone(initial.pages.find(p => p.path === path)!.dto);
+  dto.blocks[0].raw = "first text";
+  await peer.rpc({ op: "open", session, id: 1, path }); await peer.mail(1);
+  // Typed over a file that had changed: it asks. Then the file is deleted.
+  await peer.rpc({ op: "submit", session, id: 2, key: path, dto, version: 0, resolve: null, kinds: ["save-block"] });
+  await peer.rpc({ op: "resume" }); await peer.mail(2);
+  await peer.rpc({ op: "remove", path });
+  const [{ version }] = await peer.rpc<UnsavedPage[]>({ op: "unsaved", session });
+  return { session, dto, version };
+}
+
+it.each([true, false])("a graph can be moved or restored once every waiting text is answered, without a page opened (keep: %s)", async (keep) => {
+  await textWithoutFile();
+  await bindHost();
+  const [entry] = (await readUnsavedReport()).entries;
+  expect([entry.state, entry.page?.blocks[0].raw]).toEqual(["NoFile", "first text"]);
+  let decided = false;
+  void decideWithoutFile(entry, keep).then(() => { decided = true; });
+  await pump(1);
+  expect(decided).toBe(true);
+  await peer.rpc({ op: "save", session: client.session, keys: ["pages/Alpha.md"] });
+  for (let n = 0; n < 200 && (await readUnsavedReport()).entries.length; n++) await peer.rpc({ op: "resume" });
+  expect((await readUnsavedReport()).entries).toEqual([]);
+  // Refused, it ends the peer: the host stops only for a window that took in every answer.
+  await peer.rpc({ op: "restore", consumed: consumedAnswer() });
+  expect((await peer.image(true)).pages.some(p => p.path === "pages/Alpha.md")).toBe(keep);
+  vi.useRealTimers();
+}, 60_000);
+
+it("a key pressed as early as possible never takes the place of a text without a file, also with more input on its way", async () => {
+  const { session, dto, version } = await textWithoutFile();
+  const more = structuredClone(dto);
+  more.blocks[0].raw = "first text and more";
+  // Admitted and not applied: the window went away meanwhile.
+  await peer.rpc({ op: "submit", session, id: 3, key: "pages/Alpha.md", dto: more, version, resolve: null, kinds: ["save-block"] });
+  await bindHost({ held: await peer.rpc<UnsavedPage[]>({ op: "held" }) });
+  // Opened by its name: this window knows no file of it.
+  expect(ensurePageLoaded({ name: "Alpha", kind: "page", title: "Alpha", pre_block: null,
+    blocks: [{ id: "early", raw: "", collapsed: false, children: [] }] })).toBeNull();
+  expect(pageFrozen("Alpha")).toBe(true);
+  setRaw(loadedPage("Alpha")!.roots[0], "too early", { timetracking: false });
+  await pump(1);
+  expect(pageToDto("Alpha")!.blocks[0].raw).toBe("first text and more");
+  expect(pageFrozen("Alpha")).toBe(false);
+  setRaw(loadedPage("Alpha")!.roots[0], "first text and more, and typed", { timetracking: false });
+  client.sendNow("Alpha");
+  await pump(1);
+  const { buffers } = await peer.rpc<{ buffers: Record<string, { bytes: string }> }>({ op: "inspect" });
+  expect(buffers["pages/Alpha.md"].bytes).toBe("- first text and more, and typed\n");
+  vi.useRealTimers();
 }, 60_000);
 
 afterAll(async () => {

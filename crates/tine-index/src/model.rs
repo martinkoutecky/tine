@@ -8,7 +8,7 @@ use tine_names::PageKind;
 
 /// Editable block tree node and derived display facets.
 #[deny(missing_docs)]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BlockDto {
     /// Runtime block identity; a persisted `id::` remains in `raw`. Structural
@@ -436,7 +436,7 @@ pub struct SyncConflict {
 /// pre-block and block raw text/children supply content; metadata fields do
 /// not write an implicit `title::` property.
 #[deny(missing_docs)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PageDto {
     /// Display name decoded from the file claim when loaded. On save this

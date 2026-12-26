@@ -1,6 +1,6 @@
 # 0082. A rename's pairing is recorded in its operation draft
 
-- **Status:** Accepted
+- **Status:** Superseded by [0083](0083-a-start-decides-and-the-running-order-writes.md)
 - **Date:** 2026-11-24
 
 ## Context

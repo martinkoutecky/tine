@@ -201,7 +201,7 @@ describe("formula eval context", () => {
       kind: "page" as const,
       dto: { id: "t2", raw: "Task", collapsed: false, children: [], tags: ["big idea", "plain"], properties: [] }, ...readNow(),
     };
-    expect(cellView("tags", undefined, readFormulaRowField(row, "tags"))).toEqual({ k: "chips", values: ["#big idea", "#plain"] });
+    expect(cellView("tags", undefined, readFormulaRowField(row, "tags"), "md")).toEqual({ k: "chips", values: ["#big idea", "#plain"] });
     expect(boardCardChips(row, "state").tags).toEqual(["#big idea", "#plain"]);
     expect(boardCardChips(row, "tags").tags).toEqual([]);
   });

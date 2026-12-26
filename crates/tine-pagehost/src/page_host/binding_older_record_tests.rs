@@ -24,7 +24,7 @@ fn hours(n: u64) -> Duration {
 }
 
 /// Every write to the recovery folder that `fault` names fails from here on.
-fn break_records(live: &Live, fault: &str) {
+pub(super) fn break_records(live: &Live, fault: &str) {
     match fault {
         "unlink" => live.faults(Phase::DraftUnlink, 10_000),
         "sync" => live.faults(Phase::DraftSync, 10_000),
@@ -38,19 +38,13 @@ fn break_records(live: &Live, fault: &str) {
             live.faults(Phase::DraftSync, 10_000);
         }
         // A program holds the record open and lets no one write beside it.
-        "locked" => {
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                let folder = live._dir.path().join("app/drafts-v2/test-graph");
-                fs::set_permissions(folder, fs::Permissions::from_mode(0o555)).unwrap();
-            }
-        }
+        #[cfg(unix)]
+        "locked" => lock(live._dir.path()),
         _ => panic!("no fault {fault}"),
     }
 }
 
-fn slow(live: &Live, phase: Phase) {
+pub(super) fn slow(live: &Live, phase: Phase) {
     live.host.driver.shared.with_state_for_tests(|state| {
         let delays = &mut state.progress.host.fs.delays;
         delays.insert(phase, Duration::from_millis(1500));
@@ -163,13 +157,23 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
     std::process::abort();
 }
 
+/// No file of the recovery folder can be made, renamed or removed (Unix).
+pub(super) fn lock(dir: &Path) {
+    set_mode(dir, 0o555);
+}
+
 /// The folder a start needs is usable again.
-fn unlock(dir: &Path) {
+pub(super) fn unlock(dir: &Path) {
+    set_mode(dir, 0o755);
+}
+
+#[cfg_attr(not(unix), allow(unused_variables))]
+fn set_mode(dir: &Path, mode: u32) {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let folder = dir.join("app/drafts-v2/test-graph");
-        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::set_permissions(folder, fs::Permissions::from_mode(mode)).unwrap();
     }
 }
 
@@ -267,8 +271,9 @@ fn a_changed_date_asks_and_an_unchanged_page_does_not() {
     assert!(!asks_after(|page| date(page, SystemTime::now() - hours(3))));
 }
 
-/// A new page typed behind a slow save was saved, and another device deleted
-/// or renamed it: it does not come back, and nothing is asked.
+/// A new page typed behind a slow save was saved, its record could not be
+/// removed, and another device deleted or renamed the page: it does not come
+/// back. A start cannot tell it from a page never saved, so its text waits.
 #[test]
 fn a_new_page_deleted_or_renamed_elsewhere_does_not_come_back() {
     for renamed in [false, true] {
@@ -280,35 +285,38 @@ fn a_new_page_deleted_or_renamed_elsewhere_does_not_come_back() {
             fs::remove_file(pages.join("Bar.md")).unwrap();
         }
         let live = attack::start(dir);
-        assert!(live.host.draft_status().unsaved.is_empty());
+        let waits: Vec<_> = (live.host.draft_status().unsaved.into_iter())
+            .map(|page| (page.path, page.conflict))
+            .collect();
+        assert_eq!(waits, [(NEW_PAGE.to_string(), true)]);
         assert!(!live.root.join(NEW_PAGE).exists(), "renamed: {renamed}");
         live.host.stop();
     }
 }
 
-/// Killed before a new page typed behind a slow save was ever saved: its text
-/// is not covered. The start holds nothing for the page, so a capture sent to
-/// it replaces no text, and no notice names a page that cannot be opened.
+/// Killed before a new page's first save wrote anything, or after that save
+/// failed. There is no file, which a start cannot tell from one deleted
+/// elsewhere: no page appears, and the text waits, named, until "Keep as page".
 #[test]
-fn a_new_page_killed_before_its_first_save_has_no_recovery_copy() {
-    let reopened = killed("create-waiting:PageTemp#1");
-    assert_eq!(reopened.offered, []);
-    assert!(!reopened.live.root.join(NEW_PAGE).exists());
-    let (key, page) = reopened.live.open(NEW_PAGE);
-    assert!(!page.conflict && !page.risk);
-    (reopened.live)
-        .submit(&key, "- captured\n", page.version, None)
-        .unwrap();
-    reopened.live.until_disk(NEW_PAGE, "- captured\n");
-    reopened.end();
-}
-
-/// Its save had failed before the kill: the ordinary record brings the text
-/// back without a question.
-#[test]
-fn a_new_page_whose_save_failed_is_saved_at_the_next_start() {
-    let reopened = killed("older-new-fails:none");
-    assert_eq!(reopened.offered, [(NEW_PAGE.to_string(), true, false)]);
-    reopened.live.until_disk(NEW_PAGE, MINE);
-    reopened.end();
+fn a_new_pages_first_text_waits_at_the_next_start() {
+    for case in ["create-waiting:PageTemp#1", "older-new-fails:none"] {
+        let reopened = killed(case);
+        assert_eq!(reopened.offered, [(NEW_PAGE.to_string(), true, true)]);
+        let status = reopened.live.host.draft_status();
+        let named = status.unsaved[0].page.as_ref().expect(case);
+        assert_eq!(named.blocks[0].raw, "typed in Tine", "{case}");
+        let (key, page) = reopened.live.open(NEW_PAGE);
+        let MailText::Page { dto } = &page.text else {
+            panic!("{case}: the waiting text is shown: {:?}", page.text);
+        };
+        assert_eq!(dto.blocks[0].raw, "typed in Tine", "{case}");
+        assert!(!reopened.live.root.join(NEW_PAGE).exists(), "{case}");
+        // "Keep as page": the same text, chosen over the missing file.
+        let kept = reopened
+            .live
+            .submit(&key, MINE, page.version, page.disk.as_ref());
+        kept.unwrap();
+        reopened.live.until_disk(NEW_PAGE, MINE);
+        reopened.end();
+    }
 }

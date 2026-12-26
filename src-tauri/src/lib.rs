@@ -90,6 +90,7 @@ mod search_workspace;
 mod seen;
 mod settings;
 mod share_inbox;
+mod shell_handoff;
 mod spellcheck;
 mod spotlight;
 #[cfg(test)]
@@ -450,9 +451,9 @@ const CAPTURE_FOCUS_RETRY_DELAYS_MS: [u64; 5] = [40, 120, 260, 520, 900];
 fn present_capture(window: tauri::WebviewWindow, show: u64) -> Result<(), String> {
     let _ = window.set_size(tauri::LogicalSize::new(600.0, 92.0));
     if let Ok(Some(mon)) = window.current_monitor() {
-        let size = mon.size().to_logical::<f64>(mon.scale_factor());
-        let x = ((size.width - 600.0) / 2.0).max(0.0);
-        let y = size.height * 0.18;
+        let area = workspace_windows::work_area(&mon);
+        let x = area.x + ((area.width - 600.0) / 2.0).max(0.0);
+        let y = area.y + area.height * 0.18;
         let _ = window.set_position(tauri::LogicalPosition::new(x, y));
     } else {
         let _ = window.center();
@@ -731,6 +732,7 @@ tine_interface::commands! {
         graph::suggest_graph_name => _,
         android_folder_picker::request_graph_parent => _,
         graph_move::graph_home => _,
+        graph_move::move_destination => _,
         graph_move::move_graph,
         graph_move::delete_old_graph_copy => _,
         commands::guide_pages => _,

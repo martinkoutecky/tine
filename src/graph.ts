@@ -16,6 +16,7 @@ import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owne
 import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch, graphTransitioning, setGraphTransitioning, setGraphStopped } from "./graphSession";
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
+import { openUnsavedRecovery } from "./unsavedRecovery";
 import { restartTine } from "./update";
 import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, installDayTemplate, type PageFollower, type RenameTarget, endEdit } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
@@ -191,7 +192,7 @@ export async function authorizeGraphAccess(path: string, previous?: string): Pro
  * a notice and the graph as it was, and returns aborted. */
 export async function loadGraphPath(
   requestedPath: string,
-  options: { forceRefresh?: boolean; transitionHeld?: boolean; moveInto?: string } = {}
+  options: { forceRefresh?: boolean; transitionHeld?: boolean; moveInto?: { parent: string; to: string } } = {}
 ): Promise<LoadGraphPathOutcome> {
   const { moveInto } = options;
   const forceRefresh = options.forceRefresh === true || moveInto !== undefined;
@@ -349,8 +350,8 @@ export async function loadGraphPath(
   try {
     if (moveInto === undefined) result = await backend().loadGraph(path);
     else {
-      waitingToast = pushToast(msg("graph-move-running", { path: movedPath(path, moveInto) }), "info", { sticky: true });
-      const moved = await backend().moveGraph(moveInto, consumedAnswer());
+      waitingToast = pushToast(msg("graph-move-running", { path: moveInto.to }), "info", { sticky: true });
+      const moved = await backend().moveGraph(moveInto.parent, consumedAnswer());
       if (moved.kind === "refused" && moved.refusal.reason === "halted") {
         // No page host runs, so nothing typed could be kept: input stays frozen.
         unfreeze = null;
@@ -393,7 +394,7 @@ export async function loadGraphPath(
   retireGraphCssEditor();
   unfreeze?.();
   unfreeze = null;
-  await bindHost();
+  await bindHost({ held: result.draft_status?.unsaved });
   reportDraftStatus(result.draft_status ?? null);
   void reportLegacyDrafts();
   // restoreSession below reads the registry of the graph it opens; a refresh of
@@ -469,8 +470,12 @@ function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): v
     pushToast(msg("graph-some-pages-couldn-t-be-saved-resolve"), "error");
     return;
   }
-  const shown = reason.files.slice(0, 3);
-  pushToast(msg("graph-switch-refused-pages", { pages: shown.join(", "), more: reason.files.length - shown.length }), "error");
+  pushToast(msg("graph-switch-refused-pages", firstOf(reason.files)), "error");
+}
+
+/** The first three of `names`, and how many more there are. */
+function firstOf(names: readonly string[]): { pages: string; more: number } {
+  return { pages: names.slice(0, 3).join(", "), more: Math.max(names.length - 3, 0) };
 }
 
 /** Crash-draft storage the new host could not use (STEP3 §4): saves keep
@@ -478,17 +483,24 @@ function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): v
  * recovered at the next launch (M1, Q-P1-2), so the desktop offers Restart.
  * The pages whose text is not on disk yet are named at every open (SPEC-s2
  * §4.11): what launch recovered (STEP3 §9), and what a host kept from a
- * closed window still holds, with why (B-QA). */
+ * closed window still holds, with why (B-QA). Text whose page has no file waits
+ * for the user, and the old pages a cut-off rename left are named. */
 function reportDraftStatus(status: DraftStatus | null): void {
   const unsaved = status?.unsaved ?? [];
   // A recovered page in conflict is saved only once the user chooses.
   const saving = (page: (typeof unsaved)[number]) => page.recovered && !page.conflict;
   const recovered = unsaved.filter(saving);
   if (recovered.length) {
-    pushToast(msg("graph-recovered-unsaved-edits-on-page-s-tine", { count: recovered.length, pages: recovered.map((page) => page.path).join(", ") }),
+    pushToast(msg("graph-recovered-unsaved-edits-on-page-s-tine", { count: recovered.length, ...firstOf(recovered.map((page) => page.path)) }),
       "info", { sticky: true });
   }
-  const held = unsaved.filter((page) => !saving(page));
+  const waiting = unsaved.filter((page) => page.conflict && page.page);
+  if (waiting.length) {
+    pushToast(msg("graph-text-without-page", { count: waiting.length, ...firstOf(waiting.map((page) => page.page!.name)) }), "error",
+      { sticky: true, action: { label: msg("document-review-unsaved"), run: () => openUnsavedRecovery() } });
+  }
+  if (status?.left.length) pushToast(msg("graph-rename-left-pages", { count: status.left.length, ...firstOf(status.left) }), "info", { sticky: true });
+  const held = unsaved.filter((page) => !saving(page) && !waiting.includes(page));
   if (held.length) {
     const why = (page: (typeof held)[number]) => page.conflict ? " (changed on disk; open it to choose)"
       : page.failing ? " (saving fails)" : "";
@@ -938,11 +950,6 @@ export function installDailyJournalTemplate(): () => void {
   });
 }
 
-/** Where the graph at `root` goes in the folder `parent`: its name stays. */
-function movedPath(root: string, parent: string): string {
-  return `${parent.replace(/\/+$/, "")}/${root.slice(root.lastIndexOf("/") + 1)}`;
-}
-
 function moveRefused(refusal: MoveRefusal): void {
   const [reason, detail] = refusal.reason === "unsaved"
       ? refusal.pages.length ? [refusal.reason, refusal.pages.join(", ")] : ["unsaved-unknown", ""]
@@ -964,12 +971,13 @@ export async function moveGraph(): Promise<void> {
   try {
     const chosen = await chooseNewGraphParent("move");
     if (chosen.kind === "aborted" || !owner()) return;
-    const path = movedPath(from, chosen.dir);
-    const confirmed = await readOwned(owner, backend().confirm(t("graph-move-confirm", { path }),
+    const to = await readOwned(owner, backend().moveDestination(chosen.dir));
+    if (to.kind === "stale") return;
+    const confirmed = await readOwned(owner, backend().confirm(t("graph-move-confirm", { path: to.value }),
       { okLabel: t("graph-home-move"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
-    if ((await loadGraphPath(from, { moveInto: chosen.dir })).kind === "aborted") return;
-    pushToast(msg("graph-move-done", { path: graphMeta()?.root ?? path }), "success", {
+    if ((await loadGraphPath(from, { moveInto: { parent: chosen.dir, to: to.value } })).kind === "aborted") return;
+    pushToast(msg("graph-move-done", { path: graphMeta()?.display_root ?? to.value }), "success", {
       sticky: true, action: { label: msg("graph-home-delete-old"), run: () => void deleteOldGraphCopy(from) },
     });
   } catch (error) {

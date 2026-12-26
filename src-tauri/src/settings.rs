@@ -418,7 +418,7 @@ pub(crate) async fn reveal_known_graph(path: String, app: tauri::AppHandle) -> R
     #[cfg(desktop)]
     {
         tauri::async_runtime::spawn_blocking(move || {
-            crate::platform::reveal_page_source(std::path::Path::new(&path))
+            crate::shell_handoff::shell_reveal(std::path::Path::new(&path))
         })
         .await
         .map_err(|error| error.to_string())?

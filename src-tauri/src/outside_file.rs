@@ -702,9 +702,8 @@ pub(crate) fn open_local(
     open: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let path = admit(binding, path, purpose, probe)?.into_path()?;
-    // Every OS opener accepts a path that is not there — `explorer.exe` even
-    // opens an unrelated window for one — so without this check a stale link
-    // reproduces the reported "clicking does nothing" from the other side.
+    // An OS opener may accept a path that is not there, so without this check a
+    // stale link reproduces the reported "clicking does nothing" from the other side.
     if !path.exists() {
         return Err(format!("{} could not be found", path.display()));
     }
