@@ -107,3 +107,10 @@ it("a name no page can have is an error with words", () => {
   for (const text of ["#", "[[]]", "[[ ]]", "#[[ ]]", "#a#b"]) expect(read(text).messages[0], text).toContain("names no page");
 });
 it("#it's names the page it names in a block", () => { expect(read("#it's and task = 'TODO'").messages).toEqual([]); expect(read("#it's").rows).toBe(1); });
+it("a call with a bracket in a comment is marked and kept to its own end", () => {
+  for (const call of ["any(blocks, true /* ) */)", "any(blocks, true /* ( */)", "any(blocks, true -- )\n)"]) {
+    const { query } = JSON.parse(graph.parse_query_json(`${call} and task = 'TODO'`, "tql", undefined));
+    expect(query.filter.items[0].text).toBe(call);
+    expect(query.diagnostics[0].span).toEqual({ start: 0, end: call.length });
+  }
+});

@@ -1626,3 +1626,39 @@ fn switched_off_lines_and_comments_never_touch_the_active_query() {
         assert_eq!(offs(&message_free(&printed)), rows, "{text}\n=>\n{printed}");
     }
 }
+
+/// Eight times the text takes about eight times as long to read, not 64: no
+/// place in a query is found by counting from the start of the text. The two
+/// take turns and the best time of each counts, so a busy machine only adds turns.
+#[test]
+fn reading_a_query_takes_time_in_proportion_to_its_length() {
+    let time = |text: &str| {
+        let start = std::time::Instant::now();
+        let names = page_name_literals(text).len();
+        assert!(names > 0 || !parse(text).diagnostics.is_empty());
+        start.elapsed()
+    };
+    for (line, join) in [
+        // Switched-off lines only, each a run of its own.
+        ("-- nope = 1", "\n--\n"),
+        // Retained with the place it stands at.
+        ("journal = true", " or "),
+        // A page name an export definition may rename.
+        ("page.name = 'é'", " or "),
+        // A place the pre-pass complains about.
+        ("day > -7d", " and "),
+        // Braces that never close, each in a tag of its own.
+        ("#{", ""),
+    ] {
+        let text = |bytes: usize| vec![line; bytes / (line.len() + join.len())].join(join);
+        let (short, long) = (text(4_000), text(32_000));
+        let mut best = (time(&short), time(&long));
+        for _ in 0..10 {
+            if best.1 < best.0 * 16 {
+                break;
+            }
+            best = (best.0.min(time(&short)), best.1.min(time(&long)));
+        }
+        assert!(best.1 < best.0 * 16, "{line}: {best:?}");
+    }
+}

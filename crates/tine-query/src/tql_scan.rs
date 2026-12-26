@@ -29,6 +29,9 @@ pub(crate) struct Scan<'a> {
     /// Open parentheses in the code read so far.
     pub(crate) groups: usize,
     comment_end: usize,
+    /// The end of the last word that left a `{` open. Up to there the next one
+    /// ends a tag at once, so no word is searched twice for a closing brace.
+    open_word: usize,
 }
 
 impl<'a> Scan<'a> {
@@ -37,6 +40,7 @@ impl<'a> Scan<'a> {
             text,
             groups: 0,
             comment_end: 0,
+            open_word: 0,
         }
     }
 
@@ -101,7 +105,7 @@ impl<'a> Scan<'a> {
     /// The word a tag stands in: to the next space or comma, or to a bracket
     /// that closes something around the tag (a group of the query, the macro)
     /// or opens the options map. `[[…]]` inside it is whole.
-    fn tag(&self, at: usize) -> (Piece, usize) {
+    fn tag(&mut self, at: usize) -> (Piece, usize) {
         let bytes = self.text.as_bytes();
         let (mut parens, mut braces, mut map) = (0usize, 0usize, at);
         let mut i = at + 1;
@@ -113,6 +117,7 @@ impl<'a> Scan<'a> {
                 b'(' => parens += 1,
                 b')' if parens > 0 => parens -= 1,
                 b')' if self.groups > 0 => break,
+                b'{' if i < self.open_word => break,
                 b'{' => {
                     if braces == 0 {
                         map = i;
@@ -125,7 +130,11 @@ impl<'a> Scan<'a> {
             }
             i += 1;
         }
-        (Piece::Tag, if braces > 0 { map } else { i })
+        if braces > 0 {
+            self.open_word = i;
+            i = map;
+        }
+        (Piece::Tag, i)
     }
 }
 

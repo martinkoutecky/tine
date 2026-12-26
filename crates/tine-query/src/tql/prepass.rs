@@ -43,12 +43,10 @@ pub(super) fn pre_pass(text: &str, diagnostics: &mut Vec<Diagnostic>) -> PrePass
     }
     let mut problems = Vec::new();
     let sql = rewrite(&rest, true, &mut problems);
+    let spanned = Cell::default();
     diagnostics.extend(problems.into_iter().map(|(at, diagnostic)| {
-        diagnostic.with_span(Some(Span::from_byte_range(
-            text,
-            offset + at.start,
-            offset + at.end,
-        )))
+        let at = offset + at.start..offset + at.end;
+        diagnostic.with_span(Some(Span::counted_from(text, &spanned, at)))
     }));
     let unchanged = sql.text == rest;
     PrePass {
