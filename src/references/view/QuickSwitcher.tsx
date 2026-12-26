@@ -25,6 +25,7 @@ import type { MatchSpan, PageKind, QueryExecution, Served } from "../../types";
 import type { ObjectiveMatchClass } from "../../interface/ipc.gen";
 import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../prefs/state";
 import { createNamedResolution } from "../../nameIndex";
+import { pageIdentityKey } from "../../pageIdentity";
 import type { QueryPageScope } from "../../types";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { createGraphResource } from "../../graphResource";
@@ -195,7 +196,7 @@ export function QuickSwitcher(): JSX.Element {
         pageKind: r.kind,
         path: r.path,
         adaptiveClass: "exact",
-        adaptiveIdentity: `page:${r.kind}:${r.path || r.name.toLocaleLowerCase()}`,
+        adaptiveIdentity: `page:${r.kind}:${r.path || pageIdentityKey(r.name)}`,
         adaptiveFavorite: !!isFavorite(r.name),
       }));
       if (recents.length) out.push({ header: "Recent", items: recents });
@@ -214,7 +215,7 @@ export function QuickSwitcher(): JSX.Element {
         spans: hit.evidence.flatMap((evidence) => evidence.spans),
         matchedAlias: hit.matched_alias ?? undefined,
         adaptiveClass: hit.match_class ?? "substring",
-        adaptiveIdentity: `page:${hit.page.kind}:${hit.page.path || hit.page.name.toLocaleLowerCase()}`,
+        adaptiveIdentity: `page:${hit.page.kind}:${hit.page.path || pageIdentityKey(hit.page.name)}`,
         adaptiveFavorite: !!isFavorite(hit.page.name),
       }));
     const rankedPages = rankLauncherItems(
@@ -233,9 +234,9 @@ export function QuickSwitcher(): JSX.Element {
         truncated: graphResults()?.has_more?.pages ? "pages" : undefined,
       });
 
-    // Create page (when no exact match exists).
-    const exact = pageItems.some((p) => p.t === "page" && p.adaptiveClass === "exact");
-    if (!currentPageOnly() && !pagesOnly() && !contentOnly() && (!exact || createResolution().kind === "absent"))
+    // Create page, unless the names' owner says a page or an alias has the name.
+    const named = createResolution().kind;
+    if (!currentPageOnly() && !pagesOnly() && !contentOnly() && named !== "existing" && named !== "alias")
       out.push({ header: "Create", items: [{ t: "create", name: q }] });
 
     // Commands matching the query.
@@ -265,7 +266,7 @@ export function QuickSwitcher(): JSX.Element {
           crumb: hit.block.breadcrumb ?? [],
           spans: hit.evidence.flatMap((evidence) => evidence.spans),
           adaptiveClass: hit.match_class ?? "body_evidence",
-          adaptiveIdentity: `block:${hit.kind}:${hit.path || hit.page.toLocaleLowerCase()}:${hit.block.id}`,
+          adaptiveIdentity: `block:${hit.kind}:${hit.path || pageIdentityKey(hit.page)}:${hit.block.id}`,
           adaptiveFavorite: !!isFavorite(hit.page),
         },
         onCur: currentPageOnly() || !!(curRoute && sameDestination(curRoute, hitRoute, sameRoute)),

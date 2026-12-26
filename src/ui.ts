@@ -23,7 +23,7 @@ export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts 
 import { favoriteOfDeleted } from "./favorites";
 import { changeGraphSetting, theme, setAppearancePreference } from "./prefs/state";
 import { DONE_MARKERS } from "./markers";
-import { QUERY_MACRO_NAMES, type FieldId } from "./text";
+import { QUERY_MACRO_NAMES, searchFold, type FieldId } from "./text";
 import { pref, setPref, type PrefValue } from "./prefs";
 
 export { appearancePreference, theme, resolveTheme, applyTheme, setAppearancePreference, type ThemePreference } from "./prefs/state";
@@ -1384,6 +1384,23 @@ export function closePdfExport() {
 /** Effective graph-local OG accent-removal setting for frontend search views. */
 export function searchRemoveAccents(): boolean {
   return graphConfig().enable_search_remove_accents;
+}
+
+/** Which names of one list or picker a typed filter finds, as search and page completion find them.
+ *  Keep one per list: it folds each name once, and again when the accent setting changes. */
+export function nameFilter() {
+  let folded = new Map<string, string>(), foldedWith: boolean | undefined;
+  return (typed: string): ((name: string) => boolean) => {
+    const accents = searchRemoveAccents();
+    if (accents !== foldedWith) [folded, foldedWith] = [new Map(), accents];
+    const names = folded, needle = typed.trim() && searchFold(typed.trim(), accents);
+    if (!needle) return () => true;
+    return (name) => {
+      let fold = names.get(name);
+      if (fold === undefined) names.set(name, (fold = searchFold(name, accents)));
+      return fold.includes(needle);
+    };
+  };
 }
 
 installSidebar({

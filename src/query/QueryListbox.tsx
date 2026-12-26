@@ -2,6 +2,7 @@ import { focusOnMount } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
 import { t } from "../i18n";
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from "solid-js";
+import { nameFilter } from "../ui";
 
 // **The ONE listbox keyboard/ARIA controller the query sheet uses (§7.7, D-14).** It was a private `Listbox` …
 
@@ -93,13 +94,11 @@ export function Listbox(props: {
   const controlled = () => props.query !== undefined;
   const [ownQuery, setOwnQuery] = createSignal("");
   const query = () => props.query ?? ownQuery();
+  const find = nameFilter();
   const shown = createMemo(() => {
-    if (controlled()) return props.options;
-    const needle = query().trim().toLowerCase();
-    if (!needle) return props.options;
-    return props.options.filter(
-      (option) => option.header || option.label.toLowerCase().includes(needle),
-    );
+    if (controlled() || !query().trim()) return props.options;
+    const matches = find(query());
+    return props.options.filter((option) => option.header || matches(option.label));
   });
   const [activeKey, setActiveKey] = createSignal<string | null>(null);
   // A filter that shrinks the list, or empties it, must not leave the keyboard pointing at a row that is no …

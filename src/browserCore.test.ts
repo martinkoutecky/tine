@@ -39,6 +39,8 @@ it("the parser resolves the same publication as browser core, through deltas and
       }
     };
     compare();
+    // The quick switcher asks as a page: a day written as a date is that day's journal, not a name to create.
+    expect(JSON.parse(index.resolve("2026-11-03", false))).toMatchObject({ kind: "existing", day: 20261103 });
     expect(JSON.parse(index.resolve("2026-11-03", true))).toMatchObject({
       kind: "existing", day: 20261103,
       destination: { path: "journals/2026_11_03.md", title: "Nov 3rd, 2026", kind: "journal", day: 20261103 },
