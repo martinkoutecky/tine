@@ -70,6 +70,7 @@ async function loadHarness(
     requestGraphParent: vi.fn(async () => ({ path: "/tmp", in_app_storage: false })),
     graphHome: vi.fn(async (): ReturnType<Backend["graphHome"]> => ({ in_app_storage: false, removed_with_app: false, old_copy: null })),
     moveGraph: vi.fn<Backend["moveGraph"]>(async () => { throw new Error("not moved in this test"); }),
+    moveDestination: vi.fn(async (_parent: string) => "/storage/emulated/0/Documents/notes"),
     deleteOldGraphCopy: vi.fn<Backend["deleteOldGraphCopy"]>(async () => true),
     suggestGraphName: vi.fn(async (_dir: string) => "notes"),
     createGraph: vi.fn<Backend["createGraph"]>(async () => META.root),
@@ -667,7 +668,7 @@ describe("a graph inside the app on Android", () => {
   const OLD = "/data/user/0/page.tine.app/notes";
   const DOCUMENTS = "/storage/emulated/0/Documents";
   const NEW = `${DOCUMENTS}/notes`;
-  const at = (root: string): LoadGraphResult => ({ kind: "loaded", meta: { ...META, root }, binding_generation: 1 });
+  const at = (root: string): LoadGraphResult => ({ kind: "loaded", meta: { ...META, root, display_root: root }, binding_generation: 1 });
   const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
   async function opened(home: { in_app_storage?: boolean; removed_with_app?: boolean } = { in_app_storage: true }) {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined,
@@ -746,6 +747,20 @@ describe("a graph inside the app on Android", () => {
     expect(h.api.confirm).toHaveBeenLastCalledWith(expect.stringContaining(OLD), expect.anything());
     expect(h.api.deleteOldGraphCopy).toHaveBeenCalledExactlyOnceWith(OLD);
     expect(h.setting.textContent).toBe("");
+  });
+
+  it("names the folder the core says the graph goes to, before and after the move", async () => {
+    const h = await opened();
+    h.api.loadGraph.mockResolvedValue(at("C:\\Graphs\\notes"));
+    await h.loadGraphPath("C:\\Graphs\\notes");
+    h.api.pickGraphFolder.mockResolvedValue({ status: "picked", path: "D:\\Backup" });
+    const shown = "D:\\Backup\\notes", verbatim = `\\\\?\\${shown}`;
+    h.api.moveDestination.mockResolvedValue(shown);
+    h.api.moveGraph.mockResolvedValue({ kind: "moved", graph: { ...at(verbatim), meta: { ...META, root: verbatim, display_root: shown } } } as MoveGraphReply);
+    await h.moveGraph();
+    expect(h.api.moveDestination).toHaveBeenCalledExactlyOnceWith("D:\\Backup");
+    expect(h.api.confirm).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`Move this graph to ${shown}?`), expect.anything());
+    expect(h.toasts().map(toast => toast.message)).toEqual([expect.stringContaining(`The graph is now in ${shown}.`)]);
   });
 
   it("the notice of a move deletes nothing once another graph is open", async () => {
