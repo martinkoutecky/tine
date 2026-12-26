@@ -1,8 +1,8 @@
 import { backend } from "../interface";
-import { admitRead, followPageIdentity, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, rekeyPageIdentityByPath, writtenProposal } from "../document";
+import { admitRead, flushPage, followPageIdentity, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, rekeyPageIdentityByPath, writtenProposal } from "../document";
 import { t } from "../i18n";
 import { adoptsPathRead, fromFile, fromRow, matches, ownerFilePath } from "../names";
-import { graphOwner, readOwned, type Owner } from "../owned";
+import { bindingOwner, graphOwner, readOwned, type Owner } from "../owned";
 import { pageIdentityKey } from "../pageIdentity";
 import { refreshPageIndex } from "../pageIndex";
 import type { PageLocation, Route } from "./routeTypes";
@@ -13,8 +13,15 @@ import { rewritePageTargetAcrossPanes } from "./panes";
 /** Follow a `title::` identity change into config.edn home and favorites (FAV-RETITLE).
  *  Spelling adoption of the same page identity is browsing and never writes config (D11). */
 export function followChangedIdentity(from: PageLocation, to: PageLocation): void {
-  if (to.path && from.pageKind === "page" && pageIdentityKey(from.name) !== pageIdentityKey(to.name))
-    void followPageIdentity(to.path, from.name);
+  const path = to.path;
+  if (!path || from.pageKind !== "page" || pageIdentityKey(from.name) === pageIdentityKey(to.name)) return;
+  const owner = bindingOwner();
+  // The core reads the new name from the file, so ask once the file holds it.
+  // (From a microtask: the loaded page is renamed after the views of it.)
+  queueMicrotask(async () => {
+    await flushPage(to.name);
+    if (owner()) await followPageIdentity(path, from.name);
+  });
 }
 
 /** Follow a resolved page read whose identity differs from `target`: path case/kind

@@ -53,15 +53,19 @@ export function rekeyPageIdentityByPath(id: string, newName: string, ownSaved = 
   const from: PageTarget = file(id, oldName, old.kind);
   const to: PageTarget = file(id, newName, old.kind);
   if (!publishIdentityNavigation) return false;
-  publishIdentityNavigation(from, to);
-  invalidatePageRead(oldName);
-  invalidatePageRead(newName);
-  rekeyPage(oldName, newName);
-  editPages([oldName, newName], (state) => {
-    const page = state.pages.find((candidate) => candidate.id === id && candidate.name === oldName);
-    if (page) { page.name = newName; page.title = newName; }
-    state.feed = state.feed.map((name) => name === oldName ? newName : name);
-    for (const node of Object.values(state.byId)) if (node.page === oldName) node.page = newName;
+  // Views see the new name of the route and of the page in one step.
+  const publish = publishIdentityNavigation;
+  batch(() => {
+    publish(from, to);
+    invalidatePageRead(oldName);
+    invalidatePageRead(newName);
+    rekeyPage(oldName, newName);
+    editPages([oldName, newName], (state) => {
+      const page = state.pages.find((candidate) => candidate.id === id && candidate.name === oldName);
+      if (page) { page.name = newName; page.title = newName; }
+      state.feed = state.feed.map((name) => name === oldName ? newName : name);
+      for (const node of Object.values(state.byId)) if (node.page === oldName) node.page = newName;
+    });
   });
   invalidateUndoForPage(oldName);
   return true;

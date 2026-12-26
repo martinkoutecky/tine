@@ -1,7 +1,7 @@
-// Real-app journey: a title typed into a page's properties is typed to its end
-// and names the page once, when the properties are left. Before that, every
-// automatic save renamed the page, which closed the editor under the user's
-// hands and ran the remaining letters as shortcuts.
+// Real-app journey: a title typed into a page's properties is typed to its end.
+// Every automatic save gives the page the name it then has, and the same file
+// under a new name is no navigation: the editor stays, and so does the typing
+// in a body block entered right after the properties.
 // Run once per editor: E2E_EDITOR=cm6 (default) or E2E_EDITOR=textarea.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -31,10 +31,15 @@ for (const dir of ["graph/pages", "graph/journals", "graph/logseq", "xdg/data", 
 const put = (file, text) => fs.writeFileSync(`${GRAPH}/${file}`, text);
 const read = (file) => fs.readFileSync(`${GRAPH}/${file}`, "utf8");
 const LEAVES = ["click", "escape", "arrow", "page", "tab"];
-put("logseq/config.edn", `{:file/name-format :triple-lowbar\n :favorites [${LEAVES.map((n) => `"L-${n}"`).join(" ")}]\n :default-home {:page "L-click"}}\n`);
-for (const name of ["Run", "Pauses", "Loaded", "Unloaded", "Shown", "Hidden", "Outside", "Removed", "Killed", ...LEAVES.map((n) => `L-${n}`)]) {
-  put(`pages/${name}.md`, "x:: y\n\n- first row\n- second row\n");
+const BODY = ["enter", "click", "arrow"];
+const PLAIN = "x:: y\n\n- first row\n- second row\n";
+put("logseq/config.edn", `{:file/name-format :triple-lowbar\n :favorites [${LEAVES.map((n) => `"L-${n}"`).join(" ")} "Side"]\n :default-home {:page "L-click"}}\n`);
+for (const name of ["Run", "Pauses", "Loaded", "Unloaded", "Shown", "Hidden", "Outside", "Removed", "Killed", "Side",
+  ...LEAVES.map((n) => `L-${n}`), ...BODY.map((n) => `B-${n}`)]) {
+  put(`pages/${name}.md`, PLAIN);
 }
+// The sidebar shows a page's properties when they are its first bullet.
+put("pages/Side.md", "- x:: y\n- second row\n");
 put("pages/OrgPage.org", "#+title: OrgPage\n\n* body of OrgPage\n");
 
 const env = {
@@ -58,9 +63,11 @@ async function start() {
   await ensureMainWindow(browser);
   await browser.$(".ls-block, .journal-title, .page-title").waitForExist({ timeout: 40_000 });
   await sleep(1500);
-  // A notice on screen takes the first Escape for itself.
-  await browser.execute(() => document.querySelectorAll(".toast button").forEach((button) => { if (button.textContent.trim() === "×") button.click(); }));
+  await dismissNotices();
 }
+// A notice on screen takes the first Escape for itself.
+const dismissNotices = () => browser.execute(() => document.querySelectorAll(".toast button")
+  .forEach((button) => { if (button.textContent.trim() === "×") button.click(); }));
 async function stop() {
   try { await browser?.deleteSession(); } catch {}
   try { process.kill(-driver.pid, "SIGKILL"); } catch {}
@@ -71,21 +78,22 @@ async function stop() {
 const type = async (text, gap = 100) => { for (const key of text) { await browser.keys(key); await sleep(gap); } };
 const open = async (name) => { await openPageByName(browser, name); await sleep(600); };
 /** Put the caret at the end of the properties, on a new line. */
-async function editProperties() {
-  await browser.$(".page-properties .prop-row").click();
-  await browser.$(editorSelector(".page-blocks")).waitForExist({ timeout: 5000 });
-  const text = await editorText(browser, ".page-blocks");
-  await selectEditor(browser, text.length, text.length, ".page-blocks");
+async function editProperties(scope = ".page-blocks", row = ".page-properties .prop-row") {
+  await browser.$(row).click();
+  await browser.$(editorSelector(scope)).waitForExist({ timeout: 5000 });
+  const text = await editorText(browser, scope);
+  await selectEditor(browser, text.length, text.length, scope);
   await browser.keys(["Shift", "Enter"]);
 }
+const focusedEditor = () => browser.execute(() => {
+  const element = document.activeElement;
+  const view = element?.cmTile?.root?.view;
+  if (element instanceof HTMLTextAreaElement) return { text: element.value, caret: element.selectionStart };
+  return view ? { text: view.state.doc.toString(), caret: view.state.selection.main.head } : null;
+});
 /** The properties editor is open, focused, with the caret after `title:: <title>`. */
 async function assertTyping(title, label) {
-  const state = await browser.execute(() => {
-    const element = document.activeElement;
-    const view = element?.cmTile?.root?.view;
-    if (element instanceof HTMLTextAreaElement) return { text: element.value, caret: element.selectionStart };
-    return view ? { text: view.state.doc.toString(), caret: view.state.selection.main.head } : null;
-  });
+  const state = await focusedEditor();
   assert.ok(state, `${label}: the editor lost the caret`);
   assert.equal(state.text, `x:: y\ntitle:: ${title}`, `${label}: the editor's text`);
   assert.equal(state.caret, state.text.length, `${label}: the caret`);
@@ -94,6 +102,13 @@ async function assertPage(expected, label) {
   await browser.waitUntil(async () => (await currentPageTitle(browser)) === expected, { timeout: 8000, timeoutMsg: `${label}: page is not ${expected}` });
 }
 const fileHas = (file, title, label) => assert.ok(read(file).includes(`title:: ${title}\n`), `${label}: ${file} holds ${JSON.stringify(read(file))}`);
+/** A completion list takes Escape and the arrows for itself: close it first. */
+async function closeCompletion() {
+  if (await browser.$(".autocomplete, .ac-popup").isExisting()) {
+    await browser.keys("Escape");
+    await sleep(300);
+  }
+}
 
 const word = "abcdefghijklmnopqrstuvwxyzabcdefghijklmn";
 const cases = {
@@ -103,10 +118,8 @@ const cases = {
     await type(`title:: ${word}`);
     await sleep(2500);
     await assertTyping(word, "40 letters without a pause");
-    assert.equal(await currentPageTitle(browser), "Run");
+    await assertPage(word, "named while typing");
     fileHas("pages/Run.md", word, "40 letters");
-    await blurEditor(browser, ".page-blocks");
-    await assertPage(word, "left");
   },
   async threePauses() {
     await open("Pauses");
@@ -116,27 +129,59 @@ const cases = {
     for (let part = 0; part < 4; part++) {
       await type(title.slice(part * 10, part * 10 + 10));
       if (part < 3) await sleep(3000);
-      await assertTyping(title.slice(0, part * 10 + 10).trimEnd() + (title.slice(0, part * 10 + 10).endsWith(" ") ? " " : ""), `pause ${part}`);
+      await assertTyping(title.slice(0, part * 10 + 10), `pause ${part}`);
     }
     await sleep(2500);
+    await assertPage(title, "named while typing");
     fileHas("pages/Pauses.md", title, "three pauses");
-    await blurEditor(browser, ".page-blocks");
-    await assertPage(title, "left");
+  },
+  async bodyAfterLeaving() {
+    for (const how of BODY) {
+      const from = `B-${how}`, to = `Body ${how}`;
+      await open(from);
+      await editProperties();
+      await type(`title:: ${to}`, 30);
+      // Leave at once, so that the save that renames comes while typing below.
+      if (how === "enter") {
+        await browser.keys(["Shift", "Enter"]);
+        await browser.keys("Enter");
+      }
+      if (how === "click") await (await browser.$$(".page-blocks .ls-block .block-content-wrapper")).at(-1).click();
+      if (how === "arrow") {
+        await closeCompletion();
+        await browser.keys("ArrowDown");
+      }
+      await sleep(100);
+      await browser.keys("End");
+      await type(word);
+      await sleep(2500);
+      const focused = await focusedEditor();
+      assert.ok(focused?.text.includes(word), `${how}: the body editor holds ${JSON.stringify(focused)}`);
+      await assertPage(to, how);
+      fileHas(`pages/${from}.md`, to, how);
+      assert.ok(read(`pages/${from}.md`).includes(word), `${how}: ${JSON.stringify(read(`pages/${from}.md`))}`);
+    }
   },
   async otherPagesName() {
     for (const [page, other] of [["Loaded", "Shown"], ["Unloaded", "Hidden"]]) {
       if (page === "Loaded") await open(other);
       await open(page);
+      await dismissNotices();
       await editProperties();
       await type(`title:: ${other}`);
       await sleep(3000);
       await assertTyping(other, `paused on ${other}`);
-      assert.equal(await currentPageTitle(browser), page);
-      await type("rse");
+      // Another save that wants the same taken name: the notice is not repeated.
+      await closeCompletion();
+      await browser.keys(["Shift", "Enter"]);
+      await type("y:: z");
       await sleep(2500);
-      await assertTyping(`${other}rse`, `typed past ${other}`);
-      await blurEditor(browser, ".page-blocks");
-      await assertPage(`${other}rse`, "left");
+      const notices = await browser.execute(() => [...document.querySelectorAll(".toast")].map((toast) => toast.textContent));
+      console.log(`  notices past ${other}: ${JSON.stringify(notices)}`);
+      assert.ok(notices.length <= 1, `notices: ${JSON.stringify(notices)}`);
+      assert.equal((await focusedEditor())?.text, `x:: y\ntitle:: ${other}\ny:: z`, `typed past ${other}`);
+      assert.equal(read(`pages/${other}.md`), PLAIN, `${other} changed`);
+      assert.equal(read(`pages/${page}.md`), `x:: y\ntitle:: ${other}\ny:: z\n\n- first row\n- second row\n`, `${page}`);
     }
   },
   async orgPanel() {
@@ -177,15 +222,12 @@ const cases = {
         await assertPage(from, "back on the first tab");
       }
       await editProperties();
-      await type(`title:: ${to}`);
+      await type(`title:: Ne`);
       await sleep(1500);
-      assert.equal(await currentPageTitle(browser), from, `${how}: renamed before leaving`);
+      await type(to.slice(2));
+      await sleep(1500);
       if (how === "click") await (await browser.$$(".page-blocks .ls-block .block-content-wrapper")).at(-1).click();
-      // A completion list takes Escape and the arrows for itself: close it first.
-      if ((how === "escape" || how === "arrow") && await browser.$(".autocomplete, .ac-popup").isExisting()) {
-        await browser.keys("Escape");
-        await sleep(300);
-      }
+      if (how === "escape" || how === "arrow") await closeCompletion();
       if (how === "escape") await browser.keys("Escape");
       if (how === "arrow") await browser.keys("ArrowDown");
       if (how === "page") await openPageByName(browser, "Shown");
@@ -198,15 +240,16 @@ const cases = {
       fileHas(`pages/${from}.md`, to, how);
       const names = await browser.execute(() => ({
         body: document.body.textContent,
-        tabs: [...document.querySelectorAll(".tab-title")].map((tab) => tab.textContent?.trim()),
+        listed: [...document.querySelectorAll(".tab-title, .nav-page")].map((item) => item.textContent?.trim()),
       }));
+      console.log(`  left by ${how}: ${JSON.stringify(names.listed)}`);
       assert.ok(!names.body.includes(from), `${how}: the old name is still shown (tab, Recent, sidebar or favorites)`);
+      assert.ok(!names.listed.some((name) => name?.endsWith("Ne")), `${how}: a half typed name is left`);
       assert.ok(names.body.includes(to), `${how}: the new name is not shown`);
-      console.log(`  left by ${how}: tabs ${JSON.stringify(names.tabs)}`);
     }
     const config = read("logseq/config.edn");
     for (const how of LEAVES) assert.equal(config.split(`"New ${how}"`).length - 1, how === "click" ? 2 : 1, `favorites and home once: ${config}`);
-    assert.ok(!config.includes('"L-'), `old names in config: ${config}`);
+    assert.ok(!config.includes('"L-') && !config.includes('"Ne"'), `old names in config: ${config}`);
   },
   async outsideAndRemoved() {
     await open("Outside");
@@ -223,9 +266,20 @@ const cases = {
     await selectEditor(browser, "x:: y".length, text.length, ".page-blocks");
     await browser.keys("Backspace");
     await sleep(2500);
-    assert.equal(await currentPageTitle(browser), "Titled", "renamed before leaving");
-    await blurEditor(browser, ".page-blocks");
     await assertPage("Removed", "title removed");
+    assert.equal((await focusedEditor())?.text, "x:: y", "removed: the editor stays");
+  },
+  async sidebar() {
+    await open("Shown");
+    await browser.execute(() => [...document.querySelectorAll(".nav-page")].find((item) => item.textContent?.trim().endsWith("Side"))
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true })));
+    const first = ".right-sidebar .ls-block .block-content-wrapper";
+    await browser.$(first).waitForExist({ timeout: 5000 });
+    await editProperties(".right-sidebar", first);
+    await type(`title:: ${word}`);
+    await sleep(2500);
+    await assertTyping(word, "in the sidebar");
+    fileHas("pages/Side.md", word, "sidebar");
   },
   async killed() {
     await open("Killed");

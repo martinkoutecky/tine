@@ -108,7 +108,8 @@ const outcomes: Record<string, object> = {
   query: { ...KEPT, route: "Search" },
   queryLeave: { ...ENDED, route: "Other" },
   inside: { ...ENDED, value: "F", route: "Fresh" },
-  outside: { ...ENDED, route: "Fresh" },
+  // A title changed by another program is the same page under a new name: nothing is left.
+  outside: { ...KEPT, route: "Fresh" },
   click: {live: null, handled: false, raw: "Grid\ntine.view:: grid", value: "ABCD/EFGH/IJKL/MNOP", cols: 4, editor: false},
   drag: {live: null, handled: false, raw: "Grid\ntine.view:: grid", value: "ABCD/EFGH/IJKL/MNOP", cols: 4, editor: false},
   stayClick: {live: ["col-seam", 1], handled: true, raw: "Grid\ntine.view:: grid", value: "AqBCD/E_FGH/I_JKL/M_NOP", cols: 5, editor: true},

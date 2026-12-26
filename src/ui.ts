@@ -546,6 +546,7 @@ export function followPagesInNavigation(follow: PageFollower): void {
     const next: SidebarItem = !to ? item : item.kind === "page"
       ? { kind: "page", collapsed: item.collapsed, name: to.name, pageKind: to.pageKind, path: to.path }
       : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
+    if (next !== item) renamedCards.set(copyCard(item, next), sidebarCard(item));
     const key = sidebarItemKey(next);
     if (seenSidebar.has(key)) continue;
     seenSidebar.add(key);
@@ -731,8 +732,14 @@ interface HistorySidebarContext {
   items: SidebarItem[];
 }
 
+// A card whose page got another name, and the card it first was.
+const renamedCards = new WeakMap<SidebarItem, SidebarItem>();
+/** The identity of an item's card: unchanged while its page is renamed. */
+export const sidebarCard = (item: SidebarItem): SidebarItem => renamedCards.get(item) ?? item;
+
 /** Mounted address for editing, focus and Find. Keep the spelling even if collection keys collide. */
-export function sidebarSurface(item: SidebarItem): `sidebar:${string}` {
+export function sidebarSurface(current: SidebarItem): `sidebar:${string}` {
+  const item = sidebarCard(current);
   if (item.kind === "block") return `sidebar:block:${item.uuid}`;
   if (item.kind === "query") return item.scope === "graph"
     ? "sidebar:query:graph" : `sidebar:query:${item.pageKind}:${item.page}`;

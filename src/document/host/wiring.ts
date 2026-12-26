@@ -15,14 +15,14 @@ import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed, UnsavedPage } from "../../interface/ipc.gen";
 import { editingId } from "../editorController";
-import { readPageProperty } from "../edits/properties";
+import { pagePropertyEntries, propertyKeyIdentities } from "../../text";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { bumpPageInventoryRev } from "../../graphSession";
 import { changed, installOwnPublication, noteOwnPublication, pendingDataRevision } from "../../changeKeys";
 import type { GraphChange } from "../../graphAnswers";
 import { notifyDocumentChange } from "../changeNotice";
-import { dismissToast, pushToast } from "../../toasts";
+import { dismissToast, pushToast, pushToastUnique } from "../../toasts";
 import { msg, renderEnglish, type Msg, type UiText } from "../../i18n";
 import type { BlockDto, MergeDecision, PageDto, PageKind } from "../../types";
 import { openUnsavedRecovery } from "../../unsavedRecovery";
@@ -221,7 +221,7 @@ function admittedText(key: string, dto: PageDto): void {
     inventoryPending = true;
   }
   if (dto.pre_block) adoptFoldedPageHeader(name, dto.pre_block);
-  if (path) queueMicrotask(() => void settleTitleIdentity(name, path));
+  if (path) queueMicrotask(() => void settleTitleIdentity(name, path, dto));
 }
 
 // ------------------------------------------------------------------ lifecycle
@@ -371,10 +371,7 @@ let watchingPending = false;
 function watchPendingTransitions(): void {
   if (watchingPending) return;
   watchingPending = true;
-  createRoot(() => {
-    createEffect(on([editingId, () => isBlockMoving(), () => changed("publication"), hostState], deliverPendingChanges, { defer: true }));
-    createEffect(on(editingId, settleLeftTitles, { defer: true }));
-  });
+  createRoot(() => createEffect(on([editingId, () => isBlockMoving(), () => changed("publication"), hostState], deliverPendingChanges, { defer: true })));
 }
 onGraphRewriteThaw(deliverPendingChanges);
 
@@ -786,56 +783,37 @@ export function markDirty(name: SlotName, kinds: EditKind | EditKinds): void {
   c.noteEdit(name, kinds);
 }
 
-/** The user changed the page's title: it is applied once they have left its
- * properties. Only such a change reads the file's effective name once the
- * title is removed; ordinary saves stay page-bounded. */
+/** Only explicit edits to the page's own title read the file's effective name
+ * once that title is removed; ordinary saves stay page-bounded. */
 export function noteTitleIdentityIntent(name: string): void {
   titleIntents.add(name);
 }
 
-/** The caret stands in the page's properties (its first root), where a title is
- * still being typed: it is not the page's name yet. O(loaded pages). */
-function typingProperties(name: string): boolean {
-  const root = loadedPage(name)?.roots[0];
-  return !!root && editingId() === root;
-}
-
-/** After the host took a text, and on leaving the page's properties: a changed
- * `title::` renames the loaded page (navigation, working set, client) by its
- * exact file, once the file holds it: a read of the file before then answers
- * the old name and takes the rename back. */
-async function settleTitleIdentity(name: string, path: string): Promise<void> {
-  const page = loadedPage(name);
-  if (page?.id !== path || page.kind !== "page" || typingProperties(name)) return;
+/** After the host took a text: a changed `title::` renames the loaded page
+ * (navigation, working set, client) by its exact file. */
+async function settleTitleIdentity(name: string, path: string, dto: PageDto): Promise<void> {
+  if (dto.kind !== "page") return;
   const c = host();
   const generation = pageInstanceGeneration(name);
-  let effective = readPageProperty(name, "title");
-  const removed = !effective && titleIntents.has(name);
-  if ((removed || (effective && effective !== name)) && !(c && await settle(c, [name]))) return;
-  if (removed) {
+  let effective = pagePropertyEntries(dto.pre_block, dto.format === "org" ? "org" : "md")
+    .find((entry) => propertyKeyIdentities([entry.key])[0] === "title")?.value;
+  if (!effective && titleIntents.has(name) && c) {
+    if (!await settle(c, [name])) return;
     try {
       const read = await readOwned(bindingOwner(), backend().getPageByPath(path));
       if (read.kind === "stale") return;
-      effective = read.value?.name ?? null;
+      effective = read.value?.name;
     } catch (error) {
       pushToast(msg("document-wiring-saved-the-page-but-could-not-refresh-its-title", { value1: String(error) }), "error");
       return;
     }
   }
-  if (host() !== c || pageInstanceGeneration(name) !== generation || loadedPage(name)?.id !== path
-    || typingProperties(name)) return;
-  titleIntents.delete(name);
+  if (host() !== c || pageInstanceGeneration(name) !== generation || loadedPage(name)?.id !== path) return;
   if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, true)) {
-    pushToast(msg("document-wiring-saved-the-title-but-its-page-identity-could-not-be"), "error");
+    pushToastUnique(msg("document-wiring-saved-the-title-but-its-page-identity-could-not-be"), "error");
+    return;
   }
-}
-
-/** The caret moved: apply the titles whose properties it has left. */
-function settleLeftTitles(): void {
-  for (const name of titleIntents) {
-    const path = loadedPage(name)?.id;
-    if (path) void settleTitleIdentity(name, path);
-  }
+  titleIntents.delete(name);
 }
 
 /** A title-identity rename moved the loaded instance to `newName`. */

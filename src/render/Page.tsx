@@ -353,7 +353,13 @@ export function PageView(): JSX.Element {
   // route — without this, route() would re-fire this loader, remount the feed via
   // setReady(false), and reset scroll to the top.
   const currentRoute = createMemo(() => router.route(), undefined, { equals: sameRoute });
-  ownSelectionSurface(paneSurface(pane.paneId), currentRoute, undefined, { equals: sameRoute });
+  // The view shows a file, not a name: once loaded, it stands still while that
+  // file gets another name, so nothing is loaded again and no edit ends.
+  const view = createMemo<ReturnType<PaneRouter["route"]>>((held) => {
+    const r = currentRoute();
+    return held && untrack(loadedRoute) === held && router.renamedEntry(held, r) ? held : r;
+  });
+  ownSelectionSurface(paneSurface(pane.paneId), view, undefined, { equals: sameRoute });
   // A refused path-pinned route recovers when its exact file returns (GH #863).
   const pinnedPath = createPinnedPathRecovery(currentRoute, () => setLoadRetry(value => value + 1));
   // Leaving a routed page marks it seen (ADR 0079).
@@ -370,7 +376,8 @@ export function PageView(): JSX.Element {
   });
   createEffect(() => {
     loadRetry();
-    const r = currentRoute();
+    const at = view();
+    const r = untrack(currentRoute);
     const epoch = graphEpoch(); // reload when the open graph changes
     const tabId = router.activeId();
     const revision = router.routeIntentRevision();
@@ -380,6 +387,7 @@ export function PageView(): JSX.Element {
     const routeOwner = graphOwner(owned);
     let cancelRetry: (() => void) | undefined; onCleanup(() => { requestLive = false; cancelRetry?.(); });
     setReady(false);
+    setLoadedRoute(null);
     setLoadError(null);
     const publication = pinnedPath.begin();
     // Surface keys are STATIC per pane (matching PaneLeaf's frozen provider
@@ -400,7 +408,7 @@ export function PageView(): JSX.Element {
         if (r.kind === "query" || r.kind === "pdf" || r.kind === "invalid" || r.kind === "conflicts" || r.kind === "all-pages" || r.kind === "namespaces" || r.kind === "all-graphs") {
           // Query workspaces are rendered by PaneLeaf, not PageView. Keep this
           // guard so the page loader never interprets a virtual route as a file.
-          setLoadedRoute(r);
+          setLoadedRoute(at);
           setReady(true);
           return;
         } else if (r.kind === "journals") {
@@ -462,7 +470,7 @@ export function PageView(): JSX.Element {
           if (isGuide(r.name)) {
             await ensureGuidePagesLoaded(true);
             if (!owned()) return;
-            setLoadedRoute(r);
+            setLoadedRoute(at);
             setReady(true);
             router.restoreScrollFor(r);
             return;
@@ -496,14 +504,14 @@ export function PageView(): JSX.Element {
           if (result.kind === "current" ? !result.value : !matches(loadedPage(r.name), fromRow(r))) return;
         }
         if (!owned()) return;
-        setLoadedRoute(r);
+        setLoadedRoute(at);
         setReady(true);
         // Put the scroll back where it was when we last left this entry (back/
         // forward, or returning to this tab). A new page has no saved offset → top.
         router.restoreScrollFor(r);
       } catch (e) {
         if (!owned()) return;
-        setLoadedRoute(r);
+        setLoadedRoute(at);
         setLoadError(String(e));
         setReady(true);
         if (pathRefusal) cancelRetry = pinnedPath.refuse(publication, pathRefusal, r, owned);
@@ -654,7 +662,7 @@ export function PageView(): JSX.Element {
   });
 
   const pagesToRender = () => {
-    const r = loadedRoute() ?? currentRoute();
+    const r = currentRoute();
     if (r.kind === "journals") return mainPages();
     if (r.kind !== "page") return [];
     const p = r.day !== undefined && r.path ? loadedPageByPath(r.path) : loadedPage(r.name);
@@ -678,8 +686,8 @@ export function PageView(): JSX.Element {
     if (r.kind === "page" && r.blockPos && zoomValid()) router.settleActiveBlock();
   });
   const contentReady = () => {
-    const r = loadedRoute();
-    return !!r && ready() && sameRoute(r, currentRoute()) && (r.kind !== "journals" || isLoaded() || !!feedRefusal());
+    const at = loadedRoute();
+    return !!at && ready() && at === view() && (at.kind !== "journals" || isLoaded() || !!feedRefusal());
   };
   const renderDay = (p: FeedPage) => <PageSection page={p} routed={currentRoute().kind === "page"}>
     {/* OG page/today-queries and journal: queries precede agenda. */}

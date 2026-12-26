@@ -5,15 +5,16 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { feedNames, loadedPage, resetStore, setRaw, setPageProperty, flushPage, isDirty, beginPageHeaderEdit, finishPageHeaderEdit } from "../document";
+import { feedNames, loadedPage, resetStore, setRaw, setPageProperty, flushPage, isDirty, beginPageHeaderEdit, ensurePageLoaded } from "../document";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode, doc, setDoc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { journalTitle } from "../journal";
+import { fromFile } from "../names";
 import type { GraphMeta, JournalFeedPage, PageDto, PageRead } from "../types";
 import { PageView, reloadJournalsFeedFromStart } from "../render/Page";
 import { mainPaneRouter, resetTabsToJournals } from "../navigation/router";
-import { clearRecent, recentPages, setRecentPages } from "../ui";
+import { clearRecent, closeAllRightSidebarItems, openSidebarTarget, recentPages, renamePageInNavigation, rightSidebar, setRecentPages, sidebarCard, sidebarSurface } from "../ui";
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
@@ -181,58 +182,120 @@ describe("batch 11e page identity and journal continuity", () => {
     } finally { mounted.dispose(); }
   });
 
-  it.each([
-    ["typed", "title:: Old", "title:: Project Plan", "Project Plan"],
-    ["removed", "title:: Old", "x:: y", "Physical"],
-    ["emptied", "title:: Old", "", "Physical"],
-  ])("renames for a %s title once, when the properties are left", async (_, before, after, result) => {
+  /** The routed page "Old" with its file, read once, its properties open. */
+  async function titled(roots: StoreNode[], preBlock: string | null, path: boolean) {
     const id = "pages/Physical.md";
-    setDoc({ byId: { body: node("body", "Body", "Old") },
-      pages: [{ ...page("Old", "page", ["body"], before), id }], feed: ["Old"], loaded: true });
-    mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Old", pageKind: "page", path: id });
+    setDoc({ byId: Object.fromEntries(roots.map((root) => [root.id, root])),
+      pages: [{ ...page("Old", "page", roots.map((root) => root.id), preBlock), id }], feed: [], loaded: true });
+    const dto: PageRead = { name: "Old", title: "Old", kind: "page", id, pre_block: preBlock,
+      blocks: roots.map((root) => ({ id: root.id, raw: root.raw, children: [], collapsed: false })) };
+    const byPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue(dto);
+    const byName = vi.spyOn(backend(), "getPage").mockResolvedValue(dto);
+    mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Old", pageKind: "page", ...(path ? { path: id } : {}) });
     await bindTestHost();
-    const save = vi.spyOn(backend(), "pageSubmit");
-    vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => ({ name: save.mock.calls.length ? "Physical" : "Old",
-      kind: "page", title: "Old", id, pre_block: null, blocks: [] }));
-    const header = beginPageHeaderEdit("Old")!;
-    startEditing(header, 0);
-    // The automatic save of a half typed title, and of one naming nothing yet.
-    for (const half of ["title:: Proj", "title:: ", after]) {
-      setRaw(header, half, { timetracking: false });
-      expect(await flushPage("Old")).toBe(true);
+    const mounted = mount(() => <PageView />);
+    await vi.waitFor(() => expect(mounted.root.querySelector(".page-blocks")).not.toBeNull());
+    // Reads of this page's file, by its path or by a name it has had.
+    const reads = () => byPath.mock.calls.length + byName.mock.calls.filter(([name]) => name !== "Tine").length;
+    const save = async (block: string, raw: string) => {
+      setRaw(block, raw, { timetracking: false });
+      expect(await flushPage(doc.byId[block].page)).toBe(true);
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(loadedPage("Old")?.id).toBe(id);
-      expect(editingId()).toBe(header);
-      expect(mainPaneRouter.route()).toMatchObject({ name: "Old" });
-    }
-    finishPageHeaderEdit(header);
-    endEdit("blur");
-    await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: result, path: id }));
-    expect(loadedPage(result)?.id).toBe(id);
-    expect(loadedPage("Old")).toBeUndefined();
+    };
+    return { id, mounted, reads, byName, save };
+  }
+
+  it.each([["pathless", false], ["pinned", true]])(
+    "keeps the editor and reads nothing while a save renames the shown %s page", async (_, pinned) => {
+      const { id, mounted, reads, save } = await titled([node("body", "Body", "Old")], "title:: Old", pinned);
+      try {
+        const header = beginPageHeaderEdit("Old")!;
+        startEditing(header, 0);
+        const editor = () => maybeEditorIn(mounted.root.querySelector<HTMLElement>(`[data-block-id="${header}"]`)!);
+        await vi.waitFor(() => expect(editor()).not.toBeNull());
+        const element = editor()!.element;
+        const before = reads();
+        for (const name of ["Project", "Project Plan"]) {
+          await save(header, `title:: ${name}`);
+          expect(mainPaneRouter.route()).toMatchObject({ name, path: id });
+          expect(editingId()).toBe(header);
+          expect(editor()!.element).toBe(element);
+          expect(reads()).toBe(before);
+          // A query row of the page under its new name finds the loaded copy.
+          expect(ensurePageLoaded({ name, title: name, kind: "page", id, pre_block: `title:: ${name}`, blocks: [] })).toBeNull();
+          expect(doc.pages.filter((p) => p.id === id)).toHaveLength(1);
+        }
+        // Another file that has the same name is another page: the edit ends.
+        mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Project Plan", pageKind: "page", path: "pages/Other.md" });
+        expect(editingId()).toBeNull();
+      } finally { mounted.dispose(); }
+    });
+
+  it("has favorites and home follow a new title only once the file holds it", async () => {
+    const { id, mounted } = await titled([node("body", "Body", "Old")], "title:: Old", false);
+    try {
+      let publish!: () => void;
+      const published = new Promise<void>((resolve) => { publish = resolve; });
+      const real = backend().pageWait.bind(backend());
+      vi.spyOn(backend(), "pageWait").mockImplementation(async (...args) => { await published; return real(...args); });
+      const follow = vi.spyOn(backend(), "followPageIdentity");
+      setPageProperty("Old", "title", "New");
+      const flushed = flushPage("Old");
+      await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ name: "New" }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      // The core reads the page's name from the file: before the write it finds the old one and changes nothing.
+      expect(follow).not.toHaveBeenCalled();
+      publish();
+      await flushed;
+      await vi.waitFor(() => expect(follow).toHaveBeenCalledExactlyOnceWith(id, "Old"));
+    } finally { mounted.dispose(); }
   });
 
-  it("renames for a set title only once the file holds it", async () => {
-    const id = "pages/Physical.md";
-    setDoc({ byId: { body: node("body", "Body", "Old") },
-      pages: [{ ...page("Old", "page", ["body"], "title:: Old"), id }], feed: ["Old"], loaded: true });
-    mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Old", pageKind: "page", path: id });
-    await bindTestHost();
-    let publish!: () => void;
-    const published = new Promise<void>((resolve) => { publish = resolve; });
-    const real = backend().pageWait.bind(backend());
-    const wait = vi.spyOn(backend(), "pageWait").mockImplementation(async (...args) => { await published; return real(...args); });
-    const save = vi.spyOn(backend(), "pageSubmit");
-    setPageProperty("Old", "title", "New");
-    const flushed = flushPage("Old");
-    await vi.waitFor(() => expect(save).toHaveBeenCalled());
-    await vi.waitFor(() => expect(wait).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    // A read of the file would still answer "Old" and take the rename back.
-    expect(mainPaneRouter.route()).toMatchObject({ name: "Old" });
-    publish();
-    await flushed;
-    await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ name: "New", path: id }));
+  it("loads the page asked for by a name the shown page no longer has", async () => {
+    const { mounted, byName, save } = await titled([node("body", "Body", "Old")], "title:: Old", false);
+    try {
+      const header = beginPageHeaderEdit("Old")!;
+      startEditing(header, 0);
+      await save(header, "title:: New");
+      byName.mockResolvedValue({ name: "Old", title: "Old", kind: "page", id: "pages/Old.md", pre_block: null,
+        blocks: [{ id: "other", raw: "The other page", children: [], collapsed: false }] });
+      mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Old", pageKind: "page" });
+      await vi.waitFor(() => expect(mounted.root.textContent).toContain("The other page"));
+      expect(editingId()).toBeNull();
+    } finally { mounted.dispose(); }
+  });
+
+  it("renames for a title pasted whole into an empty first block, keeping the editor", async () => {
+    const { mounted, save } = await titled([node("first", "", "Old")], null, false);
+    try {
+      startEditing("first", 0);
+      await save("first", "title:: Project Plan");
+      expect(mainPaneRouter.route()).toMatchObject({ name: "Project Plan" });
+      expect(editingId()).toBe("first");
+    } finally { mounted.dispose(); }
+  });
+
+  it("takes no title from a first bullet below a preamble", async () => {
+    const { mounted, save } = await titled([node("first", "title:: Dune", "Old"), node("body", "Body", "Old")], "type:: list", false);
+    try {
+      startEditing("body", 0);
+      await save("body", "Body typed");
+      expect(mainPaneRouter.route()).toMatchObject({ name: "Old" });
+      expect(loadedPage("Old")).toBeDefined();
+      expect(editingId()).toBe("body");
+    } finally { mounted.dispose(); }
+  });
+
+  it("keeps a sidebar card and its surface while its page is renamed", () => {
+    closeAllRightSidebarItems();
+    openSidebarTarget(fromFile("pages/Physical.md", "Old", "page"));
+    const card = rightSidebar()[0];
+    renamePageInNavigation({ name: "Old", pageKind: "page", path: "pages/Physical.md" },
+      { name: "New", pageKind: "page", path: "pages/Physical.md" });
+    expect(rightSidebar()[0]).toMatchObject({ name: "New" });
+    expect(sidebarCard(rightSidebar()[0])).toBe(card);
+    expect(sidebarSurface(rightSidebar()[0])).toBe(sidebarSurface(card));
+    closeAllRightSidebarItems();
   });
 
   it("rekeys a live pinned title identity by its unchanged physical path", async () => {

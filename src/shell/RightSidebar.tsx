@@ -6,8 +6,8 @@ import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } 
 import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
 import { dragSidebarEdge, setLeftSidebarReserve } from "../sidebarSizing";
-import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarFocusRequest, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
+import { For, Match, Show, Switch, batch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from "solid-js";
+import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarFocusRequest, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarCard, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "./sidebarReplace";
 import "../styles/rightSidebarReorder.css";
 import { graphEpoch } from "../graphSession";
@@ -152,14 +152,16 @@ export function RightSidebar(): JSX.Element {
               <div class="rs-empty">{t("right-sidebar-nothing-open-shift-click-a-page-or-block")}</div>
             }
           >
-            <For each={rightSidebar()}>
-              {(item, i) => {
-                const key = sidebarSurface(item);
+            <For each={rightSidebar().map(sidebarCard)}>
+              {(card, i) => {
+                // A row is its card; a rename of its page changes the item, not the row.
+                const item = createMemo(() => rightSidebar().find((it) => sidebarCard(it) === card) ?? card);
+                const key = sidebarSurface(card);
                 ownSelectionSurface(key);
                 const collapse = (control: HTMLButtonElement) => {
                   const doc = documentOf(control);
                   const keepFocus = doc.activeElement === control;
-                  const next = !item.collapsed;
+                  const next = !item().collapsed;
                   if (next) prepareSurfaceForUnmount(key);
                   setRightSidebarItemCollapsed(i(), next);
                   if (keepFocus) queueMicrotask(() => focusDisclosure(key, doc));
@@ -172,7 +174,7 @@ export function RightSidebar(): JSX.Element {
                 // Each sidebar item is its own editing surface, so a block that
                 // also shows in the main pane doesn't fight it for the caret.
                 <SurfaceContext.Provider value={key}>
-                  <FailureBoundary region="This sidebar item"><SidebarItemView item={item} surfaceKey={key} collapsed={!!item.collapsed} onToggle={collapse} onClose={close} row={rowAttrs(i())} /></FailureBoundary>
+                  <FailureBoundary region="This sidebar item"><SidebarItemView item={item()} surfaceKey={key} collapsed={!!item().collapsed} onToggle={collapse} onClose={close} row={rowAttrs(i())} /></FailureBoundary>
                 </SurfaceContext.Provider>
                 );
               }}
