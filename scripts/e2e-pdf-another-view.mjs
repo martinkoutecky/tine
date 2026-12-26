@@ -154,11 +154,11 @@ async function overlay(id, color, present = true) {
 }
 
 async function chooseColor(id, index) {
-  const swatch = await browser.$(`${view(id)} .pdf-color-menu .pdf-color-swatch:nth-child(${index + 1})`);
+  const swatch = await browser.$(`.pdf-color-menu .pdf-color-swatch:nth-child(${index + 1})`);
   await swatch.waitForDisplayed({ timeout: 5000 });
   const color = await browser.execute((el) => el.style.backgroundColor, swatch);
   await swatch.click();
-  await browser.$(`${view(id)} .pdf-color-menu`).waitForExist({ reverse: true, timeout: 5000 });
+  await browser.$(".pdf-color-menu").waitForExist({ reverse: true, timeout: 5000 });
   return color;
 }
 
@@ -277,7 +277,7 @@ try {
 
   journey = "delete in A propagates to B and paired files";
   await browser.$(`${view(a)} .pdf-hl[data-highlight-id="${ID}"]`).click();
-  await browser.$(`${view(a)} .pdf-hl-remove`).click();
+  await browser.$(".pdf-color-menu .pdf-hl-remove").click();
   await overlay(ID, undefined, false);
   await waitForFileText(SIDECAR, (t) => !t.includes(ID) && count(t, newId) === 1);
   await waitForFileText(NOTES, (t) => !t.includes(ID) && count(t, newId) === 1);

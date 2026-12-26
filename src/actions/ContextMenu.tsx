@@ -491,7 +491,7 @@ function MakeTemplate(props: { id: string; target: () => string | null; close: (
           onInput={(e) => setName(e.currentTarget.value)}
           onKeyDown={(e) => {
             if (imeOwnsKey(e)) return;
-            if (e.key === "Enter") { e.preventDefault(); void submit(); }
+            if (e.key === "Enter") void submit();
             else if (e.key === "Escape") { e.preventDefault(); setEditing(false); }
           }}
         />
@@ -767,7 +767,7 @@ function PageIconMenu(props: { name: string; close: () => void }): JSX.Element {
           onKeyDown={e => {
             e.stopPropagation();
             if (imeOwnsKey(e)) return;
-            if (e.key === "Enter") { e.preventDefault(); write(value().trim() || null); }
+            if (e.key === "Enter") write(value().trim() || null);
             else if (e.key === "Escape") { e.preventDefault(); cancel(); }
           }} />
         <div class="pp-hint">{t("page-icon-hint")}</div>
@@ -879,7 +879,7 @@ function RenamePage(props: {
           onInput={(e) => setValue(e.currentTarget.value)}
           onKeyDown={(e) => {
             if (imeOwnsKey(e)) return;
-            if (e.key === "Enter") { e.preventDefault(); void submit(); }
+            if (e.key === "Enter") void submit();
             else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); }
           }}
         />

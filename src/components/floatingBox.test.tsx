@@ -232,6 +232,61 @@ it("the second press of a double-click on what opened a box leaves the box open"
   expect(shown()).toBe(false);
 });
 
+it("a press counts again once the box the first press opened is gone", () => {
+  const opener = document.getElementById("opener")!;
+  opener.addEventListener("click", () => openBlockProps("a", 700, 700));
+  press(opener);
+  key(document.activeElement!, { key: "Escape" });
+  expect(shown()).toBe(false);
+  press(opener);
+  expect(shown()).toBe(true);
+});
+
+const typed = (type: "keydown" | "keypress" | "keyup", target: Element, name: string, repeat = false) => {
+  const event = new KeyboardEvent(type, { key: name, repeat, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+/** What is left of a key after its box closed, as it reaches the control that has the focus then. */
+const rest = (name: string) => [typed("keydown", document.activeElement!, name, true), typed("keypress", document.activeElement!, name),
+  typed("keyup", document.activeElement!, name)];
+
+it.each(["Enter", " "])("a box that closes while %j is down takes the rest of that key with it", async (name) => {
+  const opener = document.getElementById("opener")!;
+  opener.focus();
+  open.panel();
+  typed("keydown", document.activeElement!, name);
+  await settle(); // as after a field that saved first
+  closePageProps();
+  await settle();
+  expect(document.activeElement).toBe(opener);
+  expect(rest(name)).toEqual([true, true, true]);
+  expect(typed("keydown", opener, name)).toBe(false); // pressed anew
+  expect(typed("keypress", opener, name)).toBe(false);
+});
+
+it("a key released before its box closes, and a key of another kind, are left alone", async () => {
+  open.panel();
+  typed("keydown", document.activeElement!, "Enter");
+  typed("keyup", document.activeElement!, "Enter");
+  closePageProps();
+  await settle();
+  expect(typed("keypress", document.body, "Enter")).toBe(false);
+  open.panel();
+  typed("keydown", document.activeElement!, "x");
+  closePageProps();
+  await settle();
+  expect(typed("keydown", document.body, "x", true)).toBe(false);
+});
+
+it("Enter in a field that closes its panel is spent on that", () => {
+  open.panel();
+  const field = document.querySelector<HTMLInputElement>(".pp-input")!;
+  field.focus();
+  expect(typed("keydown", field, "Enter")).toBe(true);
+  expect(shown()).toBe(false);
+});
+
 it("a right press beside an open editor leaves the caret in it", () => {
   const editor = document.body.appendChild(document.createElement("textarea"));
   editor.className = "block-editor";

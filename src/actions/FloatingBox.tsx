@@ -5,7 +5,8 @@
  * of the window one can see (above the keyboard, inside the safe areas, at any interface zoom); what does not fit
  * scrolls inside it. After that it stays where it is, whatever changes in it, until the window itself changes or the
  * box is given another class. A box takes the focus and the keys (`keys={false}`: neither, and it follows its anchor
- * instead, but not while one works in it); Escape closes the topmost alone, and closing it gives the focus back.
+ * instead, but not while one works in it); Escape closes the topmost alone, and closing it gives the focus back, and
+ * the key that closed it does nothing more.
  *
  * Rows marked `.ctx-submenu` open their `.ctx-submenu-menu`, a box of its own, beside the row or, where the window is
  * too narrow for that, under or over it; never across it.
@@ -120,22 +121,42 @@ const holders = new WeakMap<Element, (held: boolean) => void>();
 /* The last press in each window; every window has its own clock. The second press of a double-click belongs to what the
    first one hit: when the first one opened a box, or changed what stands there in a box, or when a box has just been
    placed again, it does nothing. `spent`: the press closed a box, the veil under it does nothing more with it. */
-const noPress = () => ({ time: -Infinity, x: 0, y: 0, on: null as Element | null, spot: { left: 0, top: 0, right: 0, bottom: 0 }, opened: false, movedAt: -Infinity, stray: false, spent: false });
+const noPress = () => ({ time: -Infinity, x: 0, y: 0, on: null as Element | null, spot: { left: 0, top: 0, right: 0, bottom: 0 }, opened: null as Element | null, movedAt: -Infinity, stray: false, spent: false });
 const presses = new WeakMap<object, ReturnType<typeof noPress>>();
 const pressIn = (win: object) => presses.get(win) ?? presses.set(win, noPress()).get(win)!;
+/* The key that is down, and whether it has done its work: then it does nothing more until it is released, by its
+   keypress, its repeats or, Space, its release, whatever has the focus by then. */
+const keysDown = new WeakMap<object, { down: KeyboardEvent; spent: boolean }>();
+/** For whoever moves the focus away from under a key that is down. O(1). */
+export function spendKey(win: object): void {
+  const held = keysDown.get(win);
+  if (!held) return;
+  held.down.preventDefault(); // nothing once its keydown is over
+  held.spent = true;
+}
 const CONTROL = "button, a, input, select, textarea, label, [role], .ctx-item";
 onEachWindow((win) => {
   if (typeof win.addEventListener !== "function") return;
   const press = pressIn(win);
+  const key = (event: KeyboardEvent) => {
+    if (event.type === "keydown" && !event.repeat) { keysDown.set(win, { down: event, spent: false }); return; }
+    const held = keysDown.get(win);
+    if (held?.down.key !== event.key) return;
+    if (event.type === "keyup") keysDown.delete(win);
+    if (!held.spent) return;
+    event.preventDefault();
+    if (event.type === "keydown") event.stopImmediatePropagation();
+  };
+  const dropped = () => keysDown.delete(win); // the release goes elsewhere
   const pressed = (event: PointerEvent) => {
     press.spent = false;
     const target = event.target as Element, on = target.closest?.(CONTROL) ?? target, inBox = !!target.closest?.(".floating-veil");
     const away = Math.hypot(event.clientX - press.x, event.clientY - press.y), { left, top, right, bottom } = press.spot;
     const same = away <= 8 || away <= 24 && event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom;
-    press.stray = event.timeStamp - press.time < 500 && same && (press.opened || inBox && on !== press.on)
+    press.stray = event.timeStamp - press.time < 500 && same && (press.opened?.isConnected || inBox && on !== press.on)
       || inBox && event.timeStamp - press.movedAt < 300;
     if (press.stray) press.time = event.timeStamp;
-    else Object.assign(press, { time: event.timeStamp, x: event.clientX, y: event.clientY, on, spot: on.getBoundingClientRect?.() ?? press.spot, opened: false });
+    else Object.assign(press, { time: event.timeStamp, x: event.clientX, y: event.clientY, on, spot: on.getBoundingClientRect?.() ?? press.spot, opened: null });
   };
   const clicked = (event: MouseEvent) => {
     if (press.stray && event.detail) { event.preventDefault(); event.stopPropagation(); } // a click without a press is a key's
@@ -149,7 +170,11 @@ onEachWindow((win) => {
   win.addEventListener("pointerdown", pressed, true);
   win.addEventListener("click", clicked, true);
   win.addEventListener("mousedown", asked, true);
+  for (const type of ["keydown", "keypress", "keyup"] as const) win.addEventListener(type, key, true);
+  win.addEventListener("blur", dropped);
   return () => {
+    for (const type of ["keydown", "keypress", "keyup"] as const) win.removeEventListener(type, key, true);
+    win.removeEventListener("blur", dropped);
     win.removeEventListener("pointerdown", pressed, true);
     win.removeEventListener("click", clicked, true);
     win.removeEventListener("mousedown", asked, true);
@@ -337,7 +362,7 @@ function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
     }
     if (!keys) return;
     const press = pressIn(win);
-    press.opened = true;
+    press.opened = box;
     const was = isHTMLElementNode(active) && active !== doc.body ? active : null, below = was?.closest(".floating-box");
     const before = below ? homes.get(below) ?? [] : [], control = isElement(props.at) ? props.at : null;
     // Where a press on a control does not focus it, the box around it had the focus: then the control gets it.
@@ -349,14 +374,18 @@ function Box(props: FloatingBoxProps & { place: () => Text }): JSX.Element {
     // A caret left in a rich editor would still take what an input method commits. The editor keeps its own place.
     const caret = doc.getSelection();
     if (caret?.isCollapsed && !box.contains(caret.anchorNode)) caret.removeAllRanges();
-    onCleanup(() => queueMicrotask(() => {
-      const now = doc.activeElement;
-      if (!now || now === doc.body || box.contains(now)) {
-        const to = home.find((el) => el.isConnected && !box.contains(el));
-        if (to) to.focus({ preventScroll: true }); else focusWhatIsOpen();
-      }
-      for (const holder of holding) holders.get(holder)?.(false);
-    }));
+    onCleanup(() => {
+      // The focus goes back to what opened the box: an Enter or Space still down must not press it.
+      if (/^(Enter| )$/.test(keysDown.get(win)?.down.key ?? "")) spendKey(win);
+      queueMicrotask(() => {
+        const now = doc.activeElement;
+        if (!now || now === doc.body || box.contains(now)) {
+          const to = home.find((el) => el.isConnected && !box.contains(el));
+          if (to) to.focus({ preventScroll: true }); else focusWhatIsOpen();
+        }
+        for (const holder of holding) holders.get(holder)?.(false);
+      });
+    });
   });
   createEffect(on(cssInterfaceZoom, () => place(), { defer: true }));
   createEffect(on(() => `${props.class} ${props.veilClass}`, () => place(true), { defer: true }));
