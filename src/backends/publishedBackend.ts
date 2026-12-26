@@ -74,7 +74,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return {
         kind: "loaded",
         binding_generation: 1,
-        meta: { ...meta, root: name, display_root: name, session_id: name || "published" },
+        meta: { ...meta, root: name, key: name as typeof meta.key, display_root: name, session_id: name || "published" },
         config_problem,
       };
     },
@@ -120,6 +120,8 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
 
   const constant = {
     graphBindingGeneration: () => 1,
+    // A published graph's root is its name, not a path.
+    fileName: async (path: string) => path,
     async appPlatform() {
       return "desktop";
     },

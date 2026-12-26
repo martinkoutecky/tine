@@ -2,7 +2,7 @@
 // or missing storage does. The keys are the stored data's compatibility surface, so they are spelled here.
 import { createEffect, createRoot } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { pref, prefChoices, setPref, updatePref } from ".";
+import { filePref, pref, prefChoices, setPref, updatePref } from ".";
 import { setToasts, toasts } from "../toasts";
 
 type Spec =
@@ -19,7 +19,8 @@ const days = (key: string, lo: number, def: number, fallback: number): Spec =>
 const width = (key: string, def: number, lo: number, hi: number): Spec => ({ kind: "num", key, def, bounds: [lo, hi], reads: [lo, hi], coerce: (n) => n });
 
 // Entry name → [spec, sub-key]; the families take a settings tab and a graph root.
-const SPECS: Record<string, [Spec, ...string[]]> = {
+const GRAPH = { session_id: "graph" };
+const SPECS: Record<string, [Spec, ...unknown[]]> = {
   accent: [{ kind: "text", key: "logseq-claude.accent", def: null }],
   wide: [bool("logseq-claude.wide", false)],
   documentMode: [bool("logseq-claude.doc-mode", false)],
@@ -47,12 +48,10 @@ const SPECS: Record<string, [Spec, ...string[]]> = {
   authorMarksHidden: [bool("logseq-claude.author-marks-hidden", false)],
   graphPath: [{ kind: "text", key: "tine.graphPath", def: "" }],
   pdfTheme: [{ kind: "choice", key: "ls-pdf-viewer-theme", choices: ["light", "warm", "dark"] }],
-  refFilters: [json("logseq-claude.refFilters", "object")],
-  queryCollapsed: [json("logseq-claude.queryCollapsed", "object")],
   exportOptions: [json("tine.exportOptions", "object")],
   pdfExportOptions: [json("tine.pdfExportOpts", "object")],
   settingsAdvanced: [bool("tine.settings.advanced.general", false), "general"],
-  launcherRanking: [json("tine.launcher-ranking.v2.graph", "object"), "graph"],
+  launcherRanking: [json("tine.launcher-ranking.v2.graph", "object"), GRAPH],
 };
 
 const defaultOf = (s: Spec): unknown =>
@@ -107,9 +106,9 @@ const storage = {
 };
 // The door's signature is typed per entry; this test drives every entry by name.
 const door = { pref, setPref, updatePref } as unknown as {
-  pref(name: string, ...sub: string[]): unknown;
-  setPref(name: string, value: unknown, ...sub: string[]): unknown;
-  updatePref(name: string, f: (v: unknown) => unknown, ...sub: string[]): void;
+  pref(name: string, ...sub: unknown[]): unknown;
+  setPref(name: string, value: unknown, ...sub: unknown[]): unknown;
+  updatePref(name: string, f: (v: unknown) => unknown, ...sub: unknown[]): void;
 };
 const toastTexts = () => toasts().map((t) => t.message);
 const refuse = (method: keyof typeof storage) => vi.spyOn(storage, method).mockImplementation(() => { throw new Error("denied"); });
@@ -155,7 +154,7 @@ it("a refused write returns the value and toasts once; a refused read gives the 
   vi.restoreAllMocks();
 
   setToasts([]);
-  store.set("logseq-claude.refFilters", '{"A":{"b":"in"}}');
+  store.set("tine.exportOptions", '{"A":{"b":"in"}}');
   refuse("getItem");
   const setItem = vi.spyOn(storage, "setItem");
   const removeItem = vi.spyOn(storage, "removeItem");
@@ -165,15 +164,15 @@ it("a refused write returns the value and toasts once; a refused read gives the 
   }
   expect(setItem).not.toHaveBeenCalled();
   expect(removeItem).not.toHaveBeenCalled();
-  expect(store.get("logseq-claude.refFilters")).toBe('{"A":{"b":"in"}}');
+  expect(store.get("tine.exportOptions")).toBe('{"A":{"b":"in"}}');
   await Promise.resolve();
   expect(toastTexts()).toEqual(["Could not load display preference."]);
 });
 
 it("updatePref replaces a malformed stored map with the updated one", () => {
-  store.set("logseq-claude.queryCollapsed", "[1]");
-  door.updatePref("queryCollapsed", (m) => ({ ...(m as object), q: true }));
-  expect(store.get("logseq-claude.queryCollapsed")).toBe('{"q":true}');
+  store.set("tine.exportOptions", "[1]");
+  door.updatePref("exportOptions", (m) => ({ ...(m as object), q: true }));
+  expect(store.get("tine.exportOptions")).toBe('{"q":true}');
 });
 
 it("with no storage at all, reads give the default and writes are dropped, silently", async () => {
@@ -192,9 +191,38 @@ it("a refusal inside a tracking computation runs it once and toasts once per kin
   vi.spyOn(storage, "getItem").mockImplementation(flaky);
   vi.spyOn(storage, "setItem").mockImplementation(() => void flaky());
   let runs = 0;
-  const dispose = createRoot((dispose) => { createEffect(() => { runs++; pref("refFilters"); setPref("wide", true); }); return dispose; });
+  const dispose = createRoot((dispose) => { createEffect(() => { runs++; pref("refFilters", GRAPH); setPref("wide", true); }); return dispose; });
   await Promise.resolve();
   dispose();
   expect(runs).toBe(1);
   expect(toasts().map((t) => [t.message, t.count ?? 1])).toEqual([["Could not load display preference.", 1], ["Could not save display preference.", 1]]);
+});
+
+const FILTERS = "logseq-claude.refFilters", FOLDS = "logseq-claude.queryCollapsed";
+it.each([["refFilters", FILTERS], ["queryCollapsed", FOLDS]] as const)("%s are the graph's own; a graph with none reads the one all graphs shared", (name, shared) => {
+  const [a, b] = [{ session_id: "a" }, { session_id: "b" }];
+  const today = '{"Page":{"Tag":"in"}}';
+  store.set(shared, today);
+  expect(pref(name, a)).toEqual({ Page: { Tag: "in" } });
+  updatePref(name, (map) => ({ ...map, Page: { Tag: "out" } }), a);
+  expect(pref(name, a)).toEqual({ Page: { Tag: "out" } });
+  expect(pref(name, b)).toEqual({ Page: { Tag: "in" } });
+  // A graph that cleared its last one does not get the shared one back.
+  setPref(name, {}, a);
+  expect(pref(name, a)).toEqual({});
+  expect(store.get(shared)).toBe(today);
+  // With no graph open there is nothing to read, and nothing is stored.
+  const before = new Map(store);
+  setPref(name, { x: 1 }, null);
+  expect(pref(name, null)).toEqual({});
+  expect(store).toEqual(before);
+});
+
+it("a graph's setting takes the graph, never a path, and a new one says whose it is", () => {
+  // @ts-expect-error a path is no graph
+  void (() => pref("refFilters", "/home/me/notes"));
+  // @ts-expect-error it does not say which graph
+  void (() => pref("queryCollapsed"));
+  // @ts-expect-error a path is no graph
+  void (() => filePref("cssDraft", "/home/me/notes"));
 });

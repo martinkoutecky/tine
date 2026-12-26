@@ -473,7 +473,6 @@ export interface MessageArgs {
   "conflicts-prose-both-edits-combined-offered-because-they-touch-different-parts-of": {};
   "conflicts-prose-conflict-copy": {};
   "conflicts-prose-copy-fallback": {};
-  "conflicts-prose-copy-month": { "month": number };
   "conflicts-prose-dated-copy": { "day": string | number; "month": string | number; "year": string | number };
   "conflicts-prose-day-files": { "count": string | number };
   "conflicts-prose-drop": {};
@@ -824,6 +823,7 @@ export interface MessageArgs {
   "editor-completion-lua": {};
   "editor-completion-makefile": {};
   "editor-completion-markdown": {};
+  "editor-completion-markdown-table": {};
   "editor-completion-math-block": {};
   "editor-completion-note": {};
   "editor-completion-now": {};
@@ -1767,6 +1767,7 @@ export interface MessageArgs {
   "plugins-signed-registry-automated-deterministic-and-no-tools": {};
   "plugins-signed-review-record": { "note": string | number };
   "plugins-source-derived-port": {};
+  "plugins-starting": {};
   "plugins-stored-on-this-device-only-plugin-settings": {};
   "plugins-the-audit-also-caught-that-an-earlier": {};
   "plugins-the-report-could-not-be-fetched-and": {};
@@ -2607,7 +2608,6 @@ export interface MessageArgs {
   "root-moved-draft-error": {};
   "root-moved-notice": {};
   "root-recovery-current-unsaved": {};
-  "root-recovery-earlier-location": {};
   "root-recovery-failed": { "error": string | number };
   "root-recovery-lock-unavailable": {};
   "root-recovery-moved-durability-unwitnessed": {};

@@ -199,6 +199,8 @@ export function editorCompletions(props: CompletionAdapter) {
       COMMANDS.forEach((c) => {
         // /drawio launches an external editor — desktop only (GH #38).
         if (c.action === "drawio" && isMobilePlatform) return;
+        // A pipe table is Markdown, and only as a block's whole text: what neighbouring lines become is the parser's call.
+        if (c.action === "markdown-table" && (props.format() !== "md" || t.start > 0 || t.end < text().length)) return;
         const s = q ? commandScore(q, c) : 1;
         if (s > 0)
           scored.push({ item: { get label() { return c.label; }, insert: c.insert, caret: c.caret, action: c.action, taskMarker: c.taskMarker }, s, idx: q ? c.matchTieOrder : c.bareOrder });

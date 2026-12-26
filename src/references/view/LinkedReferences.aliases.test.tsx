@@ -4,16 +4,17 @@ import { backend } from "../../interface/backend";
 import { patchPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
 import { readPageProperty, resetStore } from "../../document";
 import { loadSingle } from "../../document/workingSet";
+import { setGraphMeta } from "../../graphSession";
 import { initParser } from "../../text/parse";
 import { LinkedReferences } from "./LinkedReferences";
 import { UnlinkedReferences } from "./UnlinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";
-import type { BacklinkFilterContext, WireGroup } from "../../types";
+import type { BacklinkFilterContext, GraphMeta, WireGroup } from "../../types";
 
 vi.mock("./LiveRefGroup", () => ({ LiveRefGroup: (p: { blocks: { id: string }[] }) =>
   <div class="test-ref-group">{p.blocks.map(b => b.id).join(",")}</div> }));
 beforeAll(() => initParser());
-afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); resetStore(); resetPageIndex(); resetReferenceSectionState(); vi.restoreAllMocks(); });
+afterEach(() => { setGraphMeta(null); document.body.innerHTML = ""; localStorage.clear(); resetStore(); resetPageIndex(); resetReferenceSectionState(); vi.restoreAllMocks(); });
 
 async function setup(pre: string | null = null, overlap = false, unlinked = false, format: "md" | "org" = "md") {
   vi.spyOn(backend(), "pageInventory").mockResolvedValue({ rev: "1", answer: { unreadable: [], entries: [
@@ -79,6 +80,8 @@ it("loads alias-named OG filters and writes the canonical name on the next chang
 });
 
 it("maps alias-named device filters to the same chip", async () => {
+  // What a device filter belongs to: with no graph open there is none to have it.
+  setGraphMeta({ session_id: "notes" } as GraphMeta);
   localStorage.setItem("logseq-claude.refFilters", JSON.stringify({ Target: { DE: "in" } }));
   const s = await setup();
   await vi.waitFor(() => expect(visible(s.root)).toBe("26"));

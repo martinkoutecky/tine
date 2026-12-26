@@ -90,6 +90,7 @@ plugins-retry = 重试
 plugins-installed-status = 已安装
 
 plugins-checking = 正在检查…
+plugins-starting = 正在启动…
 
 plugins-unavailable-on = 在 { $platform } 上不可用
 

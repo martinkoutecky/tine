@@ -355,7 +355,7 @@ describe("SheetGrid", () => {
     expect(cell).not.toBeNull();
 
     contextMenu(cell!);
-    ([...document.querySelectorAll(".ctx-item")].find((el) => el.textContent?.trim() === "Table") as HTMLElement).click();
+    ([...document.querySelectorAll(".ctx-item")].find((el) => el.textContent?.trim() === "Tine table") as HTMLElement).click();
     expect(blockProperty("c2", "tine.view")).toBe("table");
 
     contextMenu(cell!);

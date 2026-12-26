@@ -1906,7 +1906,6 @@ html[data-mobile-editing-dock] .app-container {
   border-radius: 12px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
   display: flex;
-  overflow: hidden;
 }
 /* Left tab navigation (OG-style). */
 .settings-nav {
@@ -1918,6 +1917,7 @@ html[data-mobile-editing-dock] .app-container {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow-y: auto;
 }
 .settings-nav-title {
   font-size: 16px;
@@ -1953,10 +1953,8 @@ html[data-mobile-editing-dock] .app-container {
   flex: 1;
   min-width: 0;
   /* min-height:0 lets this flex child shrink below its content height so the
-     body's overflow scroll actually engages. Without it, in the mobile column
-     layout (.settings-modal flex-direction:column) the pane grows to fit its
-     content and the modal's overflow:hidden clips the overflow, making lower
-     settings unreachable on narrow viewports / Android (GH: Martin). */
+     body's overflow scroll actually engages, also in the column layout of a
+     narrow window. */
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -1971,6 +1969,7 @@ html[data-mobile-editing-dock] .app-container {
   border-bottom: 1px solid var(--border-color);
 }
 .settings-search-input {
+  min-width: 0;
   margin-inline-start: auto;
   width: min(260px, calc(40vw / var(--interface-zoom, 1)));
   border: 1px solid var(--border-color);

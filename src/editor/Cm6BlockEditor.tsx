@@ -1,7 +1,7 @@
 // Experimental editor. lsdoc owns structural spans; highlight.js supplies code tokens.
 import { createEffect, createMemo, createSignal, For, Show, getOwner, onCleanup, onMount, runWithOwner, untrack, useContext, type JSX } from "solid-js";
 import { render } from "solid-js/web";
-import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Range, type Transaction } from "@codemirror/state";
+import { Annotation, Compartment, EditorState, StateEffect, StateField, type Range, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
 import { annotationInfo, depthOf, finishPageHeaderEdit, historyReplaying, isBlockMoving, nextVisible, node, loadedPage, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
@@ -17,6 +17,7 @@ import { concealedSpans, glyphDecorations, glyphRevealChanges, type InlineLook, 
 import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
 import { cm6Formatting } from "./cm6Formatting";
 import { cm6Structure } from "./cm6Structure";
+import { drawnLine } from "./cm6ArrowLeave";
 import { cm6Press, drawnAsPressed, markupShownAt, openedByPress, release } from "./cm6Press";
 import { commentKey } from "./commentKeys";
 import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, previewItems, drawingOf } from "../render";
@@ -226,11 +227,6 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       blockId: props.id,
       cell: cell ?? undefined,
       blur: () => view?.contentDOM.blur(),
-      replaceText: (text, container) => {
-        if (!view || !current() || typing.active() || !container.contains(view.contentDOM)) return false;
-        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: "input" });
-        return true;
-      },
       textSelection: () => {
         const s = view?.state.selection.main;
         return view && s && !s.empty ? { text: view.state.doc.toString(), start: s.from, end: s.to } : null;
@@ -563,13 +559,11 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
         head = want.direction === "backward" ? want.start : want.end;
       }
       else if (want && "edge" in want) {
-        const edge = want.edge === "first" ? 0 : view.state.doc.length;
         // Reveal the destination source before measuring its row: a concealed
         // planning line otherwise shares the header's visual line box.
-        view.dispatch({ selection: { anchor: edge } });
-        const row = view.moveToLineBoundary(EditorSelection.cursor(edge), false).head;
-        const end = view.moveToLineBoundary(EditorSelection.cursor(edge), true).head;
-        anchor = head = Math.min(row + want.col, end);
+        view.dispatch({ selection: { anchor: want.edge === "first" ? 0 : view.state.doc.length } });
+        const { from, to } = drawnLine(view, view.state.selection.main);
+        anchor = head = Math.min(from + want.col, to);
       }
       if (code() && historySelection) {
         anchor -= code()!.open.length; head -= code()!.open.length;
@@ -579,6 +573,9 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     };
     focusMountedEditor(props.id, props.surface, () => view!.contentDOM, again => {
       if (current()) focusNow(again);
+    }, text => {
+      if (!current()) return;
+      view!.dispatch({ changes: { from: 0, to: view!.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: "input" });
     });
     const caretReveal = cm6CaretReveal(view);
     view.dispatch({ effects: StateEffect.appendConfig.of(caretReveal.extension) });

@@ -76,7 +76,11 @@ kind: PageKind,
  */
 block_id: string, };
 export type BackupFailed = { bindingGeneration: number, failure: string, };
-export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, };
+export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, 
+/**
+ * Of another graph, which the user took off the list of graphs.
+ */
+deletable: boolean, };
 export type BareHead = "task" | "priority";
 export type BlockChanged = { block_path: Array<number>, changed: Changed, };
 export type BlockDto = { 
@@ -595,8 +599,14 @@ root: string,
  */
 display_root: string, 
 /**
- * Stable per-graph session key (`tine_owner::session_id` on desktop) for
- * device-local graph-scoped preferences such as launcher ranking.
+ * The graph's key on this device (`tine_owner::register`): it stays when
+ * the graph moves, and names it in settings and records outside the graph.
+ * Its type in the window is one that a path does not have.
+ */
+key: string & { readonly ofGraph: never }, 
+/**
+ * The key's session name, without a path, for device-local graph-scoped
+ * preferences such as launcher ranking.
  */
 session_id: string, 
 /**
@@ -1143,7 +1153,11 @@ path: string,
  * window then sends its text as stale input, D-b, S5).
  */
 baselineEntry: boolean, };
-export type Orphan = { id: string, old_root: string | null, };
+export type Orphan = { id: string, 
+/**
+ * The folder that is gone; or the open graph's own, for texts kept under its name.
+ */
+old_root: string, };
 export type OwedPage = { key: string, version: number, };
 export type OwnChoice = { edits: Array<AliasEdit>, effect: Effect, };
 export type OwnRefusal = { "kind": "plan", reason: RenameBlocked, } | { "kind": "aliasLine", page: string, path: string, } | { "kind": "other" };
@@ -1967,8 +1981,8 @@ export type ShareIntakeItem = { id: string, ordinal: number | null, state: Share
 export type ShareIntakeState = "fresh" | "pending" | "written";
 export type ShareRecovery = { 
 /**
- * The bound graph (its root) the item is ingested into; another graph
- * never receives or acknowledges it.
+ * The key of the graph the item is ingested into; another graph never
+ * receives or acknowledges it. A listing states the key an open graph has now.
  */
 graph: string, 
 /**
@@ -2426,7 +2440,7 @@ export interface Commands {
   list_template_names: { args: Record<string, never>; result: Array<string> };
   list_templates: { args: { name?: string | null }; result: Array<TemplateDto> };
   live_conflict_diff: { args: { path: string; page: PageInput; baseRev?: string | null }; result: SyncConflictDiff };
-  load_graph: { args: { path: string; relocatedFrom?: string | null }; result: LoadGraphResult };
+  load_graph: { args: { path: string }; result: LoadGraphResult };
   load_plugin_registry_cache: { args: Record<string, never>; result: PluginRegistryCacheLoad };
   load_session: { args: Record<string, never>; result: string | null };
   load_workspaces: { args: Record<string, never>; result: string };

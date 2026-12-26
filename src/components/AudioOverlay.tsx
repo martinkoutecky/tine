@@ -6,7 +6,7 @@ import { t } from "../i18n";
 // closes. It deliberately does not decode the whole track merely to draw a
 // waveform: long compressed recordings can expand into gigabytes of PCM.
 
-import { For, Show, createEffect, on, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, createRenderEffect, on, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { audioPlayer, setAudioPlayer } from "../ui";
 import { backend, isTauri, readOr } from "../interface";
 import { graphOwner, latestOwner, readOwned } from "../owned";
@@ -250,11 +250,7 @@ export function AudioOverlay(): JSX.Element {
             <select
               class="audio-rate settings-select"
               value={String(rate())}
-              onChange={(e) => {
-                const v = Number(e.currentTarget.value);
-                setRate(v);
-                if (audioEl) audioEl.playbackRate = v;
-              }}
+              onChange={(e) => setRate(Number(e.currentTarget.value))}
             >
               <For each={[0.5, 0.75, 1, 1.25, 1.5, 2]}>
                 {(r) => <option value={String(r)}>{r}×</option>}
@@ -262,7 +258,7 @@ export function AudioOverlay(): JSX.Element {
             </select>
           </div>
           <audio
-            ref={audioEl}
+            ref={(el) => { audioEl = el; createRenderEffect(() => { el.defaultPlaybackRate = el.playbackRate = rate(); }); }}
             style={{ display: "none" }}
             src={resolvedSrc() || undefined}
             autoplay

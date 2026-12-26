@@ -55,7 +55,7 @@ import { mobileDrawerMode, pdfTakesOverPane, tabStripFits, type InvalidRoute, ty
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen, restoreDrawerFocus } from "./ui";
 import { setGraphTransitioning, graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { openShareDialog } from "./shareState";
-import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, loadedPage, endEdit } from "./document";
+import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, endEdit } from "./document";
 
 installAliasDraftRouteHandler((name, kind) => open(fromRow({ name, pageKind: kind })));
 import { pushToast } from "./toasts";
@@ -75,10 +75,10 @@ import { maybeShowDefenderHint } from "./defenderHint";
 import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type Owned, type Owner } from "./owned";
 import { focusedSurfaceOwner, holdReadingPlace } from "./navigation";
-import { anchorDecision } from "./names";
+import { anchorDecision, isGuide } from "./names";
 import { parserFailed } from "./text/parse";
 import { warnIfSoftwareRendering } from "./gpu";
-import { initSmoothScroll } from "./prefs/smoothScroll";
+import { initSmoothScroll, smoothScroller } from "./prefs/smoothScroll";
 import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePrompt, openSelectedComment, probeGraphGit } from "./comments";
 import { MobileKeyboardToolbar, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { dbg, recordDiagnostic, recordSessionActive } from "./debug";
@@ -352,6 +352,7 @@ function PaneScroller(props: {
   };
   onMount(() => {
     onCleanup(holdReadingPlace(scroller));
+    onCleanup(smoothScroller(scroller));
     measure();
     const cancelFrame = requestFrame(scroller, measure);
     const observer = newResizeObserver(scroller, measure);
@@ -608,7 +609,7 @@ export function App(): JSX.Element {
   // The page the focused pane shows, when it is one the user can share (not the bundled Guide).
   const sharePage = (): string | null => {
     const page = routedPage();
-    return page && !loadedPage(page.name)?.guide ? page.name : null;
+    return page && !isGuide(page.name) ? page.name : null;
   };
   const topbarActions = {
     calendar: () => openCalendarJump(),

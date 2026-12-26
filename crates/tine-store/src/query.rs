@@ -21,7 +21,7 @@ use tine_names::{PageEntry, PageKind};
 use tine_query::admit_source;
 use tine_text::authored::AuthoredId;
 use tine_text::doc::{DocBlock, Document};
-use tine_text::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS;
+use tine_text::property_keys::hidden;
 pub(crate) mod eval;
 pub(crate) mod exec;
 mod export_hydration;
@@ -1969,20 +1969,8 @@ pub(crate) fn autocomplete_property_facets_scoped(
     max_items: usize,
     max_bytes: usize,
 ) -> (Vec<(String, Vec<String>)>, bool) {
-    use std::collections::{BTreeMap, BTreeSet, HashSet};
+    use std::collections::{BTreeMap, BTreeSet};
 
-    let hidden: HashSet<String> = HIDDEN_BUILT_IN_PROPERTY_KEYS
-        .iter()
-        .copied()
-        .map(str::to_owned)
-        .chain(
-            graph
-                .config()
-                .block_hidden_properties
-                .iter()
-                .map(|key| fold_property_key(key.trim_start_matches(':'))),
-        )
-        .collect();
     let parse_config = tine_config::ParseConfig::from_config(graph.config());
     let mut items = 0usize;
     let mut bytes = 0usize;
@@ -1992,7 +1980,7 @@ pub(crate) fn autocomplete_property_facets_scoped(
         let mut map: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut offer = |source_key: String, source_value: String| {
             let key = fold_property_key(&source_key);
-            if key.is_empty() || hidden.contains(&key) {
+            if key.is_empty() || hidden(&key, &graph.config().block_hidden_properties) {
                 return;
             }
 
@@ -2025,7 +2013,7 @@ pub(crate) fn autocomplete_property_facets_scoped(
         // each ref, never the joined string (GH #737). The parser decides.
         let mut offer_value = |entry: &PageEntry, key: String, value: String| {
             let norm = fold_property_key(&key);
-            if hidden.contains(&norm) {
+            if hidden(&norm, &graph.config().block_hidden_properties) {
                 return;
             }
             match scope {
@@ -3660,6 +3648,32 @@ mod tests {
             (Vec::new(), false)
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Tine's own `tine.*` keys are hidden from the property names offered
+    /// while typing, as search and drawing hide them (OG search.cljs:184-189
+    /// removes exactly the hidden set).
+    #[test]
+    fn tine_keys_are_not_offered_while_typing() {
+        use std::fs;
+
+        let dir = crate::test_support::fresh_dir("tine-hidden-keys-");
+        fs::create_dir_all(dir.join("pages")).unwrap();
+        fs::create_dir_all(dir.join("journals")).unwrap();
+        fs::create_dir_all(dir.join("logseq")).unwrap();
+        fs::write(dir.join("logseq/config.edn"), "{}").unwrap();
+        fs::write(
+            dir.join("pages/P.md"),
+            "tine.exports:: true\n\n- first\n  tine.color:: red\n  kind:: note\n",
+        )
+        .unwrap();
+        let graph = test_snapshot(&dir);
+        let keys: Vec<String> = all_autocomplete_facets(&graph)
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect();
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(keys, ["kind"]);
     }
 
     #[test]

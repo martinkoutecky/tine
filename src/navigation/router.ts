@@ -18,7 +18,7 @@ import { navReuseTabs } from "../prefs/state";
 import { isMobilePlatform } from "../nativeChrome";
 import type { PageKind } from "../types";
 import { retirePdfNavigationIntent } from "./pdfNavigation";
-import { notifyNavigation, routeStateHandler, type PageFollower, type PageLocation, type PageTarget, type QueryPresentation, type QueryRoute, type QueryRoutePatch, type PdfRoute, type Route } from "./routeTypes";
+import { PDF_VIEW, notifyNavigation, routeStateHandler, type PageFollower, type PageLocation, type PageTarget, type QueryPresentation, type QueryRoute, type QueryRoutePatch, type PdfRoute, type Route } from "./routeTypes";
 import { mainWindow } from "../windowRealm";
 import { readingPlaceOf, restoreReadingPlace, type ReadingPlace } from "./readingPlace";
 import {
@@ -89,6 +89,8 @@ export interface PaneRouter {
   tabs: Accessor<Tab[]>;
   activeId: Accessor<string>;
   setScrollerElement(el: HTMLElement | null): void;
+  /** The element that scrolls this pane, while it has one. */
+  scroller(): HTMLElement | null;
   activeTab(): Tab;
   tabRoute(t: Tab): Route;
   route(): Route;
@@ -236,9 +238,7 @@ export function mintPdfViewId(used: ReadonlySet<string> = new Set()): string {
 export function makePdfRoute(filename: string, label: string, state: {
   page?: number; scale?: number; viewId?: string;
 } = {}): PdfRoute {
-  return { kind: "pdf", viewId: state.viewId ?? mintPdfViewId(), filename, label,
-    ...(state.page !== undefined ? { page: state.page } : {}),
-    ...(state.scale !== undefined ? { scale: state.scale } : {}) };
+  return { kind: "pdf", viewId: state.viewId ?? mintPdfViewId(), filename, label, ...PDF_VIEW.place(state) };
 }
 
 function duplicateRoute(route: Route): Route {
@@ -444,13 +444,8 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   }
 
   function mainScroller(): HTMLElement | null {
-    if (scrollerElement) {
-      if (scrollerElement.isConnected) return scrollerElement;
-      scrollerElement = null;
-    }
-    if (typeof document === "undefined") return null; // no-DOM (unit tests)
-    // The journal feed scroller exists only in the main window.
-    return mainWindow.document.querySelector(".main-content");
+    // A pane without a scroller (a PDF) has none: never another pane's.
+    return scrollerElement?.isConnected ? scrollerElement : null;
   }
 
   /** Record the current scroll offset against the active tab's current route.
@@ -628,13 +623,9 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
   function updateActivePdfViewState(state: { page?: number; scale?: number }) {
     const current = route();
     if (current.kind !== "pdf") return;
-    const page = state.page !== undefined && Number.isSafeInteger(state.page) && state.page > 0
-      ? state.page : current.page;
-    const scale = state.scale !== undefined && Number.isFinite(state.scale) && state.scale > 0
-      ? state.scale : current.scale;
-    if (page === current.page && scale === current.scale) return;
-    commit(withShown(tabs(), activeId(), { ...current, ...(page !== undefined ? { page } : {}),
-      ...(scale !== undefined ? { scale } : {}) }));
+    const next = { ...current, ...PDF_VIEW.place(state) };
+    if (next.page === current.page && next.scale === current.scale) return;
+    commit(withShown(tabs(), activeId(), next));
     clearTimeout(pdfViewStateSaveTimer);
     pdfViewStateSaveTimer = setTimeout(persist, 750);
   }
@@ -1101,6 +1092,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     tabs,
     activeId,
     setScrollerElement,
+    scroller: mainScroller,
     activeTab,
     tabRoute,
     route,
