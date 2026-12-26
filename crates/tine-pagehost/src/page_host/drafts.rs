@@ -14,13 +14,6 @@ pub(super) struct Record {
     pub bytes: Text,
 }
 
-impl Record {
-    /// A text for a page that had no file.
-    pub fn makes_page(&self) -> bool {
-        self.base == Base::Known(None) && self.bytes.is_some()
-    }
-}
-
 /// A4 trash custody marker: the exact page key and payload basename.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Marker {
@@ -339,7 +332,8 @@ pub(super) fn scan(files: Vec<(String, Vec<u8>)>) -> Scan {
     {
         let pairs = result.pairs.get(name).map_or(&[][..], Vec::as_slice);
         let moved = |n: usize| pairs.iter().any(|&(new, _)| new as usize == n);
-        let made = (records.iter().enumerate()).filter(|(n, r)| r.makes_page() && !moved(*n));
+        let made =
+            (records.iter().enumerate()).filter(|(n, r)| r.base.makes_page(&r.bytes) && !moved(*n));
         result.made.extend(made.map(|(_, r)| r.page.clone()));
     }
     result

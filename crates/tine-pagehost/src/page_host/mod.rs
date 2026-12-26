@@ -162,6 +162,13 @@ enum Base {
     Unknown,
 }
 
+impl Base {
+    /// `text` on this base is for a page that has no file.
+    fn makes_page(&self, text: &Text) -> bool {
+        *self == Base::Known(None) && text.is_some()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Page {
     buf: Text,
@@ -210,11 +217,6 @@ impl Page {
     /// The page holds text that is not safely on disk: it keeps a draft.
     fn hold(&mut self) {
         self.risk = true;
-    }
-
-    /// It holds a text for a page that has no file.
-    fn makes_page(&self) -> bool {
-        self.base == Base::Known(None) && self.buf.is_some()
     }
 
     /// Its save of `bytes` published: they are the base, nothing is owed.
@@ -1358,22 +1360,13 @@ impl<F: HostIo> Host<F> {
         let synced = matches!(self.fs.draft_sync(), Ok(Witness::Durable));
         self.after_draft_sync(synced, &scan);
         let vehicles = logical::newest_vehicles(&scan);
-        // Before anything else touches a page: which cut-off operations go on.
-        let decided = self.decide_operations(&scan, &vehicles);
-        self.with_locks(&keys, |host| {
+        let decided = self.with_locks(&keys, |host| {
             for (key, record) in &scan.logical {
-                if decided.done.contains(key) {
-                    continue;
-                }
-                host.storage_diag
-                    .drafts_recovered
-                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let base = host.start_base(record, &vehicles, &decided);
                 host.set_page(
                     key,
                     Some(Page {
                         buf: record.bytes.clone(),
-                        base,
+                        base: record.base.clone(),
                         version: record.version,
                         typed: true,
                         risk: true,
@@ -1382,6 +1375,21 @@ impl<F: HostIo> Host<F> {
                     }),
                 );
             }
+            // Before anything else touches a page: which cut-off operations go on.
+            let decided = host.decide_operations(&scan, &vehicles);
+            for (key, record) in &scan.logical {
+                if decided.done.contains(key) {
+                    host.set_page(key, None);
+                    continue;
+                }
+                host.storage_diag
+                    .drafts_recovered
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let base = host.start_base(record, &vehicles, &decided);
+                let page = host.pages[key].clone();
+                host.set_page(key, Some(Page { base, ..page }));
+            }
+            decided
         });
         let over = decided.over.clone();
         self.left = decided.left.clone();

@@ -473,16 +473,18 @@ fn g_text_typed_on_the_old_page_stays_beside_the_new_one() {
     typed_while_a_start_goes_on("pages/a.md", &[&pages[..], &more[..]].concat());
 }
 
-/// The start that leaves an old page standing names it, once.
+/// The start that leaves an old page standing names it, once. One that another
+/// program changed is not the start's to leave: Tine asks about it, each time.
 #[test]
 fn g_a_start_names_the_old_page_it_leaves() {
     let _guard = crate::integration_lock();
-    let cases: [(&[&str], &[&str]); 3] = [
-        (&[], &[]),
-        (&["a.md"], &["pages/a.md"]),
-        (&["c.md"], &["pages/a.md"]),
+    let old = "pages/a.md";
+    let cases: [(&[&str], &[&str], &[&str]); 3] = [
+        (&[], &[], &[]),
+        (&["a.md"], &[], &[old]),
+        (&["c.md"], &[old], &[]),
     ];
-    for (changed, left) in cases {
+    for (changed, left, asked) in cases {
         let graph = cut_off_rename();
         graph.writable("journals", true);
         for page in changed {
@@ -493,6 +495,11 @@ fn g_a_start_names_the_old_page_it_leaves() {
             let status = serde_json::to_value(host.draft_status()).unwrap();
             settle(&host);
             assert_eq!(status["left"], serde_json::json!(named), "{changed:?}");
+            let status = serde_json::to_value(host.draft_status()).unwrap();
+            let asks = |page: &&serde_json::Value| page["conflict"] == true;
+            let unsaved = status["unsaved"].as_array().unwrap().iter();
+            let asks: Vec<_> = unsaved.filter(asks).map(|page| &page["path"]).collect();
+            assert_eq!(asks, asked, "{changed:?}");
         }
     }
 }

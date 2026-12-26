@@ -141,7 +141,8 @@ impl<F: HostIo> Host<F> {
             return false;
         };
         let saves = !p.conflict && p.base != Base::Unknown;
-        saves && (p.version == version || p.makes_page()) && self.order.runs(key, version)
+        let ours = p.version == version || p.base.makes_page(&p.buf);
+        saves && ours && self.order.runs(key, version)
             || removes
                 && p.buf.is_some()
                 && (saves && self.order.carrier(key).is_some() || p.base == Base::Unknown)
@@ -310,15 +311,20 @@ impl<F: HostIo> Host<F> {
         self.fs.launch_displaced(&recovered);
     }
 
-    /// The base launch recovers `key`'s `record` (held by `vehicles`) on. A
-    /// page whose file holds the record's base may hold it because the
-    /// record's text was never saved, which saves it now without a question,
-    /// or because the base was saved again later: then it is unknown, so the
-    /// record's text is offered as a conflict and never replaces the file by
-    /// itself. The page's file is read only when it is the later one.
-    pub(super) fn recovered_base(&mut self, key: &str, record: &Record, vehicles: &[&str]) -> Base {
+    /// The base launch recovers `record`'s page on. A page whose file holds
+    /// the record's base may hold it because the record's text was never
+    /// saved, which saves it now without a question, or because the base was
+    /// saved again later: then it is unknown, so the record's text is offered
+    /// as a conflict and never replaces the file by itself. The page's file is
+    /// read only when it is later than the record (`vehicles`, by page).
+    pub(super) fn recovered_base(
+        &mut self,
+        record: &Record,
+        vehicles: &BTreeMap<&str, Vec<&str>>,
+    ) -> Base {
+        let key = &record.page;
         // Identical copies: the oldest tells when the record was made.
-        if !(vehicles.iter()).any(|name| self.fs.saved_since(key, name)) {
+        if !(vehicles[key.as_str()].iter()).any(|name| self.fs.saved_since(key, name)) {
             return record.base.clone();
         }
         match self.fs.read_page(key) {

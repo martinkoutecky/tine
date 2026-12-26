@@ -247,8 +247,8 @@ impl<F: HostIo> Host<F> {
     /// L2 (RENAME-COST): the vehicles that retire operation vehicles `ops`,
     /// which owe nothing or whose page another operation took: a durable copy
     /// of each record only they hold that its page still needs, then their
-    /// unlinks. What is owed stays one operation's; any other text at risk
-    /// is its page's own, and a removal needs none.
+    /// unlinks. What is owed stays one operation's; anything else at risk
+    /// is its page's own.
     pub(super) fn absorb(&self, ops: &BTreeSet<String>) -> VecDeque<Vehicle> {
         // A copy of it, or a newer operation's record of its page.
         let elsewhere = |r: &Record| {
@@ -267,15 +267,15 @@ impl<F: HostIo> Host<F> {
                     continue;
                 };
                 let newest = self.durable.get(&r.page).is_some_and(|w| w.wseq == r.wseq);
-                if !(newest || page.makes_page()) || elsewhere(r) {
+                if !(newest || page.base.makes_page(&page.buf)) || elsewhere(r) {
                     continue;
                 }
-                if self.owes(&r.page, (r.version, false)) {
+                if self.owes(&r.page, (r.version, r.bytes.is_none())) {
                     let kept = owed.entry(&r.page).or_insert((op, r.clone()));
                     if r.wseq > kept.1.wseq {
                         *kept = (op, r.clone());
                     }
-                } else if newest && r.bytes.is_some() {
+                } else if newest {
                     let name = drafts::page_name(&r.page);
                     tasks.push_back(Vehicle::write(name, std::slice::from_ref(r)).copied(op));
                 }

@@ -1,6 +1,6 @@
 //! An operation's durable record, and what a start does with one a crash cut
 //! off, in the Quint oracle.
-use super::order::{gate_obligations, Obligations};
+use super::order::{as_made, gate_obligations, keeps, Obligations};
 use super::*;
 
 const NOCARRY: (i64, i64) = (NONE, NONE);
@@ -24,6 +24,17 @@ impl Op {
     }
     fn source(&self, p: usize) -> bool {
         self.moves.iter().any(|&(_, src)| src == p)
+    }
+    /// Quint: versions
+    fn versions(&self) -> Vec<i64> {
+        let ver = |p| {
+            if self.member(p) {
+                self.records[p].ver
+            } else {
+                NONE
+            }
+        };
+        (0..self.records.len()).map(ver).collect()
     }
     /// Quint: stillWrites
     fn still_writes(&self, x: &State, s: &Sys, p: usize) -> bool {
@@ -103,7 +114,7 @@ fn take_out(s: &mut Sys, gone: &[Op], left: &BTreeSet<usize>) {
     let before = s.drafts.clone();
     for q in (0..before.len()).filter(|q| !left.contains(q)) {
         let theirs = gone.iter().any(|op| op.newest(&before, q));
-        if theirs && (before[q].bytes == ABSENT || !s.pages[q].risk) {
+        if theirs && !s.pages[q].risk {
             s.drafts[q] = recorded(&s.ops, q);
         }
     }
@@ -204,24 +215,31 @@ impl Look<'_> {
                 op.moves.iter().all(may)
             }
     }
-    /// Quint: answered
-    fn answered(&self, op: &Op) -> BTreeSet<usize> {
+    /// Quint: answered, over the pages as their newest records hold them
+    fn answered(&self, held: &Sys, op: &Op) -> BTreeSet<usize> {
         if op.moves.is_empty() {
             return BTreeSet::new();
         }
-        let (go, s, mutant) = (self.goes(op), &self.x.s, |m| self.x.config.mutant(m));
-        let stands = |&&(dst, src): &&(usize, usize)| {
-            let same = !self.unread.contains(&src) && s.disk[src] == s.drafts[dst].bytes;
-            mutant("MSettleDrop") || op.newest(&s.drafts, src) && same
+        let (go, s, mutant) = (self.goes(op), held, |m| self.x.config.mutant(m));
+        let (vers, read) = (op.versions(), |p| !self.unread.contains(&p));
+        let dropped = |&&(dst, src): &&(usize, usize)| {
+            let stands = if mutant("MKeepsNew") {
+                s.disk[src] == s.pages[dst].buf
+            } else {
+                keeps(self.x, s, &vers, src)
+            };
+            mutant("MSettleDrop") || as_made(s, &vers, dst) && read(src) && stands
         };
-        let news = op.moves.iter().filter(stands).map(|m| m.0);
+        let news = op.moves.iter().filter(dropped).map(|m| m.0);
         let rest = (0..s.drafts.len()).filter(|&p| {
             let kept = go || mutant(["MSettleLinks", "MSettleForgetsOld"][op.source(p) as usize]);
             let d = &op.records[p];
-            op.newest(&s.drafts, p)
+            as_made(s, &vers, p)
                 && !op.receiver(p)
                 && !makes_page(d)
-                && (!self.unchanged(p, d) || !kept)
+                && (read(p) && s.disk[p] == d.bytes
+                    || mutant("MStartSkips") && !self.unchanged(p, d)
+                    || !kept)
         });
         rest.chain(news.filter(|_| !go)).collect()
     }
@@ -231,15 +249,11 @@ impl Look<'_> {
 fn resumed(s: &Sys, op: &Op) -> Gate {
     let owed = |&p: &usize| {
         let pg = &s.pages[p];
-        let waits = pg.base == UNKNOWN || op.source(p) && pg.buf != ABSENT;
-        op.member(p) && pg.held && (op.receiver(p) || !waits)
+        op.member(p) && pg.held && !(op.source(p) && pg.buf != ABSENT)
     };
-    let vers = op.records.iter().enumerate();
     Gate {
         moves: op.moves.clone(),
-        vers: vers
-            .map(|(p, d)| if op.member(p) { d.ver } else { NONE })
-            .collect(),
+        vers: op.versions(),
         open: (0..s.pages.len()).filter(owed).collect(),
     }
 }
@@ -263,9 +277,28 @@ pub(super) fn launch(
         s.owners.insert(0);
     }
     let going: Vec<_> = x.s.ops.iter().filter(|op| look.goes(op)).collect();
-    let done: BTreeSet<_> = x.s.ops.iter().flat_map(|op| look.answered(op)).collect();
+    for (p, d) in
+        x.s.drafts
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.bytes != NONE)
+    {
+        s.pages[p] = Page {
+            held: true,
+            buf: d.bytes,
+            base: d.base,
+            obs: NONE,
+            ver: d.ver,
+            risk: true,
+            typed: true,
+            ..nopage()
+        };
+    }
+    let answered = x.s.ops.iter().flat_map(|op| look.answered(&s, op));
+    let done: BTreeSet<_> = answered.collect();
     for (p, d) in x.s.drafts.iter().enumerate() {
         if d.bytes == NONE || done.contains(&p) {
+            s.pages[p] = nopage();
             continue;
         }
         let made = |op: &Op| makes_page(&op.records[p]) && !op.receiver(p);
@@ -273,19 +306,14 @@ pub(super) fn launch(
             || x.s.ops.iter().any(made)
                 && (look.may_write(p, d) || mutant("MMadeBlind"))
                 && !mutant("MMadeWaits");
-        s.pages[p] = Page {
-            held: true,
-            buf: d.bytes,
-            base: match look.recovered_base(p, d) {
-                // A page with no file: never written, or deleted elsewhere.
-                ABSENT if d.bytes != ABSENT && !saved && !mutant("MNewPageSaves") => UNKNOWN,
-                base => base,
-            },
-            obs: NONE,
-            ver: d.ver,
-            risk: true,
-            typed: true,
-            ..nopage()
+        if saved {
+            continue;
+        }
+        s.pages[p].base = if makes_page(d) && !mutant("MNewPageSaves") {
+            // A page with no file: never written, or deleted elsewhere.
+            UNKNOWN
+        } else {
+            look.recovered_base(p, d)
         };
     }
     g.obl = Obligations::new();
@@ -322,9 +350,9 @@ pub(super) fn launch(
     }
     for op in x.s.ops.iter().filter(|op| !look.goes(op)) {
         for &(dst, src) in op.moves.iter().filter(|(dst, _)| done.contains(dst)) {
-            // A text that is dropped stands on its old page: its promise now.
-            let text = x.s.drafts[dst].bytes;
-            if x.s.disk[src] != text {
+            // A new page that is dropped leaves its text on its old page: its promise now.
+            let text = x.s.disk[src];
+            if !op.newest(&x.s.drafts, dst) || text == ABSENT || text != op.records[src].base {
                 g.bad.insert("start-dropped-text".into());
             }
             if x.s.stable[src] == text {

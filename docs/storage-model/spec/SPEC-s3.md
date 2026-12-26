@@ -203,7 +203,7 @@ its pages is done, and a page belongs to one record: a later operation takes it 
 A Discard names the version it gives up; for another version it is refused and decides nothing.
 A Discard of an unwitnessed destination gives up the whole operation: every page of it that still holds what the
 operation gave it takes its disk bytes, but another destination only while its source is as the operation left it and
-its file holds the text (`givenUp`). An operation with moves owes a save only while its gates are there
+its file holds the source's own recorded text (`keeps`, which a start that stops an operation asks too). An operation with moves owes a save only while its gates are there
 (`stillWrites`), so its record goes then, whatever is typed on its pages. The source's deletion looks at the destination's file just before the trash
 step and leaves the source beside one that no longer holds the text.
 

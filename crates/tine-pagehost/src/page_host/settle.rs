@@ -4,8 +4,8 @@
 //! (`may_write`)? A page without an old one is asked for itself: it is still
 //! to be written, or its text waits for the user. A rename or merge goes whole
 //! or not at all, since its old pages go: it is running again, in the one
-//! writing order there is (`Gates`), or it is over and the old pages and their
-//! links stand.
+//! writing order there is (`Gates`), which meets what was changed meanwhile, or
+//! it is over and the old pages and their links stand.
 use super::*;
 
 /// The vehicles holding each page's newest record.
@@ -28,10 +28,13 @@ pub(super) struct Decided {
 }
 
 impl<F: HostIo> Host<F> {
-    /// Ask about each recorded operation, oldest first.
+    /// Ask about each recorded operation, oldest first, over the pages as
+    /// their newest records hold them.
     pub(super) fn decide_operations(&mut self, scan: &drafts::Scan, vehicles: &Newest) -> Decided {
+        let mut made = scan.made.clone();
+        made.retain(|page| self.may_write(&scan.logical[page], vehicles));
         let mut decided = Decided {
-            made: scan.made.clone(),
+            made,
             over: drafts::taken_over(&scan.files),
             ..Decided::default()
         };
@@ -43,43 +46,37 @@ impl<F: HostIo> Host<F> {
         ops.sort_by_key(|(name, _)| scan.files[*name][0].wseq);
         for (name, pairs) in ops {
             let records = &scan.files[name];
-            let newest = |r: &Record| scan.logical[&r.page].wseq == r.wseq;
-            // The newest text of a new page, and what became of the old one.
-            let moves: Vec<(&Record, &Record)> = (pairs.iter())
-                .map(|&(new, old)| {
-                    let new = &records[new as usize].page;
-                    (&scan.logical[new], &records[old as usize])
-                })
+            let versions = records.iter().map(|r| (r.page.clone(), r.version));
+            let versions: BTreeMap<_, _> = versions.collect();
+            let page = |n: u32| records[n as usize].page.clone();
+            let moves: Vec<_> = (pairs.iter())
+                .map(|&(new, old)| (page(new), page(old)))
                 .collect();
             let go = !decided.over.contains(name)
-                && (moves.iter()).all(|(new, _)| self.may_write(new, vehicles));
+                && (moves.iter()).all(|(new, _)| self.may_write(&scan.logical[new], vehicles));
             for (new, old) in &moves {
                 if go {
-                    decided.made.insert(new.page.clone());
-                } else if self.keeps(&old.page, newest(old), &new.bytes) == Ok(true) {
-                    decided.done.insert(new.page.clone());
+                    decided.made.insert(new.clone());
+                } else if self.as_made(new, &versions) && self.keeps(old, &versions) == Ok(true) {
+                    decided.done.insert(new.clone());
+                }
+                if (!go || self.pages[old].buf.is_some())
+                    && matches!(self.fs.read_page(old), Ok(Some(_)))
+                {
+                    decided.left.insert(old.clone());
                 }
             }
-            let new = |key: &PageKey| moves.iter().any(|(n, _)| n.page == *key);
-            let rest = |r: &&Record| newest(r) && !new(&r.page) && !r.makes_page();
-            for r in records.iter().filter(rest) {
-                if !go || self.unchanged(r, vehicles) == Ok(false) {
+            for r in records {
+                let new = r.base.makes_page(&r.bytes) || moves.iter().any(|(n, _)| *n == r.page);
+                if !new
+                    && self.as_made(&r.page, &versions)
+                    && (!go || self.fs.read_page(&r.page).as_ref() == Ok(&r.bytes))
+                {
                     decided.done.insert(r.page.clone());
                 }
             }
-            for (_, old) in &moves {
-                let typed = scan.logical[&old.page].bytes.is_some();
-                if (!go || typed || decided.done.contains(&old.page))
-                    && matches!(self.fs.read_page(&old.page), Ok(Some(_)))
-                {
-                    decided.left.insert(old.page.clone());
-                }
-            }
             if go {
-                let moves = moves.iter().map(|(n, o)| (n.page.clone(), o.page.clone()));
-                let versions = records.iter().map(|r| (r.page.clone(), r.version));
-                let running = (moves.collect(), versions.collect());
-                decided.running.push(running);
+                decided.running.push((moves, versions));
             } else {
                 decided.over.insert(name.clone());
             }
@@ -87,17 +84,13 @@ impl<F: HostIo> Host<F> {
         decided
     }
 
-    /// The renames that go on run again, over the pages now held: a page
-    /// that is done, waits for the user or was typed on under its old name
-    /// holds nothing up. A new page always does.
+    /// The renames that go on run again, over the pages now held: a page that
+    /// is done or was typed on under its old name holds nothing up.
     pub(super) fn run_again(&mut self, decided: Decided) {
         for (moves, versions) in decided.running {
-            let new = |key: &PageKey| moves.iter().any(|(new, _)| new == key);
             let old = |key: &PageKey| moves.iter().any(|(_, old)| old == key);
             let owed = |key: &PageKey| {
-                self.pages.get(key).is_some_and(|p| {
-                    new(key) || p.base != Base::Unknown && !(old(key) && p.buf.is_some())
-                })
+                (self.pages.get(key)).is_some_and(|p| !(old(key) && p.buf.is_some()))
             };
             let open: BTreeSet<_> = versions.keys().filter(|k| owed(k)).cloned().collect();
             // As when its caller applied it, its saves skip the debounce.
@@ -112,39 +105,45 @@ impl<F: HostIo> Host<F> {
         }
     }
 
-    /// The base `record`'s page starts with. A text whose page has no file is
-    /// the user's (never written, or deleted elsewhere: a start cannot tell),
-    /// so it waits; but a page an operation makes is still to be written while
-    /// its place is as the operation found it.
+    /// The base `record`'s page starts with. A page an operation still makes
+    /// is as the operation found it, or its save finds out. Any other text
+    /// whose page has no file is the user's (never written, or deleted
+    /// elsewhere: a start cannot tell), so it waits.
     pub(super) fn start_base(
         &mut self,
         record: &Record,
         vehicles: &Newest,
         decided: &Decided,
     ) -> Base {
-        let made = decided.made.contains(&record.page);
-        if record.makes_page() && !(made && self.may_write(record, vehicles)) {
-            return Base::Unknown;
+        if decided.made.contains(&record.page) {
+            record.base.clone()
+        } else if record.base.makes_page(&record.bytes) {
+            Base::Unknown
+        } else {
+            self.recovered_base(record, vehicles)
         }
-        self.recovered_base(&record.page, record, &vehicles[record.page.as_str()])
     }
 
-    /// The page still is as `record` found it, by the rule for one page.
-    fn unchanged(&mut self, record: &Record, vehicles: &Newest) -> Result<bool, IoFailure> {
-        let key = &record.page;
-        let base = self.recovered_base(key, record, &vehicles[key.as_str()]);
-        Ok(base == Base::Known(self.fs.read_page(key)?))
+    /// `key` is as the operation that gave its pages `versions` made it:
+    /// nothing newer waits there.
+    pub(super) fn as_made(&self, key: &str, versions: &BTreeMap<PageKey, u64>) -> bool {
+        let page = self.pages.get(key);
+        page.is_some_and(|page| versions.get(key) == Some(&page.version))
     }
 
-    /// The old page still has `text`: its file holds it, and the page is as the
-    /// rename `made` it, so no text typed there replaces it.
-    pub(super) fn keeps(&mut self, old: &str, made: bool, text: &Text) -> Result<bool, IoFailure> {
-        Ok(made && self.stands(old, text)?)
-    }
-
-    /// The page's file holds `text`. One that is not there holds none.
-    fn stands(&mut self, page: &str, text: &Text) -> Result<bool, IoFailure> {
-        Ok(text.is_some() && self.fs.read_page(page)? == *text)
+    /// The old page of a rename that gave its pages `versions` still has its
+    /// text: its file holds what was recorded for it, and nothing newer waits
+    /// there. A file that is not there holds none.
+    pub(super) fn keeps(
+        &mut self,
+        old: &str,
+        versions: &BTreeMap<PageKey, u64>,
+    ) -> Result<bool, IoFailure> {
+        if !self.as_made(old, versions) {
+            return Ok(false);
+        }
+        let text = self.fs.read_page(old)?;
+        Ok(text.is_some() && self.pages[old].base == Base::Known(text))
     }
 
     /// The new page's file holds its text, or its place is as the operation
@@ -152,7 +151,8 @@ impl<F: HostIo> Host<F> {
     /// finds out.
     fn may_write(&mut self, new: &Record, vehicles: &Newest) -> bool {
         new.bytes.is_some()
-            && (self.stands(&new.page, &new.bytes) == Ok(true)
-                || self.unchanged(new, vehicles) != Ok(false))
+            && self.fs.read_page(&new.page).map_or(true, |now| {
+                now == new.bytes || self.recovered_base(new, vehicles) == Base::Known(now)
+            })
     }
 }

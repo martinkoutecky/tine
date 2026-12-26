@@ -64,6 +64,17 @@
   action vehicleGivenUpGone = vehicleRuns.then(extWrite(1, ABSENT)).then(observe(1)).then(vehicleOpen(2)).then(vehicleDiscard(2))
   run ownVehicleGivenUpOldGone = init.then(vehicleGivenUpGone).expect(s.pages.get(3).buf == 2 and s.pages.get(3).risk and vehicleSafe)
     .then(vehicleSave(3)).expect(s.disk.get(3) == 2 and s.disk.get(0) == 1 and s.pages.get(4).buf == 1 and vehicleSafe)
+  // The operation changed a text it moves (a link to itself, a merge): the old page still has its own, so that one goes,
+  // at a start as while Tine runs.
+  action vehicleChanges(old3: int): bool = extWriteD(4, 1, true).then(extWriteD(3, old3, true)).then(vehicleLoadAll)
+    .then(opApplyMoves(Map(0 -> ABSENT, 1 -> ABSENT, 2 -> 1, 3 -> 3, 4 -> 3),
+      Map(0 -> 1, 1 -> 2, 2 -> ABSENT, 3 -> old3, 4 -> 1), Map(2 -> 0, 3 -> 1)))
+  val vehicleOnlyOld = s.gates == List() and noMoves and s.disk.get(0) == 1 and s.disk.get(1) == 2 and s.disk.get(4) == 1
+    and (not(s.pages.get(3).held) or clean(s.pages.get(3))) and (not(s.pages.get(4).held) or clean(s.pages.get(4)))
+  run ownVehicleStopsMerged = init.then(vehicleChanges(1)).then(crash).then(extWrite(2, 3)).then(launch)
+    .expect(vehicleOnlyOld and s.disk.get(3) == 1 and s.drafts.get(3) == NODRAFT and vehicleSafe)
+  run ownVehicleGivenUpMerged = init.then(vehicleChanges(1)).then(vehicleOpen(2)).then(vehicleDiscard(2)).then(draftSync(4))
+    .expect(vehicleOnlyOld and s.disk.get(3) == 1 and s.drafts.get(3) == NODRAFT and vehicleSafe)
   // Nor when text was typed there: it waits to replace that text, or did.
   action vehicleTypedOld = vehicleRuns.then(vehicleOpen(1)).then(wEdit(1, 3)).then(wSend(1)).then(deliverUp(true)).then(wRecv(1))
   action vehicleGiveUpFirst = vehicleOpen(2).then(vehicleDiscard(2))
@@ -85,5 +96,6 @@
 
   run mMOverlapMoves = init.then(if (MUTANT == "MOverlapMoves") vehicleLoad.then(vehicleOverlap) else noop).expect(disjointMoves)
   run mMGiveUpGone = init.then(vehicleGivenUpGone).expect(s.pages.get(3).buf == 2)
+  run mMKeepsNew = init.then(vehicleChanges(1)).then(crash).then(extWrite(2, 3)).then(launch).expect(vehicleOnlyOld)
   run mMGiveUpTyped = init.then(vehicleTypedOld).then(vehicleGiveUpFirst).expect(vehicleBoth)
   run mMSettleAny = init.then(vehicleCut).then(extWrite(3, 1)).then(launch).expect(vehicleStopped)

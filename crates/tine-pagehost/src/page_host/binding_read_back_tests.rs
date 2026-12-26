@@ -144,7 +144,7 @@ fn restarted(live: Live) -> Live {
 
 /// A rename whose new page, or a page linking to it, is replaced by another
 /// program before Tine read it back: the old page stays until that conflict
-/// is answered, and then the rename ends, also after a restart.
+/// is answered, and then the rename ends, a restart in between or not.
 #[test]
 fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
     for (page, theirs) in [(NEW, THEIRS), (REF, "- see [[Old]]\n- theirs\n")] {
@@ -176,10 +176,12 @@ fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
             assert_eq!(live.disk(OLD), "- old\n", "{case}: the old page waits");
             assert_eq!(live.disk(page), theirs, "{case}");
             if restart {
-                // The start settles the rename: what changed is left as it
-                // is, without a question.
                 live = restarted(live);
-            } else {
+            }
+            // With the new page's place taken the start stops the rename.
+            if !(restart && page == NEW) {
+                until_conflict(&live, page);
+                assert_eq!(live.disk(OLD), "- old\n", "{case}: the old page waits");
                 answer_conflict(&live, page, keep_mine, theirs);
             }
             until(&format!("{case}: nothing is owed"), || {

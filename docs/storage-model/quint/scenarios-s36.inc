@@ -468,9 +468,11 @@
   run ownMergeCrashSrcFirst = init.then(merge).then(crash).then(launch).then(flushDel(1).fail())
   run ownMergeCrashTwice = init.then(merge).then(crash).then(launch).then(crash).then(launch).then(save(0)).then(saveD(1))
     .expect(merged and ok)
-  // A stopped merge: its text is the new page's unsaved text, the old page stands.
-  run ownMergeStops = init.then(merge).then(crash).then(extWrite(0, 2)).then(launch).then(observe(0))
-    .expect(s.pages.get(0).buf == 3 and s.pages.get(0).conflict and s.disk.get(1) == 2 and noMoves and ok)
+  // A stopped merge: the old page stands with its text, so the merged one goes. Else it is the new page's unsaved text.
+  run ownMergeStops = init.then(merge).then(crash).then(extWrite(0, 2)).then(launch)
+    .expect(not(s.pages.get(0).held) and s.disk.get(0) == 2 and s.disk.get(1) == 2 and s.ops == List() and ok)
+  run ownMergeStopsOldGone = init.then(merge).then(crash).then(extWrite(0, 2)).then(extWrite(1, ABSENT)).then(launch).then(observe(0))
+    .expect(s.pages.get(0).buf == 3 and s.pages.get(0).conflict and noMoves and ok)
   // A Discard of the unwitnessed survivor cancels the merge: the source takes its disk bytes again.
   run ownMergeDiscardSurvivor = init.then(merge).then(open(0)).then(discard(0))
     .expect(s.pages.get(0).buf == 1 and s.pages.get(1).buf == 2 and clean(s.pages.get(1)) and s.gates == List()
@@ -643,12 +645,16 @@
   run ownStartTaken = init.then(cutOff).then(extWrite(2, 3)).then(launch).expect(stopped and s.disk.get(2) == 3 and ok)
   run ownStartNewChangedLater = init.then(renLoaded).then(save(2)).then(crash).then(extWrite(2, 3)).then(launch)
     .expect(stopped and s.disk.get(0) == 1 and s.disk.get(2) == 3 and ok)
-  // A page changed meanwhile keeps its change, and holds nothing up.
-  run ownStartOldChanged = init.then(cutOff).then(extWrite(0, 3)).then(launch).expect(not(s.pages.get(0).held) and ok)
-    .then(save(2)).then(save(1)).then(draftSync(1))
-    .expect(s.disk.get(0) == 3 and s.disk.get(2) == 1 and s.disk.get(1) == 3 and settled and ok)
-  run ownStartLinkChanged = init.then(cutOff).then(extWrite(1, 1)).then(launch).expect(not(s.pages.get(1).held) and ok)
-    .then(save(2)).then(saveD(0)).then(draftSync(0)).expect(s.disk.get(0) == ABSENT and s.disk.get(1) == 1 and settled and ok)
+  // A page another program changed meanwhile is a question, as while Tine runs, and the old page waits for the answer.
+  run ownStartOldChanged = init.then(cutOff).then(extWrite(0, 3)).then(launch).then(save(2)).then(save(1)).then(flushDel(0)).then(check)
+    .expect(s.pages.get(0).conflict and s.disk.get(0) == 3 and s.disk.get(2) == 1 and s.disk.get(1) == 3 and touches(s, Set(0)) and ok)
+    .then(open(0)).then(discard(0)).then(records).expect(s.disk.get(0) == 3 and s.pages.get(0).buf == 3 and settled and ok)
+  action linkAsks = save(2).then(flush(1)).then(check)
+  val linkAsked = s.pages.get(1).conflict and s.disk.get(1) == 1 and gated(s, 0) and s.disk.get(0) == 1 and s.ops != List()
+  run ownStartLinkChanged = init.then(cutOff).then(extWrite(1, 1)).then(launch).then(linkAsks).expect(linkAsked and ok)
+    .then(open(1)).then(discard(1)).then(saveD(0)).then(records)
+    .expect(s.disk.get(0) == ABSENT and s.disk.get(1) == 1 and settled and ok)
+  run ownRunningLinkChanged = init.then(renLoaded).then(extWrite(1, 1)).then(linkAsks).expect(linkAsked and ok)
   // Another program writes the new page's file between two steps after the start.
   run ownStartWriteBeforeNew = init.then(cutOff).then(launch).then(extWrite(2, 3)).then(flush(2)).then(check)
     .expect(s.pages.get(2).buf == 1 and s.pages.get(2).conflict and s.disk.get(2) == 3 and s.disk.get(0) == 1 and gated(s, 0) and ok)
@@ -676,7 +682,8 @@
   run ownTypedOnOld = init.then(renLoaded).then(open(0)).then(typeIn(0, 3)).then(save(0)).expect(s.disk.get(0) == 3 and ok)
     .then(save(2)).then(save(1)).then(draftSync(0)).expect(s.ops == List() and s.disk.get(0) == 3 and s.disk.get(2) == 1 and ok)
   run ownTypedOnOldNoRecord = init.then(renLoaded).then(open(0)).then(draftStore(false)).then(typeIn(0, 3)).then(save(0))
-    .then(crash).then(launch).then(save(2)).then(save(1)).expect(s.disk.get(0) == 3 and s.disk.get(2) == 1 and s.trash.get(0) == Set() and s.gates == List() and ok)
+    .then(crash).then(launch).then(save(2)).then(save(1)).then(flushDel(0)).then(check).expect(s.pages.get(0).conflict and ok)
+    .then(open(0)).then(discard(0)).expect(s.disk.get(0) == 3 and s.disk.get(2) == 1 and s.trash.get(0) == Set() and s.gates == List() and ok)
   run ownTypedOnOldUnsaved = init.then(renLoaded).then(open(0)).then(typeIn(0, 3)).then(draftSync(0)).then(crash)
     .then(extWrite(2, 3)).then(launch).expect(s.pages.get(0).buf == 3 and s.pages.get(2).buf == 1 and s.disk.get(0) == 1 and ok)
   // The new page was written, then text is typed under the old name: its save replaces the old text only while the new
@@ -788,6 +795,7 @@
     .expect(MUTANT != "MRejectRetainedSwitch" or canSwitch)
   run mMDoubleOwner = init.then(if (MUTANT == "MDoubleOwner") crash.then(otherOwner(true)).then(launch) else noop).expect(ok)
   run mMSettleDrop = init.then(cutOff).then(extWrite(0, ABSENT)).then(extWrite(2, 3)).then(launch).expect(ok)
+  run mMStartSkips = init.then(cutOff).then(extWrite(1, 1)).then(launch).expect(gated(s, 0) and s.pages.get(1).held)
   run mMSettleLinks = init.then(cutOff).then(extWrite(2, 3)).then(launch).expect(not(s.pages.get(1).held))
   run mMSettleForgetsOld = init.then(cutOff).then(extWrite(2, 3)).then(launch).expect(not(s.pages.get(0).held))
   run mMNewPageSaves = init.then(open(2)).then(typeIn(2, 3)).then(switchReq).then(draftSync(2)).then(crash).then(launch)

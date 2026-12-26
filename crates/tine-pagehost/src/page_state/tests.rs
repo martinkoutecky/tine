@@ -1014,11 +1014,11 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
     assert_eq!(fixture["model_sha256"], MODEL_SHA);
     assert_eq!(
         fixture["scenario_sha256"],
-        "e436144eed1ac0d012680bfaf770e71326fe612437fbbd4160a550bcd40b8940"
+        "7c60fe94319ffc2f1a206971f42119324eddbd4d9da3536e91831525a74662d3"
     );
     let scenarios = fixture["scenarios"].as_object().unwrap();
-    assert_eq!(scenarios.len(), 298);
-    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 64);
+    assert_eq!(scenarios.len(), 304);
+    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 66);
     let mut comparisons = 0;
     let mut differences = Vec::new();
     for oracle in fixture["oracles"].as_array().unwrap() {
@@ -1041,7 +1041,7 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
             comparisons += 1;
         }
     }
-    assert_eq!(comparisons, 17784);
+    assert_eq!(comparisons, 18582);
     assert!(
         differences.is_empty(),
         "{} differences\n{}",
@@ -1097,6 +1097,8 @@ fn every_declared_mutant_is_caught() {
                 | "MFailEnds"
                 | "MNotBusy"
                 | "MTwoRecords"
+                | "MKeepsNew"
+                | "MStartSkips"
         ) {
             assert!(!checked(&x), "{mutant} failed only a scenario predicate");
         }
@@ -1114,7 +1116,7 @@ fn every_declared_mutant_is_caught() {
         );
         count += 1;
     }
-    assert_eq!(count, 60);
+    assert_eq!(count, 62);
 }
 
 fn replay_traces(fixture: &Value) -> (usize, usize) {

@@ -15,13 +15,16 @@ enum Shape {
     Nested,
     /// A merge of two pages into two others.
     NestedMerge,
+    /// Two pages, each with a link to the other: their texts change too.
+    NestedLinks,
 }
 use Shape::*;
 
 impl Shape {
     /// The new page's text.
     fn new_text(self) -> &'static str {
-        [OLD, "- target\n- old\n", OLD, "- target\n- old\n"][self as usize]
+        let merged = "- target\n- old\n";
+        [OLD, merged, OLD, merged, "- old [[C/s]]\n"][self as usize]
     }
 
     fn merges(self) -> bool {
@@ -32,6 +35,8 @@ impl Shape {
     fn second(self) -> (Option<&'static str>, &'static str) {
         if self == NestedMerge {
             (Some(TWIN), "- twin\n- child\n")
+        } else if self == NestedLinks {
+            (None, "- child [[C]]\n")
         } else {
             (None, CHILD)
         }
@@ -44,7 +49,7 @@ fn moving(shape: Shape) -> Fixture {
     if shape.merges() {
         fs::write(f.graph.join("c.md"), "- target\n").unwrap();
     }
-    let nested = matches!(shape, Nested | NestedMerge);
+    let nested = matches!(shape, Nested | NestedMerge | NestedLinks);
     let (twin, second) = shape.second();
     if nested {
         fs::write(f.graph.join("d.md"), CHILD).unwrap();
@@ -232,6 +237,78 @@ fn both_texts_are_there(f: &Fixture, shape: Shape, case: &str) {
     if there.as_deref() != Some(second) {
         assert!(case.contains("killed"), "{case}: {there:?}");
         waits(f, "e.md", second);
+    }
+}
+
+/// The place of one new page is taken: at a start the rename stops, while Tine
+/// runs the user gives it up. The other old page still has its text, also when
+/// the rename changes the text it moves, so nothing of the rename is left.
+#[test]
+fn a_rename_stopped_or_given_up_leaves_only_the_old_pages() {
+    for shape in [Nested, NestedMerge, NestedLinks] {
+        for killed in [false, true] {
+            let mut f = moving(shape);
+            if killed {
+                fs::write(f.graph.join("c.md"), OTHER).unwrap();
+                f = start(f);
+            } else {
+                give_up_first(&mut f);
+            }
+            for _ in 0..2 {
+                ends(&mut f, Some(OLD), LINK, Some(OTHER));
+                assert_eq!(at(&f, "d.md").as_deref(), Some(CHILD), "{shape:?} {killed}");
+                let stood = shape.second().0;
+                assert_eq!(at(&f, "e.md").as_deref(), stood, "{shape:?} {killed}");
+                f = start(f);
+            }
+        }
+    }
+}
+
+/// Another program changes a link page or the old page while the rename runs:
+/// Tine asks, and the old page's file stays until the answer, in that session
+/// or after any number of starts. Then both end the same.
+#[test]
+fn a_page_changed_while_its_rename_runs_asks_with_a_kill_or_without() {
+    for shape in [Rename, Merge, Nested] {
+        for (page, was) in [("b.md", Some(OLD)), ("a.md", Some(OTHER))] {
+            for (written, keep) in [(false, false), (false, true), (true, false), (true, true)] {
+                let end = |starts: usize| {
+                    let case = format!("{shape:?} {page} {written} {keep} {starts}");
+                    let mut f = moving(shape);
+                    if written {
+                        assert_eq!(f.save("c.md"), Outcome::Published);
+                    }
+                    fs::write(f.graph.join(page), OTHER).unwrap();
+                    for _ in 0..starts {
+                        f = start(f);
+                    }
+                    assert!(run(&mut f, usize::MAX));
+                    let held = &f.host.pages[page];
+                    assert!(held.conflict && held.risk, "{case}");
+                    assert_eq!(at(&f, "a.md").as_deref(), was, "{case}");
+                    let answer = RequestKind::Submit {
+                        bytes: held.buf.clone(),
+                        version: held.version,
+                        resolve: Some(text(OTHER)),
+                    };
+                    let answer = if keep {
+                        answer
+                    } else {
+                        gives_up(&f.host, page)
+                    };
+                    f.send(page, answer);
+                    assert!(run(&mut f, usize::MAX));
+                    assert_eq!(records(&f), 0, "{case}");
+                    assert!(f.host.pages.values().all(|p| p.clean()), "{case}");
+                    let pages = ["a.md", "b.md", "c.md", "d.md", "e.md"].map(|key| at(&f, key));
+                    (pages, trashed(&f).into_iter().collect::<BTreeSet<_>>())
+                };
+                let running = end(0);
+                assert_eq!(end(1), running);
+                assert_eq!(end(3), running);
+            }
+        }
     }
 }
 

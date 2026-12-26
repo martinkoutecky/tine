@@ -75,11 +75,13 @@ impl Shape {
     }
 }
 
-/// How a row ends: finished, or stopped with the new page's text beside
-/// (it waits as unsaved text) or not (the old page holds it).
+/// How a row ends: finished; finished beside an old page another program
+/// changed, about which Tine asks; or stopped, with the new page's text beside
+/// (it waits as unsaved text) or not (the old page still has its text).
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum End {
     Done,
+    Asks,
     Waits,
     Stands,
 }
@@ -99,7 +101,7 @@ type Row = (
 const TABLE: [Row; 14] = [
     ("nothing changed", false, None, None, [Done; 3]),
     ("old deleted", false, Some(""), None, [Done; 3]),
-    ("old replaced", false, Some(CHANGED), None, [Done; 3]),
+    ("old replaced", false, Some(CHANGED), None, [Asks; 3]),
     ("written", true, None, None, [Done; 3]),
     ("written, old deleted", true, Some(""), None, [Done; 3]),
     (
@@ -107,7 +109,7 @@ const TABLE: [Row; 14] = [
         true,
         Some(CHANGED),
         None,
-        [Done; 3],
+        [Asks; 3],
     ),
     // A new page that is missing was not written yet. A merge's target that
     // is missing is not what the merge was typed on.
@@ -116,7 +118,7 @@ const TABLE: [Row; 14] = [
         true,
         None,
         Some(""),
-        [Done, Waits, Done],
+        [Done, Stands, Done],
     ),
     (
         "written, both deleted",
@@ -130,15 +132,9 @@ const TABLE: [Row; 14] = [
         true,
         None,
         Some(OTHER),
-        [Stands, Waits, Waits],
+        [Stands; 3],
     ),
-    (
-        "place taken",
-        false,
-        None,
-        Some(OTHER),
-        [Stands, Waits, Waits],
-    ),
+    ("place taken", false, None, Some(OTHER), [Stands; 3]),
     (
         "place taken, old deleted",
         false,
@@ -160,7 +156,13 @@ const TABLE: [Row; 14] = [
         Some(OTHER),
         [Waits; 3],
     ),
-    ("target deleted", false, None, Some(""), [Done, Waits, Done]),
+    (
+        "target deleted",
+        false,
+        None,
+        Some(""),
+        [Done, Stands, Done],
+    ),
 ];
 
 type Pages = BTreeMap<String, String>;
@@ -174,6 +176,11 @@ fn left(shape: Shape, row: &Row) -> Vec<(&'static str, Option<&'static str>)> {
     writes.extend(old.map(|text| ("a.md", made(text))));
     writes.extend(new.map(|text| ("c.md", made(text))));
     writes
+}
+
+/// How many pages Tine asks about at the row's end.
+fn questions(shape: Shape, row: &Row, waits: &Pages) -> usize {
+    waits.len() + usize::from(shape != Pull && shape.end(row) == Asks)
 }
 
 /// The pages at the row's end, and the texts that wait.
@@ -202,7 +209,7 @@ fn expected(shape: Shape, row: &Row) -> (Pages, Pages) {
         return (pages, waits);
     }
     match shape.end(row) {
-        Done => {
+        Done | Asks => {
             for (key, text) in [("a.md", old), ("d.md", CHILD)] {
                 if pages.get(key).is_some_and(|now| now == text) {
                     pages.remove(key);
@@ -217,7 +224,7 @@ fn expected(shape: Shape, row: &Row) -> (Pages, Pages) {
         Waits => {
             waits.insert("c.md".into(), new.into());
         }
-        Stands => assert_eq!(pages["a.md"], new),
+        Stands => assert_eq!(pages["a.md"], old),
     }
     (pages, waits)
 }
@@ -292,10 +299,11 @@ fn check(shape: Shape, row: &Row, mut f: Fixture, case: &str) {
         let case = format!("{shape:?}, {}, {case}, start {start_no}", row.0);
         assert_eq!(pages_of(&f), pages, "{case}");
         assert_eq!(held_of(&f.host), waits, "{case}");
-        assert_eq!(asks(&f.host).len(), waits.len(), "{case}");
+        let asked = questions(shape, row, &waits);
+        assert_eq!(asks(&f.host).len(), asked, "{case}");
         // Two texts that wait share the start's record, or have one each.
-        let (files, least) = (records(&f), waits.len().min(1));
-        assert!((least..=waits.len()).contains(&files), "{case}: {files}");
+        let files = records(&f);
+        assert!((asked.min(1)..=asked).contains(&files), "{case}: {files}");
         nothing_lost(shape, row, &pages, &waits, &trashed(&f));
         f = start(f);
     }
@@ -374,7 +382,8 @@ fn a_write_that_fails_at_the_starts_is_tried_again() {
                     let case = format!("{shape:?}, {}, {phase:?} {starts} {again}", row.0);
                     assert_eq!(pages_of(&f), pages, "{case}");
                     assert_eq!(held_of(&f.host), waits, "{case}");
-                    assert_eq!(asks(&f.host).len(), waits.len(), "{case}");
+                    let asked = questions(shape, row, &waits);
+                    assert_eq!(asks(&f.host).len(), asked, "{case}");
                 }
             }
         }
@@ -633,7 +642,12 @@ fn power_cuts(shape: Shape) {
             let (host, _) = started(fs, None);
             assert_eq!(model_pages(&host.fs), pages, "{}", case());
             assert_eq!(held_of(&host), waits, "{}", case());
-            assert_eq!(asks(&host).len(), waits.len(), "{}", case());
+            assert_eq!(
+                asks(&host).len(),
+                questions(shape, row, &waits),
+                "{}",
+                case()
+            );
         };
         ends(first.clone(), &|| format!("{shape:?}, {}, no cut", row.0));
         for call in 1.. {
@@ -767,10 +781,14 @@ fn a_page_written_at_any_call_of_the_start_is_not_replaced() {
                     if key == "c.md" && ours || key == "a.md" && stands {
                         continue;
                     }
-                    let new = shape.texts().2;
+                    let (old, _, new) = shape.texts();
                     let mut texts = pages.values().chain(held.values());
+                    // Taken before the start's look: the old page has its own text.
+                    let links_stand = key == "b.md" || pages["b.md"] == LINK;
+                    let stopped = shape != Pull && links_stand;
+                    let kept = stopped && pages.get("a.md").is_some_and(|text| text == old);
                     assert!(
-                        texts.any(|text| text == new) || trash(new),
+                        texts.any(|text| text == new) || trash(new) || kept,
                         "{case} {held:?}"
                     );
                 }

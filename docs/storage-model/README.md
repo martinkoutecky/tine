@@ -203,9 +203,12 @@ second rename may start beside it), `MTwoRecords` (a page stays in two records).
 `carried` names, from its start, the new page of each old page; whatever takes the
 old page's file away, its removal or text typed on it, looks at that page first
 (`check`): `MTypedNoLook` skips the look for typed text. Another new page's text goes
-with a given-up one only while its old page still has it: `MGiveUpGone` takes a
-missing file for one that holds the text, `MGiveUpTyped` overlooks text typed there
-since. Whether an operation with moves still owes a
+with a given-up one, or at a start that stops the operation, only while its old page
+still has its own text (`keeps`): `MGiveUpGone` takes a missing file for one that holds
+the text, `MGiveUpTyped` overlooks text typed there since, `MKeepsNew` compares the old
+file with the new page's text, which an operation may have changed. A page changed
+meanwhile is left to the running order: `MStartSkips` lets the start keep it without a
+question. Whether an operation with moves still owes a
 save, its gates say (`stillWrites`): `MGivenUpOwes` works it out from the pages again,
 and a rename given up comes back once something is typed under its old name. An
 operation that a start stops has no moves any more: what else it makes is still written.

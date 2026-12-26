@@ -551,10 +551,10 @@ fn all_s3_scenarios_in_four_profiles() {
     assert_eq!(published, expected);
     let expected = ["base", "R1", "weak", "all"].map(|p| format!("{p}/qOldDraftAfterStaleCrash"));
     assert_eq!(older, expected);
-    assert_eq!(comparisons, 1100);
+    assert_eq!(comparisons, 1112);
     assert_eq!(
         (actions, barriers, twins, occupied, queued, effective),
-        (14344, 19950, 4, 0, 0, 8)
+        (14544, 20230, 4, 0, 0, 8)
     );
     eprintln!("host scenarios: {comparisons} outcomes / {actions} actions / {barriers} barriers / {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames");
 }
@@ -606,7 +606,7 @@ pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>(
         }
     }
     assert_eq!(comparisons, 4 * run);
-    assert_eq!(run + skipped.len(), 23);
+    assert_eq!(run + skipped.len(), 26);
     assert!(
         mismatches.is_empty(),
         "{} host divergences\n{}",

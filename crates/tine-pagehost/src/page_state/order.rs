@@ -49,17 +49,26 @@ pub(super) fn partner(s: &Sys, k: usize) -> Option<usize> {
     let mut moves = open.flat_map(|gt| &gt.moves);
     moves.find(|&&(dst, _)| dst == k).map(|&(_, src)| src)
 }
+/// Quint: asMade
+pub(super) fn as_made(s: &Sys, vers: &[i64], q: usize) -> bool {
+    vers[q] != NONE && vers[q] == s.pages[q].ver
+}
+/// Quint: keeps
+pub(super) fn keeps(x: &State, s: &Sys, vers: &[i64], src: usize) -> bool {
+    let there = s.disk[src] != ABSENT || x.config.mutant("MGiveUpGone");
+    let untyped = as_made(s, vers, src) || x.config.mutant("MGiveUpTyped");
+    s.pages[src].held && s.pages[src].base == s.disk[src] && untyped && there
+}
 /// Quint: givenUp, with the pages madeWith names
 pub(super) fn given_up(x: &State, k: usize) -> Vec<usize> {
     let s = &x.s;
     let runs = |gt: &&Gate| gt.open.contains(&k) && gt.moves.iter().any(|&(dst, _)| dst == k);
-    let as_made = |q: usize| (s.gates.iter().filter(runs)).any(|gt| gt.vers[q] == s.pages[q].ver);
-    let made = |q: usize| q != k && s.pages[q].held && dirty(&s.pages[q]) && as_made(q);
-    let stands = |src: usize| {
-        let there = s.disk[src] != ABSENT || x.config.mutant("MGiveUpGone");
-        let untyped = as_made(src) || x.config.mutant("MGiveUpTyped");
-        s.pages[src].held && s.pages[src].base == s.disk[src] && untyped && there
+    let Some(gt) = s.gates.iter().find(runs) else {
+        return vec![];
     };
+    let made =
+        |q: usize| q != k && s.pages[q].held && dirty(&s.pages[q]) && as_made(s, &gt.vers, q);
+    let stands = |src: usize| keeps(x, s, &gt.vers, src);
     (0..s.pages.len())
         .filter(|&q| !x.config.mutant("MGiveUpOne") && made(q) && partner(s, q).is_none_or(stands))
         .collect()

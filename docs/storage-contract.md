@@ -1588,15 +1588,18 @@ order itself lives in memory only.
     once more also when its file holds its text (its directory entry may not be
     on the disk yet); nothing else that was finished is done again. Text typed
     on a new page or a link page goes with the operation. An old page that was
-    changed or typed on stays beside the new one. A link page changed by another
-    program keeps its text and its old link.
+    typed on stays beside the new one. The start decides nothing about a page
+    another program changed: the running order meets it, so Tine asks and the
+    old page's file stays until the answer, as without a crash.
   - No for one of them: the operation stops. The old pages and their links
-    stand. A new page's text is dropped only when the old page's file holds the
-    same text; else it is that page's unsaved text. The record goes.
+    stand. A new page's text is dropped only while the old page still has its
+    own text (`Host::keeps`, below); else it is that page's unsaved text. The
+    record goes.
 
   A crash or power cut anywhere asks the same question at the next start.
   `DraftStatus::left` names the old pages that stay, and the window says so
-  once (`graph-rename-left-pages`).
+  once (`graph-rename-left-pages`). One that another program changed is not
+  among them while its rename goes on: Tine asks about it instead.
 - **One record per page.** An operation that takes a page over (a rename, a
   merge, a deletion) takes it out of the older record (`absorb`), and its own
   record does not go before that. A record stays whole until each of its pages
@@ -1627,9 +1630,11 @@ order itself lives in memory only.
 - **Giving up a new page** that was not written yet (Use Disk, or a Discard of
   its page) gives up the whole operation: the old pages and the link pages take
   their disk bytes again. Newer input typed into one of them stays. Another new
-  page's text goes only while its old page still has it: its file is there and
-  holds what the text was made from, and nobody typed there since. A start that
-  stops a rename asks the same (`Host::keeps`). From then on the
+  page's text goes only while its old page still has its text: its file is there
+  and holds the text recorded for the old page itself, and nothing newer waits
+  there. The new page's text is not compared, since a rename or merge may change
+  it. A start that stops a rename asks the same question of the same function
+  (`Host::keeps`; `a_rename_stopped_or_given_up_leaves_only_the_old_pages`). From then on the
   operation owes nothing: whether a rename still runs is read from its running
   order (`Order::runs`), never from a page's text, so its record goes whatever is
   typed on its pages, and that text has a record of its own (`old_page_tests.rs`,

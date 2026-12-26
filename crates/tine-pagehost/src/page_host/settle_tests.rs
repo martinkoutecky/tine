@@ -159,6 +159,17 @@ fn waits(f: &Fixture, key: &str, text: &str) {
     assert!(records.any(|r| r.page == key && r.bytes == page.buf));
 }
 
+/// `key` was changed by another program while its rename ran, so Tine asks;
+/// "Use disk" ends the rename with [a, b, c] on disk.
+fn asks_then(f: &mut Fixture, key: &str, a: Option<&str>, b: &str, c: Option<&str>) {
+    assert!(run(f, usize::MAX));
+    let asks: Vec<_> = f.host.pages.iter().filter(|(_, p)| p.conflict).collect();
+    assert_eq!(asks.iter().map(|(k, _)| *k).collect::<Vec<_>>(), [key]);
+    let give_up = gives_up(&f.host, key);
+    f.send(key, give_up);
+    ends(f, a, b, c);
+}
+
 #[test]
 fn a_crash_at_every_step_of_a_rename_finishes_it_at_the_start() {
     let mut cuts = 0;
@@ -191,7 +202,7 @@ fn a_taken_or_changed_place_leaves_the_old_page_and_its_links() {
     let f = renaming();
     fs::write(f.graph.join("a.md"), "- changed\n").unwrap();
     let mut f = start(start(f));
-    ends(&mut f, Some("- changed\n"), RELINKED, Some(OLD));
+    asks_then(&mut f, "a.md", Some("- changed\n"), RELINKED, Some(OLD));
     // An unrelated file at the new name.
     let f = renaming();
     fs::write(f.graph.join("c.md"), "- other\n").unwrap();
@@ -218,18 +229,22 @@ fn a_change_after_the_new_page_was_written_keeps_every_text() {
         assert_eq!(f.save("c.md"), Outcome::Published);
         f
     };
-    // The old page changed: it stays beside the finished new one.
+    // The old page changed: it stays beside the finished new one, and Tine asks.
     let f = written();
     fs::write(f.graph.join("a.md"), "- changed\n").unwrap();
-    ends(&mut start(f), Some("- changed\n"), RELINKED, Some(OLD));
+    let mut f = start(f);
+    asks_then(&mut f, "a.md", Some("- changed\n"), RELINKED, Some(OLD));
     // The new page changed: nothing more is done.
     let f = written();
     fs::write(f.graph.join("c.md"), "- other\n").unwrap();
     ends(&mut start(f), Some(OLD), LINK, Some("- other\n"));
-    // A link page changed: its link stays old, without a question.
+    // A link page changed: Tine asks, and the old page waits for the answer.
     let f = written();
     fs::write(f.graph.join("b.md"), "- other [[A]]\n").unwrap();
-    ends(&mut start(f), None, "- other [[A]]\n", Some(OLD));
+    let mut f = start(f);
+    assert!(run(&mut f, usize::MAX));
+    assert_eq!(at(&f, "a.md").as_deref(), Some(OLD));
+    asks_then(&mut f, "b.md", None, "- other [[A]]\n", Some(OLD));
     // The new page deleted, the old one too: the text comes back.
     let f = written();
     fs::remove_file(f.graph.join("c.md")).unwrap();
@@ -345,7 +360,7 @@ fn an_old_page_made_again_with_the_same_text_stays() {
         let file = fs::File::options().append(true).open(f.graph.join("a.md"));
         file.unwrap().set_modified(later).unwrap();
         let mut f = start(start(f));
-        ends(&mut f, Some(OLD), RELINKED, Some(OLD));
+        asks_then(&mut f, "a.md", Some(OLD), RELINKED, Some(OLD));
         assert!(trashed(&f).is_empty());
     }
 }
@@ -455,7 +470,7 @@ fn plant(f: &Fixture, name: &str, bytes: &[u8]) {
 
 /// An operation over several pages is one thing. With one place taken
 /// nothing of it is done, so no link in a new page names a page that was
-/// never made; an old page changed elsewhere only stays.
+/// never made; an old page changed elsewhere stays, and Tine asks.
 #[test]
 fn a_namespace_rename_is_finished_whole_or_not_at_all() {
     let old = "- to [[A/x]]\n";
@@ -487,19 +502,15 @@ fn a_namespace_rename_is_finished_whole_or_not_at_all() {
         (None, Some("- child\n"))
     );
     let mut f = planted("- changed\n", None);
-    ends(&mut f, None, LINK, Some("- to [[C/x]]\n"));
+    asks_then(&mut f, "d.md", None, LINK, Some("- to [[C/x]]\n"));
     assert_eq!(
         (at(&f, "d.md").as_deref(), at(&f, "e.md").as_deref()),
         (Some("- changed\n"), Some("- child\n"))
     );
-    // Only the first new page's text is one its old page has not.
-    let f = planted("- child\n", Some("- other\n"));
-    assert_eq!(
-        (at(&f, "a.md").as_deref(), at(&f, "c.md")),
-        (Some(old), None)
-    );
-    assert_eq!(f.host.pages.keys().collect::<Vec<_>>(), ["c.md"]);
-    assert_eq!(f.host.pages["c.md"].buf, text("- to [[C/x]]\n"));
+    // Both old pages still have their texts, the relinked one too.
+    let mut f = planted("- child\n", Some("- other\n"));
+    assert!(f.host.pages.is_empty());
+    ends(&mut f, Some(old), LINK, None);
     assert_eq!(
         (at(&f, "d.md").as_deref(), at(&f, "e.md").as_deref()),
         (Some("- child\n"), Some("- other\n"))

@@ -400,28 +400,20 @@ impl<F: HostIo> Host<F> {
         }
         let mut given_up = vec![];
         let rename = self.order.rename_of(key).cloned().unwrap_or_default();
-        for (other, version) in &rename {
-            let made = |p: &Page| p.version == *version && !p.clean();
-            let Some(page) = self.pages.get(other).filter(|p| made(p) && other != key) else {
+        for other in rename.keys().filter(|other| *other != key) {
+            if !self.as_made(other, &rename) || self.pages[other].clean() {
                 continue;
+            }
+            let old = self.order.partner(other).cloned();
+            let gone = match old.map_or(Ok(true), |old| self.keeps(&old, &rename)) {
+                Ok(false) => continue,
+                Ok(true) => self.fs.read_page(other),
+                Err(e) => Err(e),
             };
-            let (page, old) = (page.clone(), self.order.partner(other).cloned());
-            let mut stands = true;
-            if let Some(old) = old {
-                let page = self.pages.get(&old).map(|p| (p.version, p.base.clone()));
-                let Some((now, Base::Known(t))) = page else {
-                    continue;
-                };
-                let Ok(now) = self.keeps(&old, rename.get(&old) == Some(&now), &t) else {
-                    return self.refused(request, key, Refusal::ReadFailed);
-                };
-                stands = now;
-            }
-            match self.fs.read_page(other) {
-                Ok(bytes) if stands => given_up.push((other, page, bytes)),
-                Ok(_) => {}
-                Err(_) => return self.refused(request, key, Refusal::ReadFailed),
-            }
+            let Ok(bytes) = gone else {
+                return self.refused(request, key, Refusal::ReadFailed);
+            };
+            given_up.push((other, self.pages[other].clone(), bytes));
         }
         self.take_disk(key, page, bytes);
         // The discarded page first: a waiting caller hears the page the user
