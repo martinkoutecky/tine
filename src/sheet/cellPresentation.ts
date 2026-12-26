@@ -1,3 +1,5 @@
+import { linkable_property_names } from "../interface/wasm/lsdoc_wasm.js";
+import type { Format } from "../text/ast";
 import type { FieldType } from "./config";
 import { isFormulaField, type FieldId, type FieldValue } from "./fields";
 import { formulaValueText } from "./formulaEval";
@@ -31,7 +33,7 @@ function formulaCellView(value: FormulaValue | null): CellView {
   }
 }
 
-function propCellView(type: FieldType | undefined, value: FieldValue): CellView {
+function propCellView(type: FieldType | undefined, value: FieldValue, format: Format | null): CellView {
   const raw = (value.raw ?? value.text).trim();
   if (type === "checkbox") {
     const lower = raw.toLowerCase();
@@ -40,7 +42,7 @@ function propCellView(type: FieldType | undefined, value: FieldValue): CellView 
   if ((type === "date" || type === "datetime") && parseIsoDateLike(raw) !== null) return { k: "date", cls: "scheduled", text: raw };
   if (isEnumFieldType(type) && type.enum.includes(raw)) return { k: "chips", values: [raw] };
   if (type === "list") {
-    const values = raw.split(",").map((v) => v.trim()).filter(Boolean);
+    const values = linkable_property_names(raw, format === "org");
     if (values.length > 0) return { k: "chips", values };
   }
   if (type === "ref" && /^\[\[[^\]\n\r]+\]\]$/.test(raw)) return { k: "inline", text: raw };
@@ -48,7 +50,7 @@ function propCellView(type: FieldType | undefined, value: FieldValue): CellView 
 }
 
 /** Presentation of one cell; O(value length), pure. */
-export function cellView(field: FieldId, type: FieldType | undefined, value: FieldValue | null, formulaValue?: FormulaValue | null): CellView {
+export function cellView(field: FieldId, type: FieldType | undefined, value: FieldValue | null, format: Format | null, formulaValue?: FormulaValue | null): CellView {
   if (isFormulaField(field)) return formulaCellView(formulaValue ?? null);
   if (!value) return { k: "none" };
   const text = value.text ?? "";
@@ -59,6 +61,6 @@ export function cellView(field: FieldId, type: FieldType | undefined, value: Fie
     case "deadline": return { k: "date", cls: "deadline", text };
     case "tags": return { k: "chips", values: (value.items ?? (value.raw ?? "").split(/\s+/)).filter(Boolean).map((t) => `#${t}`) };
     case "page": return { k: "inline", text };
-    default: return field.startsWith("prop:") ? propCellView(type, value) : { k: "none" };
+    default: return field.startsWith("prop:") ? propCellView(type, value, format) : { k: "none" };
   }
 }

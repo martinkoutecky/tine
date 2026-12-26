@@ -33,6 +33,7 @@ import {
   writeFieldVisibly,
   type FieldId,
 } from "./fields";
+import { hasTagMember } from "../names";
 import { fieldIdentity, parseFields, schemaByIdentity, sheetConfig, type FieldSpec } from "./config";
 import { formulasOf, mergeFormulas } from "./formulaFields";
 import { formulaReferenceNames, boardCardChips, boardGroupField, buildBoardColumns, type BoardColumn as BoardColumnOf } from "./boardColumns";
@@ -185,12 +186,11 @@ export function SheetBoard(props: {
       })(),
     });
   });
+  const tagsOf = (cols: readonly BoardColumn[]) => cols.flatMap((col) => col.key ?? []);
   const columns = createMemo<BoardColumn[]>(() => {
     const cols = baseColumns();
     if (groupBy() !== "tags") return cols;
-    const existing = new Set(cols.map((col) => col.key));
-    const empty = emptyTagColumnsForBoard(props.ownerId)
-      .filter((tag) => !existing.has(tag))
+    const empty = emptyTagColumnsForBoard(props.ownerId, tagsOf(cols))
       .map((tag): BoardColumn => ({ key: tag, label: tag, rows: [] }));
     return [...cols, ...empty];
   });
@@ -278,10 +278,7 @@ export function SheetBoard(props: {
   });
   createEffect(() => {
     if (groupBy() !== "tags") return;
-    pruneEmptyTagColumns(
-      props.ownerId,
-      new Set(baseColumns().map((col) => col.key).filter((key): key is string => key !== null))
-    );
+    pruneEmptyTagColumns(props.ownerId, tagsOf(baseColumns()));
   });
   createEffect(() => {
     graphEpoch();
@@ -405,7 +402,7 @@ export function SheetBoard(props: {
 
   const commitNewTagColumn = (value: string): boolean => {
     const tag = value.trim();
-    const exists = columns().some((col) => col.key === tag);
+    const exists = hasTagMember(tagsOf(columns()), tag);
     if (!isBareTagName(tag) || exists) {
       setTagInputInvalid(true);
       if (tag && !exists) pushToast(msg("sheet-sheet-board-invalid-tag-name"), "warn");
