@@ -178,6 +178,9 @@ const suites = {
     ["rename", "scripts/e2e-rename.mjs", {}],
     ["split-history", "scripts/e2e-split-history.mjs", {}],
     ["alias", "scripts/e2e-alias.mjs", {}],
+    ["title-typed-cm6", "scripts/e2e-title-typed.mjs", { E2E_EDITOR: "cm6" }],
+    // Old editor: it stays until 0.11; the row above runs the same journey on CM6.
+    ["title-typed-textarea", "scripts/e2e-title-typed.mjs", { E2E_EDITOR: "textarea" }],
     ["page-properties", "scripts/e2e-page-properties.mjs", {}],
     ["journal-format", "scripts/e2e-journal-format.mjs", {}],
     ["journal-future-feed", "scripts/e2e-journal-future-feed.mjs", {}],

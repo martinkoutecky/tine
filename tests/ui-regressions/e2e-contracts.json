@@ -9,6 +9,13 @@
       "nonRequirements": ["The eager lists use temporary spacers in gaps. The zoom session sets root CSS zoom directly. Neither simulates a specific mobile device."],
       "stability": "burn-in"
     },
+    "scripts/e2e-title-typed.mjs": {
+      "setup": "Synthetic routed Markdown pages and one Org page, favorites and a home page; scratch XDG, account-home shim, native Linux WebKitGTK; run once with E2E_EDITOR=cm6 and once with E2E_EDITOR=textarea.",
+      "contracts": [{"class":"exact-safety-interoperability","userOutcome":"A title typed into a page's properties at normal speed, with or without pauses, is in the file to its last letter; the editor stays open with its caret and no shortcut runs, also while the text names another page. A kill in the middle of typing keeps the typed text.","blocking":true,"authority":"UI-TITLE-TYPED-TO-END: no text the user typed is lost"},{"class":"core-operation","userOutcome":"Leaving the properties by a click, Escape, an arrow key, another page or another tab gives the tab, Recent, sidebar, favorites and home the new name once. A title changed by another program or removed renames as before, and changing an Org page's title in the properties panel keeps the page on screen.","blocking":true}],
+      "acceptableVariations": ["Layout, completion lists and save latency may vary while the typed text, the caret and the names hold."],
+      "nonRequirements": ["Links to the old name, merging with a page that has the name, the file's name, a background tab never shown, other platforms."],
+      "stability": "burn-in"
+    },
     "scripts/e2e-1012-picker-untitled.mjs": {
       "setup": "Synthetic routed Plan page with one seed block; scratch HOME/XDG and account-home shim; run once with E2E_EDITOR=textarea and once with E2E_EDITOR=cm6, Linux native.",
       "contracts": [{"class":"exact-safety-interoperability","userOutcome":"A date picked through the date picker on an empty block of a routed page is saved as `-` then `  SCHEDULED: <date>`, the shape Logseq reads as a date, in the textarea and the CodeMirror editor.","blocking":true,"authority":"GH #1012"},{"class":"core-operation","userOutcome":"The next character typed after the pick goes into the block's title line, so the saved block is `- TODO x` then `  SCHEDULED: <date>`, and today's journal agenda lists it.","blocking":true}],

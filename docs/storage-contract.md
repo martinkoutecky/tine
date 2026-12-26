@@ -349,7 +349,8 @@ page as unwritable (F3). Name lookup,
 the published inventory, references, and direct page reads use that one
 effective name. A file named for a logical page wins over a second file that
 claims the same name through `title::`. Editing a title rekeys the published
-name without moving the file. New page filenames use a reversible, injective
+name without moving the file; the window renames its loaded page once the file
+holds the title and the caret has left the page's properties. New page filenames use a reversible, injective
 Windows-safe codec; existing noncanonical paths remain pinned.
 
 The feed and an explicit journal-day open select the physical claimant by

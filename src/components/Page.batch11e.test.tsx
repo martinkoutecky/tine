@@ -5,10 +5,10 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { feedNames, loadedPage, resetStore, setRaw, setPageProperty, flushPage, isDirty } from "../document";
+import { feedNames, loadedPage, resetStore, setRaw, setPageProperty, flushPage, isDirty, beginPageHeaderEdit, finishPageHeaderEdit } from "../document";
 import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode, doc, setDoc } from "../document/model";
-import { endEdit, startEditing } from "../document/editorController";
+import { editingId, endEdit, startEditing } from "../document/editorController";
 import { journalTitle } from "../journal";
 import type { GraphMeta, JournalFeedPage, PageDto, PageRead } from "../types";
 import { PageView, reloadJournalsFeedFromStart } from "../render/Page";
@@ -179,6 +179,60 @@ describe("batch 11e page identity and journal continuity", () => {
       expect(loadedPage("Physical")?.id).toBe(id);
       expect(loadedPage("Effective")).toBeUndefined();
     } finally { mounted.dispose(); }
+  });
+
+  it.each([
+    ["typed", "title:: Old", "title:: Project Plan", "Project Plan"],
+    ["removed", "title:: Old", "x:: y", "Physical"],
+    ["emptied", "title:: Old", "", "Physical"],
+  ])("renames for a %s title once, when the properties are left", async (_, before, after, result) => {
+    const id = "pages/Physical.md";
+    setDoc({ byId: { body: node("body", "Body", "Old") },
+      pages: [{ ...page("Old", "page", ["body"], before), id }], feed: ["Old"], loaded: true });
+    mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Old", pageKind: "page", path: id });
+    await bindTestHost();
+    const save = vi.spyOn(backend(), "pageSubmit");
+    vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => ({ name: save.mock.calls.length ? "Physical" : "Old",
+      kind: "page", title: "Old", id, pre_block: null, blocks: [] }));
+    const header = beginPageHeaderEdit("Old")!;
+    startEditing(header, 0);
+    // The automatic save of a half typed title, and of one naming nothing yet.
+    for (const half of ["title:: Proj", "title:: ", after]) {
+      setRaw(header, half, { timetracking: false });
+      expect(await flushPage("Old")).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(loadedPage("Old")?.id).toBe(id);
+      expect(editingId()).toBe(header);
+      expect(mainPaneRouter.route()).toMatchObject({ name: "Old" });
+    }
+    finishPageHeaderEdit(header);
+    endEdit("blur");
+    await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: result, path: id }));
+    expect(loadedPage(result)?.id).toBe(id);
+    expect(loadedPage("Old")).toBeUndefined();
+  });
+
+  it("renames for a set title only once the file holds it", async () => {
+    const id = "pages/Physical.md";
+    setDoc({ byId: { body: node("body", "Body", "Old") },
+      pages: [{ ...page("Old", "page", ["body"], "title:: Old"), id }], feed: ["Old"], loaded: true });
+    mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Old", pageKind: "page", path: id });
+    await bindTestHost();
+    let publish!: () => void;
+    const published = new Promise<void>((resolve) => { publish = resolve; });
+    const real = backend().pageWait.bind(backend());
+    const wait = vi.spyOn(backend(), "pageWait").mockImplementation(async (...args) => { await published; return real(...args); });
+    const save = vi.spyOn(backend(), "pageSubmit");
+    setPageProperty("Old", "title", "New");
+    const flushed = flushPage("Old");
+    await vi.waitFor(() => expect(save).toHaveBeenCalled());
+    await vi.waitFor(() => expect(wait).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // A read of the file would still answer "Old" and take the rename back.
+    expect(mainPaneRouter.route()).toMatchObject({ name: "Old" });
+    publish();
+    await flushed;
+    await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ name: "New", path: id }));
   });
 
   it("rekeys a live pinned title identity by its unchanged physical path", async () => {

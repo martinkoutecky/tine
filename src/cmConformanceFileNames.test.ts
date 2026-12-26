@@ -12,11 +12,11 @@
 // linked file's name.
 //
 // Checked here:
-// - `document/host/wiring.ts settleTitleIdentity`, which after a save renames
-//   the loaded page to the `title::` it reads from `dto.pre_block` with
-//   `pagePropertyEntries` (TS) instead of receiving the backend's name. The
+// - `document/host/wiring.ts settleTitleIdentity`, which renames the loaded
+//   page to the `title::` of its header (`readPageProperty`, over
+//   `pagePropertyEntries`, TS) instead of receiving the backend's name. The
 //   function is module-private and drives the host, so its title rule is
-//   restated here in one line (`settledTitle`, wiring.ts:563-564).
+//   restated here in one line (`settledTitle`).
 // - `editor/nearestLink.ts nearestLink` (follow-link, through
 //   `render/pageRefs.ts linkTargetName`) with the graph's file-name format
 //   installed as graph.ts does: the name an Org file link names, which must be
@@ -61,7 +61,7 @@ function sorted(v: unknown): unknown {
   return v;
 }
 
-/** wiring.ts:563-564 `settleTitleIdentity`'s title read, restated. */
+/** wiring.ts `settleTitleIdentity`'s title read, restated. */
 const settledTitle = (preBlock: string | null, format: "md" | "org") =>
   pagePropertyEntries(preBlock, format === "org" ? "org" : "md").find((entry) => entry.key.toLowerCase() === "title")?.value;
 
