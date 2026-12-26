@@ -113,21 +113,6 @@ conflicts-prose-block-count = { NUMBER($count, useGrouping: 0) } بلوک
 conflicts-prose-copy-fallback = رونوشت تعارض
 conflicts-prose-local-fallback = محلی
 conflicts-prose-incoming-fallback = ادغام‌شده
-conflicts-prose-copy-month = { $month ->
-        [1] ژانویه
-        [2] فوریه
-        [3] مارس
-        [4] آوریل
-        [5] مه
-        [6] ژوئن
-        [7] ژوئیه
-        [8] اوت
-        [9] سپتامبر
-        [10] اکتبر
-        [11] نوامبر
-        [12] دسامبر
-       *[other] { $month }
-    }
 conflicts-prose-dated-copy = رونوشت همگام‌سازی · { $day } { $month }{ $year ->
         [current] { "" }
        *[other] { " " }{ $year }

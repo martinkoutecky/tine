@@ -1,11 +1,12 @@
 use super::*;
+use tine_engine::link_identity::ensure_link_identity;
 
 #[test]
 fn current_page_delivery_failure_is_busy_and_releases_the_request() {
     let temp = tempfile::tempdir().unwrap();
     let (store, _, _) = tine_store::Store::open(temp.path(), Default::default()).unwrap();
     let requests = CurrentPageRequests::default();
-    let result = requests.ask_current_page(&store, |_, _| {
+    let result = requests.ask_current_page(ensure_link_identity(&store, || {}), |_, _| {
         Err(std::io::Error::other("window gone").into())
     });
     let error = result.unwrap_err();
@@ -21,7 +22,7 @@ fn current_page_identity_failure_returns_the_cause_without_a_page_link() {
     let requests = CurrentPageRequests::default();
     store.inject_fault(tine_store::FaultPoint::MidStepIo);
     let error = requests
-        .ask_current_page(&store, |_, _| {
+        .ask_current_page(ensure_link_identity(&store, || {}), |_, _| {
             panic!("failed identity must not publish a link")
         })
         .unwrap_err();
@@ -30,9 +31,9 @@ fn current_page_identity_failure_returns_the_cause_without_a_page_link() {
     assert!(error.message.contains("Couldn't save graph link identity"));
     assert!(!temp.path().join("logseq/tine-graph-id").exists());
     assert!(requests.0.lock().unwrap().is_empty());
-    let identity = tine_engine::link_identity::ensure_link_identity(&store).unwrap();
+    let identity = ensure_link_identity(&store, || {}).unwrap();
     let payload = requests
-        .ask_current_page(&store, |id, graph_id| {
+        .ask_current_page(ensure_link_identity(&store, || {}), |id, graph_id| {
             assert_eq!(graph_id, identity);
             requests.deliver_current_page(
                 id,
@@ -59,7 +60,7 @@ fn current_page_read_only_graph_returns_the_storage_refusal_without_a_link() {
     assert!(store.config().problem.is_some(), "graph is read-only");
     let requests = CurrentPageRequests::default();
     let error = requests
-        .ask_current_page(&store, |_, _| {
+        .ask_current_page(ensure_link_identity(&store, || {}), |_, _| {
             panic!("read-only graph must not publish an unqualified link")
         })
         .unwrap_err();
@@ -203,7 +204,7 @@ fn a_successful_current_page_request_reads_one_identity_and_creates_it_once() {
                 let request: Request = wire::read_line(&line).unwrap();
                 assert_eq!(request.verb, "page.current");
                 let ok = requests
-                    .ask_current_page(&store, |id, graph_id| {
+                    .ask_current_page(ensure_link_identity(&store, || {}), |id, graph_id| {
                         questions += 1;
                         to_frontend.send((id, graph_id)).unwrap();
                         Ok(())
@@ -323,7 +324,7 @@ fn current_page_question_answers_page_block_and_absence_once() {
         let questions = std::cell::Cell::new(0);
         let started = std::time::Instant::now();
         let payload = requests
-            .ask_current_page(&store, |id, _| {
+            .ask_current_page(ensure_link_identity(&store, || {}), |id, _| {
                 questions.set(questions.get() + 1);
                 requests.deliver_current_page(id, page);
                 Ok(())

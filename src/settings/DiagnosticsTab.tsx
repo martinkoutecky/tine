@@ -1,6 +1,6 @@
 import { settingLabel, settingAttributes, settingDescription } from "../prefs/settingsForm";
 import { settings } from "../prefs/settingsForm";
-import { msg, t } from "../i18n";
+import { formatWhen, msg, t } from "../i18n";
 // Settings → Help & diagnostics: review, copy, save (desktop) or clear the
 // privacy-safe diagnostic report of this run and the previous one (GH #343,
 // og ADR 0058), verify a synchronized graph's exact bytes against another
@@ -136,7 +136,7 @@ export function DiagnosticsTab(): JSX.Element {
             when={rescanFinished()}
             fallback={settingDescription(settings["diagnostics-tab-rescan-graph"])}
           >
-            {(finished) => t("settings-prose-last-rescan", { time: new Date(finished()).toLocaleTimeString() })}
+            {(finished) => t("settings-prose-last-rescan", { time: formatWhen(finished(), "time") })}
           </Show>
         </span>
       </div>

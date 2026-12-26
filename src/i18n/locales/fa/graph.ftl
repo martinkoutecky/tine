@@ -48,7 +48,6 @@ graph-created-the-graph-at-and-focused-its = گراف در { $root } ساخته 
 graph-created-the-graph-at-it-is = گراف در { $root } ساخته شد. از قبل باز است.
 graph-created-and-opened-the-graph-at = گراف در { $root } ساخته و باز شد.
 root-recovery-notice = ویرایش‌های ذخیره‌نشده از { $location } هنوز روی این دستگاه هستند. گراف شاید جابه‌جا شده یا در دسترس نباشد (مثلاً درایو جداشده). فقط اگر این ویرایش‌ها متعلق به این گراف‌اند بازیابی کنید.
-root-recovery-earlier-location = مکان ناشناخته‌ای از گراف
 owner-protection-title = محافظت تک‌نویسنده و خط فرمان در دسترس نیستند
 owner-protection-editable = می‌توانید به ویرایش ادامه دهید. فرایند دیگری از Tine هم ممکن است در این گراف بنویسد. Tine هر چند ثانیه محافظت را دوباره امتحان می‌کند.
 owner-protection-reason-namespace = Tine نمی‌تواند از پوشهٔ هماهنگی خصوصی این حساب استفاده کند.

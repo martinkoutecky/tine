@@ -65,6 +65,14 @@ impl RootBinding {
     }
 }
 
+/// The disk that the folder at `path` is on, as numbered until a restart; and the file
+/// system's own number of the folder, the same after a rename and a restart, which
+/// tells it on that disk only. `None`: no folder, or nothing here gives lasting
+/// numbers. One metadata probe.
+pub fn folder_number(path: &Path) -> Option<(u64, String)> {
+    identity(path).ok()?.number()
+}
+
 fn copy_error(error: &io::Error) -> io::Error {
     if error.kind() == io::ErrorKind::NotFound {
         moved()
@@ -173,6 +181,13 @@ impl Identity {
             || kind.starts_with(b"fuse"))
     }
 
+    fn number(&self) -> Option<(u64, String)> {
+        let since = |at: std::time::SystemTime| at.duration_since(std::time::UNIX_EPOCH).ok();
+        let birth = self.birth.and_then(since).map_or(0, |at| at.as_nanos());
+        self.stable_ino
+            .then(|| (self.dev, format!("{}.{birth}", self.ino)))
+    }
+
     fn matches(&self, actual: &Self) -> bool {
         self.dev == actual.dev
             && (!self.stable_ino || self.ino == actual.ino)
@@ -205,6 +220,10 @@ fn current(path: &Path) -> io::Result<Identity> {
 
 #[cfg(target_os = "android")]
 impl Identity {
+    fn number(&self) -> Option<(u64, String)> {
+        None
+    }
+
     fn matches(&self, actual: &Self) -> bool {
         self == actual
     }
@@ -356,6 +375,15 @@ fn current(path: &Path) -> io::Result<Identity> {
 /// file system or object at the path.
 #[cfg(target_os = "windows")]
 impl Identity {
+    fn number(&self) -> Option<(u64, String)> {
+        match &self.0 {
+            IdentityKind::FileId { volume, id } => {
+                Some((*volume, format!("{volume}.{}", u128::from_le_bytes(*id))))
+            }
+            IdentityKind::Volume(_) | IdentityKind::Present => None,
+        }
+    }
+
     fn matches(&self, actual: &Self) -> bool {
         self == actual
     }
@@ -379,6 +407,10 @@ fn current(path: &Path) -> io::Result<Identity> {
 
 #[cfg(target_arch = "wasm32")]
 impl Identity {
+    fn number(&self) -> Option<(u64, String)> {
+        None
+    }
+
     fn matches(&self, actual: &Self) -> bool {
         self == actual
     }

@@ -7,6 +7,7 @@ import { render } from "solid-js/web";
 import { editorIn } from "./tests/editorDriver";
 import { Block, SurfaceContext } from "./render/BlockView";
 import { ContextMenu } from "./actions/ContextMenu";
+import { setGraphMeta } from "./graphSession";
 import { doc } from "./document/model";
 import { backend } from "./interface/backend";
 import { initParser } from "./text/parse";
@@ -465,6 +466,7 @@ it("a zoomed view whose block another program removed shows the page and says so
 });
 
 it("the fold of a query shown from a page that is not loaded stays with its block, and no other query gets it", async () => {
+  setGraphMeta({ root: "/g", key: "/g", session_id: "g" } as never);
   const query = "- {{query (task TODO)}}\n";
   backendReadsQueries({ "(task TODO)": { form: "(task TODO)" } });
   vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) } as never);
@@ -490,6 +492,7 @@ it("the fold of a query shown from a page that is not loaded stays with its bloc
   // An equal one comes beside it, and which is which is not known: neither has a fold.
   core.outside(`- above\n- between\n${query}${query}- end\n`);
   expect(await Promise.all(keys().map(id => folded(id)))).toEqual([plain, plain]);
+  setGraphMeta(null);
   localStorage.clear();
 });
 

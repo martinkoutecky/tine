@@ -620,29 +620,23 @@ mod link_prefilter_tests {
         fs::create_dir_all(temp.path().join("archive/nested")).unwrap();
         fs::create_dir(temp.path().join("assets")).unwrap();
         fs::write(temp.path().join("assets/ignored.md"), id).unwrap();
-        assert!(
-            !crate::Store::read_link_identity_at(
-                temp.path(),
-                crate::link_identity::LinkProbe::Block {
-                    id,
-                    approved_external_assets: None
-                }
-            )
-            .target_possible
-        );
+        assert!(!crate::Store::link_target_possible_at(
+            temp.path(),
+            crate::link_identity::LinkProbe::Block {
+                id,
+                approved_external_assets: None
+            }
+        ));
         let mut source = "x".repeat(64 * 1024 + 20);
         source.push_str(&id.to_uppercase());
         fs::write(temp.path().join("archive/nested/Note.MARKDOWN"), source).unwrap();
-        assert!(
-            crate::Store::read_link_identity_at(
-                temp.path(),
-                crate::link_identity::LinkProbe::Block {
-                    id,
-                    approved_external_assets: None
-                }
-            )
-            .target_possible
-        );
+        assert!(crate::Store::link_target_possible_at(
+            temp.path(),
+            crate::link_identity::LinkProbe::Block {
+                id,
+                approved_external_assets: None
+            }
+        ));
     }
 }
 

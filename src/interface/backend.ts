@@ -244,8 +244,8 @@ class TauriBackend extends NativePassThrough {
     return this.dispatch(cmd, args, bindingGeneration);
   }
 
-  async loadGraph(path: string, options?: { relocatedFrom: string }) {
-    const result = await this.call("load_graph", { path, relocatedFrom: options?.relocatedFrom }).catch(graphOpenFailure);
+  async loadGraph(path: string) {
+    const result = await this.call("load_graph", { path }).catch(graphOpenFailure);
     if (result.kind !== "focused_existing") this.bindingGeneration = result.binding_generation;
     return result;
   }
@@ -455,6 +455,10 @@ class TauriBackend extends NativePassThrough {
     const res = await open({ multiple: false, title: t("backend-backend-choose-a-file") });
     return typeof res === "string" ? res : null;
   }
+  async fileName(path: string): Promise<string> {
+    const { basename } = await import("@tauri-apps/api/path");
+    return basename(path);
+  }
   async writeText(text: string): Promise<void> {
     try {
       const { writeText } = await import("@tauri-apps/plugin-clipboard-manager");
@@ -550,7 +554,7 @@ type Submit = Commands["page_submit"]["args"];
  *  adds write-intent witnesses, or declares browser-only capabilities. */
 interface BackendAdaptations {
   inspectGraphAccess(path: string, previous?: string): Promise<BrowserGraphAccess>;
-  loadGraph(path: string, options?: { relocatedFrom: string }): Promise<LoadGraphResult>;
+  loadGraph(path: string): Promise<LoadGraphResult>;
   bindCaptureGraph(): Promise<Commands["capture_graph_binding"]["result"]["meta"] | GraphMeta>;
   createGraph(dir: string, name: string): Promise<string | Commands["create_graph"]["result"]>;
   publishedPage?(title: string): Promise<NativePageEntry | null>;

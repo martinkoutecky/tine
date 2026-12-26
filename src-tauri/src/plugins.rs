@@ -1364,6 +1364,23 @@ mod tests {
 }
 
 #[cfg(test)]
+mod version_grammar_tests {
+    /// `src/packageIdentity.test.ts` asserts the same table.
+    #[test]
+    fn install_admits_the_versions_the_manifest_check_admits() {
+        let cases: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/package-versions.json"))
+                .unwrap();
+        for (list, accepted) in [("accepted", true), ("refused", false)] {
+            for version in cases[list].as_array().unwrap() {
+                let version = version.as_str().unwrap();
+                assert_eq!(super::safe_version(version), accepted, "{version}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
 mod fail_read_tests {
     use super::*;
     #[test]

@@ -5,6 +5,7 @@ use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::time::{Duration, Instant};
 use tauri::ipc::{CommandArg, CommandItem, InvokeBody, InvokeError};
 use tauri::{Manager, Runtime, State, WebviewWindow};
+use tine_owner::register::GraphKey;
 use tine_store::Store;
 
 pub(crate) type WindowKey = String;
@@ -33,6 +34,8 @@ pub(crate) struct GraphSlot {
     /// finish against a graph nobody shows.
     pub(crate) query_runs: QueryRuns,
     pub(crate) root_key: PathBuf,
+    /// Names everything Tine keeps for this graph outside it.
+    pub(crate) key: GraphKey,
     /// Unique lease for this exact window→graph binding. Frontend mutations carry
     /// it so an IPC queued before an in-place graph switch cannot execute against
     /// the replacement graph after the window label is rebound.
@@ -185,7 +188,14 @@ pub(crate) const NO_PAGE_HOST: &str = "The graph isn't open right now. Reopen it
 pub(crate) const STALE_BINDING: &str = "stale-graph-binding";
 
 impl GraphSlot {
+    /// A slot for a graph no settings know.
+    #[cfg(test)]
     pub(crate) fn new(store: impl Into<Arc<Store>>, root_key: PathBuf) -> Self {
+        let key = first_key(&root_key);
+        Self::of(store, root_key, key)
+    }
+
+    pub(crate) fn of(store: impl Into<Arc<Store>>, root_key: PathBuf, key: GraphKey) -> Self {
         static NEXT_BINDING: AtomicU64 = AtomicU64::new(1);
         Self {
             store: store.into(),
@@ -193,6 +203,7 @@ impl GraphSlot {
             block_dates: Default::default(),
             query_runs: QueryRuns::default(),
             root_key,
+            key,
             binding_generation: NEXT_BINDING.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             outside_files_granted: AtomicBool::new(false),
             turn_wait: tine_owner::write::TURN_WAIT,
@@ -210,6 +221,12 @@ impl GraphSlot {
             owner_retry: Default::default(),
             window: Default::default(),
         }
+    }
+
+    /// Whether the graph `key` in `root` would share page files or unsaved texts
+    /// with this one.
+    pub(crate) fn shares(&self, root: &Path, key: &GraphKey) -> bool {
+        roots_overlap(&self.root_key, root) || self.key == *key
     }
 
     /// The host slot, read for a page writer's whole call: a restore
@@ -301,8 +318,21 @@ pub(crate) fn graph_meta(slot: &GraphSlot) -> tine_index::model::GraphMeta {
         slot.root_key.display().to_string(),
         &slot.store.config(),
     );
-    meta.session_id = tine_owner::session_id(&slot.root_key);
+    name_meta(&mut meta, &slot.key);
     meta
+}
+
+/// What the window calls the graph in its own storage and records.
+pub(crate) fn name_meta(meta: &mut tine_index::model::GraphMeta, key: &GraphKey) {
+    meta.key = key.as_str().to_owned();
+    meta.session_id = format!("{}.json", key.id());
+}
+
+#[cfg(test)]
+pub(crate) fn first_key(root: &Path) -> GraphKey {
+    let root = Store::canonical_root(root).unwrap_or_else(|_| root.to_path_buf());
+    let folder = tine_owner::register::Folder::read(&root);
+    folder.graph(&serde_json::Value::Null).0
 }
 
 /// Test probe run as a slot starts closing, with that slot's root, so a test
@@ -385,7 +415,7 @@ pub(crate) fn roots_overlap(a: &Path, b: &Path) -> bool {
     a.starts_with(b) || b.starts_with(a)
 }
 
-fn still_saving(root: &Path, saving: &Path) -> String {
+pub(crate) fn still_saving(root: &Path, saving: &Path) -> String {
     format!(
         "graph {} overlaps graph {}, which is still saving its pages; open it again once that graph has closed",
         root.display(),
@@ -393,45 +423,22 @@ fn still_saving(root: &Path, saving: &Path) -> String {
     )
 }
 
-/// Before `window` opens `root` (REVIEW-3b-P1 F6): a window switching to a
-/// root nested in or enclosing its own graph's releases that graph first, so
-/// its page host retires (saving what it holds) before the open's host
-/// starts; the open then waits for it like any retiring overlap. Two hosts
-/// never hold the same page files. True when it released.
-pub(crate) fn release_own_overlap(
-    graphs: &RwLock<GraphRegistry>,
-    window: &str,
-    root: &Path,
-) -> bool {
-    let released = {
-        let mut registry = graphs.write().unwrap();
-        let overlaps = registry
-            .slot(window)
-            .is_some_and(|slot| slot.root_key != root && roots_overlap(&slot.root_key, root));
-        if !overlaps {
-            return false;
-        }
-        registry.remove(window)
-    };
-    // A slot with no host closes its Store here, outside the registry lock.
-    drop(released);
-    true
-}
-
 /// Before an open of `root`: wait, outside the registry lock, up to `bound`
-/// for each retiring graph whose root overlaps it to save and close (the same
+/// for each retiring graph whose root overlaps it, or that is the graph `key`
+/// in its former folder, to save and close (the same
 /// root is adopted only while its binding is intact). `waiting` runs once, with that
 /// graph's root, when the open has to wait. Past the bound, the refusal
 /// `bind` would give.
 pub(crate) fn wait_for_retiring_overlaps(
     graphs: &RwLock<GraphRegistry>,
     root: &Path,
+    key: &GraphKey,
     bound: Duration,
     waiting: impl FnOnce(&Path),
 ) -> Result<(), String> {
     let retirement = graphs.read().unwrap().retirement.clone();
     retirement
-        .wait_overlapping(root, bound, waiting)
+        .wait_overlapping(root, key, bound, waiting)
         .map_err(|saving| still_saving(root, &saving))
 }
 
@@ -459,7 +466,7 @@ impl GraphRegistry {
             if stopped_target.is_some_and(|stopped| Arc::ptr_eq(stopped, slot)) {
                 return false;
             }
-            let id = crate::settings::host_graph_id(&slot.root_key);
+            let id = slot.key.id();
             id == source || id == target
         }) || self.retirement.draft_namespace_held(source, target)
     }
@@ -503,7 +510,7 @@ impl GraphRegistry {
         }
         // A retiring host still owns its root (plan v3 §3, S2); the open
         // waited for it first (`wait_for_retiring_overlaps`).
-        if let Some(saving) = self.retirement.overlapping(&slot.root_key, true) {
+        if let Some(saving) = self.retirement.overlapping(&slot.root_key, &slot.key, true) {
             return Err(still_saving(&slot.root_key, &saving));
         }
         let displaced = self.by_window.insert(window.clone(), slot.clone());

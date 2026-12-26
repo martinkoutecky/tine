@@ -73,7 +73,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async loadGraph() {
       const { meta, config_problem } = await graphIdentity(graph.read);
       return { kind: "loaded" as const, binding_generation: 1, config_problem,
-        meta: { ...meta, root: "/mock/graph", session_id: "mock-graph", guide_announced: mockGuideAnnounced } };
+        meta: { ...meta, root: "/mock/graph", key: "/mock/graph" as typeof meta.key, session_id: "mock-graph", guide_announced: mockGuideAnnounced } };
     },
     async listKnownGraphs() {
       return [{ path: "/mock/graph", name: "graph", display_path: "/mock/graph" }];
@@ -321,6 +321,9 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     async pickFile() {
       return null;
+    },
+    async fileName(path) {
+      return path.slice(path.lastIndexOf("/") + 1);
     },
     async capturePhoto() {
       return { status: "cancelled" as const };

@@ -77,7 +77,6 @@ graph-created-the-graph-at-and-focused-its = Created the graph at { $root } and 
 graph-created-the-graph-at-it-is = Created the graph at { $root }. It is already open.
 graph-created-and-opened-the-graph-at = Created and opened the graph at { $root }.
 root-recovery-notice = Unsaved edits from { $location } are still on this device. The graph may be moved or unavailable (for example, a disconnected drive). Recover only if these edits belong in this graph.
-root-recovery-earlier-location = an unknown graph location
 owner-protection-title = Single-writer protection and the command line are unavailable
 owner-protection-editable = You can keep editing. Another Tine process could also write to this graph. Tine retries protection every few seconds.
 owner-protection-reason-namespace = Tine cannot use this account’s private coordination folder.

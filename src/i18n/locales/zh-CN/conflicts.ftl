@@ -204,7 +204,6 @@ conflicts-prose-block-count = { $count } 个块
 conflicts-prose-copy-fallback = 冲突副本
 conflicts-prose-local-fallback = 本地
 conflicts-prose-incoming-fallback = 合入
-conflicts-prose-copy-month = { $month }月
 conflicts-prose-dated-copy = 同步副本 · { $year ->
         [current] { "" }
        *[other] { $year }年

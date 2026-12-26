@@ -348,9 +348,7 @@ export async function loadGraphPath(
     waitingToast = pushToast(msg("toast-graph-open-owner-waiting", { progress }), "info", { sticky: true });
   }).catch(() => () => {});
   try {
-    const loadArgs: [string, { relocatedFrom: string }?] = path !== requestedPath
-      ? [path, { relocatedFrom: requestedPath }] : [path];
-    if (moveInto === undefined) result = await backend().loadGraph(...loadArgs);
+    if (moveInto === undefined) result = await backend().loadGraph(path);
     else {
       waitingToast = pushToast(msg("graph-move-running", { path: movedPath(path, moveInto) }), "info", { sticky: true });
       const moved = await backend().moveGraph(moveInto, consumedAnswer());
@@ -375,6 +373,8 @@ export async function loadGraphPath(
     // local generation for the still-bound old graph; the retired viewer stays
     // closed, so no callback can regain its former authority.
     if (rebindsPdfOwner && prev) activatePdfOwnership(prev);
+    // Its page host may have been held for the open; binding to it again lets it go on.
+    if (hadGraph) await bindHost();
     throw error;
   } finally {
     stopWaiting();

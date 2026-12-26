@@ -206,21 +206,6 @@ conflicts-prose-block-count = { NUMBER($count, useGrouping: 0) } { $count ->
 conflicts-prose-copy-fallback = conflict copy
 conflicts-prose-local-fallback = local
 conflicts-prose-incoming-fallback = merged-in
-conflicts-prose-copy-month = { $month ->
-        [1] Jan
-        [2] Feb
-        [3] Mar
-        [4] Apr
-        [5] May
-        [6] Jun
-        [7] Jul
-        [8] Aug
-        [9] Sep
-        [10] Oct
-        [11] Nov
-        [12] Dec
-       *[other] { $month }
-    }
 conflicts-prose-dated-copy = Sync copy · { $month } { $day }{ $year ->
         [current] { "" }
        *[other] { " " }{ $year }

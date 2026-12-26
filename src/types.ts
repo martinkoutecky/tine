@@ -75,6 +75,6 @@ export type GraphMeta = Omit<NativeGraphMeta, "journal_title_format_refusal">
 
 /** The graph's config settings in `GraphMeta`, without its identity. Before a graph's meta arrives, `graphConfig()`
  *  answers with `tine-config`'s defaults (`graphConfigDefaults.gen.ts`, rendered from Rust). */
-export type GraphConfig = Omit<GraphMeta, "root" | "display_root" | "session_id">;
+export type GraphConfig = Omit<GraphMeta, "root" | "key" | "display_root" | "session_id">;
 
 export type { PrintOpts } from "./interface/ipc.gen";

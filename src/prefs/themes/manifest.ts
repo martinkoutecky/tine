@@ -1,4 +1,5 @@
 import { isPackageId, isPackageVersion } from "../../packageIdentity";
+import { acceptsThemeColor } from "../../base/color.mjs";
 import { schemaGuards } from "../../schemaGuards";
 import { TYPOGRAPHY_FIELDS, checkTypography, type ThemeTypography } from "./typography";
 export type { ThemeTypography } from "./typography";
@@ -76,9 +77,6 @@ export class ThemeManifestError extends Error {
   }
 }
 
-/** The literal-colour grammar every user-supplied colour must match (theme tokens, style knobs). */
-export const COLOR_RE = /^(?:#[0-9A-Fa-f]{3,8}|transparent|(?:rgb|rgba|hsl|hsla)\([0-9.,%+\- /]+\))$/;
-
 const { record, knownKeys, text } = schemaGuards(ThemeManifestError, {
   object: (where) => `${where} must be an object`,
   string: (where, _max) => `${where} must be bounded plain text`,
@@ -100,7 +98,7 @@ function parseTokens(value: unknown, where: string): ThemeTokens {
   knownKeys(obj, where, THEME_TOKENS);
   const tokens: ThemeTokens = {};
   for (const [key, candidate] of Object.entries(obj)) {
-    if (typeof candidate !== "string" || candidate.length > 100 || !COLOR_RE.test(candidate)) {
+    if (!acceptsThemeColor(candidate)) {
       throw new ThemeManifestError(`${where}.${key} must be a literal color`);
     }
     tokens[key as ThemeToken] = candidate;

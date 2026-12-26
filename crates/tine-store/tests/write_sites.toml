@@ -244,16 +244,6 @@ mutations = "fs::create_dir_all=1"
 
 [[site]]
 file = "src-tauri/src/root_identity.rs"
-fn = "rename_namespaces"
-domain = "app"
-guard = ""
-test = "src-tauri/src/root_identity.rs#relocation_is_idempotent_and_preserves_sealed_bytes"
-oracle = false
-note = "Delete only the disposable old launch checkpoint; all other device state uses independent app-data renames before host attachment."
-mutations = "fs::remove_file=1"
-
-[[site]]
-file = "src-tauri/src/root_identity.rs"
 fn = "remove_skeleton"
 domain = "app"
 guard = ""
@@ -264,13 +254,13 @@ mutations = "fs::remove_dir=2"
 
 [[site]]
 file = "src-tauri/src/root_identity.rs"
-fn = "rename_empty_target_with_sync"
+fn = "adopt_drafts"
 domain = "app"
 guard = ""
-test = "src-tauri/src/root_identity.rs#relocation_never_merges_nonempty_namespaces"
+test = "src-tauri/src/root_identity.rs#adoption_requires_an_empty_target_and_moves_the_whole_census"
 oracle = false
 note = "App-data rename excludes bound/retiring namespaces under graph_load and the registry; recovery also holds desktop owner locks and the saved-stop barrier. The production wrapper supplies private-directory sync; a failed sync is distinguished from a failed move."
-mutations = "fs::remove_dir=1, no_replace::move_file_noreplace=1"
+mutations = "no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "src-tauri/src/backup/old_locations.rs"

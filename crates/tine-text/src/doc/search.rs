@@ -1,5 +1,6 @@
 //! Friendly-search text is independent of visible labels and exact query text.
 use super::{BlockProjection, DocBlock};
+use crate::property_keys::hidden;
 use std::sync::OnceLock;
 
 #[derive(Debug, Clone)]
@@ -50,17 +51,6 @@ impl SearchProjection {
                 .unwrap_or(canonical)
         }
     }
-}
-
-fn hidden(key: &str, configured: &[String]) -> bool {
-    let key = tine_base::property_key::fold_property_key(key);
-    // OG 6e7afa8eb: util/property.cljs built-in-properties aliases the HIDDEN
-    // set, not editable-built-in-properties. Tine additionally hides tine.*.
-    key.starts_with("tine.")
-        || crate::property_keys::HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key.as_str())
-        || configured
-            .iter()
-            .any(|k| tine_base::property_key::fold_property_key(k.trim_start_matches(':')) == key)
 }
 
 impl DocBlock {

@@ -239,6 +239,19 @@ pub fn linkable_property_keys(config: &ParseConfig) -> Vec<String> {
     keys
 }
 
+/// Whether `key` is hidden from the user: a built-in, a `tine.*` key of Tine's
+/// own, or one of `configured` (`:block-hidden-properties`).
+pub fn hidden(key: &str, configured: &[String]) -> bool {
+    let key = fold_property_key(key);
+    // OG 6e7afa8eb: util/property.cljs built-in-properties aliases the HIDDEN
+    // set, not editable-built-in-properties. Tine additionally hides tine.*.
+    key.starts_with("tine.")
+        || HIDDEN_BUILT_IN_PROPERTY_KEYS.contains(&key.as_str())
+        || configured
+            .iter()
+            .any(|k| fold_property_key(k.trim_start_matches(':')) == key)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

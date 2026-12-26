@@ -3,7 +3,7 @@
 //! the policy and its refusals as Settings sees them.
 
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -12,12 +12,13 @@ use git2::{Oid, Repository, Signature};
 use super::Graph;
 use crate::owner::GIT;
 use tine_owner::git_autocommit::{
-    self, commit_now, settings_from_json, settings_into_json, GitSettings, Outcome, Policy, MESSAGE,
+    self, commit_now, settings_from_json, settings_into_json, GitSettings, Outcome, Policy,
+    WorkerBinding, MESSAGE,
 };
 use tine_owner::git_status::git_status;
 use tine_owner::git_sync::{Operation, Outcome as Net, TransportOptions};
 use tine_owner::git_sync_cycle::cycle;
-use tine_owner::git_worker_sync::{Class, Credentials, NoCredentials};
+use tine_owner::git_worker_sync::{Class, Credentials, NoCredentials, SyncStatus};
 
 fn me() -> Signature<'static> {
     Signature::now("Martin", "martin@example.org").unwrap()
@@ -221,7 +222,7 @@ fn settings_name_the_remote_and_refuse_sync_for_a_graph_inside_a_bigger_reposito
 
 #[test]
 fn sync_policies_round_trip_through_the_device_settings_and_imply_commits() {
-    let root = Path::new("/graph");
+    let root = &crate::state::first_key(Path::new("/graph"));
     let mut json = serde_json::json!({});
     for policy in [
         Policy::Off,
@@ -244,12 +245,10 @@ fn sync_policies_round_trip_through_the_device_settings_and_imply_commits() {
     assert!(Policy::SyncOnDemand.syncs() && !Policy::Commit.syncs());
 }
 
-#[test]
-fn sync_now_commits_pending_edits_then_pushes_on_the_worker_thread() {
-    let s = Synced::new();
-    let slot = Arc::new(s.graph.slot());
+/// "Sync now" on a worker of its own, until its cycle has ended.
+fn sync_now(s: &Synced, slot: Arc<impl WorkerBinding + 'static>) -> SyncStatus {
     git_autocommit::start_worker(
-        slot.clone(),
+        slot,
         GitSettings {
             policy: Policy::SyncOnDemand,
             interval: Duration::from_secs(10 * 60),
@@ -257,20 +256,27 @@ fn sync_now_commits_pending_edits_then_pushes_on_the_worker_thread() {
         credentials(),
         &GIT,
     );
-    std::fs::write(s.graph.root.join("pages/b.md"), "- typed before Sync now\n").unwrap();
     assert!(git_autocommit::request_sync(&s.graph.root));
     let deadline = Instant::now() + Duration::from_secs(60);
-    let sync = loop {
+    loop {
         let sync = git_autocommit::last_attempt(&s.graph.root).sync;
         if !sync.running && sync.at.is_some() {
-            break sync;
+            return sync;
         }
         assert!(
             Instant::now() < deadline,
             "the worker never finished the cycle"
         );
         std::thread::sleep(Duration::from_millis(50));
-    };
+    }
+}
+
+#[test]
+fn sync_now_commits_pending_edits_then_pushes_on_the_worker_thread() {
+    let s = Synced::new();
+    let slot = Arc::new(s.graph.slot());
+    std::fs::write(s.graph.root.join("pages/b.md"), "- typed before Sync now\n").unwrap();
+    let sync = sync_now(&s, slot.clone());
     assert_eq!(sync.code.as_deref(), Some("pushed"), "{sync:?}");
     assert!(sync.ok_at.is_some() && !sync.persistent);
     let tip = s.bare.find_commit(s.remote_tip()).unwrap();
@@ -282,6 +288,56 @@ fn sync_now_commits_pending_edits_then_pushes_on_the_worker_thread() {
         .find_blob(tree.get_path(Path::new("pages/b.md")).unwrap().id())
         .unwrap();
     assert_eq!(blob.content(), b"- typed before Sync now\n");
+    // With what the others pushed here, the graph has got its id, and the others
+    // get it at once: two devices that each commit one would diverge.
+    let id = Path::new("logseq/tine-graph-id");
+    let pushed = s.bare.find_blob(tree.get_path(id).unwrap().id()).unwrap();
+    assert_eq!(pushed.content(), s.disk("logseq/tine-graph-id").as_bytes());
+    assert!(tip.parent(0).unwrap().tree().unwrap().get_path(id).is_err());
     slot.background_cancelled
         .store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// The app's binding, counting how often a sync says that the graph's id is due or came.
+struct Counted(crate::state::GraphSlot, AtomicUsize);
+
+impl WorkerBinding for Counted {
+    fn root_key(&self) -> &Path {
+        self.0.root_key()
+    }
+
+    fn store(&self) -> &Arc<tine_store::Store> {
+        WorkerBinding::store(&self.0)
+    }
+
+    fn cancelled(&self) -> bool {
+        self.0.cancelled()
+    }
+
+    fn identify(&self) -> bool {
+        self.1.fetch_add(1, Ordering::SeqCst);
+        self.0.identify()
+    }
+
+    fn apply_on_host(
+        &self,
+        op: tine_engine::HostOp,
+    ) -> Result<Result<(), tine_pagehost::ApplyRefusal>, String> {
+        self.0.apply_on_host(op)
+    }
+}
+
+/// An id that another device made is written down here too, and none is made beside it.
+#[test]
+fn a_sync_that_pulls_the_graphs_id_says_so_once_and_makes_none() {
+    let s = Synced::new();
+    let id = "11111111-1111-4111-8111-111111111111\n";
+    let theirs = s.peer_pushes("logseq/tine-graph-id", id);
+    let slot = Arc::new(Counted(s.graph.slot(), AtomicUsize::new(0)));
+    let sync = sync_now(&s, slot.clone());
+    assert_eq!(sync.code.as_deref(), Some("pulled"), "{sync:?}");
+    assert_eq!(slot.1.load(Ordering::SeqCst), 1);
+    assert_eq!(s.disk("logseq/tine-graph-id"), id);
+    assert_eq!((head(&s.repo), s.remote_tip()), (theirs, theirs));
+    slot.0.background_cancelled.store(true, Ordering::Release);
 }
