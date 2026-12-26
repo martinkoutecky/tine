@@ -208,6 +208,8 @@ step and leaves the source beside one that no longer holds the text.
 Known, accepted effects (add to §3's list):
 - A new page that is not there at the start counts as not written yet: one deleted elsewhere since the crash comes
   back once.
+- If the first save of text typed on a new page of a running rename fails and Tine dies before the next try, the
+  next start stops the rename; the typed text waits, one question, no text lost.
 - A recovered text whose page has no file waits for the user.
 - Across a graph switch, completion only: the switch stops the host, which ends the gates.
 - A delete holds the page read lock for up to 10 s (the R1 bounded wait) before it answers Uncertain.

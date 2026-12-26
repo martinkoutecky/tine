@@ -75,5 +75,8 @@ and writes nothing; the writes that follow are the running order's.
   and the start comes back once. A record that was finished and could not be
   removed asks once more about its page. The full list of what is taken for
   granted is in the storage contract, "Rename order".
+- If the first save of text typed on a new page of a running rename fails and
+  Tine dies before the next try, the next start stops the rename: the old page
+  and its links stay, the typed text waits, Tine asks once. No text is lost.
 - The Quint models have the rule (`settleOp`), with starts that cannot read a
   page and writes that fail after them. The Lean proof is about the earlier rule.

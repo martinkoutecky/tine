@@ -1632,6 +1632,7 @@ order itself lives in memory only.
   | A finished record can be removed | Tine asks once more about that page; no text is lost, and the answer ends it |
   | A page that cannot be written becomes writable, or the user gives its text up | Another rename of that rename's pages stays `Busy` |
   | No other program puts back exactly the text you typed on, with a wrong date | The newer text is saved over it |
+  | The first save of text typed on a new page of a running rename works, or Tine lives until the next try | The rename stops: the old page and its links stay, the typed text waits, Tine asks once; no text is lost |
   | After a crash in the middle of a block move | A block may stand on both pages |
 
 - **Ownership (call 21).** The graph's owner lock is the only serializer of
