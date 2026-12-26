@@ -38,7 +38,11 @@
 //!   mid-write. It never became an item, and the user saw no confirmation.
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
+
+use crate::capture_target::whose;
+use crate::state::GraphSlot;
 
 const ITEM_FILE: &str = "item.json";
 const PREPARED_FILE: &str = "prepared.json";
@@ -92,8 +96,8 @@ struct ItemFile {
 #[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ShareRecovery"))]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Prepared {
-    /// The bound graph (its root) the item is ingested into; another graph
-    /// never receives or acknowledges it.
+    /// The key of the graph the item is ingested into; another graph never
+    /// receives or acknowledges it. A listing states the key an open graph has now.
     pub graph: String,
     /// The frozen journal label used by the share template.
     pub day: String,
@@ -186,6 +190,21 @@ pub(crate) struct Listing {
     items: Vec<ItemWire>,
     /// Items moved aside to `.rejected-<id>` by this listing.
     rejected: usize,
+}
+
+/// State the graph of each item begun before by the key it is `open` under now. An item of
+/// any other graph keeps the name it has, and waits.
+fn name_graphs(
+    listing: &mut Listing,
+    open: &[Arc<GraphSlot>],
+    settings: impl Fn() -> Result<serde_json::Value, String>,
+) {
+    let begun = listing.items.iter_mut();
+    for item in begun.filter_map(|item| item.recovery.as_mut()) {
+        if let Ok((_, Some(slot))) = whose(open, &item.graph, &settings) {
+            item.graph = slot.key.as_str().to_owned();
+        }
+    }
 }
 
 /// An item id: what the producers mint (a UUID), and nothing that could name
@@ -348,20 +367,6 @@ pub(crate) fn list(root: &Path) -> Result<Listing, String> {
     Ok(listing)
 }
 
-/// A waiting item belongs to a graph, not to the folder that graph was in when
-/// the item was prepared. One settings read per prepared item.
-fn follow_moved_graphs(mut listing: Listing, data: &Path) -> Listing {
-    for recovery in listing
-        .items
-        .iter_mut()
-        .filter_map(|item| item.recovery.as_mut())
-    {
-        let now = crate::graph_move::now_at(data, Path::new(&recovery.graph));
-        recovery.graph = now.display().to_string();
-    }
-    listing
-}
-
 fn item_dir(root: &Path, id: &str) -> Result<PathBuf, String> {
     if !valid_id(id) {
         return Err(format!("not a share inbox item id: {id:?}"));
@@ -419,13 +424,15 @@ fn inbox_root(_app: &tauri::AppHandle) -> Result<Option<PathBuf>, String> {
 
 #[tine_interface::command]
 pub(crate) async fn share_inbox_list(app: tauri::AppHandle) -> Result<Listing, String> {
-    crate::state::off_ui(move || match inbox_root(&app)? {
-        Some(root) => {
-            use tauri::Manager;
-            let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
-            list(&root).map(|listing| follow_moved_graphs(listing, &data))
-        }
-        None => Ok(Listing::default()),
+    use tauri::Manager;
+    crate::state::off_ui(move || {
+        let root = inbox_root(&app)?;
+        let mut listing = root.map_or_else(|| Ok(Listing::default()), |root| list(&root))?;
+        let state = app.state::<crate::state::AppState>();
+        let open = state.graphs.read().unwrap().entries();
+        let open: Vec<_> = open.into_iter().map(|(_, slot)| slot).collect();
+        name_graphs(&mut listing, &open, || crate::settings::read_register(&app));
+        Ok(listing)
     })
     .await
 }
@@ -739,43 +746,6 @@ mod tests {
     }
 
     #[test]
-    fn an_item_that_waited_through_a_move_of_its_graph_belongs_to_the_moved_graph() {
-        let temp = tempfile::tempdir().unwrap();
-        let (data, root) = (temp.path().join("app"), temp.path().join("inbox"));
-        let (old, new) = (data.join("notes"), temp.path().join("notes"));
-        for dir in [&old.join("pages"), &root] {
-            fs::create_dir_all(dir).unwrap();
-        }
-        for (id, graph) in [("a", &old), ("b", &temp.path().join("other"))] {
-            publish(
-                &root,
-                id,
-                r#"{"version":1,"source":"android","text":"t"}"#,
-                &[],
-            );
-            let prepared = Prepared {
-                graph: graph.display().to_string(),
-                day: "d".into(),
-                ordinal: None,
-                destination: None,
-                markdown: None,
-                assets: vec![],
-                armed: None,
-                written: false,
-            };
-            prepare(&root, id, &prepared).unwrap();
-        }
-        crate::graph_move::relocate(&data, &old, &new).unwrap();
-        let listing = follow_moved_graphs(list(&root).unwrap(), &data);
-        let graphs = listing.items.iter().map(|item| {
-            let recovery = item.recovery.as_ref().unwrap();
-            recovery.graph.clone()
-        });
-        let other = temp.path().join("other");
-        assert!(graphs.eq([new, other].map(|root| root.display().to_string())));
-    }
-
-    #[test]
     fn commit_removes_the_item_and_is_idempotent() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
@@ -855,5 +825,47 @@ mod tests {
             "the inbox platform split must name Linux, Windows, macOS, iOS and Android exactly \
              once (AGENTS.md section 2; exemplar defender.rs)"
         );
+    }
+
+    /// A share waits for the graph it was begun in, however that graph was called then: by
+    /// its path while the settings could not be read, or by its key, and opened by the other.
+    #[test]
+    fn a_waiting_share_names_its_graph_as_it_is_open_now() {
+        use tine_owner::register::Folder;
+        let temp = tempfile::tempdir().unwrap();
+        let base = fs::canonicalize(temp.path()).unwrap();
+        let (old, now) = (base.join("old"), base.join("now"));
+        fs::create_dir_all(&now).unwrap();
+        let mut settings = serde_json::json!({});
+        crate::settings::arrive(&mut settings, &Folder::read(&old), &Folder::read(&now));
+        let key = crate::state::first_key(&old);
+        let by_path = crate::state::first_key(&now);
+        let inbox = base.join("inbox");
+        let begun = [key.as_str(), by_path.as_str(), "/unknown"];
+        for (n, graph) in begun.iter().enumerate() {
+            let dir = inbox.join(format!("item{n}"));
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(
+                dir.join(ITEM_FILE),
+                serde_json::json!({ "version": 1, "source": "android", "created": n, "text": "t" })
+                    .to_string(),
+            )
+            .unwrap();
+            let prepared = serde_json::json!({ "graph": graph, "day": "Today",
+                "markdown": null, "assets": [], "armed": null, "written": false });
+            fs::write(dir.join(PREPARED_FILE), prepared.to_string()).unwrap();
+        }
+        for opened_as in [&key, &by_path] {
+            let store = tine_store::Store::open(&now, Default::default()).unwrap().0;
+            let slot = GraphSlot::of(store, now.clone(), opened_as.clone());
+            let mut listing = list(&inbox).unwrap();
+            name_graphs(&mut listing, &[Arc::new(slot)], || Ok(settings.clone()));
+            let named = listing.items.iter();
+            let named: Vec<_> = named
+                .map(|item| item.recovery.as_ref().unwrap().graph.as_str())
+                .collect();
+            let its = opened_as.as_str();
+            assert_eq!(named, [its, its, "/unknown"]);
+        }
     }
 }

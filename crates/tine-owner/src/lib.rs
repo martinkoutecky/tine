@@ -9,6 +9,7 @@
 //! - `endpoint`: the listener, its connections and its admission gate;
 //! - `lease`: lock plus endpoint, kept with the host;
 //! - `client`: the command line's side (desktop only): discovery and handover;
+//! - `register`: which graph a thing kept outside the graph belongs to, and its names;
 //! - `seen`: the device-local seen baseline and bullet dates, read from the graph's git
 //!   history (`git_open`, `git_identity`);
 //! - `git_run`, `git_autocommit` and `git_stale_lock`: serialized Git writes and the
@@ -51,6 +52,7 @@ mod pages;
 mod properties;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod query_export;
+pub mod register;
 pub mod seen;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod serve;
@@ -72,26 +74,10 @@ pub trait Answer: Send + Sync {
 }
 
 /// The graph's fixed-width key: a stable FNV-1a over the canonical root.
-/// It names the graph's session and drafts and its command-line owner lock
-/// and endpoint (CLI PROTOCOL §1).
+/// Of the folder it names the command-line owner lock and endpoint (CLI
+/// PROTOCOL §1), of a graph's key the names of its stores ([`register`]).
 pub fn graph_hash(root: &std::path::Path) -> u64 {
     tine_base::hash::fnv1a64(root.to_string_lossy().as_bytes())
-}
-
-/// The graph's per-device file name: a readable basename plus [`graph_hash`]
-/// (its session, its seen record, and without `.json` its drafts' id).
-pub fn session_id(root: &std::path::Path) -> String {
-    // The readable basename is cosmetic; the hash prevents two same-named
-    // graphs in different folders colliding.
-    let hash = graph_hash(root);
-    let name = root
-        .file_name()
-        .and_then(|value| value.to_str())
-        .unwrap_or("graph")
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect::<String>();
-    format!("{name}-{hash:016x}.json")
 }
 
 /// A failure to reach or become the owner (PROTOCOL §2.3, client-side codes).

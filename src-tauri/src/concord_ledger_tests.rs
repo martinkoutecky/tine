@@ -906,7 +906,7 @@ fn a_master_layout_ledger_tree_is_byte_identical_after_og_opens_saves_and_prunes
     let dir = scratch("master-tree");
     std::fs::write(dir.join("graph/pages/Desk.md"), body("base")).unwrap();
     let app_data = dir.join("appdata");
-    let root_id = crate::backup::root_backup_id(&dir.join("graph"));
+    let root_id = crate::state::first_key(&dir.join("graph")).backups();
     let master = app_data.join("concord-ledger").join(&root_id);
     let master_page = master.join("pages").join(sha(b"pages/Desk.md"));
     std::fs::create_dir_all(&master_page).unwrap();

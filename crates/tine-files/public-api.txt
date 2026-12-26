@@ -282,6 +282,7 @@ impl tine_files::root_binding::RootBinding
 pub fn tine_files::root_binding::RootBinding::check(&self) -> std::io::error::Result<()>
 pub fn tine_files::root_binding::RootBinding::new(&std::path::Path) -> Self
 pub fn tine_files::root_binding::RootBinding::unbound(&std::path::Path) -> Self
+pub fn tine_files::root_binding::folder_number(&std::path::Path) -> core::option::Option<(u64, alloc::string::String)>
 pub mod tine_files::stamp
 pub struct tine_files::stamp::FileStamp
 impl tine_files::stamp::FileStamp

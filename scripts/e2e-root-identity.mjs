@@ -1,9 +1,12 @@
 // L9-01/L9-02: moved live root -> device custody -> explicit recovery at
 // the new location, then a confirmed restore from an unchanged old-path zip.
+// Before that: opens that fail leave the window its graph. After it: the same
+// graph on another disk, and an id that Copy link made before a rename.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import net from "node:net";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
@@ -18,13 +21,31 @@ const root = path.resolve(import.meta.dirname,"..");
 const artifacts = path.resolve(process.env.E2E_ARTIFACT_DIR || path.join(root,"artifacts/og-root-identity-r3/native"));
 fs.mkdirSync(artifacts,{ recursive:true });
 const run = fs.mkdtempSync(path.join(artifacts,"run-"));
-const old = path.join(run,"old/notes"), moved = path.join(run,"new/notes");
+// Opening a graph gives it an id only without a Git remote, and the artifact
+// folder may be in a checkout. So the graphs stand elsewhere, some on a second
+// disk of this computer, where a folder's number says nothing.
+const graphs = fs.mkdtempSync(path.join(os.tmpdir(),"tine-root-identity-"));
+const disk = fs.mkdtempSync("/dev/shm/tine-root-identity-"), copied = path.join(disk,"diary");
+process.on("exit",()=>{ for (const dir of [graphs,disk]) fs.rmSync(dir,{ recursive:true,force:true }); });
+for (const dir of [graphs,disk]) {
+  // Across file systems, as the app looks.
+  const git = spawnSync("git",["-C",dir,"rev-parse","--absolute-git-dir"],
+    { encoding:"utf8",env:{ ...process.env,LC_ALL:"C",GIT_DISCOVERY_ACROSS_FILESYSTEM:"1" } });
+  if (git.status===0) throw new Error(`This journey needs graphs without Git, but the repository ${git.stdout.trim()} holds ${dir}. Set TMPDIR to a folder outside any Git checkout.`);
+  if (!git.stderr?.includes("not a git repository")) throw new Error(`Git did not say whether a repository holds ${dir}: ${git.error || git.stderr}`);
+}
+const old = path.join(graphs,"old/notes"), moved = path.join(graphs,"new/notes");
 for (const dir of ["pages","journals","logseq","assets"]) fs.mkdirSync(path.join(old,dir),{ recursive:true });
 for (const dir of ["data","config","cache"]) fs.mkdirSync(path.join(run,dir));
 const ownerFixture = installAccountHome(run);
 fs.mkdirSync(path.dirname(moved),{ recursive:true });
 fs.writeFileSync(path.join(old,"pages/A.md"),"- before move\n");
 fs.writeFileSync(path.join(old,"logseq/config.edn"),"{}\n");
+// A folder inside the open graph whose layout Tine refuses, once it reads it.
+const unsafe = '{:pages-directory "../outside"}\n';
+const inside = path.join(old,"inside"), renamed = path.join(graphs,"old/renamed");
+fs.mkdirSync(path.join(inside,"logseq"),{ recursive:true });
+fs.writeFileSync(path.join(inside,"logseq/config.edn"),unsafe);
 // cargo test also produces target/debug/tine without custom-protocol. Pin this
 // run's built app across crash/relaunch instead of racing that shared output.
 const app = path.join(run,"tine");
@@ -42,6 +63,9 @@ const unusedPort=()=>new Promise((resolve,reject)=>{
 const env = { ...process.env, XDG_DATA_HOME:path.join(run,"data"),XDG_CONFIG_HOME:path.join(run,"config"),XDG_CACHE_HOME:path.join(run,"cache"),
   TINE_ROOT_IDENTITY_RUN:run, WEBKIT_DISABLE_DMABUF_RENDERER:"1",WEBKIT_DISABLE_COMPOSITING_MODE:"1",LIBGL_ALWAYS_SOFTWARE:"1",GDK_BACKEND:"x11" };
 const data = path.join(run,"data",APP_ID);
+fs.mkdirSync(data,{ recursive:true });
+fs.writeFileSync(path.join(data,"tine-settings.json"),JSON.stringify({
+  known_graphs:[old,inside,renamed].map(at=>({ name:path.basename(at),path:at })) }));
 const testedCommit = execFileSync("git", ["rev-parse","HEAD"],{ cwd:root,encoding:"utf8" }).trim();
 const log = fs.openSync(path.join(run,"driver.log"),"w");
 let driver,browser,generation,stage="launch";
@@ -105,6 +129,31 @@ const clickNotice=async label=>browser.execute(label=>[...document.querySelector
 // WebKit's screenshot command can time out after a crash/relaunch even while
 // DOM commands work. Capture the actual Xvfb display at the observed state.
 const screenshot=name=>execFileSync("import", ["-window","root",path.join(run,name)],{env,timeout:10000});
+async function editEnd() {
+  await browser.waitUntil(()=>browser.execute(editor=>{
+    const block=document.querySelector(".page .ls-block .block-content-wrapper");
+    if (!(block instanceof HTMLElement)) return false;
+    block.dispatchEvent(new MouseEvent("mousedown",{bubbles:true,cancelable:true,button:0}));
+    block.dispatchEvent(new MouseEvent("mouseup",{bubbles:true,cancelable:true,button:0})); block.click();
+    return document.activeElement instanceof HTMLElement && document.activeElement.matches(editor);
+  },BLOCK_EDITOR),{timeout:10000});
+  await browser.keys(["End"]);
+}
+/** Choose `name` in the graph menu, as a user does; the open fails. */
+async function openFails(name) {
+  await browser.$(".graph-switch-btn").click();
+  await browser.waitUntil(()=>browser.execute(name=>{
+    const row=[...document.querySelectorAll(".graph-switch-row")].find(row=>row.querySelector(".graph-switch-row-name")?.textContent===name);
+    row?.click(); return !!row;
+  },name),{timeout:10000,timeoutMsg:`${name} is not in the graph menu`});
+  await browser.waitUntil(async ()=>(await toastText()).includes("outside"),{timeout:20000,timeoutMsg:"no word of the failed open"});
+  screenshot(`failed-${name}.png`);
+}
+async function typedIsSaved(at,typed,whole) {
+  await editEnd();
+  for (const key of typed) await browser.keys([key]);
+  await waitForFileText(path.join(at,"pages/A.md"),text=>text===`- ${whole}\n`,{timeoutMs:20000});
+}
 try {
   await launch(old);
   await browser.waitUntil(async ()=>(await invoke("list_backups")).some(b=>b.status==="ok"),{timeout:30000,timeoutMsg:"initial launch snapshot never became available"});
@@ -114,16 +163,27 @@ try {
       const name=path.join(data,"backups",dir.name,file); originals.push([name,fs.readFileSync(name)]);
     }
   }
+  stage="a folder inside the graph that does not open leaves the window its graph, and typing is saved";
+  await openFails("inside");
+  await typedIsSaved(old," one","before move one");
+  passed.push(stage);
+
+  stage="so does the graph's own folder, renamed outside, when it does not open there";
+  await crash(); await launch(old);
+  fs.renameSync(old,renamed);
+  fs.writeFileSync(path.join(renamed,"logseq/config.edn"),unsafe);
+  await openFails("renamed");
+  fs.writeFileSync(path.join(renamed,"logseq/config.edn"),"{}\n");
+  fs.renameSync(renamed,old);
+  await typedIsSaved(old," two","before move one two");
+  passed.push(stage);
+  await crash();
+  fs.writeFileSync(path.join(old,"pages/A.md"),"- before move\n");
+  await launch(old);
+
   stage="moving an open folder keeps typed edits in device custody and never recreates the old root";
   await openPageByName(browser,"A");
-  await browser.waitUntil(()=>browser.execute(editor=>{
-    const block=document.querySelector(".page .ls-block .block-content-wrapper");
-    if (!(block instanceof HTMLElement)) return false;
-    block.dispatchEvent(new MouseEvent("mousedown",{bubbles:true,cancelable:true,button:0}));
-    block.dispatchEvent(new MouseEvent("mouseup",{bubbles:true,cancelable:true,button:0})); block.click();
-    return document.activeElement instanceof HTMLElement && document.activeElement.matches(editor);
-  },BLOCK_EDITOR),{timeout:10000});
-  await browser.keys(["End"]);
+  await editEnd();
   fs.renameSync(old,moved);
   for (const key of " kept after move") await browser.keys([key]);
   await browser.waitUntil(async ()=>(await toastText()).includes("moved, replaced or disconnected"),{timeout:30000});
@@ -132,6 +192,9 @@ try {
   assert(fs.readFileSync(path.join(moved,"pages/A.md"),"utf8")==="- before move\n","a detached save changed the moved graph");
   screenshot("folder-moved.png"); passed.push(stage);
   await crash();
+  // With its id the renamed folder is this graph again and nothing is offered. A
+  // graph that lost it, like one of an earlier Tine, is another one to this device.
+  fs.renameSync(path.join(moved,"logseq/tine-graph-id"),path.join(graphs,"lost-id"));
 
   stage="reopening the moved graph offers explicit orphan recovery, and Not now does not discard it";
   await launch(moved);
@@ -156,10 +219,11 @@ try {
 
   stage="old-location backups are visible and a confirmed restore restores verified original bytes";
   await browser.$('button[title^="Settings"]').click();
-  await browser.execute(()=>[...document.querySelectorAll(".settings button")].find(b=>b.textContent?.trim()==="Backups & recovery")?.click());
-  // Settings has several presentation wrappers; the tab is identified by its
-  // visible label, and the old snapshot row by its domain path.
-  await browser.execute(()=>[...document.querySelectorAll("button")].find(b=>b.textContent?.trim()==="Backups & recovery")?.click());
+  // Settings loads after its button is pressed.
+  await browser.waitUntil(()=>browser.execute(()=>{
+    const tab=document.querySelector('[data-settings-tab="backups"]');
+    tab?.click(); return !!tab;
+  }),{timeout:15000,timeoutMsg:"Settings has no Backups tab"});
   await browser.waitUntil(()=>browser.execute(old=>[...document.querySelectorAll(".settings-backup-row")].some(row=>row.textContent.includes(old)),old),{timeout:15000});
   assert(await browser.execute(old=>[...document.querySelectorAll(".settings-backup-row")].some(row=>row.textContent.includes(old) && row.textContent.includes("moved or unavailable") && row.textContent.includes("disconnected drive")),old),"backup row did not explain disconnected storage");
   screenshot("backups-old-location.png");
@@ -177,6 +241,39 @@ try {
   }),{timeout:15000,timeoutMsg:"the editor did not rebind to the restored graph"});
   assert(!(await browser.$$(".toast-error")).length,"restore left an error instead of rebinding the editor");
   for (const [name,bytes] of originals) assert(fs.readFileSync(name).equals(bytes),"an old snapshot zip was rewritten");
+  passed.push(stage);
+  await crash();
+
+  stage="a graph on another disk, with another name, starts as a new one and its old backups are listed there";
+  fs.cpSync(moved,copied,{ recursive:true });
+  fs.renameSync(moved,path.join(graphs,"new/unplugged"));
+  const settings=()=>JSON.parse(fs.readFileSync(path.join(data,"tine-settings.json"),"utf8"));
+  const kept=fs.readdirSync(path.join(data,"sessions")).filter(name=>name.endsWith(".json"));
+  await launch(copied);
+  const here=settings().graphs.filter(graph=>graph.place===copied);
+  assert(here.length===1 && here[0].key===copied,`the copy took a known graph's name: ${JSON.stringify(here)}`);
+  assert((await invoke("list_backups")).some(row=>row.old_root===moved),"its old backups are not listed");
+  assert(kept.every(name=>fs.existsSync(path.join(data,"sessions",name))),"what is kept for the graph elsewhere was taken");
+  await openPageByName(browser,"A");
+  await typedIsSaved(copied," again","before move again");
+  screenshot("another-disk.png"); passed.push(stage);
+  await crash();
+
+  stage="under Git with a remote, Copy link gives the graph an id that follows the next rename";
+  const shared=path.join(graphs,"shared/notes"), later=path.join(graphs,"shared/diary");
+  fs.cpSync(copied,shared,{ recursive:true, filter:from=>!from.endsWith("tine-graph-id") });
+  execFileSync("git",["init","-q",shared]);
+  execFileSync("git",["-C",shared,"remote","add","origin","git@example.org:me/notes.git"]);
+  const idFile=path.join(shared,"logseq/tine-graph-id");
+  await launch(shared);
+  const entry=()=>settings().graphs.find(graph=>graph.key===shared);
+  assert(!fs.existsSync(idFile) && entry() && !entry().id,"the opening made an id");
+  const id=await invoke("graph_link_identity",{ path:null });
+  assert(fs.readFileSync(idFile,"utf8").trim()===id && entry().id===id,"the register was not told the id");
+  await crash();
+  fs.renameSync(shared,later);
+  await launch(later);
+  assert(entry().place===later,"the rename was not followed");
   passed.push(stage);
   fs.writeFileSync(path.join(run,"result.json"),JSON.stringify({outcome:"pass",testedCommit,passed},null,2));
   console.log(`PASS: ${passed.join("; ")}`);

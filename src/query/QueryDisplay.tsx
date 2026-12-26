@@ -60,13 +60,13 @@ export function QueryDisplay(props: {
         rows={slot === "column" ? () => [] : props.registry.rows}
         pending={slot === "column" ? undefined : props.registry.pending}
         failure={slot === "column" ? undefined : props.registry.failure} onRetry={props.registry.retry}
-        entries={(search) => slot === "column"
-          ? availableColumns().filter(field => field.toLowerCase().includes(search.trim().toLowerCase())).map(field => ({
+        entries={(search, find) => slot === "column"
+          ? availableColumns().filter(find(search)).map(field => ({
             id: `field:${field}`, section: "Fields" as const, label: field === "page" ? t("sheet-prose-page") : field,
             choice: { kind: "field" as const, field }, unit: props.rowKind() === "page" ? "pages" as const : "blocks" as const,
           }))
           : displayFieldEntries({ slot, rowKind: props.rowKind(), rows: props.registry.rows(),
-            formulas: props.formulas?.(), search })}
+            formulas: props.formulas?.(), search, find })}
         onPick={(choice) => { if (choice.kind === "field") pick(slot, choice.field); }} />
     </Show>
   </>;
