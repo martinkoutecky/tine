@@ -266,7 +266,7 @@ pub(crate) fn diff3_docs(
 
 use std::collections::HashMap;
 
-type BasePairs<'a> = HashMap<*const DocBlock, &'a DocBlock>;
+pub(crate) type BasePairs<'a> = HashMap<*const DocBlock, &'a DocBlock>;
 
 struct AlignmentPairs<'a> {
     mine: BasePairs<'a>,
@@ -333,7 +333,7 @@ impl<'a> Proposals<'a> {
 /// Map each of `side`'s blocks (by identity) to its aligned base block, using
 /// the same alignment machinery as the diff. Content-equal subtrees pair their
 /// descendants positionally (identical shape); aligned modified pairs recurse.
-fn collect_base_pairs<'a>(base: &'a [DocBlock], side: &'a [DocBlock]) -> BasePairs<'a> {
+pub(crate) fn collect_base_pairs<'a>(base: &'a [DocBlock], side: &'a [DocBlock]) -> BasePairs<'a> {
     fn walk<'a>(nodes: &[Node<'a>], out: &mut BasePairs<'a>) {
         for node in nodes {
             if let Node::Both {
