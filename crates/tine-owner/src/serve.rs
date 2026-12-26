@@ -102,7 +102,7 @@ pub fn serve_graph<B: ServeBinding>(
         }
         Claim::Failed(error) => return Err(ServeFailure::Claim(error)),
     };
-    let drafts_owned = lease::draft_ownership(Some(&claimed));
+    let drafts_owned = lease::draft_ownership(true);
     let (slot, app_data, drafts) = open(&root, drafts_owned).map_err(ServeFailure::Other)?;
     let gate = Gate::new();
     let (stops, stopped) = mpsc::channel();

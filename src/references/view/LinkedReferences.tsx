@@ -8,7 +8,7 @@ import { filters as filtersForPage, fromRow } from "../../names";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { openPageContextMenu, searchRemoveAccents } from "../../ui";
 import { comparePageListNames } from "../../pages";
-import { graphConfig } from "../../graphSession";
+import { graphConfig, graphMeta } from "../../graphSession";
 import { LiveRefGroup } from "./LiveRefGroup";
 import type { BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, RefGroup } from "../../types";
 import { createLongPress, shouldOpenTextContextMenu, bindOutlineSelection, createCollapsedRevision, createOutlineOwner, registerOutlineBlankZone, bulkCollapseTarget } from "../../actions";
@@ -42,13 +42,13 @@ type BoundedEvidence = NonNullable<RefGroup["evidence"]>[number] & {
 // Persist the per-page include/exclude reference filter so it survives reload.
 type FilterMap = Record<string, "in" | "out">;
 function loadFilters(page: string): FilterMap {
-  return (pref("refFilters") as Record<string, FilterMap>)[page] ?? {};
+  return (pref("refFilters", graphMeta()) as Record<string, FilterMap>)[page] ?? {};
 }
 function saveFilters(page: string, f: FilterMap) {
   updatePref("refFilters", (stored) => {
     const { [page]: _, ...m } = stored as Record<string, FilterMap>;
     return Object.keys(f).length ? { ...m, [page]: f } : m;
-  });
+  }, graphMeta());
 }
 const filterKey = (page: string, kind: string, blockId: string) => `${kind}\0${norm(page)}\0${blockId}`;
 

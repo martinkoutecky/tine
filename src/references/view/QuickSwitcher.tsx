@@ -220,7 +220,7 @@ export function QuickSwitcher(): JSX.Element {
       allPages = [{ t: "page", name: owned.title, pageKind: owned.kind, path: owned.path, matchedAlias: named.kind === "alias" ? q : undefined,
         adaptiveClass: "exact", adaptiveIdentity: `page:${owned.kind}:${owned.path}`, adaptiveFavorite: !!isFavorite(owned.title) }, ...allPages.filter((p) => !isOwned(p))];
     const rankedPages = rankLauncherItems(
-      graphMeta()?.session_id ?? "",
+      graphMeta(),
       q,
       allPages as Extract<Item, { t: "page" }>[],
     );
@@ -274,7 +274,7 @@ export function QuickSwitcher(): JSX.Element {
     }
     // Reveal the ranked pool in presentation-sized chunks.
     const rankedBlocks = rankLauncherItems(
-      graphMeta()?.session_id ?? "",
+      graphMeta(),
       q,
       all.map((entry) => entry.item).filter((item): item is Extract<Item, { t: "block" }> => item.t === "block"),
     );
@@ -367,7 +367,7 @@ export function QuickSwitcher(): JSX.Element {
 
   const recordChoice = (it: Item) => {
     if (it.t !== "page" && it.t !== "block") return;
-    recordLauncherActivation(graphMeta()?.session_id ?? "", query(), it.adaptiveIdentity);
+    recordLauncherActivation(graphMeta(), query(), it.adaptiveIdentity);
   };
 
   const chooseEmbryo = async (it: Item, paneId: string) => {

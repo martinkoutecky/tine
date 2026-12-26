@@ -16,7 +16,7 @@ const toastLabel = (text: string | UiText) => typeof text === "string" ? text : 
 const META: GraphMeta = {
   ...GRAPH_CONFIG_DEFAULTS, journal_title_format_refusal: undefined, display_root: "/tmp/template-graph",
   root: "/tmp/template-graph",
-  session_id: "template-graph-test",
+  key: "/tmp/template-graph" as never, session_id: "template-graph-test",
   preferred_workflow: "now",
   shortcuts: {},
   start_of_week: 6,
@@ -333,7 +333,7 @@ describe("mobile graph folder picker", () => {
     await expect(harness.loadGraphPath(stale)).resolves.toEqual({ kind: "loaded", root: META.root });
     expect(harness.api.prepareGraphFolder).toHaveBeenCalledWith(stale);
     expect(harness.api.inspectGraphAccess).toHaveBeenCalledWith(META.root, undefined);
-    expect(harness.api.loadGraph).toHaveBeenCalledWith(META.root, { relocatedFrom: stale });
+    expect(harness.api.loadGraph).toHaveBeenCalledWith(META.root);
     expect(localStorage.getItem("tine.graphPath")).toBe(META.root);
   });
 
@@ -1104,6 +1104,19 @@ describe("default journal template graph bind", () => {
     expect(harness.tryFreezeGraphRewrite).toHaveBeenCalledTimes(1);
     expect(harness.isFrozen()).toBe(false);
     expect(harness.resetStore).toHaveBeenCalledTimes(1); // only the first open's
+  });
+  it("binds again to the graph it still has when another one does not open", async () => {
+    const harness = await loadHarness(null);
+    await harness.loadGraphPath(META.root);
+    harness.bindHost.mockClear();
+    const frozenAt: boolean[] = [];
+    harness.bindHost.mockImplementationOnce(async () => { frozenAt.push(harness.isFrozen()); });
+    harness.api.loadGraph.mockRejectedValueOnce(new Error("unsafe graph layout"));
+    await expect(harness.loadGraphPath("/tmp/graph/inside")).rejects.toThrow("unsafe graph layout");
+    expect(frozenAt).toEqual([true]); // its page host was held: bound before typing goes on
+    expect(harness.isFrozen()).toBe(false);
+    const { graphMeta } = await import("./graphSession");
+    expect(graphMeta()?.root).toBe(META.root);
   });
   it("MX: does not switch while a rename holds the input freeze", async () => {
     const harness = await loadHarness(null);

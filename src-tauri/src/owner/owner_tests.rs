@@ -877,6 +877,14 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
             include_str!("../../../crates/tine-owner/src/query_export.rs"),
         ),
         (
+            "register",
+            include_str!("../../../crates/tine-owner/src/register.rs"),
+        ),
+        (
+            "register_tests",
+            include_str!("../../../crates/tine-owner/src/register_tests.rs"),
+        ),
+        (
             "seen",
             include_str!("../../../crates/tine-owner/src/seen.rs"),
         ),
@@ -921,7 +929,7 @@ fn the_endpoint_has_no_webview_or_plugin_door() {
         );
     }
     let app = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    for (dir, count) in [("src/owner", 7), ("../crates/tine-owner/src", 43)] {
+    for (dir, count) in [("src/owner", 7), ("../crates/tine-owner/src", 45)] {
         let files = std::fs::read_dir(app.join(dir))
             .unwrap()
             .filter(|entry| {
@@ -2907,7 +2915,7 @@ fn launch_zips(graph: &Graph) -> Vec<String> {
     let mut zips = graph
         .app_data
         .join("backups")
-        .join(crate::backup::root_backup_id(&graph.root));
+        .join(crate::state::first_key(&graph.root).backups());
     zips.as_mut_os_string().push(".zips");
     let mut names: Vec<String> = std::fs::read_dir(zips)
         .into_iter()

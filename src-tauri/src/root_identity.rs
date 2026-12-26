@@ -1,12 +1,12 @@
-//! Device-local namespaces follow a validated relocation, never graph content.
+//! Unsaved texts of a graph nobody finds, offered to the graph that is open.
 #[cfg(test)]
 #[path = "root_identity_m4_environment_tests.rs"]
 mod m4_environment_tests;
 
 use std::path::Path;
-#[cfg(test)]
-use std::path::PathBuf;
 use std::{fs, io};
+
+use tine_owner::register::{Folder, GraphKey};
 
 static CONTAINER_CHANGE: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
@@ -54,51 +54,9 @@ fn compare_container_paths(previous: Option<&str>, current: Option<&Path>) -> &'
     }
 }
 
+#[cfg(any(test, target_os = "ios"))]
 fn container_parts(path: &Path) -> Option<(Vec<String>, uuid::Uuid, Vec<String>)> {
     tine_base::graph_paths::ios_container_parts(path)
-}
-
-/// Pure validator is tested on the host; only iOS may authorize it in production.
-pub(crate) fn is_container_rebase(old: &Path, new: &Path) -> bool {
-    match (container_parts(old), container_parts(new)) {
-        (Some((a, id, rel)), Some((b, next, other))) => a == b && id != next && rel == other,
-        _ => false,
-    }
-}
-
-/// Every place the graph at `root` was, for its snapshots in `base`
-/// (`<app-data>/backups/<id>`): a sealed snapshot keeps naming the folder it
-/// was made in after the graph moved.
-pub(crate) fn backup_roots(base: &Path, root: &Path) -> Vec<std::path::PathBuf> {
-    match base.parent().and_then(Path::parent) {
-        Some(data) => crate::graph_move::places(data, root),
-        None => vec![root.to_path_buf()],
-    }
-}
-
-/// Whether a snapshot recorded at `old` belongs to the graph with these places
-/// ([`backup_roots`]).
-pub(crate) fn backup_root_matches(old: &str, roots: &[std::path::PathBuf]) -> bool {
-    roots.iter().any(|root| same_backup_root(old, root))
-}
-
-fn same_backup_root(old: &str, new: &Path) -> bool {
-    if old == new.to_string_lossy() {
-        return true;
-    }
-    #[cfg(target_os = "ios")]
-    {
-        is_container_rebase(Path::new(old), new)
-    }
-    #[cfg(any(
-        target_os = "linux",
-        target_os = "macos",
-        target_os = "windows",
-        target_os = "android"
-    ))]
-    {
-        false
-    }
 }
 
 fn remove_skeleton(dir: &Path) -> io::Result<()> {
@@ -111,229 +69,39 @@ fn remove_skeleton(dir: &Path) -> io::Result<()> {
     fs::remove_dir(dir)
 }
 
-#[derive(Debug)]
-enum NamespaceMove {
-    Skipped,
-    Moved { durability_error: Option<io::Error> },
-}
-
-fn rename_empty_target(old: &Path, new: &Path, drafts: bool) -> io::Result<NamespaceMove> {
-    rename_empty_target_with_sync(
-        old,
-        new,
-        drafts,
-        tine_files::directory_durability::sync_private_directory,
-    )
-}
-
-fn rename_empty_target_with_sync(
-    old: &Path,
-    new: &Path,
-    drafts: bool,
-    sync: impl FnOnce(&Path) -> io::Result<()>,
-) -> io::Result<NamespaceMove> {
-    if !old.try_exists()? {
-        return Ok(NamespaceMove::Skipped);
-    }
-    if new.try_exists()? {
-        if drafts {
-            if !tine_pagehost::drafts_dir_empty(new)? {
-                return Ok(NamespaceMove::Skipped);
-            }
-            remove_skeleton(new)?;
-        } else {
-            if fs::read_dir(new)?.next().transpose()?.is_some() {
-                return Ok(NamespaceMove::Skipped);
-            }
-            fs::remove_dir(new)?;
-        }
-    }
-    // Existing audited move: no replacement, with WRITE_THROUGH on Windows,
-    // where private-directory sync has no OS flush primitive.
-    tine_files::no_replace::move_file_noreplace(old, new)?;
-    Ok(NamespaceMove::Moved {
-        durability_error: sync(new.parent().expect("namespace parent")).err(),
-    })
-}
-
-/// Every device namespace and setting kept by graph root, moved from `old` to
-/// `new`. True when crash drafts moved.
-pub(crate) fn relocate_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
-    let draft_adopted = rename_namespaces(data, old, new);
-    if let Err(e) =
-        crate::settings::update_settings_at(&crate::settings::settings_path_in(data), |json| {
-            follow_in_settings(json, old, new)
-        })
-    {
-        crate::debug::diag_private("graph-relocation-step-failed", e);
-    }
-    draft_adopted
-}
-
-/// [`relocate_namespaces`] without the settings, for a caller whose own settings
-/// write carries [`follow_in_settings`]. Each independent rename can be retried
-/// after a partial failure. No vehicle, v1 draft or sealed archive is decoded or
-/// rewritten here.
-pub(crate) fn rename_namespaces(data: &Path, old: &Path, new: &Path) -> bool {
-    let mut draft_adopted = false;
-    let a = crate::settings::host_graph_id(old);
-    let b = crate::settings::host_graph_id(new);
-    let ba = crate::backup::root_backup_id(old);
-    let bb = crate::backup::root_backup_id(new);
-    let mut steps = vec![
-        (
-            data.join("drafts-v2").join(&a),
-            data.join("drafts-v2").join(&b),
-            true,
-        ),
-        (
-            data.join("backups").join(&ba),
-            data.join("backups").join(&bb),
-            false,
-        ),
-        (
-            data.join("backups").join(format!("{ba}.zips")),
-            data.join("backups").join(format!("{bb}.zips")),
-            false,
-        ),
-        (
-            data.join("concord-ledger-og").join(ba),
-            data.join("concord-ledger-og").join(bb),
-            false,
-        ),
-        (
-            data.join("drafts").join(format!("{a}.v1.json")),
-            data.join("drafts").join(format!("{b}.v1.json")),
-            false,
-        ),
-        (
-            data.join("seen-git").join(format!("{a}.json")),
-            data.join("seen-git").join(format!("{b}.json")),
-            false,
-        ),
-    ];
-    for suffix in [".json", "-workspaces.json", "-notices.json"] {
-        steps.push((
-            data.join("sessions").join(format!("{a}{suffix}")),
-            data.join("sessions").join(format!("{b}{suffix}")),
-            false,
-        ));
-    }
-    for (old, new, drafts) in steps {
-        let result = rename_empty_target(&old, &new, drafts);
-        if drafts && matches!(&result, Ok(NamespaceMove::Moved { .. })) {
-            draft_adopted = true;
-        }
-        match result {
-            Err(e)
-            | Ok(NamespaceMove::Moved {
-                durability_error: Some(e),
-            }) => {
-                crate::debug::diag_private("graph-relocation-step-failed", e.to_string());
-            }
-            _ => {}
-        }
-    }
-    let checkpoint = data.join("launch-checkpoints").join(format!("{a}.bin"));
-    if let Err(e) = fs::remove_file(checkpoint) {
-        if e.kind() != io::ErrorKind::NotFound {
-            crate::debug::diag_private("graph-relocation-step-failed", e.to_string());
-        }
-    }
-    draft_adopted
-}
-
-/// Every device setting kept by graph root, moved from `old` to `new`. Repeating
-/// it changes nothing.
-pub(crate) fn follow_in_settings(json: &mut serde_json::Value, old: &Path, new: &Path) {
-    crate::git_settings::follow(json, old, new);
-    let old = old.to_string_lossy();
-    let new = new.to_string_lossy();
-    let (css_draft, _) = crate::settings::file_prefs::CSSDRAFT;
-    if let Some(settings) = json.as_object_mut() {
-        if let Some(draft) = settings.remove(&format!("{css_draft}{old}")) {
-            settings.entry(format!("{css_draft}{new}")).or_insert(draft);
-        }
-    }
-    if let Some(graphs) = json.get_mut("known_graphs").and_then(|v| v.as_array_mut()) {
-        for graph in graphs {
-            if graph["path"].as_str() == Some(old.as_ref()) {
-                graph["path"] = serde_json::json!(new);
-            }
-        }
-    }
-    if json["last_graph_path"].as_str() == Some(old.as_ref()) {
-        json["last_graph_path"] = serde_json::json!(new);
-    }
-    if let Some(approvals) = json
-        .get_mut("external_assets_approvals")
-        .and_then(|v| v.as_object_mut())
-    {
-        if let Some(approval) = approvals.remove(old.as_ref()) {
-            approvals.entry(new.into_owned()).or_insert(approval);
-        }
-    }
-}
-
-pub(crate) fn relocate_if_idle(
-    data: &Path,
-    old: &Path,
-    new: &Path,
-    registry: &crate::state::GraphRegistry,
-) -> Result<bool, String> {
-    if registry.draft_namespace_held(
-        &crate::settings::host_graph_id(old),
-        &crate::settings::host_graph_id(new),
-        None,
-    ) {
-        return Err("draft-recovery-owner-held".into());
-    }
-    Ok(relocate_namespaces(data, old, new))
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub(crate) struct Orphan {
     pub(crate) id: String,
-    pub(crate) old_root: Option<String>,
+    /// The folder that is gone; or the open graph's own, for texts kept under its name.
+    pub(crate) old_root: String,
 }
 
-pub(crate) fn find_orphans(data: &Path, root: &Path, known: &[String]) -> Vec<Orphan> {
-    let current = crate::settings::host_graph_id(root);
-    let roots: std::collections::HashMap<_, _> = known
-        .iter()
-        .map(|root| (crate::settings::host_graph_id(Path::new(root)), root))
-        .collect();
-    let Ok(entries) = fs::read_dir(data.join("drafts-v2")) else {
-        return vec![];
-    };
+/// The unsaved texts under `drafts-v2` that are not kept under the name of the open graph
+/// `graph` and may be offered in its `folder` ([`tine_owner::register::Entry::is_offered`]).
+pub(crate) fn find_orphans(
+    data: &Path,
+    settings: &serde_json::Value,
+    graph: &GraphKey,
+    folder: &Folder,
+) -> Vec<Orphan> {
+    let dirs = fs::read_dir(data.join("drafts-v2")).into_iter().flatten();
     let mut found = vec![];
-    for entry in entries.flatten() {
+    for entry in dirs.flatten() {
         let Some(id) = entry.file_name().to_str().map(str::to_owned) else {
             continue;
         };
-        if id == current
+        if id == graph.id()
             || !valid_graph_id(&id)
             || !entry.file_type().is_ok_and(|kind| kind.is_dir())
+            || tine_pagehost::drafts_dir_empty(&entry.path()).unwrap_or(false)
         {
             continue;
         }
-        if tine_pagehost::drafts_dir_empty(&entry.path()).unwrap_or(false) {
-            continue;
-        }
-        let old_root = roots.get(&id).copied();
-        let missing =
-            old_root.is_none_or(
-                |old| match tine_store::Store::canonical_root(Path::new(old)) {
-                    Ok(canonical) => canonical != Path::new(old),
-                    Err(_) => true,
-                },
-            );
-        if missing {
-            found.push(Orphan {
-                id,
-                old_root: old_root.cloned(),
-            });
+        let owner = GraphKey::whose(settings, &[&folder.place], |key| key.id() == id);
+        if let Some((_, owner)) = owner.filter(|(_, owner)| owner.is_offered(folder)) {
+            let old_root = owner.called();
+            found.push(Orphan { id, old_root });
         }
     }
     found.sort_by(|a, b| a.id.cmp(&b.id));
@@ -351,66 +119,70 @@ fn valid_graph_id(id: &str) -> bool {
     })
 }
 
-/// Unknown old roots still have their original FNV owner key in the existing
-/// graph id. Validation prevents a caller supplying a path or arbitrary lock.
-pub(crate) fn orphan_owner_lock(id: &str) -> Result<Option<tine_owner::lock::OwnerLock>, String> {
-    if !valid_graph_id(id) {
-        return Err("invalid draft namespace".into());
-    }
+const HELD: &str = "draft-recovery-owner-held";
+
+/// The owner lock of a graph last in the folder `place`.
+pub(crate) fn orphan_owner_lock(
+    place: &Path,
+) -> Result<Option<tine_owner::lock::OwnerLock>, String> {
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     {
         let paths = tine_owner::namespace::Namespace::resolve()
-            .and_then(|ns| ns.graph_id(id))
+            .and_then(|ns| ns.graph(place))
             .map_err(|e| e.to_string())?;
         tine_owner::lock::OwnerLock::try_take(&paths.lock, "draft-adoption")
             .map_err(|e| e.to_string())?
             .map(Some)
-            .ok_or_else(|| "draft-recovery-owner-held".into())
+            .ok_or_else(|| HELD.into())
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
+        let _ = place;
         Ok(None)
     } // Cross-process sandbox exclusion; the registry also excludes local hosts.
 }
 
-pub(crate) fn adopt_namespace(
+/// A graph whose folder was renamed from `was` can still be open there, and two
+/// page hosts must not drive its unsaved texts. `held`: in this process.
+pub(crate) fn refuse_if_open_at(was: &Path, held: bool) -> Result<(), String> {
+    // A lock that cannot be asked for never refuses an open.
+    let lock = orphan_owner_lock(was);
+    if !held && lock.err().as_deref() != Some(HELD) {
+        return Ok(());
+    }
+    Err(format!(
+        "This graph is still open in Tine under the name its folder had before, {}. Close it \
+         there, then open it again.",
+        was.display()
+    ))
+}
+
+/// Move the unsaved texts `id` to the graph `target`, which has none. `moved` runs
+/// once they are its own.
+fn adopt_drafts(
     data: &Path,
     id: &str,
-    root: &Path,
+    target: &GraphKey,
     moved: impl FnOnce(),
+    sync: impl FnOnce(&Path) -> io::Result<()>,
 ) -> Result<(), String> {
     if !valid_graph_id(id) {
         return Err("invalid draft namespace".into());
     }
-    let old = data.join("drafts-v2").join(id);
-    let new = data
-        .join("drafts-v2")
-        .join(crate::settings::host_graph_id(root));
+    let drafts = data.join("drafts-v2");
+    let (old, new) = (drafts.join(id), drafts.join(target.id()));
     if old == new || !old.is_dir() {
         return Err("draft-recovery-no-longer-available".into());
     }
     if !tine_pagehost::drafts_dir_empty(&new).map_err(|e| e.to_string())? {
         return Err("draft-recovery-current-unsaved".into());
     }
-    let result = rename_empty_target(&old, &new, true);
-    if matches!(&result, Ok(NamespaceMove::Moved { .. })) {
-        moved();
-    }
-    adoption_result(result)
-}
-
-fn adoption_result(result: io::Result<NamespaceMove>) -> Result<(), String> {
-    match result.map_err(|e| e.to_string())? {
-        NamespaceMove::Skipped => Err("draft-recovery-no-longer-available".into()),
-        NamespaceMove::Moved {
-            durability_error: None,
-        } => Ok(()),
-        NamespaceMove::Moved {
-            durability_error: Some(error),
-        } => Err(format!(
-            "draft-recovery-moved-durability-unwitnessed: {error}"
-        )),
-    }
+    remove_skeleton(&new).map_err(|e| e.to_string())?;
+    // Existing audited move: no replacement, with WRITE_THROUGH on Windows,
+    // where private-directory sync has no OS flush primitive.
+    tine_files::no_replace::move_file_noreplace(&old, &new).map_err(|e| e.to_string())?;
+    moved();
+    sync(&drafts).map_err(|e| format!("draft-recovery-moved-durability-unwitnessed: {e}"))
 }
 
 // Shared recovery boundary; the caller holds graph_load and the target's
@@ -421,18 +193,15 @@ pub(crate) fn recover_namespace(
     target: &std::sync::Arc<crate::state::GraphSlot>,
     registry: &crate::state::GraphRegistry,
 ) -> Result<(), String> {
-    if registry.draft_namespace_held(
-        id,
-        &crate::settings::host_graph_id(&target.root_key),
-        Some(target),
-    ) {
-        return Err("draft-recovery-owner-held".into());
+    if registry.draft_namespace_held(id, &target.key.id(), Some(target)) {
+        return Err(HELD.into());
     }
-    adopt_namespace(data, id, &target.root_key, || {
-        target
-            .store
-            .record_draft_namespace_adoption(tine_store::DraftAdoptionReason::UserRecovery);
-    })
+    let adopted = || {
+        let reason = tine_store::DraftAdoptionReason::UserRecovery;
+        target.store.record_draft_namespace_adoption(reason);
+    };
+    let sync = tine_files::directory_durability::sync_private_directory;
+    adopt_drafts(data, id, &target.key, adopted, sync)
 }
 
 // Keep the command's desktop lease check ahead of every recovery side effect.
@@ -464,17 +233,14 @@ pub(crate) async fn orphan_drafts(
     let slot = crate::state::slot_for_context(&state)?;
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     crate::state::off_ui(move || {
-        let known = crate::settings::read_settings_value(&app)
-            .and_then(|json| json.get("known_graphs").and_then(|v| v.as_array()).cloned())
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|g| g["path"].as_str().map(str::to_owned))
-            .collect::<Vec<_>>();
-        Ok(find_orphans(&data, &slot.root_key, &known))
+        let settings = crate::settings::read_register(&app)?;
+        let folder = Folder::read(&slot.root_key);
+        Ok(find_orphans(&data, &settings, &slot.key, &folder))
     })
     .await
 }
 
+/// Give the open graph the unsaved texts `id`.
 #[tine_interface::command]
 pub(crate) async fn recover_orphan_drafts(
     id: String,
@@ -490,19 +256,14 @@ pub(crate) async fn recover_orphan_drafts(
         let state = app.state::<crate::state::AppState>();
         let _load = state.graph_load.lock().unwrap();
         with_current_recovery_lease(&slot, || {
-            let _old = orphan_owner_lock(&id)?;
-            let known = crate::settings::read_settings_value(&app)
-                .and_then(|json| json.get("known_graphs").and_then(|v| v.as_array()).cloned())
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|g| g["path"].as_str().map(str::to_owned))
-                .collect::<Vec<_>>();
-            if !find_orphans(&data, &slot.root_key, &known)
-                .iter()
-                .any(|orphan| orphan.id == id)
-            {
-                return Err("draft-recovery-no-longer-available".into());
-            }
+            let settings = crate::settings::read_register(&app)?;
+            let folder = Folder::read(&slot.root_key);
+            let owner = GraphKey::whose(&settings, &[&folder.place], |key| key.id() == id);
+            let owner = owner.filter(|(_, owner)| owner.is_offered(&folder));
+            let (_, owner) = owner.ok_or("draft-recovery-no-longer-available")?;
+            // This process has the lock of the open graph's own folder.
+            let old = owner.place().filter(|place| *place != slot.root_key);
+            let _lock = old.map(orphan_owner_lock).transpose()?;
             crate::backup::restore_hosted(&slot.host, consumed_last_id, || {
                 recover_namespace(&data, &id, &slot, &state.graphs.read().unwrap())
             })
@@ -514,6 +275,9 @@ pub(crate) async fn recover_orphan_drafts(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::first_key;
+    use serde_json::Value;
+    use std::path::PathBuf;
 
     #[test]
     fn storage_container_evidence_uses_existing_paths_without_exporting_them() {
@@ -552,11 +316,9 @@ mod tests {
         let slot = std::sync::Arc::new(crate::state::GraphSlot::new(store, root));
         assert!(slot.owner.lock().unwrap().is_none());
         let data = dir.path().join("app");
-        let id = crate::settings::host_graph_id(&dir.path().join("old-graph"));
+        let id = first_key(&dir.path().join("old-graph")).id();
         let source = data.join("drafts-v2").join(&id);
-        let target = data
-            .join("drafts-v2")
-            .join(crate::settings::host_graph_id(&slot.root_key));
+        let target = data.join("drafts-v2").join(slot.key.id());
         fs::create_dir_all(source.join("trash-custody")).unwrap();
         fs::write(source.join("vehicle"), b"irreplaceable draft").unwrap();
         fs::write(source.join("trash-custody/marker"), b"retained custody").unwrap();
@@ -594,23 +356,25 @@ mod tests {
     #[test]
     fn moved_namespace_with_failed_sync_reports_unwitnessed_durability() {
         let data = tempfile::tempdir().unwrap();
-        let old = data.path().join("old");
-        let new = data.path().join("new");
-        fs::create_dir(&old).unwrap();
+        let graph = first_key(Path::new("/new/notes"));
+        let id = first_key(Path::new("/old/notes")).id();
+        let old = data.path().join("drafts-v2").join(&id);
+        let new = data.path().join("drafts-v2").join(graph.id());
+        fs::create_dir_all(&old).unwrap();
         fs::write(old.join("vehicle"), b"kept input").unwrap();
-        let result = rename_empty_target_with_sync(&old, &new, true, |_| {
-            Err(io::Error::other("sync fault"))
-        });
+        let result = adopt_drafts(
+            data.path(),
+            &id,
+            &graph,
+            || {},
+            |_| Err(io::Error::other("sync fault")),
+        );
         assert_eq!(
-            adoption_result(result).unwrap_err(),
+            result.unwrap_err(),
             "draft-recovery-moved-durability-unwitnessed: sync fault"
         );
         assert!(!old.exists());
         assert_eq!(fs::read(new.join("vehicle")).unwrap(), b"kept input");
-        assert_eq!(
-            adoption_result(Ok(NamespaceMove::Skipped)).unwrap_err(),
-            "draft-recovery-no-longer-available"
-        );
     }
     fn roots() -> (PathBuf, PathBuf) {
         // This iOS-shaped validator fixture must also be absolute according
@@ -626,57 +390,55 @@ mod tests {
             let dir = data
                 .path()
                 .join("drafts-v2")
-                .join(crate::settings::host_graph_id(Path::new(&format!(
-                    "/missing/{n}"
-                ))));
+                .join(first_key(Path::new(&format!("/missing/{n}"))).id());
             fs::create_dir_all(dir.join("trash-custody")).unwrap();
             fs::create_dir_all(dir.join("unreadable")).unwrap();
         }
-        assert!(find_orphans(data.path(), Path::new("/current"), &[]).is_empty());
-    }
-    #[test]
-    fn a_failed_relocation_step_leaves_the_source_and_retry_finishes() {
-        let data = tempfile::tempdir().unwrap();
-        let (a, b) = roots();
-        let ba = crate::backup::root_backup_id(&a);
-        let bb = crate::backup::root_backup_id(&b);
-        let old = data.path().join("backups").join(ba);
-        let blocked = data.path().join("backups").join(bb);
-        fs::create_dir_all(&old).unwrap();
-        fs::write(old.join("snapshot"), b"sealed").unwrap();
-        fs::write(&blocked, b"partial setup").unwrap();
-        relocate_namespaces(data.path(), &a, &b);
-        assert_eq!(fs::read(old.join("snapshot")).unwrap(), b"sealed");
-        fs::remove_file(&blocked).unwrap();
-        relocate_namespaces(data.path(), &a, &b);
-        assert_eq!(fs::read(blocked.join("snapshot")).unwrap(), b"sealed");
+        assert!(find_orphans(
+            data.path(),
+            &Value::Null,
+            &first_key(Path::new("/current")),
+            &Folder::read(Path::new("/current"))
+        )
+        .is_empty());
     }
     #[test]
     fn adoption_requires_an_empty_target_and_moves_the_whole_census() {
         let data = tempfile::tempdir().unwrap();
         let old = Path::new("/old/notes");
-        let new = Path::new("/new/notes");
-        let id = crate::settings::host_graph_id(old);
+        let new = &first_key(Path::new("/new/notes"));
+        let id = first_key(old).id();
         let source = data.path().join("drafts-v2").join(&id);
-        let target = data
-            .path()
-            .join("drafts-v2")
-            .join(crate::settings::host_graph_id(new));
+        let target = data.path().join("drafts-v2").join(new.id());
         fs::create_dir_all(source.join("trash-custody")).unwrap();
         fs::write(source.join("vehicle"), b"draft bytes").unwrap();
         fs::write(source.join("trash-custody/marker"), b"custody bytes").unwrap();
         fs::create_dir_all(target.join("unreadable")).unwrap();
         fs::write(target.join("unreadable/kept"), b"unreadable input").unwrap();
         assert_eq!(
-            adopt_namespace(data.path(), &id, new, || {}).unwrap_err(),
+            adopt_drafts(data.path(), &id, new, || {}, |_| Ok(())).unwrap_err(),
             "draft-recovery-current-unsaved"
         );
         assert!(source.join("vehicle").exists());
         fs::remove_file(target.join("unreadable/kept")).unwrap();
         let moves = std::cell::Cell::new(0);
-        adopt_namespace(data.path(), &id, new, || moves.set(moves.get() + 1)).unwrap();
+        adopt_drafts(
+            data.path(),
+            &id,
+            new,
+            || moves.set(moves.get() + 1),
+            |_| Ok(()),
+        )
+        .unwrap();
         assert_eq!(moves.get(), 1);
-        assert!(adopt_namespace(data.path(), &id, new, || moves.set(moves.get() + 1)).is_err());
+        assert!(adopt_drafts(
+            data.path(),
+            &id,
+            new,
+            || moves.set(moves.get() + 1),
+            |_| Ok(())
+        )
+        .is_err());
         assert_eq!(
             moves.get(),
             1,
@@ -688,7 +450,7 @@ mod tests {
             b"custody bytes"
         );
         assert!(!source.exists());
-        assert!(adopt_namespace(data.path(), "../escape", new, || {}).is_err());
+        assert!(adopt_drafts(data.path(), "../escape", new, || {}, |_| Ok(())).is_err());
     }
     #[test]
     fn old_graph_id_uses_the_same_owner_lock_as_the_host() {
@@ -696,10 +458,10 @@ mod tests {
         let namespace = tine_owner::namespace::Namespace::at(data.path().join("owners")).unwrap();
         let old = Path::new("/old/notes");
         let host = namespace.graph(old).unwrap();
-        let adoption = namespace
-            .graph_id(&crate::settings::host_graph_id(old))
-            .unwrap();
-        assert_eq!(host.lock, adoption.lock);
+        // By the graph's id, which names its texts; and by the folder, as an adoption does.
+        let lock = host.lock.file_stem().unwrap().to_str().unwrap();
+        assert!(first_key(old).id().ends_with(&format!("-{lock}")));
+        let adoption = namespace.graph(old).unwrap();
         let first = tine_owner::lock::OwnerLock::try_take(&host.lock, "app")
             .unwrap()
             .unwrap();
@@ -720,7 +482,7 @@ mod tests {
         let source = include_str!("root_identity.rs");
         let production = &source[..source.find("#[cfg(test)]\nmod tests").unwrap()];
         let arm = &production[production.find("fn orphan_owner_lock").unwrap()
-            ..production.find("pub(crate) fn adopt_namespace").unwrap()];
+            ..production.find("pub(crate) fn refuse_if_open_at").unwrap()];
         assert!(arm.contains(
             "#[cfg(any(target_os = \"linux\", target_os = \"macos\", target_os = \"windows\"))]"
         ));
@@ -728,88 +490,28 @@ mod tests {
         assert!(arm.contains("#[cfg(any(target_os = \"ios\", target_os = \"android\"))]"));
         assert!(arm.contains("Ok(None)"));
     }
-    #[test]
-    fn only_the_container_uuid_can_change() {
-        let (a, b) = roots();
-        assert!(is_container_rebase(&a, &b));
-        assert!(!is_container_rebase(&a, &a));
-        assert!(!is_container_rebase(&a, &b.join("other")));
-        assert!(!is_container_rebase(&a,Path::new("/elsewhere/Containers/Data/Application/22222222-2222-2222-2222-222222222222/Documents/g")));
-        assert!(!is_container_rebase(
-            &a,
-            Path::new("/private/var/mobile/Containers/Data/Application/not-a-uuid/Documents/g")
-        ));
-        assert!(!is_container_rebase(
-            Path::new("/graphs/g"),
-            Path::new("/elsewhere/g")
-        ));
-        assert!(!is_container_rebase(&a, &b.join("../different")));
+    /// Texts kept for the graph `key`, and the settings after a graph was opened in
+    /// each of `opened`.
+    fn kept(data: &Path, key: &GraphKey) {
+        let dir = data.join("drafts-v2").join(key.id());
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("vehicle"), b"typed").unwrap();
     }
-    #[test]
-    fn relocation_is_idempotent_and_preserves_sealed_bytes() {
-        let data = tempfile::tempdir().unwrap();
-        let (a, b) = roots();
-        let old = crate::settings::host_graph_id(&a);
-        let new = crate::settings::host_graph_id(&b);
-        let draft = data.path().join("drafts-v2").join(&old);
-        fs::create_dir_all(&draft).unwrap();
-        fs::write(draft.join("vehicle"), b"typed").unwrap();
-        let checkpoint = data.path().join("launch-checkpoints");
-        fs::create_dir_all(&checkpoint).unwrap();
-        fs::write(checkpoint.join(format!("{old}.bin")), b"cache").unwrap();
-        let backups = data.path().join("backups");
-        fs::create_dir_all(backups.join(format!("{}.zips", crate::backup::root_backup_id(&a))))
-            .unwrap();
-        fs::write(
-            backups.join(format!(
-                "{}.zips/sealed.zip",
-                crate::backup::root_backup_id(&a)
-            )),
-            b"sealed",
-        )
-        .unwrap();
-        assert!(relocate_namespaces(data.path(), &a, &b));
-        assert!(!relocate_namespaces(data.path(), &a, &b));
-        assert_eq!(
-            fs::read(data.path().join("drafts-v2").join(new).join("vehicle")).unwrap(),
-            b"typed"
-        );
-        assert_eq!(
-            fs::read(backups.join(format!(
-                "{}.zips/sealed.zip",
-                crate::backup::root_backup_id(&b)
-            )))
-            .unwrap(),
-            b"sealed"
-        );
-        assert!(!checkpoint.join(format!("{old}.bin")).exists());
+
+    fn open(settings: &mut Value, folder: &Path) -> GraphKey {
+        let folder = Folder::read(folder);
+        let (key, _) = folder.graph(settings);
+        crate::settings::arrive(settings, &folder, &folder);
+        key
     }
-    #[test]
-    fn relocation_never_merges_nonempty_namespaces() {
-        let data = tempfile::tempdir().unwrap();
-        let (a, b) = roots();
-        for (root, text) in [(&a, "old"), (&b, "new")] {
-            let dir = data
-                .path()
-                .join("drafts-v2")
-                .join(crate::settings::host_graph_id(root));
-            fs::create_dir_all(&dir).unwrap();
-            fs::write(dir.join("vehicle"), text).unwrap();
-        }
-        assert!(!relocate_namespaces(data.path(), &a, &b));
-        for (root, text) in [(&a, "old"), (&b, "new")] {
-            assert_eq!(
-                fs::read_to_string(
-                    data.path()
-                        .join("drafts-v2")
-                        .join(crate::settings::host_graph_id(root))
-                        .join("vehicle")
-                )
-                .unwrap(),
-                text
-            );
-        }
+
+    fn graph_with_id(root: &Path, id: &str) {
+        fs::create_dir_all(root.join("logseq")).unwrap();
+        fs::write(root.join("logseq/tine-graph-id"), format!("{id}\n")).unwrap();
     }
+
+    const ID: &str = "7b0e2c1a-5d3f-4e8a-9c41-0123456789ab";
+
     #[test]
     fn orphan_detection_ignores_a_present_old_graph() {
         let data = tempfile::tempdir().unwrap();
@@ -819,19 +521,84 @@ mod tests {
         // Record the spelling the store compares against (a verbatim prefix on
         // Windows, the resolved temp alias on macOS).
         let old = fs::canonicalize(&old).unwrap();
-        let id = crate::settings::host_graph_id(&old);
-        let dir = data.path().join("drafts-v2").join(&id);
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("vehicle"), b"typed").unwrap();
-        let known = vec![old.display().to_string()];
-        assert!(find_orphans(data.path(), Path::new("/new"), &known).is_empty());
+        let key = first_key(&old);
+        kept(data.path(), &key);
+        // As an earlier Tine left it: known, with no entry in the register.
+        let place = old.display().to_string();
+        let settings = serde_json::json!({ "known_graphs": [{ "path": place }] });
+        let new = first_key(Path::new("/new"));
+        let folder = Folder::read(Path::new("/new"));
+        let found = || find_orphans(data.path(), &settings, &new, &folder);
+        assert!(found().is_empty());
         fs::rename(&old, graph.path().join("moved")).unwrap();
-        assert_eq!(
-            find_orphans(data.path(), Path::new("/new"), &known),
-            vec![Orphan {
-                id,
-                old_root: Some(known[0].clone())
-            }]
-        );
+        let orphan = Orphan {
+            id: key.id(),
+            old_root: place.clone(),
+        };
+        assert_eq!(found(), vec![orphan.clone()]);
+        // A link there leads to another place.
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(graph.path().join("moved"), &old).unwrap();
+            assert_eq!(found(), vec![orphan]);
+        }
+    }
+
+    /// A graph that lives elsewhere than its name says is healthy: no other graph
+    /// is offered its texts.
+    #[test]
+    fn a_moved_graph_is_not_offered_to_another() {
+        let data = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let base = fs::canonicalize(dir.path()).unwrap();
+        let (old, new, other) = (base.join("a"), base.join("b"), base.join("c"));
+        graph_with_id(&old, ID);
+        fs::create_dir(&other).unwrap();
+        let mut settings = serde_json::json!({});
+        let key = open(&mut settings, &old);
+        kept(data.path(), &key);
+        fs::rename(&old, &new).unwrap();
+        assert_eq!(open(&mut settings, &new), key, "the rename is followed");
+        assert!(!old.exists());
+        let theirs = open(&mut settings, &other);
+        let mut folder = Folder::read(&other);
+        assert!(find_orphans(data.path(), &settings, &theirs, &folder).is_empty());
+        folder.id = Some(ID.into());
+        assert!(find_orphans(data.path(), &settings, &theirs, &folder).is_empty());
+    }
+
+    /// Only the id agrees and the old place is gone: it opens as another graph, and is
+    /// offered its unsaved text.
+    #[test]
+    fn a_graph_copied_to_another_disk_is_offered_its_unsaved_text() {
+        let data = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let base = fs::canonicalize(dir.path()).unwrap();
+        let (old, new) = (base.join("drive/notes"), base.join("disk/notes"));
+        graph_with_id(&old, ID);
+        let mut settings = serde_json::json!({});
+        let key = open(&mut settings, &old);
+        graph_with_id(&new, ID);
+        let copy = open(&mut settings, &new);
+        assert_ne!(copy, key);
+        let offers = |settings: &Value, graph: &GraphKey| {
+            find_orphans(data.path(), settings, graph, &Folder::read(&new))
+        };
+        assert!(offers(&settings, &copy).is_empty(), "the original is there");
+        fs::rename(base.join("drive"), base.join("unplugged")).unwrap();
+        let offer = Orphan {
+            id: key.id(),
+            old_root: old.display().to_string(),
+        };
+        assert_eq!(offers(&settings, &copy), vec![], "nothing is kept for it");
+        kept(data.path(), &key);
+        assert_eq!(offers(&settings, &copy), vec![offer]);
+        assert_eq!(open(&mut settings, &new), copy, "not taken without a word");
+
+        // Declined, and the drive is back: it has lost nothing.
+        fs::rename(base.join("unplugged"), base.join("drive")).unwrap();
+        assert_eq!(open(&mut settings, &old), key);
+        assert_eq!(open(&mut settings, &new), copy);
+        assert!(offers(&settings, &copy).is_empty());
     }
 }

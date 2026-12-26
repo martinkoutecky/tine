@@ -1,3 +1,4 @@
+Graph  # why: name the graph a stored value belongs to, which no path can stand for; batch-graph-register
 PrefValue
 filePref  # why: resolve settings-file keys and defaults; batch-wprefs
 pref

@@ -1,4 +1,5 @@
 use super::*;
+use crate::register::tests::first_key;
 use std::fs;
 
 struct Fixture {
@@ -97,10 +98,19 @@ impl Fixture {
         oid
     }
     fn start(&self) {
-        initialize(&self.data, &self.root).unwrap();
+        initialize(&self.data, &first_key(&self.root), &self.root).unwrap();
     }
     fn read(&self, text: &str) -> SeenChanges {
-        changes(&self.data, &self.root, "p", "pages/p.md", text, "").unwrap()
+        changes(
+            &self.data,
+            &first_key(&self.root),
+            &self.root,
+            "p",
+            "pages/p.md",
+            text,
+            "",
+        )
+        .unwrap()
     }
 }
 
@@ -134,7 +144,13 @@ fn seen_attribution_removal_and_current_text_mapping() {
         1,
         "an unrelated own edit preserves another author's removal"
     );
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     assert!(f.read(local).removed.is_empty());
 }
 
@@ -143,26 +159,38 @@ fn seen_first_open_restart_mark_graph_forget_and_noop_writes() {
     let f = Fixture::new();
     f.commit("pages/p.md", Some(BASE), "Me");
     f.start();
-    let path = record_path(&f.data, &f.root);
+    let path = record_path(&f.data, &first_key(&f.root));
     let original = fs::read(&path).unwrap();
     let stamp = fs::metadata(&path).unwrap().modified().unwrap();
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     assert_eq!(fs::read(&path).unwrap(), original);
     assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), stamp);
     f.commit("pages/p.md", Some(OTHER), "Agent");
     f.start(); // restart must preserve first open, including on never-visited pages
     assert_eq!(fs::read(&path).unwrap(), original);
     assert!(!f.read(OTHER).blocks.is_empty());
-    mark(&f.data, &f.root, None).unwrap();
+    mark(&f.data, &first_key(&f.root), &f.root, None).unwrap();
     assert!(f.read(OTHER).blocks.is_empty());
     let marked = fs::metadata(&path).unwrap().modified().unwrap();
-    mark(&f.data, &f.root, None).unwrap();
+    mark(&f.data, &first_key(&f.root), &f.root, None).unwrap();
     assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), marked);
-    forget(&f.data, &f.root).unwrap();
-    forget(&f.data, &f.root).unwrap();
+    forget(&f.data, &first_key(&f.root), &f.root).unwrap();
+    forget(&f.data, &first_key(&f.root), &f.root).unwrap();
     assert!(!path.exists());
     assert!(f.read(OTHER).blocks.is_empty());
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     assert!(path.exists());
 }
 
@@ -171,7 +199,7 @@ fn seen_damaged_unknown_record_absent_until_mark() {
     let f = Fixture::new();
     f.commit("pages/p.md", Some(BASE), "Me");
     f.start();
-    let path = record_path(&f.data, &f.root);
+    let path = record_path(&f.data, &first_key(&f.root));
     for bytes in [
         b"torn".as_slice(),
         br#"{"version":99}"#,
@@ -180,7 +208,7 @@ fn seen_damaged_unknown_record_absent_until_mark() {
         fs::write(&path, bytes).unwrap();
         assert!(f.read(BASE).blocks.is_empty());
         assert_eq!(fs::read(&path).unwrap(), bytes);
-        mark(&f.data, &f.root, None).unwrap();
+        mark(&f.data, &first_key(&f.root), &f.root, None).unwrap();
         assert!(load(&path).is_some());
     }
 }
@@ -192,11 +220,18 @@ fn seen_unborn_and_non_repository_and_renamed_path() {
     assert!(f.read("").blocks.is_empty());
     f.commit("pages/p.md", Some("- newly committed\n"), "Agent");
     assert_eq!(f.read("- newly committed\n").blocks.len(), 1);
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     f.commit("pages/q.md", Some("- newly committed\n"), "Agent");
     f.commit("pages/p.md", None, "Agent");
     assert!(changes(
         &f.data,
+        &first_key(&f.root),
         &f.root,
         "p",
         "pages/q.md",
@@ -206,16 +241,43 @@ fn seen_unborn_and_non_repository_and_renamed_path() {
     .unwrap()
     .blocks
     .is_empty());
-    mark(&f.data, &f.root, Some(("p", "pages/q.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/q.md")),
+    )
+    .unwrap();
     assert_eq!(
-        load(&record_path(&f.data, &f.root)).unwrap().pages["p"].path,
+        load(&record_path(&f.data, &first_key(&f.root)))
+            .unwrap()
+            .pages["p"]
+            .path,
         "pages/q.md"
     );
     let no_repo = tempfile::tempdir().unwrap();
-    let result = changes(&f.data, no_repo.path(), "p", "pages/p.md", "", "").unwrap();
+    let result = changes(
+        &f.data,
+        &first_key(no_repo.path()),
+        no_repo.path(),
+        "p",
+        "pages/p.md",
+        "",
+        "",
+    )
+    .unwrap();
     assert!(!result.available);
     assert!(result.reason.unwrap().contains("not in a git repository"));
-    assert!(changes(&f.data, &f.root, "p", "../escape.md", "", "").is_err());
+    assert!(changes(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        "p",
+        "../escape.md",
+        "",
+        ""
+    )
+    .is_err());
 }
 
 fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
@@ -245,12 +307,15 @@ fn seen_read_is_git_byte_identical_and_ignores_both_write_locks() {
     f.commit("pages/p.md", Some(OTHER), "Agent");
     fs::write(f.repo.path().join("index.lock"), b"someone else's lock").unwrap();
     let before = snapshot(f.repo.path());
-    let record = fs::read(record_path(&f.data, &f.root)).unwrap();
+    let record = fs::read(record_path(&f.data, &first_key(&f.root))).unwrap();
     // The run lock is the app's, out of this crate's reach: the app's
     // `seen_shows_a_squashed_runs_changes_after_a_mid_run_leave` reads while holding it.
     assert_eq!(f.read(OTHER).blocks.len(), 1);
     assert_eq!(snapshot(f.repo.path()), before);
-    assert_eq!(fs::read(record_path(&f.data, &f.root)).unwrap(), record);
+    assert_eq!(
+        fs::read(record_path(&f.data, &first_key(&f.root))).unwrap(),
+        record
+    );
 }
 
 #[test]
@@ -295,11 +360,29 @@ fn seen_normalization_children_and_identity_fallback() {
     // name with the placeholder email when no email is configured, so an
     // author merely named like "Your name" is someone else.
     f.repo.config().unwrap().set_str("user.email", "").unwrap();
-    let result = changes(&f.data, &f.root, "p", "pages/p.md", changed, "Agent").unwrap();
+    let result = changes(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        "p",
+        "pages/p.md",
+        changed,
+        "Agent",
+    )
+    .unwrap();
     assert!(result.identity_known);
     assert_eq!(result.blocks.len(), 1, "repo user.name wins over Your name");
     f.repo.config().unwrap().set_str("user.name", "").unwrap();
-    let result = changes(&f.data, &f.root, "p", "pages/p.md", changed, "Agent").unwrap();
+    let result = changes(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        "p",
+        "pages/p.md",
+        changed,
+        "Agent",
+    )
+    .unwrap();
     assert!(result.identity_known);
     assert_eq!(
         result.blocks.len(),
@@ -334,7 +417,16 @@ fn seen_me_is_exactly_the_identity_tine_commits_as() {
         f.start();
         let writer = crate::git_identity::user_identity(&f.repo, yours);
         f.commit_as("pages/p.md", OTHER, &writer.signature());
-        let read = changes(&f.data, &f.root, "p", "pages/p.md", OTHER, yours).unwrap();
+        let read = changes(
+            &f.data,
+            &first_key(&f.root),
+            &f.root,
+            "p",
+            "pages/p.md",
+            OTHER,
+            yours,
+        )
+        .unwrap();
         assert!(
             read.blocks.is_empty(),
             "{name:?}/{email:?}/{yours:?}: own commit"
@@ -347,7 +439,16 @@ fn seen_me_is_exactly_the_identity_tine_commits_as() {
         let stranger = git2::Signature::now("Bob", "user@tine.invalid").unwrap();
         let next = "- anchor\n- bob's content\n  id:: stable\n";
         f.commit_as("pages/p.md", next, &stranger);
-        let read = changes(&f.data, &f.root, "p", "pages/p.md", next, yours).unwrap();
+        let read = changes(
+            &f.data,
+            &first_key(&f.root),
+            &f.root,
+            "p",
+            "pages/p.md",
+            next,
+            yours,
+        )
+        .unwrap();
         assert_eq!(
             read.blocks.len(),
             1,
@@ -364,9 +465,24 @@ fn seen_rename_commit_attribution_decides_new_path() {
         let f = Fixture::new();
         f.commit("pages/p.md", Some("- one\n- two\n"), "Me");
         f.start();
-        mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+        mark(
+            &f.data,
+            &first_key(&f.root),
+            &f.root,
+            Some(("p", "pages/p.md")),
+        )
+        .unwrap();
         f.rename("pages/p.md", "pages/q.md", who);
-        let read = changes(&f.data, &f.root, "q", "pages/q.md", "- one\n- two\n", "").unwrap();
+        let read = changes(
+            &f.data,
+            &first_key(&f.root),
+            &f.root,
+            "q",
+            "pages/q.md",
+            "- one\n- two\n",
+            "",
+        )
+        .unwrap();
         assert_eq!(read.blocks.len(), shown, "renamed by {who}");
         assert!(read.removed.is_empty());
     }
@@ -378,28 +494,61 @@ fn seen_forget_page_drops_only_that_page_and_writes_nothing_otherwise() {
     f.commit("pages/p.md", Some(BASE), "Me");
     f.start();
     f.commit("pages/p.md", Some(OTHER), "Agent");
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     // A mark needs the page on disk (an uncommitted new page is enough).
     fs::write(f.root.join("pages/q.md"), "- q\n").unwrap();
-    mark(&f.data, &f.root, Some(("q", "pages/q.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("q", "pages/q.md")),
+    )
+    .unwrap();
     assert!(f.read(OTHER).blocks.is_empty());
-    let path = record_path(&f.data, &f.root);
-    forget_page(&f.data, &f.root, Some("p"), None).unwrap();
+    let path = record_path(&f.data, &first_key(&f.root));
+    forget_page(&f.data, &first_key(&f.root), &f.root, Some("p"), None).unwrap();
     let record = load(&path).unwrap();
     assert!(!record.pages.contains_key("p"));
     assert!(record.pages.contains_key("q"));
     assert_eq!(f.read(OTHER).blocks.len(), 1, "back on the graph baseline");
     let bytes = fs::read(&path).unwrap();
     let stamp = fs::metadata(&path).unwrap().modified().unwrap();
-    forget_page(&f.data, &f.root, Some("p"), Some("pages/p.md")).unwrap();
+    forget_page(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some("p"),
+        Some("pages/p.md"),
+    )
+    .unwrap();
     assert_eq!(fs::read(&path).unwrap(), bytes);
     assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), stamp);
-    forget_page(&f.data, &f.root, None, Some("pages/q.md")).unwrap();
+    forget_page(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        None,
+        Some("pages/q.md"),
+    )
+    .unwrap();
     assert!(load(&path).unwrap().pages.is_empty());
-    forget(&f.data, &f.root).unwrap();
-    forget_page(&f.data, &f.root, Some("p"), None).unwrap();
+    forget(&f.data, &first_key(&f.root), &f.root).unwrap();
+    forget_page(&f.data, &first_key(&f.root), &f.root, Some("p"), None).unwrap();
     assert!(!path.exists(), "no record is not created");
-    assert!(forget_page(&f.root.join("app-data"), &f.root, Some("p"), None).is_err());
+    assert!(forget_page(
+        &f.root.join("app-data"),
+        &first_key(&f.root),
+        &f.root,
+        Some("p"),
+        None
+    )
+    .is_err());
 }
 
 /// An upper-case `.ORG` page is Org, as the store reads it.
@@ -415,7 +564,8 @@ fn seen_org_properties(f: &Fixture, path: &str) {
     f.start();
     let fold = "* heading\n:PROPERTIES:\n:id: stable\n:collapsed: true\n:END:\n";
     f.commit(path, Some(fold), "Agent");
-    let read = |text: &str| changes(&f.data, &f.root, "org", path, text, "").unwrap();
+    let read =
+        |text: &str| changes(&f.data, &first_key(&f.root), &f.root, "org", path, text, "").unwrap();
     assert!(read(fold).blocks.is_empty());
     let changed = "* heading\n:PROPERTIES:\n:id: stable\n:status: done\n:END:\n";
     f.commit(path, Some(changed), "Agent");
@@ -428,7 +578,13 @@ fn seen_org_properties_and_literal_fold_text() {
     seen_org_properties(&f, "pages/p.org");
     let literal_before = "- ```\n  collapsed:: false\n  ```\n  id:: literal\n";
     f.commit("pages/p.md", Some(literal_before), "Me");
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     let literal_after = "- ```\n  collapsed:: true\n  ```\n  id:: literal\n";
     f.commit("pages/p.md", Some(literal_after), "Agent");
     assert_eq!(
@@ -444,14 +600,23 @@ fn seen_nested_graph_detached_head_and_app_data_containment() {
     fs::create_dir_all(f.root.join("Notes [work]/pages")).unwrap();
     let nested = f.root.join("Notes [work]");
     f.commit("Notes [work]/pages/p.md", Some(BASE), "Me");
-    initialize(&f.data, &nested).unwrap();
+    initialize(&f.data, &first_key(&nested), &nested).unwrap();
     let tip = f.commit("Notes [work]/pages/p.md", Some(OTHER), "Agent");
     f.repo.set_head_detached(tip).unwrap();
-    let result = changes(&f.data, &nested, "p", "pages/p.md", OTHER, "").unwrap();
+    let result = changes(
+        &f.data,
+        &first_key(&nested),
+        &nested,
+        "p",
+        "pages/p.md",
+        OTHER,
+        "",
+    )
+    .unwrap();
     assert_eq!(result.blocks.len(), 1);
-    assert!(initialize(&nested.join("app-data"), &nested).is_err());
-    assert!(mark(&nested.join("app-data"), &nested, None).is_err());
-    assert!(forget(&nested.join("app-data"), &nested).is_err());
+    assert!(initialize(&nested.join("app-data"), &first_key(&nested), &nested).is_err());
+    assert!(mark(&nested.join("app-data"), &first_key(&nested), &nested, None).is_err());
+    assert!(forget(&nested.join("app-data"), &first_key(&nested), &nested).is_err());
     assert!(!nested.join("app-data").exists());
 }
 
@@ -477,9 +642,9 @@ fn seen_removed_text_is_the_last_body_before_deletion_and_own_removals_do_not_co
         f.read("- anchor\n").removed.is_empty(),
         "restored then deleted by me"
     );
-    mark(&f.data, &f.root, None).unwrap();
+    mark(&f.data, &first_key(&f.root), &f.root, None).unwrap();
     f.commit("pages/p.md", Some(base), "Agent");
-    mark(&f.data, &f.root, None).unwrap();
+    mark(&f.data, &first_key(&f.root), &f.root, None).unwrap();
     f.commit("pages/p.md", Some("- anchor\n"), "Me");
     assert!(f.read("- anchor\n").removed.is_empty());
 }
@@ -532,8 +697,16 @@ fn seen_per_open_cost_600_blocks_20_commits() {
         assert_eq!(result.blocks.len(), 1);
     }
     samples.sort();
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
-    let size = fs::metadata(record_path(&f.data, &f.root)).unwrap().len();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
+    let size = fs::metadata(record_path(&f.data, &first_key(&f.root)))
+        .unwrap()
+        .len();
     eprintln!("seen 600 blocks / 20 commits: median {:?}, min {:?}; one-page record {size} B; 0 bytes/edit", samples[5], samples[0]);
 }
 
@@ -1188,7 +1361,13 @@ fn seen_mid_run_leave_then_squash_still_shows_the_runs_changes() {
     f.start();
     f.commit("pages/p.md", Some(RUN_1), "Agent");
     f.commit("pages/p.md", Some(RUN_2), "Agent");
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     let r3 = f.commit("pages/p.md", Some(RUN_3), "Agent");
     assert_eq!(bodies(&f.read(RUN_3), RUN_3), ["run added three"]);
     let squash = f.rewrite(r3, &[base], "Agent");
@@ -1206,7 +1385,13 @@ fn seen_mid_run_leave_then_squash_still_shows_the_runs_changes() {
     );
     assert_eq!(result.removed.len(), 1, "the run's removal shows too");
     // Leaving again moves the mark onto the squash: nothing is new then.
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     let after = f.read(RUN_3);
     assert!(after.blocks.is_empty() && after.reason.is_none());
     assert_eq!(after.head_commit, Some(squash.to_string()));
@@ -1221,7 +1406,7 @@ fn seen_mark_graph_mid_run_then_squash_or_amend() {
     let base = f.commit("pages/p.md", Some(BASE), "Me");
     f.start();
     f.commit("pages/p.md", Some(RUN_1), "Agent");
-    mark(&f.data, &f.root, None).unwrap();
+    mark(&f.data, &first_key(&f.root), &f.root, None).unwrap();
     let r2 = f.commit("pages/p.md", Some(RUN_2), "Agent");
     f.rewrite(r2, &[base], "Agent");
     let result = f.read(RUN_2);
@@ -1236,7 +1421,13 @@ fn seen_mark_graph_mid_run_then_squash_or_amend() {
     let base = f.commit("pages/p.md", Some(BASE), "Me");
     f.start();
     let x = f.commit("pages/p.md", Some(RUN_1), "Agent");
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     fs::write(f.root.join("pages/p.md"), RUN_2).unwrap();
     let mut index = f.repo.index().unwrap();
     index.add_path(Path::new("pages/p.md")).unwrap();
@@ -1276,7 +1467,13 @@ fn seen_unrelated_or_pruned_baseline_uses_first_open_else_unavailable() {
     let tip = f.commit("pages/p.md", Some(OTHER), "Agent");
     // The page's mark lands on an unrelated (orphan) history.
     f.rewrite(tip, &[], "Me");
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     f.repo.set_head_detached(tip).unwrap();
     let result = f.read(OTHER);
     assert!(result.available);
@@ -1285,7 +1482,7 @@ fn seen_unrelated_or_pruned_baseline_uses_first_open_else_unavailable() {
     assert_eq!(result.blocks.len(), 1);
 
     // A well-formed baseline whose object is gone (pruned after a squash).
-    let path = record_path(&f.data, &f.root);
+    let path = record_path(&f.data, &first_key(&f.root));
     let mut record = load(&path).unwrap();
     record.pages.get_mut("p").unwrap().seen_commit = Some("1".repeat(40));
     save(&path, &record).unwrap();
@@ -1315,7 +1512,13 @@ fn seen_baseline_on_a_merged_side_branch_falls_back_to_the_fork_point() {
     let fork = f.commit("pages/p.md", Some(BASE), "Me");
     f.start();
     let side = f.commit("pages/p.md", Some(RUN_1), "Agent");
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     // The main line moves on from the fork; the merge takes the side branch.
     let main = f.rewrite(fork, &[fork], "Me");
     let merge = f.rewrite(side, &[main, side], "Me");
@@ -1384,19 +1587,44 @@ fn seen_leave_mark_after_a_rename_does_not_recreate_the_entry() {
     f.commit("pages/p.md", Some(BASE), "Me");
     f.start();
     f.commit("pages/p.md", Some(OTHER), "Agent");
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
-    let path = record_path(&f.data, &f.root);
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
+    let path = record_path(&f.data, &first_key(&f.root));
     assert!(load(&path).unwrap().pages.contains_key("p"));
     f.rename("pages/p.md", "pages/q.md", "Me");
-    forget_page(&f.data, &f.root, Some("p"), Some("pages/p.md")).unwrap();
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    forget_page(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some("p"),
+        Some("pages/p.md"),
+    )
+    .unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     assert!(!load(&path).unwrap().pages.contains_key("p"));
     // A page created at the old name later starts from the graph baseline.
     f.commit("pages/p.md", Some(OTHER), "Agent");
     assert_eq!(f.read(OTHER).blocks.len(), 1);
     // Deleted on disk before the autocommit: the same.
     fs::remove_file(f.root.join("pages/p.md")).unwrap();
-    mark(&f.data, &f.root, Some(("p", "pages/p.md"))).unwrap();
+    mark(
+        &f.data,
+        &first_key(&f.root),
+        &f.root,
+        Some(("p", "pages/p.md")),
+    )
+    .unwrap();
     assert!(!load(&path).unwrap().pages.contains_key("p"));
 }
 
@@ -1454,7 +1682,7 @@ fn seen_walk_cost_per_commit() {
     }
     f.repo.set_head_detached(*chain.last().unwrap()).unwrap();
     f.start();
-    let path = record_path(&f.data, &f.root);
+    let path = record_path(&f.data, &first_key(&f.root));
     for walked in [0, 100, 250, WALK_LIMIT, WALK_LIMIT + 400] {
         let mut record = load(&path).unwrap();
         record.pages.insert(
