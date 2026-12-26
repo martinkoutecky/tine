@@ -64,6 +64,20 @@
   action vehicleGivenUpGone = vehicleRuns.then(extWrite(1, ABSENT)).then(observe(1)).then(vehicleOpen(2)).then(vehicleDiscard(2))
   run ownVehicleGivenUpOldGone = init.then(vehicleGivenUpGone).expect(s.pages.get(3).buf == 2 and s.pages.get(3).risk and vehicleSafe)
     .then(vehicleSave(3)).expect(s.disk.get(3) == 2 and s.disk.get(0) == 1 and s.pages.get(4).buf == 1 and vehicleSafe)
+  // Nor when text was typed there: it waits to replace that text, or did.
+  action vehicleTypedOld = vehicleRuns.then(vehicleOpen(1)).then(wEdit(1, 3)).then(wSend(1)).then(deliverUp(true)).then(wRecv(1))
+  action vehicleGiveUpFirst = vehicleOpen(2).then(vehicleDiscard(2))
+  val vehicleBoth = s.pages.get(3).buf == 2 and s.pages.get(3).risk and s.pages.get(1).buf == 3 and s.pages.get(4).buf == 1
+  run ownVehicleGivenUpOldTyped = init.then(vehicleTypedOld).then(vehicleGiveUpFirst).expect(vehicleBoth and vehicleSafe)
+    .then(vehicleSave(1)).then(vehicleSave(3)).expect(s.disk.get(1) == 3 and s.disk.get(3) == 2 and s.disk.get(0) == 1 and vehicleSafe)
+  run ownVehicleGivenUpOldSaved = init.then(vehicleTypedOld).then(vehicleSave(1)).then(vehicleGiveUpFirst)
+    .expect(s.pages.get(3).buf == 2 and s.pages.get(3).risk and s.disk.get(1) == 3 and vehicleSafe)
+  run ownVehicleGivenUpOldTypedCut = init.then(vehicleTypedOld).then(vehicleGiveUpFirst).then(draftSync(1))
+    .then(crash).then(launch).expect(s.pages.get(3).buf == 2 and s.pages.get(1).buf == 3 and vehicleSafe)
+  // The key was on its way: the old page's file keeps its text, and the user is asked.
+  run ownVehicleGivenUpOldLate = init.then(vehicleRuns).then(vehicleOpen(1)).then(vehicleOpen(2)).then(wEdit(1, 3)).then(wDiscard(2))
+    .then(deliverUp(true)).then(wRecv(2)).then(wSend(1)).then(deliverUp(true))
+    .expect(s.pages.get(1).buf == 3 and s.pages.get(1).conflict and s.disk.get(1) == 2 and s.pages.get(3).buf == ABSENT and vehicleSafe)
   // A page the operation makes without an old page is no link: stopped or not, it is written.
   run ownVehicleStopsButMakes = init.then(vehicleLoadAll).then(vehicleApply).then(crash).then(extWrite(3, 1)).then(launch)
     .expect(noMoves and s.disk.get(2) == ABSENT and s.pages.get(4).base == ABSENT and vehicleSafe)
@@ -71,4 +85,5 @@
 
   run mMOverlapMoves = init.then(if (MUTANT == "MOverlapMoves") vehicleLoad.then(vehicleOverlap) else noop).expect(disjointMoves)
   run mMGiveUpGone = init.then(vehicleGivenUpGone).expect(s.pages.get(3).buf == 2)
+  run mMGiveUpTyped = init.then(vehicleTypedOld).then(vehicleGiveUpFirst).expect(vehicleBoth)
   run mMSettleAny = init.then(vehicleCut).then(extWrite(3, 1)).then(launch).expect(vehicleStopped)

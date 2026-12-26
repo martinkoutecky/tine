@@ -56,8 +56,7 @@ impl<F: HostIo> Host<F> {
             for (new, old) in &moves {
                 if go {
                     decided.made.insert(new.page.clone());
-                } else if newest(old) && self.stands(&old.page, &new.bytes) == Ok(true) {
-                    // Its text is on the old page, and nothing is to replace it there.
+                } else if self.keeps(&old.page, newest(old), &new.bytes) == Ok(true) {
                     decided.done.insert(new.page.clone());
                 }
             }
@@ -137,8 +136,14 @@ impl<F: HostIo> Host<F> {
         Ok(base == Base::Known(self.fs.read_page(key)?))
     }
 
+    /// The old page still has `text`: its file holds it, and the page is as the
+    /// rename `made` it, so no text typed there replaces it.
+    pub(super) fn keeps(&mut self, old: &str, made: bool, text: &Text) -> Result<bool, IoFailure> {
+        Ok(made && self.stands(old, text)?)
+    }
+
     /// The page's file holds `text`. One that is not there holds none.
-    pub(super) fn stands(&mut self, page: &str, text: &Text) -> Result<bool, IoFailure> {
+    fn stands(&mut self, page: &str, text: &Text) -> Result<bool, IoFailure> {
         Ok(text.is_some() && self.fs.read_page(page)? == *text)
     }
 

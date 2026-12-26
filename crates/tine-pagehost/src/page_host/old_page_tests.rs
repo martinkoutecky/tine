@@ -6,33 +6,54 @@ use super::*;
 const TYPED: &str = "- typed under the old name\n";
 const OTHER: &str = "- other\n";
 const CHILD: &str = "- child\n";
+const TWIN: &str = "- twin\n";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Shape {
     Rename,
     Merge,
     Nested,
+    /// A merge of two pages into two others.
+    NestedMerge,
 }
 use Shape::*;
 
 impl Shape {
     /// The new page's text.
     fn new_text(self) -> &'static str {
-        [OLD, "- target\n- old\n", OLD][self as usize]
+        [OLD, "- target\n- old\n", OLD, "- target\n- old\n"][self as usize]
+    }
+
+    fn merges(self) -> bool {
+        matches!(self, Merge | NestedMerge)
+    }
+
+    /// The second new page's file and its text.
+    fn second(self) -> (Option<&'static str>, &'static str) {
+        if self == NestedMerge {
+            (Some(TWIN), "- twin\n- child\n")
+        } else {
+            (None, CHILD)
+        }
     }
 }
 
 /// The operation recorded and applied; no page is saved yet.
 fn moving(shape: Shape) -> Fixture {
     let f = fixture();
-    if shape == Merge {
+    if shape.merges() {
         fs::write(f.graph.join("c.md"), "- target\n").unwrap();
     }
-    if shape == Nested {
+    let nested = matches!(shape, Nested | NestedMerge);
+    let (twin, second) = shape.second();
+    if nested {
         fs::write(f.graph.join("d.md"), CHILD).unwrap();
     }
+    if let Some(twin) = twin {
+        fs::write(f.graph.join("e.md"), twin).unwrap();
+    }
     let mut f = start(f);
-    let target = (shape == Merge).then_some("- target\n");
+    let target = shape.merges().then_some("- target\n");
     let mut effects = BTreeMap::from([
         ("a.md".into(), (None, text(OLD))),
         (
@@ -42,9 +63,9 @@ fn moving(shape: Shape) -> Fixture {
         ("b.md".into(), (text(RELINKED), text(LINK))),
     ]);
     let mut moves = vec![("c.md".to_string(), "a.md".to_string())];
-    if shape == Nested {
+    if nested {
         effects.insert("d.md".into(), (None, text(CHILD)));
-        effects.insert("e.md".into(), (text(CHILD), None));
+        effects.insert("e.md".into(), (text(second), twin.and_then(text)));
         moves.push(("e.md".into(), "d.md".into()));
     }
     assert_eq!(f.host.apply(&effects, &moves), Disposition::Pending);
@@ -191,6 +212,103 @@ fn a_rename_given_up_keeps_the_new_page_whose_old_page_is_gone() {
     ends(&mut f, Some(OLD), LINK, Some(OTHER));
     assert_eq!(at(&f, "e.md").as_deref(), Some(CHILD));
     assert_eq!(at(&f, "d.md"), None);
+}
+
+/// Use disk on the first new page, whose place another program took.
+fn give_up_first(f: &mut Fixture) {
+    fs::write(f.graph.join("c.md"), OTHER).unwrap();
+    f.host.observe("c.md");
+    let give_up = gives_up(&f.host, "c.md");
+    f.send("c.md", give_up);
+}
+
+/// The first new page is given up; `second` is on the second one, or waits
+/// there after a kill, and `TYPED` is on its old page.
+fn both_texts_are_there(f: &Fixture, shape: Shape, case: &str) {
+    let kept = ["a.md", "b.md", "c.md", "d.md"].map(|key| at(f, key));
+    let want = [OLD, LINK, OTHER, TYPED].map(|t| Some(t.to_string()));
+    assert_eq!(kept, want, "{case}");
+    let (there, second) = (at(f, "e.md"), shape.second().1);
+    if there.as_deref() != Some(second) {
+        assert!(case.contains("killed"), "{case}: {there:?}");
+        waits(f, "e.md", second);
+    }
+}
+
+/// Text is typed on the old page of one new page, then the user gives the other
+/// new page up. The first text of the typed page is on its new page only, so it
+/// stays there: nobody was asked about it.
+#[test]
+fn a_rename_given_up_keeps_the_new_page_whose_old_page_was_typed_on() {
+    for shape in [Nested, NestedMerge] {
+        for saved in [false, true] {
+            for cuts in 0.. {
+                let mut f = moving(shape);
+                f.edit("d.md", TYPED);
+                f.host.record_first("d.md");
+                f.drain();
+                if saved {
+                    assert_eq!(f.save("d.md"), Outcome::Published);
+                }
+                give_up_first(&mut f);
+                let case = format!("{shape:?} saved {saved}");
+                let done = run(&mut f, cuts);
+                if done {
+                    both_texts_are_there(&f, shape, &case);
+                    assert_eq!(records(&f), 0, "{case}");
+                }
+                for start_again in 0..2 {
+                    f = start(f);
+                    assert!(run(&mut f, usize::MAX));
+                    let case = format!("{case}, killed after {cuts}, start {start_again}");
+                    both_texts_are_there(&f, shape, &case);
+                }
+                if done {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// The key typed on the old page is on its way when the rename is given up:
+/// Tine asks about it, and the old page's file keeps its text.
+#[test]
+fn text_on_its_way_to_an_old_page_asks_once_the_rename_is_given_up() {
+    for shape in [Nested, NestedMerge] {
+        for cuts in 0.. {
+            let mut f = moving(shape);
+            f.send("d.md", RequestKind::Open);
+            let version = f.host.pages["d.md"].version;
+            give_up_first(&mut f);
+            f.send(
+                "d.md",
+                RequestKind::Submit {
+                    bytes: text(TYPED),
+                    version,
+                    resolve: None,
+                },
+            );
+            f.host.record_first("d.md");
+            f.drain();
+            let done = run(&mut f, cuts);
+            for _ in 0..2 {
+                waits(&f, "d.md", TYPED);
+                let kept = ["a.md", "b.md", "c.md", "d.md"].map(|key| at(&f, key));
+                let want = [OLD, LINK, OTHER, CHILD].map(|t| Some(t.to_string()));
+                assert_eq!(kept, want, "{shape:?} cut {cuts}");
+                // Killed before the record went, the second new page may be kept too.
+                let (now, (stood, second)) = (at(&f, "e.md"), shape.second());
+                let kept = !done && now.as_deref() == Some(second);
+                assert!(now.as_deref() == stood || kept, "{shape:?} {cuts}: {now:?}");
+                f = start(f);
+                assert!(run(&mut f, usize::MAX));
+            }
+            if done {
+                break;
+            }
+        }
+    }
 }
 
 /// A pull's pages d and e are not written yet when a rename takes its page c:

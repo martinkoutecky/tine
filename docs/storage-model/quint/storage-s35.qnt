@@ -8,7 +8,7 @@
 // page not written yet gives up the whole rename (that replaces the cancellation of s3.2 below). A text typed under
 // the old name is saved like any other. A recovered text without a file waits for the user.
 // Removed with it: the pair phases and decisions (rewrite, restore, resave after a relaunch) and their mutants, and
-// MRH, whose held-source guard went with the cancellation. New mutants: MSettle*, MNewPageSaves, MGiveUpOne, MGiveUpGone, MTypedWaits, MTypedNoLook, MGivenUpOwes, MMade*,
+// MRH, whose held-source guard went with the cancellation. New mutants: MSettle*, MNewPageSaves, MGiveUpOne, MGiveUpGone, MGiveUpTyped, MTypedWaits, MTypedNoLook, MGivenUpOwes, MMade*,
 // MFailEnds, MNotBusy, MTwoRecords.
 // Every operation has a record, and a page it makes is asked the same question by itself: written where its place is
 // free, else unsaved text. Only a text nobody but the user made waits for having no file.
@@ -118,7 +118,7 @@ module storage {
     "weak", "wOpen", "wEdit", "wSend", "wDiscard", "wClose", "wRecv", "wAck", "wResolve", "wOp", "MAK", "MDA", "MWA")
   // Deliberately broken variants, to show the properties catch losses. "none" is the spec.
   pure val MUTANT: str = "none"
-  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MTypedNoLook': 'base', 'MGiveUpGone': 'base', 'MGivenUpOwes': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base'}
+  // SWEEP-MUTS: {'MRN1': 'base', 'MRN2': 'base', 'MRN3': 'base', 'MRN4': 'base', 'MRN5': 'base', 'MTS': 'base', 'MDT': 'base', 'MC': 'base', 'MC1': 'R1', 'MQ': 'base', 'MLS': 'base', 'MLO': 'base', 'MCL': 'base', 'MX': 'base', 'MST': 'base', 'MWA': 'base', 'MOD': 'base', 'MIS': 'base', 'MDQ': 'base', 'MRB': 'base', 'MRE': 'base', 'MAK': 'base', 'MDO': 'base', 'MBD': 'base', 'MDA': 'base', 'MDE': 'base', 'MDD': 'base', 'MDF': 'base', 'MRD': 'base', 'MPR': 'base', 'MCV': 'base', 'MRF': 'base', 'MEX': 'base', 'MAC': 'base', 'MAN': 'base', 'MAM': 'base', 'MNS': 'base', 'MSkipPrecheck': 'base', 'MDropRetained': 'base', 'MRejectRetainedSwitch': 'base', 'MDoubleOwner': 'base', 'MOverlapMoves': 'base', 'MSettleAny': 'base', 'MSettleDrop': 'base', 'MSettleLinks': 'base', 'MSettleForgetsOld': 'base', 'MNewPageSaves': 'base', 'MGiveUpOne': 'base', 'MTypedWaits': 'base', 'MTypedNoLook': 'base', 'MGiveUpGone': 'base', 'MGiveUpTyped': 'base', 'MGivenUpOwes': 'base', 'MMadeWaits': 'base', 'MMadeBlind': 'base', 'MMadeForgotten': 'base', 'MMadeOnce': 'base', 'MFailEnds': 'base', 'MNotBusy': 'base', 'MTwoRecords': 'base'}
   // s3.4 additionally tests the isolated C3 mutant in the ordinary sweep.
   // SWEEP-CONTROL: {}
   // TLC bounds (tlc2.py rewrites these three lines).
@@ -350,15 +350,16 @@ module storage {
   pure def partner(sys: Sys, k: int): int =
     sys.gates.foldl(NONE, (acc, gt) => if (receivers(gt).contains(k) and gt.open.contains(k)) gateSource(gt, k) else acc)
   // The other pages of the running rename whose unwritten new page is k, still as the rename made them: giving
-  // k up gives them up too, but another new page only while its old page's file is there and holds the text it came
-  // from (MGiveUpGone: a file that is not there holds it too).
-  pure def madeWith(sys: Sys, k: int): Set[int] = PAGES.filter(q => q != k and
-    sys.gates.foldl(false, (found, gt) => found or (receivers(gt).contains(k) and gt.open.contains(k)
-      and gt.vers.get(q) != NONE and gt.vers.get(q) == sys.pages.get(q).ver))
+  // k up gives them up too, but another new page only while its old page still has the text it came from: its file is
+  // there and holds it (MGiveUpGone: a file that is not there holds it too), and nobody typed there since (MGiveUpTyped).
+  pure def asMade(sys: Sys, k: int, q: int): bool = sys.gates.foldl(false, (found, gt) => found or (receivers(gt).contains(k)
+    and gt.open.contains(k) and gt.vers.get(q) != NONE and gt.vers.get(q) == sys.pages.get(q).ver))
+  pure def madeWith(sys: Sys, k: int): Set[int] = PAGES.filter(q => q != k and asMade(sys, k, q)
     and sys.pages.get(q).held and dirty(sys.pages.get(q)))
   pure def givenUp(sys: Sys, k: int): Set[int] = if (MUTANT == "MGiveUpOne") Set() else madeWith(sys, k).filter(q => {
     val src = partner(sys, q)
     src == NONE or (sys.pages.get(src).held and sys.pages.get(src).base == sys.disk.get(src)
+      and (asMade(sys, k, src) or MUTANT == "MGiveUpTyped")
       and (sys.disk.get(src) != ABSENT or MUTANT == "MGiveUpGone")) })
   // q's witness at version ver: q leaves every order that installed it at ver or earlier; an emptied order ends.
   // A new page's witness is what taking its old page's file away rests on (carried): the text published there last.

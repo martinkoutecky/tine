@@ -1017,8 +1017,8 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
         "e436144eed1ac0d012680bfaf770e71326fe612437fbbd4160a550bcd40b8940"
     );
     let scenarios = fixture["scenarios"].as_object().unwrap();
-    assert_eq!(scenarios.len(), 293);
-    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 63);
+    assert_eq!(scenarios.len(), 298);
+    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 64);
     let mut comparisons = 0;
     let mut differences = Vec::new();
     for oracle in fixture["oracles"].as_array().unwrap() {
@@ -1041,7 +1041,7 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
             comparisons += 1;
         }
     }
-    assert_eq!(comparisons, 17451);
+    assert_eq!(comparisons, 17784);
     assert!(
         differences.is_empty(),
         "{} differences\n{}",
@@ -1086,6 +1086,7 @@ fn every_declared_mutant_is_caught() {
                 | "MNewPageSaves"
                 | "MGiveUpOne"
                 | "MGiveUpGone"
+                | "MGiveUpTyped"
                 | "MGivenUpOwes"
                 | "MTypedNoLook"
                 | "MTypedWaits"
@@ -1113,7 +1114,7 @@ fn every_declared_mutant_is_caught() {
         );
         count += 1;
     }
-    assert_eq!(count, 59);
+    assert_eq!(count, 60);
 }
 
 fn replay_traces(fixture: &Value) -> (usize, usize) {

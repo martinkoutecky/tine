@@ -371,8 +371,8 @@ impl<F: HostIo> Host<F> {
     /// only while those are the bytes it or its draft already had. A running
     /// rename's unwritten new page gives up the whole rename: each other page
     /// that still holds what the rename made of it takes its disk bytes too,
-    /// but another new page only while its old page's file holds the text it
-    /// came from. `version` names the text given up; an answer for another one
+    /// but another new page only while its old page still has the text it came
+    /// from (`keeps`). `version` names the text given up; an answer for another one
     /// decides nothing. Refused when a read fails (SPEC-s2 §4.11 "discard failed"),
     /// these pages' included. In-scope scenario: a disk error.
     /// `keep` answers for a text that waits without a file: only while it does.
@@ -408,9 +408,11 @@ impl<F: HostIo> Host<F> {
             let (page, old) = (page.clone(), self.order.partner(other).cloned());
             let mut stands = true;
             if let Some(old) = old {
-                let base = self.pages.get(&old).map(|p| p.base.clone());
-                let Some(Base::Known(t)) = base else { continue };
-                let Ok(now) = self.stands(&old, &t) else {
+                let page = self.pages.get(&old).map(|p| (p.version, p.base.clone()));
+                let Some((now, Base::Known(t))) = page else {
+                    continue;
+                };
+                let Ok(now) = self.keeps(&old, rename.get(&old) == Some(&now), &t) else {
                     return self.refused(request, key, Refusal::ReadFailed);
                 };
                 stands = now;

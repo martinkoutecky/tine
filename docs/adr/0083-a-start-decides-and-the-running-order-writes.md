@@ -25,8 +25,10 @@ the answer into the state the running host already knows how to go on from.
    trash. Just before Tine removes or replaces an old page's file, it looks
    whether the new page's file holds its text; if not, the old file stays.
    Giving up a new page that was not written yet gives up the whole operation;
-   the text of another new page goes with it only while the old page's file is
-   there and holds what that text was made from. Only the running order says
+   the text of another new page goes with it only while the old page
+   still has it: its file is there and holds what that text was made from, and
+   nobody typed there since. A start that stops an operation asks the same
+   (point 5). Only the running order says
    whether the operation still runs: given up or done, its record goes, and text
    typed on its pages afterwards has a record of its own.
 2. At a start the recovery folder is synced. Then, oldest first and before
@@ -44,8 +46,8 @@ the answer into the state the running host already knows how to go on from.
    file, and the user decides. A link page changed by another program keeps its
    text and its old link.
 5. No, a place was taken: the operation stops. The old pages and their links
-   stand. A new page's text is dropped only when the old page's file holds the
-   same text; else it is that page's unsaved text. The record goes.
+   stand. A new page's text is dropped only when the old page still has the
+   same text (point 1); else it is that page's unsaved text. The record goes.
 6. A page that Tine makes by itself without an old page (a Git pull, a new page
    or journal, the Guide, a highlights page) is asked the same question for
    itself.

@@ -1627,8 +1627,9 @@ order itself lives in memory only.
 - **Giving up a new page** that was not written yet (Use Disk, or a Discard of
   its page) gives up the whole operation: the old pages and the link pages take
   their disk bytes again. Newer input typed into one of them stays. Another new
-  page's text goes only while its old page's file is there and holds what the
-  text was made from; a file that is not there holds no text. From then on the
+  page's text goes only while its old page still has it: its file is there and
+  holds what the text was made from, and nobody typed there since. A start that
+  stops a rename asks the same (`Host::keeps`). From then on the
   operation owes nothing: whether a rename still runs is read from its running
   order (`Order::runs`), never from a page's text, so its record goes whatever is
   typed on its pages, and that text has a record of its own (`old_page_tests.rs`,
@@ -1650,6 +1651,7 @@ order itself lives in memory only.
   | Home and Favorites were saved too | They may still name the old page |
   | A finished record can be removed | Tine asks once more about that page; no text is lost, and the answer ends it |
   | Tine lives until the record of a rename just given up is removed | The rename runs again at the next start, and "Use disk" gives it up again |
+  | Somebody who types on an old page and then answers "Use disk" about that page's own new page gives the new page's text up | The typed text replaces the old one, and the old one is on no page |
   | A page that cannot be written becomes writable, or the user gives its text up | Another rename of that rename's pages stays `Busy` |
   | No other program puts back exactly the text you typed on, with a wrong date | The newer text is saved over it |
   | The first save of text typed on a new page of a running rename works, or Tine lives until the next try | The rename stops: the old page and its links stay, the typed text waits, Tine asks once; no text is lost |

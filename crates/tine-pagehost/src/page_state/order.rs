@@ -53,13 +53,12 @@ pub(super) fn partner(s: &Sys, k: usize) -> Option<usize> {
 pub(super) fn given_up(x: &State, k: usize) -> Vec<usize> {
     let s = &x.s;
     let runs = |gt: &&Gate| gt.open.contains(&k) && gt.moves.iter().any(|&(dst, _)| dst == k);
-    let made = |q: usize| {
-        let pg = &s.pages[q];
-        q != k && pg.held && dirty(pg) && s.gates.iter().filter(runs).any(|gt| gt.vers[q] == pg.ver)
-    };
+    let as_made = |q: usize| (s.gates.iter().filter(runs)).any(|gt| gt.vers[q] == s.pages[q].ver);
+    let made = |q: usize| q != k && s.pages[q].held && dirty(&s.pages[q]) && as_made(q);
     let stands = |src: usize| {
         let there = s.disk[src] != ABSENT || x.config.mutant("MGiveUpGone");
-        s.pages[src].held && s.pages[src].base == s.disk[src] && there
+        let untyped = as_made(src) || x.config.mutant("MGiveUpTyped");
+        s.pages[src].held && s.pages[src].base == s.disk[src] && untyped && there
     };
     (0..s.pages.len())
         .filter(|&q| !x.config.mutant("MGiveUpOne") && made(q) && partner(s, q).is_none_or(stands))

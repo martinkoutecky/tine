@@ -606,7 +606,7 @@ pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>(
         }
     }
     assert_eq!(comparisons, 4 * run);
-    assert_eq!(run + skipped.len(), 18);
+    assert_eq!(run + skipped.len(), 23);
     assert!(
         mismatches.is_empty(),
         "{} host divergences\n{}",
