@@ -3,7 +3,7 @@
 //! the macro's end, its options map, the printer and the places of errors all
 //! step through [`Scan`]; none of them looks for a quote or a bracket itself.
 //! Left to right, O(text), no I/O.
-use super::macro_extent::{line_end, page_ref_end, past, sql_quoted_end};
+use super::macro_extent::{line_end, map_end, page_ref_end, past, sql_quoted_end};
 use std::ops::Range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,20 +28,11 @@ pub(crate) struct Scan<'a> {
     text: &'a str,
     /// Open parentheses in the code read so far.
     pub(crate) groups: usize,
-    comment_end: usize,
-    /// The end of the last word that left a `{` open. Up to there the next one
-    /// ends a tag at once, so no word is searched twice for a closing brace.
-    open_word: usize,
 }
 
 impl<'a> Scan<'a> {
     pub(crate) fn new(text: &'a str) -> Self {
-        Self {
-            text,
-            groups: 0,
-            comment_end: 0,
-            open_word: 0,
-        }
+        Self { text, groups: 0 }
     }
 
     /// The piece that begins at `at`, and where it ends.
@@ -70,20 +61,59 @@ impl<'a> Scan<'a> {
         }
     }
 
-    /// Where the piece at `at` ends for a reader that looks for braces, `None`
-    /// at a brace and inside a comment: a comment runs to the end of its line,
-    /// but a macro closes before that.
-    pub(crate) fn skip(&mut self, at: usize) -> Option<usize> {
-        if at < self.comment_end {
-            return None;
-        }
-        match self.piece(at) {
-            (Piece::Comment, end) => {
-                self.comment_end = end;
-                None
+    /// Where the form of a macro ends that is read from `at` on, and where the
+    /// options map after it does: a `{` opens that map only when the map is the
+    /// last thing in the macro (`is_last` of the text after it). Any other `{`,
+    /// and what it encloses, is text, and the form ends at the first `}}`, as
+    /// for the document parser. A lone `}` ends it too, with no macro there.
+    /// Links and `'…'` hide a brace. A comment does not, for the macro closes
+    /// before its line ends, nor does `"…"`: left open, it would run on into
+    /// the text below. One look ahead per brace that none encloses.
+    pub(crate) fn form_end(
+        mut self,
+        mut at: usize,
+        is_last: impl Fn(&str) -> bool,
+    ) -> Option<(usize, usize)> {
+        let text = self.text;
+        let bytes = text.as_bytes();
+        // The ends of the comment, `"…"` or tag being read, and of the last braces
+        // that hold no options map.
+        let (mut exposed, mut enclosed, mut in_tag) = (0usize, 0usize, false);
+        while at < text.len() {
+            if at >= exposed {
+                let (piece, end) = self.piece(at);
+                match piece {
+                    Piece::Quoted if bytes[at] == b'"' => (exposed, in_tag) = (end, false),
+                    Piece::Comment | Piece::Tag => {
+                        (exposed, in_tag) = (end, piece == Piece::Tag);
+                    }
+                    _ if !matches!(bytes[at], b'{' | b'}') => {
+                        at = end;
+                        continue;
+                    }
+                    _ => {}
+                }
             }
-            (_, end) => (!matches!(self.text.as_bytes()[at], b'{' | b'}')).then_some(end),
+            match bytes[at] {
+                b'[' if at < exposed && in_tag && bytes.get(at + 1) == Some(&b'[') => {
+                    at = page_ref_end(text, at);
+                    continue;
+                }
+                b'}' if at >= enclosed || bytes.get(at + 1) == Some(&b'}') => {
+                    return Some((at, at))
+                }
+                b'{' if at >= enclosed => {
+                    let (closed, end) = map_end(text, at);
+                    if closed && is_last(&text[end..]) {
+                        return Some((at, end));
+                    }
+                    enclosed = end;
+                }
+                _ => {}
+            }
+            at += 1;
         }
+        None
     }
 
     /// The next token of the query from `at` on and where it begins, past
@@ -102,12 +132,11 @@ impl<'a> Scan<'a> {
         (at, "")
     }
 
-    /// The word a tag stands in: to the next space or comma, or to a bracket
-    /// that closes something around the tag (a group of the query, the macro)
-    /// or opens the options map. `[[…]]` inside it is whole.
+    /// The word a tag stands in: to the next space or comma, or to a `)` that
+    /// closes a group of the query around it. `[[…]]` inside it is whole.
     fn tag(&mut self, at: usize) -> (Piece, usize) {
         let bytes = self.text.as_bytes();
-        let (mut parens, mut braces, mut map) = (0usize, 0usize, at);
+        let mut parens = 0usize;
         let mut i = at + 1;
         while i < bytes.len() {
             match bytes[i] {
@@ -117,22 +146,9 @@ impl<'a> Scan<'a> {
                 b'(' => parens += 1,
                 b')' if parens > 0 => parens -= 1,
                 b')' if self.groups > 0 => break,
-                b'{' if i < self.open_word => break,
-                b'{' => {
-                    if braces == 0 {
-                        map = i;
-                    }
-                    braces += 1;
-                }
-                b'}' if braces == 0 => break,
-                b'}' => braces -= 1,
                 _ => {}
             }
             i += 1;
-        }
-        if braces > 0 {
-            self.open_word = i;
-            i = map;
         }
         (Piece::Tag, i)
     }

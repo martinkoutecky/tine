@@ -1627,6 +1627,29 @@ fn switched_off_lines_and_comments_never_touch_the_active_query() {
     }
 }
 
+/// A query has no place for a note in a switched-off line, so the line is kept
+/// as it was typed, with a message, through a save from the builder.
+#[test]
+fn a_switched_off_line_with_a_note_is_kept_as_typed() {
+    for note in [
+        "/* keep this unfinished note",
+        "/* a note */",
+        "-- ask Bob",
+        "--",
+        "\n-- -- until the release",
+    ] {
+        let mut query = parse(&format!("#a\n-- and #b {note}"));
+        for _ in 0..2 {
+            assert!(!query.is_invalid(), "{note}: {:?}", query.diagnostics);
+            assert!(query.diagnostics.iter().any(|d| d.disabled), "{note}");
+            let words = note.trim_start_matches("\n-- ");
+            let json = serde_json::to_string(&query.filter).unwrap();
+            assert!(json.contains("#b") && json.contains(words), "{json}");
+            query = parse(&crate::print::print_tql(&query));
+        }
+    }
+}
+
 /// Eight times the text takes about eight times as long to read, not 64: no
 /// place in a query is found by counting from the start of the text. The two
 /// take turns and the best time of each counts, so a busy machine only adds turns.

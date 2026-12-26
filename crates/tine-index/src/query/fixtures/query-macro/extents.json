@@ -206,5 +206,7 @@
       }
     ]
   },
+  {"why":"a brace in a TQL comment opens no map: the macro ends where the document parser ends it, and the text after it is the user's","raw":"{{tine-query #a -- '{{'}} KEEP }}","extents":[{"text":"{{tine-query #a -- '{{'}}","name":"tine-query","argument":"#a -- '{{'"}]},
+  {"why":"an options map needs no space before it, also after a tag","raw":"{{tine-query #work{:title\"Inbox\"}}} KEEP }}","extents":[{"text":"{{tine-query #work{:title\"Inbox\"}}}","name":"tine-query","argument":"#work{:title\"Inbox\"}"}]},
   {"why":"Separated closing braces do not close a macro (OG-R4C)","raw":"{{query x} }","extents":[]}
 ]

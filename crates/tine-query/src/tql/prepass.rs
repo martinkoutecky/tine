@@ -170,8 +170,10 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
         let (piece, mut end) = scan.piece(at);
         let token = &text[at..end];
         match piece {
-            // `off(a -- note)` would comment its own bracket out.
-            Piece::Comment if !rows => out.write(" ", at, end),
+            // The filter has no place for a note: the line is kept as typed.
+            Piece::Comment if !rows => {
+                problem(at, end, "a note in a switched-off line".into(), vec![]);
+            }
             Piece::Comment => {
                 let (lines, last_end) = switched_off(text, at);
                 if lines.is_empty() {

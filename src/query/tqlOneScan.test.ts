@@ -114,3 +114,16 @@ it("a call with a bracket in a comment is marked and kept to its own end", () =>
     expect(query.diagnostics[0].span).toEqual({ start: 0, end: call.length });
   }
 });
+it("an options map right after a tag is the map, and the tag its page", () => {
+  const { query, options } = JSON.parse(graph.parse_query_json('#work{:title"Inbox"}', "macro_tql", undefined));
+  expect(names(query.filter)).toEqual(["work"]);
+  expect(JSON.stringify([query, options])).toContain("Inbox");
+});
+it("a switched-off row keeps its note, finished or not, through a save", () => {
+  for (const note of ["/* keep this unfinished note", "/* note */", "-- ask Bob", "\n-- -- until the release"]) {
+    const { query } = JSON.parse(graph.parse_query_json(`#a\n-- and #b ${note}`, "tql", undefined));
+    const row = query.filter.items[1];
+    expect(row.kind).toBe("off");
+    expect(row.inner.text).toBe(`#b ${note}`.replace(" \n-- ", "\n"));
+  }
+});

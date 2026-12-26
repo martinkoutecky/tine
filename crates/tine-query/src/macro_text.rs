@@ -34,7 +34,7 @@
 use crate::ir::{Diagnostic, DiagnosticKind, Span};
 use tine_config::date::JournalFormat;
 
-use super::macro_extent::{query_macro_extent, scan_braces};
+use super::macro_extent::query_macro_extent;
 #[cfg(test)]
 use super::macro_extent::{query_macro_extents, SCAN_WORK};
 use super::tql_scan::{Piece, Scan};
@@ -71,34 +71,15 @@ pub fn split_trailing_map(
     if family == FormFamily::Edn {
         return crate::query_edn::split_trailing_map(argument, format);
     }
-    let trimmed = argument.trim_end();
-    if !trimmed.ends_with('}') {
-        return (argument.trim().to_string(), String::new());
+    let argument = argument.trim();
+    match Scan::new(argument).form_end(0, str::is_empty) {
+        // §4.3.1: split only a map that FOLLOWS a nonempty form.
+        Some((start, end)) if 0 < start && start < end => {
+            let (form, options) = argument.split_at(start);
+            (form.trim_end().to_string(), options.to_string())
+        }
+        _ => (argument.to_string(), String::new()),
     }
-    let last = trimmed.len() - 1;
-    // ONE scan: remember where the current outermost map opened, and take it
-    // only if it closes on the argument's very last byte.
-    let mut opened_at = None;
-    for brace in scan_braces(trimmed, family, 0) {
-        if brace.open {
-            if brace.depth == 1 {
-                opened_at = Some(brace.at);
-            }
-            continue;
-        }
-        if brace.depth != 0 || brace.at != last {
-            continue;
-        }
-        let Some(start) = opened_at else { break };
-        let form = trimmed[..start].trim();
-        // §4.3.1: split only a map that FOLLOWS a nonempty form. A form that is
-        // itself one map — the advanced `{:query …}` shape — stays whole.
-        if form.is_empty() {
-            break;
-        }
-        return (form.to_string(), trimmed[start..].trim().to_string());
-    }
-    (argument.trim().to_string(), String::new())
 }
 
 // ---------------------------------------------------------------------------

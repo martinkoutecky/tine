@@ -135,3 +135,110 @@ fn an_apostrophe_in_a_name_a_tag_a_comment_or_a_string_ends_nothing() {
         }
     }
 }
+
+/// A brace is the options map's only when that map is the last thing in the
+/// macro. Any other is text, and the macro ends where the document parser ends
+/// it: a save replaces the extent, so one that runs on deletes the user's text.
+#[test]
+fn a_brace_that_opens_no_options_map_does_not_move_the_macros_end() {
+    for argument in [
+        "#a -- '{{'",
+        "#a -- \"{{\"",
+        "#a -- {{",
+        "#a -- {{x",
+        "#a -- '{'",
+        "#a -- '{\"'",
+        "#a -- '{;'",
+        "#a -- '{[['",
+        "#a -- {:a {:b ",
+        "#a -- {{query x",
+        "#a /* {{ */",
+        "#a /* '{{' */ and #b",
+        "#a {{",
+        "#a{{",
+        "#a and content = \"x",
+        "#a and content = \"it's",
+        "#a and content = \"{\"",
+        "#{{",
+    ] {
+        let node = format!("{{{{tine-query {argument}}}}}");
+        let parsed = tine_text::bound::parse_inline_bounded(&node, "md").unwrap();
+        assert!(
+            matches!(&parsed[..], [lsdoc::ast::Inline::Macro { .. }]),
+            "{node}"
+        );
+        for after in [
+            "",
+            " KEEP }}",
+            " say \"y\" }}",
+            " {{tine-query #b {:limit 5}}} KEEP }}",
+        ] {
+            let raw = format!("{node}{after}");
+            let found = query_macro_extents(&raw);
+            assert_eq!(found[0].end, node.len(), "{raw}");
+            assert_eq!(found[0].argument, argument, "{raw}");
+            if after.contains("#b") {
+                assert_eq!(found.len(), 2, "{raw}");
+                assert_eq!(found[1].argument, "#b {:limit 5}", "{raw}");
+            }
+        }
+    }
+    // Where the parser sees no macro, neither does this reader.
+    for raw in ["{{tine-query #a } b}}", "{{tine-query -- {{x} y}}"] {
+        assert!(query_macro_extents(raw).is_empty(), "{raw}");
+    }
+}
+
+/// The map needs no space before it, and a tag's own braces are its text.
+#[test]
+fn an_options_map_right_after_the_form_is_the_map() {
+    for form in [
+        "#work",
+        "#it's",
+        "#[[a}b]]",
+        "#a{b} and #c",
+        "[[a]]",
+        "#a -- {note}",
+    ] {
+        for options in [
+            "{:title\"Inbox\"}",
+            "{:limit 5}",
+            "{:title \"a }} b\"}",
+            "{:a {:b 1}}",
+        ] {
+            let argument = format!("{form}{options}");
+            let raw = format!("{{{{tine-query {argument}}}}} KEEP }}}}");
+            let found = query_macro_extents(&raw);
+            assert_eq!(found[0].argument, argument, "{raw}");
+            let split = crate::macro_text::split_trailing_map(
+                &argument,
+                crate::FormFamily::Tql,
+                &tine_config::date::JournalFormat::default(),
+            );
+            assert_eq!(split, (form.to_string(), options.to_string()), "{raw}");
+        }
+    }
+}
+
+/// One look ahead per brace that may open a map, and none inside another's.
+#[test]
+fn hostile_braces_are_read_in_reasonable_time() {
+    for part in [
+        "{",
+        "{;",
+        "{[[",
+        "{\"",
+        "{a}",
+        "{{tine-query { ",
+        "{{tine-query {;}} ",
+        "{{tine-query {[[}} ",
+        "{{tine-query {{{ }} ",
+        "{{tine-query -- {\"\\}} ",
+    ] {
+        let raw = format!("{{{{tine-query -- {}", part.repeat(64 * 1024 / part.len()));
+        let started = std::time::Instant::now();
+        query_macro_extents(&raw);
+        let took = started.elapsed();
+        assert!(took.as_millis() < 1000, "{part:?}: {took:?}");
+    }
+}

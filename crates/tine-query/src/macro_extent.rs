@@ -21,78 +21,6 @@ pub enum FormFamily {
     Tql,
 }
 
-// ---------------------------------------------------------------------------
-// The one lexical scan (§4.3.1 W3)
-// ---------------------------------------------------------------------------
-
-/// One brace the scan found outside every literal, comment and page ref.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Brace {
-    /// Byte offset of the brace.
-    pub(super) at: usize,
-    /// `true` for `{`, `false` for `}`.
-    pub(super) open: bool,
-    /// Nesting depth AFTER this brace, counting from `form_depth`.
-    pub(super) depth: i32,
-}
-
-/// **The one scan.** Walk `text` once and report every `{` / `}` that is not
-/// inside a protected region, with the depth it produces.
-///
-/// `form_depth` is the depth at which the form text sits: 0 when scanning a
-/// macro ARGUMENT (the splitter), 2 when scanning from inside `{{` (the extent
-/// reader). While the depth is at `form_depth` the `family` decides which
-/// literals protect a brace; deeper than that we are inside an options map and
-/// EDN rules apply — strings and semicolon comments protect delimiters.
-///
-/// An unterminated literal consumes to end of input rather than resynchronising:
-/// that is what makes an unbalanced `}` inside a literal invisible to the split,
-/// which is the fixture §4.3.1 names.
-pub(super) fn scan_braces(text: &str, family: FormFamily, form_depth: i32) -> Vec<Brace> {
-    scan_work(text.len());
-    let bytes = text.as_bytes();
-    let mut out = Vec::new();
-    let mut scan = Scan::new(text);
-    let mut depth = form_depth;
-    let mut i = 0usize;
-    while i < bytes.len() {
-        // Inside a map the text is EDN whatever the form was; an EDN symbol's
-        // apostrophe (`'foo`, `#'x`) is never a SQL string, and a semicolon in
-        // TQL form text is never a comment.
-        let edn = depth > form_depth || family == FormFamily::Edn;
-        let end = if edn {
-            protected_end(text, i)
-        } else {
-            scan.skip(i)
-        };
-        if let Some(end) = end {
-            i = end;
-            continue;
-        }
-        match bytes[i] {
-            b'{' => {
-                depth += 1;
-                out.push(Brace {
-                    at: i,
-                    open: true,
-                    depth,
-                });
-            }
-            b'}' => {
-                depth -= 1;
-                out.push(Brace {
-                    at: i,
-                    open: false,
-                    depth,
-                });
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    out
-}
-
 #[cfg(test)]
 thread_local! {
     pub(super) static SCAN_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -112,6 +40,31 @@ fn protected_end(text: &str, at: usize) -> Option<usize> {
         b'[' if text.as_bytes().get(at + 1) == Some(&b'[') => Some(page_ref_end(text, at)),
         _ => None,
     }
+}
+
+/// Where the EDN map that opens at `at` closes, and whether it does. `{{` opens
+/// a macro and no map: without a close, the reading stops past it. It also
+/// stops at the length of the longest query that is read.
+pub(super) fn map_end(text: &str, at: usize) -> (bool, usize) {
+    let longest = text.len().min(at + super::QUERY_SOURCE_MAX_BYTES);
+    let text = &text[..text.floor_char_boundary(longest)];
+    let bytes = text.as_bytes();
+    let (mut i, mut depth) = (at, 0usize);
+    while i < bytes.len() {
+        if let Some(end) = protected_end(text, i) {
+            i = end;
+            continue;
+        }
+        match bytes[i] {
+            b'{' if bytes.get(i + 1) == Some(&b'{') => return (false, i + 2),
+            b'{' => depth += 1,
+            b'}' if depth == 1 => return (true, i + 1),
+            b'}' => depth -= 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    (false, text.len())
 }
 
 /// Index just past an EDN double-quoted string opening at `at`; end of input if
@@ -211,14 +164,12 @@ fn macro_name_at(raw: &str, start: usize) -> Option<&'static str> {
 }
 
 fn macro_extents(raw: &str, limit: usize) -> Vec<MacroExtent> {
-    struct Candidate<'a> {
+    struct Candidate {
         start: usize,
         argument: usize,
         name: &'static str,
         base: usize,
         end: Option<usize>,
-        /// The reading of its form, for a TQL macro.
-        scan: Option<Scan<'a>>,
     }
     scan_work(raw.len());
     let bytes = raw.as_bytes();
@@ -226,13 +177,8 @@ fn macro_extents(raw: &str, limit: usize) -> Vec<MacroExtent> {
     let mut active: Vec<usize> = Vec::new();
     let (mut i, mut depth) = (0usize, 0usize);
     while i < raw.len() {
-        if let Some(&index) = active.last() {
-            let candidate = &mut candidates[index];
-            let end = match &mut candidate.scan {
-                Some(scan) if depth <= candidate.base + 2 => scan.skip(i),
-                _ => protected_end(raw, i),
-            };
-            if let Some(end) = end {
+        if !active.is_empty() {
+            if let Some(end) = protected_end(raw, i) {
                 i = end;
                 continue;
             }
@@ -246,14 +192,24 @@ fn macro_extents(raw: &str, limit: usize) -> Vec<MacroExtent> {
             b'{' => {
                 if bytes.get(i + 1) == Some(&b'{') {
                     if let Some(name) = macro_name_at(raw, i) {
+                        let argument = i + 2 + name.len();
                         candidates.push(Candidate {
                             start: i,
-                            argument: i + 2 + name.len(),
+                            argument,
                             name,
                             base: depth,
                             end: None,
-                            scan: (macro_dialect(name) == FormFamily::Tql).then(|| Scan::new(raw)),
                         });
+                        if macro_dialect(name) == FormFamily::Tql {
+                            let closes = |rest: &str| rest.starts_with("}}");
+                            let form = Scan::new(raw).form_end(argument, closes);
+                            i = form.map_or(raw.len(), |(_, end)| end);
+                            if closes(&raw[i..]) {
+                                i += 2;
+                                candidates.last_mut().unwrap().end = Some(i);
+                            }
+                            continue;
+                        }
                         active.push(candidates.len() - 1);
                         depth += 2;
                         i += 2 + name.len();
