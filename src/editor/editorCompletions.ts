@@ -13,7 +13,7 @@ import { clock } from "./templateVars";
 import { isMobilePlatform } from "../nativeChrome";
 import { slashCommands } from "./hosts";
 import { linkAutocompletePolicy, spaceAfterRefCompletion } from "../prefs/state";
-import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO } from "../text";
+import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO, nameFolds } from "../text";
 import { runJournalSlash } from "../journalSlash";
 import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker, openPageProps, setQueryBuilderAutoOpen, searchRemoveAccents } from "../ui";
@@ -67,6 +67,7 @@ export function editorCompletions(props: CompletionAdapter) {
   const [acIndex, setAcIndex] = createSignal(0);
   const acVisible = () => !!ac() && (acItems().length > 0 || acBlockState() !== null);
   const propertyCompletion = propertyCompletionSession();
+  const listNames = nameFolds(); // the graph's and plugins' names, let go with this editor
   const pageReads = coalescedRead<import("../owned").Owned<PageEntry[]>>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pluginInvocation = 0;
@@ -112,7 +113,7 @@ export function editorCompletions(props: CompletionAdapter) {
   const propertyValueItems = (key: string, query: string, used: readonly string[] = []): AcItem[] => {
     const values = propertyCompletion.values(key);
     const q = query.trim(), excluded = new Set(used.map(value => value.toLocaleLowerCase()));
-    const ranked: AcItem[] = values.map((value, index) => ({ value, index, score: q ? fuzzyScore(q, value) : 1 }))
+    const ranked: AcItem[] = values.map((value, index) => ({ value, index, score: q ? fuzzyScore(q, value, listNames) : 1 }))
       .filter(({ value, score }) => score > 0 && !excluded.has(value.toLocaleLowerCase()))
       .sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 100)
       .map(({ value }) => ({ label: value, propertyValue: value }));
@@ -148,7 +149,7 @@ export function editorCompletions(props: CompletionAdapter) {
       if (!keys || !requestOwner()) return;
       const q = t.query.trim();
       const ranked = keys
-        .map((key, index) => ({ key, index, score: q ? fuzzyScore(q, key) : 1 }))
+        .map((key, index) => ({ key, index, score: q ? fuzzyScore(q, key, listNames) : 1 }))
         .filter(({ score }) => score > 0)
         .sort((left, right) => right.score - left.score || left.index - right.index)
         .slice(0, 100)
@@ -207,7 +208,7 @@ export function editorCompletions(props: CompletionAdapter) {
       });
       const pluginSlash = slashCommands()?.list() ?? [];
       pluginSlash.forEach((entry, i) => {
-        const s = q ? fuzzyScore(q, entry.title) : 1;
+        const s = q ? fuzzyScore(q, entry.title, listNames) : 1;
         if (s > 0) {
           scored.push({
             item: {
@@ -222,7 +223,7 @@ export function editorCompletions(props: CompletionAdapter) {
       });
       if (q) {
         tmpls.forEach((tp, j) => {
-          const s = showAllTemplates ? 1 : fuzzyScore(q, tp.name);
+          const s = showAllTemplates ? 1 : fuzzyScore(q, tp.name, listNames);
           if (s > 0)
             scored.push({
               item: { get label() { return translate("editor-block-template", { name: String(tp.name) }); }, templateNodes: tp.blocks },

@@ -5,8 +5,9 @@ import { activeLocale, msg, render, t, type Msg } from "../i18n";
 import { TEMPLATE_VARS } from "./templateVars";
 import { tagRef } from "../tags";
 import { propertyKeyNorm } from "../propertyKey";
-import { EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence, type PropFormat as Format, searchFold } from "../text";
+import { EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence, type PropFormat as Format, nameFolds } from "../text";
 import { pageIdentityKey } from "../pageIdentity";
+import { searchRemoveAccents } from "../ui";
 import { referenceCompletion } from "./referenceCompletion";
 import type { ObjectiveMatchClass } from "../interface/ipc.gen";
 
@@ -413,7 +414,7 @@ export function orderAcItems<T>(
   // `/Foo` or ` Foo ` typed with page Foo existing defaults to Foo.
   const query = pageIdentityKey(opts.query);
   const removeAccents = opts.removeAccents !== false;
-  const foldedQuery = searchFold(opts.query.trim(), removeAccents);
+  const [foldedQuery, fold] = nameFolds()(opts.query.trim(), removeAccents);
   // Keep the existing Create policy entirely inside the native band. Both
   // inline completion and Capture pass the backend's explicit expansion class.
   const expansions = matches.filter((match) => match.matchClass === "transliteration");
@@ -426,8 +427,8 @@ export function orderAcItems<T>(
     ? matches.filter((match) => pageIdentityKey(match.name) !== query)
     : matches;
 
-  const prefix = remaining.filter((match) => searchFold(match.name, removeAccents).startsWith(foldedQuery)).sort(canonicalCompare);
-  const fuzzy = remaining.filter((match) => !searchFold(match.name, removeAccents).startsWith(foldedQuery)).sort(canonicalCompare);
+  const prefix = remaining.filter((match) => fold(match.name).startsWith(foldedQuery)).sort(canonicalCompare);
+  const fuzzy = remaining.filter((match) => !fold(match.name).startsWith(foldedQuery)).sort(canonicalCompare);
   const ordered = [...prefix, ...fuzzy];
   // An existing exact page is always the default and makes Create redundant,
   // but it must not hide other valid page matches (GH #186).
@@ -610,21 +611,22 @@ export const COMMANDS: readonly Command[] = Object.freeze(COMMAND_DEFINITIONS.ma
 const MAX = 1000;
 
 function cleanStr(s: string): string {
-  // Lowercase and drop the same punctuation OG ignores when matching.
-  return s.toLowerCase().replace(/[[\]\\/_ ()]+/g, "");
+  // Drop the same punctuation OG ignores when matching.
+  return s.replace(/[[\]\\/_ ()]+/g, "");
 }
 
 function strLenDistance(a: string, b: string): number {
-  const maxed = Math.max(a.length, b.length);
+  const [x, y] = [a, b].map((text) => cleanStr(text.normalize("NFC")).length); // as written: the fold spells "…" as "..."
+  const maxed = Math.max(x, y);
   if (maxed === 0) return 1;
-  const mined = Math.min(a.length, b.length);
+  const mined = Math.min(x, y);
   return 1 - (maxed - mined) / maxed;
 }
 
-/** OG's fuzzy score for `query` against `str` (case-insensitive). */
-export function fuzzyScore(query: string, str: string): number {
-  const oq = query.toLowerCase();
-  const os = str.toLowerCase();
+const builtIn = nameFolds();
+/** OG's fuzzy score, reading case and accents as search does. Pass `folds` for a list whose names change. */
+export function fuzzyScore(query: string, str: string, folds = builtIn): number {
+  const [oq, fold] = folds(query, searchRemoveAccents()), os = fold(str);
   const q = cleanStr(oq);
   const s = cleanStr(os);
   let qi = 0;
@@ -634,9 +636,9 @@ export function fuzzyScore(query: string, str: string): number {
   for (;;) {
     if (qi >= q.length) {
       // All query chars matched (as a subsequence). Add the length-distance tie-
-      // breaker and the exact-substring boost (on the un-cleaned lowercased text,
+      // breaker and the exact-substring boost (on the un-cleaned folded text,
       // like OG).
-      return score + strLenDistance(q, s) + (os.includes(oq) ? MAX : 0);
+      return score + strLenDistance(query, str) + (os.includes(oq) ? MAX : 0);
     }
     if (si >= s.length) return 0; // query left over, string exhausted → no match
     if (q[qi] === s[si]) {
