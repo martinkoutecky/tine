@@ -24,7 +24,7 @@ import { SearchResultRow } from "./SearchResultRow";
 import type { MatchSpan, PageKind, QueryExecution, Served } from "../../types";
 import type { ObjectiveMatchClass } from "../../interface/ipc.gen";
 import { rankLauncherItems, recordLauncherActivation, pinyinMatchingEnabled } from "../../prefs/state";
-import { createNamedResolution } from "../../nameIndex";
+import { createNamedResolution, nameIdentity } from "../../nameIndex";
 import { pageIdentityKey } from "../../pageIdentity";
 import type { QueryPageScope } from "../../types";
 import { ResourceFailure } from "../../components/ResourceFailure";
@@ -174,8 +174,7 @@ export function QuickSwitcher(): JSX.Element {
 
   const createResolution = createNamedResolution(() => {
     const name = query().trim();
-    return switcherOpen() && name && !commandsOnly() && pagesWanted()
-      ? { name, pageKind: "page" } : undefined;
+    return switcherOpen() && name && !commandsOnly() && pagesWanted() ? { name, pageKind: "page" } : undefined;
   });
   const sections = createMemo<Section[]>(() => {
     const q = query().trim();
@@ -205,7 +204,7 @@ export function QuickSwitcher(): JSX.Element {
 
     // Page and block membership, diagnostics, and match evidence now come from
     // one Rust QueryPlan execution. Commands/create remain launcher providers.
-    const allPages: Item[] = currentPageOnly() || contentOnly() ? [] : (graphResults()?.hits ?? [])
+    let allPages: Item[] = currentPageOnly() || contentOnly() ? [] : (graphResults()?.hits ?? [])
       .filter((hit) => hit.entity === "page")
       .map((hit) => ({
         t: "page",
@@ -218,12 +217,13 @@ export function QuickSwitcher(): JSX.Element {
         adaptiveIdentity: `page:${hit.page.kind}:${hit.page.path || pageIdentityKey(hit.page.name)}`,
         adaptiveFavorite: !!isFavorite(hit.page.name),
       }));
-    // The page the names' owner says was typed is offered even when search does not find it.
+    // The owner's page for what was typed is offered unless search found a file of it; the owner says which rows are that page.
     const named = createResolution();
     const owned = (named.kind === "existing" || (named.kind === "alias" && named.owners.length === 1)) && named.destination;
-    if (owned && !allPages.some((p) => p.t === "page" && p.path === owned.path))
-      allPages.unshift({ t: "page", name: owned.title, pageKind: owned.kind, path: owned.path, matchedAlias: named.kind === "alias" ? q : undefined,
-        adaptiveClass: "exact", adaptiveIdentity: `page:${owned.kind}:${owned.path}`, adaptiveFavorite: !!isFavorite(owned.title) });
+    const isOwned = (p: Item) => !!owned && p.t === "page" && nameIdentity(p.name) === nameIdentity(owned.title);
+    if (owned && !allPages.some((p) => p.t === "page" && p.path && isOwned(p)))
+      allPages = [{ t: "page", name: owned.title, pageKind: owned.kind, path: owned.path, matchedAlias: named.kind === "alias" ? q : undefined,
+        adaptiveClass: "exact", adaptiveIdentity: `page:${owned.kind}:${owned.path}`, adaptiveFavorite: !!isFavorite(owned.title) }, ...allPages.filter((p) => !isOwned(p))];
     const rankedPages = rankLauncherItems(
       graphMeta()?.session_id ?? "",
       q,
