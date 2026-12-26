@@ -17,9 +17,13 @@ pub(super) fn newest_vehicles(scan: &drafts::Scan) -> BTreeMap<&str, Vec<&str>> 
 
 /// RENAME-COST L1: whether a page held as `page` still owes the publication
 /// of an operation record at `version`. A page the operation makes owes it
-/// until it has a file, whatever is typed on it meanwhile.
+/// until it has a file, whatever is typed on it meanwhile. One that waits for
+/// the user owes none.
 pub(super) fn owes(page: Option<&Page>, version: u64) -> bool {
-    page.is_some_and(|p| p.risk && !p.conflict && (p.version == version || p.makes_page()))
+    page.is_some_and(|p| {
+        let waits = p.conflict || p.base == Base::Unknown;
+        p.risk && !waits && (p.version == version || p.makes_page())
+    })
 }
 
 /// RENAME-COST L1: a durable operation vehicle retires whole once none of

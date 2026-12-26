@@ -187,7 +187,7 @@ describe("mock backend", () => {
     const mail: PageMail[] = [];
     await api.onPageMail((m) => mail.push(m));
     const open = api.pageOpen(1, 1, { name: "p", kind: "page", path: null });
-    const discard = api.pageDiscard(1, 2, "pages/p.md");
+    const discard = api.pageDiscard(1, 2, "pages/p.md", 1);
     await api.pageWindowReloaded();
     expect(await open).toEqual({ reason: "not-admitted" });
     expect(await discard).toEqual({ reason: "not-admitted" });

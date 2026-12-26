@@ -162,7 +162,7 @@ interface Page {
   delivery: PendingDelivery | null;
   /** Load-retry waiters waiting for this page to become replaceable (`onHostPageReady`). */
   readyWaiters: Map<string, () => void>;
-  /** The latest version the host took from this window: what must publish (S1). */
+  /** The latest version the host took from this window or held unsaved at its Open: what must publish (S1). */
   needed: number | null;
   /** Nonconflicted inputs the host took and no proof has published yet. */
   pending: PendingBases;
@@ -455,8 +455,9 @@ export class HostClient {
   }
 
   /** Publication debt (J6; REVIEW-3b-P2b B1/R1): a version the host took from
-   * this window that no true publication answer has discharged. Every path that
-   * lets go of a loaded page consults it (guard: publicationDebt.guard.test.ts). */
+   * this window, or held unsaved when the page opened, that no true publication
+   * answer has discharged. Every path that lets go of a loaded page consults it
+   * (guard: publicationDebt.guard.test.ts). */
   owes(name: string): boolean {
     const page = this.pages.get(name);
     return !!page && this.owing(page);
@@ -548,8 +549,9 @@ export class HostClient {
   }
 
   /** Take disk (R4): wait for the outstanding request, consume the unsent input
-   * (as the user asked), then discard. Input typed during that wait is not what
-   * the user gave up: "review-stale", and nothing is discarded. */
+   * (as the user asked), then discard the version it shows. Input typed during
+   * that wait is not what the user gave up: "review-stale", and nothing is
+   * discarded; nor is a text the host holds at another version ("stale"). */
   async discard(name: string): Promise<Answered | "review-stale"> {
     const page = this.pages.get(name);
     if (!page?.on) return { took: false, refusal: "not-open" };
@@ -560,7 +562,7 @@ export class HostClient {
     page.sentSeq = page.editSeq;
     page.kinds = [];
     this.unproved.sent(name); // text typed from here on is not what is given up
-    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!));
+    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!, page.version ?? STALE_VERSION));
   }
 
   /** A two-page move (model `wOpTo`): both endpoints open, idle and clean. The
@@ -977,7 +979,12 @@ export class HostClient {
       if (!page.refs.size && page.editSeq === page.sentSeq && !this.hasPending(page)) this.drop(page);
       return;
     }
-    if (request === "open") page.on = true;
+    if (request === "open") {
+      page.on = true;
+      // Text the host held from before is not in its file yet: let go now, the
+      // page would be read from that file again.
+      if (mail.page.risk && !mail.page.conflict) page.needed = mail.page.version;
+    }
     // A took answer is this request's text: it is the baseline of the page
     // instance that sent it, never of a same-name replacement loaded since.
     if (answer.took) page.needed = answer.version;

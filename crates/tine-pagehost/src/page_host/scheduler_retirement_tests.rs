@@ -92,7 +92,18 @@ fn an_unfinished_rename_keeps_a_published_members_record() {
         d.fault(false, false);
         assert!(d.step("launch", &[]));
         d.settle();
+        // The start wrote nothing: the order begins again with the new page,
+        // whose save finds its own file there first.
+        for (name, args) in [
+            ("flush", vec![json!(2)]),
+            ("check", vec![]),
+            ("check", vec![]),
+        ] {
+            assert!(d.attempt(name, &args));
+        }
+        publish(&mut d, 2);
         publish(&mut d, 1);
+        publish(&mut d, 0);
         let on = |p: usize| label(&d.host.fs.physical().alpha(&key(p), false));
         assert_eq!([on(0), on(1), on(2)], [ABSENT, 3, 1]);
     }

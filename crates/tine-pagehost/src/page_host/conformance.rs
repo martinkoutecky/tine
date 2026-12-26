@@ -106,10 +106,6 @@ struct Driver<F: ConformanceIo = ModelFs> {
     later: Vec<usize>,
     windows: Vec<Window>,
     pending_ids: Vec<Option<u64>>,
-    /// The raw version the window held at each admitted Discard, by
-    /// (generation, id): the model's `bv`, which the host's Discard does not
-    /// carry (`upDiscard` never reads it).
-    discard_versions: BTreeMap<(u64, u64), u64>,
     observed: Value,
     versions: BTreeMap<(u64, u64), i64>,
     record_versions: BTreeMap<u64, i64>,
@@ -186,7 +182,6 @@ impl<F: ConformanceIo> Driver<F> {
             later: vec![],
             windows: vec![Window::default(); count],
             pending_ids: vec![None; count],
-            discard_versions: BTreeMap::new(),
             observed,
             versions: BTreeMap::new(),
             record_versions: BTreeMap::new(),
@@ -224,6 +219,7 @@ impl<F: ConformanceIo> Driver<F> {
                 custody_errors: h.custody_errors.clone(),
                 custody_unknown: h.custody_unknown.clone(),
                 vehicle_debt: h.vehicle_debt.clone(),
+                left: h.left.clone(),
                 fs: h.fs.fork()?,
                 keys: h.keys.clone(),
                 locks: h.locks.clone(),
@@ -262,7 +258,6 @@ impl<F: ConformanceIo> Driver<F> {
             later: self.later.clone(),
             windows: self.windows.clone(),
             pending_ids: self.pending_ids.clone(),
-            discard_versions: self.discard_versions.clone(),
             observed: self.observed.clone(),
             versions: self.versions.clone(),
             record_versions: self.record_versions.clone(),
@@ -329,7 +324,7 @@ impl<F: ConformanceIo> Driver<F> {
     pub(super) fn successor(&self, name: &str, args: &[Value]) -> Option<Oracle> {
         match name {
             "launch" => self.oracle.launch(&self.later),
-            "launchCut" => self.oracle.launch_cut(&self.later, args),
+            "launchUnread" => self.oracle.launch_unread(&self.later, args),
             _ => self.oracle.next(name, args),
         }
     }
@@ -353,20 +348,20 @@ impl<F: ConformanceIo> Driver<F> {
     /// A physical step the model sees as a stutter learns against its
     /// current state.
     fn learn_versions(&mut self, model: &Value, previous_inc: u64, name: &str) {
-        if previous_inc != self.host.incarnation {
-            // A start's own records may reuse the sequence of a lost one.
-            let own = self.host.pages.values().map(|page| page.version).min();
-            let surviving: BTreeSet<_> = drafts::scan(self.host.fs.draft_files(false))
-                .files
-                .values()
-                .flatten()
-                .filter(|r| own.is_none_or(|own| r.version < own))
-                .map(|r| r.wseq)
-                .collect();
+        let inc = self.host.incarnation;
+        if previous_inc != inc {
+            // A page keeps its record's version over a start; the sequence of
+            // a record that was lost may be used again.
+            let files = drafts::scan(self.host.fs.draft_files(false)).files;
+            let records: Vec<_> = files.into_values().flatten().collect();
+            let surviving: BTreeSet<_> = records.iter().map(|r| r.wseq).collect();
             self.record_versions
                 .retain(|seq, _| surviving.contains(seq));
+            for r in records {
+                let known = self.record_versions[&r.wseq];
+                self.versions.insert((inc, r.version), known);
+            }
         }
-        let inc = self.host.incarnation;
         let mut shown: Vec<(u64, &Value)> = vec![];
         for p in 0..self.windows.len() {
             if let Some(pg) = self.host.pages.get(&key(p)) {
@@ -395,8 +390,10 @@ impl<F: ConformanceIo> Driver<F> {
             );
             self.versions.insert((inc, raw), v);
         }
-        let mut last = 0;
+        let (mut last, mut of) = (0, 0);
         for (&(i, raw), &v) in &self.versions {
+            last = if i == of { last } else { 0 };
+            of = i;
             assert!(
                 v > last,
                 "{name}: version map not order-preserving at ({i}, {raw})"
@@ -416,7 +413,10 @@ impl<F: ConformanceIo> Driver<F> {
     }
 
     fn abstract_state(&self) -> Value {
-        let drafts = self.host.logical_drafts();
+        let drafts = match self.tidied() {
+            Some(files) => drafts::logical(files.values()),
+            None => self.host.logical_drafts(),
+        };
         let pages: Vec<_> = (0..self.windows.len())
             .map(|p| {
                 self.host.pages.get(&key(p)).map_or_else(
@@ -487,10 +487,9 @@ impl<F: ConformanceIo> Driver<F> {
                 match &r.kind {
                     RequestKind::Open => {}
                     RequestKind::Close => u["kind"] = json!("close"),
-                    RequestKind::Discard => {
+                    RequestKind::Discard(version) => {
                         u["kind"] = json!("discard");
-                        let version = self.discard_versions[&(r.generation, r.id)];
-                        u["bv"] = json!(self.version(version));
+                        u["bv"] = json!(self.version(*version));
                     }
                     RequestKind::Submit {
                         bytes,
@@ -563,6 +562,23 @@ impl<F: ConformanceIo> Driver<F> {
             "trash":trash(&self.host.fs.physical().files),"trashStable":trash(&self.host.fs.physical().stable)})
     }
 
+    /// The vehicles once the worker has done what it still tidies: in the
+    /// model that is a part of the step whose outcome is known.
+    fn tidied(&self) -> Option<BTreeMap<String, Vec<Record>>> {
+        let worker = self.host.worker.as_ref().filter(|_| self.host.alive)?;
+        if self.effect_pending() {
+            return None;
+        }
+        let mut files: BTreeMap<_, _> = self.host.fs.draft_files(true).into_iter().collect();
+        for task in std::iter::once(&worker.task).chain(&worker.remaining) {
+            match &task.bytes {
+                Some(bytes) => files.insert(task.name.clone(), bytes.clone()),
+                None => files.remove(&task.name),
+            };
+        }
+        Some(drafts::scan(files.into_iter().collect()).files)
+    }
+
     /// The operations' records on the disk, and one that is leaving it.
     fn abstract_ops(&self) -> Vec<Value> {
         let mut ops = self.recorded_ops();
@@ -602,7 +618,10 @@ impl<F: ConformanceIo> Driver<F> {
         let files = (self.host.fs.draft_files(self.host.alive).into_iter())
             .filter(|(name, _)| installing.is_none_or(|worker| worker.task.name != *name))
             .collect();
-        let scan = drafts::scan(files);
+        let mut scan = drafts::scan(files);
+        if let Some(files) = self.tidied() {
+            scan.files = files;
+        }
         let ops = scan
             .files
             .iter()
@@ -792,7 +811,14 @@ impl<F: ConformanceIo> Driver<F> {
                     }
                 }
             } else {
-                assert_eq!(value, &expected["s"][name], "{context}/{name}");
+                let (mut value, mut expected) = (value.clone(), expected["s"][name].clone());
+                if name == "ops" {
+                    // Each is asked for itself: their order says nothing.
+                    for ops in [&mut value, &mut expected] {
+                        (ops.as_array_mut().unwrap()).sort_by_key(Value::to_string);
+                    }
+                }
+                assert_eq!(value, expected, "{context}/{name}");
             }
         }
         self.barriers += 1;
@@ -1227,9 +1253,6 @@ impl<F: ConformanceIo> Driver<F> {
                 "action" => {
                     let twin_failures = self.twin_failures;
                     let effective_renames = self.effective_renames;
-                    if op[1] == "launchCut" && self.fork().is_none() {
-                        return Err("unsupported-native-probe");
-                    }
                     let args: Vec<_> = op[2]
                         .as_array()
                         .unwrap()

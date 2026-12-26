@@ -447,9 +447,15 @@
       "stability":"burn-in"
     },
     "scripts/e2e-gh1041-switch-draft.mjs": {
-      "contracts": [{"class":"stateful-ux","userOutcome":"A page deleted on disk under unsaved typing is in conflict. Once the window has edited it (the editor may be closed again), a graph switch is refused with a notice that names that page's path and has no action, and the graph is not switched. After a forced quit, with the app reopened on another page, the switch to another graph goes through (at the latest on the third try), the draft's text stays in the first graph's drafts and the page's file stays absent; reopening the first graph names the page and says that it waits for a choice, with the file still absent.","blocking":true,"authority":"GH #1041; UI-GH1041-SWITCH-REFUSED-NAMES-PAGES; UI-GH1041-SWITCH-PAST-HOST-DRAFT"}],
+      "contracts": [{"class":"stateful-ux","userOutcome":"A page deleted on disk under unsaved typing is in conflict. Once the window has edited it (the editor may be closed again), a graph switch is refused with a notice that names that page's path and has no action, and the graph is not switched. After a forced quit, with the app reopened on another page, the switch to another graph goes through (at the latest on the third try), the draft's text stays in the first graph's drafts and the page's file stays absent; reopening the first graph names the page and says that its text has no file and waits for a choice, with the file still absent.","blocking":true,"authority":"GH #1041; UI-GH1041-SWITCH-REFUSED-NAMES-PAGES; UI-GH1041-SWITCH-PAST-HOST-DRAFT"}],
       "acceptableVariations": ["Notice wording beyond naming the page's path, notice layout, draft, save and render latency."],
       "nonRequirements": ["Exact pixels or DOM nesting; native certification outside Linux WebKitGTK; orphan adoption as the way in; a return while the old graph's host is still stopping; closing the window or quitting over such a draft; the count after three keys, opaque keys and other refusal reasons are covered by unit and render tests."],
+      "stability":"burn-in"
+    },
+    "scripts/e2e-cut-off-work.mjs": {
+      "contracts": [{"class":"exact-safety-interoperability","userOutcome":"The app is killed while a rename waits for a link page it cannot write, with unsaved typing on a page and the first text of a new page in recovery copies. At the next start the page shows its recovered text before any click and typing goes on from it; once the folders take writes again the text is saved and the rename ends whole (new page, changed link, old page gone). The new page has no file: it is named, no file appears by itself, and Keep as page in Unsaved changes writes it. A third start names none of them.","blocking":true,"authority":"GH #1041; docs/storage-contract.md, Rename order; UI-RECOVERED-TEXT-SHOWN-FIRST; UI-TEXT-WITHOUT-PAGE-WAITS"}],
+      "acceptableVariations": ["Notice wording beyond the page's name, notice and list layout, retry, save and render latency."],
+      "nonRequirements": ["Exact pixels or DOM nesting; native certification outside Linux WebKitGTK; a kill at a chosen disk step, a power cut, merges and pulls, and a new name that was taken are covered by host tests."],
       "stability":"burn-in"
     },
     "scripts/e2e-all-graphs.mjs": {

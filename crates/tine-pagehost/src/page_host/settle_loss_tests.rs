@@ -343,6 +343,44 @@ fn a_start_on_a_full_or_read_only_disk_loses_no_text() {
     }
 }
 
+/// A write that fails at one start or at three, whichever it is, ends
+/// nothing: once it works the operation ends as the table says, in the same
+/// run or after another start.
+#[test]
+fn a_write_that_fails_at_the_starts_is_tried_again() {
+    for shape in [Rename, Merge, Nested, Pull] {
+        for row in &TABLE {
+            let (pages, waits) = expected(shape, row);
+            for phase in [
+                Phase::PageTemp,
+                Phase::PageRename,
+                Phase::PageSync,
+                Phase::TrashMove,
+                Phase::TrashSync,
+                Phase::DraftTemp,
+                Phase::DraftUnlink,
+            ] {
+                for (starts, again) in [(1, false), (3, false), (3, true)] {
+                    let mut f = left_on_disk(shape, row);
+                    for _ in 0..starts {
+                        f = start_with(f, &[(phase, 90)]);
+                        run(&mut f, 200);
+                    }
+                    f.host.fs.faults.clear();
+                    if again {
+                        f = start(f);
+                    }
+                    assert!(run(&mut f, usize::MAX));
+                    let case = format!("{shape:?}, {}, {phase:?} {starts} {again}", row.0);
+                    assert_eq!(pages_of(&f), pages, "{case}");
+                    assert_eq!(held_of(&f.host), waits, "{case}");
+                    assert_eq!(asks(&f.host).len(), waits.len(), "{case}");
+                }
+            }
+        }
+    }
+}
+
 const WORKER: &str =
     "page_host::production_tests::settle_tests::settle_loss_tests::a_start_that_is_killed";
 
@@ -395,11 +433,14 @@ fn a_start_that_is_killed() {
     saves(&mut host);
 }
 
-/// Each page's file read, the page saved, and the records it leaves.
+/// Each page's file read, the pages saved in the order they wait for each
+/// other, and the records they leave.
 fn saves<F: HostIo>(host: &mut Host<F>) {
     let keys = host.pages.keys().cloned().collect::<Vec<_>>();
     for key in &keys {
         host.observe(key);
+    }
+    for key in keys.iter().cycle().take(3 * keys.len()) {
         if host.start_save(key) == Disposition::Pending {
             turns(host, |host| {
                 host.job.is_some() && host.advance_save() != Disposition::Disabled
@@ -538,7 +579,10 @@ fn left_in_model(shape: Shape, row: &Row) -> ModelFs {
     }
     let mut vehicle = Vehicle::write(drafts::op_name(), &[]);
     vehicle.bytes = Some(shape.operation());
-    assert!(vehicle.finish(&mut fs));
+    while !matches!(vehicle.stage, Stage::Present | Stage::Absent) {
+        vehicle.advance(&mut fs);
+    }
+    assert_eq!(vehicle.stage, Stage::Present);
     for (key, now) in left(shape, row) {
         fs.external(key, now.and_then(super::text), true);
     }

@@ -408,6 +408,20 @@ impl Live {
         }
     }
 
+    /// The version of the held text; 0 for a page not held.
+    fn version(&self, key: &str) -> u64 {
+        let key = key.to_owned();
+        (self.host.driver.shared).with_state_for_tests(move |state| {
+            (state.progress.host.pages.get(&key)).map_or(0, |page| page.version)
+        })
+    }
+
+    /// "Use disk" for the text the page holds now.
+    fn discard(&self, id: u64, key: &str) {
+        let (session, version) = (self.host.session(), self.version(key));
+        self.host.discard(session, id, key, version).unwrap();
+    }
+
     fn answer(&self, key: &str, id: u64) -> PageMail {
         self.wait(key, "answer", |mail| {
             mail.answer.as_ref().is_some_and(|a| a.id == id)
@@ -2339,19 +2353,32 @@ fn f1_publication_queries_never_answer_for_another_session() {
     host.stop();
 }
 
-/// P7: a Discard carries no version. One sent after the page's version moved
-/// past the window's view still takes the current disk, and one from an
-/// earlier window session is not admitted.
+/// P7: a Discard names the text it gives up. One sent before the page's version
+/// moved past the window's view decides nothing, one for the held text takes
+/// the current disk, and one from an earlier window session is not admitted.
 #[test]
-fn a_discard_takes_the_current_disk_and_an_old_session_discard_is_not_admitted() {
+fn a_discard_gives_up_only_the_text_it_names_and_an_old_session_discard_is_not_admitted() {
     let live = Live::new(&[("pages/a.md", "- one\n")]);
     live.submits_wait();
     let (key, page) = live.open("pages/a.md");
     let id = live.submit(&key, "- typed\n", page.version, None).unwrap();
     let typed = live.answer(&key, id).page.unwrap().version;
     assert!(typed > page.version, "the submit moved the page's version");
+    let (id, session) = (live.id(), live.host.session());
+    (live.host.discard(session, id, &key, page.version)).unwrap();
+    let mail = live.answer(&key, id);
+    assert!(
+        matches!(
+            mail.answer.unwrap().outcome,
+            AnswerOutcome::Refused {
+                reason: Refusal::Stale
+            }
+        ),
+        "an answer for another text decides nothing"
+    );
+    assert_eq!(live.version(&key), typed);
     let id = live.id();
-    live.host.discard(live.host.session(), id, &key).unwrap();
+    live.discard(id, &key);
     let mail = live.answer(&key, id);
     assert_eq!(mail.answer.unwrap().outcome, AnswerOutcome::Applied);
     let MailText::Page { dto } = &mail.page.unwrap().text else {
@@ -2366,7 +2393,7 @@ fn a_discard_takes_the_current_disk_and_an_old_session_discard_is_not_admitted()
     let old = live.host.session();
     live.host.window_reloaded();
     assert_eq!(
-        live.host.discard(old, live.id(), &key),
+        live.host.discard(old, live.id(), &key, 1),
         Err(PageRefusal::NotAdmitted)
     );
     assert_eq!(live.disk(&key), "- one\n");
@@ -2398,7 +2425,7 @@ fn wait_published_reports_a_conflicted_text_only_when_keep_mine_wrote_it() {
             live.answer(&key, id.unwrap()).answer.unwrap().version
         } else {
             let id = live.id();
-            live.host.discard(live.host.session(), id, &key).unwrap();
+            live.discard(id, &key);
             live.answer(&key, id).page.unwrap().version
         };
         let (operation, written, _) = live.host.wait_published(
@@ -2897,6 +2924,7 @@ fn s9_draft_status_names_recovered_and_unsaved_pages() {
             recovered,
             conflict: false,
             failing,
+            page: None,
         }]
     };
     let session = live.host.window_reloaded().session;

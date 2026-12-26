@@ -206,7 +206,10 @@ fn command(
             json!(mail)
         }
         "close" => json!(run.host.close(session, id, key).err()),
-        "discard" => json!(run.host.discard(session, id, key).err()),
+        "discard" => json!(run
+            .host
+            .discard(session, id, key, arg["version"].as_u64().unwrap())
+            .err()),
         "save" => {
             run.host.save_now(
                 session,

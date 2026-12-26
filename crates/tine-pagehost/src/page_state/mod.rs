@@ -20,7 +20,7 @@ mod settle;
 const ABSENT: i64 = -1;
 const NONE: i64 = -2;
 const UNKNOWN: i64 = -3;
-const MODEL_SHA: &str = "9483c7b2056a22b8348f672090c3a914a7ba412bc57de2a2c0ce7873b4528187";
+const MODEL_SHA: &str = "881b8a029682983da1972d5162447ff1d74d6b0ac331bee0a44f419747022458";
 type Text = i64; // Opaque equality labels, never arithmetic operands.
 type Pairs = BTreeSet<(usize, Text)>;
 
@@ -720,7 +720,7 @@ fn up_discard(x: &State, mut s: Sys, m: &Up, ok: bool, rok: bool) -> Option<Stat
     let mut name = "uDiscard";
     if !pg.held {
         g.bad.insert("request-to-unheld".into());
-    } else if !rok {
+    } else if !rok || m.bv != pg.ver {
         ack_mail(&mut s, p, ok, pg.ver, false);
         name = "uDiscardFail";
     } else {
@@ -1138,7 +1138,7 @@ enum Action {
     Power(bool, bool),
     Launch,
     LaunchWithClaim(bool),
-    LaunchCut(bool, Cut),
+    LaunchUnread(bool, BTreeSet<usize>),
     OtherOwner(bool),
     DraftStore(bool),
 }
@@ -1185,7 +1185,7 @@ fn step(x: &State, a: Action) -> Option<State> {
         | Action::Observe(p)
         | Action::Flush(p)
         | Action::DraftSync(p) => *p < n,
-        Action::LaunchCut(_, c) => c.p < n && (real(c.v) || c.v == ABSENT || c.v == 0),
+        Action::LaunchUnread(_, unread) => unread.iter().all(|&p| p < n),
         _ => true,
     };
     if !in_domain {
@@ -1214,8 +1214,8 @@ fn step(x: &State, a: Action) -> Option<State> {
         Action::Check => check(x),
         Action::Rename => rename(x),
         Action::DirSync(ok) => dir_sync(x, ok),
-        Action::LaunchWithClaim(claim) => launch(x, claim, &[], None),
-        Action::LaunchCut(claim, cut) => launch(x, claim, &[], Some(&cut)),
+        Action::LaunchWithClaim(claim) => launch(x, claim, &[], &BTreeSet::new()),
+        Action::LaunchUnread(claim, unread) => launch(x, claim, &[], &unread),
         Action::OtherOwner(claim) => other_owner(x, claim),
         Action::DraftStore(ok) => draft_store(x, ok),
         Action::SaveFail => save_fail(x),
@@ -1241,7 +1241,7 @@ fn step(x: &State, a: Action) -> Option<State> {
         Action::Crash => crash(x),
         Action::WindowCrash => window_crash(x),
         Action::Power(a, b) => power(x, a, b),
-        Action::Launch => launch(x, true, &[], None),
+        Action::Launch => launch(x, true, &[], &BTreeSet::new()),
     }
 }
 
@@ -1283,15 +1283,16 @@ pub(crate) mod conformance {
         /// The start, with s3.6's `later`: the pages whose file was written
         /// after their record was made.
         pub(crate) fn launch(&self, later: &[usize]) -> Option<Self> {
-            launch(&self.0, true, later, None).map(Self)
+            launch(&self.0, true, later, &BTreeSet::new()).map(Self)
         }
 
-        /// The same start with the model's `Cut`, `launchCut`'s arguments.
-        pub(crate) fn launch_cut(&self, later: &[usize], args: &[Value]) -> Option<Self> {
-            let Action::LaunchCut(claim, cut) = tests::action("launchCut", args) else {
+        /// The same start with pages that cannot be read, `launchUnread`'s
+        /// arguments.
+        pub(crate) fn launch_unread(&self, later: &[usize], args: &[Value]) -> Option<Self> {
+            let Action::LaunchUnread(claim, unread) = tests::action("launchUnread", args) else {
                 unreachable!()
             };
-            launch(&self.0, claim, later, Some(&cut)).map(Self)
+            launch(&self.0, claim, later, &unread).map(Self)
         }
 
         pub(crate) fn eval(&self, expression: &Value) -> Value {

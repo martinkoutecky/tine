@@ -22,7 +22,7 @@ function dto(name: string): PageDto & { id: string } {
 it("a draft only the host holds, which never publishes: the barrier names its key", async () => {
   await bindTestHost();
   vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 2 }]);
-  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: false, failing: false }]);
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: false, failing: false, page: null }]);
   const wait = vi.spyOn(backend(), "pageWait").mockResolvedValue({ refused: [KEY] });
   expect(await flushAllUnsettled(false)).toEqual({ kind: "stuck", files: [KEY] });
   expect(wait.mock.calls[0]?.[1]).toEqual([{ key: KEY, version: 2 }]);

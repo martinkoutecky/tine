@@ -480,7 +480,8 @@ impl Run<'_> {
             8 if !self.open.is_empty() => {
                 let key = self.r.pick(&self.open).clone();
                 let generation = live.host.session();
-                let outcome = live.host.discard(generation, live.id(), &key);
+                let version = live.version(&key);
+                let outcome = live.host.discard(generation, live.id(), &key, version);
                 self.note("discard", format!("discard {key}: {outcome:?}"));
             }
             9 if !self.open.is_empty() => {

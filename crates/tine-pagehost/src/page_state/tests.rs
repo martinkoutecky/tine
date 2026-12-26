@@ -651,6 +651,7 @@ pub(super) fn eval(e: &Value, x: &State) -> Value {
                 "retainedRecords" => json!(retained_records(x)),
                 "disjointMoves" => json!(disjoint_moves(&x.s)),
                 "noMoves" => json!(no_moves(&x.s)),
+                "oneRecord" => json!(one_record(&x.s)),
                 "canSwitch" => json!(can_switch(x)),
                 "ABSENT" => json!(ABSENT),
                 "NONE" => json!(NONE),
@@ -781,6 +782,12 @@ pub(super) fn eval(e: &Value, x: &State) -> Value {
                 "draftEntry" => json!(draft_entry(&serde_json::from_value(a).unwrap())),
                 "opClean" => json!(op_clean(&x.s, eval(&args[1], x).as_u64().unwrap() as usize)),
                 "opCur" => json!(op_cur(&x.s, eval(&args[1], x).as_u64().unwrap() as usize)),
+                "wantedDraft" => {
+                    json!(wanted_draft(
+                        x,
+                        eval(&args[1], x).as_u64().unwrap() as usize
+                    ))
+                }
                 "gated" => json!(gated(x, eval(&args[1], x).as_u64().unwrap() as usize)),
                 function => panic!("unsupported function {function}"),
             }
@@ -892,15 +899,9 @@ pub(super) fn action(name: &str, args: &[Value]) -> Action {
         "power" => Action::Power(b(0), b(1)),
         "launch" => Action::Launch,
         "launchWithClaim" => Action::LaunchWithClaim(b(0)),
-        "launchCut" => Action::LaunchCut(
-            b(0),
-            Cut {
-                at: args[1]["at"].as_i64().unwrap(),
-                kind: args[1]["kind"].as_str().unwrap().into(),
-                p: args[1]["p"].as_u64().unwrap() as usize,
-                v: args[1]["v"].as_i64().unwrap(),
-            },
-        ),
+        "launchUnread" => {
+            Action::LaunchUnread(b(0), serde_json::from_value(args[1].clone()).unwrap())
+        }
         "otherOwner" => Action::OtherOwner(b(0)),
         "draftStore" => Action::DraftStore(b(0)),
         _ => panic!("unknown action {name}"),
@@ -1013,11 +1014,11 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
     assert_eq!(fixture["model_sha256"], MODEL_SHA);
     assert_eq!(
         fixture["scenario_sha256"],
-        "0699b5afb3c8865e7a2e5925fb47d7f126567268af2dcf19568e92d854eecf18"
+        "26ab908020b172ba590b78a80f4e6cd1da32f784bb1127b0ef74b49c6c4157c4"
     );
     let scenarios = fixture["scenarios"].as_object().unwrap();
-    assert_eq!(scenarios.len(), 263);
-    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 58);
+    assert_eq!(scenarios.len(), 280);
+    assert_eq!(fixture["oracles"].as_array().unwrap().len(), 60);
     let mut comparisons = 0;
     let mut differences = Vec::new();
     for oracle in fixture["oracles"].as_array().unwrap() {
@@ -1040,7 +1041,7 @@ fn scenario_outcomes_equal_quint_in_all_profiles_and_mutants() {
             comparisons += 1;
         }
     }
-    assert_eq!(comparisons, 14422);
+    assert_eq!(comparisons, 15936);
     assert!(
         differences.is_empty(),
         "{} differences\n{}",
@@ -1089,6 +1090,9 @@ fn every_declared_mutant_is_caught() {
                 | "MMadeBlind"
                 | "MMadeForgotten"
                 | "MMadeOnce"
+                | "MFailEnds"
+                | "MNotBusy"
+                | "MTwoRecords"
         ) {
             assert!(!checked(&x), "{mutant} failed only a scenario predicate");
         }
@@ -1106,7 +1110,7 @@ fn every_declared_mutant_is_caught() {
         );
         count += 1;
     }
-    assert_eq!(count, 54);
+    assert_eq!(count, 56);
 }
 
 fn replay_traces(fixture: &Value) -> (usize, usize) {
@@ -1291,9 +1295,6 @@ fn generated_random_traces_match_every_state() {
 /// One random step, renames and starts far more often than the rest, with a
 /// second fault inside a start (the model's `settleStep`).
 fn random_action(x: &State, below: &mut impl FnMut(usize) -> usize) -> Action {
-    const CUTS: [&str; 8] = [
-        "none", "crash", "late", "fail", "unsynced", "write", "unread", "keep",
-    ];
     let n = x.s.pages.len();
     let now = |p: usize| {
         let pg = &x.s.pages[p];
@@ -1310,6 +1311,25 @@ fn random_action(x: &State, below: &mut impl FnMut(usize) -> usize) -> Action {
     let some: BTreeSet<usize> = (0..n).filter(|_| below(2) == 0).collect();
     let yes = below(2) == 0;
     let mostly = below(4) != 0;
+    // A save under way mostly goes on: a rename has many to end.
+    if x.s.job.on && below(3) != 0 {
+        return match x.s.job.phase {
+            1 => Action::Check,
+            2 => Action::Rename,
+            _ => Action::DirSync(mostly),
+        };
+    }
+    let owed = x.s.gates.iter().flat_map(|gate| &gate.open);
+    if let Some(&p) = owed.copied().find(|&p| !gated(x, p)).as_ref() {
+        if below(4) == 0 {
+            let removal = x.s.pages[p].buf == ABSENT;
+            return if removal {
+                Action::FlushDel(p)
+            } else {
+                Action::Flush(p)
+            };
+        }
+    }
     match below(44) {
         0 => Action::WOpen(p),
         1 | 2 => Action::WEdit(p, v),
@@ -1350,20 +1370,17 @@ fn random_action(x: &State, below: &mut impl FnMut(usize) -> usize) -> Action {
         36 => Action::FlushDel(p),
         37 => Action::DraftSync(p),
         38 => Action::DraftStore(yes),
-        _ => Action::LaunchCut(
-            true,
-            Cut {
-                at: below(3) as i64,
-                kind: CUTS[below(8)].into(),
-                p,
-                v: any,
-            },
-        ),
+        39 => Action::Crash,
+        40 => Action::SaveFail,
+        _ => Action::LaunchUnread(true, if yes { some } else { BTreeSet::new() }),
     }
 }
 
 fn holds(x: &State) -> bool {
-    checked(x) && settle::disjoint_moves(&x.s) && settle::retained_records(x)
+    checked(x)
+        && settle::disjoint_moves(&x.s)
+        && settle::retained_records(x)
+        && settle::one_record(&x.s)
 }
 
 /// The first random run that breaks the guarantee, and the steps taken.
@@ -1411,10 +1428,10 @@ fn random_runs(
     None
 }
 
-/// Random runs of renames, crashes and starts cut off again: the guarantee
+/// Random runs of renames, crashes, failing saves and starts: the guarantee
 /// holds after every step. `TINE_SETTLE_RUNS` runs per profile.
 #[test]
-fn random_renames_and_cut_starts_hold_the_guarantee() {
+fn random_renames_and_starts_hold_the_guarantee() {
     let number = |name: &str, or| std::env::var(name).map_or(or, |n| n.parse::<u64>().unwrap());
     let (runs, from) = (
         number("TINE_SETTLE_RUNS", 300),
@@ -1425,14 +1442,15 @@ fn random_renames_and_cut_starts_hold_the_guarantee() {
         let broken = random_runs(profile, "none", from..from + runs, &mut taken);
         assert!(broken.is_none(), "{}", broken.unwrap());
     }
-    assert!(taken["LaunchCut"] as u64 > runs && taken["OpRename"] as u64 > runs / 4);
+    assert!(taken["LaunchUnread"] as u64 > runs && taken["OpRename"] as u64 > runs / 4);
 }
 
-/// The same runs find a start that drops a text, one that writes over
-/// another program's page, and one that removes the old page unseen.
+/// The same runs find a start that drops a text, one that lets a page of a
+/// running rename go early, a page in two records, and an old page removed
+/// without a look at the new one.
 #[test]
 fn random_runs_find_a_defective_start() {
-    for mutant in ["MSettleDrop", "MSettleBlind", "MSkipPrecheck"] {
+    for mutant in ["MSettleDrop", "MNotBusy", "MTwoRecords", "MSkipPrecheck"] {
         let found = random_runs("base", mutant, 1..4000, &mut BTreeMap::new());
         assert!(found.is_some(), "{mutant} was not found");
     }

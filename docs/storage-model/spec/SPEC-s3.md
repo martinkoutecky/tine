@@ -189,15 +189,18 @@ Checked by two invariants beside `guarantee`:
   rename (or move) records its pair when its source has a file; a later external write or operation on either
   path retires the pair; `down` clears the set, so it is checked between crashes and power cuts only.
 
-**Across a crash or power cut (2026-12-25, ADR 0083):** `launch` settles each recorded operation once, oldest
-first, before anything touches a page (`settleOp`). For every new page the file holds its text, or its place is as
-the operation found it: then each is written by the guarded save, unchanged link pages become unsaved text, and each
-unchanged source goes to the trash if its destination's file holds the text at that moment. Else the sources and
-their links stand; a new page's text is dropped only if its source's file holds the same text, and is that page's
-unsaved text otherwise. The record goes either way.
-A page an operation makes without an old page is asked the same question by itself: written where its place is as
-it was, else unsaved text; the record of every operation keeps it until it has a file. `launchCut` cuts, fails or races a start at any of its steps.
+**Across a crash or power cut (2026-12-26, ADR 0083):** `launch` decides about each recorded operation, oldest
+first, before anything touches a page, and writes nothing (`settleOp`). For every new page the file holds its text,
+or its place is as the operation found it or cannot be read: then the operation runs again with its record, versions
+and gates, and the order above goes on, a failed write tried again as ever. An old page that was changed or typed on
+stays; a link page another program changed keeps its text. Else the operation stops: the sources and their links
+stand, a new page's text is dropped only if its source's file holds the same text and is that page's unsaved text
+otherwise, and the record goes.
+A page an operation makes without an old page is asked the same question by itself. A record stays whole until each of
+its pages is done, and a page belongs to one record: a later operation takes it out of the older one (`absorb`).
+`launchUnread` starts with pages that cannot be read.
 
+A Discard names the version it gives up; for another version it is refused and decides nothing.
 A Discard of an unwitnessed destination gives up the whole operation: every page of it that still holds what the
 operation gave it takes its disk bytes. The source's deletion looks at the destination's file just before the trash
 step and leaves the source beside one that no longer holds the text.

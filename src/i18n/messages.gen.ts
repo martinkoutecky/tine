@@ -1195,7 +1195,8 @@ export interface MessageArgs {
   "graph-publish-include-every-page-not-marked-public-false": {};
   "graph-publish-open-another-graph": {};
   "graph-publish-publish": {};
-  "graph-recovered-unsaved-edits-on-page-s-tine": { "count": number; "pages": string | number };
+  "graph-recovered-unsaved-edits-on-page-s-tine": { "count": string | number; "more": number; "pages": string | number };
+  "graph-rename-left-pages": { "count": string | number; "more": number; "pages": string | number };
   "graph-restart-tine": {};
   "graph-retry": {};
   "graph-rewrite-config-skipped": { "page": string | number; "reason": string | number };
@@ -1217,6 +1218,7 @@ export interface MessageArgs {
   "graph-session-couldn-t-save-the-journal-template-setting": { "error": string | number };
   "graph-some-pages-couldn-t-be-saved-resolve": {};
   "graph-switch-refused-pages": { "more": number; "pages": string | number };
+  "graph-text-without-page": { "count": string | number; "more": number; "pages": string | number };
   "graph-this-graph-s-assets-folder-points-outside-the": { "assetsDirectory": string | number };
   "graph-tine-left-unreadable-crash-recovery-file-s-in-place": { "count": number; "files": string | number };
   "graph-tine-needs-a-folder-on-the-device-s": {};
@@ -3412,6 +3414,8 @@ export interface MessageArgs {
   "unsaved-recovery-saving": {};
   "unsaved-recovery-state": { "state": string | number };
   "unsaved-recovery-summary": { "count": number };
+  "unsaved-recovery-throw-away": {};
+  "unsaved-recovery-throw-away-confirmation": { "name": string | number };
   "unsaved-recovery-unsaved-changes": {};
   "update-couldn-t-restart-tine-quit-and-start": { "error": string | number };
   "update-diagnostics": {};

@@ -5,7 +5,7 @@ use super::drafts::{self, Stage, Vehicle};
 use super::driver::BindingIo;
 use super::io::{HostIo, Phase, Witness};
 use super::production::{ProductionIo, PUBLICATION_READ_HOOK};
-use super::tests::text;
+use super::tests::{gives_up, text};
 use super::*;
 use std::fs;
 use std::io;
@@ -1464,8 +1464,8 @@ fn launch_redoes_ancestor_custody_before_retiring_the_marker() {
         let synced = relaunch(&mut f);
         assert_eq!(
             LAUNCH_SYNCS.with(std::cell::Cell::get),
-            1,
-            "launch syncs its own record and no payload data"
+            0,
+            "launch syncs no payload data"
         );
         #[cfg(feature = "test-faults")]
         {
@@ -1658,6 +1658,7 @@ fn restart_must_not_forget_unflushed_trash_payload() {
     tine_files::atomic_file::FAIL_FILE_SYNC.with(|flag| flag.set(true));
     f.host.advance_save();
     assert_eq!(markers(&mut f), 1);
+    tine_files::atomic_file::FAIL_FILE_SYNC.with(|flag| flag.set(false));
     reset_syncs();
     f.restart();
     assert_eq!(f.host.observe("a.md"), Disposition::Applied);
@@ -1820,7 +1821,7 @@ fn unsyncable_trash_escapes_after_three_failures_and_never_blocks_discard() {
         assert_eq!(f.host.observe("a.md"), Disposition::Applied);
         f.edit("a.md", "recreated");
         if discard {
-            f.send("a.md", RequestKind::Discard);
+            f.send("a.md", gives_up(&f.host, "a.md"));
             assert!(!f.host.pages["a.md"].typed && f.host.pages["a.md"].buf.is_none());
             f.host
                 .fs
@@ -1914,7 +1915,7 @@ fn discard_has_no_trash_barrier_and_launch_completes_custody() {
         .with(|error| error.set(Some(io::ErrorKind::Other)));
     f.host.advance_save();
     fs::write(f.graph.join("a.md"), b"externally recreated").unwrap();
-    f.send("a.md", RequestKind::Discard);
+    f.send("a.md", gives_up(&f.host, "a.md"));
     assert!(f.host.pages["a.md"].clean());
     f.host
         .fs
@@ -2016,8 +2017,7 @@ fn k_page_operation_keeps_independent_deletion_custody_after_restart() {
     assert_eq!(markers(&mut f), 2);
     reset_syncs();
     relaunch(&mut f);
-    // The one file sync is the start's own record of the texts still to save.
-    assert_eq!(syncs(), 1, "launch custody syncs no payload data (RO3 (a))");
+    assert_eq!(syncs(), 0, "launch custody syncs no payload data (RO3 (a))");
     assert_eq!(markers(&mut f), 0);
     for page in ["a.md", "b.md"] {
         assert_eq!(f.host.observe(page), Disposition::Applied);
@@ -2064,16 +2064,28 @@ fn k_page_rename_keeps_its_order_and_deletion_custody_after_restart() {
         Disposition::Waiting,
         "b is unwitnessed"
     );
-    // The start finishes the operation itself: c holds its text, b is gone
-    // already, a goes. b's custody marker fails again and waits.
+    // A restart keeps the order. b's removal is done; its custody fails
+    // again, so its marker stays. a waits for c, which is saved once more.
     fault(&mut f);
     relaunch(&mut f);
+    assert_eq!(markers(&mut f), 1, "b's marker stays");
+    assert!(!f.host.pages.contains_key("b.md"));
+    assert_eq!(f.host.start_save("a.md"), Disposition::Waiting);
+    f.host.observe("c.md");
+    assert_eq!(f.save("c.md"), Outcome::Published);
+    fault(&mut f);
+    assert_eq!(f.save("a.md"), Outcome::Uncertain);
+    assert_eq!(markers(&mut f), 2, "and a's own");
+    reset_syncs();
+    relaunch(&mut f);
+    assert_eq!(syncs(), 0, "launch custody syncs no payload data (RO3 (a))");
+    assert_eq!(markers(&mut f), 0);
+    f.host.observe("c.md");
+    assert_eq!(f.save("c.md"), Outcome::Published);
+    assert!(f.host.pages.values().all(|p| !p.risk && !p.conflict));
     assert!(!f.graph.join("a.md").exists() && !f.graph.join("b.md").exists());
     assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"A");
     assert_eq!(fs::read_dir(&f.trash).unwrap().count(), 2);
-    relaunch(&mut f);
-    assert_eq!(markers(&mut f), 0);
-    assert!(f.host.pages.values().all(|p| !p.risk && !p.conflict));
 }
 
 /// REVIEW-A3 R1: the adapter locates payloads by recorded basename only. It
@@ -2324,7 +2336,7 @@ fn process_restart_selects_newest_draft_preserves_corruption_and_ignores_v1() {
     );
     assert!(f.host.pages["a.md"].typed && f.host.pages["a.md"].risk);
     assert!(!f.host.pages["a.md"].conflict);
-    assert!(f.host.pages["a.md"].version > 2);
+    assert_eq!(f.host.pages["a.md"].version, 2, "its record's");
     assert_eq!(f.host.fs.draft_files(true).len(), 1);
     assert!(f
         .host
@@ -2379,8 +2391,8 @@ fn real_operation_install_and_restarts_keep_all_records() {
     assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"A");
 }
 
-/// A rename's: launch settles it from its one draft, and only the link
-/// page's text is still to save.
+/// A rename's: the start leaves its one draft as it is, and puts its order
+/// back (the receiver saves first).
 #[test]
 fn real_paired_operation_restart_keeps_all_records_in_one_draft() {
     let mut f = Fixture::new();
@@ -2394,15 +2406,24 @@ fn real_paired_operation_restart_keeps_all_records_in_one_draft() {
         f.host.advance_draft();
     }
     assert_eq!(f.host.start_save("c.md"), Disposition::Waiting);
-    f.restart(); // durable-but-unapplied op settled from real files
-    assert!(!f.graph.join("a.md").exists());
-    assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"A");
+    f.restart(); // durable-but-unapplied op recovered from real files
+    assert_eq!(f.host.pages["c.md"].buf.as_deref(), Some(b"A".as_slice()));
+    assert_eq!(f.host.pages["a.md"].buf, None);
+    assert_eq!(
+        f.host.pages["b.md"].buf.as_deref(),
+        Some(b"- [[C]]\n".as_slice())
+    );
     let files = f.host.fs.draft_files(true);
-    assert_eq!(files.len(), 1);
-    let left = drafts::decode(&files[0].1).unwrap();
-    assert_eq!(left.len(), 1, "only b's text is still to save");
-    assert_eq!(left[0].bytes.as_deref(), Some(b"- [[C]]\n".as_slice()));
-    assert!(drafts::pairs_of(&files[0].1).is_none());
+    assert_eq!(files.len(), 1, "not exploded");
+    assert_eq!(
+        drafts::decode(&files[0].1).unwrap().len(),
+        3,
+        "every record"
+    );
+    assert!(drafts::pairs_of(&files[0].1).is_some());
+    assert_eq!(f.host.start_save("a.md"), Disposition::Waiting);
+    assert_eq!(f.save("c.md"), Outcome::Published);
+    assert_eq!(fs::read(f.graph.join("c.md")).unwrap(), b"A");
 }
 
 /// REVIEW-2b-r2 R2, hosted Windows only: under a plain (non-verbatim) app-data
@@ -2493,7 +2514,7 @@ fn r2_listing_failure_opens_the_graph_until_a_retry_settles_the_debt() {
         .fs
         .faults
         .insert(Phase::CustodyList, [io::ErrorKind::Other; 2].into());
-    // The deletion's operation vehicle survives, as the start's own record.
+    // The deletion's operation vehicle survives.
     assert!(matches!(
         f.host.launch(),
         Disposition::Applied | Disposition::Pending
@@ -2722,6 +2743,10 @@ fn a_case_only_rename_to_a_distinct_entry_is_a_two_key_host_rename() {
     f.drain();
     // A crash before either save of the operation.
     relaunch_as(&mut f, &[]);
+    assert_eq!(f.host.pages["foo.md"].buf, text("edited"));
+    assert_eq!(f.host.pages["Foo.md"].buf, None);
+    assert_eq!(f.save("foo.md"), Outcome::Published);
+    assert_eq!(f.save("Foo.md"), Outcome::Published);
     assert_eq!(fs::read(f.graph.join("foo.md")).unwrap(), b"edited");
     assert_eq!(spelled(&f.graph, "foo.md"), ["foo.md"]);
     assert!(trash_holds(&f, b"edited"));

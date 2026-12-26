@@ -64,6 +64,7 @@ fn review_f8_production_rename_rebinds_title_with_durable_custody_and_recovery()
         assert!(files[0].0.starts_with("op-"));
         restart(&mut h, power, false);
         drain(&mut h);
+        saved(&mut h, "c.md");
         assert_eq!(h.fs.files["graph/c.md"].as_ref(), b"title:: C\n- body\n");
     }
 }
@@ -143,6 +144,16 @@ pub(super) fn send(host: &mut Host<ModelFs>, key: &str, kind: RequestKind) -> Di
     assert_eq!(host.admit(request), Disposition::Applied);
     assert_eq!(host.dequeue(), Disposition::Pending);
     host.apply_request()
+}
+
+/// "Use disk" for the text `key` holds now.
+pub(super) fn gives_up<F: HostIo>(host: &Host<F>, key: &str) -> RequestKind {
+    RequestKind::Discard(host.pages.get(key).map_or(0, |page| page.version))
+}
+
+pub(super) fn discard(host: &mut Host<ModelFs>, key: &str) -> Disposition {
+    let kind = gives_up(host, key);
+    send(host, key, kind)
 }
 
 pub(super) fn open(host: &mut Host<ModelFs>, key: &str) {
@@ -504,7 +515,7 @@ fn oldest_first_removal_never_uncovers_older_record_and_abs_retains_newest() {
         }
         // User discard ends the current draft obligation when disk differs.
         h.fs.external("a.md", text("different"), true);
-        send(&mut h, "a.md", RequestKind::Discard);
+        discard(&mut h, "a.md");
         assert!(!h.pages["a.md"].risk);
         h.begin_draft("a.md");
         for _ in 0..cut {
@@ -599,18 +610,14 @@ fn repeated_starts_retain_one_record_of_an_operation() {
     let mut h = host();
     h.delete("a.md");
     drain(&mut h);
-    // A crash leaves the operation's record; the start writes its own and
-    // removes that one. It stays once: the removal fails.
-    h.stop();
-    h.fs.crash();
-    h.fs.inject(Phase::DraftUnlink, [Fault::Before; 8]);
-    assert_eq!(h.launch(), Disposition::Applied);
-    assert_eq!(h.fs.draft_files(true).len(), 2);
-    h.fs.faults.clear();
-    restart(&mut h, false, false);
-    assert_eq!(h.fs.draft_files(true).len(), 1);
-    restart(&mut h, false, false);
-    assert_eq!(h.fs.draft_files(true).len(), 1);
+    let record = h.fs.draft_files(true);
+    assert_eq!(record.len(), 1);
+    // A start gives a page its record's version and writes no other record.
+    for _ in 0..3 {
+        restart(&mut h, false, false);
+        assert!(h.worker.is_none());
+        assert_eq!(h.fs.draft_files(true), record);
+    }
 }
 
 /// RENAME-COST L1/L2: an applied operation's pages save at once and its vehicle
@@ -781,10 +788,10 @@ fn launch_seeds_all_readable_versions_and_canonical_unknown_base() {
         .unwrap();
     h.fs.draft_rename(&name).unwrap();
     restart(&mut h, false, false);
-    assert_eq!(h.pages["a.md"].version, 81);
-    assert_eq!(h.pages["c.md"].version, 82);
-    // The start's own record of both follows theirs.
-    assert_eq!(h.wseq, 13);
+    // Each page at its record's version; the next ones follow the highest.
+    assert_eq!(h.pages["a.md"].version, 80);
+    assert_eq!(h.pages["c.md"].version, 50);
+    assert_eq!((h.version, h.wseq), (80, 11));
     let a = &h.pages["a.md"];
     assert!(a.typed && a.risk && !a.conflict);
     assert_eq!(a.obs, None);
@@ -1534,7 +1541,21 @@ pub(super) fn lazy_operation_group() -> Host<ModelFs> {
     h
 }
 
-/// Power cuts at every I/O call of the start that settles a rename, whatever
+/// The saves the pages still owe, in the order they wait for each other.
+fn save_all(h: &mut Host<ModelFs>) {
+    for key in ["a.md", "b.md", "c.md"] {
+        h.observe(key);
+    }
+    for key in ["a.md", "b.md", "c.md"].repeat(3) {
+        if h.start_save(key) == Disposition::Pending {
+            while h.job.is_some() {
+                h.advance_save();
+            }
+        }
+    }
+}
+
+/// Power cuts at every I/O call of the start after a cut-off rename, whatever
 /// of the graph's unsynced names survives, then at none: the renamed page's
 /// text is always a page, and the last start ends the rename.
 #[test]
@@ -1566,6 +1587,7 @@ fn a_power_cut_at_every_call_of_a_settling_start_loses_no_text() {
                 let end = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     h.launch();
                     drain(&mut h);
+                    save_all(&mut h);
                 }));
                 died = end.is_err();
                 deaths += usize::from(died);
@@ -1581,9 +1603,7 @@ fn a_power_cut_at_every_call_of_a_settling_start_loses_no_text() {
                 h.stop();
                 h.launch();
                 drain(&mut h);
-                if h.pages.get("b.md").is_some_and(|p| p.risk) {
-                    saved(&mut h, "b.md");
-                }
+                save_all(&mut h);
                 assert_eq!((on(&h.fs, "a.md"), on(&h.fs, "c.md")), (None, a), "{case}");
                 let b = on(&h.fs, "b.md");
                 assert_eq!(b.as_deref(), Some(&b"valuable operation b"[..]), "{case}");
@@ -1606,11 +1626,98 @@ pub(super) fn lazy_unpaired_group() -> Host<ModelFs> {
     h
 }
 
-/// A start copies an operation's texts into a record of its own. The copy of
-/// an older record is as old as that record: killed again before the user
-/// answers, the page saved after it still only gets a question.
+/// A page belongs to one record at a time. A pull still owes b; a merge takes
+/// c, which that pull made, away. The process dies at any disk call of the
+/// merge, or its first call fails there: c never comes back, and b is written.
 #[test]
-fn a_copy_of_an_older_record_stays_older_than_the_later_save() {
+fn a_page_an_operation_takes_over_never_comes_back_with_the_older_one() {
+    let effect = |new: Option<&str>, old: Option<&str>| (new.and_then(text), old.and_then(text));
+    let mut deaths = 0;
+    for fails in [false, true] {
+        for call in 1.. {
+            let mut h = host();
+            let pull = [
+                ("b.md", Some("pulled b"), Some("B")),
+                ("c.md", Some("made"), None),
+            ];
+            let pull = pull.map(|(key, new, old)| (key.to_string(), effect(new, old)));
+            assert_eq!(h.apply(&pull.into(), &[]), Disposition::Pending);
+            drain(&mut h);
+            saved(&mut h, "c.md");
+            h.fs.calls.clear();
+            let plant = if fails {
+                model_fs::Planted::Failure
+            } else {
+                model_fs::Planted::Death
+            };
+            h.fs.planted.insert(call, plant);
+            let merge = [
+                ("a.md", Some("A made"), Some("A")),
+                ("c.md", None, Some("made")),
+            ];
+            let merge = merge.map(|(key, new, old)| (key.to_string(), effect(new, old)));
+            let moves = [("a.md".to_string(), "c.md".to_string())];
+            let end = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                // Refused when it cannot read its pages.
+                h.apply(&merge.into(), &moves);
+                drain(&mut h);
+                save_all(&mut h);
+                if h.begin_draft_retiring("a.md") == Disposition::Pending {
+                    drain(&mut h);
+                }
+            }));
+            deaths += usize::from(end.is_err());
+            let reached = h.fs.calls.len() >= call;
+            if end.is_err() {
+                let mut fs = h.fs.clone();
+                fs.crash();
+                let locks = ["a.md", "b.md", "c.md"].map(|key| (key.into(), Default::default()));
+                h = Host::new(fs, locks.into());
+                h.stop();
+                h.launch();
+                drain(&mut h);
+            }
+            // Before the merge's record is whole, nothing of it happened.
+            let records = drafts::scan(h.fs.draft_files(false)).logical;
+            let recorded = records
+                .get("a.md")
+                .is_some_and(|r| r.bytes == text("A made"));
+            let merged = recorded || h.fs.files["graph/a.md"].as_ref() == b"A made";
+            for start in 1..=3 {
+                h.fs.planted.clear();
+                restart(&mut h, false, false);
+                drain(&mut h);
+                save_all(&mut h);
+                for key in ["a.md", "b.md", "c.md"] {
+                    if h.begin_draft_retiring(key) == Disposition::Pending {
+                        drain(&mut h);
+                    }
+                }
+                let on = |key: &str| h.fs.files.get(&format!("graph/{key}")).cloned();
+                let now = [on("a.md"), on("b.md"), on("c.md")];
+                let (a, c) = if merged {
+                    ("A made", None)
+                } else {
+                    ("A", Some("made"))
+                };
+                let end = [Some(a), Some("pulled b"), c].map(|t| t.and_then(text));
+                let case = format!("call {call}, fails {fails}, start {start}");
+                assert_eq!(now, end, "{case}");
+                assert!(h.pages.values().all(|p| !p.conflict && !p.risk), "{case}");
+                assert!(h.fs.draft_files(true).is_empty(), "{case}");
+            }
+            if !reached {
+                break;
+            }
+        }
+    }
+    assert!(deaths > 15, "{deaths}");
+}
+
+/// A start leaves a record its date: killed again before the user answers,
+/// the page saved after it still only gets a question.
+#[test]
+fn a_record_older_than_the_later_save_stays_older_at_every_start() {
     let mut h = lazy_unpaired_group();
     saved(&mut h, "b.md");
     edit(&mut h, "b.md", "valuable original b");
@@ -1636,10 +1743,7 @@ fn rename_cost_removal_first_copy_failure_preserves_sibling_after_crash() {
             h.fs.external("b.md", text("foreign b"), true);
             assert_eq!(h.observe("b.md"), Disposition::Applied);
             assert!(h.pages["b.md"].conflict);
-            assert_eq!(
-                send(&mut h, "a.md", RequestKind::Discard),
-                Disposition::Applied
-            );
+            assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
             h.receive("a.md");
             assert!(!h.op_waits("a.md"));
             assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Pending);
@@ -1671,10 +1775,7 @@ fn a_paired_removal_copies_nothing_and_keeps_the_sibling_after_crash() {
             h.fs.external("b.md", text("foreign b"), true);
             assert_eq!(h.observe("b.md"), Disposition::Applied);
             assert!(h.pages["b.md"].conflict);
-            assert_eq!(
-                send(&mut h, "a.md", RequestKind::Discard),
-                Disposition::Applied
-            );
+            assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
             h.receive("a.md");
             // Use Disk on the source decided its pair (`sourceDisk`, model
             // `decideDisk`): a's removal is no longer owed, and its pair's
@@ -1697,10 +1798,7 @@ fn a_paired_removal_copies_nothing_and_keeps_the_sibling_after_crash() {
 fn rename_cost_removal_first_copy_requires_sibling_path_lock() {
     let mut h = lazy_operation_group();
     saved(&mut h, "c.md");
-    assert_eq!(
-        send(&mut h, "a.md", RequestKind::Discard),
-        Disposition::Applied
-    );
+    assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
     h.held = Some(BTreeSet::from(["a.md".into()]));
     let calls = h.fs.calls.len();
     assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Waiting);
@@ -1709,10 +1807,7 @@ fn rename_cost_removal_first_copy_requires_sibling_path_lock() {
     saved(&mut h, "c.md");
     h.fs.external("b.md", text("foreign b"), true);
     assert_eq!(h.observe("b.md"), Disposition::Applied);
-    assert_eq!(
-        send(&mut h, "a.md", RequestKind::Discard),
-        Disposition::Applied
-    );
+    assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
     h.held = Some(BTreeSet::from(["a.md".into()]));
     assert_eq!(h.begin_draft_retiring("a.md"), Disposition::Pending);
     h.held = Some(BTreeSet::new());
@@ -1732,8 +1827,9 @@ fn rename_cost_retire_owns_its_pages_and_holds_up_no_read() {
     assert!(h.op_waits("c.md"));
     restart(&mut h, true, false);
     assert_eq!(h.pages["b.md"].buf, text("valuable operation b"));
+    saved(&mut h, "c.md");
     saved(&mut h, "b.md");
-    // Launch has settled it; use a fresh group to exercise actual L1.
+    // A fresh group, to exercise actual L1.
     let mut h = lazy_operation_group();
     saved(&mut h, "c.md");
     saved(&mut h, "b.md");

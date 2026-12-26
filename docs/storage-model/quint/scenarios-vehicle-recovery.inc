@@ -12,10 +12,14 @@
     Map(0 -> 1, 2 -> ABSENT, 3 -> ABSENT), Map(2 -> 0, 3 -> 0))
   action vehicleRuns = vehicleLoad.then(vehicleApply)
   action vehicleCut = vehicleRuns.then(crash)
-  action start(at: int, kind: str, p: int, v: int): bool = launchCut(true, { at: at, kind: kind, p: p, v: v })
   val vehicleSafe = guarantee and orderHolds and renameResolves and draftOwner and retainedRecords and disjointMoves
-  val vehicleFinished = noMoves and s.disk.get(0) == ABSENT and s.disk.get(1) == ABSENT and s.disk.get(2) == 1
-    and s.disk.get(3) == 2 and s.pages.get(4).buf == 3 and s.pages.get(4).risk
+  action vehicleResave(p: int): bool = (if (s.pages.get(p).base == s.disk.get(p)) noop else observe(p)).then(vehicleSave(p))
+  action vehicleFinish = vehicleResave(2).then(vehicleResave(3)).then(if (s.pages.get(4).held) vehicleResave(4) else noop)
+    .then(vehicleRemove(1)).then(vehicleRemove(0))
+    .then(draftSync(4))
+  val vehicleRunning = s.gates.length() == 1 and gated(s, 0) and gated(s, 1) and gated(s, 4)
+  val vehicleFinished = s.ops == List() and s.gates == List() and s.disk.get(0) == ABSENT and s.disk.get(1) == ABSENT
+    and s.disk.get(2) == 1 and s.disk.get(3) == 2 and s.disk.get(4) == 3
   val vehicleStopped = noMoves and s.gates == List() and s.disk.get(0) == 1 and s.disk.get(1) == 2
     and s.disk.get(4) == 1 and s.drafts.get(4) == NODRAFT and s.drafts.get(0) == NODRAFT and s.drafts.get(1) == NODRAFT
 
@@ -24,22 +28,27 @@
     .expect(gated(s, 4) and gated(s, 0)).then(vehicleSave(3)).expect(gated(s, 0))
     .then(vehicleSave(4)).then(vehicleRemove(1)).then(vehicleRemove(0)).expect(vehicleSafe and s.gates == List())
     .then(draftSync(0)).expect(s.ops == List() and PAGES.forall(p => s.drafts.get(p) == NODRAFT) and vehicleSafe)
-  run ownVehicleFinishes = init.then(vehicleCut).then(launch).expect(vehicleFinished and vehicleSafe)
-  run ownVehicleFinishesAfterCuts = init.then(vehicleCut).then(start(0, "late", 0, 0)).then(start(1, "crash", 0, 0))
-    .then(start(2, "crash", 0, 0)).then(start(2, "late", 0, 0)).then(start(2, "crash", 0, 0)).expect(not(s.alive) and vehicleSafe)
-    .then(launch).expect(vehicleFinished and vehicleSafe)
-  run ownVehicleFinishesAfterPower = init.then(vehicleCut).then(start(3, "late", 0, 0)).then(powerK(Set(2))).then(launch)
+  run ownVehicleFinishes = init.then(vehicleCut).then(launch).expect(vehicleRunning and vehicleSafe).then(vehicleFinish)
     .expect(vehicleFinished and vehicleSafe)
+  run ownVehicleFinishesAfterCuts = init.then(vehicleCut).then(launch).then(vehicleSave(2)).then(crash).then(launch)
+    .expect(vehicleRunning and vehicleSafe).then(vehicleResave(2)).then(vehicleSave(3)).then(crash).then(launch).then(vehicleResave(2))
+    .then(vehicleResave(3)).then(vehicleSave(4)).then(vehicleRemove(1)).then(crash).then(launch).expect(gated(s, 0) and vehicleSafe)
+    .then(vehicleResave(2)).then(vehicleResave(3)).then(vehicleRemove(0)).then(draftSync(4))
+    .expect(vehicleFinished and vehicleSafe)
+  run ownVehicleFinishesAfterPower = init.then(vehicleCut).then(launch).then(vehicleSave(2)).then(vehicleSave(3)).then(vehicleSave(4))
+    .then(flushDel(1)).then(check).then(rename).then(powerK(Set(2))).then(launch).then(vehicleFinish).expect(vehicleFinished and vehicleSafe)
   // One place taken: nothing of the operation is done.
   run ownVehicleStopsWhole = init.then(vehicleCut).then(extWrite(3, 1)).then(launch)
     .expect(vehicleStopped and s.disk.get(2) == ABSENT and s.disk.get(3) == 1 and vehicleSafe)
-  // Taken after the first new page was written, by a crash earlier or by this very start.
+  // Taken after the first new page was written, before a start or after it.
   run ownVehicleStopsAfterFirst = init.then(vehicleRuns).then(vehicleSave(2)).then(crash).then(extWrite(3, 1)).then(launch)
     .expect(vehicleStopped and s.disk.get(2) == 1 and s.drafts.get(2) == NODRAFT and vehicleSafe)
-  run ownVehicleTakenMeanwhile = init.then(vehicleCut).then(start(1, "write", 3, 1))
-    .expect(vehicleStopped and s.disk.get(2) == 1 and s.disk.get(3) == 1 and vehicleSafe)
-  run ownVehicleSecondFails = init.then(vehicleCut).then(start(1, "fail", 0, 0))
-    .expect(vehicleStopped and s.disk.get(2) == 1 and s.disk.get(3) == ABSENT and vehicleSafe)
+  run ownVehicleTakenMeanwhile = init.then(vehicleCut).then(launch).then(vehicleSave(2)).then(extWrite(3, 1)).then(flush(3)).then(check)
+    .expect(s.pages.get(3).conflict and vehicleRunning and s.disk.get(0) == 1 and s.disk.get(1) == 2 and s.disk.get(4) == 1 and vehicleSafe)
+    .then(crash).then(launch).expect(vehicleStopped and s.disk.get(2) == 1 and s.disk.get(3) == 1 and vehicleSafe)
+  run ownVehicleSecondFails = init.then(vehicleCut).then(launch).then(vehicleSave(2)).then(flush(3)).then(saveFail)
+    .expect(vehicleRunning and s.disk.get(3) == ABSENT and vehicleSafe).then(vehicleSave(3)).then(vehicleSave(4)).then(vehicleRemove(1))
+    .then(vehicleRemove(0)).then(draftSync(4)).expect(vehicleFinished and vehicleSafe)
   // Stopped with one old page changed elsewhere: only its new page's text is on no other page.
   run ownVehicleStopsWithChangedOld = init.then(vehicleCut).then(extWrite(3, 1)).then(extWrite(1, 3)).then(launch)
     .expect(s.pages.get(3).buf == 2 and s.drafts.get(3).bytes == 2 and not(s.pages.get(2).held) and s.disk.get(1) == 3 and vehicleSafe)
@@ -57,4 +66,4 @@
     .then(vehicleSave(4)).expect(s.disk.get(4) == 3 and s.disk.get(0) == 1 and s.disk.get(1) == 2 and vehicleSafe)
 
   run mMOverlapMoves = init.then(if (MUTANT == "MOverlapMoves") vehicleLoad.then(vehicleOverlap) else noop).expect(disjointMoves)
-  run mMSettleAny = init.then(vehicleCut).then(extWrite(3, 1)).then(launch).expect(s.disk.get(2) == ABSENT)
+  run mMSettleAny = init.then(vehicleCut).then(extWrite(3, 1)).then(launch).expect(vehicleStopped)

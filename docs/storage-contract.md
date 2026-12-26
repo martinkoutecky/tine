@@ -1571,39 +1571,46 @@ ordered records and the zero-based `(destination, source)` record index pairs
 (unchanged since 0.10.0-beta.2, which reads what this version writes). The
 order itself lives in memory only.
 - A stop saves nothing gated; the operation's draft carries those pages.
-- **A start settles each cut-off rename or merge once** (ADR 0083,
-  `page_host/settle.rs`, `REG-CUT-RENAME-LOSES-TEXT`), oldest first, after the
-  draft directory is synced and before anything else can touch a page. For
-  every new page it asks: does its file hold its text, or is its place as the
-  operation found it?
-  - Yes for all: each new page goes through the ordinary guarded save, also one
-    that already holds its text (its directory entry may not be on the disk
-    yet). The save takes only a file that still holds the text or what stood
-    there. Then an unchanged link page is ordinary unsaved text, and a changed
-    one keeps its change and its old link. An unchanged old page goes to the
-    trash if the new page's file holds the text at that moment; a changed one
-    stays beside the new page.
-  - No for one of them, a file that cannot be read or written included: the old
-    pages and their links stand. A new page's text is dropped only when the old
-    page's file holds the same text; else it is that page's unsaved text.
+- **A start decides, and the running order does the writing** (ADR 0083,
+  `page_host/settle.rs`, `REG-CUT-RENAME-LOSES-TEXT`). No function of a start
+  writes, moves or removes a page. After the draft directory is synced, oldest
+  operation first and before anything else can touch a page, it asks of every
+  new page: does its file hold its text, or is its place as the operation found
+  it? A place that cannot be read counts as "as it was"; the guarded save finds
+  out.
+  - Yes for all: the operation **runs again**, as if it had just been made: the
+    same record, versions, order, guarded saves, new tries after a failed write
+    and the same `Busy` for another operation on its pages. A new page is saved
+    once more also when its file holds its text (its directory entry may not be
+    on the disk yet); nothing else that was finished is done again. Text typed
+    on a new page or a link page goes with the operation. An old page that was
+    changed or typed on stays beside the new one. A link page changed by another
+    program keeps its text and its old link.
+  - No for one of them: the operation stops. The old pages and their links
+    stand. A new page's text is dropped only when the old page's file holds the
+    same text; else it is that page's unsaved text. The record goes.
 
-  Then the operation's draft leaves. What is still to be saved moves to one
-  plain draft first. A crash or power cut anywhere in between leaves the same
-  question to the next start, with the same answer. When the draft directory
-  cannot be written the draft stays, and the next start settles it again.
+  A crash or power cut anywhere asks the same question at the next start.
+  `DraftStatus::left` names the old pages that stay, and the window says so
+  once (`graph-rename-left-pages`).
+- **One record per page.** An operation that takes a page over (a rename, a
+  merge, a deletion) takes it out of the older record (`absorb`), and its own
+  record does not go before that. A record stays whole until each of its pages
+  is done. A start writes no record anew: a page's version is the record's.
 - **A page Tine makes without an old one** (a Git pull, a new page or journal,
   the Guide, a highlights page) is asked the same question for itself, in
   whichever operation: its place is as the operation found it, so it is an
   ordinary save of the running host; else its text waits. What was typed on the
-  page since is its newest text and goes with it. Every operation, with moves or
-  not, keeps its draft whole while one of its pages owes a save, so the next
-  start still knows which pages it made (`Scan::made`, `start_base`;
+  page since is its newest text and goes with it (`Scan::made`, `start_base`;
   `made_page_kill.rs`, `a_pull_killed_at_each_write_ends_with_all_of_its_pages`).
 - **One recovered page.** Its file holds the text: done. Its file is as it was
   when the text was typed: saved. Changed: both are kept and Tine asks. No file,
   and no operation of Tine made the page: the text waits for the user, whether
-  the page was never saved or was deleted elsewhere. A text that waits is
-  recorded without a base, so it waits after every later start too.
+  the page was never saved or was deleted elsewhere, and after every later start
+  too. `UnsavedPage::page` carries that text, so "Unsaved changes" names the page
+  and offers "Keep as page" and "Throw away" without opening it.
+- **A Discard names the version it throws away.** For another version it is
+  refused (`Stale`) and decides nothing; the window shows the question again.
 - **Giving up a new page** that was not written yet (Use Disk, or a Discard of
   its page) gives up the whole operation: the old pages and the link pages take
   their disk bytes again. Newer input typed into one of them stays.
@@ -1621,7 +1628,9 @@ order itself lives in memory only.
   | A new page of an operation (a rename, a pull, a page Tine made) that is not there was not written yet | It was deleted on another device between the crash and the start: it comes back once |
   | No other program writes in the instant between Tine's last look and its step (R1) | The old text is in the trash |
   | The disk keeps what it said it had saved | A page may be older after a power cut |
-  | The draft directory can be written at the start | The same rename is settled again next time, with the same result |
+  | Home and Favorites were saved too | They may still name the old page |
+  | A finished record can be removed | Tine asks once more about that page; no text is lost, and the answer ends it |
+  | A page that cannot be written becomes writable, or the user gives its text up | Another rename of that rename's pages stays `Busy` |
   | No other program puts back exactly the text you typed on, with a wrong date | The newer text is saved over it |
   | After a crash in the middle of a block move | A block may stand on both pages |
 
@@ -1878,7 +1887,7 @@ the restore lock; a retiring host's stop re-probes on each pass). Scenario:
 power loss before the census sync leaves the copy unsynced, and closing
 over it would let the next launch recover a stale copy over a newer or
 restored file. M1 (an unlisted census) is unchanged. `load_graph`
-replies with `draft_status` (`{unavailable, unreadable, unsaved}`; none with
+replies with `draft_status` (`{unavailable, unreadable, unsaved, left}`; none with
 no host). `unsaved` is the persistent indicator at each open (SPEC-s2 §4.11,
 STEP3 §9): every page whose text is not on disk, by spelling, with
 `recovered` (launch installed it from a draft and it is still at that
@@ -1889,7 +1898,16 @@ saved again all the same, which finishes what the crash interrupted), and one
 whose file changed since is in conflict there. The
 window names recovered pages in a sticky notice ("Recovered unsaved edits …
 Tine is saving them") and any other held page with why, as an error when one
-needs the user. Wire-only; unit cost: none (nothing persisted). Proof
+needs the user; long lists give three names and a count. `page` holds the text of
+a page that has no file, `left` the old pages a cut-off rename left standing.
+**Recovered text is on screen first** (`src/document/host/wiring.ts`, `unshown`):
+a window opens each page in `unsaved` as soon as that page loads, in any view, and
+the page takes no input until the host's text is shown; when the host cannot give
+it, the window asks again after 1 s. The window keeps the page open until that text is
+in its file (`HostClient.owes`), so no later view reads the old file. Without this the page showed its file, and an
+early key replaced the recovered text and its only copy. A page not in `unsaved`
+costs no call. Wire-only; unit cost: one Open per listed page (nothing persisted).
+Proof `src/document/host/wiring.heldText.test.ts`, `scripts/e2e-cut-off-work.mjs`,
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `s9_draft_status_names_recovered_and_unsaved_pages`,
 `src/graphDraftStatus.test.tsx`.
@@ -1912,17 +1930,15 @@ files do, and hold when the recovery folder takes no more writes:
   becomes unknown. The date is the later of the file's modification time and its
   creation time where the system keeps one, so a file another program replaced
   counts as later even when it kept an older modification time.
-- *A page that has no file yet* cannot be dated once its file is gone: it was
-  never saved, or it was saved and then deleted or renamed elsewhere. So such a
-  page gets no record before its save, and **a new page's first text is not
-  covered**: killed behind a slow save, before its own save wrote anything, it is
-  lost. Its records are the ones made after a failed save, or by a rename or a
-  move; a start that finds no file saves them without a question, also when the
-  page was saved and deleted elsewhere since.
+- *A page that has no file* cannot be dated: it was never saved, or it was
+  saved and then deleted or renamed elsewhere. So a start never saves its text by
+  itself, unless an operation of Tine made the page; the text waits ("Rename
+  order", one recovered page). Hence a new page's first text gets a record before
+  its save by the same rule as any other text.
 
 So no save and no input waits for a record to be removed, or for one that cannot
-be made. For a page with a file, while its newest record holds another text than
-the page, or the text was typed before a slow save ended (a step over 1 s; input
+be made. While the newest record of a page holds another text than the page, or
+the text was typed before a slow save ended (a step over 1 s; input
 admitted up to 0.5 s after it counts), a due save first writes the page's record
 (model `recordFirst`) and waits until it is durable or given up. It runs at once when
 draft I/O is down or failing for that page, during a stop, and for a page held
@@ -1949,7 +1965,7 @@ if nothing was saved since. Proof `page_host/binding_crash_tests.rs`
 `a_page_saves_while_the_recovery_folder_cannot_be_synced`,
 `a_page_saves_while_an_older_recovery_copy_cannot_be_removed`;
 `page_host/binding_older_record_tests.rs`; `page_host/progress_tests.rs`
-`a_page_without_a_file_is_not_recorded_before_its_save`,
+`a_page_without_a_file_is_recorded_before_its_save`,
 `a_refused_move_is_answered_once_and_drops_no_later_input`;
 `page_host/binding_attack_tests.rs`
 `a_page_with_a_record_still_saves_when_records_cannot_be_written`.

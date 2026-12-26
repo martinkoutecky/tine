@@ -156,7 +156,7 @@ impl<F: HostIo> Host<F> {
                 if host.op_waits(key) {
                     return Disposition::Waiting;
                 }
-                let ops: Vec<String> = (host.vehicles_of.get(key).into_iter().flatten())
+                let ops: BTreeSet<String> = (host.vehicles_of.get(key).into_iter().flatten())
                     .filter(|name| name.starts_with("op-"))
                     .cloned()
                     .collect();
@@ -165,8 +165,7 @@ impl<F: HostIo> Host<F> {
                 }
                 // L2 (RENAME-COST): this page's record leaves with its
                 // operation vehicle, after the other pages' copies.
-                let tasks = ops.iter().flat_map(|op| host.absorb(op, &keys));
-                let mut tasks: VecDeque<_> = tasks.collect();
+                let mut tasks = host.absorb(&ops);
                 tasks.extend(
                     host.older_vehicles(key, None)
                         .into_iter()
@@ -202,7 +201,7 @@ impl<F: HostIo> Host<F> {
     /// nothing, whole when each of their pages wants its record gone (not at
     /// risk, the record its winner) or has a newer one. False, with nothing
     /// done, otherwise.
-    fn retire_whole(&mut self, ops: &[String]) -> bool {
+    fn retire_whole(&mut self, ops: &BTreeSet<String>) -> bool {
         #[cfg(test)]
         if self.test.single_page_drafts {
             return false;
@@ -225,10 +224,12 @@ impl<F: HostIo> Host<F> {
             .collect();
         let task = tasks.pop_front().unwrap();
         self.worker = Some(DraftWorker {
-            effect: ops[0].clone(),
+            effect: ops.first().unwrap().clone(),
             refresh: None,
             pages: records.iter().map(|r| r.page.clone()).collect(),
-            before: records.into_iter().map(|r| (r.page.clone(), r)).collect(),
+            before: (records.iter())
+                .map(|r| (r.page.clone(), self.durable[&r.page].clone()))
+                .collect(),
             task,
             application: Some(Application::Retire),
             remaining: tasks,
@@ -243,23 +244,49 @@ impl<F: HostIo> Host<F> {
         true
     }
 
-    /// L2 (RENAME-COST): the vehicles that retire live operation vehicle `op`
-    /// once a removal ends its records of `except`: a durable copy of each
-    /// other page's record, then its unlink. For those pages a representation
-    /// stutter (§2a rule 3).
-    pub(super) fn absorb(&self, op: &str, except: &BTreeSet<PageKey>) -> VecDeque<Vehicle> {
-        // It owes no save, so only the texts still at risk need a copy, never
-        // its removals.
-        let needed = |r: &Record| {
-            let newest = self.durable.get(&r.page).is_some_and(|w| w.wseq == r.wseq);
-            newest && r.bytes.is_some() && self.pages.get(&r.page).is_some_and(|p| p.risk)
+    /// L2 (RENAME-COST): the vehicles that retire operation vehicles `ops`,
+    /// which owe nothing or whose page another operation took: a durable copy
+    /// of each record only they hold that its page still needs, then their
+    /// unlinks. What is owed stays one operation's; any other text at risk
+    /// is its page's own, and a removal needs none.
+    pub(super) fn absorb(&self, ops: &BTreeSet<String>) -> VecDeque<Vehicle> {
+        // A copy of it, or a newer operation's record of its page.
+        let elsewhere = |r: &Record| {
+            let names = self.vehicles_of.get(&r.page).into_iter().flatten();
+            let mut others = names.filter(|name| !ops.contains(*name));
+            others.any(|name| {
+                let taken = |wseq| name.starts_with("op-") && wseq > r.wseq;
+                let mut theirs = self.drafts[name].iter().filter(|o| o.page == r.page);
+                theirs.any(|o| o.wseq == r.wseq || taken(o.wseq))
+            })
         };
-        let records = self.drafts[op].iter();
-        let records = records.filter(|r| !except.contains(&r.page) && needed(r));
-        let mut tasks: VecDeque<_> = records
-            .map(|r| Vehicle::write(drafts::page_name(&r.page), std::slice::from_ref(r)).copied(op))
-            .collect();
-        tasks.push_back(Vehicle::remove(op.into()));
+        let (mut owed, mut tasks) = (BTreeMap::<_, (_, Record)>::new(), VecDeque::new());
+        for op in ops {
+            for r in self.drafts.get(op).into_iter().flatten() {
+                let Some(page) = self.pages.get(&r.page).filter(|p| p.risk) else {
+                    continue;
+                };
+                let newest = self.durable.get(&r.page).is_some_and(|w| w.wseq == r.wseq);
+                if !(newest || page.makes_page()) || elsewhere(r) {
+                    continue;
+                }
+                if logical::owes(Some(page), r.version) {
+                    let kept = owed.entry(&r.page).or_insert((op, r.clone()));
+                    if r.wseq > kept.1.wseq {
+                        *kept = (op, r.clone());
+                    }
+                } else if newest && r.bytes.is_some() {
+                    let name = drafts::page_name(&r.page);
+                    tasks.push_back(Vehicle::write(name, std::slice::from_ref(r)).copied(op));
+                }
+            }
+        }
+        let first = owed.values().next().map(|(op, _)| (*op).clone());
+        if let Some(op) = first {
+            let records: Vec<_> = owed.into_values().map(|(_, r)| r).collect();
+            tasks.push_back(Vehicle::write(drafts::op_name(), &records).copied(&op));
+        }
+        tasks.extend(ops.iter().cloned().map(Vehicle::remove));
         tasks
     }
 
@@ -528,6 +555,16 @@ impl<F: HostIo> Host<F> {
                     #[cfg(test)]
                     self.events
                         .extend(records.iter().cloned().map(Event::Draft));
+                    // One record per page: an older operation gives up the
+                    // pages this one took, before its own record can go.
+                    if worker.task.name.starts_with("op-") {
+                        let of = |r: &Record| self.vehicles_of.get(&r.page).into_iter().flatten();
+                        let older = records.iter().flat_map(of);
+                        let older =
+                            older.filter(|n| n.starts_with("op-") && **n != worker.task.name);
+                        let older = older.cloned().collect();
+                        worker.remaining.extend(self.absorb(&older));
+                    }
                     for record in &records {
                         worker.remaining.extend(
                             self.older_vehicles(&record.page, Some(record.wseq))
@@ -590,7 +627,7 @@ impl<F: HostIo> Host<F> {
 
 /// The records a queued vehicle writes (none for an unlink): a copy's phases
 /// lock their pages and a failed copy is rewritten from them.
-fn vehicle_records(task: &Vehicle) -> Vec<Record> {
+pub(super) fn vehicle_records(task: &Vehicle) -> Vec<Record> {
     task.bytes
         .as_ref()
         .and_then(|b| drafts::decode(b).ok())

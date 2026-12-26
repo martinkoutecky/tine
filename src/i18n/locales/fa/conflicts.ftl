@@ -77,7 +77,7 @@ mock-conflicts-this-device = این دستگاه
 conflict-bar-live-notice = <strong>«{ $name }» هنگام ویرایش شما روی دیسک تغییر کرد.</strong> ویرایش‌ها نگه داشته شده‌اند؛ در صفحه آن‌ها را با نسخهٔ دیسک مقایسه کنید.
 conflict-bar-unsaved-notice =
     { $deleted ->
-        [1] <strong>«{ $name }» روی دیسک حذف شد</strong>. تغییرات ذخیره‌نشدهٔ شما نوشته نشد.
+        [1] <strong>«{ $name }» روی دیسک فایلی ندارد</strong>. تغییرات ذخیره‌نشدهٔ شما نوشته نشد.
        *[other] <strong>«{ $name }» روی دیسک تغییر کرد</strong>. تغییرات ذخیره‌نشدهٔ شما نوشته نشد.
     }
 conflict-overview-orphan-source = رونوشت همگام‌سازی · { $tag } · صفحه‌اش دیگر وجود ندارد

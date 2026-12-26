@@ -1,12 +1,12 @@
 //! A host operation's caller reply and a running rename's write order
 //! (STEP3-DESIGN "Martin decision (2026-10-10 evening): rename ordering =
-//! option 2"). Both live in memory only: a stop or a launch ends them.
+//! option 2"). Both live in memory only: a stop ends them.
 //!
 //! Order: while Tine runs, a host rename publishes its destination, then
 //! its rewritten referrers, then its source's deletion. A page's witness is
 //! its own save's `Published` at the operation's version or later (the save
 //! completed its directory sync), never a rename step, an observation or a
-//! version advance. What a crash cuts off is settled at the start (`settle.rs`).
+//! version advance. A start puts the order of a cut-off rename back (`settle.rs`).
 //!
 //! Replies (Finding B): every operation a caller (not the window) admits
 //! answers exactly once into its caller's slot; the caller owns the slot and
@@ -71,6 +71,18 @@ impl Gates {
             moves,
             open: versions.keys().cloned().collect(),
             versions,
+        }
+    }
+
+    /// The same order after a restart: only `open` is still to be published.
+    pub fn resumed(
+        moves: Vec<(PageKey, PageKey)>,
+        versions: BTreeMap<PageKey, u64>,
+        open: BTreeSet<PageKey>,
+    ) -> Self {
+        Self {
+            open,
+            ..Self::new(moves, versions)
         }
     }
 
@@ -334,16 +346,11 @@ impl Order {
         self.gates.retain(|g| !g.open.is_empty());
     }
 
-    /// A start is done with one cut-off operation: its order ends.
-    pub fn end(&mut self) {
-        self.gates.clear();
-        self.carried.clear();
-    }
-
     /// A stop ends every order; slots stay with their callers, who see the
     /// stopped or relaunched host.
     pub fn stop(&mut self) {
-        self.end();
+        self.gates.clear();
+        self.carried.clear();
         self.release_receivers.clear();
         self.publication_pending.clear();
         self.publication_versions.clear();
@@ -356,13 +363,17 @@ impl<F: HostIo> Host<F> {
     /// rename's unwritten new page gives up the whole rename: each other page
     /// that still holds what the rename made of it takes its disk bytes too,
     /// but another new page only while its old page's file holds the text it
-    /// came from. Refused when a read fails (SPEC-s2 §4.11 "discard failed"),
+    /// came from. `version` names the text given up; an answer for another one
+    /// decides nothing. Refused when a read fails (SPEC-s2 §4.11 "discard failed"),
     /// these pages' included. In-scope scenario: a disk error.
-    pub(super) fn discard(&mut self, request: &Request) {
+    pub(super) fn discard(&mut self, request: &Request, version: u64) {
         let key = &request.page;
         let Some(page) = self.pages.get(key).cloned() else {
             return self.refused(request, key, Refusal::NotHeld);
         };
+        if page.version != version {
+            return self.refused(request, key, Refusal::Stale);
+        }
         let Ok(bytes) = self.fs.read_page(key) else {
             return self.refused(request, key, Refusal::ReadFailed);
         };

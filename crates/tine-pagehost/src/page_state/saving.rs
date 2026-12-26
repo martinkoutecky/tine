@@ -182,6 +182,13 @@ pub(super) fn save_fail(x: &State) -> Option<State> {
     if x.config.mutant("MCV") {
         discharge(&mut s, j.p, j.ver, j.bytes);
     }
+    if x.config.mutant("MFailEnds") {
+        for p in (0..s.drafts.len()).filter(|&p| retained(x, p)) {
+            s.drafts[p] = nodraft();
+        }
+        s.gates.clear();
+        s.ops.clear();
+    }
     commit(x, s, g, "saveFail")
 }
 /// Quint: draftSync
@@ -201,11 +208,9 @@ pub(super) fn draft_sync(x: &State, p: usize) -> Option<State> {
     } else {
         retire(x, &mut s, p);
     }
-    for q in 0..s.drafts.len() {
-        // A removal that leaves with its operation's record promises nothing.
-        if x.s.drafts[q].bytes == ABSENT && s.drafts[q].bytes == NONE && !g.promise[q].saved {
-            g.promise[q] = end_promise(&g.promise[q], g.promise[q].ver);
-        }
+    ended(&mut g, &x.s.drafts, &s.drafts);
+    if e.bytes == NONE && !x.config.mutant("MDropRetained") {
+        e = recorded(&s.ops, p);
     }
     s.drafts[p] = e;
     commit(x, s, g, "draftWrite")

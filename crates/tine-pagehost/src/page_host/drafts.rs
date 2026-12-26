@@ -345,6 +345,17 @@ pub(super) fn scan(files: Vec<(String, Vec<u8>)>) -> Scan {
     result
 }
 
+/// The operation vehicles with a page a newer operation took: only what they
+/// still owe their other pages is left of them.
+pub(super) fn taken_over(files: &BTreeMap<String, Vec<Record>>) -> BTreeSet<String> {
+    let ops = || files.iter().filter(|(name, _)| name.starts_with("op-"));
+    let newest = logical(ops().map(|(_, records)| records));
+    ops()
+        .filter(|(_, records)| records.iter().any(|r| newest[&r.page].wseq > r.wseq))
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
 /// `p-<page-hash>-`: the start of every vehicle name for `page`.
 fn page_prefix(page: &str) -> String {
     let digest = Sha256::digest(page.as_bytes());
@@ -461,22 +472,6 @@ impl Vehicle {
             stage: Stage::Unlink,
             ..Self::write(name, &[])
         }
-    }
-
-    /// Run to its end now (bounded: temp, rename, up to three syncs, cleanup
-    /// unlink and sync). True when it reached the disk, or left it.
-    pub fn finish(mut self, fs: &mut impl HostIo) -> bool {
-        let wanted = match self.bytes {
-            Some(_) => Stage::Present,
-            None => Stage::Absent,
-        };
-        for _ in 0..8 {
-            if matches!(self.stage, Stage::Present | Stage::Absent) {
-                break;
-            }
-            self.advance(fs);
-        }
-        self.stage == wanted
     }
 
     /// A failing unlink that completed is followed only by its missing sync.

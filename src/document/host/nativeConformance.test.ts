@@ -82,7 +82,7 @@ beforeAll(async () => {
   vi.spyOn(b, "pageSubmit").mockImplementation((session, id, key, dto, version, resolve, kinds) =>
     enqueue({ op: "submit", session, id, key, dto, version, resolve, kinds }));
   vi.spyOn(b, "pageClose").mockImplementation((session, id, key) => enqueue({ op: "close", session, id, key }));
-  vi.spyOn(b, "pageDiscard").mockImplementation((session, id, key) => enqueue({ op: "discard", session, id, key }));
+  vi.spyOn(b, "pageDiscard").mockImplementation((session, id, key, version) => enqueue({ op: "discard", session, id, key, version }));
   vi.spyOn(b, "pageSaveNow").mockImplementation(async (session, keys) => { await peer.rpc({ op: "save", session, keys }); });
   vi.spyOn(b, "pageWait").mockImplementation((session, needs) => new Promise(resolve => {
     const start = () => { void peer.rpc<PublishedRevision[] | false | null>({ op: "wait", session, needs }).then(resolve); };

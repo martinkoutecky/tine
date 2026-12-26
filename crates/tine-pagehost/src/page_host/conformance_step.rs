@@ -52,34 +52,22 @@ fn left_order(obl: &mut BTreeSet<(usize, usize, i64, usize)>, before: &Value, p:
 }
 
 impl<F: ConformanceIo> Driver<F> {
-    /// A start is one model step over many writes. What the host reports of
-    /// them must be what the model's step wrote and removed; the pages it no
-    /// longer holds have no version to compare.
+    /// A start writes, moves and removes no page: what it holds again is the
+    /// model's, and the ghost only ends promises.
     fn finish_launch(&mut self, name: &str, args: &[Value], mut after: Value) {
         let next = self.successor(name, args).unwrap();
         let ghost = next.state()["g"].clone();
         for event in std::mem::take(&mut self.host.events) {
-            let (field, page, bytes) = match event {
-                Event::Renamed { page, bytes, .. } => ("wrote", page, bytes),
-                Event::Removed { page, bytes } => ("removed", page, bytes),
-                _ => continue,
-            };
-            let known = ghost[field][index(&page)].as_array().unwrap();
-            let bytes = json!(label(&bytes));
             assert!(
-                known.iter().any(|v| *v == bytes || v[0] == bytes),
-                "{name}: the start's {field} of {page} is not the model's"
+                !matches!(event, Event::Renamed { .. } | Event::Removed { .. }),
+                "{name}: the start changed a page"
             );
         }
-        for p in 0..self.windows.len() {
-            let removed = |g: &Value| g["removed"][p].as_array().unwrap().len();
-            if removed(&ghost) > removed(&after["g"]) {
-                assert_eq!(
-                    after["s"]["disk"][p],
-                    json!(ABSENT),
-                    "{name}: removal of {p}"
-                );
-            }
+        for field in ["disk", "stable", "trash"] {
+            assert_eq!(
+                after["s"][field], self.observed["s"][field],
+                "{name}: the start changed {field}"
+            );
         }
         after["g"] = ghost;
         self.observed = after;
@@ -91,81 +79,6 @@ impl<F: ConformanceIo> Driver<F> {
         );
         self.saves_start_only_where_the_model_may();
         self.actions += 1;
-    }
-
-    /// One start with one fault at its `at`-th page write (the model's
-    /// `Cut`), planted at the call a run without it makes there.
-    fn launch_cut(&mut self, cut: &Value) {
-        for recovered in self.host.recovered_keys() {
-            self.register(index(&recovered));
-        }
-        self.later = self.written_later();
-        let mut probe = self.fork().expect("a cut start needs ModelFs").host;
-        probe.fs.physical_mut().calls.clear();
-        probe.launch();
-        let calls = std::mem::take(&mut probe.fs.physical_mut().calls);
-        // Each write's first call that changes anything, and its last sync.
-        let starts = |phase: &Phase| matches!(phase, Phase::PageTemp | Phase::CustodyWrite);
-        let writes: Vec<_> = (0..calls.len()).filter(|&i| starts(&calls[i])).collect();
-        let write = writes.get(cut["at"].as_u64().unwrap() as usize).copied();
-        let from = |i: usize, phases: &[Phase]| {
-            i + calls[i..].iter().position(|c| phases.contains(c)).unwrap()
-        };
-        let flush = |i| from(i, &[Phase::PageSync, Phase::TrashSync]);
-        let fs = self.host.fs.physical_mut();
-        fs.calls.clear();
-        let mut plant = |i: usize, what| fs.planted.insert(i + 1, what);
-        use model_fs::Planted::{Death, Failure, Write};
-        match (cut["kind"].as_str().unwrap(), write) {
-            ("keep", _) => {
-                // Every try of the write that drops the record.
-                let faults = || [Fault::Before; 20];
-                fs.inject(Phase::DraftTemp, faults());
-                fs.inject(Phase::DraftUnlink, faults());
-            }
-            ("unread", _) => {
-                // The first look at a new page's place, and the next one.
-                let first = from(from(0, &[Phase::DraftSync]), &[Phase::Read]);
-                plant(first, Failure);
-                plant(first + 1, Failure);
-            }
-            ("write", Some(i)) => {
-                // Before the removal's own look at the new page's file.
-                let looks = calls[..i]
-                    .iter()
-                    .rev()
-                    .take_while(|c| **c == Phase::Read)
-                    .count();
-                let i = if calls[i] == Phase::CustodyWrite {
-                    i - looks
-                } else {
-                    i
-                };
-                let page = cut["p"].as_u64().unwrap() as usize;
-                plant(i, Write(key(page), text(cut["v"].as_i64().unwrap())));
-            }
-            ("crash", Some(i)) => drop(plant(i, Death)),
-            ("late", Some(i)) => drop(plant(flush(i), Death)),
-            ("fail", Some(i)) => drop(plant(i, Failure)),
-            ("unsynced", Some(i)) => drop(plant(flush(i), Failure)),
-            _ => {}
-        }
-        let host = std::panic::AssertUnwindSafe(|| self.host.launch());
-        let died = std::panic::catch_unwind(host).is_err();
-        let fs = self.host.fs.physical_mut();
-        assert!(
-            fs.planted.is_empty(),
-            "the start did not reach the cut {cut}"
-        );
-        fs.faults.clear();
-        if died {
-            // Only the disk is left of a killed process.
-            fs.crash();
-            let (fs, incarnation) = (self.host.fs.fork().unwrap(), self.host.incarnation);
-            self.host = Host::new(fs, BTreeMap::new());
-            self.host.incarnation = incarnation;
-            self.host.stop();
-        }
     }
 
     pub(super) fn step(&mut self, name: &str, args: &[Value]) -> bool {
@@ -615,8 +528,7 @@ impl<F: ConformanceIo> Driver<F> {
                 self.windows[p].pend = false;
                 self.windows[p].sent = true;
                 let version = self.raw(self.windows[p].bv);
-                let id = self.admit(p, RequestKind::Discard);
-                (self.discard_versions).insert((self.host.generation, id), version);
+                self.admit(p, RequestKind::Discard(version));
             }
             "wClose" => {
                 self.windows[p] = Window::default();
@@ -841,23 +753,29 @@ impl<F: ConformanceIo> Driver<F> {
             //   vehicles stay cleanup debt until that sync: a stop aborts
             //   naming their pages, where the model has none left
             //   (REVIEW-3b-P1 R2, `production_tests::review_p1_m2_..`).
-            "launch" => {
+            "launch" | "launchUnread" => {
                 for recovered in self.host.recovered_keys() {
                     self.register(index(&recovered));
                 }
                 self.later = self.written_later();
+                if name == "launchUnread" {
+                    let unread: BTreeSet<usize> = serde_json::from_value(args[1].clone()).unwrap();
+                    self.host.fs.physical_mut().unread = unread.into_iter().map(key).collect();
+                }
                 self.host.launch();
                 self.register_versions(name, args, old_inc);
                 self.finish(name, args);
-                return self.represent();
+                let done = self.represent();
+                self.host.fs.physical_mut().unread.clear();
+                return done;
             }
-            "launchCut" => self.launch_cut(&args[1]),
-            "draftStore" if !b(0) => self.host.fs.drafts_unsynced(),
+            "draftStore" if b(0) => self.host.fs.drafts_reprobe().unwrap(),
+            "draftStore" => self.host.fs.drafts_unsynced(),
             _ => panic!("unsupported host action {name}"),
         }
         self.register_versions(name, args, old_inc);
         self.finish(name, args);
-        name != "launchCut" || self.represent()
+        true
     }
 
     /// The copies a start still makes: none is a model step.
@@ -1165,7 +1083,7 @@ impl<F: ConformanceIo> Driver<F> {
             }
             _ => {}
         }
-        let launching = matches!(name, "launch" | "launchCut");
+        let launching = matches!(name, "launch" | "launchUnread");
         let events = if launching {
             vec![]
         } else {
@@ -1234,7 +1152,7 @@ impl<F: ConformanceIo> Driver<F> {
                 _ => {}
             }
         }
-        if matches!(name, "launch" | "launchCut") {
+        if matches!(name, "launch" | "launchUnread") {
             return self.finish_launch(name, args, after);
         }
         g["mine"] = json!(mine);

@@ -72,9 +72,7 @@ drafted, before its own save. The host does it when the page's record holds an
 older text, or the text waited behind a slow save. It permits and never
 requires, so `flush` is unchanged. `ownRecordFirst` pins a kill during that
 save (the newer text is recovered), `ownSaveWithoutRecord` and
-`ownSaveWithoutRecordPublishes` a save with no draft store. The host
-never takes the step for a page that has no file yet, so a new page's first text
-is not covered by it. What launch does
+`ownSaveWithoutRecordPublishes` a save with no draft store. What launch does
 with an interrupted save's file is outside the model, which has no such file.
 
 And s3.6 has `later`: the pages whose file was written after their newest draft
@@ -172,16 +170,19 @@ answers Applied after staging and checking recovery, without `delete_checked`
 | s3.4 | 2026-10-13 | `storage-s34.qnt` (`ddcc4332`) | `scenarios-s34.inc` (`b322d41b`), 191 | Name-slot admission: a new page cannot take a name another file already claims. |
 | s3.5 | 2026-10-14 | `storage-s35.qnt` (`7ebed877`) | `scenarios-s35.inc` (`9200a284`), 194 | A cancelling Discard of a rename's destination restores the source's text only when the source is still held (s3.4 also rewrote a retired, unheld source's buffer; no disk, draft or trash effect, all targets held). Three lines changed, one mutant (`MRH`) and three scenarios added. 2026-11-29 (`aae06e7e`): an edit save's check and rename are one host step, so between them only the rename, its failure, other programs' writes and claims, crashes, power cuts and the window process move (`PUBLISH_STEPS` in `commit`). The condition only removes behaviours, so every state it reaches is reachable without it and the s3.5 Lean theorems still hold; the scenarios and the 57 mutants are unchanged. |
 
-Since 2026-12-25 the current s3.5, s3.6 and s3.7-gitpull Quint models have one
+Since 2026-12-26 the current s3.5, s3.6 and s3.7-gitpull Quint models have one
 rule for a rename or merge that a crash cut off, and no paired recovery. `launch`
-settles each such operation once, oldest first, before anything touches a page
-(`settleOp`). Where every new page's file holds its text, or its place is still
-as the operation found it, the start writes the new pages with ordinary guarded
-saves, removes each unchanged old page that has its new page beside it, and
-leaves the unchanged link pages as unsaved text. Else it stops: the old pages
-and their links stand, and a new page's text is dropped only when the old page's
-file holds the same text; otherwise it waits as unsaved text. Either way the
-operation's record goes.
+decides about each such operation, oldest first, before anything touches a page
+(`settleOp`), and writes nothing. Where every new page's file holds its text, or
+its place is still as the operation found it (or cannot be read), the operation's
+gates, versions and drafts are back and the ordinary steps go on: `flush`,
+`check`, `rename`, `dirSync`, and the same actions again after a failed write.
+Else it stops: the old pages and their links stand, a new page's text is dropped
+only when the old page's file holds the same text and otherwise waits as unsaved
+text, and the operation's record goes.
+
+A page belongs to one record (`absorb`): an operation that takes it over takes it
+out of the older one.
 
 Every operation has such a record (`ops`), most of them without a move. A page
 one of them makes without an old page is asked the same question by itself
@@ -190,14 +191,17 @@ found it, else unsaved text. It stays in an operation's record until it has a
 file. Any other text for a page without a file waits. A record that owes no save
 leaves whole when one of its pages has nothing more to record.
 
-`launchCut` is a start that dies, or meets a failed write or another program's
-write, at one of its steps. `settleStep` is a random driver for renames and such
-starts, checked for the guarantee, `orderHolds`, `renameResolves` and three
-record invariants. New mutants: `MSettleDrop`, `MSettleBlind`, `MSettleAny`,
+`launchUnread` is a start that cannot read some pages. `settleStep` is a random
+driver for renames, starts, failed writes that work later, and an unwritable
+recovery folder (`draftStore`), checked for the guarantee, `orderHolds`,
+`renameResolves` and the record invariants. A discard names a version
+(`upDiscard`): for another one it decides nothing. New mutants: `MSettleDrop`, `MSettleBlind`, `MSettleAny`,
 `MSettleLinks`, `MSettleForgetsOld`, `MNewPageSaves`, `MGiveUpOne`, `MTypedWaits`,
-`MMadeWaits`, `MMadeBlind`, `MMadeForgotten`, `MMadeOnce`.
+`MMadeWaits`, `MMadeBlind`, `MMadeForgotten`, `MMadeOnce`, and for the three faults
+a writing start had: `MFailEnds` (a failed write ends the rename), `MNotBusy` (a
+second rename may start beside it), `MTwoRecords` (a page stays in two records).
 The Rust oracle has the same rule (`page_state/settle.rs`) and the same random
-search (`random_renames_and_cut_starts_hold_the_guarantee`).
+search (`random_renames_and_starts_hold_the_guarantee`).
 
 The Lean proof is about the earlier s3.5 revision, with its paired recovery;
 the rule above has no Lean proof. The historical s3.5 replay against `Storage35`

@@ -497,9 +497,9 @@ fn excluded(program: &Value) -> Option<&'static str> {
         return Some("power");
     }
     if values.first().and_then(Value::as_str) == Some("action")
-        && values.get(1).and_then(Value::as_str) == Some("launchCut")
+        && values.get(1).and_then(Value::as_str) == Some("launchUnread")
     {
-        return Some("cut-start");
+        return Some("unread-start");
     }
     // A start in a folder that was never synced knows no record as durable,
     // so the records it left cannot be read off the host
@@ -520,7 +520,6 @@ const NATIVE_MODELFS_ONLY: &[&str] = &[
     "mMLS:power",
     "mMQ:power",
     "mMRE:power",
-    "mMSettleBlind:cut-start",
     "mMTS:power",
     "ownApplyRename:fork-probe",
     "ownDeleteRevertedByPower:power",
@@ -533,33 +532,26 @@ const NATIVE_MODELFS_ONLY: &[&str] = &[
     "ownLoadRenameTargetPower5:power",
     "ownLoadRenameTargetPower6:power",
     "ownLoadRenameTargetPower7:power",
-    "ownMadePageCutAgain:cut-start",
-    "ownMergeCrashSrcFirst:cut-start",
+    "ownMergeCrashSrcFirst:fork-probe",
     "ownMergeSrcWaits:fork-probe",
     "ownMergeSrcWaitsUncertain:fork-probe",
-    "ownOrderAcceptedAcrossCrash:cut-start",
+    "ownOrderAcceptedAcrossCrash:fork-probe",
     "ownOrderDiscardDst:fork-probe",
     "ownOrderFailingDstKeepsSrc:fork-probe",
     "ownOrderRefWaitsForDst:fork-probe",
     "ownOrderSrcWaitsForDst:fork-probe",
     "ownOrderSrcWaitsForRef:fork-probe",
     "ownOrderUncertainDstHolds:fork-probe",
-    "ownRenameInterrupted:cut-start",
     "ownRenamePower:power",
     "ownSlotPowerKeepsClaim:power",
-    "ownStartCutBeforeNew:cut-start",
-    "ownStartCutBeforeOld:cut-start",
-    "ownStartCutInNew:cut-start",
-    "ownStartCutInOld:cut-start",
-    "ownStartCutThreeTimes:cut-start",
+    "ownStartCutInNew:power",
+    "ownStartCutInOld:power",
     "ownStartFinishesPower:power",
-    "ownStartKeepsRecord:cut-start",
-    "ownStartNewFails:cut-start",
-    "ownStartNewUnsynced:cut-start",
-    "ownStartOldFails:cut-start",
-    "ownStartUnread:cut-start",
-    "ownStartWriteBeforeNew:cut-start",
-    "ownStartWriteBeforeOld:cut-start",
+    "ownStartKeepsRecord:folder-down",
+    "ownStartNewUnsynced:power",
+    "ownStartUnread:unread-start",
+    "ownStartUnreadOld:unread-start",
+    "ownStartUnreadTaken:unread-start",
     "ownTypedOnDeleted:folder-down",
     "ownTypedOnOldNoRecord:folder-down",
     "qBareRenameDraftDiscarded:power",
@@ -719,7 +711,7 @@ fn native_committed_scenarios_in_four_profiles() {
     }
     assert_eq!(skipped, NATIVE_MODELFS_ONLY, "native exclusion ledger");
     assert_eq!(refinements, NATIVE_REFINEMENTS, "native refinement ledger");
-    assert_eq!((ran.len(), comparisons), (190, 740));
+    assert_eq!((ran.len(), comparisons), (215, 840));
     assert_eq!((twins, occupied, queued, effective), (4, 0, 0, 8));
     eprintln!(
         "native scenarios: {} selected, {comparisons} profile outcomes; {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames; ran={ran:?}; ModelFs-only={skipped:?}; refinement={refinements:?}", ran.len()
@@ -728,14 +720,7 @@ fn native_committed_scenarios_in_four_profiles() {
 
 #[test]
 fn native_vehicle_recovery_scenarios_in_four_profiles() {
-    let unsupported = super::tests::vehicle_scenarios_through_host::<NativeFs>();
-    assert_eq!(
-        unsupported.iter().map(String::as_str).collect::<Vec<_>>(),
-        [
-            "ownVehicleFinishesAfterCuts",
-            "ownVehicleFinishesAfterPower",
-            "ownVehicleSecondFails",
-            "ownVehicleTakenMeanwhile",
-        ]
-    );
+    let skipped =
+        super::tests::vehicle_scenarios_through_host::<NativeFs>(|p| excluded(p) == Some("power"));
+    assert_eq!(skipped, ["ownVehicleFinishesAfterPower"]);
 }

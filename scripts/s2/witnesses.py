@@ -310,7 +310,9 @@ WITNESSES["cli-rename-trash-and-launch"] = {
 # The start itself writes the new page and moves the old one to the trash.
 WITNESSES["rename-settled-at-launch"] = {
     "profile": "base", "actions": [("load",[0]),("load",[1]),("load",[2]),("opRenameRaw", [0,2,0,1,0,3,3,3]),
-        ("crash",[]),("launch",[]),("flush",[1]),("check",[]),("rename",[]),("dirSync",[1]),("powerKBits",[0,0,0])],
+        ("crash",[]),("launch",[]),("flush",[2]),("check",[]),("rename",[]),("dirSync",[1]),
+        ("flush",[1]),("check",[]),("rename",[]),("dirSync",[1]),
+        ("flushDel",[0]),("check",[]),("rename",[]),("dirSync",[1]),("powerKBits",[0,0,0])],
     "predicate": "s.disk.get(2) == 1 and s.disk.get(1) == 3 and s.trash.get(0) == Set(1)",
 }
 # An Uncertain destination save is followed by a read of what it wrote, an
@@ -376,12 +378,12 @@ WITNESSES["two-path-rename-and-restore"] = {
     "profile": "base", "pages": 2,
     "actions": [("extWriteD",[1,-1,1]),("load",[0]),("load",[1]),("opRenameRaw",[0,1,0,0,0,3,3,3]),
         ("crash",[]),("launch",[])],
-    "predicate": "s.pages.get(0).buf == ABSENT and s.pages.get(1).buf == 1 and g.vc == 6", "guards": False,
+    "predicate": "s.pages.get(0).buf == ABSENT and s.pages.get(1).buf == 1 and g.vc == 4", "guards": False,
 }
 WITNESSES["five-path-sparse-launch-versions"] = {
     "profile": "base", "pages": 5,
     "actions": [("load",[0]),("load",[1]),("load",[4]),("opRenameRaw",[0,4,0,1,0,3,3,3]),("crash",[]),("launch",[])],
-    "predicate": "s.pages.get(4).ver == 9 and s.pages.get(0).ver == 10 and s.pages.get(1).ver == 11 and g.vc == 11", "guards": False,
+    "predicate": "s.pages.get(4).ver == 8 and s.pages.get(0).ver == 4 and s.pages.get(1).ver == 5 and g.vc == 8", "guards": False,
 }
 WITNESSES["fault-trash-disk-fallback"] = {
     "profile": "base", "mutant": "MDT",

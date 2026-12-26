@@ -187,7 +187,9 @@ pub(super) fn op_rename(
         g.bad.insert("rename-clobbered-target".into());
     }
     let moves = full.then(|| BTreeMap::from([(dst, src)]));
-    install_op(&mut s, &moves.unwrap_or_default(), &all3);
+    let drafted = s.drafts.clone();
+    install(x, &mut s, &moves.unwrap_or_default(), &all3);
+    ended(&mut g, &drafted, &s.drafts);
     commit(x, s, g, if full { "opRename" } else { "opRenameRefs" })
 }
 /// Quint: opDelete
@@ -215,7 +217,7 @@ pub(super) fn op_delete(x: &State, p: usize) -> Option<State> {
     }
     s.pages[p] = np;
     if !x.config.mutant("MDD") {
-        install_op(&mut s, &BTreeMap::new(), &BTreeSet::from([p]));
+        install(x, &mut s, &BTreeMap::new(), &BTreeSet::from([p]));
     }
     g.vc = v1;
     g.mine = BTreeSet::from([p]);
@@ -294,7 +296,8 @@ pub(super) fn op_apply_moves(
         }
         s.pages[p] = np;
     }
-    install_op(&mut s, moves, &ps);
+    let drafted = s.drafts.clone();
+    install(x, &mut s, moves, &ps);
     if !moves.is_empty() {
         let gate = Gate {
             moves: moves.iter().map(|(&dst, &src)| (dst, src)).collect(),
@@ -335,6 +338,7 @@ pub(super) fn op_apply_moves(
     if claimed_creates {
         g.bad.insert("name-slot-create-over-claim".into());
     }
+    ended(&mut g, &drafted, &s.drafts);
     commit(x, s, g, "opApply")
 }
 /// Quint: flushDel

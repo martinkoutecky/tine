@@ -61,6 +61,8 @@ pub(super) struct ModelFs {
     pub calls: Vec<Phase>,
     /// What befalls the adapter's call of that number, from 1.
     pub planted: BTreeMap<usize, Planted>,
+    /// Pages whose file cannot be read now.
+    pub unread: BTreeSet<String>,
     pub weak_graph: bool,
     pub epochs: BTreeMap<String, u64>,
     /// Payload already synced by Tine's temp phase (or a deletion). A graph
@@ -695,6 +697,14 @@ impl HostIo for ModelFs {
         self.run(Phase::Read, |fs| {
             fs.root_step()?;
             fs.check_parent(&format!("graph/{page}"))?;
+            if fs.unread.contains(page) {
+                return Err(IoFailure {
+                    kind: ErrorKind::Io,
+                    completed: false,
+                    operation: None,
+                    os_error: None,
+                });
+            }
             Ok(fs.alpha(page, false))
         })
     }
@@ -1137,6 +1147,7 @@ impl HostIo for ModelFs {
             unavailable: self.down.then(|| "drafts unsynced".into()),
             unreadable: vec![],
             unsaved: vec![],
+            left: vec![],
         }
     }
 

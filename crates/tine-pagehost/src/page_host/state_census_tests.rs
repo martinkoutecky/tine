@@ -82,9 +82,10 @@ const WRITERS: &[(&str, &[&str], &str)] = &[
             "progress.rs::reconcile",
             "draft_worker.rs::apply_draft_terminal",
             "logical.rs::set_submitted",
+            "settle.rs::run_again",
         ],
         "the feed: mark adds, reconcile drains, an operation's caller marks its applied pages \
-         urgent, a window Submit marks its page urgent (PERF-FIXES D1); R5 removes the \
+         urgent, and so does a start for one that runs again, a window Submit marks its page urgent (PERF-FIXES D1); R5 removes the \
          special rename binding's separate changed-referrer set",
     ),
     (

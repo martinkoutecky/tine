@@ -188,6 +188,12 @@ impl<'a, F: HostIo> Holding<'a, F> {
             .is_some_and(|page| !page.conflict && page.obs.as_ref() == Some(&page.buf))
     }
 
+    /// The key's applied text, when its file was last seen to be absent.
+    pub(super) fn without_file(&self) -> Text {
+        let page = self.page().filter(|page| page.obs == Some(None));
+        page.and_then(|page| page.buf.clone())
+    }
+
     /// [`Self::reported`]'s conflict bit, read from the flag: no buffer compare.
     pub(super) fn in_conflict(&self) -> bool {
         matches!(

@@ -1,5 +1,6 @@
-//! A start settles a rename or merge a crash cut off: finished, or stopped
-//! with the old page and its links standing (`settle.rs`).
+//! A start decides about a rename or merge a crash cut off: it runs again to
+//! its end, or stops with the old page and its links standing (`settle.rs`).
+use super::tests::gives_up;
 use super::*;
 
 #[path = "settle_loss_tests.rs"]
@@ -60,7 +61,11 @@ fn start_with(f: Fixture, faults: &[(Phase, usize)]) -> Fixture {
         host,
         root,
     };
-    f.drain();
+    // A record that cannot leave now is tried again: it holds up no save.
+    for _ in 0..80 {
+        f.host.advance_draft();
+    }
+    assert!(f.host.worker.as_ref().is_none_or(DraftWorker::tidies));
     // The binding reads each recovered page's file before any save.
     for key in f.host.pages.keys().cloned().collect::<Vec<_>>() {
         f.host.observe(&key);
@@ -74,6 +79,13 @@ fn start(f: Fixture) -> Fixture {
 
 /// At most `cuts` steps of what the running host does next.
 fn run(f: &mut Fixture, mut cuts: usize) -> bool {
+    while f.host.worker.is_some() {
+        if cuts == 0 {
+            return false;
+        }
+        cuts -= 1;
+        f.host.advance_draft();
+    }
     for _ in 0..3 {
         let keys = ["c.md", "d.md", "e.md", "b.md", "a.md"];
         for key in keys
@@ -150,13 +162,10 @@ fn a_crash_at_every_step_of_a_rename_finishes_it_at_the_start() {
     loop {
         let mut f = renaming();
         let done = run(&mut f, cuts);
+        let left = [at(&f, "a.md"), at(&f, "b.md"), at(&f, "c.md")];
         let mut f = start(f);
-        assert_eq!(
-            at(&f, "a.md"),
-            None,
-            "cut {cuts}: moved at the start itself"
-        );
-        assert_eq!(at(&f, "c.md").as_deref(), Some(OLD), "cut {cuts}");
+        let now = [at(&f, "a.md"), at(&f, "b.md"), at(&f, "c.md")];
+        assert_eq!(now, left, "cut {cuts}: a start writes no page");
         ends(&mut f, None, RELINKED, Some(OLD));
         assert_eq!(trashed(&f), [OLD], "cut {cuts}");
         // Nothing is left for a later start.
@@ -241,19 +250,15 @@ fn a_text_on_no_page_is_unsaved_text() {
     }
 }
 
-/// Reviews 9ddbe65c4 F5 and 81aa28d35 F4: a stopped operation's removal is
-/// never run by a later start, whatever happened to the new page.
+/// A removal that failed at a start is tried again, and like every removal
+/// only beside its new page (reviews 9ddbe65c4 F5 and 81aa28d35 F4).
 #[test]
-fn a_disk_error_at_the_start_stops_the_operation_for_good() {
-    // The new page cannot be written.
-    let mut f = start_with(renaming(), &[(Phase::PageTemp, 1)]);
-    ends(&mut f, Some(OLD), LINK, None);
-    ends(&mut start(f), Some(OLD), LINK, None);
-    // The old page cannot be removed: both stay, the links follow.
-    let mut f = start_with(renaming(), &[(Phase::TrashMove, 1)]);
-    ends(&mut f, Some(OLD), RELINKED, Some(OLD));
+fn an_old_page_not_removed_at_a_start_stays_when_the_new_one_is_deleted() {
+    let mut f = start_with(renaming(), &[(Phase::TrashMove, 9)]);
+    assert!(run(&mut f, usize::MAX));
+    assert_eq!(at(&f, "a.md").as_deref(), Some(OLD));
     fs::remove_file(f.graph.join("c.md")).unwrap();
-    let mut f = start(start(f));
+    f.host.fs.faults.clear();
     ends(&mut f, Some(OLD), RELINKED, None);
     assert!(trashed(&f).is_empty());
 }
@@ -286,7 +291,8 @@ fn text_typed_on_either_page_meanwhile_survives() {
 }
 
 /// Typed on the new page before it was ever written. When the rename stops
-/// it is in no file, so it waits; the old page and its link stand.
+/// it is in no file, so it waits; the old page and its link stand. When only
+/// a write fails, it goes with the rename once that works.
 #[test]
 fn text_typed_on_a_new_page_never_written_survives_a_stopped_rename() {
     const TYPED: &str = "- old and new\n";
@@ -298,24 +304,26 @@ fn text_typed_on_a_new_page_never_written_survives_a_stopped_rename() {
         f
     };
     ends(&mut start(typed()), None, RELINKED, Some(TYPED));
-    for (taken, faults) in [
-        (Some("- other\n"), vec![]),
-        (None, vec![(Phase::PageTemp, 9)]),
-        (None, vec![(Phase::PageRename, 9)]),
-    ] {
-        let f = typed();
-        if let Some(other) = taken {
-            fs::write(f.graph.join("c.md"), other).unwrap();
-        }
-        let mut f = start_with(f, &faults);
+    for phase in [Phase::PageTemp, Phase::PageRename] {
+        let mut f = typed();
         for _ in 0..3 {
+            f = start_with(f, &[(phase, 90)]);
             assert!(run(&mut f, usize::MAX));
-            waits(&f, "c.md", TYPED);
-            let now = [at(&f, "a.md"), at(&f, "b.md"), at(&f, "c.md")];
-            let stand = [Some(OLD), Some(LINK), taken];
-            assert_eq!(now, stand.map(|t| t.map(String::from)), "{faults:?}");
-            f = start(f);
+            assert_eq!(f.host.pages["c.md"].buf, text(TYPED));
         }
+        f.host.fs.faults.clear();
+        ends(&mut f, None, RELINKED, Some(TYPED));
+    }
+    let f = typed();
+    fs::write(f.graph.join("c.md"), "- other\n").unwrap();
+    let mut f = start(f);
+    for _ in 0..3 {
+        assert!(run(&mut f, usize::MAX));
+        waits(&f, "c.md", TYPED);
+        let now = [at(&f, "a.md"), at(&f, "b.md"), at(&f, "c.md")];
+        let stand = [OLD, LINK, "- other\n"];
+        assert_eq!(now, stand.map(|t| Some(t.into())));
+        f = start(f);
     }
 }
 
@@ -634,7 +642,7 @@ fn a_waiting_new_page_given_up_stays_given_up() {
     let mut f = start(f);
     assert!(run(&mut f, usize::MAX));
     waits(&f, "c.md", "- old and new\n");
-    f.send("c.md", RequestKind::Discard);
+    f.send("c.md", gives_up(&f.host, "c.md"));
     f.drain();
     for _ in 0..3 {
         ends(&mut f, Some(OLD), LINK, Some("- other\n"));
@@ -716,11 +724,12 @@ fn cost_of_a_start_with_two_thousand_links() {
     let began = std::time::Instant::now();
     host.launch();
     let launched = began.elapsed();
-    assert!(!f.graph.join("a.md").exists() && f.graph.join("c.md").exists());
     assert_eq!(host.fs.draft_files(true).len(), 1);
     let began = std::time::Instant::now();
-    for n in 0..200 {
-        assert_eq!(host.start_save(&format!("r{n}.md")), Disposition::Pending);
+    let links = (0..200).map(|n| format!("r{n}.md"));
+    for key in ["c.md".into()].into_iter().chain(links) {
+        host.observe(&key);
+        assert_eq!(host.start_save(&key), Disposition::Pending);
         while host.job.is_some() {
             host.advance_save();
         }

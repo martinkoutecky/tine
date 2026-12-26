@@ -103,7 +103,7 @@ fn review_r1_failed_move_cannot_clear_unrecovered_source_refresh_error() {
 fn review_r1_discard_clears_obsolete_terminal_refresh_error() {
     let mut p = timed();
     failed_refresh(&mut p);
-    p.with_host(|h| assert_eq!(send(h, "a.md", RequestKind::Discard), Disposition::Applied));
+    p.with_host(|h| assert_eq!(discard(h, "a.md"), Disposition::Applied));
     time(&p, 100_000);
     pump(&mut p);
     assert!(p.host.pages["a.md"].clean());
@@ -1058,15 +1058,13 @@ fn stale_same_bytes_draft_does_not_report_a_new_conflict_before_refresh() {
 }
 
 /// The newer text of a page whose record holds an older one is recorded
-/// before its save (`Progress::recordable`), except on a page without a file:
-/// its save runs first. A rename or a move already recorded its receiver, and
-/// the ordinary refresh renews that record.
+/// before its save (`Progress::recordable`), on a page without a file too.
 #[test]
-fn a_page_without_a_file_is_not_recorded_before_its_save() {
-    for (case, key, moved, recorded) in [
-        ("has a file", "a.md", false, true),
-        ("new", "c.md", false, false),
-        ("new, an operation's receiver", "c.md", true, true),
+fn a_page_without_a_file_is_recorded_before_its_save() {
+    for (case, key, moved) in [
+        ("has a file", "a.md", false),
+        ("new", "c.md", false),
+        ("new, an operation's receiver", "c.md", true),
     ] {
         let mut p = timed();
         p.with_host(|h| {
@@ -1101,11 +1099,7 @@ fn a_page_without_a_file_is_not_recorded_before_its_save() {
         pump(&mut p);
         let (draft, save) = (first(&p, Phase::DraftTemp), first(&p, Phase::PageTemp));
         assert!(save.is_some(), "{case}");
-        assert_eq!(
-            draft.is_some_and(|draft| Some(draft) < save),
-            recorded,
-            "{case}"
-        );
+        assert!(draft.is_some_and(|draft| Some(draft) < save), "{case}");
         assert_eq!(p.host.fs.files[&format!("graph/{key}")].as_ref(), b"newer");
     }
 }
@@ -1411,7 +1405,7 @@ fn r2_escaped_custody_has_a_sticky_progress_notice() {
     assert_eq!(p.notice("a.md").custody_error, sticky, "after a later save");
     p.with_host(|h| {
         edit(h, "a.md", "E");
-        send(h, "a.md", RequestKind::Discard);
+        discard(h, "a.md");
     });
     run_for(&mut p, 10_000);
     assert_eq!(p.notice("a.md").custody_error, sticky, "after Discard");
@@ -1956,10 +1950,7 @@ fn rename_cost_removal_copy_failure_keeps_the_sibling_through_progress() {
     saved(&mut h, "c.md");
     h.fs.external("b.md", text("foreign b"), true);
     assert_eq!(h.observe("b.md"), Disposition::Applied);
-    assert_eq!(
-        send(&mut h, "a.md", RequestKind::Discard),
-        Disposition::Applied
-    );
+    assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
     h.receive("a.md");
     let mut p = Progress::new(h, ManualClock(Cell::new(0)));
     p.host.fs.inject(Phase::DraftTemp, [Fault::Before]);
@@ -1979,10 +1970,7 @@ fn rename_cost_removal_copy_failure_keeps_the_sibling_through_progress() {
     saved(&mut h, "c.md");
     h.fs.external("b.md", text("foreign b"), true);
     assert_eq!(h.observe("b.md"), Disposition::Applied);
-    assert_eq!(
-        send(&mut h, "a.md", RequestKind::Discard),
-        Disposition::Applied
-    );
+    assert_eq!(discard(&mut h, "a.md"), Disposition::Applied);
     h.receive("a.md");
     let mut p = Progress::new(h, ManualClock(Cell::new(0)));
     assert_eq!(poll(&mut p), Disposition::Pending);

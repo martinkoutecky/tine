@@ -1310,12 +1310,19 @@ impl PageHost {
     }
 
     /// `page_discard` (§3.1): the window consumed its unsent input first.
-    pub fn discard(&self, session: u64, id: u64, key: &str) -> Result<(), PageRefusal> {
+    /// `version` is the text it gives up; the page's newer text stays.
+    pub fn discard(
+        &self,
+        session: u64,
+        id: u64,
+        key: &str,
+        version: u64,
+    ) -> Result<(), PageRefusal> {
         let request = Request {
             id,
             generation: 0,
             page: key.into(),
-            kind: RequestKind::Discard,
+            kind: RequestKind::Discard(version),
         };
         self.admit(session, request, vec![])
     }

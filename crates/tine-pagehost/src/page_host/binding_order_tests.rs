@@ -301,7 +301,7 @@ fn a_discard_of_the_unwritten_new_page_gives_up_the_whole_rename() {
         until("the rename is admitted", || census(&live.host).0 == 1);
         let (key, _) = live.open(NEW);
         let id = live.id();
-        live.host.discard(live.host.session(), id, &key).unwrap();
+        live.discard(id, &key);
         live.answer(&key, id);
         caller.join().unwrap()
     });

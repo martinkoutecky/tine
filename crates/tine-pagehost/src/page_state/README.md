@@ -1,9 +1,9 @@
 # s3.5 executable storage model
 
 This private, unwired module transcribes `storage-s35.qnt` s3.5, SHA-256
-`2b8b0d7ff56381381c93d7bb010e0cfac44f4e7d1126f000f85dc8d8719bb003`.
+`881b8a029682983da1972d5162447ff1d74d6b0ac331bee0a44f419747022458`.
 The scenario source is `scenarios-s35.inc` s3.5, SHA-256
-`be194ce94d0ad282d311f6ddcd7c0ddb6f0d5415e44bc510e79dd76bd4e0134b`.
+`26ab908020b172ba590b78a80f4e6cd1da32f784bb1127b0ef74b49c6c4157c4`.
 s3.4 adds durable external name claimants (`Sys.claimed`, `extClaim`), the
 absent-create admission guard and `name-slot-create-over-claim` tag (MNS).
 s3.3 adds `opApply` (host-only-writer P2): one host operation applying caller
@@ -14,8 +14,8 @@ check, the drafts and the move gates.
 While Tine runs, a rename's pages are written in order: new pages, links, old
 pages, each old page only beside its new page's text. Giving up a new page that
 was never written gives up the whole operation. `settle.rs` is what a start does
-with an operation a crash cut off: finished whole, or stopped with the old pages
-and links standing, once and before anything touches a page. The owner claim
+with an operation a crash cut off: running again with its record's versions, or
+stopped with the old pages and links standing. It writes no page. The owner claim
 gates draft changes.
 `saving.rs` contains the ordinary save and draft transitions.
 It performs no I/O and has no clock, async tasks or production consumers.
@@ -76,8 +76,8 @@ Generators never write into the supplied model directory or proof lanes.
 Quint calls take `$TINE_AGENTS/og/.tlc.lock`; `TINE_AGENTS` defaults to the
 repository's sibling `tine-agents` directory.
 
-Regenerate the 236 three-page scenarios, 15 five-page vehicle scenarios, four
-profile oracles, 50 model-mutant oracles and three-path random traces from the
+Regenerate the 264 three-page scenarios, 16 five-page vehicle scenarios, four
+profile oracles, 56 model-mutant oracles and three-path random traces from the
 repository root:
 
 ```sh
@@ -87,7 +87,7 @@ bash -c 'source scripts/env.sh; export CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 LA
 ```
 
 The generator checks the pinned source hashes and expands intermediate
-assertions, conditionals and refusal checks for 12,834 scenario outcomes. It
+assertions, conditionals and refusal checks for 15,936 scenario outcomes. It
 distinguishes pass, disabled action, failed assertion and test returned false.
 Quint also reports QNT508 when an expectation follows a disabled action. The
 generator reads the diagnostic message to classify that case. Each sweep

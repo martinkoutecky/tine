@@ -13,7 +13,7 @@ import { benchEvent } from "../benchEvents";
 import { bindingCurrent, captureBinding, clearOnBindingInvalidated } from "../../binding";
 import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";
-import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed } from "../../interface/ipc.gen";
+import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed, UnsavedPage } from "../../interface/ipc.gen";
 import { editingId } from "../editorController";
 import { pagePropertyEntries, propertyKeyIdentities } from "../../text";
 import { errorFamily } from "../../errorFamily";
@@ -34,6 +34,8 @@ import { graphRewriteFrozen, onGraphRewriteThaw } from "../graphRewriteState";
 import { replayObservedChange, type ExternalChangeUi } from "../external";
 import { pageInstanceGeneration, recordOutline, rekeyPageInstance } from "../instance";
 import { doc, loadedPage, loadedPageByPath, pageReadOnly, setPageId, type SlotName } from "../model";
+import { loadedAddress } from "../dayDestination";
+import { pageIdentityKey } from "../../pageIdentity";
 import { ownerFileOf } from "../../names";
 import { alwaysAskHolds, untakenTexts, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
@@ -68,6 +70,20 @@ const titleIntents = new Set<string>();
 const landedAliasDrafts = new Map<string, { owner: string; blocks: BlockDto[]; generation: number | null }>();
 const landing = new Set<string>();
 let inventoryPending = false;
+/** Files whose text the host held beside them when this window bound: found
+ * after a crash, or kept from a closed window. Each stands under its path, and
+ * one without a file under its page's name too. A page takes no input until it
+ * shows that text (`showHeld`), so a key can never take its place. */
+const [unshown, setUnshown] = createSignal<ReadonlyMap<string, string> | null>(null);
+const nameEntry = (name: string) => `name:${pageIdentityKey(name)}`;
+
+/** The held file loaded page `name` does not show yet. O(1). */
+function unshownFile(name: string): string | undefined {
+  const held = unshown();
+  if (!held?.size) return undefined;
+  const page = loadedPage(name);
+  return page && held.get(loadedAddress(page) ?? nameEntry(name));
+}
 
 const [conflictList, setConflictList] = createSignal<string[]>([]);
 /** Moves when `conflictReason` of a page in `conflictList` does. */
@@ -133,7 +149,7 @@ function hostPort(): HostPort {
       return refusal;
     },
     move: (session, id, source, receiver, kinds) => backend().pageMove(session, id, source, receiver, kinds).catch(failed),
-    discard: (session, id, key) => backend().pageDiscard(session, id, key).catch(failed),
+    discard: (session, id, key, version) => backend().pageDiscard(session, id, key, version).catch(failed),
     close: (session, id, key) => backend().pageClose(session, id, key).catch(failed),
     saveNow: (session, keys) => backend().pageSaveNow(session, keys).catch(ignoreSaveHintFailure),
     // One bounded wait (F1); a failed call is a failed barrier, never success.
@@ -212,7 +228,9 @@ function admittedText(key: string, dto: PageDto): void {
 
 /** Bind this window to the graph's page host (after a graph load). A second
  * call for the same binding (a restore relaunched the host) rebinds. */
-export async function bindHost(options: { refreshLoaded?: boolean } = {}): Promise<void> {
+export async function bindHost(options: { refreshLoaded?: boolean; held?: readonly UnsavedPage[] } = {}): Promise<void> {
+  if (options.held) setUnshown(new Map(options.held.flatMap(({ path, page }) =>
+    [[path, path] as const, ...page ? [[nameEntry(page.name), path] as const] : []])));
   listen();
   watch();
   if (client && bound) {
@@ -273,6 +291,8 @@ clearOnBindingInvalidated(() => {
   problemToasts.clear();
   inventoryPending = false;
   pendingNeeds.clear();
+  setUnshown(null);
+  showing.clear();
   resetRefreshReads();
   hostChanged();
 });
@@ -318,7 +338,33 @@ function watch(): void {
       });
     });
     createEffect(on(() => isBlockMoving(), (moving) => { if (!moving) releaseHolds(); }, { defer: true }));
+    // A page that loads shows the text the host holds for it before anybody asks.
+    createEffect(() => {
+      hostRevision();
+      if (!unshown()?.size) return;
+      for (const { name } of doc.pages) {
+        const path = unshownFile(name);
+        if (path) untrack(() => void showHeld(name, path));
+      }
+    });
   });
+}
+
+const showing = new Set<string>();
+/** Open loaded page `name`, whose file `path` the host holds a text beside: the
+ * answer puts that text in the page, which takes input from then on. One the
+ * host cannot give now is asked for again. */
+async function showHeld(name: string, path: string): Promise<void> {
+  const c = host();
+  if (!c || showing.has(path)) return;
+  showing.add(path);
+  const release = c.acquire(name, { at: { path } });
+  try {
+    await c.whenIdle(name);
+    if (!c.isOpen(name)) await new Promise((resolve) => setTimeout(resolve, 1000));
+  } finally { showing.delete(path); }
+  if (client === c) setUnshown((held) => new Map([...held ?? []].filter(([, file]) => file !== path || !c.isOpen(name))));
+  release();
 }
 
 let watchingPending = false;
@@ -379,7 +425,8 @@ installOwnPublication(() => {
 export type ConflictReason = { kind: "disk-changed"; observedRev?: string | null;
   /** Which two texts the host last compared (`HostClient.comparison`); null when there is no file. */
   comparison: string | null };
-export type UnsavedState = "Saving" | "Conflict" | "Not saved";
+/** "NoFile": the text of a page without one, which waits for the user. */
+export type UnsavedState = "Saving" | "Conflict" | "NoFile" | "Not saved";
 
 /** Pages the conflict UI shows: conflicted, once the host reported the
  * conflict's draft custody (§3.3). */
@@ -617,11 +664,11 @@ async function savedReport(): Promise<UnsavedReport> {
   const listedNames = new Set<string>();
   const untaken = [...preUntaken, ...localUntakenEntries(c)], untakenNames = new Set(untaken.map((local) => local.name));
   for (const h of hostPages) {
-    const name = c.nameOfKey(h.key) ?? loadedPageByPath(h.path)?.name ?? h.path;
+    const name = c.nameOfKey(h.key) ?? loadedPageByPath(h.path)?.name ?? h.page?.name ?? h.path;
     // Input the host has not taken is not being saved, whatever older text it is saving.
-    const state: UnsavedState = h.conflict ? "Conflict" : h.failing || untakenNames.has(name) ? "Not saved" : "Saving";
+    const state: UnsavedState = h.conflict ? h.page ? "NoFile" : "Conflict" : h.failing || untakenNames.has(name) ? "Not saved" : "Saving";
     // The panel offers `page` as the draft: a copy only read from the file is not one.
-    byKey.set(h.key, { name, state, path: h.path, page: hostHolds(name) || hostBlocksReload(name) ? pageToDto(name) : null });
+    byKey.set(h.key, { name, state, path: h.path, page: hostHolds(name) || hostBlocksReload(name) ? pageToDto(name) : h.page });
     listedNames.add(name);
   }
   for (const local of untaken) {
@@ -803,13 +850,14 @@ export function transferInProgress(): boolean {
 }
 
 const frozenPageReads = new WeakMap<object, { name: string; value: () => boolean }>();
-/** A page whose input is frozen for a transition (a delete, transfer or freeze).
+/** A page whose input is frozen for a transition (a delete, transfer or
+ * freeze), or until it shows the text the host holds for it.
  * Loaded pages share one boolean derivation: save-status changes cannot wake
  * every row's write gate. O(1); the page's removal/replacement disposes it. */
 export function pageFrozen(name: string): boolean {
   const read = () => {
     hostRevision();
-    return deletedPages.has(name) || transferPages.has(name) || !!client?.isFrozen(name);
+    return deletedPages.has(name) || transferPages.has(name) || !!client?.isFrozen(name) || unshownFile(name) !== undefined;
   };
   const page = loadedPage(name);
   if (!page) return read();
@@ -936,7 +984,7 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
   };
   if (choice === "disk") {
     const given = await c.discard(name);
-    return given === "review-stale" ? chooseAgain() : given.refusal === null;
+    return given === "review-stale" || given.refusal === "stale" ? chooseAgain() : given.refusal === null;
   }
   const disk = c.disk(name);
   const ticket = disk && c.reviewTicket(name, disk.kind === "no-file" ? "absent" : disk.rev);
@@ -948,6 +996,18 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
   if (answer === "review-stale" || (answer.took && c.conflicted(name))) return chooseAgain();
   if (!answer.took) pushToast(msg("document-wiring-couldn-t-overwrite", { value1: name }), "error");
   return answer.took;
+}
+
+/** The user's answer for the text of a page without a file, opened here or
+ * not: it becomes that page (`keep`), or it is given up. */
+export async function decideWithoutFile(name: string, path: string, keep: boolean): Promise<boolean> {
+  const c = host();
+  if (!c) return false;
+  const release = c.acquire(name, { at: { path } });
+  try {
+    await c.whenIdle(name);
+    return await resolveConflict(name, keep ? "mine" : "disk");
+  } finally { release(); }
 }
 
 /** The live-conflict draft of `name`: its text, the revision it was installed

@@ -174,6 +174,8 @@ fn review_h444_history_through_actual_host() {
             ("load", json!([2])),
             ("opRename", json!([0, 2, [], []])),
             ("extWriteD", json!([0, 2, true])),
+            // The answer names the text the rename left there.
+            ("wRecv", json!([0])),
             ("wDiscard", json!([0])),
             ("deliverUp", json!([true])),
             ("wRecv", json!([0])),
@@ -549,23 +551,30 @@ fn all_s3_scenarios_in_four_profiles() {
     assert_eq!(published, expected);
     let expected = ["base", "R1", "weak", "all"].map(|p| format!("{p}/qOldDraftAfterStaleCrash"));
     assert_eq!(older, expected);
-    assert_eq!(comparisons, 988);
+    assert_eq!(comparisons, 1056);
     assert_eq!(
         (actions, barriers, twins, occupied, queued, effective),
-        (10552, 14470, 4, 0, 0, 8)
+        (13184, 18242, 4, 0, 0, 8)
     );
     eprintln!("host scenarios: {comparisons} outcomes / {actions} actions / {barriers} barriers / {twins} twin saveFail / {occupied} occupied stutters / {queued} queued stutters / {effective} effective renames");
 }
 
-/// The names an adapter with no forks cannot run: a start cut on the way.
-pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>() -> BTreeSet<String> {
+/// Runs what the adapter can; returns the names it `cannot`.
+pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>(
+    cannot: fn(&Value) -> bool,
+) -> Vec<String> {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/scenarios.json")).unwrap();
     assert_eq!(fixture["model_sha256"], Oracle::model_sha());
     let mut comparisons = 0;
     let mut mismatches = Vec::new();
-    let mut unsupported = BTreeSet::new();
+    let (mut run, mut skipped) = (0, Vec::new());
     for (name, pages) in fixture["scenario_pages"].as_object().unwrap() {
+        if cannot(&fixture["scenarios"][name]) {
+            skipped.push(name.clone());
+            continue;
+        }
+        run += 1;
         let program = fixture["scenarios"][name].as_array().unwrap();
         for oracle in fixture["oracles"]
             .as_array()
@@ -588,9 +597,7 @@ pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>() -> BTreeSet<Str
                         .to_owned()
                 }),
             };
-            if observed == "unsupported-native-probe" {
-                unsupported.insert(name.clone());
-            } else if observed != expected {
+            if observed != expected {
                 mismatches.push(format!(
                     "{profile}/{name}: expected {expected}, observed {observed}"
                 ));
@@ -598,19 +605,20 @@ pub(super) fn vehicle_scenarios_through_host<F: ConformanceIo>() -> BTreeSet<Str
             comparisons += 1;
         }
     }
-    assert_eq!(comparisons, 64);
+    assert_eq!(comparisons, 4 * run);
+    assert_eq!(run + skipped.len(), 16);
     assert!(
         mismatches.is_empty(),
         "{} host divergences\n{}",
         mismatches.len(),
         mismatches.join("\n")
     );
-    unsupported
+    skipped
 }
 
 #[test]
 fn vehicle_recovery_scenarios_in_four_profiles() {
-    assert!(vehicle_scenarios_through_host::<ModelFs>().is_empty());
+    assert!(vehicle_scenarios_through_host::<ModelFs>(|_| false).is_empty());
 }
 
 #[test]
@@ -891,7 +899,7 @@ fn ratchet(r: &Replayed, expected: &str) {
 fn committed_itf_traces_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/traces.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1298, barriers: 1884, twins: 1, occupied: 0, queued: 3, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 26, \"refusal-continuation/check\": 1, \"refusal-continuation/deliverUp\": 1, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/draftSync\": 2, \"refusal-continuation/flush\": 1, \"refusal-continuation/rename\": 1, \"refusal-continuation/wEdit\": 2, \"refusal-continuation/wOpTo\": 1, \"refusal-continuation/wRecv\": 4, \"refusal-continuation/wResolve\": 2, \"twin-continuation/draftSync\": 1, \"twin-suffix/dirSync\": 1}, truncated: [], unreplayed: 0 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 32, scripted: 1280, actions: 1298, barriers: 1917, twins: 1, occupied: 0, queued: 2, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 23, \"refusal-continuation/check\": 1, \"refusal-continuation/dirSync\": 1, \"refusal-continuation/flush\": 1, \"refusal-continuation/rename\": 1, \"refusal-continuation/wEdit\": 1, \"refusal-continuation/wOpTo\": 1, \"refusal-continuation/wRecv\": 2, \"refusal-continuation/wResolve\": 1, \"twin-continuation/draftSync\": 1, \"twin-suffix/dirSync\": 1}, truncated: [], unreplayed: 0 }");
 }
 
 fn frozen_twin_then_delete() -> Value {
@@ -1039,7 +1047,7 @@ fn generated_itf_traces_through_host() {
 fn committed_witnesses_through_host() {
     let fixture: Value =
         serde_json::from_str(include_str!("../../tests/fixtures/s2/witnesses.json")).unwrap();
-    ratchet(&replay(&fixture, None), "Replayed { traces: 45, scripted: 8509, actions: 8531, barriers: 10716, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 24}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 45, scripted: 8517, actions: 8540, barriers: 10726, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }
 
 #[test]
@@ -1052,5 +1060,5 @@ fn short_witnesses_through_host() {
         .as_array_mut()
         .unwrap()
         .retain(|trace| trace["states"].as_array().unwrap().len() <= 100);
-    ratchet(&replay(&fixture, None), "Replayed { traces: 42, scripted: 500, actions: 522, barriers: 705, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 24}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
+    ratchet(&replay(&fixture, None), "Replayed { traces: 42, scripted: 508, actions: 531, barriers: 715, twins: 0, occupied: 0, queued: 0, effective: 0, save_kinds: 0, stutters: {\"publish/check\": 25}, truncated: [\"truncated/publish@6:R1/save-phases-and-r1-race\"], unreplayed: 2 }");
 }

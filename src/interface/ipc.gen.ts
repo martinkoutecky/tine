@@ -359,7 +359,13 @@ export type DisplayDraft = { sort?: Array<[Field, SortDir]>,
 group_by?: Field, columns?: Array<Field>, aggregates?: Array<[Field, AggFn]>, sample?: number, };
 export type DisplayKnownGraph = { path: string, name: string, display_path: string, };
 export type Disposition = "unspellable" | "normalizedKey";
-export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, };
+export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, 
+/**
+ * Files a cut-off rename or merge was to remove, which this launch found
+ * and left standing: a new page's place was taken, or the old page had
+ * changed.
+ */
+left: Array<string>, };
 export type EditKind = "insert-blocks" | "save-block" | "move-blocks" | "delete-blocks" | "create-page" | "delete-page" | "rename-page" | "replace-page";
 export type EditorFocusEntry = "enter-split" | "other";
 export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
@@ -2244,7 +2250,12 @@ conflict: boolean,
 /**
  * Its saves keep failing (the save-error notice).
  */
-failing: boolean, };
+failing: boolean, 
+/**
+ * Its text, when the page has no file. In conflict it waits until the
+ * user keeps it as a page or throws it away.
+ */
+page: PageDto | null, };
 export type UpdaterFailureCause = "network" | "invalid_manifest" | "unsupported_target" | "invalid_signature" | "install_failed" | "relaunch_failed" | "unknown";
 export type UpdaterFailureStage = "manifest_fetch" | "manifest_parse" | "target_selection" | "download" | "signature_verification" | "install" | "relaunch";
 export type Value = { "kind": "text", text: string, } | { "kind": "number", number: number, } | { "kind": "date", literal: string, } | { "kind": "bool", bool: boolean, } | { "kind": "list", items: Array<Value>, } | { "kind": "none" };
@@ -2476,7 +2487,7 @@ export interface Commands {
   page_close: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
   page_delete: { args: { session: number; name: string; kind: PageKind; expectedPath?: string | null }; result: PageOperation };
   page_delete_file: { args: { session: number; path: string; baseRev: string }; result: PageOperation };
-  page_discard: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
+  page_discard: { args: { session: number; id: number; key: string; version: number }; result: PageRefusal | null };
   page_drafts_retry: { args: Record<string, never>; result: void };
   page_icons: { args: { names: Array<string> }; result: { [key in string]: string } };
   page_inventory: { args: Record<string, never>; result: Served<PageInventoryWire> };
@@ -2730,7 +2741,7 @@ export abstract class NativePassThrough {
   pageAliasGroup(name: IpcPayload<"page_alias_group">["name"]) { return this.call("page_alias_group", { name }); }
   pageBacklinkCounts() { return this.call("page_backlink_counts"); }
   pageClose(session: IpcPayload<"page_close">["session"], id: IpcPayload<"page_close">["id"], key: IpcPayload<"page_close">["key"]) { return this.call("page_close", { session, id, key }); }
-  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"]) { return this.call("page_discard", { session, id, key }); }
+  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"], version: IpcPayload<"page_discard">["version"]) { return this.call("page_discard", { session, id, key, version }); }
   pageDraftsRetry() { return this.call("page_drafts_retry"); }
   pageIcons(names: IpcPayload<"page_icons">["names"]) { return this.call("page_icons", { names }); }
   pageInventory() { return this.call("page_inventory"); }

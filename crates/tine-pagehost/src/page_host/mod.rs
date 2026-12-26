@@ -254,7 +254,8 @@ enum RequestKind {
         version: u64,
         resolve: Option<Text>,
     },
-    Discard,
+    /// The version of the text it gives up.
+    Discard(u64),
     Move {
         receiver: PageKey,
         source_text: Text,
@@ -526,6 +527,8 @@ struct Host<F: HostIo> {
     /// them meanwhile, so the next host never recovers a copy the stop
     /// should have retired (a restore's in particular).
     vehicle_debt: BTreeSet<PageKey>,
+    /// Old pages a cut-off rename or merge left standing at the launch.
+    left: BTreeSet<PageKey>,
     pages: BTreeMap<PageKey, Page>,
     custody: BTreeMap<PageKey, Debt>,
     retire: BTreeMap<String, Retire>,
@@ -578,6 +581,7 @@ impl<F: HostIo> Host<F> {
             live_ops: BTreeMap::new(),
             changed: BTreeMap::new(),
             vehicle_debt: BTreeSet::new(),
+            left: BTreeSet::new(),
             pages: BTreeMap::new(),
             custody: BTreeMap::new(),
             retire: BTreeMap::new(),
@@ -1051,7 +1055,7 @@ impl<F: HostIo> Host<F> {
         }
         let mut keys = BTreeSet::from([request.page.clone()]);
         // A Discard of a rename's unwritten new page gives up all its pages.
-        if let RequestKind::Discard = request.kind {
+        if let RequestKind::Discard(_) = request.kind {
             keys.extend(
                 self.order
                     .rename_of(&request.page)
@@ -1120,7 +1124,7 @@ impl<F: HostIo> Host<F> {
                 self.set_submitted(key, page);
                 self.answer(request, key, true);
             }
-            RequestKind::Discard => self.discard(request),
+            RequestKind::Discard(version) => self.discard(request, *version),
             RequestKind::Move {
                 receiver,
                 source_text,
@@ -1346,8 +1350,6 @@ impl<F: HostIo> Host<F> {
             self.settle(&key);
         }
         self.fs.graph_launch(&self.keys.iter().cloned().collect());
-        // Before anything else touches a page: what a crash left of each
-        // rename or merge is finished or stopped, here and now.
         self.alive = true;
         // Make every readable recovered entry durable before anything rests
         // on it: a process crash may have left one without its directory
@@ -1356,23 +1358,23 @@ impl<F: HostIo> Host<F> {
         let synced = matches!(self.fs.draft_sync(), Ok(Witness::Durable));
         self.after_draft_sync(synced, &scan);
         let vehicles = logical::newest_vehicles(&scan);
-        let settled = self.settle_operations(&scan, &vehicles);
+        // Before anything else touches a page: which cut-off operations go on.
+        let decided = self.decide_operations(&scan, &vehicles);
         self.with_locks(&keys, |host| {
             for (key, record) in &scan.logical {
-                if settled.contains(key) {
+                if decided.done.contains(key) {
                     continue;
                 }
                 host.storage_diag
                     .drafts_recovered
                     .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                host.version = host.next_version();
-                let base = host.start_base(record, &vehicles, scan.made.contains(key));
+                let base = host.start_base(record, &vehicles, &decided);
                 host.set_page(
                     key,
                     Some(Page {
                         buf: record.bytes.clone(),
                         base,
-                        version: host.version,
+                        version: record.version,
                         typed: true,
                         risk: true,
                         conflict: false,
@@ -1381,9 +1383,9 @@ impl<F: HostIo> Host<F> {
                 );
             }
         });
-        if synced {
-            self.drop_operations(&scan, &vehicles, &settled);
-        }
+        let over = decided.over.clone();
+        self.left = decided.left.clone();
+        self.run_again(decided);
         let durable = drafts::scan(self.fs.draft_files(true));
         self.drafts = durable.files;
         self.index_drafts();
@@ -1395,11 +1397,7 @@ impl<F: HostIo> Host<F> {
         };
         self.fs.draft_changes();
         if synced {
-            let ended = |(name, op): (&String, &String)| {
-                (!self.drafts.contains_key(op)).then(|| name.clone())
-            };
-            let stale = scan.decisions.iter().filter_map(ended).collect();
-            self.tidy_drafts(stale)
+            self.tidy_drafts(over)
         } else {
             Disposition::Applied
         }
@@ -1424,14 +1422,16 @@ impl<F: HostIo> Host<F> {
             let _ = self.fs.quarantine(name);
         }
         self.sync_drafts();
-        Ok(self.tidy_drafts(vec![]))
+        Ok(self.tidy_drafts(BTreeSet::new()))
     }
 
     /// Launch's representation cleanup over the durable index (§4): retire
-    /// superseded page vehicles. Only once the census is durable (M2).
-    fn tidy_drafts(&mut self, stale: Vec<String>) -> Disposition {
+    /// superseded page vehicles, and the operations' that are `over` or whose
+    /// page a newer one took. Only once the census is durable (M2).
+    fn tidy_drafts(&mut self, mut over: BTreeSet<String>) -> Disposition {
         let logical = drafts::logical(self.drafts.values());
-        let mut tasks = VecDeque::new();
+        over.extend(drafts::taken_over(&self.drafts));
+        let mut tasks = self.absorb(&over);
         for (key, record) in &logical {
             tasks.extend(
                 drafts::older_vehicles(&self.drafts, key, Some(record.wseq))
@@ -1439,7 +1439,6 @@ impl<F: HostIo> Host<F> {
                     .map(Vehicle::remove),
             );
         }
-        tasks.extend(stale.into_iter().map(Vehicle::remove));
         let Some(task) = tasks.pop_front() else {
             return Disposition::Applied;
         };
@@ -1449,8 +1448,8 @@ impl<F: HostIo> Host<F> {
             pages: logical.keys().cloned().collect(),
             before: logical,
             application: Some(Application::Representation),
-            retry_copy: false,
-            records: vec![],
+            retry_copy: task.bytes.is_some(),
+            records: draft_worker::vehicle_records(&task),
             task,
             remaining: tasks,
             allocator: true,

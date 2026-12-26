@@ -90,6 +90,10 @@ pub struct DraftStatus {
     pub(crate) unavailable: Option<String>,
     pub(crate) unreadable: Vec<String>,
     pub(crate) unsaved: Vec<UnsavedPage>,
+    /// Files a cut-off rename or merge was to remove, which this launch found
+    /// and left standing: a new page's place was taken, or the old page had
+    /// changed.
+    pub(crate) left: Vec<String>,
 }
 
 /// A page whose text is not on disk yet, and why (STEP3 §9, B-QA).
@@ -108,6 +112,9 @@ pub struct UnsavedPage {
     pub(crate) conflict: bool,
     /// Its saves keep failing (the save-error notice).
     pub(crate) failing: bool,
+    /// Its text, when the page has no file. In conflict it waits until the
+    /// user keeps it as a page or throws it away.
+    pub(crate) page: Option<Box<tine_index::model::PageDto>>,
 }
 
 /// One invocation exposes one publication phase. No filesystem access escapes

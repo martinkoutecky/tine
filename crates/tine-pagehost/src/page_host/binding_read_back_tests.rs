@@ -43,7 +43,7 @@ fn answer_conflict(live: &Live, page: &str, keep_mine: bool, theirs: &str) {
             .unwrap()
     } else {
         let id = live.id();
-        live.host.discard(live.host.session(), id, &key).unwrap();
+        live.discard(id, &key);
         id
     };
     live.answer(&key, id);

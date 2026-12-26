@@ -183,11 +183,26 @@ impl PageHost {
     pub fn draft_status(&self) -> DraftStatus {
         let recovered = self.recovered.clone();
         let status = self.driver.shared.read(move |state| {
-            let mut status = state.progress.host.fs.draft_status();
-            status.unsaved = reported_unsaved(state, &recovered);
-            status
+            let host = &state.progress.host;
+            let mut status = host.fs.draft_status();
+            status.left = host.left.iter().map(|key| host.fs.spelling(key)).collect();
+            (status, reported_unsaved(state, &recovered))
         });
-        status.expect("page host driver ended")
+        let (mut status, unsaved) = status.expect("page host driver ended");
+        status.unsaved = self.with_texts(unsaved);
+        status
+    }
+
+    /// The reported pages, each text without a file read as its page.
+    fn with_texts(&self, pages: Vec<(io::UnsavedPage, Text)>) -> Vec<io::UnsavedPage> {
+        let seam = self.store.host_seam();
+        let read = |(mut page, text): (io::UnsavedPage, Text)| {
+            let id = PageId::from(page.path.as_str());
+            let dto = text.and_then(|text| seam.page_dto_for_bytes(&id, &text, None).ok()?);
+            page.page = dto.map(Box::new);
+            page
+        };
+        pages.into_iter().map(read).collect()
     }
 
     /// Pages the host holds whose text is not on disk yet (`Holding::reported`),
@@ -200,14 +215,11 @@ impl PageHost {
     ) -> Option<Vec<io::UnsavedPage>> {
         let deadline = super::driver::Deadline::At(tine_base::clock::Instant::now() + bound);
         let recovered = self.recovered.clone();
-        self.driver
-            .shared
-            .read_by(deadline, move |state| {
-                (state.progress.host.alive && state.book.session == session)
-                    .then(|| reported_unsaved(state, &recovered))
-            })
-            .ok()
-            .flatten()
+        let pages = self.driver.shared.read_by(deadline, move |state| {
+            (state.progress.host.alive && state.book.session == session)
+                .then(|| reported_unsaved(state, &recovered))
+        });
+        pages.ok().flatten().map(|pages| self.with_texts(pages))
     }
 
     /// `page_drafts_retry` (S3): re-probe down draft I/O in the running
@@ -244,10 +256,12 @@ impl PageHost {
     }
 }
 
+/// The pages holding text that is not in their file, and the text of each that
+/// has no file.
 fn reported_unsaved(
     state: &State<ProductionIo, SystemClock>,
     recovered: &BTreeMap<PageKey, u64>,
-) -> Vec<io::UnsavedPage> {
+) -> Vec<(io::UnsavedPage, Text)> {
     let host = &state.progress.host;
     host.logical_keys()
         .into_iter()
@@ -258,13 +272,16 @@ fn reported_unsaved(
             if recovered && host.holding(&key).on_disk() {
                 return None;
             }
-            Some(io::UnsavedPage {
+            let text = host.holding(&key).without_file();
+            let page = io::UnsavedPage {
                 path: host.fs.spelling(&key),
                 recovered,
                 conflict,
                 failing: state.progress.notice(&key).save_error,
+                page: None,
                 key,
-            })
+            };
+            Some((page, text))
         })
         .collect()
 }
