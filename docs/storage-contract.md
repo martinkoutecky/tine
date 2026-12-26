@@ -1639,10 +1639,22 @@ order itself lives in memory only.
   order (`Order::runs`), never from a page's text, so its record goes whatever is
   typed on its pages, and that text has a record of its own (`old_page_tests.rs`,
   `a_rename_given_up_stays_given_up_over_every_start`).
-- **Text typed on the old page** of a running rename, or on any page an
-  operation is removing, ends that removal and is saved like any other text,
-  also while the draft directory cannot be written, after the look above. No later start removes that
-  page: its file is no longer as the operation found it.
+- **Text typed on the old page of a running rename or merge** ends that
+  removal and is saved like any other text, also while the draft directory
+  cannot be written, after the look above. No later start removes that page:
+  its file is no longer as the operation found it. The old text stands on the
+  new page.
+- **Text typed on a page whose deletion is not finished** (by a deletion, a
+  pull or another operation that moves no page) was typed on no file
+  (`Page::submit`). The deleted text stands nowhere else, so its file is not
+  replaced: the removal ends, both texts are kept and Tine asks. The record
+  holds the text as typed on no file, so this holds after any number of starts.
+  "Keep mine" copies the file into the trash first and is refused while that
+  fails; "Use disk" leaves the file. Until an answer the typed text stays on the
+  page, unsaved, and typing goes on. While it runs, Tine names the unfinished
+  deletion in the question; after a restart it no longer knows that (proof
+  `crates/tine-ops/tests/attack_proof.rs`, `h_…`; model `ownTypedOnDeleted`,
+  mutant `MTypedOnOld`).
 - Tag `1` files, the decisions Tine wrote until December 2026, are read and
   never written. Each one, a damaged one included, stops its operation at the
   next start; the text typed over an endpoint is that page's record.

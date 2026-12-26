@@ -422,7 +422,7 @@ installOwnPublication(() => {
 
 // ------------------------------------------------------------------ state view
 
-export type ConflictReason = { kind: "disk-changed"; observedRev?: string | null;
+export type ConflictReason = { kind: "disk-changed" | "not-removed"; observedRev?: string | null;
   /** Which two texts the host last compared (`HostClient.comparison`); null when there is no file. */
   comparison: string | null };
 /** "NoFile": the text of a page without one, which waits for the user. */
@@ -558,7 +558,7 @@ export function conflictReason(name: string): ConflictReason | undefined {
   const c = host();
   if (!c?.conflicted(name)) return undefined;
   const disk = c.disk(name);
-  return { kind: "disk-changed", observedRev: disk ? (disk.kind === "no-file" ? null : disk.rev) : undefined, comparison: c.comparison(name) };
+  return { kind: c.unremoved(name) ? "not-removed" : "disk-changed", observedRev: disk ? (disk.kind === "no-file" ? null : disk.rev) : undefined, comparison: c.comparison(name) };
 }
 
 /** The pages `hostBlocksReload` holds: the working set never evicts them. */

@@ -1,8 +1,9 @@
 //! Text typed on a page that a running operation still has to remove, while
-//! the recovery folder takes no writes: the page is saved and input goes on.
-//! However often Tine is killed and started afterwards, with the folder
-//! broken or working again, that text is never removed, and never replaced
-//! without a question.
+//! the recovery folder takes no writes and input goes on. Under a renamed
+//! page's old name it is saved. On a page whose deletion is unfinished the
+//! file keeps the deleted text and Tine asks. However often Tine is killed and
+//! started afterwards, with the folder broken or working again, no text is
+//! removed, and none is replaced without a question.
 use super::*;
 
 const FIRST: &str = "- typed under the old name\n";
@@ -41,12 +42,23 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
     assert!(live.root.join(page).exists(), "the removal still waits");
     for text in [FIRST, TYPED] {
         type_into(live, page, text);
-        live.until_disk(page, text);
+        if action == "name-rename" {
+            live.until_disk(page, text);
+        }
     }
     // Another page too.
     type_into(live, "pages/Another.md", MINE);
     live.until_disk("pages/Another.md", MINE);
-    assert_eq!(live.disk(page), TYPED);
+    if action == "name-rename" {
+        assert_eq!(live.disk(page), TYPED);
+    } else {
+        assert_eq!(live.disk(page), BASE);
+        assert!(held(&|host| {
+            host.pages.get(page).is_some_and(|p| {
+                p.conflict && p.buf.as_ref().is_some_and(|b| b[..] == *TYPED.as_bytes())
+            })
+        }));
+    }
     std::process::abort();
 }
 
@@ -107,8 +119,41 @@ fn a_renames_old_name(fault: &str) {
     });
 }
 
+/// The deleted text stays, in the file or in the trash once a start can move
+/// it there. What was typed is asked about wherever it is still held.
 fn a_deleted_page(fault: &str) {
-    starts(&format!("name-delete:{fault}"), PAGE, |_, _| {});
+    let case = format!("name-delete:{fault}");
+    let mut dir = attack::dead(&case);
+    for start in 1..=4 {
+        if start <= 2 && fault == "locked" {
+            older::lock(dir.path());
+        } else if start <= 2 {
+            for phase in [Phase::DraftTemp, Phase::DraftUnlink] {
+                crate::page_host::faults::fail(phase, std::io::ErrorKind::Other, 10_000);
+            }
+        } else {
+            older::unlock(dir.path());
+        }
+        let live = attack::start(dir);
+        let case = format!("{case}, start {start}");
+        let found = files(live._dir.path());
+        let deleted = found.iter().any(|(path, bytes)| {
+            path.starts_with("graph/")
+                && (path == &format!("graph/{PAGE}") || path.contains(".recycle"))
+                && bytes == BASE.as_bytes()
+        });
+        assert!(deleted, "{case}: {found:?}");
+        assert!(
+            (found.iter()).all(|(path, bytes)| {
+                path != &format!("graph/{PAGE}") || bytes == BASE.as_bytes()
+            }),
+            "{case}: {found:?}"
+        );
+        for held in live.host.draft_status().unsaved {
+            assert!(held.path != PAGE || held.conflict, "{case}: {held:?}");
+        }
+        dir = copied(live);
+    }
 }
 
 #[test]
@@ -117,12 +162,12 @@ fn text_under_a_renamed_pages_old_name_is_saved_while_no_record_can_be_written()
 }
 
 #[test]
-fn text_on_a_page_being_deleted_is_saved_while_no_record_can_be_written() {
+fn text_on_a_page_being_deleted_is_asked_about_while_no_record_can_be_written() {
     a_deleted_page("all");
 }
 
 #[test]
-fn text_on_a_page_being_deleted_is_saved_while_no_record_can_be_removed() {
+fn text_on_a_page_being_deleted_is_asked_about_while_no_record_can_be_removed() {
     a_deleted_page("unlink");
 }
 

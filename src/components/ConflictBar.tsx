@@ -27,6 +27,7 @@ export function ConflictBar(): JSX.Element {
               <div class="conflict-banner">
                 <span class="conflict-msg">
                   <Rich message={live() ? msg("conflict-bar-live-notice", { name })
+                    : conflictReason(name)?.kind === "not-removed" ? msg("conflict-bar-not-removed-notice", { name })
                     : msg("conflict-bar-unsaved-notice", { name, deleted: conflictReason(name)?.observedRev === null ? 1 : 0 })} /></span>
                 <span class="conflict-actions">
                   <Show when={live()}>

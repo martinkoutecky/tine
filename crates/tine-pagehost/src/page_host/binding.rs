@@ -193,6 +193,11 @@ pub struct MailPage {
     pub version: u64,
     /// The buffer conflicts with the file on disk.
     pub conflict: bool,
+    /// The conflict is over a deleted page whose file could not be moved to
+    /// the trash, typed on since.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub unremoved: Option<bool>,
     /// The buffer is not known durable on disk.
     pub risk: bool,
     /// The last observed disk state: what Keep mine resolves against.

@@ -38,6 +38,14 @@ fn took_disk(g: &mut Value, p: usize, page: &Value) {
     }
 }
 
+/// Quint: typedOnDeleted
+fn typed_on_deleted(g: &mut Value, before: &Value, p: usize) {
+    let s = &before["s"];
+    if s["pages"][p]["buf"] == ABSENT && s["carried"][p][0] == NONE && s["disk"][p] != ABSENT {
+        g["doomed"][p] = s["disk"][p].clone();
+    }
+}
+
 /// Quint: oblDiscarded
 fn left_order(obl: &mut BTreeSet<(usize, usize, i64, usize)>, before: &Value, p: usize) {
     let mut ended = BTreeSet::new();
@@ -935,6 +943,11 @@ impl<F: ConformanceIo> Driver<F> {
                         let resolve = u["ro"].as_i64().unwrap() != NONE;
                         let stale = !resolve && u["bv"] != before["s"]["pages"][p]["ver"];
                         owed.remove(&(p, u["t"].as_i64().unwrap()));
+                        if resolve {
+                            g["doomed"][p] = json!(NONE);
+                        } else {
+                            typed_on_deleted(g, &before, p);
+                        }
                         // Text typed on a page a rename is to remove ends that removal.
                         let removal = before["s"]["pages"][p]["buf"] == ABSENT;
                         if removal && actual["pages"][p]["buf"] != ABSENT {
@@ -957,6 +970,8 @@ impl<F: ConformanceIo> Driver<F> {
                         owed.remove(&(q, u["t2"].as_i64().unwrap()));
                         let took = actual["pages"][p]["ver"] != before["s"]["pages"][p]["ver"];
                         if took {
+                            typed_on_deleted(g, &before, p);
+                            typed_on_deleted(g, &before, q);
                             mine.extend([p, q]);
                             tag = "uOp";
                         } else {
@@ -970,6 +985,7 @@ impl<F: ConformanceIo> Driver<F> {
                             for q in 0..self.windows.len() {
                                 if actual["pages"][q]["ver"] != before["s"]["pages"][q]["ver"] {
                                     mine.insert(q);
+                                    g["doomed"][q] = json!(NONE);
                                     took_disk(g, q, &actual["pages"][q]);
                                 }
                             }
@@ -1054,6 +1070,17 @@ impl<F: ConformanceIo> Driver<F> {
                 let read = g["opRead"][p].as_array().unwrap().contains(&j["base"]);
                 if g["guard"] == true && j["bytes"] != j["base"] && !seen && !wrote && !read {
                     insert(&mut g["bad"], json!("G-overwrote-unseen"));
+                }
+                if j["bytes"] != ABSENT
+                    && j["bytes"] != j["base"]
+                    && g["doomed"][p] == j["base"]
+                    && before["s"]["disk"][p] == j["base"]
+                    && !before["s"]["trash"][p]
+                        .as_array()
+                        .unwrap()
+                        .contains(&j["base"])
+                {
+                    insert(&mut g["bad"], json!("D-overwrote-deleted"));
                 }
                 g["guard"] = json!(false);
             }

@@ -12,7 +12,7 @@ use tine_engine::{HostEffect as Effect, HostExpected as Expected, Input};
 use tine_names::PageId;
 use tine_ops::pages::{merge_pages, rename_page_expected};
 use tine_pagehost::host_faults::{abort_before, fail, Phase};
-use tine_pagehost::{DraftOwnership, PageHost};
+use tine_pagehost::{DiskToken, DraftOwnership, PageHost};
 use tine_store::{EditKind, Store};
 
 const DAY: &str = "journals/2026_01_02.md";
@@ -31,55 +31,134 @@ fn start(root: &Path) -> (Arc<Store>, PageHost, Mail) {
     (store, host, mail)
 }
 
-/// Append a line to the page as the editor does.
-fn type_on(store: &Store, host: &PageHost, mail: &Mail, page: &str, line: &str) {
-    let answer = |key: &str, id: u64| loop {
+/// One page open in this window: its key, the next request id, and what it shows.
+struct Window<'a> {
+    store: &'a Store,
+    host: &'a PageHost,
+    mail: &'a Mail,
+    page: PageId,
+    key: String,
+    session: u64,
+    id: u64,
+    held: serde_json::Value,
+}
+
+impl<'a> Window<'a> {
+    fn open(store: &'a Store, host: &'a PageHost, mail: &'a Mail, page: &str) -> Self {
+        let window = serde_json::to_value(host.window_reloaded()).unwrap();
+        let (session, id) = (
+            window["session"].as_u64().unwrap(),
+            window["nextId"].as_u64().unwrap(),
+        );
+        let page = PageId::from(page);
+        let opened = host.open(session, id, &page).unwrap();
+        let key = serde_json::to_value(&opened).unwrap()["key"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let held = answer(mail, &key, id);
+        Self {
+            store,
+            host,
+            mail,
+            page,
+            key,
+            session,
+            id: id + 1,
+            held,
+        }
+    }
+
+    /// The page's blocks, as lines of its file.
+    fn text(&self) -> String {
+        let blocks = self.held["page"]["text"]["dto"]["blocks"].as_array();
+        (blocks.into_iter().flatten())
+            .map(|block| format!("{}{}\n", self.bullet(), block["raw"].as_str().unwrap()))
+            .collect()
+    }
+
+    fn bullet(&self) -> &'static str {
+        match self.page.as_str().ends_with(".org") {
+            true => "* ",
+            false => "- ",
+        }
+    }
+
+    fn version(&self) -> u64 {
+        self.held["page"]["version"].as_u64().unwrap()
+    }
+
+    fn dto(&self, body: &str) -> tine_index::model::PageDto {
+        let seam = self.store.host_seam();
+        let dto = seam.page_dto_for_bytes(&self.page, body.as_bytes(), None);
+        dto.unwrap().unwrap()
+    }
+
+    /// Send `body` as the page's text; with `resolve`, as Keep mine.
+    fn send(&mut self, body: &str, resolve: Option<&DiskToken>) -> Result<(), String> {
+        let (dto, version) = (self.dto(body), self.version());
+        let kinds = [EditKind::SaveBlock];
+        let (session, id) = (self.session, self.id);
+        self.host
+            .submit(session, id, &self.key, &dto, version, resolve, &kinds)
+            .map_err(|refused| format!("{refused:?}"))?;
+        self.held = answer(self.mail, &self.key, id);
+        assert_eq!(self.held["answer"]["took"], true);
+        self.id += 1;
+        Ok(())
+    }
+
+    /// The last mail about the page within `wait` ms.
+    fn settled(&mut self, wait: u64) -> &serde_json::Value {
+        let wait = Duration::from_millis(wait);
+        while let Ok(mail) = self.mail.recv_timeout(wait) {
+            if mail["key"] == self.key.as_str() && !mail["page"].is_null() {
+                self.held = mail;
+            }
+        }
+        &self.held["page"]
+    }
+}
+
+fn answer(mail: &Mail, key: &str, id: u64) -> serde_json::Value {
+    loop {
         let m = mail
             .recv_timeout(Duration::from_secs(20))
             .expect("an answer");
         if m["key"] == key && m["answer"]["id"] == id {
             return m;
         }
-    };
-    let window = serde_json::to_value(host.window_reloaded()).unwrap();
-    let (session, id) = (
-        window["session"].as_u64().unwrap(),
-        window["nextId"].as_u64().unwrap(),
-    );
-    let opened = host.open(session, id, &PageId::from(page)).unwrap();
-    let key = serde_json::to_value(&opened).unwrap()["key"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let held = answer(&key, id);
-    let mut body = String::new();
-    for block in held["page"]["text"]["dto"]["blocks"]
-        .as_array()
-        .into_iter()
-        .flatten()
-    {
-        body += &format!("- {}\n", block["raw"].as_str().unwrap());
     }
-    body += &format!("- {line}\n");
-    let page = PageId::from(page);
-    let dto = store
-        .host_seam()
-        .page_dto_for_bytes(&page, body.as_bytes(), None);
-    let (dto, version) = (
-        dto.unwrap().unwrap(),
-        held["page"]["version"].as_u64().unwrap(),
-    );
-    host.submit(
-        session,
-        id + 1,
-        &key,
-        &dto,
-        version,
-        None,
+}
+
+/// Append a line to the page as the editor does.
+fn type_on(store: &Store, host: &PageHost, mail: &Mail, page: &str, line: &str) {
+    let mut window = Window::open(store, host, mail, page);
+    let body = format!("{}{}{line}\n", window.text(), window.bullet());
+    window.send(&body, None).unwrap();
+}
+
+/// Blocks holding `line` move from `from` onto `onto`, as a drag does.
+fn move_onto(store: &Store, host: &PageHost, mail: &Mail, from: &str, onto: &str, line: &str) {
+    let source = Window::open(store, host, mail, from);
+    let receiver = Window::open(store, host, mail, onto);
+    // The second open replaced the window session of the first.
+    let source = Window::open(store, host, mail, source.page.as_str());
+    let left = source.dto(&format!("{}\n", source.bullet().trim()));
+    let body = format!("{}{}{line}\n", receiver.text(), receiver.bullet());
+    let got = receiver.dto(&body);
+    host.move_blocks(
+        source.session,
+        source.id,
+        (&source.key, &left, source.version()),
+        (&receiver.key, &got, receiver.version()),
         &[EditKind::SaveBlock],
     )
     .unwrap();
-    assert_eq!(answer(&key, id + 1)["answer"]["took"], true);
+    assert_eq!(
+        answer(mail, &receiver.key, source.id)["answer"]["took"],
+        true
+    );
 }
 
 /// The user's one answer: the page as it is on the disk is the right one.
@@ -176,6 +255,19 @@ fn proof_worker() {
                 );
             }
             ["pull", ref pages @ ..] => pull(&root, &host, pages),
+            // A pull or an agent's run that deletes the page.
+            ["gone", page] => {
+                let old = fs::read(root.join("graph").join(page)).unwrap();
+                let gone = (
+                    PageId::from(page),
+                    Effect::Delete,
+                    Expected::Bytes(Arc::from(old)),
+                );
+                let kinds = vec![EditKind::DeletePage];
+                let done = host.apply(host_op(vec![gone], kinds, Input::Flush));
+                eprintln!("    gone: {done:?}");
+            }
+            ["move", from, onto, line] => move_onto(&store, &host, &mail, from, onto, line),
             ["type", page, line] => type_on(&store, &host, &mail, page, line),
             ["wait", ms] => std::thread::sleep(Duration::from_millis(ms.parse().unwrap())),
             ["done"] => {
@@ -543,10 +635,54 @@ fn f_typing_after_a_merge_asks_until_answered_2() {
     f(2);
 }
 
-// H. A deletion cut off before the file left; the page typed at the start.
+// H. A deletion that is not finished, and the page typed on: the deleted text is
+// in the page's file or in the trash, and what was typed is in the file or waits
+// for the user. A page and a journal day, Markdown and Org.
+
+const PAGES: [(&str, &str); 4] = [
+    ("pages/b.md", "- old\n"),
+    (DAY, "- old\n"),
+    ("pages/b.org", "* old\n"),
+    ("journals/2026_01_02.org", "* old\n"),
+];
+
+impl Graph {
+    /// The files under `graph/logseq`, where the trash is.
+    fn trashed(&self, text: &str) -> usize {
+        let holds = |(_, t): &&(String, String)| t == text;
+        self.texts("graph/logseq").iter().filter(holds).count()
+    }
+
+    fn read(&self, page: &str) -> Option<String> {
+        fs::read_to_string(self.0.path().join("graph").join(page)).ok()
+    }
+
+    /// The deleted text is in its file, and Tine asks about the typed one, which
+    /// the page shows. A further start still does.
+    fn asks(&self, page: &str, old: &str, typed: &str) {
+        assert_eq!(
+            self.read(page).as_deref(),
+            Some(old),
+            "{page}: {}",
+            self.show()
+        );
+        let (store, host, mail) = start(self.0.path());
+        let mut window = Window::open(&store, &host, &mail, page);
+        let shown = window.settled(1000).clone();
+        assert_eq!(shown["conflict"], true, "{page}: {shown}");
+        assert_eq!(window.text(), typed, "{page}");
+        assert_eq!(self.read(page).as_deref(), Some(old), "{page}");
+    }
+}
+
+fn typed_line(page: &str) -> &'static str {
+    match page.ends_with(".org") {
+        true => "* new\n",
+        false => "- new\n",
+    }
+}
 
 #[test]
-#[ignore = "an unremoved deletion loses to the text typed after it; not a part of a start"]
 fn h_text_of_a_deleted_page_is_in_the_trash() {
     let _guard = crate::integration_lock();
     let graph = Graph::new(&[("pages/b.md", "- old\n")]);
@@ -559,7 +695,6 @@ fn h_text_of_a_deleted_page_is_in_the_trash() {
 
 // The same without a kill: the move to the trash fails once.
 #[test]
-#[ignore = "an unremoved deletion loses to the text typed after it; not a part of a start"]
 fn h_text_of_a_deleted_page_is_in_the_trash_without_a_kill() {
     let _guard = crate::integration_lock();
     let graph = Graph::new(&[("pages/b.md", "- old\n")]);
@@ -567,6 +702,161 @@ fn h_text_of_a_deleted_page_is_in_the_trash_without_a_kill() {
     graph.end();
     let all = graph.show();
     assert!(all.contains("- old"), "the deleted text is nowhere: {all}");
+}
+
+/// The move fails on and on: an injected error, a trash folder and a page
+/// folder that cannot be written.
+#[test]
+fn h_typed_on_a_page_that_cannot_be_moved() {
+    let _guard = crate::integration_lock();
+    for (page, old) in PAGES {
+        for locked in [None, Some("logseq"), Some(page.split('/').next().unwrap())] {
+            let graph = Graph::new(&[(page, old)]);
+            if let Some(folder) = locked {
+                graph.writable(folder, false);
+            }
+            let fault = if locked.is_none() {
+                "fail TrashMove 1000; "
+            } else {
+                ""
+            };
+            graph.session(&format!(
+                "{fault}delete {page}; type {page} new; wait 1500; done"
+            ));
+            if let Some(folder) = locked {
+                graph.writable(folder, true);
+            }
+            graph.asks(page, old, typed_line(page));
+        }
+    }
+}
+
+#[test]
+fn h_typed_at_once_after_a_crash() {
+    let _guard = crate::integration_lock();
+    for (page, old) in PAGES {
+        for wait in [0, 1, 10, 100, 500] {
+            let graph = Graph::new(&[(page, old)]);
+            graph.session(&format!("cut TrashMove 0; delete {page}; wait 3000"));
+            graph.session(&format!(
+                "start; wait {wait}; type {page} new; wait 1500; done"
+            ));
+            // Before the start moved it, or after: the file asks, or the trash has it.
+            if graph.trashed(old) == 0 {
+                graph.asks(page, old, typed_line(page));
+            } else {
+                assert_eq!(
+                    graph.read(page).as_deref(),
+                    Some(typed_line(page)),
+                    "{wait}"
+                );
+            }
+        }
+    }
+}
+
+/// A second kill at each write after the typing, then clean starts: the deleted
+/// text is still there, and so is typed text that had reached the disk.
+#[test]
+fn h_typed_and_killed_again() {
+    let _guard = crate::integration_lock();
+    let (page, old) = PAGES[0];
+    for at in ["DraftTemp", "PageRename", "TrashMove", "DraftUnlink"] {
+        for n in 0..3 {
+            let graph = Graph::new(&[(page, old)]);
+            graph.session(&format!("cut TrashMove 0; delete {page}; wait 3000"));
+            graph.session(&format!(
+                "cut {at} {n}; fail TrashMove 1; start; type {page} new; wait 1500; done"
+            ));
+            let records = graph.texts("app/drafts-v2/g");
+            let reached = records.iter().any(|(_, text)| text.contains("new"));
+            let (_, unsaved) = graph.end();
+            let all = graph.show();
+            assert!(all.contains("- old"), "{at} {n}: {all}");
+            let kept = graph.trashed("- new\n") > 0
+                || graph.read(page).as_deref() == Some("- new\n")
+                || unsaved == [format!("{page} conflict=true")];
+            assert!(!reached || kept, "{at} {n}: {all} {unsaved:?}");
+        }
+    }
+}
+
+/// A pull or an agent's run deleted the page, or a block is moved onto it.
+#[test]
+fn h_a_pulled_deletion_and_a_moved_block() {
+    let _guard = crate::integration_lock();
+    for act in [
+        "gone pages/b.md; type pages/b.md new",
+        "gone pages/b.md; move pages/e.md pages/b.md new",
+        "delete pages/b.md; move pages/e.md pages/b.md new",
+    ] {
+        let graph = Graph::new(&[("pages/b.md", "- old\n"), ("pages/e.md", "- new\n")]);
+        graph.writable("logseq", false);
+        graph.session(&format!("{act}; wait 1500; done"));
+        graph.writable("logseq", true);
+        graph.asks("pages/b.md", "- old\n", "- new\n");
+    }
+}
+
+/// The question says the page could not be moved; Keep mine waits for the trash
+/// and then puts the deleted text there; the other answer leaves the file.
+#[test]
+fn h_the_two_answers_about_a_deleted_page() {
+    let _guard = crate::integration_lock();
+    for (page, old) in PAGES {
+        for keep in [true, false] {
+            let graph = Graph::new(&[(page, old)]);
+            graph.writable("logseq", false);
+            let (store, host, mail) = start(graph.0.path());
+            let bytes = old.as_bytes();
+            host.delete(None, &PageId::from(page), Some(bytes));
+            let mut window = Window::open(&store, &host, &mail, page);
+            window.send(typed_line(page), None).unwrap();
+            let shown = window.settled(500).clone();
+            assert_eq!(shown["conflict"], true, "{page}: {shown}");
+            assert_eq!(shown["unremoved"], true, "{page}: {shown}");
+            // Typing goes on without an answer.
+            window.send(typed_line(page), None).unwrap();
+            assert_eq!(window.settled(500)["unremoved"], true, "{page}");
+            let disk: DiskToken =
+                serde_json::from_value(window.held["page"]["disk"].clone()).unwrap();
+            assert!(
+                window.send(typed_line(page), Some(&disk)).is_err(),
+                "no trash"
+            );
+            assert_eq!(graph.read(page).as_deref(), Some(old));
+            graph.writable("logseq", true);
+            if keep {
+                window.send(typed_line(page), Some(&disk)).unwrap();
+                window.settled(1500);
+                assert_eq!(graph.read(page).as_deref(), Some(typed_line(page)));
+                assert_eq!(graph.trashed(old), 1, "{page}: {}", graph.show());
+            } else {
+                drop(window);
+                drop((mail, host));
+                let (_store, host, mail) = start(graph.0.path());
+                use_disk(&host, &mail, page);
+                settle(&host);
+                assert_eq!(graph.read(page).as_deref(), Some(old), "{page}");
+                drop((mail, host));
+                assert!(graph.end().1.is_empty());
+            }
+        }
+    }
+}
+
+/// Nobody typed: the page goes to the trash by itself, once.
+#[test]
+fn h_an_untouched_page_is_moved_once_its_folder_can_be_written() {
+    let _guard = crate::integration_lock();
+    for (page, old) in PAGES {
+        let graph = Graph::new(&[(page, old)]);
+        graph.writable("logseq", false);
+        graph.session(&format!("delete {page}; wait 500; done"));
+        graph.writable("logseq", true);
+        assert!(graph.end().1.is_empty(), "{page}");
+        assert_eq!((graph.read(page), graph.trashed(old)), (None, 1), "{page}");
+    }
 }
 
 // I. A start goes on with a rename a -> c; the user renames c soon after it.

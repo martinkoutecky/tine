@@ -397,6 +397,7 @@ export interface MessageArgs {
   "confirm-trash-asset-title": {};
   "confirm-uninstall": {};
   "conflict-bar-live-notice": { "name": string | number };
+  "conflict-bar-not-removed-notice": { "name": string | number };
   "conflict-bar-review": {};
   "conflict-bar-unsaved-notice": { "deleted": number; "name": string | number };
   "conflict-choice-keep-mine": {};
