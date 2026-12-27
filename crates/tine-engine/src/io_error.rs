@@ -17,6 +17,14 @@ pub fn tx_error(outcome: TxOutcome) -> io::Result<Vec<crate::StepResult>> {
             "disk write applied but final state could not be published for {}; inspect disk before retrying",
             <[&str]>::join(&files.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ", ")
         )))),
+        TxOutcome::Overtaken { file, disk } => Err(io::Error::new(
+            io::ErrorKind::WouldBlock,
+            format!(
+                "another program {} {} at the same moment, so Tine's version is not in it",
+                if disk.is_some() { "wrote" } else { "removed" },
+                file.as_str()
+            ),
+        )),
         TxOutcome::NotCommitted { why, rollback, publication_errors, .. } => {
             if !rollback.undo_failed.is_empty() {
                 let failed: Vec<String> = rollback
@@ -67,6 +75,9 @@ fn is_conflict(outcome: &TxOutcome) -> bool {
     matches!(outcome, TxOutcome::NotCommitted {
         why: Why::Conflict { .. }, rollback, publication_errors, ..
     } if rollback.undo_failed.is_empty() && publication_errors.is_empty())
+        // A file that is gone is no version to start again from: a retry would
+        // take the reader's empty default for its text (`config.edn`).
+        || matches!(outcome, TxOutcome::Overtaken { disk: Some(_), .. })
 }
 
 /// Interpret a commit as success, retryable conflict, or an I/O error.

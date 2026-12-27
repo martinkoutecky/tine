@@ -85,7 +85,7 @@ export function gitSyncResult(sync: SyncStatus | undefined): string | null {
   const time = formatWhen(sync.at * 1000, "time");
   switch (sync.code) {
     case "up-to-date": return t("git-sync-last-up-to-date", { time });
-    case "pulled": return t("git-sync-last-pulled", { time });
+    case "pulled": return sync.path ? t("git-sync-last-pulled-except", { time, path: sync.path }) : t("git-sync-last-pulled", { time });
     case "pushed": return t("git-sync-last-pushed", { time });
     default: return sync.ok_at
       ? t("git-sync-last-failed-since", { time, ok: formatWhen(sync.ok_at * 1000, "time") })

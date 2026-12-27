@@ -1106,6 +1106,7 @@
   "git-sync-last-failed": "be8a3708807163c4",
   "git-sync-last-failed-since": "284d58ba87f4a128",
   "git-sync-last-pulled": "08a4778117762403",
+  "git-sync-last-pulled-except": "2d70440f00afadf7",
   "git-sync-last-pushed": "27659626ea02d6e8",
   "git-sync-last-up-to-date": "e9f7766cb0825654",
   "git-sync-line-endings-blocked": "6b120146cea4f0ef",
