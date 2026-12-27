@@ -14,7 +14,9 @@
 .unsaved-recovery-panel h3 { margin: 0.9rem 0 0.4rem; font-size: 0.95rem; }
 .unsaved-recovery-panel button { margin-block: 0 0.4rem; margin-inline: 0 0.5rem; }
 .unsaved-recovery-entry { border-top: 1px solid var(--border-color); margin-top: 0.75rem; }
-.recovery-draft pre {
+.unsaved-recovery-panel h4 { margin: 0.6rem 0 0.3rem; font-size: 0.875rem; }
+.recovery-draft pre,
+.kept-text-entry pre {
   max-height: 12rem;
   overflow: auto;
   white-space: pre-wrap;

@@ -16,15 +16,16 @@ import { captureContentHeight } from "./captureFit";
 // window never writes the graph itself — it never sets doc.loaded, so the
 // persistence engine's saves are no-ops here).
 import { render } from "solid-js/web";
-import { For, Show, createRoot, createSignal, createEffect, onCleanup, onMount } from "solid-js";
+import { For, Show, batch, createRoot, createSignal, createEffect, onCleanup, onMount, untrack } from "solid-js";
 import { initParser } from "./text/parse";
 import { ParserFailedNotice } from "./components/ParserFailedNotice";
+import { flushKeptTexts, keptBox, type Waiting } from "./keptText";
 import { initLinkDefault, initSpellcheckSettings, initRefCompletionSettings, initPasteSettings } from "./prefs/state";
 import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, installTextareaPrimarySelectionGuard, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
-import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, setRaw, node as docNode, endEdit, startEditing } from "./document";
+import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, forgetPage, setRaw, node as docNode, endEdit, startEditing } from "./document";
 import { installKeybindings } from "./actions/keybindings";
 import { imeOwnsKey } from "./base/shortcutKey";
 import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
@@ -44,7 +45,7 @@ import {
   quickCaptureAckMatches,
   shouldRetryQuickCapture,
 } from "./quickCaptureAck";
-import { CAPTURE_SCRATCH_NAME, createCaptureScratchPage } from "./captureSeed";
+import { CAPTURE_SCRATCH_NAME, captureText, createCaptureScratchPage, type CaptureBlock } from "./captureSeed";
 // theme.css MUST come first: it defines every CSS variable (--bg-primary,
 // --bullet-color, --ls-block-bullet-size, --selection-bg) AND the
 // html[data-theme="dark"] overrides. Without it the capture webview had no
@@ -110,12 +111,14 @@ function Capture() {
   const selectionScope = { get roots() { return roots(); } };
   const outlineOwner = createOutlineOwner({ surface: "main", scope: selectionScope });
 
-  const seed = () => {
-    // The scratch page has no file, so a re-seed matches the incumbent and is
-    // never refused; if it were, no editor would open on another page's block.
-    const refused = ensurePageLoaded(createCaptureScratchPage());
-    const root = refused ? undefined : loadedPage(SCRATCH)?.roots[0];
-    if (root) startEditing(root, 0, null);
+  /** Load the scratch page, empty or with the outline of `text`. That is no edit: Undo does not go behind it. */
+  const seed = (text?: string) => {
+    // The scratch page has no file, so nothing refuses it; if it were refused, no editor
+    // would open on another page's block.
+    forgetPage(SCRATCH);
+    const refused = ensurePageLoaded(createCaptureScratchPage(undefined, text));
+    const root = refused ? undefined : loadedPage(SCRATCH)?.roots.at(-1);
+    if (root) startEditing(root, docNode(root)?.raw.length ?? 0, null);
     setReady(true);
   };
 
@@ -129,6 +132,36 @@ function Capture() {
     if (first) for (const c of [...first.children]) deleteBlock(c);
     setRaw(rid, "");
     startEditing(rid, 0, null);
+  };
+
+  // What is typed here waits in src/keptText.ts until it is filed or thrown away; the outline shows it. The box is
+  // opened by each show, and shows nothing that is not in the outline, so nothing is offered in between.
+  let opening = false;
+  const box = keptBox(({ place }) => opening && place.kind === "capture", () => ({ kind: "capture", title: title() }));
+  const outline = (ids: readonly string[] = roots()): CaptureBlock[] => ids.map((id) => ({ raw: docNode(id)?.raw ?? "", children: outline(docNode(id)?.children ?? []) }));
+  const scratchMarkdown = () => roots().map((r) => blockSubtreeMarkdown(r)).join("\n");
+  const blank = () => !title().trim() && scratchNodes().every((node) => !node.raw.trim());
+  /** Whether the window shows `text`, or for none is empty. */
+  const shows = (text: Waiting | undefined) => text?.place.kind === "capture" ? text.text === captureText(outline()) && text.place.title === title() : blank();
+  createEffect(() => {
+    if (ready() && !shows(untrack(box.waiting))) box.type(blank() ? null : captureText(outline()), { title: title() });
+  });
+  /** Show the capture that waits, unless something is typed here; and nothing that was thrown away elsewhere. */
+  const restore = async () => {
+    box.leave();
+    await box.read();
+    opening = true;
+    box.open();
+    opening = false;
+    const text = box.waiting();
+    // What is typed here is in the box at once, so only what another window did, or an earlier start, differs.
+    if (shows(text)) return;
+    endAttempt();
+    endEdit("blur");
+    batch(() => {
+      setTitle(text?.place.kind === "capture" ? text.place.title : "");
+      seed(text?.text);
+    });
   };
 
   const refit = () => {
@@ -231,13 +264,14 @@ function Capture() {
     return result;
   };
   const prepareShow = captureRequests(async generation => {
+    comeBack();
     endCaptureShow();
     void initPinyinMatchingSetting();
     loadPref();
     void requestTheme();
     void requestShortcuts();
     const owner = latestOwner(captureScope, "policy", () => captureAlive);
-    const result = await readOwned(owner, Promise.all([initCm6EditorSetting().then(loadedEditor), initLinkDefault(), refreshCaptureConfig(owner)]));
+    const result = await readOwned(owner, Promise.all([initCm6EditorSetting().then(loadedEditor), initLinkDefault(), refreshCaptureConfig(owner), restore()]));
     if (result.kind === "stale") return;
     // The editor opened at startup (before the stored CodeMirror choice was
     // read) or before a Settings change: replace it with the kind the setting
@@ -264,12 +298,24 @@ function Capture() {
   // tine#985: each show owns its outside-file prompts; hiding or a new show
   // ends them (a native close request hides too: native refuses that show).
   endCaptureShow();
+  /** The user is in the window (again): a hide that still waits for a write is not for this showing. */
+  const comeBack = () => latestOwner(captureScope, "hide");
+  window.addEventListener("pointerdown", comeBack, true);
+  onCleanup(() => window.removeEventListener("pointerdown", comeBack, true));
   const hideWindow = async () => {
+    const leaving = latestOwner(captureScope, "hide");
+    // A text that is in no file yet keeps the window open, and says so.
+    if ((await flushKeptTexts()).length) {
+      setCaptureStatus("error");
+      setCaptureMessage(t("ui-failure-kept-text"));
+      return;
+    }
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    if (!leaving()) return;
     latestOwner(captureScope, "policy");
     endCaptureShow();
     blurGate.disarm();
     try {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
       await getCurrentWindow().hide();
     } catch {
       // not in Tauri (dev preview)
@@ -341,7 +387,6 @@ function Capture() {
   const submitScope = {};
   let submitAlive = true;
   onCleanup(() => { submitAlive = false; });
-  const scratchMarkdown = () => roots().map((r) => blockSubtreeMarkdown(r)).join("\n");
   let scratchRevision = 0;
   let composing = false;
   let afterComposition: (() => void) | undefined;
@@ -355,8 +400,10 @@ function Capture() {
   // window and no `focusout` (seen in scripts/e2e-capture.mjs), so the window
   // blur ends it too.
   const endCompositionOnFocusLoss = () => { if (composing) endComposition(); };
-  window.addEventListener("blur", endCompositionOnFocusLoss);
-  onCleanup(() => window.removeEventListener("blur", endCompositionOnFocusLoss));
+  for (const leave of [endCompositionOnFocusLoss, box.leave]) {
+    window.addEventListener("blur", leave);
+    onCleanup(() => window.removeEventListener("blur", leave));
+  }
   const scratchNodes = (): Array<{ id: string; raw: string }> => {
     const nodes: Array<{ id: string; raw: string }> = [];
     const visit = (id: string) => {
@@ -381,15 +428,31 @@ function Capture() {
     resumeScratchEditor();
   };
   // An unacknowledged insertion owns its snapshot across manual retries too.
-  let retry: { id: string; scratch: string; nodes: ReturnType<typeof scratchNodes>; title: string; revision: number; generation: number; target?: string } | undefined;
+  let retry: { id: string; of: string | undefined; scratch: string; nodes: ReturnType<typeof scratchNodes>; title: string; revision: number; generation: number; target?: string } | undefined;
+  /** The attempt belongs to the text it was made from, and ends with it: what is filed is what is shown. */
+  const attempt = () => { if (retry && retry.of !== untrack(box.waiting)?.id) endAttempt(); return retry; };
+  /** Retire an uncertain attempt. The window that took it is told, so it keeps no proof nobody will ask for. */
+  const endAttempt = () => {
+    latestOwner(submitScope, "capture");
+    if (retry?.target) {
+      const abandoned: QuickCaptureAbandon = { id: retry.id, target: retry.target };
+      void import("@tauri-apps/api/event").then(({ emitTo }: WindowEvents) => emitTo(abandoned.target, "quick-capture-abandon", abandoned))
+        .catch((error) => dbg(`quick-capture-abandon not delivered to ${abandoned.target}: ${String(error)}`));
+    }
+    disposePendingCapture();
+    retry = undefined;
+    unconfirmedText = false;
+    batch(() => { setPreviousGraph(false); setUnproved(false); setCaptureStatus("idle"); setCaptureMessage(""); });
+  };
   let needsRebind = false;
   let rebinding = false;
   let unconfirmedText = false;
   const submit = () => {
     if (pendingCapture || rebinding) return;
-    const submitOwner = latestOwner(submitScope, "capture", () => submitAlive);
     if (composing) return;
-    if (needsRebind && !retry) {
+    const last = attempt(); // Before the owner: an attempt that ends takes it along.
+    const submitOwner = latestOwner(submitScope, "capture", () => submitAlive);
+    if (needsRebind && !last) {
       rebinding = true;
       void refreshCaptureConfig(submitOwner).then(result => {
         rebinding = false;
@@ -405,8 +468,7 @@ function Capture() {
       });
       return;
     }
-    retry ??= { id: createQuickCaptureRequestId(), scratch: scratchMarkdown(), nodes: scratchNodes(), title: title(), revision: scratchRevision, generation: backend().graphBindingGeneration() };
-    const snapshot = retry;
+    const snapshot = retry = last ?? { id: createQuickCaptureRequestId(), of: untrack(box.waiting)?.id, scratch: scratchMarkdown(), nodes: scratchNodes(), title: title(), revision: scratchRevision, generation: backend().graphBindingGeneration() };
     const submittedScratch = snapshot.scratch, submittedTitle = snapshot.title;
     const submittedRevision = snapshot.revision;
     const bindingGeneration = snapshot.generation;
@@ -457,6 +519,8 @@ function Capture() {
           unconfirmedText = false;
           setCaptureStatus("idle");
           setCaptureMessage("");
+          // The text it was made from is gone: what is typed now is another one, and nothing of it was filed.
+          if (snapshot.of !== untrack(box.waiting)?.id) return setCaptureMessage(t("capture-snapshot-saved"));
           // Input revisions also cover DOM-local IME text.
           if (scratchRevision !== submittedRevision || scratchMarkdown() !== submittedScratch || title() !== submittedTitle) {
             if (composing) afterComposition = () => consumeSnapshot(snapshot.nodes);
@@ -548,22 +612,20 @@ function Capture() {
     })();
   };
 
+  /** Escape: the window closes and keeps the text. */
   const cancel = () => {
     latestOwner(submitScope, "capture");
     disposePendingCapture();
     // An unproved insertion may already be in a host; even a proved refusal
     // leaves attempted text in custody. Hide without discarding either scratch
     // or an uncertain retry identity.
-    if (retry || unconfirmedText) {
+    if (attempt() || unconfirmedText) {
       setCaptureStatus("error");
       if (retry && !previousGraph() && !unproved()) setCaptureMessage(t("capture-retry-unconfirmed"));
-      void hideWindow();
-      return;
+    } else {
+      setCaptureStatus("idle");
+      setCaptureMessage("");
     }
-    setCaptureStatus("idle");
-    setCaptureMessage("");
-    clearScratch();
-    setTitle("");
     void hideWindow();
   };
 
@@ -571,17 +633,18 @@ function Capture() {
     if (pendingCapture) return;
     // Explicitly retire the uncertain attempt, keeping every character for the
     // user to reconcile against the previous graph before filing a new request.
-    // The window that took it is told, so it keeps no proof nobody will ask for.
-    if (retry?.target) {
-      const abandoned: QuickCaptureAbandon = { id: retry.id, target: retry.target };
-      void import("@tauri-apps/api/event").then(({ emitTo }: WindowEvents) => emitTo(abandoned.target, "quick-capture-abandon", abandoned))
-        .catch((error) => dbg(`quick-capture-abandon not delivered to ${abandoned.target}: ${String(error)}`));
-    }
-    retry = undefined;
-    setCaptureMessage(t(unproved() ? "capture-new-request-unproved" : "capture-new-request"));
-    setPreviousGraph(false);
-    setUnproved(false);
-    setCaptureStatus("idle");
+    const message = t(unproved() ? "capture-new-request-unproved" : "capture-new-request");
+    const unconfirmed = unconfirmedText;
+    endAttempt();
+    unconfirmedText = unconfirmed;
+    setCaptureMessage(message);
+  };
+
+  const throwAway = () => {
+    if (pendingCapture) return;
+    endAttempt();
+    clearScratch();
+    setTitle("");
   };
 
   const captureApi: CaptureApi = {
@@ -635,7 +698,7 @@ function Capture() {
 
     void (async () => {
       try {
-        const { listen }: WindowEvents = await import("@tauri-apps/api/event");
+        const { emitTo, listen }: WindowEvents = await import("@tauri-apps/api/event");
         const unTheme = await listen("capture-apply-theme", (e) =>
           applyThemeAttr(e.payload.theme)
         );
@@ -643,6 +706,11 @@ function Capture() {
           disposeKeys();
           disposeKeys = installKeybindings(e.payload ?? {}, requestClose);
           setShortcuts(e.payload ?? {}); // keep the hint's submit shortcut current
+        });
+        // Tine is about to end, and this window is not asked to close.
+        const unAsked = await listen("capture-request-unsaved", async (e) => {
+          const titles = (await flushKeptTexts()).map(({ place }) => place.kind === "capture" ? place.title : "");
+          await emitTo(e.payload.target, "capture-unsaved", { titles });
         });
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         // Let WebKit process the close chord before hiding its keyboard target.
@@ -657,6 +725,7 @@ function Capture() {
           unTheme();
           unKeys();
           unShown();
+          unAsked();
           unClose();
         });
         await prepareShow(await invokeNative("capture_frontend_ready", { generation: null }));
@@ -669,11 +738,12 @@ function Capture() {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         await getCurrentWindow().onFocusChanged(({ payload: focused }) => {
           if (focused) {
+            comeBack();
             blurGate.focusChanged(true);
             scheduleFit();
           } else {
-            // Dismiss on blur. The draft is preserved (only Esc/submit clear it)
-            // so an accidental focus loss can't lose text. A newly mapped
+            // Dismiss on blur. The text is kept (only filing it or Throw away ends it)
+            // so an accidental focus loss can't lose it. A newly mapped
             // window may emit an initial false transition before the WM honors
             // activation; wait until this show has actually held focus.
             if (blurGate.focusChanged(false)) void hideWindow();
@@ -698,6 +768,7 @@ function Capture() {
           <input
             ref={titleRef}
             class="capture-title"
+            data-typed={box.kept}
             type="text"
             value={title()}
             placeholder={t("capture-page-title-optional-if-empty-appended-to-today")}
@@ -724,9 +795,10 @@ function Capture() {
               <For each={roots()}>{(rid) => <Block id={rid} />}</For>
             </div>
           </OutlineBlankOwner.Provider>
-          <Show when={!bindingAlternatives(submitBinding()).length}>
+          <Show when={!blank() || !bindingAlternatives(submitBinding()).length}>
             <div class="capture-actions">
-              <button type="button" onClick={submit} disabled={captureStatus() === "saving"}>{t("capture-file-capture")}</button>
+              <Show when={!blank()}><button type="button" onClick={throwAway} disabled={captureStatus() === "saving"}>{t("unsaved-recovery-throw-away")}</button></Show>
+              <Show when={!bindingAlternatives(submitBinding()).length}><button type="button" onClick={submit} disabled={captureStatus() === "saving"}>{t("capture-file-capture")}</button></Show>
             </div>
           </Show>
           <Show when={captureMessage()}>

@@ -444,6 +444,12 @@ try {
   await typePageQueryFromEmpty("Fz");
   await expectActiveAutocomplete('Create "Fz"', "reopened Quick Capture retained the hidden existing-first policy");
   await browser.keys(["Escape"]);
+  // A kill may cost the last second of typing, so wait until the text is on disk.
+  await browser.waitUntil(() => {
+    const data = `${TMP}/xdg/data`;
+    return fs.readdirSync(data, { recursive: true }).some(name => /kept-text\/device\/[^/]+\.json$/.test(name)
+      && JSON.parse(fs.readFileSync(`${data}/${name}`, "utf8")).text.split("\n")[0] === "- [[Fz]]");
+  }, { timeout: 5_000, timeoutMsg: "the unfiled capture was not kept on disk" });
   // Repeat from a fresh process with the same XDG home. This is distinct from
   // reopening the hidden window above: it proves persisted policy initialization
   // before a cold Capture WebView can accept a page completion.
@@ -490,6 +496,11 @@ try {
   coldReopen.unref();
   await waitForWindow("Quick Capture", 10_000);
   await browser.switchToWindow(restartedCapture);
+  // What was typed before the kill, and not filed, is back.
+  await expectAutocompleteValue("[[Fz]]", "the unfiled capture did not come back after a restart");
+  await browser.keys(["Control", "a"]);
+  await browser.keys(["Backspace"]);
+  await expectAutocompleteValue("", "the capture that came back could not be cleared");
   await expectWorkflow(["LATER", "NOW"]);
   await typePageQueryFromEmpty("Fz");
   await expectActiveAutocomplete('Create "Fz"', "cold restarted Quick Capture did not initialize persisted typed policy");

@@ -6,7 +6,7 @@ import * as css from "./prefs/customCss";
 import { GraphPublish } from "./references/view/GraphPublish";
 import { injectCustomCss } from "./prefs/cssEditor";
 import { applyCustomCssChange } from "./graph";
-import { loadGlobalCss, openCssEditor, setCssEditorText, flushCssEditor, retireGraphCssEditor } from "./prefs/cssEditor";
+import { loadGlobalCss, openCssEditor, setCssEditorText, saveCssEditor, retireGraphCssEditor } from "./prefs/cssEditor";
 import * as published from "./interface/publishedFlags";
 import { setToasts, toasts } from "./toasts";
 import { expectOrderedIn } from "./testOrder.test.support";
@@ -28,7 +28,7 @@ it("keeps an external revision written after the durable save but before its IPC
   setCssEditorText("a { color: red }");
   let finishSave!: (revision: string) => void;
   vi.spyOn(backend(), "saveCssFile").mockReturnValue(new Promise(resolve => { finishSave = resolve; }));
-  const saving = flushCssEditor();
+  const saving = saveCssEditor();
   let finishReload!: (css: string) => void;
   vi.spyOn(backend(), "readCustomCss")
     .mockImplementationOnce(() => new Promise(resolve => { finishReload = resolve; }))

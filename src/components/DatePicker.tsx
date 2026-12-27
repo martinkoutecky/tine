@@ -195,7 +195,7 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
               }
             >
               <span class="dp-time-label">{t("date-date-picker-time")}</span>
-              <input
+              <input data-typed="none"
                 class="dp-time-input"
                 classList={{ invalid: !!time() && !/^\d{1,2}:\d{2}$/.test(time()!) }}
                 type="text"
@@ -224,7 +224,7 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
             </select>
             <Show when={repUnit()}>
               <span class="dp-rep-every">{t("date-date-picker-every")}</span>
-              <input
+              <input data-typed="none"
                 class="dp-rep-num"
                 type="number"
                 min="1"

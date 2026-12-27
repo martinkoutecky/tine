@@ -112,7 +112,7 @@ function PluginSettingsForm(props: {
                       </select>
                     </Show>
                     <Show when={definition.type === "number" && definition.type === "number"}>
-                      <input
+                      <input data-typed="leave"
                         class="settings-input plugin-setting-number"
                         type="number"
                         aria-label={definition.label}
@@ -129,7 +129,7 @@ function PluginSettingsForm(props: {
                       />
                     </Show>
                     <Show when={definition.type === "string" || definition.type === "color"}>
-                      <input
+                      <input data-typed="leave"
                         class="settings-input"
                         type="text"
                         aria-label={definition.label}

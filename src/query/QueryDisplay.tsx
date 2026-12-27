@@ -151,7 +151,7 @@ export function QueryDisplay(props: {
         <button class="settings-btn" type="button" onClick={() => apply({ aggregates: [...view().aggregates ?? [], ["", "count"]] })}>{t("query-query-display-count")}</button>
         {fieldPicker("aggregate", t("query-display-add-property"))}
       </section>
-      <section><h4>{t("query-query-display-sample")}</h4><input aria-label={t("query-query-display-sample-size")} inputmode="numeric" placeholder={t("query-query-display-no-limit")}
+      <section><h4>{t("query-query-display-sample")}</h4><input data-typed="leave" aria-label={t("query-query-display-sample-size")} inputmode="numeric" placeholder={t("query-query-display-no-limit")}
         value={sampleText()} onInput={(event) => setSampleText(event.currentTarget.value)}
         onBlur={commitSample} onKeyDown={(event) => { if (event.key === "Enter") commitSample(); }} />
         <Show when={!sample().valid}><div role="alert">{t("query-query-display-a-sample-is-a-whole-number-up-to-4294967295")}</div></Show>

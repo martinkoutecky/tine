@@ -31,15 +31,7 @@ export async function ensureGuidePagesLoaded(force = false): Promise<GuidePage[]
         return [];
       }
       const pages = result.value;
-      loadGuidePages(
-        pages.map((g) => ({
-          ...g.page,
-          name: guideNameFor(g.title),
-          title: g.title,
-          read_only: true,
-          guide: true,
-        }))
-      );
+      loadGuidePages(pages.map((g) => g.page));
       registerGuideTitles(pages.map((g) => g.title));
       return pages;
     });

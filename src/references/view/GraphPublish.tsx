@@ -64,7 +64,7 @@ export function GraphPublish(): JSX.Element {
       <div style={{ "margin-top": "6px" }}><button class="settings-btn" onClick={() => void switchGraph()}>{t("graph-publish-open-another-graph")}</button></div>
     </div></div>
     <div class="settings-row" {...settingAttributes(settings["graph-publish-publish"])}><span class="settings-label">{settingLabel(settings["graph-publish-publish"])}</span><div>
-      <label class="settings-hint">{t("graph-publish-export-name")}<input value={name()} onInput={(event) => setName(event.currentTarget.value)} /></label>
+      <label class="settings-hint">{t("graph-publish-export-name")}<input data-typed="none" value={name()} onInput={(event) => setName(event.currentTarget.value)} /></label>
       <label class="settings-hint"><input type="checkbox" checked={allPages()}
         onChange={(event) => setAllPages(event.currentTarget.checked)} />{t("graph-publish-include-every-page-not-marked-public-false")}</label>
       <label class="settings-hint"><input type="checkbox" checked={includeComments()} disabled={busy()}

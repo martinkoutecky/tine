@@ -23,7 +23,7 @@ export function PlanningDatePick(props: { field: "scheduled" | "deadline"; initi
       <div class="qs-between-presets"><For each={["today", "yesterday", "tomorrow"] as const}>
         {(value) => <button class="settings-btn" type="button" onClick={() => setDate(value)}>{t(`query-calm-${value}`)}</button>}
       </For></div>
-      <input class="qs-input" aria-label={t("query-calm-date")} value={date()}
+      <input data-typed="none" class="qs-input" aria-label={t("query-calm-date")} value={date()}
         placeholder={t("query-calm-relative-date")} onInput={(event) => setDate(event.currentTarget.value)}
         onKeyDown={(event) => { if (event.key === "Enter" && date().trim()) commit(); }} />
       <span class="qs-bound-preview">{previewDate(date())}</span>

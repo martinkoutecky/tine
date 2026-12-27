@@ -59,15 +59,15 @@ export function CloneGraphDialog(props: { onClose: () => void; onOpened?: () => 
     <form class="floating-form" onSubmit={submit}>
       <div class="export-head">{t("git-clone-label")}</div>
       <p>{t("git-setup-off")}</p>
-      <label>{t("git-setup-url")}<input ref={input} class="settings-input" type="url" required value={url()}
+      <label>{t("git-setup-url")}<input data-typed="none" ref={input} class="settings-input" type="url" required value={url()}
         disabled={busy() || !!cloned()} onInput={e => { setUrl(e.currentTarget.value); setAuth(false); setError(""); }} /></label>
       <Show when={parent()}>{dir => <p>{dir()} <button type="button" class="settings-btn" disabled={busy() || !!cloned()}
         onClick={() => setParent(null)}>{t("git-clone-change-location")}</button></p>}</Show>
       <Show when={cloned()}>{path => <p>{path()}</p>}</Show>
       <Show when={auth() && !cloned()}>
         <p>{t("git-settings-sign-in-hint")}</p>
-        <input ref={username} class="settings-input" required autocomplete="username" aria-label={t("git-settings-username")} placeholder={t("git-settings-username")} disabled={busy()} />
-        <input ref={token} class="settings-input" required type="password" autocomplete="off" aria-label={t("git-settings-token")} placeholder={t("git-settings-token")} disabled={busy()} />
+        <input data-typed="none" ref={username} class="settings-input" required autocomplete="username" aria-label={t("git-settings-username")} placeholder={t("git-settings-username")} disabled={busy()} />
+        <input data-typed="none" ref={token} class="settings-input" required type="password" autocomplete="off" aria-label={t("git-settings-token")} placeholder={t("git-settings-token")} disabled={busy()} />
       </Show>
       <Show when={error()}>{message => <p role="alert">{message()}</p>}</Show>
       <Show when={busy()}><p role="status">{t("git-setup-working")}</p></Show>

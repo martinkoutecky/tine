@@ -60,6 +60,7 @@ async function loadHarness(
   let meta: GraphMeta | null = null;
   const api = {
     graphBindingGeneration: () => 1,
+    keptTexts: vi.fn(async () => ({ texts: [], unreadable: [] })),
     inspectGraphAccess: vi.fn(async (path: string, previous?: string) => ({ ...access, same_graph: previous === path })),
     approveExternalAssets: vi.fn(async () => {}),
     confirm: vi.fn(async () => confirm),
