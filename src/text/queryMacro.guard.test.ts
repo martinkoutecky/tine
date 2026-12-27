@@ -15,7 +15,7 @@ it("I-12: query macro extents compile the native reader; exemplar tine-query mac
 
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
 
-it("only the suffix serializer relocates nested positions", () => {
+it("a query overlay relocates no nested positions and reads no macro end itself", () => {
   const view = read("../render/queryItems.ts");
   const bypass = /\bparse_inline_json\b|\.(?:children|label)\s*\.map\b|\.span_map\s*(?:=|\.\s*map\b)|\b(?:indexOf|lastIndexOf)\(["']}}/;
   expect(view).not.toMatch(bypass);
@@ -24,12 +24,11 @@ it("only the suffix serializer relocates nested positions", () => {
     'raw.indexOf("}}")', "import { parse_inline_json as parse } from './wasm/lsdoc_wasm.js'",
   ]) expect(view + extra).toMatch(bypass);
   expect(view.match(/\bqueryMacroExtents\(/g)).toHaveLength(1);
-  expect(view.match(/\bquery_suffix_json\(/g)).toHaveLength(1);
   const generic = read("./parse.ts");
-  const overlay = /\b(?:queryItems|query_suffix_json|query_macro_extents_json|queryMacroExtents)\b/;
+  const overlay = /\b(?:queryItems|query_macro_extents_json|queryMacroExtents)\b/;
   expect(generic).not.toMatch(overlay);
   expect(generic + "queryItems(raw)(inline)").toMatch(overlay);
-  const extraScan = /\b(?:queryMacroExtents|query_macro_extents_json|query_suffix_json)\b/;
+  const extraScan = /\b(?:queryMacroExtents|query_macro_extents_json)\b/;
   for (const caller of ["../render/inline.tsx", "../render/body.tsx", "../inpageFindHosts.ts"]) {
     expect(read(caller)).not.toMatch(extraScan);
     expect(read(caller) + "queryMacroExtents(raw)").toMatch(extraScan);

@@ -9,7 +9,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import * as queryMacro from "../text/queryMacro";
+import * as edn from "../render/edn";
 import { resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { editingId } from "../document/editorController";
@@ -48,13 +48,9 @@ async function mountQueryBlock(
   setDoc({ byId: { host: node }, pages: [page], feed: ["Host"], loaded: true });
   vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   if (notice?.fail) {
-    // The query component alone asks about the bare macro; every host here has
-    // more text around it, so only the component's own render throws.
-    const real = queryMacro.queryMacroExtent;
-    vi.spyOn(queryMacro, "queryMacroExtent").mockImplementation((text, ...rest) => {
-      if (text === QUERY) throw new Error("the query could not be drawn");
-      return real(text, ...rest);
-    });
+    // The query component alone reads a query's options while it draws, so only
+    // its own render throws.
+    vi.spyOn(edn, "readEdnOptions").mockImplementation(() => { throw new Error("the query could not be drawn"); });
   }
   const awaited = notice?.awaited ?? ".query-empty";
   const root = document.createElement("div");

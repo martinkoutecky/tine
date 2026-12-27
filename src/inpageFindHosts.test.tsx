@@ -68,7 +68,9 @@ it.each(["md", "org"] as const)("counts parser hosts, including inline queries, 
   expect(countFindHosts("{{embed [[Source]]}}", format)).toBe(1);
   expect(countFindHosts("inline {{EMBED [[Source]]}}", format)).toBe(1);
   expect(countFindHosts('before {{query (task TODO)}} and {{tine-query from blocks where text match "word"}}', format)).toBe(2);
-  expect(countFindHosts('{{query (task TODO) {:title "}} {{embed [[Literal]]}}"}}}', format)).toBe(1);
+  expect(countFindHosts('{{query (task TODO) {:title "{{embed [[Literal]]"}}}', format)).toBe(1);
+  // The query ends at its first `}}`, also in a title: the embed behind it is drawn.
+  expect(countFindHosts('{{query (task TODO) {:title "}} {{embed [[Drawn]]}}"}}}', format)).toBe(2);
   expect(countFindHosts("`{{embed [[Literal]]}}`", format)).toBe(0);
   expect(countFindHosts(format === "md" ? "```\n{{query (task TODO)}}\n```" : "#+BEGIN_SRC\n{{query (task TODO)}}\n#+END_SRC", format)).toBe(0);
   expect(countFindHosts("ordinary content", format)).toBe(0);

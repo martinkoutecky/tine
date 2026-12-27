@@ -1,9 +1,9 @@
 //! The one reading of TQL text: which characters are a string, a page name, a
 //! comment, a switched-off line, a date without quotes, or code. The pre-pass,
-//! the macro's end, its options map, the printer and the places of errors all
-//! step through [`Scan`]; none of them looks for a quote or a bracket itself.
+//! a macro's options map, the printer and the places of errors all step
+//! through [`Scan`]; none of them looks for a quote or a bracket itself.
 //! Left to right, O(text), no I/O.
-use super::macro_extent::{line_end, map_end, page_ref_end, past, sql_quoted_end};
+use super::macro_extent::{line_end, page_ref_end, past, sql_quoted_end};
 use std::ops::Range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,61 +61,6 @@ impl<'a> Scan<'a> {
         }
     }
 
-    /// Where the form of a macro ends that is read from `at` on, and where the
-    /// options map after it does: a `{` opens that map only when the map is the
-    /// last thing in the macro (`is_last` of the text after it). Any other `{`,
-    /// and what it encloses, is text, and the form ends at the first `}}`, as
-    /// for the document parser. A lone `}` ends it too, with no macro there.
-    /// Links and `'…'` hide a brace. A comment does not, for the macro closes
-    /// before its line ends, nor does `"…"`: left open, it would run on into
-    /// the text below. One look ahead per brace that none encloses.
-    pub(crate) fn form_end(
-        mut self,
-        mut at: usize,
-        is_last: impl Fn(&str) -> bool,
-    ) -> Option<(usize, usize)> {
-        let text = self.text;
-        let bytes = text.as_bytes();
-        // The ends of the comment, `"…"` or tag being read, and of the last braces
-        // that hold no options map.
-        let (mut exposed, mut enclosed, mut in_tag) = (0usize, 0usize, false);
-        while at < text.len() {
-            if at >= exposed {
-                let (piece, end) = self.piece(at);
-                match piece {
-                    Piece::Quoted if bytes[at] == b'"' => (exposed, in_tag) = (end, false),
-                    Piece::Comment | Piece::Tag => {
-                        (exposed, in_tag) = (end, piece == Piece::Tag);
-                    }
-                    _ if !matches!(bytes[at], b'{' | b'}') => {
-                        at = end;
-                        continue;
-                    }
-                    _ => {}
-                }
-            }
-            match bytes[at] {
-                b'[' if at < exposed && in_tag && bytes.get(at + 1) == Some(&b'[') => {
-                    at = page_ref_end(text, at);
-                    continue;
-                }
-                b'}' if at >= enclosed || bytes.get(at + 1) == Some(&b'}') => {
-                    return Some((at, at))
-                }
-                b'{' if at >= enclosed => {
-                    let (closed, end) = map_end(text, at);
-                    if closed && is_last(&text[end..]) {
-                        return Some((at, end));
-                    }
-                    enclosed = end;
-                }
-                _ => {}
-            }
-            at += 1;
-        }
-        None
-    }
-
     /// The next token of the query from `at` on and where it begins, past
     /// comments and switched-off lines; empty at the end of the text.
     pub(crate) fn next_token(mut self, mut at: usize) -> (usize, &'a str) {
@@ -152,6 +97,82 @@ impl<'a> Scan<'a> {
         }
         (Piece::Tag, i)
     }
+}
+
+/// Where the options map begins that a macro's argument ends with: the first
+/// `{` outside a link and a `'…'` from which an EDN map closes with the last
+/// character. `Ok(None)` without one; `Err` when the argument ends inside a
+/// string, a link or a `{:…` map, as it does when a `}}` in one cut it short.
+pub(crate) fn options_map(text: &str) -> Result<Option<usize>, ()> {
+    let bytes = text.as_bytes();
+    let ends = map_ends(bytes);
+    let (mut scan, mut at, mut cut) = (Scan::new(text), 0usize, false);
+    while at < text.len() {
+        let (piece, end) = scan.piece(at);
+        let token = &text[at..end];
+        cut |= match piece {
+            Piece::Quoted => token.matches(bytes[at] as char).count() % 2 == 1,
+            Piece::Link | Piece::Tag => token.contains("[[") && !token.contains("]]"),
+            Piece::Comment | Piece::Code => false,
+        };
+        let hides = piece == Piece::Link || bytes[at] == b'\'';
+        while at < end && !hides {
+            if piece == Piece::Tag && bytes[at..].starts_with(b"[[") {
+                at = page_ref_end(text, at);
+                continue;
+            }
+            if bytes[at] == b'{' {
+                if ends[at + 1] == text.len() {
+                    return Ok(Some(at));
+                }
+                cut |= ends[at + 1] > text.len() && opens_map(&text[at..]);
+            }
+            at += 1;
+        }
+        at = end;
+    }
+    match cut {
+        true => Err(()),
+        false => Ok(None),
+    }
+}
+
+/// Whether the `{` that `text` begins with opens a map of keywords.
+pub(crate) fn opens_map(text: &str) -> bool {
+    text[1..].trim_start().starts_with(':')
+}
+
+/// For every place, read as EDN from there on, the end of the map around it;
+/// past the end of the text when it never closes. Right to left, so that
+/// every place is read once, however many `{` might begin the map.
+fn map_ends(bytes: &[u8]) -> Vec<usize> {
+    let len = bytes.len();
+    let mut maps = vec![len + 1; len + 2];
+    // The same for the string around a place, and the next line break and `]]`.
+    let mut strings = vec![len; len + 2];
+    let (mut line, mut link) = (len, len);
+    for at in (0..len).rev() {
+        strings[at] = match bytes[at] {
+            b'"' => at + 1,
+            b'\\' => strings[at + 2],
+            _ => strings[at + 1],
+        };
+        if bytes[at] == b'\n' {
+            line = at;
+        }
+        if bytes[at..].starts_with(b"]]") {
+            link = at + 2;
+        }
+        maps[at] = match bytes[at] {
+            b'"' => maps[strings[at + 1]],
+            b';' => maps[line],
+            b'[' if bytes[at..].starts_with(b"[[") => maps[link],
+            b'{' => maps[maps[at + 1]],
+            b'}' => at + 1,
+            _ => maps[at + 1],
+        };
+    }
+    maps
 }
 
 /// The run of switched-off lines whose first comment is at `at`: what each

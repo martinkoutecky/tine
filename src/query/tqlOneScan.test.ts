@@ -127,3 +127,22 @@ it("a switched-off row keeps its note, finished or not, through a save", () => {
     expect(row.inner.text).toBe(`#b ${note}`.replace(" \n-- ", "\n"));
   }
 });
+// The macro ends where the document parser ends it, whatever the query holds.
+const extentOf = (raw: string) => JSON.parse(core.query_macro_extents_json(raw))[0] as { end: number; name: string; argument: string };
+it("a macro ends at its first closing braces, and the text behind it is the user's", () => {
+  for (const [raw, after] of [
+    ["{{tine-query #a and content = 'x}} it's KEEP }}", " it's KEEP }}"],
+    ['{{tine-query #a {:title "a }} b"} }}', ' b"} }}'],
+    ['{{query (task TODO) {:title "a }} b"}}}', ' b"}}}'],
+  ]) {
+    const { end, name, argument } = extentOf(raw);
+    expect(raw.slice(end)).toBe(after);
+    expect(read(argument, name === "query" ? "macro_query" : "macro_tql").messages).toEqual([expect.stringContaining("ends at the first `}}`")]);
+  }
+});
+it("an open brace in a comment does not cost the query its title", () => {
+  const { argument } = extentOf('{{tine-query #a -- { {:title "T"}}}');
+  const { query } = JSON.parse(graph.parse_query_json(argument, "macro_tql", undefined));
+  expect(query.diagnostics).toEqual([]);
+  expect(query.source.og_options).toBe('{:title "T"}');
+});

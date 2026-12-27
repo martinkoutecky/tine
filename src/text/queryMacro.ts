@@ -34,8 +34,9 @@ export function isQueryMacroName(name: string): boolean {
   return is_query_macro_name(name);
 }
 
-/** One query macro in the original raw source; offsets are UTF-16 indices. */
-export interface MacroExtent { start: number; end: number; name: string; argument: string }
+/** One query macro in the original raw source; offsets are UTF-16 indices.
+ *  `cut`: why the argument cannot be read, when a `}}` inside it cut it short. */
+export interface MacroExtent { start: number; end: number; name: string; argument: string; cut?: string }
 
 /** The first query macro in raw, or null. O(raw bytes), via the native reader. */
 export function queryMacroExtent(raw: string): MacroExtent | null {
@@ -58,8 +59,8 @@ export function queryMacroExtents<T>(raw: string, project?: (extent: MacroExtent
     }
     return unit;
   };
-  return found.map(({ start, end, name, argument }) => {
-    const extent = { start: toUnits(start), end: toUnits(end), name, argument };
+  return found.map(({ start, end, ...read }) => {
+    const extent = { start: toUnits(start), end: toUnits(end), ...read };
     return project ? project(extent, start, end) : extent;
   });
 }

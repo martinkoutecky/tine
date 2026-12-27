@@ -138,11 +138,10 @@ describe("query macro NAME recognition (§7.9)", () => {
 // retired for the one macro-name-aware scanner (I-12).
 describe("queryMacroExtents keeps the retired edn scanner's guarantees", () => {
   const text = (raw: string) => queryMacroExtents(raw).map((e) => raw.slice(e.start, e.end));
-  it("ignores }} inside strings and page refs and excludes trailing property lines", () => {
-    const tricky = '{{query (and (task TODO)) {:title "Sprint }} board"}}}';
-    expect(text(tricky)).toEqual([tricky]);
+  it("ends at the first }}, also inside strings and page refs, and excludes trailing property lines", () => {
+    expect(text('{{query (and (task TODO)) {:title "Sprint }} board"}}}')).toEqual(['{{query (and (task TODO)) {:title "Sprint }}']);
     expect(text('{{query (todo) {:title "A"}}}\nid:: abc')).toEqual(['{{query (todo) {:title "A"}}}']);
-    expect(text('{{query (page [[A }} B]]) {:title "t"}}}\nid:: x')).toEqual(['{{query (page [[A }} B]]) {:title "t"}}}']);
+    expect(text('{{query (page [[A }} B]]) {:title "t"}}}\nid:: x')).toEqual(["{{query (page [[A }}"]);
   });
   it("finds every query macro in a block, in order, under either name", () => {
     expect(text("A {{query (task TODO)}} B {{tine-query task = TODO}}")).toEqual([

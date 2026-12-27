@@ -95,6 +95,14 @@ pub fn query_print(
     format: &JournalFormat,
     parse_inline: macro_text::InlineParse,
 ) -> Result<String, Diagnostic> {
+    if let Some(refusal) = cut_source(query) {
+        // The text pane shows what stands there; nothing is written over it
+        // until the user has repaired the text.
+        return match (&query.source, dialect, preserve_form) {
+            (Source::Tql { original, .. }, PrintDialect::Tql, false) => Ok(original.clone()),
+            _ => Err(refusal),
+        };
+    }
     if matches!(dialect, PrintDialect::Tql | PrintDialect::TqlMacro) && query.filter.has_exists() {
         return Err(Diagnostic::new(
             DiagnosticKind::NotApplicable,
@@ -134,6 +142,17 @@ pub fn query_print(
     };
     macro_text::check_macro_argument(&argument, family, format, parse_inline)?;
     Ok(argument)
+}
+
+/// The refusal of a query still in error whose authored text ends inside a
+/// string, a page name or its options ([`macro_text::cut_short`]).
+fn cut_source(query: &Query) -> Option<Diagnostic> {
+    let family = match query.source {
+        Source::Tql { .. } => FormFamily::Tql,
+        _ => FormFamily::Edn,
+    };
+    let original = query.source.original().filter(|_| query.is_invalid())?;
+    macro_text::cut_short(original, family)
 }
 
 /// Whether `candidate` reads back through the shared EDN macro reader as one

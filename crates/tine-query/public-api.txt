@@ -1249,6 +1249,7 @@ impl core::marker::Copy for tine_query::SourceRefusal
 impl core::marker::StructuralPartialEq for tine_query::SourceRefusal
 pub struct tine_query::MacroExtent
 pub tine_query::MacroExtent::argument: alloc::string::String
+pub tine_query::MacroExtent::cut: core::option::Option<alloc::string::String>
 pub tine_query::MacroExtent::end: usize
 pub tine_query::MacroExtent::name: alloc::string::String
 pub tine_query::MacroExtent::start: usize
