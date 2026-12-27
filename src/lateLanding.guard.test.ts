@@ -61,7 +61,7 @@ const EXEMPT: Record<string, string> = {
 // A new call to the same method or any new method must fail the guard.
 const EXEMPT_CALLS: Record<string, string[]> = {
   "src/quickCaptureReceiver.ts#unsavedCaptures": ["captureAnswers"],
-  "src/keptText.ts#step": ["keepText", "keptTexts", "dropKeptText"],
+  "src/keptText.ts#step": ["keepText", "dropKeptText"],
   "src/keptText.ts#loadKeptTexts": ["keptTexts", "keptTexts"],
   "src/editor/editorAssets.ts#editorAssets.capturePhotoCmd": ["capturePhoto"],
   "src/editor/editorAssets.ts#editorAssets.voiceMemoToggle": ["startRecording"],

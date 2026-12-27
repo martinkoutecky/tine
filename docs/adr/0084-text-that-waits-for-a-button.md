@@ -31,9 +31,11 @@ private temporary file, fsync and rename.
   and does not read it. In the graph it is `{"on":"page","page","kind"}`,
   `{"on":"block","page","kind","id"}` or `{"on":"block","page","kind","raw"}`. A block
   that has an `id::` is found by that id, on any page, by the lookup of block
-  references. One without is found by its text `raw`, on its page only. One that was
-  deleted, or that another block on its page equals, gets an `id` that no block has:
-  its text is in the list only. The `saved` of a query, and of a formula that
+  references. One without is found by its text `raw`, on its page only. One that
+  another block on its page equals gets an `id` that no block has: its text is in the
+  list only. The place is written together with the text, never by itself: following
+  a block writes nothing, and the next key writes where the block is by then. The
+  `saved` of a query, and of a formula that
   exists already (optional there), is what it was typed on, as it is written in its
   block or dialog.
 - **Another version.** A file whose `text` can be read is listed with it, whatever
@@ -43,8 +45,20 @@ private temporary file, fsync and rename.
   with fields of its own, gets a new `version`.
 
 `src/keptText.ts` is the only owner in a window. A box has one text, from when it is
-opened until it is left, and never looks for another meanwhile. A text ends by being sent, its
-file going only when what it was sent to is saved with it, or by being thrown away.
+opened until it is left, and never looks for another meanwhile. When the block under
+an open box becomes another one, the box counts as left: a block is the same one while
+Tine edits it, moves it, or brings it back with Undo, and a key that a load gives out
+again is another block.
+
+A text ends in two ways: it is thrown away, or it was sent and the page host says that a
+version Tine itself wrote holds it, in the block it was put into. That proof stays when
+the page is loaded anew. When it cannot come any more (Undo before the save, the file's
+version taken, the page given up) the text waits again at once. A dialog has no page: its
+text ends when the dialog's query was really set.
+
+When Tine itself writes a query anew (its title, a sort, a sample, a condition removed,
+the other dialect), what is typed as text for it is typed on the new one, and its file
+is written with that. Any other change, also Undo, is told over the box, and the text is not saved over it.
 
 An older Tine's custom CSS draft in the settings is moved into a file once.
 
@@ -58,7 +72,8 @@ An older Tine's custom CSS draft in the settings is moved into a file once.
 - An old copy of the app folder restored over the present one offers texts again
   that were sent since. So does a file that could not be removed after sending,
   after the next start.
-- A block without `id::` is found again by its text. When that is not certain the
+- A block without `id::` is found again by its text. When that is not certain, or the
+  block was changed or moved after the last key and Tine started again since, the
   text is only in the list.
 - After a power loss in the very second a graph's first text is kept, its new
   folder may be missing.

@@ -40,7 +40,7 @@ import { installPageIndex } from "./pageIndex";
 import { installNameIndex } from "./nameIndex";
 import { t, msg } from "./i18n";
 import { reloadTine, scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
-import { flushKeptTexts, type Waiting } from "./keptText";
+import { flushKeptTexts } from "./keptText";
 import { keptPlaceName } from "./keptPlace";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
@@ -101,7 +101,7 @@ import { MAIN_WINDOW_ID, isElementNode, isHTMLElementNode, isNodeValue, mainWind
 
 let lastDiscardPages = 0;
 /** The typed texts that the last flush could not keep, in this window and in Quick Capture. */
-let lostTexts: readonly Pick<Waiting, "place">[] = [];
+let lostTexts: readonly Parameters<typeof keptPlaceName>[0][] = [];
 
 /** The single persistence transaction used by both desktop close and Android
  * root Back.  Callers choose only the final platform action. */
@@ -129,7 +129,7 @@ export const safeClose = createSafeCloseCoordinator({
   confirmDiscard: async (reason) => {
     const report = await readUnsavedReport();
     lastDiscardPages = report.complete ? report.entries.length : -1;
-    const list = report.entries.map((p) => `• ${p.name} — ${t("unsaved-recovery-state", { state: p.state })}`).concat(lostTexts.map(({ place }) => `• ${keptPlaceName(place)} — ${t("unsaved-recovery-state", { state: "Not saved" })}`)).join("\n");
+    const list = report.entries.map((p) => `• ${p.name} — ${t("unsaved-recovery-state", { state: p.state })}`).concat(lostTexts.map((text) => `• ${keptPlaceName(text)} — ${t("unsaved-recovery-state", { state: "Not saved" })}`)).join("\n");
     const inventory = report.complete ? (list || "empty")
       : [t("app-quit-host-unreachable"), list].filter(Boolean).join("\n");
     return backend().confirm(

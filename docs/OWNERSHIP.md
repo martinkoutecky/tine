@@ -30,7 +30,8 @@ Each question has one owner in the code; details are in each file's header.
 - **A capture's outline as text and back** is `src/captureSeed.ts`.
 - **The query in force in a builder** is `session` in `src/query/QueryBuilderView.tsx`:
   the typed text while it can be read and its query is still there, else the saved one.
-- **Which block or page it belongs to now** is `src/keptPlace.ts`.
+- **Which block or page it belongs to now, and when a sent one ends** is
+  `src/keptPlace.ts`; the proof is `HostClient.watchBlocks`, as for a capture.
 - **What becomes of the text of a text box** is said by the box itself, in
   `data-typed`, and checked by `src/typedBoxes.guard.test.ts`.
 

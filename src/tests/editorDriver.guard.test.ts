@@ -33,6 +33,7 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/components/CssEditor.test.tsx", "Standalone custom CSS settings editor (CssEditor.tsx)."],
   ["src/query/typedQuery.test.tsx", "Standalone query-text-pane-input; no block editor is driven."],
   ["src/keptBoxes.test.tsx", "Standalone comment-reply-draft, formula-editor-textarea and query-text-pane-input; no block editor is driven."],
+  ["src/keptSequences.test.tsx", "Standalone comment-reply-draft, formula-editor-textarea and query-text-pane-input; no block editor is driven."],
   ["src/components/DiagnosticsTab.test.tsx", "Readonly diagnostics report preview (DiagnosticsTab.tsx)."],
   ["src/references/view/ExportModal.memory.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/references/view/ExportModal.comments.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],

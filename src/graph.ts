@@ -480,7 +480,7 @@ function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): v
  * holds the switch, by name. */
 async function keptForSwitch(): Promise<boolean> {
   const lost = await flushKeptTexts();
-  if (lost.length) pushToast(msg("graph-switch-refused-texts", { places: lost.map(({ place }) => keptPlaceName(place)).join(", ") }), "error");
+  if (lost.length) pushToast(msg("graph-switch-refused-texts", { places: lost.map(keptPlaceName).join(", ") }), "error");
   return !lost.length;
 }
 

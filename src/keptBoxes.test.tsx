@@ -12,7 +12,7 @@ import { bindTestHost } from "./document/host/wiring.test.support";
 import { loadSingle, resetStore } from "./document/workingSet";
 import { flushAll } from "./document/host/wiring";
 import { endEdit } from "./document/editorController";
-import { deleteBlock, isConflicted, loadedPage, node, resolveConflict, setRaw, undo } from "./document";
+import { deleteBlock, insertEmptyChildBlock, isConflicted, loadedPage, node, resolveConflict, setRaw, undo } from "./document";
 import { moveBlocksRelative } from "./document/edits/moves";
 import { setGraphMeta } from "./graphSession";
 import { runGlobalCommand } from "./actions/keybindings";
@@ -222,10 +222,12 @@ it("a raw field inside the formula builder counts, also while its text is no exp
   expect(shown, "the rest of the expression is still there").toContain("owner");
 });
 
-it("a reply goes back to its own thread when the page around it changed, and follows the comment that was edited", async () => {
+it("a reply goes back to its own thread when the page around it changed, to the comment as it was at the last key", async () => {
   await comments();
-  type(thread("thread"), "mine");
+  type(thread("thread"), "m");
   setRaw(id("thread"), "Needle one, edited\ntine.quote:: first");
+  await wait(20);
+  type(thread("thread"), "mine");
   await flushKeptTexts();
   killed();
   await start([block("new", "a block above"), block("p", "first then last", [block("other", "Needle two\ntine.quote:: last"), block("thread", "Needle one, edited\ntine.quote:: first")])]);
@@ -542,12 +544,13 @@ it("a commented block moved to another page takes the reply along, also over a r
   dispose?.();
   await drawOn("Q", "thread");
   await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine"));
+  type(thread("thread"), "mine, more");
   await flushKeptTexts();
   expect((await backend().keptTexts("g")).texts.map(({ place }) => place)).toMatchObject([{ at: { page: "Q", raw: THREAD } }]);
   killed();
   await start([block("there", "there"), block("p", "first then last", [block("thread", THREAD)])], "Q");
   await drawOn("Q", "thread");
-  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine"));
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine, more"));
 });
 
 it("of two replies that wait for a comment the newest is shown; editing the comment is no typing and changes neither", async () => {
@@ -563,7 +566,7 @@ it("of two replies that wait for a comment the newest is shown; editing the comm
   expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("newer");
   const kept = (await backend().keptTexts("g")).texts;
   expect(kept.map(({ text, at }) => [text, at]).sort()).toEqual([["newer", 2], ["older", 1]]);
-  expect(kept.every(({ place }) => JSON.stringify(place).includes("edited")), "both follow the comment").toBe(true);
+  expect(kept.map(({ rev }) => rev).sort(), "where they belong is written with the next key").toEqual(["n", "o"]);
 });
 
 it("an open reply box has one text: sent or thrown away it is empty, and the second one waits for the next opening", async () => {
@@ -629,24 +632,6 @@ it.each(["the version in the file is taken", "it is undone"])("a sent reply whos
   await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine"));
 });
 
-it("two windows find the block of one waiting reply on another page: it stays one text", async () => {
-  killed();
-  await backend().keepText("g", { id: "r.json", rev: "r", at: 1, text: "mine", place: { kind: "reply", at: { on: "block", page: "P", kind: "page", id: ID } } }, []);
-  found("Renamed");
-  const real = backend().keepText.bind(backend());
-  let other = false;
-  vi.spyOn(backend(), "keepText").mockImplementation(async (graph, kept, was) => {
-    // The other window read the same file, found the same block and writes the same place a moment earlier.
-    if (!other) { other = true; expect(await real(graph, { ...kept, rev: "other window" }, ["r"])).toBe(true); }
-    return real(graph, kept, was);
-  });
-  await start([block("p", "first then last", [block("thread", named(THREAD))])], "Renamed");
-  await vi.waitFor(() => expect(other).toBe(true));
-  await flushKeptTexts();
-  await loadKeptTexts();
-  expect(await files()).toEqual(["mine"]);
-});
-
 it("the formula was changed after its draft was begun: the box says so before it is saved over", async () => {
   await formula("edit")();
   type("textarea.formula-editor-textarea", "owner + 1");
@@ -656,4 +641,148 @@ it("the formula was changed after its draft was begun: the box says so before it
   openFormulaEditor({ mode: "edit", ownerId: id("table"), x: 10, y: 10, expr: "owner * 2", formulas: [["sum", "owner * 2"]], fields: [], name: "sum", home: { kind: "block", id: id("table") } });
   await wait(20);
   expect($(".kept-draft-notice")?.textContent).toContain("changed");
+});
+
+/** Another program wrote the page, and it is loaded anew. */
+const outside = (blocks: BlockDto[], name = "P") => {
+  file = { ...file, id: `pages/${name}.md`, name, title: name, rev: `outside-${Math.random()}`, blocks } as PageRead;
+  loadSingle(structuredClone(file));
+};
+
+it("a sent reply that the file holds ends, also when the page is loaded anew before the save is confirmed", async () => {
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  const ask = backend().pageWait.bind(backend());
+  let held = true;
+  vi.spyOn(backend(), "pageWait").mockImplementation(async (...args) => { while (held) await wait(10); return ask(...args); });
+  await send();
+  await vi.waitFor(() => expect(JSON.stringify(file.blocks)).toContain("mine"), { timeout: 3000 });
+  outside([block("above", "written outside"), ...file.blocks]);
+  held = false;
+  await vi.waitFor(async () => expect(await files()).toEqual([]), { timeout: 3000 });
+});
+
+it("a sent reply that is undone before the page could be saved is back in its box at once", async () => {
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  file = { ...file, rev: "outside", blocks: [...file.blocks, block("outside", "written outside")] } as PageRead;
+  await send();
+  await vi.waitFor(() => expect(isConflicted("P")).toBe(true), { timeout: 3000 });
+  expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("");
+  undo();
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine"), { timeout: 3000 });
+  expect(waitingTexts().map(({ text }) => text)).toEqual(["mine"]);
+});
+
+it("another comment comes to the place of the one under a mounted box: the reply is not in it and cannot be sent there", async () => {
+  await comments();
+  type(thread("thread"), "mine");
+  $<HTMLTextAreaElement>(thread("thread"))!.blur();
+  await flushKeptTexts();
+  outside([block("p", "first then last", [block("thread", "Needle three\ntine.quote:: last"), block("other", "Needle two\ntine.quote:: last")])]);
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe(""));
+  $<HTMLTextAreaElement>(thread("thread"))!.focus();
+  expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("");
+  $(thread("thread"))!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+  await wait(30);
+  expect(node(id("thread")).children).toHaveLength(0);
+  expect(waitingTexts().map(({ text }) => text)).toEqual(["mine"]);
+});
+
+it("a comment that was moved to another page and deleted there: its reply does not go to a block that gets its key", async () => {
+  second = { id: "pages/Q.md", rev: "q0", name: "Q", title: "Q", kind: "page", format: "md", pre_block: null, blocks: [block("q", "there")] } as unknown as PageRead;
+  loadSingle(structuredClone(second));
+  loadSingle(structuredClone(file));
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  expect(await moveBlocksRelative([id("p")], id("q"), "after")).toBe(true);
+  await vi.waitFor(() => expect(node(id("thread")).page).toBe("Q"));
+  await flushAll();
+  deleteBlock(id("p"));
+  await flushAll();
+  outside([block("p", "first then last", [block("thread", "Needle three\ntine.quote:: first")])]);
+  dispose?.();
+  await drawOn("P", "thread");
+  await wait(20);
+  expect(boxes()).toEqual({ [id("thread")]: "" });
+  undo();
+});
+
+it("a comment with an id:: that was deleted, and comes back with the page: the reply is in its thread, also after a restart", async () => {
+  found(null);
+  await start([block("p", "first then last", [block("thread", named(THREAD)), block("other", "Needle two\ntine.quote:: last")])]);
+  const before = structuredClone(file.blocks);
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  deleteBlock(id("thread"));
+  await wait(20);
+  await flushKeptTexts();
+  expect((await backend().keptTexts("g")).texts[0].place).toMatchObject({ at: { on: "block", id: ID } });
+  await flushAll();
+  outside(before);
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))?.value).toBe("mine"));
+  killed();
+  await start([block("p", "first then last", [block("thread", named(THREAD))])]);
+  await comments();
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine"));
+});
+
+it("following a block writes nothing; the next key writes where the block is by then", async () => {
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  const keep = vi.spyOn(backend(), "keepText");
+  setRaw(id("thread"), "Needle one, edited\ntine.quote:: first");
+  await wait(20);
+  await flushKeptTexts();
+  expect(keep).not.toHaveBeenCalled();
+  type(thread("thread"), "mine, more");
+  await flushKeptTexts();
+  expect((await backend().keptTexts("g")).texts.map(({ place }) => place)).toMatchObject([{ at: { raw: "Needle one, edited\ntine.quote:: first" } }]);
+});
+
+it("the block under an open formula box becomes another one: the box goes away and nothing is written there", async () => {
+  await formula("edit")();
+  type("textarea.formula-editor-textarea", "owner + 1");
+  await flushKeptTexts();
+  outside([page()[0], block("table", "Another table\ntine.view:: table\ntine.formula.sum:: other"), page()[2]]);
+  await vi.waitFor(() => expect($(".formula-editor")).toBeNull());
+  expect(node(id("table")).raw).toContain("tine.formula.sum:: other");
+  expect(waitingTexts().map(({ text }) => text)).toEqual(["owner + 1"]);
+});
+
+it("a saved formula that is undone before the page could be saved waits again, and is offered when the box is opened", async () => {
+  await formula("edit")();
+  type("textarea.formula-editor-textarea", "owner + 1");
+  file = { ...file, rev: "outside", blocks: [...file.blocks, block("outside", "written outside")] } as PageRead;
+  $<HTMLFormElement>(".formula-editor form")!.requestSubmit();
+  await vi.waitFor(() => expect(isConflicted("P")).toBe(true), { timeout: 3000 });
+  expect(waitingTexts()).toEqual([]);
+  undo();
+  await vi.waitFor(() => expect(waitingTexts().map(({ text }) => text)).toEqual(["owner + 1"]), { timeout: 3000 });
+  await flushKeptTexts();
+  expect(await files()).toEqual(["owner + 1"]);
+  await formula("edit")();
+  expect($<HTMLTextAreaElement>("textarea.formula-editor-textarea")!.value).toBe("owner + 1");
+});
+
+it("a comment is copied, the first one deleted, and the page comes in from outside: the reply is not at the copy", async () => {
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  const copy = insertEmptyChildBlock(id("p"), 0)!;
+  setRaw(copy, THREAD);
+  deleteBlock(id("thread"));
+  await wait(20);
+  expect(Object.values(boxes()).join("")).toBe("");
+  await flushAll();
+  outside([block("above", "written outside"), ...file.blocks]);
+  await wait(50);
+  expect(node(copy), "the copy is there").toBeTruthy();
+  expect(Object.values(boxes()).join("")).toBe("");
+  expect(waitingTexts().map(({ text }) => text)).toEqual(["mine"]);
 });

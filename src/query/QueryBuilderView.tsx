@@ -93,6 +93,10 @@ export interface BuilderSession {
   view: ViewSettings;
 }
 
+/** Tine writes `to` where the builder's query is written: `write` does it. `next`: the edit of the builder that it
+ *  is. What is typed as text for the query and not saved with it is typed on `to` from then on. */
+export type QueryWriter = (to: string, write: () => void, next?: BuilderSession) => void;
+
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -512,6 +516,9 @@ export function QueryBuilder(props: {
   /** The query as it is written where it is: the macro in its block, or the text a dialog holds. What is typed as
    *  text belongs to that query. */
   source?: () => string | undefined;
+  /** Every change that Tine makes to `source` goes through this one, once there was a builder. Any other counts as
+   *  made by hand: what is typed is not saved over it. */
+  writer?: (write: QueryWriter) => void;
   /** The bindings a live preview runs under (the block's own run uses the same). */
   previewContext?: () => import("./index").ExecutionContext | undefined;
   /** The macro's "pages and blocks" choice (GH #619 item 9); absent on the workspace. */
@@ -540,22 +547,20 @@ export function QueryBuilder(props: {
     (at) => ({ kind: "query", at, saved: source() }), alone);
   const typed = createMemo(() => sheetOpen() ? box.waiting() : undefined, undefined, { equals: (a, b) => a?.id === b?.id && a?.text === b?.text && a?.place === b?.place });
   const reading = createTextReading(() => props.session(), createMemo(() => typed()?.text ?? null), () => props.paneDialect ?? "tql");
-  /** The query was changed, by hand or by sync, since the text was typed on it: the saved one is in force again. */
+  /** The query was changed, by hand, by sync or by Undo, since the text was typed on it: the saved one is in force again. */
   const changed = () => { const place = typed()?.place; return place?.kind === "query" && place.saved !== source(); };
   /** What the text says, while that is the query in force. */
   const textQuery = () => typed() && !changed() ? reading.good() : null;
 
-  /** Save `next`, and with it `text`: the one that `next` was made from. */
-  const change = (next: BuilderSession, text = textQuery() && reading.exact() ? typed() : undefined): void | Promise<boolean> => {
-    const sent = (saved: boolean | void) => {
-      const now = untrack(box.waiting);
-      if (saved === false || !text || now?.id !== text.id) return;
-      // Typed on meanwhile: that is not saved, and it is typed on the query that is.
-      if (now.text !== text.text) box.type(now.text, { saved: untrack(source) });
-      else box.sentTo(props.blockId);
-    };
-    const saving = props.onChange(next);
-    const outcome = saving instanceof Promise ? saving.then((saved) => { sent(saved); return saved; }) : sent();
+  /** The text that an edit was made from. */
+  const made = new WeakMap<BuilderSession, NonNullable<ReturnType<typeof typed>>>();
+  props.writer?.((to, write, next) => box.rewrite(untrack(source), to, write, next && made.get(next)));
+
+  /** Save `next`. */
+  const change = (next: BuilderSession): void | Promise<boolean> => {
+    const text = textQuery() && reading.exact() ? typed() : undefined;
+    if (text) made.set(next, text);
+    const outcome = props.onChange(next);
     if (!props.inline) return outcome;
     // Applying a value removes its popover and a reparse can replace the
     // condition rows. Recover only focus that fell onto the body, never a
@@ -818,7 +823,7 @@ export function QueryBuilder(props: {
             // Save becomes disabled as the session is replaced; focus the
             // textarea first so native WebKit cannot drop focus onto the body.
             if (props.inline) paneHandle()?.focus();
-            void change({ query: carryForward(parsed), view: current.view }, typed());
+            void change({ query: carryForward(parsed), view: current.view });
           }}
         />
       </Show>

@@ -7,14 +7,15 @@
 // (`settle`). It ends in two ways: thrown away, or sent, and then its file goes only once what it was sent
 // to is saved. Steps of one text never overlap, so a removal is never followed by an older write.
 //
-// Every change of a text or of its place is a new `rev`. Whether a file still holds what this window has seen
-// is decided by the store alone, from the revisions the window names.
+// Every change of a text is a new `rev`, and where the text belongs is written with it, never by itself. Whether a
+// file still holds what this window has seen is decided by the store alone, from the revisions the window names.
 //
 // A text belongs to the graph it was typed in, by the graph's lasting key, or to none (Quick Capture, the
 // CSS for every graph). Cost: work is O(waiting texts) per key; blocks and pages write nothing here.
 //
 // A box has one text, from when it is opened until it is left (`KeptBox`): the one that waited for it, or the
-// one begun in it at the first key. Everything it does is done to that text; it never looks for another.
+// one begun in it at the first key. Everything it does is done to that text; it never looks for another. When what
+// the text belongs to is not under the box any more, the box is left.
 import { batch, createComponent, createSignal, getOwner, onCleanup, untrack, type Accessor, type JSX } from "solid-js";
 import { backend, isPublishedExport } from "./interface";
 import { graphMeta } from "./graphSession";
@@ -58,13 +59,11 @@ interface Kept {
   holds: string | null;
   /** Every state that it can hold: that one, and those whose write was answered with an error. */
   may: Set<string>;
-  /** Set once sent: whether what it was sent to is saved. */
+  /** Set while it is sent: whether a file that Tine wrote holds it. */
   saved?: () => Promise<boolean>;
   failed: boolean;
   /** How many open boxes show it: another window's text does not come into them. */
   open: number;
-  /** All that the file lacks is where its block is now (../keptPlace.ts). */
-  followed?: boolean;
   step?: Promise<void>;
   hurry: boolean;
   timer?: ReturnType<typeof setTimeout>;
@@ -100,17 +99,15 @@ function change(id: string, text: Waiting | null): void {
   setAll(text ? [...rest, text] : rest);
 }
 
-/** Keep `text` as the text `id`, or as a new one. Returns its id. `typedAt`: nothing was typed, only its place is
- *  another; it was typed then. */
-export function keepText(id: string | undefined, place: KeptPlace, text: string, typedAt?: number): string {
+/** Keep `text`, typed `at`, as the text `id`, or as a new one. Returns its id. */
+export function keepText(id: string | undefined, place: KeptPlace, text: string, at = Date.now()): string {
   const name = id ?? newFile();
   let kept = files.get(name);
   if (!kept) {
     const graph = place.kind === "capture" || place.kind === "css" && place.global ? null : graphNow();
     files.set(name, kept = { file: name, graph, holds: null, may: new Set(), failed: false, open: 0, hurry: false, wrote: -Infinity });
   }
-  kept.followed = typedAt !== undefined && (kept.followed || now(name)?.rev === kept.holds);
-  change(name, { id: name, rev: crypto.randomUUID(), graph: kept.graph, place, text, at: typedAt ?? Date.now() });
+  change(name, { id: name, rev: crypto.randomUUID(), graph: kept.graph, place, text, at });
   if (!kept.step && kept.timer === undefined) later(name, kept, kept.wrote + EVERY_MS - Date.now());
   return name;
 }
@@ -123,13 +120,19 @@ export function dropText(id: string, rev?: string): Promise<void> {
 }
 
 /** The text was sent to where `saved` answers for. It is in no box from now on, and its file goes once
- *  `saved` says yes; until then a new start offers it again. */
-export function sentText(id: string, saved: () => Promise<boolean>): void {
+ *  `saved` says yes; until then a new start offers it again. The result makes it wait again as before it was sent:
+ *  for when `saved` can never say yes any more. */
+export function sentText(id: string, saved: () => Promise<boolean>): () => void {
   const kept = files.get(id);
-  if (!kept) return;
+  if (!kept) return () => {};
   kept.saved = saved;
   setAll([...untrack(all)]);
   void settle(id);
+  return () => {
+    if (files.get(id) !== kept || kept.saved !== saved) return;
+    kept.saved = undefined;
+    setAll([...untrack(all)]);
+  };
 }
 
 function later(id: string, kept: Kept, ms: number): void {
@@ -176,9 +179,10 @@ async function step(id: string, kept: Kept): Promise<void> {
     }
     const { rev, place, at } = text;
     if (rev === kept.holds) {
-      if (!kept.saved) return;
-      if (!await kept.saved()) throw NOT_SAVED;
-      change(id, null);
+      const { saved } = kept;
+      if (!saved) return;
+      if (await saved()) change(id, null);
+      else if (kept.saved) throw NOT_SAVED;
       continue;
     }
     kept.wrote = Date.now();
@@ -189,16 +193,8 @@ async function step(id: string, kept: Kept): Promise<void> {
       answered++;
       kept.holds = written ? rev : null;
       kept.may = new Set(written ? [rev] : []);
-      if (!written) {
-        const theirs = kept.followed && now(id)?.rev === rev ? (await backend().keptTexts(kept.graph)).texts.find((one) => one.id === kept.file) : null;
-        // Another window typed on from the same text: both stay, side by side.
-        if (theirs === null || !kept.followed || now(id)?.rev !== rev) { kept.file = newFile(); continue; }
-        // It only found the block too, or it typed on or ended the text: its state counts.
-        if (theirs && !anothers(kept, text, theirs)) { adopt(id, kept, theirs); continue; }
-        if (!theirs) { change(id, null); continue; }
-        kept.holds = rev;
-        kept.may = new Set([rev]);
-      }
+      // Another window typed on from the same text: both stay, side by side.
+      if (!written) { kept.file = newFile(); continue; }
     } catch (error) {
       // Sent, and saved there: it needs no file.
       if (!kept.saved || !await kept.saved()) throw error;
@@ -244,7 +240,6 @@ type Listed = Awaited<ReturnType<ReturnType<typeof backend>["keptTexts"]>>["text
 function adopt(id: string, kept: Kept, text: Listed): void {
   kept.holds = text.rev;
   kept.may = new Set([text.rev]);
-  kept.followed = false;
   change(id, { ...text, graph: kept.graph, place: placeOf(text.place), id });
 }
 /** Whether an open box shows `text` and the file holds another by now. It stays as it is until the box is left. */
@@ -324,7 +319,6 @@ export interface KeptBox {
   type(text: string | null, typed?: TypedPlace): void;
   /** Thrown away with a visible button. */
   drop(): void;
-  sent(saved: () => Promise<boolean>): void;
   /** What was typed is written now. */
   write(): void;
   /** The box is left; what was typed is written now. */
@@ -332,10 +326,11 @@ export interface KeptBox {
 }
 export type Said = Parameters<typeof KeptDraftNotice>[0]["say"] & string;
 
-/** The box that is opened with a text that `mine` accepts. `begin` says what a new text belongs to and hears its
- *  id; a text keeps that place for good, but for what is typed beside it. Disposing the box leaves it. One made
- *  only to ask what waits costs nothing: it owns no computation. */
-export function keptBox(mine: (text: Waiting) => boolean, begin: (id: string) => KeptPlace): KeptBox {
+/** The box that is opened with a text that `mine` accepts. `place` says at each key what its text `id` belongs to:
+ *  `was` is what it said before, none for a new text; what is typed beside the text is added to it. `here`: whether
+ *  the box still stands where its text belongs. Disposing the box leaves it. One made only to ask what waits costs
+ *  nothing: it owns no computation. */
+export function keptBox(mine: (text: Waiting) => boolean, place: (id: string, was?: KeptPlace) => KeptPlace, here: (text: Waiting) => boolean = () => true): KeptBox {
   /** The one text; `kept` tells it from a later one whose file has the same name. Without: opened with none. */
   type Held = { id?: string; kept?: Kept; found?: boolean };
   const [held, setHeld] = createSignal<Held>();
@@ -349,11 +344,12 @@ export function keptBox(mine: (text: Waiting) => boolean, begin: (id: string) =>
   };
   const waiting = () => {
     const texts = waitingTexts(), own = held();
-    if (!own) return texts.find(mine);
-    return own.id !== undefined && files.get(own.id) === own.kept ? texts.find((text) => text.id === own.id) : undefined;
+    const text = own?.id !== undefined && files.get(own.id) === own.kept ? texts.find((text) => text.id === own.id) : undefined;
+    // Not opened yet, or left because its text belongs elsewhere now.
+    return !own || text && !here(text) ? texts.find(mine) : text;
   };
   /** Its text now; one that is only shown so far becomes its text. */
-  const own = () => { const text = untrack(waiting); if (text && !untrack(held)) hold(text.id, true); return text; };
+  const own = () => { const text = untrack(waiting); if (text && untrack(held)?.id !== text.id) hold(text.id, true); return text; };
   const take = () => { const text = untrack(waitingTexts).find((one) => untrack(() => mine(one))); hold(text?.id, true); };
   const write = () => { const now = untrack(held); if (now?.id !== undefined && files.get(now.id) === now.kept) void settle(now.id); };
   const leave = () => {
@@ -386,13 +382,12 @@ export function keptBox(mine: (text: Waiting) => boolean, begin: (id: string) =>
       const id = was?.id ?? newFile();
       opened = true;
       batch(() => {
-        keepText(id, { ...was?.place ?? begin(id), ...typed } as KeptPlace, text);
+        keepText(id, { ...place(id, was?.place), ...typed } as KeptPlace, text);
         if (!was) hold(id, false);
         else claim(files.get(id));
       });
     },
     drop() { const text = own(); if (text) void dropText(text.id); },
-    sent(saved) { const text = own(); if (text) sentText(text.id, saved); },
   };
 }
 

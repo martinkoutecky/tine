@@ -40,7 +40,7 @@ import { ownerFileOf } from "../../names";
 import { alwaysAskHolds, untakenTexts, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
-import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
+import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type SentText, type DocumentPort, type HostCutSource } from "./client";
 import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
 import type { HostPort } from "./protocol";
@@ -928,9 +928,9 @@ export function refuseConflictedMove(pages: Iterable<string>): boolean {
 // ------------------------------------------------------------------ barriers
 
 /** Watch whether Tine's own save writes a version of `name` that held the blocks
- * `ids` (`HostClient.watchBlocks`). Null when no client is bound. */
-export function watchCapture(name: SlotName, ids: readonly string[]): BlockWatch | null {
-  return host()?.watchBlocks(name, ids) ?? null;
+ * `ids`, and in them `text` (`HostClient.watchBlocks`). Null when no client is bound. */
+export function watchCapture(name: SlotName, ids: readonly string[], text?: SentText): BlockWatch | null {
+  return host()?.watchBlocks(name, ids, text) ?? null;
 }
 
 /** Send the page's input and wait until the host published it (`settle`). */

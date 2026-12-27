@@ -11,9 +11,16 @@ import type { BlockDto } from "./types";
 
 const h = vi.hoisted(() => ({
   hide: vi.fn(), listeners: new Map<string, (event: { payload?: unknown }) => void>(),
+  /** While set, the parser has not come yet. */
+  parser: undefined as Promise<void> | undefined,
   emitted: [] as Array<{ event: string; payload: { id: string; text: string; title: string; titles?: string[] } }>,
 }));
 vi.mock("./interface", async (original) => ({ ...await original<typeof import("./interface")>(), invokeNative: async () => 1 }));
+vi.mock("./text/parse", async (original) => {
+  const real = await original<typeof import("./text/parse")>();
+  return { ...real, initParser: () => h.parser ?? real.initParser(),
+    outlineApply: (request: string) => { if (h.parser) throw new Error("Structural edit refused: parser is not ready"); return real.outlineApply(request); } };
+});
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, run: never) => { h.listeners.set(name, run); return () => {}; },
   emitTo: async (_target: string, event: string, payload: never) => { h.emitted.push({ event, payload }); },
@@ -192,4 +199,26 @@ it("asked at the end of Tine, it names the capture that it could not write, also
   full.mockRestore();
   expect(await answer(), "it writes what it can first").toEqual([]);
   expect(await files()).toEqual([{ title: "Its page", text: "- not written" }]);
+});
+
+it("what was filed is gone from the window also when the parser came late", async () => {
+  throwAway()?.click();
+  await vi.waitFor(async () => expect(await files()).toEqual([]));
+  await backend().keepText(null, { id: "left.json", rev: "r", at: 1, text: "- one\n\t- two\n- three", place: { kind: "capture", title: "" } }, []);
+  show();
+  await vi.waitFor(() => expect(raws()).toEqual([["one", ["two"]], ["three"]]));
+  let came!: () => void;
+  h.parser = new Promise((done) => { came = done; });
+  h.emitted.length = 0;
+  title().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+  const filed = () => h.emitted.find(({ event }) => event === "quick-capture");
+  const saved = () => h.listeners.get("quick-capture-ack")!({ payload: { id: filed()!.payload.id, ok: true } });
+  await new Promise((done) => setTimeout(done, 50));
+  const early = !!filed();
+  if (early) { saved(); await new Promise((done) => setTimeout(done, 50)); }
+  h.parser = undefined;
+  came();
+  if (!early) { await vi.waitFor(() => expect(filed()).toBeTruthy()); saved(); }
+  await vi.waitFor(() => expect(raws()).toEqual([[""]]));
+  await vi.waitFor(async () => expect(await files()).toEqual([]));
 });

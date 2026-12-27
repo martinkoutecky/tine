@@ -235,6 +235,9 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
   const box = keptBoxAt(target.ownerId, target.schemaPage, (place) => place.kind === "formula" && place.mode === target.mode && place.name === target.name,
     (at) => ({ kind: "formula", at, mode: target.mode, name: target.name, ...(target.mode === "add" ? {} : { saved: target.expr }) }));
   box.open();
+  // Another block is under it by now, or none: what is typed is kept, and nothing can be written from here.
+  const stands = box.stands();
+  createEffect(() => { if (!stands()) closeFormulaEditor(); });
   const draft = () => { const text = box.waiting(); return text?.place.kind === "formula" ? { expr: text.text, name: text.place.typed } : null; };
   const changed = () => { const place = box.waiting()?.place; return place?.kind === "formula" && place.saved !== undefined && place.saved !== target.expr ? "changed" : undefined; };
   const expr = () => draft()?.expr ?? target.expr;
@@ -346,10 +349,6 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     });
   };
   const cancel = () => { box.drop(); closeFormulaEditor(); };
-  const saved = (h: FormulaEditorHome) => {
-    box.sentTo(h.kind === "block" ? h.id : undefined);
-    closeFormulaEditor();
-  };
   const save = () => {
     // I-20: the target was opened in this graph; a switch retires it.
     if (formulaEditor() !== props.target) return refuseStaleWrite("The formula");
@@ -358,7 +357,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     if (!h) return;
     const value = expr().trim();
     if (props.target.mode === "filter") {
-      if (h.kind === "block" && setBlockProperty(h.id, "tine.filter", value ? encodeFormulaExpr(value) : null)) saved(h);
+      if (h.kind === "block" && box.send(() => setBlockProperty(h.id, "tine.filter", value ? encodeFormulaExpr(value) : null), h)) closeFormulaEditor();
       return;
     }
 
@@ -366,7 +365,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     if (!formulaName) return;
     const key = `tine.formula.${formulaName}`;
     // A graph-wide rename or restore pauses writes: the typed formula then stays in its open window.
-    if (h.kind === "block" ? setBlockProperty(h.id, key, encodeFormulaExpr(value)) : setPageProperty(h.name, key, encodeFormulaExpr(value))) saved(h);
+    if (box.send(() => h.kind === "block" ? setBlockProperty(h.id, key, encodeFormulaExpr(value)) : setPageProperty(h.name, key, encodeFormulaExpr(value)), h)) closeFormulaEditor();
   };
 
   onMount(() => queueMicrotask(() => firstInput?.focus()));

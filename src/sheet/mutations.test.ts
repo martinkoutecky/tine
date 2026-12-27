@@ -807,7 +807,8 @@ describe("sheet hidden metadata transfer class", () => {
     const raw = (title: string, value: string) => format === "md"
       ? `${title}\nheading:: ${value}\ncard-repeats:: ${value}\nid:: ${value}`
       : `${title}\n:PROPERTIES:\n:heading: ${value}\n:card-repeats: ${value}\n:id: ${value}\n:END:`;
-    const grid = blk("Grid", [blk("", [blk(raw("A", "source"))]), blk("", [blk(raw("B", "target"))])]);
+    const grid = blk(format === "md" ? "Grid\ntine.view:: grid" : "Grid\n:PROPERTIES:\n:tine.view: grid\n:END:",
+      [blk("", [blk(raw("A", "source"))]), blk("", [blk(raw("B", "target"))])]);
     grid.properties = [["tine.view", "grid"]];
     loadSingle({ name: "Sheet", kind: "page", title: "Sheet", pre_block: null, blocks: [grid], format });
     const id = cellId(grid.id, 1, 0)!;

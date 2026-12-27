@@ -2,12 +2,12 @@
 // preview and the box show one query between them. A small engine reads `@block and content = 'a' and ...`.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { createSignal, For } from "solid-js";
+import { createSignal, For, type JSX } from "solid-js";
 import { backend } from "../interface/backend";
 import { installDiskHost } from "../diskHost.test.support";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { loadSingle, resetStore } from "../document/workingSet";
-import { loadedPage, node, setRaw } from "../document";
+import { isConflicted, loadedPage, node, setRaw, undo } from "../document";
 import { endEdit } from "../document/editorController";
 import { clearTransientLayersForTest } from "../actions/transientLayers";
 import { setGraphMeta } from "../graphSession";
@@ -19,9 +19,13 @@ import { initParser } from "../text/parse";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { setToasts, toasts } from "../toasts";
-import { QueryBuilder, type BuilderSession } from "./QueryBuilderView";
+import { QueryBuilder, type BuilderSession, type QueryWriter } from "./QueryBuilderView";
+import { QueryWorkspace } from "./QueryWorkspace";
+import { ShareDialog } from "../references/view/ShareDialog";
+import { closeShareDialog, openShareDialog, shareTarget } from "../shareState";
+import type { PaneRouter } from "../navigation/router";
 import type { Filter, Query } from "./queryIr";
-import type { BlockDto, GraphMeta, PageRead } from "../types";
+import type { BlockDto, GraphMeta, PageRead, QueryPublicationRequest } from "../types";
 
 const said = (...words: string[]) => `@block and ${words.map((word) => `content = '${word}'`).join(" and ")}`;
 const macro = (...words: string[]) => `{{tine-query ${said(...words)}}}`;
@@ -221,8 +225,10 @@ function dialog(source: string) {
   const root = document.createElement("div");
   document.body.append(root);
   resetQueryTextOpenForTests(true);
-  const end = render(() => <QueryBuilder session={now} source={text} sheetAlwaysOpen paneDialect="tql" onChange={async (next) => {
-    setNow(next); setText(said(...wordsOf(next.query.filter)));
+  let writer!: QueryWriter;
+  const end = render(() => <QueryBuilder session={now} source={text} writer={(write) => { writer = write; }} sheetAlwaysOpen paneDialect="tql" onChange={async (next) => {
+    const to = said(...wordsOf(next.query.filter));
+    writer(to, () => { setNow(next); setText(to); }, next);
     return true;
   }} />, root);
   return { text, end };
@@ -265,6 +271,57 @@ it("typed before the query was printed, it stays in its box and is found there a
   expect(toasts()).toEqual([]);
 });
 
+/** The two dialogs with a builder, on the query `one`. */
+const DIALOGS: Record<string, { draw(): JSX.Element; close(): void }> = {
+  "the query workspace": {
+    draw: () => {
+      const route = { kind: "query" as const, id: "dialog", sourceKind: "dsl" as const, source: macro("one"), presentation: "list" as const };
+      return <QueryWorkspace route={route} router={{ route: () => route, updateActiveQuery: vi.fn(), replaceActiveRoute: vi.fn(), openPage: vi.fn(), openInNewTab: vi.fn(), openPageTarget: vi.fn(), openPageAtBlock: vi.fn() } as unknown as PaneRouter} />;
+    },
+    close: () => document.querySelector<HTMLButtonElement>(".query-advanced-header button")!.click(),
+  },
+  "the share dialog": {
+    draw: () => {
+      openShareDialog({ macro: macro("one"), query: { argument: said("one"), dialect: "macro_tql", properties: [], currentPage: "P", hostBlockId: null, name: "Q" } as unknown as QueryPublicationRequest });
+      return <ShareDialog target={shareTarget} />;
+    },
+    close: closeShareDialog,
+  },
+};
+it.each(Object.keys(DIALOGS).flatMap((which) => ["it is closed", "a newer edit comes, and that is refused"].map((how) => [which, how])))("%s: Save, and before the query is printed %s: the text stays kept", async (which, how) => {
+  await start("nothing");
+  resetQueryTextOpenForTests(true);
+  const root = document.createElement("div");
+  document.body.append(root);
+  const { draw, close } = DIALOGS[which];
+  const end = render(draw, root);
+  await wait(20);
+  root.querySelector<HTMLButtonElement>(".query-advanced-toggle")?.click();
+  await vi.waitFor(() => expect(box()?.value).toBeTruthy());
+  type(said("one", "more"));
+  await wait(READ_MS);
+  const prints: { done(): void; refuse(): void }[] = [];
+  vi.spyOn(backend(), "printQuery").mockImplementation((query) => new Promise((done, fail) => {
+    prints.push({ done: () => done(said(...wordsOf(query.filter))), refuse: () => fail(new Error("no")) });
+  }));
+  const shown = prints.length;
+  save().click();
+  await vi.waitFor(() => expect(prints.length).toBeGreaterThan(shown));
+  const first = prints.length;
+  if (how === "it is closed") close();
+  else {
+    removeRow(0);
+    await vi.waitFor(() => expect(prints.length).toBeGreaterThan(first));
+    for (const print of prints.slice(first)) print.refuse();
+    await wait(20);
+  }
+  for (const print of prints.slice(0, first)) print.done();
+  await wait(50);
+  await flushKeptTexts();
+  expect(await files()).toEqual([said("one", "more")]);
+  end(); closeShareDialog();
+});
+
 it("a save that lands late takes nothing that was typed after it", async () => {
   await start(macro("one"));
   await asText();
@@ -302,7 +359,7 @@ it.each([
   expect(texts()).toEqual([said("one", "more")]);
 });
 
-it("words written beside a query that stands alone show, and its text is in its box also after a restart", async () => {
+it("words written beside a query that stands alone show; its text is in its box, and after a restart it is there when a key was typed since", async () => {
   await start(ONE);
   await asText();
   type(said("one", "more"));
@@ -310,11 +367,14 @@ it("words written beside a query that stands alone show, and its text is in its 
   setRaw(id("b0"), `${ONE} and words`);
   await wait(50);
   expect(document.querySelector("main")!.textContent).toContain("and words");
+  await asText();
+  expect(values()).toEqual([said("one", "more")]);
+  type(said("one", "more", "still"));
   await flushKeptTexts();
   killed();
   await start(`${ONE} and words`);
   await asText();
-  expect(values()).toEqual([said("one", "more")]);
+  expect(values()).toEqual([said("one", "more", "still")]);
 });
 
 it("the sheet stays open and only its field was left: a text of another window does not come in, and a row edit changes the saved query", async () => {
@@ -362,4 +422,158 @@ it.each([true, false])("of two identical queries the one typed on is changed by 
   await asText(1);
   await wait(50);
   expect(values()).toEqual([said("one")]);
+});
+
+const rename = async (to: string, at = 0) => {
+  const title = document.querySelectorAll<HTMLElement>(".query-title")[at];
+  title.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  title.click();
+  const field = await vi.waitFor(() => { const found = document.querySelector<HTMLInputElement>("input.query-title-input"); expect(found).toBeTruthy(); return found!; });
+  field.value = to;
+  field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+};
+
+it("Undo of the row edit that a text was sent with, before the page is saved: the text waits again on its query", async () => {
+  await start(macro("one", "two"));
+  await asText();
+  type(said("one", "two", "three"));
+  await wait(READ_MS);
+  await flushKeptTexts();
+  file = { ...file, rev: "outside" } as PageRead;
+  await choose("Edit");
+  await vi.waitFor(() => expect(rows()).toEqual(["one", "two", "three"]));
+  removeRow(0);
+  await vi.waitFor(() => expect(node(id("b0")).raw).toBe(macro("two", "three")));
+  await vi.waitFor(() => expect(isConflicted("P")).toBe(true), { timeout: 3000 });
+  expect(texts()).toEqual([]);
+  undo();
+  await vi.waitFor(() => expect(texts()).toEqual([said("one", "two", "three")]), { timeout: 3000 });
+  await flushKeptTexts();
+  expect(await files()).toEqual([said("one", "two", "three")]);
+  await asText();
+  await vi.waitFor(() => expect(values()).toEqual([said("one", "two", "three")]));
+  expect(notice()).not.toContain("changed");
+});
+
+it("a row edit while the text is half a condition: the text can be finished and saved", async () => {
+  await start(macro("one", "two"));
+  await asText();
+  type("@block and content = 'on");
+  await wait(READ_MS);
+  await choose("Edit");
+  removeRow(0);
+  await vi.waitFor(() => expect(node(id("b0")).raw).toBe(macro("two")));
+  await choose("Edit as text");
+  expect(notice()).not.toContain("changed");
+  expect(values()).toEqual(["@block and content = 'on"]);
+  type(said("three"));
+  await wait(READ_MS);
+  expect(notice()).not.toContain("changed");
+  save().click();
+  await vi.waitFor(() => expect(node(id("b0")).raw).toBe(macro("three")));
+  await vi.waitFor(async () => expect(await files()).toEqual([]), { timeout: 3000 });
+});
+
+it("the query gets a title while a text waits on it, also with its box shut: the text goes along and can be saved", async () => {
+  await start(macro("one"));
+  titled();
+  await asText();
+  type(said("one", "more"));
+  await wait(READ_MS);
+  box().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  await flushKeptTexts();
+  await rename("Named");
+  await vi.waitFor(() => expect(node(id("b0")).raw).toContain("Named"));
+  await wait(READ_MS);
+  await asText();
+  expect(values()).toEqual([said("one", "more")]);
+  expect(notice()).not.toContain("changed");
+  await vi.waitFor(() => expect(save().disabled).toBe(false));
+  undo();
+  await vi.waitFor(() => expect(node(id("b0")).raw).toBe(ONE));
+  await vi.waitFor(() => expect(notice(), "Undo is no change that the builder made").toContain("changed"));
+});
+
+it("a sort that is written in the query is changed while a text waits on it: the text can still be saved", async () => {
+  await start(ONE);
+  vi.mocked(backend().printQuery).mockImplementation(async (query, view) => `${said(...wordsOf(query.filter))}${view.sample ? ` sample ${view.sample}` : ""}`);
+  await asText();
+  type(said("one", "more"));
+  await wait(READ_MS);
+  await choose("View");
+  const sample = await vi.waitFor(() => { const found = document.querySelector<HTMLInputElement>("input[inputmode=numeric]"); expect(found).toBeTruthy(); return found!; });
+  sample.value = "5";
+  sample.dispatchEvent(new Event("input", { bubbles: true }));
+  sample.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(node(id("b0")).raw).toContain("sample 5"));
+  await choose("Edit as text");
+  await wait(READ_MS);
+  expect(notice()).not.toContain("changed");
+  expect(values()).toEqual([said("one", "more")]);
+  expect(save().disabled).toBe(false);
+});
+
+const titled = () => vi.mocked(backend().printQuery).mockImplementation(async (query) => {
+  const title = (query.source as { og_options?: string }).og_options ?? "";
+  return `${said(...wordsOf(query.filter))}${title ? ` ${title}` : ""}`;
+});
+const shut = async () => { box().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await vi.waitFor(() => expect(box()).toBeUndefined()); };
+
+it.each([ONE, `${ONE}\nid:: 6507cd0f-0000-4000-8000-000000000001`])("the query gets a title while a text waits on it, and Tine starts again: the text is in its box (%s)", async (raw) => {
+  await start(raw);
+  titled();
+  await asText();
+  type(said("one", "more"));
+  await wait(READ_MS);
+  await shut();
+  await flushKeptTexts();
+  await rename("Named");
+  await vi.waitFor(() => expect(node(id("b0")).raw).toContain("Named"));
+  await flushKeptTexts();
+  const after = node(id("b0")).raw;
+  killed();
+  await start(after);
+  titled();
+  await asText();
+  await wait(50);
+  expect({ shown: values(), texts: texts() }).toEqual({ shown: [said("one", "more")], texts: [said("one", "more")] });
+});
+
+it("two queries are the same for a moment, then Tine changes the one a text waits on: the other does not get it", async () => {
+  const raw = `${ONE} and ${TWO}`;
+  await start(raw);
+  await asText(1);
+  type(said("two", "more"));
+  await wait(READ_MS);
+  await shut();
+  await flushKeptTexts();
+  killed();
+  await start(raw);
+  titled();
+  await wait(50);
+  setRaw(id("b0"), `${TWO} and ${TWO}`);
+  await wait(READ_MS);
+  await rename("Named", 1);
+  await vi.waitFor(() => expect(node(id("b0")).raw).toMatch(/^[^N]*and .*Named/));
+  await wait(READ_MS);
+  await asText(0);
+  await wait(50);
+  expect(node(id("b0")).raw.startsWith(TWO)).toBe(true);
+  expect(values()).toEqual([said("two")]);
+});
+
+it("Save, and the user leaves the page before the query is printed: the query is written and its text ends", async () => {
+  await start(ONE);
+  await asText();
+  type(said("one", "more"));
+  await wait(READ_MS);
+  await flushKeptTexts();
+  let print!: () => void;
+  vi.spyOn(backend(), "printQuery").mockImplementation((query) => new Promise((done) => { print = () => done(said(...wordsOf(query.filter))); }));
+  save().click();
+  await vi.waitFor(() => expect(print).toBeTruthy());
+  dispose?.(); dispose = undefined;
+  print();
+  await vi.waitFor(() => expect(node(id("b0")).raw).toBe(macro("one", "more")));
+  await vi.waitFor(async () => expect(await files()).toEqual([]), { timeout: 3000 });
 });

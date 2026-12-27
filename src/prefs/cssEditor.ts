@@ -58,7 +58,7 @@ export async function openCssEditor(global: boolean, closeSettings: () => void):
     if (result.kind !== "current") return;
     const box = keptBox(
       ({ place }) => place.kind === "css" && place.global === global,
-      () => { const { text: saved, revision } = session()!.file; return { kind: "css", global, saved, revision }; },
+      (_, was) => { const { text: saved, revision } = session()!.file; return was ?? { kind: "css", global, saved, revision }; },
     );
     if ((await readOwned(requestOwner, box.read())).kind !== "current") return;
     const { text, revision } = result.value;

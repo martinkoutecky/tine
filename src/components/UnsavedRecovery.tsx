@@ -60,7 +60,7 @@ export function UnsavedRecovery(): JSX.Element {
 function KeptEntry(props: { text: Waiting; open: (page: string, kind: PageKind) => void }): JSX.Element {
   const [page, setPage] = createSignal<Awaited<ReturnType<typeof keptPage>>>();
   const [message, setMessage] = createSignal("");
-  const name = () => keptPlaceName(props.text.place);
+  const name = () => keptPlaceName(props.text);
   onMount(() => void keptPage(props.text).then(setPage, () => setPage(null)));
   const throwAway = async () => {
     // The answer is about the text that was shown with the question.

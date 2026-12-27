@@ -2107,14 +2107,22 @@ page by itself.
   another disk is offered them with its unsaved pages ("Recover into this graph").
 - **Placed only when certain.** A text is shown in the box of its own block. While the
   window knows the block it was typed at, that block is the answer: moved, also to
-  another page, means there; deleted means nowhere, until Undo brings it back. After a
-  restart it is the one with the same `id::`, on whatever page the lookup of block
-  references finds it; for a block without one, the only block on its page with the
-  same text. A block that was deleted, or had a twin when the text was begun, is
-  written down with an `id` that no block has; so is that of a query written twice in
-  its block. Two windows that find the block of one text make no second copy of it. A query's text belongs to the one query
-  of that block that is written as it was typed on. Otherwise a text is in "Unsaved
-  work" only, and a notice names it.
+  another page, means there; deleted means nowhere, until Undo brings it back. A key
+  that a load gives to another block is another block. After a restart, or when the page
+  was loaded anew, it is the one with the same `id::`, on whatever page the lookup of
+  block references finds it; for a block without one, the only block on its page with
+  the same text, but none that this window deleted. Where a text belongs is written
+  together with the text, never by itself: following a block writes nothing. A block that has
+  a twin then is written down with an `id` that no block has; so is that of a query
+  written twice in its block. A query's text belongs to the one query of that block that
+  is written as it was typed on, and goes along when Tine itself writes that query anew.
+  Otherwise a text is in "Unsaved work" only, and a notice names it. When the block under
+  an open box becomes another, the box is left, and nothing is sent from there.
+- **Sent ends on proof.** A text that was sent is kept until a version of the page that
+  Tine wrote held what came with it (`HostClient.watchBlocks`), also when the page is
+  loaded anew since. When no save can prove that any more (Undo or another edit of it
+  before the save, the file's version taken, the page given up) it waits again at once.
+  A dialog has no page: its text ends when the dialog's query was set to it.
 - **A capture is read back as it was**, block for block: `src/captureSeed.ts` writes and
   reads its text exactly, and reading it is no edit. Its attempt to be filed ends with it.
 - **From another version of Tine.** A text whose format or kind of box this Tine does
@@ -2136,6 +2144,7 @@ page by itself.
 | Nobody restores an old copy of the app folder over the present one | Texts sent since then are offered again |
 | Two blocks of one page with the same text and no `id::` are rare | The text is in the list only |
 | While Tine does not run, nobody puts a block with the same text in the place of one without `id::` | The new block's box shows the text |
+| A block without `id::` is not changed or moved between the last key in its box and the end of Tine (or its page being loaded anew) | The text is in the list only |
 
 Cost: per key O(waiting texts) in memory; at most one file write a second for the
 box typed in; one block lookup per waiting text whose block has an `id::`; a listing of two folders when a graph is opened, and every 500 ms

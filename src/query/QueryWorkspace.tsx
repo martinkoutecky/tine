@@ -526,7 +526,8 @@ function AdvancedModal(props: {
     const parsed = await readOwned(owner, backend().parseQuery(source.argument, source.dialect));
     return parsed.kind === "current" && owner() ? { query: parsed.value.query, view: parsed.value.view } : readLatestOr(builderSession, undefined, "query text");
   });
-  /** False: the engine cannot print it, and the draft is as it was. */
+  let writer = (_to: string, write: () => void, _next?: BuilderSession) => write();
+  /** False: the engine cannot print it, or a newer edit or the closed dialog came first, and the draft is as it was. */
   const applyBuilderEdit = async (next: BuilderSession): Promise<boolean> => {
     // Publish the accepted tree before printing: the next gesture composes with
     // it. Only the latest print may replace DSL; older parses cannot erase edits.
@@ -539,12 +540,13 @@ function AdvancedModal(props: {
       let family: "tql" | "edn" = "tql";
       if (source.dialect !== "macro_tql") {
         const expressible = await readOwned(owner, backend().queryOgExpressible(next.query, next.view));
-        if (expressible.kind === "stale" || !owner()) return true;
+        if (expressible.kind === "stale" || !owner()) return false;
         if (expressible.value) family = "edn";
       }
       const printed = await readOwned(owner, backend().printQuery(next.query, next.view, family === "tql" ? "tql_macro" : "og"));
-      if (printed.kind === "stale" || !owner()) return true;
-      setDsl(family === "tql" || source.wrapped ? formatQueryMacro(printed.value, family) : printed.value);
+      if (printed.kind === "stale" || !owner()) return false;
+      const text = family === "tql" || source.wrapped ? formatQueryMacro(printed.value, family) : printed.value;
+      writer(text, () => setDsl(text), next);
       setError(null);
       return true;
     } catch (failure) {
@@ -621,6 +623,7 @@ function AdvancedModal(props: {
               session={() => (readLatestOr(builderSession, undefined, "query text"))}
               onChange={applyBuilderEdit}
               source={dsl}
+              writer={(write) => { writer = write; }}
               paneDialect={queryWorkspaceDsl(dsl()).dialect === "macro_tql" ? "tql" : "og"}
               sheetAlwaysOpen
             />

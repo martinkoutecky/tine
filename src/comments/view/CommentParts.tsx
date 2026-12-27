@@ -173,17 +173,14 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
   /** The box goes back to one line, with what is typed in it. */
   const leave = () => { box.leave(); setExpanded(false); input.blur(); };
   const cancel = () => { box.drop(); leave(); };
-  const sent = (id: string) => {
-    box.sentTo(id);
-    leave();
-  };
+  const send = (write: () => string | null) => { if (draft().trim()) runWithCommentName(() => { if (box.send(write)) leave(); }); };
   createEffect(() => {
     if (!focused() || !expanded()) return;
     onCleanup(registerTransientLayer({ id: layerId, root: () => input.parentElement, dismiss: () => { leave(); return true; } }));
   });
   // The first reply of a person with no name asks for one first (tine#841); the
   // draft stays in the composer while the dialog is open.
-  const submit = () => { if (draft().trim()) runWithCommentName(() => { const id = submitReply(props.id, draft()); if (id) sent(id); }); };
+  const submit = () => send(() => submitReply(props.id, draft()));
   return <Show when={blockWritable(props.id)}><Show when={!props.collapsed?.()}>
     <div class="comment-composer" classList={{ expanded: expanded() }} onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
       <textarea ref={input} class="comment-reply-draft" data-typed={box.kept} data-reply-root={props.id} rows={expanded() ? 3 : 1}
@@ -196,7 +193,7 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r") {
             e.preventDefault();
             const { selectionStart, selectionEnd } = input;
-            if (draft().trim()) runWithCommentName(() => { const id = commentFromReplyDraft(props.id, draft(), selectionStart, selectionEnd, props.surface); if (id) sent(id); });
+            send(() => commentFromReplyDraft(props.id, draft(), selectionStart, selectionEnd, props.surface));
           }
           else if (e.key === "Escape") { e.preventDefault(); leave(); }
           else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !imeOwnsKey(e)) { e.preventDefault(); submit(); }
