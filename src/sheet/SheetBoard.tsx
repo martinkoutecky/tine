@@ -334,6 +334,7 @@ export function SheetBoard(props: {
         return candidate ? formulaRowKey(candidate) : null;
       },
       columnIdAt: (_row, col) => columns()[col] ? boardColumnId(columns()[col].key) : null,
+      record: (rowId) => rows()[pointIndex().rowOrder.get(rowId) ?? -1],
       blockIdAt: (row, col, rowId, columnId) => {
         if (rowId) {
           if (!displayedIds().has(rowId)) return null;

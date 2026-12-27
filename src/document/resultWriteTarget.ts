@@ -71,13 +71,18 @@ const stands = (id: string, since: number, reach: Reach): boolean => {
   return !!at && (reach === "place" || at.givenAt <= since && (reach === "block" || at.underAt <= since));
 };
 
+/** The same question about what was shown when the page clock stood at `since`: `row` when the block was shown as one. A row
+ * of an answer knows since when it is shown, also when its page came into memory later: `resolveResultRow` alone decides. */
+const stillShown = (id: string, since: number, reach: Reach, row?: ResultRow | null): boolean =>
+  (!!row?.dto || stands(id, since, reach)) && (!row || !!resolveResultRow(row, reach));
+
 /** What a deferred control writes to, asked at its commit: the block it was opened on, unless that is gone or another
  * program changed it since; then null, after a notice. */
 export function liveWriteTarget(from: string | ResultRow, reach: Reach): () => string | null {
   const binding = captureBinding(), row = typeof from === "string" ? null : { ...from }, id = typeof from === "string" ? from : from.id;
-  const since = pageClock(), cold = row && !node(id);
+  const since = pageClock();
   return () => {
-    const live = bindingCurrent(binding) && (cold || stands(id, since, reach)) && (!row || resolveResultRow(row, reach));
+    const live = bindingCurrent(binding) && stillShown(id, since, reach, row);
     if (!live) row?.dto ? noticeChangedResults(1) : pushToast(t("document-block-changed"), "error");
     return live ? id : null;
   };
@@ -85,16 +90,18 @@ export function liveWriteTarget(from: string | ResultRow, reach: Reach): () => s
 
 /** Taken when the user chooses blocks: whether a command that comes later may change them, or them and all
  * that stands under them. False, after a notice, when one is gone or another program changed one, or anything below, since.
- * `chosen`: every block chosen, for a command that finds its blocks by their place when it runs: another one is refused. */
-export function heldBlocks(chosen?: readonly string[]): Held {
+ * `chosen`: every block chosen, for a command that finds its blocks by their place when it runs: another one is refused.
+ * `row`: the result row chosen, for its block. */
+export function heldBlocks(chosen?: readonly string[], row?: ResultRow | null): Held {
   const binding = captureBinding(), since = pageClock();
-  let names = chosen && new Set(chosen);
-  const each = (ids: readonly string[], reach: Reach) => names?.size !== 0 && ids.every(id => (!names || names.has(id)) && stands(id, since, reach));
+  let names = chosen && new Set(chosen), lost = false;
+  const each = (ids: readonly string[], reach: Reach) => !lost && ids.every(id => (!names || names.has(id)) && stillShown(id, since, reach, row?.id === id ? row : null));
   const standing = (ids: () => readonly string[], reach: Reach) => since === pageClock() || each(ids(), reach);
   const told = (may: boolean) => { if (!may) pushToast(t("document-block-changed"), "error"); return may; };
   return Object.assign((ids: readonly string[], reach: Reach) => told(bindingCurrent(binding) && ids.length > 0 && each(ids, reach)), {
     standing,
-    chose: (ids: readonly string[]) => { if (!names || !ids.length) names = new Set(ids); },
+    chose: (ids: readonly string[] | null) => { names ??= new Set(ids); lost ||= !ids; },
+    further: () => { names = undefined; },
     take: <T>(what: T | null, ids: readonly string[], reach: Reach) => told(what !== null && bindingCurrent(binding) && each(ids, reach)) ? what as AsChosen<T> : null,
   });
 }
@@ -105,8 +112,10 @@ export type AsChosen<T> = T & { readonly [asked]: true };
 /** Whether a command may go, after a notice when not; `standing`: the same question, with no notice. */
 export type Held = ((ids: readonly string[], reach: Reach) => boolean) & {
   standing: (ids: () => readonly string[], reach: Reach) => boolean;
-  /** Says which blocks were chosen, when another text comes in; the first answer stays. None: their place is gone. */
-  chose: (ids: readonly string[]) => void;
+  /** Says which blocks were chosen, when another text comes in; the first answer stays. Null: their place is gone. */
+  chose: (ids: readonly string[] | null) => void;
+  /** Other blocks are chosen in addition or instead, still counted from the first choice: `chose` names them anew. */
+  further: () => void;
   /** `what` for a command that changes `ids` in it (none: it only needs its place), or null after the notice; null: gone. */
   take: <T>(what: T | null, ids: readonly string[], reach: Reach) => AsChosen<T> | null;
 };

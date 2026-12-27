@@ -15,7 +15,9 @@ import { initParser } from "../text/parse";
 import { setToasts, toasts } from "../toasts";
 import { closeContextMenu, openSheetCellContextMenu } from "../ui";
 import { chosenColumn } from "./chosenCells";
+import { formulaRowKey } from "./formulaEval";
 import { colSeamSel, extendCellSelectionTo, growSheetEdge, handleCellSelectionKey, handleSheetPasteEvent, resetCellSelectionForTests, rowSeamSel, setCellSel } from "./selection";
+import { SheetBoard } from "./SheetBoard";
 import { SheetTable } from "./SheetTable";
 
 beforeAll(initParser);
@@ -98,6 +100,45 @@ describe.each(["main", "sidebar:card", "embed:x"])("on %s, one cell selected", o
     expect(editingId()).toBeNull();
     expect(messages()).toEqual(refused);
     expect(cellSel()).toBeNull();
+  });
+});
+
+describe("a position with no cell selected", () => {
+  const short = [["r1", "a1"], ...three.slice(1), ["r4"]];
+  const into: [string, () => unknown, string][] = [["typing", () => press("x"), "x"], ["Enter", () => press("Enter"), ""], ["paste", () => paste("pasted"), "pasted"]]; // Enter opens a cell that is there, and makes none.
+  const point = (row: number, col: number) => setCellSel({ gridId: g(), surfaceId: surface, row, col });
+  it.each(into.flatMap(each => ([
+    ["another cell of its row is rewritten", 0, 2, swap(short, "a1", "a1 phone"), 0, 2], ["its row had no cell and gets one", 3, 2, [...short.slice(0, 3), ["r4", "a4"]], 3, 2],
+    ["a row comes above", 0, 2, [with0[0], ...short], 1, 2], ["a column comes before", 0, 2, short.map(([row, ...rest], i) => i === 3 ? [row] : [row, `n${i}`, ...rest]), 0, 3],
+  ] as const).map(([change, ...more]) => [each[0], change, each[1], each[2], ...more] as const)))("%s, %s: it acts there", async (_, __, run, text, row, col, after, toRow, toCol) => {
+    await open(grid(short));
+    point(row, col);
+    outside(grid(after));
+    const expected = rows();
+    if (text) { while (expected[toRow].length < toCol) expected[toRow].push(""); expected[toRow].push(text); }
+    run();
+    expect(rows()).toEqual(expected);
+    if (!text) expect(cellSel()).toMatchObject({ row: toRow, col: toCol });
+    expect(messages()).not.toContain(refused[0]);
+  });
+  it.each(into.flatMap(([name, run]) => [
+    [name, "filled by the other device", run, [["r1", "a1", "b1", "c1"], ...short.slice(1)]], [name, "gone with its row", run, short.slice(1)],
+    [name, "whose row's cell went to another row", run, [["r2", "a2", "b2", "c2", "a1"], ...short.slice(2)]]] as const))("%s, the position %s: nothing changes and the user is told", async (_, __, run, after) => {
+    await open(grid(short));
+    point(0, 2);
+    outside(grid(after));
+    const before = rows();
+    run();
+    expect(rows()).toEqual(before);
+    expect(messages()).toEqual(refused);
+  });
+  it("inside a range: Delete and fill act after a cell elsewhere in its row is rewritten", async () => {
+    await open(grid(short));
+    setCellSel({ kind: "range", gridId: g(), surfaceId: surface, anchor: { row: 0, col: 1 }, focus: { row: 1, col: 2 } } as never);
+    outside(grid(swap(short, "a1", "a1 phone")));
+    press("r", { ctrlKey: true });
+    expect(rows().slice(0, 2)).toEqual([["a1 phone", "", ""], ["a2", "b2", "b2"]]);
+    expect(messages()).toEqual([]);
   });
 });
 
@@ -212,6 +253,56 @@ describe("rows and columns selected", () => {
     outside(grid(three.slice(0, 2)));
     press("Delete");
     expect(rows()).toEqual([["a1", "", "c1"], ["a2", "", "c2"]]);
+  });
+  const child = (text: string) => three.map(row => row.map(each => each === text ? `${text}\n\t\t\t- theirs` : each));
+  it.each([
+    ["rows", "a1", "c2", "a cell in the part left out is rewritten", swap(three, "c2", "c2 phone"), "b1", ["a1", "b1"]],
+    ["rows", "a1", "c2", "a block comes under one in the part left out", child("a2"), "b1", ["a1", "b1"]],
+    ["columns", "a1", "b3", "a cell in the part left out is rewritten", swap(three, "b3", "b3 phone"), "a2", ["a1", "a2"]],
+  ])("whole %s from %s to %s, %s, made smaller: Delete clears the cells left", async (_, from, to, __, after, end, left) => {
+    await open(grid(three));
+    range(from, to);
+    outside(grid(after));
+    extendCellSelectionTo(g(), at(end), surface);
+    const expected = rows().map(row => row.map(text => left.includes(text) ? "" : text));
+    press("Delete");
+    expect(rows()).toEqual(expected);
+    expect(messages()).toEqual([]);
+  });
+  it("a part made a whole row: Delete removes it, or, with a block that came under what was chosen first, refuses", async () => {
+    for (const [after, removed] of [[swap(three, "c2", "c2 phone"), true], [child("b1"), false]] as const) {
+      dispose(); resetStore(); setToasts([]); core?.graph.free(); await open(grid(three));
+      range("a1", "b1");
+      outside(grid(after));
+      const before = rows();
+      extendCellSelectionTo(g(), at("c1"), surface);
+      press("Delete");
+      expect(rows()).toEqual(removed ? before.slice(1) : before);
+      expect(messages().filter(text => text === refused[0])).toEqual(removed ? [] : refused);
+    }
+  });
+  it("column c, a cell of another column came into it in a new row: Delete changes nothing and says so", async () => {
+    await open(grid(three.slice(0, 2)));
+    range("c1", "c2");
+    outside(grid([["r1", "a1", "c1"], ["r2", "a2", "c2"], ["r3", "n", "b1"]]));
+    const before = rows();
+    press("Delete");
+    expect(rows()).toEqual(before);
+    expect(messages()).toEqual(refused);
+  });
+  it.each([
+    ["columns", "Delete", () => colSeamSel(g(), 2, 1, surface), [["r1", "c1", "b1"], ["r2", "b2", "c2"], ["r3", "b3", "c3"]]],
+    ["columns", "Backspace", () => colSeamSel(g(), 2, 1, surface), [["r1", "c1", "b1"], ["r2", "b2", "c2"], ["r3", "b3", "c3"]]],
+    ["rows", "Delete", () => rowSeamSel(g(), 1, 0, surface), [["r1", "a1", "c1"], ["r2", "a2", "b2", "c2", "b1"], three[2]]],
+    ["rows", "Backspace", () => rowSeamSel(g(), 2, 0, surface), [["r1", "a1", "b1", "c1"], ["r2", "a2", "b2", "c2", "c3"], ["r3", "a3", "b3"]]],
+  ] as const)("a line between %s that a cell crossed, %s: nothing changes and the user is told", async (_, key, line, after) => {
+    await open(grid(three));
+    setCellSel(line());
+    outside(grid(after));
+    const before = rows();
+    press(key);
+    expect(rows()).toEqual(before);
+    expect(messages()).toEqual(refused);
   });
   const seams: [string, () => void, string[][]][] = [
     ["row", () => setCellSel(rowSeamSel(g(), 2, 0, surface)), with0], ["column", () => setCellSel(colSeamSel(g(), 2, 0, surface)), wider]];
@@ -359,6 +450,38 @@ describe("blank and equal cells nobody touched", () => {
     press("Enter");
     expect(editingId()).toBe(doc.byId[doc.byId[g()].children[2]].children[1]);
   });
+  const twins = [["", "yes", ""], ["", "no", ""], ["", "yes", ""], ["", "no", ""]];
+  it.each([["an equal text", 0, "x"], ["a blank", 1, "x"]])("typing over %s in a row without a text, after another such row was edited", async (_, col, typed) => {
+    await open(grid(twins));
+    setCellSel({ gridId: g(), surfaceId: surface, row: 3, col });
+    outside(grid([["", "maybe", ""], ...twins.slice(1)]));
+    press(typed);
+    expect(rows()[3][col]).toBe("x");
+    expect(rows()[0]).toEqual(["maybe", ""]);
+    expect(messages()).toEqual([]);
+  });
+  it("and one in the edited row itself: refused", async () => {
+    await open(grid(twins));
+    setCellSel({ gridId: g(), surfaceId: surface, row: 0, col: 1 });
+    outside(grid([["", "maybe", ""], ...twins.slice(1)]));
+    press("x");
+    expect(rows()[0]).toEqual(["maybe", ""]);
+    expect(messages()).toEqual(refused);
+  });
+  it("typing over a blank after a column came, in rows known by another cell", async () => {
+    await open(grid(blank));
+    setCellSel({ gridId: g(), surfaceId: surface, row: 1, col: 1 });
+    outside(grid(blank.map(([row, ...cells], i) => [row, `n${i}`, ...cells])));
+    press("x");
+    expect(rows()).toEqual([["n0", "a1", "", "x"], ["n1", "a2", "x", "x"]]);
+    expect(messages()).toEqual([]);
+  });
+  it("Delete column after an edit in another column of a row whose twins it also crosses", async () => {
+    const all = [["", "a1", "v", "yes"], ["", "p", "v", "yes"], ["", "p", "v", "yes"]];
+    await deleteColumn(all, [["", "a1", "v", "no"], ...all.slice(1)]);
+    expect(rows()).toEqual([["a1", "no"], ["p", "yes"], ["p", "yes"]]);
+    expect(messages()).not.toContain(refused[0]);
+  });
   it("a blank came into the row, or the row changed: refused", async () => {
     for (const row of [["", "a1", "", "", "x"], ["", "a1 phone", "", "x"]]) {
       dispose(); resetStore(); setToasts([]); core?.graph.free(); await deleteColumn(blank, [row, blank[1]]);
@@ -415,6 +538,40 @@ describe("the rows of a table", () => {
       expect(!!document.querySelector(".sheet-cell input"), after).toBe(taken);
       expect(messages()).toEqual(taken ? [] : refused);
     }
+  });
+  it.each([["unchanged", "- TODO x\n  owner:: me\n", true], ["rewritten", "- TODO x\n  owner:: phone\n", false]] as const)("of a query's answer, chosen before its page was loaded, which then comes %s", async (_, text, taken) => {
+    const sheet = await corePage("pages/Q.md", "- q\n");
+    core = await corePage("pages/P.md", "- TODO x\n  owner:: me\n");
+    try {
+      loadRoutedPage(sheet.read() as never);
+      const owner = loadedPage("Q")!.roots[0], groups = await answerRead(async () => [{ page: "P", kind: "page" as const, path: "pages/P.md", blocks: core!.read().blocks }]);
+      mount(() => <SurfaceContext.Provider value="main"><SheetTable ownerId={owner} rowSource="query" groups={groups} /></SurfaceContext.Provider>);
+      await Promise.resolve();
+      const body = [...document.querySelectorAll<HTMLElement>(".sheet-cell[data-row='0']")].find(each => each.dataset.sheetColumnId === "prop:owner")!;
+      setCellSel({ gridId: owner, surfaceId: "main", rowId: body.dataset.sheetRowId, columnId: "prop:owner", row: 0, col: Number(body.dataset.col) });
+      loadRoutedPage((taken ? core.read() : core.outside(text)) as never);
+      expect(loadedPage("P")).toBeTruthy();
+      press("x");
+      expect(!!document.querySelector(".sheet-cell input")).toBe(taken);
+      expect(messages()).toEqual(taken ? [] : refused);
+    } finally { sheet.graph.free(); }
+  });
+  it.each([["unchanged", "you"], ["rewritten", "phone"]])("a card of a query's board, chosen before its page was loaded, which then comes %s: moved with the keyboard, or refused", async (_, comes) => {
+    const text = (owner: string) => `- TODO x\n  owner:: ${owner}\n- TODO y\n  owner:: zoe\n`, sheet = await corePage("pages/Q.md", "- q\n  tine.view:: board\n  tine.group-by:: prop:owner\n");
+    core = await corePage("pages/P.md", text("you"));
+    try {
+      loadRoutedPage(sheet.read() as never);
+      const owner = loadedPage("Q")!.roots[0], groups = await answerRead(async () => [{ page: "P", kind: "page" as const, path: "pages/P.md", blocks: core!.read().blocks }]);
+      mount(() => <SurfaceContext.Provider value="main"><SheetBoard ownerId={owner} rowSource="query" groups={groups} groupBy="prop:owner" /></SurfaceContext.Provider>);
+      await Promise.resolve();
+      const column = [...document.querySelectorAll<HTMLElement>("[data-board-column-id]")].find(each => each.querySelector(".sheet-board-card")?.textContent!.includes("x"))!;
+      const rowId = formulaRowKey({ id: core.read().blocks[0].id, page: "P", kind: "page" }), columnId = column.dataset.boardColumnId, col = Number(column.dataset.boardCol);
+      setCellSel({ gridId: owner, surfaceId: "main", rowId, columnId, row: 0, col });
+      loadRoutedPage((comes === "you" ? core.read() : core.outside(text(comes))) as never);
+      press("ArrowRight", { ctrlKey: true });
+      expect(doc.byId[loadedPage("P")!.roots[0]].raw).toBe(`TODO x\nowner:: ${comes === "you" ? "zoe" : comes}`);
+      expect(messages()).toEqual(comes === "you" ? [] : refused);
+    } finally { sheet.graph.free(); }
   });
   it.each([["rewritten", table("one", "two").replace("two owner", "phone")], ["gone", table("one")]])("the row %s: nothing changes, the user is told", async (_, after) => {
     await shown();

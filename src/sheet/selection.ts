@@ -2,13 +2,13 @@ import { msg } from "../i18n";
 import { batch, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { pushToast } from "../toasts";
-import { heldBlocks, onTextReplaced, prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, endEdit, prepareEditEntry, startEditing, type AsChosen, type Held } from "../document";
+import { heldBlocks, onTextReplaced, prevVisible, nextVisible, blockIsGridView, withUndoUnit, blockPageReadOnly, node as docNode, endEdit, prepareEditEntry, startEditing, type AsChosen, type Held, type ResultRow } from "../document";
 import { cellOwner, cellSel, clearCellSelection, enclosingSheetSurface, replaceCellSelection, selectBlock, selectCells, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "../actions";
 import { shortcutKey } from "../base/shortcutKey";
 import { hasTagMember } from "../names";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
-import { cellsIn, columnCells, rowBlocks, standsBy } from "./chosenCells";
+import { cellsIn, columnCells, rowBlocks, standsBy, type Lines } from "./chosenCells";
 import { formulaRowBlock } from "./formulaEval";
 import { blockAt, containingGridCell } from "./gridNeighbour";
 import {
@@ -75,6 +75,8 @@ export interface SheetViewAdapter {
   blockIdAt?: (row: number, col: number, rowId?: string, columnId?: string) => string | null;
   rowIdAt?: (row: number, col?: number) => string | null;
   columnIdAt?: (row: number, col: number) => string | null;
+  /** The record a row id names, as it is shown. */
+  record?: (rowId: string) => ResultRow | undefined;
   cellForBlock?: (blockId: string) => CellSel | null;
   startEditing?: (sel: CellSelInput, offset?: Parameters<typeof startEditing>[1]) => boolean;
   activate?: (sel: CellSel) => boolean;
@@ -209,9 +211,10 @@ function rememberSelection(sel: SheetSel): void {
   else if (sel.kind === "range") lastByGrid.set(key, { ...sel.focus });
 }
 
-/** The selected cells as chosen: asked by every command on them (`take`). `lines`: which whole rows or columns they were
- * when another text first came in. */
-let chosen: { held: Held; lines?: "rows" | "columns" | null } | undefined;
+/** The selected cells as chosen: asked by every command on them (`take`). `after`: the same for what is behind a selected
+ * line, `held` being what is before it. `lines`: which whole rows or columns this selection was when another text first
+ * came in; one of another shape is asked anew. */
+let chosen: { held: Held; after?: Held; lines?: Lines } | undefined;
 
 /** The blocks a command on the selected cells changes: a record's own, a grid's cells, or for a line none. */
 function selectedBlocks(sel: SheetSel): string[] {
@@ -223,8 +226,8 @@ function selectedBlocks(sel: SheetSel): string[] {
 
 /** `what` for a command that changes `ids` of the selection; null, after the notice, when they are not the ones the user
  * chose: the selection ends. */
-function take<T>(what: T, ids: readonly string[], reach: Parameters<Held>[1]): AsChosen<T> | null {
-  const taken = chosen!.held.take(what, ids, reach);
+function take<T>(what: T, ids: readonly string[], reach: Parameters<Held>[1], held = chosen!.held): AsChosen<T> | null {
+  const taken = held.take(what, ids, reach);
   if (taken === null) clearCellSelection();
   return taken;
 }
@@ -237,25 +240,31 @@ onTextReplaced(() => {
   if (!sel || !choice) return;
   if (listsRecords(sel)) {
     const ids = selectedBlocks(sel);
-    return () => { if (!ids.every(id => docNode(id))) choice.held.chose([]); };
+    return () => { if (!ids.every(id => docNode(id))) choice.held.chose(null); };
   }
-  const { blocks, find } = standsBy(sel);
-  choice.held.chose(blocks);
   if (choice.lines === undefined) choice.lines = isRangeSel(sel) ? wholeLines(sel) : null;
+  const { blocks, after, find } = standsBy(sel, choice.lines);
+  choice.held.chose(blocks);
+  choice.after?.chose(after!);
   return () => {
     const now = find();
-    if (!now) choice.held.chose([]);
+    if (!now) { choice.held.chose(null); choice.after?.chose(null); }
     // One that did not move is left alone: showing it anew would scroll the sheet back to it.
     else if (JSON.stringify(now) !== JSON.stringify(sel)) replaceCellSelection(normalizeSel({ ...now, surfaceId: sel.surfaceId }));
   };
 });
 
-/** `further`: the same selection, chosen further: it counts from now if all that was chosen until now still stands. */
+/** `further`: the same selection, chosen further: it counts from now if all that was chosen until now still stands. A
+ * record is chosen by itself: a command acts on one alone. */
 export function setCellSel(sel: SheetSelInput | null, further = false): void {
   if (sel) {
     const normalized = normalizeSel(sel), was = cellSel();
     const same = further && was?.gridId === normalized.gridId && was.surfaceId === normalized.surfaceId;
-    if (!same || !chosen || chosen.held.standing(() => selectedBlocks(was), "tree")) chosen = { held: heldBlocks() };
+    const line = isSeamSel(normalized), record = !line && listsRecords(normalized) ? focusCell(normalized).rowId : undefined;
+    if (same && chosen && (!record || !isSeamSel(was) && focusCell(was).rowId === record) && !chosen.held.standing(() => selectedBlocks(was), "tree")) {
+      chosen.held.further();
+      chosen = { held: chosen.held };
+    } else chosen = { held: heldBlocks(undefined, record ? adapterFor(normalized.gridId, normalized.surfaceId)?.record?.(record) : null), ...line && { after: heldBlocks() } };
     adapterFor(normalized.gridId, normalized.surfaceId)?.reveal?.(normalized);
     rememberSelection(normalized);
     selectCells(normalized);
@@ -755,7 +764,7 @@ function reselectAfterRemoval(sel: SheetSel, next: CellSel | null): boolean {
 }
 
 /** Whether a range covers whole rows or whole columns of its grid; rows when it covers both. */
-function wholeLines(sel: RangeSel): "rows" | "columns" | null {
+function wholeLines(sel: RangeSel): Lines {
   const bounds = sheetView(sel.gridId, sel.surfaceId).bounds(), rect = rectForSheetSelection(sel);
   return rect.left === 0 && rect.right === bounds.cols - 1 ? "rows" : rect.top === 0 && rect.bottom === rowSpan(bounds) - 1 ? "columns" : null;
 }
@@ -793,7 +802,7 @@ function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"):
   if (sel.kind === "row-seam") {
     const row = side === "before" ? sel.at - 1 : sel.at;
     if (row < 0 || row >= (docNode(sel.gridId)?.children.length ?? 0)) return true;
-    const grid = take(sel.gridId, rowBlocks(sel.gridId, row), "tree");
+    const grid = take(sel.gridId, rowBlocks(sel.gridId, row), "tree", side === "after" ? chosen!.after : chosen!.held);
     if (!grid) return true;
     if (!deleteRow(grid, row)) return false;
     return reselectAfterRemoval(sel, clampCell(sel.gridId, { row, col: sel.anchor.col }, sel.surfaceId));
@@ -802,7 +811,7 @@ function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"):
   const col = side === "before" ? sel.at - 1 : sel.at;
   const bounds = sheetView(sel.gridId, sel.surfaceId).bounds();
   if (col < 0 || col >= bounds.cols) return true;
-  const grid = take(sel.gridId, columnCells(sel.gridId, col), "tree");
+  const grid = take(sel.gridId, columnCells(sel.gridId, col), "tree", side === "after" ? chosen!.after : chosen!.held);
   if (!grid) return true;
   if (!deleteColumn(grid, col)) return false;
   return reselectAfterRemoval(sel, clampCell(sel.gridId, { row: sel.anchor.row, col }, sel.surfaceId));

@@ -752,6 +752,7 @@ export function SheetTable(props: {
         return candidate ? formulaRowKey(candidate) : null;
       },
       columnIdAt: (_row, col) => columns()[col] ?? null,
+      record: (rowId) => sortedRows()[sortedRowIndex().get(rowId) ?? -1],
       blockIdAt: (row, col, rowId, stableColumnId) => {
         const resolvedCol = stableColumnId ? columnIndex().get(stableColumnId as "title" | FieldId) : col;
         if (resolvedCol === undefined || columns()[resolvedCol] !== "title") return null;
