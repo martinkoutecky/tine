@@ -406,7 +406,9 @@ or is killed while its write stands in line does not cancel it: the write can la
   `#+key: value` for a new key and preserves existing drawer/directive placement.
   Blank values remove, as in the app. Tags, alias and title use the existing page identity rules.
   A title that would give the page another name, set or removed, is refused (`renames-page`): links follow only
-  `page rename`, which the message names with both names filled in. A title that changes no name, or stands on a
+  `page rename`, which the message names with both names filled in, quoted to be pasted (on Windows, where PowerShell
+  and cmd share no quoting for `"`, `$`, `` ` ``, `%`, `!` or `\`, a name with one of them is given in the text and the
+  command says `OLD NEW`). A title that changes no name, or stands on a
   day, is written. The same holds for every other write of an existing page, such as `edit` of a bullet that names it.
   No implicit author property is added (including with `--author`, which still names run commits).
   Reply kind `written`, with `blocks: []` and `more: 0`: a header has no outline handle.
