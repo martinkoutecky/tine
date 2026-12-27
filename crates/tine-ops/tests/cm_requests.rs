@@ -772,3 +772,20 @@ fn a_request_for_the_pages_own_spelling_is_unchanged_without_a_walk() {
     let walked = tine_base::cost_counters::snapshot();
     assert!(walked.listing_stamps > 0, "a walk lists: {walked:?}");
 }
+
+/// A page whose title was removed is asked for without a new name: the answer
+/// is the name its file has.
+#[test]
+fn a_blank_new_name_answers_the_name_of_the_file() {
+    let _guard = crate::integration_lock();
+    let (_root, store) = fixture(
+        "untitled-offer",
+        &[("pages/a%2Fb.md", "title:: Shown\n\n- x\n")],
+    );
+    let offer = |path| tine_ops::pages::rename_offer(&store, "Shown", " ", path);
+    assert_eq!(
+        offer(Some("pages/a%2Fb.md")).unwrap(),
+        tine_ops::pages::RenameOffer::Untitled { name: "a/b".into() }
+    );
+    assert!(offer(None).is_err());
+}

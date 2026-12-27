@@ -385,6 +385,7 @@ workspace-windows-at-most-extra-windows-can-be-open-at = At most { $windowLimit 
 
 workspace-windows-couldn-t-open-a-new-window = Couldn't open a new window.
 
+workspaces-rename-not-saved = A renamed page keeps its old name in the workspaces that are not open: they could not be saved ({ $error }).
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = Workspace changes are visible, but directory sync failed; they may not survive a power loss.
 
 zoom-could-not-apply-interface-zoom = Could not apply interface zoom.
@@ -392,6 +393,8 @@ zoom-could-not-apply-interface-zoom = Could not apply interface zoom.
 ui-failure-custom-css = Couldn't read custom.css. No custom CSS was applied; if you just edited it, the previous version is still in effect. Fix the file and save it again.
 
 ui-failure-css-draft = Couldn't keep a recovery copy of the CSS you are editing. The file was not saved; copy your changes before closing the editor.
+
+ui-failure-title-draft = Couldn't keep or read the recovery copy of a page title you were typing. If Tine stops now, type the title again.
 
 ui-failure-asset-read = Couldn't read a file from this graph's assets. It may be unreadable.
 

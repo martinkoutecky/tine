@@ -24,7 +24,7 @@ editor-page-level-tags-comma-separated = 页面级标签（用逗号分隔）
 
 editor-display-title = 显示标题
 
-editor-override-the-shown-title-the-file-name-stays-the-same = 替换显示的标题（文件名保持不变）
+editor-the-page-s-name-links-follow = 页面名称；更改后页面及其链接会一并重命名
 
 editor-icon = 图标
 

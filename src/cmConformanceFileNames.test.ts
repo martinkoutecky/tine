@@ -12,11 +12,9 @@
 // linked file's name.
 //
 // Checked here:
-// - `document/host/wiring.ts settleTitleIdentity`, which after a save renames
-//   the loaded page to the `title::` it reads from `dto.pre_block` with
-//   `pagePropertyEntries` (TS) instead of receiving the backend's name. The
-//   function is module-private and drives the host, so its title rule is
-//   restated here in one line (`settledTitle`, wiring.ts:563-564).
+// - `document/convert.ts titleIn`, the title a typed `title::` is compared with
+//   to begin a rename (TS) instead of receiving the backend's name. It is
+//   module-private, so its rule is restated here in one line (`headerTitle`).
 // - `editor/nearestLink.ts nearestLink` (follow-link, through
 //   `render/pageRefs.ts linkTargetName`) with the graph's file-name format
 //   installed as graph.ts does: the name an Org file link names, which must be
@@ -61,8 +59,8 @@ function sorted(v: unknown): unknown {
   return v;
 }
 
-/** wiring.ts:563-564 `settleTitleIdentity`'s title read, restated. */
-const settledTitle = (preBlock: string | null, format: "md" | "org") =>
+/** convert.ts `titleIn`'s title read, restated. */
+const headerTitle = (preBlock: string | null, format: "md" | "org") =>
   pagePropertyEntries(preBlock, format === "org" ? "org" : "md").find((entry) => entry.key.toLowerCase() === "title")?.value;
 
 function runCase(c: Case): string[] {
@@ -70,12 +68,12 @@ function runCase(c: Case): string[] {
   // graph.ts applyConfigDerivedState: setFileNameFormat(meta.file_name_format).
   setFileNameFormat(c.fileNameFormat);
   for (const f of c.files) {
-    const ts = settledTitle(f.preBlock, f.format) || null;
+    const ts = headerTitle(f.preBlock, f.format) || null;
     if (ts !== f.title) {
-      diffs.push(`frontend title rule: settleTitleIdentity reads ${JSON.stringify(ts)} in ${f.path}, the store's title is ${JSON.stringify(f.title)}`);
+      diffs.push(`frontend title rule: a loaded page reads ${JSON.stringify(ts)} in ${f.path}, the store's title is ${JSON.stringify(f.title)}`);
     }
     if (ts && ts !== f.name) {
-      diffs.push(`frontend title rule: settleTitleIdentity would rename ${f.path} to ${JSON.stringify(ts)}, the store names it ${JSON.stringify(f.name)}`);
+      diffs.push(`frontend title rule: a loaded page would name ${f.path} to ${JSON.stringify(ts)}, the store names it ${JSON.stringify(f.name)}`);
     }
   }
   for (const l of c.links) {

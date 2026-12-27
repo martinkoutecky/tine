@@ -15,19 +15,18 @@ import type { ClipboardSourcePage } from "../clipboardSlot";
 import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed, UnsavedPage } from "../../interface/ipc.gen";
 import { editingId } from "../editorController";
-import { pagePropertyEntries, propertyKeyIdentities } from "../../text";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { bumpPageInventoryRev } from "../../graphSession";
 import { changed, installOwnPublication, noteOwnPublication, pendingDataRevision } from "../../changeKeys";
 import type { GraphChange } from "../../graphAnswers";
 import { notifyDocumentChange } from "../changeNotice";
-import { dismissToast, pushToast, pushToastUnique } from "../../toasts";
+import { dismissToast, pushToast } from "../../toasts";
 import { msg, renderEnglish, type Msg, type UiText } from "../../i18n";
 import type { BlockDto, MergeDecision, PageDto, PageKind } from "../../types";
 import { openUnsavedRecovery } from "../../unsavedRecovery";
 import { assetWritesStarted, pendingAssetWrites } from "../assetWrites";
-import { aliasDraftBlocks, appendAliasDraft, emptyPage, pageToDto, projectPage, replaceLandedAliasDraft, type Fold } from "../convert";
+import { aliasDraftBlocks, appendAliasDraft, emptyPage, noteFileTitle, pageToDto, projectPage, replaceLandedAliasDraft, type Fold } from "../convert";
 import { isBlockMoving } from "../edits/moves";
 import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } from "../edits/properties";
 import { graphRewriteFrozen, onGraphRewriteThaw } from "../graphRewriteState";
@@ -37,9 +36,10 @@ import { doc, loadedPage, loadedPageByPath, pageReadOnly, setPageId, type SlotNa
 import { loadedAddress } from "../dayDestination";
 import { pageIdentityKey } from "../../pageIdentity";
 import { ownerFileOf } from "../../names";
-import { alwaysAskHolds, untakenTexts, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, rekeyPageIdentityByPath, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
+import { alwaysAskHolds, untakenTexts, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
+import { holdTitle, releaseTitle, settleTitles } from "../typedTitle";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
 import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
@@ -64,7 +64,6 @@ const deletedPages = new Set<string>();
 /** Transfer endpoints (§8): frozen, with the host's text held apart from the display. */
 const transferPages = new Set<string>();
 const speculation = new Map<string, PageDto>();
-const titleIntents = new Set<string>();
 /** Alias drafts handed to their owner (L13, audit L9-05): until publication
  * and draft retirement, a retry replaces that copy, never appends again. */
 const landedAliasDrafts = new Map<string, { owner: string; blocks: BlockDto[]; generation: number | null }>();
@@ -175,7 +174,10 @@ const documentPort: DocumentPort = {
   project(name) {
     // A planned move's held-apart text: its fold travels with the move's steps.
     const held = speculation.get(name);
-    return held ? { dto: held, fold: null } : projectPage(name);
+    if (held) return { dto: held, fold: null };
+    const page = projectPage(name);
+    if (page?.typed) holdTitle(name);
+    return page;
   },
   install(name, content) {
     const dto = content.kind === "page" ? content.dto : null;
@@ -221,7 +223,7 @@ function admittedText(key: string, dto: PageDto): void {
     inventoryPending = true;
   }
   if (dto.pre_block) adoptFoldedPageHeader(name, dto.pre_block);
-  if (path) queueMicrotask(() => void settleTitleIdentity(name, path, dto));
+  noteFileTitle(name);
 }
 
 // ------------------------------------------------------------------ lifecycle
@@ -285,7 +287,6 @@ clearOnBindingInvalidated(() => {
   deletedPages.clear();
   transferPages.clear();
   speculation.clear();
-  titleIntents.clear();
   landedAliasDrafts.clear();
   landing.clear();
   problemToasts.clear();
@@ -800,39 +801,6 @@ export function markDirty(name: SlotName, kinds: EditKind | EditKinds): void {
   c.noteEdit(name, kinds);
 }
 
-/** Only explicit edits to the page's own title read the file's effective name
- * once that title is removed; ordinary saves stay page-bounded. */
-export function noteTitleIdentityIntent(name: string): void {
-  titleIntents.add(name);
-}
-
-/** After the host took a text: a changed `title::` renames the loaded page
- * (navigation, working set, client) by its exact file. */
-async function settleTitleIdentity(name: string, path: string, dto: PageDto): Promise<void> {
-  if (dto.kind !== "page") return;
-  const c = host();
-  const generation = pageInstanceGeneration(name);
-  let effective = pagePropertyEntries(dto.pre_block, dto.format === "org" ? "org" : "md")
-    .find((entry) => propertyKeyIdentities([entry.key])[0] === "title")?.value;
-  if (!effective && titleIntents.has(name) && c) {
-    if (!await settle(c, [name])) return;
-    try {
-      const read = await readOwned(bindingOwner(), backend().getPageByPath(path));
-      if (read.kind === "stale") return;
-      effective = read.value?.name;
-    } catch (error) {
-      pushToast(msg("document-wiring-saved-the-page-but-could-not-refresh-its-title", { value1: String(error) }), "error");
-      return;
-    }
-  }
-  if (host() !== c || pageInstanceGeneration(name) !== generation || loadedPage(name)?.id !== path) return;
-  if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, true)) {
-    pushToastUnique(msg("document-wiring-saved-the-title-but-its-page-identity-could-not-be"), "error");
-    return;
-  }
-  titleIntents.delete(name);
-}
-
 /** A title-identity rename moved the loaded instance to `newName`. */
 export function rekeyPage(oldName: string, newName: string): void {
   client?.rekey(oldName, newName);
@@ -843,7 +811,6 @@ export function rekeyPage(oldName: string, newName: string): void {
   const pending = early.get(oldName);
   early.delete(oldName);
   if (pending) early.set(newName, pending);
-  if (titleIntents.delete(oldName)) titleIntents.add(newName);
 }
 
 /** The page's text was replaced from a file read (load or reload) at `rev`. */
@@ -863,7 +830,6 @@ export function untombstone(name: string): void {
 export function forgetSaveState(name: string): void {
   baseRev.delete(name);
   early.delete(name);
-  titleIntents.delete(name);
   landedAliasDrafts.delete(name);
 }
 
@@ -950,9 +916,11 @@ export async function flushAll(): Promise<boolean> {
 /** `flushAll`'s barrier with its reason (a graph switch names what it refused
  * for): null when everything published, else why not. Edits typed before any
  * client bound wait for one (unbound). Text its page refused (`untakenTexts`) is
- * in no save, so its files are stuck. `departure`: the caller is leaving this
+ * in no save, so its files are stuck; a title that was typed renames its page first. `departure`: the caller is leaving this
  * graph for another (`SettleOptions.departure`). */
 export async function flushAllUnsettled(departure: boolean): Promise<Unsettled | null> {
+  // Not in the flush of a rename, which holds the freeze: the title that began it is the rename's.
+  if (!graphRewriteFrozen()) await settleTitles();
   const c = host();
   const why = c ? await unsettled(c, "all", departure ? { ...FLUSH_ALL, departure } : FLUSH_ALL)
     : early.size === 0 ? null : UNBOUND;
@@ -1008,6 +976,7 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
     return false;
   };
   if (choice === "disk") {
+    releaseTitle(name); // given up with the rest: the file's text can come in
     const given = await c.discard(name);
     return given === "review-stale" || given.refusal === "stale" ? chooseAgain() : given.refusal === null;
   }

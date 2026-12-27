@@ -30,7 +30,13 @@ pub fn rename_offer(
 ) -> io::Result<RenameOffer> {
     let [old, new] = [old, new].map(tine_base::key_fold::PageKey::trim);
     if new.is_empty() {
-        return Err(error(io::ErrorKind::InvalidInput, "empty name"));
+        let stem = expected_path.and_then(|path| std::path::Path::new(path).file_stem()?.to_str());
+        return match stem {
+            Some(stem) => Ok(RenameOffer::Untitled {
+                name: tine_names::decode_page_name(stem, store.config().file_name_format),
+            }),
+            None => Err(error(io::ErrorKind::InvalidInput, "empty name")),
+        };
     }
     if old.is_empty() {
         return Ok(RenameOffer::Rename);
@@ -102,6 +108,9 @@ pub fn rename_offer(
 pub enum RenameOffer {
     /// Rename without asking (the name is free or the page's own).
     Rename,
+    /// No new name was given: `name` is the one the file `expected_path` has
+    /// without a title. Asked again with it.
+    Untitled { name: String },
     /// The name is one other page's or journal day's: ask to merge into it
     /// (`into` its file, `name` its own name). `tags`: both files have a
     /// `tags::` line, which the window unites before the merge.

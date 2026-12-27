@@ -589,8 +589,9 @@ export function pinPageNearViewport(page: () => string | null | undefined): () =
 /** The page's shown text is pinned against replacement: a block move is in flight (any page) or a component
  * draft pinned it. The page host's client asks it (`DocumentPort.holds`); `reloadDisposition` skips on it. */
 export function textPinned(name: string): boolean { return isBlockMoving() || draftPinned(name); }
-export function draftPinned(name: string): boolean {
-  for (const draft of draftPins.keys()) if (draft() === name) return true;
+/** `beside`: how many of the page's pins the caller answers for. */
+export function draftPinned(name: string, beside = 0): boolean {
+  for (const draft of draftPins.keys()) if (draft() === name && beside-- <= 0) return true;
   return false;
 }
 function pinnedPages(includeFeed = true): Set<string> {

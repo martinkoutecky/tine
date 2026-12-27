@@ -19,7 +19,7 @@ const UI_MESSAGES = {
   "editor-tags": msg("editor-tags"),
   "editor-page-level-tags-comma-separated": msg("editor-page-level-tags-comma-separated"),
   "editor-display-title": msg("editor-display-title"),
-  "editor-override-the-shown-title-the-file-name-stays-the-same": msg("editor-override-the-shown-title-the-file-name-stays-the-same"),
+  "editor-the-page-s-name-links-follow": msg("editor-the-page-s-name-links-follow"),
   "editor-icon": msg("editor-icon"),
   "editor-an-emoji-character-shown-with-the-title": msg("editor-an-emoji-character-shown-with-the-title"),
   "editor-public": msg("editor-public"),
@@ -516,7 +516,7 @@ export interface PagePropSpec {
 export const PAGE_PROP_SPECS: PagePropSpec[] = [
   { key: "alias", get label() { return render(UI_MESSAGES["editor-aliases"]); }, get hint() { return render(UI_MESSAGES["editor-other-names-this-page-answers-to-in-links-comma-separated"]); }, kind: "list" },
   { key: "tags", get label() { return render(UI_MESSAGES["editor-tags"]); }, get hint() { return render(UI_MESSAGES["editor-page-level-tags-comma-separated"]); }, kind: "list" },
-  { key: "title", get label() { return render(UI_MESSAGES["editor-display-title"]); }, get hint() { return render(UI_MESSAGES["editor-override-the-shown-title-the-file-name-stays-the-same"]); }, kind: "text" },
+  { key: "title", get label() { return render(UI_MESSAGES["editor-display-title"]); }, get hint() { return render(UI_MESSAGES["editor-the-page-s-name-links-follow"]); }, kind: "text" },
   { key: "icon", get label() { return render(UI_MESSAGES["editor-icon"]); }, get hint() { return render(UI_MESSAGES["editor-an-emoji-character-shown-with-the-title"]); }, kind: "text" },
   { key: "public", get label() { return render(UI_MESSAGES["editor-public"]); }, get hint() { return render(UI_MESSAGES["editor-include-this-page-when-exporting-publishing-public-pages"]); }, kind: "bool" },
 ];

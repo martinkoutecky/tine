@@ -12,7 +12,7 @@
  *   (OG, GH #368) and hands the press to the editor it opens. */
 import { createSignal } from "solid-js";
 import { captureBinding, bindingCurrent } from "../binding";
-import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, bodyScopeOf, editingId, endEdit, startEditing } from "../document";
+import { blockExternalId, blockWritable, ensureBlockId, insertOutlineAfter, insertOutlineBefore, insertOutlineChildren, moveBlocksRelative, node as docNode, bodyScopeOf, editingId, endEdit, keepTitleOpen, startEditing } from "../document";
 import { canExtendSelection, clearSelection, extendSelectionTo, dragTargets, selectionScope } from "./selection";
 import { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
 import { scrollHome, startEdgeAutoscroll, type EdgeAutoscroll } from "./edgeAutoscroll";
@@ -46,6 +46,7 @@ export function beginDrag(id: string, e: MouseEvent) {
   // The drag's own window: listeners and hit tests follow the pointer's document.
   const doc = documentOf(e);
   let taken: ReturnType<typeof dragTargets> | undefined;
+  let dropped = () => {};
   const home = scrollHome(e.target);
   // Edge autoscroll (GH #731): the pointer-driven drag gets no native DnD scroll.
   let autoscroll: EdgeAutoscroll | null = null;
@@ -74,6 +75,7 @@ export function beginDrag(id: string, e: MouseEvent) {
       taken = dragTargets(id);
       setDragId(id);
       endEdit("drag-start");
+      dropped = keepTitleOpen(() => true);
       // Moving a block is not a text gesture. WebKit otherwise runs its own
       // selection drag from the bullet and paints every block the pointer
       // crosses blue (GH #424, macOS; Chromium does not do this).
@@ -96,6 +98,7 @@ export function beginDrag(id: string, e: MouseEvent) {
     doc.removeEventListener("mouseup", onUp);
     autoscroll?.stop();
     setDragSelectionSuppressed(false);
+    dropped();
     const ind = dropInd();
     const ids = bindingCurrent(binding) && dragMoved && ind && docNode(ind.id) ? taken!() : null;
     if (ids) {
@@ -126,9 +129,9 @@ async function referenceDrop(sourceId: string, targetId: string, position: Block
   const sourcePage = source.page, targetPage = target.page;
   try {
     const uuid = await ensureBlockId(sourceId);
-    if (!bindingCurrent(binding) || docNode(sourceId) !== source || docNode(targetId) !== target
-      || source.page !== sourcePage || target.page !== targetPage) return;
-    if (!uuid || blockExternalId(sourceId) !== uuid) {
+    if (!bindingCurrent(binding)) return;
+    if (docNode(sourceId) !== source || docNode(targetId) !== target
+      || source.page !== sourcePage || target.page !== targetPage || !uuid || blockExternalId(sourceId) !== uuid) {
       pushToast(msg("editor-block-could-not-save-the-block-reference-resolve-the-page-save-and-try-again"), "error");
       return;
     }

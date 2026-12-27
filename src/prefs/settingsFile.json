@@ -52,5 +52,6 @@
   "linkChoice": ["tine-link-choice:", "", ""],
   "mediaEditor": ["media_editor.", ".command", ""],
   "pluginAudit": ["plugin-audit:", "", ""],
-  "pluginSettings": ["plugin-settings:", "", "{}"]
+  "pluginSettings": ["plugin-settings:", "", "{}"],
+  "titleDraft": { "graph": ["title_draft_v1:", "", ""] }
 }

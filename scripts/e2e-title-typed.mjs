@@ -1,7 +1,8 @@
-// Real-app journey: a title typed into a page's properties is typed to its end.
-// Every automatic save gives the page the name it then has, and the same file
-// under a new name is no navigation: the editor stays, and so does the typing
-// in a body block entered right after the properties.
+// Real-app journey: a title typed into a page's properties is typed to its end,
+// and when the user leaves them the page is renamed once, as the title bar
+// renames it: file, links, favorites and home. No save before that names the
+// page anew, the editor stays, and so does the typing in a body block entered
+// right after the properties.
 // Run once per editor: E2E_EDITOR=cm6 (default) or E2E_EDITOR=textarea.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -15,6 +16,8 @@ import { seedClassicEditorProfile } from "./lib/e2e-classic-profile.mjs";
 import { startWebdriverApplication, stopWebdriverApplication, tauriCapabilities, webdriverServerArgs } from "./e2e-capabilities.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { currentPageTitle, openPageByName } from "./lib/e2e-navigation.mjs";
+import { installAccountHome } from "./lib/e2e-account-home.mjs";
+import { answerNativeDialog, nativeDialogWindows } from "./lib/e2e-native-dialog.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = process.env.TINE_APP || path.join(ROOT, "target/release/tine");
@@ -34,7 +37,7 @@ const LEAVES = ["click", "escape", "arrow", "page", "tab"];
 const BODY = ["enter", "click", "arrow"];
 const PLAIN = "x:: y\n\n- first row\n- second row\n";
 put("logseq/config.edn", `{:file/name-format :triple-lowbar\n :favorites [${LEAVES.map((n) => `"L-${n}"`).join(" ")} "Side"]\n :default-home {:page "L-click"}}\n`);
-for (const name of ["Run", "Pauses", "Loaded", "Unloaded", "Shown", "Hidden", "Outside", "Removed", "Killed", "Side",
+for (const name of ["Run", "Pauses", "Loaded", "Unloaded", "Shown", "Hidden", "Outside", "Removed", "Killed", "Closed", "Side",
   ...LEAVES.map((n) => `L-${n}`), ...BODY.map((n) => `B-${n}`)]) {
   put(`pages/${name}.md`, PLAIN);
 }
@@ -42,9 +45,21 @@ for (const name of ["Run", "Pauses", "Loaded", "Unloaded", "Shown", "Hidden", "O
 put("pages/Side.md", "- x:: y\n- second row\n");
 // Its heading in Shown's Linked References opens a card that has a name and no file.
 put("pages/Referrer.md", "- x:: y\n- see [[Shown]]\n");
+// Every way of leaving, and the title bar, renames a page this one names in every form.
+const NAMING = (name) => `- [[${name}]] and #[[${name}]]\n  ${name.toLowerCase()}:: v\n- [[${name}/Below]]\n`;
+const NAMER = (name) => `Naming ${name.replace("L-", "by ")}`;
+const RENAMED = [...LEAVES.map((n) => [`L-${n}`, `New ${n}`]), ["Bar", "New bar"]];
+for (const [name] of RENAMED) {
+  put(`pages/${NAMER(name)}.md`, NAMING(name));
+  put(`pages/${name}___Below.md`, `- of [[${name}]]\n`);
+}
+put("pages/Bar.md", PLAIN);
+put("pages/Naming Killed.md", NAMING("Killed"));
 put("pages/Linked.md", `x:: y\n\n${Array.from({ length: 60 }, (_, i) => `- line ${i}${i % 10 === 3 ? " [[Linked]]" : ""}`).join("\n")}\n`);
 put("pages/OrgPage.org", "#+title: OrgPage\n\n* body of OrgPage\n");
 
+// A rename needs the graph's owner lock, which stands in the account's home.
+installAccountHome(TMP);
 const env = {
   ...process.env,
   TINE_GRAPH: GRAPH,
@@ -64,7 +79,9 @@ async function start() {
   browser = await remote({ hostname: "127.0.0.1", port: DRIVER_PORT, path: "/", logLevel: "error", connectionRetryCount: 1,
     connectionRetryTimeout: 60_000, capabilities: tauriCapabilities(APP, "default", process.platform, target.debuggerAddress) });
   await ensureMainWindow(browser);
-  await browser.$(".ls-block, .journal-title, .page-title").waitForExist({ timeout: 40_000 });
+  await browser.$(".ls-block, .journal-title, .page-title").waitForExist({ timeout: 40_000 }).catch(async () => {
+    assert.fail(`no page after a start: ${JSON.stringify(await browser.execute(() => document.body.textContent?.slice(0, 500)))}`);
+  });
   await sleep(1500);
   await dismissNotices();
 }
@@ -106,15 +123,17 @@ async function assertPage(expected, label) {
     await browser.waitUntil(async () => (await currentPageTitle(browser)) === expected, { timeout: 8000 });
   } catch {
     const shown = await browser.execute(() => document.querySelector(".main-content")?.textContent?.slice(0, 200));
-    assert.fail(`${label}: page is ${JSON.stringify(await currentPageTitle(browser))}, not ${expected}; focus ${JSON.stringify(await focusedEditor())}; shown ${JSON.stringify(shown)}`);
+    assert.fail(`${label}: page is ${JSON.stringify(await currentPageTitle(browser))}, not ${expected}; focus ${JSON.stringify(await focusedEditor())}; toasts ${JSON.stringify(await browser.execute(() => [...document.querySelectorAll(".toast")].map((toast) => toast.textContent)))}; shown ${JSON.stringify(shown)}`);
   }
 }
 /** The save comes on its own time: wait for it. */
 async function fileContains(file, text, label) {
-  for (const until = Date.now() + 8000; !read(file).includes(text) && Date.now() < until;) await sleep(100);
-  assert.ok(read(file).includes(text), `${label}: ${file} holds ${JSON.stringify(read(file))}`);
+  const holds = () => fs.existsSync(`${GRAPH}/${file}`) && read(file);
+  for (const until = Date.now() + 8000; !(holds() || "").includes(text) && Date.now() < until;) await sleep(100);
+  assert.ok((holds() || "").includes(text), `${label}: ${file} holds ${JSON.stringify(holds())}`);
 }
 const fileHas = (file, title, label) => fileContains(file, `title:: ${title}\n`, label);
+const gone = (file) => !fs.existsSync(`${GRAPH}/${file}`);
 /** A completion list takes Escape and the arrows for itself: close it first. It can open a moment after the last key. */
 async function closeCompletion() {
   const list = browser.$(".autocomplete, .ac-popup");
@@ -132,8 +151,11 @@ const cases = {
     await type(`title:: ${word}`);
     await sleep(2500);
     await assertTyping(word, "40 letters without a pause");
-    await assertPage(word, "named while typing");
-    await fileHas("pages/Run.md", word, "40 letters");
+    await assertPage("Run", "while typing");
+    assert.ok(!read("pages/Run.md").includes(word), "a save wrote the unfinished title");
+    await blurEditor(browser, ".page-blocks");
+    await assertPage(word, "left");
+    await fileHas(`pages/${word}.md`, word, "40 letters");
   },
   async threePauses() {
     await open("Pauses");
@@ -146,8 +168,10 @@ const cases = {
       await assertTyping(title.slice(0, part * 10 + 10), `pause ${part}`);
     }
     await sleep(2500);
-    await assertPage(title, "named while typing");
-    await fileHas("pages/Pauses.md", title, "three pauses");
+    await assertPage("Pauses", "while typing");
+    await blurEditor(browser, ".page-blocks");
+    await assertPage(title, "left");
+    await fileHas(`pages/${title}.md`, title, "three pauses");
   },
   async bodyAfterLeaving() {
     for (const how of BODY) {
@@ -173,8 +197,8 @@ const cases = {
       const focused = await focusedEditor();
       assert.ok(focused?.text.includes(word), `${how}: the body editor holds ${JSON.stringify(focused)}`);
       await assertPage(to, how);
-      await fileHas(`pages/${from}.md`, to, how);
-      await fileContains(`pages/${from}.md`, word, how);
+      await fileHas(`pages/${to}.md`, to, how);
+      await fileContains(`pages/${to}.md`, word, how);
     }
   },
   async otherPagesName() {
@@ -186,17 +210,21 @@ const cases = {
       await type(`title:: ${other}`);
       await sleep(3000);
       await assertTyping(other, `paused on ${other}`);
-      // Another save that wants the same taken name: the notice is not repeated.
+      assert.deepEqual(nativeDialogWindows(env), [], `asked while typing ${other}`);
       await closeCompletion();
       await browser.keys(["Shift", "Enter"]);
       await type("y:: z");
       await sleep(2500);
-      const notices = await browser.execute(() => [...document.querySelectorAll(".toast")].map((toast) => toast.textContent));
-      console.log(`  notices past ${other}: ${JSON.stringify(notices)}`);
-      assert.ok(notices.length <= 1, `notices: ${JSON.stringify(notices)}`);
-      assert.equal((await focusedEditor())?.text, `x:: y\ntitle:: ${other}\ny:: z`, `typed past ${other}`);
       assert.equal(read(`pages/${other}.md`), PLAIN, `${other} changed`);
-      assert.equal(read(`pages/${page}.md`), `x:: y\ntitle:: ${other}\ny:: z\n\n- first row\n- second row\n`, `${page}`);
+      // Not by a blur: the native question before took the X focus, and a window without it keeps its editor.
+      await closeCompletion();
+      await browser.keys("Escape");
+      await answerNativeDialog("no", { env });
+      await assertPage(page, `${other} declined`);
+      await fileContains(`pages/${page}.md`, "y:: z", "the other property");
+      await sleep(1500);
+      assert.equal(read(`pages/${other}.md`), PLAIN, `${other} changed`);
+      assert.equal(read(`pages/${page}.md`), "x:: y\ny:: z\n\n- first row\n- second row\n", `${page}`);
     }
   },
   async orgPanel() {
@@ -252,15 +280,39 @@ const cases = {
       if (how === "page") await open(to);
       await sleep(700);
       await assertPage(to, how);
-      await fileHas(`pages/${from}.md`, to, how);
+      await fileHas(`pages/${to}.md`, to, how);
+      // A notice about a property key names the page it was.
+      await dismissNotices();
       const names = await browser.execute(() => ({
         body: document.body.textContent,
         listed: [...document.querySelectorAll(".tab-title, .nav-page")].map((item) => item.textContent?.trim()),
       }));
       console.log(`  left by ${how}: ${JSON.stringify(names.listed)}`);
-      assert.ok(!names.body.includes(from), `${how}: the old name is still shown (tab, Recent, sidebar or favorites)`);
+      assert.ok(!names.body.includes(from), `${how}: the old name is still shown (tab, Recent, sidebar or favorites): ${names.body.slice(Math.max(0, names.body.indexOf(from) - 80), names.body.indexOf(from) + 60)}`);
       assert.ok(!names.listed.some((name) => name?.endsWith("Ne")), `${how}: a half typed name is left`);
       assert.ok(names.body.includes(to), `${how}: the new name is not shown`);
+    }
+    await open("Bar");
+    await browser.execute(() => document.querySelector("h1.page-title").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, view: window })));
+    await browser.$(".page-title-input").waitForExist({ timeout: 5000 });
+    await browser.execute(() => {
+      const input = document.querySelector(".page-title-input");
+      input.focus();
+      input.value = "New bar";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await assertPage("New bar", "title bar");
+    await fileContains("pages/Naming Bar.md", "[[New bar]]", "title bar");
+    const written = (from, to) => Object.fromEntries([[`${to}`, `pages/${to}.md`], ["below", `pages/${to}___Below.md`], ["naming", `pages/${NAMER(from)}.md`]]
+      .map(([label, file]) => [label === to ? "page" : label, read(file).replaceAll(to, "TO").replaceAll(to.toLowerCase().replaceAll(" ", "-"), "to-key")]));
+    const bar = written("Bar", "New bar");
+    console.log(`  title bar wrote ${JSON.stringify(bar)}`);
+    for (const how of LEAVES) {
+      const typed = written(`L-${how}`, `New ${how}`);
+      assert.equal(typed.page, bar.page.replace("x:: y\n", "x:: y\ntitle:: TO\n"), `${how}: the page`);
+      assert.deepEqual({ ...typed, page: "" }, { ...bar, page: "" }, `${how}: links as the title bar writes them`);
+      assert.ok(gone(`pages/L-${how}.md`) && gone(`pages/L-${how}___Below.md`), `${how}: the old files`);
     }
     const config = read("logseq/config.edn");
     for (const how of LEAVES) assert.equal(config.split(`"New ${how}"`).length - 1, how === "click" ? 2 : 1, `favorites and home once: ${config}`);
@@ -281,8 +333,12 @@ const cases = {
     await selectEditor(browser, "x:: y".length, text.length, ".page-blocks");
     await browser.keys("Backspace");
     await sleep(2500);
-    await assertPage("Removed", "title removed");
     assert.equal((await focusedEditor())?.text, "x:: y", "removed: the editor stays");
+    await blurEditor(browser, ".page-blocks");
+    // The rename moved the file with the title, so its name is the page's without one.
+    await sleep(2500);
+    await assertPage("Titled", "title removed");
+    assert.equal(read("pages/Titled.md"), PLAIN, "the line stays removed");
   },
   async sidebar() {
     await open("Shown");
@@ -291,10 +347,13 @@ const cases = {
     const first = ".right-sidebar .ls-block .block-content-wrapper";
     await browser.$(first).waitForExist({ timeout: 5000 });
     await editProperties(".right-sidebar", first);
-    await type(`title:: ${word}`);
+    await type(`title:: ${word}2`);
     await sleep(2500);
-    await assertTyping(word, "in the sidebar");
-    await fileHas("pages/Side.md", word, "sidebar");
+    await assertTyping(`${word}2`, "in the sidebar");
+    assert.ok(!read("pages/Side.md").includes(word), "a save wrote the unfinished title");
+    await closeCompletion();
+    await browser.keys("Escape");
+    await fileContains(`pages/${word}2.md`, `title:: ${word}2\n`, "sidebar");
   },
   async sidebarFromReferences() {
     // Opened by a heading in Linked References the card has only a name, no file.
@@ -315,10 +374,12 @@ const cases = {
       await sleep(2500);
     }
     await assertTyping("gj to tj abcdefghijklmnopqrst", "in a card opened from Linked References");
-    await fileHas("pages/Referrer.md", "gj to tj abcdefghijklmnopqrst", "card without a file");
+    await closeCompletion();
+    await browser.keys("Escape");
+    await fileHas("pages/gj to tj abcdefghijklmnopqrst.md", "gj to tj abcdefghijklmnopqrst", "card without a file");
   },
   async back() {
-    // The old name is an empty page now, and Back from it shows the renamed one.
+    // Back from another page shows the renamed one.
     await open("Linked");
     await browser.execute(() => { document.querySelector(".main-content").scrollTop = 0; });
     await editProperties();
@@ -330,9 +391,7 @@ const cases = {
     await sleep(700);
     const place = await browser.execute(() => document.querySelector(".main-content").scrollTop);
     assert.ok(place > 200, `scrolled to ${place} of ${await browser.execute(() => { const e = document.querySelector(".main-content"); return `${e.scrollHeight}/${e.clientHeight}`; })}`);
-    await open("Linked");
-    await assertPage("Linked", "the old name");
-    assert.ok(!(await browser.execute(() => document.querySelector(".page-blocks").textContent)).includes("line 5"), "an empty page");
+    await open("Shown");
     await browser.keys(["Alt", "ArrowLeft"]);
     await assertPage("Renamed", "Back");
     await sleep(1000);
@@ -348,10 +407,28 @@ const cases = {
     // The whole process group at once: nothing gets to close or save.
     process.kill(-driver.pid, "SIGKILL");
     await stop();
-    await fileHas("pages/Killed.md", "Half typ", "killed");
+    assert.equal(read("pages/Killed.md"), PLAIN.replace("x:: y\n", "x:: y\ntitle:: Killed\n"), "killed: the page has its old name");
+    assert.equal(read("pages/Naming Killed.md"), NAMING("Killed"), "killed: no link changed");
     await start();
+    // The typed letters are there again, and the page is renamed as if they had been left.
+    await fileHas("pages/Half typ.md", "Half typ", "started again");
+    await fileContains("pages/Naming Killed.md", "[[Half typ]] and #[[Half typ]]", "started again");
+    assert.ok(gone("pages/Killed.md"), "one file");
     await open("Half typ");
     assert.ok((await browser.execute(() => document.body.textContent)).includes("second row"));
+  },
+  async closed() {
+    await open("Closed");
+    await editProperties();
+    await type("title:: Closed well");
+    await sleep(1500);
+    // The caret still stands in the properties: the window's own close.
+    await browser.execute(() => window.__TAURI__?.window?.getCurrentWindow?.().close() ?? window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "main" }));
+    await fileHas("pages/Closed well.md", "Closed well", "closed");
+    await sleep(3000); // the window's tabs are saved after its pages
+    await stop();
+    await start();
+    await open("Closed well");
   },
 };
 

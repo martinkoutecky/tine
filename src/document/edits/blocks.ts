@@ -10,9 +10,9 @@ import { applyMarkerTransition } from "../../logbook";
 import { sidebar } from "../sidebar";
 import { newMarks } from "../convert";
 import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
-import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
+import { markDirty } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
-import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
+import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { captureEditIntent, admitEditing, editingId, admitExit, type EditorSelection } from "../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
@@ -108,12 +108,6 @@ export function editingAddress(id: string): string | null | undefined {
 export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
   if (!blockWritable(id)) return;
   const prev = doc.byId[id].raw;
-  const page = loadedPage(doc.byId[id].page);
-  if (page?.kind === "page" && page.roots[0] === id
-      && (doc.byId[id].originatedFromPageHeader || (!page.preBlock && isPropertiesOnly(prev)))
-      && readPropertyValue(prev, "title") !== readPropertyValue(raw, "title")) {
-    noteTitleIdentityIntent(page.name);
-  }
   const next = rawToWrite(id, raw, opts);
   if (next !== prev && editingId() === id) typingRevision++;
   pushRawUndo(id, prev);

@@ -463,7 +463,8 @@ export interface SidebarSessionState {
 
 export function applySidebarSession(s: SidebarSessionState) {
   if (typeof s.left === "boolean") setSidebarOpen((roomyLeftOpen = s.left) && !mobileDrawerMode());
-  const items = Array.isArray(s.items) ? s.items.filter(validSidebarItem) : undefined;
+  const items = Array.isArray(s.items) ? s.items.filter(validSidebarItem)
+    .filter((item, i, all) => all.findIndex((seen) => sidebarItemKey(seen) === sidebarItemKey(item) && seen.path === item.path) === i) : undefined;
   // Session application can replace the mounted collection before it changes
   // the open signal. Prepare the old surfaces first, while their textarea blur
   // handlers and controller ownership are still live.
@@ -560,7 +561,8 @@ function sanitizeRecent(value: unknown): RecentItem[] {
     if (item.kind !== "page" && item.kind !== "journal") return [];
     if (item.path !== undefined && (typeof item.path !== "string" || item.path.length > 4096)) return [];
     return [{ name: item.name, kind: item.kind, ...(item.path ? { path: item.path } : {}) }];
-  }).slice(0, 20);
+    // A saved list that followed a merge can name one page twice.
+  }).filter((item, i, all) => all.findIndex((seen) => seen.kind === item.kind && seen.name === item.name) === i).slice(0, 20);
 }
 let legacyRecent = sanitizeRecent(pref("legacyRecent"));
 export const [recentPages, setRecentPages] = createSignal<RecentItem[]>([]);

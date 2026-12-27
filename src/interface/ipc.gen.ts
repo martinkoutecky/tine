@@ -1901,7 +1901,7 @@ export type Remote = { name: string, url: string,
  */
 https_origin: string | null, };
 export type RenameBlocked = { "kind": "taken", into: string, } | { "kind": "ownChild", old: string, new: string, } | { "kind": "fileTaken", file: string, page: string, } | { "kind": "notAPage", name: string, } | { "kind": "day", name: string, } | { "kind": "aliasHeld", alias: string, page: string, path: string, } | { "kind": "conflictMarkers", file: string, } | { "kind": "capture", name: string, image: string, page: string, } | { "kind": "contested", name: string, files: Array<string>, } | { "kind": "propertyHeld", old: string, new: string, pages: Array<string>, };
-export type RenameOffer = { "kind": "rename" } | { "kind": "merge", into: string, name: string, journal: boolean, tags: TagUnion | null, } | { "kind": "alias" } & AliasDialog | { "kind": "dayMove" } & DayMove | { "kind": "contested", reason: RenameBlocked, message: string, name: string, files: Array<string>, opens: string | null, } | { "kind": "refused", reason: RenameBlocked, message: string, };
+export type RenameOffer = { "kind": "rename" } | { "kind": "untitled", name: string, } | { "kind": "merge", into: string, name: string, journal: boolean, tags: TagUnion | null, } | { "kind": "alias" } & AliasDialog | { "kind": "dayMove" } & DayMove | { "kind": "contested", reason: RenameBlocked, message: string, name: string, files: Array<string>, opens: string | null, } | { "kind": "refused", reason: RenameBlocked, message: string, };
 export type RenameOutcome = "renamed" | "merged" | "unchanged";
 export type RenameProbeText = { raw: string, org: boolean, 
 /**

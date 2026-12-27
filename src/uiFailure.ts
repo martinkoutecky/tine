@@ -32,6 +32,7 @@ export type UiFailureFamily =
   | "trash-inventory"
   | "custom-css"
   | "css-draft"
+  | "title-draft"
   | "config-read"
   | "conflict-inventory"
   | "graph-verification"
@@ -49,6 +50,7 @@ const MESSAGES: Record<UiFailureFamily, Msg> = {
   "block-history": msg("ui-failure-block-history"),
   "custom-css": msg("ui-failure-custom-css"),
   "css-draft": msg("ui-failure-css-draft"),
+  "title-draft": msg("ui-failure-title-draft"),
   "asset-read": msg("ui-failure-asset-read"),
   "page-refresh": msg("ui-failure-page-refresh"),
   "logbook": msg("ui-failure-logbook"),

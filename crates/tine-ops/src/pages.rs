@@ -392,8 +392,8 @@ pub struct IdentityFollow {
     pub config_skipped: Option<String>,
 }
 
-/// A page's name changed without a rename operation: its `title::` was edited
-/// (in Tine, by the CLI, or in another editor), so the file at `path` that
+/// A page's name changed without a rename operation: another program edited its
+/// `title::`, or undoing an agent's run put one back, so the file at `path` that
 /// was named `old` is now named otherwise. Home and favorites follow it
 /// through the same config.edn step and answerer as a rename (CM step 2,
 /// FAV-RETITLE ruling; OG follows only its page-title rename). Nothing moves

@@ -11,6 +11,7 @@ import { invalidateUndoForPage } from "./history";
 import { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
 import { pushToast } from "../toasts";
 import { showRewriteRefusal } from "../renameRefusal";
+import { releaseTitle } from "./typedTitle";
 import { pageIdentityKey } from "../pageIdentity";
 import type { RenameReport, RenameProbeText } from "../interface/ipc.gen";
 import { graphMeta, setGraphMeta } from "../graphSession";
@@ -85,7 +86,7 @@ export async function renamePageOnDisk(
       throw error;
     }
     if (result.kind === "stale") return "uncertain";
-    await refreshAfterRename(from, target, result.value, onRefreshed);
+    await refreshAfterRename(from, onRefreshed && target, result.value, onRefreshed);
     return result.value.outcome;
   } finally {
     release();
@@ -150,6 +151,7 @@ async function refreshAfterRename(from: string, target: PageLocation | undefined
     if (skipped.length) pushToast(msg("graph-rewrite-conflicted-referrers", { count: skipped.length, page: from, files: skipped.join(", ") }), "warn", { sticky: true });
     adoptConfigStep(from, report);
     const follow = followRename(report.renamed);
+    releaseTitle(from); // it is the name now, or a later rename's
     const reloads = batch(() => {
       const pages = forgetMovedPages(report.touched);
       refreshRenamedNavigation?.(follow, target);

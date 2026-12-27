@@ -6,6 +6,11 @@ ownership, and unchanged-save closure. The supported syntax and layout domain
 is frozen. Unsupported candidates refuse before publication with a reason;
 further syntax expansion is not promised.
 
+One rename serves the title bar, the page menu, the command line and a title typed in a page's
+properties: the last is a rename from the name the page had when its properties were opened to the
+one typed when they are left (storage contract). A blank new name asks what the page is called without its
+title (`RenameOffer::Untitled`, from its file's name), which is where a removed title renames it.
+
 A reference inside another reference's name cannot change independently:
 renaming `Old` leaves `[[a [[Old]]]]` and a glued tag such as
 `#[[Old]]Tail` unchanged, and reports the inner site as unspellable (O7).

@@ -59,6 +59,8 @@ export interface FeedPage {
   proposalPath?: string;
   /** The page clock when the page came into memory. */
   loadedAt: number;
+  /** The title the page's file has, "" for none: a title that differs was typed here. */
+  titled?: string;
 }
 
 export interface DocState {

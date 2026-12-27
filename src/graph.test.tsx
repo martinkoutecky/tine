@@ -180,6 +180,7 @@ async function loadHarness(
     resetStore, flushAllUnsettled, flushAll: async () => await flushAllUnsettled(false) === null, tryFreezeGraphRewrite, bindHost, consumedAnswer: () => 7,
     editingId: () => null, endEdit: vi.fn(), installDayTemplate: vi.fn(),
     installRenameRefreshHandler: vi.fn(),
+    startTitles: vi.fn(),
     installShareReveal: vi.fn(),
     selectedJournalDay,
     favoritesArrangementPage: vi.fn(), favoritesArrangementBlocks: vi.fn(),
@@ -219,8 +220,8 @@ async function loadHarness(
   vi.doMock("./prefs/themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
   vi.doMock("./platform", () => ({ platformKind: vi.fn(async () => platform) }));
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
-  vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
-  vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
+  vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn(), followPagesInWorkspaces: vi.fn() }));
+  vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false), followPagesInRetained: vi.fn() }));
   vi.doMock("./actions/followLink", () => ({ followLinkUnderCaret: vi.fn(), openLinkUnderCaretInSidebar: vi.fn() }));
   const closeAllWorkspaceWindows = vi.fn((_reason: string) => { events.push("close-windows"); });
   vi.doMock("./workspaceWindows", () => ({ closeAllWorkspaceWindows }));

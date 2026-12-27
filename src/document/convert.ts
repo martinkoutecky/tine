@@ -1,12 +1,13 @@
 import { type BlockDto, type Format, type PageDto, type RefGroup } from "../types";
-import { type ReadonlyNode, Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
-import { facetsFromDto, acquireSeededFacets, trimBlockTrailingSpace, headerForFold, hides, commentEditorHide, titleSpan } from "../text";
+import { type ReadonlyNode, Node, FeedPage, DocState, doc, freshId, loadedPage, setDoc, type ReadonlyFeedPage } from "./model";
+import { facetsFromDto, acquireSeededFacets, trimBlockTrailingSpace, headerForFold, hides, commentEditorHide, isPropertiesOnly, pagePartsWithProperty, pagePropertyEntries, readPropertyValue, titleSpan } from "../text";
 import { blockRegions } from "../text/parse";
 import { utf8ByteLength } from "../text/utf16Cursor";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
 import { rawWithCollapsed } from "./edits/properties";
 import { existingBlockId, orgRawWithProperty } from "./edits/identity";
 import { exactAuthoredId } from "../names";
+import { pageIdentityKey } from "../pageIdentity";
 import { pageClock } from "./queryResultsEpoch";
 import { unwrap } from "solid-js/store";
 
@@ -231,6 +232,7 @@ export function toFeedPage(dto: WorkingPage, byId: Record<string, Node>, at: num
     day: dto.day,
     proposalPath: dto.proposalPath,
     loadedAt: at,
+    titled: titleIn(headerText(dto.pre_block, dto.blocks[0]?.raw, dto.format ?? "md"), dto.format ?? "md"),
   };
 }
 
@@ -335,27 +337,71 @@ export function lonePlaceholder(rootIds: readonly string[]): string | null {
   return only && !only.children.length && only.raw.trim() === "" ? only.id : null;
 }
 
+/** The text a page's title is read from: what stands above the blocks, else a first block of properties alone. */
+const headerText = (preBlock: string | null, first: string | undefined, format: Format): string | null =>
+  preBlock?.trim() ? preBlock : format === "md" && first && /title/i.test(first) && isPropertiesOnly(first) ? first : null;
+/** The title `header` gives its page, "" for none. A header without the word costs no parse. */
+const titleIn = (header: string | null, format: Format): string => header && /title/i.test(header)
+  ? readPropertyValue(pagePropertyEntries(header, format).map((entry): [string, string] => [entry.key, entry.value]), "title") ?? "" : "";
+
+/** A title typed on a page that still has another name; `to` is "" once a title was taken away. `spelling`: the same
+ *  name in other capitals. The rename gives the page the name (`typedTitle.ts`), and never a save. */
+export interface TypedTitle { to: string; spelling: boolean }
+function typedIn(p: ReadonlyFeedPage, header: string | null): TypedTitle | null {
+  if (p.kind !== "page" || p.guide) return null;
+  const to = titleIn(header, p.format);
+  return to === (p.titled ?? "") || to === p.name ? null : { to, spelling: !!to && pageIdentityKey(to) === pageIdentityKey(p.name) };
+}
+/** The loaded page's {@link TypedTitle}; undefined while its header is no text a save can send. O(header bytes). */
+export function typedTitle(name: string): TypedTitle | null | undefined {
+  const p = loadedPage(name), folded = p && foldMarkedPageHeader(p, true);
+  return p && (folded ? typedIn(p, headerText(folded.preBlock, doc.byId[folded.rootIds[0]]?.raw, p.format)) : undefined);
+}
+
+/** The host took the page's text: its file has the title shown, unless one is typed that a save does not send. */
+export function noteFileTitle(name: string): void {
+  const at = doc.pages.findIndex((page) => page.name === name), p = doc.pages[at];
+  if (!p || typedTitle(name) !== null) return;
+  const folded = foldMarkedPageHeader(p, true)!;
+  const titled = titleIn(headerText(folded.preBlock, doc.byId[folded.rootIds[0]]?.raw, p.format), p.format);
+  if (titled !== (p.titled ?? "")) setDoc("pages", at, "titled", titled);
+}
+
 /** Project one loaded page for guarded save. Cost: O(blocks and
  * text bytes of this page). Ordinary loaded blocks with unchanged raw keep it exactly;
  * edited ones get OG's trailing-space trim (which retains a bare list marker's
  * final space). A page-header root is folded into pre_block with terminal
  * newlines removed, and a lone empty placeholder is omitted. Returns null for
  * an absent page or invalid page-header draft; the save caller leaves an
- * invalid draft dirty for retry. Reads only the in-memory document. */
+ * invalid draft dirty for retry. While a title is typed and not yet the page's
+ * name, the text has the title line of the name the page has: a save renames
+ * nothing. Reads only the in-memory document. */
 export function pageToDto(pageName: string): PageDto | null {
   return projectPage(pageName)?.dto ?? null;
 }
 
 /** `pageToDto` with the root it folded into the pre-block, if any: for
  *  the host to identify that root in the sent text. */
-export function projectPage(pageName: string): { dto: PageDto; fold: Fold | null } | null {
+export function projectPage(pageName: string): { dto: PageDto; fold: Fold | null; typed: TypedTitle | null } | null {
   const p = loadedPage(pageName);
   if (!p) return null;
   const folded = foldMarkedPageHeader(p, true);
   if (!folded) return null;
-  const { rootIds, preBlock, fold } = folded;
+  const { rootIds } = folded;
+  let { preBlock, fold } = folded;
   const blocks = (lonePlaceholder(rootIds) ? [] : rootIds).map(toDto);
-  return { fold, dto: {
+  const header = headerText(preBlock, blocks[0]?.raw, p.format), typed = typedIn(p, header);
+  if (typed && !typed.spelling) {
+    const inBlock = header !== null && header !== preBlock;
+    const named = pagePartsWithProperty([(inBlock ? header : preBlock) ?? ""], p.format, "title", p.name);
+    if (!named) return null;
+    if (inBlock) blocks[0] = { ...blocks[0], raw: named[0] };
+    else {
+      preBlock = named[0];
+      if (fold) fold = { id: fold.id, text: preBlock.slice(0, preBlock.length - (p.preBlock ?? "").length) };
+    }
+  }
+  return { fold, typed, dto: {
     name: p.name,
     kind: p.kind,
     title: p.title,

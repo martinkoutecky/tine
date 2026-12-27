@@ -889,7 +889,6 @@ export interface MessageArgs {
   "editor-next-7-days": {};
   "editor-none": {};
   "editor-other-names-this-page-answers-to-in-links-comma-separated": {};
-  "editor-override-the-shown-title-the-file-name-stays-the-same": {};
   "editor-page-level-tags-comma-separated": {};
   "editor-public": {};
   "editor-references-collapse-all": {};
@@ -898,6 +897,7 @@ export interface MessageArgs {
   "editor-references-reference-page-groups": {};
   "editor-references-references-from": { "action": string | number; "page": string | number };
   "editor-tags": {};
+  "editor-the-page-s-name-links-follow": {};
   "editor-this-week": {};
   "editor-today": {};
   "error-toast-history-copy": {};
@@ -3385,6 +3385,7 @@ export interface MessageArgs {
   "ui-failure-sheet-export": {};
   "ui-failure-template-read": {};
   "ui-failure-template-write": {};
+  "ui-failure-title-draft": {};
   "ui-failure-trash-inventory": {};
   "ui-failure-unreadable-files": { "more": number; "names": string | number };
   "ui-failure-window-action": {};
@@ -3476,6 +3477,7 @@ export interface MessageArgs {
   "workspace-window-shell-search-ctrl-k": {};
   "workspace-windows-at-most-extra-windows-can-be-open-at": { "windowLimit": string | number };
   "workspace-windows-couldn-t-open-a-new-window": {};
+  "workspaces-rename-not-saved": { "error": string | number };
   "workspaces-workspace-changes-are-visible-but-directory-sync-failed": {};
   "written-open-unavailable": {};
   "zoom-could-not-apply-interface-zoom": {};

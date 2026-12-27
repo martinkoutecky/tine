@@ -48,8 +48,8 @@ the oracle for behaviour; the mechanism here is develop's.
   the edit is re-applied to the new bytes (at most four attempts). A page
   rename that moves the home page or favorites carries the same kind of
   guarded replace as its config step: one transaction after the page
-  operation (`pages::commit_config`), which a title:: change that renames a
-  page reuses (`pages::follow_page_identity`).
+  operation (`pages::commit_config`), which a title:: that another program
+  changed reuses (`pages::follow_page_identity`).
 - Config writes carry no page edit kind: the Rule 8 vocabulary covers page
   content, and a Meta replace is not page content.
 
@@ -133,9 +133,11 @@ no entry, and an alias spelling is never rewritten (it still opens the page); a 
 one step after the pages, all of it or none: if any value cannot be edited,
 nothing is written and the report says the settings were not updated. The step
 follows every admitted rename, also one whose page step changes no bytes (every
-site left unspellable); only a request for the page's own spelling skips it. A title:: change that renames a page moves
-both the same way, as the backend observes it (`follow_page_identity`: called by
-the window on an identity change, and by the CLI owner's page write). The rename
+site left unspellable); only a request for the page's own spelling skips it. A title typed in Tine is a rename
+(storage contract) and moves both with it. A title:: that another program changed, or that
+undoing an agent's run puts back, moves both the same way and writes no other file
+(`follow_page_identity`: called by the window on an identity change, and by the CLI owner
+for the undone run). The rename
 report and the follow reply carry the new list; the window adopts it (and shows
 it while there is no Favorites page) and never computes or writes favorites for
 a rename.

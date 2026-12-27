@@ -73,8 +73,13 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     const rawAtPaste = ctx.snapshot().text, pageAtPaste = host.page;
     const owner = graphOwner(() => available() && ctx.snapshot().text === rawAtPaste
       && node(ctx.id)?.page === pageAtPaste);
+    const sameGraph = bindingOwner();
     const insert = (lookup: PasteIdLookup | null) => {
-      if (!lookup || !owner()) return;
+      if (!lookup || !owner()) {
+        // Typed over, or the page was renamed or read anew while the ids were looked up: nothing was pasted.
+        if (sameGraph()) pushToast(msg("editor-block-pasted-outline-was-refused"), "error");
+        return;
+      }
       // One gesture (og-enter-family-1109): the text as typed and the pasted outline are written together,
       // once the kernel has answered; a refusal or a parser failure writes neither.
       const lastId = insertEditorOutline(ctx.id, nodes, ctx.stage(rawAtPaste), tag, { children: asChildren, hide: ctx.hide(), lookup,

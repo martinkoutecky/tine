@@ -253,6 +253,7 @@ export function noteOutlineRefusal(refused: OutlineRefusal, verb?: OutlineVerb["
   if (refused === "header_root") pushToastUnique(msg(verb === "indent"
     ? "kernel-block-cant-be-indented-under-page-properties"
     : "kernel-page-properties-stay-at-the-top-of-the-page"), "info");
+  if (refused === "frozen") pushToastUnique(msg("page-write-busy", { operation: "unnamed", scope: "pages", page: "" }), "info");
 }
 
 /** The pages a change edits, for undo snapshots and conflict checks. */

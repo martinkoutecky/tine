@@ -130,7 +130,7 @@ it.each([false, true])("uses the fold owner's exact text once, marked=%s", marke
   const id = marked ? markedHeader() : "first";
   if (!marked) loadSingle({ name: "Test", kind: "page", title: "Test", pre_block: null, format: "md",
     blocks: [{ id, raw: "ordinary", collapsed: false, children: [] }] });
-  const reply = "title:: 📚  ";
+  const reply = "icon:: 📚  ";
   const owner = vi.spyOn(text, "headerForFold").mockReturnValue(reply);
   try {
     expect(projectPage("Test")).toMatchObject({

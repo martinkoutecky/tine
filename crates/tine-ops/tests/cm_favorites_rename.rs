@@ -17,9 +17,7 @@ mod shared;
 
 /// The title:: change arrives as an external editor (or sync) writes it, the
 /// in-scope case where no Tine window computes anything; then the backend's
-/// answerer moves config.edn's home and favorites. (The app's own saves and
-/// the CLI owner's `block.edit` reach the same `follow_page_identity`: the
-/// owner check covers the latter.)
+/// answerer moves config.edn's home and favorites.
 fn retitle(
     store: &Store,
     root: &std::path::Path,

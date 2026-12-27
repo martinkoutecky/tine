@@ -350,6 +350,7 @@ workspace-windows-at-most-extra-windows-can-be-open-at = 最多可同时打开 {
 
 workspace-windows-couldn-t-open-a-new-window = 无法打开新窗口。
 
+workspaces-rename-not-saved = 重命名的页面在未打开的工作区中仍为旧名称：无法保存这些工作区（{ $error }）。
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = 工作区更改已显示，但目录同步失败，断电后可能无法保留。
 
 zoom-could-not-apply-interface-zoom = 无法应用界面缩放。
@@ -357,6 +358,8 @@ zoom-could-not-apply-interface-zoom = 无法应用界面缩放。
 ui-failure-custom-css = 无法读取 custom.css。未应用新的自定义 CSS；如果刚编辑过，旧版仍然生效。请修复文件并再次保存。
 
 ui-failure-css-draft = 无法为正在编辑的 CSS 保留恢复副本。文件未保存，请在关闭编辑器前复制更改。
+
+ui-failure-title-draft = 无法保留或读取您正在输入的页面标题的恢复副本。如果 Tine 现在停止，请重新输入标题。
 
 ui-failure-asset-read = 无法读取此图谱的附件文件，它可能不可读。
 

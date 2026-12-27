@@ -99,6 +99,7 @@ export { applyGraphChange, applyGraphChangesBulk, installExternalChangeUiHandler
 export { admitRead } from "./readAdmission";
 export { admitPageFile, admitSelectedJournalDay, appendFeed, confirmDiscardUntaken, deletePage, ensurePageLoaded, journalFeedTarget, journalWorkingPage, loadFeed, loadGuidePages, loadedJournalDestinations, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, pinPageWhileDrafting, registerPaneRouteProvider, registerSelectedRootsProvider, reportPageLoadRefusal, resetStore, restoreTodayJournalInFeed, type PageLoadRefusal } from "./workingSet";
 export { followPageIdentity, installRenameRefreshHandler, renamePageOnDisk } from "./graphRewrite";
+export { keepTitleOpen, startTitles } from "./typedTitle";
 export { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
 export { emptyPage, captureEmptyPage, favoritesArrangementPage, favoritesArrangementBlocks, journalSectionsPage, exportsPage, queryBlockRaw, resolveGuideBlockRef, resolveGuidePageDto, captureScratchPage, journalTemplatePage, queryWorkspacePage } from "./convert";
 export { depthOf, depthsOf, nextVisible, prevVisible, selectionOrder, visibleOrder } from "./tree";

@@ -18,11 +18,12 @@ import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, 
 import { dismissToast, pushToast } from "./toasts";
 import { openUnsavedRecovery } from "./unsavedRecovery";
 import { restartTine } from "./update";
-import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, installDayTemplate, type PageFollower, type RenameTarget, endEdit } from "./document";
+import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, startTitles, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, installDayTemplate, type PageFollower, type RenameTarget, endEdit } from "./document";
+import { pageIdentityKey } from "./pageIdentity";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
-  resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
+  resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, followPagesInRetained, removePageTargetAcrossPanes,
   rewritePagesAcrossPanes, open, hasRestoredSession, openConfiguredHomePage,
 } from "./navigation";
 import { fromRow } from "./names";
@@ -41,7 +42,7 @@ import type { DraftStatus, MoveRefusal, RenameOffer, TagUnion } from "./interfac
 import { maybeShowGuideAnnouncement } from "./guide";
 import { journalHasContent } from "./journalContent";
 import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pdfOwnership";
-import { clearWorkspaces } from "./workspaces";
+import { clearWorkspaces, followPagesInWorkspaces } from "./workspaces";
 import { reportGraphOpenFailure } from "./graphOpenFailure";
 import { activeElement, isHTMLElementNode } from "./windowRealm";
 import { askGraphName, type NewGraphPlace } from "./graphNamePrompt";
@@ -421,6 +422,7 @@ export async function loadGraphPath(
   void refreshGraphHome();
   const configProblem = ("config_problem" in result ? result.config_problem : null) ?? null;
   setGraphConfigProblem(configProblem);
+  void startTitles(renameToTitle);
   void refreshJournalConflicts(); // duplicate days surface through the conflict queue, not a toast
   void refreshSyncConflicts(); // conflict copies + VCS markers feed the sidebar badge
   if (path) setPref("graphPath", path);
@@ -549,7 +551,7 @@ async function reportLegacyDrafts(): Promise<void> {
  *  app's navigation and graph-derived views. `follow` is the rename's one map
  *  (`followRename`: the renamed page, file-backed descendants and rewritten
  *  reference-only members): every pane (main, split,
- *  sidebar) history, closed tabs included, Recent and sidebar entry showing a
+ *  sidebar) history, closed tabs included, saved workspace, Recent and sidebar entry showing a
  *  moved page follows it, once, whoever started the rename (OG
  *  `rename-page-aux` re-keys Recent for each moved child; its sidebar holds the
  *  page entity, which survives the move). `reopened`: the page the initiating
@@ -558,6 +560,8 @@ export function refreshAfterRename(follow: PageFollower, reopened?: ReturnType<P
   if (reopened) removePageTargetAcrossPanes(reopened);
   rewritePagesAcrossPanes(follow);
   followPagesInNavigation(follow);
+  followPagesInRetained(follow);
+  followPagesInWorkspaces(follow);
   // Refetch the page index (`pageIndex.ts`). Every other reader follows the
   // rename's precise publication summary (its old and new names, the moved
   // page's blocks, the rewritten referrers), so no display-epoch bump: that
@@ -669,6 +673,7 @@ export async function renameOrMergePage(
       }
       break;
     }
+    case "untitled": return "cancelled"; // no name was given
     case "rename": break;
   }
   // One request with its helper edits; a recovery click repeats both.
@@ -708,6 +713,24 @@ export async function renameOrMergePage(
     if (owner() && showRewriteRefusal(error, retry)) return "cancelled";
     throw error;
   }
+}
+
+/** The rename a typed title asks for: the title bar's ({@link renameOrMergePage}). */
+export async function renameToTitle({ name, path }: { name: string; path?: string }, title: string): Promise<string | null> {
+  const owner = bindingOwner();
+  try {
+    const offer = title ? null : await readOwned(owner, backend().renameOffer(name, "", path));
+    if (offer?.kind === "stale") return null;
+    const to = offer?.value.kind === "untitled" ? offer.value.name : title;
+    if (pageIdentityKey(to) === pageIdentityKey(name)) return name;
+    const outcome = await renameOrMergePage(name, to, { name, pageKind: "page", expectedPath: path } as RenameTarget);
+    if (outcome === "renamed" || outcome === "merged") return to;
+    const message = owner() && renameOutcomeMessage(outcome, name, to);
+    if (message) showRenameNotice(message, "error");
+  } catch (error) {
+    if (owner()) showRenameNotice(msg("page-ui-rename-failed", { value1: String(error) }), "error");
+  }
+  return null;
 }
 
 /** The user-facing message for a rename that did not rename, or null (for

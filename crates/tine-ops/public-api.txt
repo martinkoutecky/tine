@@ -398,6 +398,8 @@ pub tine_ops::pages::RenameOffer::Refused
 pub tine_ops::pages::RenameOffer::Refused::message: alloc::string::String
 pub tine_ops::pages::RenameOffer::Refused::reason: tine_ops::pages::RenameBlocked
 pub tine_ops::pages::RenameOffer::Rename
+pub tine_ops::pages::RenameOffer::Untitled
+pub tine_ops::pages::RenameOffer::Untitled::name: alloc::string::String
 impl core::clone::Clone for tine_ops::pages::RenameOffer
 pub fn tine_ops::pages::RenameOffer::clone(&self) -> tine_ops::pages::RenameOffer
 impl core::cmp::Eq for tine_ops::pages::RenameOffer

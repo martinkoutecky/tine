@@ -129,7 +129,7 @@ fn guide_explains_page_title_identity_and_files_outside_page_directory() {
     assert!(tips.markdown.contains("title:: Project/Roadmap"));
     assert!(tips
         .markdown
-        .contains("keeps the file at its existing path"));
+        .contains("links follow, the file gets the name"));
     assert!(tips.markdown.contains("archive/"));
     assert!(tips.markdown.contains(":hidden [\"archive/private\"]"));
     assert!(tips.markdown.contains("non-Latin keyboard layout"));

@@ -5,9 +5,8 @@ import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
-import { feedNames, loadedPage, resetStore, setRaw, setPageProperty, flushPage, isDirty, beginPageHeaderEdit, ensurePageLoaded, admitPageFile, ensureEmptyBlock, rekeyPageIdentityByPath } from "../document";
+import { feedNames, loadedPage, resetStore, setRaw, flushPage, beginPageHeaderEdit, ensurePageLoaded, admitPageFile, ensureEmptyBlock, rekeyPageIdentityByPath } from "../document";
 import { forgetPage } from "../document/workingSet";
-import { pageToDto } from "../document/convert";
 import { type FeedPage, type Node as StoreNode, doc, setDoc } from "../document/model";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { journalTitle } from "../journal";
@@ -22,8 +21,7 @@ import { clearRecent, closeAllRightSidebarItems, openSidebarTarget, recentPages,
 import { graphEpoch, setGraphMeta } from "../graphSession";
 import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
-import { acceptPageMoves, bindTestHost, mailPage, submittedPages } from "../document/host/wiring.test.support";
-import { STALE_VERSION } from "../document/host/protocol";
+import { acceptPageMoves, bindTestHost, mailPage } from "../document/host/wiring.test.support";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => {
@@ -123,69 +121,6 @@ describe("batch 11e page identity and journal continuity", () => {
     expect(feedNames()).toContain("Today");
   });
 
-  it("rekeys its own title property save before the old route can be revisited", async () => {
-    const id = "pages/Physical.md";
-    setDoc({ byId: { body: node("body", "Body", "Physical") },
-      pages: [{ ...page("Physical", "page", ["body"], "title:: Physical"), id }], feed: ["Physical"], loaded: true });
-    setRecentPages([{ name: "Physical", kind: "page", path: id }]);
-    mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Physical", pageKind: "page", path: id });
-    await bindTestHost();
-    const save = vi.spyOn(backend(), "pageSubmit");
-    vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => ({ name: save.mock.calls.length ? "Effective" : "Physical",
-      kind: "page", title: save.mock.calls.length ? "Effective" : "Physical", id,
-      rev: save.mock.calls.length ? "effective-rev" : "physical-rev",
-      pre_block: save.mock.calls.length ? "title:: Effective" : "title:: Physical",
-      blocks: [{ id: "body", raw: "Body", children: [], collapsed: false }] }));
-    const mounted = mount(() => <PageView />);
-    try {
-      await vi.waitFor(() => expect(mounted.root.textContent).toContain("Body"));
-      setPageProperty("Physical", "title", "Effective");
-      expect(pageToDto("Physical")?.pre_block).toContain("title:: Effective");
-      expect(await flushPage("Physical")).toBe(true);
-      expect(save).toHaveBeenCalled();
-      expect(submittedPages(save)[0].pre_block).toContain("title:: Effective");
-      expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Effective", path: id });
-      expect(recentPages()).toContainEqual({ name: "Effective", kind: "page", path: id });
-      expect(loadedPage("Effective")?.id).toBe(id);
-      expect(loadedPage("Physical")).toBeUndefined();
-      expect(doc.byId.body?.page).toBe("Effective");
-      setRaw("body", "Saved after title change", { timetracking: false });
-      expect(isDirty("Effective")).toBe(true);
-      expect(await flushPage("Effective")).toBe(true);
-      expect(save).toHaveBeenCalledTimes(2);
-      // The later edit goes to the same file on the version the title save
-      // produced (not stale): the host key is the file, the version is the answer's.
-      const [first, second] = save.mock.calls;
-      expect(second[2]).toBe(id);
-      expect(submittedPages(save)[1]).toMatchObject({ name: "Effective" });
-      expect(second[4]).toBeGreaterThan(first[4]);
-      expect(second[4]).not.toBe(STALE_VERSION);
-    } finally { mounted.dispose(); clearRecent(); }
-  });
-
-  it("rekeys to the physical name when its own title property is removed", async () => {
-    const id = "pages/Physical.md";
-    setDoc({ byId: { body: node("body", "Body", "Effective") },
-      pages: [{ ...page("Effective", "page", ["body"], "title:: Effective"), id }], feed: ["Effective"], loaded: true });
-    mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Effective", pageKind: "page", path: id });
-    await bindTestHost();
-    const save = vi.spyOn(backend(), "pageSubmit");
-    vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => ({ name: save.mock.calls.length ? "Physical" : "Effective",
-      kind: "page", title: save.mock.calls.length ? "Physical" : "Effective", id,
-      pre_block: save.mock.calls.length ? null : "title:: Effective",
-      blocks: [{ id: "body", raw: "Body", children: [], collapsed: false }] }));
-    const mounted = mount(() => <PageView />);
-    try {
-      await vi.waitFor(() => expect(mounted.root.textContent).toContain("Body"));
-      setPageProperty("Effective", "title", null);
-      expect(await flushPage("Effective")).toBe(true);
-      // The file's effective name is read once the host published the edit.
-      await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ kind: "page", name: "Physical", path: id }));
-      expect(loadedPage("Physical")?.id).toBe(id);
-      expect(loadedPage("Effective")).toBeUndefined();
-    } finally { mounted.dispose(); }
-  });
-
   /** The routed page "Old" with its file, read once, its properties open. */
   async function titled(roots: StoreNode[], preBlock: string | null, path: boolean) {
     const id = "pages/Physical.md";
@@ -201,26 +136,28 @@ describe("batch 11e page identity and journal continuity", () => {
     await vi.waitFor(() => expect(mounted.root.querySelector(".page-blocks")).not.toBeNull());
     // Reads of this page's file, by its path or by a name it has had.
     const reads = () => byPath.mock.calls.length + byName.mock.calls.filter(([name]) => name !== "Tine").length;
-    const save = async (block: string, raw: string) => {
-      setRaw(block, raw, { timetracking: false });
-      expect(await flushPage(doc.byId[block].page)).toBe(true);
+    // The file has another name now: a program other than this window gave it one.
+    const retitle = async (name: string) => {
+      expect(rekeyPageIdentityByPath(id, name, true)).toBe(true);
       await new Promise((resolve) => setTimeout(resolve, 0));
     };
-    return { id, mounted, reads, byName, save };
+    return { id, mounted, reads, byName, retitle };
   }
 
   it.each([["pathless", false], ["pinned", true]])(
-    "keeps the editor and reads nothing while a save renames the shown %s page", async (_, pinned) => {
-      const { id, mounted, reads, save } = await titled([node("body", "Body", "Old")], "title:: Old", pinned);
+    "keeps the editor and reads nothing while the shown %s page gets another name", async (_, pinned) => {
+      const { id, mounted, reads, retitle } = await titled([node("body", "Body", "Old")], "title:: Old", pinned);
       try {
         const header = beginPageHeaderEdit("Old")!;
         startEditing(header, 0);
         const editor = () => maybeEditorIn(mounted.root.querySelector<HTMLElement>(`[data-block-id="${header}"]`)!);
         await vi.waitFor(() => expect(editor()).not.toBeNull());
         const element = editor()!.element;
+        setRaw(header, "title:: Old\nx:: typed", { timetracking: false });
+        expect(await flushPage("Old")).toBe(true);
         const before = reads();
         for (const name of ["Project", "Project Plan"]) {
-          await save(header, `title:: ${name}`);
+          await retitle(name);
           expect(mainPaneRouter.route()).toMatchObject({ name, path: id });
           expect(editingId()).toBe(header);
           expect(editor()!.element).toBe(element);
@@ -235,32 +172,12 @@ describe("batch 11e page identity and journal continuity", () => {
       } finally { mounted.dispose(); }
     });
 
-  it("has favorites and home follow a new title only once the file holds it", async () => {
-    const { id, mounted } = await titled([node("body", "Body", "Old")], "title:: Old", false);
-    try {
-      let publish!: () => void;
-      const published = new Promise<void>((resolve) => { publish = resolve; });
-      const real = backend().pageWait.bind(backend());
-      vi.spyOn(backend(), "pageWait").mockImplementation(async (...args) => { await published; return real(...args); });
-      const follow = vi.spyOn(backend(), "followPageIdentity");
-      setPageProperty("Old", "title", "New");
-      const flushed = flushPage("Old");
-      await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ name: "New" }));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      // The core reads the page's name from the file: before the write it finds the old one and changes nothing.
-      expect(follow).not.toHaveBeenCalled();
-      publish();
-      await flushed;
-      await vi.waitFor(() => expect(follow).toHaveBeenCalledExactlyOnceWith(id, "Old"));
-    } finally { mounted.dispose(); }
-  });
-
   it("loads the page asked for by a name the shown page no longer has", async () => {
-    const { mounted, byName, save } = await titled([node("body", "Body", "Old")], "title:: Old", false);
+    const { mounted, byName, retitle } = await titled([node("body", "Body", "Old")], "title:: Old", false);
     try {
       const header = beginPageHeaderEdit("Old")!;
       startEditing(header, 0);
-      await save(header, "title:: New");
+      await retitle("New");
       byName.mockResolvedValue({ name: "Old", title: "Old", kind: "page", id: "pages/Old.md", pre_block: null,
         blocks: [{ id: "other", raw: "The other page", children: [], collapsed: false }] });
       mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Old", pageKind: "page" });
@@ -269,28 +186,29 @@ describe("batch 11e page identity and journal continuity", () => {
     } finally { mounted.dispose(); }
   });
 
-  it("renames for a title pasted whole into an empty first block, keeping the editor", async () => {
-    const { mounted, save } = await titled([node("first", "", "Old")], null, false);
+  it("keeps the editor of a page with nothing in it but the block being typed in", async () => {
+    const { mounted, retitle } = await titled([node("first", "", "Old")], null, false);
     try {
       startEditing("first", 0);
-      await save("first", "title:: Project Plan");
+      await retitle("Project Plan");
       expect(mainPaneRouter.route()).toMatchObject({ name: "Project Plan" });
       expect(editingId()).toBe("first");
     } finally { mounted.dispose(); }
   });
 
   it("takes no title from a first bullet below a preamble", async () => {
-    const { mounted, save } = await titled([node("first", "title:: Dune", "Old"), node("body", "Body", "Old")], "type:: list", false);
+    const { mounted } = await titled([node("first", "title:: Dune", "Old"), node("body", "Body", "Old")], "type:: list", false);
     try {
       startEditing("body", 0);
-      await save("body", "Body typed");
+      setRaw("body", "Body typed", { timetracking: false });
+      expect(await flushPage("Old")).toBe(true);
       expect(mainPaneRouter.route()).toMatchObject({ name: "Old" });
       expect(loadedPage("Old")).toBeDefined();
       expect(editingId()).toBe("body");
     } finally { mounted.dispose(); }
   });
 
-  /** The page "Old" got the title "New"; its file still says "Old" until `publish`. */
+  /** The page "Old" is called "New" here, with text on its way; its file still says "Old" until `publish`. */
   async function halfRenamed() {
     const page = await titled([node("body", "Body", "Old")], "title:: Old", false);
     let publish!: () => void, held = true;
@@ -301,8 +219,9 @@ describe("batch 11e page identity and journal continuity", () => {
       pre_block: held ? "title:: Old" : "title:: New", blocks: [{ id: "body", raw: "Body", children: [], collapsed: false }] });
     vi.mocked(backend().getPageByPath).mockImplementation(async () => now());
     page.byName.mockImplementation(async (name) => name === now().name ? now() : null);
-    setPageProperty("Old", "title", "New");
+    setRaw("body", "Body ", { timetracking: false });
     void flushPage("Old");
+    await page.retitle("New");
     await vi.waitFor(() => expect(mainPaneRouter.route()).toMatchObject({ name: "New" }));
     const copies = () => doc.pages.filter((p) => p.id === page.id).map((p) => p.name);
     return { ...page, publish, copies };
@@ -381,11 +300,8 @@ describe("batch 11e page identity and journal continuity", () => {
     try {
       ensurePageLoaded({ name: "Project", title: "Project", kind: "page", id: "pages/Project.md", rev: "1", pre_block: null,
         blocks: [{ id: "other", raw: "The other page", children: [], collapsed: false }] } as PageRead);
-      const header = beginPageHeaderEdit("Old")!;
-      startEditing(header, 0);
-      setRaw(header, "title:: Project", { timetracking: false });
-      // The save goes on its own time, and nobody asks whether it arrived.
-      await vi.waitFor(() => expect(errors()).toHaveLength(1), { timeout: 5000 });
+      startEditing("body", 0);
+      expect(rekeyPageIdentityByPath(id, "Project", true)).toBe(false);
       expect(loadedPage("Old")?.id).toBe(id);
       byName.mockImplementation(async (name) => name === "Project" ? { name, title: name, kind: "page", id, pre_block: "title:: Project",
         blocks: [{ id: "body", raw: "Body", children: [], collapsed: false }] } : null);
@@ -397,11 +313,11 @@ describe("batch 11e page identity and journal continuity", () => {
   });
 
   it("goes Back from an empty page with the old name to the renamed page", async () => {
-    const { id, mounted, byName, save } = await titled([node("body", "Body", "Old")], "title:: Old", false);
+    const { id, mounted, byName, retitle } = await titled([node("body", "Body", "Old")], "title:: Old", false);
     try {
       const header = beginPageHeaderEdit("Old")!;
       startEditing(header, 0);
-      await save(header, "title:: New");
+      await retitle("New");
       const dto: PageRead = { name: "New", title: "New", kind: "page", id, pre_block: "title:: New",
         blocks: [{ id: "body", raw: "Body", children: [], collapsed: false }] };
       vi.mocked(backend().getPageByPath).mockResolvedValue(dto);
@@ -444,8 +360,8 @@ describe("batch 11e page identity and journal continuity", () => {
   });
 
   it.each([["pathless", false], ["pinned", true]])(
-    "keeps the editor of a %s sidebar card while a save renames its page", async (_, pinned) => {
-      const { id, mounted, save } = await titled([node("first", "x:: y", "Old"), node("body", "Body", "Old")], null, false);
+    "keeps the editor of a %s sidebar card while its page gets another name", async (_, pinned) => {
+      const { id, mounted, retitle } = await titled([node("first", "x:: y", "Old"), node("body", "Body", "Old")], null, false);
       openSidebarTarget(pinned ? fromFile(id, "Old", "page") : fromRow({ name: "Old", pageKind: "page" }));
       const sidebar = mount(() => <RightSidebar />);
       try {
@@ -455,8 +371,10 @@ describe("batch 11e page identity and journal continuity", () => {
         const editor = () => maybeEditorIn(sidebar.root.querySelector<HTMLElement>('[data-block-id="first"]')!);
         await vi.waitFor(() => expect(editor()).not.toBeNull());
         const element = editor()!.element;
+        setRaw("first", "x:: typed", { timetracking: false });
+        expect(await flushPage("Old")).toBe(true);
         for (const name of ["Project", "Project Plan"]) {
-          await save("first", `x:: y\ntitle:: ${name}`);
+          await retitle(name);
           expect(rightSidebar()[0]).toMatchObject({ name, path: id });
           expect(editor()!.element).toBe(element);
           expect(editingId()).toBe("first");
@@ -466,11 +384,11 @@ describe("batch 11e page identity and journal continuity", () => {
     });
 
   it("gives the renamed page's card and a new card with its old name two addresses, and folds with the focus kept", async () => {
-    const { mounted, byName, save } = await titled([node("first", "x:: y", "Old")], null, false);
+    const { mounted, byName, retitle } = await titled([node("first", "x:: y", "Old")], null, false);
     openSidebarTarget(fromRow({ name: "Old", pageKind: "page" }));
     const sidebar = mount(() => <RightSidebar />);
     try {
-      await save("first", "x:: y\ntitle:: New");
+      await retitle("New");
       byName.mockResolvedValue(null);
       openSidebarTarget(fromRow({ name: "Old", pageKind: "page" }));
       expect(rightSidebar().map((item) => item.kind === "page" && item.name)).toEqual(["Old", "New"]);
@@ -488,12 +406,12 @@ describe("batch 11e page identity and journal continuity", () => {
   });
 
   it("keeps the card being typed in when its page takes the name of another card", async () => {
-    const { mounted, save } = await titled([node("first", "x:: y", "Old")], null, false);
+    const { mounted, retitle } = await titled([node("first", "x:: y", "Old")], null, false);
     openSidebarTarget(fromRow({ name: "Old", pageKind: "page" }));
     setRightSidebar([{ kind: "page", name: "Project", pageKind: "page", collapsed: true }, ...rightSidebar()]);
     const surface = sidebarSurface(rightSidebar()[1]);
     try {
-      await save("first", "x:: y\ntitle:: Project");
+      await retitle("Project");
       expect(rightSidebar().map(sidebarSurface)).toEqual([surface]);
     } finally { mounted.dispose(); closeAllRightSidebarItems(); }
   });

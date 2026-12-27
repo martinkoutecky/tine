@@ -2,11 +2,11 @@ import { fileFold } from "../../modeHooks";
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
-import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf, propertyKeyIdentities } from "../../text";
+import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../text/parse";
 import { doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
 import { orgRawWithProperty } from "./identity";
-import { noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
+import { pageFrozen } from "../host/wiring";
 import { batch, untrack } from "solid-js";
 import { type Format } from "../../types";
 import { graphRewriteFrozen } from "../graphRewriteState";
@@ -196,7 +196,6 @@ export function readPageProperty(pageName: string, key: string): string | null {
 export function setPageProperty(pageName: SlotName, key: string, value: string | null, header?: string | null): boolean {
   const edit = pagePropertyEdit(pageName, key, value, header === undefined ? undefined : header ? doc.byId[header] ?? null : null);
   if (!edit) return edit === null;
-  if (propertyKeyIdentities([key])[0] === "title") noteTitleIdentityIntent(pageName);
   commitBlockEdit(`pageprop:${pageName}:${key}`, pageName, edit);
   return true;
 }

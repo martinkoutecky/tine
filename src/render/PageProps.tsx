@@ -7,7 +7,7 @@ import { createStore } from "solid-js/store";
 import { pagePropsPanel, closePageProps, type PropsPanelScope } from "../ui";
 import {
   formatForBlock, node, loadedPage, pageHeaderProperties, pageOpening, pageInstanceGeneration, propertyHomeEditable,
-  confirmDiscardUntaken, historyReplaying, historyStep, pinPageWhileDrafting, setBlockProperty, setPageProperty,
+  confirmDiscardUntaken, historyReplaying, historyStep, keepTitleOpen, pinPageWhileDrafting, setBlockProperty, setPageProperty,
 } from "../document";
 import { COMMENT_QUOTE_KEY, PAGE_PROP_SPECS, isEditablePropertyKey, FORM_MANAGED, hides, propertiesByIdentity, propertyKeyIdentities, type PagePropSpec, facetsOf, parseBody } from "../text";
 import { literalBlockLine } from "./block";
@@ -135,6 +135,7 @@ function Panel(props: { panel: PropsPanel; scope: PropsPanelScope; x: number; y:
     return name && rows.length ? { page: name, text: rows.map((row) => `${row.key}:: ${row.value}`).join("\n"), parts: rows } : null;
   };
   onCleanup(pinPageWhileDrafting(() => null, untaken));
+  onCleanup(keepTitleOpen(() => name));
   // Keyed by the KEY SET: an unrelated store change (reload, save) must not
   // remount the fields and discard what the user is halfway through typing.
   const format = props.scope.kind === "page" ? (loadedPage(props.scope.name)?.format ?? "md") : formatForBlock(props.scope.id);

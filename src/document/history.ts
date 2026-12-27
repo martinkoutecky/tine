@@ -62,7 +62,9 @@ const undoStack: UndoEntry[] = [];
 let redoStack: UndoEntry[] = [];
 /** The pages whose steps were discarded from each stack, so that a press that finds none can say why. */
 const undoDiscarded = new Set<string>(), redoDiscarded = new Set<string>();
-clearOnBindingInvalidated(() => { undoDiscarded.clear(); redoDiscarded.clear(); });
+/** The newest step went with its page and the user was not told: the next press says so before it takes one on another page. */
+const passed = { undo: false, redo: false };
+clearOnBindingInvalidated(() => { undoDiscarded.clear(); redoDiscarded.clear(); passed.undo = passed.redo = false; });
 let lastUndoTag: string | null = null;
 let undoSuppressionDepth = 0;
 let replaying = false;
@@ -220,6 +222,7 @@ function dropUnusable(direction: "undo" | "redo", gone: (e: UndoEntry) => boolea
     }
   }
   if (!dead.size) return;
+  if (dead.has(stack[stack.length - 1])) passed[direction] = true;
   for (const e of dead) {
     const move = moveOf(e);
     if (move && !undoing) move.pair.lost = true;
@@ -354,6 +357,7 @@ export function pushUndo(tag: string, affected?: string[], preservedIds?: readon
 }
 
 function recordUndo(entry: UndoEntry, tag: string) {
+  passed.undo = passed.redo = false;
   undoStack.push(entry);
   if (undoStack.length > 200) undoStack.shift();
   redoStack = [];
@@ -569,7 +573,10 @@ function replay(direction: "undo" | "redo"): boolean {
   if (graphRewriteFrozen() || transferInProgress()) return false;
   const currentStack = () => (direction === "undo" ? undoStack : redoStack);
   const discarded = () => (direction === "undo" ? undoDiscarded : redoDiscarded);
-  const tellDiscarded = () => pushToastUnique(msg("history-undo-history-for-this-page-was-discarded-the"), "info");
+  const tellDiscarded = () => {
+    passed[direction] = false;
+    pushToastUnique(msg("history-undo-history-for-this-page-was-discarded-the"), "info");
+  };
   const initialStack = currentStack();
   let i = historyIndex(initialStack);
   if (i < 0) {
@@ -577,6 +584,7 @@ function replay(direction: "undo" | "redo"): boolean {
     if (page ? discarded().has(page) : discarded().size) tellDiscarded();
     return false;
   }
+  if (passed[direction] && !pageOnlyHistoryMode) { tellDiscarded(); return false; }
   const chosen = initialStack[i];
   const rev = untrack(historyRev);
   const exit = admitExit(direction);
@@ -608,6 +616,7 @@ function replay(direction: "undo" | "redo"): boolean {
     const inverse = entry.kind === "snap" && entry.replay ? batch(() => applyEntry(entry)) : applyEntry(entry);
     if (before) void persistTransfer(before, "replace-page", transferOrder(entry, inverse));
     (direction === "undo" ? redoStack : undoStack).push(inverse);
+    passed.undo = passed.redo = false;
     lastUndoTag = null;
     bumpHistory();
     exit();

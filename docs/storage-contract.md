@@ -348,8 +348,26 @@ unreadable may hold a name it renames (refusal table). A transaction whose prefl
 page as unwritable (F3). Name lookup,
 the published inventory, references, and direct page reads use that one
 effective name. A file named for a logical page wins over a second file that
-claims the same name through `title::`. Editing a title rekeys the published
-name without moving the file; a view of the renamed page stays as it is, with
+claims the same name through `title::`.
+
+A title typed, changed or removed in a page's properties is a rename, begun once
+when the user leaves them (`src/document/typedTitle.ts`), from the name the page
+has to the typed one, and never by a save: until the rename has run, a save
+writes the title line of the name the page has (`projectPage`), and the window
+keeps the typed one and counts it as unsaved text once the properties are left.
+The rename is the title bar's (`renameOrMergePage`): it asks the same, moves
+the file the same, and writes the new title line in the same operation, so a
+kill leaves the old name everywhere or a rename like any other. When it does not run the title line gets
+its former value back, or goes if there was none; other edits stay. The typed title is
+kept beside the settings on this device meanwhile (`title_draft_v1:` and the
+graph's key, as a draft of its CSS is), written with each save and emptied after
+the rename or its refusal: after a kill the page has its old name everywhere, and
+the next start puts the title in its properties again, typed and left. Other capitals of the same name are written as typed. A day keeps
+its date as its name. The command line refuses a write that would change the
+name (`docs/contracts/cli-output.md`).
+
+A title that another program changes rekeys the published
+name without moving the file or changing a link; a view of the renamed page stays as it is, with
 its open editor. A window holds one working copy of a file: a read that calls a
 loaded file by another name is made again once the window's text is in the file,
 and then the loaded page takes the file's name. New page filenames use a reversible, injective
