@@ -81,6 +81,7 @@ git-settings-sign-out-failed = Couldn't sign out: { $error }
 git-sync-running = Syncing…
 git-sync-last-up-to-date = Last sync at { $time }: already up to date.
 git-sync-last-pulled = Last sync at { $time }: pulled new changes.
+git-sync-last-pulled-except = Last sync at { $time }: pulled new changes, but another program wrote { $path } at the same moment. Its version stays; the pulled one is in git's history.
 git-sync-last-pushed = Last sync at { $time }: pushed this device's commits.
 git-sync-last-failed = Last sync at { $time } didn't finish.
 git-sync-last-failed-since = Last sync at { $time } didn't finish; the last one that did was at { $ok }.

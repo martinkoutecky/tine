@@ -19,6 +19,7 @@ use crate::{GraphRev, Store, StoreError};
 pub use crate::store::restore::RestoreSession;
 pub use crate::{
     model::entry_identity::{Identity as EntryIdentity, Spellings},
+    model::read_back::{read_back, Written},
     model::read_parse_open_file,
     model::write_target::WriteTarget,
     store::page_read::DayProposal,
