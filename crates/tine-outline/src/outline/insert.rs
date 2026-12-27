@@ -1,7 +1,6 @@
 //! Outline insertion, shared by the window and command line.
 use super::*;
 use std::collections::HashSet;
-use tine_text::authored::AuthoredId;
 use tine_text::block_regions;
 
 /// Whether the incoming text is an import, private copy or eligible cut.
@@ -214,7 +213,7 @@ pub(super) fn insert_outline(
     }
     let imported = source == Source::Imported;
     let org = cx.txs[t].base.format.is_org();
-    let mut live: HashSet<_> = live_ids.iter().map(|id| AuthoredId::folded(id)).collect();
+    let mut live: HashSet<_> = live_ids.iter().map(|id| id.to_lowercase()).collect();
     let mut moved = HashSet::new();
     let mut incoming = Vec::new();
     for (node, _, from_org) in paste_nodes(nodes, first, org) {
@@ -279,7 +278,7 @@ pub(super) fn insert_outline(
         for page in cx.pages {
             for block in page.blocks.values() {
                 if let Some(id) = block_regions::block_id(&block.raw, page.format.is_org()) {
-                    live.insert(AuthoredId::folded(&id));
+                    live.insert(id.to_lowercase());
                 }
             }
         }
@@ -301,10 +300,11 @@ pub(super) fn insert_outline(
             key.to_owned()
         } else if keeping {
             let key = block.move_key.take().or_else(|| {
-                block.node.key.clone().filter(|key| {
-                    let held = AuthoredId::folded(key);
-                    !ids.contains(&held)
-                })
+                block
+                    .node
+                    .key
+                    .clone()
+                    .filter(|key| !ids.contains(&key.to_lowercase()))
             });
             key.unwrap_or_else(|| cx.fresh_key())
         } else {

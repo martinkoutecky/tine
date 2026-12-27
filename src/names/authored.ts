@@ -34,10 +34,10 @@ export interface AuthoredIds {
   readonly external: string;
 }
 
-/** The key an authored id is compared under, as the core reads and compares it (`AuthoredId`). */
-export const exactAuthoredId = (raw: string): ExactAuthoredId => (dto_authored_id(["id", raw]) ?? "") as ExactAuthoredId;
+/** The one spelling an authored id is compared under: `ID::` and `id::`, upper and lower case, name one block (as in the core). */
+export const exactAuthoredId = (raw: string): ExactAuthoredId => raw.trim().toLowerCase() as ExactAuthoredId;
 
-/** Whether two `id::` values name the same block. */
+/** Whether two `id::` values name the same block: their case does not count, as everywhere in the core. */
 export const sameBlockId = (one: string | null, other: string | null): boolean =>
   one !== null && other !== null && exactAuthoredId(one) === exactAuthoredId(other);
 export const bindLivePage = (descriptor: Omit<BoundPage, typeof boundPageBrand>): BoundPage => descriptor as BoundPage;

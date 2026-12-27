@@ -13,6 +13,7 @@ beforeAll(initParser);
 
 /** Files that lower-case a property name for another question. */
 const OTHER_QUESTIONS: Record<string, string> = {
+  "src/document/model.ts": "a block id's letters, in the index of loaded id holders",
   "src/query/QueryBuilderView.tsx": "the picker's search text inside a name",
   "src/query/queryResultIdentity.ts": "a changed spelling is a changed row",
 };

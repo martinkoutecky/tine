@@ -186,12 +186,12 @@ impl BlockRegions {
             .id
             .as_deref()
             .filter(|p| removable(p))
-            .map(|p| AuthoredId::folded(&p.value));
+            .map(|p| p.value.to_lowercase());
         let ids = self
             .properties
             .iter()
             .filter(|p| removable(p))
-            .map(|p| AuthoredId::folded(&p.value))
+            .map(|p| p.value.trim().to_lowercase())
             .filter(|id| !id.is_empty() && seen.insert(id.clone()))
             .collect();
         (key, ids)

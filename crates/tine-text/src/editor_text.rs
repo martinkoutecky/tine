@@ -1207,13 +1207,13 @@ impl<'a> Pasted<'a> {
         (!regions.quarantined).then_some(Self { raw, org, regions })
     }
 
-    /// The comparison key of every accepted ID value, including repetitions and empty values.
+    /// All accepted ID values, trimmed and lowercased, including repetitions and empty values.
     pub fn id_claims(&self) -> impl Iterator<Item = String> + '_ {
         self.regions
             .properties
             .iter()
             .filter(|p| p.key.eq_ignore_ascii_case("id"))
-            .map(|p| crate::authored::AuthoredId::folded(&p.value))
+            .map(|p| p.value.trim().to_lowercase())
     }
 
     /// Only a removable winner can travel as a move key. Check every removable claim.

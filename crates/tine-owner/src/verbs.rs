@@ -563,7 +563,7 @@ fn host_preview(
     else {
         return Ok(None);
     };
-    let handle = Handle::Uuid(tine_text::authored::AuthoredId::folded(uuid));
+    let handle = Handle::Uuid(uuid.to_ascii_lowercase());
     let Ok(path) = resolve_on(&parsed.doc, page, &handle, uuid, false) else {
         return Ok(None);
     };
