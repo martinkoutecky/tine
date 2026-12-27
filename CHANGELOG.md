@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+- A block whose `id::` starts with an invisible character can now be opened from a reference or a search result.
 - Quick Capture now shows its text box only once Tine can read a block, so text typed into it right after a start, `[[` included, no longer meets a half-started window. If the block renderer cannot be loaded, Quick Capture now says so, as the main window does.
 - A panel or dialog closed with Enter or Space no longer presses the button that opened it (Enter in a field of a page's properties opened the page menu again); a press right after Escape counts; the box on a bullet lets the mouse through and shows two lines again.
 - A switched-on plugin that is not running now shows On and says so beside its switch; the expanded audio player plays at the speed it names; a new formula name its own chip could not read is refused; Help opens the documentation; smooth scrolling works in every pane, also after a PDF.
