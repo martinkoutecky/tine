@@ -60,6 +60,11 @@ fn isolated_case(name: &str) -> bool {
 #[path = "date_page_link.rs"]
 mod date_page_link;
 
+// The watch code this exercises exists only on Windows.
+#[cfg(windows)]
+#[path = "watch_stop.rs"]
+mod watch_stop;
+
 #[path = "clock_guard.rs"]
 mod clock_guard;
 

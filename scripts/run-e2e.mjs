@@ -120,7 +120,7 @@ const suites = {
     ["gh906-delete-rendered", "scripts/e2e-gh906-delete-rendered.mjs", {}, BY_NAME],
     ["rn-cf-org-body", "scripts/e2e-rn-cf-org-body.mjs", {}, BY_NAME],
     ["beta-conflict-875", "scripts/e2e-beta-conflict-875.mjs", {}, BY_NAME],
-    ["pinyin", "scripts/e2e-pinyin.mjs", {}, BY_NAME],
+    ["pinyin", "scripts/e2e-pinyin.mjs", { E2E_WINDOW_MANAGER: process.env.E2E_WINDOW_MANAGER || "openbox" }, BY_NAME],
     ["ref-body-bench", "scripts/e2e-ref-body-bench.mjs", {}, BY_NAME],
     ["editor-context", "scripts/e2e-editor-context.mjs", {}, BY_NAME],
     ["pdf-area-ref", "scripts/e2e-pdf-area-ref.mjs", {}, BY_NAME],
