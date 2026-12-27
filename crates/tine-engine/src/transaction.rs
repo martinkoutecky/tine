@@ -222,8 +222,8 @@ pub struct Rollback {
 /// A committed set of steps or a refusal with its undo result.
 #[derive(Debug)]
 pub enum TxOutcome {
-    /// All steps completed. A changed transaction normally publishes a view
-    /// of its final state. After a failed initial load, its writes stand but
+    /// All steps completed, and the written file holds what was written. A
+    /// changed transaction normally publishes a view of its final state. After a failed initial load, its writes stand but
     /// publication waits for successful `refresh()` recovery.
     Committed {
         /// Results in input order.
@@ -248,6 +248,16 @@ pub enum TxOutcome {
         files: Vec<(FileId, IoError)>,
         /// Last successfully published graph generation.
         graph_rev: GraphRev,
+    },
+    /// The change was put in place, but read back the file holds another
+    /// program's version (or is gone), so what Tine wrote is not in it. That
+    /// version is untouched, published as `Origin::External`, and is what a new
+    /// attempt starts from. Nothing is undone.
+    Overtaken {
+        /// The file.
+        file: FileId,
+        /// What it holds now; `None` when it is gone.
+        disk: Option<FileRev>,
     },
     /// The transaction did not commit. Preflight checks every step before any
     /// write; an apply failure attempts undo of prior steps and the failed
@@ -1186,6 +1196,7 @@ impl<'a> PagePlan<'a> {
                 let new = plan.new.as_ref().expect("prepared write");
                 let old = plan.old.as_deref();
                 self.verify(&plan.src, old, index)?;
+                undo.new = Some(Expected::Bytes(new.clone()));
                 if old == Some(new.as_slice()) {
                     // Equal bytes are reported as a success, so make them durable
                     // first: they may be another program's unsynced write.
@@ -1196,7 +1207,6 @@ impl<'a> PagePlan<'a> {
                     });
                 }
                 self.door().create_folder_of(&src).map_err(failed)?;
-                undo.new = Some(Expected::Bytes(new.clone()));
                 if old.is_none() {
                     self.fault_collision(&src);
                 }
@@ -1724,6 +1734,7 @@ impl<'a> PagePlan<'a> {
         let publication::FilePublication {
             spelling_moves,
             publication_errors,
+            overtaken,
         } = self.publish_final_files(
             &plans,
             &done,
@@ -1798,10 +1809,13 @@ impl<'a> PagePlan<'a> {
                 files: publication_errors,
                 graph_rev: published_rev,
             },
-            None => TxOutcome::Committed {
-                steps: results,
-                change,
-                graph_rev: published_rev,
+            None => match overtaken {
+                Some((file, disk)) => TxOutcome::Overtaken { file, disk },
+                None => TxOutcome::Committed {
+                    steps: results,
+                    change,
+                    graph_rev: published_rev,
+                },
             },
         }
     }

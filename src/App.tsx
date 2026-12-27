@@ -76,7 +76,7 @@ import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type Owned, type Owner } from "./owned";
 import { focusedSurfaceOwner, holdReadingPlace } from "./navigation";
 import { anchorDecision, isGuide } from "./names";
-import { parserFailed } from "./text/parse";
+import { ParserFailedNotice } from "./components/ParserFailedNotice";
 import { warnIfSoftwareRendering } from "./gpu";
 import { initSmoothScroll, smoothScroller } from "./prefs/smoothScroll";
 import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePrompt, openSelectedComment, probeGraphGit } from "./comments";
@@ -1225,9 +1225,7 @@ export function App(): JSX.Element {
         "dim-mode": dimInactiveBlocks(),
       }}
     >
-      <Show when={parserFailed()}>
-        <DrawerBackground class="parser-error-banner" blockedBy="any" role="alert">{t("app-the-block-renderer-failed-to-load")}</DrawerBackground>
-      </Show>
+      <FailureBoundary region="The renderer notice"><ParserFailedNotice /></FailureBoundary>
       <FailureBoundary region="The graph operation notice"><GraphTransitionShield /></FailureBoundary>
         <MobileDrawerPanel
           open={sidebarOpen()}

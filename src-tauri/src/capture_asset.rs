@@ -134,12 +134,11 @@ mod tests {
 
     #[test]
     fn import_path_selects_name_before_open_and_streams_once() {
-        let root = std::env::temp_dir().join(format!("tine-device-import-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let root = crate::test_support::fresh_dir("tine-device-import-");
         for area in ["pages", "journals", "assets"] {
             fs::create_dir_all(root.join(area)).unwrap();
         }
-        let source = root.with_extension("source.bin");
+        let source = root.join("source.bin");
         fs::write(&source, b"media").unwrap();
         let store = tine_store::Store::open(&root, tine_store::OpenOptions::default())
             .unwrap()

@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   captureApi: null as null | { enterFiles: () => boolean },
 }));
 
-vi.mock("./text/parse", () => ({ initParser: async () => {} }));
+vi.mock("./text/parse", () => ({ initParser: async () => {}, parserFailed: () => false }));
 vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}), captureText: () => "" }));
 vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({

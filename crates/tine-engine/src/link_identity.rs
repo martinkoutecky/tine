@@ -30,6 +30,12 @@ pub fn ensure_link_identity(store: &Store, new: impl FnOnce()) -> Result<String,
     let id = decode(&bytes);
     let tx = store.transaction(None);
     let change = tx.create(&file, Content::Bytes(bytes));
+    let winner = || {
+        store
+            .read(&file, Some(128))
+            .map_err(|e| format!("Couldn't read concurrent graph identity: {e:?}"))
+            .and_then(|(bytes, _)| decode(&bytes))
+    };
     match change.commit() {
         TxOutcome::Committed { .. } => {
             new();
@@ -40,11 +46,10 @@ pub fn ensure_link_identity(store: &Store, new: impl FnOnce()) -> Result<String,
             rollback,
             publication_errors,
             ..
-        } if rollback.undo_failed.is_empty() && publication_errors.is_empty() => store
-            .read(&file, Some(128))
-            .map_err(|e| format!("Couldn't read concurrent graph identity: {e:?}"))
-            .and_then(|(bytes, _)| decode(&bytes))
-            .inspect(|_| new()),
+        } if rollback.undo_failed.is_empty() && publication_errors.is_empty() => {
+            winner().inspect(|_| new())
+        }
+        TxOutcome::Overtaken { disk: Some(_), .. } => winner().inspect(|_| new()),
         outcome => Err(format!("Couldn't save graph link identity: {outcome:?}")),
     }
 }

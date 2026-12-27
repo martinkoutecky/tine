@@ -1110,6 +1110,7 @@ export interface MessageArgs {
   "git-sync-last-failed": { "time": string | number };
   "git-sync-last-failed-since": { "ok": string | number; "time": string | number };
   "git-sync-last-pulled": { "time": string | number };
+  "git-sync-last-pulled-except": { "path": string | number; "time": string | number };
   "git-sync-last-pushed": { "time": string | number };
   "git-sync-last-up-to-date": { "time": string | number };
   "git-sync-line-endings-blocked": { "reason": string | number };

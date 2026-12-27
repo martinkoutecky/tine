@@ -16,8 +16,9 @@ import { captureContentHeight } from "./captureFit";
 // window never writes the graph itself — it never sets doc.loaded, so the
 // persistence engine's saves are no-ops here).
 import { render } from "solid-js/web";
-import { For, Show, batch, createSignal, createEffect, onCleanup, onMount, untrack } from "solid-js";
+import { For, Show, batch, createRoot, createSignal, createEffect, onCleanup, onMount, untrack } from "solid-js";
 import { initParser } from "./text/parse";
+import { ParserFailedNotice } from "./components/ParserFailedNotice";
 import { flushKeptTexts, keptBox, type Waiting } from "./keptText";
 import { initLinkDefault, initSpellcheckSettings, initRefCompletionSettings, initPasteSettings } from "./prefs/state";
 import { Block, CaptureCtx, type CaptureApi } from "./render";
@@ -87,9 +88,6 @@ function formatBinding(binding: ShortcutBinding): string {
     .join("-")).join(", ");
 }
 
-/** The parser is there, or it never will be. */
-const parser = () => initParser().catch((error) => dbg(`quick-capture: no parser: ${String(error)}`));
-
 function Capture() {
   const [ready, setReady] = createSignal(false);
   const [enterFiles, setEnterFiles] = createSignal(filePref("capture_enter_files").defaultValue);
@@ -152,8 +150,6 @@ function Capture() {
   const restore = async () => {
     box.leave();
     await box.read();
-    // What is read back shows its checkbox, heading and properties at once.
-    await parser();
     opening = true;
     box.open();
     opening = false;
@@ -267,7 +263,6 @@ function Capture() {
       applyTaskWorkflow(result.value);
     return result;
   };
-  let loadedEditor: ReturnType<typeof preloadChosenEditor>;
   const prepareShow = captureRequests(async generation => {
     comeBack();
     endCaptureShow();
@@ -494,9 +489,6 @@ function Capture() {
         await hideWindow();
         return;
       }
-      // What is filed is taken out of the outline afterwards, and that needs the parser.
-      await parser();
-      if (!submitOwner()) return;
       unconfirmedText = true;
       const id = snapshot.id;
       let target: string;
@@ -671,7 +663,6 @@ function Capture() {
   });
 
   onMount(() => {
-    void initDebug();
     // Populate the keybinding table so editor shortcuts (bold/italic/…) work the
     // same as the main window — defaults until the main window sends the merged
     // map (see the capture-apply-shortcuts listener). Its global handler is
@@ -679,14 +670,6 @@ function Capture() {
     disposeKeys = installKeybindings({}, requestClose);
     onCleanup(() => disposeKeys());
     loadPref();
-    void initPinyinMatchingSetting();
-    // Mirror the main window's spellcheck pref in this separate webview context.
-    void initSpellcheckSettings();
-    void initRefCompletionSettings();
-    void initPasteSettings();
-    // Resolve and preload the stored editor choice while the window is hidden.
-    void initCm6EditorSetting();
-    loadedEditor = preloadChosenEditor();
     seed();
     let stopConfig = () => {};
     onCleanup(() => stopConfig());
@@ -777,6 +760,7 @@ function Capture() {
       <div class="capture-shell" onInput={() => { scratchRevision++; }} onCompositionStart={() => { composing = true; scratchRevision++; }}
         onCompositionEnd={endComposition}
         onFocusOut={endCompositionOnFocusLoss}>
+        <ParserFailedNotice />
         <Show when={ready()}>
           {/* Optional page title. Filled → the capture becomes a NEW page; empty →
               appended to today. Plain Enter drops into the bullet; the submit
@@ -837,13 +821,23 @@ function Capture() {
   );
 }
 
-// Render the capture window IMMEDIATELY — it opens to an empty editing block, which
-// needs no parser for first paint, so we must NOT gate capture-open latency on the
-// wasm init. The parser loads in the background; any block that renders before it's
-// ready falls back to raw text (AstBody/InlineText) and swaps in once `parserReady`
-// flips (typically tens of ms, well before you finish typing the first block).
-void initParser().catch(() => console.error("lsdoc-wasm init failed"));
+// What needs no parser starts at once, while the window is still hidden.
+void initDebug();
+void initPinyinMatchingSetting();
+// Mirror the main window's spellcheck pref in this separate webview context.
+void initSpellcheckSettings();
+void initRefCompletionSettings();
+void initPasteSettings();
+// Resolve and preload the stored editor choice.
+void initCm6EditorSetting();
+const loadedEditor = createRoot(() => preloadChosenEditor());
 installBackendClock(() => backend().localClock());
-// The UI language is the one wait: a local settings read (bounded) and, for a
-// non-English locale, its catalog chunk, so the first frame is not English (G3).
-void startUiLanguage().finally(() => render(() => <Capture />, document.getElementById("capture-root")!));
+// A block may be read once the parser's start has ended, well or badly. As in
+// main.tsx, this start answers that for everything the window draws: it mounts,
+// and says it is ready, only then. A show asked for earlier waits in native.
+const parserSettled = initParser().catch(() => console.error("lsdoc-wasm init failed"));
+// The UI language: a local settings read (bounded) and, for a non-English
+// locale, its catalog chunk, so the first frame is not English (G3).
+const languageReady = startUiLanguage().catch(() => console.error("ui language unavailable"));
+void Promise.all([parserSettled, languageReady])
+  .then(() => render(() => <Capture />, document.getElementById("capture-root")!));

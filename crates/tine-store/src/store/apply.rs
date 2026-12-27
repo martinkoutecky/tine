@@ -150,19 +150,20 @@ impl<'s> Landing<'s> {
 
     /// A writer's final reading of one file it planned: the bytes before its
     /// writes and the bytes there now (equal: unchanged), and whose the final
-    /// bytes are. At most one page parse.
+    /// bytes are. A copied stream (no page) is only known by its revision, `Err`.
+    /// At most one page parse.
     pub fn observed(
         &mut self,
         id: &FileId,
         path: &Path,
         page: bool,
         before: Option<&[u8]>,
-        now: Option<&[u8]>,
+        now: Option<Result<&[u8], &FileRev>>,
         origin: Origin,
     ) {
         let graph = &self.store.graph;
         self.store.watch.settle_asset(path);
-        if before == now {
+        if before.map(Ok) == now {
             if page {
                 graph.transaction_clear_page_marker(path);
             }
@@ -173,7 +174,8 @@ impl<'s> Landing<'s> {
             (Some(_), None) => ChangeKind::Removed,
             _ => ChangeKind::Modified,
         };
-        let landed = (id.clone(), kind, now.map(FileRev::from_bytes));
+        let rev = now.map(|now| now.map_or_else(FileRev::clone, FileRev::from_bytes));
+        let landed = (id.clone(), kind, rev);
         let (files, observations) = match origin {
             Origin::Own => (&mut self.own, &mut self.observations),
             Origin::External => (&mut self.outside, &mut self.outside_observations),
@@ -182,6 +184,7 @@ impl<'s> Landing<'s> {
         if !page {
             return;
         }
+        let now = now.and_then(Result::ok);
         // A held page's row comes from its owner's bytes (G).
         let owned = graph
             .held_key(path)

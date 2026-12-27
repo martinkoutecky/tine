@@ -41,9 +41,15 @@ const typeText = async (text: string) => { const editor = await vi.waitFor(() =>
 const throwAway = () => [...document.querySelectorAll<HTMLButtonElement>(".capture-actions button")].find((button) => button.textContent === "Throw away");
 const escape = () => title().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 
-it("shows, whole, what an earlier start left: title, blocks and their nesting", async () => {
+it("shows, whole, what an earlier start left: title, blocks and their nesting, also when the parser came late", async () => {
+  let came!: () => void;
+  h.parser = new Promise((done) => { came = done; });
   await backend().keepText(null, { id: "earlier.json", rev: "r", at: 1, text: "- one\n\t- two\n- three", place: { kind: "capture", title: "Later" } }, []);
-  await mountCapture();
+  const root = await mountCapture();
+  await new Promise((done) => setTimeout(done, 50));
+  expect(root.innerHTML, "no window before the parser").toBe("");
+  h.parser = undefined;
+  came();
   await vi.waitFor(() => expect(raws()).toEqual([["one", ["two"]], ["three"]]));
   expect(title().value).toBe("Later");
   expect(await files()).toEqual([{ title: "Later", text: "- one\n\t- two\n- three" }]);
@@ -202,24 +208,14 @@ it("asked at the end of Tine, it names the capture that it could not write, also
   expect(await files()).toEqual([{ title: "Its page", text: "- not written" }]);
 });
 
-it("what was filed is gone from the window also when the parser came late", async () => {
+it("a filed outline of several blocks is gone from the window", async () => {
   throwAway()?.click();
   await vi.waitFor(async () => expect(await files()).toEqual([]));
   await backend().keepText(null, { id: "left.json", rev: "r", at: 1, text: "- one\n\t- two\n- three", place: { kind: "capture", title: "" } }, []);
   show();
   await vi.waitFor(() => expect(raws()).toEqual([["one", ["two"]], ["three"]]));
-  let came!: () => void;
-  h.parser = new Promise((done) => { came = done; });
-  h.emitted.length = 0;
-  title().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-  const filed = () => h.emitted.find(({ event }) => event === "quick-capture");
-  const saved = () => h.listeners.get("quick-capture-ack")!({ payload: { id: filed()!.payload.id, ok: true } });
-  await new Promise((done) => setTimeout(done, 50));
-  const early = !!filed();
-  if (early) { saved(); await new Promise((done) => setTimeout(done, 50)); }
-  h.parser = undefined;
-  came();
-  if (!early) { await vi.waitFor(() => expect(filed()).toBeTruthy()); saved(); }
+  const filed = await sentNow(h.emitted.filter(({ event }) => event === "quick-capture").length);
+  h.listeners.get("quick-capture-ack")!({ payload: { id: filed.id, ok: true } });
   await vi.waitFor(() => expect(raws()).toEqual([[""]]));
   await vi.waitFor(async () => expect(await files()).toEqual([]));
 });

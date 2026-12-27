@@ -2,10 +2,7 @@ use super::*;
 use std::collections::BTreeMap;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("tine-seed-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
+    crate::test_support::fresh_dir(&format!("tine-seed-{tag}-"))
 }
 
 fn write(path: &Path, bytes: &[u8]) {

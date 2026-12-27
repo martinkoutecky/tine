@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
   hide: vi.fn(),
 }));
 
-vi.mock("./text/parse", () => ({ initParser: async () => {} }));
+vi.mock("./text/parse", () => ({ initParser: async () => {}, parserFailed: () => false }));
 vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}), captureText: () => h.markdown }));
 vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({

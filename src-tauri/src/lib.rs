@@ -97,6 +97,9 @@ mod spotlight;
 #[cfg(test)]
 mod startup_window_order_tests;
 mod state;
+#[cfg(test)]
+#[path = "../../crates/test-support/temp_dir.rs"]
+mod test_support;
 mod tray;
 mod watcher;
 #[cfg(any(target_os = "windows", test))]

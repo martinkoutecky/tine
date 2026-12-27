@@ -70,6 +70,7 @@ fn create_asset_if_absent(tx: tine_engine::OneChange<'_>) -> io::Result<bool> {
     let outcome = tx.commit();
     match &outcome {
         TxOutcome::Committed { .. } => Ok(true),
+        TxOutcome::Overtaken { disk: Some(_), .. } => Ok(false),
         TxOutcome::NotCommitted {
             why: Why::Conflict { .. } | Why::Refused(tine_store::Refusal::Twin { .. }),
             ..

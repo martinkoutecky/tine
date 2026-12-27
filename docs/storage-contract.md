@@ -498,6 +498,44 @@ still refuses twins. Proof:
 `crates/tine-graph-features/tests/page_delete_twin.rs` and the
 `scripts/e2e-page-file-identity.mjs` twin step.
 
+**Every other file Tine writes into the graph counts as written only when it
+holds what Tine wrote.** One function answers that for pages and all other files:
+`read_back` in `crates/tine-store/src/model/read_back.rs`, by the rule for a page
+save above (a second read if the first proves nothing, then the bytes decide).
+The page host asks it for a page, the transaction (`publish_final_files`) for any
+other file, a restore for the files its closing observation finds different, and a
+new graph for its first files. No caller compares by itself. The bytes are read
+once, as before; a copied stream is compared by its revision, 64 KiB at a time.
+
+When another program's version stands there, it is left as it is and published as
+an outside change, and the transaction returns `TxOutcome::Overtaken`, which
+`tx_error` tells as an error naming the file. Exactly the same bytes are the
+write, whoever wrote them last. A failed read stays `PublicationIncomplete`, also
+where the file kept changing in both reads. By file:
+
+| File | Writer | Another version at the read back |
+| --- | --- | --- |
+| `logseq/custom.css` | `tine-ops` `custom_css.rs` | error; the editor keeps the text, its draft and the revision it was opened with |
+| PDF highlights (`assets/*.edn`) | `pdf_graph.rs` | merged into the other version and written again |
+| area image of a highlight | `pdf_graph.rs` | error; theirs stays, the image is made again by the same action |
+| `logseq/config.edn` | `tine-ops` `config.rs` | the setting is put into the other version; a config that is gone is an error, never a new file with one setting |
+| attachments (paste, import, capture) | `assets.rs` | theirs keeps the name, Tine's goes under the next free one |
+| the graph's link identity | `link_identity.rs` | the other program's identity is used |
+| the Guide's images | `guide.rs` | theirs stays, as if it had been there before |
+| `.gitignore` | `git_ignore_setup.rs` | error; the same click tries again |
+| git pull, files that are no pages | `git_pull.rs` | theirs stays as this device's change; the pull finishes and its result names the file |
+| backup restore, every file | `tine-pagehost` `restore.rs` | theirs stays; the restore finishes the others and its message names the file |
+| a new graph's first files | `Store::create_graph` | creating the graph fails, naming the file |
+| pages, journals, templates, a pulled page | page host | as for a page save above |
+
+Not asked, since the name is unique and Tine's own, or the file is moved and not
+written: recovery copies and the trash under `logseq/.recycle`, a conflict copy, a
+renamed attachment, an exported folder. A version that lands after the read, or
+is renamed into place while Tine still reads its own file, is a later outside
+change, which the watcher reads. A kill between the write and its read back
+leaves what a kill right after the write left before: one whole version in the file, Tine's or
+the other one, and no message.
+
 After applying a transaction, the store reads each final file before declaring
 its publication complete. A failed read or revision check returns
 `TxOutcome::PublicationIncomplete` with graph-relative file locations; disk
@@ -656,7 +694,7 @@ moves in the second read too, the post-sync probe also reads and hashes the file
 (`stamp.rs#with_bytes`), a third read. Unit cost (I-25): one handle `fstat` per page create or
 replace, 0 bytes, 0 files and 0 transport bytes, for 1 and 60 blocks alike
 (counted from the code: one `File::metadata` in
-`production_read_back.rs#read_published`). A missing, unreadable, different or changed publication
+`read_back.rs#read_back`). A missing, unreadable, different or changed publication
 witness returns Uncertain, retaining input risk for drafting/retry and watcher
 reconciliation. The same flush pins a replaced page's mtime: every later
 version keeps the first one's on the backing volume, and with passthrough on
