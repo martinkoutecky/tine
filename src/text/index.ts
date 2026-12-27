@@ -22,6 +22,7 @@ export { acquireSeededFacets, flushFacetOwners } from "./seededFacets";
 export { labelText } from "./labelText";
 export { nestedRef } from "./nestedRef";
 export { searchFold } from "./searchFold";
+export { nameFolds } from "./nameFolds";
 export { type TypoSeg, typoTypeReplace, typographic, typographicSegments } from "./typography";
 export { type TextDirection, arrowLeave, blockDirAttr, blockTextDirection, firstStrongDirection } from "./textDirection";
 export { listLineAt, literalBlockOfLine } from "./literalLines";

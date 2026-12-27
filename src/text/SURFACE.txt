@@ -109,6 +109,7 @@ literalBlockLine  # why: moved non-rendering helper from render to text; batch-u
 literalBlockOfLine  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 markerLabelClickable
 multilineExitTrim
+nameFolds  # why: the cached search fold the list filters and the completion ranking both ask; batch-fuzzy-reads-accents-alike
 nestedRef  # why: the page a nested reference names, read by render and editor follow; batch/nested-names
 nextMarker
 offsetInLiteral
