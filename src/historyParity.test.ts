@@ -74,7 +74,7 @@ function editTarget(
     blockId,
     owner,
     surface,
-    element: () => document.body,
+    element: () => new EventTarget() as Element, // registration listens for focus on it
     selection: () => selection,
     focused: () => true,
   }));
