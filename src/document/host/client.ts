@@ -155,14 +155,14 @@ interface Page {
   stash: PageMail[];
   /** The authoring baseline an Open compares (S5): fixed when the Open is sent. */
   baseline: (PageFacts & { version: number | null; entry: boolean }) | null;
-  observed: { disk: DiskToken | null; conflict: boolean; held: boolean } | null;
+  observed: { disk: DiskToken | null; conflict: boolean; held: boolean; unremoved: boolean } | null;
   notice: MailNotice | null;
   /** Single pending delivery slot for this page: withheld host content (`mail`)
    * or a deferred watcher/read change (`reread` / `removed`). */
   delivery: PendingDelivery | null;
   /** Load-retry waiters waiting for this page to become replaceable (`onHostPageReady`). */
   readyWaiters: Map<string, () => void>;
-  /** The latest version the host took from this window: what must publish (S1). */
+  /** The latest version the host took from this window or held unsaved at its Open: what must publish (S1). */
   needed: number | null;
   /** Nonconflicted inputs the host took and no proof has published yet. */
   pending: PendingBases;
@@ -445,18 +445,25 @@ export class HostClient {
     return !!this.pages.get(name)?.observed?.conflict;
   }
 
+  /** The conflict is over a deleted page whose file is still there. */
+  unremoved(name: string): boolean {
+    return !!this.pages.get(name)?.observed?.unremoved;
+  }
+
   /** Which two texts the host last found to differ, for a page in conflict: the
-   * version of its input and the file. Null without a conflict or a file. */
+   * version of its input and the file. Null without a conflict or a file, and
+   * for a deleted page's file: its text is not another version of the input. */
   comparison(name: string): string | null {
     const page = this.pages.get(name);
-    if (!page?.observed?.conflict) return null;
+    if (!page?.observed?.conflict || page.observed.unremoved) return null;
     const { disk } = page.observed;
     return disk?.kind === "no-file" ? null : `${page.version}:${disk?.rev}`;
   }
 
   /** Publication debt (J6; REVIEW-3b-P2b B1/R1): a version the host took from
-   * this window that no true publication answer has discharged. Every path that
-   * lets go of a loaded page consults it (guard: publicationDebt.guard.test.ts). */
+   * this window, or held unsaved when the page opened, that no true publication
+   * answer has discharged. Every path that lets go of a loaded page consults it
+   * (guard: publicationDebt.guard.test.ts). */
   owes(name: string): boolean {
     const page = this.pages.get(name);
     return !!page && this.owing(page);
@@ -548,8 +555,9 @@ export class HostClient {
   }
 
   /** Take disk (R4): wait for the outstanding request, consume the unsent input
-   * (as the user asked), then discard. Input typed during that wait is not what
-   * the user gave up: "review-stale", and nothing is discarded. */
+   * (as the user asked), then discard the version it shows. Input typed during
+   * that wait is not what the user gave up: "review-stale", and nothing is
+   * discarded; nor is a text the host holds at another version ("stale"). */
   async discard(name: string): Promise<Answered | "review-stale"> {
     const page = this.pages.get(name);
     if (!page?.on) return { took: false, refusal: "not-open" };
@@ -560,7 +568,7 @@ export class HostClient {
     page.sentSeq = page.editSeq;
     page.kinds = [];
     this.unproved.sent(name); // text typed from here on is not what is given up
-    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!));
+    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!, page.version ?? STALE_VERSION));
   }
 
   /** A two-page move (model `wOpTo`): both endpoints open, idle and clean. The
@@ -824,6 +832,12 @@ export class HostClient {
     return file?.rev == null ? null : file.path;
   }
 
+  /** Whether what the host took of page `name` published. Sends nothing. */
+  async takenPublished(name: string): Promise<boolean> {
+    const page = this.pages.get(name);
+    return !page?.key || !this.owing(page) || this.published([{ key: page.key, version: page.needed! }]);
+  }
+
   /** `publication`'s answer for a window leaving this graph for another
    * (tine#1041): true once the host says every need either published or is a
    * page no window has worked on, left to the exact draft the next launch recovers.
@@ -955,7 +969,9 @@ export class HostClient {
     // Use disk gave up what was typed before it.
     if (request === "discard" && answer.outcome.kind !== "refused") this.unproved.gaveUp(page.name, clock, page.key);
     page.notice = mail.notice;
-    if (answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
+    // Of a page held only for an answer (`decide`), whoever answered says it.
+    const says = page.on || request === "open";
+    if (says && answer.outcome.kind === "refused") page.refusal = answer.outcome.reason;
     const result: Answered = { took: answer.took, refusal: answer.outcome.kind === "refused" ? answer.outcome.reason : null };
     for (const watch of page.watches) {
       // Use disk can retain ids on an equal install. End the watch before
@@ -969,7 +985,7 @@ export class HostClient {
     // Text held from before the host took this window's input must never be
     // installed over that input: the host's conflict carries the other side.
     if (answer.took) page.delivery = null;
-    if (!mail.page) {
+    if (!mail.page || !says) {
       // The host released the page (an Open whose read failed holds
       // nothing): a failed Open keeps the text and shows the refusal.
       this.unbind(page);
@@ -977,7 +993,12 @@ export class HostClient {
       if (!page.refs.size && page.editSeq === page.sentSeq && !this.hasPending(page)) this.drop(page);
       return;
     }
-    if (request === "open") page.on = true;
+    if (request === "open") {
+      page.on = true;
+      // Text the host held from before is not in its file yet: let go now, the
+      // page would be read from that file again.
+      if (mail.page.risk && !mail.page.conflict) page.needed = mail.page.version;
+    }
     // A took answer is this request's text: it is the baseline of the page
     // instance that sent it, never of a same-name replacement loaded since.
     if (answer.took) page.needed = answer.version;
@@ -1154,7 +1175,7 @@ export class HostClient {
   private observe(page: Page, mail: MailPage): void {
     const fresh = !sameToken(page.observed?.disk, mail.disk);
     const { text } = mail;
-    page.observed = { disk: mail.disk ?? null, conflict: mail.conflict,
+    page.observed = { disk: mail.disk ?? null, conflict: mail.conflict, unremoved: !!mail.unremoved,
       held: text.kind === "page" || (text.kind === "unchanged" && (!!text.rev || !!page.observed?.held)) };
     // Host observation proving the file exists supersedes any deferred removal (Quint C7).
     if (mail.disk?.kind === "file" && page.delivery?.kind === "removed") page.delivery = null;
@@ -1251,8 +1272,8 @@ export class HostClient {
   private admitted(page: Page, id: number, refusal: PageRefusal | AliasOpenRefusal | null): void {
     if (page.phase.kind !== "sending" || page.phase.id !== id) return;
     if (refusal) {
+      if (page.on || page.phase.request === "open") page.refusal = refusal;
       page.phase = { kind: "idle" };
-      page.refusal = refusal;
       for (const watch of page.watches) if (watch.sent?.id === id) watch.sent = null;
       const stash = page.stash;
       page.stash = [];
@@ -1369,6 +1390,25 @@ export class HostClient {
     if (page.timer) { clearTimeout(page.timer); page.timer = null; }
     page.burst = null;
     this.maybeClose(page);
+  }
+
+  /** The user's answer for a text listed without a file, a request of its page like any other (`keep`: it becomes that
+   * page). Unsent input goes first: it is another text. A page not open here is held for the answer only. */
+  async decide({ key, path, version, page: listed }: UnsavedPage, keep: boolean): Promise<Answered> {
+    const name = this.nameOfKey(key) ?? listed?.name ?? key;
+    await this.drain([name]);
+    const page = this.byKey.get(key) ?? this.state(this.keyOf(name) ? key : name);
+    // Input still on its way, or a newer host text a pin keeps out of this window's page: not the text shown there.
+    if (this.busy(page.name) || (page.on && (page.version ?? 0) < version)) return { took: false, refusal: "stale" };
+    if (!page.on) { page.key = key; page.path = path; this.byKey.set(key, page); }
+    const text = keep && page.on ? this.doc.project(page.name) : null;
+    const answer = await this.request(page, keep ? "submit" : "discard",
+      (id) => this.host.discard(this.session, id, key, version, keep), [], text?.dto, text?.fold);
+    if (!page.on && this.pages.get(page.name) === page) {
+      this.unbind(page); // whoever asked for it or typed on it meanwhile opens it now
+      if (page.refs.size || page.editSeq > page.sentSeq) this.open(page); else this.maybeClose(page);
+    }
+    return answer;
   }
 
   /** Set by `retire`: a barrier over this client never succeeds again. */

@@ -31,7 +31,7 @@ it("reports a failed pre-warm block and continues through its children and later
     targets.addBlock("{{second}}", "org");
     targets.addNodes([{ raw: "{{FIRST}} {{third}}", children: [] }]);
     expect(report).toHaveBeenCalledExactlyOnceWith(error);
-    expect([...targets.macros.values()].map(m => m.name)).toEqual(["FIRST", "second", "third"]);
+    expect([...targets.macros.values()].map(m => m.name)).toEqual(["first", "second", "FIRST", "third"]);
   } finally { parse.mockRestore(); }
 });
 

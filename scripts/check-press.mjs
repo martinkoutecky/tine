@@ -1,4 +1,5 @@
-// A press and a drag on a block, in a real layout with real mouse input, in Chromium and in WebKitGTK.
+// A press and a drag on a block, in a real layout with real mouse input, in Chromium and in WebKit
+// (WebKitGTK on Linux, Playwright's WebKit on a Mac; CI scope `press` runs the two that Linux cannot stand for).
 // From the press to the release the block keeps the drawing that was pressed, and what is selected is what the pointer
 // passed over. The browser build over the mock; no native backend and no personal graph.
 //
@@ -7,23 +8,27 @@
 //   TINE_PRESS_ENGINES=chromium                                one engine
 //   TINE_PRESS_PAGES=2                                         pages side by side in each engine
 //   TINE_PRESS_CASE=<regular expression>                       only the cases whose name matches
-import { existsSync } from "node:fs";
-import { chromiumPage, closeChromium, webkitPage } from "./lib/press-browsers.mjs";
+import { closeBrowsers, missingDriver, openPage } from "./lib/press-browsers.mjs";
 import { serve } from "./lib/press-fixture.mjs";
 import { groups } from "./lib/press-cases.mjs";
 import { probe } from "./lib/press-probe.mjs";
 
 const reference = process.env.TINE_PRESS_BASE_REF, only = process.argv.slice(2);
 const engines = (process.env.TINE_PRESS_ENGINES ?? "chromium,webkit").split(",");
-if (engines.includes("webkit") && !existsSync("/usr/bin/WebKitWebDriver")) throw new Error("WebKitWebDriver is not installed; set TINE_PRESS_ENGINES=chromium to run without WebKitGTK");
+if (engines.some(missingDriver)) throw new Error("WebKitWebDriver is not installed; set TINE_PRESS_ENGINES=chromium to run without WebKitGTK");
 for (const name of only) if (!groups[name]) throw new Error(`no group ${name}; there are ${Object.keys(groups).join(", ")}`);
 
 const { url, app, picture, close } = await serve(reference), rows = [];
 const size = { width: 760, height: 1000 };
+const label = ({ group, name }) => `${group}: ${name}`;
+const casesFor = engine => Object.entries(groups).filter(([name]) => !only.length || only.includes(name))
+  .flatMap(([group, cases]) => cases({ picture, engine }).map(entry => ({ group, ...entry }))).filter(({ name }) => new RegExp(process.env.TINE_PRESS_CASE ?? "").test(name));
 const run = async engine => {
-  const open = async (at, options) => probe(await (engine === "webkit" ? webkitPage : chromiumPage)(at, size, options), app, (at, ready) => open(at, { ready }));
-  const queue = Object.entries(groups).filter(([name]) => !only.length || only.includes(name))
-    .flatMap(([group, cases]) => cases({ picture, engine }).map(entry => ({ group, ...entry }))).filter(({ name }) => new RegExp(process.env.TINE_PRESS_CASE ?? "").test(name));
+  const open = async (at, options) => probe(await openPage(engine, at, size, options), app, (at, ready) => open(at, { ready }));
+  const queue = casesFor(engine);
+  // What the case files leave to Chromium's driver is named, not dropped silently.
+  const here = new Set(queue.map(label));
+  for (const entry of casesFor("chromium")) if (!here.has(label(entry))) console.log(`NOT RUN ${engine} (the case needs Chromium's driver) ${label(entry)}`);
   const worker = async () => {
     let page, at;
     for (let next; (next = queue.shift());) {
@@ -46,7 +51,7 @@ const run = async engine => {
   await Promise.all(Array.from({ length: Number(process.env.TINE_PRESS_PAGES ?? 3) }, worker));
 };
 await Promise.all(engines.map(run));
-await closeChromium();
+await closeBrowsers();
 await close();
 
 const failed = rows.filter(row => !row.ok);

@@ -6,6 +6,8 @@ pub tine_owner::client::Failure::Owner(tine_owner::wire::ErrorBody)
 pub tine_owner::client::Failure::Reach(tine_owner::OwnerError)
 impl core::fmt::Debug for tine_owner::client::Failure
 pub fn tine_owner::client::Failure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_owner::client::Failure
+pub fn tine_owner::client::Failure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_owner::client::Conn
 impl tine_owner::client::Conn
 pub fn tine_owner::client::Conn::call(&mut self, &str, serde_json::value::Value) -> core::result::Result<serde_json::value::Value, tine_owner::client::Failure>

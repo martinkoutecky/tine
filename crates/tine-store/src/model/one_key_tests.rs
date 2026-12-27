@@ -100,7 +100,7 @@ impl World {
         let (bytes, (doc, _)) = self
             .store
             .graph
-            .prepare_page_bytes(dto, &path, old.as_deref(), None)
+            .prepare_page_bytes(dto, &path, old.as_deref(), crate::TypedOn::Old(None))
             .unwrap();
         std::fs::write(&path, &bytes).unwrap();
         self.land(rel, Some(&bytes), Some(Some(&doc)));

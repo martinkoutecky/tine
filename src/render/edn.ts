@@ -8,14 +8,20 @@ function call<T>(source: string, operation: string, value = ""): T {
   return JSON.parse(query_edn_json(source, operation, value)) as T;
 }
 export interface EdnOptions { title: string | null; collapsed: boolean; table: boolean }
-export interface EdnForm { span: { start: number; end: number }; kind: string; children: EdnForm[] }
-export function readEdn(source: string): EdnForm | null { return call(source, "read"); }
-export function readImageMetaSpans(source: string): EdnForm | null { return call(source, "image_meta"); }
-/** Slice a Rust byte span; pass pre-encoded bytes when reading several forms. */
-export function ednSlice(source: string | Uint8Array, form: EdnForm): string {
-  const bytes = typeof source === "string" ? new TextEncoder().encode(source) : source;
-  return new TextDecoder().decode(bytes.subarray(form.span.start, form.span.end));
+interface EdnForm { span: { start: number; end: number }; kind: string; children: EdnForm[] }
+/** A form as written, with its direct entries (a map's keys and values in turn). `string`: what a string entry says. */
+export interface EdnItem { kind: string; text: string; readonly string: string }
+function readItems(source: string, operation: "read" | "image_meta"): { kind: string; items: EdnItem[] } | null {
+  const form = call<EdnForm | null>(source, operation);
+  if (!form) return null;
+  const bytes = new TextEncoder().encode(source), decoder = new TextDecoder();
+  return { kind: form.kind, items: form.children.map(({ kind, span }) => {
+    const text = decoder.decode(bytes.subarray(span.start, span.end));
+    return { kind, text, get string() { return unquoteEdnString(text); } };
+  }) };
 }
+export const readEdn = (source: string) => readItems(source, "read");
+export const readImageMeta = (source: string) => readItems(source, "image_meta");
 export function readEdnOptions(source: string): EdnOptions | null { return call(source, "options"); }
 export function editEdnTitle(source: string, title: string): string {
   const edited = call<string | null>(source, "title", title);
@@ -26,8 +32,8 @@ export function editEdnTitle(source: string, title: string): string {
 }
 /** Escaped inner text, preserving the existing helper's public convention. */
 export function quoteEdnString(source: string): string { return call<string>(source, "quote").slice(1, -1); }
-export function unquoteEdnString(inner: string): string {
-  const text = call<string | null>(`"${inner}"`, "unquote");
+function unquoteEdnString(quoted: string): string {
+  const text = call<string | null>(quoted, "unquote");
   if (text === null) throw new QueryPrintRefusedError("syntax", { kind: "syntax", message: "Unreadable EDN string." });
   return text;
 }

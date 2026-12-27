@@ -1,3 +1,4 @@
+import { builtin_macro } from "./interface/wasm/lsdoc_wasm.js";
 import { createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { formatForBlock, node, onPageRawChanged } from "./document";
 import { parseBody } from "./text";
@@ -22,7 +23,7 @@ export function countFindHosts(raw: string, format: Format): number {
     const accepted = hasQueryMacroCandidate(values)
       ? (items ??= queryItems(raw, format))(values).map(entry => entry.inline) : values;
     for (const value of accepted) {
-      if (value.k === "macro" && (value.name.toLowerCase() === "embed" || isQueryMacroName(value.name))) count++;
+      if (value.k === "macro" && (builtin_macro(value.name) === "embed" || isQueryMacroName(value.name))) count++;
       else if ("children" in value) inlines(value.children);
       else if (value.k === "link" && value.label) inlines(value.label);
     }

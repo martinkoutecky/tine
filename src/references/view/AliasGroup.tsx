@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import { For, Show, createMemo, type JSX } from "solid-js";
 import { backend } from "../../interface";
-import { pageAliasRev, pageInventoryRev } from "../../graphSession";
+import { aliasNamesRev } from "../../graphSession";
 import { graphOwner, latestOwner, readOwned } from "../../owned";
 import { resolvedTarget } from "../../pageIndex";
 import { pageIdentityKey } from "../../pageIdentity";
@@ -34,7 +34,7 @@ export function AliasGroupHeader(props: {
 }): JSX.Element {
   const owners = {};
   const [answer] = createGraphResource(
-    () => props.inGraph && `${props.name}\0${pageInventoryRev()}\0${pageAliasRev()}`,
+    () => props.inGraph && `${props.name}\0${aliasNamesRev()}`,
     async () => {
       const owner = latestOwner(owners, "alias-group", graphOwner());
       const result = await readOwned(owner, backend().pageAliasGroup(props.name));

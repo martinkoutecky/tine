@@ -121,6 +121,11 @@ pub fn propose(config: &Config, format: &JournalFormat, op: ProposalOp<'_>) -> P
     }
 }
 
+/// The file name a new Markdown page named `name` gets under `config`.
+pub fn markdown_leaf(config: &Config, name: &str) -> String {
+    encode_leaf(config, name, Format::Md)
+}
+
 fn encode_leaf(config: &Config, name: &str, format: Format) -> String {
     format!(
         "{}.{}",

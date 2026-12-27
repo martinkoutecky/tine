@@ -43,7 +43,7 @@ tine-text = { path = "../tine-text" }
 # browser build (wasm32) uses only the pure render facts and share admission.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ts-rs = { workspace = true, optional = true }
-lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.18", optional = true }
+lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.19", optional = true }
 tine-config = { path = "../tine-config", optional = true }
 tine-index = { path = "../tine-index", optional = true }
 tine-names = { path = "../tine-names", optional = true }

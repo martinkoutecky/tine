@@ -60,50 +60,6 @@ const ESCAPE: u8 = 0;
 const TAG_OPERATION: u8 = 0;
 const TAG_DECISION: u8 = 1;
 
-/// A durable choice on one paired endpoint, the receiver or the source
-/// (the design's tag 1 record).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Decision {
-    /// The operation's stable request id: its vehicle's filename UUID.
-    pub op: [u8; 16],
-    /// The chosen endpoint's (receiver's or source's) zero-based record
-    /// index in the operation draft.
-    pub member: u32,
-    pub wseq: u64,
-    pub choice: Choice,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Choice {
-    /// `0`: take disk (Use Disk). On the receiver it cancels the move, on
-    /// the source its removal.
-    TakeDisk,
-    /// `1`: reviewed text; `2`: superseding editor input. Superseding
-    /// input on a source is the durable choice that its newer text replaces
-    /// the removal (written before that text publishes); reviewed text, or
-    /// either on a receiver, is acted on by no code yet: an operation with
-    /// one blocks its destructive step.
-    Text {
-        superseding: bool,
-        version: u64,
-        base: Base,
-        bytes: Text,
-    },
-}
-
-impl Choice {
-    /// `2`: newer editor input published over a source's removal.
-    pub fn superseding(&self) -> bool {
-        matches!(
-            self,
-            Choice::Text {
-                superseding: true,
-                ..
-            }
-        )
-    }
-}
-
 /// One extended or legacy draft body.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Body {
@@ -111,8 +67,9 @@ pub(super) enum Body {
     Records(Vec<Record>),
     /// Tag 0: a paired operation draft.
     Operation { records: Vec<Record>, pairs: Pairs },
-    /// Tag 1: a decision record.
-    Decision(Decision),
+    /// Tag 1, written by Tine until December 2026: a choice that ended an
+    /// operation, with the text typed over an endpoint, if any.
+    Decision(Option<Record>),
 }
 
 fn seal_raw(magic: &[u8; 8], body: &[u8]) -> Vec<u8> {
@@ -150,30 +107,6 @@ pub(super) fn encode_operation(records: &[Record], pairs: &[(u32, u32)]) -> Vec<
     let mut body = vec![ESCAPE, TAG_OPERATION];
     push(&mut body, &records);
     push(&mut body, &pairs);
-    seal_raw(DRAFT, &body)
-}
-
-/// A decision record: escape, tag 1, 16 raw UUID bytes, member, write
-/// sequence, one choice byte and the choice's payload.
-pub(super) fn encode_decision(decision: &Decision) -> Vec<u8> {
-    let mut body = vec![ESCAPE, TAG_DECISION];
-    body.extend_from_slice(&decision.op);
-    push(&mut body, &decision.member);
-    push(&mut body, &decision.wseq);
-    match &decision.choice {
-        Choice::TakeDisk => body.push(0),
-        Choice::Text {
-            superseding,
-            version,
-            base,
-            bytes,
-        } => {
-            body.push(if *superseding { 2 } else { 1 });
-            push(&mut body, version);
-            push(&mut body, base);
-            push(&mut body, bytes);
-        }
-    }
     seal_raw(DRAFT, &body)
 }
 
@@ -238,30 +171,21 @@ pub(super) fn decode_body(bytes: &[u8]) -> Result<Body, ()> {
             Body::Operation { records, pairs }
         }
         TAG_DECISION => {
-            let op: [u8; 16] = rest.get(..16).ok_or(())?.try_into().map_err(|_| ())?;
-            rest = &rest[16..];
-            let member: u32 = take(&mut rest)?;
+            rest = rest.get(16..).ok_or(())?;
+            let _member: u32 = take(&mut rest)?;
             let wseq: u64 = take(&mut rest)?;
             let choice = *rest.first().ok_or(())?;
             rest = &rest[1..];
-            let choice = match choice {
-                0 => Choice::TakeDisk,
-                1 | 2 => Choice::Text {
-                    superseding: choice == 2,
+            Body::Decision(match choice {
+                0 => None,
+                1 | 2 => Some(Record {
+                    page: String::new(),
+                    wseq,
                     version: take(&mut rest)?,
                     base: take(&mut rest)?,
                     bytes: take(&mut rest)?,
-                },
+                }),
                 _ => return Err(()),
-            };
-            if wseq == 0 {
-                return Err(());
-            }
-            Body::Decision(Decision {
-                op,
-                member,
-                wseq,
-                choice,
             })
         }
         _ => return Err(()),
@@ -309,20 +233,10 @@ pub(super) struct Scan {
     pub max_wseq: u64,
     /// Paired operation drafts' pairs, by vehicle name (a subset of `files`).
     pub pairs: BTreeMap<String, Pairs>,
-    /// Readable decisions matching a readable paired operation, by name.
-    pub decisions: BTreeMap<String, Decision>,
-    /// Decision files that block their (readable, paired) operation's
-    /// destructive step: unreadable, mismatched, or a choice this code does
-    /// not act on. Kept in place, never quarantined: moving one away would
-    /// let the next launch replay the removal it may cancel.
-    pub blocking: BTreeMap<String, String>,
-    /// Readable decisions whose operation is durably absent: cleanup only.
-    pub stale_decisions: BTreeSet<String>,
-    /// Paired operation drafts that copy a strict subset of another paired
-    /// draft's records: a settlement rewrite whose original is still on
-    /// disk, so it is not committed. Neither recovered nor adopted; cleanup
-    /// only (the original keeps every obligation).
-    pub rewrites: BTreeSet<String>,
+    /// The pages an operation made without an old page.
+    pub made: BTreeSet<String>,
+    /// Old decision files: each ends its operation, by vehicle name.
+    pub decisions: BTreeMap<String, String>,
 }
 
 /// `p-<page-hash>-<nonce>-<op-uuid>-<member>.draft`: (op uuid, member).
@@ -346,23 +260,6 @@ pub(super) fn op_vehicle(op: &[u8; 16]) -> String {
     format!("op-{}.draft", uuid::Uuid::from_bytes(*op).simple())
 }
 
-/// The request id an operation vehicle's name carries.
-pub(super) fn op_id(name: &str) -> Option<[u8; 16]> {
-    let id = name.strip_prefix("op-")?.strip_suffix(".draft")?;
-    Some(uuid::Uuid::try_parse(id).ok()?.into_bytes())
-}
-
-/// A fresh decision vehicle name for `member` (endpoint `page`, the receiver
-/// or the source) of `op`.
-pub(super) fn decision_vehicle(page: &str, op: &[u8; 16], member: u32) -> String {
-    let page = page_name(page);
-    let stem = page.strip_suffix(".draft").unwrap();
-    format!(
-        "{stem}-{}-{member}.draft",
-        uuid::Uuid::from_bytes(*op).simple()
-    )
-}
-
 /// Files are the authority. Equal sequences may only be identical copies.
 pub(super) fn scan(files: Vec<(String, Vec<u8>)>) -> Scan {
     let mut result = Scan::default();
@@ -370,7 +267,7 @@ pub(super) fn scan(files: Vec<(String, Vec<u8>)>) -> Scan {
     let mut decisions = vec![];
     for (name, bytes) in files {
         if let Some((op, member)) = decision_name(&name) {
-            decisions.push((name, op, member, decode_body(&bytes)));
+            decisions.push((name, op_vehicle(&op), member, decode_body(&bytes)));
             continue;
         }
         if let Some(pairs) = pairs_of(&bytes).filter(|_| name.starts_with("op-")) {
@@ -412,72 +309,45 @@ pub(super) fn scan(files: Vec<(String, Vec<u8>)>) -> Scan {
     result
         .pairs
         .retain(|name, _| result.files.contains_key(name));
-    // A settlement rewrite commits when its original's unlink is durable;
-    // until then the original is the operation. Records are equal only as
-    // copies (one write sequence each), so only a rewrite is a strict subset.
-    let rewrites: Vec<String> = (result.pairs.keys())
-        .filter(|name| {
-            let records = &result.files[*name];
-            result.pairs.keys().any(|other| {
-                let original = &result.files[other];
-                other != *name
-                    && original.len() > records.len()
-                    && records.iter().all(|r| original.contains(r))
-            })
-        })
-        .cloned()
-        .collect();
-    for name in rewrites {
-        result.files.remove(&name);
-        result.pairs.remove(&name);
-        result.rewrites.insert(name);
-    }
-    // Cross-check each decision with its operation: filename, id, member
-    // (a receiver's or a source's index, its page the name's hash) and
-    // sequence.
-    for (name, op, member, body) in decisions {
-        let vehicle = op_vehicle(&op);
-        let Some(pairs) = result.pairs.get(&vehicle) else {
-            match body {
-                // An operation durably absent leaves its decision as cleanup.
-                Ok(Body::Decision(_)) if !result.files.contains_key(&vehicle) => {
-                    result.stale_decisions.insert(name);
-                }
-                _ => {
-                    result.unreadable.insert(name);
-                }
-            }
-            continue;
-        };
-        let records = &result.files[&vehicle];
-        let endpoint = pairs
-            .iter()
-            .flat_map(|&(receiver, source)| [receiver, source])
-            .find(|&index| index == member)
-            .map(|index| &records[index as usize]);
-        let matches = |d: &Decision| {
-            d.op == op
-                && d.member == member
-                && endpoint.is_some_and(|r| name.starts_with(&page_prefix(&r.page)))
-        };
-        match body {
-            Ok(Body::Decision(d)) if matches(&d) => {
-                result.max_wseq = result.max_wseq.max(d.wseq);
-                // Take disk on either endpoint, or superseding input on a
-                // source, is acted on; anything else blocks the operation.
-                let source = pairs.iter().any(|&(_, source)| source == member);
-                if !(d.choice == Choice::TakeDisk || source && d.choice.superseding()) {
-                    result.blocking.insert(name.clone(), vehicle);
-                }
-                result.decisions.insert(name, d);
-            }
-            _ => {
-                result.blocking.insert(name, vehicle);
-            }
+    for (name, vehicle, member, body) in decisions {
+        // Text typed over an endpoint is that page's record like any other.
+        let endpoint = result
+            .files
+            .get(&vehicle)
+            .and_then(|r| r.get(member as usize));
+        if let (Some(at), Ok(Body::Decision(Some(record)))) = (endpoint, body) {
+            let page = at.page.clone();
+            result.max_wseq = result.max_wseq.max(record.wseq);
+            result
+                .files
+                .insert(name.clone(), vec![Record { page, ..record }]);
         }
+        result.decisions.insert(name, vehicle);
     }
     result.logical = logical(result.files.values());
+    for (name, records) in result
+        .files
+        .iter()
+        .filter(|(name, _)| name.starts_with("op-"))
+    {
+        let pairs = result.pairs.get(name).map_or(&[][..], Vec::as_slice);
+        let moved = |n: usize| pairs.iter().any(|&(new, _)| new as usize == n);
+        let made =
+            (records.iter().enumerate()).filter(|(n, r)| r.base.makes_page(&r.bytes) && !moved(*n));
+        result.made.extend(made.map(|(_, r)| r.page.clone()));
+    }
     result
+}
+
+/// The operation vehicles with a page a newer operation took: only what they
+/// still owe their other pages is left of them.
+pub(super) fn taken_over(files: &BTreeMap<String, Vec<Record>>) -> BTreeSet<String> {
+    let ops = || files.iter().filter(|(name, _)| name.starts_with("op-"));
+    let newest = logical(ops().map(|(_, records)| records));
+    ops()
+        .filter(|(_, records)| records.iter().any(|r| newest[&r.page].wseq > r.wseq))
+        .map(|(name, _)| name.clone())
+        .collect()
 }
 
 /// `p-<page-hash>-`: the start of every vehicle name for `page`.
@@ -558,7 +428,7 @@ pub(super) struct Vehicle {
     pub dated: Dated,
     pub stage: Stage,
     pub failures: u32,
-    sync_failures: u32,
+    pub sync_failures: u32,
 }
 
 impl Vehicle {
@@ -586,14 +456,6 @@ impl Vehicle {
         Self {
             bytes: Some(encode_operation(records, pairs)),
             dated: Dated::after(records),
-            ..Self::write(name, &[])
-        }
-    }
-
-    /// A decision record, through the same guarded vehicle path.
-    pub fn write_decision(name: String, decision: &Decision) -> Self {
-        Self {
-            bytes: Some(encode_decision(decision)),
             ..Self::write(name, &[])
         }
     }

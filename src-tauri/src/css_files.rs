@@ -69,10 +69,7 @@ fn ensure_global_css(path: &Path) -> Result<(), String> {
 }
 
 #[cfg(desktop)]
-pub(crate) async fn open_css_with_os(
-    app: tauri::AppHandle,
-    path: std::path::PathBuf,
-) -> Result<(), String> {
+pub(crate) async fn open_css_with_os(path: std::path::PathBuf) -> Result<(), String> {
     // A foreground editor may keep xdg-open alive. One reaper thread waits for
     // the actual verdict, including a delayed failure, without holding a Tauri
     // blocking worker or a graph/store lock. The async IPC caller stays pending.
@@ -80,7 +77,7 @@ pub(crate) async fn open_css_with_os(
     std::thread::Builder::new()
         .name("css-opener".into())
         .spawn(move || {
-            let result = css_opener_result(&app, &path);
+            let result = css_opener_result(&path);
             let _ = sender.send(result);
         })
         .map_err(|e| e.to_string())?;
@@ -88,19 +85,12 @@ pub(crate) async fn open_css_with_os(
 }
 
 #[cfg(desktop)]
-fn css_opener_result(app: &tauri::AppHandle, path: &Path) -> Result<(), String> {
+fn css_opener_result(path: &Path) -> Result<(), String> {
     #[cfg(target_os = "windows")]
-    {
-        use tauri_plugin_opener::OpenerExt;
-        // ShellExecute reports a missing association rather than opening an
-        // unrelated Explorer window and pretending the handoff succeeded.
-        app.opener()
-            .open_path(path.to_string_lossy(), None::<&str>)
-            .map_err(|e| e.to_string())
-    }
+    return crate::shell_handoff::shell_open(path);
+
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
-        let _ = app;
         #[cfg(target_os = "linux")]
         let mut command = crate::platform::opener_command("xdg-open");
         #[cfg(target_os = "macos")]
@@ -139,7 +129,7 @@ pub(crate) async fn edit_global_css(app: tauri::AppHandle) -> Result<(), String>
         })
         .await
         .map_err(|e| e.to_string())??;
-        open_css_with_os(app, path).await
+        open_css_with_os(path).await
     }
 }
 
