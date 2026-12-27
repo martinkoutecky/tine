@@ -22,6 +22,7 @@
 //! rewrites the quoted name (`page_name_literals`,
 //! `crate::export_definition`); in any other query block it stays, as in OG.
 
+use std::cell::Cell;
 use std::ops::ControlFlow;
 
 use sqlparser::ast::{
@@ -108,6 +109,8 @@ fn lower_tql(
                     disabled_depth: 0,
                     original: text,
                     source: &pre.sql,
+                    places: Places::of(&pre.sql),
+                    spanned: Cell::default(),
                     source_offset: pre.offset,
                     origins: &pre.origins,
                     not_applicable: None,
@@ -238,12 +241,15 @@ struct Lower<'a> {
     /// message and does NOT invalidate the query (§3.5). Disabled state is
     /// DERIVED from the current tree, never stored on the node (§4.3.2).
     disabled_depth: usize,
-    /// The text the author typed, for `Span::from_byte_range`.
+    /// The text the author typed, which every [`Span`] counts in.
     original: &'a str,
-    /// The text the PARSER saw — `pre.sql`, after `lift_disabled_runs` and
-    /// `desugar`. sqlparser's spans index into this, so a retained payload is
-    /// sliced from here (§7.4).
+    /// The text the PARSER saw — `pre.sql`. sqlparser's spans index
+    /// into this, so a retained payload is sliced from here (§7.4).
     source: &'a str,
+    /// The places of `source`.
+    places: Places,
+    /// Where the last span ended ([`Span::counted_from`]).
+    spanned: Cell<(usize, u32)>,
     /// `original` byte offset of `source[0]`, or `None` when the pre-pass
     /// rewrote something and the two no longer line up.
     source_offset: Option<usize>,
@@ -263,9 +269,10 @@ struct Lower<'a> {
 
 impl Lower<'_> {
     /// Record `operand` for [`page_name_literals`] when it is a quoted literal
-    /// the author typed in an active row (its authored bytes are the quoted
-    /// text itself, so a desugared `[[x]]` is skipped).
+    /// the author typed in an active row; the name in a `[[x]]` has no place of
+    /// its own.
     fn note_name_literal(&mut self, operand: &Expr) {
+        let operand = ref_argument(operand).unwrap_or(operand);
         if self.disabled_depth > 0 || self.name_literals.is_none() {
             return;
         }
@@ -275,24 +282,17 @@ impl Lower<'_> {
         else {
             return;
         };
-        let span = operand.span();
-        let Some((start, end)) =
-            byte_offset(self.source, span.start).zip(byte_offset(self.source, span.end))
-        else {
+        let Some((start, end)) = self.places.range(operand.span()) else {
             return;
         };
         let Some((&from, &to)) = self.origins.get(start).zip(self.origins.get(end)) else {
             return;
         };
-        let authored = self.original.get(from..to).unwrap_or_default().as_bytes();
-        let quoted = authored.len() >= 2
-            && matches!(authored[0], b'\'' | b'"')
-            && authored[authored.len() - 1] == authored[0];
-        if quoted {
-            let name = name.clone();
-            if let Some(found) = self.name_literals.as_deref_mut() {
-                found.push((from..to, name));
-            }
+        if from == to {
+            return;
+        }
+        if let Some(found) = self.name_literals.as_deref_mut() {
+            found.push((from..to, name.clone()));
         }
     }
 
@@ -379,10 +379,7 @@ impl Lower<'_> {
         // `any`/`blocks` cases below pin it. Closing what the span left open is
         // a lexical repair of the span, not a second parser.
 
-        let span = expr.span();
-        let range = byte_offset(self.source, span.start)
-            .zip(byte_offset(self.source, span.end))
-            .filter(|(start, end)| start < end);
+        let range = (self.places.range(expr.span())).filter(|(start, end)| start < end);
         let Some((start, end)) = range else {
             return (expr.to_string(), None);
         };
@@ -393,9 +390,9 @@ impl Lower<'_> {
             .filter(|text| !text.is_empty())
             .unwrap_or_else(|| self.source.get(start..end).expect("SQL span boundaries"))
             .to_string();
-        let span = self
-            .source_offset
-            .map(|offset| Span::from_byte_range(self.original, offset + start, offset + end));
+        let span = self.source_offset.map(|offset| {
+            Span::counted_from(self.original, &self.spanned, offset + start..offset + end)
+        });
         (text, span)
     }
 
@@ -891,6 +888,13 @@ impl Lower<'_> {
     }
 
     fn value(&mut self, expr: &Expr, ty: ValueType) -> Option<Value> {
+        if let Some(text) = text_operand(expr) {
+            return if ty == ValueType::Date {
+                self.date(text)
+            } else {
+                Some(Value::text(text))
+            };
+        }
         match expr {
             Expr::Nested(inner) => self.value(inner, ty),
             Expr::Identifier(ident) if ident.value.eq_ignore_ascii_case("today") => {
@@ -910,13 +914,6 @@ impl Lower<'_> {
                 }
             },
             Expr::Value(value) => match &value.value {
-                SqlValue::SingleQuotedString(text) | SqlValue::DoubleQuotedString(text) => {
-                    Some(if ty == ValueType::Date {
-                        self.date(text)?
-                    } else {
-                        Value::text(text)
-                    })
-                }
                 SqlValue::Number(text, _) => {
                     if ty == ValueType::Date {
                         return self.date(text);
@@ -1277,64 +1274,54 @@ fn retained_message(kind: DiagnosticKind, text: &str) -> String {
     format!("`{text}` {what}")
 }
 
-/// A sqlparser `Location` (1-based line, 1-based CHARACTER column) as a byte
-/// offset into the text it was measured on. `None` for the empty location
-/// sqlparser uses when a node has no span.
-/// Extend `end` forward over whatever closes the parentheses `text[start..end]`
-/// left open, so a partial function span still yields the author's whole call.
-/// String literals (with SQL's `''` doubling) are skipped, never counted.
+/// `end`, or the end of the bracket that closes the parentheses
+/// `text[start..end]` left open, so a partial function span still yields the
+/// author's whole call.
 fn balanced_end(text: &str, start: usize, end: usize) -> usize {
-    let bytes = text.as_bytes();
-    let mut depth = 0i32;
-    let mut literal = false;
-    let mut i = start;
-    let mut close_at = None;
-    while i < bytes.len() {
-        if i >= end && depth <= 0 {
-            break;
-        }
-        match bytes[i] {
-            b'\'' if literal => {
-                if bytes.get(i + 1) == Some(&b'\'') {
-                    i += 2;
-                    continue;
-                }
-                literal = false;
-            }
-            b'\'' => literal = true,
-            b'(' if !literal => depth += 1,
-            b')' if !literal => {
-                depth -= 1;
-                if depth == 0 && i >= end {
-                    close_at = Some(i + 1);
-                    break;
-                }
-            }
-            _ => {}
-        }
-        i += 1;
+    let mut scan = crate::tql_scan::Scan::new(text);
+    let mut at = start;
+    while at < text.len() && (at < end || scan.groups > 0) {
+        at = scan.piece(at).1;
     }
-    close_at.unwrap_or(end)
+    if scan.groups == 0 {
+        at
+    } else {
+        end
+    }
 }
 
-fn byte_offset(text: &str, location: sqlparser::tokenizer::Location) -> Option<usize> {
-    if location.line == 0 || location.column == 0 {
-        return None;
-    }
-    let mut line = 1u64;
-    let mut column = 1u64;
-    for (index, ch) in text.char_indices() {
-        if line == location.line && column == location.column {
-            return Some(index);
+/// Where each character and each line of a text begins, read once, so finding a
+/// place does not count from the start of the text again.
+struct Places {
+    /// The byte every character begins at, and the end of the text.
+    chars: Vec<usize>,
+    /// The index in `chars` every line begins at.
+    lines: Vec<usize>,
+}
+
+impl Places {
+    fn of(text: &str) -> Self {
+        let mut lines = vec![0];
+        lines.extend((text.chars().enumerate()).filter_map(|(i, c)| (c == '\n').then_some(i + 1)));
+        let chars = text.char_indices().map(|(at, _)| at);
+        Places {
+            chars: chars.chain([text.len()]).collect(),
+            lines,
         }
-        if ch == '\n' {
-            line += 1;
-            column = 1;
-        } else {
-            column += 1;
-        }
     }
-    (line == location.line && column == location.column).then_some(text.len())
+
+    /// A sqlparser `Location` (1-based line, 1-based CHARACTER column) as a
+    /// byte offset. `None` for the empty location sqlparser uses when a node
+    /// has no span.
+    fn byte(&self, location: sqlparser::tokenizer::Location) -> Option<usize> {
+        let line = self.lines.get(location.line.checked_sub(1)? as usize)?;
+        let column = location.column.checked_sub(1)? as usize;
+        self.chars.get(line + column).copied()
+    }
+
+    fn range(&self, span: sqlparser::tokenizer::Span) -> Option<(usize, usize)> {
+        self.byte(span.start).zip(self.byte(span.end))
+    }
 }
 
 #[cfg(test)]

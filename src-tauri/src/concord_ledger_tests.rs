@@ -185,12 +185,7 @@ fn body(text: &str) -> String {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "tine-concord-ledger-{name}-{}-{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_support::fresh_dir(&format!("tine-concord-ledger-{name}-"));
     std::fs::create_dir_all(dir.join("graph/pages")).unwrap();
     std::fs::create_dir_all(dir.join("graph/journals")).unwrap();
     dir

@@ -179,10 +179,8 @@ mod tests {
     #[test]
     fn a_crate_diagnostic_reaches_the_debug_log_file_only_when_debugging() {
         for enabled in [false, true] {
-            let log_path = std::env::temp_dir().join(format!(
-                "tine-crate-diag-test-{}-{enabled}.log",
-                std::process::id()
-            ));
+            let log_path = crate::test_support::fresh_dir("tine-crate-diag-test-")
+                .join(format!("{enabled}.log"));
             let mut child = Command::new(tine_store::test_binary::own_test_binary());
             child
                 .args([
@@ -215,10 +213,8 @@ mod tests {
     #[test]
     fn panic_hook_reports_location_without_payload() {
         for enabled in [false, true] {
-            let log_path = std::env::temp_dir().join(format!(
-                "tine-panic-hook-test-{}-{enabled}.log",
-                std::process::id()
-            ));
+            let log_path = crate::test_support::fresh_dir("tine-panic-hook-test-")
+                .join(format!("{enabled}.log"));
             let mut child = Command::new(tine_store::test_binary::own_test_binary());
             child
                 .args(["--exact", "debug::tests::panic_hook_child", "--nocapture"])

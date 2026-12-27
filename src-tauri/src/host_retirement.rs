@@ -486,9 +486,7 @@ mod tests {
 
     impl Fixture {
         fn new(tag: &str) -> Self {
-            let dir =
-                std::env::temp_dir().join(format!("tine-retire-{tag}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
+            let dir = crate::test_support::fresh_dir(&format!("tine-retire-{tag}-"));
             let graph = dir.join("graph");
             std::fs::create_dir_all(graph.join("pages")).unwrap();
             std::fs::write(graph.join("pages/a.md"), "- one\n").unwrap();
