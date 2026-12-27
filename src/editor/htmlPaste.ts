@@ -1,8 +1,7 @@
 import DOMPurify from "dompurify";
 import TurndownService from "turndown";
-import { gfm } from "turndown-plugin-gfm";
+import { highlightedCodeBlock, strikethrough } from "turndown-plugin-gfm";
 import type { Format } from "../types";
-import { parseOutline, type OutlineNode } from "../text";
 
 export const HTML_PASTE_LIMITS = {
   inputBytes: 2 * 1024 * 1024,
@@ -17,7 +16,7 @@ const TAGS = [
   "em", "i", "del", "s", "strike", "hr", "table", "thead", "tbody",
   "tfoot", "tr", "th", "td", "caption", "span", "img",
 ];
-const ATTRS = ["href", "title", "colspan", "rowspan", "src", "alt"];
+const ATTRS = ["href", "title", "colspan", "src", "alt", "style"];
 const STRUCTURAL = "p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,table,img";
 
 function withinDomBounds(root: ParentNode): boolean {
@@ -32,10 +31,14 @@ function withinDomBounds(root: ParentNode): boolean {
   return true;
 }
 
-/** Deterministically preserve explicit clipboard HTML structure. Returns null
- * when HTML is absent, unsafe/oversized, or no richer than the plain flavor.
- * Keep inline HTML out of outline insertion: its text belongs at the caret. */
-export function structuredHtmlPaste(html: string, plain: string, format: Format = "md"): { outline: OutlineNode[]; inlineText: string | null } | null {
+const indented = (content: string) => content.trim().replace(/\n/g, "\n  ");
+const isList = (node: Node | null) => node?.nodeName === "UL" || node?.nodeName === "OL";
+
+/** Clipboard HTML written as Markdown, with links and emphasis in the page's
+ * format; what it becomes is the paste reader's answer (`pastedPlainBlocks`, as
+ * Markdown). Null when HTML is absent, unsafe/oversized, or no richer than the
+ * plain flavor. */
+export function htmlAsMarkdown(html: string, plain: string, format: Format = "md"): string | null {
   if (!html.trim() || new TextEncoder().encode(html).byteLength > HTML_PASTE_LIMITS.inputBytes) return null;
   const safe = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: TAGS,
@@ -48,7 +51,6 @@ export function structuredHtmlPaste(html: string, plain: string, format: Format 
   });
   const doc = new DOMParser().parseFromString(`<body>${safe}</body>`, "text/html");
   if (!withinDomBounds(doc.body)) return null;
-  const structural = doc.body.querySelectorAll(STRUCTURAL);
 
   const service = new TurndownService({
     bulletListMarker: "-",
@@ -56,8 +58,30 @@ export function structuredHtmlPaste(html: string, plain: string, format: Format 
     headingStyle: "atx",
     emDelimiter: "_",
     strongDelimiter: "**",
+    hr: "---",
+    br: "",
   });
-  service.use(gfm);
+  service.use([highlightedCodeBlock, strikethrough]);
+  // The file reader's own bullet: `- ` for every item, two spaces per depth. A list may also stand directly in a
+  // list (Google Docs), where only its place gives the depth.
+  service.addRule("listItem", { filter: "li", replacement: content => `- ${indented(content)}\n` });
+  service.addRule("listInList", {
+    filter: node => isList(node) && isList(node.parentNode),
+    replacement: content => `\n  ${indented(content)}\n`,
+  });
+  // A table is always a pipe table, its first row the header; a cell is one line.
+  service.addRule("tableCell", {
+    filter: ["th", "td"],
+    replacement: (content, node) => ` ${content.trim().replace(/\s*\n\s*/g, " ")} |${"  |".repeat((node as HTMLTableCellElement).colSpan - 1)}`,
+  });
+  service.addRule("tableRow", {
+    filter: "tr",
+    replacement: (content, node) => {
+      const cells = [...(node as HTMLTableRowElement).cells].reduce((n, cell) => n + cell.colSpan, 0);
+      return `\n|${content}${node.closest("table")?.rows[0] === node ? `\n|${" --- |".repeat(cells)}` : ""}`;
+    },
+  });
+  service.addRule("tableSection", { filter: ["thead", "tbody", "tfoot"], replacement: content => content });
   // OG 0.10.9 html_parser.cljs:138-148 emits format-aware labelled links,
   // including URL-equals-label, and ignores the optional HTML title.
   service.addRule("formattedLink", {
@@ -87,6 +111,11 @@ export function structuredHtmlPaste(html: string, plain: string, format: Format 
       replacement: (content) => `+${content}+`,
     });
   }
+  // Google Docs wraps every copy in a `<b>` that is not bold.
+  service.addRule("notBold", {
+    filter: node => node.nodeName === "B" && node.style.fontWeight === "normal",
+    replacement: content => content,
+  });
   service.addRule("safeImage", {
     filter: "img",
     replacement: (_content, node) => {
@@ -115,8 +144,5 @@ export function structuredHtmlPaste(html: string, plain: string, format: Format 
   if (!markdown || new TextEncoder().encode(markdown).byteLength > HTML_PASTE_LIMITS.outputBytes) return null;
   // A lone wrapper that converts to the exact plain text adds no useful
   // semantics; retain the browser/native plain path in that case.
-  if (structural.length <= 1 && markdown === plain.trim()) return null;
-  if (!structural.length) return { outline: [{ raw: markdown, children: [] }], inlineText: markdown };
-  const outline = parseOutline(markdown);
-  return outline.length ? { outline, inlineText: null } : null;
+  return doc.body.querySelectorAll(STRUCTURAL).length <= 1 && markdown === plain.trim() ? null : markdown;
 }

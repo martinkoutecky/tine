@@ -367,6 +367,19 @@ describe("sheet structural mutations", () => {
     expect(pageToDto("Sheet")).toEqual(before);
   });
 
+  it("keeps a heading line inside the cell it was copied from", async () => {
+    loadStructuralPasteDoc();
+    const copied = { kind: "range", gridId: "src", anchor: { row: 0, col: 0 }, focus: { row: 1, col: 1 } } as const;
+    const source = doc.byId[doc.byId.src.children[0]].children[1];
+    setRaw(source, "B\n## Heading\n\n    deep");
+    const { text } = sheetSelectionText(copied);
+    await copySheetSelection(copied);
+    splatStructuralSheetSelection({ kind: "cell", gridId: "dst", row: 0, col: 0 }, text);
+    const [row0] = doc.byId.dst.children;
+    expect(doc.byId[row0].children).toHaveLength(2);
+    expect(doc.byId[doc.byId[row0].children[1]].raw).toBe("B\n## Heading\n\n    deep");
+  });
+
   it("refuses a structural paste that fits the source but exceeds the populated target depth", async () => {
     loadStructuralPasteDoc();
     const byId = { ...doc.byId };

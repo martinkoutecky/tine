@@ -1,5 +1,5 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, heldBlocks, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, blockProperty, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, heldBlocks, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
 import { copyRich, type SheetPoint } from "../actions";
 import { SHEET_CELL_HIDE, FORM_MANAGED, fitsUnderDepthCap, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
@@ -23,7 +23,7 @@ export type SheetMutationSelection =
 
 export type SheetMoveDirection = "up" | "down" | "left" | "right";
 
-type SheetStructuralCopy = { fingerprint: string; outlineMd: string };
+type SheetStructuralCopy = { fingerprint: string; rows: OutlineNode[] };
 
 let lastSheetCopy: SheetStructuralCopy | null = null;
 
@@ -425,21 +425,24 @@ export function sheetSelectionText(sel: SheetMutationSelection): { text: string;
   return { text: serializeTsv(rows), html: tableToHtml(rows) };
 }
 
-function emptyOutlineBlock(level: number): string {
-  return `${"\t".repeat(level)}-`;
-}
+const copiedBlock = (id: string): OutlineNode => {
+  const { raw, children } = docNode(id)!;
+  return { raw: splitProps(raw, hideKeys(["id"]), formatForBlock(id)).visible, children: children.map(copiedBlock) };
+};
 
-function sheetSelectionOutlineMarkdown(sel: SheetMutationSelection): string {
+/** The rectangle's rows with their cells, without ids; a hole is an empty cell. */
+function sheetSelectionRows(sel: SheetMutationSelection): OutlineNode[] {
   const rect = rectForSheetSelection(sel);
-  const out: string[] = [];
+  const rows: OutlineNode[] = [];
   for (let row = rect.top; row <= rect.bottom; row++) {
-    out.push(emptyOutlineBlock(0));
+    const cells: OutlineNode[] = [];
     for (let col = rect.left; col <= rect.right; col++) {
       const id = cellIdAt(sel.gridId, row, col);
-      out.push(id ? blockSubtreeMarkdown(id, 1, true) : emptyOutlineBlock(1));
+      cells.push(id ? copiedBlock(id) : { raw: "", children: [] });
     }
+    rows.push({ raw: "", children: cells });
   }
-  return out.join("\n");
+  return rows;
 }
 
 function sheetCellIds(sel: SheetMutationSelection): (string | null)[] {
@@ -460,11 +463,11 @@ function sheetCellIds(sel: SheetMutationSelection): (string | null)[] {
  * and descendant blocks, plus clipboard latency. */
 export function copySheetSelection(sel: SheetMutationSelection, cut = false): Promise<void> {
   const { text, html } = sheetSelectionText(sel);
-  const copy = { fingerprint: text, outlineMd: sheetSelectionOutlineMarkdown(sel) };
+  const copy = { fingerprint: text, rows: sheetSelectionRows(sel) };
   const ids = cut && JSON.stringify(sheetCellIds(sel));
   return commitClipboardWrite(() => copyRich(text, html),
     () => cut && JSON.stringify(sheetCellIds(sel)) === ids
-      && sheetSelectionOutlineMarkdown(sel) === copy.outlineMd && !!gridRows(sel.gridId),
+      && JSON.stringify(sheetSelectionRows(sel)) === JSON.stringify(copy.rows) && !!gridRows(sel.gridId),
     () => clearSheetSelection(sel), undefined, () => { lastSheetCopy = copy; });
 }
 
@@ -704,8 +707,7 @@ export function moveSheetSelection(sel: SheetMutationSelection, dir: SheetMoveDi
 // the clipboard isn't our structural copy (caller falls through to text paste).
 export function structuralSheetPasteNode(text: string): OutlineNode | null {
   if (!lastSheetCopy || lastSheetCopy.fingerprint !== text) return null;
-  const rows = parseOutline(lastSheetCopy.outlineMd);
-  if (!rows.length) return null;
+  const { rows } = lastSheetCopy;
   // A single copied cell pastes as plain text, not a 1×1 "subgrid".
   const cellCount = rows.reduce((sum, row) => sum + row.children.length, 0);
   if (cellCount <= 1) return null;
@@ -725,8 +727,7 @@ export function splatStructuralSheetSelection(
   text: string
 ): SheetMutationSelection | null | undefined {
   if (!lastSheetCopy || lastSheetCopy.fingerprint !== text) return undefined;
-  const rows = parseOutline(lastSheetCopy.outlineMd);
-  if (!rows.length) return null;
+  const { rows } = lastSheetCopy;
   const cellCount = rows.reduce((sum, row) => sum + row.children.length, 0);
   if (cellCount <= 1) return undefined;
   const rect = rectForSheetSelection(sel);

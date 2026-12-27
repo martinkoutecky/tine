@@ -211,8 +211,8 @@ content (I-12). Typography adds no parse to ordinary input handling: a parse (`i
 cached per text) runs only once a replacement trigger such as `->` has completed, to ask whether the
 range is literal, and counts a span still being typed (an unclosed backtick or Org `~`/`=`) as literal
 by asking lsdoc about the text with the closer spliced in. The same answer gates list continuation
-(`blockParts.listLineAt` via `literalBlockOfLine`), the checkbox toggle, pasted-text block
-classification (`pastedPlainBlocks`) and live reference counting at paste; `$$` display-math state
+(`blockParts.listLineAt` via `literalBlockOfLine`), the checkbox toggle, pasted-text
+paragraphs (`pastedPlainBlocks`) and live reference counting at paste; `$$` display-math state
 (`fences.ts`) skips literal `$$`, and the block-reference and tab labels read property lines and
 inline markup through `splitProps` and the inline AST. One memoized property split supplies editor
 value and commit. The pre-existing facet renderer still makes one cold parse per changed raw: with
@@ -269,9 +269,8 @@ reads cache nothing. Intentional difference from OG `6e7afa8eb`
 `handler/editor.cljs:2211-2226`: OG starts values only after choosing a property
 name. Org drawers retain OG's absence of a value trigger.
 Retained outside this door, pending native doors: the Org drawer extents used when a page-property
-removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the outline/bullet grammar of
-pasted and copied outlines (`outline.ts`, `clipboard.ts` `outlineToHtml` cannot see a fence that
-follows a bullet marker), and the leading-ATX/list-marker grammar of a bare list-prefix line
+removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the bullet grammar of
+copied outlines (`clipboard.ts` `outlineToHtml` cannot see a fence that follows a bullet marker), and the leading-ATX/list-marker grammar of a bare list-prefix line
 (`format.ts` `trimBlockTrailingSpace`). The empty-card separator fix is included. Copy projection
 preserves a final raw newline, including the seven manager-approved corpus exceptions.
 

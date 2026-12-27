@@ -39,6 +39,7 @@ describe("parseOutline", () => {
   });
 
   it("recognizes common unordered and ordered Markdown list markers", () => {
+    // A capture: no line opens a block in a page, so each line is one.
     const text = "+ plus\n  * star child\n1. first\n2) second";
     expect(parseOutline(text)).toEqual([
       { raw: "plus", children: [{ raw: "star child", children: [] }] },
@@ -86,14 +87,11 @@ describe("parseOutline", () => {
       "The ILP is solved by branch-and-price.",
     ].join("\n");
     expect(parseOutline(text)).toEqual([
-      { raw: "# Summary", children: [] },
-      { raw: "The paper studies shortest-path network design.", children: [] },
+      { raw: "# Summary\n\nThe paper studies shortest-path network design.", children: [] },
       { raw: "## Strengths", children: [] },
       { raw: "the paper is well written", children: [] },
       { raw: "it studies a relevant problem", children: [] },
-      { raw: "## Weaknesses", children: [] },
-      { raw: "I would be in favor of accepting.", children: [] },
-      { raw: "The ILP is solved by branch-and-price.", children: [] },
+      { raw: "## Weaknesses\n\nI would be in favor of accepting.\n\nThe ILP is solved by branch-and-price.", children: [] },
     ]);
   });
 
@@ -113,16 +111,13 @@ describe("parseOutline", () => {
   });
 });
 
-it("keeps list segmentation outside inline parser literals", () => {
-  expect(parseOutline("- `inline`\n2) second")).toEqual([
-    { raw: "`inline`", children: [] }, { raw: "second", children: [] },
-  ]);
+it("keeps a numbered line in the bullet above it, as a page does", () => {
+  expect(parseOutline("- `inline`\n2) second")).toEqual([{ raw: "`inline`\n2) second", children: [] }]);
 });
 
 it("uses parser byte ranges after Unicode text and normalizes CRLF once", () => {
-  const literal = "  ```text\n  - 値\n\n  ```";
-  expect(parseOutline(`- ž😀\r\n${literal.replaceAll("\n", "\r\n")}\r\n2) second`)).toEqual([
-    { raw: `ž😀\n${literal}`, children: [] }, { raw: "second", children: [] },
+  expect(parseOutline("- ž😀\r\n  ```text\r\n  - 値\r\n\r\n  ```\r\n- second")).toEqual([
+    { raw: "ž😀\n```text\n- 値\n\n```", children: [] }, { raw: "second", children: [] },
   ]);
 });
 
@@ -158,10 +153,8 @@ describe("Org outline paste", () => {
   });
 });
 
-it("strips list markers followed by non-breaking or full-width spaces", () => {
-  expect(pastedPlainBlocks("-\u00a0a\n  -\u00a0b", "md")).toEqual([
-    { raw: "a", children: [{ raw: "b", children: [] }] },
-  ]);
+it("opens no block at a dash before a non-breaking space, as a page does; a capture strips the marker", () => {
+  expect(pastedPlainBlocks("-\u00a0a\n  -\u00a0b", "md")).toBeNull();
   expect(parseOutline("1.\u00a0a\n2.\u00a0b", "md")).toEqual([
     { raw: "a", children: [] },
     { raw: "b", children: [] },
@@ -176,7 +169,7 @@ describe("the outline reader's marker roles and literal query", () => {
       expect(pastedPlainBlocks("#+BEGIN_SRC\n* B\n#+END_SRC", "org")).toBeNull();
       expect(pastedPlainBlocks(fence + "\n\nTail", "md")?.map((n) => n.raw)).toEqual([fence, "Tail"]);
       expect(pastedPlainBlocks(fence + "\n- Next", "md")?.map((n) => n.raw)).toEqual([fence, "Next"]);
-      const two = "`a` b\n" + fence + "\n" + fence + "\n  + Next";
+      const two = "`a` b\n" + fence + "\n" + fence + "\n  - Next";
       expect(pastedPlainBlocks(two, "md")).toEqual(parseOutline(two, "md"));
       expect(pastedPlainBlocks("- First", "md")?.[0].raw).toBe("First");
     }
@@ -185,13 +178,16 @@ describe("the outline reader's marker roles and literal query", () => {
   it("uses one marker definition for admission and items", () => {
     for (const [fmt, open, list] of [["md", "# Heading", "+ Item"], ["org", "** Heading", "- Item"]] as const) {
       expect(pastedPlainBlocks("Intro\n1. Item", fmt)).toBeNull();
-      expect(pastedPlainBlocks("Intro\n*", fmt)).toBeNull();
-      expect(pastedPlainBlocks("Intro\n*\n", fmt)).not.toBeNull();
       expect(pastedPlainBlocks("Intro\n" + open, fmt)).toEqual(parseOutline("Intro\n" + open, fmt));
       expect(parseOutline(list, fmt)[0].raw).toBe("Item");
     }
+    for (const bare of ["Intro\n*", "Intro\n*\n"]) {
+      expect(pastedPlainBlocks(bare, "md")).toBeNull();
+      expect(pastedPlainBlocks(bare, "org")).toEqual([{ raw: "Intro", children: [] }, { raw: "", children: [] }]);
+    }
     expect(pastedPlainBlocks("Intro\n- Item", "org")).toBeNull();
     expect(pastedPlainBlocks("Intro\n# Heading", "md")?.[1].raw).toBe("# Heading");
+    expect(pastedPlainBlocks("Intro\n+ Item", "md")).toBeNull();
     expect(pastedPlainBlocks("Intro\n** Strong", "md")).toBeNull();
     expect(pastedPlainBlocks("🍋\r\n```\r\n- Item\r\n```", "md")).toBeNull();
   });

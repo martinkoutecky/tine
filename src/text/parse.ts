@@ -355,7 +355,7 @@ export function pasteOutline(text: string, format?: "md" | "org"): OutlineNode[]
 export function pasteOutline(text: string, format: "md" | "org" | "sheet" = "md"): OutlineNode[] | null {
   return (format === "sheet" || text.length <= 64 * 1024 * 1024) && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", format === "sheet" ? undefined : false)) : [];
 }
-/** Plain-text clipboard admission + parse (`tine_text::paste_outline`). */
+/** The blocks a pasted text becomes, or null for text that goes in at the caret (`tine_text::paste_outline`). */
 export function pastedPlainBlocks(text: string, format: "md" | "org"): OutlineNode[] | null {
   return text.length <= 64 * 1024 * 1024 && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", true)) : null;
 }

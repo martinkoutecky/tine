@@ -312,7 +312,7 @@ describe("multiline paste into editor-visible empty blocks", () => {
     ));
     try {
       paste(maybeEditorIn(root) as EditorDriver, "# heading\nbody");
-      expect(loadedPage("Paste")!.roots.map((id) => doc.byId[id].raw)).toEqual(["# heading", "body"]);
+      expect(loadedPage("Paste")!.roots.map((id) => doc.byId[id].raw)).toEqual(["# heading\nbody"]);
     } finally {
       dispose();
     }

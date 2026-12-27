@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { HTML_PASTE_LIMITS, structuredHtmlPaste } from "./htmlPaste";
+import { HTML_PASTE_LIMITS, htmlAsMarkdown } from "./htmlPaste";
+import { pastedPlainBlocks } from "../text";
 
-const structuredHtmlOutline = (html: string, plain: string, format: "md" | "org" = "md") =>
-  structuredHtmlPaste(html, plain, format)?.outline ?? null;
+/** The blocks an HTML paste makes; text that goes in at the caret is one block here. */
+const structuredHtmlOutline = (html: string, plain: string, format: "md" | "org" = "md") => {
+  const markdown = htmlAsMarkdown(html, plain, format);
+  return markdown === null ? null : pastedPlainBlocks(markdown, "md") ?? [{ raw: markdown, children: [] }];
+};
 
 describe("structuredHtmlOutline", () => {
   it.each(["md", "org"] as const)("keeps the reporter's copied link in %s", (format) => {
@@ -63,10 +67,7 @@ describe("structuredHtmlOutline", () => {
       "<pre><code>const x = 1;</code></pre>",
     ].join(""), "Heading\nA link and note.\nQuoted\nconst x = 1;");
     expect(outline?.map((node) => node.raw)).toEqual([
-      "## Heading",
-      "A [link](https://example.com/x) and _note_.",
-      "> Quoted",
-      "```\nconst x = 1;\n```",
+      "## Heading\n\nA [link](https://example.com/x) and _note_.\n\n> Quoted\n\n```\nconst x = 1;\n```",
     ]);
   });
 

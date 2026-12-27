@@ -11,7 +11,7 @@ import { shortcutKey } from "../base/shortcutKey";
 import { caretInDisplayMath, caretInFence, caretOnOpeningFence, fitsUnderDepthCap, OUTLINE_MAX_SOURCE_CHARS, pastedPlainBlocks, type Edit, type HidePolicy, type OutlineNode, isPasteableUrl, wrapLink, calcSource } from "../text";
 import { videoInsertion } from "../videoUrl";
 import { codeFenceOnly } from "./codeFence";
-import { structuredHtmlPaste } from "./htmlPaste";
+import { htmlAsMarkdown } from "./htmlPaste";
 import type { editorAssets } from "./editorAssets";
 import { plainTextPaste } from "./plainTextPaste";
 import { autoEmbedVideoLinks } from "../prefs/state";
@@ -160,16 +160,11 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     if (slot && text !== "" && normalizeClipboardText(text) !== normalizeClipboardText(slot.text)) clearClipboardPayload();
     const grid = cellHost().structuralSheetPasteNode(text);
     if (grid) { insertOutline([grid], "sheet-outline-paste", true); return true; }
-    const structured = syntaxSensitive ? null : structuredHtmlPaste(html, text, fmt);
-    if (structured) {
-      if (structured.inlineText !== null) ctx.insertLiteral(structured.inlineText);
-      else insertOutline(structured.outline, "structured-paste");
-      return true;
-    }
-    if (text.includes("\n")) {
-      if (text.length > OUTLINE_MAX_SOURCE_CHARS) { pushToast(msg("editor-block-pasted-text-is-too-large"), "error"); return true; }
-      const nodes = syntaxSensitive ? null : pastedPlainBlocks(text, fmt);
-      if (nodes === null) ctx.insertLiteral(text);
+    const markdown = syntaxSensitive ? null : htmlAsMarkdown(html, text, fmt), pasted = markdown ?? text;
+    if (markdown !== null || text.includes("\n")) {
+      if (pasted.length > OUTLINE_MAX_SOURCE_CHARS) { pushToast(msg("editor-block-pasted-text-is-too-large"), "error"); return true; }
+      const nodes = syntaxSensitive ? null : pastedPlainBlocks(pasted, markdown === null ? fmt : "md");
+      if (nodes === null) ctx.insertLiteral(pasted);
       else if (nodes.length) insertOutline(nodes, "outline-paste");
       return true;
     }
