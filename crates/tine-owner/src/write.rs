@@ -100,6 +100,10 @@ pub(crate) fn author_name(explicit: Option<&str>) -> Result<String, String> {
         .into())
 }
 
+/// How the owner's `renames-page` refusal says which graph it means; the
+/// command line puts in the graph its request named (`terminal`).
+pub(crate) const IN_THIS_GRAPH: &str = " in this graph";
+
 /// The page-properties refusal, naming the command the user can run. The
 /// catalog text is a literal that says `tine`.
 pub fn page_properties_refusal(slot: &impl Binding, command: &str) -> String {
@@ -652,11 +656,13 @@ pub(crate) fn write_page_in_turn(
             && !tine_names::refs::same_page(old, &saved.name);
         if renames && kind != EditKind::ReplacePage {
             let new = &saved.name;
-            let fix = rename_command(crate::command_name(), old, new, cfg!(windows));
             return Err(refused(
                 "renames-page",
                 Some(&read.page),
-                format!("this would rename the page {old} to {new}, and its links would not follow; use {fix}; nothing changed"),
+                format!(
+                    "the write would rename the page \"{old}\" to \"{new}\"{IN_THIS_GRAPH}; nothing was written; pages are renamed with `{} page rename`",
+                    crate::command_name()
+                ),
             ));
         }
         if !same_tree(&doc.blocks, &reparsed.roots)
@@ -735,27 +741,6 @@ pub(crate) fn write_page_in_turn(
         "the page kept changing while the command ran; read it again",
         json!({}),
     ))
-}
-
-/// The rename as a command line that is safe to paste. Between double quotes a
-/// name without these characters reads as itself in every shell. With one, a
-/// POSIX shell has single quotes; PowerShell and cmd share no quoting, and
-/// which of them runs is unknown, so there the user quotes the two names.
-fn rename_command(command: &str, old: &str, new: &str, windows: bool) -> String {
-    let special = ['"', '“', '”', '„', '$', '`', '\\', '!', '%'];
-    let plain = |name: &str| !name.contains(special);
-    if windows && !(plain(old) && plain(new)) {
-        return format!("`{command} page rename OLD NEW` with these two names, each quoted as your shell needs it");
-    }
-    let argument = |name: &str| match plain(name) {
-        true => format!("\"{name}\""),
-        false => format!("'{}'", name.replace('\'', "'\\''")),
-    };
-    format!(
-        "`{command} page rename {} {}`",
-        argument(old),
-        argument(new)
-    )
 }
 
 fn written(
@@ -1146,38 +1131,6 @@ mod tests {
     }
 
     use super::*;
-
-    /// A pasted command never renames to another name than the one refused.
-    #[test]
-    fn the_rename_command_is_printed_only_where_a_paste_keeps_both_names() {
-        let line = |new: &str, windows| rename_command("tine", "Plain", new, windows);
-        for windows in [false, true] {
-            assert_eq!(
-                line("It's 5 & up", windows),
-                "`tine page rename \"Plain\" \"It's 5 & up\"`"
-            );
-        }
-        for name in [
-            "Cost $500",
-            "Say \"hi\"",
-            "Say “hi”",
-            "a`b",
-            "$(date)",
-            "%PATH%",
-            "end\\",
-        ] {
-            let quoted = format!("`tine page rename \"Plain\" '{name}'`");
-            assert_eq!(line(name, false), quoted);
-            for hint in [line(name, true), rename_command("tine", name, "New", true)] {
-                assert!(hint.starts_with("`tine page rename OLD NEW`"), "{hint}");
-                assert!(!hint.contains(name), "{hint}");
-            }
-        }
-        assert_eq!(
-            line("It's $5", false),
-            "`tine page rename \"Plain\" 'It'\\''s $5'`"
-        );
-    }
 
     fn on(name: &str) -> TurnScope {
         TurnScope::Page(PageId::from(name))

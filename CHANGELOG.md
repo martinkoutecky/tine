@@ -20,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Text you typed that is still not in the file after a minute is now named in a strip at the bottom of every Tine window, with the time you typed it (or "earlier" for text kept from before) and a way to review it, whatever kept it from being saved (#1146).
 
 ### Changed
-- `tine prop set`, `tine prop remove` and `tine edit` refuse a change of `title` that would give the page another name, since its links would not follow. The message gives the `tine page rename` command to use, with both names filled in.
+- `tine prop set`, `tine prop remove` and `tine edit` refuse a change of `title` that would give the page another name, since its links would not follow. The message gives both names and says that pages are renamed with `tine page rename`.
 - The `/` menu offers a **Markdown table**, on an empty Markdown block only, beside **Tine table**, the new name of its "Table" ([#1046](https://github.com/martinkoutecky/tine/issues/1046)).
 - Tine's own tests and release checks now use the CodeMirror editor, the default, unless they name the old one.
 - Tine's Rust tests remove the temporary folders they made when they end, also after a failing test; a test that aborts its own process on purpose can still leave one.

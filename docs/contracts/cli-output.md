@@ -406,9 +406,8 @@ or is killed while its write stands in line does not cancel it: the write can la
   `#+key: value` for a new key and preserves existing drawer/directive placement.
   Blank values remove, as in the app. Tags, alias and title use the existing page identity rules.
   A title that would give the page another name, set or removed, is refused (`renames-page`): links follow only
-  `page rename`, which the message names with both names filled in, quoted to be pasted (on Windows, where PowerShell
-  and cmd share no quoting for `"`, `$`, `` ` ``, `%`, `!` or `\`, a name with one of them is given in the text and the
-  command says `OLD NEW`). A title that changes no name, or stands on a
+  `page rename`. The message gives both names and the graph (as `--graph` named it, else "this graph") in its
+  sentence and points to `page rename`; it holds no command to paste. A title that changes no name, or stands on a
   day, is written. The same holds for every other write of an existing page, such as `edit` of a bullet that names it.
   No implicit author property is added (including with `--author`, which still names run commits).
   Reply kind `written`, with `blocks: []` and `more: 0`: a header has no outline handle.
@@ -891,7 +890,7 @@ whose reply is lost reports `uncertain` (exit 8) and is never resent automatical
 | `read-only` | the page or graph is read-only in Tine (unreadable `config.edn`, a bundled Guide page, or an Org page that cannot round-trip) |
 | `owner-lock` | this window does not hold the graph's owner lock, so draft-backed deletions cannot run |
 | `does-not-round-trip` | the new text would not read back as written (an unclosed fence, a line that becomes a new block) |
-| `renames-page` | the write would give the page another name through its title; use `COMMAND page rename OLD NEW`, as the message spells it |
+| `renames-page` | the write would give the page another name through its title; nothing was written; pages are renamed with `COMMAND page rename` |
 | `page-properties` | malformed agent input would turn an outline write into page properties, changing page metadata; use `COMMAND prop set --page PAGE KEY VALUE` on an existing page |
 | `store` | the store refused the save plan |
 | `cross-page` | `move` between two pages (not supported yet) |
