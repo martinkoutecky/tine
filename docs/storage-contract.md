@@ -2076,7 +2076,8 @@ text wait for a button too and are not kept: they are lost with Tine
 
 - **Written** through a private temporary file, fsync and rename, at the first
   key, then at most once a second while typing goes on, and at once when the box
-  is left: Escape, Back, a click beside it, focus loss, a graph switch, a close. A
+  is left: Escape, Back, a click beside it, focus loss, a graph switch, a close. Quick
+  Capture hides after that write, unless the user came back to it meanwhile. A
   kill loses at most the last second. A box writes only its own text; typing in blocks writes nothing here.
 - **Removed** in two cases: thrown away with a visible button; or saved, for a
   capture once the graph window confirms that its page is. Killed between filing and
@@ -2097,7 +2098,11 @@ text wait for a button too and are not kept: they are lost with Tine
   another text for the same place comes with the next opening. What another window
   types on in the same text, or in its title, does not come into the open box either,
   and nothing done there ends it. A CSS text carries the revision of the file it was
-  typed on, so an older one is refused as a conflict on a newer file.
+  typed on, so an older one is refused as a conflict on a newer file. Something is
+  typed there when the text differs from the file as it was read, and nothing else
+  compares: brought back to an older version it is kept, made exactly the file it ends.
+- **A draft an older Tine left in the settings** leaves them only when the store holds
+  it. While the same draft, edited since, waits, it stays there.
 - **Of its graph.** The folder is named by the graph's lasting key, so a renamed or
   moved graph keeps its texts and no other graph offers them. A graph copied to
   another disk is offered them with its unsaved pages ("Recover into this graph").

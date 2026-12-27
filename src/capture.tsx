@@ -269,6 +269,7 @@ function Capture() {
   };
   let loadedEditor: ReturnType<typeof preloadChosenEditor>;
   const prepareShow = captureRequests(async generation => {
+    comeBack();
     endCaptureShow();
     void initPinyinMatchingSetting();
     loadPref();
@@ -302,18 +303,24 @@ function Capture() {
   // tine#985: each show owns its outside-file prompts; hiding or a new show
   // ends them (a native close request hides too: native refuses that show).
   endCaptureShow();
+  /** The user is in the window (again): a hide that still waits for a write is not for this showing. */
+  const comeBack = () => latestOwner(captureScope, "hide");
+  window.addEventListener("pointerdown", comeBack, true);
+  onCleanup(() => window.removeEventListener("pointerdown", comeBack, true));
   const hideWindow = async () => {
+    const leaving = latestOwner(captureScope, "hide");
     // A text that is in no file yet keeps the window open, and says so.
     if ((await flushKeptTexts()).length) {
       setCaptureStatus("error");
       setCaptureMessage(t("ui-failure-kept-text"));
       return;
     }
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    if (!leaving()) return;
     latestOwner(captureScope, "policy");
     endCaptureShow();
     blurGate.disarm();
     try {
-      const { getCurrentWindow } = await import("@tauri-apps/api/window");
       await getCurrentWindow().hide();
     } catch {
       // not in Tauri (dev preview)
@@ -748,6 +755,7 @@ function Capture() {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         await getCurrentWindow().onFocusChanged(({ payload: focused }) => {
           if (focused) {
+            comeBack();
             blurGate.focusChanged(true);
             scheduleFit();
           } else {

@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   hide: vi.fn(), listeners: new Map<string, (event: { payload?: unknown }) => void>(),
   /** While set, the parser has not come yet. */
   parser: undefined as Promise<void> | undefined,
+  focus: undefined as undefined | ((focused: boolean) => void),
   emitted: [] as Array<{ event: string; payload: { id: string; text: string; title: string; titles?: string[] } }>,
 }));
 vi.mock("./interface", async (original) => ({ ...await original<typeof import("./interface")>(), invokeNative: async () => 1 }));
@@ -27,7 +28,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 }));
 vi.mock("@tauri-apps/api/window", () => ({ LogicalSize: class {}, getCurrentWindow: () => ({ label: "capture",
   isVisible: async () => true, setSize: async () => {}, setFocus: async () => {}, onCloseRequested: async () => () => {},
-  onFocusChanged: async () => () => {}, hide: h.hide }) }));
+  onFocusChanged: async (run: (event: { payload: boolean }) => void) => { h.focus = (payload) => run({ payload }); return () => {}; }, hide: h.hide }) }));
 
 const files = async () => (await backend().keptTexts(null)).texts.map(({ place, text }) => ({ title: (place as { title: string }).title, text }));
 const raws = () => {
@@ -221,4 +222,49 @@ it("what was filed is gone from the window also when the parser came late", asyn
   if (!early) { await vi.waitFor(() => expect(filed()).toBeTruthy()); saved(); }
   await vi.waitFor(() => expect(raws()).toEqual([[""]]));
   await vi.waitFor(async () => expect(await files()).toEqual([]));
+});
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** The window has the focus for longer than the 200 ms that count as holding it. */
+const heldFocus = async () => { h.focus!(true); await pause(220); };
+const ways: Record<string, () => void> = {
+  Escape: escape,
+  "a click elsewhere": () => { window.dispatchEvent(new Event("blur")); h.focus!(false); },
+};
+const returns: Record<string, () => void> = {
+  "a click in it": () => { document.querySelector(".capture-shell")!.dispatchEvent(new Event("pointerdown", { bubbles: true })); },
+  "the focus": () => h.focus!(true),
+  "the shortcut": show,
+};
+it.each([
+  ["Escape", "a click in it"], ["Escape", "the shortcut"],
+  ["a click elsewhere", "the focus"], ["a click elsewhere", "the shortcut"],
+])("left with %s while its text is still being written, and come back to with %s: it stays open, takes keys, and hides when it is left again", async (left, back) => {
+  throwAway()?.click();
+  await vi.waitFor(async () => expect(await files()).toEqual([]));
+  await heldFocus();
+  h.hide.mockClear();
+  const real = backend().keepText.bind(backend());
+  let written!: () => void;
+  const slow = new Promise<void>((done) => { written = done; });
+  const keep = vi.spyOn(backend(), "keepText").mockImplementation(async (...args) => { await slow; return real(...args); });
+  await typeText("slow disk");
+  ways[left]();
+  await vi.waitFor(() => expect(keep).toHaveBeenCalled());
+  await pause(5);
+  returns[back]();
+  await pause(5);
+  written();
+  await vi.waitFor(async () => expect(await files()).toHaveLength(1));
+  await pause(30);
+  expect(h.hide).not.toHaveBeenCalled();
+  await typeText("slow disk, and more");
+  expect(raws()).toEqual([["slow disk, and more"]]);
+  // The shortcut gives the window the focus too.
+  if (back === "the shortcut" && left !== "Escape") h.focus!(true);
+  await pause(220);
+  keep.mockRestore();
+  ways["a click elsewhere"]();
+  await vi.waitFor(() => expect(h.hide).toHaveBeenCalledOnce());
+  expect(await files()).toEqual([{ title: "", text: "- slow disk, and more" }]);
 });

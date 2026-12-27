@@ -137,6 +137,66 @@ describe("two texts typed for one stylesheet", () => {
   });
 });
 
+describe("a draft typed on A while the file is B now", () => {
+  const A = { text: "a{}", revision: "A" }, B = { text: "b{}", revision: "B" };
+  const files = async () => (await backend().keptTexts(null)).texts.map(({ text }) => text);
+  async function recovered(of: { text: string; revision: string | null } = A) {
+    await backend().keepText(null, { id: "draft.json", rev: "r", at: 1, text: `${of.text} more`, place: { kind: "css", global: true, saved: of.text, revision: of.revision } }, []);
+    let file: { text: string; revision: string | null } = B;
+    vi.spyOn(backend(), "readCssFile").mockImplementation(async () => file);
+    const save = vi.spyOn(backend(), "saveCssFile").mockImplementation(async (_global, text, revision) => {
+      if (revision !== file.revision) throw new Error("conflict");
+      file = { text, revision: `after ${text}` };
+      return `after ${text}`;
+    });
+    await openCssEditor(true, closeSettings);
+    expect([cssEditorText(), cssEditorProblem()]).toEqual([`${of.text} more`, expect.stringContaining("Recovered")]);
+    return { save, disk: () => file, outside: (next: typeof A) => { file = next; } };
+  }
+
+  it.each([[A.text, "A"], ["", null]])("brought back to the version it was typed on (%j), it is shown and kept, and Save is refused", async (text, revision) => {
+    const { save, disk } = await recovered({ text, revision });
+    setCssEditorText(text);
+    expect(cssEditorText()).toBe(text);
+    await flushKeptTexts();
+    expect(await files()).toEqual([text]);
+    expect(await saveCssEditor()).toBe(false);
+    expect(save).toHaveBeenLastCalledWith(true, text, revision);
+    expect([cssEditorText(), disk()]).toEqual([text, B]);
+    expect(cssEditorProblem()).toContain("could not be saved");
+    setCssEditorText(`${text}x`);
+    expect(await saveCssEditor(), "still typed on its own version").toBe(false);
+  });
+
+  it("made exactly the file, nothing waits and the notices go; what is typed next is typed on the file", async () => {
+    const { save, disk } = await recovered();
+    await checkCssEditorDisk(true);
+    expect(cssEditorProblem()).toContain("changed outside");
+    setCssEditorText(B.text);
+    expect([cssEditorText(), cssEditorProblem()]).toEqual([B.text, ""]);
+    await flushKeptTexts();
+    expect(await files()).toEqual([]);
+    await checkCssEditorDisk(true);
+    expect(cssEditorProblem()).toBe("");
+    expect(await saveCssEditor(), "there is nothing to save").toBe(true);
+    expect(save).not.toHaveBeenCalled();
+    setCssEditorText("b{} on");
+    expect(await saveCssEditor()).toBe(true);
+    expect(save).toHaveBeenLastCalledWith(true, "b{} on", "B");
+    expect(disk().text).toBe("b{} on");
+  });
+
+  it("made exactly the file as it was read, while that changed once more: the conflict is said again", async () => {
+    const { outside } = await recovered();
+    outside({ text: "c{}", revision: "C" });
+    setCssEditorText(B.text);
+    await vi.waitFor(() => expect(cssEditorProblem()).toContain("changed outside"));
+    setCssEditorText("b{} on");
+    expect(await saveCssEditor()).toBe(false);
+    expect(cssEditorText()).toBe("b{} on");
+  });
+});
+
 describe("another window types on in the text that is open here", () => {
   it.each(["Save", "Cancel", "Reload"])("while %s is under way: what it typed stays", async (which) => {
     let file = { text: "before", revision: "base" }, go!: () => void;

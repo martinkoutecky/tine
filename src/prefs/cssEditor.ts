@@ -13,13 +13,23 @@ type CssVersion = { text: string; revision?: string };
 type CssSession = { global: boolean; file: CssVersion; owner: WriteOwner; box: ReturnType<typeof keptBox> };
 const [session, setSession] = createSignal<CssSession | null>(null);
 export const cssEditorSession = session;
-/** The version that the text shown is typed on: its own, or the file when nothing is typed. */
-const base = ({ box, file }: CssSession): CssVersion => {
+/** The revision that Save may write over: that of the version typed on, or of the file when nothing is typed. */
+const baseRevision = ({ box, file }: CssSession): string | undefined => {
   const place = box.waiting()?.place;
-  return place?.kind === "css" ? { text: place.saved, revision: place.revision ?? undefined } : file;
+  return place?.kind === "css" ? place.revision ?? undefined : file.revision;
 };
 export const cssEditorText = (): string => { const now = session(); return now ? now.box.waiting()?.text ?? now.file.text : ""; };
-export const setCssEditorText = (text: string): void => { const now = session(); now?.box.type(text === base(now).text ? null : text); };
+/** Something is typed when the text differs from the file as it was read: `cssEditorText` shows that otherwise. */
+export function setCssEditorText(text: string): void {
+  const now = session();
+  if (!now) return;
+  if (text !== now.file.text) return now.box.type(text);
+  if (!now.box.waiting()) return;
+  now.box.type(null);
+  // What was said was about the text that is gone; the disk may be newer than the file as read, too.
+  setCssEditorProblem("");
+  void checkCssEditorDisk(now.global);
+}
 export const [cssEditorProblem, setCssEditorProblem] = createSignal("");
 export const [cssEditorBusy, setCssEditorBusy] = createSignal(false);
 let saving: Promise<boolean> | null = null;
@@ -79,14 +89,14 @@ export async function openCssEditor(global: boolean, closeSettings: () => void):
 export function saveCssEditor(): Promise<boolean> {
   if (saving) return saving;
   const current = session();
-  if (!current || cssEditorText() === base(current).text) return Promise.resolve(true);
+  if (!current?.box.waiting()) return Promise.resolve(true);
   if (!current.owner()) return Promise.resolve(false);
   const text = cssEditorText();
   const owner = ownedWhen(current.owner);
   setCssEditorBusy(true);
   saving = (async () => {
     try {
-      const result = await writeOwned(owner, backend().saveCssFile(current.global, text, base(current).revision ?? null));
+      const result = await writeOwned(owner, backend().saveCssFile(current.global, text, baseRevision(current) ?? null));
       if (result.kind !== "current") return false;
       batch(() => {
         current.box.drop();
@@ -166,7 +176,7 @@ export async function checkCssEditorDisk(global: boolean, afterSave = false): Pr
   try {
     const result = await readOwned(owner, backend().readCssFile(global));
     if (result.kind !== "current" || session() !== current) return;
-    if ((result.value.revision ?? undefined) !== base(current).revision) setCssEditorProblem(t("css-external-conflict"));
+    if ((result.value.revision ?? undefined) !== baseRevision(current)) setCssEditorProblem(t("css-external-conflict"));
   } catch (error) { if (current.owner()) setCssEditorProblem(t("css-read-failed", { error: String(error) })); }
 }
 

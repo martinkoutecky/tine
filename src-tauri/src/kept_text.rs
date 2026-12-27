@@ -22,6 +22,8 @@
 //! **Cost.** A write or a removal reads and replaces one small file. A listing
 //! reads the graph's own waiting texts.
 
+#![deny(unused_must_use)]
+
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -179,9 +181,18 @@ fn put(path: &Path, kept: &KeptText) -> Result<(), String> {
     atomic_write_private(path, &bytes).map_err(|error| shown(path, error))
 }
 
+/// What [`write`] did. Whoever asked has to look: a text that is not here is still only theirs.
+#[must_use]
+#[derive(Debug, PartialEq)]
+enum Written {
+    Kept,
+    /// The file holds another state, and nothing is written.
+    Another,
+}
+
 /// Keep `kept`. `was`: the states that its window knows the file can hold, none for a
-/// new text. `false`: the file holds another one, and nothing is written.
-fn write(folder: &Path, kept: &KeptText, was: &[String]) -> Result<bool, String> {
+/// new text.
+fn write(folder: &Path, kept: &KeptText, was: &[String]) -> Result<Written, String> {
     let path = file(folder, &kept.id)?;
     in_turn(folder, || {
         let other = match read(&path) {
@@ -193,9 +204,9 @@ fn write(folder: &Path, kept: &KeptText, was: &[String]) -> Result<bool, String>
             Err(error) => return Err(error),
         };
         if other {
-            return Ok(false);
+            return Ok(Written::Another);
         }
-        put(&path, kept).map(|()| true)
+        put(&path, kept).map(|()| Written::Kept)
     })
 }
 
@@ -279,7 +290,10 @@ fn take_css_draft(data: &Path, graph: Option<&GraphKey>) -> Result<(), String> {
             text,
             at: 0,
         };
-        write(&folder(data, graph), &kept, &[])?;
+        if write(&folder(data, graph), &kept, &[])? == Written::Another {
+            // This draft was here before and is edited since. It gets its place when that one ends.
+            return Ok(());
+        }
     }
     settings::update_settings_at(&settings_file, |json| {
         if json[&key] == left {
@@ -401,7 +415,7 @@ pub(crate) async fn keep_text(
 ) -> Result<bool, String> {
     crate::state::off_ui(move || {
         let (data, graph) = asked_for(&app, graph.as_deref())?;
-        write(&folder(&data, graph.as_ref()), &kept, &was)
+        write(&folder(&data, graph.as_ref()), &kept, &was).map(|done| done == Written::Kept)
     })
     .await
 }

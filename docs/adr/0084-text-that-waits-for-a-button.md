@@ -43,7 +43,9 @@ opened until it is left, and never looks for another meanwhile. A text ends in t
 ways: it is thrown away, or it was saved: the CSS file was written, or the graph
 window confirmed that the page with the capture was.
 
-An older Tine's custom CSS draft in the settings is moved into a file once.
+An older Tine's custom CSS draft in the settings is moved into a file. It leaves the
+settings only when the store holds it: left again while the first one, edited since,
+waits, it stays there and is moved when that one has ended.
 
 ## Consequences
 
