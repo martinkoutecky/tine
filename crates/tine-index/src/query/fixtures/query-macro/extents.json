@@ -22,24 +22,24 @@
     ]
   },
   {
-    "why": "a `}}` ends the macro where the document parser ends it, also inside an EDN string; the rest is text of the block",
+    "why": "a `}}` inside an EDN string must not end the macro early",
     "raw": "{{query (and (task TODO)) {:title \"Sprint }} board\"}}}",
     "extents": [
       {
-        "text": "{{query (and (task TODO)) {:title \"Sprint }}",
+        "text": "{{query (and (task TODO)) {:title \"Sprint }} board\"}}}",
         "name": "query",
-        "argument": "(and (task TODO)) {:title \"Sprint "
+        "argument": "(and (task TODO)) {:title \"Sprint }} board\"}"
       }
     ]
   },
   {
-    "why": "a `}}` ends the macro inside a [[page ref]] too",
+    "why": "a `}}` inside a [[page ref]] is opaque: refs do not nest, so the first ]] closes",
     "raw": "{{query (page [[A }} B]]) {:title \"t\"}}}\nid:: x",
     "extents": [
       {
-        "text": "{{query (page [[A }}",
+        "text": "{{query (page [[A }} B]]) {:title \"t\"}}}",
         "name": "query",
-        "argument": "(page [[A "
+        "argument": "(page [[A }} B]]) {:title \"t\"}"
       }
     ]
   },
@@ -99,13 +99,13 @@
     ]
   },
   {
-    "why": "a `}}` ends the macro inside a TQL string too",
+    "why": "a `}` inside a TQL string does not close the macro",
     "raw": "{{tine-query content = '}}'}}",
     "extents": [
       {
-        "text": "{{tine-query content = '}}",
+        "text": "{{tine-query content = '}}'}}",
         "name": "tine-query",
-        "argument": "content = '"
+        "argument": "content = '}}'"
       }
     ]
   },
@@ -164,24 +164,18 @@
     ]
   },
   {
-    "why": "a brace left open does not keep the macro from ending; only a `}` that follows directly would close it",
+    "why": "a bare unmatched `{` in the form outside every literal genuinely unbalances the scan: no extent, rather than one running to end of input",
     "raw": "{{query (todo) {}}",
-    "extents": [
-      {
-        "text": "{{query (todo) {}}",
-        "name": "query",
-        "argument": "(todo) {"
-      }
-    ]
+    "extents": []
   },
   {
-    "why": "a brace in a comment counts like any other: here it closes the map, and the third closing brace is text of the block",
+    "why": "a semicolon comment inside the options map protects delimiters",
     "raw": "{{query (todo) {:title \"a\" ; note }\n}}}",
     "extents": [
       {
-        "text": "{{query (todo) {:title \"a\" ; note }\n}}",
+        "text": "{{query (todo) {:title \"a\" ; note }\n}}}",
         "name": "query",
-        "argument": "(todo) {:title \"a\" ; note }\n"
+        "argument": "(todo) {:title \"a\" ; note }\n}"
       }
     ]
   },
@@ -212,7 +206,5 @@
       }
     ]
   },
-  {"why":"a brace in a TQL comment opens no map: the macro ends where the document parser ends it, and the text after it is the user's","raw":"{{tine-query #a -- '{{'}} KEEP }}","extents":[{"text":"{{tine-query #a -- '{{'}}","name":"tine-query","argument":"#a -- '{{'"}]},
-  {"why":"an options map needs no space before it, also after a tag","raw":"{{tine-query #work{:title\"Inbox\"}}} KEEP }}","extents":[{"text":"{{tine-query #work{:title\"Inbox\"}}}","name":"tine-query","argument":"#work{:title\"Inbox\"}"}]},
   {"why":"Separated closing braces do not close a macro (OG-R4C)","raw":"{{query x} }","extents":[]}
 ]

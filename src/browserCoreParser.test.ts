@@ -16,6 +16,7 @@ it("the parser-only and browser core builds agree on the shared parser fixtures"
     const org = format === "org";
     expect(core.parse_block_bundle_json(raw, org, false), raw).toBe(parser.parse_block_bundle_json(raw, org, false));
     expect(core.parse_inline_json(raw, org), raw).toBe(parser.parse_inline_json(raw, org));
+    expect(core.query_suffix_json(raw, org, 7), raw).toBe(parser.query_suffix_json(raw, org, 7));
   }
   for (const { name, verb } of outline.cases) {
     const request = JSON.stringify(verb);

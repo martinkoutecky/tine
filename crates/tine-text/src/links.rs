@@ -6,7 +6,7 @@ use tine_base::edn::{parse as parse_edn, Edn};
 
 use crate::bound;
 use crate::editor_text::{is_js_whitespace, js_trim};
-use crate::render::builtin_macro;
+use crate::render::{builtin_macro, img_args};
 
 pub(crate) struct PageLinkRun(std::ops::Range<usize>);
 
@@ -197,7 +197,9 @@ pub fn walk_inline_refs(text: &str, org: bool, widen: bool, mut f: impl FnMut(In
                 }
                 Inline::Macro { name, args, .. } => {
                     if builtin_macro(name, false) == Some("img") {
-                        f(InlineRef::ImgMacro(args.first().map_or("", String::as_str)));
+                        f(InlineRef::ImgMacro(
+                            img_args(args).first().map_or("", String::as_str),
+                        ));
                     }
                     if widen {
                         // The reader joins the arguments with `, ` and splits
@@ -339,8 +341,10 @@ mod tests {
                 }
                 Inline::Macro { name, args, .. } => {
                     if builtin_macro(name, false) == Some("img") {
-                        out.refs
-                            .push(format!("img:{}", args.first().map_or("", String::as_str)));
+                        out.refs.push(format!(
+                            "img:{}",
+                            img_args(args).first().map_or("", String::as_str)
+                        ));
                     }
                     let joined = args.join(", ");
                     for arg in args.iter().map(String::as_str).chain([joined.as_str()]) {

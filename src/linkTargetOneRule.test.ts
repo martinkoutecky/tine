@@ -28,7 +28,7 @@ describe("one local asset owner", () => {
       expect(source(file), file).not.toMatch(pathRule);
     }
     const inline = source("src/render/inline.tsx");
-    const drawing = inline.match(/function \w+\(body: string, source: MediaSource,[\s\S]*?\n\}/)?.[0];
+    const drawing = inline.match(/function \w+\(parts: string\[\], source: MediaSource,[\s\S]*?\n\}/)?.[0];
     expect(drawing).toMatch(/const \[\s*,/);
     expect(drawing).not.toMatch(/\blocalTarget\b|\[0\]|\.shift\(|new URL\(/);
   });

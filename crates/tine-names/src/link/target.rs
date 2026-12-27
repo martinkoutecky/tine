@@ -406,9 +406,6 @@ pub fn classify_in(dest: Destination<'_>, origin: Origin, root: &str) -> Link {
         Destination::Complex(..) => String::new(),
         Destination::BlockRef(_) if origin == Origin::PageIcon => String::new(),
         Destination::PageRef(v) | Destination::BlockRef(v) | Destination::Search(v) => v.to_owned(),
-        Destination::Text(arg) if origin == Origin::ImgMacro => {
-            arg.split_whitespace().next().unwrap_or_default().to_owned()
-        }
         Destination::Text(t) => t.to_owned(),
     };
     let (decision, route, pdf) = 'out: {

@@ -7,7 +7,7 @@
 
 use super::advanced_patterns::{lower_advanced, LoweringDay};
 use super::ir::{self, Anchor, Filter, Query, Source, ViewSettings};
-use super::macro_extent::{edn_string_end, page_ref_end};
+use super::macro_extent::page_ref_end;
 use super::{
     is_advanced, macro_text, og, query_nesting_within_limit, query_source_within_limit, tql,
 };
@@ -121,7 +121,7 @@ pub(crate) fn advanced_form(form: &str) -> bool {
         match bytes[i] {
             // An EDN character may be a quote. It cannot open a string.
             b'\\' => i += 2,
-            b'"' => i = edn_string_end(form, i),
+            b'"' => i = tine_base::edn::string_end(form, i).unwrap_or(form.len()),
             b'[' if form[i..].starts_with("[[") => i = page_ref_end(form, i),
             b':' => {
                 let rest = &form[i..];
@@ -184,9 +184,6 @@ pub fn parse_query_input_details(
                 let (query, view) = refuse_tql_source(text, String::new());
                 return (query, view, false);
             }
-            if let Some(cut) = cut_query(text, crate::FormFamily::Tql) {
-                return cut;
-            }
             let (form, og_options) = with_index_format(registry, |format| {
                 macro_text::split_trailing_map(text, crate::FormFamily::Tql, format)
             });
@@ -201,9 +198,6 @@ pub fn parse_query_input_details(
                 if !query_source_within_limit(text) {
                     let (query, view) = parse_query_source(text, today, format);
                     return (query, view, false);
-                }
-                if let Some(cut) = cut_query(text, crate::FormFamily::Edn) {
-                    return cut;
                 }
                 let (form, og_options, declaration) =
                     crate::query_edn::read_query_macro(text, format);
@@ -228,26 +222,6 @@ pub fn parse_query_input_details(
         }
     };
     (parsed.0, parsed.1, false)
-}
-
-/// The query of a macro argument that [`macro_text::cut_short`] refuses, its
-/// text whole; `None` for any other argument.
-fn cut_query(text: &str, family: crate::FormFamily) -> Option<(Query, ViewSettings, bool)> {
-    let refusal = macro_text::cut_short(text, family)?;
-    let (original, og_options) = (text.to_string(), String::new());
-    let source = match family {
-        crate::FormFamily::Tql => Source::Tql {
-            original,
-            og_options,
-        },
-        crate::FormFamily::Edn => Source::Og {
-            original,
-            og_options,
-        },
-    };
-    let mut query = Query::new(Anchor::Block, Filter::False, source);
-    query.diagnostics.push(refusal);
-    Some((query, ViewSettings::default(), false))
 }
 
 /// A datalog form, retained as [`Source::Advanced`] with its complete authored

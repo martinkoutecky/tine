@@ -28,7 +28,7 @@ import { macroTextDialect, sourceOptions, sourceOriginal, sourcePrintDialect, ty
 import { editEdnTitle, readEdnOptions } from "../render/edn";
 import { queryListOptions } from "../render/queryListOptions";
 import { columnKey, compareCells, defaultHostColumns, hostColumns, hostSort, type TableSort } from "./legacyQueryTable";
-import { formatMacroLiteral, formatQueryMacro, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES, facetsOf, propertiesByIdentity } from "../text";
+import { formatMacroLiteral, formatQueryMacro, queryMacroExtent, queryMacroExtents, type MacroExtent, QUERY_MACRO_NAMES, facetsOf, propertiesByIdentity } from "../text";
 import { propertyKeyNorm } from "../propertyKey";
 import { authoredBlockExcerpt } from "../render/block";
 import { sheetConfig, SheetTable, SheetBoard, SheetContainer, formulasOf } from "../sheet";
@@ -194,10 +194,10 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   };
 
   // The macro name this query was AUTHORED under (§7.9): `query` or `tine-query`.
-  // The body is the name and the whole argument: where the macro ends was read from its block.
-  const macroName = (): string => QUERY_MACRO_NAMES.find((name) => props.body.trim().split(/\s/, 1)[0].toLowerCase() === name) ?? QUERY_MACRO_NAMES[0];
-  const arg = createMemo(() => props.body.trim().replace(/^\S*/, "").trim());
-  const sourceError = () => props.sourceExtent?.cut && `Query source could not be parsed: ${props.sourceExtent.cut}. Edit the block text to repair the macro.`;
+  const macroBody = createMemo(() => queryMacroExtent(`{{${props.body.trim()}}}`));
+  const sourceError = () => macroBody() === null ? "Query source could not be parsed. Edit the block text to repair the macro." : undefined;
+  const macroName = (): string => macroBody()?.name ?? QUERY_MACRO_NAMES[0];
+  const arg = () => macroBody()?.argument.trim() ?? "";
   // Ask the engine: removing the last builder row can print `(and)` or leave
   // only view directives. Those are the same no-condition query as blank text.
   const emptyDraft = () => arg() === "" || reading()?.og_hint?.no_conditions === true;
@@ -1167,7 +1167,6 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                 <div class="query-unsupported" role="alert">
                   {error() instanceof PublishedQueryLimitError ? t("macro-query-published-limit")
                     : t("macro-query-load-failed", { detail: errorText(error()) })}
-                  <Show when={sourceError()}>{" "}<code>{`{{${props.body}}}`}</code></Show>
                 </div>
               )}
             </Show>

@@ -186,15 +186,3 @@ it.each(["md", "org"] as const)("the shared View reading keeps case-insensitive 
   try { await vi.waitFor(() => expect(root.querySelector(".sheet-table")).not.toBeNull()); }
   finally { dispose(); }
 });
-
-it.each([
-  ['query {:query [:find (pull ?b [*])\n :where [?b :block/marker "TODO"]] :view {:a {:b 1}} :inputs []}', "macro_query"],
-  ['query (task TODO) {:title "a }} b"}', "macro_query"],
-  ['TINE-QUERY @block {:title "T"}', "macro_tql"],
-])("the whole body after the name is the query, whatever it holds: %s", async (body, dialect) => {
-  const { parse } = engineReadsHostProperties();
-  const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <QueryMacro body={body} />, root);
-  try { await vi.waitFor(() => expect(parse.mock.calls.at(-1)?.slice(0, 2)).toEqual([body.slice(body.indexOf(" ") + 1), dialect])); }
-  finally { dispose(); }
-});

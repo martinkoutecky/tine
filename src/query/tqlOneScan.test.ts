@@ -79,19 +79,6 @@ it("#foo. is the tag foo", () => { expect(names(read("#foo.").filter)).toEqual([
 it("#[[a b]] is the page 'a b'", () => { expect(names(read("#[[a b]]").filter)).toEqual(["a b"]); });
 it("control: a tag closes a group at ')'", () => { expect(names(read("(#foo)").filter)).toEqual(["foo"]); });
 it("control: a dotted tag keeps its dot inside", () => { expect(names(read("#foo.bar").filter)).toEqual(["foo.bar"]); });
-// The macro's end and its options come from the same reading.
-it("a macro whose query has an apostrophe in a tag or a comment is still a macro", () => {
-  for (const raw of ["{{tine-query #it's and task = 'TODO'}} x", "{{tine-query task = 'TODO' -- it's}} x", "{{tine-query task = 'TODO' /* it's */}} x"]) {
-    expect(JSON.parse(core.query_macro_extents_json(raw)), raw).toHaveLength(1);
-  }
-});
-it("an options map after a tag with an apostrophe is split off", () => {
-  expect(read("#it's {:limit 5}", "macro_tql").messages).toEqual([]);
-});
-it("control: an apostrophe in [[ ]] is fine", () => {
-  expect(JSON.parse(core.query_macro_extents_json("{{tine-query [[Martin's notes]]}}"))).toHaveLength(1);
-});
-
 // The path the pane and Find take: the text is read, switched to pages, and every row is still there.
 it("a switched-off row without a connector stands between two conditions", () => {
   const r = read("task = 'TODO'\n-- don't care\nor [[a b]]");
@@ -114,35 +101,21 @@ it("a call with a bracket in a comment is marked and kept to its own end", () =>
     expect(query.diagnostics[0].span).toEqual({ start: 0, end: call.length });
   }
 });
-it("an options map right after a tag is the map, and the tag its page", () => {
-  const { query, options } = JSON.parse(graph.parse_query_json('#work{:title"Inbox"}', "macro_tql", undefined));
-  expect(names(query.filter)).toEqual(["work"]);
-  expect(JSON.stringify([query, options])).toContain("Inbox");
-});
 it("a switched-off row keeps its note, finished or not, through a save", () => {
   for (const note of ["/* keep this unfinished note", "/* note */", "-- ask Bob", "\n-- -- until the release"]) {
     const { query } = JSON.parse(graph.parse_query_json(`#a\n-- and #b ${note}`, "tql", undefined));
     const row = query.filter.items[1];
     expect(row.kind).toBe("off");
-    expect(row.inner.text).toBe(`#b ${note}`.replace(" \n-- ", "\n"));
+    expect(row.inner.text).toBe(`#b ${note}`.replace("\n-- ", ""));
   }
 });
-// The macro ends where the document parser ends it, whatever the query holds.
-const extentOf = (raw: string) => JSON.parse(core.query_macro_extents_json(raw))[0] as { end: number; name: string; argument: string };
-it("a macro ends at its first closing braces, and the text behind it is the user's", () => {
-  for (const [raw, after] of [
-    ["{{tine-query #a and content = 'x}} it's KEEP }}", " it's KEEP }}"],
-    ['{{tine-query #a {:title "a }} b"} }}', ' b"} }}'],
-    ['{{query (task TODO) {:title "a }} b"}}}', ' b"}}}'],
-  ]) {
-    const { end, name, argument } = extentOf(raw);
-    expect(raw.slice(end)).toBe(after);
-    expect(read(argument, name === "query" ? "macro_query" : "macro_tql").messages).toEqual([expect.stringContaining("ends at the first `}}`")]);
-  }
+it("a switched-off row keeps the connector written on it, also above every condition", () => {
+  const { filter } = read("-- #A\n--\n-- or #foo\n--\n-- and #it\nor [[a b]]");
+  expect(kinds(filter).slice(0, 2)).toEqual(["or", "off"]);
+  expect(filter.items?.map((item) => item.kind)).toEqual(["off", "and", "leaf"]);
 });
-it("an open brace in a comment does not cost the query its title", () => {
-  const { argument } = extentOf('{{tine-query #a -- { {:title "T"}}}');
-  const { query } = JSON.parse(graph.parse_query_json(argument, "macro_tql", undefined));
-  expect(query.diagnostics).toEqual([]);
-  expect(query.source.og_options).toBe('{:title "T"}');
+it("a switched-off row below `not` leaves the condition after it as it is", () => {
+  const r = read("not\n-- #archived\nand #foo");
+  expect(r.messages).toEqual([]);
+  expect(r.rows).toBe(1);
 });

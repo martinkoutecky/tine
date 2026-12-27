@@ -7,8 +7,7 @@
 //! 1. **Where does the trailing options map begin?** [`split_trailing_map`] —
 //!    the shared span reader for EDN, with a lexical TQL boundary taking the input
 //!    language family so a TQL `'{'` literal and an EDN `"{"` string are both
-//!    protected by the rules of their own grammar. An argument a `}}` cut short
-//!    is an error ([`cut_short`]).
+//!    protected by the rules of their own grammar.
 //! 2. **Where does a macro's raw extent run?** [`query_macro_extent`]. **Raw
 //!    bytes, not reconstructed AST arguments, are the query transport:** upstream
 //!    `macro_args` splits on commas and the macro parser stops before the first
@@ -35,10 +34,10 @@
 use crate::ir::{Diagnostic, DiagnosticKind, Span};
 use tine_config::date::JournalFormat;
 
-use super::macro_extent::{line_end, query_macro_extent};
+use super::macro_extent::{query_macro_extent, scan_braces};
 #[cfg(test)]
 use super::macro_extent::{query_macro_extents, SCAN_WORK};
-use super::tql_scan::{opens_map, options_map, Piece, Scan};
+use super::tql_scan::{Piece, Scan};
 use super::{macro_dialect, FormFamily};
 
 // ---------------------------------------------------------------------------
@@ -72,60 +71,39 @@ pub fn split_trailing_map(
     if family == FormFamily::Edn {
         return crate::query_edn::split_trailing_map(argument, format);
     }
-    let argument = argument.trim();
-    match options_map(argument) {
-        // §4.3.1: split only a map that FOLLOWS a nonempty form.
-        Ok(Some(start)) if start > 0 => {
-            let (form, options) = argument.split_at(start);
-            (form.trim_end().to_string(), options.to_string())
-        }
-        _ => (argument.to_string(), String::new()),
+    let trimmed = argument.trim_end();
+    if !trimmed.ends_with('}') {
+        return (argument.trim().to_string(), String::new());
     }
-}
-
-/// The refusal of an argument that ends inside a string, a page name or an
-/// options map: a `}}` in one of them ended the macro there. Its text stays
-/// whole, and nothing is saved over it ([`crate::print::query_print`]).
-/// Linear in the argument.
-pub(crate) fn cut_short(argument: &str, family: FormFamily) -> Option<Diagnostic> {
-    let cut = match family {
-        FormFamily::Tql => options_map(argument.trim()).is_err(),
-        FormFamily::Edn => ends_inside_edn(argument),
-    };
-    cut.then(|| {
-        Diagnostic::new(
-            DiagnosticKind::Syntax,
-            "the query ends inside a string, a page name or its options: a query macro \
-             ends at the first `}}`, also inside a title or a string",
-        )
-    })
-}
-
-fn ends_inside_edn(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    // The braces still open, and whether each opens a map of keywords.
-    let mut braces = Vec::new();
-    let mut at = 0usize;
-    while at < text.len() {
-        let end = match bytes[at] {
-            b'\\' => Some(at + 2),
-            b';' => Some(line_end(text, at)),
-            b'"' => tine_base::edn::string_end(text, at),
-            b'[' if bytes[at..].starts_with(b"[[") => text[at..].find("]]").map(|n| at + n + 2),
-            brace => {
-                match brace {
-                    b'{' => braces.push(opens_map(&text[at..])),
-                    b'}' => drop(braces.pop()),
-                    _ => {}
-                }
-                Some(at + 1)
+    let last = trimmed.len() - 1;
+    // ONE scan: remember where the current outermost map opened, and take it
+    // only if it closes on the argument's very last byte.
+    let mut opened_at = None;
+    for brace in scan_braces(trimmed, family, 0) {
+        if brace.open {
+            if brace.depth == 1 {
+                opened_at = Some(brace.at);
             }
-        };
-        let Some(end) = end else { return true };
-        at = end;
+            continue;
+        }
+        if brace.depth != 0 || brace.at != last {
+            continue;
+        }
+        let Some(start) = opened_at else { break };
+        let form = trimmed[..start].trim();
+        // §4.3.1: split only a map that FOLLOWS a nonempty form. A form that is
+        // itself one map — the advanced `{:query …}` shape — stays whole.
+        if form.is_empty() {
+            break;
+        }
+        return (form.to_string(), trimmed[start..].trim().to_string());
     }
-    braces.contains(&true)
+    (argument.trim().to_string(), String::new())
 }
+
+// ---------------------------------------------------------------------------
+// C7 — the Rust raw-extent reader (§4.3.1, §7.9)
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // C5 — `macro_safe` (§4.3.1)
@@ -584,16 +562,14 @@ mod tests {
     }
 
     #[test]
-    fn an_extent_ends_at_the_first_closing_braces_inside_a_literal_or_a_page_ref_too() {
+    fn extent_is_not_ended_early_by_braces_inside_a_literal_or_a_page_ref() {
         for raw in [
             "{{tine-query content = '}}'}}",
             "{{query (property k \"}}\")}}",
             "{{tine-query [[a}}b]]}}",
         ] {
             let found = query_macro_extent(raw).unwrap_or_else(|| panic!("a macro in {raw}"));
-            assert_eq!(found.end, raw.find("}}").unwrap() + 2, "{raw}");
-            let family = macro_dialect(&found.name);
-            assert!(cut_short(&found.argument, family).is_some(), "{raw}");
+            assert_eq!(found.end, raw.len(), "{raw} must consume its full extent");
         }
     }
 

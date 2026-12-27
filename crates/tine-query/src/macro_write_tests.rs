@@ -129,8 +129,7 @@ fn a_query_that_ends_in_a_map_is_accepted_exactly_when_it_reads_back() {
             let nodes = tine_text::bound::parse_inline_bounded(&raw, format).unwrap();
             matches!(nodes.first(), Some(lsdoc::ast::Inline::Macro { .. }))
         }) && crate::query_macro_extent(&raw)
-            .is_some_and(|extent| extent.end == raw.len() && extent.argument == argument)
-            && super::cut_short(&argument, FormFamily::Edn).is_none();
+            .is_some_and(|extent| extent.end == raw.len() && extent.argument == argument);
         let checked = check_macro_argument(
             &argument,
             FormFamily::Edn,

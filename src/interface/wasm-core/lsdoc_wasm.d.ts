@@ -306,6 +306,11 @@ export function highlight_page_asset(page_name: string): string | undefined;
  */
 export function highlight_page_name(asset_key: string): string;
 
+/**
+ * The picture, width, height and class of an `{{img}}` macro's arguments.
+ */
+export function img_args(args: string[]): string[];
+
 export function install_panic_hook(): void;
 
 /**
@@ -503,9 +508,7 @@ export function parse_block_bundle_json(raw: string, is_org: boolean, untitled: 
  * Read one block's stored text into lsdoc's render tree, serialized to JSON with
  * stored positions ([`BlockText::json`]).
  *
- * Mirrors `tine_text::render::parse_block` exactly: both call the same read,
- * OG-compatible parsing plus Tine's deliberate correction for line-leading
- * Markdown inline code containing `::`.
+ * Mirrors `tine_text::render::parse_block` exactly: both call the same read.
  */
 export function parse_block_json(raw: string, is_org: boolean): string;
 
@@ -564,6 +567,11 @@ export function query_macro_extents_json(raw: string): string;
  * The raw reader's literal grammar for a macro name; O(name bytes), no I/O.
  */
 export function query_macro_is_tql(name: string): boolean;
+
+/**
+ * Parse a bounded query suffix in O(suffix bytes), mapping positions to its source. Null on refusal.
+ */
+export function query_suffix_json(raw: string, is_org: boolean, base: number): string;
 
 /**
  * The raw UTF-8 byte offset (the kernel verbs' unit) of editor offset `editor_utf16`.
@@ -748,6 +756,7 @@ export interface InitOutput {
     readonly hide_policy_hides: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly highlight_page_asset: (a: number, b: number) => [number, number];
     readonly highlight_page_name: (a: number, b: number) => [number, number];
+    readonly img_args: (a: number, b: number) => [number, number];
     readonly install_panic_hook: () => void;
     readonly is_block_id: (a: number, b: number) => number;
     readonly is_og_built_in_property: (a: number, b: number) => number;
@@ -803,6 +812,7 @@ export interface InitOutput {
     readonly query_edn_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_macro_extents_json: (a: number, b: number) => [number, number];
     readonly query_macro_is_tql: (a: number, b: number) => number;
+    readonly query_suffix_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly raw_byte_of_editor: (a: number, b: number, c: number, d: any, e: number, f: number, g: number) => [number, number, number];
     readonly reference_target_name: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly removal_refs_json: (a: number, b: number, c: number) => [number, number, number, number];

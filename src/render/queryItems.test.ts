@@ -22,11 +22,22 @@ it("retains a one-brace-short parser token alongside its whole UTF-16 extent", (
   }]);
 });
 
-it("takes the macro's own closing braces from the text behind it and keeps raw bytes across an escape", () => {
-  const items = read('é😀 {{query {:x {:y "b"}}}}} suffix** hé\\*llo **abc**');
-  expect(items[1]).toMatchObject({ inline: { span: [7, 28] }, extent: { start: 4, end: 27 } });
-  expect(items[2].inline).toMatchObject({ k: "plain", text: "} suffix** hé*llo ", span: [30, 50] });
-  expect(items[3].inline.k).toBe("emphasis");
+it("discards markup opened inside a quoted argument and keeps raw bytes across an escape", () => {
+  const parse = vi.spyOn(wasm, "query_suffix_json");
+  const items = read('é😀 {{query {:x "a }} **mid b"}}} suffix** hé\\*llo **abc**');
+  expect(parse).toHaveBeenCalledExactlyOnceWith(" suffix**", false, 36);
+  expect(items[1]).toMatchObject({ inline: { span: [7, 24] }, extent: { start: 4, end: 33 } });
+  expect(items[2].inline).toEqual({ k: "plain", text: " suffix**", span: [36, 45] });
+  expect(items[3].inline).toEqual({ k: "plain", text: " hé*llo ", span: [45, 55], span_map: [[0, 45, 4], [4, 50, 5]] });
+});
+
+it("maps nested link label positions without moving displayed offsets", () => {
+  const raw = "[**hé\\*llo**](https://a.org)";
+  expect(JSON.parse(wasm.query_suffix_json(raw, false, 7))[0].inline).toMatchObject([{
+    span: [7, 36], label: [{ span: [8, 20], children: [
+      { text: "hé*llo", span: [10, 18], span_map: [[0, 10, 3], [3, 14, 4]] },
+    ] }],
+  }]);
 });
 
 it("distinguishes equal arguments by authored bytes and resets each flow's claim", () => {
@@ -40,4 +51,10 @@ it("distinguishes equal arguments by authored bytes and resets each flow's claim
       .toEqual({ start: start - 2, end: start + 9, name: "query", argument: "x" });
   }
   expect(scan).toHaveBeenCalledTimes(1);
+});
+
+it("uses the supplied suffix byte range on a bounded refusal", () => {
+  vi.spyOn(wasm, "query_suffix_json").mockReturnValueOnce("null");
+  const items = read('é😀 {{query {:x "a }} **mid b"}}} 😀**');
+  expect(items[2].inline).toEqual({ k: "plain", text: " 😀**", span: [36, 43] });
 });

@@ -3,10 +3,9 @@
 //! UTF-8 bytes; the frontend converts them to UTF-16 at its boundary. Malformed
 //! or unterminated candidates are omitted; arguments remain authored bytes.
 use super::macro_names::macro_dialect;
-use super::macro_text::cut_short;
 use tine_base::macro_names::QUERY_MACRO_NAMES;
 
-/// Which grammar's literals protect a delimiter while splitting an argument.
+/// Which grammar's literals protect a delimiter while scanning FORM text.
 ///
 /// This is a property of the text being scanned, not of the query: an OG or
 /// advanced form is EDN-shaped (`"…"` strings, `;` comments), a TQL form is
@@ -21,6 +20,72 @@ pub enum FormFamily {
     Tql,
 }
 
+// ---------------------------------------------------------------------------
+// The one lexical scan (§4.3.1 W3)
+// ---------------------------------------------------------------------------
+
+/// One brace the scan found outside every literal, comment and page ref.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Brace {
+    /// Byte offset of the brace.
+    pub(super) at: usize,
+    /// `true` for `{`, `false` for `}`.
+    pub(super) open: bool,
+    /// Nesting depth AFTER this brace, counting from `form_depth`.
+    pub(super) depth: i32,
+}
+
+/// **The one scan.** Walk `text` once and report every `{` / `}` that is not
+/// inside a protected region, with the depth it produces.
+///
+/// `form_depth` is the depth at which the form text sits: 0 when scanning a
+/// macro ARGUMENT (the splitter), 2 when scanning from inside `{{` (the extent
+/// reader). While the depth is at `form_depth` the `family` decides which
+/// literals protect a brace; deeper than that we are inside an options map and
+/// EDN rules apply — strings and semicolon comments protect delimiters.
+///
+/// An unterminated literal consumes to end of input rather than resynchronising:
+/// that is what makes an unbalanced `}` inside a literal invisible to the split,
+/// which is the fixture §4.3.1 names.
+pub(super) fn scan_braces(text: &str, family: FormFamily, form_depth: i32) -> Vec<Brace> {
+    scan_work(text.len());
+    let bytes = text.as_bytes();
+    let mut out = Vec::new();
+    let mut depth = form_depth;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        // Inside a map the text is EDN whatever the form was; an EDN symbol's
+        // apostrophe (`'foo`, `#'x`) is never a SQL string, and a semicolon in
+        // TQL form text is never a comment.
+        let edn = depth > form_depth || family == FormFamily::Edn;
+        if let Some(end) = protected_end(text, i, edn) {
+            i = end;
+            continue;
+        }
+        match bytes[i] {
+            b'{' => {
+                depth += 1;
+                out.push(Brace {
+                    at: i,
+                    open: true,
+                    depth,
+                });
+            }
+            b'}' => {
+                depth -= 1;
+                out.push(Brace {
+                    at: i,
+                    open: false,
+                    depth,
+                });
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out
+}
+
 #[cfg(test)]
 thread_local! {
     pub(super) static SCAN_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -32,9 +97,20 @@ fn scan_work(_bytes: usize) {
     SCAN_WORK.with(|w| w.set(w.get() + _bytes));
 }
 
+// Literal/comment/reference protection shared by splitting and extent reading.
+fn protected_end(text: &str, at: usize, edn: bool) -> Option<usize> {
+    match text.as_bytes()[at] {
+        b'"' if edn => Some(edn_string_end(text, at)),
+        b'\'' if !edn => Some(sql_quoted_end(text, at, b'\'')),
+        b';' if edn => Some(text[at..].find('\n').map_or(text.len(), |end| at + end)),
+        b'[' if text.as_bytes().get(at + 1) == Some(&b'[') => Some(page_ref_end(text, at)),
+        _ => None,
+    }
+}
+
 /// Index just past an EDN double-quoted string opening at `at`; end of input if
 /// unterminated. Only `\` escapes the next byte.
-pub(super) fn edn_string_end(text: &str, at: usize) -> usize {
+fn edn_string_end(text: &str, at: usize) -> usize {
     tine_base::edn::string_end(text, at).unwrap_or(text.len())
 }
 
@@ -58,21 +134,13 @@ pub(super) fn sql_quoted_end(text: &str, at: usize, quote: u8) -> usize {
 }
 
 /// Index just past a `[[page ref]]` opening at `at`; end of input if
-/// unterminated. Page refs do not nest, so the first `]]` closes it.
+/// unterminated. Page refs do not nest, so the first `]]` closes it, which is
+/// what makes `[[a}}b]]` opaque to the scan.
 pub(super) fn page_ref_end(text: &str, at: usize) -> usize {
-    past(text, at + 2, "]]")
-}
-
-/// Index just past the next `mark` from `at` on; end of input without one.
-pub(super) fn past(text: &str, at: usize, mark: &str) -> usize {
-    text[at..]
-        .find(mark)
-        .map_or(text.len(), |n| at + n + mark.len())
-}
-
-/// The end of the line `at` is in, before its line break.
-pub(super) fn line_end(text: &str, at: usize) -> usize {
-    text[at..].find('\n').map_or(text.len(), |n| at + n)
+    match text[at + 2..].find("]]") {
+        Some(offset) => at + 2 + offset + 2,
+        None => text.len(),
+    }
 }
 
 /// One query macro as it sits in the ORIGINAL raw source.
@@ -91,20 +159,24 @@ pub struct MacroExtent {
     pub name: String,
     /// Verbatim argument, with the wrapper's single leading space removed.
     pub argument: String,
-    /// Why the argument cannot be read: a `}}` inside it cut it short.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cut: Option<String>,
 }
 
-/// The first query macro in `raw`, or `None`. O(raw bytes).
+/// The first query macro in `raw`, or `None`.
+///
+/// Brace-, string- and page-ref-aware: a `}}`
+/// inside a string, a nested `{…}` options map, or a `[[page]]` ref does not end
+/// it early — which is exactly what a lazy `/\{\{query.*?\}\}/` gets wrong.
+///
+/// Cost: O(raw bytes), including unterminated candidates. Candidate ranges are
+/// tracked during one forward lexical scan, and copied only when selected.
 pub fn query_macro_extent(raw: &str) -> Option<MacroExtent> {
-    macro_extents(raw).next()
+    macro_extents(raw, 1).into_iter().next()
 }
 
 /// Every query macro in source order, with no overlapping extents.
-/// O(raw bytes) time and space.
+/// O(raw bytes) time and space; literals and options use the shared lexical rules.
 pub fn query_macro_extents(raw: &str) -> Vec<MacroExtent> {
-    macro_extents(raw).collect()
+    macro_extents(raw, usize::MAX)
 }
 
 fn macro_name_at(raw: &str, start: usize) -> Option<&'static str> {
@@ -123,49 +195,101 @@ fn macro_name_at(raw: &str, start: usize) -> Option<&'static str> {
         .max_by_key(|candidate| candidate.len())
 }
 
-/// A macro ends at the first `}}` after its start, as for the document parser.
-/// Nothing in the argument hides one: no string, link, comment or map. Only
-/// braces the argument leaves open are closed by the `}` that follow directly,
-/// which the parser leaves outside (`{:title "T"}}}`). The parser reads no
-/// macro past a lone `}` or a line break: one that begins behind it is not part
-/// of this one.
-fn macro_extents(raw: &str) -> impl Iterator<Item = MacroExtent> + '_ {
-    let mut at = 0usize;
-    std::iter::from_fn(move || loop {
-        let start = at + raw[at..].find("{{")?;
-        let Some(name) = macro_name_at(raw, start) else {
-            at = start + 2;
-            continue;
-        };
-        let argument = start + 2 + name.len();
-        let mut drawn = true;
-        let mut marks = raw[argument..].match_indices(['{', '}', '\n', '\r']);
-        let close = marks.find_map(|(offset, mark)| {
-            let here = argument + offset;
-            let ends = raw[here..].starts_with("}}");
-            drawn &= mark == "{" || ends;
-            let begins = !drawn && raw[here..].starts_with("{{");
-            (ends || begins && macro_name_at(raw, here).is_some()).then_some(here)
-        })?;
-        scan_work(close - start);
-        at = close;
-        if raw[close..].starts_with('{') {
+fn macro_extents(raw: &str, limit: usize) -> Vec<MacroExtent> {
+    struct Candidate {
+        start: usize,
+        argument: usize,
+        name: &'static str,
+        base: usize,
+        end: Option<usize>,
+    }
+    scan_work(raw.len());
+    let bytes = raw.as_bytes();
+    let mut candidates: Vec<Candidate> = Vec::new();
+    let mut active: Vec<usize> = Vec::new();
+    let (mut i, mut depth) = (0usize, 0usize);
+    while i < raw.len() {
+        if active.is_empty() {
+            let Some(offset) = raw[i..].find("{{") else {
+                break;
+            };
+            i += offset;
+            let Some(name) = macro_name_at(raw, i) else {
+                i += 2;
+                continue;
+            };
+            candidates.push(Candidate {
+                start: i,
+                argument: i + 2 + name.len(),
+                name,
+                base: 0,
+                end: None,
+            });
+            active.push(candidates.len() - 1);
+            depth = 2;
+            i += 2 + name.len();
             continue;
         }
-        let closed = raw[argument..close].matches('}').count();
-        let open = raw[argument..close].matches('{').count();
-        let after = raw[close + 2..].bytes().take(open.saturating_sub(closed));
-        at = close + 2 + after.take_while(|byte| *byte == b'}').count();
-        let argument = &raw[argument..at - 2];
-        let argument = argument.strip_prefix(' ').unwrap_or(argument);
-        return Some(MacroExtent {
-            start,
-            end: at,
-            name: name.to_string(),
-            argument: argument.to_string(),
-            cut: cut_short(argument, macro_dialect(name)).map(|refusal| refusal.message),
+        let candidate = &candidates[*active.last().unwrap()];
+        let edn = depth > candidate.base + 2 || macro_dialect(candidate.name) == FormFamily::Edn;
+        if let Some(end) = protected_end(raw, i, edn) {
+            i = end;
+            continue;
+        }
+        match bytes[i] {
+            b'{' => {
+                if bytes.get(i + 1) == Some(&b'{') {
+                    if let Some(name) = macro_name_at(raw, i) {
+                        candidates.push(Candidate {
+                            start: i,
+                            argument: i + 2 + name.len(),
+                            name,
+                            base: depth,
+                            end: None,
+                        });
+                        active.push(candidates.len() - 1);
+                        depth += 2;
+                        i += 2 + name.len();
+                        continue;
+                    }
+                }
+                depth += 1;
+            }
+            b'}' => {
+                depth = depth.saturating_sub(1);
+                let index = *active.last().unwrap();
+                if depth == candidates[index].base {
+                    // An extent ends only with adjacent closing braces.
+                    if i > 0 && bytes[i - 1] == b'}' {
+                        candidates[index].end = Some(i + 1);
+                    }
+                    active.pop();
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    let mut out = Vec::new();
+    let mut covered = 0usize;
+    for candidate in candidates {
+        let Some(end) = candidate.end else { continue };
+        if candidate.start < covered {
+            continue;
+        }
+        let argument = &raw[candidate.argument..end - 2];
+        out.push(MacroExtent {
+            start: candidate.start,
+            end,
+            name: candidate.name.to_string(),
+            argument: argument.strip_prefix(' ').unwrap_or(argument).to_string(),
         });
-    })
+        covered = end;
+        if out.len() == limit {
+            break;
+        }
+    }
+    out
 }
 
 #[cfg(test)]

@@ -24,11 +24,11 @@ export function annotationInfo(
   properties: [string, string][]
 ): { color: string; hlPage: number; areaImage?: string } | null {
   if (!isAnnotationProperties(properties)) return null;
-  const color = properties.find(([k]) => k === "hl-color")?.[1] ?? "yellow";
-  const parsedPage = Number(properties.find(([k]) => k === "hl-page")?.[1] ?? "1");
+  const color = readPropertyValue(properties, "hl-color") ?? "yellow";
+  const parsedPage = Number(readPropertyValue(properties, "hl-page") ?? "1");
   const hlPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
-  const stamp = properties.find(([k]) => k === "hl-type")?.[1] === "area"
-    ? properties.find(([k]) => k === "hl-stamp")?.[1] : undefined;
+  const stamp = readPropertyValue(properties, "hl-type") === "area"
+    ? readPropertyValue(properties, "hl-stamp") : null;
   if (!stamp) return { color, hlPage };
   const { primary } = authored({ id: "", properties }), id = properties.find(([, value]) => sameBlockId(value, primary))?.[1].trim();
   return { color, hlPage, ...(id && { areaImage: `${hlPage}_${id}_${stamp}.png` }) };

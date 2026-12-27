@@ -1670,6 +1670,20 @@ function __tine_raw_highlight_page_name(asset_key) {
     }
 }
 
+/**
+ * The picture, width, height and class of an `{{img}}` macro's arguments.
+ * @param {string[]} args
+ * @returns {string[]}
+ */
+function __tine_raw_img_args(args) {
+    const ptr0 = passArrayJsValueToWasm0(args, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.img_args(ptr0, len0);
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
+}
+
 function __tine_raw_install_panic_hook() {
     wasm.install_panic_hook();
 }
@@ -2399,9 +2413,7 @@ function __tine_raw_parse_block_bundle_json(raw, is_org, untitled) {
  * Read one block's stored text into lsdoc's render tree, serialized to JSON with
  * stored positions ([`BlockText::json`]).
  *
- * Mirrors `tine_text::render::parse_block` exactly: both call the same read,
- * OG-compatible parsing plus Tine's deliberate correction for line-leading
- * Markdown inline code containing `::`.
+ * Mirrors `tine_text::render::parse_block` exactly: both call the same read.
  * @param {string} raw
  * @param {boolean} is_org
  * @returns {string}
@@ -2637,6 +2649,28 @@ function __tine_raw_query_macro_is_tql(name) {
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.query_macro_is_tql(ptr0, len0);
     return ret !== 0;
+}
+
+/**
+ * Parse a bounded query suffix in O(suffix bytes), mapping positions to its source. Null on refusal.
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @param {number} base
+ * @returns {string}
+ */
+function __tine_raw_query_suffix_json(raw, is_org, base) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.query_suffix_json(ptr0, len0, is_org, base);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
 }
 
 /**
@@ -3603,6 +3637,7 @@ export const hidden_from_all_pages = __tineGuard("hidden_from_all_pages", __tine
 export const hide_policy_hides = __tineGuard("hide_policy_hides", __tine_raw_hide_policy_hides);
 export const highlight_page_asset = __tineGuard("highlight_page_asset", __tine_raw_highlight_page_asset);
 export const highlight_page_name = __tineGuard("highlight_page_name", __tine_raw_highlight_page_name);
+export const img_args = __tineGuard("img_args", __tine_raw_img_args);
 export const install_panic_hook = __tineGuard("install_panic_hook", __tine_raw_install_panic_hook);
 export const is_block_id = __tineGuard("is_block_id", __tine_raw_is_block_id);
 export const is_og_built_in_property = __tineGuard("is_og_built_in_property", __tine_raw_is_og_built_in_property);
@@ -3653,6 +3688,7 @@ export const property_line_json = __tineGuard("property_line_json", __tine_raw_p
 export const query_edn_json = __tineGuard("query_edn_json", __tine_raw_query_edn_json);
 export const query_macro_extents_json = __tineGuard("query_macro_extents_json", __tine_raw_query_macro_extents_json);
 export const query_macro_is_tql = __tineGuard("query_macro_is_tql", __tine_raw_query_macro_is_tql);
+export const query_suffix_json = __tineGuard("query_suffix_json", __tine_raw_query_suffix_json);
 export const raw_byte_of_editor = __tineGuard("raw_byte_of_editor", __tine_raw_raw_byte_of_editor);
 export const reference_target_name = __tineGuard("reference_target_name", __tine_raw_reference_target_name);
 export const removal_refs_json = __tineGuard("removal_refs_json", __tine_raw_removal_refs_json);

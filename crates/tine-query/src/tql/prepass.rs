@@ -131,21 +131,28 @@ impl Sql {
     }
 }
 
-/// What stands where the query expects a condition or a connector next.
+/// What stands before the next token.
 #[derive(Clone, Copy, PartialEq)]
 enum Slot {
-    /// Nothing yet: the start, or after a connector, `(` or `,`.
-    Empty,
-    /// Only switched-off lines.
-    Off,
-    /// Code.
+    /// Nothing: the start of the query, of a group or of an argument.
+    Start,
+    /// A connector.
+    Joined,
+    /// `not`, which takes the next condition whether it is switched off or not.
+    Not,
+    /// Switched-off lines only, since the start (`joined` false) or since a
+    /// connector the active query still needs for its next condition.
+    Off { joined: bool },
+    /// A condition.
     Full,
 }
 
 /// Step 2: a page name becomes `ref('x')`, whether it is a condition or a
 /// value (the lowering knows by its place in the tree), and a run of `-- `
 /// lines becomes one `off(…)` where it stands (Q12), so a run inside a group
-/// is an operand of that group. `rows` is false for the text of such a run.
+/// is an operand of that group. A line keeps the connector written on it; one is
+/// added where only a line parts two conditions. `rows` is false for the text
+/// of such a run.
 fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)>) -> Sql {
     let mut problem = |at: usize, end: usize, message: String, suggestions: Vec<String>| {
         let diagnostic = Diagnostic::new(DiagnosticKind::Syntax, message);
@@ -160,7 +167,7 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
         origins: vec![0],
     };
     let mut scan = Scan::new(text);
-    let mut slot = Slot::Empty;
+    let mut slot = Slot::Start;
     // The latest connector of every open group.
     let mut joins: Vec<Option<&str>> = vec![None];
     // The first token below the switched-off lines the pass is among.
@@ -169,6 +176,11 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
     while at < text.len() {
         let (piece, mut end) = scan.piece(at);
         let token = &text[at..end];
+        let code = piece != Piece::Comment && !token.trim().is_empty();
+        if code && matches!(slot, Slot::Off { .. }) && begins_condition(token) {
+            let join = joins.last().copied().flatten().unwrap_or("and");
+            out.write(&format!("{join} "), at, at);
+        }
         match piece {
             // The filter has no place for a note: the line is kept as typed.
             Piece::Comment if !rows => {
@@ -187,31 +199,25 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
                 }
                 let (own, off) = off_row(text, &lines);
                 let (last, next_join) = (joins.pop().flatten(), connector(below.1));
-                // Where the line stands for a condition, its own connector
-                // joins nothing: taking it would regroup the active ones.
                 let join = match slot {
-                    Slot::Full => own.or(next_join).or(last),
-                    Slot::Empty | Slot::Off => last.or(own).or(next_join),
+                    // Nothing before it to join.
+                    Slot::Start | Slot::Joined | Slot::Not => None,
+                    // The next condition has only the connector above the
+                    // lines: another one here would regroup the active query.
+                    Slot::Off { joined: true } if begins_condition(below.1) => last,
+                    _ => own.or(next_join).or(last).or(Some("and")),
                 };
-                let join = join.unwrap_or("and");
-                // Its own line may have been the first of the group: then the
-                // condition after it has no connector of its own.
-                let follows =
-                    slot != Slot::Full && next_join.is_none() && !matches!(below.1, "" | ")" | ",");
-                joins.push(if follows || slot != Slot::Empty {
-                    Some(join)
-                } else {
-                    last
-                });
-                if slot != Slot::Empty {
+                if let Some(join) = join {
                     out.write(&format!("{join} "), at, at);
                 }
+                joins.push(join.or(last).or(own));
                 out.append(off);
-                if follows {
-                    out.write(&format!(" {join} "), end, end);
-                } else if slot == Slot::Empty {
-                    slot = Slot::Off;
-                }
+                slot = match slot {
+                    Slot::Start => Slot::Off { joined: false },
+                    Slot::Joined => Slot::Off { joined: true },
+                    Slot::Not => Slot::Full,
+                    slot => slot,
+                };
             }
             Piece::Link | Piece::Tag => {
                 let has_end = !token.contains("[[") || token.contains("]]");
@@ -223,7 +229,12 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
                 };
                 if let Some(name) = name.filter(|name| names_page(name)) {
                     let name = crate::print::sql_string(&name);
-                    out.write(&format!("ref({name})"), at, end);
+                    // `like[[a]]`: the word before it stays a word.
+                    let glued = out
+                        .text
+                        .ends_with(|c: char| c.is_alphanumeric() || c == '_');
+                    let gap = if glued { " " } else { "" };
+                    out.write(&format!("{gap}ref({name})"), at, end);
                 } else {
                     let message = if has_end {
                         format!("`{token}` names no page")
@@ -256,15 +267,25 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
                     }
                     _ => {}
                 }
-                if let (Some(word), Some(join)) = (connector(token), joins.last_mut()) {
-                    *join = Some(word);
+                if let Some(last) = joins.last_mut() {
+                    *last = match token {
+                        "," => None,
+                        _ => connector(token).or(*last),
+                    };
                 }
-                if connector(token).is_some() || matches!(token, "(" | ",") {
-                    slot = Slot::Empty;
-                } else if !token.trim().is_empty() {
-                    slot = Slot::Full;
+                slot = match token {
+                    "(" | "," => Slot::Start,
+                    _ if connector(token).is_some() => Slot::Joined,
+                    _ if token.eq_ignore_ascii_case("not") => Slot::Not,
+                    _ if code => Slot::Full,
+                    _ => slot,
+                };
+                if code || token.is_ascii() {
+                    out.copy(token, at);
+                } else {
+                    // SQL knows no other white space.
+                    out.write(" ", at, end);
                 }
-                out.copy(token, at);
             }
         }
         at = end;
@@ -277,7 +298,7 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
 /// bracket in it cannot swallow the next active line (§4.2.1, §4.3.2 R4).
 fn off_row(text: &str, lines: &[Range<usize>]) -> (Option<&'static str>, Sql) {
     let authored: Vec<&str> = lines.iter().map(|line| &text[line.clone()]).collect();
-    let payload = authored.join("\n");
+    let payload = authored.join(" ");
     let places: Vec<usize> = lines.iter().flat_map(|l| l.start..=l.end).collect();
     let (own, body) = split_connector(&payload);
     let places = &places[payload.len() - body.len()..];
@@ -313,12 +334,17 @@ fn off_row(text: &str, lines: &[Range<usize>]) -> (Option<&'static str>, Sql) {
     (own, off)
 }
 
+/// Whether a condition begins with `token`, the next one of the query.
+fn begins_condition(token: &str) -> bool {
+    connector(token).is_none() && !matches!(token, "" | ")" | ",")
+}
+
 fn connector(word: &str) -> Option<&'static str> {
     (["and", "or"].into_iter()).find(|known| word.eq_ignore_ascii_case(known))
 }
 
 fn split_connector(payload: &str) -> (Option<&'static str>, &str) {
-    let split = payload.split_once(|c: char| c.is_ascii_whitespace());
+    let split = payload.split_once(char::is_whitespace);
     match split.map(|(word, rest)| (connector(word), rest)) {
         Some((Some(word), rest)) => (Some(word), rest.trim_start()),
         _ => (None, payload),

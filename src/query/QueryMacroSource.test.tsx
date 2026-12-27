@@ -81,35 +81,28 @@ function load(raw: string): void {
 const HOSTILE_ARGUMENT = '(and (task TODO) "a, b") {:title "Open, work"}';
 
 describe("a query macro is read from the block's raw source", () => {
-  it.each([
-    ['{{query (task TODO) {:title "Sprint }}', ' board"}}} after'],
-    ['{{query (property x "}}', '")}} after'],
-    ['{{query (task TODO) {:title "{{query (task DONE)}}', '"}}} after'],
-    ["{{tine-query content = 'x}}", " it's KEEP }} after"],
-  ])("a macro cut short inside a title or a string says so, whole, and leaves the text behind it: %s", async (macro, after) => {
-    const raw = `Before ${macro}${after}`;
+  it("keeps only the suffix when markup crosses a prematurely closed title", async () => {
+    const argument = '(task TODO) {:title "Sprint }} **inside"}';
+    const raw = `Before {{query ${argument}}} after** tail`;
     load(raw);
-    const parse = vi.spyOn(backend(), "parseQuery");
+    backendReadsQueries({ [argument]: { form: "(task TODO)" } });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await settle();
       expect(root.querySelectorAll(".query-block")).toHaveLength(1);
-      expect(root.querySelector('[role="alert"]')?.textContent).toMatch(/ends at the first `}}`/);
-      expect(root.querySelector('[role="alert"] code')?.textContent).toBe(macro);
-      expect(root.querySelector(".qs-gear")).toBeNull();
-      expect(parse).not.toHaveBeenCalled();
       const body = root.querySelector(".block-content")!.cloneNode(true) as HTMLElement;
       body.querySelector(".query-block")!.remove();
-      expect(body.textContent).toBe(`Before ${after}`);
+      expect(body.textContent).toBe("Before  after** tail");
       expect(doc.byId.query.raw).toBe(raw);
     } finally { dispose(); }
   });
 
   for (const format of ["md", "org"] as const) {
     for (const argument of [
-      '(task TODO) {:title "Sprint board"}',
+      '(task TODO) {:title "Sprint }} board"}',
       '(task TODO) {:title "x" :meta {:x 1}}',
-      '(property x "{")',
+      '(property x "}}")',
+      '(task TODO) {:title "{{query (task DONE)}}"}',
     ]) {
       it(`renders only the full parsed macro span in ${format}: ${argument}`, async () => {
         const suffix = format === "md" ? "\\*literal\\*" : "literal";

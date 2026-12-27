@@ -1627,6 +1627,71 @@ fn switched_off_lines_and_comments_never_touch_the_active_query() {
     }
 }
 
+/// `filter` with every switched-off condition switched on.
+fn switched_on(filter: Filter) -> Filter {
+    let all = |items: Vec<Filter>| items.into_iter().map(switched_on).collect();
+    match filter {
+        Filter::And { items } => Filter::and(all(items)),
+        Filter::Or { items } => Filter::or(all(items)),
+        Filter::Not { inner } => Filter::not(switched_on(*inner)),
+        Filter::Off { inner } => switched_on(*inner),
+        other => other,
+    }
+}
+
+#[test]
+fn a_switched_off_line_keeps_the_connector_written_on_it() {
+    let grouped = "-- #a\n--\n-- or #b\n--\n-- and #c\nor #d";
+    for (text, on) in [
+        (grouped.to_string(), "#a or (#b and #c) or #d"),
+        (
+            format!("#x and (\n{grouped}\n)"),
+            "#x and (#a or (#b and #c) or #d)",
+        ),
+        // Without a connector of its own the condition takes the line's.
+        ("-- #a\n--\n-- or #b\n#d".into(), "#a or #b or #d"),
+        // Nothing stands before the first line for its connector to join.
+        ("-- or #a\n#d".into(), "#a or #d"),
+        // The active query needs its `and`.
+        (
+            "#x and\n-- #a\n--\n-- or #b\n#d".into(),
+            "#x and #a and #b and #d",
+        ),
+        (
+            "#x and\n-- #a\n--\n-- or #b\nand #d".into(),
+            "#x and #a or #b and #d",
+        ),
+        ("not\n-- #a\nand #d".into(), "not #a and #d"),
+    ] {
+        let query = parse(&text);
+        assert!(!query.is_invalid(), "{text}: {:?}", query.diagnostics);
+        assert_eq!(
+            switched_on(query.filter.clone()),
+            message_free(on),
+            "{text}"
+        );
+        let saved = message_free(&crate::print::print_tql(&query));
+        assert_eq!(switched_on(saved), message_free(on), "{text}, saved");
+    }
+    // The line does not take the place of what `not` stands before.
+    assert!(parse("not\n-- #a\n#d").is_invalid());
+}
+
+#[test]
+fn a_name_ends_at_any_white_space_and_parts_the_word_before_it() {
+    let both = Filter::and(vec![Filter::page_ref("work"), Filter::page_ref("urgent")]);
+    for space in ['\u{a0}', '\u{3000}', '\u{2028}', '\t'] {
+        assert_eq!(message_free(&format!("#work{space}and #urgent")), both);
+    }
+    for (glued, apart) in [
+        ("content like[[Project%]]", "content like 'Project%'"),
+        ("content like#Project", "content like 'Project'"),
+        ("#work and[[urgent]]", "#work and #urgent"),
+    ] {
+        assert_eq!(message_free(glued), message_free(apart), "{glued}");
+    }
+}
+
 /// A query has no place for a note in a switched-off line, so the line is kept
 /// as it was typed, with a message, through a save from the builder.
 #[test]
@@ -1672,6 +1737,8 @@ fn reading_a_query_takes_time_in_proportion_to_its_length() {
         ("day > -7d", " and "),
         // Braces that never close, each in a tag of its own.
         ("#{", ""),
+        // Tags whose punctuation the block parser reads.
+        ("#a.#'", ""),
     ] {
         let text = |bytes: usize| vec![line; bytes / (line.len() + join.len())].join(join);
         let (short, long) = (text(4_000), text(32_000));

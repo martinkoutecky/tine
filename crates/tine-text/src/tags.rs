@@ -52,10 +52,11 @@ pub fn tag_for(name: &str) -> String {
 
 /// The page the `#word` that is `word` names in a block, `None` when the parser
 /// reads no tag there, or two: `#foo.` names foo, `#[[a b]]` names "a b".
-/// Also `None` above 1 KiB, longer than a page is called: the parser's cost is
-/// quadratic in a run of punctuation, and a query is outside content.
+/// Also `None` with more than 64 punctuation marks in a row: the parser's cost
+/// is quadratic in such a run, and a query is outside content.
 pub fn tag_name(word: &str) -> Option<String> {
-    if word.len() > 1024 {
+    let mut runs = word.as_bytes().split(|byte| !byte.is_ascii_punctuation());
+    if runs.any(|run| run.len() > 64) {
         return None;
     }
     let nodes = crate::bound::parse_inline_bounded(word, "md")?;
@@ -105,7 +106,12 @@ mod tests {
         ] {
             assert_eq!(tag_name(word).as_deref(), name, "{word}");
         }
-        assert_eq!(tag_name(&"#".repeat(1025)), None);
+        let long = "\u{4e2d}a-b".repeat(10_000);
+        assert_eq!(tag_name(&format!("#{long}")), Some(long));
+        // Text from outside cannot make the parser take seconds.
+        for run in ["#", "#.", "#'"] {
+            assert_eq!(tag_name(&run.repeat(32_000)), None);
+        }
     }
 
     #[test]
