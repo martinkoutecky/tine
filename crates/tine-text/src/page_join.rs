@@ -24,10 +24,11 @@ pub struct Keyed<'a> {
 }
 
 /// A page joined ([`join_files`]): its text, the page that is, every block with
-/// its key, and what it asks.
+/// its key, what it asks, and the file's page, with keys when it asks nothing.
 pub struct Joined {
     pub text: String,
     pub page: Document,
+    pub file: Document,
     pub asks: Option<Question>,
 }
 
@@ -49,6 +50,10 @@ pub struct Question {
 /// not touch, and there the page is as in `mine`. `asked` ([`Question::blocks`])
 /// goes on asking until `theirs` has there what `before` has, or is `mine`.
 ///
+/// The question holds only text that stands in `filed` too, a file's: a block
+/// is blank there else, which no file answers for the user. Text that was in no
+/// file would count as taken out by the program whose file lacks it.
+///
 /// Which block is which is told by the keys of two pages, else by their texts,
 /// and then asks more often. A text with merge markers, and a page
 /// that would not read back as it was joined, are one question about all of it.
@@ -59,6 +64,7 @@ pub fn join_files(
     before: Keyed,
     mine: Keyed,
     theirs: Keyed,
+    filed: Keyed,
     asked: &[BlockId],
     new_key: &mut dyn FnMut() -> BlockId,
 ) -> Joined {
@@ -69,9 +75,13 @@ pub fn join_files(
     let (mut old, mut own, mut file) = (read(before), read(mine), read(theirs));
     let known = [before, mine, theirs].map(|side| side.page.is_some());
     let theirs = theirs.text;
+    let other = (filed.text != before.text).then(|| read(filed));
     let mut names = Names::default();
     let lines = [&old, &own, &file].map(|page| names.lines(page));
-    let mut join = Join::new([&old, &own, &file], &lines, &names, known, new_key);
+    let had = other.as_ref().map(|other| names.lines(other));
+    let had = had.as_ref().unwrap_or(&lines[WAS]).iter();
+    let had: HashSet<_> = had.map(|line| line.text).collect();
+    let mut join = Join::new([&old, &own, &file], &lines, &names, known, had, new_key);
     let marked = |text| !vcs_conflict_markers(text, format).is_empty();
     // The user's page is the file's but for layout: the file stands as it is.
     let same = lines[MINE][0].whole == lines[FILE][0].whole;
@@ -84,21 +94,25 @@ pub fn join_files(
     });
     let keys = join.keys;
     drop(lines);
-    for (page, keys) in [(&mut old, &keys[WAS]), (&mut own, &keys[MINE])] {
+    let file_keys = &keys[if same { MINE } else { FILE }];
+    for (page, keys) in [
+        (&mut old, &keys[WAS]),
+        (&mut own, &keys[MINE]),
+        (&mut file, file_keys),
+    ] {
         give(&mut page.roots, &mut keys.iter().skip(1));
     }
     if same {
-        give(&mut file.roots, &mut keys[MINE].iter().skip(1));
         return Joined {
             text: theirs.to_owned(),
-            page: file,
+            page: file.clone(),
+            file,
             asks: None,
         };
     }
     let opts = parse_page(format, theirs, true).1.unwrap_or_default();
     let write = |page| written(page, theirs, &file, &opts);
-    let joined = || -> Option<Joined> {
-        let (page, left) = made?;
+    let joined = made.and_then(|(page, left)| {
         let asks = match left {
             None => None,
             Some((left, blocks)) => {
@@ -107,17 +121,26 @@ pub fn join_files(
             }
         };
         let (text, page) = write(page)?;
-        Some(Joined { text, page, asks })
-    };
-    joined().unwrap_or_else(|| Joined {
-        text: mine.text.to_owned(),
-        page: own,
-        asks: Some(Question {
-            text: before.text.to_owned(),
-            page: old,
+        Some((text, page, asks))
+    });
+    let (text, page, asks) = joined.unwrap_or_else(|| {
+        let (text, page) = match other {
+            None => (before.text.to_owned(), old),
+            Some(_) => Default::default(),
+        };
+        let whole = Question {
+            text,
+            page,
             blocks: asked.to_vec(),
-        }),
-    })
+        };
+        (mine.text.to_owned(), own, Some(whole))
+    });
+    Joined {
+        text,
+        page,
+        file,
+        asks,
+    }
 }
 
 /// `page` as a save writes it over the file `theirs`; `None` when it would not
@@ -178,6 +201,8 @@ struct Node<'a> {
 struct Join<'a, 'l> {
     org: bool,
     lines: &'l [Vec<Line<'a>>; 3],
+    /// The texts (`Line::text`) that a file is known to have had.
+    had: HashSet<usize>,
     keys: [Vec<BlockId>; 3],
     /// Without keys, as after a crash: the words of the blocks that are new in
     /// the file, where each stands.
@@ -254,6 +279,7 @@ impl<'a, 'l> Join<'a, 'l> {
         lines: &'l [Vec<Line<'a>>; 3],
         names: &Names,
         known: [bool; 3],
+        had: HashSet<usize>,
         new_key: &mut dyn FnMut() -> BlockId,
     ) -> Self {
         let [was, mine, theirs] = lines;
@@ -326,6 +352,7 @@ impl<'a, 'l> Join<'a, 'l> {
         Self {
             org: file.org,
             lines,
+            had,
             keys: [old_keys, own_keys, file_keys],
             new_words,
             new_keys,
@@ -742,6 +769,11 @@ impl<'a, 'l> Join<'a, 'l> {
         self.keys[FILE] = keys.collect();
     }
 
+    fn from_a_file(&self, line: &Line<'a>) -> &'a str {
+        let known = self.had.contains(&line.text);
+        known.then_some(line.raw).unwrap_or_default()
+    }
+
     fn asks(&self) -> bool {
         self.head || self.settled.contains(&false)
     }
@@ -751,7 +783,7 @@ impl<'a, 'l> Join<'a, 'l> {
     /// And the keys of the blocks there.
     fn page(&self, left: bool) -> (Document, Vec<BlockId>) {
         let head = match left {
-            true if self.head => self.lines[WAS][0].raw,
+            true if self.head => self.from_a_file(&self.lines[WAS][0]),
             true => self.lines[FILE][0].raw,
             false => &self.made[0].raw,
         };
@@ -828,7 +860,11 @@ impl Writer<'_, '_, '_> {
         let join = self.join;
         let (key, from) = (&join.keys[page][line], &join.lines[page][line]);
         self.copied.push(key.clone());
-        self.block(from.raw, key, |writer| {
+        let raw = match self.left {
+            true => join.from_a_file(from),
+            false => from.raw,
+        };
+        self.block(raw, key, |writer| {
             from.children
                 .iter()
                 .map(|line| writer.copy(page, *line))

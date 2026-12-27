@@ -1087,6 +1087,9 @@ impl<F: HostIo> Host<F> {
                 resolve,
                 from,
             } => {
+                if *resolve == Some(None) && self.pages.contains_key(key) {
+                    self.look(key);
+                }
                 let Some(mut page) = self.pages.get(key).cloned() else {
                     self.refused(request, key, Refusal::NotHeld);
                     self.finish_request(request);

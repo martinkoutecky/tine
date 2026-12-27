@@ -19,7 +19,7 @@ fn join(format: Format, [before, mine, theirs]: [Keyed; 3]) -> Joined {
         keys += 1;
         BlockId::from(format!("key {keys}"))
     };
-    join_files(format, before, mine, theirs, &[], &mut new_key)
+    join_files(format, before, mine, theirs, before, &[], &mut new_key)
 }
 
 fn number(blocks: &mut [DocBlock], next: &mut usize) {
@@ -496,7 +496,7 @@ fn page_text_from_before_a_crash_is_not_doubled_unasked() {
     let asks = |file: &str| {
         let mut key = || BlockId::from(uuid::Uuid::new_v4());
         let [was, mine, file] = [was, mine, file].map(|text| Keyed { text, page: None });
-        join_files(Format::Md, was, mine, file, &[], &mut key)
+        join_files(Format::Md, was, mine, file, was, &[], &mut key)
             .asks
             .is_some()
     };
@@ -523,7 +523,15 @@ fn page_new_block_with_one_key_on_both_sides_is_one_block() {
     let mut key = || BlockId::from(uuid::Uuid::new_v4());
     let text = |text, page| Keyed { text, page };
     let [mine, file] = [text(mine, Some(&pages[0])), text(file, Some(&pages[1]))];
-    let joined = join_files(Format::Md, text(was, None), mine, file, &[], &mut key);
+    let joined = join_files(
+        Format::Md,
+        text(was, None),
+        mine,
+        file,
+        text(was, None),
+        &[],
+        &mut key,
+    );
     assert_eq!(joined.text, "- typed on\n- one\n");
     assert_eq!(joined.asks.unwrap().text, "- one\n");
 }

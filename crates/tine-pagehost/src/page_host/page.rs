@@ -102,7 +102,9 @@ impl Page {
         asks: bool,
         carried: bool,
     ) {
-        if self.buf == sent {
+        // With a file that has it already it is still a change of `from`: more
+        // of the write that brought it may follow.
+        if self.buf == sent && !self.clean() {
             return self.take_text(sent, version);
         }
         self.typed_over(carried);
@@ -115,9 +117,15 @@ impl Page {
             self.base = Base::Known(if none { None } else { from.clone() });
             return self.take_text(sent, version);
         }
+        // A text the file had: `from` too, once the page's own is in it.
+        let filed = match &self.base {
+            Base::Known(base) if *base != self.buf => base,
+            _ => from,
+        };
         let joined = match asks && self.buf != *from {
-            true => Some((sent.clone(), Some(from.clone()))),
-            false => texts.join(from, &sent, &self.buf),
+            true if filed == from => Some((sent.clone(), Some(from.clone()))),
+            true => Some((sent.clone(), Some(Some(Arc::from(&b""[..]))))),
+            false => texts.join([from, &sent, &self.buf], filed),
         };
         let Some((mut page, left)) = joined.filter(|_| self.buf.is_some()) else {
             (self.conflict, self.risk) = (true, true);
@@ -126,27 +134,16 @@ impl Page {
         if let Some(left) = left {
             let held = self.buf.clone();
             let lost = texts.lost(from, &held, &page);
-            let beside = self.conflict || self.first.is_some();
-            match (&self.base, &mut self.first) {
-                // Asked about already: these places too, and the words that
-                // give way here stand beside the page's.
-                (Base::Known(base), _) if self.conflict => {
-                    self.base = Base::Known(texts.ask_too(&held, &left, base));
-                }
-                (_, Some(first)) => {
-                    first.was = texts.ask_too(&held, &left, &first.was);
-                }
-                _ if self.conflict => {}
-                _ => {
-                    self.first = Some(First {
-                        text: held,
-                        version: self.version,
-                        was: left,
-                        lost: lost.clone(),
-                    })
-                }
-            }
-            if beside && lost.is_some() {
+            if !self.conflict && self.first.is_none() {
+                self.first = Some(First {
+                    text: held,
+                    version: self.version,
+                    was: left,
+                    lost,
+                });
+            } else if lost.is_some() {
+                // It asks already: the words that give way here stand beside
+                // the page's.
                 page = texts.beside(&page, &lost);
                 self.beside = true;
             }
@@ -169,7 +166,7 @@ impl Page {
         let whole = deleted || self.beside || self.buf.is_none() || asks && self.buf != *before;
         let joined = match whole {
             true => None,
-            false => texts.join(before, &self.buf, theirs),
+            false => texts.join([before, &self.buf, theirs], before),
         };
         let Some((page, left)) = joined else {
             (self.conflict, self.risk) = (true, true);
@@ -211,16 +208,16 @@ impl Page {
     }
 
     /// Keep mine, over the file as `base`, which the user saw. One written
-    /// since is joined with it.
+    /// since is joined with it; where there was none, the page asks about it.
     pub(super) fn resolve(&mut self, bytes: Text, base: Text, version: u64) {
         self.buf = bytes;
         self.typed = true;
         self.version = version;
-        self.conflict = false;
+        self.conflict = base.is_none() && matches!(self.obs, Some(Some(_)));
         self.first = None;
-        self.unjoined = self.obs != Some(base.clone());
+        self.unjoined = !self.conflict && self.obs != Some(base.clone());
         self.base = Base::Known(base);
-        self.risk |= self.unjoined;
+        self.risk |= self.unjoined || self.conflict;
         (self.unremoved, self.beside) = (false, false);
     }
 

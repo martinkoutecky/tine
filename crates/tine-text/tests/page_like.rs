@@ -710,7 +710,7 @@ impl Case {
             *new += 1;
             key(*new)
         };
-        join_files(format, was, mine, theirs, &sides.asked, &mut new_key)
+        join_files(format, was, mine, theirs, was, &sides.asked, &mut new_key)
     }
 
     /// Whether the texts read as the pages they are of.
@@ -788,8 +788,20 @@ impl Case {
         match (right, cannot_tell(&self.was, &self.file, &did.near)) {
             (Ok(()), _) => Ok(Outcome::Right),
             (Err(_), Some(why)) => Ok(Outcome::Exempt(why)),
+            (Err(why), _) if why == "removed, and changed there" && self.child_of_none() => Ok(
+                Outcome::Exempt("a child for a page whose every block the user replaced"),
+            ),
             (Err(why), None) => Err(fail(&why)),
         }
+    }
+
+    /// The user replaced every block, and the program only added some.
+    fn child_of_none(&self) -> bool {
+        let mut old = self.was.order().into_iter().skip(1);
+        old.all(|at| {
+            let line = &self.was.0[at];
+            self.mine.find(line.no).is_none() && self.file.text_of(line.no) == Some(&line.text)
+        })
     }
 
     /// No number stands twice, on the page and on the one it asks from, and none

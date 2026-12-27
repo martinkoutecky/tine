@@ -5,6 +5,9 @@
 //! test of either crate cannot name it over its own `cfg(test)` build.
 #![cfg(feature = "host")]
 
+#[path = "../../test-support/temp_dir.rs"]
+mod test_support;
+
 use std::sync::Arc;
 use tine_engine::WriteEngine;
 use tine_index::model::PageDto;
@@ -74,7 +77,6 @@ pub fn save_on(
 struct Running {
     store: Arc<Store>,
     host: PageHost,
-    _app_data: tempfile::TempDir,
 }
 
 /// A thread-local slot that holds a test host. Windows runs thread-local
@@ -108,13 +110,12 @@ impl std::ops::Deref for HostWriter {
 
 impl HostWriter {
     pub fn start(store: &Arc<Store>) -> Self {
-        let app_data = tempfile::tempdir().unwrap();
-        let host = PageHost::start_for_tests(store, app_data.path()).unwrap();
+        let app_data = test_support::fresh_dir("tine-test-host-");
+        let host = PageHost::start_for_tests(store, &app_data).unwrap();
         host.files_are_old_for_tests();
         Self(Arc::new(Running {
             store: store.clone(),
             host,
-            _app_data: app_data,
         }))
     }
 

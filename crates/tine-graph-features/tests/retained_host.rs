@@ -581,6 +581,7 @@ fn hosted(label: &str, files: &[(&str, &str)]) -> (PathBuf, PathBuf, Arc<Store>,
     let store = Arc::new(Store::open(&dir, Default::default()).unwrap().0);
     store.whole_graph().unwrap();
     let host = PageHost::start_for_tests(&store, &app_data).unwrap();
+    host.files_are_old_for_tests();
     (dir, app_data, store, host)
 }
 

@@ -210,7 +210,8 @@ fn files(root: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
         .collect()
 }
 
-/// Type `body` into page a as a window does, and answer the id it consumed.
+/// Type `body` into page a as a window does, and answer the id it consumed. If
+/// the page went on under it, it is sent again with the page it was typed on.
 fn type_into_page_a(slot: &GraphSlot, body: &str, before_submit: impl FnOnce()) -> u64 {
     let host = slot.host.read().unwrap();
     let host: &PageHost = host.running().unwrap();
@@ -231,15 +232,24 @@ fn type_into_page_a(slot: &GraphSlot, body: &str, before_submit: impl FnOnce()) 
     );
     let page = PageId::from("pages/a.md");
     let opened = serde_json::to_value(host.open(session, id, &page).unwrap()).unwrap();
-    let version = answered(id)["page"]["version"].as_u64().unwrap();
-    before_submit();
     let key = opened["key"].as_str().unwrap();
-    let dto = slot.store.page_of(&page, body.as_bytes()).unwrap().doc;
-    let kinds = [EditKind::SaveBlock];
-    host.submit(session, id + 1, key, &dto, version, None, &kinds)
-        .unwrap();
-    answered(id + 1);
-    id + 1
+    let admission = host.admitted(session, key).unwrap();
+    let version = answered(id)["page"]["version"].as_u64().unwrap();
+    let dto = |text: &[u8]| slot.store.page_of(&page, text).unwrap().doc;
+    let from = dto(&fs::read(slot.root_key.as_path().join("pages/a.md")).unwrap());
+    before_submit();
+    let submit = |id, version, from| {
+        let (dto, kinds) = (dto(body.as_bytes()), [EditKind::SaveBlock]);
+        host.submit_admitted(&admission, id, &dto, version, None, from, &kinds)
+            .unwrap();
+        answered(id)["answer"].take()
+    };
+    let answer = submit(id + 1, version, None);
+    if answer["outcome"]["reason"] != "behind" {
+        return id + 1;
+    }
+    assert_eq!(submit(id + 2, 0, Some(&from))["took"], true);
+    id + 2
 }
 
 fn open(root: &Path) -> Result<Store, String> {

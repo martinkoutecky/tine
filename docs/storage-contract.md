@@ -167,8 +167,10 @@ file is not what the page was made from, the host joins the three
 - **A question** is about closed places only: what lies between the nearest
   found blocks the user did not touch, with every other place a block of it
   stands in. There the page is the user's; what the page was made from becomes
-  the file's text with only them as they were, and the review
-  (`live_conflict_diff`, `PageHost::base_text`) shows no other. It goes on
+  the file's text with only them as they were (blank where no file is known to
+  have had that text), and the review
+  (`live_conflict_diff`, `PageHost::base_text`) shows no other. "Keep mine" over
+  a missing file looks for one first and asks about it. It goes on
   asking, whatever is written meanwhile, until the user answers or the file has
   there again what was there before, or reads as the user's page but for layout.
   A late text that clashes with a page that asks already puts what gave way beside the page's blocks; then only the user ends
@@ -193,9 +195,12 @@ Taken for granted by the join, because the file cannot tell: one block between
 the same two neighbours with half its words is the same block; of equal blocks,
 equal in all above and below, the first is the first; a text that stands once
 before and once now is the same block. Otherwise the change goes to the block
-that looks like it.
+that looks like it. A child a program adds just as the user replaces every block
+of the page stands under one of the new ones.
 
-Not covered: a program that writes in place and pauses for longer than the
+Not covered: the notice of taken words may name a program's own, or miss words
+put back and taken out again within a minute; two equal blocks may bring a
+needless question; a program that writes in place and pauses for longer than the
 wait, or during a flush, a close or a stop; a late program whose read is older
 than a minute (its text stands, unnamed); a kill in the half second before a
 recovery record is made. A crash may bring a question back that the join or the

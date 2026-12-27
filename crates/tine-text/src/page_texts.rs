@@ -71,45 +71,41 @@ impl Texts {
     }
 
     /// The change from `was` to `mine`, made in `theirs` ([`join_files`]), and
-    /// what the page asks from. `None` when a text is not one.
-    pub fn join(&mut self, was: &Text, mine: &Text, theirs: &Text) -> Option<(Text, Option<Text>)> {
+    /// what the page asks from, which has only text of the file `filed`. `None`
+    /// when a text is not one.
+    pub fn join(
+        &mut self,
+        [was, mine, theirs]: [&Text; 3],
+        filed: &Text,
+    ) -> Option<(Text, Option<Text>)> {
         let [a, b, c] = strings([was, mine, theirs])?;
+        let d = std::str::from_utf8(filed.as_deref().unwrap_or_default()).ok()?;
         let known = |text: &Text| self.known.iter().find(|known| known.text == *text);
-        let [before, own, file] = [was, mine, theirs].map(known);
+        let [before, own, file, filed] = [was, mine, theirs, filed].map(known);
         fn keyed<'t>(text: &'t str, known: Option<&'t Known>) -> Keyed<'t> {
             let page = known.map(|known| &*known.page);
             Keyed { text, page }
         }
         let asked = before.map_or(&[][..], |known| &known.asked);
         let mut new_key = || BlockId::from(uuid::Uuid::new_v4());
-        let (a, b, c) = (keyed(a, before), keyed(b, own), keyed(c, file));
-        let joined = join_files(self.format, a, b, c, asked, &mut new_key);
+        let [a, b, c] = [keyed(a, before), keyed(b, own), keyed(c, file)];
+        let joined = join_files(self.format, a, b, c, keyed(d, filed), asked, &mut new_key);
         let text = |text: String| Some(Arc::from(text.into_bytes()));
-        let asks = joined.asks.map(|asks| {
-            let left = text(asks.text);
-            self.know(&left, Arc::new(asks.page), asks.blocks);
-            left
-        });
+        // What the page is made from now has its keys too.
+        let asks = match joined.asks {
+            Some(asks) => {
+                let left = text(asks.text);
+                self.know(&left, Arc::new(asks.page), asks.blocks);
+                Some(left)
+            }
+            None => {
+                self.know(theirs, Arc::new(joined.file), Vec::new());
+                None
+            }
+        };
         let page = text(joined.text);
         self.know(&page, Arc::new(joined.page), Vec::new());
         Some((page, asks))
-    }
-
-    /// What `old` asks from, with what the change from `held` to `left`, asked
-    /// about too, was made from.
-    pub fn ask_too(&mut self, held: &Text, left: &Text, old: &Text) -> Text {
-        let asked = |texts: &Self, text: &Text| {
-            let known = texts.known.iter().find(|known| known.text == *text);
-            known.map_or(Vec::new(), |known| known.asked.clone())
-        };
-        let asked = [asked(self, old), asked(self, left)].concat();
-        let Some((text, _)) = self.join(held, left, old) else {
-            return left.clone();
-        };
-        let page = self.known.iter().find(|known| known.text == text);
-        let page = page.unwrap().page.clone();
-        self.know(&text, page, asked);
-        text
     }
 
     /// The blocks `held` has more than `from`, and that lost words in `page`,
@@ -148,7 +144,7 @@ impl Texts {
     /// `text` with the change from `was` to `now`, the words of both where both
     /// changed the same.
     pub fn carry(format: Format, text: &Text, was: &Text, now: &Text) -> Option<Text> {
-        let (both, asks) = Self::new(format).join(was, text, now)?;
+        let (both, asks) = Self::new(format).join([was, text, now], was)?;
         let theirs = asks.and_then(|_| Self::went(format, [was, now, &both]));
         let theirs = theirs.map(|theirs| blocks(format, &theirs.words));
         Some(match theirs {

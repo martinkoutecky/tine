@@ -574,3 +574,129 @@ fn text_over_an_unknown_base_asks() {
         assert_eq!(w.file().as_deref(), Some(file));
     }
 }
+
+/// What a question is asked from was in a file: words that never were, there,
+/// would go without a word when a program writes a page without them.
+#[test]
+fn a_question_is_asked_from_text_a_file_had() {
+    let mut w = held("- a\n- b\n", "- a mine\n- b\n");
+    w.program(Some("- a theirs\n- b\n"));
+    w.wait(20_000);
+    assert!(w.asks());
+    w.look();
+    w.types("- a mine\n- b new\n");
+    w.types("- a mine\n- b new one\n");
+    (w.version, w.shown) = (0, "- a mine\n- b new\n".into());
+    w.types("- a mine\n- b new two\n");
+    let Base::Known(Some(from)) = &w.page().base else {
+        panic!("it has a file");
+    };
+    let from = String::from_utf8_lossy(from).into_owned();
+    assert_eq!(from, "- a\n- b\n");
+    w.program(Some("- a theirs\n- b\n- c\n"));
+    w.wait(20_000);
+    let text = w.text();
+    assert!(w.asks() && ["new", "one", "two"].iter().all(|word| text.contains(word)));
+}
+
+/// "Keep mine" was said to a page that had no file. A program has written one
+/// by then, seen or not: the page asks about it, and neither text stands twice.
+#[test]
+fn keep_mine_over_no_file_asks_about_one_written_since() {
+    for seen in [true, false] {
+        let (old, mine) = ("- a\n- b\n", "- typed here\n- b\n");
+        let mut w = held(old, mine);
+        w.program(None);
+        w.wait(20_000);
+        assert!(w.asks());
+        match seen {
+            true => w.program(Some(old)),
+            false => fs::write(w.path(), old).unwrap(),
+        }
+        let version = w.page().version;
+        w.request(RequestKind::Submit {
+            bytes: Some(Arc::from(mine.as_bytes())),
+            version,
+            resolve: Some(None),
+            from: None,
+        });
+        w.wait(20_000);
+        assert_eq!((w.text().as_str(), w.asks()), (mine, true), "seen {seen}");
+        assert_eq!(w.file().as_deref(), Some(old));
+    }
+}
+
+/// A block the user removed while half a program's write was in the file, which
+/// had it no more either, does not come back with the rest of that write.
+#[test]
+fn a_block_removed_during_a_half_write_stays_removed() {
+    let (whole, half) = ("- a\n- gone\n", "- a\n");
+    let mut w = saved("- a\n", whole);
+    w.look();
+    w.program(Some(half));
+    w.types(half);
+    w.program(Some(whole));
+    w.wait(20_000);
+    assert_eq!((w.text().as_str(), w.asks()), (half, false));
+    assert_eq!(w.file().as_deref(), Some(half));
+}
+
+/// Two writes, one after the other, change other blocks under a blank one while
+/// the user's text waits: the second asks no more than the first.
+#[test]
+fn a_second_write_beside_unsaved_text_asks_nothing() {
+    let page = |mine: &str, theirs: &str, last: &str| {
+        format!("-\n\t- one two {mine} three\n\t- four five {theirs} six\n- end {last}\n")
+    };
+    let read = |text: &str| {
+        let mut page = tine_text::doc::parse_page(Format::Md, text, false).0;
+        for (block, key) in page.roots.iter_mut().zip(["blank", "end"]) {
+            block.uuid = key.into();
+            for (at, child) in block.children.iter_mut().enumerate() {
+                child.uuid = format!("child {at}").into();
+            }
+        }
+        Arc::new(page)
+    };
+    let (old, typed) = (page("a", "b", "c"), page("typed", "b", "c"));
+    let mut w = W::new("a.md", Some(&old));
+    let documents = w.p.host.documents.of("a.md");
+    for text in [&old, &typed] {
+        documents.keep(&Some(Arc::from(text.as_bytes())), &read(text));
+    }
+    w.program(Some(&page("a", "b", "first")));
+    w.types(&typed);
+    // The two are joined, and the save of that has not begun.
+    let file = fs::File::options().append(true).open(w.path()).unwrap();
+    let date = std::time::SystemTime::now() - std::time::Duration::from_secs(9);
+    file.set_modified(date).unwrap();
+    w.p.clock.0.set(w.p.clock.0.get() + 9_000);
+    while w.page().unjoined {
+        w.p.poll();
+    }
+    w.program(Some(&page("a", "second", "first")));
+    w.wait(20_000);
+    assert_eq!(
+        (w.text(), w.asks()),
+        (page("typed", "second", "first"), false)
+    );
+}
+
+/// The late text was typed on an older page than its file has: a program that
+/// writes that file once more does not answer for the user.
+#[test]
+fn a_file_written_again_does_not_end_a_question_about_a_late_text() {
+    let (old, file) = ("- a b c d\n- x\n", "- a theirs b c d\n- x\n");
+    let mut w = W::new("a.md", Some(old));
+    w.program(Some(file));
+    w.look();
+    w.types("- a theirs b c d here\n- x\n");
+    (w.version, w.shown) = (0, old.into());
+    w.types("- a mine b c d\n- x\n");
+    w.wait(20_000);
+    assert!(w.asks());
+    w.program(Some(file));
+    w.wait(20_000);
+    assert!(w.asks() && w.text().contains("mine"));
+    assert_eq!(w.file().as_deref(), Some(file));
+}

@@ -27,10 +27,7 @@ fn exclusive_integration_lock() -> std::sync::RwLockWriteGuard<'static, ()> {
 /// from the private build graph): the folder it landed in and its page count.
 /// Each call writes a fresh folder outside the graph.
 fn published_site(store: &tine_store::Store) -> std::io::Result<(String, usize)> {
-    let parent = tempfile::Builder::new()
-        .prefix("tine-published-site-")
-        .tempdir()?
-        .keep();
+    let parent = crate::test_support::fresh_dir("tine-published-site-");
     let receipt = tine_render::publish_query::publish_static(
         store,
         &parent,

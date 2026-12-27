@@ -820,6 +820,7 @@ pub fn tine_text::page_header::title_property_in(&tine_text::block_regions::Bloc
 pub mod tine_text::page_join
 pub struct tine_text::page_join::Joined
 pub tine_text::page_join::Joined::asks: core::option::Option<tine_text::page_join::Question>
+pub tine_text::page_join::Joined::file: tine_text::doc::Document
 pub tine_text::page_join::Joined::page: tine_text::doc::Document
 pub tine_text::page_join::Joined::text: alloc::string::String
 pub struct tine_text::page_join::Keyed<'a>
@@ -836,7 +837,7 @@ pub struct tine_text::page_join::Question
 pub tine_text::page_join::Question::blocks: alloc::vec::Vec<tine_text::block_id::BlockId>
 pub tine_text::page_join::Question::page: tine_text::doc::Document
 pub tine_text::page_join::Question::text: alloc::string::String
-pub fn tine_text::page_join::join_files(tine_base::format::Format, tine_text::page_join::Keyed<'_>, tine_text::page_join::Keyed<'_>, tine_text::page_join::Keyed<'_>, &[tine_text::block_id::BlockId], &mut dyn core::ops::function::FnMut() -> tine_text::block_id::BlockId) -> tine_text::page_join::Joined
+pub fn tine_text::page_join::join_files(tine_base::format::Format, tine_text::page_join::Keyed<'_>, tine_text::page_join::Keyed<'_>, tine_text::page_join::Keyed<'_>, tine_text::page_join::Keyed<'_>, &[tine_text::block_id::BlockId], &mut dyn core::ops::function::FnMut() -> tine_text::block_id::BlockId) -> tine_text::page_join::Joined
 pub fn tine_text::page_join::words_that_went(tine_base::format::Format, &str, &str, &str) -> core::option::Option<tine_text::page_join::Lost>
 pub mod tine_text::page_preamble
 pub struct tine_text::page_preamble::HeaderEntry
@@ -912,10 +913,9 @@ pub mod tine_text::page_texts
 pub struct tine_text::page_texts::Texts
 impl tine_text::page_texts::Texts
 pub fn tine_text::page_texts::Texts::and(&core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<alloc::sync::Arc<[u8]>>
-pub fn tine_text::page_texts::Texts::ask_too(&mut self, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<alloc::sync::Arc<[u8]>>
 pub fn tine_text::page_texts::Texts::beside(&mut self, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<alloc::sync::Arc<[u8]>>
 pub fn tine_text::page_texts::Texts::carry(tine_base::format::Format, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<core::option::Option<alloc::sync::Arc<[u8]>>>
-pub fn tine_text::page_texts::Texts::join(&mut self, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<(core::option::Option<alloc::sync::Arc<[u8]>>, core::option::Option<core::option::Option<alloc::sync::Arc<[u8]>>>)>
+pub fn tine_text::page_texts::Texts::join(&mut self, [&core::option::Option<alloc::sync::Arc<[u8]>>; 3], &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<(core::option::Option<alloc::sync::Arc<[u8]>>, core::option::Option<core::option::Option<alloc::sync::Arc<[u8]>>>)>
 pub fn tine_text::page_texts::Texts::keep(&mut self, &core::option::Option<alloc::sync::Arc<[u8]>>, &alloc::sync::Arc<tine_text::doc::Document>)
 pub fn tine_text::page_texts::Texts::lost(&self, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<alloc::sync::Arc<[u8]>>
 pub fn tine_text::page_texts::Texts::new(tine_base::format::Format) -> Self

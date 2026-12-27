@@ -65,6 +65,13 @@ impl<F: HostIo> Host<F> {
         true
     }
 
+    /// See what the file of the page `key` has now.
+    pub(super) fn look(&mut self, key: &str) {
+        if let Ok(bytes) = self.fs.read_page(key) {
+            self.adopt_read(key, bytes);
+        }
+    }
+
     pub(super) fn start_save(&mut self, key: &str) -> Disposition {
         if !self.alive || self.job.is_some() {
             return Disposition::Disabled;

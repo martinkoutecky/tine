@@ -57,6 +57,8 @@ struct World {
     words: HashMap<String, Word>,
     /// Texts the file had, with the time each was replaced.
     older: Vec<String>,
+    /// Every word the file ever had.
+    filed: HashSet<String>,
     /// Texts a program had only begun, and whether the user typed on one: what
     /// becomes of the block it was cut off in is nobody's promise.
     cut: HashSet<String>,
@@ -97,7 +99,11 @@ struct World {
     /// There the other side is Tine's commands, not programs.
     commands: bool,
     log: Vec<String>,
-    /// A block that lost its key while the user was in it.
+    /// Words the user put back.
+    put_back: HashSet<String>,
+    /// What came out as nobody promises it, and is counted.
+    assumed: Vec<&'static str>,
+    /// What went wrong on the way.
     wrong: Option<String>,
     _root: tempfile::TempDir,
 }
@@ -174,6 +180,7 @@ impl World {
                 },
             )
         });
+        let filed = Words::split(&text);
         let mut world = Self {
             case,
             key,
@@ -183,6 +190,7 @@ impl World {
             window: Window::default(),
             words: words.collect(),
             older: vec![text],
+            filed,
             cut: HashSet::new(),
             typed_on_cut: false,
             rest: None,
@@ -200,6 +208,8 @@ impl World {
             apart: page.iter().position(|row| long(&row.1)).filter(|_| apart),
             commands: apart && seed % 2 == 0,
             log: Vec::new(),
+            put_back: HashSet::new(),
+            assumed: Vec::new(),
             wrong: None,
             _root: root,
         };
@@ -261,9 +271,12 @@ impl World {
     /// One step of the host.
     fn poll(&mut self) -> Disposition {
         let file = self.file();
+        self.filed.extend(Words::split(&file));
         let step = self.p.poll();
         self.lands();
         let now = self.file();
+        self.filed.extend(Words::split(&now));
+        self.asks_from_files();
         if now != file {
             self.written = None;
             self.undone.clear();
@@ -294,6 +307,19 @@ impl World {
         let saved = |page: &Page| page.clean() || now != file && text_of(&page.buf) == now;
         self.closing &= !self.page().is_none_or(saved);
         step
+    }
+
+    /// What a question is asked from has only words that some file had: a file
+    /// without the others would count as a program having removed them.
+    fn asks_from_files(&mut self) {
+        let base = self.page().filter(|page| page.conflict);
+        let base = base.map(|page| page.base.clone());
+        if let Some(Base::Known(base)) = base {
+            let never = &Words::split(&text_of(&base)) - &self.filed;
+            let never = never.into_iter().next();
+            let never = never.map(|word| format!("{word} was in no file, and it asks from it"));
+            self.wrong = self.wrong.take().or(never);
+        }
     }
 
     /// The host has what the command made.
@@ -351,6 +377,7 @@ impl World {
         }
         let what = ["a command", "a rename"][usize::from(renames)];
         self.log.push(format!("{what} makes it\n{made}"));
+        self.typed_on_cut |= self.cut.contains(&was);
         self.landing = Some((was, made));
         self.lands();
         true
@@ -390,6 +417,9 @@ impl World {
         }
         if !put_back {
             self.kept.extend(named.iter().cloned());
+        }
+        if put_back {
+            self.put_back.extend(named.iter().cloned());
         }
         for word in &named {
             let gone = !there.contains(word);
@@ -538,6 +568,7 @@ impl World {
                 lost = Some(block.raw().to_owned());
             }
         });
+        let lost = lost.map(|lost| format!("another block than the one typed in: {lost:?}"));
         self.wrong = self.wrong.take().or(lost);
     }
 
@@ -604,7 +635,10 @@ impl World {
     /// what is typed there next is typed on an empty page.
     fn deletes(&mut self) {
         self.send();
-        if self.window.version != self.page().map_or(0, |page| page.version) || self.asks() {
+        // Nor while a command's change is on its way: that comes first, and the
+        // deletion is refused.
+        let behind = self.window.version != self.page().map_or(0, |page| page.version);
+        if behind || self.landing.is_some() || self.asks() {
             return;
         }
         let fails = self.case.rng.below(2) * 4;
@@ -664,12 +698,14 @@ impl World {
                 }
             }
         });
-        let documents = &mut self.p.host.documents;
-        for (text, page) in [(&from, &self.window.typed_on), (&to, &self.window.page)] {
-            documents
-                .of(self.key)
-                .keep(&Some(Arc::from(text.as_bytes())), page);
-        }
+        // The keys of both come with each request.
+        let keep = |world: &mut Self| {
+            let documents = world.p.host.documents.of(world.key);
+            for (text, page) in [(&from, &world.window.typed_on), (&to, &world.window.page)] {
+                documents.keep(&Some(Arc::from(text.as_bytes())), page);
+            }
+        };
+        keep(self);
         let version = self.window.version;
         let sent = |from: Option<&str>| RequestKind::Submit {
             bytes: Some(Arc::from(to.as_bytes())),
@@ -687,6 +723,7 @@ impl World {
             .iter()
             .any(|event| matches!(event, Event::Refused { .. }))
         {
+            keep(self);
             self.request(sent(Some(&from)));
         }
         self.window.from = to;
@@ -723,6 +760,9 @@ impl World {
         }
         if mine {
             self.unsaved.extend(was.difference(&now).cloned());
+            // What the user takes out too is not owed a word.
+            self.taken
+                .retain(|word| !was.contains(word) || now.contains(word));
         }
         let shown = Words::split(&self.window.from);
         // A block changed there, whose words a program has taken out since, is
@@ -745,7 +785,9 @@ impl World {
             }
         }
         for word in now.difference(&was) {
-            let again = !mine && (shown.contains(word) || self.unsaved.contains(word));
+            // One that a program writes twice, as on an older page, may stay so.
+            let again = shown.contains(word) || self.unsaved.contains(word);
+            let again = !mine && (again || still.contains_key(word));
             // One written back that the user is taking out may go or stay.
             let (there, saved) = (mine || !self.unsaved.contains(word), None);
             let with = with.remove(word).unwrap_or_default();
@@ -793,6 +835,10 @@ impl World {
         let (now, rest) = text.split_at(at.unwrap_or(text.len()));
         let mut file = fs::File::create(self.graph.join(self.key)).unwrap();
         file.write_all(now.as_bytes()).unwrap();
+        // The test's clock went on since Tine's save, the file system's may not
+        // have: a write of the same length would pass for that save.
+        let date = std::time::SystemTime::now() - std::time::Duration::from_millis(50);
+        file.set_modified(date).unwrap();
         self.written = Some(self.now());
         if !rest.is_empty() {
             self.cut.insert(now.into());
@@ -899,6 +945,8 @@ impl World {
                 let mut host = host(&self.graph, &self.app, self.key);
                 host.stop();
                 host.launch();
+                // As the real launch does, before any window has the page.
+                let _ = host.observe_read(self.key);
                 self.p = Progress::new(host, clock);
                 self.window = Window::default();
                 self.open();
@@ -984,23 +1032,29 @@ impl World {
 
     /// The rule, once all has settled.
     fn check(&mut self) -> Result<(), String> {
-        let lost = self.wrong.take();
-        must!(
-            lost.is_none(),
-            "another block than the one typed in: {lost:?}"
-        );
         self.window.composing = false;
         self.p.host.fs.faults.clear();
         self.send();
         self.wait(31_000);
         self.send();
         self.wait(31_000);
+        if let Some(wrong) = self.wrong.take() {
+            return Err(wrong);
+        }
         let (file, asks) = (self.file(), self.asks());
         let page = self.page().map_or(file.clone(), |page| text_of(&page.buf));
-        must!(
-            !asks || self.apart.is_none() || self.typed_on_cut,
-            "it asks about blocks only one side changed"
-        );
+        if asks && self.apart.is_some() && !self.typed_on_cut {
+            let equal = |text: &String| {
+                let rows = rows(&read(text, self.case.org));
+                let mut seen = HashSet::new();
+                !rows
+                    .iter()
+                    .all(|row| seen.insert(row.1.trim_end().to_owned()))
+            };
+            let equal = equal(&page) || self.older.iter().any(equal);
+            must!(equal, "it asks about blocks only one side changed");
+            self.assumed.push("a needless question beside equal blocks");
+        }
         must!(asks || page == file, "the page is not in its file:\n{page}");
         let twice = Words::of(&read(&page, self.case.org)).1;
         let mut twice = twice.iter().filter(|word| {
@@ -1012,6 +1066,13 @@ impl World {
             "a word is there twice"
         );
         let (on_page, in_file) = (Words::split(&page), Words::split(&file));
+        // What a program wrote into a page the user was deleting went with it.
+        let binned = fs::read_dir(self.graph.join("logseq/.recycle"));
+        let binned = binned.into_iter().flatten().map(|entry| {
+            let text = fs::read(entry.unwrap().path()).unwrap();
+            Words::split(&String::from_utf8_lossy(&text))
+        });
+        let binned: HashSet<_> = binned.flatten().collect();
         for (word, story) in &self.words {
             let Word {
                 there,
@@ -1026,7 +1087,8 @@ impl World {
             if asks && by(word) == 'c' && saved.is_none() {
                 continue;
             }
-            if *there && !self.halved.contains(word) {
+            let in_bin = !*mine && binned.contains(word);
+            if *there && !self.halved.contains(word) && !in_bin {
                 must!(has, "{word} is gone");
                 must!(*mine || in_file.contains(word), "{word} is not in the file");
             } else if !*there && !asks && !self.typed_on_cut && !again {
@@ -1059,7 +1121,11 @@ impl World {
         let noticed = Words::split(&named.join(" "));
         for word in &self.taken {
             let shown = on_page.contains(word) || noticed.contains(word);
-            must!(shown, "{word} was taken out without a word");
+            let again = self.put_back.contains(word);
+            must!(shown || again, "{word} was taken out without a word");
+            if !shown {
+                self.assumed.push("words put back are not named again");
+            }
         }
         for block in &named {
             // Tine wrote the user's words, and all that the user kept.
@@ -1070,13 +1136,12 @@ impl World {
             let gone = |word: &String| ours(word) && !in_file.contains(word);
             let lost = |word: &String| self.double.contains(word) || gone(word);
             let words = Words::split(block);
-            must!(
-                words.is_empty()
-                    || block.contains("TODO")
-                    || block.contains("DONE")
-                    || words.iter().any(lost),
-                "it names words nobody took out: {block:?}"
-            );
+            let state = block.contains("TODO") || block.contains("DONE");
+            if !words.is_empty() && !state && !words.iter().any(lost) {
+                let theirs = words.iter().any(|word| !ours(word));
+                must!(theirs, "it names words nobody took out: {block:?}");
+                self.assumed.push("the notice names a program's words");
+            }
         }
         Ok(())
     }
@@ -1147,7 +1212,7 @@ fn named(world: &World) -> Vec<String> {
 }
 
 /// `Err`: what went wrong, and how it came to it.
-fn run(seed: u64, steps: usize) -> Result<bool, String> {
+fn run(seed: u64, steps: usize) -> Result<(bool, Vec<&'static str>), String> {
     let mut world = World::new(seed);
     world.log.push(format!("the file\n{}", world.file()));
     for _ in 0..steps {
@@ -1161,7 +1226,7 @@ fn run(seed: u64, steps: usize) -> Result<bool, String> {
         world.file()
     );
     result
-        .map(|()| asks)
+        .map(|()| (asks, world.assumed.clone()))
         .map_err(|why| format!("{why}\n{}\n{end}", world.log.join("\n")))
 }
 
@@ -1173,6 +1238,7 @@ fn typing_beside_programs_loses_and_restores_nothing() {
     let from = from.map_or(1, |n| n.parse().unwrap());
     let next = std::sync::atomic::AtomicU64::new(from);
     let found = Mutex::new((0_u64, BTreeMap::<String, (u64, String)>::new()));
+    let assumed = Mutex::new(BTreeMap::<&str, Vec<u64>>::new());
     std::thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| loop {
@@ -1182,8 +1248,13 @@ fn typing_beside_programs_loses_and_restores_nothing() {
                 }
                 // The shortest run of the seed that fails.
                 let failed = match run(seed, 8) {
-                    Ok(asks) => {
+                    Ok((asks, taken_for_granted)) => {
                         found.lock().unwrap().0 += u64::from(asks);
+                        let mut assumed = assumed.lock().unwrap();
+                        for what in taken_for_granted {
+                            let seeds = assumed.entry(what).or_default();
+                            seeds.extend((seeds.last() != Some(&seed)).then_some(seed));
+                        }
                         None
                     }
                     Err(_) => (1..=8).find_map(|steps| {
@@ -1206,6 +1277,7 @@ fn typing_beside_programs_loses_and_restores_nothing() {
     });
     let (asked, failed) = found.into_inner().unwrap();
     println!("{cases} sequences, {asked} ended with a question");
+    println!("taken for granted, by seed: {:?}", assumed.lock().unwrap());
     for (what, (times, smallest)) in &failed {
         println!("==== {times} times {what}\n{smallest}\n");
     }
