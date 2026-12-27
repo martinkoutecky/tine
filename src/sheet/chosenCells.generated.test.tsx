@@ -42,9 +42,12 @@ const numbers = (seed: number) => () => { seed = seed + 0x6d2b79f5 | 0; let n = 
 async function play(seed: number, changes: number): Promise<void> {
   const next = numbers(seed), below = (n: number) => Math.floor(next() * n), pick = <T,>(all: readonly T[]): T => all[below(all.length)];
   let made = 0;
+  // In half of the grids all rows hold the same few values, whole rows change, and a cell or a range is chosen: only what stands beside a cell tells it from others.
+  const repeated = next() < 0.5;
   const cell = (): Cell => ({ text: pick([`c${++made}`, `c${made}`, `c${made}`, "yes", ""]) });
-  const row = (): Row => ({ own: pick(["", "", `r${++made}`, "same"]), cells: Array.from({ length: below(4) }, cell) });
-  const grid: Grid = Array.from({ length: 2 + below(3) }, row), above: Above = { heading: "H", title: "T", width: 0 };
+  const row = (): Row => repeated ? { own: pick(["", "", "", "same", "mid"]), cells: [{ text: pick(["red", "", "", "blue"]) }, { text: pick(["yes", "no", ""]) }] }
+    : { own: pick(["", "", `r${++made}`, "same"]), cells: Array.from({ length: below(4) }, cell) };
+  const grid: Grid = Array.from({ length: repeated ? 3 + below(4) : 2 + below(3) }, row), above: Above = { heading: "H", title: "T", width: 0 };
   const touched = new Set<Cell | Row>(), log: string[] = [];
   const copy = () => grid.map(each => ({ row: each, text: textOf(each), own: each.own, cells: [...each.cells] }));
   const back = (to: ReturnType<typeof copy>) => { grid.splice(0, grid.length, ...to.map(each => { each.row.cells = [...each.cells]; return each.row; })); };
@@ -56,7 +59,7 @@ async function play(seed: number, changes: number): Promise<void> {
   await Promise.resolve();
 
   // Now and then the user removed a row or a column first, and takes that back, or does it again, after the choice.
-  const own = next() < 0.35 && grid.length > 2 ? pick(["undo", "redo"] as const) : null, full = copy();
+  const own = !repeated && next() < 0.35 && grid.length > 2 ? pick(["undo", "redo"] as const) : null, full = copy();
   if (own) {
     const wide = Math.max(1, ...grid.map(each => each.cells.length)), row = wide < 2 || next() < 0.5, i = below(row ? grid.length : wide);
     setCellSel(row ? rowSeamSel(g(), i, 0, "main") : colSeamSel(g(), i, 0, "main"));
@@ -74,7 +77,7 @@ async function play(seed: number, changes: number): Promise<void> {
   log.push(first);
 
   const point = () => ({ row: below(grid.length), col: below(cols) });
-  const kind = pick(["cell", "cell", "range", "row-seam", "col-seam"] as const), from = point(), to = point(), at = below((kind === "row-seam" ? grid.length : cols) + 1);
+  const kind = pick(repeated ? ["cell", "range"] as const : ["cell", "cell", "range", "row-seam", "col-seam"] as const), from = point(), to = point(), at = below((kind === "row-seam" ? grid.length : cols) + 1);
   if (kind === "cell") setCellSel({ gridId: g(), surfaceId: "main", ...from });
   else if (kind === "range") setCellSel({ kind, gridId: g(), surfaceId: "main", anchor: from, focus: to } as never);
   else setCellSel(kind === "row-seam" ? rowSeamSel(g(), at, from.col, "main") : colSeamSel(g(), at, from.row, "main"));
@@ -84,18 +87,18 @@ async function play(seed: number, changes: number): Promise<void> {
   for (let i = 0; i < changes; i++) {
     if (elsewhere) { reloadPage(other.outside(`- q${i}\n`) as never); log.push("another page changed"); continue; }
     const on = pick(grid), full = grid.filter(each => each.cells.length), lose = full.length ? pick(full) : null;
-    const change = pick([
+    const change = pick(([
       ["row added", () => grid.splice(below(grid.length + 1), 0, row())], ["row removed", () => { if (grid.length > 1) grid.splice(grid.indexOf(on), 1); }],
-      ["row moved", () => { grid.splice(grid.indexOf(on), 1); grid.splice(below(grid.length + 1), 0, on); }], ["row rewritten", () => { on.own = pick([`r${++made}`, ""]); touched.add(on); }],
+      ["row moved", () => { grid.splice(grid.indexOf(on), 1); grid.splice(below(grid.length + 1), 0, on); }], ["rows swapped", () => { const a = below(grid.length), b = below(grid.length); [grid[a], grid[b]] = [grid[b], grid[a]]; }], ["row rewritten", () => { on.own = pick([`r${++made}`, ""]); touched.add(on); }],
       ["cell added", () => on.cells.splice(below(on.cells.length + 1), 0, cell())], ["cell removed", () => lose?.cells.splice(below(lose.cells.length), 1)],
       ["cell moved", () => { if (lose) { const [moved] = lose.cells.splice(below(lose.cells.length), 1); on.cells.splice(below(on.cells.length + 1), 0, moved); } }],
-      ["cell rewritten", () => { if (lose) { const which = pick(lose.cells); which.text = `c${++made}`; touched.add(which); } }],
+      ["cell rewritten", () => { if (lose) { const which = pick(lose.cells); which.text = repeated ? pick(["red", "blue", "yes", "no"]) : `c${++made}`; touched.add(which); } }],
       ["column added", () => { const at = below(cols + 1); for (const each of grid) if (each.cells.length >= at) each.cells.splice(at, 0, cell()); }],
       ["column removed", () => { const at = below(cols); for (const each of grid) each.cells.splice(at, 1); }],
       ["grid's own text", () => { if (next() < 0.5) above.title = `t${++made}`; else above.width = 50 + ++made; }], ["heading above", () => { above.heading = `h${++made}`; }],
       ["all cells replaced", () => { on.cells = on.cells.map(cell); }],
       ["another row in its place", () => { grid[grid.indexOf(on)] = { own: on.own && `r${++made}`, cells: on.cells.map(() => ({ text: `c${++made}` })) }; }],
-    ] as const);
+    ] as const).filter(([name]) => !repeated || ["row added", "row removed", "row moved", "rows swapped", "cell rewritten", "grid's own text"].includes(name)));
     change[1](); log.push(change[0]);
     if (next() < 0.5 || i === changes - 1) { came ||= text !== file(grid, above); reloadPage(core.outside(text = file(grid, above)) as never); log.push(text); }
   }
@@ -123,9 +126,12 @@ async function play(seed: number, changes: number): Promise<void> {
   if (own && !came && kind === "col-seam" && from.row >= grid.length) return;
   if (own && !drawn) { expect(same, say).toBe(true); return; }
   if (told) { expect(same, say).toBe(true); expect(editingId(), say).toBeNull(); return; }
-  /** Whether what stands as row `i` is the row that was number `n`: that very one with its own text, or one that reads the same. */
-  const isRow = (i: number, n: number) => !!grid[i] && !!before[n] && (grid[i] === before[n].row && grid[i].own === before[n].own || textOf(grid[i]) === before[n].text);
   const once = (text: string, all: string) => all.split("\n").filter(line => line.trim() === `- ${text}`).length === 1;
+  /** Whether what stands as row `i` is the row that was number `n`: that very one with its own text, or one that reads the same,
+   * or a new one for one that is gone, with its own text and a cell whose text stands once: the file reads as if another cell had changed. */
+  const isRow = (i: number, n: number) => !!grid[i] && !!before[n] && (grid[i] === before[n].row && grid[i].own === before[n].own || textOf(grid[i]) === before[n].text
+    || !grid.includes(before[n].row) && !before.some(each => each.row === grid[i]) && grid[i].own === before[n].own
+      && grid[i].cells.some(({ text }) => !!text && (JSON.parse(before[n].text)[1] as string[]).includes(text) && once(text, first) && once(text, file(grid, above))));
   // A text that stands once before and once now is that cell: the file reads as if it had moved.
   const isCell = (i: number, col: number, n: number, m: number) => {
     const here = grid[i]?.cells[col], chosen = before[n]?.cells[m];
