@@ -66,13 +66,24 @@ function mount(items: SidebarItem[] = [
   return { root, dispose };
 }
 
-it("keeps raw sidebar addresses for each card kind", () => {
+it("gives every card its own address, which says nothing about its page and stays when the card is folded", () => {
   const host = { page: "A:B", pageKind: "journal" } as const;
-  expect(ui.sidebarSurface({ kind: "page", name: host.page, pageKind: host.pageKind })).toBe("sidebar:page:journal:A:B");
-  expect(ui.sidebarSurface({ kind: "page", name: " Foo ", pageKind: "page", written: true })).toBe("sidebar:written: Foo ");
-  expect(ui.sidebarSurface({ kind: "block", ...host, uuid: "b" })).toBe("sidebar:block:b");
-  expect(ui.sidebarSurface({ kind: "query", scope: "page", ...host })).toBe("sidebar:query:journal:A:B");
-  expect(ui.sidebarSurface({ kind: "query", scope: "graph", page: "", pageKind: "page" })).toBe("sidebar:query:graph");
+  const cards: ui.SidebarItem[] = [
+    { kind: "page", name: host.page, pageKind: host.pageKind },
+    { kind: "page", name: " Foo ", pageKind: "page", written: true },
+    { kind: "block", ...host, uuid: "b" },
+    { kind: "query", scope: "page", ...host },
+    { kind: "query", scope: "graph", page: "", pageKind: "page" },
+  ];
+  const addresses = cards.map(ui.sidebarSurface);
+  expect(new Set(addresses).size).toBe(cards.length);
+  for (const address of addresses) expect(address).toMatch(/^sidebar:\d+$/);
+  ui.setRightSidebar(cards);
+  ui.setRightSidebarItemCollapsed(0, true);
+  ui.setAllRightSidebarItemsCollapsed(false);
+  ui.moveRightSidebarItem(0, 4);
+  expect(ui.rightSidebar().map(ui.sidebarSurface)).toEqual([...addresses.slice(1), addresses[0]]);
+  ui.closeAllRightSidebarItems();
 });
 
 it("a second spelling of a page takes its card, and find searches the one shown", async () => {
@@ -86,7 +97,8 @@ it("a second spelling of a page takes its card, and find searches the one shown"
       ui.openSidebarTarget(fromRow({ name: first, pageKind: "page" }));
       await Promise.resolve();
       const rows = [...root.querySelectorAll<HTMLElement>("[data-sidebar-surface]")];
-      const ids = [`sidebar:page:page:${first}`];
+      const ids = ui.rightSidebar().map(ui.sidebarSurface);
+      expect(ui.rightSidebar()).toMatchObject([{ kind: "page", name: first }]);
       expect(rows.map(row => row.dataset.sidebarSurface)).toEqual(ids);
       expect(ui.rightSidebarFocusRequest()).toEqual({ surface: ids[0] });
       expect(rows[0].contains(document.activeElement)).toBe(true);

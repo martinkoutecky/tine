@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
 import { saveJourneyScreenshot } from "./lib/e2e-screenshot.mjs";
+import { cardSelector } from "./lib/e2e-sidebar-card.mjs";
 import {
   startWebdriverApplication,
   stopWebdriverApplication,
@@ -234,7 +235,7 @@ try {
     && state.rows[0]?.active && state.rows[0]?.name === DUPLICATE_PAGE,
   "search did not expose exactly one active twin");
   await browser.keys(["Shift", "Enter"]);
-  const duplicateSurface = `[data-sidebar-surface="sidebar:page:page:${DUPLICATE_PAGE}"]`;
+  let duplicateSurface = await cardSelector(browser, DUPLICATE_PAGE);
   await browser.$(duplicateSurface).waitForExist({ timeout: 10_000 });
   await browser.waitUntil(async () => {
     const text = await browser.$(`${duplicateSurface} .rs-item-body`).getText();
@@ -276,12 +277,15 @@ try {
     }
     finally { await browser.releaseActions(); }
     await browser.waitUntil(async () => {
+      // Opened again, the page has a new card.
+      duplicateSurface = await cardSelector(browser, DUPLICATE_PAGE);
       const text = await browser.$(`${duplicateSurface} .rs-item-body`).getText();
       return text.includes(body) && !text.includes(sibling);
     }, { timeout: 10_000, timeoutMsg: `Conflicts exact-file link did not open ${label}` });
     await browser.$(".conflict-overview").waitForExist({ timeout: 5000 });
   }
-  const duplicateSlotCount = await browser.$$(duplicateSurface).length;
+  const duplicateSlotCount = await browser.execute((title) => [...document.querySelectorAll("[data-sidebar-surface] .rs-item-title")]
+    .filter((item) => item.textContent.trim() === title).length, DUPLICATE_PAGE);
   if (duplicateSlotCount !== 1) throw new Error(`same-name duplicate created ${duplicateSlotCount} sidebar slots`);
 
   await browser.$(`${duplicateSurface} .block-content`).click();
@@ -319,7 +323,7 @@ try {
   await browser.keys(["Shift", "Enter"]);
   await browser.$(".switcher").waitForExist({ reverse: true, timeout: 5000 });
   await expectMainRoute(browser, MAIN_PAGE, "Shift-Enter page activation navigated the main route");
-  const pageSurface = `[data-sidebar-surface="sidebar:page:page:${PAGE_TARGET}"]`;
+  const pageSurface = await cardSelector(browser, PAGE_TARGET);
   await browser.$(pageSurface).waitForExist({ timeout: 10_000 });
   receipt.observations.pageSidebar = {
     query: PAGE_TARGET,
@@ -343,7 +347,7 @@ try {
   await browser.keys(["Shift", "Enter"]);
   await browser.$(".switcher").waitForExist({ reverse: true, timeout: 5000 });
   await expectMainRoute(browser, MAIN_PAGE, "Shift-Enter block activation navigated the main route");
-  const blockSurface = `[data-sidebar-surface="sidebar:block:${BLOCK_ID}"]`;
+  const blockSurface = `[data-sidebar-surface]:has(.rs-item-body [data-block-ref="${BLOCK_ID}"])`;
   await browser.$(blockSurface).waitForExist({ timeout: 10_000 });
   await browser.$(`${blockSurface} .rs-item-body [data-block-ref="${BLOCK_ID}"]`).waitForExist({ timeout: 10_000 });
   const blockSidebarText = await browser.$(`${blockSurface} .rs-item-body`).getText();

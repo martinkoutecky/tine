@@ -773,15 +773,23 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     route.kind === "page" && route.name === target.name && route.pageKind === target.pageKind
       && (target.path !== undefined ? route.path === target.path : route.path === undefined);
 
-  /** Point every history entry (open and closed tabs) that shows a page `follow` moved at its new place. */
+  /** Point every history entry (open and closed tabs) that shows a page `follow` moved at its new place.
+   *  It is the same entry: it keeps its scroll place. */
   function rewritePages(follow: PageFollower) {
+    const ownedScroll = scrollOwner === routeVisit();
     const rewrite = (r: Route): Route => {
       if (r.kind !== "page") return r;
       const to = follow(r);
-      return to ? { kind: "page", path: undefined, ...to, block: r.block, blockPos: r.blockPos } : r;
+      if (!to) return r;
+      const next: Route = { kind: "page", path: undefined, ...to, block: r.block, blockPos: r.blockPos };
+      const top = scrollByRoute.get(r), place = anchorByRoute.get(r);
+      if (top !== undefined) scrollByRoute.set(next, top);
+      if (place) anchorByRoute.set(next, place);
+      return next;
     };
     commit(tabs().map((tab) => ({ ...tab, history: tab.history.map(rewrite) })));
     for (const closed of closedTabs) closed.history = closed.history.map(rewrite);
+    if (ownedScroll) scrollOwner = routeVisit();
     persist();
   }
 
