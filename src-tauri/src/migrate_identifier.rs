@@ -364,7 +364,7 @@ mod tests {
     }
 
     fn tmp(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("tine-migrate-{}-{}", std::process::id(), tag))
+        crate::test_support::fresh_dir(&format!("tine-migrate-{tag}-"))
     }
 
     fn write(p: &Path, name: &str, body: &str) {

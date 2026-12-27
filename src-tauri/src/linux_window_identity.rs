@@ -292,13 +292,7 @@ mod tests {
     use super::*;
 
     fn temp_root(name: &str) -> PathBuf {
-        let root = env::temp_dir().join(format!(
-            "tine-linux-window-identity-{}-{name}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
-        root
+        crate::test_support::fresh_dir(&format!("tine-linux-window-identity-{name}-"))
     }
 
     #[test]
