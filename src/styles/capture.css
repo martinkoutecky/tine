@@ -22,6 +22,12 @@ body {
 .capture-shell {
   padding: 12px 14px;
 }
+/* In this small window the failure notice takes its own room, above the title,
+   and the window grows by it, instead of covering the title. */
+.capture-shell .parser-error-banner {
+  position: static;
+  margin-bottom: 6px;
+}
 /* Optional page-title field at the top of the capture window — styled like a page
    heading, with a subtle grey-italic placeholder. Empty → the note appends to
    today; filled → it becomes a new page. */

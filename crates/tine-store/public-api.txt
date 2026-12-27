@@ -43,6 +43,13 @@ pub fn tine_store::host_seam::EntryIdentity::eq(&self, &tine_store::host_seam::E
 impl core::fmt::Debug for tine_store::host_seam::EntryIdentity
 pub fn tine_store::host_seam::EntryIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_store::host_seam::EntryIdentity
+pub enum tine_store::host_seam::Written<'a>
+pub tine_store::host_seam::Written::File(&'a [u8])
+pub tine_store::host_seam::Written::Page(&'a [u8])
+pub tine_store::host_seam::Written::Streamed(&'a tine_store::store::FileRev)
+impl<'a> core::clone::Clone for tine_store::host_seam::Written<'a>
+pub fn tine_store::host_seam::Written<'a>::clone(&self) -> tine_store::host_seam::Written<'a>
+impl<'a> core::marker::Copy for tine_store::host_seam::Written<'a>
 pub struct tine_store::host_seam::DayProposal
 pub tine_store::host_seam::DayProposal::day: tine_names::identity::Day
 pub tine_store::host_seam::DayProposal::path: tine_names::identity::PageId
@@ -85,10 +92,10 @@ impl tine_store::store::restore::RestoreSession<'_>
 pub fn tine_store::store::restore::RestoreSession<'_>::admit_file(&self, tine_store::store::Area, &str, &[u8]) -> std::io::error::Result<()>
 pub fn tine_store::store::restore::RestoreSession<'_>::bounds(&self) -> (&tine_store::root_binding::BoundDirectory, &tine_store::root_binding::BoundDirectory)
 pub fn tine_store::store::restore::RestoreSession<'_>::check_live(&mut self) -> core::result::Result<std::path::PathBuf, (&'static str, std::io::error::Error)>
-pub fn tine_store::store::restore::RestoreSession<'_>::finish(self, bool, bool) -> tine_store::store::GraphRev
+pub fn tine_store::store::restore::RestoreSession<'_>::finish(self, bool, bool) -> (tine_store::store::GraphRev, alloc::vec::Vec<tine_names::identity::FileId>)
 pub fn tine_store::store::restore::RestoreSession<'_>::in_scope(&self, tine_store::store::Area, &str, bool) -> bool
 pub fn tine_store::store::restore::RestoreSession<'_>::layout(&self) -> (alloc::string::String, alloc::string::String, &'static str, &'static str)
-pub fn tine_store::store::restore::RestoreSession<'_>::write_new(&self, &tine_store::host_seam::WriteTarget, &str, &[u8]) -> std::io::error::Result<()>
+pub fn tine_store::store::restore::RestoreSession<'_>::write_new(&self, &tine_names::identity::FileId, &tine_store::host_seam::WriteTarget, &str, &[u8]) -> std::io::error::Result<()>
 pub struct tine_store::host_seam::Spellings(_)
 impl tine_store::host_seam::Spellings
 pub fn tine_store::host_seam::Spellings::candidates(&self, &str, impl core::ops::function::Fn(&str) -> bool) -> alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
@@ -153,6 +160,7 @@ pub const tine_store::host_seam::OBSERVED_WAIT: core::time::Duration
 pub fn tine_store::host_seam::directory_identity(&std::path::Path) -> core::option::Option<u128>
 pub fn tine_store::host_seam::host_trash_path(&std::path::Path, &str) -> core::option::Option<std::path::PathBuf>
 pub fn tine_store::host_seam::mark_observer_thread()
+pub fn tine_store::host_seam::read_back(&std::path::Path, tine_store::host_seam::Written<'_>) -> std::io::error::Result<tine_store::model::read_back::ReadBack>
 pub fn tine_store::host_seam::read_parse_open_file(&mut std::fs::File) -> std::io::error::Result<(alloc::vec::Vec<u8>, std::fs::Metadata)>
 pub fn tine_store::host_seam::trash_payload(&str, &str) -> alloc::string::String
 pub mod tine_store::io_error
@@ -377,10 +385,10 @@ impl tine_store::store::restore::RestoreSession<'_>
 pub fn tine_store::store::restore::RestoreSession<'_>::admit_file(&self, tine_store::store::Area, &str, &[u8]) -> std::io::error::Result<()>
 pub fn tine_store::store::restore::RestoreSession<'_>::bounds(&self) -> (&tine_store::root_binding::BoundDirectory, &tine_store::root_binding::BoundDirectory)
 pub fn tine_store::store::restore::RestoreSession<'_>::check_live(&mut self) -> core::result::Result<std::path::PathBuf, (&'static str, std::io::error::Error)>
-pub fn tine_store::store::restore::RestoreSession<'_>::finish(self, bool, bool) -> tine_store::store::GraphRev
+pub fn tine_store::store::restore::RestoreSession<'_>::finish(self, bool, bool) -> (tine_store::store::GraphRev, alloc::vec::Vec<tine_names::identity::FileId>)
 pub fn tine_store::store::restore::RestoreSession<'_>::in_scope(&self, tine_store::store::Area, &str, bool) -> bool
 pub fn tine_store::store::restore::RestoreSession<'_>::layout(&self) -> (alloc::string::String, alloc::string::String, &'static str, &'static str)
-pub fn tine_store::store::restore::RestoreSession<'_>::write_new(&self, &tine_store::host_seam::WriteTarget, &str, &[u8]) -> std::io::error::Result<()>
+pub fn tine_store::store::restore::RestoreSession<'_>::write_new(&self, &tine_names::identity::FileId, &tine_store::host_seam::WriteTarget, &str, &[u8]) -> std::io::error::Result<()>
 pub enum tine_store::store::Area
 pub tine_store::store::Area::Assets
 pub tine_store::store::Area::Graph
@@ -1014,6 +1022,13 @@ pub tine_store::write_door::Withdrawal::Exact(tine_names::identity::FileId)
 pub tine_store::write_door::Withdrawal::ExternalLive
 pub tine_store::write_door::Withdrawal::ExternalRecovery(tine_names::identity::FileId)
 pub tine_store::write_door::Withdrawal::Missing
+pub enum tine_store::write_door::Written<'a>
+pub tine_store::write_door::Written::File(&'a [u8])
+pub tine_store::write_door::Written::Page(&'a [u8])
+pub tine_store::write_door::Written::Streamed(&'a tine_store::store::FileRev)
+impl<'a> core::clone::Clone for tine_store::host_seam::Written<'a>
+pub fn tine_store::host_seam::Written<'a>::clone(&self) -> tine_store::host_seam::Written<'a>
+impl<'a> core::marker::Copy for tine_store::host_seam::Written<'a>
 pub struct tine_store::write_door::Door<'a>(_)
 impl<'a> tine_store::write_door::Door<'a>
 pub fn tine_store::write_door::Door<'a>::check_root(self) -> std::io::error::Result<()>
@@ -1051,7 +1066,7 @@ pub struct tine_store::write_door::Landing<'s>
 impl<'s> tine_store::write_door::Landing<'s>
 pub fn tine_store::write_door::Landing<'s>::forget_index(&self)
 pub fn tine_store::write_door::Landing<'s>::moved_paths(&mut self, &'s [&'s tine_names::identity::FileId])
-pub fn tine_store::write_door::Landing<'s>::observed(&mut self, &tine_names::identity::FileId, &std::path::Path, bool, core::option::Option<&[u8]>, core::option::Option<&[u8]>, tine_store::store::Origin)
+pub fn tine_store::write_door::Landing<'s>::observed(&mut self, &tine_names::identity::FileId, &std::path::Path, bool, core::option::Option<&[u8]>, core::option::Option<core::result::Result<&[u8], &tine_store::store::FileRev>>, tine_store::store::Origin)
 pub fn tine_store::write_door::Landing<'s>::publish(self, bool) -> (tine_store::store::GraphRev, core::option::Option<tine_store::store::Change>)
 pub fn tine_store::write_door::Landing<'s>::stamped(&mut self, &tine_names::identity::FileId, tine_store::host_seam::Stamp)
 pub struct tine_store::write_door::PageLocks<'w>
@@ -1109,6 +1124,7 @@ pub fn tine_store::write_door::content_refusal(std::io::error::Error) -> tine_st
 pub fn tine_store::write_door::is_trash_rel(&str) -> bool
 pub fn tine_store::write_door::move_file_noreplace(&std::path::Path, &tine_store::host_seam::WriteTarget) -> std::io::error::Result<()>
 pub fn tine_store::write_door::page_save_target(&tine_index::model::PageDto, impl core::ops::function::FnOnce() -> bool, &tine_names::identity::FileId) -> core::result::Result<(), tine_store::page_save::Why>
+pub fn tine_store::write_door::read_back(&std::path::Path, tine_store::host_seam::Written<'_>) -> std::io::error::Result<tine_store::model::read_back::ReadBack>
 pub fn tine_store::write_door::read_parse_bytes_observed(&std::path::Path) -> std::io::error::Result<(alloc::vec::Vec<u8>, std::fs::Metadata)>
 pub fn tine_store::write_door::remove_graph_dir(&tine_store::host_seam::WriteTarget) -> std::io::error::Result<()>
 pub fn tine_store::write_door::remove_graph_file(&tine_store::host_seam::WriteTarget) -> std::io::error::Result<()>

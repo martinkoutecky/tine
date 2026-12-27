@@ -101,6 +101,7 @@ pub(crate) fn on_worker(
     // A folder that takes no file stays without one.
     if !background
         && done.class == Class::Ok
+        && done.path.is_none()
         && now == Ok(None)
         && slot.identify()
         && commit_now(slot.root_key(), MESSAGE, git).is_ok()
@@ -130,14 +131,11 @@ pub fn cycle(
         Ok(other) | Err(other) => return network_outcome(other),
     };
     if behind > 0 {
-        match git_pull::pull(slot, git) {
-            PullOutcome::Landed { .. } | PullOutcome::UpToDate => {}
-            other => return pull_outcome(other),
-        }
+        let done = pull_outcome(git_pull::pull(slot, git));
         // A fetch that saw both sides move answers `Diverged`, so a branch
         // that was behind has nothing of its own to push.
-        if ahead == 0 {
-            return ok("pulled");
+        if done.class != Class::Ok || ahead == 0 {
+            return done;
         }
     }
     if ahead == 0 {
@@ -205,8 +203,12 @@ fn pull_outcome(outcome: PullOutcome) -> Cycle {
         path,
     };
     match outcome {
-        PullOutcome::Landed { .. } => ok("pulled"),
-        PullOutcome::UpToDate => ok(code),
+        // The path names what another program wrote as the pull did.
+        PullOutcome::Landed { overtaken, .. } => Cycle {
+            path: (!overtaken.is_empty()).then(|| overtaken.join(", ")),
+            ..ok("pulled")
+        },
+        PullOutcome::UpToDate => ok("pulled"),
         PullOutcome::Diverged(message) => cycle_of(Class::NeedsUser, code, message),
         PullOutcome::Held(Held::Unsaved(page)) => held("", Some(page)),
         PullOutcome::Held(Held::Changed(path)) => held("", Some(path).filter(|p| !p.is_empty())),

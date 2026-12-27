@@ -1036,6 +1036,10 @@ fn public_paths_are_only_inputs_and_handoffs() {
             "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
         ),
         (
+            "model::read_back",
+            "write engine and page host only: they ask about a path they have just written through a checked target",
+        ),
+        (
             "model::unchanged_save",
             "write engine only: the write engine writes these paths through checked targets (finish plan 17a)",
         ),

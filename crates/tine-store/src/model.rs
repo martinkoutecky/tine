@@ -50,6 +50,7 @@ mod template_names;
 pub(crate) mod unchanged_save;
 #[cfg(test)]
 use calendar_days::doc_has_content;
+pub(crate) mod read_back;
 pub(crate) mod write_rules;
 pub(crate) mod write_target;
 pub(crate) use write_rules::*;

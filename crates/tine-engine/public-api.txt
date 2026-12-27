@@ -81,6 +81,9 @@ pub tine_engine::transaction::TxOutcome::NotCommitted::publication_errors: alloc
 pub tine_engine::transaction::TxOutcome::NotCommitted::rollback: tine_engine::transaction::Rollback
 pub tine_engine::transaction::TxOutcome::NotCommitted::step: usize
 pub tine_engine::transaction::TxOutcome::NotCommitted::why: tine_store::page_save::Why
+pub tine_engine::transaction::TxOutcome::Overtaken
+pub tine_engine::transaction::TxOutcome::Overtaken::disk: core::option::Option<tine_store::store::FileRev>
+pub tine_engine::transaction::TxOutcome::Overtaken::file: tine_names::identity::FileId
 pub tine_engine::transaction::TxOutcome::PublicationIncomplete
 pub tine_engine::transaction::TxOutcome::PublicationIncomplete::files: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_engine::transaction::TxOutcome::PublicationIncomplete::graph_rev: tine_store::store::GraphRev
@@ -250,6 +253,9 @@ pub tine_engine::TxOutcome::NotCommitted::publication_errors: alloc::vec::Vec<(t
 pub tine_engine::TxOutcome::NotCommitted::rollback: tine_engine::transaction::Rollback
 pub tine_engine::TxOutcome::NotCommitted::step: usize
 pub tine_engine::TxOutcome::NotCommitted::why: tine_store::page_save::Why
+pub tine_engine::TxOutcome::Overtaken
+pub tine_engine::TxOutcome::Overtaken::disk: core::option::Option<tine_store::store::FileRev>
+pub tine_engine::TxOutcome::Overtaken::file: tine_names::identity::FileId
 pub tine_engine::TxOutcome::PublicationIncomplete
 pub tine_engine::TxOutcome::PublicationIncomplete::files: alloc::vec::Vec<(tine_names::identity::FileId, tine_base::io_error::IoError)>
 pub tine_engine::TxOutcome::PublicationIncomplete::graph_rev: tine_store::store::GraphRev

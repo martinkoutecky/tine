@@ -9,7 +9,7 @@
 use std::io;
 use std::time::UNIX_EPOCH;
 use tine_engine::WriteEngine;
-use tine_engine::{Content, StepResult};
+use tine_engine::{Content, StepResult, TxOutcome};
 use tine_index::model::{AssetInfo, TrashStats};
 use tine_store::{Area, Store, StoreError, TrashKind};
 
@@ -211,11 +211,36 @@ pub fn asset_trash_stats(store: &Store) -> Result<TrashStats, StoreError> {
     Ok(stats)
 }
 
-fn create_unique(store: &Store, name: &str, content: Content) -> io::Result<String> {
+/// `source` for one more commit of it: a stream is read from its start each time.
+fn same_content(source: &Content) -> io::Result<Content> {
+    Ok(match source {
+        Content::Bytes(bytes) => Content::Bytes(bytes.clone()),
+        Content::Stream { source, max_bytes } => Content::Stream {
+            source: source.try_clone()?,
+            max_bytes: *max_bytes,
+        },
+    })
+}
+
+/// Create under the first free name. A name that another program took as Tine
+/// wrote there keeps its version, and the content goes under the next free one.
+fn create_unique(
+    store: &Store,
+    name: &str,
+    content: impl Fn() -> io::Result<Content>,
+) -> io::Result<String> {
     validate_name(name)?;
     let (stem, ext) = split_name(name);
-    let tx = store.transaction(None);
-    let steps = tx_error(tx.create_unique(Area::Assets, stem, ext, content).commit())?;
+    let mut tries = 0;
+    let steps = loop {
+        let tx = store.transaction(None);
+        let outcome = (tx.create_unique(Area::Assets, stem, ext, content()?)).commit();
+        tries += 1;
+        if tries < 4 && matches!(outcome, TxOutcome::Overtaken { disk: Some(_), .. }) {
+            continue;
+        }
+        break tx_error(outcome)?;
+    };
     match &steps[0] {
         StepResult::Written { file, .. } => Ok(file
             .as_str()
@@ -228,20 +253,20 @@ fn create_unique(store: &Store, name: &str, content: Content) -> io::Result<Stri
 
 /// Save bytes under a unique asset name. Cost O(bytes + collision candidates).
 pub fn save_asset(store: &Store, name: &str, bytes: &[u8]) -> io::Result<String> {
-    create_unique(store, name, Content::Bytes(bytes.to_vec()))
+    create_unique(store, name, || Ok(Content::Bytes(bytes.to_vec())))
 }
 
 /// Import an already opened source stream under a unique name. The caller may
 /// pass `u64::MAX` for the v0.6.5 unlimited import. Cost O(source bytes +
 /// collision candidates); failures leave no committed asset.
 pub fn import_asset(store: &Store, name: &str, source: Content) -> io::Result<String> {
-    create_unique(store, name, source)
+    create_unique(store, name, || same_content(&source))
 }
 
 /// Native capture import with a caller-supplied byte cap. Cost O(source bytes +
 /// collision candidates); the stream is rewound by the transaction.
 pub fn import_asset_file(store: &Store, name: &str, source: Content) -> io::Result<String> {
-    create_unique(store, name, source)
+    create_unique(store, name, || same_content(&source))
 }
 
 /// List top-level unreferenced media. A failed inventory or graph read is an

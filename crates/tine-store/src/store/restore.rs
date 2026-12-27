@@ -5,14 +5,24 @@
 //! `WriteTarget::below`, `model::atomic_write_new` (CN5), and parse/config
 //! admission rules private to `tine-store`.
 
+use std::cell::RefCell;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::host_seam::HostStore;
+use crate::model::read_back::{read_back, Written};
 use crate::model::WriteTarget;
 use crate::root_binding::BoundDirectory;
 use crate::store::writing::Writing;
-use crate::store::{Area, GraphRev, Store};
+use crate::store::{Area, FileRev, GraphRev, Store};
+use tine_names::FileId;
+
+#[cfg(any(test, feature = "test-faults"))]
+thread_local! {
+    /// Run once with the path of the next file a restore on this thread put in place.
+    pub static RESTORED_FILE_HOOK: RefCell<Option<Box<dyn FnOnce(&Path)>>> =
+        const { RefCell::new(None) };
+}
 
 /// Bounded restore write session holding the store writer lock (CN4).
 pub struct RestoreSession<'a> {
@@ -23,6 +33,8 @@ pub struct RestoreSession<'a> {
     assets_bound: BoundDirectory,
     scope: Option<tine_config::Config>,
     baseline: Option<crate::watch::RestoreBaseline>,
+    /// Each file this restore put in place, and the revision it wrote.
+    written: RefCell<Vec<(FileId, WriteTarget, FileRev)>>,
 }
 
 impl<'a> HostStore<'a> {
@@ -61,6 +73,7 @@ impl<'a> HostStore<'a> {
             assets_bound,
             scope,
             baseline: None,
+            written: RefCell::default(),
         };
         Ok((session, initial_rev))
     }
@@ -185,22 +198,47 @@ impl RestoreSession<'_> {
         }
     }
 
-    /// Publish one new file under a bound root target with no-replace creation (CN5).
-    pub fn write_new(&self, root_target: &WriteTarget, rel: &str, bytes: &[u8]) -> io::Result<()> {
+    /// Publish one new file under a bound root target with no-replace creation
+    /// (CN5). Whether it holds `bytes` is [`Self::finish`]'s answer.
+    pub fn write_new(
+        &self,
+        id: &FileId,
+        root_target: &WriteTarget,
+        rel: &str,
+        bytes: &[u8],
+    ) -> io::Result<()> {
         let target = root_target.below(rel);
-        crate::model::atomic_write_new(&target, bytes)
+        crate::model::atomic_write_new(&target, bytes)?;
+        #[cfg(any(test, feature = "test-faults"))]
+        if let Some(run) = RESTORED_FILE_HOOK.take() {
+            run(&target);
+        }
+        let rev = FileRev::from_bytes(bytes);
+        self.written.borrow_mut().push((id.clone(), target, rev));
+        Ok(())
     }
 
-    /// Publish the restore's disk changes and revision under the held writer lock.
-    pub fn finish(self, changed: bool, publish_unchanged: bool) -> GraphRev {
+    /// Publish the restore's disk changes and revision under the held writer
+    /// lock, and name the files that do not hold what the restore wrote there:
+    /// another program's version stands in them, or they could not be read.
+    /// The observation it publishes has read every file already; only one that
+    /// differs there, or is not in it, is read again.
+    pub fn finish(self, changed: bool, publish_unchanged: bool) -> (GraphRev, Vec<FileId>) {
         if changed {
             self.store.graph.invalidate_cache();
         }
         if changed || publish_unchanged {
             if let Some(baseline) = &self.baseline {
-                return self.store.watch.publish_restore(baseline);
+                let (graph_rev, now) = self.store.watch.publish_restore(baseline);
+                let mut written = self.written.into_inner();
+                written.retain(|(_, path, rev)| {
+                    now.get(&**path).and_then(|found| found.rev()) != Some(rev)
+                        && read_back(path, Written::Streamed(rev))
+                            .map_or(true, |read| read.written.is_err())
+                });
+                return (graph_rev, written.into_iter().map(|(id, ..)| id).collect());
             }
         }
-        self.initial_rev
+        (self.initial_rev, Vec::new())
     }
 }

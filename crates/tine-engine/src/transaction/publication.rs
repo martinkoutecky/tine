@@ -1,18 +1,38 @@
 //! Final disk observation and cache publication after apply/undo.
 //! Plan and undo records are indexed once; each file inspects only its records.
 use super::*;
-use crate::write_door::{read_parse_bytes_observed, Landing};
+use crate::write_door::{read_back, read_parse_bytes_observed, Landing, Written};
 use crate::Origin;
 use std::collections::HashMap;
 use tine_base::io_error::IoError;
+use tine_files::storage_diag::UncertainProof;
 
 pub(super) struct FilePublication {
     pub(super) spelling_moves: HashSet<FileId>,
     pub(super) publication_errors: Vec<(FileId, IoError)>,
+    /// The written file that holds another program's version, and its revision.
+    pub(super) overtaken: Option<(FileId, Option<FileRev>)>,
+}
+
+impl Undo {
+    /// What this step put at `id`, if it wrote there.
+    fn wrote(&self, id: &FileId, page: bool) -> Option<Written<'_>> {
+        if self.dst.as_ref().unwrap_or(&self.src) != id {
+            return None;
+        }
+        match self.new.as_ref()? {
+            Expected::Bytes(bytes) if page => Some(Written::Page(bytes)),
+            Expected::Bytes(bytes) => Some(Written::File(bytes)),
+            Expected::File(_) => self.new_rev.as_ref().map(Written::Streamed),
+        }
+    }
 }
 
 impl PagePlan<'_> {
     /// Observe and publish each file's final bytes after a non-page commit.
+    /// The one place that says whether an applied step's file is written: only
+    /// when the read back holds what the step wrote (`write_door::read_back`).
+    /// Another program's version there is left as it is and published as its own.
     /// Also the page host's unheld spelling and launch recovery publication
     /// (`publish_move`, temporary-entry completion), so page indexing stays.
     #[allow(clippy::too_many_arguments)]
@@ -44,6 +64,7 @@ impl PagePlan<'_> {
             }
         }
         let mut publication_errors = Vec::new();
+        let mut overtaken = None;
         for (name, baseline) in before {
             let id = FileId::from(name.clone());
             let spelling_move = spelling_moves.contains(&id);
@@ -83,19 +104,39 @@ impl PagePlan<'_> {
             // regular file matches it, so a symlinked page takes the full
             // stamp as before.
             let mut stamped = None;
+            let page = self.page(&id);
+            let wrote = (file_undos.get(&id).into_iter().flatten())
+                .filter(|_| !failed)
+                .find_map(|record| record.wrote(&id, page));
+            let mut holds_ours = true;
             let now = match if fault!(self.store, PublicationReadIo) {
                 Err(io::Error::other("injected publication read error"))
             } else if missing_spelling {
                 Err(io::Error::from(io::ErrorKind::NotFound))
-            } else if self.page(&id) {
+            } else if let Some(wrote) = wrote {
+                read_back(&path, wrote).and_then(|mut read| {
+                    stamped = read.before.take();
+                    match read.written {
+                        Ok(_) => {}
+                        Err(UncertainProof::PublicationDiffers) => holds_ours = false,
+                        Err(_) => {
+                            return Err(io::Error::other(
+                                "the file kept changing as it was read back",
+                            ))
+                        }
+                    }
+                    Ok(read.into_bytes())
+                })
+            } else if page {
                 read_parse_bytes_observed(&path).map(|(bytes, metadata)| {
-                    stamped = tine_store::host_seam::Stamp::from_metadata(&metadata);
-                    bytes
+                    stamped = tine_store::host_seam::Stamp::from_metadata(&metadata)
+                        .map(|stamp| stamp.with_rev(Some(FileRev::from_bytes(&bytes))));
+                    Ok(bytes)
                 })
             } else {
-                fs::read(&path)
+                fs::read(&path).map(Ok)
             } {
-                Ok(bytes) => Some(bytes),
+                Ok(found) => Some(found),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => None,
                 Err(error) => {
                     publication_errors.push((id.clone(), error.into()));
@@ -103,10 +144,36 @@ impl PagePlan<'_> {
                     continue;
                 }
             };
-            if let (Some(stamp), Some(bytes)) = (stamped, &now) {
-                let rev = FileRev::from_bytes(bytes);
-                landing.stamped(&id, stamp.with_rev(Some(rev)));
+            if let Some(stamp) = stamped {
+                landing.stamped(&id, stamp);
             }
+            let is_overtaken = wrote.is_some() && (now.is_none() || !holds_ours);
+            if is_overtaken {
+                let disk = now.as_ref().map(|now| match now {
+                    Ok(bytes) => FileRev::from_bytes(bytes),
+                    Err(rev) => rev.clone(),
+                });
+                overtaken = Some((id.clone(), disk));
+            }
+            let origin = |external| match external {
+                true => Origin::External,
+                false => Origin::Own,
+            };
+            let now = match now {
+                Some(Err(rev)) => {
+                    landing.observed(
+                        &id,
+                        &path,
+                        page,
+                        None,
+                        Some(Err(&rev)),
+                        origin(is_overtaken),
+                    );
+                    continue;
+                }
+                Some(Ok(bytes)) => Some(bytes),
+                None => None,
+            };
             let own_final = file_undos.get(&id).into_iter().flatten().any(|record| {
                 #[cfg(feature = "test-faults")]
                 tine_base::cost_counters::transaction_record_probe();
@@ -145,23 +212,19 @@ impl PagePlan<'_> {
                         .kept_external
                         .iter()
                         .any(|(kept, recovery)| kept == &id && recovery.is_none()));
-            let origin = if external_after_undo {
-                Origin::External
-            } else {
-                Origin::Own
-            };
             landing.observed(
                 &id,
                 &path,
-                self.page(&id),
+                page,
                 baseline.as_deref(),
-                now.as_deref(),
-                origin,
+                now.as_deref().map(Ok),
+                origin(is_overtaken || external_after_undo),
             );
         }
         FilePublication {
             spelling_moves,
             publication_errors,
+            overtaken,
         }
     }
 }
