@@ -1,3 +1,4 @@
+import { builtin_macro } from "../interface/wasm/lsdoc_wasm.js";
 import { createMemo } from "solid-js";
 import { blockIsOpaqueSheetView, node } from "../document";
 import { authorKey } from "./commentIdentity";
@@ -28,7 +29,7 @@ export interface ListRun { readonly head?: string; readonly after?: () => string
 const embedBodies = new WeakMap<readonly Block[], boolean>();
 function inlineEmbed(inlines: readonly Inline[]): boolean {
   return inlines.some(inline => {
-    if (inline.k === "macro") return inline.name.toLowerCase() === "embed";
+    if (inline.k === "macro") return builtin_macro(inline.name) === "embed";
     if (inline.k === "emphasis" || inline.k === "subscript" || inline.k === "superscript" || inline.k === "tag") return inlineEmbed(inline.children);
     return inline.k === "link" && !!inline.label && inlineEmbed(inline.label);
   });

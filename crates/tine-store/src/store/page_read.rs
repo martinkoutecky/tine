@@ -617,7 +617,9 @@ impl Store {
             let g = &self.graph;
             match (canonical, text) {
                 (true, Some(text)) => g.load_observed_content(entry, text, true).map(Some),
-                (false, Some(text)) => Ok(Some((g.dto_of(entry, text, None), entry.date_key))),
+                (false, Some(text)) => {
+                    Ok(Some((g.dto_of(entry, text, None, true), entry.date_key)))
+                }
                 (true, None) => g.load_observed_page(entry).map(Some),
                 (false, None) => g.load_by_validated_path(path),
             }

@@ -5,6 +5,7 @@
 //! The window's swipe check reads the same answer through lsdoc-wasm.
 
 use crate::bound::parse_property_references_bounded;
+use crate::render::builtin_macro;
 use crate::{block_regions, property_refs};
 use crate::{BlockText, Positions};
 use lsdoc::ast::{Block, Inline, ListItem, Span, Url};
@@ -390,7 +391,7 @@ fn visit_inline_refs(
             }
         }
         Inline::Macro { name, span, .. }
-            if !name.eq_ignore_ascii_case("embed") && !super::is_query_macro_name(name) =>
+            if builtin_macro(name, false) != Some("embed") && !super::is_query_macro_name(name) =>
         {
             if let (Some(targets), Some(range)) = (
                 projection.source.rewrite_targets.as_mut(),
@@ -399,7 +400,7 @@ fn visit_inline_refs(
                 push_macro_range(range, raw, is_org, targets);
             }
         }
-        Inline::Macro { name, args, span } if name == "embed" => {
+        Inline::Macro { name, args, span } if builtin_macro(name, false) == Some("embed") => {
             let next = projection.source.explicit.len();
             let value = args.join(", ");
             let arg = value.trim();
@@ -615,7 +616,7 @@ fn project_property_value(
     let mut record = |inline: &Inline| match inline {
         Inline::Link { .. } => targets.extend(file_link(inline, mapper, raw_len, is_org)),
         Inline::Macro { name, span, .. }
-            if !name.eq_ignore_ascii_case("embed") && !super::is_query_macro_name(name) =>
+            if builtin_macro(name, false) != Some("embed") && !super::is_query_macro_name(name) =>
         {
             if let Some(r) = span.as_ref().and_then(|s| mapper.map(s, raw_len)) {
                 macro_spans.push(r);
