@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+- A block whose `id::` starts with an invisible character can now be opened from a reference or a search result. A second or changed `id::` typed after closing a code block's fence is now refused, with the text kept in the editor, as when typed anywhere else.
 - A panel or dialog closed with Enter or Space no longer presses the button that opened it (Enter in a field of a page's properties opened the page menu again); a press right after Escape counts; the box on a bullet lets the mouse through and shows two lines again.
 - A switched-on plugin that is not running now shows On and says so beside its switch; the expanded audio player plays at the speed it names; a new formula name its own chip could not read is refused; Help opens the documentation; smooth scrolling works in every pane, also after a PDF.
 - Moving a graph now names the folder it will really go to (on Windows the question showed both paths run together). On Windows, showing a file or opening an attachment no longer starts Explorer for it, and a window opens in the part of the screen the taskbar leaves free.

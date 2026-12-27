@@ -796,7 +796,8 @@ pub fn editor_text_join(
     editor_text::join_with(visible, hidden, is_org, &r).map_err(|e| JsValue::from_str(&e))
 }
 
-/// One editor-session commit (`editor_text::join_session`), returning JSON
+/// One editor-session commit (`editor_text::join_session`; `joined`, a text the
+/// code view joined itself, is only checked: `editor_text::keep_identity`), returning JSON
 /// `[raw, replaced, typedDrawer, authoredId, assigning]`.
 #[wasm_bindgen]
 pub fn editor_text_join_session(
@@ -807,11 +808,17 @@ pub fn editor_text_join_session(
     policy: &str,
     replaced: bool,
     assigning: bool,
+    joined: Option<String>,
 ) -> Result<String, JsValue> {
     let hide = hide_policy(policy)?;
-    let (raw, replaced, typed, assigning) =
-        editor_text::join_session(visible, hidden, is_org, source, &hide, replaced, assigning)
-            .map_err(|e| JsValue::from_str(&e))?;
+    let (raw, replaced, typed, assigning) = match joined {
+        Some(raw) => editor_text::keep_identity(source, &raw, is_org, assigning)
+            .map(|assigning| (raw, replaced, false, assigning)),
+        None => {
+            editor_text::join_session(visible, hidden, is_org, source, &hide, replaced, assigning)
+        }
+    }
+    .map_err(|e| JsValue::from_str(&e))?;
     let id =
         block_regions::from_blocks(&raw, is_org, &BlockText::titled(&raw, text_format(is_org)))
             .id
@@ -1418,6 +1425,12 @@ pub fn tag_members(candidates: Vec<String>) -> Vec<String> {
 #[wasm_bindgen]
 pub fn tag_member_key(trimmed: &str) -> String {
     tine_text::tags::fold(trimmed)
+}
+
+/// The key two authored ids are compared under (`AuthoredId::folded`).
+#[wasm_bindgen]
+pub fn authored_id_key(raw: &str) -> String {
+    tine_text::authored::AuthoredId::folded(raw)
 }
 
 /// First trimmed non-empty authored `id` property from flat `[k0, v0, ...]` DTO properties.

@@ -334,9 +334,7 @@ pub(crate) fn block_reference(
             let mut next: PageDto = doc.clone();
             let block = block_at_mut(&mut next.blocks, &path).expect("resolved block");
             let org = doc.format == Format::Org;
-            let existing = block_regions::parse(&block.raw, org)
-                .id
-                .map(|id| id.value.trim().to_lowercase());
+            let existing = block_regions::parse(&block.raw, org).id.map(|id| id.value);
             uuid = existing
                 .clone()
                 .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());

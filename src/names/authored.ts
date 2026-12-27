@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { dto_authored_id } from "../interface/wasm/lsdoc_wasm.js";
+import { authored_id_key, dto_authored_id } from "../interface/wasm/lsdoc_wasm.js";
 import type { BlockDto, PageKind } from "../types";
 
 declare const boundPageBrand: unique symbol;
@@ -34,10 +34,10 @@ export interface AuthoredIds {
   readonly external: string;
 }
 
-/** The one spelling an authored id is compared under: `ID::` and `id::`, upper and lower case, name one block (as in the core). */
-export const exactAuthoredId = (raw: string): ExactAuthoredId => raw.trim().toLowerCase() as ExactAuthoredId;
+/** The key an authored id is compared under, as the core gives it (`AuthoredId::folded`). */
+export const exactAuthoredId = (raw: string): ExactAuthoredId => authored_id_key(raw) as ExactAuthoredId;
 
-/** Whether two `id::` values name the same block: their case does not count, as everywhere in the core. */
+/** Whether two `id::` values name the same block. */
 export const sameBlockId = (one: string | null, other: string | null): boolean =>
   one !== null && other !== null && exactAuthoredId(one) === exactAuthoredId(other);
 export const bindLivePage = (descriptor: Omit<BoundPage, typeof boundPageBrand>): BoundPage => descriptor as BoundPage;

@@ -25,6 +25,8 @@ it("keeps native last-good counts and reports a failed initial snapshot read", a
 
 it("failed block resolution stays unknown, reports failure and retries in the same revision", async () => {
   api.resolveBlocks.mockRejectedValueOnce(new Error("io:PermissionDenied")).mockResolvedValueOnce([null]);
+  const { initParser } = await import("./text/parse");
+  await initParser(); // an id is compared by the core
   const { resolveBlockBatched } = await import("./resolveBatch");
   const { toasts, setToasts } = await import("./toasts");
   setToasts([]);

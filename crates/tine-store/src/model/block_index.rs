@@ -11,6 +11,7 @@ pub(super) enum BlockKey<'a> {
 
 impl<'a> BlockKey<'a> {
     pub(super) fn of(id: &'a str) -> Self {
+        let id = AuthoredId::bare(id);
         SnapshotBlockIndex::compact_uuid(id).map_or(Self::Text(id), Self::Uuid)
     }
 }

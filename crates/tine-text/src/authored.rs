@@ -40,7 +40,7 @@ impl IdOperand {
         &self.raw
     }
 
-    /// Folded index probe key: trimmed ASCII lowercase.
+    /// The key `raw` is compared and indexed under ([`AuthoredId::folded`]).
     pub fn folded_key(&self) -> String {
         AuthoredId::folded(&self.raw)
     }
@@ -52,7 +52,7 @@ impl IdOperand {
 
     /// Whether `authored` satisfies this operand's authored-ID relation.
     pub fn matches_authored(&self, authored: &str) -> bool {
-        authored.trim().eq_ignore_ascii_case(self.raw.trim())
+        AuthoredId::same(authored, &self.raw)
     }
 }
 
@@ -61,10 +61,23 @@ impl IdOperand {
 pub struct AuthoredId<'a>(&'a str);
 
 impl<'a> AuthoredId<'a> {
-    /// An id as every projection gives it. OG reads one as a UUID, so its case
-    /// does not count; here is the one place that says so.
+    /// The part of a written id that counts: without surrounding white space and
+    /// invisible U+FEFF.
+    pub fn bare(id: &str) -> &str {
+        id.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+    }
+
+    /// The key an id is compared under. OG reads one as a UUID, so the case of
+    /// its ASCII letters does not count; here is the one place that says how two
+    /// ids are compared.
     pub fn folded(id: &str) -> String {
-        id.trim().to_ascii_lowercase()
+        Self::bare(id).to_ascii_lowercase()
+    }
+
+    /// Whether two written ids name one block ([`Self::folded`]), without
+    /// allocating.
+    pub fn same(one: &str, other: &str) -> bool {
+        Self::bare(one).eq_ignore_ascii_case(Self::bare(other))
     }
 
     /// Borrow the parser's chosen ID, including legacy property drawers.
@@ -80,7 +93,7 @@ impl<'a> AuthoredId<'a> {
     /// The authored ID of a block's projected fields, a flat `[key0, val0, ...]` slice:
     /// the last `id` ([`crate::block_text::visit_block_properties`]), unless it is blank.
     pub fn of_flat_properties(entries: &'a [String]) -> Option<Self> {
-        let id = entries.chunks_exact(2).rfind(|pair| is_id(&pair[0]))?[1].trim();
+        let id = Self::bare(&entries.chunks_exact(2).rfind(|pair| is_id(&pair[0]))?[1]);
         (!id.is_empty()).then_some(Self(id))
     }
 
@@ -102,7 +115,7 @@ impl<'a> AuthoredId<'a> {
         self.0
     }
 
-    /// Folded index key: trimmed ASCII lowercase.
+    /// The key this id is compared and indexed under ([`Self::folded`]).
     pub fn folded_key(&self) -> String {
         Self::folded(self.0)
     }
@@ -125,7 +138,7 @@ pub(crate) fn is_id(key: &str) -> bool {
 }
 
 fn filled(p: &Property) -> bool {
-    !p.value.trim().is_empty()
+    !AuthoredId::bare(&p.value).is_empty()
 }
 
 /// A `#+key:` line; one folded into a Markdown property node is marked only by its flags.
@@ -184,12 +197,12 @@ impl BlockRegions {
             .id
             .as_deref()
             .filter(|p| removable(p))
-            .map(|p| p.value.to_lowercase());
+            .map(|p| AuthoredId::folded(&p.value));
         let ids = self
             .properties
             .iter()
             .filter(|p| removable(p))
-            .map(|p| p.value.trim().to_lowercase())
+            .map(|p| AuthoredId::folded(&p.value))
             .filter(|id| !id.is_empty() && seen.insert(id.clone()))
             .collect();
         (key, ids)
@@ -232,7 +245,7 @@ impl BlockRegions {
                         && a.primary
                         && b.primary
                         && !id.is_empty()
-                        && id.eq_ignore_ascii_case(b.value.trim()) =>
+                        && AuthoredId::same(id, &b.value) =>
                 {
                     ()
                 }

@@ -29,7 +29,7 @@ pub fn query_request_by_uuid(
             stack.extend(block.children.iter());
             if block
                 .property("id")
-                .is_some_and(|id| id.eq_ignore_ascii_case(uuid))
+                .is_some_and(|id| tine_text::authored::AuthoredId::same(&id, uuid))
             {
                 if found.is_some() {
                     return Err(refusal(format!("ambiguous block UUID: {uuid}")));

@@ -424,7 +424,7 @@ function indexLoadedHolder(key: string, node: Node): void {
   const regions = blockRegions(node.raw, format);
   let claims = holderClaims.get(regions);
   if (!claims) holderClaims.set(regions, claims = regions.properties.length ? pasteIds([{ raw: node.raw, children: [] }], format) ?? [] : []);
-  const normalized = key.toLowerCase();
+  const normalized = exactAuthoredId(key);
   const ids = key === normalized ? claims : [...claims, normalized];
   let page = holderPages.get(node.page);
   countHolders(page?.get(key) ?? [], -1);
@@ -460,7 +460,7 @@ export function loadedHolders(ids: readonly string[]): Set<string> {
     (pendingHolderPages ??= new Set()).clear();
     pendingHolderBlocks.clear();
     return new Set(ids.filter(id => {
-      const normalized = id.toLowerCase();
+      const normalized = exactAuthoredId(id);
       return holderCounts.has(normalized) || (Object.hasOwn(byId, normalized) && byId[normalized]);
     }));
   });
@@ -472,7 +472,7 @@ export function loadedHolders(ids: readonly string[]): Set<string> {
 export function hasLoadedIdentityCollision(incomingIds: readonly string[]): boolean {
   const seen = new Set<string>();
   for (const id of incomingIds) {
-    const normalized = id.toLowerCase();
+    const normalized = exactAuthoredId(id);
     if (seen.has(normalized)) return true;
     seen.add(normalized);
   }

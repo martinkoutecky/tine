@@ -588,18 +588,37 @@ pub fn join_session(
             regions.as_ref().unwrap(),
         )?
     };
-    let assigning = assigning
-        || regions
-            .as_ref()
-            .is_none_or(|r| r.id_rows(source, is_org).next().is_none());
-    if !assigning
-        && regions
-            .as_ref()
-            .is_some_and(|r| r.id_change(source, &raw, is_org).is_some())
-    {
+    let assigning = identity_kept(source, &raw, is_org, regions.as_ref(), assigning)?;
+    Ok((raw, replaced, typed, assigning))
+}
+
+/// The one identity check of an editor commit, for text the editor has already
+/// joined (`raw`, replacing `source`): a block that had an authored ID row keeps
+/// its rows as they are, however the new one was entered. Returns `assigning`,
+/// as [`join_session`].
+pub fn keep_identity(
+    source: &str,
+    raw: &str,
+    is_org: bool,
+    assigning: bool,
+) -> Result<bool, String> {
+    let regions = (!assigning).then(|| block_regions::parse(source, is_org));
+    identity_kept(source, raw, is_org, regions.as_ref(), assigning)
+}
+
+/// `regions` are `source`'s; only a session already `assigning` may omit them.
+fn identity_kept(
+    source: &str,
+    raw: &str,
+    is_org: bool,
+    regions: Option<&BlockRegions>,
+    assigning: bool,
+) -> Result<bool, String> {
+    let assigning = assigning || regions.is_none_or(|r| r.id_rows(source, is_org).next().is_none());
+    if !assigning && regions.is_some_and(|r| r.id_change(source, raw, is_org).is_some()) {
         return Err("identity-change".into());
     }
-    Ok((raw, replaced, typed, assigning))
+    Ok(assigning)
 }
 
 /// Set a block's text as typing `text` into its editor would (Spec §2.4
@@ -1207,13 +1226,13 @@ impl<'a> Pasted<'a> {
         (!regions.quarantined).then_some(Self { raw, org, regions })
     }
 
-    /// All accepted ID values, trimmed and lowercased, including repetitions and empty values.
+    /// The comparison key of every accepted ID value, including repetitions and empty values.
     pub fn id_claims(&self) -> impl Iterator<Item = String> + '_ {
         self.regions
             .properties
             .iter()
             .filter(|p| p.key.eq_ignore_ascii_case("id"))
-            .map(|p| p.value.trim().to_lowercase())
+            .map(|p| crate::authored::AuthoredId::folded(&p.value))
     }
 
     /// Only a removable winner can travel as a move key. Check every removable claim.

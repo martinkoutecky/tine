@@ -34,8 +34,10 @@ export function editorCommit(e: {
     if (!writable()) return unchanged();
     if (text === e.shown()) { recovery.applied(); return unchanged(); }
     const calc = e.calc();
-    const next = recovery.join(() => (calc ? null : e.code.join(text))
-      ?? e.session.join(calc ? serializeCalcExitCommit(text, e.visible()) : text, e.hidden(), raw, e.hide(), format()), text);
+    const next = recovery.join(() => {
+      const coded = (calc ? null : e.code.join(text)) ?? undefined;
+      return e.session.join(calc ? serializeCalcExitCommit(text, e.visible()) : text, e.hidden(), raw, e.hide(), format(), coded);
+    }, text);
     if (next === raw) return unchanged();
     const settled = rawToWrite(id, next, { markerBaseline: baseline(raw) });
     return { raw: settled, editorText: text, write: () => e.write(() => {
