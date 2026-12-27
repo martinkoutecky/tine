@@ -90,8 +90,7 @@ export function editor_offset_of_raw(raw: string, is_org: boolean, regions: any,
 export function editor_text_join(visible: string, hidden: string, is_org: boolean, visible_regions: any, source?: string | null, policy?: string | null): string;
 
 /**
- * One editor-session commit (`editor_text::join_session`; `joined`, a text the
- * code view joined itself, is only checked: `editor_text::keep_identity`), returning JSON
+ * One editor-session commit (`editor_text::commit_session`), returning JSON
  * `[raw, replaced, typedDrawer, authoredId, assigning]`.
  */
 export function editor_text_join_session(visible: string, hidden: string, is_org: boolean, source: string, policy: string, replaced: boolean, assigning: boolean, joined?: string | null): string;

@@ -546,13 +546,42 @@ pub fn join_with(
     regions.insert_drawer(&raw, is_org, &drawer)
 }
 
-/// Commit one editor buffer in an active session, returning
+/// What one commit of an open block gives back, as
+/// `(raw, replaced, typed_drawer, authored_id, assigning)`. The editor buffer is
+/// joined by `join_session`; `joined`, a text the code view joined itself, is
+/// only checked. Either way a block that had an authored ID row keeps its rows
+/// as they are (error `identity-change`), and `authored_id` is the joined text's.
+#[allow(clippy::too_many_arguments)]
+pub fn commit_session(
+    visible: &str,
+    hidden: &str,
+    is_org: bool,
+    source: &str,
+    hide: &HidePolicy,
+    replaced: bool,
+    assigning: bool,
+    joined: Option<String>,
+) -> Result<(String, bool, bool, Option<String>, bool), String> {
+    let (raw, replaced, typed, assigning) = match joined {
+        Some(raw) => {
+            let regions = (!assigning).then(|| block_regions::parse(source, is_org));
+            let assigning = identity_kept(source, &raw, is_org, regions.as_ref(), assigning)?;
+            (raw, replaced, false, assigning)
+        }
+        None => join_session(visible, hidden, is_org, source, hide, replaced, assigning)?,
+    };
+    let text = crate::BlockText::titled(&raw, crate::block_text::text_format(is_org));
+    let id = block_regions::from_blocks(&raw, is_org, &text).id;
+    Ok((raw, replaced, typed, id.map(|p| p.value), assigning))
+}
+
+/// Join one editor buffer in an active session, returning
 /// `(raw, replaced, typed_drawer, assigning)`. The owner alone decides retained
 /// LOGBOOK history and whether the edit began without an authored ID row: once
 /// `replaced` is set, any hidden LOGBOOK in `hidden` is stripped here and typed
 /// drawers stay canonical; once `assigning` is set, consecutive commits in the
 /// same session may finish typing a newly added ID row.
-pub fn join_session(
+fn join_session(
     visible: &str,
     hidden: &str,
     is_org: bool,
@@ -592,20 +621,9 @@ pub fn join_session(
     Ok((raw, replaced, typed, assigning))
 }
 
-/// The one identity check of an editor commit, for text the editor has already
-/// joined (`raw`, replacing `source`): a block that had an authored ID row keeps
-/// its rows as they are, however the new one was entered. Returns `assigning`,
-/// as [`join_session`].
-pub fn keep_identity(
-    source: &str,
-    raw: &str,
-    is_org: bool,
-    assigning: bool,
-) -> Result<bool, String> {
-    let regions = (!assigning).then(|| block_regions::parse(source, is_org));
-    identity_kept(source, raw, is_org, regions.as_ref(), assigning)
-}
-
+/// The one identity check of an editor commit: a block that had an authored ID
+/// row keeps its rows as they are, however the new one was entered. Returns the
+/// session's `assigning`.
 /// `regions` are `source`'s; only a session already `assigning` may omit them.
 fn identity_kept(
     source: &str,
