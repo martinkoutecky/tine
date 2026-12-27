@@ -3,9 +3,8 @@ import { render } from "solid-js/web";
 import { AboutTab } from "../settings/AboutTab";
 import { setToasts, toasts } from "../toasts";
 
-const { packagedMock, packagedByMock, getVersionMock, copyVersionMock, isTauriMock, platformKindMock, openExternalMock, checkNowMock, getAppBoolMock, setAppBoolMock, openReleasesMock } = vi.hoisted(() => ({
-  packagedMock: vi.fn(async () => false),
-  packagedByMock: vi.fn(async (): Promise<{ name: string } | "none" | "unknown"> => "none"),
+const { updatesFromMock, getVersionMock, copyVersionMock, isTauriMock, platformKindMock, openExternalMock, checkNowMock, getAppBoolMock, setAppBoolMock, openReleasesMock } = vi.hoisted(() => ({
+  updatesFromMock: vi.fn(async (): Promise<{ name: string } | "store" | "none"> => "none"),
   getAppBoolMock: vi.fn(async () => true),
   setAppBoolMock: vi.fn(async () => {}),
   getVersionMock: vi.fn(async () => "0.5.3"),
@@ -23,8 +22,7 @@ vi.mock("../interface/backend", () => ({
 }));
 vi.mock("../platform", () => ({ platformKind: platformKindMock }));
 vi.mock("../update", () => ({
-  isMsixPackaged: packagedMock,
-  packagedBy: packagedByMock,
+  updatesComeFrom: updatesFromMock,
   checkForUpdateNow: checkNowMock,
   openReleasesPage: openReleasesMock,
 }));
@@ -43,15 +41,14 @@ describe("AboutTab", () => {
     vi.clearAllMocks();
     isTauriMock.mockReturnValue(false);
     platformKindMock.mockResolvedValue("desktop");
-    packagedMock.mockResolvedValue(false);
-    packagedByMock.mockResolvedValue("none");
+    updatesFromMock.mockResolvedValue("none");
     openExternalMock.mockResolvedValue(undefined);
     setToasts([]);
   });
 
   it("a package-manager build names its packager and shows no update controls (tine#187)", async () => {
     isTauriMock.mockReturnValue(true);
-    packagedByMock.mockResolvedValue({ name: "Nixpkgs" });
+    updatesFromMock.mockResolvedValue({ name: "Nixpkgs" });
     const host = document.createElement("div");
     const dispose = render(() => <AboutTab />, host);
     try {
@@ -78,7 +75,7 @@ describe("AboutTab", () => {
 
   it("MSIX replaces update controls with Microsoft Store distribution text", async () => {
     isTauriMock.mockReturnValue(true);
-    packagedMock.mockResolvedValue(true);
+    updatesFromMock.mockResolvedValue("store");
     const host = document.createElement("div");
     const dispose = render(() => <AboutTab />, host);
     try {

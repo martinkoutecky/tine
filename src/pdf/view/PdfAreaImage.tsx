@@ -1,4 +1,4 @@
-import { assetDestination, highlightAssetOrName, localTarget, mediaSource } from "../../names";
+import { assetDestination, highlightAssetOrName, mediaSource } from "../../names";
 import { type JSX } from "solid-js";
 import { AssetImage } from "../../render";
 import "./PdfAreaImage.css";
@@ -15,6 +15,6 @@ export function PdfAreaImage(props: {
 }): JSX.Element {
   const rel = () => `${highlightAssetOrName(props.page)}/${props.image}`;
   return <span class="pdf-area-image" onMouseDown={e => e.stopPropagation()}>
-    <AssetImage source={mediaSource(localTarget({ text: assetDestination(rel()) }, "md-embed").route)} alt="" onClick={e => props.onClick?.(e)} />
+    <AssetImage source={mediaSource(assetDestination(rel()), "md-embed")} alt="" onClick={e => props.onClick?.(e)} />
   </span>;
 }

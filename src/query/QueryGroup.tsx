@@ -5,7 +5,7 @@ import type { RefGroup, PageKind } from "../types";
 import { openPageContextMenu } from "../ui";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation";
 import { fromRow } from "../names";
-import { observeNear, unobserveNear } from "../lazyObserve";
+import { observeNear } from "../lazyObserve";
 import { LiveRefGroup } from "../references";
 import { requestFrame } from "../windowRealm";
 import { bindOutlineSelection, createOutlineOwner, shouldOpenTextContextMenu, registerQueryResultList, type QueryResultList } from "../actions";
@@ -92,8 +92,7 @@ export function QueryGroup(props: QueryGroupProps): JSX.Element {
   onMount(() => {
     if (!element) return;
     const node = element;
-    observeNear(node, () => setNear(true));
-    onCleanup(() => unobserveNear(node));
+    onCleanup(observeNear(node, () => setNear(true)));
   });
   return (
     <div ref={el => { element = el; bindOutlineSelection(el, owner); }} class="query-group" classList={{ "query-group-flat": props.flat, "query-group-no-page": props.showPage === false && props.showBreadcrumb === false }} data-find-source-mounted={near()}

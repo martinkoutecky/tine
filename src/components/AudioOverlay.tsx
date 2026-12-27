@@ -13,7 +13,7 @@ import { graphOwner, latestOwner, readOwned } from "../owned";
 import { acquireMediaBlobFallback, type MediaBlobLease } from "../mediaBlobFallback";
 import { FloatingBox } from "../actions/FloatingBox";
 import { reportUiFailure } from "../uiFailure";
-import { localTarget, mediaSource } from "../names";
+import { mediaSource } from "../names";
 import { mime_from_path } from "../interface/wasm/lsdoc_wasm";
 import { requestFrame, useOwnerWindow, viewportOf } from "../windowRealm";
 import { createGraphResource } from "../graphResource";
@@ -157,7 +157,7 @@ export function AudioOverlay(): JSX.Element {
       (window as unknown as { __tineOpenAudio?: (u: string, n: string) => void }).__tineOpenAudio = (
         u: string,
         n: string
-      ) => setAudioPlayer({ source: /^data:audio\//.test(u) ? { web: u } : mediaSource(localTarget({ text: u }, "md-embed").route), name: n });
+      ) => setAudioPlayer({ source: /^data:audio\//.test(u) ? { web: u } : mediaSource(u, "md-embed"), name: n });
     }
   });
 

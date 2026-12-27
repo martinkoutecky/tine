@@ -641,11 +641,7 @@ fn export_query(args: QueryExportArgs) -> Result<ExportReceipt, String> {
             tine_owner::verbs::Verb::QueryExport.name(),
             serde_json::to_value(request).map_err(|e| e.to_string())?,
         )
-        .map_err(|error| match error {
-            tine_owner::client::Failure::Owner(body) => body.message,
-            tine_owner::client::Failure::Reach(error) => error.to_string(),
-            tine_owner::client::Failure::Lost(message) => message,
-        })?;
+        .map_err(|error| error.to_string())?;
     serde_json::from_value(reply).map_err(|e| e.to_string())
 }
 

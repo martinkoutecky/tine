@@ -77,7 +77,9 @@ export function bumpPageInventoryRev() {
 }
 // Bumped when a patched inventory change (no refetch) touched an alias entry,
 // so alias-group headers re-ask; `pageInventoryRev` covers every refetch.
-export const [pageAliasRev, setPageAliasRev] = createSignal(0);
+const [pageAliasRev, setPageAliasRev] = createSignal(0);
+/** Changes whenever an alias anywhere in the graph may have changed. */
+export const aliasNamesRev = (): string => `${pageInventoryRev()}\0${pageAliasRev()}`;
 export function bumpPageAliasRev() {
   setPageAliasRev((n) => n + 1);
 }
