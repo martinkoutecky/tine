@@ -40,6 +40,7 @@ pub use crate::page_save::{
 };
 // Stateless rules, as they are (homes: tine-files E1, tine-text and tine-names E2).
 pub use crate::launch_diag::SaveTiming;
+pub use crate::model::read_back::{read_back, Written};
 pub use crate::model::unchanged_save::unchanged_save;
 pub use crate::model::write_rules::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, is_trash_rel,

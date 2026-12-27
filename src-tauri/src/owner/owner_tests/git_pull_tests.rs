@@ -322,6 +322,31 @@ fn trashed(graph: &Graph, _kind: &str, name: &str) -> bool {
 }
 
 #[test]
+fn a_pulled_file_another_program_overtook_is_named_and_the_rest_lands() {
+    test_hook::clear();
+    let graph = Graph::new();
+    let repo = repo(&graph);
+    let slot = graph.slot();
+    let png = Edit::Write("assets/one.png", b"theirs one");
+    let up = upstream(&repo, &[png, Edit::Write("assets/two.png", b"theirs two")]);
+    let first = graph.root.join("assets/one.png");
+    tine_store::test_host_probes::PUBLICATION_READ_HOOK.set(Some(Box::new(move || {
+        std::fs::write(first, b"by another program").unwrap();
+    })));
+    match pull(&slot, &GIT) {
+        PullOutcome::Landed { overtaken, .. } => assert_eq!(overtaken, ["assets/one.png"]),
+        other => panic!("expected the pull to land, got {other:?}"),
+    }
+    assert_eq!(head(&repo), up);
+    assert_eq!(
+        disk(&graph, "assets/one.png").unwrap(),
+        b"by another program"
+    );
+    assert_eq!(disk(&graph, "assets/two.png").unwrap(), b"theirs two");
+    assert_eq!(dirty(&repo), ["assets/one.png"]);
+}
+
+#[test]
 fn q_git_pull_lands_a_fast_forward() {
     test_hook::clear();
     let graph = Graph::new();
@@ -346,7 +371,8 @@ fn q_git_pull_lands_a_fast_forward() {
         PullOutcome::Landed {
             from: h,
             to: up,
-            written: 5
+            written: 5,
+            overtaken: vec![],
         }
     );
     assert_eq!(head(&repo), up);
@@ -886,7 +912,8 @@ fn q_git_pull_skips_tine_own_paths_without_refusing() {
         PullOutcome::Landed {
             from: h,
             to: u1,
-            written: 1
+            written: 1,
+            overtaken: vec![],
         }
     );
     nothing_staged(u1, "add");
@@ -911,7 +938,8 @@ fn q_git_pull_skips_tine_own_paths_without_refusing() {
         PullOutcome::Landed {
             from: u1,
             to: u2,
-            written: 1
+            written: 1,
+            overtaken: vec![],
         }
     );
     nothing_staged(u2, "change and delete");

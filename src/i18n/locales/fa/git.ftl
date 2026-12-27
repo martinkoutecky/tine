@@ -72,6 +72,7 @@ git-settings-sign-out-failed = خروج انجام نشد: { $error }
 git-sync-running = در حال همگام‌سازی…
 git-sync-last-up-to-date = آخرین همگام‌سازی در { $time }: از قبل به‌روز بود.
 git-sync-last-pulled = آخرین همگام‌سازی در { $time }: تغییرات جدید دریافت شد.
+git-sync-last-pulled-except = آخرین همگام‌سازی در { $time }: تغییرات جدید دریافت شد، اما برنامهٔ دیگری در همان لحظه { $path } را نوشت. نسخهٔ آن می‌ماند؛ نسخهٔ دریافت‌شده در تاریخچهٔ git است.
 git-sync-last-pushed = آخرین همگام‌سازی در { $time }: کامیت‌های این دستگاه ارسال شد.
 git-sync-last-failed = آخرین همگام‌سازی در { $time } تمام نشد.
 git-sync-last-failed-since = آخرین همگام‌سازی در { $time } تمام نشد؛ آخرین موفق در { $ok } بود.

@@ -80,6 +80,7 @@ git-settings-sign-out-failed = 无法退出登录：{ $error }
 git-sync-running = 正在同步…
 git-sync-last-up-to-date = 上次同步于 { $time }：已是最新。
 git-sync-last-pulled = 上次同步于 { $time }：已拉取新更改。
+git-sync-last-pulled-except = 上次同步于 { $time }：已拉取新更改，但另一个程序同时写入了 { $path }。保留的是它的版本；拉取的版本在 git 历史中。
 git-sync-last-pushed = 上次同步于 { $time }：已推送本设备的提交。
 git-sync-last-failed = 上次同步于 { $time }，未完成。
 git-sync-last-failed-since = 上次同步于 { $time }，未完成；上次完成的同步在 { $ok }。

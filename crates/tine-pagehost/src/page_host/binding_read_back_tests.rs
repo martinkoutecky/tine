@@ -15,7 +15,7 @@ fn deliver_in_the_next_read_back(live: &Live, page: &str, theirs: &'static str) 
         fs::write(path, theirs).unwrap();
     };
     (live.host.driver.shared)
-        .call(move |_| crate::page_host::production::PUBLICATION_READ_HOOK.set(Some(Box::new(act))))
+        .call(move |_| tine_store::test_host_probes::PUBLICATION_READ_HOOK.set(Some(Box::new(act))))
         .unwrap();
 }
 
@@ -222,7 +222,7 @@ fn typing_on_at_once_after_the_same_text_was_rewritten_asks_nothing() {
                     fs::write(&emptied, "")
                 });
                 let rewrite = move || fs::write(path, "- typed\n").unwrap();
-                crate::page_host::production::PUBLICATION_READ_HOOK.set(Some(Box::new(rewrite)));
+                tine_store::test_host_probes::PUBLICATION_READ_HOOK.set(Some(Box::new(rewrite)));
             })
             .unwrap();
         let id = live.submit(&key, "- typed\n", page.version, None).unwrap();

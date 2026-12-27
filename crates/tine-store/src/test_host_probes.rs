@@ -435,6 +435,9 @@ pub fn clear_identity_faults() {
     crate::watch::IDENTITY_FAULTS.with(|f| f.borrow_mut().clear());
 }
 
+pub use crate::model::read_back::PUBLICATION_READ_HOOK;
+pub use crate::store::restore::RESTORED_FILE_HOOK;
+
 pub fn set_read_parse_bytes_hook(hook: Option<Box<dyn FnOnce()>>) {
     crate::model::READ_PARSE_BYTES_HOOK.with(|slot| *slot.borrow_mut() = hook);
 }
