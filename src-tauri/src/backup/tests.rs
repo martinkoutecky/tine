@@ -2,10 +2,7 @@ use super::*;
 use crate::state::first_key;
 
 fn scratch(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("tine-tauri-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    crate::test_support::fresh_dir(&format!("tine-tauri-{tag}-"))
 }
 
 fn write(path: &std::path::Path, bytes: &str) {

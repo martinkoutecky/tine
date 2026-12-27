@@ -1148,7 +1148,7 @@ mod tests {
 
     #[test]
     fn same_root_refresh_preserves_frontend_binding_lease() {
-        let base = std::env::temp_dir().join(format!("tine-slot-refresh-{}", std::process::id()));
+        let base = crate::test_support::fresh_dir("tine-slot-refresh-");
         let old = graph(&base);
         old.warm_done
             .store(true, std::sync::atomic::Ordering::Release);
@@ -1171,11 +1171,7 @@ mod tests {
 
     #[test]
     fn old_slot_can_commit_during_same_root_refresh() {
-        let base = std::env::temp_dir().join(format!(
-            "tine-slot-overlap-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id(),
-        ));
+        let base = crate::test_support::fresh_dir("tine-slot-overlap-");
         let old = graph(&base);
         let mut registry = GraphRegistry::default();
         registry.bind("main".into(), Arc::clone(&old)).unwrap();
@@ -1210,7 +1206,7 @@ mod tests {
 
     #[test]
     fn registry_keeps_window_and_root_indices_in_sync() {
-        let base = std::env::temp_dir().join(format!("tine-registry-{}", std::process::id()));
+        let base = crate::test_support::fresh_dir("tine-registry-");
         let a = base.join("a");
         let b = base.join("b");
         let mut registry = GraphRegistry::default();
@@ -1236,8 +1232,7 @@ mod tests {
     #[test]
     fn revoking_a_binding_cancels_its_running_queries_and_every_later_one() {
         use std::sync::atomic::Ordering;
-        let base =
-            std::env::temp_dir().join(format!("tine-registry-query-runs-{}", std::process::id()));
+        let base = crate::test_support::fresh_dir("tine-registry-query-runs-");
         let a = base.join("a");
         let b = base.join("b");
         let mut registry = GraphRegistry::default();
@@ -1272,8 +1267,7 @@ mod tests {
         // Closing a Ready store takes ~200 ms (measured on a copy of the
         // anonymized graph); dropping it inside `bind` held the registry write
         // lock, and every graph command, for that long (master abf7af831884).
-        let base =
-            std::env::temp_dir().join(format!("tine-registry-displaced-{}", std::process::id()));
+        let base = crate::test_support::fresh_dir("tine-registry-displaced-");
         let a = base.join("a");
         let b = base.join("b");
         let mut registry = GraphRegistry::default();
@@ -1286,8 +1280,7 @@ mod tests {
 
     #[test]
     fn a_window_closed_during_an_open_releases_only_that_opens_binding() {
-        let base =
-            std::env::temp_dir().join(format!("tine-registry-closed-{}", std::process::id()));
+        let base = crate::test_support::fresh_dir("tine-registry-closed-");
         let a = base.join("a");
         let mut registry = GraphRegistry::default();
         let slot = graph(&a);
@@ -1309,8 +1302,7 @@ mod tests {
     fn a_destroyed_window_closes_its_graph_after_releasing_the_registry_lock() {
         // Closing a Ready Store takes ~200 ms; under the registry write lock
         // that stalled every other window's graph commands.
-        let base =
-            std::env::temp_dir().join(format!("tine-registry-destroyed-{}", std::process::id()));
+        let base = crate::test_support::fresh_dir("tine-registry-destroyed-");
         let root = base.join("a");
         let graphs = Arc::new(RwLock::new(GraphRegistry::default()));
         graphs
@@ -1457,7 +1449,7 @@ mod tests {
 
     #[test]
     fn registry_rejects_two_windows_for_one_root() {
-        let base = std::env::temp_dir().join(format!("tine-registry-dupe-{}", std::process::id()));
+        let base = crate::test_support::fresh_dir("tine-registry-dupe-");
         let mut registry = GraphRegistry::default();
         registry.bind("main".into(), graph(&base)).unwrap();
         assert!(registry.bind("graph-1".into(), graph(&base)).is_err());
@@ -1467,8 +1459,7 @@ mod tests {
 
     #[test]
     fn registry_rejects_ancestor_and_descendant_graph_roots() {
-        let base =
-            std::env::temp_dir().join(format!("tine-registry-nested-{}", std::process::id()));
+        let base = crate::test_support::fresh_dir("tine-registry-nested-");
         let parent = base.join("parent");
         let child = parent.join("pages").join("child");
         let sibling = base.join("sibling");

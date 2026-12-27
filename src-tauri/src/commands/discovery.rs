@@ -55,14 +55,7 @@ mod inventory_adapter_tests {
     use tine_store::WholeGraph;
 
     fn temp_root(tag: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!(
-            "tine-inventory-adapter-{tag}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ))
+        crate::test_support::fresh_dir(&format!("tine-inventory-adapter-{tag}-"))
     }
 
     fn open(root: &std::path::Path, files: &[(&str, &str)]) -> tine_store::Store {

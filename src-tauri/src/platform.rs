@@ -407,8 +407,7 @@ mod clipboard_file_tests {
 
     #[test]
     fn validates_regular_files_and_skips_directories() {
-        let root =
-            std::env::temp_dir().join(format!("tine-clipboard-files-{}", std::process::id()));
+        let root = crate::test_support::fresh_dir("tine-clipboard-files-");
         let dir = root.join("folder");
         let file = root.join("report.pdf");
         std::fs::create_dir_all(&dir).unwrap();
@@ -2136,8 +2135,7 @@ mod graph_relative_target_tests {
     /// refused (a note's link is untrusted content).
     #[test]
     fn opens_inside_the_graph_and_refuses_what_leaves_it() {
-        let base = std::env::temp_dir().join(format!("tine-457-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
+        let base = crate::test_support::fresh_dir("tine-457-");
         let graph = base.join("graph");
         std::fs::create_dir_all(graph.join("files")).unwrap();
         std::fs::create_dir_all(base.join("outside")).unwrap();
