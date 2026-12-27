@@ -22,8 +22,9 @@ pub(super) struct ColdMoves {
 }
 
 /// Identity evidence only. A second invalidation keeps the last installed
-/// generation, later cold saves take priority, `retained` keeps at most one
-/// latest non-positional document per path with no installed row (excluded,
+/// generation; `pending`, the outline each page was last saved with or shown
+/// with while no index is installed, takes priority and goes when one is;
+/// `retained` keeps at most one latest non-positional document per path with no installed row (excluded,
 /// retired, or released while excluded) until a new row installs, and
 /// `forgotten` records cold-deleted paths so `previous` cannot resurrect them.
 #[derive(Clone, Default)]
@@ -47,6 +48,15 @@ impl RebuildIds {
                 Some(&pages.get(slot)?.1)
             })
             .or_else(|| self.retained.get(path))
+    }
+}
+
+impl ColdMoves {
+    /// Whether a move left an outline: a page saved or published, not only
+    /// read. O(moves).
+    pub(super) fn moved_an_outline(&self) -> bool {
+        let mut paths = self.paths.values().flatten();
+        paths.any(|path| self.ids.pending.get(path).is_some())
     }
 }
 
@@ -204,6 +214,32 @@ impl Graph {
         Some(HeldDocument { doc, claim: None })
     }
 
+    /// The outline the next text of held `key`, the page at `path`, follows
+    /// where no row is installed: the one shown last, else the hold's own.
+    pub(super) fn held_reference(&self, key: &str, path: &Path) -> Option<Arc<Document>> {
+        let gap = self.derived.cold_moves.lock().unwrap();
+        let shown = gap.ids.pending.get(path).cloned();
+        drop(gap);
+        shown.or_else(|| self.held.document(key))
+    }
+
+    /// While no index is installed, keep `doc`, the outline given for `text`,
+    /// for the next text of the page at `path` to follow, where an index would
+    /// have it: a held page's is of the bytes its owner indexed, any other's
+    /// of its file, when `text` was `read` from it.
+    pub(in crate::model) fn keep_shown(&self, path: &Path, text: &str, read: bool, doc: Document) {
+        let cache = self.derived.cache.read().unwrap();
+        let indexed = || match self.source(path) {
+            Source::Held(bytes) => *bytes == *text.as_bytes(),
+            Source::HeldAbsent => false,
+            Source::Disk | Source::HeldUnindexed => read,
+        };
+        if cache.pages.is_none() && indexed() {
+            let mut gap = self.derived.cold_moves.lock().unwrap();
+            (gap.ids.pending).insert(path.to_path_buf(), Arc::new(doc));
+        }
+    }
+
     /// The cache and its gap must be observed under the same lock. A cold
     /// reconcile still reports None so the launch pass rechecks the path.
     pub(crate) fn kept_row(&self, path: &Path, parsed: &mut Document) -> Option<bool> {
@@ -215,13 +251,13 @@ impl Graph {
                 return Some(keep(Some(doc)));
             }
             if let Some(key) = self.held_key(path) {
-                return Some(keep(self.held.document(&key).as_deref()));
+                return Some(keep(self.held_reference(&key, path).as_deref()));
             }
             let gap = self.derived.cold_moves.lock().unwrap();
             return Some(keep(gap.ids.retained.get(path).map(AsRef::as_ref)));
         }
         if let Some(key) = self.held_key(path) {
-            keep(self.held.document(&key).as_deref());
+            keep(self.held_reference(&key, path).as_deref());
             return None;
         }
         let gap = self.derived.cold_moves.lock().unwrap();
@@ -247,10 +283,15 @@ impl Graph {
             ids.previous = Some(previous);
         }
         let has_ids = ids.previous.is_some() || !ids.pending.is_empty() || !ids.retained.is_empty();
-        if has_ids || !self.derived.homes.lock().unwrap().is_empty() {
+        let moved = !self.derived.homes.lock().unwrap().is_empty();
+        if has_ids || moved {
             for (entry, doc, _) in disk.iter_mut() {
+                let reference = ids.reference(&entry.path, entry.rel_path_str());
+                if reference.is_none() && !moved {
+                    continue; // keyed by the build as a first load
+                }
                 let doc = Arc::make_mut(doc);
-                if let Some(reference) = ids.reference(&entry.path, entry.rel_path_str()) {
+                if let Some(reference) = reference {
                     // The build keyed this parse as a first load. A key it gives
                     // one block may be the one another block keeps.
                     forget_keys(&mut doc.roots);
@@ -266,13 +307,19 @@ impl Graph {
         let unpublished = keys
             .iter()
             .filter(|(_, indexed)| indexed.is_none())
-            .filter_map(|(key, _)| Some((key, self.held.document(key)?)));
+            .filter_map(|(key, _)| {
+                let path = self.root.join(self.held.spellings().spelling(key));
+                Some((key, self.held_reference(key, &path)?))
+            });
         let published = owners.iter().filter_map(|owner| {
             let doc = owner
                 .row
                 .as_ref()
                 .map(|(_, doc, _)| Arc::clone(doc))
-                .or_else(|| self.held.document(&owner.key))?;
+                .or_else(|| {
+                    let path = self.root.join(self.held.spellings().spelling(&owner.key));
+                    self.held_reference(&owner.key, &path)
+                })?;
             Some((&owner.key, doc))
         });
         let references: HashMap<String, HeldDocument> = unpublished
