@@ -1387,7 +1387,7 @@ fn retained_reason(kind: DiagnosticKind) -> &'static str {
 /// the page's readers were never shown that text.
 pub fn published_messages(query: &Query, diagnostics: &[Diagnostic]) -> Vec<String> {
     let mut quoting = std::collections::HashMap::new();
-    let _ = query.filter.visit_nodes(&mut |node| {
+    let _ = query.filter.visit_filters(&mut |node| {
         if let Filter::Raw { text, kind, .. } = node {
             quoting.insert(retained_message(*kind, text), *kind);
         }
