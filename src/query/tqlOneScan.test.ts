@@ -74,29 +74,18 @@ it("a range of two journal links is read like a range of two strings", () => {
 });
 it.each(["@page and name = ([[A]])"])("%s names a value", (text) => { expect(read(text).messages).toEqual([]); });
 it("control: the in-list works", () => { expect(read("@page and name in ([[A]], [[B]])").messages).toEqual([]); });
-// A tag is one the block parser reads whole, or an error that keeps what was typed.
-it.each([
-  ["#foo.", "`.` is left over after the tag `#foo`: write `#[[foo.]]` or `#foo`"],
-  ["#it's", "`'s` is left over after the tag `#it`: write `#[[it's]]` or `#it`"],
-  ["#ns:b", "`:b` is left over after the tag `#ns`: write `#[[ns:b]]` or `#ns`"],
-])("%s says what is left over, and the condition behind it is read", (tag, message) => {
-  const r = read(`${tag} and task = 'TODO'`);
-  expect(r.messages).toEqual([message]);
-  expect(r.filter.items?.map((item) => item.kind)).toEqual(["raw", "leaf"]);
+// A tag is the whole word up to a space, a bracket or a comma.
+it.each([["#foo.", "foo."], ["#it's", "it's"], ["#ns:b", "ns:b"], ["(#foo)", "foo"], ["#foo.bar", "foo.bar"]])("%s is the page %s", (text, name) => {
+  const r = read(text);
+  expect(r.messages).toEqual([]);
+  expect(names(r.filter)).toEqual([name]);
 });
-it.each([
-  "#work:[[draft and task = 'TODO' and content = ']]'",
-  "#work:[[draft and task = 'TODO' and [[b]]",
-])("%s keeps the tag as typed and both conditions behind it", (text) => {
-  const { items } = JSON.parse(graph.parse_query_json(text, "tql", undefined)).query.filter;
-  expect(items).toHaveLength(3);
-  expect(items[0].text).toBe("#work:[[draft");
-  expect(kinds(items[1])).toEqual(["leaf"]);
-  expect(kinds(items[2])).toEqual(["leaf"]);
+it("#it's keeps the switched-off row below it", () => {
+  expect(kinds(read("#it's\n-- and task = 'TODO'").filter)).toContain("off");
 });
-it("#[[a b]] is the page 'a b'", () => { expect(names(read("#[[a b]]").filter)).toEqual(["a b"]); });
-it("control: a tag closes a group at ')'", () => { expect(names(read("(#foo)").filter)).toEqual(["foo"]); });
-it("control: a dotted tag keeps its dot inside", () => { expect(names(read("#foo.bar").filter)).toEqual(["foo.bar"]); });
+it("a link left open does not take its end from a switched-off row", () => {
+  expect(read("[[open\n-- and [[b]]").messages.join(" ")).toContain("never closed");
+});
 // The path the pane and Find take: the text is read, switched to pages, and every row is still there.
 it("a switched-off row without a connector stands between two conditions", () => {
   const r = read("task = 'TODO'\n-- don't care\nor [[a b]]");
@@ -107,9 +96,6 @@ it("a switched-off row without a connector stands between two conditions", () =>
 it("the text for pages keeps the rows switched off for blocks", () => {
   const r = read("@page\nand [[Martin's notes]]\n-- and task = 'TODO'\n--\n-- and [[@John]]");
   expect(kinds(r.filter).filter((kind) => kind === "off")).toHaveLength(2);
-});
-it("a name no page can have is an error with words", () => {
-  for (const text of ["#", "[[]]", "[[ ]]", "#[[ ]]"]) expect(read(text).messages[0], text).toContain("names no page");
 });
 it("a call with a bracket in a comment is marked and kept to its own end", () => {
   for (const call of ["any(blocks, true /* ) */)", "any(blocks, true /* ( */)", "any(blocks, true -- )\n)"]) {

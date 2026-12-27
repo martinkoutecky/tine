@@ -113,7 +113,6 @@ fn lower_tql(
                     spanned: Cell::default(),
                     source_offset: pre.offset,
                     origins: &pre.origins,
-                    unnamed: &pre.unnamed,
                     not_applicable: None,
                     name_literals,
                 };
@@ -244,9 +243,8 @@ struct Lower<'a> {
     disabled_depth: usize,
     /// The text the author typed, which every [`Span`] counts in.
     original: &'a str,
-    /// The text the PARSER saw — `pre.sql`, after
-    /// the pre-pass. sqlparser's spans index into this, so a retained payload is
-    /// sliced from here (§7.4).
+    /// The text the PARSER saw — `pre.sql`. sqlparser's spans index
+    /// into this, so a retained payload is sliced from here (§7.4).
     source: &'a str,
     /// The places of `source`.
     places: Places,
@@ -256,8 +254,6 @@ struct Lower<'a> {
     /// rewrote something and the two no longer line up.
     source_offset: Option<usize>,
     origins: &'a [usize],
-    /// [`PrePass::unnamed`].
-    unnamed: &'a [usize],
     /// **The one deferred rejection (§7.4).** A name that resolves on the OTHER
     /// row is not unknown — it does not APPLY here — and §7.4 requires the
     /// author's leaf to stay in the tree instead of collapsing to `False`. The
@@ -273,8 +269,10 @@ struct Lower<'a> {
 
 impl Lower<'_> {
     /// Record `operand` for [`page_name_literals`] when it is a quoted literal
-    /// the author typed in an active row (`[[x]]` is a `ref(…)` in the tree).
+    /// the author typed in an active row; the name in a `[[x]]` has no place of
+    /// its own.
     fn note_name_literal(&mut self, operand: &Expr) {
+        let operand = ref_argument(operand).unwrap_or(operand);
         if self.disabled_depth > 0 || self.name_literals.is_none() {
             return;
         }
@@ -290,6 +288,9 @@ impl Lower<'_> {
         let Some((&from, &to)) = self.origins.get(start).zip(self.origins.get(end)) else {
             return;
         };
+        if from == to {
+            return;
+        }
         if let Some(found) = self.name_literals.as_deref_mut() {
             found.push((from..to, name.clone()));
         }
@@ -341,13 +342,6 @@ impl Lower<'_> {
     fn leaf(&mut self, expr: &Expr, scope: Scope) -> Filter {
         let diagnostic_start = self.diagnostics.len();
         let filter = self.condition(expr, scope);
-        if matches!(filter, Filter::False | Filter::Raw { .. }) {
-            if let Some(kept) = self.kept_with_its_tag(expr) {
-                self.diagnostics.truncate(diagnostic_start);
-                self.not_applicable = None;
-                return kept;
-            }
-        }
         let Some((message, suggestions)) = self.not_applicable.take() else {
             if self.disabled_depth > 0 && !matches!(filter, Filter::Raw { .. }) {
                 if let Some(diagnostic) = self.diagnostics.get(diagnostic_start) {
@@ -368,21 +362,6 @@ impl Lower<'_> {
             kind: DiagnosticKind::NotApplicable,
             span,
         }
-    }
-
-    /// A condition with a tag or a link in it that names no page, as typed.
-    /// The pre-pass has already said what is wrong.
-    fn kept_with_its_tag(&self, expr: &Expr) -> Option<Filter> {
-        let (start, end) = self.places.range(expr.span())?;
-        let next = self.unnamed.partition_point(|at| *at < start);
-        self.unnamed.get(next).filter(|at| **at < end)?;
-        let end = balanced_end(self.source, start, end);
-        let (from, to) = (*self.origins.get(start)?, *self.origins.get(end)?);
-        Some(Filter::Raw {
-            text: self.original.get(from..to)?.to_string(),
-            kind: DiagnosticKind::Syntax,
-            span: Some(Span::counted_from(self.original, &self.spanned, from..to)),
-        })
     }
 
     /// The exact source text of `expr`, and its span in the ORIGINAL when the
@@ -970,14 +949,27 @@ impl Lower<'_> {
     }
 
     fn string_arg(&mut self, expr: &Expr) -> Option<String> {
-        let text = text_operand(expr).map(str::to_string);
-        if text.is_none() {
-            self.reject(
-                DiagnosticKind::Syntax,
-                format!("`{expr}` is not a quoted name"),
-            );
+        match expr {
+            Expr::Value(value) => match &value.value {
+                SqlValue::SingleQuotedString(text) | SqlValue::DoubleQuotedString(text) => {
+                    Some(text.clone())
+                }
+                other => {
+                    self.reject(
+                        DiagnosticKind::Syntax,
+                        format!("`{other}` is not a quoted name"),
+                    );
+                    None
+                }
+            },
+            other => {
+                self.reject(
+                    DiagnosticKind::Syntax,
+                    format!("`{other}` is not a quoted name"),
+                );
+                None
+            }
         }
-        text
     }
 
     // -- functions used as conditions ---------------------------------------

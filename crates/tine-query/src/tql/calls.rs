@@ -83,21 +83,25 @@ pub(super) fn function_args(function: &sqlparser::ast::Function) -> Vec<&Expr> {
 /// The text an operand spells: a quoted string, or a page name (`[[x]]`, `#x`
 /// or `ref('x')`), which stands for its name wherever a value stands.
 pub(super) fn text_operand(expr: &Expr) -> Option<&str> {
-    match expr {
-        Expr::Value(value) => match &value.value {
-            SqlValue::SingleQuotedString(text) | SqlValue::DoubleQuotedString(text) => Some(text),
-            _ => None,
-        },
-        Expr::Function(function)
-            if function_name(function) == "ref"
-                && function_modifier(function, "ref").is_none()
-                && non_positional_argument(function, "ref").is_none() =>
-        {
-            match function_args(function)[..] {
-                [name] => text_operand(name),
-                _ => None,
-            }
-        }
+    let Expr::Value(value) = ref_argument(expr).unwrap_or(expr) else {
+        return None;
+    };
+    match &value.value {
+        SqlValue::SingleQuotedString(text) | SqlValue::DoubleQuotedString(text) => Some(text),
+        _ => None,
+    }
+}
+
+/// The one argument of a `ref(…)`, which a page name is in the tree.
+pub(super) fn ref_argument(expr: &Expr) -> Option<&Expr> {
+    let Expr::Function(function) = expr else {
+        return None;
+    };
+    let plain = function_name(function) == "ref"
+        && function_modifier(function, "ref").is_none()
+        && non_positional_argument(function, "ref").is_none();
+    match function_args(function)[..] {
+        [argument] if plain => Some(argument),
         _ => None,
     }
 }
