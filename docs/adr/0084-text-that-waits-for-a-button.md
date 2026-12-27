@@ -31,15 +31,20 @@ private temporary file, fsync and rename.
   and does not read it. In the graph it is `{"on":"page","page","kind"}`,
   `{"on":"block","page","kind","id"}` or `{"on":"block","page","kind","raw"}`. A block
   that has an `id::` is found by that id, on any page, by the lookup of block
-  references. One without is found by its text `raw`, on its page only.
+  references. One without is found by its text `raw`, on its page only. One that was
+  deleted, or that another block on its page equals, gets an `id` that no block has:
+  its text is in the list only. The `saved` of a query, and of a formula that
+  exists already (optional there), is what it was typed on, as it is written in its
+  block or dialog.
 - **Another version.** A file whose `text` can be read is listed with it, whatever
   its `version` and `place`. One this Tine does not know stands in no box and is
   never written again; it can be copied and thrown away. A newer format keeps
   `text` readable. A change to the meaning of a field, or a new kind of place
   with fields of its own, gets a new `version`.
 
-`src/keptText.ts` is the only owner in a window. A text ends by being sent, its
-file going only when what it was sent to is saved, or by being thrown away.
+`src/keptText.ts` is the only owner in a window. A box has one text, from when it is
+opened until it is left, and never looks for another meanwhile. A text ends by being sent, its
+file going only when what it was sent to is saved with it, or by being thrown away.
 
 An older Tine's custom CSS draft in the settings is moved into a file once.
 

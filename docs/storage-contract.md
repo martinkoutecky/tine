@@ -2076,8 +2076,9 @@ page by itself.
   graph switch, a close. A kill loses at most the last second. A box writes only
   its own text; typing in blocks writes nothing here.
 - **Removed** in two cases: thrown away with a visible button; or sent, and what
-  it was sent to is saved. Killed between sending and saving, the text is offered
-  again: twice is chosen over lost.
+  it was sent to is saved with it. Killed between sending and saving, or when the page
+  is saved without it (the file's version is taken, or it is undone first), the text is
+  offered again at the next start: twice is chosen over lost.
 - **Never overwritten unseen.** Every change of a text or of its place (a
   capture's title, a new formula's name) is a new state, `rev`. A write and a
   removal name the states their window has seen, those included whose write was
@@ -2089,20 +2090,39 @@ page by itself.
   under way; one that could not be written is named.
 - **One name.** The file's name is the text's only name. A copy under another name
   is a text of its own.
+- **One text per box.** A box takes one text when it is opened, the newest that waits
+  for it, or begins one at the first key; until it is left, everything done there is
+  done to that text. Sent, saved or thrown away, the box shows what is saved, and
+  another text for the same place comes with the next opening. What another window
+  types on in the same text does not come into the open box either, and nothing done
+  there ends it. A text carries what it was typed on: custom CSS the file's revision, a
+  query or a formula the one that was written there. An older CSS text is refused as a
+  conflict on a newer file. Over a changed query its box says so and cannot save it,
+  because another query can stand there now; over a changed formula it says so.
 - **Of its graph.** The folder is named by the graph's lasting key, so a renamed or
   moved graph keeps its texts and no other graph offers them. A graph copied to
   another disk is offered them with its unsaved pages ("Recover into this graph").
-- **Placed only when certain.** A text is shown in the box of its own block: the
-  loaded block it was typed at; after a restart the one with the same `id::`, on
-  whatever page the lookup of block references finds it; for a block without one,
-  the only block on its page with the same text. Otherwise it is in "Unsaved
+- **Placed only when certain.** A text is shown in the box of its own block. While the
+  window knows the block it was typed at, that block is the answer: moved, also to
+  another page, means there; deleted means nowhere, until Undo brings it back. After a
+  restart it is the one with the same `id::`, on whatever page the lookup of block
+  references finds it; for a block without one, the only block on its page with the
+  same text. A block that was deleted, or had a twin when the text was begun, is
+  written down with an `id` that no block has; so is that of a query written twice in
+  its block. Two windows that find the block of one text make no second copy of it. A query's text belongs to the one query
+  of that block that is written as it was typed on. Otherwise a text is in "Unsaved
   work" only, and a notice names it.
+- **A capture is read back as it was**, block for block: `src/captureSeed.ts` writes and
+  reads its text exactly, and reading it is no edit. Its attempt to be filed ends with it.
 - **From another version of Tine.** A text whose format or kind of box this Tine does
   not know is listed with Copy and Throw away, stands in no box and is never
   written again.
 - **Failures.** A full or read-only app folder: the text stays in the window,
   counts as unsaved, is tried again every 5 s, and holds a close and a graph
-  switch by name; kept files, pages and the start are not touched. A file whose
+  switch by name; kept files, pages and the start are not touched. The graph window
+  that closes asks the Quick Capture window too, also a hidden one; no answer within
+  3 s counts as unsaved. A file that cannot move to a recovered graph's folder stays
+  and is offered again; the pages do not wait for it. A file whose
   text cannot be read stays where it is and is named at every start.
 
 | Taken for granted | When it is false |
@@ -2112,6 +2132,7 @@ page by itself.
 | The app folder can be written when a sent text's file is removed | The text is offered once more after the next start |
 | Nobody restores an old copy of the app folder over the present one | Texts sent since then are offered again |
 | Two blocks of one page with the same text and no `id::` are rare | The text is in the list only |
+| While Tine does not run, nobody puts a block with the same text in the place of one without `id::` | The new block's box shows the text |
 
 Cost: per key O(waiting texts) in memory; at most one file write a second for the
 box typed in; one block lookup per waiting text whose block has an `id::`; a listing of two folders when a graph is opened, and every 500 ms

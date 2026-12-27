@@ -129,6 +129,7 @@ export const PUBLISHED_CONSTANT_METHODS = [
   "closeGraphWindow",
   "trayApply",
   "openDevtools",
+  "captureAnswers",
   "captureTarget",
   "bindCaptureGraph",
   "captureReceipt",

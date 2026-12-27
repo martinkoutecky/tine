@@ -12,14 +12,13 @@ import { t, activeLocale } from "../../i18n";
 import { anchorQuote } from "../comments";
 import { commentDateOf, type QuoteSelector, facetsOf } from "../../text";
 import { AUTHOR_TINTS, authorTint } from "../commentIdentity";
-import { blockWritable, flushPage, formatForBlock, node as docNode, threadRootOf } from "../../document";
+import { blockWritable, formatForBlock, node as docNode, threadRootOf } from "../../document";
 import { drawThread, replyBox, replyWaits } from "../commentMargin";
 import { commentFromReplyDraft, deleteComment, submitReply, setThreadResolved } from "../commentActions";
 import { runWithCommentName } from "../commentNamePrompt";
 import { linkMouseDown } from "../../navigation";
 import { commentMarginHidden } from "../../prefs/state";
 import { openContextMenu } from "../../ui";
-import { bindingOwner } from "../../owned";
 import { QuoteHighlightContext, createQuotedSourceRanges, type QuoteCoverage, type QuotedRange } from "../quoteHighlight";
 import type { Format } from "../../text/ast";
 import type { CommentChildren } from "../commentChildren";
@@ -175,8 +174,7 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
   const leave = () => { box.leave(); setExpanded(false); input.blur(); };
   const cancel = () => { box.drop(); leave(); };
   const sent = (id: string) => {
-    const page = docNode(id)!.page, here = bindingOwner();
-    box.sent(async () => here() && flushPage(page));
+    box.sentTo(id);
     leave();
   };
   createEffect(() => {
@@ -191,7 +189,7 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
       <textarea ref={input} class="comment-reply-draft" data-typed={box.kept} data-reply-root={props.id} rows={expanded() ? 3 : 1}
         placeholder={t("comment-reply-placeholder")} aria-label={t("comment-reply-placeholder")}
         value={draft()} onInput={e => setDraft(e.currentTarget.value)}
-        onFocus={() => { setFocused(true); setExpanded(true); }}
+        onFocus={() => { box.open(); setFocused(true); setExpanded(true); }}
         onBlur={e => { setFocused(false); box.leave(); if (!draft().trim() && !e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) setExpanded(false); }}
         onKeyDown={e => {
           e.stopPropagation();

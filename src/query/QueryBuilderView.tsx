@@ -1,6 +1,7 @@
 import {
   For,
   Show,
+  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -43,9 +44,10 @@ import {
 } from "./QuerySheet";
 import { sharedQueryResult } from "./queryResultCache";
 import { answerCurrent, tick, type Stamp } from "../changeKeys";
-import { bindingOwner, graphOwner, ownedWhen, readOwned } from "../owned";
-import { flushPage, node } from "../document";
+import { graphOwner, ownedWhen, readOwned } from "../owned";
+import { node } from "../document";
 import { keptBoxAt } from "../keptPlace";
+import { queryMacroExtents } from "../text";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
@@ -121,19 +123,77 @@ interface PaneDiagnostics {
   items: Diagnostic[];
 }
 
+/** What the engine makes of the text typed for a query. Lives as long as the builder, so the text of a pane that was
+ *  left is still read.
+ *
+ *  **The gate BOTH landing paths go through (I-20).** Another text, or a session from outside (a chip edit, a save
+ *  landing), and disposal each bump the revision, so "is this the answer to what is there right now" is
+ *  `mine === revision()`. "Newer than the last answer accepted" would let revision 1 land while 2 is in flight. */
+function createTextReading(session: () => BuilderSession | undefined, text: () => string | null, dialect: () => PaneDialect) {
+  const [error, setError] = createSignal<string | null>(null);
+  const [pending, setPending] = createSignal(false);
+  // The last query read. While newer text is still being read the rows are drawn from it; `exact` is null then.
+  const [good, setGood] = createSignal<Query | null>(null);
+  const [diagnostics, setDiagnostics] = createSignal<PaneDiagnostics | null>(null);
+  // The edit revision, and the revision whose parse currently holds `good`.
+  const [revision, setRevision] = createSignal(0);
+  const [goodRevision, setGoodRevision] = createSignal<number | null>(null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => { clearTimeout(timer); setRevision((n) => n + 1); });
+  const accepts = (mine: number) => mine === revision();
+  /** The text is no query: the saved one is in force. */
+  const refuse = (message: string) => { setPending(false); setError(message); setGood(null); };
+
+  const run = async (source: string, mine: number) => {
+    let parsed: ParsedQuery;
+    try {
+      const landed = await readOwned(graphOwner(() => accepts(mine)), backend().parseQuery(source, dialect()));
+      if (landed.kind === "stale") return;
+      parsed = landed.value;
+    } catch (error) {
+      // The rejection path takes the SAME gate as the success path.
+      if (accepts(mine)) refuse(errorMessage(error));
+      return;
+    }
+    if (!accepts(mine)) return;
+    // A diagnostic inside an `off` subtree carries `disabled` and does not invalidate (§3.5) — a parse with only …
+    const all = parsed.query.diagnostics ?? [];
+    setDiagnostics(all.length ? { revision: mine, text: source, items: all } : null);
+    const blocking = all.filter((d) => !d.disabled);
+    if (blocking.length) return refuse(blocking.map((d) => d.message).join(" · "));
+    batch(() => { setPending(false); setError(null); setGood(parsed.query); setGoodRevision(mine); });
+  };
+  createEffect(on([session, text], ([session, source], before) => {
+    const mine = untrack(revision) + 1;
+    setRevision(mine);
+    clearTimeout(timer);
+    setDiagnostics(null);
+    if (source === null || session !== before?.[0]) { setError(null); setGood(null); }
+    setPending(false);
+    if (source === null) return;
+    // The pane is not an options editor (§4.3.1).
+    if (source.trim().endsWith("}")) return refuse(t("query-options-map-warning"));
+    setPending(true);
+    timer = setTimeout(() => void run(source, mine), PANE_DEBOUNCE_MS);
+  }));
+  return { error, pending, diagnostics, revision, good, exact: () => goodRevision() === revision() ? good() : null };
+}
+type PaneDialect = Extract<QueryPrintDialect, "og" | "tql">;
+
 /** The query text pane. */
 function QueryTextPane(props: {
   session: () => BuilderSession | undefined;
-  dialect: Extract<QueryPrintDialect, "og" | "tql">;
+  dialect: PaneDialect;
   /** Whether the pane is on screen at all. */
   visible: () => boolean;
-  /** A successful parse of the current revision: the new filter/anchor, ready to be shown. */
-  onParsed: (query: Query) => void;
-  /** The block the query is in, if it is in one: the pane's text waits for it (`keptText.ts`). */
-  blockId?: string;
-  /** Commit the last-good parse. Enabled only when the current revision parsed. */
-  onCommit: (query: Query) => void | Promise<boolean>;
-  onStale: (stale: boolean) => void;
+  /** The builder's one text (`keptText.ts`), and what it reads as. */
+  box: ReturnType<typeof keptBoxAt>;
+  reading: ReturnType<typeof createTextReading>;
+  /** The query it was typed on is not there any more. What stands there now can be another one, so the text is not
+   *  saved over it. */
+  changed: () => boolean;
+  /** Save the text as the query. */
+  onCommit: (query: Query) => void;
   /** Published while mounted so the sheet above can bring the user here. */
   handle?: (handle: PaneHandle | null) => void;
   /** The §7.5 crossing notice, hosted here while the sheet is open (N3). */
@@ -144,36 +204,9 @@ function QueryTextPane(props: {
    *  unsaved text (which it throws away) and as Done once nothing is pending. */
   dismiss?: () => void;
 }): JSX.Element {
-  const [error, setError] = createSignal<string | null>(null);
-  const [pending, setPending] = createSignal(false);
-  const [good, setGood] = createSignal<Query | null>(null);
-  const [diagnostics, setDiagnostics] = createSignal<PaneDiagnostics | null>(null);
-  // The edit revision, and the revision whose parse currently holds `good`.
-  const [revision, setRevision] = createSignal(0);
-  const [goodRevision, setGoodRevision] = createSignal<number | null>(null);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let disposed = false;
+  const { box, reading: { error, pending, diagnostics, revision, exact } } = props;
   let textarea: HTMLTextAreaElement | undefined;
-  onCleanup(() => {
-    clearTimeout(timer);
-    // Disposal invalidates every outstanding response.
-    disposed = true;
-    setRevision((n) => n + 1);
-    props.handle?.(null);
-  });
-
-  /** **The gate BOTH landing paths go through (I-20).**
-  *
-  *  One number answers all three questions the dossier separates, because all
-  *  three bump it: an input bumps it, a session replacement bumps it (the reset
-  *  effect below), and disposal bumps it. So "is this the answer to what is on
-  *  screen right now, in a pane that still exists" is `mine === revision()`
-  *  with `disposed` as the belt.
-  *
-  *  Note the difference from what this replaced. The old test was `mine >
-  *  settled` — newer than the last response we ACCEPTED — which lets revision 1
-  *  land while revision 2 is still in flight. */
-  const accepts = (mine: number) => !disposed && mine === revision();
+  onCleanup(() => props.handle?.(null));
 
   // The session's own text is PRINTED BY RUST.
   const [printedResource] = createGraphResource(
@@ -197,85 +230,12 @@ function QueryTextPane(props: {
     return landed.query === current.query && landed.view === current.view ? landed : undefined;
   };
 
-  const box = keptBoxAt(props.blockId, undefined,
-    (place) => place.kind === "query" && (props.blockId !== undefined || place.saved === printedNow()?.text),
-    (at) => ({ kind: "query", at, saved: printedNow()?.text ?? "" }));
-  const draft = createMemo(() => box.waiting()?.text ?? null);
-
-  // Another text, or a session from outside the pane (a chip edit, a save landing), invalidates every answer.
-  createEffect(on([props.session, draft], ([session, source], before) => {
-    const mine = revision() + 1;
-    setRevision(mine);
-    setGoodRevision(null);
-    clearTimeout(timer);
-    setDiagnostics(null);
-    if (source === null || session !== before?.[0]) {
-      setError(null);
-      setGood(null);
-      props.onStale(false);
-    }
-    setPending(false);
-    if (source === null) return;
-    // The pane is not an options editor (§4.3.1).
-    if (source.trim().endsWith("}")) {
-      setError(t("query-options-map-warning"));
-      props.onStale(true);
-      return;
-    }
-    setPending(true);
-    timer = setTimeout(() => void run(source, mine), PANE_DEBOUNCE_MS);
-  }));
-
+  const draft = () => box.waiting()?.text ?? null;
   const text = () => draft() ?? printedNow()?.text ?? "";
   const refusal = () => (draft() === null ? printedNow()?.refusal ?? null : null);
 
-  const run = async (source: string, mine: number) => {
-    let parsed: ParsedQuery;
-    try {
-      const landed = await readOwned(graphOwner(() => accepts(mine)), backend().parseQuery(source, props.dialect));
-      if (landed.kind === "stale") return;
-      parsed = landed.value;
-    } catch (error) {
-      // The rejection path takes the SAME gate as the success path.
-      if (!accepts(mine)) return;
-      setPending(false);
-      setError(errorMessage(error));
-      setDiagnostics(null);
-      props.onStale(true);
-      return;
-    }
-    if (!accepts(mine)) return;
-    setPending(false);
-    // A diagnostic inside an `off` subtree carries `disabled` and does not invalidate (§3.5) — a parse with only …
-    const all = parsed.query.diagnostics ?? [];
-    setDiagnostics(all.length ? { revision: mine, text: source, items: all } : null);
-    const blocking = all.filter((d) => !d.disabled);
-    if (blocking.length) {
-      setError(blocking.map((d) => d.message).join(" · "));
-      props.onStale(true);
-      return;
-    }
-    setError(null);
-    setGood(parsed.query);
-    setGoodRevision(mine);
-    props.onStale(false);
-    props.onParsed(parsed.query);
-  };
-
-  /** The box is left; the query as it is saved is no draft. */
-  const leave = () => draft() === printedNow()?.text ? box.drop() : box.leave();
-  const commit = async () => {
-    const query = good(), text = draft();
-    if (!query) return;
-    const page = props.blockId === undefined ? undefined : node(props.blockId)?.page, here = bindingOwner();
-    if (await props.onCommit(query) === false || draft() !== text) return;
-    if (page === undefined) box.drop();
-    else box.sent(async () => here() && flushPage(page));
-  };
-
-  /** Only a good parse OF THE CURRENT REVISION is saveable. */
-  const savable = () =>
-    draft() !== null && !pending() && !error() && good() !== null && goodRevision() === revision();
+  /** The query as it is saved is no draft. */
+  const write = () => draft() === printedNow()?.text ? box.drop() : box.write();
 
   // **Spans are already UTF-16 code units** (`queryIr.ts`: converted once, at the Rust boundary, precisely …
   const spanFor = (diagnostic: Diagnostic): Span | null => {
@@ -311,7 +271,6 @@ function QueryTextPane(props: {
       <label class="query-text-pane-label" for={undefined}>
         {props.dialect === "tql" ? t("query-query-builder-query-text") : t("query-query-builder-raw-query-dsl")}
       </label>
-      {box.notice()}
       <textarea
         ref={textarea}
         data-typed={box.kept}
@@ -324,7 +283,7 @@ function QueryTextPane(props: {
         value={text()}
         disabled={!!refusal()}
         onInput={(event) => box.type(event.currentTarget.value)}
-        onBlur={leave}
+        onBlur={write}
       />
       <div class="query-text-pane-status">
         <Show when={refusal()}>
@@ -348,8 +307,8 @@ function QueryTextPane(props: {
           primary={<button
             type="button"
             class="qb-commit query-text-pane-save"
-            disabled={!savable()}
-            onClick={() => void commit()}
+            disabled={!exact() || props.changed()}
+            onClick={() => { const query = exact(); if (query) props.onCommit(query); }}
           >
             {t("query-query-builder-save-query-text")}</button>} />
       </div>
@@ -550,6 +509,9 @@ export function QueryBuilder(props: {
   /** The pane's text no longer parses, so the rows on screen are the LAST reading that ran. */
   onStale?: (stale: boolean) => void;
   blockId?: string;
+  /** The query as it is written where it is: the macro in its block, or the text a dialog holds. What is typed as
+   *  text belongs to that query. */
+  source?: () => string | undefined;
   /** The bindings a live preview runs under (the block's own run uses the same). */
   previewContext?: () => import("./index").ExecutionContext | undefined;
   /** The macro's "pages and blocks" choice (GH #619 item 9); absent on the workspace. */
@@ -561,16 +523,39 @@ export function QueryBuilder(props: {
     defaultColumns?: () => readonly string[];
     formulas?: () => readonly string[] };
 }): JSX.Element {
-  // The pane's last-good parse, not yet saved.
-  const [paneQuery, setPaneQuery] = createSignal<Query | null>(null);
-  const [stale, setStale] = createSignal(false);
   const [open, setOpen] = createSignal(false);
+  const sheetOpen = () => !!props.sheetAlwaysOpen || open();
   let builderEl: HTMLDivElement | undefined;
   let inlinePanel: HTMLDivElement | undefined;
   const focusQuery = () => builderEl?.closest(".query-block")?.querySelector<HTMLElement>(".qc-actions > summary")?.focus();
   const closeInline = () => { setOpen(false); focusQuery(); };
-  const change = (next: BuilderSession): void | Promise<boolean> => {
-    const outcome = props.onChange(next);
+  const source = () => props.source?.() ?? "";
+  /** Its place in the block names the query only while no other there is written the same. */
+  const alone = () => {
+    const raw = props.blockId === undefined || !source() ? undefined : node(props.blockId)?.raw;
+    return raw === undefined || queryMacroExtents(raw).filter(({ start, end }) => raw.slice(start, end) === source()).length === 1;
+  };
+  // What is typed as text for this query: one text while the sheet is open, whichever tab shows.
+  const box = keptBoxAt(props.blockId, undefined, (place) => place.kind === "query" && place.saved === source(),
+    (at) => ({ kind: "query", at, saved: source() }), alone);
+  const typed = createMemo(() => sheetOpen() ? box.waiting() : undefined, undefined, { equals: (a, b) => a?.id === b?.id && a?.text === b?.text && a?.place === b?.place });
+  const reading = createTextReading(() => props.session(), createMemo(() => typed()?.text ?? null), () => props.paneDialect ?? "tql");
+  /** The query was changed, by hand or by sync, since the text was typed on it: the saved one is in force again. */
+  const changed = () => { const place = typed()?.place; return place?.kind === "query" && place.saved !== source(); };
+  /** What the text says, while that is the query in force. */
+  const textQuery = () => typed() && !changed() ? reading.good() : null;
+
+  /** Save `next`, and with it `text`: the one that `next` was made from. */
+  const change = (next: BuilderSession, text = textQuery() && reading.exact() ? typed() : undefined): void | Promise<boolean> => {
+    const sent = (saved: boolean | void) => {
+      const now = untrack(box.waiting);
+      if (saved === false || !text || now?.id !== text.id) return;
+      // Typed on meanwhile: that is not saved, and it is typed on the query that is.
+      if (now.text !== text.text) box.type(now.text, { saved: untrack(source) });
+      else box.sentTo(props.blockId);
+    };
+    const saving = props.onChange(next);
+    const outcome = saving instanceof Promise ? saving.then((saved) => { sent(saved); return saved; }) : sent();
     if (!props.inline) return outcome;
     // Applying a value removes its popover and a reparse can replace the
     // condition rows. Recover only focus that fell onto the body, never a
@@ -608,12 +593,9 @@ export function QueryBuilder(props: {
   const setTextOpen = (next: boolean) => {
     if (props.inline) setTab(next ? "text" : "filter");
     else rememberTextOpen(next);
-    // A hidden pane cannot hold an unparsed draft, so nothing is left "stale" behind it.
-    if (!next) {
-      setStale(false);
-      props.onStale?.(false);
-    }
   };
+  /** The text that was there when its field was shown last. */
+  const again = createMemo(on(textOpen, () => untrack(typed)?.id));
   const [openMenu, setOpenMenu] = createSignal<string | null>(null);
   const [anchorPrompt, setAnchorPrompt] = createSignal<AnchorPrompt | null>(null);
   const [previewError, setPreviewError] = createSignal<string | null>(null);
@@ -626,24 +608,26 @@ export function QueryBuilder(props: {
   };
   onCleanup(invalidateAnchorPreview);
 
-  createEffect(() => {
-    props.session();
-    setPaneQuery(null);
-    invalidateAnchorPreview();
-    setPreviewError(null);
-  });
-
+  /** The one query in force: the rows and the preview are drawn from it, and a row edit builds on it. */
   const session = createMemo<BuilderSession | undefined>(() => {
     const persisted = props.session();
     if (!persisted) return undefined;
-    const pane = paneQuery();
-    return pane ? { query: pane, view: persisted.view } : persisted;
+    const query = textQuery();
+    return query ? { query: carryForward(query), view: persisted.view } : persisted;
   });
+  createEffect(() => {
+    session();
+    invalidateAnchorPreview();
+    setPreviewError(null);
+  });
+  /** The text on screen is no query: the rows beside it are not what it says. */
+  const stale = () => textOpen() && reading.error() !== null;
+  createEffect(on(stale, (stale) => props.onStale?.(stale), { defer: true }));
   // The sheet always edits an `and`/`or` root, so "+ add condition" has somewhere to add.
   const root = createMemo(() => builderRoot(session()?.query.filter ?? { kind: "and", items: [] }));
 
-  const sheetOpen = () => !!props.sheetAlwaysOpen || open();
   createEffect(() => { if (!sheetOpen()) invalidateAnchorPreview(); });
+  createEffect(() => { if (sheetOpen()) { box.open(); onCleanup(box.leave); } });
   // The host needs to know, because the §7.5 notice lives inline under the block while the sheet is shut and …
   createEffect(() => props.onOpenChange?.(sheetOpen()));
 
@@ -690,7 +674,7 @@ export function QueryBuilder(props: {
     return outcome;
   };
   /** §4.3.1 carry-forward: a parse replaces only the filter, the anchor and the diagnostics. */
-  const carryForward = (parsed: Query): Query => {
+  function carryForward(parsed: Query): Query {
     const current = props.session();
     const options = current && current.query.source.kind !== "builder"
       ? current.query.source.og_options ?? ""
@@ -703,7 +687,7 @@ export function QueryBuilder(props: {
         ? parsed.source
         : { ...parsed.source, og_options: options },
     };
-  };
+  }
   const commitQuery = (query: Query) => {
     const current = session();
     if (!current) return;
@@ -807,6 +791,7 @@ export function QueryBuilder(props: {
           primary editor; "Edit as text" opens the pane (remembered across sheets), and a
           retained leaf that rows cannot edit opens it for the user. A resting sentence and a
           closed toggle mount no pane at all. */}
+      {box.notice(() => changed() ? "query-changed" : !textOpen() && textQuery() || again() === typed()?.id ? "draft" : undefined)}
       <Show when={!props.inline}><button
         type="button"
         class="qs-text-toggle"
@@ -817,14 +802,15 @@ export function QueryBuilder(props: {
       <Show when={textOpen()} fallback={<Show when={props.notice}>{(render) => render()()}</Show>}>
         <QueryTextPane
           session={props.session}
-          blockId={props.blockId}
+          box={box}
+          reading={reading}
+          changed={changed}
           dialect={props.paneDialect ?? "tql"}
           visible={sheetOpen}
           vocabulary={vocabulary}
           dismiss={props.inline ? closeInline : undefined}
           notice={props.notice}
           handle={setPaneHandle}
-          onParsed={(parsed) => setPaneQuery(carryForward(parsed))}
           onCommit={(parsed) => {
             const current = props.session();
             if (!current) return;
@@ -832,11 +818,7 @@ export function QueryBuilder(props: {
             // Save becomes disabled as the session is replaced; focus the
             // textarea first so native WebKit cannot drop focus onto the body.
             if (props.inline) paneHandle()?.focus();
-            return change({ query: carryForward(parsed), view: current.view });
-          }}
-          onStale={(value) => {
-            setStale(value);
-            props.onStale?.(value);
+            void change({ query: carryForward(parsed), view: current.view }, typed());
           }}
         />
       </Show>

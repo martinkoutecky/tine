@@ -152,7 +152,8 @@ function RenderedContent(props: {
           <DeferredStandaloneMacro blockId={props.id} raw={node().raw}>
             <Switch>
               <Match when={macro()!.kind === "query"}>
-                <QueryMacro body={macro()!.inner} blockId={props.id} sourceExtent={macro()!.sourceExtent} sourceRaw={macro()!.sourceExtent && node().raw.slice(macro()!.sourceExtent!.start, macro()!.sourceExtent!.end)} />
+                {/* Read once more, before it goes, when words are added beside the query. */}
+                <QueryMacro body={macro()?.inner ?? ""} blockId={props.id} sourceExtent={macro()?.sourceExtent} sourceRaw={macro()?.sourceExtent && node().raw.slice(macro()!.sourceExtent!.start, macro()!.sourceExtent!.end)} />
               </Match>
               <Match when={macro()!.kind === "embed"}>
                 <EmbedMacro body={macro()!.inner} blockId={props.id} span={macro()!.span} />

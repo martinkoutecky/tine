@@ -285,6 +285,9 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return { supported: false, active: false, problem: null };
     },
     async openDevtools() {},
+    async captureAnswers() {
+      return false;
+    },
     async captureTarget() {
       return "main";
     },

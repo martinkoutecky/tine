@@ -347,6 +347,8 @@ kept-text-throw-away-confirmation = Throw away “{ $name }”? This is the only
 kept-text-copied = Copied.
 kept-text-not-copied = Could not copy. Select the text and copy it yourself.
 kept-text-draft = This is a draft you have not saved.
+kept-text-changed = This is a draft you have not saved, and what you typed it on has changed since.
+kept-text-query-changed = The query has changed since you typed this draft, so it can't be saved here. Copy it if you still need it.
 kept-text-show-saved = Throw it away and show the saved version
 kept-text-waits = { $count ->
     [one] A text you typed is waiting: { $places }.

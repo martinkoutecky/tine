@@ -265,7 +265,10 @@ pub(crate) async fn recover_orphan_drafts(
             let old = owner.place().filter(|place| *place != slot.root_key);
             let _lock = old.map(orphan_owner_lock).transpose()?;
             crate::backup::restore_hosted(&slot.host, consumed_last_id, || {
-                crate::kept_text::hand_texts_to(&data, &id, &slot.key)?;
+                // The pages do not wait for texts that cannot move: those are offered again.
+                if let Err(error) = crate::kept_text::hand_texts_to(&data, &id, &slot.key) {
+                    crate::debug::diag_private("kept-text-not-moved", &error);
+                }
                 let pages = data.join("drafts-v2").join(&id);
                 if tine_pagehost::drafts_dir_empty(&pages).unwrap_or(false) {
                     return Ok(());

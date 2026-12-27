@@ -13,6 +13,7 @@ function productionSources(dir: string): string[] {
 
 // Named rule exemptions are pinned to exact backend method counts below.
 const EXEMPT: Record<string, string> = {
+  "src/quickCaptureReceiver.ts#unsavedCaptures": "asks this app, not a graph, whether the Quick Capture window runs; the answer is used by the close that asked; src/captureAtClose.test.tsx",
   "src/keptText.ts#step": "a typed text is written and removed for the graph it was typed in, whatever is open by then; the text's own record takes the answer and names its graph; src/keptText.test.ts",
   "src/keptText.ts#loadKeptTexts": "texts of no graph and of the asked graph; the answer is dropped when another graph is open, and a failure is named in the list; src/keptText.test.ts",
   "src/editor/editorAssets.ts#editorAssets.capturePhotoCmd": "asset editor token checks binding before insertion; an import failure is always reported",
@@ -59,7 +60,8 @@ const EXEMPT: Record<string, string> = {
 // Exact backend methods and occurrence counts inside each exempt function.
 // A new call to the same method or any new method must fail the guard.
 const EXEMPT_CALLS: Record<string, string[]> = {
-  "src/keptText.ts#step": ["keepText", "dropKeptText"],
+  "src/quickCaptureReceiver.ts#unsavedCaptures": ["captureAnswers"],
+  "src/keptText.ts#step": ["keepText", "keptTexts", "dropKeptText"],
   "src/keptText.ts#loadKeptTexts": ["keptTexts", "keptTexts"],
   "src/editor/editorAssets.ts#editorAssets.capturePhotoCmd": ["capturePhoto"],
   "src/editor/editorAssets.ts#editorAssets.voiceMemoToggle": ["startRecording"],
@@ -151,7 +153,7 @@ const NON_DURABLE_BACKEND_METHODS = new Set([
   "onOwnerPageRenamed",
   "createGraphVerification", "cancelGraphVerification", "onGraphVerificationProgress",
   "graphBindingGeneration", "inspectGraphAccess", "loadGraph", "openGraphWindow", "startupGraphPath",
-  "captureTarget", "bindCaptureGraph", "captureReceipt", "listKnownGraphs", "revealKnownGraph", "appPlatform", "listInstalledPlugins",
+  "captureAnswers", "captureTarget", "bindCaptureGraph", "captureReceipt", "listKnownGraphs", "revealKnownGraph", "appPlatform", "listInstalledPlugins",
   "readPluginEntry", "verifyPluginRegistry", "loadPluginRegistryCache", "requestGraphParent", "graphHome", "moveDestination", "suggestGraphName",
   "closeGraphWindow", "trayApply", "openDevtools", "pageInventory", "nameSnapshot", "writtenProposal", "publishedPage", "pageModified", "pageBacklinkCounts", "journalDay", "journalFeedPage", "journalContentDays",
   "getPage", "resolvePage", "pageAliasGroup", "renameWouldChange", "renameOffer",

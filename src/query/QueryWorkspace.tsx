@@ -526,7 +526,8 @@ function AdvancedModal(props: {
     const parsed = await readOwned(owner, backend().parseQuery(source.argument, source.dialect));
     return parsed.kind === "current" && owner() ? { query: parsed.value.query, view: parsed.value.view } : readLatestOr(builderSession, undefined, "query text");
   });
-  const applyBuilderEdit = async (next: BuilderSession) => {
+  /** False: the engine cannot print it, and the draft is as it was. */
+  const applyBuilderEdit = async (next: BuilderSession): Promise<boolean> => {
     // Publish the accepted tree before printing: the next gesture composes with
     // it. Only the latest print may replace DSL; older parses cannot erase edits.
     advanceRevision(edits);
@@ -538,16 +539,18 @@ function AdvancedModal(props: {
       let family: "tql" | "edn" = "tql";
       if (source.dialect !== "macro_tql") {
         const expressible = await readOwned(owner, backend().queryOgExpressible(next.query, next.view));
-        if (expressible.kind === "stale" || !owner()) return;
+        if (expressible.kind === "stale" || !owner()) return true;
         if (expressible.value) family = "edn";
       }
       const printed = await readOwned(owner, backend().printQuery(next.query, next.view, family === "tql" ? "tql_macro" : "og"));
-      if (printed.kind === "stale" || !owner()) return;
+      if (printed.kind === "stale" || !owner()) return true;
       setDsl(family === "tql" || source.wrapped ? formatQueryMacro(printed.value, family) : printed.value);
       setError(null);
+      return true;
     } catch (failure) {
       // The printer owns the refusal; leave the draft unchanged on failure.
       if (owner()) setError(failure instanceof Error ? failure.message : String(failure));
+      return false;
     } finally { if (owner()) setPrinting(false); }
   };
   let dialog!: HTMLDivElement;
@@ -616,7 +619,8 @@ function AdvancedModal(props: {
           <div class="query-dsl-editor">
             <QueryBuilder
               session={() => (readLatestOr(builderSession, undefined, "query text"))}
-              onChange={(next) => void applyBuilderEdit(next)}
+              onChange={applyBuilderEdit}
+              source={dsl}
               paneDialect={queryWorkspaceDsl(dsl()).dialect === "macro_tql" ? "tql" : "og"}
               sheetAlwaysOpen
             />

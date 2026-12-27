@@ -1125,6 +1125,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                   formulas: () => [...formulasOf(hostProperties()).keys()] }}
                 paneDialect="tql"
                 blockId={props.blockId}
+                source={() => props.sourceRaw ?? props.body}
                 previewContext={executionContext}
                 both={props.blockId ? { on: bothKinds, set: setBothKinds } : undefined}
                 onStale={setPaneStale}

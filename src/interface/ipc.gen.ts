@@ -199,6 +199,7 @@ export type BoardCardExport = { ix: number, title: string, bg: string | null, ch
 export type CaptureGraphBindingResult = { binding_generation: number, meta: GraphMeta, };
 export type CaptureReceiptAction = "claim" | "saved" | "release" | "forget" | "status";
 export type CaptureTheme = { theme: string, };
+export type CaptureUnsaved = { titles: Array<string>, };
 export type CaptureWindowTarget = { target: string, };
 export type Cardinality = "one" | "many";
 export type CellView = { "k": "none" } | { "k": "marker", raw: string, text: string, } | { "k": "priority", raw: string, text: string, } | { "k": "date", cls: string, text: string, } | { "k": "chips", values: Array<string>, } | { "k": "check", checked: boolean, } | { "k": "inline", text: string, } | { "k": "error", message: string, } | { "k": "plain", text: string, };
@@ -2345,7 +2346,9 @@ export interface Events {
   "capture-apply-theme": CaptureTheme;
   "capture-request-shortcuts": CaptureWindowTarget;
   "capture-request-theme": CaptureWindowTarget;
+  "capture-request-unsaved": CaptureWindowTarget;
   "capture-shown": number;
+  "capture-unsaved": CaptureUnsaved;
   "cm6-editor-setting-changed": PreferenceOrigin;
   "conflicts-changed": null;
   "editor-paste-plain": null;
@@ -2391,6 +2394,7 @@ export interface Commands {
   cancel_graph_verification: { args: { operationId: string }; result: void };
   cancel_print_document: { args: Record<string, never>; result: void };
   cancel_recording: { args: Record<string, never>; result: MediaCaptureResult };
+  capture_answers: { args: Record<string, never>; result: boolean };
   capture_frontend_ready: { args: { generation?: number | null }; result: number | null };
   capture_graph_binding: { args: Record<string, never>; result: CaptureGraphBindingResult };
   capture_import_asset: { args: { path: string; name?: string | null; bindingGeneration?: number | null }; result: string };
@@ -2688,6 +2692,7 @@ export abstract class NativePassThrough {
   cancelGraphVerification(operationId: IpcPayload<"cancel_graph_verification">["operationId"]) { return this.call("cancel_graph_verification", { operationId }); }
   cancelPrintDocument() { return this.call("cancel_print_document"); }
   cancelRecording() { return this.call("cancel_recording"); }
+  captureAnswers() { return this.call("capture_answers"); }
   capturePhoto() { return this.call("capture_photo"); }
   captureReceipt(id: IpcPayload<"capture_receipt">["id"], action: IpcPayload<"capture_receipt">["action"], receiptGeneration: IpcPayload<"capture_receipt">["receiptGeneration"]) { return this.call("capture_receipt", { id, action, receiptGeneration }); }
   captureTarget() { return this.call("capture_target"); }
@@ -2927,5 +2932,5 @@ export const COMMAND_POLICY = {
   refreshRead: new Set(["block_referrers", "get_backlink_filter_context", "get_backlinks", "get_unlinked_refs", "journal_content_days", "journal_feed_page", "list_template_names", "list_templates", "page_backlink_counts", "page_icons", "page_modified", "preview_block", "query_parse", "query_registry", "query_run", "resolve_blocks", "run_graph_search"]) as ReadonlySet<string>,
   diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "diagnostic_workspace_open", "save_diagnostic_report"]) as ReadonlySet<string>,
   timed: new Set(["get_backlinks", "get_page", "get_page_by_path", "journal_feed_page", "page_inventory", "search"]) as ReadonlySet<string>,
-  sync: new Set(["app_architecture", "app_platform", "apply_spellcheck", "bench_event", "cancel_graph_verification", "cancel_print_document", "capture_frontend_ready", "capture_graph_binding", "capture_receipt", "capture_target", "close_graph_window", "close_search_workspace", "debug_info", "debug_log", "detect_media_editor", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_timing_event", "get_app_bool", "get_app_string", "get_backup_keep", "get_capture_enter_files", "get_link_first_match", "get_smooth_scroll", "get_watch_mode", "gpu_env", "guide_pages", "handoff_tine_link", "inspect_graph_access", "legacy_drafts_file", "list_installed_plugins", "list_known_graphs", "load_plugin_registry_cache", "load_session", "load_workspaces", "local_clock", "owner_current_page_answer", "owner_flush_answer", "quick_share_connect_cancel", "quick_share_connect_status", "quick_share_copy_link", "quick_share_discard", "read_plugin_entry", "request_app_quit", "startup_graph_path", "stream_asset_path", "take_data_home_fallback_notice", "take_identifier_migration_notice", "take_tine_links", "tine_open_devtools", "verify_plugin_registry", "watcher_latency_recent", "workspace_window_destroy", "workspace_window_prepare"]) as ReadonlySet<string>,
+  sync: new Set(["app_architecture", "app_platform", "apply_spellcheck", "bench_event", "cancel_graph_verification", "cancel_print_document", "capture_answers", "capture_frontend_ready", "capture_graph_binding", "capture_receipt", "capture_target", "close_graph_window", "close_search_workspace", "debug_info", "debug_log", "detect_media_editor", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_timing_event", "get_app_bool", "get_app_string", "get_backup_keep", "get_capture_enter_files", "get_link_first_match", "get_smooth_scroll", "get_watch_mode", "gpu_env", "guide_pages", "handoff_tine_link", "inspect_graph_access", "legacy_drafts_file", "list_installed_plugins", "list_known_graphs", "load_plugin_registry_cache", "load_session", "load_workspaces", "local_clock", "owner_current_page_answer", "owner_flush_answer", "quick_share_connect_cancel", "quick_share_connect_status", "quick_share_copy_link", "quick_share_discard", "read_plugin_entry", "request_app_quit", "startup_graph_path", "stream_asset_path", "take_data_home_fallback_notice", "take_identifier_migration_notice", "take_tine_links", "tine_open_devtools", "verify_plugin_registry", "watcher_latency_recent", "workspace_window_destroy", "workspace_window_prepare"]) as ReadonlySet<string>,
 } as const;

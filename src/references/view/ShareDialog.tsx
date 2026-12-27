@@ -118,7 +118,8 @@ function Dialog(props: { target: ShareTarget }): JSX.Element {
         : readLatestOr(builderSession, undefined, "query text");
     });
   const [buildError, setBuildError] = createSignal<string | null>(null);
-  const applyBuilderEdit = async (next: BuilderSession) => {
+  /** False: the engine cannot print it, and the query is as it was. */
+  const applyBuilderEdit = async (next: BuilderSession): Promise<boolean> => {
     const ticket = ++edits.n;
     mutate(next);
     const owner = graphOwner(() => mounted && ticket === edits.n);
@@ -127,15 +128,17 @@ function Dialog(props: { target: ShareTarget }): JSX.Element {
       let family: "tql" | "edn" = "tql";
       if (source.dialect !== "macro_tql") {
         const expressible = await readOwned(owner, backend().queryOgExpressible(next.query, next.view));
-        if (expressible.kind === "stale" || !owner()) return;
+        if (expressible.kind === "stale" || !owner()) return true;
         if (expressible.value) family = "edn";
       }
       const printed = await readOwned(owner, backend().printQuery(next.query, next.view, family === "tql" ? "tql_macro" : "og"));
-      if (printed.kind === "stale" || !owner()) return;
+      if (printed.kind === "stale" || !owner()) return true;
       setBuildError(null);
       setEdited(formatQueryMacro(printed.value, family));
+      return true;
     } catch (failure) {
       if (owner()) setBuildError(failure instanceof Error ? failure.message : String(failure));
+      return false;
     }
   };
   const previewContext = () => (contextPage ? { current_page: contextPage } : undefined);
@@ -210,7 +213,8 @@ function Dialog(props: { target: ShareTarget }): JSX.Element {
                 <p class="settings-hint">{t("share-dialog-query-note")}</p>
                 <QueryBuilder
                   session={() => readLatestOr(builderSession, undefined, "query text")}
-                  onChange={(next) => void applyBuilderEdit(next)}
+                  onChange={applyBuilderEdit}
+                  source={() => queryMacro() ?? undefined}
                   paneDialect={queryWorkspaceDsl(queryMacro() ?? "").dialect === "macro_tql" ? "tql" : "og"}
                   sheetAlwaysOpen
                   previewContext={previewContext}

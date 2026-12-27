@@ -391,3 +391,30 @@ fn a_write_that_arrived_though_it_failed_is_no_other_text() {
     assert!(write(&folder, &kept("a", "one two"), &seen(&["one"])).unwrap());
     assert_eq!(texts(&folder), ["one two"]);
 }
+
+/// Two copies made by hand, or one CSS draft of both graphs: the name is taken.
+#[test]
+fn a_text_whose_name_is_taken_stays_and_the_others_move() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    let graph = crate::state::first_key(Path::new("/graphs/notes"));
+    let (old, new) = (data.join(FOLDER).join("moved"), folder(data, Some(&graph)));
+    for (folder, id, text) in [
+        (&old, "a.json", "theirs"),
+        (&old, "b.json", "only theirs"),
+        (&new, "a.json", "ours"),
+    ] {
+        assert!(write(folder, &kept(id, text), &[]).unwrap());
+    }
+    hand_texts_to(data, "moved", &graph).unwrap();
+    assert_eq!(texts(&new), ["ours", "only theirs"]);
+    assert_eq!(texts(&old), ["theirs"]);
+    assert!(
+        graphs_in(data).contains(&"moved".to_owned()),
+        "offered again"
+    );
+    assert!(remove(&new, "a.json", &seen(&["ours"])).unwrap());
+    hand_texts_to(data, "moved", &graph).unwrap();
+    assert_eq!(texts(&new), ["theirs", "only theirs"]);
+    assert!(!old.exists());
+}

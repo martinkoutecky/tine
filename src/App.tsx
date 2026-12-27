@@ -68,7 +68,7 @@ import { GitSyncNotice } from "./components/GitSyncNotice";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
 import { dismissTopTransient, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, topTransientLayer } from "./actions";
 import { shortcutKey } from "./base/shortcutKey";
-import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
+import { installQuickCaptureReceiver, unsavedCaptures } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 import { backend, isTauri, subscribeAndroidSafeBack, isPublishedExport } from "./interface";
 import { openPublishedPermalink, publishedPermalinkForWorkspace, replacePublishedPermalink } from "./publishedPermalink";
@@ -100,8 +100,8 @@ import { MAIN_WINDOW_ID, isElementNode, isHTMLElementNode, isNodeValue, mainWind
 
 
 let lastDiscardPages = 0;
-/** The typed texts that the last flush could not keep. */
-let lostTexts: readonly Waiting[] = [];
+/** The typed texts that the last flush could not keep, in this window and in Quick Capture. */
+let lostTexts: readonly Pick<Waiting, "place">[] = [];
 
 /** The single persistence transaction used by both desktop close and Android
  * root Back.  Callers choose only the final platform action. */
@@ -119,8 +119,8 @@ export const safeClose = createSafeCloseCoordinator({
   flushPdfWork: drainPdfWork,
   flushAll: async () => {
     // The texts at once, and again what was typed while the pages were saved.
-    const [pagesSaved] = await Promise.all([flushAll(), flushKeptTexts()]);
-    lostTexts = await flushKeptTexts();
+    const [pagesSaved, captures] = await Promise.all([flushAll(), unsavedCaptures(), flushKeptTexts()]);
+    lostTexts = [...await flushKeptTexts(), ...captures.map((title) => ({ place: { kind: "capture" as const, title } }))];
     return pagesSaved && !lostTexts.length;
   },
   // GH #540: name the pages at risk; "Go back" opens the recovery panel (D-20261018-UI2c).

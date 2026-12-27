@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("./text/parse", () => ({ initParser: async () => {} }));
-vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}) }));
+vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}), captureText: () => "" }));
 vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({
   Block: () => null,
@@ -21,7 +21,7 @@ vi.mock("./render", () => ({
 vi.mock("./components/DatePicker", () => ({ DatePicker: () => null }));
 vi.mock("./document", () => ({
   startEditing: () => {},
-  ensurePageLoaded: () => {}, loadedPage: () => ({ roots: [] }), blockSubtreeMarkdown: () => "",
+  ensurePageLoaded: () => {}, forgetPage: () => {}, loadedPage: () => ({ roots: [] }), blockSubtreeMarkdown: () => "",
   deleteBlock: () => {}, setRaw: () => {}, node: () => null,
 }));
 vi.mock("./actions/keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));

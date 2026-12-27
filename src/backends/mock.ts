@@ -91,6 +91,9 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async startupGraphPath() {
       return "/mock/graph";
     },
+    async captureAnswers() {
+      return false;
+    },
     async captureTarget() {
       return "main";
     },

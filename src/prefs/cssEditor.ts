@@ -7,12 +7,19 @@ import { pushToast } from "../toasts";
 import { msg, t } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 
-/** `box` has what is typed (src/keptText.ts); the rest is the file as it was read. */
-type CssSession = { global: boolean; revision?: string; saved: string; owner: WriteOwner; box: ReturnType<typeof keptBox> };
+/** `box` has what is typed (src/keptText.ts), with the version it was typed on; `file` is the file as it was read
+ *  or saved last. */
+type CssVersion = { text: string; revision?: string };
+type CssSession = { global: boolean; file: CssVersion; owner: WriteOwner; box: ReturnType<typeof keptBox> };
 const [session, setSession] = createSignal<CssSession | null>(null);
 export const cssEditorSession = session;
-export const cssEditorText = (): string => { const now = session(); return now ? now.box.waiting()?.text ?? now.saved : ""; };
-export const setCssEditorText = (text: string): void => { const now = session(); now?.box.type(text === now.saved ? null : text); };
+/** The version that the text shown is typed on: its own, or the file when nothing is typed. */
+const base = ({ box, file }: CssSession): CssVersion => {
+  const place = box.waiting()?.place;
+  return place?.kind === "css" ? { text: place.saved, revision: place.revision ?? undefined } : file;
+};
+export const cssEditorText = (): string => { const now = session(); return now ? now.box.waiting()?.text ?? now.file.text : ""; };
+export const setCssEditorText = (text: string): void => { const now = session(); now?.box.type(text === base(now).text ? null : text); };
 export const [cssEditorProblem, setCssEditorProblem] = createSignal("");
 export const [cssEditorBusy, setCssEditorBusy] = createSignal(false);
 let saving: Promise<boolean> | null = null;
@@ -51,17 +58,16 @@ export async function openCssEditor(global: boolean, closeSettings: () => void):
     if (result.kind !== "current") return;
     const box = keptBox(
       ({ place }) => place.kind === "css" && place.global === global,
-      () => { const { saved, revision } = session()!; return { kind: "css", global, saved, revision }; },
+      () => { const { text: saved, revision } = session()!.file; return { kind: "css", global, saved, revision }; },
     );
     if ((await readOwned(requestOwner, box.read())).kind !== "current") return;
-    const file = result.value;
-    let draft = box.waiting();
-    // Tine ended after the save and before the draft was removed.
-    if (draft?.text === file.text) { box.drop(); draft = undefined; }
-    const typedOn = draft?.place.kind === "css" ? draft.place : { saved: file.text, revision: file.revision };
+    const { text, revision } = result.value;
     session()?.box.leave();
-    setSession({ global, owner, saved: typedOn.saved, revision: typedOn.revision ?? undefined, box });
-    setCssEditorProblem(draft ? t("css-draft-recovered") : "");
+    box.open();
+    // Tine ended after the save and before the draft was removed.
+    while (box.waiting()?.text === text) { box.drop(); box.open(); }
+    setSession({ global, owner, file: { text, revision: revision ?? undefined }, box });
+    setCssEditorProblem(box.waiting() ? t("css-draft-recovered") : "");
     closeSettings();
   } catch (error) {
     if (requestOwner()) pushToast(t("css-read-failed", { error: String(error) }), "error");
@@ -73,18 +79,18 @@ export async function openCssEditor(global: boolean, closeSettings: () => void):
 export function saveCssEditor(): Promise<boolean> {
   if (saving) return saving;
   const current = session();
-  if (!current || cssEditorText() === current.saved) return Promise.resolve(true);
+  if (!current || cssEditorText() === base(current).text) return Promise.resolve(true);
   if (!current.owner()) return Promise.resolve(false);
   const text = cssEditorText();
   const owner = ownedWhen(current.owner);
   setCssEditorBusy(true);
   saving = (async () => {
     try {
-      const result = await writeOwned(owner, backend().saveCssFile(current.global, text, current.revision ?? null));
+      const result = await writeOwned(owner, backend().saveCssFile(current.global, text, base(current).revision ?? null));
       if (result.kind !== "current") return false;
       batch(() => {
         current.box.drop();
-        setSession({ ...current, revision: result.value, saved: text });
+        setSession({ ...current, file: { text, revision: result.value } });
       });
       setCssEditorProblem("");
       (current.global ? applyGlobalCss : applyCustomCss)(text);
@@ -116,32 +122,36 @@ export async function closeCssEditor(): Promise<void> {
   if (!cssEditorBusy() && await saveCssEditor()) leaveCssEditor();
 }
 
-/** Throw away what is typed, after a question. False: it stays. */
-async function throwAway(current: CssSession, question: string, action: string): Promise<boolean> {
-  if (cssEditorText() === current.saved) return true;
+/** Whether what is typed may go: asked, unless nothing is. */
+async function mayThrowAway(current: CssSession, question: string, action: string): Promise<boolean> {
+  if (!current.box.waiting()) return true;
   const answer = await readOwned(ownedWhen(current.owner), backend().confirm(question,
     { title: t("css-editor-title"), okLabel: action, cancelLabel: t("confirm-keep-editing") }));
-  if (answer.kind !== "current" || !answer.value || session() !== current || cssEditorBusy()) return false;
-  current.box.drop();
-  return true;
+  return answer.kind === "current" && answer.value && session() === current && !cssEditorBusy();
 }
 
 /** Cancel: closes without saving. */
 export async function cancelCssEditor(): Promise<void> {
   const current = session();
   if (!current || cssEditorBusy()) return;
-  if (await throwAway(current, t("css-discard-confirm"), t("confirm-discard-changes"))) leaveCssEditor();
+  if (!await mayThrowAway(current, t("css-discard-confirm"), t("confirm-discard-changes"))) return;
+  current.box.drop();
+  leaveCssEditor();
 }
 
 export async function reloadCssEditor(): Promise<void> {
   const current = session();
   if (!current || cssEditorBusy()) return;
-  if (!await throwAway(current, t("css-reload-confirm"), t("confirm-discard-and-reload"))) return;
+  if (!await mayThrowAway(current, t("css-reload-confirm"), t("confirm-discard-and-reload"))) return;
   setCssEditorBusy(true);
   try {
     const result = await readOwned(ownedWhen(current.owner), backend().readCssFile(current.global));
     if (result.kind !== "current") return;
-    setSession({ ...current, revision: result.value.revision ?? undefined, saved: result.value.text });
+    // Only now that there is something to show instead.
+    batch(() => {
+      current.box.drop();
+      setSession({ ...current, file: { text: result.value.text, revision: result.value.revision ?? undefined } });
+    });
     setCssEditorProblem("");
   } catch (error) { if (current.owner()) setCssEditorProblem(t("css-read-failed", { error: String(error) })); }
   finally { setCssEditorBusy(false); }
@@ -156,7 +166,7 @@ export async function checkCssEditorDisk(global: boolean, afterSave = false): Pr
   try {
     const result = await readOwned(owner, backend().readCssFile(global));
     if (result.kind !== "current" || session() !== current) return;
-    if ((result.value.revision ?? undefined) !== current.revision) setCssEditorProblem(t("css-external-conflict"));
+    if ((result.value.revision ?? undefined) !== base(current).revision) setCssEditorProblem(t("css-external-conflict"));
   } catch (error) { if (current.owner()) setCssEditorProblem(t("css-read-failed", { error: String(error) })); }
 }
 

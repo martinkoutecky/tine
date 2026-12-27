@@ -2,12 +2,11 @@ import { msg, render, t } from "../i18n";
 import { DialogActions } from "../components/DialogActions";
 import { For, Show, createContext, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { closeFormulaEditor, formulaEditor, type FormulaEditorHome, type FormulaEditorTarget } from "../ui";
-import { flushPage, propertyHomeEditable, setBlockProperty, setPageProperty, node as docNode } from "../document";
+import { propertyHomeEditable, setBlockProperty, setPageProperty, node as docNode } from "../document";
 import { astToExpr, encodeFormulaExpr, parseFormula, type Ast, type BinaryOp } from ".";
 import { newFormulaNameValid } from "./formula";
 import { FloatingBox } from "../actions/FloatingBox";
 import { refuseStaleWrite } from "../binding";
-import { bindingOwner } from "../owned";
 import { keptBoxAt } from "../keptPlace";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
@@ -233,16 +232,15 @@ export function FormulaEditor(): JSX.Element {
 
 function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element {
   const target = props.target;
-  let typedName: string | undefined;
   const box = keptBoxAt(target.ownerId, target.schemaPage, (place) => place.kind === "formula" && place.mode === target.mode && place.name === target.name,
-    (at) => ({ kind: "formula", at, mode: target.mode, name: target.name, typed: typedName }));
+    (at) => ({ kind: "formula", at, mode: target.mode, name: target.name, ...(target.mode === "add" ? {} : { saved: target.expr }) }));
+  box.open();
   const draft = () => { const text = box.waiting(); return text?.place.kind === "formula" ? { expr: text.text, name: text.place.typed } : null; };
+  const changed = () => { const place = box.waiting()?.place; return place?.kind === "formula" && place.saved !== undefined && place.saved !== target.expr ? "changed" : undefined; };
   const expr = () => draft()?.expr ?? target.expr;
   const name = () => draft()?.name ?? target.name ?? "";
-  const keep = (nextExpr: string, nextName: string) => {
-    typedName = target.mode === "add" ? nextName : undefined;
-    box.type(nextExpr === target.expr && nextName === (target.name ?? "") ? null : nextExpr);
-  };
+  const keep = (nextExpr: string, nextName: string) =>
+    box.type(nextExpr === target.expr && nextName === (target.name ?? "") ? null : nextExpr, target.mode === "add" ? { typed: nextName } : undefined);
   const setName = (next: string) => keep(untrack(expr), next);
   const setExpr = (next: string) => keep(next, untrack(name));
   const initialParsed = (() => {
@@ -349,8 +347,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
   };
   const cancel = () => { box.drop(); closeFormulaEditor(); };
   const saved = (h: FormulaEditorHome) => {
-    const page = h.kind === "page" ? h.name : docNode(h.id)!.page, here = bindingOwner();
-    box.sent(async () => here() && flushPage(page));
+    box.sentTo(h.kind === "block" ? h.id : undefined);
     closeFormulaEditor();
   };
   const save = () => {
@@ -385,7 +382,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
         }}
       >
         <div class="formula-editor-head">{modeLabel()}</div>
-        {box.notice()}
+        {box.notice(changed)}
         <Show when={props.target.mode === "add"}>
           <label class="formula-editor-label">
             {t("formula-name")}<input

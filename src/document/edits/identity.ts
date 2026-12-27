@@ -37,14 +37,19 @@ export function authoredBlockId(id: string, facts?: BlockIdentityFacts): string 
 export type BlockAddress = { page: string; kind: PageKind } & ({ id: string } | { raw: string });
 
 /** The loaded block `id`, held until its page is loaded anew: the next load can give its key to another block.
- * `here`: it is still that block, whatever was typed in it. `address`: what finds it later, as it is now.
- * O(1); an address costs O(block bytes) when its facts are not cached. */
-export function holdBlock(id: string): { readonly id: string; here(): boolean; address(): BlockAddress | null } {
-  const instance = () => { const node = doc.byId[id]; return node ? pageInstanceGeneration(node.page) : null; };
-  const held = instance();
+ * `here`: true while it is that block, whatever was typed in it and whatever page it was moved to; false once it
+ * was deleted, until Undo brings it back; undefined when its page was loaded anew or is not loaded, so that only
+ * its address can find it. Ask it again after each change (it is reactive): it follows the block from page to page.
+ * `address`: what finds it later, as it is now. O(1); an address costs O(block bytes) when its facts are not cached. */
+export function holdBlock(id: string): { readonly id: string; here(): boolean | undefined; address(): BlockAddress | null } {
+  let page = doc.byId[id]?.page, held = page === undefined ? null : pageInstanceGeneration(page);
   return {
     id,
-    here: () => held !== null && instance() === held,
+    here() {
+      const on = doc.byId[id]?.page, now = on === undefined ? null : pageInstanceGeneration(on);
+      if (on !== undefined && now !== null && (now === held || on !== page)) { page = on; held = now; return true; }
+      return on === undefined && page !== undefined && held !== null && pageInstanceGeneration(page) === held ? false : undefined;
+    },
     address() {
       const node = doc.byId[id], page = node && loadedPage(node.page);
       if (!page) return null;

@@ -12,7 +12,8 @@ import { bindTestHost } from "./document/host/wiring.test.support";
 import { loadSingle, resetStore } from "./document/workingSet";
 import { flushAll } from "./document/host/wiring";
 import { endEdit } from "./document/editorController";
-import { deleteBlock, loadedPage, node, setRaw } from "./document";
+import { deleteBlock, isConflicted, loadedPage, node, resolveConflict, setRaw, undo } from "./document";
+import { moveBlocksRelative } from "./document/edits/moves";
 import { setGraphMeta } from "./graphSession";
 import { runGlobalCommand } from "./actions/keybindings";
 import { dismissTopTransient } from "./actions/transientLayers";
@@ -32,7 +33,7 @@ import { dropText, flushKeptTexts, loadKeptTexts, resetKeptTextsForTests, waitin
 import type { BlockDto, GraphMeta, PageRead, RefGroup } from "./types";
 
 const THREAD = "Needle one\ntine.quote:: first";
-let starts = 0, file: PageRead, dispose: (() => void) | undefined;
+let starts = 0, file: PageRead, second: PageRead | undefined, dispose: (() => void) | undefined;
 /** Block ids are new in each start, as they are in Tine. */
 const id = (name: string) => `${name}-${starts}`;
 const block = (name: string, raw: string, children: BlockDto[] = []): BlockDto => ({ id: id(name), raw, children, collapsed: false,
@@ -60,7 +61,8 @@ async function start(blocks = page(), name = "P"): Promise<void> {
   let writes = 0;
   const host = await bindTestHost();
   loadSingle(structuredClone(file));
-  installDiskHost(host, { read: () => structuredClone(file), write: (_name, dto) => {
+  installDiskHost(host, { read: (key) => structuredClone(key === second?.id ? second : file), write: (key, dto) => {
+    if (key === second?.id) return (second = { ...structuredClone(dto), id: key, rev: `w${++writes}` } as PageRead).rev!;
     file = { ...structuredClone(dto), id: file.id, rev: `w${++writes}` } as PageRead;
     return file.rev!;
   } });
@@ -117,7 +119,7 @@ afterEach(async () => {
   killed();
   vi.restoreAllMocks();
   for (const { id: file, rev } of (await backend().keptTexts("g")).texts) await backend().dropKeptText("g", file, [rev]);
-  setToasts([]); setGraphMeta(null);
+  setToasts([]); setGraphMeta(null); second = undefined;
 });
 
 it.each(BOXES)("$name: killed a second after the last key, it is back in its box and in the list", async (box) => {
@@ -488,4 +490,170 @@ it("a key typed while the pages are being saved is in its file before a close go
   expect(await safeClose.prepare()).toBe("accepted");
   expect(typed).toBe(true);
   expect(await files()).toEqual(["AB"]);
+});
+
+const boxes = () => Object.fromEntries([...document.querySelectorAll<HTMLTextAreaElement>("textarea.comment-reply-draft")].map((box) => [box.dataset.replyRoot, box.value]));
+const alike = () => [block("p", "first then last", [block("thread", THREAD), block("twin", THREAD)])];
+
+it("a deleted comment: its reply never goes to one that reads the same, also after a restart, and is back with Undo", async () => {
+  await start(alike());
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  deleteBlock(id("thread"));
+  await wait(20);
+  expect(boxes()).toEqual({ [id("twin")]: "" });
+  expect(waitingTexts().map(({ text }) => text)).toEqual(["mine"]);
+  undo();
+  await vi.waitFor(() => expect(boxes()).toEqual({ [id("thread")]: "mine", [id("twin")]: "" }));
+  deleteBlock(id("thread"));
+  await wait(20);
+  await flushKeptTexts();
+  killed();
+  await start([block("p", "first then last", [block("twin", THREAD)])]);
+  await drawOn("P", "twin");
+  await wait(20);
+  expect(boxes()).toEqual({ [id("twin")]: "" });
+  expect(waitingTexts().map(({ text }) => text)).toEqual(["mine"]);
+});
+
+it("a reply to one of two comments that read the same: after the other start it is in neither", async () => {
+  await start(alike());
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  killed();
+  await start([block("p", "first then last", [block("twin", THREAD)])]);
+  await drawOn("P", "twin");
+  await wait(20);
+  expect(boxes()).toEqual({ [id("twin")]: "" });
+  await announceKeptTexts();
+  expect(toasts()).toHaveLength(1);
+});
+
+it("a commented block moved to another page takes the reply along, also over a restart", async () => {
+  second = { id: "pages/Q.md", rev: "q0", name: "Q", title: "Q", kind: "page", format: "md", pre_block: null, blocks: [block("q", "there")] } as unknown as PageRead;
+  loadSingle(structuredClone(second));
+  loadSingle(structuredClone(file));
+  await comments();
+  type(thread("thread"), "mine");
+  expect(await moveBlocksRelative([id("p")], id("q"), "after")).toBe(true);
+  await vi.waitFor(() => expect(node(id("thread")).page).toBe("Q"));
+  dispose?.();
+  await drawOn("Q", "thread");
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine"));
+  await flushKeptTexts();
+  expect((await backend().keptTexts("g")).texts.map(({ place }) => place)).toMatchObject([{ at: { page: "Q", raw: THREAD } }]);
+  killed();
+  await start([block("there", "there"), block("p", "first then last", [block("thread", THREAD)])], "Q");
+  await drawOn("Q", "thread");
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine"));
+});
+
+it("of two replies that wait for a comment the newest is shown; editing the comment is no typing and changes neither", async () => {
+  const at = { on: "block", page: "P", kind: "page", raw: THREAD };
+  await backend().keepText("g", { id: "older.json", rev: "o", place: { kind: "reply", at }, text: "older", at: 1 }, []);
+  await backend().keepText("g", { id: "newer.json", rev: "n", place: { kind: "reply", at }, text: "newer", at: 2 }, []);
+  await loadKeptTexts();
+  await comments();
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("newer"));
+  setRaw(id("thread"), "Needle one, edited\ntine.quote:: first");
+  await wait(20);
+  await flushKeptTexts();
+  expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("newer");
+  const kept = (await backend().keptTexts("g")).texts;
+  expect(kept.map(({ text, at }) => [text, at]).sort()).toEqual([["newer", 2], ["older", 1]]);
+  expect(kept.every(({ place }) => JSON.stringify(place).includes("edited")), "both follow the comment").toBe(true);
+});
+
+it("an open reply box has one text: sent or thrown away it is empty, and the second one waits for the next opening", async () => {
+  const at = { on: "block", page: "P", kind: "page", raw: THREAD };
+  await backend().keepText("g", { id: "older.json", rev: "o", place: { kind: "reply", at }, text: "older", at: 1 }, []);
+  await loadKeptTexts();
+  await comments();
+  const field = $<HTMLTextAreaElement>(thread("thread"))!;
+  field.focus();
+  expect(field.value).toBe("older");
+  await backend().keepText("g", { id: "newer.json", rev: "n", place: { kind: "reply", at }, text: "newer", at: 2 }, []);
+  await loadKeptTexts();
+  expect(field.value, "another window's text does not come into an open box").toBe("older");
+  type(thread("thread"), "older, longer");
+  await flushKeptTexts();
+  expect(await files()).toEqual(["newer", "older, longer"]);
+  type(thread("thread"), "");
+  await flushKeptTexts();
+  expect(field.value).toBe("");
+  expect(await files()).toEqual(["newer"]);
+  field.blur();
+  field.focus();
+  expect(field.value).toBe("newer");
+});
+
+it("two texts whose files have one name, of the graph and of the device, are two entries, and each is thrown away in its own folder", async () => {
+  await backend().keepText("g", { id: "same.json", rev: "g", place: { kind: "query", at: null, saved: "x" }, text: "of the graph", at: 1 }, []);
+  await backend().keepText(null, { id: "same.json", rev: "d", place: { kind: "css", global: true, saved: "" }, text: "of the device", at: 2 }, []);
+  await loadKeptTexts();
+  await loadKeptTexts();
+  expect(waitingTexts().map(({ text }) => text)).toEqual(["of the device", "of the graph"]);
+  await dropText(waitingTexts()[1].id);
+  expect(await files()).toEqual([]);
+  expect((await backend().keptTexts(null)).texts.map(({ text }) => text)).toEqual(["of the device"]);
+  await dropText(waitingTexts()[0].id);
+  expect((await backend().keptTexts(null)).texts).toEqual([]);
+});
+
+const send = async () => {
+  localStorage.setItem("tine.comment-name-asked", "1");
+  $(thread("thread"))!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+  await wait(20);
+  const ask = $<HTMLInputElement>(".comment-name-prompt input");
+  if (ask) { ask.value = "Ann"; ask.dispatchEvent(new Event("input", { bubbles: true })); ask.form?.requestSubmit(); }
+  await vi.waitFor(() => expect(node(id("thread")).children).toHaveLength(1));
+};
+
+it.each(["the version in the file is taken", "it is undone"])("a sent reply whose page could not be saved, and then %s: it stays kept", async (how) => {
+  await comments();
+  type(thread("thread"), "mine");
+  await flushKeptTexts();
+  file = { ...file, rev: "outside", blocks: [...file.blocks, block("outside", "written outside")] } as PageRead;
+  await send();
+  await vi.waitFor(() => expect(isConflicted("P")).toBe(true), { timeout: 3000 });
+  if (how === "it is undone") undo();
+  expect(await resolveConflict("P", how === "it is undone" ? "mine" : "disk")).toBe(true);
+  await flushKeptTexts();
+  expect(JSON.stringify(file.blocks)).not.toContain("mine");
+  expect(await files()).toEqual(["mine"]);
+  killed();
+  await start();
+  await comments();
+  await vi.waitFor(() => expect($<HTMLTextAreaElement>(thread("thread"))!.value).toBe("mine"));
+});
+
+it("two windows find the block of one waiting reply on another page: it stays one text", async () => {
+  killed();
+  await backend().keepText("g", { id: "r.json", rev: "r", at: 1, text: "mine", place: { kind: "reply", at: { on: "block", page: "P", kind: "page", id: ID } } }, []);
+  found("Renamed");
+  const real = backend().keepText.bind(backend());
+  let other = false;
+  vi.spyOn(backend(), "keepText").mockImplementation(async (graph, kept, was) => {
+    // The other window read the same file, found the same block and writes the same place a moment earlier.
+    if (!other) { other = true; expect(await real(graph, { ...kept, rev: "other window" }, ["r"])).toBe(true); }
+    return real(graph, kept, was);
+  });
+  await start([block("p", "first then last", [block("thread", named(THREAD))])], "Renamed");
+  await vi.waitFor(() => expect(other).toBe(true));
+  await flushKeptTexts();
+  await loadKeptTexts();
+  expect(await files()).toEqual(["mine"]);
+});
+
+it("the formula was changed after its draft was begun: the box says so before it is saved over", async () => {
+  await formula("edit")();
+  type("textarea.formula-editor-textarea", "owner + 1");
+  await flushKeptTexts();
+  closeFormulaEditor();
+  setRaw(id("table"), "Table\ntine.view:: table\ntine.formula.sum:: owner * 2");
+  openFormulaEditor({ mode: "edit", ownerId: id("table"), x: 10, y: 10, expr: "owner * 2", formulas: [["sum", "owner * 2"]], fields: [], name: "sum", home: { kind: "block", id: id("table") } });
+  await wait(20);
+  expect($(".kept-draft-notice")?.textContent).toContain("changed");
 });

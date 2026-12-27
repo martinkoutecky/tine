@@ -5,8 +5,8 @@ import type { GraphMeta } from "../types";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { CssEditor } from "../settings/CssEditor";
-import { openCssEditor, setCssEditorText, saveCssEditor, cssEditorText, cssEditorProblem, checkCssEditorDisk, leaveCssEditor } from "../prefs/cssEditor";
-import { flushKeptTexts, resetKeptTextsForTests, waitingTexts, dropText } from "../keptText";
+import { openCssEditor, setCssEditorText, saveCssEditor, cssEditorText, cssEditorProblem, checkCssEditorDisk, leaveCssEditor, reloadCssEditor, cancelCssEditor } from "../prefs/cssEditor";
+import { flushKeptTexts, loadKeptTexts, resetKeptTextsForTests, waitingTexts, dropText } from "../keptText";
 import { installBackgroundFlush } from "../backgroundFlush";
 import { dismissTopTransient } from "../actions/transientLayers";
 
@@ -84,6 +84,81 @@ describe("in-app stylesheet editor", () => {
     expect(save).toHaveBeenCalledWith(false, "mine", "base");
     expect(cssEditorText()).toBe("mine");
     expect(cssEditorProblem()).toContain("could not be saved");
+  });
+});
+
+describe("two texts typed for one stylesheet", () => {
+  const draft = (text: string, revision: string, at: number) => backend().keepText(null, { id: `${text}.json`, rev: text, at, text, place: { kind: "css", global: true, saved: "before", revision } }, []);
+  afterEach(async () => {
+    await vi.waitFor(async () => { for (const { id, rev } of (await backend().keptTexts(null)).texts) await backend().dropKeptText(null, id, [rev]); });
+  });
+
+  it("Save shows what was saved; the older text comes with the next opening, on the version it was typed on, and is refused as a conflict", async () => {
+    let file = { text: "before", revision: "base" };
+    vi.spyOn(backend(), "readCssFile").mockImplementation(async () => file);
+    const save = vi.spyOn(backend(), "saveCssFile").mockImplementation(async (_global, text, revision) => {
+      if (revision !== file.revision) throw new Error("conflict");
+      file = { text, revision: `after ${text}` };
+      return file.revision;
+    });
+    await draft("older", "base", 1);
+    await draft("newer", "base", 2);
+    await openCssEditor(true, closeSettings);
+    expect(cssEditorText()).toBe("newer");
+    expect(await saveCssEditor()).toBe(true);
+    expect(cssEditorText()).toBe("newer");
+    expect(await saveCssEditor(), "there is nothing more to save").toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+    setCssEditorText("newer still");
+    expect(await saveCssEditor()).toBe(true);
+    leaveCssEditor();
+    await openCssEditor(true, closeSettings);
+    expect(cssEditorText()).toBe("older");
+    expect(await saveCssEditor()).toBe(false);
+    expect(save).toHaveBeenLastCalledWith(true, "older", "base");
+    expect([file.text, cssEditorText()]).toEqual(["newer still", "older"]);
+  });
+
+  it("Reload shows the file, not the other text; a file that cannot be read leaves what is typed", async () => {
+    const read = vi.spyOn(backend(), "readCssFile").mockResolvedValue({ text: "before", revision: "base" });
+    vi.spyOn(backend(), "confirm").mockResolvedValue(true);
+    await draft("older", "base", 1);
+    await draft("newer", "base", 2);
+    await openCssEditor(true, closeSettings);
+    read.mockRejectedValueOnce(new Error("the drive is gone"));
+    await reloadCssEditor();
+    expect(cssEditorText()).toBe("newer");
+    expect(cssEditorProblem()).toContain("the drive is gone");
+    await flushKeptTexts();
+    expect((await backend().keptTexts(null)).texts.map(({ text }) => text).sort()).toEqual(["newer", "older"]);
+    await reloadCssEditor();
+    expect(cssEditorText()).toBe("before");
+    await vi.waitFor(async () => expect((await backend().keptTexts(null)).texts.map(({ text }) => text)).toEqual(["older"]));
+  });
+});
+
+describe("another window types on in the text that is open here", () => {
+  it.each(["Save", "Cancel", "Reload"])("while %s is under way: what it typed stays", async (which) => {
+    let file = { text: "before", revision: "base" }, go!: () => void;
+    const held = new Promise<void>((done) => { go = done; });
+    const asked = vi.fn(() => held);
+    vi.spyOn(backend(), "readCssFile").mockImplementation(async () => file);
+    vi.spyOn(backend(), "saveCssFile").mockImplementation(async (_global, text) => { await asked(); file = { text, revision: "next" }; return "next"; });
+    vi.spyOn(backend(), "confirm").mockImplementation(async () => { await asked(); return true; });
+    await openCssEditor(false, closeSettings);
+    setCssEditorText("mine");
+    await flushKeptTexts();
+    const [kept] = (await backend().keptTexts("g")).texts;
+    const done = which === "Save" ? saveCssEditor() : which === "Cancel" ? cancelCssEditor() : reloadCssEditor();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    expect(await backend().keepText("g", { ...kept, rev: "theirs", text: "mine, and more", at: kept.at + 1 }, [kept.rev])).toBe(true);
+    await loadKeptTexts();
+    go();
+    await done;
+    await flushKeptTexts();
+    expect((await backend().keptTexts("g")).texts.map(({ text }) => text)).toEqual(["mine, and more"]);
+    leaveCssEditor();
+    await loadKeptTexts();
   });
 });
 

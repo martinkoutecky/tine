@@ -321,8 +321,8 @@ pub(crate) fn graphs_in(data: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Give the texts of the graph named `id` to `graph`. Names are never the same, so none
-/// replaces another; one that cannot move stays, and is offered again.
+/// Give the texts of the graph named `id` to `graph`. None replaces another: one that
+/// cannot move, as when its name is taken, stays and is offered again.
 pub(crate) fn hand_texts_to(data: &Path, id: &str, graph: &GraphKey) -> Result<(), String> {
     let (old, new) = (data.join(FOLDER).join(id), folder(data, Some(graph)));
     if !old.is_dir() {
@@ -332,11 +332,16 @@ pub(crate) fn hand_texts_to(data: &Path, id: &str, graph: &GraphKey) -> Result<(
         make(&new)?;
         for text in std::fs::read_dir(&old).map_err(|error| shown(&old, error))? {
             let text = text.map_err(|error| shown(&old, error))?;
-            tine_files::no_replace::move_file_noreplace(&text.path(), &new.join(text.file_name()))
-                .map_err(|error| shown(&text.path(), error))?;
+            let to = new.join(text.file_name());
+            if let Err(error) = tine_files::no_replace::move_file_noreplace(&text.path(), &to) {
+                crate::debug::diag_private("kept-text-not-moved", &shown(&text.path(), error));
+            }
         }
         sync_private_directory(&new).map_err(|error| shown(&new, error))?;
-        std::fs::remove_dir(&old).map_err(|error| shown(&old, error))
+        match std::fs::remove_dir(&old) {
+            Err(error) if error.kind() != ErrorKind::DirectoryNotEmpty => Err(shown(&old, error)),
+            _ => Ok(()),
+        }
     })
 }
 
