@@ -211,12 +211,11 @@ fn patch<'a>(
         }
         // A list-valued collection keeps its own delimiters.
         (Edn::Vec(old) | Edn::List(old), Edn::Vec(new) | Edn::List(new)) => {
-            let mut by_id: HashMap<String, Vec<usize>> = HashMap::new();
-            for (i, entry) in old.iter().enumerate() {
-                if let Some(id) = entry.get("id").and_then(highlight_id) {
-                    by_id.entry(id).or_default().push(i);
-                }
-            }
+            let by_id: HashMap<_, _> = old
+                .iter()
+                .enumerate()
+                .filter_map(|(i, h)| Some((highlight_id(h.get("id")?)?, i)))
+                .collect();
             let mut unmodelled: HashMap<String, VecDeque<usize>> = HashMap::new();
             for (i, entry) in old
                 .iter()
@@ -240,14 +239,7 @@ fn patch<'a>(
                 let index = item
                     .get("id")
                     .and_then(highlight_id)
-                    .and_then(|id| by_id.get(id.as_str()))
-                    // Of several with one id, an untouched entry keeps its own layout.
-                    .and_then(|all| {
-                        all.iter()
-                            .find(|&&i| all.len() > 1 && old[i] == *item)
-                            .or(all.last())
-                    })
-                    .copied()
+                    .and_then(|id| by_id.get(id.as_str()).copied())
                     .or_else(|| {
                         unmodelled
                             .get_mut(&edn::to_string(item))
