@@ -44,7 +44,7 @@ export interface PdfViewerViewModel {
   findCur: Accessor<number>;
   findTruncated: Accessor<boolean>;
   loadError: Accessor<string | null>;
-  menu: Accessor<{ x: number; y: number; id?: string } | null>;
+  menu: Accessor<{ x: number; y: number; id?: string; nth?: number } | null>;
   pendingArea: () => boolean;
   setPageInputFocused: (focused: boolean) => void;
   setPageField: (value: string) => void;
@@ -80,7 +80,7 @@ export interface PdfViewerViewModel {
   createHighlight: (color: string) => Promise<void>;
   copyExistingHighlightRef: (id: string) => Promise<void>;
   openExistingHighlightReferences: (id: string) => Promise<void>;
-  deleteHighlight: (id: string) => Promise<void>;
+  deleteHighlight: (id: string, nth: number) => Promise<void>;
   setViewerRootEl: (el: HTMLDivElement) => void;
   setFindTriggerEl: (el: HTMLButtonElement) => void;
   setFindRootEl: (el: HTMLDivElement) => void;
@@ -394,7 +394,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
               title={t("pdf-remove-highlight")}
               onPointerDown={(e) => {
                 e.preventDefault();
-                void deleteHighlight(menu()!.id!);
+                void deleteHighlight(menu()!.id!, menu()!.nth!);
               }}
             >
               ✕

@@ -95,7 +95,8 @@ export function PdfViewer(props: {
   const hlLayers: Record<number, HTMLDivElement> = {};
   // The create-highlight popup (no `id`) OR the edit popup for an existing
   // highlight (`id` set → offers recolor + remove).
-  const [menu, setMenu] = createSignal<{ x: number; y: number; id?: string } | null>(null);
+  // `nth` picks the clicked entry among those of one id.
+  const [menu, setMenu] = createSignal<{ x: number; y: number; id?: string; nth?: number } | null>(null);
   // Area-highlight mode: when on, a drag rubber-bands a rectangle that's cropped
   // from the page canvas into an image highlight (instead of selecting text).
   const [areaMode, setAreaMode] = createSignal(false);
@@ -329,9 +330,10 @@ export function PdfViewer(props: {
     else open(fromRow({ name: highlight(assetKey(props.filename)), pageKind: "page", block: id }), "here", { show: "in-page" });
   };
   // Remove a highlight (and its annotation block on the hls page).
-  const deleteHighlight = async (id: string) => {
+  const deleteHighlight = async (id: string, nth: number) => {
     if (highlightState.editBlocked()) return;
-    highlightState.edit(highlights().filter((h) => h.id !== id));
+    const gone = highlights().filter((h) => h.id === id)[nth];
+    highlightState.edit(highlights().filter((h) => h !== gone));
     const intent = highlightState.newIntent();
     closeHighlightMenu();
     await persist(intent);
@@ -1237,10 +1239,11 @@ export function PdfViewer(props: {
     if (!layer) return;
     layer.innerHTML = "";
     const s = scale();
-    const openEdit = (id: string) => (ev: MouseEvent) => {
+    const openEdit = (h: Highlight) => (ev: MouseEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
-      setMenu({ x: ev.clientX, y: ev.clientY, id }); // open the edit/remove popup
+      const nth = highlights().filter((other) => other.id === h.id).indexOf(h);
+      setMenu({ x: ev.clientX, y: ev.clientY, id: h.id, nth }); // open the edit/remove popup
     };
     for (const h of highlights()) {
       if (h.page !== n) continue;
@@ -1261,8 +1264,8 @@ export function PdfViewer(props: {
         div.style.borderColor = `rgba(${rgb}, 0.9)`;
         div.style.background = `rgba(${rgb}, 0.18)`; // translucent fill over the captured region
         div.style.cursor = "pointer";
-        div.onclick = openEdit(h.id);
-        div.oncontextmenu = openEdit(h.id);
+        div.onclick = openEdit(h);
+        div.oncontextmenu = openEdit(h);
         layer.appendChild(div);
         continue;
       }
@@ -1278,8 +1281,8 @@ export function PdfViewer(props: {
         div.style.height = `${r.height * s}px`;
         div.style.background = HL_COLOR_BG[h.color] ?? HL_COLOR_BG.yellow;
         div.style.cursor = "pointer";
-        div.onclick = openEdit(h.id);
-        div.oncontextmenu = openEdit(h.id);
+        div.onclick = openEdit(h);
+        div.oncontextmenu = openEdit(h);
         layer.appendChild(div);
       }
     }

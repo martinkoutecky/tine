@@ -76,6 +76,20 @@ describe("an id row typed after a closed fence in the code view", () => {
       expect(toasts()).toEqual([]);
     });
 
+    // Once the code view is left, the row is hidden from the editor: no longer being typed.
+    it.each([formats[0]])("cannot be overwritten in a %s block after the code view hid it", (format, code, _rows, close) => {
+      const block = mount(code, format, code);
+      write(block.editor, `x\n${close}\nid:: ${ID}`);
+      const stored = block.raw();
+      block.editor.keydown({ key: "Escape" });
+      expect(block.editor.value()).toBe(`${code}\n${close}`);
+      const typed = `${code}\nid:: other`;
+      write(block.editor, typed);
+      expect(block.raw()).toBe(stored);
+      expect(block.editor.value()).toBe(typed);
+      expect(toasts().length).toBe(1);
+    });
+
     it.each(formats)("is code while the %s fence is open around it", (format, code, idRows) => {
       const stored = format === "org" ? `${idRows}\n${code}` : `${code}\n${idRows}`;
       const block = mount(stored, format, code);

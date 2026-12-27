@@ -580,7 +580,8 @@ pub fn commit_session(
 /// LOGBOOK history and whether the edit began without an authored ID row: once
 /// `replaced` is set, any hidden LOGBOOK in `hidden` is stripped here and typed
 /// drawers stay canonical; once `assigning` is set, consecutive commits in the
-/// same session may finish typing a newly added ID row.
+/// same session may finish typing a newly added ID row. `hidden` is what the
+/// editor does not show: an ID row there is no longer being typed.
 fn join_session(
     visible: &str,
     hidden: &str,
@@ -599,8 +600,14 @@ fn join_session(
         (hidden.to_string(), false)
     };
     let replaced = replaced || (typed && had_drawer);
-    let regions =
-        (!assigning || (!typed && !props.is_empty())).then(|| block_regions::parse(source, is_org));
+    let regions = (!assigning || !hidden.is_empty()).then(|| block_regions::parse(source, is_org));
+    let assigning = assigning
+        && !regions.as_ref().is_some_and(|r| {
+            r.id_rows(source, is_org).any(|p| {
+                let row = p.line.slice(source).trim_end_matches(['\r', '\n']);
+                hidden.lines().any(|line| line == row)
+            })
+        });
     let raw = if typed && replaced {
         replace_logbook(visible, props, is_org)?
     } else if let Some(r) = r.as_ref().filter(|_| typed) {
@@ -2042,6 +2049,23 @@ mod tests {
                 .unwrap(),
             ":LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
         );
+    }
+
+    #[test]
+    fn an_id_row_the_editor_hides_is_no_longer_being_typed() {
+        for (is_org, source) in [
+            (false, "title\nid:: a"),
+            (true, "title\n:PROPERTIES:\n:id: a\n:END:"),
+        ] {
+            let hide = HidePolicy::Builtin;
+            let hidden = split(source, is_org, &hide).hidden;
+            let typed = source.replace('a', "b");
+            let joined = join_session(&typed, &hidden, is_org, source, &hide, false, true);
+            assert_eq!(joined, Err("identity-change".into()), "{source}");
+            // While the row is in the editor, typing on in it stays open.
+            let joined = join_session(&typed, "", is_org, source, &hide, false, true).unwrap();
+            assert_eq!((joined.0, joined.3), (typed, true));
+        }
     }
 
     #[test]

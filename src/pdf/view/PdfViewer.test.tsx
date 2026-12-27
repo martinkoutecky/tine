@@ -753,6 +753,30 @@ describe("PdfViewer OG area-highlight selection", () => {
     }));
   }
 
+  it("removes only the clicked one of two highlights that share an id", async () => {
+    const id = "5e8f9c7b-1234-5678-abcd-ef1234567890";
+    const twin = (left: number) => {
+      const bounding = { top: 10, left, width: 50, height: 40, source_width: 612, source_height: 792 };
+      return { id, page: 1, color: "yellow", text: null, image: left, position: { page: 1, bounding, rects: [] } };
+    };
+    vi.spyOn(backend() as any, "openPdf").mockResolvedValue({ highlights: [twin(10), twin(200)], page: 1, scale: 1 });
+    const write = vi.spyOn(backend(), "writeHighlights").mockImplementation(async (_pdf, _label, highlights) => highlights);
+    const { host, wrap, dispose } = await mountAreaViewer();
+    try {
+      for (const observer of TestIntersectionObserver.instances) observer.show(wrap);
+      for (const clicked of [0, 1]) {
+        await vi.waitFor(() => expect(host.querySelectorAll(".pdf-hl-area")).toHaveLength(2 - clicked));
+        (host.querySelector(".pdf-hl-area") as HTMLElement).click();
+        (document.querySelector(".pdf-hl-remove") as HTMLButtonElement)
+          .dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(clicked + 1));
+        expect(write.mock.calls[clicked]![2].map((h) => h.image)).toEqual(clicked ? [] : [200]);
+      }
+    } finally {
+      dispose();
+    }
+  });
+
   it("maps direct area selection to Command on macOS and Shift elsewhere", () => {
     expect(isPdfAreaModifier({ metaKey: true, shiftKey: false }, true)).toBe(true);
     expect(isPdfAreaModifier({ metaKey: false, shiftKey: true }, true)).toBe(false);

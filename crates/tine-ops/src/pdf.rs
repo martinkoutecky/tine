@@ -437,19 +437,29 @@ fn merge_highlight(existing: Option<&Edn>, h: &Highlight) -> Edn {
 pub fn write_highlights(highlights: &[Highlight], existing_edn: &str) -> String {
     let form = sidecar_form(existing_edn);
     let root = form.as_ref().map(edn::Form::value);
-    let existing_by_id: HashMap<String, &Edn> = root
+    let mut existing_by_id: HashMap<String, Vec<&Edn>> = HashMap::new();
+    for entry in root
         .as_ref()
         .and_then(|r| r.get("highlights"))
         .and_then(Edn::as_vec)
-        .map(|v| {
-            v.iter()
-                .filter_map(|h| Some((highlight_id(h.get("id")?)?, h)))
-                .collect()
-        })
-        .unwrap_or_default();
+        .into_iter()
+        .flatten()
+    {
+        if let Some(id) = entry.get("id").and_then(highlight_id) {
+            existing_by_id.entry(id).or_default().push(entry);
+        }
+    }
     let mut hl_items: Vec<Edn> = highlights
         .iter()
-        .map(|h| merge_highlight(existing_by_id.get(h.id.as_str()).copied(), h))
+        .map(|h| {
+            // Of several entries with one id, an untouched highlight keeps its own.
+            let existing = existing_by_id.get(h.id.as_str()).and_then(|all| {
+                all.iter()
+                    .find(|e| all.len() > 1 && highlight_from(e).as_ref() == Some(h))
+                    .or(all.last())
+            });
+            merge_highlight(existing.copied(), h)
+        })
         .collect();
     // An entry this model cannot read (reversed rect, missing position, a
     // foreign shape) was never shown to the user, so no caller can have
@@ -1369,6 +1379,28 @@ mod tests {
         assert!(tine_text::org::org_round_trips(&org));
         let parsed = tine_text::org::parse_org(&org);
         assert_eq!(parsed.roots[0].property("hl-page").as_deref(), Some("42"));
+    }
+
+    #[test]
+    fn removing_one_of_two_entries_with_one_id_keeps_the_other_as_it_was() {
+        let id = "5e8f9c7b-1234-5678-abcd-ef1234567890";
+        let entry = |spelled: &str, content: &str, extra: &str| {
+            format!("{{:id \"{spelled}\", :page 1, :position {{:bounding {{:top 1, :left 2, :width 3, :height 4}}, :rects (), :page 1}}, :content {content}, :{extra} true}}")
+        };
+        let first = entry(id, "{:text \"words\"}", "first");
+        let second = entry(
+            &format!("\u{feff}{id}"),
+            "{:text \"[:span]\", :image 7}",
+            "second",
+        );
+        let sidecar = format!("{{:highlights [{first} {second}]}}");
+        let both = parse_highlights(&sidecar);
+        for (kept, entry, gone) in [(0, &first, "second"), (1, &second, "first")] {
+            let out = write_highlights(&both[kept..=kept], &sidecar);
+            assert!(out.contains(entry.as_str()), "{out}");
+            assert!(!out.contains(gone), "{out}");
+            assert_eq!(parse_highlights(&out), both[kept..=kept]);
+        }
     }
 
     #[test]
