@@ -149,7 +149,6 @@ journalFeedTarget  # why: a feed slot retains the ordinal and path after releasi
 journalSectionsPage  # why: seeded sections page DTO uses the canonical guarded-create boundary (GH #605); batchSections
 journalTemplatePage
 journalWorkingPage  # why: feed, route and template reads use one admission of the selected day; batch-crate-names-R2d1
-keyboardLeft  # why: the keyboard a block lent to Find's bar went elsewhere, and only the editing state knows which editor lent it; batch/find-gives-back
 listShareIntake  # why: read the native inbox and keep the recovery record in the document owner (ADR 0073); batch-crate-names-R2v
 liveConflictDraft  # why: the in-page resolver reviews a disk-changed editor draft with the revision it was edited from (og 8e); batch21a
 liveWriteTarget  # why: moved to its owner; batch/unit-finish-19a-moves

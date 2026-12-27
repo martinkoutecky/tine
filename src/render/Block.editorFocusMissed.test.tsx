@@ -240,7 +240,6 @@ describe("editor_focus_missed (GH #939)", () => {
       element: () => document.body,
       selection: () => ({ start: 0, end: 0 }),
       focus: () => {},
-      leave: () => {},
     });
     try {
       await settle();

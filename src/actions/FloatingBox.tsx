@@ -161,12 +161,10 @@ onEachWindow((win) => {
     if (press.stray && event.detail) { event.preventDefault(); event.stopPropagation(); } // a click without a press is a key's
     press.stray = false;
   };
-  // A press that asks for a menu leaves the keyboard in the open editor, or in Find's bar, which the editor lent it to.
+  // A press that asks for a menu leaves the caret in the open editor.
   const asked = (event: MouseEvent) => {
-    const editors = ".block-editor, [data-block-editor]", target = event.target as Element;
-    const holder = win.document.activeElement?.closest(`${editors}, .inpage-find-bar`);
-    if (event.button !== 2 || !holder || holder.contains(target)) return;
-    if (!holder.matches(".inpage-find-bar") || !target.closest?.(editors)) event.preventDefault();
+    const editor = win.document.activeElement?.closest(".block-editor, [data-block-editor]");
+    if (event.button === 2 && editor && !editor.contains(event.target as Node)) event.preventDefault();
   };
   win.addEventListener("pointerdown", pressed, true);
   win.addEventListener("click", clicked, true);

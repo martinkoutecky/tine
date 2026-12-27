@@ -8150,10 +8150,6 @@ html.tine-embed-shading-accent .embed-block {
   color: var(--text-muted);
   cursor: default;
 }
-/* A press on a disabled button of the bar falls through to the bar, which keeps the keyboard where it is. */
-.inpage-find-bar :disabled {
-  pointer-events: none;
-}
 .inpage-find-input,
 .inpage-replace-input {
   width: 240px;

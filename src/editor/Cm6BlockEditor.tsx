@@ -12,7 +12,7 @@ import { cm6CodeHighlight, refreshCodeHighlight } from "./cm6CodeHighlight";
 import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource, commentEditorHide, evalCalc, effectiveHeadingLevel } from "../text";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { LENT_FOCUS, editorWindowFocus } from "./windowFocus";
-import { glyphsShown, openContextMenu } from "../ui";
+import { glyphsShown, inPageFindPreservesEditorBlur, openContextMenu } from "../ui";
 import { concealedSpans, glyphDecorations, glyphRevealChanges, type InlineLook, type PreviewSpan } from "./cm6Preview";
 import { GlyphWidget, PreviewWidget } from "./cm6PreviewWidget";
 import { cm6Formatting } from "./cm6Formatting";
@@ -251,26 +251,6 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     if (handoff) queueMicrotask(endIfCurrent);
     else endIfCurrent();
   };
-  /** The keyboard goes to `to`, from the editor or from a box it had lent it to; call what this returns once the
-   *  buffer is settled. */
-  const leaving = (v: EditorView, to: HTMLElement | null) => {
-    const intentIsCurrent = captureEditIntent();
-    // Reorders can blur a retained editor; the structural gesture owns
-    // its focus restoration. Palette actions still need embed context.
-    return () => {
-      if (!current() || !intentIsCurrent() || editingId() !== props.id) return;
-      if (assets.holdsBlur() || isBlockMoving() || to?.closest?.(LENT_FOCUS)
-        || embedExit && to?.closest?.(".switcher")
-        || !documentHasFocus(v.contentDOM)) {
-        commit(v.state.doc.toString());
-        windowFocus.remember();
-        return;
-      }
-      if (v.hasFocus || blurToOwnCodeLanguage(to, v.contentDOM)) { commit(v.state.doc.toString()); return; }
-      const handoff = to?.matches('[data-cm6-editor]') && to.getAttribute("data-cm6-editor") === props.id ? to : null;
-      exitEditOnBlur(v, handoff ?? undefined, intentIsCurrent);
-    };
-  };
   const windowFocus = editorWindowFocus({ id: props.id, element: () => view?.contentDOM,
     selection: () => ({ anchor: view!.state.selection.main.anchor, head: view!.state.selection.main.head }),
     focus: saved => {
@@ -409,16 +389,34 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           blur: (event, v) => {
             clipboard.dispose();
             const abandoned = typing.active() && !typing.settling(); // preedit still open at blur (L9-18)
-            const left = leaving(v, event.relatedTarget as HTMLElement | null);
+            const intentIsCurrent = captureEditIntent();
+            // Reorders can blur a retained editor; the structural gesture owns
+            // its focus restoration. Palette actions still need embed context.
+            const leave = () => {
+              if (!current() || !intentIsCurrent() || editingId() !== props.id) return;
+              if (assets.holdsBlur() || isBlockMoving() || (event.relatedTarget as HTMLElement | null)?.closest?.(LENT_FOCUS)
+                || inPageFindPreservesEditorBlur()
+                || embedExit && (event.relatedTarget as HTMLElement | null)?.closest?.(".switcher")
+                || !documentHasFocus(v.contentDOM)) {
+                commit(v.state.doc.toString());
+                windowFocus.remember();
+                return;
+              }
+              if (v.hasFocus || blurToOwnCodeLanguage(event.relatedTarget, v.contentDOM)) { commit(v.state.doc.toString()); return; }
+              const target = event.relatedTarget as HTMLElement | null;
+              const handoff = target?.matches('[data-cm6-editor]')
+                && target.getAttribute("data-cm6-editor") === props.id ? target : null;
+              exitEditOnBlur(v, handoff ?? undefined, intentIsCurrent);
+            };
             // compositionend's pending DOM reconciliation owns its last flush.
             // A preedit abandoned by the blur finishes now (normalization included),
-            // before the blur commits and may unmount the editor.
+            // before leave() commits and may unmount the editor.
             if (abandoned) typing.finish();
-            if (typing.settling()) queueMicrotask(left);
-            else left();
+            if (typing.settling()) queueMicrotask(leave);
+            else leave();
             // An IME cancelled by blur may send no compositionend, and CM never clears its own composing flag
-            // without one. End the preedit as the IME would, but only after the blur has committed the live buffer
-            // (ending it first defers the commit and loses the draft), so the next ordinary edit is not swallowed.
+            // without one. End the preedit as the IME would, but only after leave() has committed the live buffer
+            // (ending it first defers leave() and loses the draft), so the next ordinary edit is not swallowed.
             if (abandoned) v.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
             return false;
           },
@@ -455,7 +453,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     onCleanup(registerHistoryEditorTarget({ blockId: props.id, owner: editingOwner(), surface: props.surface,
       element: () => view!.dom,
       selection: () => { const s = view!.state.selection.main; return codeView.selection(s.from, s.to); },
-      focused: () => !!view?.hasFocus, focus: () => view!.focus(), leave: to => leaving(view!, to as HTMLElement | null)() }));
+      focused: () => !!view?.hasFocus, focus: () => view!.focus() }));
     // Keep application/CM commands out of native IME preedit. Ordinary history
     // belongs to the document, just like the mobile toolbar and textarea.
     const compositionKeys = (event: KeyboardEvent) => {

@@ -146,7 +146,6 @@ interface HistoryEditorTarget {
   selection: () => { start: number; end: number; codeBodyStart?: number };
   focused?: () => boolean;
   focus: () => void; // with the editor's own caret, without scrolling
-  leave: (to: Element | null) => void; // the keyboard went to `to`: ends the edit unless that keeps it
 }
 
 const historyEditorTargets = new Set<HistoryEditorTarget>();
@@ -189,12 +188,6 @@ export function returnKeyboard(otherwise?: HTMLElement | null): Element | undefi
   if (target) target.focus();
   else if (otherwise?.isConnected) otherwise.focus({ preventScroll: true });
   return target?.element();
-}
-
-/** The keyboard, which the edited block had lent, went on to `to`: as if it had gone there straight from the block. */
-export function keyboardLeft(to: Element | null) {
-  const editor = currentEditor();
-  if (editor && !editor.element().contains(to)) editor.leave(to);
 }
 
 /** Capture the active textarea's exact selection when available. The controller

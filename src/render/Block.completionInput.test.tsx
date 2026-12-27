@@ -7,6 +7,7 @@ import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { editorIn, type EditorDriver } from "../tests/editorDriver";
+import { setPreserveEditorBlur } from "../ui";
 import { Block } from "./BlockView";
 import type { CompletionPageEntry } from "../interface/ipc.gen";
 
@@ -108,9 +109,7 @@ it.each([
     editor.compositionStart();
     editor.input(composed, composed.length, { inputType: "insertCompositionText", data: composed, isComposing: true });
     if (ended === "the keyboard") editor.compositionEnd(composed);
-    else { // Find borrows the keyboard: its bar takes the focus and gives it back.
-      const bar = document.body.appendChild(Object.assign(document.createElement("div"), { className: "inpage-find-bar" }));
-      bar.appendChild(document.createElement("input")).focus(); editor.focus(); }
+    else { setPreserveEditorBlur(true); editor.blur(); setPreserveEditorBlur(false); editor.focus(); }
     await flush();
     expect(document.querySelector(".autocomplete")).toBeNull();
     editor.input(`${composed}[[T`, composed.length + 3, { inputType: "insertText", data: "T" }); await flush();

@@ -36,6 +36,7 @@ import type { BlockDto, PageDto } from "../types";
 import { Block, CaptureCtx, SurfaceContext } from "./BlockView";
 import { SheetCellContext } from "../sheet/context";
 import { Editor } from "../editor/ClassicBlockEditor";
+import { setPreserveEditorBlur } from "../ui";
 
 const STORED = "20261223_memo.m4a";
 const LINK = `![](../assets/${STORED})`;
@@ -367,8 +368,9 @@ describe("where the link goes when the block is not simply the one still open", 
   it("leaves the focus in Find while a reopened editor is open", async () => {
     const { a, editor } = await reopened("look here", 0);
     editor.select(4);
-    const bar = document.body.appendChild(Object.assign(document.createElement("div"), { className: "inpage-find-bar" }));
-    const find = bar.appendChild(document.createElement("input"));
+    const find = document.body.appendChild(document.createElement("input"));
+    setPreserveEditorBlur(true);
+    disposers.push(() => { setPreserveEditorBlur(false); });
     find.focus();
     stopVoiceMemo();
     await settle();
