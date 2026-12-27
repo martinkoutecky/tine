@@ -143,9 +143,7 @@ fn a_written_archive_verifies_to_the_same_bytes() {
 #[test]
 fn an_independent_reader_extracts_identical_bytes() {
     let files = sample();
-    let dir = std::env::temp_dir().join(format!("tine-zip-python-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_support::fresh_dir("tine-zip-python-");
     let path = dir.join("backup.zip");
     std::fs::write(&path, archive_of(&files)).unwrap();
     let mut want: std::collections::BTreeMap<String, String> = files
@@ -220,9 +218,7 @@ fn zip64_end_records_appear_only_for_large_entry_counts() {
         listing_bytes(&patched).err(),
         Some(Problem::Unsupported("version needed"))
     );
-    let dir = std::env::temp_dir().join(format!("tine-zip64-python-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_support::fresh_dir("tine-zip64-python-");
     let path = dir.join("backup.zip");
     std::fs::write(&path, &bytes).unwrap();
     assert_eq!(python_zip_digests(&path).len(), 0x10000);

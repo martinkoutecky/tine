@@ -1000,14 +1000,7 @@ mod capture_quick_switch_tests {
     use std::sync::{Mutex, RwLock};
 
     fn state_with_selected_graph() -> (AppState, PathBuf) {
-        let base = std::env::temp_dir().join(format!(
-            "tine-capture-quick-switch-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let base = crate::test_support::fresh_dir("tine-capture-quick-switch-");
         let selected = base.join("selected");
         let other = base.join("other");
         for (root, page) in [

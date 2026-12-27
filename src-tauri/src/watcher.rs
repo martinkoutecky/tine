@@ -822,8 +822,7 @@ mod tests {
     /// success, so Settings recorded a finished rescan and no error showed.
     #[test]
     fn failed_rescan_returns_its_error_and_never_completes() {
-        let root = std::env::temp_dir().join(format!("tine-rescan-failure-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root = crate::test_support::fresh_dir("tine-rescan-failure-");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         let (store, _, _) = tine_store::Store::open(&root, Default::default()).unwrap();
         store.close();
@@ -906,11 +905,7 @@ mod tests {
 
     #[test]
     fn an_own_text_save_delivers_its_summary_without_an_external_reload() {
-        let root = std::env::temp_dir().join(format!(
-            "tine-watch-summary-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let root = crate::test_support::fresh_dir("tine-watch-summary-");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         std::fs::write(root.join("pages/A.md"), "- before\n").unwrap();
         let store = tine_store::Store::open(&root, Default::default())
@@ -1042,11 +1037,7 @@ mod tests {
 
     #[test]
     fn graph_changed_uses_the_store_page_name() {
-        let root = std::env::temp_dir().join(format!(
-            "tine-watch-names-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let root = crate::test_support::fresh_dir("tine-watch-names-");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         std::fs::create_dir_all(root.join("journals")).unwrap();
         std::fs::write(root.join("pages/foo.md"), "title:: Bar\n\n- one\n").unwrap();
@@ -1265,11 +1256,7 @@ mod tests {
 
     #[test]
     fn external_page_changes_keep_the_v065_payload_shape() {
-        let root = std::env::temp_dir().join(format!(
-            "tine-watch-adapter-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let root = crate::test_support::fresh_dir("tine-watch-adapter-");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         std::fs::create_dir_all(root.join("journals")).unwrap();
         let store = tine_store::Store::open(
@@ -1345,11 +1332,7 @@ mod tests {
 
     #[test]
     fn external_bytes_dispatch_graph_changed() {
-        let root = std::env::temp_dir().join(format!(
-            "tine-watch-rollback-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let root = crate::test_support::fresh_dir("tine-watch-rollback-");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         std::fs::write(root.join("pages/A.md"), "- old A\n").unwrap();
         std::fs::write(root.join("pages/B.md"), "- old B\n").unwrap();
@@ -1390,11 +1373,7 @@ mod tests {
     /// like sync-conflict copies produce no page event and no conflicts flag.
     #[test]
     fn an_external_asset_change_is_one_asset_changed_event() {
-        let root = std::env::temp_dir().join(format!(
-            "tine-watch-assets-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let root = crate::test_support::fresh_dir("tine-watch-assets-");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         std::fs::create_dir_all(root.join("assets/sub")).unwrap();
         std::fs::write(root.join("assets/pic.png"), b"one").unwrap();
@@ -1458,8 +1437,7 @@ mod tests {
     /// creation of the file (Settings "Edit custom.css") sends none.
     #[test]
     fn an_external_custom_css_edit_is_announced_and_an_own_write_is_not() {
-        let root = std::env::temp_dir().join(format!("tine-watch-css-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root = crate::test_support::fresh_dir("tine-watch-css-");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         std::fs::create_dir_all(root.join("journals")).unwrap();
         std::fs::create_dir_all(root.join("logseq")).unwrap();
@@ -1505,12 +1483,7 @@ mod tests {
     /// an outside tool resolves the markers. The answer equals a full walk.
     #[test]
     fn a_marker_written_while_open_enters_the_queue_on_its_next_external_event() {
-        let root = std::env::temp_dir().join(format!(
-            "tine-watch-markers-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        let _ = std::fs::remove_dir_all(&root);
+        let root = crate::test_support::fresh_dir("tine-watch-markers-");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         std::fs::create_dir_all(root.join("journals")).unwrap();
         std::fs::write(root.join("pages/Plain.md"), "- plain\n").unwrap();
