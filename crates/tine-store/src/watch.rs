@@ -1593,7 +1593,10 @@ mod tests {
 
     /// Reading is no change: the OS notifications for opening files and
     /// listing folders (notify 8 reports them on Linux) wake nothing and
-    /// queue no scan. Tine's own reads and asset walks raise them.
+    /// queue no scan. Tine's own reads and asset walks raise them. Linux only:
+    /// no other backend reports a read, and what they do deliver here (late
+    /// reports of the writes made just above) is taken as a change.
+    #[cfg(target_os = "linux")]
     #[test]
     fn reading_the_graph_admits_no_event() {
         use notify::Watcher;
