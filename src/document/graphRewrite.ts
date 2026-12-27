@@ -34,7 +34,7 @@ export function installRenameRefreshHandler(handler: RenameRefresh): void {
  *  loaded page whose edits could not be saved and the rename would change it:
  *  it is the renamed page or a namespace child, or `mentions` is true and its
  *  unsaved text references one of them) or `stale` (graph ownership retired
- *  first), all with nothing written; or
+ *  first, or the target is no longer wanted: `RenameTarget.still`), all with nothing written; or
  *  `uncertain`: ownership retired after the backend call was made, so the
  *  rename may have committed and disk must be checked. */
 export type DiskRename = RenameReport["outcome"] | "busy" | { unsaved: string; mentions: boolean } | "stale" | "uncertain";
@@ -63,6 +63,9 @@ export async function renamePageOnDisk(
   from: string, to: string, target?: RenameTarget, mergeInto?: string, onRefreshed?: (owner: Owner) => void, saveFirst?: string,
 ): Promise<DiskRename> {
   if (graphRewriteFrozen()) return "busy";
+  // A recovery click asks for the rename again, whatever wanted it first.
+  const still = () => saveFirst !== undefined || target?.still?.() !== false;
+  if (!still()) return "stale";
   // Blur is synchronous: commit the current editor buffer before closing the
   // write gate, with no await or input event between the two steps.
   const focused = typeof document !== "undefined" ? activeElement() : null;
@@ -75,6 +78,7 @@ export async function renamePageOnDisk(
     const exit = admitExit("graph-switch");
     if (!exit) return "busy";
     exit();
+    if (!still()) return "stale"; // the blur committed other text
     const prepared = await unsavedPathsFor(from, to);
     if (prepared === "stale" || "unsaved" in prepared) return prepared;
     if (!owner()) return "stale";
@@ -153,7 +157,7 @@ async function refreshAfterRename(from: string, target: PageLocation | undefined
     const follow = followRename(report.renamed);
     releaseTitle(from); // it is the name now, or a later rename's
     const reloads = batch(() => {
-      const pages = forgetMovedPages(report.touched);
+      const pages = forgetRenamedPages(report);
       refreshRenamedNavigation?.(follow, target);
       onRefreshed?.(graphOwner());
       return pages;
@@ -237,20 +241,21 @@ function pageTexts(name: string): RenameProbeText[] {
 }
 
 /** The backend rewrote files through its self-write guard, which suppresses the
- * watcher, so each loaded touched page is stale. A moved (or merge-trashed)
- * page leaves the working set under its old name; the caller opens the new
- * one. Rewritten pages are returned for reload. Their undo is dropped either
+ * watcher, so each loaded touched page is stale. A renamed page, its file moved,
+ * merge-trashed or kept, leaves the working set under its old name; the caller opens
+ * the new one. Rewritten pages are returned for reload. Their undo is dropped either
  * way: replaying it would restore the pre-rename text. */
-function forgetMovedPages(touched: Readonly<RenameReport["touched"]>): { name: string; path: string }[] {
+function forgetRenamedPages({ touched, renamed }: RenameReport): { name: string; path: string }[] {
   const reloads: { name: string; path: string }[] = [];
   const loadedByPath = new Map<string, (typeof doc.pages)[number]>();
   for (const page of doc.pages) {
     if (page.id !== undefined && !loadedByPath.has(page.id)) loadedByPath.set(page.id, page);
   }
+  const named = new Set(renamed.map((page) => page.path));
   for (const page of touched) {
     const loaded = loadedByPath.get(page.path);
     if (!loaded) continue;
-    if (page.moved) {
+    if (page.moved || named.has(page.path)) {
       loadedByPath.delete(page.path);
       // A window may have typed again between the owner's admission and this
       // event. Keep such input under its old identity for guarded recovery.

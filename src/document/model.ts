@@ -59,8 +59,8 @@ export interface FeedPage {
   proposalPath?: string;
   /** The page clock when the page came into memory. */
   loadedAt: number;
-  /** The title the page's file has, "" for none: a title that differs was typed here. */
-  titled?: string;
+  /** The title lines the page's file has, as last read or saved: a title that differs was typed here. */
+  filed?: import("./convert").FileTitle;
 }
 
 export interface DocState {

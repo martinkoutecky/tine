@@ -26,7 +26,7 @@ import { msg, renderEnglish, type Msg, type UiText } from "../../i18n";
 import type { BlockDto, MergeDecision, PageDto, PageKind } from "../../types";
 import { openUnsavedRecovery } from "../../unsavedRecovery";
 import { assetWritesStarted, pendingAssetWrites } from "../assetWrites";
-import { aliasDraftBlocks, appendAliasDraft, emptyPage, noteFileTitle, pageToDto, projectPage, replaceLandedAliasDraft, type Fold } from "../convert";
+import { aliasDraftBlocks, appendAliasDraft, emptyPage, fileTitle, noteFileTitle, pageToDto, projectPage, replaceLandedAliasDraft, textForFile, typedTitle, typedTitleOf, withTitleOf, type Fold } from "../convert";
 import { isBlockMoving } from "../edits/moves";
 import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } from "../edits/properties";
 import { graphRewriteFrozen, onGraphRewriteThaw } from "../graphRewriteState";
@@ -39,7 +39,7 @@ import { ownerFileOf } from "../../names";
 import { alwaysAskHolds, untakenTexts, draftPinned, ensurePageLoaded, forgetPage, installPageContent, installWindowText, reloadDisposition, reportPageLoadRefusal, textPinned } from "../workingSet";
 import { admitRead, invalidatePageRead } from "../readAdmission";
 import { applyOwnerPageRename } from "../graphRewrite";
-import { holdTitle, releaseTitle, settleTitles } from "../typedTitle";
+import { keptTitles, noteTitle, noteTitleRevs, releaseTitle } from "../typedTitle";
 import { HostClient, reviewedDiskToken, type BaselineRev, type BlockWatch, type DocumentPort, type HostCutSource } from "./client";
 import { runSequence } from "./planner";
 import { planSteps } from "./transferPlan";
@@ -61,8 +61,8 @@ const early = new Map<string, EditKind[]>();
 const baseRev = new Map<string, string | null>();
 /** Pages being deleted or deleted here: no input until refusal or reload. */
 const deletedPages = new Set<string>();
-/** Transfer endpoints (§8): frozen, with the host's text held apart from the display. */
-const transferPages = new Set<string>();
+/** Transfer endpoints (§8), each with its text before the move: frozen, with the host's text held apart from the display. */
+const transferPages = new Map<string, PageDto>();
 const speculation = new Map<string, PageDto>();
 /** Alias drafts handed to their owner (L13, audit L9-05): until publication
  * and draft retirement, a retry replaces that copy, never appends again. */
@@ -134,6 +134,14 @@ function ignoreSaveHintFailure(_error: unknown): void {}
 // command-line write as `page-busy`; nothing is written.
 function ignoreLostFlushAnswer(_error: unknown): void {}
 
+/** A text on its way to the host, as its file gets it. A title it leaves out is on the device first: the file, and
+ * after a move no page either, has it nowhere else. */
+function sending(dto: PageDto): { text: PageDto; kept?: Promise<void> } {
+  const typed = typedTitleOf(dto), text = textForFile(dto);
+  noteTitle(dto.name, typed);
+  return text === dto ? { text } : { text, kept: keptTitles() };
+}
+
 function hostPort(): HostPort {
   return {
     windowReloaded: () => backend().pageWindowReloaded(),
@@ -143,11 +151,17 @@ function hostPort(): HostPort {
       return reply;
     },
     submit: async (session, id, key, dto, version, resolve, kinds) => {
-      const refusal = await backend().pageSubmit(session, id, key, dto, version, resolve, kinds).catch(failed);
-      if (!refusal) admittedText(key, dto);
+      const { text, kept } = sending(dto);
+      if (kept) await kept;
+      const refusal = await backend().pageSubmit(session, id, key, text, version, resolve, kinds).catch(failed);
+      if (!refusal) admittedText(key, text);
       return refusal;
     },
-    move: (session, id, source, receiver, kinds) => backend().pageMove(session, id, source, receiver, kinds).catch(failed),
+    move: async (session, id, [from, source, at], [to, receiver, on], kinds) => {
+      const [a, b] = [sending(source), sending(receiver)];
+      if (a.kept || b.kept) await Promise.all([a.kept, b.kept]);
+      return backend().pageMove(session, id, [from, a.text, at], [to, b.text, on], kinds).catch(failed);
+    },
     discard: (session, id, key, version, keep) => backend().pageDiscard(session, id, key, version, keep).catch(failed),
     close: (session, id, key) => backend().pageClose(session, id, key).catch(failed),
     saveNow: (session, keys) => backend().pageSaveNow(session, keys).catch(ignoreSaveHintFailure),
@@ -174,25 +188,31 @@ const documentPort: DocumentPort = {
   project(name) {
     // A planned move's held-apart text: its fold travels with the move's steps.
     const held = speculation.get(name);
-    if (held) return { dto: held, fold: null };
-    const page = projectPage(name);
-    if (page?.typed) holdTitle(name);
-    return page;
+    return held ? { dto: held, fold: null } : projectPage(name);
   },
   install(name, content) {
     const dto = content.kind === "page" ? content.dto : null;
-    if (transferPages.has(name)) {
-      const page = loadedPage(name);
-      speculation.set(name, dto ?? { ...emptyPage(name, page?.kind ?? "page"), rev: null });
+    const before = transferPages.get(name);
+    if (before) {
+      const page = loadedPage(name), text = dto ?? { ...emptyPage(name, page?.kind ?? "page"), rev: null };
+      const typed = typedTitleOf(before);
+      noteFileTitle(name, text);
+      // A title typed before the move is in no text of the host.
+      speculation.set(name, typed && !typed.spelling ? withTitleOf(text, fileTitle(before)) : text);
       return;
     }
     installPageContent(name, dto, client?.pathOf(name), content.kind === "page" && !!content.own);
   },
+  put(name, dto) {
+    if (transferPages.has(name)) speculation.set(name, dto);
+    else if (typedTitle(name)) installWindowText(name, dto);
+    else installPageContent(name, dto, client?.pathOf(name));
+  },
   holds: textPinned,
   holdsPush: (name, content) => alwaysAskHolds(name, content),
   tombstoned: (name) => deletedPages.has(name),
-  took(name) { invalidatePageRead(name); },
-  published: (name, rev) => { baseRev.set(name, rev); },
+  took(name) { invalidatePageRead(name); noteTitleRevs(name); },
+  published: (name, rev) => { baseRev.set(name, rev); noteTitleRevs(name); },
   released: invalidatePageRead,
 };
 
@@ -204,6 +224,7 @@ function portFor(current: () => boolean): DocumentPort {
   return {
     ...documentPort,
     install: (name, content) => { if (current()) documentPort.install(name, content); },
+    put: (name, dto) => { if (current()) documentPort.put(name, dto); },
     holdsPush: (name, content) => current() && documentPort.holdsPush(name, content),
     took: (name) => { if (current()) documentPort.took(name); },
     published: (name, rev) => { if (current()) documentPort.published(name, rev); },
@@ -223,7 +244,7 @@ function admittedText(key: string, dto: PageDto): void {
     inventoryPending = true;
   }
   if (dto.pre_block) adoptFoldedPageHeader(name, dto.pre_block);
-  noteFileTitle(name);
+  if (!typedTitle(name)?.spelling) noteFileTitle(name, dto);
 }
 
 // ------------------------------------------------------------------ lifecycle
@@ -564,7 +585,7 @@ export function conflictReason(name: string): ConflictReason | undefined {
 
 /** The pages `hostBlocksReload` holds: the working set never evicts them. */
 export function unsettledPages(): string[] {
-  return [...early.keys(), ...transferPages, ...(host()?.names() ?? [])].filter(hostBlocksReload);
+  return [...early.keys(), ...transferPages.keys(), ...(host()?.names() ?? [])].filter(hostBlocksReload);
 }
 
 /** The window keeps the page's text: typed before the binding, a move's
@@ -822,6 +843,12 @@ export function baseRevFor(name: string): string | null | undefined {
   return baseRev.get(name);
 }
 
+/** Page `name`'s file, and the revisions it can have now: its last proved one, and that of the text the host has. */
+export function fileNow(name: string): { path: string | null; revs: (string | null)[] } {
+  const revs = [baseRev.get(name), client?.textRev(name)].filter((rev) => rev !== undefined);
+  return { path: loadedPage(name)?.id ?? client?.pathOf(name) ?? null, revs };
+}
+
 export function untombstone(name: string): void {
   if (deletedPages.delete(name)) setHostRevision((n) => n + 1);
 }
@@ -877,6 +904,9 @@ function sayWhyNoText(name: string): void {
   if (header) reportInvalidPageHeaderOnExit(header);
 }
 
+/** A move of blocks holds page `name`'s text. */
+export const transferring = (name: string): boolean => transferPages.has(name);
+
 export function refuseConflictedMove(pages: Iterable<string>): boolean {
   for (const name of pages) {
     if (isConflicted(name)) {
@@ -916,14 +946,13 @@ export async function flushAll(): Promise<boolean> {
 /** `flushAll`'s barrier with its reason (a graph switch names what it refused
  * for): null when everything published, else why not. Edits typed before any
  * client bound wait for one (unbound). Text its page refused (`untakenTexts`) is
- * in no save, so its files are stuck; a title that was typed renames its page first. `departure`: the caller is leaving this
- * graph for another (`SettleOptions.departure`). */
+ * in no save, so its files are stuck. A typed title is kept on the device; no flush begins its rename. `departure`: the
+ * caller is leaving this graph for another (`SettleOptions.departure`). */
 export async function flushAllUnsettled(departure: boolean): Promise<Unsettled | null> {
-  // Not in the flush of a rename, which holds the freeze: the title that began it is the rename's.
-  if (!graphRewriteFrozen()) await settleTitles();
   const c = host();
   const why = c ? await unsettled(c, "all", departure ? { ...FLUSH_ALL, departure } : FLUSH_ALL)
     : early.size === 0 ? null : UNBOUND;
+  await keptTitles();
   if (why && why.kind !== "stuck") return why;
   const files = new Set([...(why?.files ?? []), ...untakenTexts().map(({ page }) => loadedPage(page)?.id ?? page)]);
   return files.size ? { kind: "stuck", files: [...files] } : why;
@@ -978,7 +1007,9 @@ export async function resolveConflict(name: string, choice: "mine" | "disk"): Pr
   if (choice === "disk") {
     releaseTitle(name); // given up with the rest: the file's text can come in
     const given = await c.discard(name);
-    return given === "review-stale" || given.refusal === "stale" ? chooseAgain() : given.refusal === null;
+    if (given !== "review-stale" && given.refusal === null) return true;
+    noteTitle(name, typedTitle(name) ?? null);
+    return given === "review-stale" || given.refusal === "stale" ? chooseAgain() : false;
   }
   const disk = c.disk(name);
   const ticket = disk && c.reviewTicket(name, disk.kind === "no-file" ? "absent" : disk.rev);
@@ -1267,7 +1298,7 @@ async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<
   kinds: EditKinds): Promise<TransferResult> {
   const session = c.session;
   for (const name of endpoints) {
-    transferPages.add(name);
+    transferPages.set(name, before.get(name)!);
     speculation.set(name, before.get(name)!);
   }
   setHostRevision((n) => n + 1);
@@ -1291,7 +1322,7 @@ async function transfer(c: HostClient, endpoints: string[], before: ReadonlyMap<
     for (const [name, text] of held) {
       const shown = client === c && loadedPage(name) ? pageToDto(name) : undefined;
       // A text the move did not begin with holds another program's change.
-      if (shown !== undefined && !(shown && sameText(shown, text))) (sameText(text, before.get(name)!) ? installWindowText : installPageContent)(name, text);
+      if (shown !== undefined && !(shown && sameText(shown, text))) (sameText(text, before.get(name)!) || typedTitleOf(text) ? installWindowText : installPageContent)(name, text);
     }
     setHostRevision((n) => n + 1);
     // The endpoints take input again: the storage A/B's `unfreeze` (bench only).

@@ -14,7 +14,9 @@ import { editingId, endEdit, startEditing } from "./document/editorController";
 import { renameToTitle } from "./graph";
 import "./shell/installPageActions";
 import { ContextMenu } from "./actions/ContextMenu";
-import { bindTestHost, mailPage, submittedPages } from "./document/host/wiring.test.support";
+import { fileTitle } from "./document/convert";
+import { fileNow, setBaseRev, liveConflictDraft } from "./document/host/wiring";
+import { bindTestHost, acceptPageMoves, mailPage, submittedPages } from "./document/host/wiring.test.support";
 import { PageView } from "./render/Page";
 import { PageProps } from "./render/PageProps";
 import { mainPaneRouter, resetTabsToJournals } from "./navigation/router";
@@ -44,22 +46,23 @@ afterEach(() => {
   resetTabsToJournals();
 });
 
-interface Setup { pre?: string | null; blocks?: string[]; format?: Format; offer?: (to: string) => RenameOffer; confirm?: boolean }
+interface Setup { path?: string; file?: Partial<PageRead>; pre?: string | null; blocks?: string[]; format?: Format; offer?: (to: string) => RenameOffer; confirm?: boolean }
 /** Page "Old" open in the main pane, over a core that renames as asked. */
-async function open({ pre = "x:: y", blocks = ["Body", "More"], format = "md", offer = () => ({ kind: "rename" }), confirm = false }: Setup = {}) {
-  const id = format === "org" ? "pages/Old.org" : OLD;
+async function open({ pre = "x:: y", blocks = ["Body", "More"], format = "md", offer = () => ({ kind: "rename" }), confirm = false, file, path }: Setup = {}) {
+  const id = path ?? (format === "org" ? "pages/Old.org" : OLD);
   const roots = blocks.map((raw, i): Node => ({ id: `b${i}`, raw, collapsed: false, parent: null, page: "Old", children: [], ...blockNow() }));
   const read: PageRead = { name: "Old", title: "Old", kind: "page", id, format, pre_block: pre,
-    blocks: roots.map(({ id, raw }) => ({ id, raw, collapsed: false, children: [] })) };
-  const title = pre?.match(/title:+ (.*)/)?.[1];
+    rev: "r0", blocks: roots.map(({ id, raw }) => ({ id, raw, collapsed: false, children: [] })), ...file };
   setDoc({ byId: Object.fromEntries(roots.map((root) => [root.id, root])), feed: [], loaded: true,
-    pages: [{ name: "Old", kind: "page", title: "Old", preBlock: pre, roots: roots.map((root) => root.id), format, readOnly: false, guide: false, id, titled: title ?? "", ...pageNow() }] });
+    pages: [{ name: "Old", kind: "page", title: "Old", preBlock: pre, roots: roots.map((root) => root.id), format, readOnly: false, guide: false, id, filed: fileTitle(read), ...pageNow() }] });
   const files = new Map<string, PageRead>([[id, read]]);
   const byName = (name: string) => [...files.values()].find((page) => page.name === name) ?? null;
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async (path) => files.get(path) ?? null);
   vi.spyOn(backend(), "getPage").mockImplementation(async (name) => byName(name));
   const asked = vi.spyOn(backend(), "renameOffer").mockImplementation(async (_from, to) => to.trim() ? offer(to) : { kind: "untitled", name: "Old" });
   const confirmed = vi.spyOn(backend(), "confirm").mockResolvedValue(confirm);
+  setBaseRev("Old", read.rev ?? null);
+  if (!vi.isMockFunction(backend().setAppString)) drafts(); // no title of an earlier test
   const host = await bindTestHost();
   await startTitles(renameToTitle);
   const store = backend().pageSubmit.bind(backend());
@@ -72,7 +75,7 @@ async function open({ pre = "x:: y", blocks = ["Body", "More"], format = "md", o
       blocks: text.blocks.map((block, i) => ({ ...block, id: `n${i}`, raw: block.raw.replace(/^(title:: ).*/, `$1${to}`) })) });
     await store(0, 9999, path, files.get(path)!, 1, null, ["replace-page"]); // the host reads the new file
     return { outcome: into ? "merged" : "renamed", home_page: null, skipped_conflicted_referrers: [], site_exceptions: [],
-      renamed: [{ from, to, path: id }], touched: [{ path: id, moved: true }] };
+      renamed: [{ from, to, path: id }], touched: [{ path: id, moved: path !== id }] };
   });
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Old", pageKind: "page" });
   const root = document.createElement("div");
@@ -95,6 +98,13 @@ function header() {
   startEditing(id, 0);
   return id;
 }
+const taken = (to: string): RenameOffer => ({ kind: "merge", into: "pages/New.md", name: to, journal: false, tags: null });
+/** What the device keeps from now on. */
+const drafts = (kept = new Map<string, string>()) => {
+  vi.spyOn(backend(), "setAppString").mockImplementation(async (key, value) => { kept.set(key, value ?? ""); });
+  vi.spyOn(backend(), "getAppString").mockImplementation(async (key, fallback) => kept.get(key) ?? fallback);
+  return kept;
+};
 /** After a save's delay and the pause a rename waits for. */
 const soon = <T,>(check: () => T) => vi.waitFor(check, { timeout: 5000 });
 const quiet = () => new Promise((resolve) => setTimeout(resolve, 1000));
@@ -106,7 +116,7 @@ describe("a title typed in the properties", () => {
     const id = header();
     for (const title of ["Pro", "Project", "Project Plan"]) {
       await type(id, `x:: y\ntitle:: ${title}`);
-      expect(sent().at(-1)!.pre_block).toBe("x:: y\ntitle:: Old");
+      expect(sent().at(-1)!.pre_block).toBe("x:: y");
       expect(doc.byId[id].raw).toBe(`x:: y\ntitle:: ${title}`);
     }
     await quiet();
@@ -147,7 +157,7 @@ describe("a title typed in the properties", () => {
     const { renamed, sent, type, shows } = await open(setup);
     startEditing(block, 0);
     await type(block, "title:: New");
-    expect(sent().at(-1)!.pre_block).toBe("title:: Old");
+    expect(sent().at(-1)!.pre_block).toBeNull();
     endEdit("blur");
     await shows("New");
     expect(renamed).toHaveBeenCalledTimes(1);
@@ -166,7 +176,6 @@ describe("a title typed in the properties", () => {
   });
 
   it("keeps the title line and every other edit as they were when the taken name is declined", async () => {
-    const taken: Setup["offer"] = (to) => ({ kind: "merge", into: "pages/New.md", name: to, journal: false, tags: null });
     for (const [pre, back] of [["x:: y", "x:: z"], ["title:: Old\nx:: y", "title:: Old\nx:: z"]]) {
       const { confirmed, renamed, sent, type } = await open({ pre, offer: taken });
       await type(header(), `title:: New\nx:: z`);
@@ -224,7 +233,7 @@ describe("a title typed in the properties", () => {
   });
 
   it("renames to the file's name, and the line stays removed, where the title had given another", async () => {
-    const { asked, renamed, sent, type, shows, files } = await open({ pre: "title:: Old\nx:: y" });
+    const { asked, renamed, sent, type, shows, files } = await open({ pre: "title:: Old\nx:: y", path: "pages/File.md" });
     asked.mockImplementation(async (_from, to) => to ? { kind: "rename" } : { kind: "untitled", name: "File" });
     await type(header(), "x:: y");
     endEdit("blur");
@@ -233,6 +242,8 @@ describe("a title typed in the properties", () => {
     expect([...files.values()][0].pre_block).toBe("title:: File\nx:: y");
     await soon(() => expect(sent().at(-1)).toMatchObject({ name: "File", pre_block: "x:: y" }));
     await quiet();
+    expect(sent().at(-1)).toMatchObject({ name: "File", pre_block: "x:: y" });
+    expect(doc.pages.filter((page) => page.id === "pages/File.md").map((page) => page.name)).toEqual(["File"]);
     expect(asked).toHaveBeenCalledTimes(2);
   });
 
@@ -254,15 +265,107 @@ describe("a title typed in the properties", () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
-  it("renames before the last save of a window that closes", async () => {
-    const { renamed, type } = await open();
-    await type(header(), "x:: y\ntitle:: New");
-    expect(untakenTexts(), "typing on is no unsaved work").toEqual([]);
-    endEdit("graph-switch");
-    expect(untakenTexts()).toMatchObject([{ page: "Old", text: "title:: New" }]);
+  it("is begun by no flush, and is no unsaved text: the device has it", async () => {
+    const { asked, renamed, type, shows } = await open();
+    const kept = drafts();
+    openPageProps("Old", 0, 0);
+    setPageProperty("Old", "title", "Half");
     expect(await flushAll()).toBe(true);
-    expect(renamed).toHaveBeenCalledTimes(1);
+    expect(asked).not.toHaveBeenCalled();
     expect(untakenTexts()).toEqual([]);
+    expect([...kept.values()].join()).toContain("Half");
+    closePageProps();
+    await type(header(), "x:: y\ntitle:: Whole");
+    endEdit("graph-switch");
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    expect(await flushAll()).toBe(true);
+    await quiet();
+    expect(asked, "nobody is there to answer").not.toHaveBeenCalled();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    await shows("Whole");
+    expect(renamed).toHaveBeenCalledTimes(1);
+  });
+
+  it("is unsaved text when the device could not keep it", async () => {
+    const { type } = await open();
+    vi.spyOn(backend(), "setAppString").mockRejectedValue(new Error("disk full"));
+    await type(header(), "x:: y\ntitle:: New");
+    await soon(() => expect(untakenTexts()).toMatchObject([{ page: "Old", text: "title:: New" }]));
+    expect(await flushAll()).toBe(false);
+  });
+
+  it("waits for no block below the properties", async () => {
+    const { shows } = await open();
+    openPageProps("Old", 0, 0);
+    setPageProperty("Old", "title", "New");
+    closePageProps();
+    startEditing("b0", 0);
+    await shows("New");
+  });
+
+  it("touches no other title line, neither in a save nor after a No", async () => {
+    const pre = "title:: Earlier\nx:: y\ntitle:: Old";
+    const { type, sent, confirmed } = await open({ pre, offer: taken });
+    await type(header(), "title:: Earlier\nx:: z\ntitle:: New");
+    expect(sent().at(-1)!.pre_block).toBe("title:: Earlier\nx:: z\ntitle:: Old");
+    endEdit("blur");
+    await soon(() => expect(confirmed).toHaveBeenCalled());
+    await soon(() => expect(loadedPage("Old")!.roots.map((id) => doc.byId[id].raw)[0]).toBe("title:: Earlier\nx:: z\ntitle:: Old"));
+  });
+
+  it("leaves no title line that a save met while the title was begun: an empty one, or the page's own name", async () => {
+    for (const [begun, confirm] of [["", false], ["", true], ["Old", false], ["Old", true]] as const) {
+      const { type, sent, confirmed, renamed } = await open({ offer: taken, confirm });
+      const id = header();
+      await type(id, `x:: y\ntitle:: ${begun}`);
+      expect(sent().at(-1)!.pre_block).toBe(`x:: y\ntitle:: ${begun}`);
+      await type(id, "x:: y\ntitle:: New");
+      expect(sent().at(-1)!.pre_block).toBe("x:: y");
+      endEdit("blur");
+      await soon(() => expect(confirmed).toHaveBeenCalled());
+      if (confirm) await soon(() => expect(renamed).toHaveBeenCalled());
+      else await soon(() => expect(loadedPage("Old")!.preBlock ?? doc.byId[loadedPage("Old")!.roots[0]].raw).toBe("x:: y"));
+      expect(sent().at(-1)!.pre_block).toBe("x:: y");
+      dispose(); resetStore(); resetPageIndex(); vi.restoreAllMocks();
+    }
+  });
+
+  it("renames to the title that stands after the questions, not to the one asked about", async () => {
+    let answer = (_: boolean) => {};
+    const { confirmed, renamed, shows, type } = await open({ offer: (to) => to === "New" ? taken(to) : { kind: "rename" } });
+    confirmed.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    for (const yes of [true, false]) {
+      confirmed.mockClear();
+      await type(header(), "x:: y\ntitle:: New");
+      endEdit("blur");
+      await soon(() => expect(confirmed).toHaveBeenCalled());
+      setRaw(header(), "x:: y\ntitle:: Final", { timetracking: false });
+      answer(yes);
+      await quiet();
+      expect(renamed).not.toHaveBeenCalled();
+      expect(doc.byId[editingId()!].raw).toBe("x:: y\ntitle:: Final");
+    }
+    endEdit("blur");
+    await shows("Final");
+    expect(renamed.mock.calls.map((call) => call.slice(0, 2))).toEqual([["Old", "Final"]]);
+  });
+
+  it("leaves the title of the page that a removed title merged into", async () => {
+    const { asked, files, submit, type, renamed, store } = await open({ pre: "title:: Old\nx:: y", confirm: true });
+    const other: PageRead = { name: "File", title: "File", kind: "page", id: "pages/Other.md", format: "md", rev: "o1", pre_block: "title:: File", blocks: [] };
+    asked.mockImplementation(async (_from, to) => to ? { kind: "merge", into: other.id!, name: to, journal: false, tags: null } : { kind: "untitled", name: "File" });
+    renamed.mockImplementation(async (from, to) => {
+      files.clear(); files.set(other.id!, other);
+      await store(0, 9999, other.id!, other, 1, null, ["replace-page"]);
+      return { outcome: "merged", home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], renamed: [{ from, to, path: OLD }], touched: [{ path: OLD, moved: true }] };
+    });
+    await type(header(), "x:: y");
+    submit.mockClear();
+    endEdit("blur");
+    await soon(() => expect(loadedPage("File")?.id).toBe("pages/Other.md"));
+    await quiet();
+    expect(loadedPage("File")!.preBlock).toBe("title:: File");
+    expect(submittedPages(submit, "File")).toEqual([]);
   });
 
   it("takes the title's letters back on Undo while it is typed, and repeats them on Redo", async () => {
@@ -351,8 +454,88 @@ describe("a title typed while something else is under way", () => {
     go();
     expect(await saved).toBe(true);
     await shows(name);
-    await soon(() => expect(sent().at(-1)!.pre_block).toBe(name === "Old" ? "x:: y" : "x:: y\ntitle:: Old"));
+    await soon(() => expect(sent().at(-1)!.pre_block).toBe("x:: y"));
     expect(renamed).toHaveBeenCalledTimes(name === "Old" ? 0 : 1);
+  });
+
+  const conflict = (host: Awaited<ReturnType<typeof open>>["host"], id: string) => {
+    host.notice(id, { conflictReported: true }, { version: 9, conflict: true, risk: true, disk: { kind: "file", rev: "ext" } });
+    return soon(() => expect(isConflicted("Old")).toBe(true));
+  };
+
+  it("is the user's version in a conflict, and Keep mine keeps it", async () => {
+    const { host, id, type, shows, submit, renamed } = await open();
+    const block = header();
+    await type(block, "x:: y\ntitle:: New");
+    await conflict(host, id);
+    expect(liveConflictDraft("Old")!.page.pre_block).toBe("x:: y\ntitle:: New");
+    submit.mockImplementationOnce(async (_session, answer, key, dto) => {
+      queueMicrotask(() => host.deliver({ key, page: { ...mailPage(10, null), text: { kind: "unchanged", rev: "mine" }, disk: { kind: "file", rev: "ext" } },
+        answer: { id: answer, version: 10, took: true, outcome: { kind: "applied" } } }));
+      expect(dto.pre_block).toBe("x:: y");
+      return null;
+    });
+    expect(await resolveConflict("Old", "mine")).toBe(true);
+    expect(doc.byId[loadedPage("Old")!.roots[0]]?.raw ?? loadedPage("Old")!.preBlock).toContain("title:: New");
+    expect(renamed).not.toHaveBeenCalled();
+    endEdit("blur");
+    await shows("New");
+  });
+
+  it.each([["not sent", "endpoint"], ["refused by the host", "answer"]])("stays typed when a block could not be moved: %s", async (_, how) => {
+    const { host, type, renamed } = await open();
+    await type(header(), "x:: y\ntitle:: New");
+    const other = beside();
+    vi.spyOn(backend(), "pageMove").mockImplementation(async (_session, answer, [source, a], [receiver, b]) => {
+      expect(a.pre_block).toBe("x:: y");
+      if (how === "endpoint") return { reason: "failed", message: "no" };
+      queueMicrotask(() => {
+        for (const [key, dto, blocks] of [[source, a, ["b0", "b1"]], [receiver, b, [other]]] as const) host.deliver({ key,
+          page: mailPage(20, { ...dto, rev: `back-${key}`, blocks: blocks.map((id) => ({ id, raw: { b0: "Body", b1: "More", [other]: "other" }[id]!, collapsed: false, children: [] })) }),
+          answer: { id: answer, version: 20, took: false, outcome: { kind: "refused", reason: "stale" } } });
+      });
+      return null;
+    });
+    openPageProps("Old", 0, 0);
+    await moveBlocksRelative(["b1"], other, "after");
+    const text = () => [loadedPage("Old")!.preBlock, ...loadedPage("Old")!.roots.map((id) => doc.byId[id].raw)].join("\n");
+    await soon(() => expect(text()).toBe("x:: y\ntitle:: New\nBody\nMore"));
+    expect(renamed).not.toHaveBeenCalled();
+  });
+
+  it("is kept when a block that names the page is moved to its top", async () => {
+    await open({ pre: null, blocks: ["Body", "title:: New"] });
+    const other = beside(), kept = drafts();
+    acceptPageMoves();
+    openPageProps("Other", 0, 0);
+    expect(await moveBlocksRelative(["b1"], other, "before")).not.toBe(false);
+    await soon(() => expect(vi.mocked(backend().pageMove)).toHaveBeenCalled());
+    const [, , , receiver] = vi.mocked(backend().pageMove).mock.calls[0];
+    expect(receiver[1].pre_block).toBeNull();
+    expect(receiver[1].blocks.map((block) => block.raw)).toEqual(["other"]);
+    expect(JSON.parse([...kept.values()].join())).toMatchObject([["Other", "New", "pages/Other.md", expect.anything()]]);
+    expect(doc.byId[loadedPage("Other")!.roots[0]].raw).toBe("title:: New");
+  });
+
+  it("leaves the caret where it was on the page it is merged into", async () => {
+    const { store, renamed, files, type, root } = await open({ confirm: true, offer: taken });
+    const block = (id: string, raw: string) => ({ id, raw, collapsed: false, children: [] });
+    const into: PageRead = { name: "New", title: "New", kind: "page", id: "pages/New.md", format: "md", rev: "n1", pre_block: null, blocks: [block("s0", "first"), block("s1", "last")] };
+    files.set(into.id!, into);
+    await store(0, 9998, into.id!, into, 1, null, ["replace-page"]);
+    ensurePageLoaded(into);
+    renamed.mockImplementation(async (from, to) => {
+      const merged = { ...into, rev: "n2", blocks: [block("m0", "first"), block("m1", "last"), block("m2", "Body"), block("m3", "More")] };
+      files.delete(OLD); files.set(into.id!, merged);
+      await store(0, 9999, into.id!, merged, 1, null, ["replace-page"]);
+      return { outcome: "merged", home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], renamed: [{ from, to, path: OLD }], touched: [{ path: OLD, moved: true }, { path: into.id!, moved: false }] };
+    });
+    await type(header(), "x:: y\ntitle:: New");
+    mainPaneRouter.replaceActiveRoute({ kind: "page", name: "New", pageKind: "page" });
+    await soon(() => expect(root.textContent).toContain("last"));
+    startEditing("s1", 2);
+    await soon(() => expect(renamed).toHaveBeenCalled());
+    await soon(() => expect(doc.byId[editingId() ?? ""]?.raw).toBe("last"));
   });
 
   it("waits while the page is in conflict; the file's version then has the name the file gives it", async () => {
@@ -381,39 +564,75 @@ describe("a title typed while something else is under way", () => {
 });
 
 describe("a title that a kill cuts off", () => {
-  const drafts = () => {
-    const kept = new Map<string, string>();
-    vi.spyOn(backend(), "setAppString").mockImplementation(async (key, value) => { kept.set(key, value ?? ""); });
-    vi.spyOn(backend(), "getAppString").mockImplementation(async (key, fallback) => kept.get(key) ?? fallback);
-    return kept;
-  };
+  /** The process is gone, nothing of the window ran on; the same file and device are there at the next start. */
+  async function restart(kept: Map<string, string>, setup: Setup) {
+    dispose(); resetStore(); resetPageIndex(); vi.restoreAllMocks(); setToasts([]);
+    const app = await open(setup);
+    drafts(kept);
+    return app;
+  }
+  const kept = (map: Map<string, string>) => JSON.parse([...map.values()].join() || "[]") as unknown[][];
   it.each<[string, string, string, string]>([["typed", "x:: y", "x:: y\ntitle:: New", "New"], ["removed", "title:: Old\nx:: y", "x:: y", "File"]])("is in its page again after the start, %s", async (_, pre, to, name) => {
     let app = await open({ pre });
-    const kept = drafts();
+    const device = drafts();
     await app.type(header(), to);
-    expect(JSON.parse([...kept.values()].join())).toEqual([["Old", name === "New" ? "New" : ""]]);
-    expect(app.sent().at(-1)!.pre_block).toBe(name === "New" ? "x:: y\ntitle:: Old" : pre);
-    // The process is gone: nothing of the window ran on.
-    dispose(); resetStore(); resetPageIndex(); vi.restoreAllMocks();
-    app = await open({ pre });
+    expect(kept(device)).toMatchObject([["Old", name === "New" ? "New" : "", OLD, expect.anything()]]);
+    expect(app.sent().at(-1)!.pre_block).toBe(pre);
+    app = await restart(device, { pre, file: { rev: fileNow("Old").revs.at(-1) } });
     app.asked.mockImplementation(async (_from, to) => to ? { kind: "rename" } : { kind: "untitled", name: "File" });
-    vi.spyOn(backend(), "setAppString").mockImplementation(async (key, value) => { kept.set(key, value ?? ""); });
-    vi.spyOn(backend(), "getAppString").mockImplementation(async (key, fallback) => kept.get(key) ?? fallback);
     await startTitles(renameToTitle);
     await app.shows(name);
     expect(app.renamed).toHaveBeenCalledTimes(1);
-    await soon(() => expect([...kept.values()]).toEqual([""]));
+    await soon(() => expect([...device.values()]).toEqual([""]));
+  });
+
+  it("is given up when it was typed back before", async () => {
+    const app = await open();
+    const device = drafts(), block = header();
+    await app.type(block, "x:: y\ntitle:: New");
+    expect(kept(device)).toHaveLength(1);
+    await app.type(block, "x:: y");
+    await soon(() => expect([...device.values()]).toEqual([""]));
+  });
+
+  it.each([["is another file", { rev: "other" }], ["is gone", null]])("goes into no other page when its own %s, and the user is told", async (_, file) => {
+    const { files, asked, submit } = await open({ file: file ?? {} });
+    const device = drafts(new Map());
+    vi.spyOn(backend(), "getAppString").mockResolvedValue(JSON.stringify([["Old", "New", file ? OLD : "pages/Moved.md", ["r0"]]]));
+    await startTitles(renameToTitle);
+    await soon(() => expect(messages().join()).toContain("New"));
+    await quiet();
+    expect(asked).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(files.get(OLD)!.pre_block).toBe("x:: y");
+    expect([...device.values()]).toEqual([""]);
+  });
+
+  it("is still kept while another page's title is put back", async () => {
+    const { asked } = await open();
+    const device = drafts();
+    vi.spyOn(backend(), "getAppString").mockResolvedValue(JSON.stringify([["Old", "New", OLD, ["r0"]], ["Two", "Second", "pages/Two.md", ["t0"]]]));
+    const read = vi.mocked(backend().getPageByPath).getMockImplementation()!;
+    vi.spyOn(backend(), "getPageByPath").mockImplementation((path) => path === "pages/Two.md" ? new Promise(() => {}) : read(path));
+    openPageProps("Old", 0, 0);
+    await startTitles(renameToTitle);
+    await soon(() => expect(loadedPage("Old")!.preBlock).toContain("title:: New"));
+    await flushPage("Old");
+    await quiet();
+    expect(kept(device).map((entry) => entry.slice(0, 2))).toEqual([["Old", "New"], ["Two", "Second"]]);
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it("is not typed again where the rename was done", async () => {
     const { renamed, asked } = await open();
-    const kept = drafts();
-    vi.spyOn(backend(), "getAppString").mockResolvedValue(JSON.stringify([["Older", "Old"]]));
+    const device = drafts();
+    vi.spyOn(backend(), "getAppString").mockResolvedValue(JSON.stringify([["Older", "Old", "pages/Older.md", ["r0"]]]));
     await startTitles(renameToTitle);
     await quiet();
     expect(asked).not.toHaveBeenCalled();
     expect(renamed).not.toHaveBeenCalled();
-    expect([...kept.values()]).toEqual([""]);
+    expect(messages()).toEqual([]);
+    await soon(() => expect([...device.values()]).toEqual([""]));
   });
 });
 

@@ -2,7 +2,7 @@ import { fileFold } from "../../modeHooks";
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
 import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
-import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf } from "../../text";
+import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf, withTitleLines } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../text/parse";
 import { doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
 import { orgRawWithProperty } from "./identity";
@@ -194,7 +194,18 @@ export function readPageProperty(pageName: string, key: string): string | null {
  *  its children move out. `header`: as {@link pagePropertyEdit}'s, by id
  *  (null: no header root; a header since deleted counts as none). True: the page now holds it; false: refused. */
 export function setPageProperty(pageName: SlotName, key: string, value: string | null, header?: string | null): boolean {
-  const edit = pagePropertyEdit(pageName, key, value, header === undefined ? undefined : header ? doc.byId[header] ?? null : null);
+  return commitHeaderEdit(pageName, key, pagePropertyEdit(pageName, key, value, header === undefined ? undefined : header ? doc.byId[header] ?? null : null));
+}
+
+/** Give the page's properties the title lines of the header `from`, as {@link setPageProperty} sets one. */
+export function setPageTitleLines(pageName: SlotName, from: string): boolean {
+  return commitHeaderEdit(pageName, "title", pageHeaderEdit(pageName, (parts, format, root) => {
+    const at = root && (root.originatedFromPageHeader || !parts[0].trim()) ? 1 : 0;
+    return parts.map((text, i) => i === at ? withTitleLines(text, from, format) : text);
+  }));
+}
+
+function commitHeaderEdit(pageName: SlotName, key: string, edit: ReturnType<typeof pageHeaderEdit>): boolean {
   if (!edit) return edit === null;
   commitBlockEdit(`pageprop:${pageName}:${key}`, pageName, edit);
   return true;
@@ -207,23 +218,27 @@ export function setPageProperty(pageName: SlotName, key: string, value: string |
  *  plan, which an edit since may have emptied), instead of {@link pageHeaderRoot} now.
  *  Null: the page holds it already. False: refused; the page is missing or
  *  read-only, or its header takes no such edit. O(property text). */
-export function pagePropertyEdit(pageName: SlotName, key: string, value: string | null, header?: Node | null): (() => void) | null | false {
+export function pagePropertyEdit(pageName: SlotName, key: string, value: string | null, header?: Node | null) {
+  return pageHeaderEdit(pageName, (parts, format) => pagePartsWithProperty(parts, format, key, value), header);
+}
+
+function pageHeaderEdit(pageName: SlotName, change: (parts: string[], format: Format, root: Node | null) => string[] | false, header?: Node | null): (() => void) | null | false {
   const idx = doc.pages.findIndex((x) => x.name === pageName);
   if (idx < 0 || !pageWritable(pageName)) return false;
   const page = doc.pages[idx];
   const root = header === undefined ? pageHeaderRoot(page) : header;
   const parts = headerSources(page, root);
-  const next = pagePartsWithProperty(parts, page.format, key, value);
+  const next = change(parts, page.format, root);
   if (!next) return false;
   if (next.every((text, i) => text === parts[i])) return null;
   const removed = root?.originatedFromPageHeader && parts[1] && !next[1] && !root.children.length;
-  const change = removed ? outlineChange({ verb: "remove_page_header", key: root.id }, [pageName]) : null;
-  if (change && "refused" in change) return false;
+  const removal = removed ? outlineChange({ verb: "remove_page_header", key: root.id }, [pageName]) : null;
+  if (removal && "refused" in removal) return false;
   const update = (s: DocState) => {
     if (next[0] !== parts[0]) s.pages[idx].preBlock = next[0].trim() === "" ? null : next[0];
     if (root && !removed && next[1] !== parts[1]) writeRaw(s, root.id, next[1]);
   };
-  return () => change ? applyOutlineChange(change, update) : editPages([pageName], update);
+  return () => removal ? applyOutlineChange(removal, update) : editPages([pageName], update);
 }
 
 /** Where page `page`'s header ends, as the parser answered it (D-20261119-PG):

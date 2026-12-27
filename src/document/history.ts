@@ -490,6 +490,7 @@ function applyEntry(e: UndoEntry): UndoEntry {
           // snapshot in place so undo/redo never unmounts an open editor or
           // query sheet (master 7fcd4c98d).
           const current = s.pages[i];
+          restored.filed = current.filed; // the file's, whatever text is shown
           for (const key of Object.keys(current)) {
             if (!Object.hasOwn(restored, key)) Reflect.deleteProperty(current, key);
           }

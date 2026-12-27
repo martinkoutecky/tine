@@ -57,6 +57,8 @@ graph-crash-recovery-is-still-off = 崩溃恢复仍未启用：{ $error }。
 
 graph-crash-recovery-copies-from-an-older-tine-are = 旧版 Tine 的崩溃恢复副本原样保留在 { $file }。
 
+graph-typed-title-not-applied = 在您输入的标题“{ $title }”生效之前，“{ $page }”已在 Tine 之外被更改。页面保留原名称；如仍需要，请重新输入标题。
+
 graph-page-already-exists-merge-into = 页面“{ $to }”已存在。将“{ $from }”合并到该页面吗？
 
 graph-couldn-t-open-the-folder-picker = 无法打开 { $platform } 文件夹选择器。（{ $error }）

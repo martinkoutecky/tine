@@ -167,6 +167,7 @@ utf8ByteLength  # why: moved to its owner; batch/unit-finish-19a-moves
 utf8ByteToUtf16Offset  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 visibleOffsetToRawByte
 visitFieldSchema  # why: moved to its owner; batch/unit-finish-19a-moves
+withTitleLines  # why: a save puts the file's title lines in place of a typed one, and a No puts them back; batch/typed-title
 withoutLeadingBlankLines
 wordBackward
 wordForward

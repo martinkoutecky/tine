@@ -45,6 +45,7 @@ graph-crash-recovery-is-on-again = Crash recovery is on again.
 # $error is an untranslated diagnostic from the operating system or backend.
 graph-crash-recovery-is-still-off = Crash recovery is still off: { $error }.
 graph-crash-recovery-copies-from-an-older-tine-are = Crash-recovery copies from an older Tine are kept untouched in { $file }.
+graph-typed-title-not-applied = “{ $page }” was changed outside Tine before the title you typed there, “{ $title }”, could rename it. It keeps its name; type the title again if you still want it.
 graph-page-already-exists-merge-into = Page “{ $to }” already exists. Merge “{ $from }” into it?
 # $error is an untranslated diagnostic from the operating system or backend.
 graph-couldn-t-open-the-folder-picker = Couldn't open the { $platform } folder picker. ({ $error })

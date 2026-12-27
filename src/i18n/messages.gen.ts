@@ -1225,6 +1225,7 @@ export interface MessageArgs {
   "graph-tine-needs-a-folder-on-the-device-s": {};
   "graph-tineoutline-can-only-create-graphs-inside-on": { "app": string | number };
   "graph-tineoutline-can-only-open-folders-inside-on": { "app": string | number };
+  "graph-typed-title-not-applied": { "page": string | number; "title": string | number };
   "graph-verification-at-least-one-report-is-incomplete-no-match": {};
   "graph-verification-cancel": {};
   "graph-verification-compare-reports": {};

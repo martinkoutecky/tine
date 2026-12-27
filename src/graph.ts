@@ -716,15 +716,15 @@ export async function renameOrMergePage(
 }
 
 /** The rename a typed title asks for: the title bar's ({@link renameOrMergePage}). */
-export async function renameToTitle({ name, path }: { name: string; path?: string }, title: string): Promise<string | null> {
+export async function renameToTitle({ name, path }: { name: string; path?: string }, title: string, still: () => boolean): Promise<{ name: string; merged: boolean } | null> {
   const owner = bindingOwner();
   try {
     const offer = title ? null : await readOwned(owner, backend().renameOffer(name, "", path));
     if (offer?.kind === "stale") return null;
     const to = offer?.value.kind === "untitled" ? offer.value.name : title;
-    if (pageIdentityKey(to) === pageIdentityKey(name)) return name;
-    const outcome = await renameOrMergePage(name, to, { name, pageKind: "page", expectedPath: path } as RenameTarget);
-    if (outcome === "renamed" || outcome === "merged") return to;
+    if (pageIdentityKey(to) === pageIdentityKey(name)) return { name, merged: false };
+    const outcome = await renameOrMergePage(name, to, { name, pageKind: "page", expectedPath: path, still } as RenameTarget);
+    if (outcome === "renamed" || outcome === "merged") return { name: to, merged: outcome === "merged" };
     const message = owner() && renameOutcomeMessage(outcome, name, to);
     if (message) showRenameNotice(message, "error");
   } catch (error) {

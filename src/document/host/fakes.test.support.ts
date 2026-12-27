@@ -197,6 +197,7 @@ export class FakeDoc implements DocumentPort {
     doc.dto = dto;
   }
 
+  put(name: string, dto: PageDto): void { this.install(name, { kind: "page", dto }); }
   holds(name: string): boolean { return this.held.has(name); }
   holdsPush(name: string): boolean { return this.pushHeld.has(name); }
   tombstoned(name: string): boolean { return this.tombs.has(name); }

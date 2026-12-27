@@ -7,7 +7,7 @@ import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChan
 import { doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, loadedPageByPath, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { pageClock } from "./queryResultsEpoch";
-import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, lonePlaceholder, type WorkingPage } from "./convert";
+import { purgePageNodes, toFeedPage, reconcileLoadedPage, noteFileTitle, emptyPage, foldMarkedPageHeader, lonePlaceholder, type WorkingPage } from "./convert";
 import { notifyDocumentChange } from "./changeNotice";
 import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./history";
 import { captureBinding, bindingCurrent, clearOnBindingInvalidated, invalidateBinding } from "../binding";
@@ -128,6 +128,7 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
     adoptFileKind(dto);
     adoptPageDay(dto, existing);
     setBaseRev(dto.name, dto.rev ?? null);
+    if (by !== "window") noteFileTitle(dto.name, dto);
     return;
   }
   // Replacing an already-loaded copy means the page's content changed under us
@@ -139,7 +140,7 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
   // Keep an unchanged editor mounted; if its own block changes (it is another node), reopen it on
   // that block with the caret clamped, or, the block gone, close it. The old
   // editor's removal blur neither writes nor ends it (`replacedUnderEditor`).
-  const matrixRows = matrixRowsForPage(dto.name);
+  const matrixRows = matrixRowsForPage(dto.name), filed = existing?.filed;
   let after: string[] = [];
   const sameFile = existing && existing.id === dto.id && existing.kind === dto.kind;
   const id = editingId(), was = id ? doc.byId[id] : undefined, editor = { id: id!, first: existing?.roots[0] === id, context: captureHistoryEditorContext() };
@@ -158,6 +159,8 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
       else s.pages.push(fp);
     });
     if (replacing) write(); else hydrateWorkingSet(write);
+    // The window's own text says nothing about the file.
+    if (by === "window" && filed) setDoc("pages", (p) => p.name === dto.name, "filed", filed);
     after = matrixRowsForPage(dto.name);
     if (was?.page === dto.name && doc.byId[id!] !== was) { endEdit("external-reload"); reopenEditor(dto, editor); }
   });

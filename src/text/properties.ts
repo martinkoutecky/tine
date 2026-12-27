@@ -505,6 +505,35 @@ export function pagePartsWithProperty(parts: string[], format: PropFormat, key: 
   }
 }
 
+/** `header` with the title lines of `from` in place of its own, every other line as it is: line for line; one that
+ *  `header` has no line for goes where it stands in `from`. O(both headers), three parses. */
+export function withTitleLines(header: string, from: string, format: PropFormat): string {
+  const split = (text: string) => {
+    const at = utf8ToUtf16Cursor(text), lines = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    const starts = new Set(blockRegions(text, format).properties
+      .filter((p) => propertyKeyIdentities([p.key])[0] === "title" && (p.directive || (p.primary && p.region === 0))).map((p) => at(p.line[0])));
+    let start = 0;
+    return { lines, titles: lines.flatMap((line, i) => { const here = start; start += line.length; return starts.has(here) ? [i] : []; }) };
+  };
+  const title = (text: string) => readPropertyValue(pagePropertyEntries(text, format).map((entry): [string, string] => [entry.key, entry.value]), "title");
+  const cleared = () => (pagePartsWithProperty([header], format, "title", null) || [header])[0];
+  const theirs = split(from);
+  if (!theirs.titles.length) return cleared();
+  const { lines, titles } = split(header), bare = (line: string) => line.replace(/\r?\n$/, "");
+  titles.forEach((at, i) => {
+    const line = theirs.lines[theirs.titles[i]];
+    lines[at] = line === undefined ? "" : bare(line) + lines[at].slice(bare(lines[at]).length);
+  });
+  for (const at of theirs.titles.slice(titles.length)) {
+    const before = Math.min(at, lines.length), ended = before < lines.length;
+    if (!ended && before && !lines[before - 1].endsWith("\n")) lines[before - 1] += "\n";
+    lines.splice(before, 0, bare(theirs.lines[at]) + (ended ? "\n" : ""));
+  }
+  const out = lines.join("");
+  // A line that is no title where it now stands (its Org drawer is gone): the title as a new line.
+  return title(out) === title(from) ? out : (pagePartsWithProperty([header], format, "title", title(from)) || [header])[0];
+}
+
 /** The page-level properties we surface in the page-properties panel, with a
  *  one-line description and whether the value is a boolean toggle. */
 export interface PagePropSpec {

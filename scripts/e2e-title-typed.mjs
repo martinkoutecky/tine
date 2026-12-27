@@ -37,7 +37,7 @@ const LEAVES = ["click", "escape", "arrow", "page", "tab"];
 const BODY = ["enter", "click", "arrow"];
 const PLAIN = "x:: y\n\n- first row\n- second row\n";
 put("logseq/config.edn", `{:file/name-format :triple-lowbar\n :favorites [${LEAVES.map((n) => `"L-${n}"`).join(" ")} "Side"]\n :default-home {:page "L-click"}}\n`);
-for (const name of ["Run", "Pauses", "Loaded", "Unloaded", "Shown", "Hidden", "Outside", "Removed", "Killed", "Closed", "Side",
+for (const name of ["Run", "Pauses", "Loaded", "Unloaded", "Shown", "Hidden", "Outside", "Killed", "Closed", "Merged", "Into", "Side",
   ...LEAVES.map((n) => `L-${n}`), ...BODY.map((n) => `B-${n}`)]) {
   put(`pages/${name}.md`, PLAIN);
 }
@@ -54,6 +54,7 @@ for (const [name] of RENAMED) {
   put(`pages/${name}___Below.md`, `- of [[${name}]]\n`);
 }
 put("pages/Bar.md", PLAIN);
+put("pages/Naming Fresh.md", "- see [[Fresh]]\n");
 put("pages/Naming Killed.md", NAMING("Killed"));
 put("pages/Linked.md", `x:: y\n\n${Array.from({ length: 60 }, (_, i) => `- line ${i}${i % 10 === 3 ? " [[Linked]]" : ""}`).join("\n")}\n`);
 put("pages/OrgPage.org", "#+title: OrgPage\n\n* body of OrgPage\n");
@@ -132,7 +133,11 @@ async function fileContains(file, text, label) {
   for (const until = Date.now() + 8000; !(holds() || "").includes(text) && Date.now() < until;) await sleep(100);
   assert.ok((holds() || "").includes(text), `${label}: ${file} holds ${JSON.stringify(holds())}`);
 }
-const fileHas = (file, title, label) => fileContains(file, `title:: ${title}\n`, label);
+/** The page's file has its name, which needs no title line then, as after a rename in the title bar. */
+const fileHas = async (file, label) => {
+  await fileContains(file, "- ", label);
+  assert.ok(!read(file).includes("title::"), `${label}: ${file} holds ${JSON.stringify(read(file))}`);
+};
 const gone = (file) => !fs.existsSync(`${GRAPH}/${file}`);
 /** A completion list takes Escape and the arrows for itself: close it first. It can open a moment after the last key. */
 async function closeCompletion() {
@@ -155,7 +160,7 @@ const cases = {
     assert.ok(!read("pages/Run.md").includes(word), "a save wrote the unfinished title");
     await blurEditor(browser, ".page-blocks");
     await assertPage(word, "left");
-    await fileHas(`pages/${word}.md`, word, "40 letters");
+    await fileHas(`pages/${word}.md`, "40 letters");
   },
   async threePauses() {
     await open("Pauses");
@@ -171,7 +176,7 @@ const cases = {
     await assertPage("Pauses", "while typing");
     await blurEditor(browser, ".page-blocks");
     await assertPage(title, "left");
-    await fileHas(`pages/${title}.md`, title, "three pauses");
+    await fileHas(`pages/${title}.md`, "three pauses");
   },
   async bodyAfterLeaving() {
     for (const how of BODY) {
@@ -197,7 +202,7 @@ const cases = {
       const focused = await focusedEditor();
       assert.ok(focused?.text.includes(word), `${how}: the body editor holds ${JSON.stringify(focused)}`);
       await assertPage(to, how);
-      await fileHas(`pages/${to}.md`, to, how);
+      await fileHas(`pages/${to}.md`, how);
       await fileContains(`pages/${to}.md`, word, how);
     }
   },
@@ -280,7 +285,7 @@ const cases = {
       if (how === "page") await open(to);
       await sleep(700);
       await assertPage(to, how);
-      await fileHas(`pages/${to}.md`, to, how);
+      await fileHas(`pages/${to}.md`, how);
       // A notice about a property key names the page it was.
       await dismissNotices();
       const names = await browser.execute(() => ({
@@ -310,7 +315,7 @@ const cases = {
     console.log(`  title bar wrote ${JSON.stringify(bar)}`);
     for (const how of LEAVES) {
       const typed = written(`L-${how}`, `New ${how}`);
-      assert.equal(typed.page, bar.page.replace("x:: y\n", "x:: y\ntitle:: TO\n"), `${how}: the page`);
+      assert.equal(typed.page, bar.page, `${how}: the page`);
       assert.deepEqual({ ...typed, page: "" }, { ...bar, page: "" }, `${how}: links as the title bar writes them`);
       assert.ok(gone(`pages/L-${how}.md`) && gone(`pages/L-${how}___Below.md`), `${how}: the old files`);
     }
@@ -322,23 +327,19 @@ const cases = {
     await open("Outside");
     put("pages/Outside.md", "title:: From outside\nx:: y\n\n- body of Outside\n");
     await assertPage("From outside", "changed by another program");
-    await open("Removed");
-    await editProperties();
-    await type("title:: Titled");
-    await blurEditor(browser, ".page-blocks");
-    await assertPage("Titled", "titled");
     await browser.$(".page-properties .prop-row").click();
     await browser.$(editorSelector(".page-blocks")).waitForExist({ timeout: 5000 });
     const text = await editorText(browser, ".page-blocks");
-    await selectEditor(browser, "x:: y".length, text.length, ".page-blocks");
+    assert.equal(text, "title:: From outside\nx:: y", "the properties");
+    await selectEditor(browser, 0, text.indexOf("x::"), ".page-blocks");
     await browser.keys("Backspace");
     await sleep(2500);
     assert.equal((await focusedEditor())?.text, "x:: y", "removed: the editor stays");
     await blurEditor(browser, ".page-blocks");
-    // The rename moved the file with the title, so its name is the page's without one.
+    // Without a title the page has its file's name.
+    await assertPage("Outside", "title removed");
     await sleep(2500);
-    await assertPage("Titled", "title removed");
-    assert.equal(read("pages/Titled.md"), PLAIN, "the line stays removed");
+    assert.equal(read("pages/Outside.md"), "x:: y\n\n- body of Outside\n", "the line stays removed");
   },
   async sidebar() {
     await open("Shown");
@@ -353,7 +354,7 @@ const cases = {
     assert.ok(!read("pages/Side.md").includes(word), "a save wrote the unfinished title");
     await closeCompletion();
     await browser.keys("Escape");
-    await fileContains(`pages/${word}2.md`, `title:: ${word}2\n`, "sidebar");
+    await fileHas(`pages/${word}2.md`, "sidebar");
   },
   async sidebarFromReferences() {
     // Opened by a heading in Linked References the card has only a name, no file.
@@ -376,7 +377,7 @@ const cases = {
     await assertTyping("gj to tj abcdefghijklmnopqrst", "in a card opened from Linked References");
     await closeCompletion();
     await browser.keys("Escape");
-    await fileHas("pages/gj to tj abcdefghijklmnopqrst.md", "gj to tj abcdefghijklmnopqrst", "card without a file");
+    await fileHas("pages/gj to tj abcdefghijklmnopqrst.md", "card without a file");
   },
   async back() {
     // Back from another page shows the renamed one.
@@ -407,15 +408,42 @@ const cases = {
     // The whole process group at once: nothing gets to close or save.
     process.kill(-driver.pid, "SIGKILL");
     await stop();
-    assert.equal(read("pages/Killed.md"), PLAIN.replace("x:: y\n", "x:: y\ntitle:: Killed\n"), "killed: the page has its old name");
+    assert.equal(read("pages/Killed.md"), PLAIN, "killed: the page has its old name");
     assert.equal(read("pages/Naming Killed.md"), NAMING("Killed"), "killed: no link changed");
     await start();
     // The typed letters are there again, and the page is renamed as if they had been left.
-    await fileHas("pages/Half typ.md", "Half typ", "started again");
+    await fileHas("pages/Half typ.md", "started again");
     await fileContains("pages/Naming Killed.md", "[[Half typ]] and #[[Half typ]]", "started again");
     assert.ok(gone("pages/Killed.md"), "one file");
     await open("Half typ");
     assert.ok((await browser.execute(() => document.body.textContent)).includes("second row"));
+  },
+  async fresh() {
+    // A page without a file, and nothing in it but the title.
+    await open("Naming Fresh");
+    await browser.$(".page-blocks .page-ref").click();
+    await assertPage("Fresh", "followed a link");
+    await browser.$(".page-blocks .ls-block .block-content-wrapper, .page-blocks .ls-block").click();
+    await browser.$(editorSelector(".page-blocks")).waitForExist({ timeout: 5000 });
+    await type("title:: Fresh name");
+    await sleep(1500);
+    await closeCompletion();
+    await browser.keys("Escape");
+    await assertPage("Fresh name", "a page without a file");
+    await fileContains("pages/Naming Fresh.md", "[[Fresh name]]", "a page without a file");
+  },
+  async keptByMerge() {
+    // As the title bar merges: the other properties come along, and no line of the title is left over.
+    await open("Merged");
+    await editProperties();
+    await type("title:: Into");
+    await sleep(1500);
+    await closeCompletion();
+    await browser.keys("Escape");
+    await answerNativeDialog("yes", { env });
+    await assertPage("Into", "merged");
+    await sleep(1500);
+    assert.equal(read("pages/Into.md"), "x:: y\n\n- first row\n- second row\n-\n  x:: y\n- first row\n- second row\n", "the merged page");
   },
   async closed() {
     await open("Closed");
@@ -424,10 +452,12 @@ const cases = {
     await sleep(1500);
     // The caret still stands in the properties: the window's own close.
     await browser.execute(() => window.__TAURI__?.window?.getCurrentWindow?.().close() ?? window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "main" }));
-    await fileHas("pages/Closed well.md", "Closed well", "closed");
-    await sleep(3000); // the window's tabs are saved after its pages
+    await sleep(5000);
     await stop();
+    assert.equal(read("pages/Closed.md"), PLAIN, "closed: the page has its old name");
     await start();
+    await fileContains("pages/Closed well.md", "x:: y", "started again");
+    assert.ok(gone("pages/Closed.md"), "one file");
     await open("Closed well");
   },
 };

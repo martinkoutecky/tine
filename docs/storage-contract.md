@@ -352,17 +352,22 @@ claims the same name through `title::`.
 
 A title typed, changed or removed in a page's properties is a rename, begun once
 when the user leaves them (`src/document/typedTitle.ts`), from the name the page
-has to the typed one, and never by a save: until the rename has run, a save
-writes the title line of the name the page has (`projectPage`), and the window
-keeps the typed one and counts it as unsaved text once the properties are left.
+has to the typed one, and never by a save or a flush, nor while no window is shown: until the
+rename has run, a save writes the title lines the file has, line for line, or none
+if it has none (`textForFile`, on the way to the page host), and every other
+reader of the page in the window, a conflict review or a block move included,
+has the typed one.
 The rename is the title bar's (`renameOrMergePage`): it asks the same, moves
-the file the same, and writes the new title line in the same operation, so a
-kill leaves the old name everywhere or a rename like any other. When it does not run the title line gets
+the file the same, and writes a title line where it would, in the same operation, so a
+kill leaves the old name everywhere or a rename like any other. A title changed while the question is open is not renamed to; the one that stands when the properties are left next is. When it does not run the title line gets
 its former value back, or goes if there was none; other edits stay. The typed title is
 kept beside the settings on this device meanwhile (`title_draft_v1:` and the
-graph's key, as a draft of its CSS is), written with each save and emptied after
-the rename or its refusal: after a kill the page has its old name everywhere, and
-the next start puts the title in its properties again, typed and left. Other capitals of the same name are written as typed. A day keeps
+graph's key, as a draft of its CSS is), with the path of its file and the revisions
+that file can have. It is written before each save that leaves it out, and goes when the title is typed back, renamed
+or refused: after a kill or a close the page has its old name everywhere, and
+the next start puts the title in its properties again, typed and left. A file at
+another path or revision is not the one it was typed in: it stays as it is, and the
+user is told the title. If the device cannot keep it, it counts as unsaved text. Other capitals of the same name are written as typed. A day keeps
 its date as its name. The command line refuses a write that would change the
 name (`docs/contracts/cli-output.md`).
 

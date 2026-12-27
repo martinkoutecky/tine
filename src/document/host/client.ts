@@ -52,8 +52,10 @@ export interface DocumentPort {
   /** The page's current text as a DTO, captured synchronously at send, with the
    * root that projection folded into its pre-block (`projectPage`). */
   project(name: string): { dto: PageDto; fold: Fold | null } | null;
-  /** Replace the page's text (host content, or a move's planned text). */
+  /** Replace the page's text with the host's, which is its file's. */
   install(name: string, content: Content): void;
+  /** Replace the page's text with one this window made (a move's, a review's): the file may have another title. */
+  put(name: string, dto: PageDto): void;
   /** Content holds outside the client: a block move in flight or a component
    * draft (`textPinned`, the pin part of `reloadDisposition`'s "skip"). */
   holds(name: string): boolean;
@@ -582,8 +584,8 @@ export class HostClient {
       !!page?.on && page.phase.kind === "idle" && page.editSeq === page.sentSeq && page.stash.length === 0;
     if (source === receiver || !ready(a) || !ready(b)) return Promise.resolve({ took: false, refusal: "endpoint-busy" });
     const before = [this.doc.project(source)?.dto, this.doc.project(receiver)?.dto] as const;
-    this.doc.install(source, { kind: "page", dto: sourceDto });
-    this.doc.install(receiver, { kind: "page", dto: receiverDto });
+    this.doc.put(source, sourceDto);
+    this.doc.put(receiver, receiverDto);
     const clock = this.editClock;
     for (const page of [a, b]) this.edited(page);
     const id = this.nextId++;
@@ -598,7 +600,7 @@ export class HostClient {
         // (both were clean), so no half of the move is ever sent as a submit.
         [a, b].forEach((page, i) => {
           this.unproved.cancel(page.name, clock);
-          if (before[i]) this.doc.install(page.name, { kind: "page", dto: before[i]! });
+          if (before[i]) this.doc.put(page.name, before[i]!);
           page.sentSeq = page.editSeq;
         });
       }
@@ -689,7 +691,7 @@ export class HostClient {
     // and the next review reads the disk afresh.
     page.delivery = null;
     this.edited(page);
-    this.doc.install(page.name, { kind: "page", dto: merged });
+    this.doc.put(page.name, merged);
     return this.request(page, "submit", (id) =>
       this.host.submit(this.session, id, page.key!, merged, ticket.version ?? STALE_VERSION, ticket.disk, ["replace-page"]), [], merged, fold);
   }
@@ -1328,6 +1330,12 @@ export class HostClient {
 
   private owing(page: Page): boolean {
     return page.needed !== null && (page.waited === null || page.waited < page.needed);
+  }
+
+  /** The revision of the text the host last gave or took, which its file gets; null: no file, undefined: unknown. */
+  textRev(name: string): string | null | undefined {
+    const rev = this.installed.get(name)?.rev;
+    return rev?.kind === "file" ? rev.rev : rev?.kind === "no-file" ? null : undefined;
   }
 
   /** What makes the host answer a publication wait false for a page it holds:

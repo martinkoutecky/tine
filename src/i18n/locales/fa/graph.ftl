@@ -23,6 +23,7 @@ graph-crash-recovery-is-off-for-this-graph = بازیابی پس از خرابی
 graph-crash-recovery-is-on-again = بازیابی پس از خرابی دوباره روشن است.
 graph-crash-recovery-is-still-off = بازیابی پس از خرابی هنوز خاموش است: { $error }.
 graph-crash-recovery-copies-from-an-older-tine-are = نسخه‌های بازیابی از Tine قدیمی‌تر دست‌نخورده در { $file } نگه داشته شده‌اند.
+graph-typed-title-not-applied = «{ $page }» بیرون از Tine تغییر کرد، پیش از آنکه عنوانی که آنجا تایپ کرده بودید، «{ $title }»، نام آن را عوض کند. نامش همان می‌ماند؛ اگر هنوز آن را می‌خواهید، عنوان را دوباره تایپ کنید.
 graph-page-already-exists-merge-into = صفحهٔ «{ $to }» از قبل هست. «{ $from }» در آن ادغام شود؟
 graph-couldn-t-open-the-folder-picker = انتخابگر پوشهٔ { $platform } باز نشد. ({ $error })
 graph-tine-needs-a-folder-on-the-device-s = Tine به پوشه‌ای روی حافظهٔ خود دستگاه نیاز دارد. این پوشهٔ ارائه‌دهنده مستقیماً باز نمی‌شود. از امکان همگام‌سازی با پوشهٔ محلی ارائه‌دهنده استفاده کنید و همان پوشهٔ محلی را در باز کردن گراف انتخاب کنید.
