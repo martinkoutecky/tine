@@ -1041,6 +1041,7 @@ impl core::fmt::Debug for tine_query::text::LikePattern
 pub fn tine_query::text::LikePattern::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub mod tine_query::tql
 pub fn tine_query::tql::page_name_literals(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
+pub fn tine_query::tql::published_messages(&tine_query::ir::Query, &[tine_query::ir::Diagnostic]) -> alloc::vec::Vec<alloc::string::String>
 pub mod tine_query::view
 pub struct tine_query::view::EmptyExplanation
 pub tine_query::view::EmptyExplanation::alone: usize

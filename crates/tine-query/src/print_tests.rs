@@ -70,11 +70,21 @@ fn k1_disabled_rejection_survives_an_unrelated_edit_byte_exactly() {
         let Filter::Off { inner } = &items[0] else {
             panic!("off lost: {printed:?}")
         };
+        // The refused condition may stand inside another one.
+        let (refused, inner) = match inner.as_ref() {
+            Filter::Leaf {
+                leaf: Leaf::Rel { pred, .. },
+            } => {
+                assert!(printed.contains(&format!("off({operand})")), "{printed}");
+                ("content > '猫'", pred)
+            }
+            _ => (operand, inner),
+        };
         let Filter::Raw { text, .. } = inner.as_ref() else {
             panic!("rejected authored operand lost: {printed:?}")
         };
         assert_eq!(
-            text, operand,
+            text, refused,
             "I-4: rejected disabled text is authored content"
         );
         assert_eq!(items[1], tql("task = 'DONE'").filter);
@@ -206,7 +216,10 @@ fn repeated_off_collapses_without_flattening_its_authored_group() {
     let query = tql("off(off(#a and (#b and #c)))");
     let expected = tql("off(#a and (#b and #c))");
     assert_eq!(tql(&print_tql(&query)).filter, expected.filter);
-    assert_eq!(tql(&print_tql_macro(&query)).filter, expected.filter);
+    assert_eq!(
+        tql(&print_tql_macro(&query, &|_| true)).filter,
+        expected.filter
+    );
 }
 
 #[test]
@@ -816,6 +829,8 @@ fn collapse_repeated_off(filter: &Filter) -> Filter {
         Filter::Leaf {
             leaf: Leaf::Rel { rel, quant, pred },
         } => Filter::rel(*rel, *quant, collapse_repeated_off(pred)),
+        // Where a refused condition stood is no part of the query.
+        Filter::Raw { text, kind, .. } => Filter::raw(text, *kind),
         other => other.clone(),
     }
 }
@@ -835,7 +850,7 @@ fn generated_tql_round_trips_exactly_through_both_printers() {
         let expected = collapse_repeated_off(&query.filter);
         let pane = print_tql(&query);
         let again = tql(&pane);
-        if again.filter != expected {
+        if collapse_repeated_off(&again.filter) != expected {
             failures.push(format!("pane: {source:?} → {pane:?}"));
         }
         match query_print(
@@ -845,7 +860,7 @@ fn generated_tql_round_trips_exactly_through_both_printers() {
             false,
         ) {
             Ok(persisted) => {
-                if tql(&persisted).filter != expected {
+                if collapse_repeated_off(&tql(&persisted).filter) != expected {
                     failures.push(format!("macro: {source:?} → {persisted:?}"));
                 }
             }

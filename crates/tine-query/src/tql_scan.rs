@@ -12,7 +12,8 @@ pub(crate) enum Piece {
     Quoted,
     /// `[[name]]`. It may never close.
     Link,
-    /// `#word`, to the next white space, bracket or comma.
+    /// `#word` or `#[[name]]`, with all that is glued to it. [`tag_parts`]
+    /// says which page it names and what is left over.
     Tag,
     /// `-- …` to the end of its line, or `/* … */`. Whether it switches a line
     /// off, [`switched_off`] answers.
@@ -46,11 +47,7 @@ impl<'a> Scan<'a> {
                 (Piece::Comment, end.map_or(self.text.len(), |n| at + n + 4))
             }
             b'[' if rest.get(1) == Some(&b'[') => (Piece::Link, link_end(self.text, at)),
-            b'#' => {
-                let ends = |c: char| c.is_whitespace() || matches!(c, '(' | ')' | ',');
-                let end = self.text[at..].find(ends);
-                (Piece::Tag, end.map_or(self.text.len(), |n| at + n))
-            }
+            b'#' => self.tag(at),
             first => {
                 match first {
                     b'(' => self.groups += 1,
@@ -83,6 +80,52 @@ impl<'a> Scan<'a> {
         }
         (at, "")
     }
+
+    /// The word a tag stands in: to the next white space or comma, or to a `)`
+    /// that closes a group of the query around it. Only a link directly behind
+    /// the `#` may hold those.
+    fn tag(&mut self, at: usize) -> (Piece, usize) {
+        let mut parens = 0usize;
+        let mut i = tag_link_end(self.text, at).unwrap_or(at + 1);
+        while let Some(c) = self.text[i..].chars().next() {
+            match c {
+                ',' => break,
+                space if space.is_whitespace() => break,
+                '(' => parens += 1,
+                ')' if parens > 0 => parens -= 1,
+                ')' if self.groups > 0 => break,
+                _ => {}
+            }
+            i += c.len_utf8();
+        }
+        (Piece::Tag, i)
+    }
+}
+
+/// Where the link of the tag at `at` ends, when one stands directly behind the
+/// `#`. A link holds no other link and no line break.
+fn tag_link_end(text: &str, at: usize) -> Option<usize> {
+    let name = text[at + 1..].strip_prefix("[[")?;
+    let is_stop = |two: &[u8]| matches!(two, b"[[" | b"]]" | [b'\n' | b'\r', _]);
+    let stop = name.as_bytes().windows(2).position(is_stop)?;
+    name[stop..].starts_with("]]").then_some(at + 3 + stop + 2)
+}
+
+/// The page the tag at the start of `token`, a [`Piece::Tag`], names, and where
+/// that tag ends; any text after it is left over. The block parser reads a word;
+/// more than 64 punctuation marks in a row are not given to it, its cost is
+/// quadratic in them and a query is outside content.
+pub(crate) fn tag_parts(token: &str) -> Option<(String, usize)> {
+    if let Some(end) = tag_link_end(token, 0) {
+        return Some((token[3..end - 2].to_string(), end));
+    }
+    // A link further on is never part of the name.
+    let word = token.split("[[").next()?;
+    let mut runs = word.as_bytes().split(|byte| !byte.is_ascii_punctuation());
+    if runs.any(|run| run.len() > 64) {
+        return None;
+    }
+    tine_text::tags::tag_name(word)
 }
 
 /// Where the link at `at` ends: behind the first `]]`. A switched-off line is
@@ -126,6 +169,18 @@ pub(crate) fn switched_off(text: &str, mut at: usize) -> (Vec<Range<usize>>, usi
     (lines, end)
 }
 
+pub(crate) fn has_note(text: &str) -> bool {
+    let (mut scan, mut at) = (Scan::new(text), 0);
+    while at < text.len() {
+        let (piece, end) = scan.piece(at);
+        if piece == Piece::Comment {
+            return true;
+        }
+        at = end;
+    }
+    false
+}
+
 /// The end of the line `at` is in, before its line break.
 fn line_end(text: &str, at: usize) -> usize {
     text[at..].find('\n').map_or(text.len(), |n| at + n)
@@ -141,11 +196,16 @@ pub(crate) fn unquoted_date(text: &str, at: usize) -> Option<usize> {
     (after.len() < digits.len() && whole).then(|| text.len() - tail.len())
 }
 
+/// Whether a page can have this name.
+pub(crate) fn names_page(name: &str) -> bool {
+    !tine_base::key_fold::page_key(name).is_empty() && !name.contains(['\n', '\r'])
+}
+
 /// `name` as a query refers to the page: `[[name]]` when that reads back as
 /// the same name, else `ref('…')`.
 pub(crate) fn page_ref(name: &str) -> String {
     let link = format!("[[{name}]]");
-    if Scan::new(&link).piece(0) == (Piece::Link, link.len()) {
+    if names_page(name) && Scan::new(&link).piece(0) == (Piece::Link, link.len()) {
         link
     } else {
         format!("ref({})", crate::print::sql_string(name))
