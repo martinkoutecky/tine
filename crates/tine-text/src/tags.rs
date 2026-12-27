@@ -42,29 +42,24 @@ pub fn tag_for(name: &str) -> String {
     if name.starts_with(['+', '$']) || name.contains(breaks) {
         return format!("#[[{name}]]");
     }
-    match crate::bound::parse_inline_bounded(&bare, "md").as_deref() {
-        Some([Inline::Tag { children, .. }]) if matches!(children[..], [Inline::Plain { .. }]) => {
-            bare
-        }
+    match tag_name(&bare) {
+        Some((_, end)) if end == bare.len() => bare,
         _ => format!("#[[{name}]]"),
     }
 }
 
-/// The page the `#word` that is `word` names in a block, `None` when the parser
-/// reads no tag there, or two: `#foo.` names foo, `#[[a b]]` names "a b".
-/// Also `None` with more than 64 punctuation marks in a row: the parser's cost
-/// is quadratic in such a run, and a query is outside content.
-pub fn tag_name(word: &str) -> Option<String> {
-    let mut runs = word.as_bytes().split(|byte| !byte.is_ascii_punctuation());
-    if runs.any(|run| run.len() > 64) {
-        return None;
-    }
+/// The page named by the plain tag that `word` begins with, and the byte where that tag ends: the
+/// whole word is a tag when nothing is left over (`#it's` is `#it` and `'s`). O(word), but
+/// quadratic in a run of punctuation.
+pub fn tag_name(word: &str) -> Option<(String, usize)> {
     let nodes = crate::bound::parse_inline_bounded(word, "md")?;
-    let mut tags = nodes.iter().filter_map(|node| match node {
-        Inline::Tag { children, .. } => Some(crate::render::tag_text(children)),
+    let [Inline::Tag { children, .. }, ..] = &nodes[..] else {
+        return None;
+    };
+    match &children[..] {
+        [Inline::Plain { text, span, .. }, ..] => Some((text.clone(), (*span)?.1)),
         _ => None,
-    });
-    tags.next().filter(|_| tags.next().is_none())
+    }
 }
 
 /// Ordered unique visible tags from parsed AST blocks (Rust-trimmed).
@@ -94,23 +89,20 @@ mod tests {
     }
 
     #[test]
-    fn tag_name_is_the_name_the_block_shows() {
-        for (word, name) in [
-            ("#foo.", Some("foo")),
-            ("#foo.bar", Some("foo.bar")),
-            ("#[[a b]].", Some("a b")),
-            ("#it's", Some("it")),
-            ("#a#b", None),
+    fn tag_name_says_where_the_plain_tag_ends() {
+        for (word, read) in [
+            ("#foo.", Some(("foo", 4))),
+            ("#foo.bar", Some(("foo.bar", 8))),
+            ("#it's", Some(("it", 3))),
+            ("#a#b", Some(("a", 2))),
+            ("#\u{4e2d}:b", Some(("\u{4e2d}", 4))),
+            ("#work[plan](private)", Some(("work", 5))),
+            ("#[[a b]]", None),
             ("#", None),
             ("foo", None),
         ] {
-            assert_eq!(tag_name(word).as_deref(), name, "{word}");
-        }
-        let long = "\u{4e2d}a-b".repeat(10_000);
-        assert_eq!(tag_name(&format!("#{long}")), Some(long));
-        // Text from outside cannot make the parser take seconds.
-        for run in ["#", "#.", "#'"] {
-            assert_eq!(tag_name(&run.repeat(32_000)), None);
+            let read = read.map(|(name, end)| (name.to_owned(), end));
+            assert_eq!(tag_name(word), read, "{word}");
         }
     }
 

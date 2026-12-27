@@ -1458,22 +1458,20 @@ fn a_name_or_a_comment_hides_nothing_and_is_no_code() {
     }
 }
 
-/// A tag is what the block parser reads, up to a bracket that closes
-/// something around it.
+/// A tag is `#` and a link, or a word the block parser reads whole as one tag,
+/// up to a bracket that closes something around it.
 #[test]
-fn a_tag_names_the_page_it_names_in_a_block() {
+fn a_tag_is_read_whole_as_one_tag() {
     let page = |name| Filter::page_ref(name);
     for (text, expected) in [
-        ("#foo.", page("foo")),
         ("#foo.bar", page("foo.bar")),
-        ("#foo?!", page("foo")),
-        ("#it's", page("it")),
-        ("#ns:b", page("ns")),
+        ("#a/b", page("a/b")),
         ("#foo)", page("foo)")),
+        ("#a[b", page("a[b")),
         ("#a/\u{e9}\u{4e2d}", page("a/\u{e9}\u{4e2d}")),
         ("#[[a b]]", page("a b")),
-        ("#[[it's]].", page("it's")),
-        ("(#a or #b.)", Filter::or(vec![page("a"), page("b")])),
+        ("#[[it's]]", page("it's")),
+        ("(#a or #b)", Filter::or(vec![page("a"), page("b")])),
         ("(#a(1) or #b)", Filter::or(vec![page("a(1)"), page("b")])),
         (
             "any(children, #foo)",
@@ -1483,17 +1481,220 @@ fn a_tag_names_the_page_it_names_in_a_block() {
     ] {
         assert_eq!(message_free(text), expected, "{text:?}");
     }
-    for text in [
-        "#", "#'a'", "#a#b", "#[[ ]]", "[[]]", "[[ ]]", "[[a\nb]]", "#[[",
+}
+
+/// Anything else is one error that says what is left over and how to write it;
+/// the text stays as typed and what stands behind it is read as usual.
+#[test]
+fn a_tag_with_something_left_over_is_an_error_that_keeps_the_text() {
+    let left = |rest: &str, tag: &str, ways: &str| {
+        format!("`{rest}` is left over after the tag `{tag}`: write {ways}`{tag}`")
+    };
+    for (tag, message) in [
+        ("#it's", left("'s", "#it", "`#[[it's]]` or ")),
+        ("#foo.", left(".", "#foo", "`#[[foo.]]` or ")),
+        ("#foo?!", left("?!", "#foo", "`#[[foo?!]]` or ")),
+        ("#ns:b", left(":b", "#ns", "`#[[ns:b]]` or ")),
+        ("#a#b", left("#b", "#a", "`#[[a#b]]` or ")),
+        ("#C#", left("#", "#C", "`#[[C#]]` or ")),
+        ("#[[a b]].", left(".", "#[[a b]]", "`#[[a b.]]` or ")),
+        ("#[[a]]]", left("]", "#[[a]]", "")),
+        (
+            "#work[plan](private)",
+            left("[plan](private)", "#work", "`#[[work[plan](private)]]` or "),
+        ),
+        ("#work:[[draft", left(":[[draft", "#work", "")),
+        ("#a[[b", left("[[b", "#a", "")),
+        ("#'a'", "`#'a'` names no page: write `#[['a']]`".into()),
+        ("#", "`#` names no page".into()),
+        ("#[[ ]]", "`#[[ ]]` names no page".into()),
+        ("[[]]", "`[[]]` names no page".into()),
+        ("[[ ]]", "`[[ ]]` names no page".into()),
+        ("[[a\nb]]", "`[[a\nb]]` names no page".into()),
+        (
+            "#[[",
+            "a page reference opened with `[[` is never closed".into(),
+        ),
     ] {
-        let refused = rejected(text);
-        assert!(
-            refused[0].message.contains("names no page")
-                || refused[0].message.contains("is never closed"),
-            "{text:?}: {refused:?}"
-        );
-        assert!(refused[0].span.is_some(), "{text:?}");
+        let raw = |text: &str, span| Filter::Raw {
+            text: text.into(),
+            kind: DiagnosticKind::Syntax,
+            span,
+        };
+        let long = u32::try_from(tag.encode_utf16().count()).unwrap();
+        let at = |start| {
+            Some(Span {
+                start,
+                end: start + long,
+            })
+        };
+        let query = parse(&format!("#x and {tag} and #b"));
+        let messages: Vec<_> = query
+            .diagnostics
+            .iter()
+            .map(|d| (&d.message, d.span))
+            .collect();
+        assert_eq!(messages, [(&message, at(7))], "{tag}");
+        let around =
+            |middle| Filter::and(vec![Filter::page_ref("x"), middle, Filter::page_ref("b")]);
+        assert_eq!(query.filter, around(raw(tag, at(7))), "{tag}");
+        let saved = parse(&crate::print::print_tql(&query));
+        assert!(saved.is_invalid());
+        assert_eq!(saved.filter, around(raw(tag, None)), "{tag}, saved");
+
+        let off = parse(&format!("#x\n-- and {}\nand #b", tag.replace('\n', " ")));
+        assert!(!off.is_invalid(), "{tag}: {:?}", off.diagnostics);
+        if !tag.contains('\n') {
+            assert!(!off.diagnostics.is_empty(), "{tag}, off");
+            assert_eq!(
+                off.filter,
+                around(Filter::off(raw(tag, None))),
+                "{tag}, off"
+            );
+        }
     }
+    // The smallest condition around it is kept, whatever place it has there.
+    for whole in [
+        "@page and name = #it's",
+        "@page and name in ('a', #it's)",
+        "@page and day between #ns:b and today",
+        "content like #foo.",
+        "prop('k') = #a#b",
+        "tag(#it's)",
+        "any(prop(#it's), value = 'a')",
+        "any(#it's, #b)",
+        "#it's = 'a'",
+        "near(#it's, 2)",
+    ] {
+        let query = parse(&format!("{whole} and #b"));
+        assert_eq!(
+            query.diagnostics.len(),
+            1,
+            "{whole}: {:?}",
+            query.diagnostics
+        );
+        let Filter::And { items } = &query.filter else {
+            panic!("{whole}: {:?}", query.filter);
+        };
+        assert!(
+            matches!(&items[0], Filter::Raw { text, .. } if *text == whole.trim_start_matches("@page and ")),
+            "{whole}: {items:?}"
+        );
+    }
+    let pattern = parse("content regexp #foo.");
+    assert!(
+        matches!(&pattern.filter, Filter::Raw { text, .. } if text == "content regexp #foo."),
+        "{pattern:?}"
+    );
+    let nested = parse("any(children, #it's and #b)");
+    assert_eq!(nested.diagnostics.len(), 1);
+    assert_eq!(
+        crate::print::print_tql(&nested),
+        "any(children, raw_hex('syntax', '2369742773') and [[b]])"
+    );
+}
+
+/// Every text typed is in the tree after a save, whatever is glued to a tag.
+#[test]
+fn text_glued_to_a_tag_is_never_lost() {
+    for (text, row) in [
+        (
+            "#work:[[draft and task = 'TODO' and content = ']]'",
+            "#work:[[draft",
+        ),
+        ("#work:[[draft and task = 'TODO' and [[b]]", "#work:[[draft"),
+        ("#[[draft and task = 'TODO' and [[b]]", "#[[draft"),
+    ] {
+        let mut query = parse(text);
+        let Filter::And { items } = &mut query.filter else {
+            panic!("{text}");
+        };
+        assert_eq!(items.len(), 3, "{text}: {items:?}");
+        assert!(matches!(&items[0], Filter::Raw { text, .. } if text == row));
+        assert_eq!(items[1], ok("task = 'TODO'"));
+        // Another part is changed in the builder and the query is saved.
+        items[1] = ok("task = 'DONE'");
+        let saved = parse(&crate::print::print_tql(&query)).filter;
+        assert_eq!(texts(&saved), texts(&query.filter), "{text}, saved");
+        let off = parse(&format!("#x\n-- and {text}"));
+        let kept = serde_json::to_string(&parse(&crate::print::print_tql(&off)).filter).unwrap();
+        assert!(
+            !off.is_invalid() && kept.contains(&format!("\"{text}\"")),
+            "{kept}"
+        );
+    }
+    const GLUE: [&str; 20] = [
+        "#a", "#", "[[b c]]", "[[", "]]", "[", "]", "'", "'q'", "\"", ".", ":", "(", ")", "!",
+        "-7d", "--", "@", "\u{e9}", "d",
+    ];
+    let mut seed = 0x1234_5678_u64;
+    let mut pick = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
+    let (mut kept, mut read) = (0, 0);
+    for round in 0..20_000 {
+        let glued: String = (0..1 + pick(5)).map(|_| GLUE[pick(GLUE.len())]).collect();
+        let head = ["#w", "#[[w x]]", "content = #w"][pick(3)];
+        let off = ["", "\n-- "][round % 2];
+        let text = format!("#x{off} and {head}{glued}\nand #last");
+        let query = parse(&text);
+        // Not a query at all: there are no parts to change, the text stands.
+        if query.filter == Filter::False {
+            continue;
+        }
+        let printed = crate::print::print_tql(&query);
+        let again = parse(&printed);
+        assert_eq!(
+            texts(&again.filter),
+            texts(&query.filter),
+            "{text}\n=>\n{printed}"
+        );
+        let all = texts(&query.filter);
+        // A typed character is a letter of a name or a string, or the marks of
+        // a canonical spelling: without a message nothing but those may go.
+        let marks = |c: char| c.is_whitespace() || "#[]'\"()".contains(c);
+        let typed: String = format!("{head}{glued}")
+            .chars()
+            .filter(|c| !marks(*c))
+            .collect();
+        let found: String = all.chars().filter(|c| !marks(*c)).collect();
+        let note = format!("{head}{glued}").contains("--");
+        if query.diagnostics.is_empty() {
+            read += 1;
+        } else {
+            kept += 1;
+        }
+        let typed = typed.replace("content=", "");
+        assert!(
+            note || found.replace("content=", "").contains(&typed),
+            "{text}\n{all}"
+        );
+    }
+    assert!(kept > 2_000 && read > 500, "{kept} {read}");
+}
+
+/// The names, strings and kept texts of a filter, one after the other.
+fn texts(filter: &Filter) -> String {
+    fn walk(value: &serde_json::Value, out: &mut String) {
+        match value {
+            serde_json::Value::Object(map) => {
+                for (key, value) in map {
+                    match value {
+                        serde_json::Value::String(text) if key == "text" => out.push_str(text),
+                        _ => walk(value, out),
+                    }
+                }
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|item| walk(item, out)),
+            _ => {}
+        }
+    }
+    let mut out = String::new();
+    walk(&serde_json::to_value(filter).unwrap(), &mut out);
+    out
 }
 
 #[test]
@@ -1573,7 +1774,7 @@ fn switched_off_lines_and_comments_never_touch_the_active_query() {
     ];
     const CODE: [&str; 5] = [
         "[[Martin's]]",
-        "#b.",
+        "#b/x",
         "task = 'it''s -- x'",
         "(#c or [[d]])",
         "not #e",
@@ -1739,6 +1940,9 @@ fn reading_a_query_takes_time_in_proportion_to_its_length() {
         ("#{", ""),
         // Tags whose punctuation the block parser reads.
         ("#a.#'", ""),
+        // Tags with something left over, and links that never close.
+        ("#it's[[b", " and "),
+        ("name = #[[b", " and "),
     ] {
         let text = |bytes: usize| vec![line; bytes / (line.len() + join.len())].join(join);
         let (short, long) = (text(4_000), text(32_000));

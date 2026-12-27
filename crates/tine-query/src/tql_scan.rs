@@ -10,9 +10,10 @@ use std::ops::Range;
 pub(crate) enum Piece {
     /// `'…'` or `"…"`, SQL's doubled quote included. It may never close.
     Quoted,
-    /// `[[name]]`. It may never close, nor may one inside a tag.
+    /// `[[name]]`. It may never close.
     Link,
-    /// `#word`. Which page it names is the block parser's answer.
+    /// `#word` or `#[[name]]`, with all that is glued to it. [`tag_parts`]
+    /// says which page it names and what is left over.
     Tag,
     /// `-- …` to the end of its line, or `/* … */`. Whether it switches a line
     /// off, [`switched_off`] answers.
@@ -81,18 +82,15 @@ impl<'a> Scan<'a> {
     }
 
     /// The word a tag stands in: to the next white space or comma, or to a `)`
-    /// that closes a group of the query around it. `[[…]]` inside it is whole.
+    /// that closes a group of the query around it. Only a link directly behind
+    /// the `#` may hold those.
     fn tag(&mut self, at: usize) -> (Piece, usize) {
         let mut parens = 0usize;
-        let mut i = at + 1;
+        let mut i = tag_link_end(self.text, at).unwrap_or(at + 1);
         while let Some(c) = self.text[i..].chars().next() {
             match c {
                 ',' => break,
                 space if space.is_whitespace() => break,
-                '[' if self.text[i..].starts_with("[[") => {
-                    i = page_ref_end(self.text, i);
-                    continue;
-                }
                 '(' => parens += 1,
                 ')' if parens > 0 => parens -= 1,
                 ')' if self.groups > 0 => break,
@@ -102,6 +100,32 @@ impl<'a> Scan<'a> {
         }
         (Piece::Tag, i)
     }
+}
+
+/// Where the link of the tag at `at` ends, when one stands directly behind the
+/// `#`. A link holds no other link and no line break.
+fn tag_link_end(text: &str, at: usize) -> Option<usize> {
+    let name = text[at + 1..].strip_prefix("[[")?;
+    let is_stop = |two: &[u8]| matches!(two, b"[[" | b"]]" | [b'\n' | b'\r', _]);
+    let stop = name.as_bytes().windows(2).position(is_stop)?;
+    name[stop..].starts_with("]]").then_some(at + 3 + stop + 2)
+}
+
+/// The page the tag at the start of `token`, a [`Piece::Tag`], names, and where
+/// that tag ends; any text after it is left over. The block parser reads a word;
+/// more than 64 punctuation marks in a row are not given to it, its cost is
+/// quadratic in them and a query is outside content.
+pub(crate) fn tag_parts(token: &str) -> Option<(String, usize)> {
+    if let Some(end) = tag_link_end(token, 0) {
+        return Some((token[3..end - 2].to_string(), end));
+    }
+    // A link further on is never part of the name.
+    let word = token.split("[[").next()?;
+    let mut runs = word.as_bytes().split(|byte| !byte.is_ascii_punctuation());
+    if runs.any(|run| run.len() > 64) {
+        return None;
+    }
+    tine_text::tags::tag_name(word)
 }
 
 /// The run of switched-off lines whose first comment is at `at`: what each

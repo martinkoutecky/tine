@@ -3,7 +3,7 @@
 //! into SQLite expression text before [`sqlparser`] sees it.
 
 use super::*;
-use crate::tql_scan::{names_page, switched_off, unquoted_date, Piece, Scan};
+use crate::tql_scan::{names_page, page_ref, switched_off, tag_parts, unquoted_date, Piece, Scan};
 use std::ops::Range;
 
 // ---------------------------------------------------------------------------
@@ -28,6 +28,9 @@ pub(super) struct PrePass {
     /// unspanned. Nothing downstream depends on the span: the frontend finds
     /// the retained leaves by walking the tree.
     pub(super) offset: Option<usize>,
+    /// Where in `sql` a tag or a link stands that names no page. It is kept as
+    /// a capsule and `pre_pass` has said what is wrong with it.
+    pub(super) unnamed: Vec<usize>,
 }
 
 pub(super) fn pre_pass(text: &str, diagnostics: &mut Vec<Diagnostic>) -> PrePass {
@@ -39,6 +42,7 @@ pub(super) fn pre_pass(text: &str, diagnostics: &mut Vec<Diagnostic>) -> PrePass
             anchor,
             empty: true,
             offset: None,
+            unnamed: Vec::new(),
         };
     }
     let mut problems = Vec::new();
@@ -55,6 +59,7 @@ pub(super) fn pre_pass(text: &str, diagnostics: &mut Vec<Diagnostic>) -> PrePass
         anchor,
         empty: false,
         offset: unchanged.then_some(offset),
+        unnamed: sql.unnamed,
     }
 }
 
@@ -100,9 +105,12 @@ pub(super) fn take_anchor(text: &str) -> (Anchor, String, usize) {
 
 /// SQL being written, with the authored byte each of its boundaries stands
 /// for. A boundary between two parts belongs to the later one.
+#[derive(Default)]
 struct Sql {
     text: String,
     origins: Vec<usize>,
+    /// [`PrePass::unnamed`], for this text alone.
+    unnamed: Vec<usize>,
 }
 
 impl Sql {
@@ -111,6 +119,7 @@ impl Sql {
         self.append(Sql {
             text: authored.to_string(),
             origins: (at..=at + authored.len()).collect(),
+            ..Sql::default()
         });
     }
 
@@ -121,6 +130,7 @@ impl Sql {
         self.append(Sql {
             text: sql.to_string(),
             origins,
+            ..Sql::default()
         });
     }
 
@@ -165,6 +175,7 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
     let mut out = Sql {
         text: String::with_capacity(text.len()),
         origins: vec![0],
+        ..Sql::default()
     };
     let mut scan = Scan::new(text);
     let mut slot = Slot::Start;
@@ -220,29 +231,23 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
                 };
             }
             Piece::Link | Piece::Tag => {
-                let has_end = !token.contains("[[") || token.contains("]]");
-                let name = match piece {
-                    _ if !has_end => None,
-                    Piece::Link => Some(token[2..token.len() - 2].to_string()),
-                    // `[[]]` alone is the text of a tag, and no name.
-                    _ => tine_text::tags::tag_name(token).filter(|name| !name.contains("[[")),
-                };
-                if let Some(name) = name.filter(|name| names_page(name)) {
-                    let name = crate::print::sql_string(&name);
-                    // `like[[a]]`: the word before it stays a word.
-                    let glued = out
-                        .text
-                        .ends_with(|c: char| c.is_alphanumeric() || c == '_');
-                    let gap = if glued { " " } else { "" };
-                    out.write(&format!("{gap}ref({name})"), at, end);
-                } else {
-                    let message = if has_end {
-                        format!("`{token}` names no page")
-                    } else {
-                        "a page reference opened with `[[` is never closed".to_string()
-                    };
-                    problem(at, end, message, Vec::new());
-                    out.copy(token, at);
+                // `like[[a]]`: the word before it stays a word.
+                let glued = out
+                    .text
+                    .ends_with(|c: char| c.is_alphanumeric() || c == '_');
+                if glued {
+                    out.write(" ", at, at);
+                }
+                match page_named(piece, token) {
+                    Ok(name) => {
+                        let name = crate::print::sql_string(&name);
+                        out.write(&format!("ref({name})"), at, end);
+                    }
+                    Err(message) => {
+                        problem(at, end, message, Vec::new());
+                        out.unnamed.push(out.text.len());
+                        out.write(&capsule(token), at, end);
+                    }
                 }
                 slot = Slot::Full;
             }
@@ -314,8 +319,8 @@ fn off_row(text: &str, lines: &[Range<usize>]) -> (Option<&'static str>, Sql) {
         && parse_expr_guarded(&inner.text)
             .is_ok_and(|expr| reject_forbidden_shapes(&expr).is_none());
     let mut off = Sql {
-        text: String::new(),
         origins: vec![from],
+        ..Sql::default()
     };
     off.write("off(", from, from);
     if parses {
@@ -323,15 +328,53 @@ fn off_row(text: &str, lines: &[Range<usize>]) -> (Option<&'static str>, Sql) {
     } else {
         // **Captured, never `off(false)` (§4.2.1, R4)**: the capsule keeps the
         // exact bytes, so a save and reopen returns the same broken row.
-        let kind = DiagnosticKind::Syntax.capsule_name();
-        let capsule = format!("raw_hex('{kind}', '{}')", encode_raw_hex(body));
-        off.write(&capsule, from, to);
+        off.write(&capsule(body), from, to);
     }
     off.write(")", to, to);
     // The parser names the line of an error: the lines below keep theirs.
     let kept = off.text.matches('\n').count();
     off.write(&"\n".repeat(lines.len().saturating_sub(kept + 1)), to, to);
     (own, off)
+}
+
+/// `text`, which the query cannot read, as the call that keeps its exact bytes.
+fn capsule(text: &str) -> String {
+    let kind = DiagnosticKind::Syntax.capsule_name();
+    format!("raw_hex('{kind}', '{}')", encode_raw_hex(text))
+}
+
+/// The page a [`Piece::Link`] or [`Piece::Tag`] names, or what is wrong with it.
+fn page_named(piece: Piece, token: &str) -> Result<String, String> {
+    let read = match piece {
+        Piece::Tag => tag_parts(token),
+        _ => (token.strip_suffix("]]")).map(|link| (link[2..].to_string(), token.len())),
+    };
+    let left = match read {
+        Some((name, end)) if end == token.len() && names_page(&name) => return Ok(name),
+        Some((name, end)) if end < token.len() => Some((name, end)),
+        _ if token.contains("[[") && !token.contains("]]") => {
+            return Err("a page reference opened with `[[` is never closed".to_string());
+        }
+        _ => None,
+    };
+    // The page the author may have meant: all of it is the name.
+    let whole = match &left {
+        Some((name, end)) if token.starts_with("#[[") => format!("{name}{}", &token[*end..]),
+        _ => token.trim_start_matches('#').to_string(),
+    };
+    let link = page_ref(&whole);
+    let link = (link.starts_with("[[") && !whole.contains("[[")).then(|| format!("`#{link}`"));
+    Err(match (left, link) {
+        (Some((_, end)), link) => {
+            let (tag, left) = token.split_at(end);
+            let ways = link.map_or(String::new(), |link| format!("{link} or "));
+            format!("`{left}` is left over after the tag `{tag}`: write {ways}`{tag}`")
+        }
+        (None, Some(link)) if piece == Piece::Tag => {
+            format!("`{token}` names no page: write {link}")
+        }
+        _ => format!("`{token}` names no page"),
+    })
 }
 
 /// Whether a condition begins with `token`, the next one of the query.
