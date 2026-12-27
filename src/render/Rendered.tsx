@@ -16,6 +16,7 @@ import { AnnotationBody } from "./AnnotationBody";
 import { takeTextPress, flashTaskToggle, beginEditGesture } from "../actions";
 import { blockBackgroundColor } from "../blockColors";
 import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "../text/parse";
+import { builtin_macro } from "../interface/wasm/lsdoc_wasm.js";
 import { drawingOf } from "./pressedPlace";
 import { CalGlyph, ClockBadge, toggleBlockMarkerLabel, toggleBlockCheckbox } from "./blockParts";
 import { slots } from "./slots";
@@ -42,7 +43,7 @@ export function detectMacro(raw: string, format: "md" | "org" = "md"): { kind: "
     const sourceExtent = queryMacroExtent(raw) ?? undefined;
     return sourceExtent ? { kind: "query", inner: `${sourceExtent.name} ${sourceExtent.argument}`, sourceExtent } : null;
   }
-  return macro.name === "embed" ? { kind: "embed", inner: `${macro.name} ${macro.args.join(", ")}`, span: macro.span } : null;
+  return builtin_macro(macro.name) === "embed" ? { kind: "embed", inner: `${macro.name} ${macro.args.join(", ")}`, span: macro.span } : null;
 }
 
 // `Block` already keeps the node, page format, header facets, heading level and

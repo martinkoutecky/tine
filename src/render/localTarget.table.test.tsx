@@ -5,6 +5,7 @@
 // from the renderer's must say which decision or rule explains the change.
 // The Rust side (crates/tine-index/src/local_target_tests.rs) checks the owner,
 // the asset collector and export against the same rows.
+import { img_args } from "../interface/wasm/lsdoc_wasm.js";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import table from "../../fixtures/local-target-cases.json";
@@ -98,8 +99,8 @@ function destinationOf(row: Row): { destination: LocalDestination; link: Link | 
   const blocks = parseBlock(row.source, row.format === "org");
   if (row.origin === "img-macro") {
     const macro = first(blocks, "macro") as { args: string[] } | null;
-    // The owner reads the parser's first argument.
-    return { destination: { text: macro?.args[0] ?? "" }, link: null };
+    // As the renderer does: the picture is the first of the macro's image arguments.
+    return { destination: { text: img_args(macro?.args ?? [])[0] ?? "" }, link: null };
   }
   const link = first(blocks, "link") as Link | null;
   if (!link) return { destination: { text: row.source }, link: null };

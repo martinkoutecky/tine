@@ -455,7 +455,10 @@ impl Graph {
                 if let Some(doc) = saved {
                     self.held.remember(key, &Arc::new(doc.clone()));
                 }
-                if let Some(reference) = self.held.document(key) {
+                // Without its document, the page keeps the outline shown last.
+                let shown = || self.held_reference(key, &path);
+                let reference = saved.map_or_else(shown, |_| self.held.document(key));
+                if let Some(reference) = reference {
                     let mut gap = self.derived.cold_moves.lock().unwrap();
                     gap.ids.pending.insert(path.clone(), reference);
                 }
