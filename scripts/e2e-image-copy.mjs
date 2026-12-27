@@ -60,10 +60,16 @@ function clip(args, options) {
 }
 let browser;
 let clipboardSeed = 0;
-function seedClipboard() {
+// An xclip owner (the sentinel's here, Tine's PNG copy) returns before its forked child owns the clipboard, and
+// until then the previous owner answers: wait for the answer that is expected.
+const clipboardAnswers = (type, expected, what) => browser.waitUntil(() => {
+ try { return expected(clip(["-o","-selection","clipboard","-t",type],{encoding:"utf8",stdio:["ignore","pipe","ignore"]})); }
+ catch { return false; } // the previous owner refuses a type it does not offer
+}, { timeout: 15000, interval: 20, timeoutMsg: `the clipboard never held ${what}` });
+async function seedClipboard() {
  const sentinel = `gh700-before-copy-${++clipboardSeed}`;
  clip(["-selection","clipboard","-t","UTF8_STRING"],{input:sentinel,stdio:["pipe","ignore","ignore"]});
- assert.equal(clip(["-o","-selection","clipboard","-t","UTF8_STRING"],{encoding:"utf8"}),sentinel);
+ await clipboardAnswers("UTF8_STRING", answer => answer === sentinel, sentinel);
  assert.ok(!clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"}).includes("image/png"));
 }
 function readCopiedImage() {
@@ -113,7 +119,7 @@ try {
   }, index);
   assert.ok(!old.stageError, old.stageError);
   console.log("old stages",JSON.stringify(old));
-  seedClipboard();
+  await seedClipboard();
   const native = await browser.executeAsync((idx, done) => {
    (async () => {
     const source=await (await fetch([...document.querySelectorAll(".page-blocks img")][idx].src)).blob();
@@ -125,6 +131,7 @@ try {
   },index);
   assert.ok(!native.stageError,native.stageError);
   assert.equal(native.bytes,old.sourceBytes,"original compressed bytes cross IPC");
+  await clipboardAnswers("TARGETS", targets => targets.includes("image/png"), "the image");
   readCopiedImage();
   console.log("native raw IPC and clipboard",JSON.stringify(native));
   const buttons = await browser.$$('button[title="Copy image"]');
@@ -138,7 +145,7 @@ try {
    observer.observe(document.body,{childList:true,subtree:true});
    globalThis.__imageCopyObserver = observer;
   });
-  seedClipboard();
+  await seedClipboard();
   const start=performance.now();
   await buttons[index].click();
   console.log("copy clicked",index);
@@ -160,7 +167,7 @@ try {
   await image.scrollIntoView();
   await image.moveTo();
   const wrap = await image.$('./ancestor::*[contains(concat(" ",@class," ")," inline-image-wrap ")]');
-  seedClipboard();
+  await seedClipboard();
   await wrap.$('button[title="Copy image"]').click();
   await browser.waitUntil(()=>clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"}).includes("text/uri-list"),{timeout:30000});
   for (const ask of ["first","second"]) {
@@ -172,7 +179,7 @@ try {
  }
  // The lightbox shares the same transport and must also reach the OS clipboard.
  await (await browser.$$(".page-blocks img"))[0].click();
- seedClipboard();
+ await seedClipboard();
  await browser.$(".lightbox-copy").click();
  await browser.waitUntil(()=>browser.execute(()=>[...document.querySelectorAll(".toast")].some(t=>t.textContent.includes("Image copied"))),{timeout:30000});
  const lightboxCopy = readCopiedImage();
@@ -186,7 +193,7 @@ try {
   await unavailable.scrollIntoView();
   await unavailable.moveTo();
   const largeCopy = await unavailable.$('button[title="Copy image"]');
-  seedClipboard();
+  await seedClipboard();
   await largeCopy.click();
   await browser.waitUntil(async () => {
    const targets = clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
@@ -203,7 +210,7 @@ try {
  await (await browser.$$(".page-blocks img"))[0].click();
  fs.copyFileSync(largePath,path.join(graph,"assets","photo.jpg"));
  await browser.waitUntil(()=>browser.execute(()=>[...document.querySelectorAll(".inline-image-unavailable")].some(el=>el.textContent.includes("photo"))),{timeout:15000});
- seedClipboard();
+ await seedClipboard();
  await browser.$(".lightbox-copy").click();
  await browser.waitUntil(()=>clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"}).includes("text/uri-list"),{timeout:15000});
  const refreshedTargets = clip(["-o","-selection","clipboard","-t","TARGETS"],{encoding:"utf8"});
