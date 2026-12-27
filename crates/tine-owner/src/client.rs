@@ -36,6 +36,16 @@ pub enum Failure {
     Lost(String),
 }
 
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Owner(body) => f.write_str(&body.message),
+            Self::Reach(error) => error.fmt(f),
+            Self::Lost(message) => f.write_str(message),
+        }
+    }
+}
+
 #[cfg(any(unix, windows))]
 use local::dial_with;
 #[cfg(any(unix, windows))]

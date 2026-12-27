@@ -163,16 +163,7 @@ impl HomePage {
     pub fn new(graph: &WholeGraph, pages: &[CorpusPage], name: &str) -> Result<Self, String> {
         let config = graph.config();
         let name = tine_text::doc::normalize_line_endings(name).replace('\n', " ");
-        let mut leaf = tine_names::propose(
-            config,
-            &config.journal_format(),
-            tine_names::ProposalOp::Rescue {
-                name: &name,
-                format: tine_base::format::Format::Md,
-            },
-        )
-        .leaf()
-        .to_owned();
+        let mut leaf = tine_names::markdown_leaf(config, &name);
         if leaf.len() > 255 {
             leaf = format!("export-{:x}.md", Sha256::digest(name.as_bytes()));
         }

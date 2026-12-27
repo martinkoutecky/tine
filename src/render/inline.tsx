@@ -23,7 +23,7 @@ import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { pushToast } from "../toasts";
 import { outboundAnchorAttrs } from "./ExternalLink";
 import {
-  anchorDecision, localTarget, mediaSource, webFileName, writtenLink, type MediaSource,
+  anchorDecision, mediaSource, webFileName, writtenLink, type MediaSource,
 } from "../names";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "../text/parse";
@@ -108,8 +108,7 @@ function renderMacroBody(raw: string, name: string, blockId?: string, userArgs: 
     case "tweet": return drawn(<TweetMacro body={body} />);
     case "img": {
       const parts = img_args(userArgs);
-      const target = localTarget({ text: parts[0] ?? "" }, "img-macro");
-      return drawn(drawImage(parts, mediaSource(target.route), blockId));
+      return drawn(drawImage(parts, mediaSource(parts[0] ?? "", "img-macro"), blockId));
     }
     case "cloze": return drawn(<ClozeMacro body={body} />);
     case "zotero": return drawn(<ZoteroMacro body={body} />);

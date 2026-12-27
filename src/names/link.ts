@@ -81,7 +81,8 @@ function head(dest: string): string {
   return dest.length > prefixBytes ? dest.slice(0, prefixBytes) : dest;
 }
 
-export function mediaSource(route: LocalRoute): MediaSource {
+/** What a picture or player loads for `route`; null: nothing. */
+export function routeSource(route: LocalRoute): MediaSource {
   return route.kind === "attachment" ? { asset: route.name } : route.kind === "web" ? { web: route.url } : null;
 }
 
@@ -107,6 +108,11 @@ export function localTarget(destination: LocalDestination, origin: LocalTargetOr
   const answer = JSON.parse(json) as LocalTarget | null;
   if (answer === null) throw new Error(`local target: unreadable destination for ${origin}`);
   return answer;
+}
+
+/** What a picture or player loads for the written destination `text`; null: nothing. Pure, O(bytes). */
+export function mediaSource(text: string, origin: LocalTargetOrigin): MediaSource {
+  return routeSource(localTarget({ text }, origin).route);
 }
 
 /** Bind a parsed icon node to its physical owner. */

@@ -31,8 +31,8 @@ vi.mock("../lazyObserve", async (importOriginal) => {
   return {
     ...actual,
     observeNear: (el: Element, cb: (entry?: IntersectionObserverEntry) => void, reach?: "around" | "above") => {
-      if (el.classList.contains("query-group") && !gate.near(gate.index++)) { gate.held.push(() => cb()); return; }
-      actual.observeNear(el, cb, reach);
+      if (el.classList.contains("query-group") && !gate.near(gate.index++)) { gate.held.push(() => cb()); return () => {}; }
+      return actual.observeNear(el, cb, reach);
     },
   };
 });
