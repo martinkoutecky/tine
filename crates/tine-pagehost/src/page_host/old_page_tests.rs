@@ -155,7 +155,7 @@ fn no_kill_loses_the_old_text_or_the_one_typed_over_it() {
                 }
                 let (left, case) = (texts(&f), format!("{shape:?} {other:?} cut {cuts}"));
                 assert!(left.iter().any(|t| t == TYPED), "{case}: {left:?}");
-                let both = "- other\n- old\n";
+                let both = "- old\n- other\n";
                 let old = |t: &String| [OLD, shape.new_text(), both].contains(&t.as_str());
                 assert!(left.iter().any(old), "{case}: {left:?}");
                 if let Some(other) = other {

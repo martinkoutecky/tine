@@ -205,9 +205,10 @@ impl PageHost {
             // keep them whatever another program writes before it is saved.
             if let (Some(new), Some(old)) = (&new, &old) {
                 let (seam, page) = (self.store.host_seam(), PageId::from(spelling.as_str()));
-                if let Some(document) = seam.rewritten_document(&page, old, new) {
+                if let Some([was, document]) = seam.rewritten_document(&page, old, new) {
                     let handoff: &mut Handoff = made.entry(key.clone()).or_default();
-                    (handoff.bytes, handoff.document) = (Some(new.clone()), Arc::new(document));
+                    handoff.typed_on = Some((Some(old.clone()), was));
+                    (handoff.bytes, handoff.document) = (Some(new.clone()), document);
                 }
             }
             // Two spellings of one entry (a case-folding volume) are one page.

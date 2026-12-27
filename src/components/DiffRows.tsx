@@ -241,6 +241,8 @@ export function DiffRowView(props: {
       </>
     );
   };
+  // Not "removed": that side may have it in other words, or elsewhere.
+  const notFound = () => <span class="sync-merge-absent">{t("diff-rows-not-found")}</span>;
   const bodies = createMemo(() => {
     const r = row();
     const out: { side: Suggestion; label: string; lines: string[] }[] = [];
@@ -263,13 +265,13 @@ export function DiffRowView(props: {
     <div class="sync-merge-row" data-kind={row().kind} data-row-id={row().id} style={{ "padding-left": `${props.depth * 16}px` }}>
       <div class="sync-merge-cols">
         <div class="sync-merge-cell mine" classList={{ chosen: row().kind !== "removed" && dec() !== "theirs" }}>
-          {row().mine ? preview(row().mine!.text) : <span class="sync-merge-absent">—</span>}
+          {row().mine ? preview(row().mine!.text) : notFound()}
           <Show when={(row().mine?.child_count ?? 0) > 0}>
             <span class="sync-merge-kids"> +{row().mine!.child_count}</span>
           </Show>
         </div>
         <div class="sync-merge-cell theirs" classList={{ chosen: dec() === "theirs" || dec() === "both" }}>
-          {row().theirs ? preview(row().theirs!.text) : <span class="sync-merge-absent">—</span>}
+          {row().theirs ? preview(row().theirs!.text) : notFound()}
           <Show when={(row().theirs?.child_count ?? 0) > 0}>
             <span class="sync-merge-kids"> +{row().theirs!.child_count}</span>
           </Show>

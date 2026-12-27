@@ -89,17 +89,6 @@ impl Graph {
         }
     }
 
-    /// Key `doc`, a text of the page file at `path` that is `own`, the page a
-    /// window sent, or that joined another program's change with it: the
-    /// window's blocks keep their keys.
-    pub(in crate::model) fn key_own(&self, path: &Path, doc: &mut Document, own: &Document) {
-        if follow_ids(doc, Some(own)) {
-            assign_doc_runtime_ids(&mut doc.roots, &self.rel_path(path));
-        } else {
-            self.key_blocks(path, &mut doc.roots);
-        }
-    }
-
     /// Give each block of `roots`, a text of the page file at `path` that Tine
     /// did not write, with the keys it is proven to keep, a key where it has
     /// none, and a new one where its key is a block's that an own write took to

@@ -40,6 +40,7 @@ pub mod property_refs;
 mod property_visibility;
 pub mod reference_evidence;
 pub mod render;
+pub mod same_blocks;
 pub mod standalone_macro;
 mod swallowed_rows;
 pub mod tags;

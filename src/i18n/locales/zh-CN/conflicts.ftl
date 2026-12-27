@@ -90,6 +90,8 @@ diff-rows-earlier-lines-are-the-same-on-both-sides = 前面的行在两方中相
 
 diff-rows-merged = 已合并
 
+diff-rows-not-found = 未找到
+
 diff-rows-unchanged = 未更改
 
 diff-rows-pre-selected-from-the-last-version-both-sides = 根据两方最后一致的版本预选
@@ -153,13 +155,14 @@ conflict-bar-unsaved-notice = { $deleted ->
    *[other] <strong>磁盘上的“{ $name }”发生了更改</strong>。未保存的更改尚未写入。
     }
 
+conflict-bar-not-removed-notice = <strong>已删除的页面“{ $name }”未能移入回收站。</strong>之后在该页面输入的内容尚未保存。“保留我的版本”会保存它并将删除的文本移入回收站；“使用磁盘版本”会恢复已删除的页面并丢弃这些内容。
+
 conflict-bar-taken = 另一个程序从“{ $name }”中删去了你刚写下的内容：“{ $words }”{ $more ->
     [0] { "" }
    *[other] ，另有 { NUMBER($more, useGrouping: 0) } 个块
     }
 conflict-bar-put-back = 放回
 conflict-bar-leave-out = 不放回
-
 conflict-overview-orphan-source = 同步副本 · { $tag } · 原页面已不存在
 
 conflict-overview-discard-confirmation = 丢弃冲突副本“{ $name }”吗？{ "\u000A\u000A" }副本将移入 logseq/.recycle（可恢复）。当前的“{ $page }”保持原样。

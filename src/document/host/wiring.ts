@@ -433,7 +433,7 @@ installOwnPublication(() => {
 
 // ------------------------------------------------------------------ state view
 
-export type ConflictReason = { kind: "disk-changed"; observedRev?: string | null;
+export type ConflictReason = { kind: "disk-changed" | "not-removed"; observedRev?: string | null;
   /** Which two texts the host last compared (`HostClient.comparison`); null when there is no file. */
   comparison: string | null };
 /** A page and its blocks that lost words to another program just after a save. */
@@ -588,7 +588,7 @@ export function conflictReason(name: string): ConflictReason | undefined {
   const c = host();
   if (!c?.conflicted(name)) return undefined;
   const disk = c.disk(name);
-  return { kind: "disk-changed", observedRev: disk ? (disk.kind === "no-file" ? null : disk.rev) : undefined, comparison: c.comparison(name) };
+  return { kind: c.unremoved(name) ? "not-removed" : "disk-changed", observedRev: disk ? (disk.kind === "no-file" ? null : disk.rev) : undefined, comparison: c.comparison(name) };
 }
 
 /** The pages `hostBlocksReload` holds: the working set never evicts them. */
@@ -608,6 +608,11 @@ export function hostBlocksReload(name: string): boolean {
 export function hostHolds(name: string): boolean {
   const c = host();
   return !!c && (c.isOpen(name) || c.busy(name) || c.conflicted(name));
+}
+
+/** Another file wants the name `name`: a page with nothing unsaved is let go. */
+export function letGo(name: string): void {
+  host()?.letGo(name);
 }
 
 /** A Close command for `name` is currently in flight in the page host. */

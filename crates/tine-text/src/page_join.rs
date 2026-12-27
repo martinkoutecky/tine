@@ -1,826 +1,995 @@
-//! What two sides did to one page, joined: a page is a list of blocks, each
-//! with its depth and its text, and is joined as Git joins lines. Inside a
-//! block both sides changed, [`join_text`] joins the words.
+//! What the user did to a page, made in the page another program wrote.
 //!
-//! What cannot be joined for certain is a question, never a guess: there is no
-//! search for a moved block, and no block gets a key here.
+//! The file's page is taken whole. The user's changes are a list by key, read
+//! off the page they typed on and the page they have; each is made where its
+//! block is found ([`crate::same_blocks`]). What cannot be placed for certain
+//! is a question about one closed place, never a guess.
 
-use crate::doc::{parse_page, DocBlock, Document};
+use crate::block_id::BlockId;
+use crate::doc::{parse_page, DocBlock, Document, SerializeOpts};
 use crate::layout_retention::save_page;
-use crate::text_merge::{gaps, is_word, join_text, running, said, Piece};
+use crate::same_blocks::{half, without_layout, Line, Names, Was};
+use crate::text_merge::{is_word, join_text, lcs_matches, running, Piece};
 use crate::vcs_markers::vcs_conflict_markers;
-use std::cell::OnceCell;
-use std::collections::{HashMap, HashSet};
-use std::ops::Range;
+use std::borrow::Cow;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use tine_base::format::Format;
 
-/// Two sides of a page, joined ([`join_pages`]).
+/// A page file's text, and its page with the keys of its blocks where they are known.
+#[derive(Clone, Copy)]
+pub struct Keyed<'a> {
+    pub text: &'a str,
+    pub page: Option<&'a Document>,
+}
+
+/// A page joined ([`join_files`]): its text, the page that is, every block with
+/// its key, and what it asks.
 pub struct Joined {
-    /// The page. Where a side has to give way, it is as `mine` has it.
+    pub text: String,
     pub page: Document,
-    /// When both changed one place: the page `theirs` with only the places in
-    /// question as they were before, so joining from it asks about them again
-    /// and about nothing else.
-    pub before: Option<Document>,
+    pub asks: Option<Question>,
 }
 
-/// A block of the list. The first row is the text before the first bullet.
-struct Row<'a> {
-    depth: usize,
-    /// The text and the blank rest that follows it.
-    text: &'a str,
-    rest: &'a str,
-    /// The text without the blanks at its lines' ends: two rows of one name
-    /// differ in layout only.
-    name: String,
-    /// The row it is under.
-    under: usize,
-    org: bool,
-    /// The words it says, without its state, dates and properties.
-    says: OnceCell<Vec<&'a str>>,
+/// The file `theirs` with the places in question as they were before, and the
+/// keys of the blocks in question there; the empty key is the text before the
+/// first bullet.
+pub struct Question {
+    pub text: String,
+    pub page: Document,
+    pub blocks: Vec<BlockId>,
 }
 
-/// One side's rows beside those before: which each one was, and the reverse.
-struct Side<'a> {
-    rows: Vec<Row<'a>>,
-    /// For each row before, the row it is now.
-    now: Vec<Option<usize>>,
-    /// The reverse.
-    was: Vec<Option<usize>>,
-    /// For each row before, and the end: the rows that are new there.
-    new: Vec<Range<usize>>,
-}
-
-/// A row of the result: what it says and which row of each side it is.
-struct Out {
-    depth: usize,
-    raw: String,
-    /// The slot it stands in: `2 * row + 1` for a row that was, and for the
-    /// new rows before it `2 * row`.
-    slot: usize,
-    mine: Option<usize>,
-    theirs: Option<usize>,
-}
-
-/// [`join_pages`] on page files. What changed is written as the file `theirs`
-/// lays its blocks out ([`save_page`]). `before` is `None` when it is settled.
-/// A file with merge markers, and a page that would not read back as it was
-/// joined, are one question about all of it.
+/// Make in `theirs` what `mine` changed since `before`.
+///
+/// Another program may change, move or remove all that the user did not touch.
+/// A change asks when its block, or the parent it needs, is not found there, or
+/// when both sides changed one block in ways [`join_text`] cannot join. The
+/// question is the whole place between the nearest found blocks the user did
+/// not touch, and there the page is as in `mine`. `asked` ([`Question::blocks`])
+/// goes on asking until `theirs` has there what `mine` or `before` has.
+///
+/// Which block is which is told by the keys of two pages, else by their texts,
+/// and then asks more often. A text with merge markers, and a page
+/// that would not read back as it was joined, are one question about all of it.
+/// A block whose key nobody knows gets a `new_key`. O(pages), and a parse of
+/// each block both changed.
 pub fn join_files(
     format: Format,
-    before: &str,
-    mine: &str,
-    theirs: &str,
-) -> (String, Option<String>) {
-    let read = |text: &str| parse_page(format, text, true);
-    let whole = || (mine.to_owned(), Some(before.to_owned()));
+    before: Keyed,
+    mine: Keyed,
+    theirs: Keyed,
+    asked: &[BlockId],
+    new_key: &mut dyn FnMut() -> BlockId,
+) -> Joined {
+    let read = |side: Keyed| {
+        let page = side.page.cloned();
+        page.unwrap_or_else(|| parse_page(format, side.text, false).0)
+    };
+    let (mut old, mut own, file) = (read(before), read(mine), read(theirs));
+    let known = [before, mine, theirs].map(|side| side.page.is_some());
+    let theirs = theirs.text;
+    let mut names = Names::default();
+    let lines = [&old, &own, &file].map(|page| names.lines(page));
+    let mut join = Join::new([&old, &own, &file], &lines, &names, known, new_key);
     let marked = |text| !vcs_conflict_markers(text, format).is_empty();
-    if marked(mine) || marked(theirs) {
-        return whole();
+    let made = (mine.text != theirs && !marked(mine.text) && !marked(theirs)).then(|| {
+        join.make_changes(asked);
+        join.close_places();
+        join.key_file(new_key);
+        let page = join.page(false).0;
+        (page, join.asks().then(|| join.page(true)))
+    });
+    let keys = join.keys;
+    drop(lines);
+    for (page, keys) in [(&mut old, &keys[WAS]), (&mut own, &keys[MINE])] {
+        give(&mut page.roots, &mut keys.iter().skip(1));
     }
-    let ((old, _), (own, _), (file, opts)) = (read(before), read(mine), read(theirs));
-    let joined = join_pages(&old, &own, &file);
-    let write = |page: &Document| {
-        let opts = opts.clone().unwrap_or_default();
-        let made = save_page(&mut page.clone(), page.org, Some((theirs, &file, &opts)));
-        let text = made.ok()?.0;
-        same_but_layout(&read(&text).0, page).then_some(text)
-    };
-    let left = match &joined.before {
-        None => None,
-        Some(left) if *left == old => Some(before.to_owned()),
-        Some(left) => match write(left) {
-            Some(left) => Some(left),
-            None => return whole(),
-        },
-    };
-    if left.is_some() && joined.page == own {
-        return (mine.to_owned(), left);
+    if mine.text == theirs {
+        return Joined {
+            text: theirs.to_owned(),
+            page: own,
+            asks: None,
+        };
     }
-    write(&joined.page).map_or_else(whole, |page| (page, left))
+    let opts = parse_page(format, theirs, true).1.unwrap_or_default();
+    let write = |page| written(page, theirs, &file, &opts);
+    let joined = || -> Option<Joined> {
+        let (page, left) = made?;
+        let asks = match left {
+            None => None,
+            Some((left, blocks)) => {
+                let (text, page) = write(left)?;
+                Some(Question { text, page, blocks })
+            }
+        };
+        let (text, page) = match page == own && asks.is_some() {
+            true => (mine.text.to_owned(), page),
+            false => write(page)?,
+        };
+        Some(Joined { text, page, asks })
+    };
+    joined().unwrap_or_else(|| Joined {
+        text: mine.text.to_owned(),
+        page: own,
+        asks: Some(Question {
+            text: before.text.to_owned(),
+            page: old,
+            blocks: asked.to_vec(),
+        }),
+    })
+}
+
+/// `page` as a save writes it over the file `theirs`; `None` when it would not
+/// read back as it is.
+fn written(
+    mut page: Document,
+    theirs: &str,
+    file: &Document,
+    opts: &SerializeOpts,
+) -> Option<(String, Document)> {
+    fn same(page: &[DocBlock], read: &mut [DocBlock]) -> bool {
+        page.len() == read.len()
+            && page.iter().zip(read).all(|(block, read)| {
+                read.uuid = block.uuid.clone();
+                without_layout(block.raw()) == without_layout(read.raw())
+                    && same(&block.children, &mut read.children)
+            })
+    }
+    let org = page.org;
+    let (text, mut read) = save_page(&mut page, org, Some((theirs, file, opts))).ok()?;
+    let head = |page: &Document| {
+        let head = page.pre_block.as_deref().unwrap_or_default();
+        without_layout(head).into_owned()
+    };
+    let as_it_is = head(&page) == head(&read) && same(&page.roots, &mut read.roots);
+    as_it_is.then_some((text, read))
+}
+
+/// Give the blocks, in page order, these keys.
+fn give<'k>(blocks: &mut [DocBlock], keys: &mut impl Iterator<Item = &'k BlockId>) {
+    for block in blocks {
+        block.uuid.clone_from(keys.next().unwrap());
+        give(&mut block.children, keys);
+    }
+}
+
+// The pages a place is closed over: as it was, the user's, the file's, and the
+// file's with the user's changes made in it.
+const WAS: usize = 0;
+const MINE: usize = 1;
+const FILE: usize = 2;
+const MADE: usize = 3;
+
+/// What stands under one found block between two of its bounds (or an end):
+/// that block's number before, and the number of bounds before the place.
+type Place = (usize, usize);
+
+/// A block of the page made: first the file's own, then the user's new ones.
+struct Node<'a> {
+    raw: Cow<'a, str>,
+    parent: usize,
+    children: Vec<usize>,
+    /// The user's new block it is.
+    mine: Option<usize>,
+    gone: bool,
+}
+
+struct Join<'a, 'l> {
+    org: bool,
+    lines: &'l [Vec<Line<'a>>; 3],
+    keys: [Vec<BlockId>; 3],
+    /// Without keys, as after a crash: the words of the blocks that are new in
+    /// the file, where each stands.
+    new_words: HashMap<&'a str, Vec<usize>>,
+    /// The blocks that are new in the file, by key.
+    new_keys: HashMap<BlockId, usize>,
+    /// The user's new blocks that may be one of those, which that is.
+    alike: HashMap<usize, usize>,
+    /// For each block of the file, the one before it is.
+    file_was: Vec<Option<Was>>,
+    /// For each of the user's, by key; and the reverse of both, sure ones only.
+    mine_was: Vec<Option<usize>>,
+    kept: Vec<Option<usize>>,
+    found: Vec<Option<usize>>,
+    /// The blocks before that the user changed, or that ask already (`asked`).
+    touched: Vec<bool>,
+    asked: Vec<bool>,
+    made: Vec<Node<'a>>,
+    /// Where each of the user's blocks stands in the page made.
+    at: Vec<Option<usize>>,
+    /// The page and the line of each change that could not be made.
+    open: Vec<(usize, usize)>,
+    /// The text before the first bullet asks.
+    head: bool,
+    place: [Vec<Option<Place>>; 4],
+    /// The question each block is in, and each place; and of each question the
+    /// one it became part of, and whether the file has there what was there
+    /// before, or what the user has.
+    inside: [Vec<Option<usize>>; 4],
+    places: HashMap<Place, usize>,
+    part_of: Vec<usize>,
+    settled: Vec<[bool; 2]>,
+}
+
+/// The longest part of `all` that is in order.
+fn in_order(all: &[usize]) -> Vec<usize> {
+    if all.is_sorted() {
+        return all.to_vec();
+    }
+    let mut sorted = all.to_vec();
+    sorted.sort_unstable();
+    let same = lcs_matches(&sorted, all).unwrap_or_default();
+    same.into_iter().map(|(at, _)| sorted[at]).collect()
+}
+
+/// One block's text when `mine` and `theirs` both changed it; `None` asks.
+/// Blanks alone are layout: the file's stand, unless only the user has any.
+fn both(was: &str, mine: &str, theirs: &str, org: bool) -> Option<String> {
+    if theirs == was {
+        return Some(mine.to_owned());
+    }
+    let parts = |raw: &'_ str| raw.trim_end().len();
+    let [(was, blank), (mine, typed), (theirs, there)] =
+        [was, mine, theirs].map(|raw| raw.split_at(parts(raw)));
+    let [a, b, c] = [was, mine, theirs].map(without_layout);
+    let mut text = String::new();
+    if b == c || a == b {
+        text.push_str(theirs);
+    } else if a == c {
+        text.push_str(mine);
+    } else {
+        for piece in join_text(was, mine, theirs, org) {
+            match piece {
+                Piece::Settled(piece) => text.push_str(&piece),
+                Piece::Disputed { .. } => return None,
+            }
+        }
+    }
+    Some(text + if there == blank { typed } else { there })
+}
+
+impl<'a, 'l> Join<'a, 'l> {
+    fn new(
+        [before, own, file]: [&Document; 3],
+        lines: &'l [Vec<Line<'a>>; 3],
+        names: &Names,
+        known: [bool; 3],
+        new_key: &mut dyn FnMut() -> BlockId,
+    ) -> Self {
+        let [was, mine, theirs] = lines;
+        let reverse = |of: &[Option<usize>], len: usize| {
+            let mut out = vec![None; len];
+            for (line, was) in of.iter().enumerate() {
+                was.map(|was| out[was] = Some(line));
+            }
+            out
+        };
+        let sure = |all: &[Option<Was>]| -> Vec<Option<usize>> {
+            let sure = all.iter().map(|was| was.filter(|was| was.sure));
+            sure.map(|was| was.map(|was| was.line)).collect()
+        };
+        let key = |line: &Line| line.block.map_or_else(BlockId::default, |b| b.uuid.clone());
+        let [mut old_keys, mut own_keys, file_keys] =
+            [was, mine, theirs].map(|lines| lines.iter().map(key).collect::<Vec<_>>());
+        // Which one before each is: by its key when both pages have theirs. Two
+        // without a key in common have them from two sources.
+        let same = |page: usize, doc: &Document, keys: &[BlockId]| -> Vec<Option<Was>> {
+            // The page itself is the first line of each, and has no key.
+            let given = |&(line, key): &(usize, &BlockId)| line == 0 || !key.is_empty();
+            let old = old_keys.iter().enumerate().filter(given);
+            let old: HashMap<_, _> = old.map(|(line, key)| (key, line)).collect();
+            let keys = keys.iter().enumerate();
+            let was = keys.map(|line| old.get(line.1).copied().filter(|_| given(&line)));
+            let was = was.map(|line| line.map(|line| Was { line, sure: true }));
+            let was: Vec<_> = was.collect();
+            match known[WAS] && known[page] && was[1..].iter().any(Option::is_some) {
+                true => was,
+                false => names.same_lines([before, doc], [&lines[WAS], &lines[page]]),
+            }
+        };
+        let mine_was = sure(&same(MINE, own, &own_keys));
+        let file_was = same(FILE, file, &file_keys);
+        let kept = reverse(&mine_was, was.len());
+        let mut new_words: HashMap<_, Vec<_>> = HashMap::new();
+        let mut new_keys = HashMap::new();
+        let is_new = |line: &usize| file_was[*line].is_none_or(|was| !was.sure);
+        for line in (1..theirs.len()).filter(is_new) {
+            new_keys.insert(file_keys[line].clone(), line);
+            for word in running(theirs[line].raw)
+                .into_iter()
+                .filter(|_| !known[MINE])
+            {
+                new_words.entry(word).or_default().push(line);
+            }
+        }
+        new_keys.remove(&BlockId::default());
+        for (line, key) in old_keys.iter_mut().enumerate().skip(1) {
+            if key.is_empty() {
+                let mine = kept[line].map(|line| own_keys[line].clone());
+                *key = mine
+                    .filter(|key| !key.is_empty())
+                    .unwrap_or_else(&mut *new_key);
+            }
+        }
+        for (line, key) in own_keys.iter_mut().enumerate().skip(1) {
+            if key.is_empty() {
+                *key = mine_was[line].map_or_else(&mut *new_key, |line| old_keys[line].clone());
+            }
+        }
+        let node = |line: &Line<'a>| Node {
+            raw: line.raw.into(),
+            parent: line.parent,
+            children: line.children.clone(),
+            mine: None,
+            gone: false,
+        };
+        Self {
+            org: file.org,
+            lines,
+            keys: [old_keys, own_keys, file_keys],
+            new_words,
+            new_keys,
+            alike: HashMap::new(),
+            kept,
+            found: reverse(&sure(&file_was), was.len()),
+            touched: vec![false; was.len()],
+            asked: vec![false; was.len()],
+            made: theirs.iter().map(node).collect(),
+            at: vec![None; mine.len()],
+            open: Vec::new(),
+            head: false,
+            place: Default::default(),
+            inside: Default::default(),
+            places: HashMap::new(),
+            part_of: Vec::new(),
+            settled: Vec::new(),
+            file_was,
+            mine_was,
+        }
+    }
+
+    fn make_changes(&mut self, asked: &[BlockId]) {
+        let [was, mine, theirs] = self.lines;
+        let asked: HashSet<_> = asked.iter().collect();
+        for line in (1..was.len()).filter(|line| asked.contains(&self.keys[WAS][*line])) {
+            (self.touched[line], self.asked[line]) = (true, true);
+            self.open.push((WAS, line));
+        }
+        self.at[0] = Some(0);
+        let [a, b, c] = [was, mine, theirs].map(|lines| &lines[0]);
+        let no_key = BlockId::default();
+        let head = asked.contains(&no_key);
+        if a.raw != b.raw || head {
+            let text = match head {
+                true => (c.text == a.text || c.text == b.text).then(|| b.raw.to_owned()),
+                false => both(a.raw, b.raw, c.raw, self.org),
+            };
+            self.head = text.is_none();
+            self.made[0].raw = text.map_or(b.raw.into(), Cow::Owned);
+        }
+        // The blocks that stand among the others under one as they did.
+        let mut steady = vec![false; was.len()];
+        for over in mine {
+            let old = |line: &usize| self.mine_was[*line];
+            let same = |line: &usize| {
+                let over = self.mine_was[mine[self.kept[*line].unwrap()].parent];
+                over == Some(was[*line].parent)
+            };
+            let old: Vec<_> = over.children.iter().filter_map(old).filter(same).collect();
+            in_order(&old)
+                .into_iter()
+                .for_each(|line| steady[line] = true);
+        }
+        for line in 1..mine.len() {
+            match self.mine_was[line] {
+                Some(old) => self.change(line, old, !steady[old]),
+                None => self.add(line),
+            }
+        }
+        for line in 1..was.len() {
+            if self.kept[line].is_some() {
+                continue;
+            }
+            self.touched[line] = true;
+            if self.kept[was[line].parent].is_none() {
+                continue;
+            }
+            match self.found[line] {
+                Some(at) if theirs[at].whole == was[line].whole => self.remove(at),
+                _ => self.open.push((WAS, line)),
+            }
+        }
+    }
+
+    /// The user's block `line` was `old`: its new text, and its new place.
+    fn change(&mut self, line: usize, old: usize, moved: bool) {
+        let [was, mine, theirs] = self.lines;
+        self.at[line] = self.found[old];
+        let edited = mine[line].raw != was[old].raw;
+        if !edited && !moved {
+            return;
+        }
+        self.touched[old] = true;
+        let Some(at) = self.found[old] else {
+            return self.open.push((WAS, old));
+        };
+        if edited {
+            match both(was[old].raw, mine[line].raw, theirs[at].raw, self.org) {
+                Some(text) => self.made[at].raw = text.into(),
+                None => self.open.push((WAS, old)),
+            }
+        }
+        if moved {
+            let stands = self.found[was[old].parent] == Some(theirs[at].parent);
+            let over = self.at[mine[line].parent].filter(|over| stands && !self.under(*over, at));
+            let Some(over) = over else {
+                return self.open.push((WAS, old));
+            };
+            let from = self.made[at].parent;
+            self.made[from].children.retain(|child| *child != at);
+            let to = self.after(line, over);
+            self.made[over].children.insert(to, at);
+            self.made[at].parent = over;
+        }
+    }
+
+    /// The user's new block `line`; one the file has at its place too stays once.
+    fn add(&mut self, line: usize) {
+        let [_, mine, theirs] = self.lines;
+        if self.at[line].is_some() {
+            return;
+        }
+        let Some(over) = self.at[mine[line].parent] else {
+            return self.open.push((MINE, line));
+        };
+        let (to, at) = (self.after(line, over), self.made.len());
+        let new = |at: &&usize| {
+            self.file_was
+                .get(**at)
+                .is_none_or(|was| !was.is_some_and(|w| w.sure))
+        };
+        let mut there = self.made[over].children[to..].iter().take_while(new);
+        let twin = there.find(|at| {
+            let file = theirs.get(**at).filter(|_| self.made[**at].mine.is_none());
+            file.is_some_and(|file| file.whole == mine[line].whole)
+        });
+        if let Some(&twin) = twin {
+            let mut pairs = vec![(line, twin)];
+            while let Some((line, twin)) = pairs.pop() {
+                if self.mine_was[line].is_none() && self.was(FILE, twin).is_none() {
+                    (self.at[line], self.made[twin].mine) = (Some(twin), Some(line));
+                    let below = mine[line].children.iter().zip(&theirs[twin].children);
+                    pairs.extend(below.map(|(a, b)| (*a, *b)));
+                }
+            }
+            return;
+        }
+        if let Some(other) = self.elsewhere(line) {
+            self.alike.insert(line, other);
+            return self.open.push((MINE, line));
+        }
+        self.at[line] = Some(at);
+        self.made[over].children.insert(to, at);
+        self.made.push(Node {
+            raw: mine[line].raw.into(),
+            parent: over,
+            children: Vec::new(),
+            mine: Some(line),
+            gone: false,
+        });
+    }
+
+    /// The new block of the file that may be the user's new one: it has its key,
+    /// or, for text from before a crash, half its words. It may be in the file
+    /// already, by a save of Tine's, and changed on both sides since.
+    fn elsewhere(&self, line: usize) -> Option<usize> {
+        if let Some(same) = self.new_keys.get(&self.keys[MINE][line]) {
+            return Some(*same);
+        }
+        let raw = self.lines[MINE][line].raw;
+        let words: HashSet<_> = running(raw).into_iter().filter(|w| is_word(w)).collect();
+        let there = words.iter().filter_map(|word| self.new_words.get(word));
+        let there: BTreeSet<_> = there.flatten().copied().collect();
+        let mut there = there.into_iter();
+        there.find(|at| half(raw, self.lines[FILE][*at].raw, self.org))
+    }
+
+    /// The place under `over` right after the nearest block before `line` that
+    /// stands there, else the first.
+    fn after(&self, line: usize, over: usize) -> usize {
+        let mine = &self.lines[MINE];
+        let before = mine[mine[line].parent].children.iter();
+        let mut before: Vec<_> = before.take_while(|other| **other != line).collect();
+        before.reverse();
+        let there = before.into_iter().find_map(|other| {
+            let at = self.at[*other].filter(|at| self.made[*at].parent == over)?;
+            self.made[over]
+                .children
+                .iter()
+                .position(|child| *child == at)
+        });
+        there.map_or(0, |at| at + 1)
+    }
+
+    fn under(&self, mut line: usize, over: usize) -> bool {
+        while line != over && line != 0 {
+            line = self.made[line].parent;
+        }
+        line == over
+    }
+
+    fn remove(&mut self, at: usize) {
+        let over = self.made[at].parent;
+        self.made[over].children.retain(|child| *child != at);
+        let mut all = vec![at];
+        while let Some(at) = all.pop() {
+            self.made[at].gone = true;
+            all.extend(&self.made[at].children);
+        }
+    }
+
+    fn children(&self, page: usize, line: usize) -> &[usize] {
+        match self.lines.get(page) {
+            Some(lines) => &lines[line].children,
+            None => &self.made[line].children,
+        }
+    }
+
+    /// The block before that `line` of a page is.
+    fn was(&self, page: usize, line: usize) -> Option<usize> {
+        match page {
+            WAS => Some(line),
+            MINE => self.mine_was[line],
+            _ => Some((*self.file_was.get(line)?).filter(|was| was.sure)?.line),
+        }
+    }
+
+    /// Where the block `line` of a page stands in each page.
+    fn stands(&self, page: usize, line: usize) -> [Option<usize>; 4] {
+        let was = self.was(page, line);
+        let made = match (was, page) {
+            (Some(was), _) => self.found[was],
+            (None, MINE) => self.at[line],
+            _ => Some(line),
+        };
+        let mine = match (was, page) {
+            (Some(was), _) => self.kept[was],
+            (None, MINE) => Some(line),
+            _ => self.made[line].mine,
+        };
+        let file = made.filter(|line| *line < self.lines[FILE].len());
+        [was, mine, file, made.filter(|line| !self.made[*line].gone)]
+    }
+
+    /// The block `line` before in each page, when it is found and still there.
+    fn found_in_all(&self, line: usize) -> Option<[usize; 4]> {
+        let file = self.found[line]?;
+        Some([line, self.kept[line]?, file, file])
+    }
+
+    /// Divide the pages into places, and close each one with an open change:
+    /// a block that stands inside a question on one page and outside it on
+    /// another brings its other place into it, until nothing changes.
+    fn close_places(&mut self) {
+        if self.open.is_empty() {
+            return;
+        }
+        let [was, mine, theirs] = self.lines;
+        let sizes = [was.len(), mine.len(), theirs.len(), self.made.len()];
+        self.place = sizes.map(|size| vec![None; size]);
+        self.inside = sizes.map(|size| vec![None; size]);
+        for (line, over) in was.iter().enumerate() {
+            let Some(all) = self.found_in_all(line) else {
+                continue;
+            };
+            // What the user did not touch, under it on every page, in one order.
+            let bound = over.children.iter().filter_map(|&child| {
+                let [_, own, file, _] = self.found_in_all(child)?;
+                let under = mine[own].parent == all[MINE] && theirs[file].parent == all[FILE];
+                (under && !self.touched[child]).then_some(file)
+            });
+            let mut bounds = vec![false; over.children.len()];
+            for file in in_order(&bound.collect::<Vec<_>>()) {
+                let old = self.was(FILE, file).unwrap();
+                bounds[over.children.binary_search(&old).unwrap()] = true;
+            }
+            for (page, at) in all.into_iter().enumerate() {
+                let mut before = 0;
+                for child in self.children(page, at).to_vec() {
+                    let old = self.was(page, child);
+                    let old = old.and_then(|old| over.children.binary_search(&old).ok());
+                    match old.is_some_and(|old| bounds[old]) {
+                        true => before += 1,
+                        false => self.place[page][child] = Some((line, before)),
+                    }
+                }
+            }
+        }
+        for (question, (page, line)) in std::mem::take(&mut self.open).into_iter().enumerate() {
+            self.part_of.push(question);
+            self.close(question, self.nearest(page, line));
+        }
+        self.settle();
+    }
+
+    /// The place the block `line` of a page stands in, or the one it is under.
+    fn nearest(&self, page: usize, mut line: usize) -> Place {
+        while line != 0 {
+            if let Some(place) = self.place[page][line] {
+                return place;
+            }
+            line = match self.lines.get(page) {
+                Some(lines) => lines[line].parent,
+                None => self.made[line].parent,
+            };
+        }
+        unreachable!("a bound of the page itself is on every page and in no place")
+    }
+
+    fn close(&mut self, question: usize, place: Place) {
+        let mut places = vec![place];
+        let lost = |line: &usize| {
+            self.found[*line].is_none() && self.kept[*line].is_some() && !self.touched[*line]
+        };
+        let lost = (1..self.lines[WAS].len()).filter(lost);
+        let mut lost: Vec<_> = lost.map(|line| self.nearest(WAS, line)).collect();
+        while let Some(place) = places.pop() {
+            if let Some(&other) = self.places.get(&place) {
+                self.unite(other, question);
+                continue;
+            }
+            self.places.insert(place, question);
+            for page in [WAS, MINE, FILE, MADE] {
+                let mut all = self.lines_in(page, place);
+                while let Some(line) = all.pop() {
+                    if let Some(other) = self.inside[page][line] {
+                        self.unite(other, question);
+                        continue;
+                    }
+                    self.inside[page][line] = Some(question);
+                    // A new block here may be one of those not found elsewhere:
+                    // with the user's version of this place alone it is gone.
+                    if page == FILE && self.was(FILE, line).is_none() {
+                        places.append(&mut lost);
+                    }
+                    if let Some(other) = self.alike.get(&line).filter(|_| page == MINE) {
+                        places.push(self.nearest(FILE, *other));
+                    }
+                    all.extend(self.children(page, line));
+                    for (page, line) in self.stands(page, line).into_iter().enumerate() {
+                        let Some(line) = line else { continue };
+                        match self.inside[page][line] {
+                            Some(other) => self.unite(other, question),
+                            None => places.push(self.nearest(page, line)),
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn unite(&mut self, a: usize, b: usize) {
+        let (a, b) = (self.question(a), self.question(b));
+        self.part_of[a.max(b)] = a.min(b);
+    }
+
+    fn question(&self, mut question: usize) -> usize {
+        while self.part_of[question] != question {
+            question = self.part_of[question];
+        }
+        question
+    }
+
+    fn lines_in(&self, page: usize, place: Place) -> Vec<usize> {
+        let over = self.found_in_all(place.0).unwrap()[page];
+        let here = |line: &usize| self.place[page][*line] == Some(place);
+        let lines = self.children(page, over).iter().copied();
+        lines.filter(here).collect()
+    }
+
+    /// A question is none when the file has there what was there before, or what
+    /// the user has. Not the latter when a block the user touched is not found
+    /// while the file has a new one elsewhere: that may be it. Nor does one that
+    /// asks already end because a block the user removed is not there.
+    fn settle(&mut self) {
+        let count = self.part_of.len();
+        let mut as_was = vec![[true; 2]; count];
+        for (place, question) in &self.places {
+            let [was, mine, file] = [WAS, MINE, FILE].map(|page| {
+                let lines = self.lines_in(page, *place).into_iter();
+                lines
+                    .map(|line| self.lines[page][line].whole)
+                    .collect::<Vec<_>>()
+            });
+            let question = self.question(*question);
+            as_was[question][0] &= was == file;
+            as_was[question][1] &= mine == file;
+        }
+        for line in 1..self.lines[WAS].len() {
+            let lost = self.touched[line] && self.found[line].is_none();
+            let Some(question) = self.inside[WAS][line].filter(|_| lost) else {
+                continue;
+            };
+            let question = self.question(question);
+            let elsewhere = |line: usize| {
+                let inside = self.inside[FILE][line].map(|other| self.question(other));
+                self.was(FILE, line).is_none() && inside != Some(question)
+            };
+            let removed = self.asked[line] && self.kept[line].is_none();
+            let mut new = 1..self.lines[FILE].len();
+            if as_was[question][1] && (removed || new.any(elsewhere)) {
+                as_was[question][1] = false;
+            }
+        }
+        let settled = |question| as_was[self.question(question)];
+        self.settled = (0..count).map(settled).collect();
+    }
+
+    /// Give the file's blocks their keys: those of the blocks they are, the
+    /// user's for a new one both have, and a new one where none is known. One found by its place
+    /// alone keeps its key only where the user's own block does not need it.
+    fn key_file(&mut self, new_key: &mut dyn FnMut() -> BlockId) {
+        let keys = (0..self.lines[FILE].len()).map(|line| {
+            if let Some(mine) = self.made[line].mine {
+                return self.keys[MINE][mine].clone();
+            }
+            if !self.keys[FILE][line].is_empty() {
+                return self.keys[FILE][line].clone();
+            }
+            let free = |was: usize| {
+                !self.touched[was]
+                    && self.inside[WAS]
+                        .get(was)
+                        .is_none_or(|inside| inside.is_none())
+            };
+            let was = self.file_was[line].filter(|was| was.sure || free(was.line));
+            was.map_or_else(&mut *new_key, |was| self.keys[WAS][was.line].clone())
+        });
+        self.keys[FILE] = keys.collect();
+    }
+
+    fn asks(&self) -> bool {
+        self.head || self.settled.contains(&[false; 2])
+    }
+
+    /// The page made, with the user's version of each place in question. `left`:
+    /// the file's page, with the version before of each one that still asks.
+    /// And the keys of the blocks there.
+    fn page(&self, left: bool) -> (Document, Vec<BlockId>) {
+        let head = match left {
+            true if self.head => self.lines[WAS][0].raw,
+            true => self.lines[FILE][0].raw,
+            false => &self.made[0].raw,
+        };
+        let mut writer = Writer {
+            join: self,
+            left,
+            copied: (self.head && left)
+                .then(BlockId::default)
+                .into_iter()
+                .collect(),
+        };
+        let page = Document {
+            pre_block: (!head.is_empty()).then(|| head.to_owned()),
+            roots: writer.under(0),
+            org: self.org,
+        };
+        (page, writer.copied)
+    }
+}
+
+struct Writer<'j, 'a, 'l> {
+    join: &'j Join<'a, 'l>,
+    left: bool,
+    copied: Vec<BlockId>,
+}
+
+impl Writer<'_, '_, '_> {
+    /// Whether `place` is not as in the page written, but as in the other one.
+    fn taken(&self, place: Place) -> bool {
+        let question = self.join.places.get(&place);
+        question.is_some_and(|question| !self.left || self.join.settled[*question] == [false; 2])
+    }
+
+    fn under(&mut self, over: usize) -> Vec<DocBlock> {
+        let join = self.join;
+        let (page, other) = [(MADE, MINE), (FILE, WAS)][usize::from(self.left)];
+        let old = join.was(page, over);
+        let old = old.filter(|old| join.found_in_all(*old).is_some() && !join.places.is_empty());
+        let (mut out, mut before) = (Vec::new(), 0);
+        for &child in join.children(page, over) {
+            match join.place[page].get(child).copied().flatten() {
+                Some(place) if self.taken(place) => continue,
+                None if old.is_some() => {
+                    self.take(other, (old.unwrap(), before), &mut out);
+                    before += 1;
+                }
+                _ => {}
+            }
+            let (raw, key) = match page {
+                FILE => (join.lines[FILE][child].raw, &join.keys[FILE][child]),
+                _ => {
+                    let mine = join.made[child].mine.map(|line| &join.keys[MINE][line]);
+                    let key = mine.unwrap_or_else(|| &join.keys[FILE][child]);
+                    (&*join.made[child].raw, key)
+                }
+            };
+            out.push(self.block(raw, key, |writer| writer.under(child)));
+        }
+        if let Some(old) = old {
+            self.take(other, (old, before), &mut out);
+        }
+        out
+    }
+
+    fn take(&mut self, page: usize, place: Place, out: &mut Vec<DocBlock>) {
+        if self.taken(place) {
+            // One that both have reads as in the file.
+            let both = self.join.settled[self.join.places[&place]][1];
+            let layout = [page, FILE][usize::from(both)];
+            let lines = self.join.lines_in(page, place).into_iter();
+            for lines in lines.zip(self.join.lines_in(layout, place)) {
+                out.push(self.copy(page, layout, lines));
+            }
+        }
+    }
+
+    fn copy(&mut self, page: usize, layout: usize, (line, reads): (usize, usize)) -> DocBlock {
+        let join = self.join;
+        let key = &join.keys[page][line];
+        self.copied.push(key.clone());
+        let [from, reads] = [&join.lines[page][line], &join.lines[layout][reads]];
+        self.block(reads.raw, key, |writer| {
+            let below = from.children.iter().copied();
+            let below = below.zip(reads.children.iter().copied());
+            below
+                .map(|lines| writer.copy(page, layout, lines))
+                .collect()
+        })
+    }
+
+    fn block(
+        &mut self,
+        raw: &str,
+        key: &BlockId,
+        below: impl FnOnce(&mut Self) -> Vec<DocBlock>,
+    ) -> DocBlock {
+        let mut block = DocBlock::new(raw);
+        block.set_org(self.join.org);
+        block.uuid = key.clone();
+        block.children = below(self);
+        block
+    }
 }
 
 /// What a page file lost ([`words_that_went`]).
 pub struct Lost {
     /// The blocks that lost words, as they were saved, in page order.
     pub blocks: Vec<String>,
-    /// The page as it was saved, with those blocks as they were before: joining
-    /// from it puts back these words and nothing else.
+    /// The words each of them lost.
+    pub words: Vec<String>,
+    /// The page as it was saved, with those blocks as they were before: what was
+    /// changed from it to the page saved is these words and nothing else.
     pub before: String,
 }
 
+/// Which blocks [`words_that_went`] looks at.
+pub enum Which<'a> {
+    All,
+    /// Not a new one that is there with other words: who wrote them had read it.
+    NotRead,
+    /// Those with these texts.
+    Named(&'a [String]),
+}
+
 /// The words that blocks of the page file `saved` gained since `before` and that
-/// are not there `now`. A block that only moved lost none, nor, with `read`, did
-/// a new one that is there with other words: who wrote them had read it.
+/// are not there `now`. A block that only moved lost none.
 pub fn words_that_went(
     format: Format,
     before: &str,
     saved: &str,
     now: &str,
-    read: bool,
+    which: Which,
 ) -> Option<Lost> {
-    let [was, page, now] = [before, saved, now].map(|text| parse_page(format, text, false).0);
-    let saved = rows(&page);
-    let sides = [&was, &now].map(|page| Side::new(&saved, rows(page)));
-    fn count(rows: &[&Row], word: &str) -> usize {
-        let words = rows.iter().flat_map(|row| running(row.text));
-        words.filter(|other| *other == word).count()
+    let pages = [before, saved, now].map(|text| parse_page(format, text, false).0);
+    let [was, page, now] = &pages;
+    let mut names = Names::default();
+    let [old, saved, new] = [was, page, now].map(|page| names.lines(page));
+    let was_old = names.same_lines([was, page], [&old, &saved]);
+    let new_was = names.same_lines([page, now], [&saved, &new]);
+    // The place alone does not say that its words are not in another block.
+    let sure = |was: Option<Was>| was.filter(|was| was.sure).map(|was| was.line);
+    let mut is_new = vec![None; saved.len()];
+    for (line, was) in new_was.iter().enumerate() {
+        if let Some(was) = sure(*was) {
+            is_new[was] = Some(line);
+        }
     }
-    // A block that is not there: its words may stand in others that are new.
-    let new = [0, 1].map(|side: usize| -> Vec<_> {
-        let side = &sides[side];
-        let new = (0..side.rows.len()).filter(|at| side.was[*at].is_none());
-        new.map(|at| &side.rows[at]).collect()
-    });
-    let lost = |at: &usize| {
-        let [before, now] = [0, 1].map(|side: usize| {
-            let row = sides[side].now[*at].map(|row| vec![&sides[side].rows[row]]);
-            (row.is_some(), row.unwrap_or_else(|| new[side].clone()))
+    let count = |lines: &[Line], at: &mut dyn Iterator<Item = usize>| {
+        let mut words: HashMap<String, usize> = HashMap::new();
+        at.for_each(|at| {
+            for word in running(lines[at].raw) {
+                *words.entry(word.to_owned()).or_default() += 1;
+            }
         });
-        let is = |word: &str| count(&[&saved[*at]], word);
-        let mut words = running(saved[*at].text)
-            .into_iter()
-            .filter(|word| is_word(word));
-        (before.0 || !now.0 || !read)
-            && words.any(|word| count(&before.1, word).max(count(&now.1, word)) < is(word))
+        words
     };
-    let lost: Vec<_> = (0..saved.len()).filter(lost).collect();
+    // A block that is not there: its words may stand in others that are new.
+    let stays: HashSet<_> = was_old.iter().filter_map(|was| sure(*was)).collect();
+    let other_old = count(&old, &mut (0..old.len()).filter(|at| !stays.contains(at)));
+    let other_new = (0..new.len()).filter(|at| sure(new_was[*at]).is_none());
+    let other_new = count(&new, &mut { other_new });
+    let went = |at: usize| -> Vec<&str> {
+        let raw = saved[at].raw;
+        let one = |lines: &[Line], at: Option<usize>| Some(count(lines, &mut [at?].into_iter()));
+        let (before, now) = (one(&old, sure(was_old[at])), one(&new, is_new[at]));
+        let mine = one(&saved, Some(at)).unwrap();
+        let mut words = running(raw);
+        words.retain(|word| is_word(word));
+        let (old, new) = (
+            before.as_ref().unwrap_or(&other_old),
+            now.as_ref().unwrap_or(&other_new),
+        );
+        let looks = match which {
+            Which::All => true,
+            Which::NotRead => {
+                let known = words.iter().filter(|word| old.contains_key(**word));
+                now.is_none() || before.is_some() || 2 * known.count() >= words.len()
+            }
+            Which::Named(named) => named.iter().any(|text| text == raw.trim_end()),
+        };
+        let less = |there: &HashMap<_, _>, word| there.get(word) < mine.get(word);
+        // A word that stood in another block, which is not there any more, is no new one.
+        let gained = |word| less(old, word) && (before.is_none() || less(&other_old, word));
+        words.retain(|word| looks && gained(*word) && less(new, *word));
+        words
+    };
+    let words: Vec<_> = (0..saved.len()).map(went).collect();
+    let lost: Vec<_> = (0..saved.len())
+        .filter(|at| !words[*at].is_empty())
+        .collect();
+    let words = lost.iter().map(|at| words[*at].join(" ")).collect();
+    let blocks: Vec<_> = lost
+        .iter()
+        .map(|at| saved[*at].raw.trim_end().to_owned())
+        .collect();
     if lost.is_empty() {
         return None;
     }
-    let as_was = (0..saved.len()).filter_map(|at| {
-        let row = match lost.contains(&at) {
-            true => &sides[0].rows[sides[0].now[at]?],
-            false => &saved[at],
-        };
-        Some((saved[at].depth, [row.text, row.rest].concat()))
-    });
-    let mut before = document(as_was, page.org);
-    let before = save_page(&mut before, page.org, None).ok()?.0;
-    let blocks = lost.iter().map(|at| saved[*at].text.to_owned()).collect();
-    Some(Lost { blocks, before })
-}
-
-/// Join what `mine` and `theirs` each made of `before`.
-///
-/// What one side changed is taken. New blocks at one place both stay, `mine`
-/// first; the same new block is taken once. Both sides changed one block: its
-/// words are joined where an untouched word stands between. Everything else is
-/// a question ([`Joined::before`]): one removed what the other changed or wrote
-/// under, one block changed by both in one place or replaced by both, a block that ends up under
-/// another one than its writer put it, or more often than either has it.
-///
-/// O(page), one search for the differences of each side, and a parse of each
-/// block both changed.
-pub fn join_pages(before: &Document, mine: &Document, theirs: &Document) -> Joined {
-    let join = Join::new(before, mine, theirs);
-    let mut asks = join.disputed();
-    // A question grows over what cannot stand without it. Each round adds a
-    // place, and most pages need none.
-    let page = loop {
-        let page = join.rows(&asks);
-        let stray = join.stray(&page, &asks);
-        if stray.is_empty() {
-            break page;
-        }
-        asks.extend(stray);
+    let text = |at: usize| match lost.binary_search(&at) {
+        Ok(_) => sure(was_old[at]).map(|was| old[was].raw),
+        Err(_) => Some(saved[at].raw),
     };
-    let write = |rows: Vec<Out>| {
-        let rows = rows.into_iter().map(|row| (row.depth, row.raw));
-        document(rows, join.is_org)
-    };
-    Joined {
-        page: write(page),
-        before: (!asks.is_empty()).then(|| write(join.before(&asks))),
-    }
-}
-
-/// Whether two pages differ in nothing but blanks at the ends of lines and
-/// blank lines after a block.
-pub fn same_but_layout(a: &Document, b: &Document) -> bool {
-    let (a, b) = (rows(a), rows(b));
-    a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| a.is(b))
-}
-
-impl<'a> Row<'a> {
-    fn says(&self) -> &[&'a str] {
-        self.says.get_or_init(|| {
-            let words = said(self.text, self.org).into_iter().flat_map(running);
-            words.filter(|word| is_word(word)).collect()
-        })
-    }
-
-    fn is(&self, other: &Row) -> bool {
-        self.depth == other.depth && self.name == other.name
-    }
-}
-
-fn without_layout(raw: &str) -> String {
-    let lines: Vec<_> = raw.trim_end().split('\n').map(str::trim_end).collect();
-    lines.join("\n")
-}
-
-fn rows(page: &Document) -> Vec<Row<'_>> {
-    fn row<'a>(raw: &'a str, depth: usize, under: usize, org: bool) -> Row<'a> {
-        let (text, rest) = raw.split_at(raw.trim_end().len());
-        Row {
-            depth,
-            text,
-            rest,
-            name: without_layout(text),
-            under,
-            org,
-            says: OnceCell::new(),
-        }
-    }
-    fn walk<'a>(
-        blocks: &'a [DocBlock],
-        depth: usize,
-        under: usize,
+    /// What stands under a line, a block that has no text left out.
+    fn under<'t>(
+        lines: &[Line],
+        at: usize,
+        text: &impl Fn(usize) -> Option<&'t str>,
         org: bool,
-        out: &mut Vec<Row<'a>>,
-    ) {
-        for block in blocks {
-            let at = out.len();
-            out.push(row(block.raw(), depth, under, org));
-            walk(&block.children, depth + 1, at, org, out);
-        }
-    }
-    let mut out = vec![row(
-        page.pre_block.as_deref().unwrap_or_default(),
-        0,
-        0,
-        page.org,
-    )];
-    walk(&page.roots, 1, 0, page.org, &mut out);
-    out
-}
-
-/// How many words two blocks share, if at least half of the longer one's.
-fn alike(a: &Row, b: &Row) -> usize {
-    let (mut words, mut shared, mut len) = (HashMap::new(), 0, 0);
-    for word in a.says() {
-        *words.entry(word).or_insert(0) += 1;
-        len += 1;
-    }
-    let mut other = 0;
-    for word in b.says() {
-        other += 1;
-        if let Some(left) = words.get_mut(word).filter(|left| **left > 0) {
-            *left -= 1;
-            shared += 1;
-        }
-    }
-    if shared * 2 >= len.max(other) {
-        shared
-    } else {
-        0
-    }
-}
-
-/// Stretches with more pairs than this are not searched: their blocks are
-/// taken as removed and new.
-const MAX_PAIRS: usize = 10_000;
-
-/// The rows of one changed stretch that are the same block, in order: the
-/// choice that shares the most words.
-fn alike_rows(was: &[Row], now: &[Row]) -> Vec<(usize, usize)> {
-    let (n, m) = (was.len(), now.len());
-    if n * m > MAX_PAIRS {
-        return Vec::new();
-    }
-    let mut best = vec![vec![0; m + 1]; n + 1];
-    let mut score = vec![vec![0; m]; n];
-    for i in (0..n).rev() {
-        for j in (0..m).rev() {
-            score[i][j] = alike(&was[i], &now[j]);
-            let pair = match score[i][j] {
-                0 => 0,
-                shared => shared + best[i + 1][j + 1],
-            };
-            best[i][j] = pair.max(best[i + 1][j]).max(best[i][j + 1]);
-        }
-    }
-    let (mut out, mut i, mut j) = (Vec::new(), 0, 0);
-    while i < n && j < m {
-        if score[i][j] > 0 && best[i][j] == score[i][j] + best[i + 1][j + 1] {
-            out.push((i, j));
-            (i, j) = (i + 1, j + 1);
-        } else if best[i][j] == best[i + 1][j] {
-            i += 1;
-        } else {
-            j += 1;
-        }
-    }
-    out
-}
-
-impl<'a> Side<'a> {
-    fn new(was: &[Row<'a>], rows: Vec<Row<'a>>) -> Self {
-        let mut names = HashMap::new();
-        let mut keys = |rows: &[Row]| -> Vec<usize> {
-            let key = |row: &Row| {
-                let next = names.len();
-                *names.entry((row.depth, row.name.clone())).or_insert(next)
-            };
-            rows[1..].iter().map(key).collect()
-        };
-        let (a, b) = (keys(was), keys(&rows));
-        let changed = gaps(&a, &b).unwrap_or_else(|| vec![(0..a.len(), 0..b.len())]);
-        let mut now = vec![None; was.len()];
-        now[0] = Some(0);
-        let (mut i, mut j, mut like) = (1, 1, Vec::new());
-        for (old, new) in changed
-            .into_iter()
-            .map(|(old, new)| (old.start + 1..old.end + 1, new.start + 1..new.end + 1))
-            .chain([(was.len()..was.len(), rows.len()..rows.len())])
-        {
-            while i < old.start {
-                now[i] = Some(j);
-                (i, j) = (i + 1, j + 1);
-            }
-            for (x, y) in alike_rows(&was[old.clone()], &rows[new.clone()]) {
-                now[old.start + x] = Some(new.start + y);
-                like.push((old.start + x, new.start + y));
-            }
-            (i, j) = (old.end, new.end);
-        }
-        // Two blocks are not the same when one that is gone or new elsewhere is
-        // as much like either: which of them it is nobody can say.
-        if !like.is_empty() {
-            let kept: HashSet<_> = now.iter().flatten().copied().collect();
-            let new: Vec<_> = (0..rows.len()).filter(|at| !kept.contains(at)).collect();
-            let gone: Vec<_> = (0..was.len()).filter(|at| now[*at].is_none()).collect();
-            let few = like.len() * (new.len() + gone.len()) <= MAX_PAIRS;
-            for (old, at) in like {
-                let shares = alike(&was[old], &rows[at]);
-                let rival = |a: &Row, b: &Row| alike(a, b) >= shares;
-                if few
-                    && (new.iter().any(|new| rival(&was[old], &rows[*new]))
-                        || gone.iter().any(|gone| rival(&was[*gone], &rows[at])))
-                {
-                    now[old] = None;
-                }
-            }
-        }
-        // Nor are two of several equal blocks when they stand under others.
-        let mut times: HashMap<&str, [usize; 2]> = HashMap::new();
-        for (side, rows) in [was, &rows].into_iter().enumerate() {
-            for row in rows {
-                times.entry(&row.name).or_default()[side] += 1;
-            }
-        }
-        for old in 1..was.len() {
-            let Some(at) = now[old] else { continue };
-            let several = times[&*was[old].name].iter().any(|times| *times > 1);
-            if several && now[was[old].under] != Some(rows[at].under) {
-                now[old] = None;
-            }
-        }
-        // New rows stand right after the row before them.
-        let (mut new, mut back) = (vec![0..0; was.len() + 1], vec![None; rows.len()]);
-        let mut end = rows.len();
-        for old in (0..was.len()).rev() {
-            if let Some(at) = now[old] {
-                new[old + 1] = at + 1..end;
-                back[at] = Some(old);
-                end = at;
-            }
-        }
-        Self {
-            rows,
-            now,
-            was: back,
-            new,
-        }
-    }
-
-    /// Where the rows under row `at` end.
-    fn end(&self, at: usize) -> usize {
-        let deeper = |row: &&Row| row.depth > self.rows[at].depth;
-        at + 1 + self.rows[at + 1..].iter().take_while(deeper).count()
-    }
-}
-
-/// Where a side's new rows for row `row`, or before it, stand.
-fn place(side: &Side, row: usize) -> usize {
-    1 + (0..row).rev().find(|at| side.now[*at].is_some()).unwrap()
-}
-
-/// What a row before became: its depth and text; `None` when it is gone.
-enum Became {
-    Gone,
-    Row(usize, String),
-    Asks,
-}
-
-struct Join<'a> {
-    was: Vec<Row<'a>>,
-    mine: Side<'a>,
-    theirs: Side<'a>,
-    is_org: bool,
-    /// For each new row of `theirs` that `mine` has at the same place, that one.
-    twice: HashMap<usize, usize>,
-    became: Vec<Became>,
-}
-
-impl<'a> Join<'a> {
-    fn new(before: &'a Document, mine: &'a Document, theirs: &'a Document) -> Self {
-        let was = rows(before);
-        let (mine, theirs) = (Side::new(&was, rows(mine)), Side::new(&was, rows(theirs)));
-        let mut join = Self {
-            is_org: before.org,
-            twice: HashMap::new(),
-            became: Vec::new(),
-            was,
-            mine,
-            theirs,
-        };
-        join.became = (0..join.was.len()).map(|row| join.became(row)).collect();
-        let mut mine = HashSet::new();
-        for gap in 1..=join.was.len() {
-            join.find_twice(gap, &mut mine);
-        }
-        join
-    }
-
-    fn became(&self, at: usize) -> Became {
-        let was = &self.was[at];
-        let side = |side: &Side<'a>| side.now[at];
-        let untouched = |side: &Side, at: usize| {
-            let row = &side.rows[at];
-            row.is(was) && side.was[row.under] == Some(was.under)
-        };
-        let (mine, theirs) = match (side(&self.mine), side(&self.theirs)) {
-            (Some(mine), Some(theirs)) => (&self.mine.rows[mine], &self.theirs.rows[theirs]),
-            (Some(mine), None) if untouched(&self.mine, mine) => return Became::Gone,
-            (None, Some(theirs)) if untouched(&self.theirs, theirs) => return Became::Gone,
-            (None, None) => return Became::Gone,
-            _ => return Became::Asks,
-        };
-        let depth = match (mine.depth == was.depth, theirs.depth == was.depth) {
-            (true, _) => theirs.depth,
-            (_, true) => mine.depth,
-            _ if mine.depth == theirs.depth => mine.depth,
-            _ => return Became::Asks,
-        };
-        // Blanks alone are layout: the file's stands, unless only `mine` has any.
-        let text = if mine.name == theirs.name || mine.name == was.name {
-            let typed = theirs.text == was.text && mine.name == was.name;
-            [theirs.text, mine.text][usize::from(typed)].to_owned()
-        } else if theirs.name == was.name {
-            mine.text.to_owned()
-        } else {
-            let mut text = String::new();
-            for piece in join_text(was.text, mine.text, theirs.text, self.is_org) {
-                match piece {
-                    Piece::Settled(piece) => text.push_str(&piece),
-                    Piece::Disputed { .. } => return Became::Asks,
-                }
-            }
-            text
-        };
-        let rest = [theirs.rest, mine.rest][usize::from(theirs.rest == was.rest)];
-        Became::Row(depth, text + rest)
-    }
-
-    /// The new blocks of `theirs` before row `gap` that `mine` has there too,
-    /// each with all that stands under it. Rows a side removed divide its new
-    /// ones from nothing: there is all of that stretch. `taken`: the blocks of
-    /// `mine` that already are one of `theirs`.
-    fn find_twice(&mut self, gap: usize, taken: &mut HashSet<usize>) {
-        if self.theirs.new[gap].is_empty() {
-            return;
-        }
-        let heads = |side: &Side, gap: usize| {
-            let (mut out, mut at) = (Vec::new(), side.new[gap].start);
-            while at < side.new[gap].end {
-                let end = side.end(at).min(side.new[gap].end);
-                out.push(at..end);
-                at = end;
-            }
-            out
-        };
-        let kept = (gap..self.was.len()).find(|row| self.theirs.now[*row].is_some());
-        let there = place(&self.mine, gap)..=kept.unwrap_or(self.was.len());
-        let mine: Vec<_> = there.flat_map(|gap| heads(&self.mine, gap)).collect();
-        for block in heads(&self.theirs, gap) {
-            let same = |other: &&Range<usize>| {
-                let (a, b) = (
-                    &self.mine.rows[(*other).clone()],
-                    &self.theirs.rows[block.clone()],
-                );
-                let under = self.name(true, a[0].under) == self.name(false, b[0].under);
-                under && a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.is(b))
-            };
-            let free = |other: &&Range<usize>| !taken.contains(&other.start);
-            if let Some(other) = mine.iter().filter(free).find(same) {
-                taken.insert(other.start);
-                self.twice.extend(block.zip(other.clone()));
-            }
-        }
-    }
-
-    /// The slots both sides changed: a row, or one each put something else for.
-    fn disputed(&self) -> HashSet<usize> {
-        let asks = |(_, became): &(usize, &Became)| matches!(became, Became::Asks);
-        let rows = self.became.iter().enumerate().filter(asks);
-        let mut out: HashSet<_> = rows.map(|(row, _)| 2 * row + 1).collect();
-        let twins: HashSet<_> = self.twice.values().copied().collect();
-        // Where each side's new rows for a row that is gone stand.
-        let (mut a, mut b) = (1, 1);
-        for row in 1..self.was.len() {
-            match (self.mine.now[row], self.theirs.now[row]) {
-                (None, None) => {
-                    let mine = self.mine.new[a].clone().any(|at| !twins.contains(&at));
-                    let mut theirs = self.theirs.new[b].clone();
-                    if mine && theirs.any(|at| !self.twice.contains_key(&at)) {
-                        out.extend([2 * row + 1, 2 * a, 2 * b]);
-                    }
-                }
-                (mine, theirs) => {
-                    a = mine.map_or(a, |_| row + 1);
-                    b = theirs.map_or(b, |_| row + 1);
-                }
-            }
-        }
-        out
-    }
-
-    fn slots(&self) -> Range<usize> {
-        1..2 * self.was.len() + 1
-    }
-
-    /// The result's rows. In the slots `asks` they are `mine`'s.
-    fn rows(&self, asks: &HashSet<usize>) -> Vec<Out> {
+    ) -> Vec<DocBlock> {
         let mut out = Vec::new();
-        let twins: HashMap<_, _> = self
-            .twice
-            .iter()
-            .map(|(theirs, mine)| (mine, theirs))
-            .collect();
-        for slot in self.slots() {
-            if slot % 2 == 1 && !asks.contains(&slot) {
-                if let Became::Row(depth, raw) = &self.became[slot / 2] {
-                    out.push(Out {
-                        depth: *depth,
-                        raw: raw.clone(),
-                        slot,
-                        mine: self.mine.now[slot / 2],
-                        theirs: self.theirs.now[slot / 2],
-                    });
-                }
+        for &child in &lines[at].children {
+            let below = under(lines, child, text, org);
+            let Some(raw) = text(child) else {
+                out.extend(below);
                 continue;
-            }
-            let mut mine = self.one(slot, true);
-            for row in mine.iter_mut().filter(|_| !asks.contains(&slot)) {
-                // Its blanks are as in the file.
-                if let Some(twin) = row.mine.and_then(|at| twins.get(&at)) {
-                    let theirs = &self.theirs.rows[**twin];
-                    row.raw = [theirs.text, theirs.rest].concat();
-                }
-            }
-            out.extend(mine);
-            if slot % 2 == 0 && !asks.contains(&slot) {
-                let mut theirs = self.one(slot, false);
-                theirs.retain(|row| !self.twice.contains_key(&row.theirs.unwrap()));
-                out.extend(theirs);
-            }
+            };
+            let mut block = DocBlock::new(raw);
+            block.set_org(org);
+            block.children = below;
+            out.push(block);
         }
         out
     }
-
-    /// The page of `theirs` with the slots `asks` as they were.
-    fn before(&self, asks: &HashSet<usize>) -> Vec<Out> {
-        let slot = |slot: usize| match (asks.contains(&slot), slot % 2) {
-            (false, _) => self.one(slot, false),
-            (_, 0) => Vec::new(),
-            _ => vec![self.out(&self.was[slot / 2], slot, None, None)],
-        };
-        self.slots().flat_map(slot).collect()
-    }
-
-    fn out(&self, row: &Row, slot: usize, mine: Option<usize>, theirs: Option<usize>) -> Out {
-        Out {
-            depth: row.depth,
-            raw: [row.text, row.rest].concat(),
-            slot,
-            mine,
-            theirs,
-        }
-    }
-
-    /// One side's own rows in `slot`.
-    fn one(&self, slot: usize, mine: bool) -> Vec<Out> {
-        let side = if mine { &self.mine } else { &self.theirs };
-        let rows = match slot % 2 {
-            0 => side.new[slot / 2].clone(),
-            _ => side.now[slot / 2].map_or(0..0, |at| at..at + 1),
-        };
-        let place = |at| {
-            if mine {
-                (Some(at), None)
-            } else {
-                (None, Some(at))
-            }
-        };
-        rows.map(|at| self.out(&side.rows[at], slot, place(at).0, place(at).1))
-            .collect()
-    }
-
-    /// Row `at` of a side, as a name both sides share: a row that was, or the
-    /// slot and number of a new one.
-    fn name(&self, mine: bool, at: usize) -> (u8, usize) {
-        let side = if mine { &self.mine } else { &self.theirs };
-        match (side.was[at], self.twice.get(&at)) {
-            (Some(was), _) => (0, was),
-            (None, Some(twin)) if !mine => (1, *twin),
-            (None, _) => (2 - u8::from(mine), at),
-        }
-    }
-
-    /// The slot of the row a side calls `name`.
-    fn slot(&self, name: (u8, usize)) -> usize {
-        let side = match name.0 {
-            0 => return 2 * name.1 + 1,
-            1 => &self.mine,
-            _ => &self.theirs,
-        };
-        let before = (0..name.1).rev().find_map(|at| side.was[at]);
-        2 * (before.unwrap() + 1)
-    }
-
-    /// Slots to ask about beside `asks`, because `page` cannot stay as it is
-    /// there: a row is not under the one its writer put it under, or is there
-    /// more often than either side has it.
-    fn stray(&self, page: &[Out], asks: &HashSet<usize>) -> HashSet<usize> {
-        let mut out = HashSet::new();
-        let mut open: Vec<(usize, (u8, usize), usize)> = Vec::new();
-        for row in page {
-            let parent = |mine: bool, at: usize| {
-                let side = if mine { &self.mine } else { &self.theirs };
-                self.name(mine, side.rows[at].under)
-            };
-            let mine = row.mine.map(|at| parent(true, at));
-            let theirs = row.theirs.map(|at| parent(false, at));
-            let was = (0, self.was.get(row.slot / 2).map_or(0, |was| was.under));
-            let wanted = match (mine, theirs) {
-                (Some(mine), Some(theirs)) if mine == was => theirs,
-                (Some(mine), Some(theirs)) if theirs != was && mine != theirs => {
-                    out.insert(row.slot);
-                    mine
-                }
-                (mine, theirs) => mine.or(theirs).unwrap(),
-            };
-            while open.last().is_some_and(|over| over.0 >= row.depth) {
-                open.pop();
-            }
-            if row.depth > 0 {
-                let over = open.last().unwrap();
-                if over.1 != wanted || over.0 + 1 != row.depth {
-                    out.extend([row.slot, self.slot(wanted), over.2]);
-                }
-            }
-            let name = match (row.slot % 2, row.mine) {
-                (1, _) => (0, row.slot / 2),
-                (_, Some(at)) => self.name(true, at),
-                _ => self.name(false, row.theirs.unwrap()),
-            };
-            open.push((row.depth, name, row.slot));
-        }
-        self.too_often(page, asks, &mut out);
-        // Where the new blocks of `theirs` ask, so do those they stand for.
-        let mut stands = 1;
-        for (row, now) in self.theirs.now.iter().enumerate() {
-            if now.is_some() {
-                stands = row + 1;
-            } else if asks.contains(&(2 * stands)) && !self.theirs.new[stands].is_empty() {
-                out.insert(2 * row + 1);
-            }
-        }
-        // What a side took from one place and put in another is one question:
-        // when the other side removed it, and when either place asks already.
-        for mine in [true, false] {
-            let side = if mine { &self.mine } else { &self.theirs };
-            let gone = |at: &usize| side.now[*at].is_none();
-            let both = |at: usize| self.mine.now[at].is_none() && self.theirs.now[at].is_none();
-            let asked = |at: &usize| both(*at) || (!mine && !asks.is_empty());
-            let from: Vec<_> = (0..self.was.len()).filter(gone).filter(asked).collect();
-            for (from, to) in self.moved(&from, mine) {
-                if both(from / 2) || asks.contains(&from) != asks.contains(&to) {
-                    out.extend([from, to]);
-                }
-            }
-        }
-        // What was asked about already and does not fit still: all around it.
-        out.remove(&1);
-        if !out.is_empty() && out.is_subset(asks) {
-            let wider = |slot: &usize| [slot.saturating_sub(1).max(1), slot + 1];
-            out = out.iter().flat_map(wider).collect();
-            out.retain(|slot| self.slots().contains(slot));
-            if out.is_subset(asks) {
-                out = self.slots().collect();
-            }
-        }
-        out.retain(|slot| !asks.contains(slot));
-        out
-    }
-
-    /// The slots of each of the rows `gone` from a side and of each new one
-    /// only that side has that says much the same.
-    fn moved(&self, gone: &[usize], mine: bool) -> Vec<(usize, usize)> {
-        let side = if mine { &self.mine } else { &self.theirs };
-        let twins: HashSet<_> = match mine {
-            true => self.twice.values().collect(),
-            false => self.twice.keys().collect(),
-        };
-        let new = |at: &usize| side.was[*at].is_none() && !twins.contains(at);
-        let new: Vec<_> = (0..side.rows.len()).filter(new).collect();
-        let slots = |(from, to)| (2 * from + 1, self.slot((2 - u8::from(mine), to)));
-        if gone.len() * new.len() > MAX_PAIRS {
-            // Not compared: any may be any.
-            let first = gone.iter().map(|from| (*from, new[0]));
-            let all = first.chain(new.iter().map(|to| (gone[0], *to)));
-            return all.map(slots).collect();
-        }
-        let pairs = gone
-            .iter()
-            .flat_map(|from| new.iter().map(move |to| (*from, *to)));
-        pairs
-            .filter(|(from, to)| alike(&self.was[*from], &side.rows[*to]) > 0)
-            .map(slots)
-            .collect()
-    }
-
-    /// The slots of each text that stands in `page`, outside `asks`, more often
-    /// than either side has it: both put it there, in two places, or one moved
-    /// a block and the other did too, or took it away.
-    fn too_often(&self, page: &[Out], asks: &HashSet<usize>, out: &mut HashSet<usize>) {
-        let mut times: HashMap<&str, [usize; 4]> = HashMap::new();
-        let all = [&self.was, &self.mine.rows, &self.theirs.rows];
-        for (side, rows) in all.into_iter().enumerate() {
-            for row in rows.iter().filter(|row| !row.name.trim().is_empty()) {
-                times.entry(&row.name).or_default()[side] += 1;
-            }
-        }
-        for row in page.iter().filter(|row| !asks.contains(&row.slot)) {
-            if let Some(times) = times.get_mut(without_layout(&row.raw).as_str()) {
-                times[3] += 1;
-            }
-        }
-        let over = |[was, mine, theirs, here]: [usize; 4]| {
-            let explained = match mine < was && theirs < was {
-                true => mine.min(theirs),
-                false => mine.max(theirs),
-            };
-            here > explained
-        };
-        times.retain(|_, times| over(*times));
-        if times.is_empty() {
-            return;
-        }
-        let many = |row: &Row| times.contains_key(row.name.as_str());
-        for (at, row) in self.was.iter().enumerate() {
-            out.extend(many(row).then_some(2 * at + 1));
-        }
-        for (name, side) in [(1, &self.mine), (2, &self.theirs)] {
-            for (at, row) in side.rows.iter().enumerate() {
-                if many(row) {
-                    out.insert(side.was[at].map_or_else(|| self.slot((name, at)), |at| 2 * at + 1));
-                }
-            }
-        }
-    }
-}
-
-/// A page of rows, each its depth and text.
-fn document(rows: impl Iterator<Item = (usize, String)>, org: bool) -> Document {
-    let mut page = Document {
-        pre_block: None,
-        roots: Vec::new(),
-        org,
+    let mut before = Document {
+        pre_block: text(0).filter(|text| !text.is_empty()).map(str::to_owned),
+        roots: under(&saved, 0, &text, page.org),
+        org: page.org,
     };
-    // The open blocks from the outermost in, each with its depth.
-    let mut open: Vec<(usize, DocBlock)> = Vec::new();
-    fn close(open: &mut Vec<(usize, DocBlock)>, page: &mut Document, depth: usize) {
-        while open.last().is_some_and(|last| last.0 >= depth) {
-            let (_, block) = open.pop().unwrap();
-            match open.last_mut() {
-                Some((_, over)) => over.children.push(block),
-                None => page.roots.push(block),
-            }
-        }
-    }
-    for (depth, raw) in rows {
-        if depth == 0 {
-            page.pre_block = (!raw.is_empty()).then_some(raw);
-            continue;
-        }
-        close(&mut open, &mut page, depth);
-        let mut block = DocBlock::new(raw);
-        block.set_org(org);
-        open.push((depth, block));
-    }
-    close(&mut open, &mut page, 0);
-    page
+    let before = save_page(&mut before, page.org, None).ok()?.0;
+    Some(Lost {
+        blocks,
+        words,
+        before,
+    })
 }

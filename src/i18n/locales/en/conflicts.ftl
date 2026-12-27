@@ -94,6 +94,8 @@ diff-rows-earlier-lines-are-the-same-on-both-sides = Earlier lines are the same 
 
 diff-rows-merged = Merged
 
+diff-rows-not-found = not found
+
 diff-rows-unchanged = unchanged
 
 diff-rows-pre-selected-from-the-last-version-both-sides = Pre-selected from the last version both sides agreed on
@@ -167,6 +169,7 @@ conflict-bar-taken =
     }
 conflict-bar-put-back = Put back
 conflict-bar-leave-out = Leave out
+conflict-bar-not-removed-notice = <strong>The deleted page “{ $name }” couldn't be moved to the trash.</strong> What you typed there since isn't saved. Keep mine saves it and puts the deleted text in the trash; Use disk version brings the deleted page back without it.
 conflict-overview-orphan-source = sync copy · { $tag } · its page no longer exists
 conflict-overview-discard-confirmation = Discard the conflict copy “{ $name }”?{ "\u000A\u000A" }It moves to logseq/.recycle (recoverable). The current “{ $page }” is left as-is.
 conflict-resolution-trash-confirmation = Move the journal file “{ $name }” to the trash?{ "\u000A\u000A" }It's a duplicate of another file for the same day. It moves to logseq/.recycle (recoverable).

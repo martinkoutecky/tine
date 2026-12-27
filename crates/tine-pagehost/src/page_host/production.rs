@@ -102,6 +102,9 @@ pub(super) struct ProductionIo {
     pub(super) storage_diag: std::sync::Arc<StorageCounters>,
     /// The setting "always ask", read when it matters.
     pub(super) asks: super::binding::AlwaysAsks,
+    /// A test's own files count as written long ago.
+    #[cfg(any(test, feature = "test-faults"))]
+    pub(super) old_files: bool,
     /// Draft I/O is down (plan v3 §4, B-Q1): every draft effect fails
     /// without touching the filesystem until a re-probe succeeds.
     down: Option<Down>,
@@ -188,6 +191,8 @@ impl ProductionIo {
             launch_warnings: vec![],
             storage_diag: Default::default(),
             asks: std::sync::Arc::new(std::sync::Mutex::new(Box::new(|| false))),
+            #[cfg(any(test, feature = "test-faults"))]
+            old_files: false,
             down: None,
             untouchable: Default::default(),
             trash_chains: BTreeMap::new(),
@@ -837,6 +842,10 @@ impl HostIo for ProductionIo {
     }
 
     fn page_age(&self, page: &str) -> Option<u64> {
+        #[cfg(any(test, feature = "test-faults"))]
+        if self.old_files {
+            return None;
+        }
         let path = self.page_path(page);
         let written = fs::metadata(&path).ok()?.modified().ok()?;
         let age = tine_base::clock::system_now()

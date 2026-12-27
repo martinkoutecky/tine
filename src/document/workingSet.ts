@@ -3,7 +3,7 @@ import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names
 import { holdsCommittedFile, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { heldTargets } from "./resultWriteTarget";
-import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseText, unsettledPages, untombstone } from "./host/wiring";
+import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, letGo, pageFrozen, rekeyPage, releaseHolds, setBaseText, unsettledPages, untombstone } from "./host/wiring";
 import { doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { pageClock } from "./queryResultsEpoch";
@@ -16,8 +16,7 @@ import { backend } from "../interface";
 import { sidebar } from "./sidebar";
 import { bumpPageInventoryRev } from "../graphSession";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "./editorController";
-import { clearSeededFacets } from "../text";
-import { BUILTIN_HIDE, splitProps } from "../text/properties";
+import { BUILTIN_HIDE, clearSeededFacets, splitProps } from "../text";
 import { clearParseCache } from "../text/parse";
 import { isBlockMoving } from "./edits/moves";
 import { ensureEmptyBlock } from "./edits/blocks";
@@ -278,6 +277,7 @@ function slotRefusal(dto: WorkingPage): PageLoadRefusal | null {
   const requested = dto.id ?? dto.proposalPath ?? null;
   const holder = existing?.id ?? existing?.proposalPath ?? null;
   if (!existing || (holder === requested && existing.id === dto.id) || reloadDisposition(dto.name) === "reload") return null;
+  letGo(dto.name);
   return { page: dto.name, holder, requested, reason: "unsaved-work" };
 }
 

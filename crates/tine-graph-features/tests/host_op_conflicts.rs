@@ -464,16 +464,20 @@ fn hold_unsaved<M: serde::Serialize>(
     };
     let opened = answer(id);
     let version = opened["page"]["version"].as_u64().unwrap();
-    let mut edited = store.page(page).unwrap().doc;
+    let mut typed_on = store.page(page).unwrap().doc;
+    typed_on.pre_block = Some("Older input\n".into());
+    let mut edited = typed_on.clone();
     edited.pre_block = Some("Unsaved input\n".into());
-    // Input typed against an earlier version stays with the host for review.
-    host.submit(
-        session,
+    // Input typed on an earlier text, changed there on both sides since, stays
+    // with the host for review.
+    let admission = host.admitted(session, key).unwrap();
+    host.submit_admitted(
+        &admission,
         id + 1,
-        key,
         &edited,
         version - 1,
         None,
+        Some(&typed_on),
         &[tine_store::EditKind::SaveBlock],
     )
     .unwrap();

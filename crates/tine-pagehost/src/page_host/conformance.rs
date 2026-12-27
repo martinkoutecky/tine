@@ -236,6 +236,7 @@ impl<F: ConformanceIo> Driver<F> {
                 durable: h.durable.clone(),
                 live_ops: h.live_ops.clone(),
                 changed: h.changed.clone(),
+                documents: Default::default(),
                 pages: h.pages.clone(),
                 queue: h.queue.clone(),
                 applying: h.applying.clone(),

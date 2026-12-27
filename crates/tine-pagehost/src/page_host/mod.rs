@@ -24,6 +24,7 @@ mod driver_tests;
 pub mod faults;
 mod holding;
 mod io;
+mod known;
 mod logical;
 #[cfg(test)]
 mod m4_environment_tests;
@@ -323,6 +324,8 @@ enum Event {
         page: PageKey,
         from: u64,
         version: u64,
+        /// The page's document, its blocks with their keys.
+        document: Option<Arc<tine_text::doc::Document>>,
     },
     /// A disk read found the bytes the page already holds: nothing to
     /// index, but that read is the owner's latest observation, so the
@@ -468,6 +471,7 @@ struct Host<F: HostIo> {
     /// Old pages a cut-off rename or merge left standing at the launch.
     left: BTreeSet<PageKey>,
     pages: BTreeMap<PageKey, Page>,
+    documents: known::Documents,
     custody: BTreeMap<PageKey, Debt>,
     retire: BTreeMap<String, Retire>,
     /// Markers with a sticky custody error (the escape, or a third failed
@@ -521,6 +525,7 @@ impl<F: HostIo> Host<F> {
             vehicle_debt: BTreeSet::new(),
             left: BTreeSet::new(),
             pages: BTreeMap::new(),
+            documents: Default::default(),
             custody: BTreeMap::new(),
             retire: BTreeMap::new(),
             custody_errors: BTreeSet::new(),
@@ -661,6 +666,23 @@ impl<F: HostIo> Host<F> {
         }
     }
 
+    /// The documents of `key` go but those of the texts it is made of: a page
+    /// with nothing unsaved needs none.
+    fn release_documents(&mut self, key: &str) {
+        let names = |request: &Request| match &request.kind {
+            RequestKind::Move { receiver, .. } => request.page == key || receiver == key,
+            _ => request.page == key,
+        };
+        if self.applying.iter().chain(&self.queue).any(names) {
+            return;
+        }
+        let page = self.pages.get(key).filter(|page| !page.clean());
+        let job = self.job.as_ref().filter(|job| job.page == key);
+        let texts = page.map(|page| page.texts()).into_iter().flatten();
+        let texts: Vec<_> = texts.chain(job.map(|job| &job.bytes)).collect();
+        self.documents.retain(key, &texts);
+    }
+
     /// The save of `key` is due: whether the page asks, its texts joined.
     #[cfg(test)]
     fn asks(&mut self, key: &str) -> bool {
@@ -678,12 +700,13 @@ impl<F: HostIo> Host<F> {
 
     fn record(&mut self, key: &str, page: &Page) -> Record {
         self.wseq = self.wseq.checked_add(1).expect("draft sequence exhausted");
+        let (base, bytes) = page.recorded();
         Record {
             page: key.into(),
             wseq: self.wseq,
             version: page.version,
-            base: page.base.clone(),
-            bytes: page.buf.clone(),
+            base,
+            bytes,
         }
     }
 
@@ -962,6 +985,8 @@ impl<F: HostIo> Host<F> {
             unjoined: false,
             first: None,
             obs: Some(bytes),
+            unremoved: false,
+            beside: false,
         }
     }
 
@@ -1072,13 +1097,16 @@ impl<F: HostIo> Host<F> {
                     return Disposition::Refused;
                 };
                 let next = self.next_version();
+                let carried = self.order.carrier(key).is_some();
                 if let Some(base) = resolve {
                     page.resolve(bytes.clone(), base.clone(), next);
                 } else if page.version == *version {
-                    page.submit(bytes.clone(), next);
+                    page.submit(bytes.clone(), next, carried);
                 } else if let Some(from) = from {
                     let asks = self.fs.always_asks();
-                    page.submit_behind(self.format(key), from, bytes.clone(), next, asks);
+                    let format = self.format(key);
+                    let mut texts = self.documents.of(key, format);
+                    page.submit_behind(&mut texts, from, bytes.clone(), next, asks, carried);
                 } else {
                     self.refused(request, key, Refusal::Behind);
                     self.finish_request(request);
@@ -1112,8 +1140,9 @@ impl<F: HostIo> Host<F> {
                 let vs = vd.checked_add(1).expect("host version exhausted");
                 let mut source = a;
                 let mut target = b;
-                source.submit(source_text.clone(), vs);
-                target.submit(receiver_text.clone(), vd);
+                source.submit(source_text.clone(), vs, self.order.carrier(key).is_some());
+                let carried = self.order.carrier(receiver).is_some();
+                target.submit(receiver_text.clone(), vd, carried);
                 target.hold();
                 let record = self.record(receiver, &target);
                 self.install_operation(
@@ -1274,6 +1303,7 @@ impl<F: HostIo> Host<F> {
         // Liveness changes: Progress rebuilds its sets from what it knew (M4).
         self.alive = false;
         self.pages.clear();
+        self.documents = Default::default();
         self.release_owed();
         self.custody.clear();
         self.retire.clear();
@@ -1349,6 +1379,10 @@ impl<F: HostIo> Host<F> {
                         unjoined: false,
                         first: None,
                         obs: None,
+                        // Nobody knows any more whether it was typed over
+                        // a deletion that had not taken the file away.
+                        unremoved: record.base.makes_page(&record.bytes),
+                        beside: false,
                     }),
                 );
             }

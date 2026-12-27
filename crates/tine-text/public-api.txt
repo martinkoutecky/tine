@@ -817,6 +817,31 @@ pub fn tine_text::page_header::page_property_lines_in(&tine_text::block_regions:
 pub fn tine_text::page_header::promotable_first_root(core::option::Option<&str>, core::option::Option<(&str, bool)>, bool) -> bool
 pub fn tine_text::page_header::promotable_first_root_in(&tine_text::doc::native::NativeDocument, bool) -> bool
 pub fn tine_text::page_header::title_property_in(&tine_text::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
+pub mod tine_text::page_join
+pub enum tine_text::page_join::Which<'a>
+pub tine_text::page_join::Which::All
+pub tine_text::page_join::Which::Named(&'a [alloc::string::String])
+pub tine_text::page_join::Which::NotRead
+pub struct tine_text::page_join::Joined
+pub tine_text::page_join::Joined::asks: core::option::Option<tine_text::page_join::Question>
+pub tine_text::page_join::Joined::page: tine_text::doc::Document
+pub tine_text::page_join::Joined::text: alloc::string::String
+pub struct tine_text::page_join::Keyed<'a>
+pub tine_text::page_join::Keyed::page: core::option::Option<&'a tine_text::doc::Document>
+pub tine_text::page_join::Keyed::text: &'a str
+impl<'a> core::clone::Clone for tine_text::page_join::Keyed<'a>
+pub fn tine_text::page_join::Keyed<'a>::clone(&self) -> tine_text::page_join::Keyed<'a>
+impl<'a> core::marker::Copy for tine_text::page_join::Keyed<'a>
+pub struct tine_text::page_join::Lost
+pub tine_text::page_join::Lost::before: alloc::string::String
+pub tine_text::page_join::Lost::blocks: alloc::vec::Vec<alloc::string::String>
+pub tine_text::page_join::Lost::words: alloc::vec::Vec<alloc::string::String>
+pub struct tine_text::page_join::Question
+pub tine_text::page_join::Question::blocks: alloc::vec::Vec<tine_text::block_id::BlockId>
+pub tine_text::page_join::Question::page: tine_text::doc::Document
+pub tine_text::page_join::Question::text: alloc::string::String
+pub fn tine_text::page_join::join_files(tine_base::format::Format, tine_text::page_join::Keyed<'_>, tine_text::page_join::Keyed<'_>, tine_text::page_join::Keyed<'_>, &[tine_text::block_id::BlockId], &mut dyn core::ops::function::FnMut() -> tine_text::block_id::BlockId) -> tine_text::page_join::Joined
+pub fn tine_text::page_join::words_that_went(tine_base::format::Format, &str, &str, &str, tine_text::page_join::Which<'_>) -> core::option::Option<tine_text::page_join::Lost>
 pub mod tine_text::page_preamble
 pub struct tine_text::page_preamble::HeaderEntry
 pub tine_text::page_preamble::HeaderEntry::end: usize
@@ -1080,6 +1105,20 @@ pub fn tine_text::render::static_youtube_id(&str) -> core::option::Option<&str>
 pub fn tine_text::render::visit_visible_tags(&[lsdoc::projection::Block], bool, impl core::ops::function::FnMut(&str, core::option::Option<lsdoc::projection::Span>))
 pub fn tine_text::render::walk_inlines_mut<E>(&mut [lsdoc::projection::Block], impl core::ops::function::FnMut(&mut [lsdoc::projection::Inline]) -> core::result::Result<(), E>) -> core::result::Result<(), E>
 pub fn tine_text::render::window_vocabulary() -> serde_json::value::Value
+pub mod tine_text::same_blocks
+pub struct tine_text::same_blocks::Was
+pub tine_text::same_blocks::Was::line: usize
+pub tine_text::same_blocks::Was::sure: bool
+impl core::clone::Clone for tine_text::same_blocks::Was
+pub fn tine_text::same_blocks::Was::clone(&self) -> tine_text::same_blocks::Was
+impl core::cmp::Eq for tine_text::same_blocks::Was
+impl core::cmp::PartialEq for tine_text::same_blocks::Was
+pub fn tine_text::same_blocks::Was::eq(&self, &tine_text::same_blocks::Was) -> bool
+impl core::fmt::Debug for tine_text::same_blocks::Was
+pub fn tine_text::same_blocks::Was::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for tine_text::same_blocks::Was
+impl core::marker::StructuralPartialEq for tine_text::same_blocks::Was
+pub fn tine_text::same_blocks::same_blocks(&tine_text::doc::Document, &tine_text::doc::Document) -> alloc::vec::Vec<core::option::Option<tine_text::same_blocks::Was>>
 pub mod tine_text::standalone_macro
 pub fn tine_text::standalone_macro::sole_macro(&[lsdoc::projection::Block]) -> core::option::Option<&lsdoc::projection::Inline>
 pub mod tine_text::tags
@@ -1087,6 +1126,23 @@ pub fn tine_text::tags::fold(&str) -> alloc::string::String
 pub fn tine_text::tags::from_blocks(&[lsdoc::projection::Block]) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::tags::members<'a>(impl core::iter::traits::collect::IntoIterator<Item = &'a str>) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_text::tags::tag_for(&str) -> alloc::string::String
+pub mod tine_text::text_merge
+pub enum tine_text::text_merge::Piece
+pub tine_text::text_merge::Piece::Disputed
+pub tine_text::text_merge::Piece::Disputed::before: alloc::string::String
+pub tine_text::text_merge::Piece::Disputed::mine: alloc::string::String
+pub tine_text::text_merge::Piece::Disputed::theirs: alloc::string::String
+pub tine_text::text_merge::Piece::Settled(alloc::string::String)
+impl core::clone::Clone for tine_text::text_merge::Piece
+pub fn tine_text::text_merge::Piece::clone(&self) -> tine_text::text_merge::Piece
+impl core::cmp::Eq for tine_text::text_merge::Piece
+impl core::cmp::PartialEq for tine_text::text_merge::Piece
+pub fn tine_text::text_merge::Piece::eq(&self, &tine_text::text_merge::Piece) -> bool
+impl core::fmt::Debug for tine_text::text_merge::Piece
+pub fn tine_text::text_merge::Piece::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for tine_text::text_merge::Piece
+pub fn tine_text::text_merge::join_text(&str, &str, &str, bool) -> alloc::vec::Vec<tine_text::text_merge::Piece>
+pub fn tine_text::text_merge::merge_disjoint(&str, &str, &str) -> core::option::Option<alloc::string::String>
 pub mod tine_text::text_trace
 pub enum tine_text::text_trace::Placement
 pub tine_text::text_trace::Placement::Insert(alloc::string::String)

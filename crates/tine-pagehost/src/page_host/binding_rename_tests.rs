@@ -793,3 +793,89 @@ fn a_refused_wait_names_each_file_once_in_order() {
     );
     live.host.stop();
 }
+
+/// GH #964: the command line renames a page while its user types on one that
+/// links to it, letter by letter, each on the text before it as a window that
+/// has not heard of the rename. Every letter and the new link are in the file,
+/// each link changed once, and nothing asks.
+#[test]
+fn typing_through_a_rename_asks_nothing() {
+    std::thread::scope(|scope| {
+        for (ext, pages) in [("md", 1), ("org", 1), ("md", 400)] {
+            for (from, to) in [("Old", "New"), ("Old", "Old/B")] {
+                for in_link in [false, true] {
+                    if pages == 1 || (to, in_link) == ("New", true) {
+                        scope.spawn(move || typing_through_a_rename(ext, pages, from, to, in_link));
+                    }
+                }
+            }
+        }
+    });
+}
+
+fn typing_through_a_rename(ext: &str, pages: usize, from: &str, to: &str, in_link: bool) {
+    let bullet = if ext == "org" { "*" } else { "-" };
+    let text = |link: &str, typed: &str| {
+        let (a, b) = if in_link { (typed, "") } else { ("", typed) };
+        format!("{bullet} see [[{link}]] now{a}\n{bullet} other words{b}\n")
+    };
+    let file = |name: &str| format!("pages/{name}.{ext}");
+    let linked = text(from, "");
+    let referrers: Vec<_> = (0..pages).map(|n| file(&format!("r{n}"))).collect();
+    let (old, key) = (file(from), referrers[0].clone());
+    let mut files: Vec<_> = referrers.iter().map(|key| (&**key, &*linked)).collect();
+    let old_text = format!("{bullet} old\n");
+    files.push((&old, &old_text));
+    let live = Live::new(&files);
+    live.open(&key);
+    live.host.driver.shared.with_state_for_tests(|state| {
+        let delays = &mut state.progress.host.fs.delays;
+        delays.insert(super::super::io::Phase::PageTemp, Duration::from_millis(5));
+    });
+    let mut shown = live.dto(&key, &linked);
+    let target = PageId::from(file(&to.replace('/', "___")));
+    let opened = live.version(&key);
+    std::thread::scope(|scope| {
+        let renaming = scope.spawn(|| {
+            let referrers: Vec<_> = referrers.iter().map(|key| PageId::from(&**key)).collect();
+            rename(
+                &live.host,
+                &PageId::from(&*old),
+                &target,
+                &referrers,
+                &map(from, to),
+            )
+        });
+        // Typed once the host has the rename: before it, it is an unsaved page.
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while live.version(&key) == opened {
+            assert!(Instant::now() < deadline, "the rename never began");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        for end in 1..=" typed on".len() {
+            let mut typed = live.dto(&key, &text(from, &" typed on"[..end]));
+            for (now, was) in typed.blocks.iter_mut().zip(&shown.blocks) {
+                now.id.clone_from(&was.id);
+            }
+            live.submit_dto_from(&key, &typed, &shown);
+            shown = typed;
+            std::thread::sleep(Duration::from_millis(60));
+        }
+        renaming.join().unwrap().unwrap();
+    });
+    let want = text(to, " typed on");
+    live.until_disk(&key, &want);
+    std::thread::sleep(Duration::from_millis(2500));
+    let state = live.host.driver.shared.state_for_tests();
+    let page = &state.progress.host.pages[&key];
+    let held = String::from_utf8_lossy(page.buf.as_deref().unwrap()).into_owned();
+    let case = format!("{ext}, {pages} pages, {from} to {to}, {in_link}");
+    assert_eq!((held, page.conflict), (want.clone(), false), "{case}");
+    drop(state);
+    assert_eq!(live.disk(&key), want, "{case}");
+    for other in &referrers[1..] {
+        assert_eq!(live.disk(other), text(to, ""), "{case}: {other}");
+    }
+    assert!(!live.root.join(&old).exists(), "{case}");
+    live.host.stop();
+}

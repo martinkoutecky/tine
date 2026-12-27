@@ -50,7 +50,7 @@ struct Graph {
 
 const ALONE: Graph = Graph {
     unrelated: 0,
-    aged: false,
+    aged: true,
     held: 0,
     no_watcher: false,
 };
@@ -298,7 +298,10 @@ fn an_edits_publication_does_not_scale_with_the_unrelated_graph() {
             "I-13/R4(a): an edit's publication must not read or stamp unrelated pages \
              (aged={aged}); exemplar page_host/binding_bridge.rs index()"
         );
-        assert_eq!(large.files_written, 1, "the edit's one save");
+        // A page another program wrote a moment ago waits until it is done; the
+        // text is in a recovery record meanwhile, one file and its two syncs.
+        let record = u64::from(!aged);
+        assert_eq!(large.files_written, 1 + record, "the edit's one save");
         // PC-3 (s3b O6): the delivery's and dispatch's writer sections run
         // under `Writing::contain`, whose unwind containment adds no
         // read, write, stat, sync or parse. The exact path, from submit to
@@ -322,6 +325,9 @@ fn an_edits_publication_does_not_scale_with_the_unrelated_graph() {
                 ("files_written", c.files_written),
             ]
         };
+        // The record goes after the save: its folder's sync is counted when it
+        // ends before the save is heard of.
+        let removed = small.fsyncs.saturating_sub(2 + 2 * record).min(record);
         let pinned = [
             ("full_reads", 1),
             ("preamble_reads", 0),
@@ -332,8 +338,8 @@ fn an_edits_publication_does_not_scale_with_the_unrelated_graph() {
             ("store_reads", 0),
             ("watcher_reads", 0),
             ("observation_reads", 0),
-            ("fsyncs", 2),
-            ("files_written", 1),
+            ("fsyncs", 2 + 2 * record + removed),
+            ("files_written", 1 + record),
         ];
         assert_eq!(
             io(&small),
@@ -343,9 +349,11 @@ fn an_edits_publication_does_not_scale_with_the_unrelated_graph() {
         // Every in-memory revision (`FileRev::from_bytes`, O(page bytes)) on
         // the same path. The publication's bookkeeping adds none: it keeps
         // the revision its indexing hashed (#964 review F1; was 11). The base
-        // comparison inside the publication hashes nothing (was 10).
+        // comparison inside the publication hashes nothing (was 10). The first
+        // submit on an opened page hashes the text it was typed on, to know
+        // that the index has the blocks of that text and not of a later one.
         assert_eq!(
-            hashes, 9,
+            hashes, 10,
             "PC-4: a successful own publication hashes its bytes once, in indexing \
              (aged={aged}); exemplar page_host/binding_bridge.rs index()"
         );

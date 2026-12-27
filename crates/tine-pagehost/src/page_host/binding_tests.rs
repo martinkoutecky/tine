@@ -75,6 +75,7 @@ impl Unit {
         let key = PageKey::from("a.md");
         let id = self.progress.host.last_admitted + 1;
         let handoff = Handoff {
+            typed_on: None,
             session: Some(self.book.session),
             bytes: text(bytes),
             exact: true,
@@ -1017,7 +1018,7 @@ fn q1_trace(
             live.host.session(),
             &key,
             &dto,
-            Some(&(text(bytes), None)),
+            Some(&Source::EditedFrom(text(bytes), None)),
             &[],
         )
     };

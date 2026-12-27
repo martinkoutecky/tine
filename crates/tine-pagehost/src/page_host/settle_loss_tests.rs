@@ -184,8 +184,8 @@ fn left(shape: Shape, row: &Row) -> Vec<(&'static str, Option<&'static str>)> {
 fn joined(shape: Shape, row: &Row) -> Option<(&'static str, &'static str)> {
     let waits = shape.end(row) == Waits && row.3 == Some(OTHER);
     match shape {
-        Merge if waits => Some(("c.md", "- other\n- old\n")),
-        Pull if row.2 == Some(CHANGED) => Some(("a.md", "- changed\n- pulled\n")),
+        Merge if waits => Some(("c.md", "- old\n- other\n")),
+        Pull if row.2 == Some(CHANGED) => Some(("a.md", "- pulled\n- changed\n")),
         _ => None,
     }
 }

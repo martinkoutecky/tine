@@ -1,7 +1,7 @@
 //! One page the host holds: its text, what that was made from, and how it
 //! meets a window's text or its file's.
+use super::known::Texts;
 use super::*;
-use tine_text::page_join::join_files;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) enum Base {
@@ -34,6 +34,12 @@ pub(super) struct Page {
     pub(super) first: Option<First>,
     /// Outer None means no observation; inner None means observed no file.
     pub(super) obs: Option<Text>,
+    /// It was typed on again before its deletion had taken the file away: what
+    /// is still there was deleted, and only the user brings it back.
+    pub(super) unremoved: bool,
+    /// A clash came while it asked already: what gave way stands beside its own
+    /// blocks, and only the user says which stay.
+    pub(super) beside: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +48,8 @@ pub(super) struct First {
     pub(super) version: u64,
     /// `text` with only the places of the clash as they were.
     was: Text,
+    /// Its blocks that the page no longer has, as a page's text.
+    lost: Text,
 }
 
 impl Page {
@@ -49,9 +57,33 @@ impl Page {
         !self.typed && !self.risk && self.base == Base::Known(self.buf.clone())
     }
 
-    pub(super) fn submit(&mut self, bytes: Text, version: u64) {
+    /// The page was given `bytes`; `carried`: a move of its text waits, so its
+    /// file still has to go.
+    pub(super) fn submit(&mut self, bytes: Text, version: u64, carried: bool) {
+        self.typed_over(carried);
+        self.take_text(bytes, version);
+    }
+
+    fn typed_over(&mut self, carried: bool) {
+        if !carried && self.buf.is_none() && matches!(self.base, Base::Known(Some(_))) {
+            self.unremoved = !self.conflict;
+            let deleted = std::mem::replace(&mut self.base, Base::Known(None));
+            if let (Base::Known(deleted), Some(obs)) = (deleted, &mut self.obs) {
+                // Its file still has it, unless another text was seen there.
+                if !self.conflict && !self.unjoined {
+                    *obs = deleted;
+                }
+            }
+            // The deleted text was seen in the file: ask now, also while the
+            // save that would find it cannot even start.
+            self.conflict |= matches!(self.obs, Some(Some(_)));
+            self.risk |= self.conflict;
+        }
+    }
+
+    fn take_text(&mut self, bytes: Text, version: u64) {
         if bytes.is_none() {
-            self.first = None;
+            (self.first, self.beside) = (None, false);
         }
         self.buf = bytes;
         self.typed = true;
@@ -63,15 +95,17 @@ impl Page {
     /// A clash asks either way: text that is in no file is saved first.
     pub(super) fn submit_behind(
         &mut self,
-        format: Format,
+        texts: &mut Texts,
         from: &Text,
         sent: Text,
         version: u64,
         asks: bool,
+        carried: bool,
     ) {
         if self.buf == sent {
-            return self.submit(sent, version);
+            return self.take_text(sent, version);
         }
+        self.typed_over(carried);
         if self.clean() {
             // A page without a file is an empty text to its window.
             let none = self.buf.is_none() && from.as_deref() == Some(b"");
@@ -79,66 +113,100 @@ impl Page {
             self.risk |= self.unjoined;
             self.obs = Some(self.buf.clone());
             self.base = Base::Known(if none { None } else { from.clone() });
-            return self.submit(sent, version);
+            return self.take_text(sent, version);
         }
-        let Some([was, mine, held]) = strings([from, &sent, &self.buf]) else {
-            (self.conflict, self.risk) = (true, true);
-            return self.submit(sent, version);
+        let joined = match asks && self.buf != *from {
+            true => Some((sent.clone(), Some(from.clone()))),
+            false => texts.join(from, &sent, &self.buf),
         };
-        let (page, left) = match asks && self.buf != *from {
-            true => (mine.to_owned(), Some(was.to_owned())),
-            false => join_files(format, was, mine, held),
+        let Some((mut page, left)) = joined.filter(|_| self.buf.is_some()) else {
+            (self.conflict, self.risk) = (true, true);
+            return self.take_text(sent, version);
         };
         if let Some(left) = left {
-            // Asked about already: these places too.
-            let with = |old: &Text| {
-                let old = strings([&self.buf, &self.buf, old]).map(|[.., old]| old);
-                let all = old.map(|old| join_files(format, held, &left, old).0);
-                Some(all.unwrap_or_else(|| left.clone()).into_bytes().into())
-            };
-            match (&self.base, &self.first) {
-                (Base::Known(base), _) if self.conflict => self.base = Base::Known(with(base)),
+            let held = self.buf.clone();
+            let lost = texts.lost(from, &held, &page);
+            let beside = self.conflict || self.first.is_some();
+            match (&self.base, &mut self.first) {
+                // Asked about already: these places too, and the words that
+                // give way here stand beside the page's.
+                (Base::Known(base), _) if self.conflict => {
+                    self.base = Base::Known(texts.ask_too(&held, &left, base));
+                }
                 (_, Some(first)) => {
-                    let was = with(&first.was);
-                    self.first.as_mut().unwrap().was = was;
+                    first.was = texts.ask_too(&held, &left, &first.was);
                 }
                 _ if self.conflict => {}
                 _ => {
                     self.first = Some(First {
-                        text: self.buf.clone(),
+                        text: held,
                         version: self.version,
-                        was: Some(left.into_bytes().into()),
+                        was: left,
+                        lost: lost.clone(),
                     })
                 }
             }
+            if beside && lost.is_some() {
+                page = texts.beside(&page, &lost);
+                self.beside = true;
+            }
         }
-        self.submit(Some(page.into_bytes().into()), version);
+        self.take_text(page, version);
     }
 
     /// Join `buf`, made from `before`, with `theirs`, the text its file has;
     /// `asks`: the user wants to do that.
-    pub(super) fn join(&mut self, format: Format, before: &Text, theirs: &Text, asks: bool) {
+    pub(super) fn join(&mut self, texts: &mut Texts, before: &Text, theirs: &Text, asks: bool) {
         if let Some(first) = self.first.take() {
             let version = std::mem::replace(&mut self.version, first.version);
             let mine = std::mem::replace(&mut self.buf, first.text);
-            self.join(format, before, theirs, asks);
-            return self.submit_behind(format, &first.was, mine, version, asks);
+            self.join(texts, before, theirs, asks);
+            return self.submit_behind(texts, &first.was, mine, version, asks, false);
         }
         self.unjoined = false;
-        let texts = strings([before, &self.buf, theirs]).filter(|_| !asks || self.buf == *before);
-        let Some([was, mine, their]) = texts else {
+        // Asking from no file: about all its file has, which the user deleted.
+        let deleted = self.unremoved || self.conflict && before.is_none();
+        let whole = deleted || self.beside || self.buf.is_none() || asks && self.buf != *before;
+        let joined = match whole {
+            true => None,
+            false => texts.join(before, &self.buf, theirs),
+        };
+        let Some((page, left)) = joined else {
             (self.conflict, self.risk) = (true, true);
             return;
         };
-        let (page, left) = join_files(format, was, mine, their);
         self.conflict = left.is_some();
         self.risk |= self.conflict;
-        let left = left.map(|left| Some(left.into_bytes().into()));
         self.base = Base::Known(left.unwrap_or_else(|| theirs.clone()));
-        self.buf = Some(page.into_bytes().into());
+        self.buf = page;
         if self.buf == *theirs {
             // Nothing in it is unsaved.
             (self.typed, self.risk) = (false, false);
+        }
+    }
+
+    /// The texts it is made of.
+    pub(super) fn texts(&self) -> impl Iterator<Item = &Text> {
+        let base = match &self.base {
+            Base::Known(base) => Some(base),
+            Base::Unknown => None,
+        };
+        let first = self
+            .first
+            .iter()
+            .flat_map(|first| [&first.text, &first.was]);
+        base.into_iter().chain([&self.buf]).chain(first)
+    }
+
+    /// What its recovery record holds. Of a clash not yet saved both sides, for
+    /// the user to choose: which one the file has is not known any more.
+    pub(super) fn recorded(&self) -> (Base, Text) {
+        match &self.first {
+            Some(first) if first.lost.is_some() => {
+                (Base::Unknown, known::and(&self.buf, &first.lost))
+            }
+            _ if self.beside => (Base::Unknown, self.buf.clone()),
+            _ => (self.base.clone(), self.buf.clone()),
         }
     }
 
@@ -153,6 +221,7 @@ impl Page {
         self.unjoined = self.obs != Some(base.clone());
         self.base = Base::Known(base);
         self.risk |= self.unjoined;
+        (self.unremoved, self.beside) = (false, false);
     }
 
     /// Take the page's buffer at `version` and mark it at risk.
@@ -171,6 +240,7 @@ impl Page {
     /// on them. With them the clash is in the file, and the page asks.
     pub(super) fn renamed(&mut self, bytes: &Text) {
         self.base = Base::Known(bytes.clone());
+        self.unremoved = false;
         if let Some(first) = self.first.take_if(|first| first.text == *bytes) {
             self.base = Base::Known(first.was);
             self.obs = Some(first.text);
@@ -198,7 +268,7 @@ impl Page {
         }
         self.unjoined = false;
         if self.base == Base::Known(bytes.clone()) {
-            self.conflict = false;
+            self.conflict = self.beside;
         } else if self.clean() {
             self.buf = bytes.clone();
             self.base = Base::Known(bytes);
@@ -207,12 +277,13 @@ impl Page {
             self.typed = false;
         } else if self.buf == bytes {
             self.base = Base::Known(bytes);
-            self.conflict = false;
+            (self.conflict, self.beside) = (false, false);
         } else {
             self.unjoined = self.base != Base::Unknown;
             self.conflict |= !self.unjoined;
             self.risk = true;
         }
+        self.unremoved &= self.conflict || self.unjoined;
     }
 
     /// Its file holds another text than it was made from, joined or not.

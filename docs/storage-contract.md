@@ -149,17 +149,31 @@ file is not what the page was made from, the host joins the three
   waits too: the program may not have finished.
 - **The base** becomes Tine's own text when its rename succeeds, whatever the
   read back finds.
-- **The join** takes both sides' changes to the list of blocks as Git joins
-  lines; new blocks at one place both stay, the user's first. In one block both
-  sides' words are joined where a word neither changed stands between them.
-  Whatever else both changed is a question, and so is what one side changed
-  where the other took it away, a state, priority, date or property one side
-  changed in a block the other changed otherwise, and a result in which a block
-  stands under another parent than its writer gave it. Layout alone never asks,
-  and the file keeps its own.
-- **A question** is about those places only: what the page was made from becomes
+- **The join** takes the file's page whole and makes the user's changes in it:
+  the blocks the user changed, added, moved or removed, told by the keys the
+  window gave them (`page_host/known.rs` keeps the pages of the texts in use;
+  a text without one, as after a crash, is told by its words, and asks more
+  often: also when a new block of it is like one that is new in the file). A block that is new on both sides under one
+  key is one block, and its two texts ask. A change is made where its block is found in the file. Which block is
+  which is answered in one place, `tine_text::same_blocks`, also for the keys the
+  index keeps: surely the same by its `id::`, by a text that stands once in
+  both, in an unchanged run, or alone in its place with half its words; else by
+  its place only, which gives a key and never a change. In one block both sides'
+  words are joined where a word neither changed stands between them. New blocks
+  at one place both stay, the user's first. Whatever has no certain place asks,
+  and so does a state, priority, date or property one side changed in a block
+  the other changed otherwise. Layout alone never asks, and the file keeps its
+  own.
+- **A question** is about closed places only: what lies between the nearest
+  found blocks the user did not touch, with every other place a block of it
+  stands in. There the page is the user's; what the page was made from becomes
   the file's text with only them as they were, and the review
-  (`live_conflict_diff`, `PageHost::base_text`) shows no other. No part of the
+  (`live_conflict_diff`, `PageHost::base_text`) shows no other. It goes on
+  asking, whatever is written meanwhile, until the user answers or the file has
+  there what one of the two had. A late text that clashes with a page that asks
+  already puts what gave way beside the page's blocks; then only the user ends
+  the question (`Page::beside`). A side without the block says "not found": a
+  program may have moved it. No part of the
   page is saved while it asks. The review is read again when the host takes
   newer input of that page or sees its file change, never for another page.
 - **A window that is behind** (the host's text went on under what it sent) is
@@ -175,15 +189,24 @@ file is not what the page was made from, the host joins the three
   window keeps a page open for that minute.
 - "Always ask before applying an external change" asks instead of joining.
 
+Taken for granted by the join, because the file cannot tell: one block between
+the same two neighbours with half its words is the same block; of equal blocks,
+equal in all above and below, the first is the first; a text that stands once
+before and once now is the same block. Otherwise the change goes to the block
+that looks like it.
+
 Not covered: a program that writes in place and pauses for longer than the
 wait, or during a flush, a close or a stop; a late program whose read is older
 than a minute (its text stands, unnamed); a kill in the half second before a
 recovery record is made. A crash may bring a question back that the join or the
-user had settled just before. Cost: none for a key press; a save asks the file's
+user had settled just before. After one, new text for a
+page that had no file asks when there is one: its blocks may be those the user
+had deleted. So do two texts that clashed before either was saved. Cost: none for a key press; a save asks the file's
 date once or twice more and reads and parses nothing more unless the file
 changed; an outside write under a page with nothing unsaved compares two texts
 only within a minute of a save. Proof: `crates/tine-text/tests/page_join.rs`
-(random page pairs), `page_host/outside_random_tests.rs` (random sequences of
+(random page pairs), `page_like.rs` (blocks numbered by the test, which share
+their words), `page_host/outside_random_tests.rs` (random sequences of
 typing, saves, programs, deletions, kills), `docs/storage-model/quint/outside.py`.
 
 A failed config read opens the graph read-only: existing files remain readable,
@@ -1659,10 +1682,25 @@ order itself lives in memory only.
   order (`Order::runs`), never from a page's text, so its record goes whatever is
   typed on its pages, and that text has a record of its own (`old_page_tests.rs`,
   `a_rename_given_up_stays_given_up_over_every_start`).
-- **Text typed on the old page** of a running rename, or on any page an
-  operation is removing, ends that removal and is saved like any other text,
-  also while the draft directory cannot be written, after the look above. No later start removes that
-  page: its file is no longer as the operation found it.
+- **Text typed on the old page of a running rename or merge** ends that
+  removal and is saved like any other text, also while the draft directory
+  cannot be written, after the look above. No later start removes that page:
+  its file is no longer as the operation found it. The old text stands on the
+  new page.
+- **Text typed on a page whose deletion is not finished** (by a deletion, a
+  pull or another operation that moves no page) was typed on no file
+  (`Page::submit`). The deleted text stands nowhere else, so its file is not
+  replaced: the removal ends, both texts are kept and Tine asks, also after any
+  number of starts. "Keep mine" copies the file into the trash first and is
+  refused while that fails; "Use disk" leaves the file. "Keep mine" is checked
+  as an edit of the file (header properties neither dropped nor moved into the
+  outline) only where the text was not typed on no file. A start reads such a
+  record as typed on an unknown text, so after it "Keep mine" is checked against
+  the file again and can be refused. Until an answer the typed text stays on the
+  page, unsaved, and typing goes on. While it runs, Tine names the unfinished
+  deletion in the question; after a restart it no longer knows that (proof
+  `crates/tine-ops/tests/attack_proof.rs`, `h_…`; model `ownTypedOnDeleted`,
+  mutant `MTypedOnOld`).
 - Tag `1` files, the decisions Tine wrote until December 2026, are read and
   never written. Each one, a damaged one included, stops its operation at the
   next start; the text typed over an endpoint is that page's record.

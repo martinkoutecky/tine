@@ -32,6 +32,20 @@ it("a saved page stays open a minute, then closes", async () => {
   client.retire();
 });
 
+it("another file that wants its name has it at once, but never over text not yet saved", async () => {
+  const { client, host, doc } = await savedAndLeft();
+  doc.type("P", "a mine too");
+  client.noteEdit("P", "save-block");
+  client.letGo("P");
+  expect(host.count("close")).toBe(0);
+  client.sendNow("P");
+  await tick();
+  client.receive(mail(host.session, host.keyOf("P"), mailPage(5, { kind: "unchanged", rev: "r5" }), took(host.last("submit").id, 5)));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(host.count("close")).toBe(1);
+  client.retire();
+});
+
 it("the page shows what the other program wrote and stays until the words are answered for", async () => {
   const ctx = await savedAndLeft();
   const { client, host, doc } = ctx;

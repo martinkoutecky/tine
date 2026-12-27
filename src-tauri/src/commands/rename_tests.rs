@@ -541,6 +541,7 @@ fn unchanged_save_recovery_cost_is_one_page_and_no_graph_walk() {
     store.whole_graph().unwrap();
     let data = tempfile::tempdir().unwrap();
     let host = tine_pagehost::PageHost::start_for_tests(&store, data.path()).unwrap();
+    host.files_are_old_for_tests();
     assert!(host.quiescent_for_tests());
     tine_base::cost_counters::reset();
     let started = std::time::Instant::now();

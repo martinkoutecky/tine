@@ -56,6 +56,82 @@ fn gh964_large_page_typing_without_cli_publishes() {
     live.host.stop();
 }
 
+/// GH #964, the reporter's loop: a letter every 150 ms in one block while the
+/// command line edits 120 others of a page of 2,500, reading the page again
+/// once when it moved under it, as `tine edit` does. No edit is refused and
+/// nothing asks.
+#[test]
+fn gh964_typing_beside_a_loop_of_edits_loses_neither() {
+    // The page has 125 times as many blocks: 20 for the page of the report.
+    let every = std::env::var("TINE_LOOP_EVERY").map_or(2, |n| n.parse().unwrap());
+    let blocks = |typed: &str, edits: usize| -> String {
+        let block = |n| match n {
+            0 => format!("- block 0 of the page{typed}\n"),
+            n if n % every == 0 && n / every <= edits => format!("- block {n} edited\n"),
+            n => format!("- block {n} of the page\n"),
+        };
+        (0..125 * every).map(block).collect()
+    };
+    let live = Live::new(&[("pages/a.md", &blocks("", 0))]);
+    let (key, opened) = live.open("pages/a.md");
+    let page = PageId::from(key.clone());
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let (host, file) = (&live.host, live.root.join(&key));
+    let (typed, slowest) = std::thread::scope(|scope| {
+        let edits = scope.spawn(|| {
+            let mut slowest = Duration::ZERO;
+            for n in 1..=120 {
+                let start = Instant::now();
+                let mut again = [true, false].into_iter();
+                loop {
+                    host.flush_input(&[page.clone()]).unwrap();
+                    let old = fs::read_to_string(&file).unwrap();
+                    let (was, now) = (
+                        format!("- block {} of the page\n", n * every),
+                        format!("- block {} edited\n", n * every),
+                    );
+                    let new = old.replacen(&was, &now, 1);
+                    assert_ne!(new, old, "{was}");
+                    let write = Effect::Write(bytes(&new));
+                    let write = vec![(&*key, write, Expected::Bytes(bytes(&old)))];
+                    match host.apply(op(write, Input::Flush)) {
+                        Err(ApplyRefusal::Changed) if again.next().unwrap() => {}
+                        applied => break applied.map(|_| ()).unwrap(),
+                    }
+                }
+                slowest = slowest.max(start.elapsed());
+            }
+            done.store(true, std::sync::atomic::Ordering::Release);
+            slowest
+        });
+        // The window never hears of an edit: each letter is typed on its text
+        // before it, which has none of them.
+        let (mut typed, mut shown) = (String::new(), live.dto(&key, &blocks("", 0)));
+        let id = live.submit_dto_from(&key, &shown, &shown);
+        assert!(
+            live.answer(&key, id).answer.unwrap().took,
+            "{}",
+            opened.version
+        );
+        while !done.load(std::sync::atomic::Ordering::Acquire) && !edits.is_finished() {
+            typed.push(char::from(b'a' + (typed.len() % 26) as u8));
+            let mut next = live.dto(&key, &blocks(&typed, 0));
+            for (now, was) in next.blocks.iter_mut().zip(&shown.blocks) {
+                now.id.clone_from(&was.id);
+            }
+            let id = live.submit_dto_from(&key, &next, &shown);
+            assert!(live.answer(&key, id).answer.unwrap().took);
+            shown = next;
+            std::thread::sleep(Duration::from_millis(150));
+        }
+        (typed, edits.join().unwrap())
+    });
+    println!("{} letters, the slowest edit {slowest:?}", typed.len());
+    live.host.flush_input(&[page]).unwrap();
+    live.until_disk(&key, &blocks(&typed, 120));
+    live.host.stop();
+}
+
 #[test]
 fn a_spelling_move_publishes_once_before_success_or_sync_error() {
     for fail_sync in [false, cfg!(unix)] {

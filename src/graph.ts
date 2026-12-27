@@ -192,7 +192,7 @@ export async function authorizeGraphAccess(path: string, previous?: string): Pro
  * a notice and the graph as it was, and returns aborted. */
 export async function loadGraphPath(
   requestedPath: string,
-  options: { forceRefresh?: boolean; transitionHeld?: boolean; moveInto?: string } = {}
+  options: { forceRefresh?: boolean; transitionHeld?: boolean; moveInto?: { parent: string; to: string } } = {}
 ): Promise<LoadGraphPathOutcome> {
   const { moveInto } = options;
   const forceRefresh = options.forceRefresh === true || moveInto !== undefined;
@@ -350,8 +350,8 @@ export async function loadGraphPath(
   try {
     if (moveInto === undefined) result = await backend().loadGraph(path);
     else {
-      waitingToast = pushToast(msg("graph-move-running", { path: movedPath(path, moveInto) }), "info", { sticky: true });
-      const moved = await backend().moveGraph(moveInto, consumedAnswer());
+      waitingToast = pushToast(msg("graph-move-running", { path: moveInto.to }), "info", { sticky: true });
+      const moved = await backend().moveGraph(moveInto.parent, consumedAnswer());
       if (moved.kind === "refused" && moved.refusal.reason === "halted") {
         // No page host runs, so nothing typed could be kept: input stays frozen.
         unfreeze = null;
@@ -950,11 +950,6 @@ export function installDailyJournalTemplate(): () => void {
   });
 }
 
-/** Where the graph at `root` goes in the folder `parent`: its name stays. */
-function movedPath(root: string, parent: string): string {
-  return `${parent.replace(/\/+$/, "")}/${root.slice(root.lastIndexOf("/") + 1)}`;
-}
-
 function moveRefused(refusal: MoveRefusal): void {
   const [reason, detail] = refusal.reason === "unsaved"
       ? refusal.pages.length ? [refusal.reason, refusal.pages.join(", ")] : ["unsaved-unknown", ""]
@@ -976,12 +971,13 @@ export async function moveGraph(): Promise<void> {
   try {
     const chosen = await chooseNewGraphParent("move");
     if (chosen.kind === "aborted" || !owner()) return;
-    const path = movedPath(from, chosen.dir);
-    const confirmed = await readOwned(owner, backend().confirm(t("graph-move-confirm", { path }),
+    const to = await readOwned(owner, backend().moveDestination(chosen.dir));
+    if (to.kind === "stale") return;
+    const confirmed = await readOwned(owner, backend().confirm(t("graph-move-confirm", { path: to.value }),
       { okLabel: t("graph-home-move"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
-    if ((await loadGraphPath(from, { moveInto: chosen.dir })).kind === "aborted") return;
-    pushToast(msg("graph-move-done", { path: graphMeta()?.root ?? path }), "success", {
+    if ((await loadGraphPath(from, { moveInto: { parent: chosen.dir, to: to.value } })).kind === "aborted") return;
+    pushToast(msg("graph-move-done", { path: graphMeta()?.display_root ?? to.value }), "success", {
       sticky: true, action: { label: msg("graph-home-delete-old"), run: () => void deleteOldGraphCopy(from) },
     });
   } catch (error) {

@@ -398,6 +398,7 @@ export interface MessageArgs {
   "confirm-uninstall": {};
   "conflict-bar-leave-out": {};
   "conflict-bar-live-notice": { "name": string | number };
+  "conflict-bar-not-removed-notice": { "name": string | number };
   "conflict-bar-put-back": {};
   "conflict-bar-review": {};
   "conflict-bar-taken": { "more": number; "name": string | number; "words": string | number };
@@ -698,6 +699,7 @@ export interface MessageArgs {
   "diff-rows-hide-the-full-bodies": {};
   "diff-rows-merged": {};
   "diff-rows-merged-tool": {};
+  "diff-rows-not-found": {};
   "diff-rows-only-blanks-differ": {};
   "diff-rows-pre-selected-from-the-last-version-both-sides": {};
   "diff-rows-show-all-lines": { "line_count": string | number };

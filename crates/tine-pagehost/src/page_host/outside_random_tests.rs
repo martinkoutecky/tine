@@ -11,7 +11,9 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
+use tine_text::doc::{DocBlock, Document};
 use tine_text::layout_retention::save_page;
+use tine_text::same_blocks::same_blocks;
 
 #[path = "../../../tine-text/tests/page_cases.rs"]
 mod page_cases;
@@ -22,6 +24,9 @@ mod page_cases;
 struct Window {
     text: String,
     from: String,
+    /// The two with the keys of their blocks, as a window has them.
+    page: Arc<Document>,
+    typed_on: Arc<Document>,
     version: u64,
     open: bool,
     /// A word is being composed: what the host has waits until it is done.
@@ -69,6 +74,9 @@ struct World {
     unsaved: HashSet<String>,
     /// Words a program took out again within a minute of their save.
     taken: HashSet<String>,
+    /// Words the file had before, which the user kept in an answer, and those
+    /// they left out: the notice is not about them.
+    kept: HashSet<String>,
     /// What a command of Tine's is making of the page: until the host has it,
     /// a kill may lose it.
     landing: Option<(String, String)>,
@@ -78,6 +86,8 @@ struct World {
     /// There the other side is Tine's commands, not programs.
     commands: bool,
     log: Vec<String>,
+    /// A block that lost its key while the user was in it.
+    wrong: Option<String>,
     _root: tempfile::TempDir,
 }
 
@@ -170,10 +180,12 @@ impl World {
             written: Some(0),
             unsaved: HashSet::new(),
             taken: HashSet::new(),
+            kept: HashSet::new(),
             landing: None,
             apart: page.iter().position(|row| long(&row.1)).filter(|_| apart),
             commands: apart && seed % 2 == 0,
             log: Vec::new(),
+            wrong: None,
             _root: root,
         };
         world.open();
@@ -230,7 +242,8 @@ impl World {
             if now != file {
                 self.written = None;
                 let there = Words::split(&now);
-                self.unsaved.retain(|word| there.contains(word));
+                let saved = self.page().is_none_or(Page::clean);
+                self.unsaved.retain(|word| !saved || there.contains(word));
                 // Tine saved: only its host runs here.
                 let at = Some(self.now());
                 for word in Words::split(&now).difference(&Words::split(&file)) {
@@ -328,6 +341,16 @@ impl World {
         }
         let named = Words::split(&taken.blocks.join(" "));
         let there = Words::split(&self.file());
+        // It makes the change again, so what that took out goes too.
+        let without = &Words::split(&text_of(&taken.from)) - &Words::split(&text_of(&taken.saved));
+        for word in without.iter().filter(|_| put_back) {
+            if let Some(story) = self.words.get_mut(word) {
+                (story.there, story.again) = (false, true);
+            }
+        }
+        if !put_back {
+            self.kept.extend(named.iter().cloned());
+        }
         for word in &named {
             let gone = !there.contains(word);
             if gone {
@@ -349,6 +372,64 @@ impl World {
             });
         }
         self.p.written.answered(self.key, put_back);
+        self.run();
+    }
+
+    /// The user keeps one side of what the page asks about, as the window has
+    /// both: a program may have written again since.
+    fn chooses(&mut self) {
+        self.send();
+        let sides = self.page().filter(|page| page.conflict);
+        let Some((mine, Some(theirs))) = sides.map(|page| (page.buf.clone(), page.obs.clone()))
+        else {
+            return;
+        };
+        let keeps = self.case.rng.below(2) == 0;
+        let (kept, left) = match keeps {
+            true => (mine, theirs.clone()),
+            false => (theirs.clone(), mine),
+        };
+        if kept.is_none() {
+            return;
+        }
+        self.log
+            .push(["takes the file's", "keeps mine"][usize::from(keeps)].into());
+        self.gives_up();
+        self.typed_on_cut |= self.cut.contains(&text_of(&theirs));
+        // What a program took out since, unseen, is not put back by this.
+        let mut unseen = &Words::split(&text_of(&theirs)) - &Words::split(&self.file());
+        unseen.retain(|word| !keeps && self.words.contains_key(word));
+        let stories = unseen
+            .into_iter()
+            .map(|word| self.words.remove_entry(&word).unwrap());
+        let stories: Vec<_> = stories.collect();
+        self.note(&text_of(&left), &text_of(&kept), true);
+        self.words.extend(stories);
+        // What that side has the user accepts as it is there.
+        let page = Words::of(&read(&text_of(&kept), self.case.org));
+        let older: HashSet<_> = self
+            .older
+            .iter()
+            .flat_map(|text| Words::split(text))
+            .collect();
+        for word in page.0.keys() {
+            if older.contains(word) {
+                self.kept.insert(word.clone());
+            }
+            if let Some(story) = self.words.get_mut(word) {
+                story.again |= !story.there || page.1.contains(word);
+            }
+        }
+        self.window.text = text_of(&kept);
+        self.window.from = self.window.text.clone();
+        self.window.page = keyed(&self.window.text, self.case.org, &self.window.page);
+        self.window.typed_on = self.window.page.clone();
+        self.request(RequestKind::Submit {
+            bytes: kept,
+            version: 0,
+            resolve: Some(theirs),
+            from: None,
+        });
         self.run();
     }
 
@@ -386,10 +467,38 @@ impl World {
             return;
         };
         if self.window.text == self.window.from && !self.window.composing {
-            self.window.text = text_of(&page.buf);
+            let before = std::mem::replace(&mut self.window.text, text_of(&page.buf));
             self.window.from = self.window.text.clone();
+            let known = self.p.host.documents.page(self.key, &page.buf).cloned();
+            let read = || keyed(&self.window.text, self.case.org, &self.window.page);
+            let known = known.unwrap_or_else(read);
+            let old = std::mem::replace(&mut self.window.page, known.clone());
+            self.window.typed_on = known;
+            self.typed_block_stays(&before, &old);
             self.window.version = page.version;
         }
+    }
+
+    /// The block the user typed in is the same one, whatever a program did to
+    /// the others, or to other words of it.
+    fn typed_block_stays(&mut self, before: &str, old: &Document) {
+        let mut now = HashMap::new();
+        each(&self.window.page.roots, &mut |block| {
+            let words = Words::split(block.raw());
+            now.extend(words.into_iter().map(|word| (word, block.uuid.clone())));
+        });
+        // Nor is it promised for the block a program's write is cut off in.
+        let cut = [&*self.window.text, before].map(|text| self.cut.contains(text));
+        let cut = cut.contains(&true) || self.typed_on_cut || self.apart.is_none();
+        let mut lost = None;
+        each(&old.roots, &mut |block| {
+            let own = Words::split(block.raw()).into_iter();
+            let mut own = own.filter(|word| by(word) == 'm' && !cut);
+            if own.any(|word| now.get(&word).is_some_and(|key| *key != block.uuid)) {
+                lost = Some(block.raw().to_owned());
+            }
+        });
+        self.wrong = self.wrong.take().or(lost);
     }
 
     fn wait(&mut self, ms: u64) {
@@ -446,6 +555,7 @@ impl World {
         };
         self.typed_on_cut |= self.cut.contains(&self.window.text);
         self.log.push(format!("types\n{text}"));
+        self.window.page = keyed(&text, self.case.org, &self.window.page);
         self.window.text = text;
         self.window.composing = false;
     }
@@ -473,6 +583,8 @@ impl World {
             from,
         });
         self.window.from.clear();
+        self.window.page = Arc::default();
+        self.window.typed_on = Arc::default();
         self.run();
     }
 
@@ -492,6 +604,30 @@ impl World {
         self.log.push("sends".into());
         let (from, to) = (self.window.from.clone(), self.window.text.clone());
         self.note(&from, &to, true);
+        // What stands there twice, as after a clash, may be changed in one place.
+        for word in Words::of(&read(&from, self.case.org)).1 {
+            self.words
+                .entry(word)
+                .and_modify(|story| story.again = true);
+        }
+        // A block with a new key is a new one, also with words that a program
+        // took out of the page since.
+        let mut keys = HashSet::new();
+        each(&self.window.typed_on.roots, &mut |block| {
+            keys.insert(block.uuid.clone());
+        });
+        each(&self.window.page.roots, &mut |block| {
+            for word in Words::split(block.raw()) {
+                let story = self.words.get_mut(&word).filter(|word| !word.there);
+                if let Some(story) = story.filter(|_| !keys.contains(&block.uuid)) {
+                    story.again = true;
+                }
+            }
+        });
+        let documents = &mut self.p.host.documents;
+        for (text, page) in [(&from, &self.window.typed_on), (&to, &self.window.page)] {
+            documents.keep(self.key, &Some(Arc::from(text.as_bytes())), page);
+        }
         let version = self.window.version;
         let sent = |from: Option<&str>| RequestKind::Submit {
             bytes: Some(Arc::from(to.as_bytes())),
@@ -512,11 +648,15 @@ impl World {
             self.request(sent(Some(&from)));
         }
         self.window.from = to;
+        self.window.typed_on = self.window.page.clone();
         self.run();
     }
 
     /// Who wrote what: the words that differ.
     fn note(&mut self, was: &str, now: &str, mine: bool) {
+        // "TODO DONE m1z" is a block of two words, and "TODO DONE p2z" keeps half.
+        let two = |line: &&str| line.contains("TODO DONE") || line.contains("DONE TODO");
+        let two = Words::split(&was.lines().filter(two).collect::<Vec<_>>().join("\n"));
         let mut with = blocks(now, self.case.org);
         let (was, now) = (Words::split(was), Words::split(now));
         if self.page().is_none_or(Page::clean) {
@@ -533,6 +673,16 @@ impl World {
                 if let Some(word) = self.words.get_mut(word).filter(|word| !word.there) {
                     word.again = true;
                 }
+            }
+        }
+        // A block a program writes on, it has read: its words are no longer
+        // only Tine's, and a later write that lacks them took them out knowingly.
+        for (word, block) in with.iter().filter(|_| !mine) {
+            let wrote = block
+                .iter()
+                .any(|word| by(word) == 'p' && !was.contains(word));
+            if let Some(word) = self.words.get_mut(word).filter(|_| wrote) {
+                word.saved = None;
             }
         }
         for word in now.difference(&was) {
@@ -560,12 +710,15 @@ impl World {
             };
             old.there = false;
             // Tine's own new block that a program wrote on, it had read.
-            let left = old.with.intersection(&now).count();
-            let new = !old.with.iter().any(|word| ['w', 'p'].contains(&by(word)));
-            if new && 2 * left >= old.with.len() {
+            let with: Vec<_> = old.with.iter().filter(|word| was.contains(*word)).collect();
+            let left = with.iter().filter(|word| now.contains(**word)).count();
+            let others = with.iter().filter(|word| ['w', 'p'].contains(&by(word)));
+            let new = 2 * others.count() < with.len();
+            if new && (2 * left >= with.len() || with.len() < 2 && two.contains(word)) {
                 continue;
             }
-            if !mine && old.mine && old.saved.is_some_and(|at| at >= minute) {
+            let brought = old.mine && !self.kept.contains(word);
+            if !mine && brought && old.saved.is_some_and(|at| at >= minute) {
                 self.taken.insert(word.clone());
             }
         }
@@ -651,7 +804,6 @@ impl World {
                         self.wait(600);
                     }
                 }
-                self.gives_up();
                 self.log.push("killed".into());
                 // A record that outlives its save is joined once more.
                 let recorded = self.p.host.durable.values();
@@ -660,6 +812,18 @@ impl World {
                     self.words
                         .entry(word)
                         .and_modify(|story| story.again = true);
+                }
+                // So is what it takes out.
+                for record in self.p.host.durable.values() {
+                    if let Base::Known(base) = &record.base {
+                        let kept = Words::split(&text_of(&record.bytes));
+                        let gone = &Words::split(&text_of(base)) - &kept;
+                        for word in &gone {
+                            let story = self.words.get_mut(word);
+                            story.map(|story| (story.there, story.again) = (false, true));
+                        }
+                        self.unsaved.extend(gone);
+                    }
                 }
                 // A deletion is recorded by its operation, not in this test.
                 let undone = self
@@ -736,6 +900,7 @@ impl World {
             14 if self.apart.is_none() && self.window.open => self.deletes(),
             // What is typed while the command runs is typed on the page before.
             17 => self.answers(),
+            18 => self.chooses(),
             15 | 16 => {
                 let renames = self.case.rng.below(2) == 0;
                 if self.command(renames) {
@@ -757,6 +922,11 @@ impl World {
 
     /// The rule, once all has settled.
     fn check(&mut self) -> Result<(), String> {
+        let lost = self.wrong.take();
+        must!(
+            lost.is_none(),
+            "another block than the one typed in: {lost:?}"
+        );
         self.window.composing = false;
         self.p.host.fs.faults.clear();
         self.send();
@@ -806,7 +976,9 @@ impl World {
             let twice = Words::of(&read(text, self.case.org)).1;
             for (word, block) in blocks(text, self.case.org) {
                 let again = self.words.get(&word).is_some_and(|word| word.again);
-                if twice.contains(&word) && (asks || again) {
+                // A question may show two texts of its block.
+                let two = asks && block.iter().any(|word| twice.contains(word));
+                if two || twice.contains(&word) && again {
                     continue;
                 }
                 let was = self.words.get(&word).map(|word| &word.with);
@@ -828,15 +1000,50 @@ impl World {
             must!(shown, "{word} was taken out without a word");
         }
         for block in &named {
-            let lost = |word: &String| !['w', 'p'].contains(&by(word)) && !in_file.contains(word);
+            // Tine wrote the user's words, and all that the user kept.
+            let ours = |word: &String| {
+                let story = self.words.get(word);
+                !['w', 'p'].contains(&by(word)) || story.is_some_and(|word| word.mine)
+            };
+            let lost = |word: &String| ours(word) && !in_file.contains(word);
             let words = Words::split(block);
             must!(
-                words.is_empty() || block.contains("TODO") || words.iter().any(lost),
+                words.is_empty()
+                    || block.contains("TODO")
+                    || block.contains("DONE")
+                    || words.iter().any(lost),
                 "it names words nobody took out: {block:?}"
             );
         }
         Ok(())
     }
+}
+
+fn each(blocks: &[DocBlock], visit: &mut dyn FnMut(&DocBlock)) {
+    for block in blocks {
+        visit(block);
+        each(&block.children, visit);
+    }
+}
+
+/// `text` with the keys its blocks have in `was`.
+fn keyed(text: &str, org: bool, was: &Document) -> Arc<Document> {
+    fn give(blocks: &mut [DocBlock], ids: &mut impl Iterator<Item = tine_text::block_id::BlockId>) {
+        for block in blocks {
+            block.uuid = ids.next().unwrap();
+            give(&mut block.children, ids);
+        }
+    }
+    let mut page = read(text, org);
+    let mut old = vec![Default::default()];
+    each(&was.roots, &mut |block| old.push(block.uuid.clone()));
+    let same = same_blocks(was, &page).into_iter().skip(1);
+    let mut ids = same.map(|was| match was {
+        Some(was) => old[was.line].clone(),
+        None => uuid::Uuid::new_v4().into(),
+    });
+    give(&mut page.roots, &mut ids);
+    Arc::new(page)
 }
 
 /// Long enough to keep half its words when one changes.

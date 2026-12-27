@@ -17,6 +17,16 @@ impl PageHost {
         )
     }
 
+    /// The files here count as written long ago, not a moment ago by another
+    /// program that may write on: a save does not wait for them. For a test
+    /// that writes a page and saves it at once, and is about neither.
+    pub fn files_are_old_for_tests(&self) {
+        let old = |state: &mut State<ProductionIo, SystemClock>| {
+            state.progress.host.fs.old_files = true;
+        };
+        self.driver.shared.call(old).expect("live test host");
+    }
+
     /// Fixture-only spelling setup after the test physically moved an entry.
     /// No rewrite, refusal policy or filesystem write is performed here.
     pub fn respell_for_tests(&self, key: &str, from: &PageId, to: &PageId) {

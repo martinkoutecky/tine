@@ -3,8 +3,63 @@
 
 use crate::page_cases::{read, write, Case, Words};
 use std::collections::HashSet;
+use tine_base::format::Format;
+use tine_text::block_id::BlockId;
 use tine_text::doc::{DocBlock, Document};
-use tine_text::page_join::{join_pages, same_but_layout};
+use tine_text::page_join::{join_files, words_that_went, Joined, Keyed, Which};
+
+/// Two texts made from a third, whose blocks nobody has the keys of.
+fn join_texts(format: Format, texts: [&str; 3]) -> Joined {
+    join(format, texts.map(|text| Keyed { text, page: None }))
+}
+
+fn join(format: Format, [before, mine, theirs]: [Keyed; 3]) -> Joined {
+    let mut keys = 0;
+    let mut new_key = || {
+        keys += 1;
+        BlockId::from(format!("key {keys}"))
+    };
+    join_files(format, before, mine, theirs, &[], &mut new_key)
+}
+
+fn number(blocks: &mut [DocBlock], next: &mut usize) {
+    for block in blocks {
+        *next += 1;
+        block.uuid = format!("block {next}").into();
+        number(&mut block.children, next);
+    }
+}
+
+fn join_pages(before: &Document, mine: &Document, theirs: &Document) -> Joined {
+    let texts = [before, mine, theirs].map(write);
+    let format = [Format::Md, Format::Org][usize::from(before.org)];
+    let keyed = |at: usize| {
+        let page = [before, mine][at];
+        let known = page
+            .roots
+            .first()
+            .is_some_and(|block| !block.uuid.is_empty());
+        let (text, page) = (&*texts[at], known.then_some(page));
+        Keyed { text, page }
+    };
+    let (text, page) = (&*texts[2], None);
+    join(format, [keyed(0), keyed(1), Keyed { text, page }])
+}
+
+fn same_but_layout(a: &Document, b: &Document) -> bool {
+    let plain = |page: &Document| {
+        let rows = crate::page_cases::rows(page).into_iter();
+        let text = |text: String| {
+            text.lines()
+                .map(str::trim_end)
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        rows.map(|(depth, raw)| (depth, text(raw.trim_end().into())))
+            .collect::<Vec<_>>()
+    };
+    plain(a) == plain(b)
+}
 
 /// Whether two texts share half their words.
 fn half(a: &str, b: &str) -> bool {
@@ -38,10 +93,10 @@ fn check(before: &Document, mine: &Document, theirs: &Document) -> Result<bool, 
         "it does not read back as it is"
     );
     let [was, a, b, now] = [before, mine, theirs, page].map(Words::of);
-    let asks = joined.before.is_some();
+    let asks = joined.asks.is_some();
     must!(asks || now.1.is_empty(), "{:?} stand twice", now.1);
     // Against `left` the file differs in what is asked about and in nothing else.
-    let left = joined.before.as_ref().map(Words::of);
+    let left = joined.asks.as_ref().map(|asks| Words::of(&asks.page));
     let left = left.as_ref().unwrap_or(&b);
     for word in a.0.keys().filter(|word| !was.has(word)) {
         must!(now.has(word), "{word}, written here, is gone");
@@ -65,7 +120,8 @@ fn check(before: &Document, mine: &Document, theirs: &Document) -> Result<bool, 
             ),
             // Little was left of the block there: it is another one.
             (false, true) if !half(&was.0[word].2, &b.0[word].2) => {}
-            (false, true) => must!(!now.has(word), "{word}, removed here, is back"),
+            // Moved and changed there: not found, so the page asks and shows it.
+            (false, true) => must!(asks || !now.has(word), "{word}, removed here, is back"),
         }
     }
     // A word stands with the words its writer put it with, and under them.
@@ -110,14 +166,10 @@ fn check(before: &Document, mine: &Document, theirs: &Document) -> Result<bool, 
         };
         let same = blocks(&again.page) == blocks(page);
         must!(
-            same || again.before.is_some(),
+            same || again.asks.is_some(),
             "joined again:\n{}",
             write(&again.page)
         );
-    }
-    // A question stays one, or is joined, when the file changes again.
-    if let Some(left) = joined.before.as_ref().filter(|left| *left != before) {
-        check(&read(&write(left), left.org), page, theirs)?;
     }
     Ok(asks)
 }
@@ -133,7 +185,7 @@ fn run(seed: u64) -> Result<bool, String> {
     for (a, b) in sides {
         // One side alone is taken as it is.
         let alone = join_pages(before, a, b);
-        must!(alone.before.is_none(), "one side alone asks");
+        must!(alone.asks.is_none(), "one side alone asks");
         must!(same_but_layout(&alone.page, mine), "one side alone");
     }
     // Two blocks, a word in each: nothing to ask about.
@@ -145,7 +197,11 @@ fn run(seed: u64) -> Result<bool, String> {
         let (mut mine, mut theirs) = (rows.clone(), rows.clone());
         case.words(&mut mine[at].1, "m");
         case.words(&mut theirs[other].1, "t");
-        let [before, mine, theirs] = [&rows, &mine, &theirs].map(|rows| case.read(rows));
+        let [mut before, mut mine, theirs] = [&rows, &mine, &theirs].map(|rows| case.read(rows));
+        // The window says which block is which.
+        for page in [&mut before, &mut mine] {
+            number(&mut page.roots, &mut 0);
+        }
         must!(!check(&before, &mine, &theirs)?, "two blocks ask: {rows:?}");
     }
     check(before, mine, theirs)
@@ -188,7 +244,10 @@ fn show(seed: u64, why: &str) -> String {
         text(&pages[1]),
         text(&pages[2]),
         text(&joined.page),
-        joined.before.as_ref().map_or("nothing".into(), text)
+        joined
+            .asks
+            .as_ref()
+            .map_or("nothing".into(), |asks| text(&asks.page))
     )
 }
 
@@ -206,10 +265,10 @@ fn block(org: bool, [was, mine, theirs]: [&str; 3]) -> Option<String> {
     let joined = join_pages(&page(was), &page(mine), &page(theirs));
     println!("{was:?} {mine:?} {theirs:?}");
     let swapped = join_pages(&page(was), &page(theirs), &page(mine));
-    assert_eq!(joined.before.is_some(), swapped.before.is_some());
+    assert_eq!(joined.asks.is_some(), swapped.asks.is_some());
     assert_eq!(joined.page.roots.len(), 1);
     let text = joined.page.roots[0].raw().to_owned();
-    joined.before.is_none().then_some(text)
+    joined.asks.is_none().then_some(text)
 }
 
 #[test]
@@ -381,15 +440,15 @@ fn one_piece_changed_twice_asks() {
 
 #[test]
 fn words_that_went_are_named_and_come_back_alone() {
-    use tine_base::format::Format::Md;
-    use tine_text::page_join::{join_files, words_that_went};
+    let md = Format::Md;
     let lost = |before, saved, now, back: &str| {
-        let Some(lost) = words_that_went(Md, before, saved, now, true) else {
+        let Some(lost) = words_that_went(md, before, saved, now, Which::NotRead) else {
             assert_eq!(back, now);
             return vec![];
         };
-        let (page, asks) = join_files(Md, &lost.before, saved, now);
-        assert_eq!((page.trim_end(), asks), (back.trim_end(), None));
+        let joined = join_texts(md, [&lost.before, saved, now]);
+        assert!(joined.asks.is_none());
+        assert_eq!(joined.text.trim_end(), back.trim_end());
         lost.blocks
     };
     let page = "- a\n\t- b c\n";
@@ -411,9 +470,52 @@ fn words_that_went_are_named_and_come_back_alone() {
     );
     // A new block that is there with another word: its writer had read it. Only
     // the one that is not there comes back.
-    let (saved, now) = ("- a b c\n- d e\n", "- a b y\n");
-    assert_eq!(lost("", saved, now, "- a b y\n- d e\n"), ["d e"]);
+    let (was, saved) = ("- k\n", "- a b c\n- k\n- d e\n");
+    let (now, back) = ("- a b y\n- k\n", "- a b y\n- k\n- d e\n");
+    assert_eq!(lost(was, saved, now, back), ["d e"]);
     // A word that stands elsewhere too went from its block.
     let (old, saved) = ("- x\n- a b\n", "- x\n- a b x\n");
     assert_eq!(lost(old, saved, old, saved), ["a b x"]);
+}
+
+/// Typed text that was saved just before a crash is joined once more after it,
+/// without keys. When a program moved or changed the new block meanwhile, it does
+/// not stand there twice without a question.
+#[test]
+fn page_text_from_before_a_crash_is_not_doubled_unasked() {
+    let was = "- one\n\t- a\n- two\n";
+    let mine = "- one\n\t- a\n\t- typed here\n\t\t- below\n- two\n";
+    let asks = |file: &str| {
+        let mut key = || BlockId::from(uuid::Uuid::new_v4());
+        let [was, mine, file] = [was, mine, file].map(|text| Keyed { text, page: None });
+        join_files(Format::Md, was, mine, file, &[], &mut key)
+            .asks
+            .is_some()
+    };
+    assert!(!asks(mine));
+    assert!(!asks("- one\n\t- a\n- two\n- theirs\n"));
+    let moved = "- one\n- program\n\t- a\n\t- typed here\n\t\t- below\n- two\n";
+    assert!(asks(moved));
+    assert!(asks("- one\n\t- a\n- two\n- typed here too\n"));
+}
+
+/// A block with one key on both sides that was not there before is one block:
+/// its two texts are a question, and never two blocks with that key.
+#[test]
+fn page_new_block_with_one_key_on_both_sides_is_one_block() {
+    let keyed = |text: &str, keys: [&str; 2]| {
+        let mut page = read(text, false);
+        for (block, key) in page.roots.iter_mut().zip(keys) {
+            block.uuid = BlockId::from(uuid::Uuid::from_u128(key.len() as u128));
+        }
+        page
+    };
+    let (was, mine, file) = ("- one\n", "- typed on\n- one\n", "- typed\n- one\n");
+    let pages = [mine, file].map(|text| keyed(text, ["k", "one"]));
+    let mut key = || BlockId::from(uuid::Uuid::new_v4());
+    let text = |text, page| Keyed { text, page };
+    let [mine, file] = [text(mine, Some(&pages[0])), text(file, Some(&pages[1]))];
+    let joined = join_files(Format::Md, text(was, None), mine, file, &[], &mut key);
+    assert_eq!(joined.text, "- typed on\n- one\n");
+    assert_eq!(joined.asks.unwrap().text, "- one\n");
 }

@@ -45,10 +45,11 @@ it("counts backend requests and scrolls for first, later and collapsed-target st
   const spies = Object.keys(api).filter(key => key !== "graphBindingGeneration" && typeof api[key] === "function")
     .map(key => ({ key, spy: vi.spyOn(api, key) }));
   const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-  for (const [id, requests] of [["own", []], ["tie", []], ["child", ["pageOpen", "pageSubmit", "pageWait", "pageClose"]]] as const) {
+  for (const [id, requests] of [["own", []], ["tie", []], ["child", ["pageOpen", "pageSubmit", "pageWait"]]] as const) {
     spies.forEach(({ spy }) => spy.mockClear()); scroll.mockClear();
     stepPageComment(1); await vi.waitFor(() => expect(focused()).toBe(id));
-    if (id === "child") await vi.waitFor(() => expect(spies.find(({ key }) => key === "pageClose")!.spy).toHaveBeenCalledOnce());
+    // The page closes a minute after its save.
+    if (id === "child") await vi.waitFor(() => expect(spies.find(({ key }) => key === "pageWait")!.spy).toHaveBeenCalledOnce());
     expect(spies.flatMap(({ key, spy }) => spy.mock.calls.map(() => key)).sort()).toEqual([...requests].sort());
     expect(scroll).toHaveBeenCalledTimes(1);
   }

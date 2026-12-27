@@ -1,9 +1,10 @@
 //! What another program takes out of a page within a minute of its save, most
 //! likely because it read the page before: the page and the file are as it
 //! wrote them, and the page names the words that went. In memory only.
+use super::known::{and, Documents};
 use super::page::strings;
 use super::*;
-use tine_text::page_join::{join_files, words_that_went};
+use tine_text::page_join::{words_that_went, Lost, Which};
 
 const MINUTE_MS: u64 = 60_000;
 
@@ -32,26 +33,46 @@ struct Saves {
 }
 
 impl Saves {
-    /// The change from `was` to `now` was there before Tine's saves.
+    /// The change from `was` to `now` was there before Tine's saves. Where both
+    /// changed the same, its words are too: what another program wrote is never
+    /// Tine's.
     fn carry(&mut self, page: &str, was: &Text, now: &Text) {
+        let format = Format::from_path(page.as_ref());
         for text in [&mut self.first, &mut self.newer] {
-            if let Some([was, now, old]) = strings([was, now, text]) {
-                let both = join_files(Format::from_path(page.as_ref()), was, old, now).0;
-                *text = Some(both.into_bytes().into());
-            }
+            let mut none_known = Documents::default();
+            let joined = none_known.of(page, format).join(was, text, now);
+            let Some((both, asks)) = joined else { continue };
+            let theirs = strings([was, now, &both]).filter(|_| asks.is_some());
+            let theirs = theirs
+                .and_then(|[was, now, both]| words_that_went(format, was, now, both, Which::All));
+            *text = theirs.map_or(both.clone(), |theirs| {
+                let bullet = ["- ", "* "][usize::from(format == Format::Org)];
+                let blocks = theirs
+                    .words
+                    .iter()
+                    .map(|words| format!("{bullet}{words}\n"));
+                and(
+                    &both,
+                    &Some(Arc::from(blocks.collect::<String>().as_bytes())),
+                )
+            });
         }
     }
 }
 
+/// No file is a page with no words.
+fn words(text: &Text) -> Text {
+    Some(text.clone().unwrap_or_else(|| Arc::from(&b""[..])))
+}
+
 /// The words Tine put in the page `from` that are in `saved` and not `now`.
-fn lost(page: &str, [from, saved, now]: [&Text; 3], read: bool) -> Option<Taken> {
-    let empty = || Some(Arc::from(&b""[..]));
-    let now = now.clone().or_else(empty);
-    let [was, text, now] = strings([from, saved, &now])?;
-    let lost = words_that_went(Format::from_path(page.as_ref()), was, text, now, read)?;
+fn lost(page: &str, [from, saved, now]: [&Text; 3], which: Which) -> Option<Taken> {
+    let [was, text, now] = strings([from, saved, now])?;
+    let format = Format::from_path(page.as_ref());
+    let Lost { blocks, before, .. } = words_that_went(format, was, text, now, which)?;
     Some(Taken {
-        blocks: lost.blocks,
-        from: Some(lost.before.into_bytes().into()),
+        blocks,
+        from: Some(Arc::from(before.as_bytes())),
         saved: saved.clone(),
         first: from.clone(),
     })
@@ -86,7 +107,8 @@ impl Written {
             return;
         };
         all.retain_mut(|taken| {
-            let left = lost(page, [&taken.first, &taken.saved, file], false);
+            let named = Which::Named(&taken.blocks);
+            let left = lost(page, [&taken.first, &taken.saved, file], named);
             left.map(|left| *taken = left).is_some()
         });
     }
@@ -97,6 +119,7 @@ impl Written {
         for event in events {
             match event {
                 Event::Saved { page, was, now: to } => {
+                    let (was, to) = (&words(was), &words(to));
                     self.saves.retain(|_, saves| now <= saves.last + MINUTE_MS);
                     let saves = self.saves.entry(page.clone()).or_insert_with(|| Saves {
                         first: was.clone(),
@@ -118,11 +141,13 @@ impl Written {
                     self.are_back(page, to);
                 }
                 Event::Observed { page, bytes } => {
+                    let bytes = &words(bytes);
                     self.are_back(page, bytes);
                     let saves = self.saves.get(page);
                     let saves = saves.filter(|s| now <= s.last + MINUTE_MS && s.saved != *bytes);
-                    let new = saves
-                        .and_then(|saves| lost(page, [&saves.first, &saves.saved, bytes], true));
+                    let new = saves.and_then(|saves| {
+                        lost(page, [&saves.first, &saves.saved, bytes], Which::NotRead)
+                    });
                     if let Some(new) = new {
                         let all = self.taken.entry(page.clone()).or_default();
                         all.retain_mut(|old| {

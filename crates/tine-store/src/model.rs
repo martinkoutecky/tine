@@ -522,14 +522,21 @@ impl crate::host_seam::HostStore<'_> {
             .map(|read| read.map(|(doc, _)| doc))
     }
 
-    /// The document of `new`, a text Tine made from `page`'s text `old`: each block has the key of the one
-    /// it was. None: no page, or unreadable. One parse, two while the index does not have `old`.
+    /// The document the index has of `page`, if it is that of `text`. O(text).
+    pub fn row_document(&self, page: &tine_names::PageId, text: &[u8]) -> Option<Arc<Document>> {
+        let (graph, text) = (&self.0.graph, std::str::from_utf8(text).ok()?);
+        let row = graph.cached_observation(&graph.root.join(page.as_str()))?;
+        (row.2.rev == content_rev(text)).then_some(row.1)
+    }
+
+    /// The documents of `page`'s text `old` and of `new`, which Tine made from it: each block has the key of
+    /// the one it was. None: no page, or unreadable. One parse, two while the index does not have `old`.
     pub fn rewritten_document(
         &self,
         page: &tine_names::PageId,
         old: &[u8],
         new: &[u8],
-    ) -> Option<Document> {
+    ) -> Option<[Arc<Document>; 2]> {
         let graph = &self.0.graph;
         let path = graph.root.join(page.as_str());
         let old = std::str::from_utf8(old).ok()?;
@@ -546,7 +553,8 @@ impl crate::host_seam::HostStore<'_> {
             let row = row.filter(|(_, _, disk)| disk.rev == content_rev(old));
             let read = || Arc::new(keyed(old, &|doc| _ = graph.kept_row(&path, doc)));
             let was = row.map_or_else(read, |(_, was, _)| was);
-            keyed(new, &|doc| _ = follow_ids(doc, Some(&was)))
+            let made = keyed(new, &|doc| _ = follow_ids(doc, Some(&was)));
+            [was, Arc::new(made)]
         };
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(made)).ok()
     }
@@ -3462,8 +3470,9 @@ impl Graph {
     /// precedence over the row, just as in `owned_row`.
     pub(crate) fn dto_of(&self, e: &PageEntry, text: &str, own: Option<&Document>) -> PageDto {
         let (mut doc, observed) = parse_page_unkeyed(e, text);
-        if let Some(own) = own {
-            self.key_own(&e.path, &mut doc, own);
+        if own.is_some() {
+            keep_ids(&mut doc, own);
+            assign_doc_runtime_ids(&mut doc.roots, e.rel_path_str());
         } else {
             self.kept_row(&e.path, &mut doc);
             self.key_blocks(&e.path, &mut doc.roots);
@@ -4196,9 +4205,9 @@ impl Graph {
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
-        base: Option<&Document>,
+        typed_on: crate::TypedOn<'_>,
     ) -> io::Result<(Vec<u8>, (Document, bool))> {
-        unchanged_save::parser_unwind(|| self.prepare_page_content(page, path, existing, base))
+        unchanged_save::parser_unwind(|| self.prepare_page_content(page, path, existing, typed_on))
             .map(|(content, doc)| (content.into_bytes(), doc))
     }
 
@@ -4208,15 +4217,19 @@ impl Graph {
 
     /// Bytes a save writes for `page` over `existing`: the one answer
     /// [`unchanged_save::save_content`], given the disk bytes' parse with the
-    /// runtime ids of `base`, the page `page` was edited from; without it, the
-    /// cached row's or a fresh read's.
+    /// runtime ids of the page `page` was edited from (`typed_on`); without
+    /// it, the cached row's or a fresh read's.
     fn prepare_page_content(
         &self,
         page: &PageDto,
         path: &Path,
         existing: Option<&str>,
-        base: Option<&Document>,
+        typed_on: crate::TypedOn<'_>,
     ) -> io::Result<(String, (Document, bool))> {
+        let (base, edited) = match typed_on {
+            crate::TypedOn::Old(base) => (base, true),
+            crate::TypedOn::NoFile => (None, false),
+        };
         // (A new journal's `path` was named by `path_for` using the graph's
         // `:journal/file-name-format` — so custom-format graphs create the correct
         // file for the day instead of a misplaced default-named duplicate.)
@@ -4226,9 +4239,7 @@ impl Graph {
             #[cfg(feature = "test-faults")]
             tine_base::cost_counters::old_source_parse();
             let (mut old, opts) = parse_page(format, source, true);
-            if let Some(base) = base {
-                self.key_own(path, &mut old, base);
-            } else {
+            if !keep_ids(&mut old, base) {
                 let row = self.with_cached(path, |row| row.map(|(_, row)| Arc::clone(row)));
                 keep_ids(&mut old, row.flatten().as_deref());
                 assign_doc_runtime_ids(&mut old.roots, &self.rel_path(path));
@@ -4242,6 +4253,7 @@ impl Graph {
             existing
                 .zip(old.as_ref())
                 .map(|(source, (old, opts))| (source, old, opts)),
+            edited,
         )?;
         if !exact {
             // The blocks the save made: no submitted block started on their

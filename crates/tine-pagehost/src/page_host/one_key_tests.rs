@@ -186,6 +186,7 @@ fn a_rename_whose_page_another_program_reorders_before_its_save() {
         delays.insert(super::super::io::Phase::PageTemp, Duration::from_secs(2));
     });
     let theirs = "- b [[Old]]\n- a [[Old]]\n- c\n";
+    let both = "- b [[New]]\n- a [[New]]\n- c\n";
     let mail = std::thread::scope(|scope| {
         scope.spawn(|| {
             let map = tine_names::rename::RenameMap::new([("Old", "New")], None);
@@ -196,14 +197,15 @@ fn a_rename_whose_page_another_program_reorders_before_its_save() {
             (mail.page.as_ref()).is_some_and(|page| page.version > opened.version)
         });
         live.replace_externally(rel, theirs);
-        live.wait(&key, "conflict", |mail| {
-            mail.page.as_ref().is_some_and(|page| page.conflict)
+        live.until_disk(rel, both);
+        live.wait(&key, "both changes", |mail| {
+            let page = mail.page.as_ref();
+            page.is_some_and(|page| !page.conflict && keys(&dto_of(page))[0].0 == "b [[New]]")
         })
     });
-    live.until_indexed(rel, theirs);
+    live.until_indexed(rel, both);
     let (mailed, read) = (keys(&dto_of(&mail.page.unwrap())), read(&live, rel));
     live.host.stop();
-    assert_eq!(mailed[0].0, "a [[New]]");
-    assert_eq!(own(mailed), was, "the draft in conflict");
+    assert_eq!(own(mailed), was, "the page");
     assert_eq!(own(read), was, "the file");
 }

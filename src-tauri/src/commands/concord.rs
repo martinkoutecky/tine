@@ -274,8 +274,7 @@ pub(crate) async fn resolve_vcs_marker_conflict(
 
 /// The base of the page host's question about `path` (`PageHost::base_text`).
 fn asked_base(slot: &GraphSlot, path: &str) -> Result<Option<String>, String> {
-    let base = |host: &tine_pagehost::PageHost| host.base_text(&tine_names::PageId::from(path));
-    crate::page_commands::with_host(slot, base)
+    crate::page_commands::with_host(slot, |host| host.base_text(&tine_names::PageId::from(path)))
 }
 
 /// Review a live editor draft whose guarded save was refused against the file

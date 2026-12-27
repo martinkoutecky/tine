@@ -367,7 +367,8 @@ impl Graph {
     /// The row `key`'s owner bytes give: its entry named from `bytes`, and
     /// its document and observations from the same bytes. `saved`, when
     /// given, is the owner's Document for them (R8): only its runtime
-    /// identities are kept, by [`Graph::key_own`]; its content never reaches the row (REVIEW-3a4 #5,
+    /// identities are kept, and only when its content is exactly what
+    /// `bytes` parse to; its content never reaches the row (REVIEW-3a4 #5,
     /// E126). With none, the bytes are ones the owner did not save, and
     /// the held reference supplies identity evidence. With `true` it is the
     /// parse of `bytes` already, and is the row. At most one parse and one id
@@ -393,7 +394,8 @@ impl Graph {
                 _ => parse_page_unkeyed(&entry, content),
             };
             if let Some((saved, _)) = saved {
-                self.key_own(&entry.path, &mut doc, saved);
+                keep_ids(&mut doc, Some(saved));
+                assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
             } else {
                 follow_ids(&mut doc, self.held.document(key).as_deref());
                 self.key_blocks(&entry.path, &mut doc.roots);

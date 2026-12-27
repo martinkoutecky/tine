@@ -305,6 +305,8 @@ fn a_half_done_rename_is_finished_by_the_next_starts() {
     let Live { _dir, host, .. } = live;
     host.stop();
     let live = start(_dir);
+    // The files are young: a program may still be writing them.
+    until("the old page goes", || !live.root.join(OLD).exists());
     let found = graph_files("half rename", &live);
     live.host.stop();
     assert!(!found.contains(&OLD.to_string()), "{found:?}");

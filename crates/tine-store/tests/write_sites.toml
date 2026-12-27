@@ -277,7 +277,7 @@ file = "crates/tine-files/src/stamp.rs"
 fn = "metadata_and_id"
 domain = "primitive"
 guard = ""
-test = "crates/tine-pagehost/src/page_host/production_tests.rs#gh1033_a_same_size_and_time_replacement_is_a_conflict_when_read"
+test = "crates/tine-pagehost/src/page_host/production_tests.rs#gh1033_a_same_size_and_time_replacement_is_seen_when_read"
 oracle = false
 note = "Read-only metadata and file id of a page on Windows, from one short open that asks for no access and does not follow a reparse point. The census counts OpenOptions without write/create. No mutation."
 mutations = "OpenOptions::new=1"

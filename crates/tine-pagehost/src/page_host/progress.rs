@@ -184,9 +184,10 @@ fn names(draft_errors: &BTreeMap<String, DraftFailure>, key: &str) -> bool {
 }
 
 impl Record {
-    /// This draft is exactly the page's buffer at its version.
+    /// This draft is exactly what the page would record at its version.
     pub(super) fn holds(&self, page: &Page) -> bool {
-        self.bytes == page.buf && self.base == page.base && self.version == page.version
+        let (base, bytes) = page.recorded();
+        self.bytes == bytes && self.base == base && self.version == page.version
     }
 }
 
@@ -825,6 +826,8 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             let t = &self.times[&key];
             let waits = !stopping && !t.hurried && t.waited(now) < LONGEST_WAIT_MS;
             if due && waits && self.host.note_fresh_file(&key) {
+                // On with the next page: a pull writes many at once.
+                self.save_cursor = Some(key);
                 self.reconcile();
                 return Disposition::Applied;
             }
@@ -843,6 +846,9 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             if owed && self.recordable(&key) {
                 let result = self.record_first(&key, now);
                 if result == Disposition::Pending || self.host.lock_request.is_some() {
+                    if held && result == Disposition::Pending {
+                        self.save_cursor = Some(key);
+                    }
                     return result;
                 }
             }

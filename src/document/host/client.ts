@@ -161,7 +161,7 @@ interface Page {
   stash: PageMail[];
   /** The authoring baseline an Open compares (S5): fixed when the Open is sent. */
   baseline: (PageFacts & { version: number | null; entry: boolean }) | null;
-  observed: { disk: DiskToken | null; conflict: boolean; held: boolean } | null;
+  observed: { disk: DiskToken | null; conflict: boolean; held: boolean; unremoved: boolean } | null;
   notice: MailNotice | null;
   /** Single pending delivery slot for this page: withheld host content (`mail`)
    * or a deferred watcher/read change (`reread` / `removed`). */
@@ -178,6 +178,8 @@ interface Page {
   retry: ReturnType<typeof setTimeout> | null;
   /** Runs while the page stays open for its last save (`SAVED_OPEN_MS`). */
   saved: ReturnType<typeof setTimeout> | null;
+  /** Another file wants its name: it stays open for no notice. */
+  wanted?: boolean;
   /** The kind a page not loaded yet is created as (`createPage`). */
   hint?: PageKind;
   refusal: Refusal | null;
@@ -366,6 +368,15 @@ export class HostClient {
     return !!page && (page.editSeq > page.sentSeq || page.phase.kind !== "idle" || page.stash.length > 0);
   }
 
+  /** Another file wants the name `name`: a page open only to be told of another
+   * program's words closes now. The host still has them for its next Open. */
+  letGo(name: string): void {
+    const page = this.pages.get(name);
+    if (!page?.on || page.wanted) return;
+    page.wanted = true;
+    this.maybeClose(page);
+  }
+
   /** Pending host content or deferred external change not yet delivered. */
   holdsContent(name: string): boolean { return !!this.pages.get(name)?.delivery; }
 
@@ -419,11 +430,17 @@ export class HostClient {
     return !!this.pages.get(name)?.observed?.conflict;
   }
 
+  /** The conflict is over a deleted page whose file is still there. */
+  unremoved(name: string): boolean {
+    return !!this.pages.get(name)?.observed?.unremoved;
+  }
+
   /** Which two texts the host last found to differ, for a page in conflict: the
-   * version of its input and the file. Null without a conflict or a file. */
+   * version of its input and the file. Null without a conflict or a file, and
+   * for a deleted page's file: its text is not another version of the input. */
   comparison(name: string): string | null {
     const page = this.pages.get(name);
-    if (!page?.observed?.conflict) return null;
+    if (!page?.observed?.conflict || page.observed.unremoved) return null;
     const { disk } = page.observed;
     return disk?.kind === "no-file" ? null : `${page.version}:${disk?.rev}`;
   }
@@ -1147,7 +1164,7 @@ export class HostClient {
   private observe(page: Page, mail: MailPage): void {
     const fresh = !sameToken(page.observed?.disk, mail.disk);
     const { text } = mail;
-    page.observed = { disk: mail.disk ?? null, conflict: mail.conflict,
+    page.observed = { disk: mail.disk ?? null, conflict: mail.conflict, unremoved: !!mail.unremoved,
       held: text.kind === "page" || (text.kind === "unchanged" && (!!text.rev || !!page.observed?.held)) };
     // Host observation proving the file exists supersedes any deferred removal (Quint C7).
     if (mail.disk?.kind === "file" && page.delivery?.kind === "removed") page.delivery = null;
@@ -1285,7 +1302,7 @@ export class HostClient {
   private unbind(page: Page): void {
     this.unwatch(page);
     if (page.on) this.doc.released(page.name);
-    page.on = false;
+    page.on = page.wanted = false;
     if (page.key) this.byKey.delete(page.key);
     page.key = null;
     page.path = null;
@@ -1330,7 +1347,7 @@ export class HostClient {
       if (page.waiting !== page.needed && !page.retry) this.awaitPublication(page, page.key!, page.needed!);
       return;
     }
-    if (page.saved || page.notice?.taken.length) return;
+    if (!page.wanted && (page.saved || page.notice?.taken.length)) return;
     void this.request(page, "close", (id) => this.host.close(this.session, id, page.key!));
   }
 

@@ -31,6 +31,7 @@ on:
           - multiwindow
           - macos-print
           - window-size
+          - press
           - macos
           - linux
       purpose:
@@ -388,7 +389,7 @@ jobs:
           </assembly>
           '@
           Push-Location src-tauri
-          & $exe backup:: file_lock:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private
+          & $exe backup:: file_lock:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private shell_handoff::
           $code = $LASTEXITCODE
           Pop-Location
           exit $code
@@ -443,7 +444,7 @@ jobs:
       # embeds Info.plist on macOS and the lib test fails to link
       # (`_EMBED_INFO_PLIST` already defined).
       - name: macOS backup, file-lock and owner tests (A-ONE-HOST, A-DRAFT-DURABLE)
-        run: "cargo test --no-fail-fast -p tine --lib --features custom-protocol -- backup:: file_lock_tests:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private --nocapture"
+        run: "cargo test --no-fail-fast -p tine --lib --features custom-protocol -- backup:: file_lock_tests:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private shell_handoff:: --nocapture"
       - name: macOS tine-files and tine-owner tests (page replace exchange, file lock, owner protocol)
         if: ${{ !cancelled() }}
         run: cargo test --no-fail-fast -p tine-files -p tine-owner
@@ -969,3 +970,30 @@ jobs:
             test-results/hosted-window-size
             !test-results/hosted-window-size/**/*.exe
           if-no-files-found: warn
+
+  # Focused proof (not part of `full`): the press and drag cases of
+  # scripts/check-press.mjs on the two desktops a Linux run cannot stand for,
+  # WebKit on a Mac and Chromium on Windows. Browser build over the mock.
+  press:
+    name: Focused / press and drag
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'press'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, engine: webkit }
+          - { os: windows-latest, engine: chromium }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.engine }}
+      - run: node scripts/check-press.mjs
+        env:
+          TINE_PRESS_ENGINES: ${{ matrix.engine }}
+          TINE_PRESS_PAGES: "2"

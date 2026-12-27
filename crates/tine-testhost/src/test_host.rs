@@ -110,6 +110,7 @@ impl HostWriter {
     pub fn start(store: &Arc<Store>) -> Self {
         let app_data = tempfile::tempdir().unwrap();
         let host = PageHost::start_for_tests(store, app_data.path()).unwrap();
+        host.files_are_old_for_tests();
         Self(Arc::new(Running {
             store: store.clone(),
             host,

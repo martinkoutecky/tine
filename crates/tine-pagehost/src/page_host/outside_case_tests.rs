@@ -329,6 +329,60 @@ fn a_place_both_changed_asks() {
     assert_eq!((text, asks), (Some(ann("- call Ann today please")), true));
 }
 
+/// The page asks about a block, and a program that had read the file before all
+/// that writes it: nobody disputes the block any more, and what that program
+/// took out is named. It is the same whether the first program's write was seen
+/// before the user typed or after.
+#[test]
+fn a_late_program_while_the_page_asks() {
+    let page = |one: &str, two: &str| format!("- one{one}\n- {two}\n- three\n- four");
+    for seen_first in [true, false] {
+        let mut w = saved(&(page("", "two") + "\n"), &(page(" saved", "two") + "\n"));
+        let (typed, agent) = (
+            page(" saved", "typed") + "\n",
+            page(" saved", "agent") + "\n",
+        );
+        if seen_first {
+            w.program(Some(&agent));
+            w.types(&typed);
+        } else {
+            fs::write(w.path(), &agent).unwrap();
+            w.written = Some(w.p.clock.0.get());
+            w.types(&typed);
+            w.program(Some(&agent));
+        }
+        w.wait(3000);
+        assert_eq!((w.text(), w.asks()), (typed, true));
+        w.program(Some(&(page("", "two") + " late\n")));
+        w.wait(20_000);
+        assert_eq!((w.text(), w.asks()), (page("", "typed") + " late\n", false));
+        assert_eq!(w.file(), Some(w.text()));
+        assert_eq!(w.notice(), ["one saved"]);
+    }
+}
+
+/// The page asks, and a text typed on an older page clashes with it too: both
+/// stand there. They do not stay both without an answer when the program takes
+/// its change back.
+#[test]
+fn two_texts_of_one_block_ask_until_the_user_answers() {
+    let (was, x) = ("- one two three\n- x\n", "- one two mine\n- x\n");
+    let mut w = W::new("a.md", Some(was));
+    let version = w.version;
+    w.program(Some("- one two theirs\n- x\n"));
+    w.types(x);
+    w.wait(3000);
+    assert_eq!((w.text().as_str(), w.asks()), (x, true));
+    (w.version, w.shown) = (version, was.into());
+    w.types("- one two other\n- x\n");
+    let both = "- one two other\n- x\n- one two mine\n";
+    assert_eq!((w.text().as_str(), w.asks()), (both, true));
+    w.program(Some(was));
+    w.wait(20_000);
+    assert_eq!((w.text().as_str(), w.asks()), (both, true));
+    assert_eq!(w.file().as_deref(), Some(was));
+}
+
 /// Killed at any step of a joined save, and the file written again since:
 /// both texts are there at the end, each once.
 #[test]
@@ -402,5 +456,84 @@ fn only_words_that_are_gone_are_named() {
         w.wait(3000);
         assert_eq!(w.file().as_deref(), Some(new));
         assert!(w.notice().is_empty() && !w.asks());
+    }
+}
+
+/// Two texts clash that are both in no file yet, and Tine is killed once they
+/// are recorded: both are there afterwards.
+#[test]
+fn a_kill_after_a_clash_keeps_both_texts() {
+    let mut w = held("- a b c d\n", "- a b c d other\n");
+    (w.version, w.shown) = (0, "- a b c d\n".into());
+    w.types("- a b c d typed\n");
+    w.wait(900);
+    assert_eq!(w.file().as_deref(), Some("- a b c d\n"));
+    w.kill();
+    w.wait(20_000);
+    assert!(w.asks());
+    assert!(w.text().contains("typed") && w.text().contains("other"));
+}
+
+/// Typed on a page whose deletion has not taken the file away: what was
+/// deleted is not back beside it without a question, nor is it after a kill,
+/// and nothing asks once the file is gone.
+#[test]
+fn deleted_blocks_come_back_with_a_question_only() {
+    let (old, new) = ("- deleted\n", "- typed\n");
+    for (fails, killed, agent) in [
+        (0, false, false),
+        (1, false, false),
+        (9, false, false),
+        (9, true, false),
+        (9, false, true),
+        (9, true, true),
+    ] {
+        let case = format!("fails {fails} times, killed {killed}, written on {agent}");
+        let mut w = W::new("a.md", Some(old));
+        let faults = vec![std::io::ErrorKind::Other; fails];
+        (w.p.host.fs.faults).insert(super::io::Phase::TrashMove, faults.into());
+        let version = w.version;
+        w.request(RequestKind::Submit {
+            bytes: None,
+            version,
+            resolve: None,
+            from: None,
+        });
+        w.look();
+        w.types(new);
+        if agent {
+            w.program(Some("- deleted\n- agent\n"));
+        }
+        w.wait(900);
+        if killed {
+            w.kill();
+        }
+        w.wait(40_000);
+        assert_eq!(w.text(), new, "{case}");
+        let file = w.file();
+        assert!(w.asks() || file.as_deref() == Some(new), "{case}: {file:?}");
+        assert_eq!(w.asks(), fails > 0, "{case}: {file:?}");
+    }
+}
+
+/// Recovered text whose base nobody knows is asked about when the file has
+/// other text, and is the page when the file has the same.
+#[test]
+fn text_over_an_unknown_base_asks() {
+    for (file, asks) in [("- other\n", true), ("- typed\n", false)] {
+        let mut w = W::new("a.md", Some("- a\n"));
+        w.program(Some("- b\n"));
+        w.look();
+        w.types("- typed\n");
+        w.p.with_host(|host| {
+            let mut page = host.pages["a.md"].clone();
+            page.base = Base::Unknown;
+            let keys = BTreeSet::from(["a.md".into()]);
+            host.with_locks(&keys, |host| host.set_page("a.md", Some(page)));
+        });
+        w.program(Some(file));
+        w.wait(20_000);
+        assert_eq!((w.text().as_str(), w.asks()), ("- typed\n", asks));
+        assert_eq!(w.file().as_deref(), Some(file));
     }
 }

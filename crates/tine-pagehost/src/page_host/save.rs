@@ -125,14 +125,19 @@ impl<F: HostIo> Host<F> {
             self.order.replaced(key, from, &buf);
         }
         let asks = self.fs.always_asks();
-        page.join(self.format(key), &before, &theirs, asks);
+        let format = self.format(key);
+        page.join(&mut self.documents.of(key, format), &before, &theirs, asks);
         if page.buf != buf {
             page.version = self.next_version();
             self.version = page.version;
+            // The file's own text has the keys the index gave it.
+            let document = self.documents.page(key, &page.buf);
+            let document = document.filter(|_| page.buf != theirs).cloned();
             self.events.push(Event::Joined {
                 page: key.into(),
                 from,
                 version: page.version,
+                document,
             });
         }
         self.with_locks(&keys, |host| host.set_page(key, Some(page)));

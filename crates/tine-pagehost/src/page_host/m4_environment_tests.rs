@@ -236,22 +236,20 @@ fn m4_c5_native_moved_root_keeps_physical_orphans_and_recovers_after_adoption() 
     );
 }
 
-/// What the page shows for a file read when `prefix` bytes of `EXTERNAL` were
-/// in it: a bullet alone is a new, empty block, a longer line another block
-/// beside the one asked about.
-fn shows(h: &Host<impl HostIo>, prefix: usize, typed_new: bool) -> bool {
+/// The page shows what was typed. With `both` nothing is asked, and it has the
+/// file's block too.
+fn shows(h: &Host<impl HostIo>, both: bool) -> bool {
     let text = std::str::from_utf8(h.pages[PAGE].buf.as_deref().unwrap()).unwrap();
-    let mut blocks: Vec<_> = text.lines().filter(|line| *line != "-").collect();
+    let mut blocks: Vec<_> = text.lines().collect();
     blocks.sort_unstable();
-    let theirs = prefix > 1 || typed_new;
-    let mut expected = Vec::from_iter(theirs.then_some("- external complete version"));
+    let mut expected = Vec::from_iter(both.then_some("- external complete version"));
     expected.push("- original input");
     blocks == expected
 }
 
 #[test]
 fn m4_c7_model_partial_external_reads_conflict_without_publishing() {
-    for prefix in [0, 1, EXTERNAL.len() - 1] {
+    for prefix in [0, 1, EXTERNAL.len() - 9] {
         for at_open in [false, true] {
             let mut fs = ModelFs::default();
             fs.external(PAGE, bytes(OLD), true);
@@ -283,7 +281,7 @@ fn m4_c7_model_partial_external_reads_conflict_without_publishing() {
             if !at_open {
                 assert_eq!(h.pages[PAGE].obs, Some(bytes(&EXTERNAL[..prefix])));
             }
-            assert!(shows(&h, prefix, both));
+            assert!(shows(&h, both));
             // The publication compared and refused: nothing was renamed.
             assert!(!h
                 .events
@@ -331,7 +329,7 @@ fn partial_writer(path: &Path, prefix: usize) -> (Arc<Barrier>, thread::JoinHand
 
 #[test]
 fn m4_c7_native_in_place_writer_during_read_conflicts_and_keeps_input() {
-    for prefix in [0, 1, EXTERNAL.len() - 1] {
+    for prefix in [0, 1, EXTERNAL.len() - 9] {
         for at_open in [false, true] {
             let dir = native_tempdir();
             let root = dir.path().join("graph");
@@ -372,7 +370,7 @@ fn m4_c7_native_in_place_writer_during_read_conflicts_and_keeps_input() {
             }
             let both = at_open && prefix == 0;
             assert_eq!(h.asks(PAGE), !both);
-            assert!(shows(&h, prefix, both));
+            assert!(shows(&h, both));
             assert_eq!(fs::read(&path).unwrap(), EXTERNAL);
             assert!(!h
                 .events
@@ -471,9 +469,9 @@ fn assert_model_aliases_refused(pairs: &[(&str, &str)]) {
         save(&mut h, "creating-key");
         assert_eq!(h.fs.alpha(existing, false), bytes(OLD));
         assert!(!h.fs.calls.contains(&Phase::PageRename));
-        // Two texts for a page that had none: the next save has both.
-        assert!(!h.asks("creating-key"));
-        assert_eq!(h.pages["creating-key"].buf, bytes(&[INPUT, OLD].concat()));
+        // Two texts for a page that had none, each like the other.
+        assert!(h.asks("creating-key"));
+        assert_eq!(h.pages["creating-key"].buf, bytes(INPUT));
         draft(&mut h, "creating-key");
         h.fs.assert_no_escapes();
 

@@ -178,6 +178,7 @@ fn reshape_waits_for_the_previous_save_job() {
     u.book.pending.insert(
         ("a.md".into(), id),
         Handoff {
+            typed_on: None,
             session: Some(u.book.session),
             bytes: reshaped.clone(),
             document: Arc::default(),

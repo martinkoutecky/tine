@@ -131,6 +131,41 @@ pub(in crate::page_host) fn unsent<'a, F: HostIo>(
 }
 
 impl PageHost {
+    /// `page_discard` (§3.1): the window consumed its unsent input first.
+    /// `version` is the text it gives up; the page's newer text stays.
+    /// `keep`: makes a text listed without a file ([`Self::unsaved`]) the page.
+    pub fn discard(
+        &self,
+        session: u64,
+        id: u64,
+        key: &str,
+        version: u64,
+        keep: Option<bool>,
+    ) -> Result<(), PageRefusal> {
+        if keep == Some(true) {
+            let file = PageId::from(self.source(key, version, None).0).file();
+            tine_engine::check_admission(&self.store, &file, None, None, true)?;
+        }
+        let request = Request {
+            id,
+            generation: 0,
+            page: key.into(),
+            kind: RequestKind::Discard(version, keep),
+        };
+        self.admit(session, request, vec![])
+    }
+
+    /// `page_close` (§3.1): the last surface showing the page released it.
+    pub fn close(&self, session: u64, id: u64, key: &str) -> Result<(), PageRefusal> {
+        let request = Request {
+            id,
+            generation: 0,
+            page: key.into(),
+            kind: RequestKind::Close,
+        };
+        self.admit(session, request, vec![])
+    }
+
     /// Register the keys and retain the first requested page for each key.
     pub(super) fn register_all(&self, pages: &[PageId]) -> Option<BTreeMap<PageKey, PageId>> {
         let mut participants = BTreeMap::new();

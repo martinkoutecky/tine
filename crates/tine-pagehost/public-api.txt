@@ -216,7 +216,6 @@ pub fn tine_pagehost::ledger::ConcordLedger::conflict_bases(&self, &str, &str) -
 pub fn tine_pagehost::ledger::ConcordLedger::drain_for_exit(&self, std::time::Instant) -> bool
 pub fn tine_pagehost::ledger::ConcordLedger::new(std::path::PathBuf, tine_pagehost::ledger::WithStore, tine_pagehost::ledger::Report) -> Self
 pub fn tine_pagehost::ledger::ConcordLedger::observe(&self, &tine_store::store::Change)
-pub fn tine_pagehost::ledger::ConcordLedger::page_bases(&self, &str) -> alloc::vec::Vec<alloc::string::String>
 pub fn tine_pagehost::ledger::ConcordLedger::queue_prune(&self)
 pub const tine_pagehost::ledger::EXIT_DRAIN_BUDGET: core::time::Duration
 pub const tine_pagehost::ledger::LEDGER_DIR: &str
@@ -224,8 +223,8 @@ pub type tine_pagehost::ledger::Report = fn(&'static str, alloc::string::String)
 pub type tine_pagehost::ledger::WithStore = alloc::sync::Arc<(dyn core::ops::function::Fn(&mut dyn core::ops::function::FnMut(&tine_store::store::Store)) + core::marker::Send + core::marker::Sync)>
 pub mod tine_pagehost::live_conflict
 pub const tine_pagehost::live_conflict::ABSENT: &str
-pub fn tine_pagehost::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_index::model::PageDto, core::option::Option<&str>, &[alloc::string::String]) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>
-pub fn tine_pagehost::live_conflict::merge_live_conflict(&tine_store::store::Store, &str, &tine_index::model::PageDto, &str, core::option::Option<&str>, &[alloc::string::String], &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str) -> std::io::error::Result<tine_index::model::PageDto>
+pub fn tine_pagehost::live_conflict::live_conflict_diff(&tine_store::store::Store, &str, &tine_index::model::PageDto, core::option::Option<&str>) -> std::io::error::Result<tine_pagehost::sync_diff::SyncConflictDiff>
+pub fn tine_pagehost::live_conflict::merge_live_conflict(&tine_store::store::Store, &str, &tine_index::model::PageDto, &str, core::option::Option<&str>, core::option::Option<&str>, &std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>, &str) -> std::io::error::Result<tine_index::model::PageDto>
 pub mod tine_pagehost::run_revert
 pub enum tine_pagehost::run_revert::KeptReason
 pub tine_pagehost::run_revert::KeptReason::ChangedSince
@@ -574,19 +573,30 @@ pub fn tine_pagehost::Opened::serialize<__S>(&self, __S) -> core::result::Result
 pub struct tine_pagehost::PageHost
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::admitted(&self, u64, &str) -> core::result::Result<tine_pagehost::Admission, tine_store::store::page_refusal::PageRefusal>
-pub fn tine_pagehost::PageHost::close(&self, u64, u64, &str) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
-pub fn tine_pagehost::PageHost::discard(&self, u64, u64, &str, u64, core::option::Option<bool>) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::move_blocks(&self, u64, u64, (&str, &tine_index::model::PageDto, u64), (&str, &tine_index::model::PageDto, u64), &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::open(&self, u64, u64, &tine_names::identity::PageId) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::open_journal_proposal(&self, u64, u64, &tine_names::identity::PageId, tine_names::identity::Day) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::restore(tine_outline::edit_kind::EditKind, &tine_store::store::Store, alloc::vec::Vec<tine_pagehost::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_pagehost::RestoreReport, tine_pagehost::RestoreFailed>
-pub fn tine_pagehost::PageHost::submit_admitted(&self, &tine_pagehost::Admission, u64, &tine_index::model::PageDto, u64, core::option::Option<&tine_pagehost::DiskToken>, &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::submit_admitted(&self, &tine_pagehost::Admission, u64, &tine_index::model::PageDto, u64, core::option::Option<&tine_pagehost::DiskToken>, core::option::Option<&tine_index::model::PageDto>, &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::window_reloaded(&self) -> tine_pagehost::Reloaded
+impl tine_pagehost::PageHost
+pub fn tine_pagehost::PageHost::answer_taken(&self, u64, u64, &str, bool) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::base_text(&self, &tine_names::identity::PageId) -> core::option::Option<alloc::string::String>
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::apply(&self, tine_engine::transaction::host_op::HostOp) -> core::result::Result<(), tine_pagehost::ApplyRefusal>
 pub fn tine_pagehost::PageHost::apply_with_inputs(&self, tine_engine::transaction::host_op::HostOp, core::option::Option<tine_pagehost::HostInputs>) -> core::result::Result<(), tine_pagehost::ApplyRefusal>
 pub fn tine_pagehost::PageHost::flush_input(&self, &[tine_names::identity::PageId]) -> core::result::Result<(), tine_pagehost::ApplyRefusal>
 pub fn tine_pagehost::PageHost::inputs(&self) -> core::result::Result<tine_pagehost::HostInputs, tine_pagehost::ApplyRefusal>
+impl tine_pagehost::PageHost
+pub fn tine_pagehost::PageHost::asks_when(&self, impl core::ops::function::Fn() -> bool + core::marker::Send + 'static)
+pub fn tine_pagehost::PageHost::close(&self, u64, u64, &str) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::discard(&self, u64, u64, &str, u64, core::option::Option<bool>) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::ended(&self) -> bool
+pub fn tine_pagehost::PageHost::orphan_stop(&self) -> tine_pagehost::StopState
+pub fn tine_pagehost::PageHost::retarget(&self, impl core::ops::function::FnMut(tine_pagehost::PageMail) + core::marker::Send + 'static)
+pub fn tine_pagehost::PageHost::stop_abort(&self)
+pub fn tine_pagehost::PageHost::stop_finish(self) -> core::result::Result<tine_pagehost::Stopped, Self>
+pub fn tine_pagehost::PageHost::stop_saved(self, u64, tine_pagehost::StopMode) -> core::result::Result<tine_pagehost::Stopped, (alloc::boxed::Box<Self>, alloc::collections::btree::set::BTreeSet<tine_names::identity::PageId>)>
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::delete(&self, impl core::convert::Into<core::option::Option<u64>>, &tine_names::identity::PageId, core::option::Option<&[u8]>) -> tine_pagehost::PageOperation
 impl tine_pagehost::PageHost
@@ -594,13 +604,6 @@ pub fn tine_pagehost::PageHost::draft_status(&self) -> tine_pagehost::DraftStatu
 pub fn tine_pagehost::PageHost::drafts_retry(&self) -> core::result::Result<(), alloc::string::String>
 pub fn tine_pagehost::PageHost::start(&alloc::sync::Arc<tine_store::store::Store>, &std::path::Path, &str, tine_pagehost::DraftOwnership, impl core::ops::function::FnMut(&str, &[tine_outline::edit_kind::EditKind]) + core::marker::Send + 'static, impl core::ops::function::FnMut(tine_pagehost::PageMail) + core::marker::Send + 'static) -> core::result::Result<Self, alloc::string::String>
 pub fn tine_pagehost::PageHost::unsaved(&self, u64, core::time::Duration) -> core::option::Option<alloc::vec::Vec<tine_pagehost::UnsavedPage>>
-impl tine_pagehost::PageHost
-pub fn tine_pagehost::PageHost::ended(&self) -> bool
-pub fn tine_pagehost::PageHost::orphan_stop(&self) -> tine_pagehost::StopState
-pub fn tine_pagehost::PageHost::retarget(&self, impl core::ops::function::FnMut(tine_pagehost::PageMail) + core::marker::Send + 'static)
-pub fn tine_pagehost::PageHost::stop_abort(&self)
-pub fn tine_pagehost::PageHost::stop_finish(self) -> core::result::Result<tine_pagehost::Stopped, Self>
-pub fn tine_pagehost::PageHost::stop_saved(self, u64, tine_pagehost::StopMode) -> core::result::Result<tine_pagehost::Stopped, (alloc::boxed::Box<Self>, alloc::collections::btree::set::BTreeSet<tine_names::identity::PageId>)>
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::owed(&self, u64, core::option::Option<&[tine_names::identity::PageId]>) -> core::option::Option<alloc::vec::Vec<(alloc::string::String, u64)>>
 pub fn tine_pagehost::PageHost::save_now(&self, u64, &[alloc::string::String])

@@ -14,7 +14,7 @@ use tine_engine::{HostEffect as Effect, HostExpected as Expected, HostOp, Input,
 use tine_index::model::PageDto;
 use tine_names::{FileId, PageId};
 use tine_store::host_seam::Stamp;
-use tine_store::{EditKind, FileRev, PageRefusal, Store, Why};
+use tine_store::{EditKind, FileRev, PageRefusal, Store, TypedOn, Why};
 use tine_text::doc::Document;
 
 /// The graph binding's page host. Every command carries the window
@@ -193,6 +193,11 @@ pub struct MailPage {
     pub version: u64,
     /// The buffer conflicts with the file on disk.
     pub conflict: bool,
+    /// The conflict is over a deleted page whose file could not be moved to
+    /// the trash, typed on since.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub unremoved: Option<bool>,
     /// The buffer is not known durable on disk.
     pub risk: bool,
     /// The last observed disk state: what Keep mine resolves against.
@@ -340,17 +345,23 @@ pub struct PublishedRevision {
 pub(super) struct Handoff {
     /// The window that submitted it; none: an operation made it.
     pub(super) session: Option<u64>,
-    /// The version's text: the document's, or, joined with another program's
-    /// change, one whose blocks take the document's keys.
+    /// The version's text, the document's.
     pub(super) bytes: Text,
     pub(super) document: Arc<Document>,
+    /// What it was typed on, until the host has both.
+    pub(super) typed_on: Option<(Text, Arc<Document>)>,
     pub(super) exact: bool,
     pub(super) kinds: Vec<EditKind>,
 }
 
-/// A submit's comparison source: the page's text, and the page the window last
-/// sent when that is the same text, with the block ids the window still uses.
-type Source = (Text, Option<Arc<Document>>);
+/// What a submit's page is serialized against.
+enum Source {
+    /// The text it was edited from, and the page the window last sent when that
+    /// is the same text, with the block ids the window still uses.
+    EditedFrom(Text, Option<Arc<Document>>),
+    /// A file "Keep mine" replaces with text that was typed on no file.
+    Replaced(Text),
+}
 
 /// What the bridge needs beside a mail, taken under the state mutex.
 pub(super) struct MailFacts {
@@ -554,16 +565,27 @@ impl Book {
                 .claimed
                 .push((key.clone(), host.fs.spelling(&key), observed));
         }
+        let mut made = Vec::new();
         let operation = (host.worker.as_ref()).and_then(|worker| worker.application.as_ref());
         if !matches!(operation, Some(Application::Operation { .. })) {
-            for (key, handoff) in std::mem::take(&mut self.made) {
+            for (key, mut handoff) in std::mem::take(&mut self.made) {
+                let was = handoff.typed_on.take();
                 let page = (host.pages.get(&key)).filter(|page| page.buf == handoff.bytes);
+                if page.is_some() {
+                    let now = (handoff.bytes.clone(), handoff.document.clone());
+                    made.extend(was.into_iter().chain([now]).map(|text| (key.clone(), text)));
+                }
                 let versions = page.map(|page| (page.version, self.versions.entry(key)));
                 versions.map(|(at, all)| all.or_default().entry(at).or_insert(handoff));
             }
         }
+        let documents = &mut progress.host.documents;
+        for (key, (text, document)) in made {
+            documents.keep(&key, &text, &document);
+        }
         let mut answered = BTreeMap::new();
         let mut refused = BTreeMap::new();
+        let documents = &progress.host.documents;
         let pages = &progress.host.pages;
         let at = |page: &PageKey, version| {
             let page = pages.get(page).filter(|page| page.version == version);
@@ -582,8 +604,13 @@ impl Book {
                         for kind in &handoff.kinds {
                             self.took([page.clone()], *kind);
                         }
-                        if let Some(text) = at(page, answer.version) {
-                            handoff.bytes = text;
+                        // Joined at once with text that waited here.
+                        let joined = at(page, answer.version).filter(|now| *now != handoff.bytes);
+                        if let Some(now) = joined {
+                            if let Some(document) = documents.page(page, &now) {
+                                handoff.document = document.clone();
+                            }
+                            handoff.bytes = now;
                         }
                         self.versions
                             .entry(page.clone())
@@ -595,12 +622,20 @@ impl Book {
                     page,
                     from,
                     version,
+                    document: Some(document),
                 } => {
-                    if let Some(versions) = self.versions.get_mut(page) {
-                        let sent = versions.get(from).filter(|sent| sent.session.is_some());
-                        if let Some((bytes, sent)) = at(page, *version).zip(sent.cloned()) {
-                            versions.insert(*version, Handoff { bytes, ..sent });
-                        }
+                    if let Some(bytes) = at(page, *version) {
+                        let versions = self.versions.entry(page.clone()).or_default();
+                        let (sent, document) = (versions.get(from).cloned(), document.clone());
+                        let sent = sent.unwrap_or_default();
+                        versions.insert(
+                            *version,
+                            Handoff {
+                                bytes,
+                                document,
+                                ..sent
+                            },
+                        );
                     }
                 }
                 Event::Published {
@@ -698,18 +733,21 @@ impl Book {
             work(Work::Book, 1);
             *id > applied
         });
-        let pages = &host.pages;
-        let job = host.job.as_ref().map(|job| (&job.page, job.version));
         let keys: Vec<_> = host.outbox.keys().cloned().collect();
         work(Work::Book, keys.len());
         // No other page has a version that this step ended.
         let saved = delivery.publications.iter().map(|sent| sent.key.clone());
         for page in moved.into_iter().chain(saved).chain(keys.iter().cloned()) {
+            host.release_documents(&page);
             let versions = self.versions.entry(page.clone()).or_default();
+            let job = host.job.as_ref().filter(|job| job.page == page);
+            let live = [
+                host.pages.get(&page).map(|p| p.version),
+                job.map(|j| j.version),
+            ];
             versions.retain(|version, _| {
                 work(Work::Book, 1);
-                pages.get(&page).is_some_and(|p| p.version == *version)
-                    || job == Some((&page, *version))
+                live.contains(&Some(*version))
             });
             if versions.is_empty() {
                 self.versions.remove(&page);
@@ -965,7 +1003,12 @@ fn admit(
     let open = (request.kind == RequestKind::Open).then(|| request.page.clone());
     match state.progress.with_host(|host| host.admit(request)) {
         Disposition::Applied => {
-            for (page, handoff) in handoffs {
+            let documents = &mut state.progress.host.documents;
+            for (page, mut handoff) in handoffs {
+                if let Some((text, document)) = handoff.typed_on.take() {
+                    documents.keep(&page, &text, &document);
+                }
+                documents.keep(&page, &handoff.bytes, &handoff.document);
                 state.book.pending.insert((page, id), handoff);
             }
             state.book.own(open, &state.progress.host);
@@ -1166,6 +1209,8 @@ impl PageHost {
     /// version. A resolve compares with exactly the bytes its token names,
     /// which become its base: one snapshot, so the bytes checked are the
     /// bytes the resolve installs and replaces, whatever is observed later.
+    /// What the text was typed on is the page's answer (`Page::base`): typed on
+    /// no file, it was not edited from those bytes.
     /// A stale submit has only the one it brings along, and a resolve has none
     /// when its token no longer names the observed disk state: the host no longer holds the
     /// bytes the user chose to overwrite, so the host refuses it (`STALE`) and
@@ -1187,19 +1232,21 @@ impl PageHost {
             };
             match (resolve.as_ref(), host.pages.get(&key)) {
                 (Some(token), Some(page)) => match &page.obs {
-                    Some(obs) if DiskToken::of(obs) == *token => (
-                        spelling,
-                        Some((obs.clone(), None)),
-                        Some(obs.clone()),
-                        version,
-                    ),
+                    Some(obs) if DiskToken::of(obs) == *token => {
+                        let source = match page.base {
+                            Base::Known(None) => Source::Replaced(obs.clone()),
+                            _ => Source::EditedFrom(obs.clone(), None),
+                        };
+                        (spelling, Some(source), Some(obs.clone()), version)
+                    }
                     _ => (spelling, None, None, STALE),
                 },
                 (Some(_), None) => (spelling, None, None, STALE),
                 (None, Some(page)) if page.version == version => {
                     let sent = state.book.versions.get(&key).and_then(|v| v.get(&version));
                     let sent = sent.filter(|h| h.bytes == page.buf);
-                    let source = (page.buf.clone(), sent.map(|h| h.document.clone()));
+                    let sent = sent.map(|h| h.document.clone());
+                    let source = Source::EditedFrom(page.buf.clone(), sent);
                     (spelling, Some(source), None, version)
                 }
                 (None, _) => (spelling, None, None, version),
@@ -1219,15 +1266,28 @@ impl PageHost {
         kinds: &[EditKind],
     ) -> Result<(Text, Handoff), PageRefusal> {
         let file = PageId::from(spelling).file();
-        let old = source.and_then(|(text, _)| text.as_deref());
-        let sent = source.and_then(|(_, sent)| sent.as_deref());
+        let (old, typed_on) = match source {
+            Some(Source::EditedFrom(text, sent)) => (text, TypedOn::Old(sent.as_deref())),
+            Some(Source::Replaced(text)) => (text, TypedOn::NoFile),
+            None => (&None, TypedOn::Old(None)),
+        };
         let (raw, (doc, exact)) =
-            tine_engine::serialize_host_input(&self.store, &file, dto, old, sent)?;
+            tine_engine::serialize_host_input(&self.store, &file, dto, old.as_deref(), typed_on)?;
         let bytes: Text = Some(Arc::from(raw));
+        let page = PageId::from(spelling);
+        let before = match source {
+            Some(Source::EditedFrom(Some(text), sent)) => {
+                let row = || self.store.host_seam().row_document(&page, text);
+                let document = sent.clone().or_else(row);
+                document.map(|document| (Some(text.clone()), document))
+            }
+            _ => None,
+        };
         let handoff = Handoff {
             session: Some(session),
             bytes: bytes.clone(),
             document: Arc::new(doc),
+            typed_on: before,
             exact,
             kinds: kinds.to_vec(),
         };
@@ -1266,7 +1326,8 @@ impl PageHost {
         let (spelling, mut source, base, mut version) = self.source(key, version, resolve);
         if let Some(from) = from {
             let (text, made) = self.serialize(session, &spelling, from, None, &[])?;
-            (source, version) = (Some((text, Some(made.document))), STALE);
+            let typed_on = Source::EditedFrom(text, Some(made.document));
+            (source, version) = (Some(typed_on), STALE);
         }
         let (bytes, handoff) = self.serialize(session, &spelling, dto, source.as_ref(), kinds)?;
         // L9-04: every live resolution, including whole-page Keep mine, keeps
@@ -1275,6 +1336,10 @@ impl PageHost {
             self.store
                 .stage_marker_copy(&PageId::from(spelling).file(), old)?;
         }
+        let from = match source {
+            Some(Source::EditedFrom(text, _)) if from.is_some() => Some(text),
+            _ => None,
+        };
         let request = Request {
             id,
             generation: 0,
@@ -1283,7 +1348,7 @@ impl PageHost {
                 bytes,
                 version,
                 resolve: base,
-                from: source.filter(|_| from.is_some()).map(|(text, _)| text),
+                from,
             },
         };
         self.admit(session, request, vec![(key.into(), handoff)])
@@ -1355,41 +1420,6 @@ impl PageHost {
             from,
             kinds,
         )
-    }
-
-    /// `page_discard` (§3.1): the window consumed its unsent input first.
-    /// `version` is the text it gives up; the page's newer text stays.
-    /// `keep`: makes a text listed without a file ([`Self::unsaved`]) the page.
-    pub fn discard(
-        &self,
-        session: u64,
-        id: u64,
-        key: &str,
-        version: u64,
-        keep: Option<bool>,
-    ) -> Result<(), PageRefusal> {
-        if keep == Some(true) {
-            let file = PageId::from(self.source(key, version, None).0).file();
-            tine_engine::check_admission(&self.store, &file, None, None, true)?;
-        }
-        let request = Request {
-            id,
-            generation: 0,
-            page: key.into(),
-            kind: RequestKind::Discard(version, keep),
-        };
-        self.admit(session, request, vec![])
-    }
-
-    /// `page_close` (§3.1): the last surface showing the page released it.
-    pub fn close(&self, session: u64, id: u64, key: &str) -> Result<(), PageRefusal> {
-        let request = Request {
-            id,
-            generation: 0,
-            page: key.into(),
-            kind: RequestKind::Close,
-        };
-        self.admit(session, request, vec![])
     }
 }
 

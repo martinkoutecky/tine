@@ -73,7 +73,11 @@ fn typing_on_after_an_undone_save_keeps_both_texts_and_asks_nothing() {
             let id = live.submit(&key, &body, version, None).unwrap();
             version = live.answer(&key, id).answer.unwrap().version;
         }
-        let both = format!("{THEIRS}- and on 4\n");
+        // After a block that is gone it stands first.
+        let both = match during {
+            true => format!("- and on 4\n{THEIRS}"),
+            false => format!("{THEIRS}- and on 4\n"),
+        };
         until_it_stands(&live, OTHER, &both, &["typed"]);
         let names = fs::read_dir(live.root.join("pages")).unwrap().count();
         assert_eq!(names, 1, "{during}: no copies");
