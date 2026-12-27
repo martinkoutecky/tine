@@ -80,6 +80,24 @@ describe("ExportModal content choice (GH #352)", () => {
     } finally { dispose(); }
   });
 
+  it("keeps an embed and the same words with a capital apart", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <ExportModal />, root);
+    const read = vi.spyOn(backend(), "getPage").mockResolvedValue({
+      name: "Source", kind: "page", blocks: [{ raw: "inside", children: [] }],
+    } as never);
+    try {
+      openExportNodesModal([{ raw: "{{embed [[Source]]}}\n{{Embed [[Source]]}}", format: "md", children: [] }], 1);
+      await vi.waitFor(() => {
+        const out = document.querySelector<HTMLTextAreaElement>(".export-preview")?.value;
+        expect(out).toContain("inside");
+        expect(out).toContain("{{Embed [[Source]]}}");
+        expect(out).not.toContain("{{embed [[Source]]}}");
+      });
+    } finally { read.mockRestore(); dispose(); }
+  });
+
   it("refuses a cumulative macro expansion before allocating its last substitution (L7s8-02)", async () => {
     const arg = "x".repeat(100);
     const last = "$1".repeat(1400) + "LAST";

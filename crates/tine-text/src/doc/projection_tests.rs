@@ -360,7 +360,6 @@ fn compact_regions_keep_the_existing_flat_wire() {
         literal_blocks: &'a [LiteralBlock],
         open_fence: Option<&'a OpenFence>,
         headline_end: Option<usize>,
-        headings: &'a [usize],
     }
     for (raw, org) in [
         ("plain", false),
@@ -383,7 +382,6 @@ fn compact_regions_keep_the_existing_flat_wire() {
             literal_blocks: &regions.literal_blocks,
             open_fence: regions.open_fence.as_deref(),
             headline_end: regions.headline_end,
-            headings: &regions.headings,
         };
         // The binary form appends the opaque region list, always present
         // since postcard is positional; the JSON names it only when non-empty.

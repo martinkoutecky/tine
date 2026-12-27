@@ -273,23 +273,19 @@ pub fn header_tokens_json(raw: &str, is_org: bool) -> String {
 
 /// Authored display lines from the window's already parsed source offsets.
 /// The metadata pairs are UTF-8 bytes; the window header offsets are UTF-16.
-/// O(block bytes and metadata ranges); one parse when `headings` is not given.
+/// O(block bytes and metadata ranges), no parse.
 #[wasm_bindgen]
 pub fn authored_body_json(
     raw: &str,
+    is_org: bool,
     metadata: &[u32],
     marker_end: usize,
     priority_start: usize,
     priority_end: usize,
-    headings: Option<Vec<u32>>,
 ) -> String {
     let priority = (priority_start, priority_end);
     json(&tine_text::render::authored::authored_body(
-        raw,
-        headings.as_deref(),
-        marker_end,
-        priority,
-        metadata,
+        raw, is_org, marker_end, priority, metadata,
     ))
 }
 
@@ -635,10 +631,9 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
         drawers,
         id: id.map(Box::new),
         quarantined: get(regions, "quarantined").as_bool().unwrap_or(true),
-        // No edit reads these three.
+        // No edit reads these two.
         literal_blocks: Vec::new(),
         open_fence: None,
-        headings: Vec::new(),
         headline_end: given("headline_end").map(|v| offset(raw, &v)).transpose()?,
         opaque_regions: (opaque.iter().filter_map(JsValue::as_f64))
             .map(|at| at as usize)
@@ -1216,7 +1211,10 @@ pub fn query_suffix_json(raw: &str, is_org: bool, base: usize) -> String {
 /// tree admission. O(value bytes); null refuses excessive depth, no I/O.
 #[wasm_bindgen]
 pub fn parse_inline_json(raw: &str, is_org: bool) -> String {
-    block_text::inline_json(raw, is_org)
+    json(&bound::parse_inline_bounded(
+        raw,
+        if is_org { "org" } else { "md" },
+    ))
 }
 
 /// How a tag naming `name` is written (`tine_text::tags::tag_for`).

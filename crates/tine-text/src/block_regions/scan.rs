@@ -53,20 +53,6 @@ pub(super) fn visit_blocks(
     top_level: bool,
 ) {
     for block in blocks {
-        // Only an ATX heading has a size; an Org headline's stars are no heading.
-        if let Block::Heading {
-            size: Some(_),
-            head: Some(head),
-            ..
-        }
-        | Block::Bullet {
-            size: Some(_),
-            head: Some(head),
-            ..
-        } = block
-        {
-            out.headings.push(coords.raw(raw, head.title.0));
-        }
         if let Some(inline) = flow_inline(block) {
             visit_inline(raw, inline, coords, Some(out), planning, Some(top_level));
             continue;

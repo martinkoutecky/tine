@@ -1,4 +1,4 @@
-// Each question about a macro, a code fence, a heading and a property key has
+// Each question about a macro, a code fence and a property key has
 // one answerer: the parser. These tests state what the user gets.
 import { beforeAll, describe, expect, it } from "vitest";
 import { block_reference_names } from "../interface/wasm/lsdoc_wasm.js";
@@ -11,7 +11,7 @@ import { exportSourceRaw } from "../render/export/exportProjection";
 import { annotationInfo } from "../document/annotation";
 import { blockHasFoldableBody, blockHasPageEmbed } from "../document";
 import { setDoc } from "../document/model";
-import { authoredBlockExcerpt, authoredBlockLine, crumbLineLabel, visibleBody } from "../render/block";
+import { visibleBody } from "../render/block";
 import { splitProps, HIDE_ALL } from ".";
 
 beforeAll(() => initParser());
@@ -109,63 +109,10 @@ describe("a line that begins with a backtick is never a property", () => {
   });
 });
 
-describe("every line loses the hashes its block shows as a heading, and no other", () => {
-  const before = [[], ["id:: 6512c2f0-0000-4000-8000-000000000001"], ["status:: open"], ["SCHEDULED: <2026-01-01 Thu>"],
-    [":LOGBOOK:", ":END:"], [""], ["", ""], ["TODO"], ["DONE done"], ["plain words"], ["# First"]];
-  const titles = [["## Title"], ["## Title", "### Second"], ["#\tTitle"], ["  ## Title"], ["## TODO Title"]];
-  const headings = (blocks: ReturnType<typeof parseBlock>) => blocks.flatMap(b =>
-    (b.kind === "heading" || b.kind === "bullet") && b.size != null
-      ? [b.inline.map(i => "text" in i ? i.text : "").join("")] : []);
-
-  it.each(["md", "org"] as const)("%s", format => {
-    for (const head of before) for (const title of titles) {
-      const raw = [...head, ...title].join("\n"), note = JSON.stringify(raw);
-      const shown = headings(parseBlock(raw, format === "org"));
-      if (format === "md") expect(shown.length, note).toBeGreaterThan(0);
-      else expect(shown, note).toEqual([]);
-      // The reference and its preview draw these lines; the board card the first; the table cell all of them.
-      const lines = visibleBody(raw, format);
-      for (const text of shown) {
-        expect(lines.map(line => line.trim()), note).toContain(text.trim());
-      }
-      if (format === "md") expect(lines.filter(line => /^\s*#+\s/.test(line)), note).toEqual([]);
-      else expect(lines.filter(line => line.includes("Title")), note).toEqual(title.filter(line => line.includes("Title")));
-      expect(crumbLineLabel(raw, format), note).toBe(lines[0]);
-      expect(authoredBlockLine(raw, format), note).toBe(lines[0]);
-      expect(authoredBlockExcerpt(raw, format), note).toBe(lines.join(" "));
-    }
-  });
-});
-
 describe("a PDF mark's keys by any spelling", () => {
   it("HL-Page and hl_color are the same keys", () => {
     expect(annotationInfo([["ls-type", "annotation"], ["HL-Page", "3"], ["hl_color", "red"]])).toMatchObject({ hlPage: 3, color: "red" });
     expect(isAnnotationProperties([["Ls_Type", "annotation"]])).toBe(true);
     expect(annotationInfo(facetsOf("words\nLs-Type:: annotation\nHL-Page:: 3", "md").properties)).toMatchObject({ hlPage: 3 });
-  });
-});
-
-describe("hashes go exactly where the parser found a heading", () => {
-  it.each([
-    ["TODO ## foo", "## foo"],
-    ["TODO # 5 apples", "# 5 apples"],
-    ["## foo", "foo"],
-    ["## TODO foo", "foo"],
-    ["## TODO # x", "# x"],
-    ["## [#A] foo", "foo"],
-    ["#\tTitle", "Title"],
-    ["  ## y", "y"],
-    ["## #tag", "#tag"],
-    ["####### x", "x"],
-    ["#tag text", "#tag text"],
-  ])("%j shows %j", (raw, want) => {
-    expect(crumbLineLabel(raw, "md").trimStart()).toBe(want);
-    expect(visibleBody(raw, "md")[0].trimStart()).toBe(want);
-  });
-  it("a heading:: property takes no tag's hash", () => {
-    expect(crumbLineLabel("#tag text\nheading:: 2", "md")).toBe("#tag text");
-  });
-  it("an Org line that starts with a hash keeps it", () => {
-    expect(crumbLineLabel("# x", "org")).toBe("# x");
   });
 });

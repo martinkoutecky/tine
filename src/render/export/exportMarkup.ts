@@ -64,7 +64,7 @@ function walkExportMarkup(
 
 /** Cache key shared by discovery, native query requests and preview lookup. */
 export function exportMacroKey(name: string, args: string[]): string {
-  return JSON.stringify([name.toLowerCase(), args]);
+  return JSON.stringify([name, args]);
 }
 
 /** Reassemble the argument used for embed targets and built-in macros. */

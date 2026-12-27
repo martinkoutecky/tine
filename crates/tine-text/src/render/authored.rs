@@ -7,17 +7,16 @@ use std::borrow::Cow;
 use std::iter::{from_fn, once};
 
 /// Display lines of one block body, with inline markup as authored. Skips
-/// metadata and the blank prefix; a heading's line begins where its text does.
-/// The iterator reads only through the lines requested, plus the blank prefix
-/// and overlapping metadata. Heading starts ([`BlockRegions::headings`]) and
-/// metadata ranges arrive in source order.
-fn body_lines<'a>(
-    raw: &'a str,
-    headings: impl Iterator<Item = usize> + 'a,
+/// metadata and the blank prefix. The iterator reads only through the lines
+/// requested, plus the blank prefix and overlapping metadata. Metadata ranges
+/// arrive in source order.
+fn body_lines(
+    raw: &str,
+    is_org: bool,
     marker_end: usize,
     priority: Range,
-    metadata: impl Iterator<Item = Range> + 'a,
-) -> impl Iterator<Item = Cow<'a, str>> {
+    metadata: impl Iterator<Item = Range>,
+) -> impl Iterator<Item = Cow<'_, str>> {
     let from =
         marker_end + usize::from(marker_end > 0 && raw.as_bytes().get(marker_end) == Some(&b' '));
     let Range(priority_from, priority_to) = priority;
@@ -28,7 +27,6 @@ fn body_lines<'a>(
             .filter(|ch| trim_block_start(ch.encode_utf8(&mut [0; 4])).is_empty())
             .map_or(0, char::len_utf8);
     let mut hidden = metadata.peekable();
-    let mut headings = headings.peekable();
     let mut start = 0;
     let mut lines = raw.split('\n').filter_map(move |line| {
         let line_start = start;
@@ -41,14 +39,7 @@ fn body_lines<'a>(
         {
             return None;
         }
-        let mut body = from.max(line_start);
-        while headings.peek().is_some_and(|&at| at < line_start) {
-            headings.next();
-        }
-        // Cut in place: the line's place in `raw` is read off its slice.
-        if let Some(&at) = headings.peek().filter(|&&at| at <= end) {
-            body = body.max(end - raw[at..end].trim_start().len());
-        }
+        let body = from.max(line_start);
         if priority_from >= body
             && priority_from <= end
             && priority_from < priority_to
@@ -64,6 +55,15 @@ fn body_lines<'a>(
     });
 
     let mut first = lines.next().unwrap_or_default();
+    if !is_org {
+        let after_hashes = first.trim_start_matches('#');
+        if (1..=6).contains(&(first.len() - after_hashes.len())) && after_hashes.starts_with(' ') {
+            first = match first {
+                Cow::Borrowed(line) => Cow::Borrowed(&line[line.len() - after_hashes.len() + 1..]),
+                Cow::Owned(_) => Cow::Owned(after_hashes[1..].into()),
+            };
+        }
+    }
     while trim_block_start(&first).is_empty() {
         let Some(next) = lines.next() else { break };
         first = next;
@@ -75,11 +75,9 @@ fn body_lines<'a>(
 /// that is not the first line, and where the first line stands in `raw` (none
 /// when it was put together from two parts). `metadata` is pairs of UTF-8 bytes
 /// in any order; the header offsets are UTF-16, as the window holds them.
-/// `headings` is [`BlockRegions::headings`] of the window's regions; `None`
-/// when it holds none for this Markdown text, which is then read here (one parse).
 pub fn authored_body<'a>(
     raw: &'a str,
-    headings: Option<&[u32]>,
+    is_org: bool,
     marker_end: usize,
     priority: (usize, usize),
     metadata: &[u32],
@@ -90,13 +88,9 @@ pub fn authored_body<'a>(
         .collect();
     ranges.sort_by_key(|range| range.0);
     let byte = |at| utf16_to_byte(raw, at);
-    let headings: Vec<usize> = match headings {
-        Some(held) => held.iter().map(|&at| at as usize).collect(),
-        None => crate::block_regions::parse(raw, false).headings,
-    };
     let lines: Vec<_> = body_lines(
         raw,
-        headings.into_iter(),
+        is_org,
         byte(marker_end),
         Range(byte(priority.0), byte(priority.1)),
         ranges.into_iter(),
@@ -111,7 +105,7 @@ pub fn authored_body<'a>(
 
 /// One ancestor's label from its held block regions. Stops at the first
 /// visible line and walks only the metadata that precedes or overlaps it.
-pub fn block_crumb<'a>(raw: &'a str, regions: &'a BlockRegions) -> Cow<'a, str> {
+pub fn block_crumb<'a>(raw: &'a str, is_org: bool, regions: &'a BlockRegions) -> Cow<'a, str> {
     let (tail, properties) = regions
         .property_regions
         .split_last()
@@ -125,7 +119,7 @@ pub fn block_crumb<'a>(raw: &'a str, regions: &'a BlockRegions) -> Cow<'a, str> 
     let drawers = regions.drawers.iter().map(|drawer| drawer.range);
     let mut lines = body_lines(
         raw,
-        regions.headings.iter().copied(),
+        is_org,
         regions.header.marker_range.map_or(0, |range| range.1),
         regions.header.priority_range.unwrap_or_default(),
         merge_ranges(properties, merge_ranges(planning, drawers)),
