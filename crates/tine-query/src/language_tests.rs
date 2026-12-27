@@ -215,7 +215,8 @@ fn an_unknown_identifier_suggests_the_registrys_nearest_keys() {
         vec!["prop('statuses')".to_string(), "prop('status')".to_string()],
     );
     // Suggesting is not rewriting (I-22): the query is still refused.
-    assert_eq!(query.filter, Filter::False);
+    assert!(query.is_invalid());
+    assert!(matches!(&query.filter, Filter::Raw { text, .. } if text == "statuss = 'done'"));
 }
 
 #[test]

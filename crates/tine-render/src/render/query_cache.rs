@@ -187,12 +187,7 @@ impl RenderGraph<'_> {
             pages,
             total: answer.total,
             exceeded: answer.exceeded,
-            diagnostics: answer
-                .diagnostics
-                .into_iter()
-                .filter(|d| !d.disabled)
-                .map(|d| d.message)
-                .collect(),
+            diagnostics: tine_query::tql::published_messages(&parsed.query, &answer.diagnostics),
         };
         Some((parsed, bounded))
     }

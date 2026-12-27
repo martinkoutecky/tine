@@ -32,6 +32,8 @@ use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Filter, Leaf, Quant, Query, Rel, SortDir,
     Source, Value, ViewSettings,
 };
+use crate::tql::{capsule, read_condition, take_anchor, Scope};
+use crate::tql_scan::{has_note, Scan};
 use crate::{macro_text, FormFamily};
 use tine_config::date::JournalFormat;
 
@@ -110,10 +112,15 @@ pub fn query_print(
         }
         // The pane is not a document: no options, no view directives, no
         // macro-safety check.
-        return Ok(print_tql(&tql_reading(query)));
+        return Ok(match refused_whole(query) {
+            Some((original, _)) => original.to_string(),
+            None => print_tql(&tql_reading(query)),
+        });
     }
     let argument = if preserve_form || dialect == PrintDialect::AdvancedMacro {
         preserved_form(query, dialect)?
+    } else if let Some((_, reason)) = refused_whole(query) {
+        return Err(reason.clone());
     } else {
         match dialect {
             PrintDialect::Og => {
@@ -121,7 +128,16 @@ pub fn query_print(
                 with_options(print_og(query, view, !options.is_empty(), format)?, options)
             }
             PrintDialect::TqlMacro => with_options(
-                print_tql_macro(&tql_reading(query)),
+                print_tql_macro(&tql_reading(query), &|text| {
+                    macro_text::guard_page_ref_arguments(text) == text
+                        && macro_text::check_macro_argument(
+                            &format!("@block and {text}"),
+                            FormFamily::Tql,
+                            format,
+                            parse_inline,
+                        )
+                        .is_ok()
+                }),
                 query.source.og_options(),
             ),
             PrintDialect::Tql | PrintDialect::AdvancedMacro => unreachable!("handled above"),
@@ -134,6 +150,16 @@ pub fn query_print(
     };
     macro_text::check_macro_argument(&argument, family, format, parse_inline)?;
     Ok(argument)
+}
+
+/// The text of a TQL query refused as a whole, and why. It has no conditions,
+/// so whatever a caller made of its tree, only its text can be edited.
+fn refused_whole(query: &Query) -> Option<(&str, &Diagnostic)> {
+    let Source::Tql { original, .. } = &query.source else {
+        return None;
+    };
+    let reason = query.diagnostics.iter().find(|d| !d.disabled)?;
+    crate::tql::refused_whole(original).then_some((original, reason))
 }
 
 /// Whether `candidate` reads back through the shared EDN macro reader as one
@@ -257,12 +283,12 @@ fn with_options(form: String, options: &str) -> String {
 /// after a comma (`any(children, [[a]])`) is spelled in parentheses
 /// ([`macro_text::guard_page_ref_arguments`]): the parser would otherwise read
 /// `[[a]])` as a malformed argument and the save would be refused.
-fn print_tql_macro(query: &Query) -> String {
+fn print_tql_macro(query: &Query, fits: &dyn Fn(&str) -> bool) -> String {
     let anchor = match query.anchor {
         Anchor::Block => "@block",
         Anchor::Page => "@page",
     };
-    let filter = tql_filter(query);
+    let filter = tql_filter(query, fits);
     if tql_root_is_true(&filter) {
         return anchor.to_string();
     }
@@ -274,10 +300,65 @@ fn print_tql_macro(query: &Query) -> String {
 /// and `@page` accepts only the bare page attribute (`name`, not
 /// `page.name`): Pages and blocks prints a block query under `@page` to read
 /// its page family, as does the builder's Find switch (GH #619 c6).
-fn tql_filter(query: &Query) -> std::borrow::Cow<'_, Filter> {
-    match query.anchor {
-        Anchor::Block => std::borrow::Cow::Borrowed(&query.filter),
-        Anchor::Page => std::borrow::Cow::Owned(super::og::rebase_to_page(query.filter.clone())),
+///
+/// Its refused conditions hold the text they are written as: `fits` says
+/// whether typed text can stand in the form that is printed.
+fn tql_filter(query: &Query, fits: &dyn Fn(&str) -> bool) -> Filter {
+    let mut filter = match query.anchor {
+        Anchor::Block => query.filter.clone(),
+        Anchor::Page => super::og::rebase_to_page(query.filter.clone()),
+    };
+    let row = Scope::of(query.anchor);
+    let read_about = match &query.source {
+        Source::Tql { original, .. } => Scope::of(take_anchor(original).0),
+        _ => row,
+    };
+    let stands = |text: &str, kind: DiagnosticKind, scope: Scope| {
+        fits(text)
+            && match read_condition(text, scope) {
+                Some(Filter::Raw {
+                    text: t, kind: k, ..
+                }) if t == text && k == kind => true,
+                // It did not apply to the row the query was about before. On its
+                // own row it is read, and what is read has no place for a note.
+                Some(_) => {
+                    kind == DiagnosticKind::NotApplicable
+                        && scope == row
+                        && row != read_about
+                        && !has_note(text)
+                }
+                None => false,
+            }
+    };
+    spell_refused(&mut filter, row, &stands);
+    filter
+}
+
+/// Turns the text of each refused condition into its spelling: as it was typed
+/// where it `stands`, else the capsule that keeps it (§4.3.2).
+fn spell_refused(
+    filter: &mut Filter,
+    scope: Scope,
+    stands: &dyn Fn(&str, DiagnosticKind, Scope) -> bool,
+) {
+    match filter {
+        Filter::And { items } | Filter::Or { items } => {
+            for item in items {
+                spell_refused(item, scope, stands);
+            }
+        }
+        Filter::Not { inner } | Filter::Off { inner } => spell_refused(inner, scope, stands),
+        Filter::Leaf { leaf } => match leaf {
+            Leaf::Rel { rel, pred, .. } => spell_refused(pred, Scope::within(*rel), stands),
+            Leaf::Near { seeds, .. } => spell_refused(seeds, Scope::Page, stands),
+            Leaf::Attr { .. } | Leaf::Exists { .. } => {}
+        },
+        Filter::Raw { text, kind, .. } => {
+            if !stands(text, *kind, scope) {
+                *text = capsule(text, *kind);
+            }
+        }
+        Filter::True | Filter::False => {}
     }
 }
 
@@ -302,7 +383,7 @@ pub fn print_tql(query: &Query) -> String {
         Anchor::Block => "",
         Anchor::Page => "@page",
     };
-    let filter = tql_filter(query);
+    let filter = tql_filter(query, &|_| true);
     if tql_root_is_true(&filter) {
         return if anchor.is_empty() {
             "@block".to_string()
@@ -360,8 +441,9 @@ fn print_tql_layered(filter: &Filter) -> String {
                     lines.push("--".to_string());
                 }
                 let text = tql_expr(off_content(inner), Prec::And);
-                // `-- ` reaches to the end of the line, a string may go on.
-                previous_was_off = !text.contains('\n');
+                // `-- ` reaches to the end of the line, a string may go on, and
+                // a note in the line would be about the whole line.
+                previous_was_off = !text.contains('\n') && !has_note(&text);
                 lines.push(if previous_was_off {
                     format!("-- {lead}{text}")
                 } else {
@@ -411,14 +493,14 @@ fn tql_expr(filter: &Filter, context: Prec) -> String {
     match filter {
         Filter::True => "true".to_string(),
         Filter::False => "false".to_string(),
-        // The lossless preservation capsule (§4.3.2). Hex is an INTERNAL form:
-        // it is excluded from the vocabulary picker and the error renderer shows
-        // the decoded original text, never this.
-        Filter::Raw { text, kind, .. } => format!(
-            "raw_hex({}, {})",
-            sql_string(kind.capsule_name()),
-            sql_string(&crate::ir::encode_raw_hex(text))
-        ),
+        // Spelled by `spell_refused`, and in brackets where the text reads as
+        // something else without them: a note could switch its line off, and
+        // `value` has the trouble behind `not` that is told below.
+        Filter::Raw { text, .. } => {
+            let (_, first) = Scan::new(text).next_token(0);
+            let negated_value = context == Prec::Not && first.eq_ignore_ascii_case("value");
+            parens(text.clone(), text.starts_with("--") || negated_value)
+        }
         // Below the root every `Off` prints inline as the function form, which
         // is legal TQL (§4.2.3) and is what the parser reads back.
         Filter::Off { inner } => format!("off({})", tql_expr(off_content(inner), Prec::Or)),

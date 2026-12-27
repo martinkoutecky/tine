@@ -244,6 +244,20 @@ lazily on the first link query after an edit, O(P + B + R).
 None: these conditions only read. A malformed `near(…)` is a syntax diagnostic
 on the query, like any TQL error.
 
+What a refused condition of any kind does (all of TQL, not only links): the
+query gives no results, and the condition stays in the tree as the text typed
+from the connector, bracket or comma before it to the one behind it
+(`Filter::Raw`). A save writes that text where it reads back as the same
+refused condition, and `raw_hex('<kind>', '<hex>')` where it cannot stand by
+itself. A text refused as a whole has no conditions (its filter is `false`
+beside an enabled diagnostic): the text pane shows it, and the printer refuses
+to write it for anyone else. What Tine reads is printed anew
+and has no place for a note, so a condition around a refused one is kept whole
+when it holds a note elsewhere, and one with a note that does not apply to the
+row stays `raw_hex` on the other row. A published page gives the reason alone
+for any error of a TQL query, never the message, which may quote it. Tests:
+`crates/tine-query/src/refused_tests.rs`, `src/query/refusedQuery.test.tsx`.
+
 Tests: `crates/tine-query/src/tql_tests.rs` (`links_near_*`: spelling,
 round trip, diagnostics, rename literals),
 `crates/tine-store/tests/link_graph.rs` (direction cases on a hand graph —

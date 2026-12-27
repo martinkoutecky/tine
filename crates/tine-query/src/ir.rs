@@ -371,8 +371,9 @@ pub enum Filter {
     ///
     /// **Lossless by contract (§4.3.2, R4).** `text` is the exact UTF-8 payload
     /// the author wrote and `kind` is the diagnostic that rejected it; both
-    /// survive every save, reopen and neighbouring edit, serialized as the
-    /// `raw_hex('<kind>', '<hex>')` capsule. The `span` is presentation
+    /// survive every save, reopen and neighbouring edit. A save writes `text`
+    /// itself where it reads back as this same node, and the
+    /// `raw_hex('<kind>', '<hex>')` capsule elsewhere. The `span` is presentation
     /// metadata and may be regenerated, and the disabled state is derived from
     /// the CURRENT tree (whether an `Off` encloses this node), never stored.
     Raw {
