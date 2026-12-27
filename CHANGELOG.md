@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 - A panel or dialog closed with Enter or Space no longer presses the button that opened it (Enter in a field of a page's properties opened the page menu again); a press right after Escape counts; the box on a bullet lets the mouse through and shows two lines again.
 - A switched-on plugin that is not running now shows On and says so beside its switch; the expanded audio player plays at the speed it names; a new formula name its own chip could not read is refused; Help opens the documentation; smooth scrolling works in every pane, also after a PDF.
-- Closing Find puts the keyboard back where it last was outside Find: in that field or that copy of a block editor, with the caret it has. If that place is gone (the block was drawn again), the open block editor gets it.
+- While Find is open, a block you were editing is left where it would be left without Find: clicking a filter field, a reply box, a button or blank space saves it and ends the edit. Closing Find puts the keyboard back in the block being edited, with its caret; with none, in the place you last pressed Ctrl+F.
 
 - PDF: with Tine's zoom above or below 100 %, a new highlight now stands on the words or rectangle you chose (marks made before stay as saved). Find marks the right letters after an `İ`; fit to height shows the whole page; the page box and the outline go to a page's top as links do; zoom now runs from 20 % to 400 % in every way of zooming; a tab linked to an impossible page survives a restart; and a highlight has one strength on the page and in your notes.
 

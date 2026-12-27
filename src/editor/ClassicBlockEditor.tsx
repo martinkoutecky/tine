@@ -4,7 +4,7 @@ import { t as translate } from "../i18n";
 import { codeWrapping } from "../codeDisplay";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
-import { autoPairing, typographyMode, inPageFindPreservesEditorBlur } from "../ui";
+import { autoPairing, typographyMode } from "../ui";
 import { annotationInfo, loadedPage, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
 import { historyReplaying } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
@@ -491,6 +491,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       selection: () => codeView.selection(ref.selectionStart, ref.selectionEnd),
       focused: () => !!ref && documentOf(ref).activeElement === ref,
       focus: () => ref.focus({ preventScroll: true }),
+      leave,
     });
     onCleanup(unregisterHistoryTarget);
     focusMountedEditor(props.id, surfaceKey, () => ref, focusNow, text => {
@@ -811,9 +812,14 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     if (compositionActive()) finishComposition();
     // An IME cancelled by blur may send no compositionend (L9-18); after the commits below.
     queueMicrotask(() => { endCompositionHold(); completion.resume(); });
+    leave(e.relatedTarget as Element | null);
+  };
+
+  /** The keyboard went to `target`, from the textarea or from a box it had lent it to. */
+  const leave = (target: Element | null) => {
     // The palette must retain the source occurrence until its contextual
     // Select embedding block action runs. Blur still commits the draft.
-    if (embedNavExit && (e.relatedTarget as HTMLElement | null)?.closest?.(".switcher")) {
+    if (embedNavExit && target?.closest?.(".switcher")) {
       commit(ref.value);
       windowFocus.remember();
       return;
@@ -829,9 +835,9 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       commit(ref.value);
       return;
     }
-    // Find and an open menu, picker or panel temporarily own focus; keep this editor and its
+    // Find's bar and an open menu, picker or panel temporarily own focus; keep this editor and its
     // caret mounted so dismissal can return to the same editing transaction.
-    if ((e.relatedTarget as HTMLElement | null)?.closest?.(LENT_FOCUS) || inPageFindPreservesEditorBlur()) {
+    if (target?.closest?.(LENT_FOCUS)) {
       commit(ref.value);
       windowFocus.remember();
       return;
@@ -855,7 +861,6 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       windowFocus.remember();
       return;
     }
-    const target = e.relatedTarget;
     if (blurToOwnCodeLanguage(target, ref)) { commit(ref.value); return; }
     const sameBlockEditor = isElementTag(target, "textarea")
       && target.classList.contains("block-editor")

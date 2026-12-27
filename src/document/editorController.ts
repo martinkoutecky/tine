@@ -146,6 +146,7 @@ interface HistoryEditorTarget {
   selection: () => { start: number; end: number; codeBodyStart?: number };
   focused?: () => boolean;
   focus: () => void; // with the editor's own caret, without scrolling
+  leave: (to: Element | null) => void; // the keyboard went to `to`: ends the edit unless that keeps it
 }
 
 const historyEditorTargets = new Set<HistoryEditorTarget>();
@@ -155,31 +156,45 @@ const [pendingHistoryEditorRestore, setPendingHistoryEditorRestore] =
 export { pendingHistoryEditorRestore };
 
 
+let lastHeld: HistoryEditorTarget | undefined; // the editor that had the keyboard last
+
 export function registerHistoryEditorTarget(target: HistoryEditorTarget): () => void {
   historyEditorTargets.add(target);
-  return () => historyEditorTargets.delete(target);
+  const element = target.element(), held = () => { lastHeld = target; };
+  element.addEventListener("focusin", held);
+  return () => {
+    element.removeEventListener("focusin", held);
+    historyEditorTargets.delete(target);
+    if (lastHeld === target) lastHeld = undefined;
+  };
 }
 
 /** The block editors that are open now, each with the block it edits and where it is drawn. */
 export const openEditors = (): readonly { blockId: string; element: () => Element }[] => [...historyEditorTargets];
 
-/** Of the open editors of the edited block: the focused one, else the one where the edit was asked. */
+/** Of the open editors of the edited block: the one that has the keyboard or had it last, else the one where the edit
+ *  was asked. */
 function currentEditor(): HistoryEditorTarget | undefined {
   const blockId = editingId(), owner = editingOwner(), surface = activeSurface();
   const candidates = [...historyEditorTargets].filter((target) => target.blockId === blockId);
   const here = (target: HistoryEditorTarget) => !surface || target.surface === surface;
-  return candidates.find((target) => target.focused?.())
+  return candidates.find((target) => target.focused?.()) ?? candidates.find((target) => target === lastHeld)
     ?? candidates.find((target) => target.owner === owner && here(target)) ?? candidates.find(here) ?? candidates[0];
 }
 
-/** Gives the keyboard back to `last`, where it was: an editor there takes it with its own caret, and the editor open
- *  now takes it if that place is gone. Opens none; returns the editor's element when an editor took it. */
-export function returnKeyboard(last?: HTMLElement | null): Element | undefined {
-  const place = last?.isConnected ? last : null;
-  const target = place ? [...historyEditorTargets].find((editor) => editor.element().contains(place)) : currentEditor();
+/** Gives the keyboard to the edited block's editor, which keeps its own caret, or to `otherwise` when no block is edited.
+ *  Opens none; returns the editor's element when an editor took it. */
+export function returnKeyboard(otherwise?: HTMLElement | null): Element | undefined {
+  const target = currentEditor();
   if (target) target.focus();
-  else place?.focus({ preventScroll: true });
+  else if (otherwise?.isConnected) otherwise.focus({ preventScroll: true });
   return target?.element();
+}
+
+/** The keyboard, which the edited block had lent, went on to `to`: as if it had gone there straight from the block. */
+export function keyboardLeft(to: Element | null) {
+  const editor = currentEditor();
+  if (editor && !editor.element().contains(to)) editor.leave(to);
 }
 
 /** Capture the active textarea's exact selection when available. The controller

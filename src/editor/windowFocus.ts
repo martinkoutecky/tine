@@ -2,8 +2,8 @@ import { onCleanup, onMount } from "solid-js";
 import { editingId } from "../document";
 import { documentHasFocus, listen, onEachWindow, windowOf } from "../windowRealm";
 
-/** A menu, picker or panel that takes the focus from an editor and gives it back. A dialog ends the edit. */
-export const LENT_FOCUS = '.floating-box:not([data-at="centre"]):not([data-at="window"])';
+/** A menu, picker, panel or Find's bar, which takes the focus from an editor and gives it back. A dialog ends the edit. */
+export const LENT_FOCUS = '.floating-box:not([data-at="centre"]):not([data-at="window"]), .inpage-find-bar';
 
 /** App switches preserve a transaction; moving to another Tine window ends it.
  * Each adapter restores its own selection coordinates after native focus returns. */

@@ -12,8 +12,8 @@ import type { Format } from "./types";
 import { focusedPaneId, layoutPaneIds, visibleLayoutNode, paneRouter, sameRoute } from "./navigation";
 import { captureBinding, stillBound } from "./binding";
 import { searchSubstringSpans } from "./query";
-import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, inPageFindOpen, setInPageFindOpen, setPreserveEditorBlur } from "./ui";
-import { activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, onEachWindow, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
+import { rightSidebar, rightSidebarOpen, sidebarSurface, searchRemoveAccents, inPageFindOpen, setInPageFindOpen } from "./ui";
+import { activeElement, activeWindow, bodyOf, createRangeIn, isElementNode, isElementTag, selectionOf, queryAllWindows, queryAllWindowsAll, registeredWindows, requestFrame, viewportOf, windowOf } from "./windowRealm";
 
 export interface InPageFindMatch {
   blockId: string;
@@ -430,21 +430,6 @@ function findScopes(): { id: string; roots: readonly string[]; format: Format }[
   return scopes;
 }
 
-/** Closing Find puts the keyboard where it last was outside Find's bar: noted at Ctrl+F and at every focus since. */
-function noteReturnPlace(at: EventTarget | null) {
-  const el = at as HTMLElement | null;
-  if (el && el !== bodyOf(el.ownerDocument) && !el.closest?.(".inpage-find-bar")) restoreFocusEl = el;
-}
-
-let stopNoting: (() => void) | undefined;
-function noteFocusWhileOpen() {
-  stopNoting ??= onEachWindow((win) => {
-    const note = (event: Event) => noteReturnPlace(event.target);
-    win.addEventListener("focusin", note, true);
-    return () => win.removeEventListener("focusin", note, true);
-  });
-}
-
 export function openInPageFind() {
   // Capture before the find input takes focus. Test line breaks before trimming:
   // even a selection ending at the next line's start is a multiline selection.
@@ -455,11 +440,10 @@ export function openInPageFind() {
     ? input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0)
     : selectionText(selectionOf());
   const seed = /[\r\n\u2028\u2029]/.test(selection) ? "" : selection.trim();
-  noteReturnPlace(activeElement());
-  noteFocusWhileOpen();
+  // Where closing Find goes when no block is edited then: the place Ctrl+F was last pressed.
+  if (!(active as HTMLElement | null)?.closest?.(".inpage-find-bar")) restoreFocusEl = active as HTMLElement | null;
   batch(() => {
     state.setPaneId(notesPaneId(focusedPaneId()));
-    setPreserveEditorBlur(true);
     setInPageFindOpen(true);
     if (seed) state.setQuery(seed);
     state.setFocusRequest((n) => n + 1);
@@ -476,8 +460,6 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   const restoreFocus = opts.restoreFocus !== false;
   const target = restoreFocusEl;
   restoreFocusEl = null;
-  stopNoting?.();
-  stopNoting = undefined;
   batch(() => {
     setInPageFindOpen(false);
     state.setActiveIndex(-1);
@@ -486,12 +468,10 @@ export function closeInPageFind(opts: { restoreFocus?: boolean } = {}) {
   clearInPageFindHighlights();
   disconnectFindSurfaceObserver();
   if (!restoreFocus) {
-    setPreserveEditorBlur(false);
     return;
   }
   queueMicrotask(() => {
     returnKeyboard(target);
-    setPreserveEditorBlur(false);
   });
 }
 

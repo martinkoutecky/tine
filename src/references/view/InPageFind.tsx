@@ -4,6 +4,7 @@ import { t } from "../../i18n";
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import { closeInPageFind, inPageFindActiveIndex, inPageFindFocusRequest, inPageFindMatches, inPageFindQuery, inPageFindReferencePanels, inPageFindPendingHosts, inPageFindRetiredDays, inPageFindPaneScopeId, refreshInPageFindHighlights, setInPageFindQuery, stepInPageFind } from "../../inpageFind";
 import { inPageFindOpen } from "../../ui";
+import { keyboardLeft } from "../../document";
 import {
   inPageReplaceOpen,
   inPageReplaceText,
@@ -116,7 +117,14 @@ export function InPageFind(): JSX.Element {
 
   return (
     <Show when={inPageFindOpen()}>
-      <div ref={root} class="inpage-find-bar" role="search">
+      <div ref={root} class="inpage-find-bar" role="search"
+        // A press on the bar's buttons or text leaves the keyboard where it is.
+        onMouseDown={e => { if (!(e.target as Element).closest("input")) e.preventDefault(); }}
+        onFocusOut={e => {
+          const to = e.relatedTarget as Element | null;
+          // Not the bar being removed: closing Find gives the keyboard back itself.
+          if (inPageFindOpen() && !e.currentTarget.contains(to)) keyboardLeft(to);
+        }}>
         <div class="inpage-find-row">
           <input
             ref={inputEl}
