@@ -125,9 +125,17 @@ export function iconName(url: Extract<Url, { type: "search" | "file" | "page_ref
 
 /** The lowercased URL scheme for consent, reserving single letters for drives. */
 export function linkScheme(dest: string): string | null { return link_scheme_name(head(dest)) ?? null; }
-export function refusedLinkScheme(scheme: string): boolean { return link_refused_scheme(scheme); }
 export function rememberableLinkScheme(scheme: string): boolean { return linkScheme(`${scheme}:`) === scheme && anchorDecision(`${scheme}:`) === "defer" && !NATIVE_SCHEMES.includes(scheme); }
 installLinkSchemePolicy(rememberableLinkScheme);
+/** What opening the link `dest` takes: `file` asks about the file, `ask` needs consent for `scheme`, `open` goes straight
+ *  to the opener, `refused` is never opened (`scheme`: which code- or content-carrying one, null for no valid target). */
+export function linkOpening(dest: string): { kind: "file" | "open" } | { kind: "ask"; scheme: string } | { kind: "refused"; scheme: string | null } {
+  const decision = anchorDecision(dest), scheme = linkScheme(dest);
+  if (scheme && link_refused_scheme(scheme)) return { kind: "refused", scheme };
+  if (decision === "drop") return { kind: "refused", scheme: null };
+  if (scheme === "file") return { kind: "file" };
+  return scheme && rememberableLinkScheme(scheme) ? { kind: "ask", scheme } : { kind: "open" };
+}
 export function anchorDecision(dest: string): AnchorDecision { return ROUTES[link_anchor_route(head(dest))]; }
 export function isSchemeLess(decision: AnchorDecision): boolean { return decision === "relative" || decision === "drive"; }
 export function anchorKeepsHref(decision: AnchorDecision): boolean { return decision === "relative" || decision === "web" || decision === "mail"; }

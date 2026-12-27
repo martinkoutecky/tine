@@ -49,8 +49,7 @@ pub fn macro_page_names(
             argument_start + extent.argument.len() - extent.argument.trim_start().len();
         if raw.get(argument_start..argument_end) != Some(extent.argument.as_str())
             || !raw[form_start..].starts_with(form.as_str())
-            || !crate::query_source_within_limit(&form)
-            || !crate::query_nesting_within_limit(&form)
+            || crate::admit_source(&form).is_err()
         {
             continue;
         }
