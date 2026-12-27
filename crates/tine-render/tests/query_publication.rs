@@ -595,10 +595,18 @@ fn a_refused_condition_gives_no_rows_no_export_and_none_of_its_own_text_away() {
     let (graph, output, store) = fixture();
     let hex = |text: &str| -> String { text.bytes().map(|b| format!("{b:02x}")).collect() };
     let queries = [
-        ("frob = 'private-1' and content = 'x'", "frob"),
-        ("content not like 5 or true", "like"),
-        ("#foo. is null or true", ""),
-        ("#a and", ""),
+        ("@block and #private-5.", "A condition does not parse"),
+        (
+            "frob = 'private-1' and content = 'x'",
+            "A condition is not part of the query language",
+        ),
+        ("content not like 5 or true", "A condition does not parse"),
+        ("#private-4. is null or true", "A condition does not parse"),
+        ("#work[plan](private-6)", "A condition does not parse"),
+        ("#private-7's", "A condition does not parse"),
+        ("stat = -7d and private-8", "A condition"),
+        ("#a and", "A condition does not parse"),
+        ("#a private-9", "A condition does not parse"),
         (
             &format!("raw_hex('syntax', '{}') or true", hex("stat = 'private-2")),
             "A condition does not parse",

@@ -215,12 +215,19 @@ const ON_PAGE: [&str; 7] = [
     "journal like 't%'",
 ];
 
+/// The same with a note inside or at an end.
+const NOTED: [&str; 3] = [
+    "stat /* n */ = 'x'",
+    "/* value */ stat is null",
+    "#foo. = /* and */ 5 /* n */",
+];
+
 /// Every form with a refused piece in every place, beside a good condition
 /// that is changed and saved, twice.
 #[test]
 fn every_refused_piece_in_every_place_survives_two_saves() {
-    let on_block: Vec<&str> = VALUES.into_iter().chain(ON_BLOCK).collect();
-    let on_page: Vec<&str> = VALUES.into_iter().chain(ON_PAGE).collect();
+    let on_block: Vec<&str> = VALUES.into_iter().chain(NOTED).chain(ON_BLOCK).collect();
+    let on_page: Vec<&str> = VALUES.into_iter().chain(NOTED).chain(ON_PAGE).collect();
     // (anchor, what stands around the piece, the piece)
     let mut all: Vec<(&str, String, &str)> = Vec::new();
     for form in BLOCK.into_iter().chain(["?"]) {
@@ -242,7 +249,11 @@ fn every_refused_piece_in_every_place_survives_two_saves() {
         }
     }
     for quant in ["any", "every", "none"] {
-        for piece in VALUES.into_iter().chain(["value between 1", "value > 'a'"]) {
+        for piece in VALUES.into_iter().chain(NOTED).chain([
+            "value between 1",
+            "/* n */ value > 'a'",
+            "value > 'a'",
+        ]) {
             let atom = format!("{quant}(prop('k'), ? and value != 'z')");
             // `value between 1` ends the whole query: it has no conditions.
             if piece != "value between 1" {
@@ -386,6 +397,10 @@ fn a_switch_to_the_other_row_and_back_gives_the_first_query_again() {
         "@block and near(name = 'x', 2) and off(scheduled > today) and any(children, name = 'x')",
         "@page and name = 'A' and day > today and near(name = 'x', 2.5)",
         "@page and page.name = 'A' and task = 'TODO'",
+        "@page and task /* keep this explanation */ = 'TODO' and name = 'A'",
+        "@page and any(/* n */ children, task = 'TODO') and not (task = 'TODO' /* n */)",
+        "@page and any(/* n */ children, stat = 'x') and off(task /* n */ is null)",
+        "@block and blocks /* n */ = 5 and name /* n */ = 'x'",
         "@page and any(blocks, task = 'TODO' and day = today) and task in (5)",
     ] {
         let first = open(text);
@@ -400,6 +415,94 @@ fn a_switch_to_the_other_row_and_back_gives_the_first_query_again() {
             save(&back).replace("page.name", "name"),
             save(&first).replace("page.name", "name")
         );
+    }
+}
+
+/// A note is part of what was typed: a call around a refused condition that
+/// holds one somewhere else is kept whole, not printed anew without it.
+#[test]
+fn a_note_beside_a_refused_condition_stays_through_two_saves() {
+    for typed in [
+        "off(any(/* keep this note */ children, stat = 'x'))",
+        "any(/* n */ children, stat = 'x')",
+        "off(any(children, task = 'TODO' /* n */ and stat = 'x'))",
+        "off(any(children, not /* n */ (stat = 'x')))",
+        "off(every /* n */ (children, any(parent, stat = 'x')))",
+        "off(any(children, stat = 'x') /* n */)",
+        "off(any(children, any(/* n */ parent, stat = 'x') and #n))",
+        "off(any(children, stat = 'x' /* n */))",
+        "off(none(prop('k'), value > 1 /* n */ and #a = 2))",
+        "any(children, raw_hex('syntax', '7a') /* n */)",
+        "not stat = 'x' /* n */",
+    ] {
+        let mut query = open(&format!("@block and {typed} and #b"));
+        let (error, invalid) = (errors(&query), query.is_invalid());
+        assert_eq!(invalid, !typed.starts_with("off"), "{typed}");
+        for to in ["c", "d"] {
+            change_last(&mut query, to);
+            let saved = save(&query);
+            let wanted = typed.replace("[[n]]", "#n");
+            let saved_as = saved.replace("[[n]]", "#n");
+            assert_eq!(saved_as, format!("@block and {wanted} and [[{to}]]"));
+            query = open(&saved);
+            assert_eq!(errors(&query), error, "{typed}");
+        }
+    }
+    // By itself the inner `off` is no refused condition, so this is a capsule.
+    let twice = open("@block and off(any(children, off(stat = 'x') /* n */)) and #b");
+    let text = [("off(stat = 'x') /* n */".to_string(), true)];
+    assert_eq!(kept(&twice.filter), text);
+    assert_eq!(kept(&open(&save(&twice)).filter), text);
+    let page = "@page and near(/* n */ name = 'a', 2, 'out') and off(near(stat = 'x' or name = 'b' /* n */, 2)) and name = 'c'";
+    assert_eq!(
+        save(&open(page)),
+        page.replacen("/* n */ ", "", 1),
+        "a condition Tine reads has no place for a note"
+    );
+    // What is switched off inside a condition does not stop that condition.
+    let runs = open("@block and any(children, #n or off(stat = 'x') /* n */) and #b");
+    assert!(!runs.is_invalid());
+    assert_eq!(kept(&runs.filter), [("stat = 'x'".to_string(), true)]);
+}
+
+/// Behind `not` and at the start of the text a kept condition has its brackets
+/// where the parser would read the text without them as something else.
+#[test]
+fn a_kept_condition_that_begins_with_a_note_reads_back_where_it_is_printed() {
+    let test = "value between 'a' and 'b'";
+    for note in [
+        "",
+        "/* n */ ",
+        "/* n */ /* value */",
+        "-- n\n",
+        "-- n\n/* m */ ",
+    ] {
+        for (before, after) in [("off(", ")"), ("", "")] {
+            for condition in [test, "VALUE LIKE 5", "stat = 'x'"] {
+                let typed = format!("{before}any(prop('k'), not ({note}{condition})){after}");
+                let mut query = parse(&format!("{typed} and #b"));
+                let (first, error) = (query.clone(), errors(&query));
+                assert_eq!(kept(&first.filter).len(), 1, "{typed}");
+                for _ in 0..2 {
+                    change_last(&mut query, "b");
+                    query = parse(&print(&query, PrintDialect::Tql).unwrap());
+                    assert_eq!(kept(&query.filter), kept(&first.filter), "{typed}");
+                    assert_eq!(errors(&query), error, "{typed}");
+                    let saved = open(&save(&query));
+                    assert_eq!(kept(&saved.filter), kept(&first.filter), "{typed}");
+                    assert_eq!(saved.is_invalid(), first.is_invalid(), "{typed}");
+                }
+            }
+        }
+    }
+    // A line that begins with a note would be a switched-off line.
+    for typed in ["(-- n\nstat = 'x') and [[b]]", "(-- n\nstat = 'x')"] {
+        let query = parse(typed);
+        assert_eq!(
+            kept(&query.filter),
+            [("-- n\nstat = 'x'".to_string(), false)]
+        );
+        assert_eq!(print(&query, PrintDialect::Tql).unwrap(), typed);
     }
 }
 

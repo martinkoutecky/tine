@@ -614,36 +614,32 @@ impl Filter {
 
     // One structural walk, including relation predicates and disabled nodes.
     // ControlFlow preserves allocation-free early exit for any_leaf.
-    pub(crate) fn visit_filters<'a>(
-        &'a self,
-        visit: &mut impl FnMut(&'a Filter) -> std::ops::ControlFlow<()>,
-    ) -> std::ops::ControlFlow<()> {
-        visit(self)?;
-        match self {
-            Filter::Leaf { leaf } => match leaf {
-                Leaf::Rel { pred, .. } | Leaf::Exists { pred, .. } => pred.visit_filters(visit)?,
-                Leaf::Near { seeds, .. } => seeds.visit_filters(visit)?,
-                Leaf::Attr { .. } => {}
-            },
-            Filter::And { items } | Filter::Or { items } => {
-                for item in items {
-                    item.visit_filters(visit)?;
-                }
-            }
-            Filter::Not { inner } | Filter::Off { inner } => inner.visit_filters(visit)?,
-            Filter::Raw { .. } | Filter::True | Filter::False => {}
-        }
-        std::ops::ControlFlow::Continue(())
-    }
-
     fn visit_leaves<'a>(
         &'a self,
         visit: &mut impl FnMut(&'a Leaf) -> std::ops::ControlFlow<()>,
     ) -> std::ops::ControlFlow<()> {
-        self.visit_filters(&mut |node| match node {
-            Filter::Leaf { leaf } => visit(leaf),
-            _ => std::ops::ControlFlow::Continue(()),
-        })
+        match self {
+            Filter::Leaf { leaf } => {
+                visit(leaf)?;
+                match leaf {
+                    Leaf::Rel { pred, .. } | Leaf::Exists { pred, .. } => {
+                        pred.visit_leaves(visit)?
+                    }
+                    Leaf::Near { seeds, .. } => seeds.visit_leaves(visit)?,
+                    Leaf::Attr { .. } => {}
+                }
+            }
+            Filter::And { items } | Filter::Or { items } => {
+                for item in items {
+                    item.visit_leaves(visit)?;
+                }
+            }
+            Filter::Not { inner } | Filter::Off { inner } => {
+                inner.visit_leaves(visit)?;
+            }
+            Filter::Raw { .. } | Filter::True | Filter::False => {}
+        }
+        std::ops::ControlFlow::Continue(())
     }
 
     /// Every `content match` payload (see [`Leaf::match_source`]) in this tree,

@@ -33,6 +33,7 @@ use crate::ir::{
     Source, Value, ViewSettings,
 };
 use crate::tql::{capsule, read_condition, take_anchor, Scope};
+use crate::tql_scan::{has_note, Scan};
 use crate::{macro_text, FormFamily};
 use tine_config::date::JournalFormat;
 
@@ -318,9 +319,13 @@ fn tql_filter(query: &Query, fits: &dyn Fn(&str) -> bool) -> Filter {
                 Some(Filter::Raw {
                     text: t, kind: k, ..
                 }) if t == text && k == kind => true,
-                // It did not apply to the row the query was about before.
+                // It did not apply to the row the query was about before. On its
+                // own row it is read, and what is read has no place for a note.
                 Some(_) => {
-                    kind == DiagnosticKind::NotApplicable && scope == row && row != read_about
+                    kind == DiagnosticKind::NotApplicable
+                        && scope == row
+                        && row != read_about
+                        && !has_note(text)
                 }
                 None => false,
             }
@@ -438,7 +443,7 @@ fn print_tql_layered(filter: &Filter) -> String {
                 let text = tql_expr(off_content(inner), Prec::And);
                 // `-- ` reaches to the end of the line, a string may go on, and
                 // a note in the line would be about the whole line.
-                previous_was_off = !text.contains('\n') && !crate::tql_scan::has_note(&text);
+                previous_was_off = !text.contains('\n') && !has_note(&text);
                 lines.push(if previous_was_off {
                     format!("-- {lead}{text}")
                 } else {
@@ -488,8 +493,14 @@ fn tql_expr(filter: &Filter, context: Prec) -> String {
     match filter {
         Filter::True => "true".to_string(),
         Filter::False => "false".to_string(),
-        // Spelled by `spell_refused`.
-        Filter::Raw { text, .. } => text.clone(),
+        // Spelled by `spell_refused`, and in brackets where the text reads as
+        // something else without them: a note could switch its line off, and
+        // `value` has the trouble behind `not` that is told below.
+        Filter::Raw { text, .. } => {
+            let (_, first) = Scan::new(text).next_token(0);
+            let negated_value = context == Prec::Not && first.eq_ignore_ascii_case("value");
+            parens(text.clone(), text.starts_with("--") || negated_value)
+        }
         // Below the root every `Off` prints inline as the function form, which
         // is legal TQL (§4.2.3) and is what the parser reads back.
         Filter::Off { inner } => format!("off({})", tql_expr(off_content(inner), Prec::Or)),
@@ -503,7 +514,6 @@ fn tql_expr(filter: &Filter, context: Prec) -> String {
                             attr: Attr::Value, ..
                         },
                 } => format!("({})", tql_expr(inner, Prec::Or)),
-                Filter::Raw { text, .. } if starts_with_value(text) => format!("({text})"),
                 other => tql_expr(other, Prec::Not),
             };
             parens(format!("not {operand}"), context > Prec::Not)
@@ -532,11 +542,6 @@ fn tql_expr(filter: &Filter, context: Prec) -> String {
         }
         Filter::Leaf { leaf } => tql_leaf(leaf, false),
     }
-}
-
-fn starts_with_value(text: &str) -> bool {
-    text.get(..5)
-        .is_some_and(|word| word.eq_ignore_ascii_case("value"))
 }
 
 /// `through_page` is set while printing the predicate of a `page` hop: the

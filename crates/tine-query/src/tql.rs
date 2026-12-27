@@ -204,9 +204,8 @@ pub(crate) fn refused_whole(text: &str) -> bool {
 /// `text` read where a condition about `scope` stands, when it stands there by
 /// itself: as one condition, to its last character.
 pub(crate) fn read_condition(text: &str, scope: Scope) -> Option<Filter> {
-    // On a line of its own a note at the start would switch the text off, and
-    // one at the end would swallow the bracket.
-    let text = format!("(\n{text})");
+    // A note to the end of the line would swallow the bracket.
+    let text = format!("({text})");
     let mut pre = pre_pass(&text);
     let (expr, tokens) = parse_expr_guarded(&pre.sql).ok()?;
     let Expr::Nested(inner) = &expr else {
@@ -300,6 +299,8 @@ struct Lower<'a> {
     /// The tokens the PARSER read, white space and notes included. A stretch of
     /// the query is a range of them.
     tokens: &'a [TokenWithSpan],
+    /// How many notes the conditions kept so far hold.
+    kept_notes: usize,
     /// The places of `pre.sql`, which the tokens' places count in.
     places: Places,
     /// Where the last span ended ([`Span::counted_from`]).
@@ -326,6 +327,7 @@ impl<'a> Lower<'a> {
             disabled_depth: 0,
             original,
             tokens,
+            kept_notes: 0,
             places: Places::of(&pre.sql),
             spanned: Cell::default(),
             origins: &pre.origins,
@@ -397,7 +399,8 @@ impl<'a> Lower<'a> {
                 Filter::or(read)
             };
         }
-        // The brackets and the `not` are the first and last tokens but notes.
+        // The brackets and the `not` are the first and last tokens but notes; a
+        // note behind the condition of a `not` is that condition's.
         let inside = || {
             let is_note = |token: &TokenWithSpan| matches!(token.token, Token::Whitespace(_));
             self.trimmed(at.clone(), is_note)
@@ -410,10 +413,7 @@ impl<'a> Lower<'a> {
             Expr::UnaryOp {
                 op: UnaryOperator::Not,
                 expr,
-            } => {
-                let at = inside();
-                Filter::not(self.filter(expr, scope, at.start + 1..at.end))
-            }
+            } => Filter::not(self.filter(expr, scope, inside().start + 1..at.end)),
             // Everything else is ONE condition of the author's.
             leaf => self.leaf(leaf, scope, at),
         }
@@ -422,11 +422,13 @@ impl<'a> Lower<'a> {
     /// One condition. **A refused one is kept as it was typed** (§4.3.2), from
     /// the connector, bracket or comma before it to the one behind it, whatever
     /// refused it: it was refused when it left an error no condition inside it
-    /// has taken for its own.
+    /// has taken for its own. One around a refused condition is kept with it when
+    /// it holds a note elsewhere: what is read has no place for a note.
     fn leaf(&mut self, expr: &Expr, scope: Scope, at: Range<usize>) -> Filter {
         let first = self.diagnostics.len();
+        let notes = self.kept_notes;
         let filter = self.condition(expr, scope, at.clone());
-        let authored = self.authored(at);
+        let authored = self.authored(at.clone());
         let (original, spanned) = (self.original, &self.spanned);
         let span = Some(Span::counted_from(original, spanned, authored.clone()));
         // What the text itself does wrong. Then what the lowering made of it is
@@ -447,15 +449,34 @@ impl<'a> Lower<'a> {
             refused = refused.or(Some(problem.kind));
             self.diagnose(problem);
         }
-        match (refused, filter) {
-            (None, filter) => filter,
+        // An error of a switched-off condition inside does not refuse this one.
+        let off = self.disabled_depth > 0;
+        let inside = self.diagnostics[first..].iter().find(|d| d.disabled == off);
+        let Some(kind) = refused.or(inside.map(|d| d.kind)) else {
+            return filter;
+        };
+        let is_note = |token: &&TokenWithSpan| {
+            use Whitespace::{MultiLineComment, SingleLineComment};
+            matches!(
+                &token.token,
+                Token::Whitespace(SingleLineComment { .. } | MultiLineComment(_))
+            )
+        };
+        let notes = notes + self.tokens[at].iter().filter(is_note).count();
+        match filter {
             // A capsule holds what was typed.
-            (_, Filter::Raw { text, kind, .. }) => Filter::Raw { text, kind, span },
-            (Some(kind), _) => Filter::Raw {
-                text: self.original[authored].to_string(),
-                kind,
-                span,
-            },
+            Filter::Raw { text, kind, .. } if notes == self.kept_notes => {
+                Filter::Raw { text, kind, span }
+            }
+            filter if refused.is_none() && notes == self.kept_notes => filter,
+            _ => {
+                self.kept_notes = notes;
+                Filter::Raw {
+                    text: self.original[authored].to_string(),
+                    kind,
+                    span,
+                }
+            }
         }
     }
 
@@ -1382,21 +1403,15 @@ fn retained_reason(kind: DiagnosticKind) -> &'static str {
     }
 }
 
-/// What a published page says of the errors that stop `query`. A message that
-/// quotes a whole kept condition, as a capsule's does, gives the reason alone:
-/// the page's readers were never shown that text.
+/// What a published page says of the errors that stop `query`. The message of a
+/// TQL error is for the author and may quote the query, which the page's readers
+/// were never shown, so they get the reason alone, whatever the message says.
 pub fn published_messages(query: &Query, diagnostics: &[Diagnostic]) -> Vec<String> {
-    let mut quoting = std::collections::HashMap::new();
-    let _ = query.filter.visit_filters(&mut |node| {
-        if let Filter::Raw { text, kind, .. } = node {
-            quoting.insert(retained_message(*kind, text), *kind);
-        }
-        ControlFlow::Continue(())
-    });
+    let tql = matches!(query.source, Source::Tql { .. });
     (diagnostics.iter().filter(|d| !d.disabled))
-        .map(|d| match quoting.get(&d.message) {
-            Some(kind) => format!("A condition {}", retained_reason(*kind)),
-            None => d.message.clone(),
+        .map(|d| match tql {
+            true => format!("A condition {}", retained_reason(d.kind)),
+            false => d.message.clone(),
         })
         .collect()
 }
