@@ -11,18 +11,15 @@ const childrenOf = (id: string | null | undefined): readonly string[] => (id && 
 export const columnCells = (gridId: string, left: number, right = left): string[] =>
   childrenOf(gridId).flatMap(row => childrenOf(row).slice(Math.max(0, left), right + 1));
 
-/** The column most of `cells` stand in, the first of two; null when none stands in the grid, `none` when there were none.
- * O(cells + their columns). */
+/** The column all of `cells` that are still in the grid stand in; null when there is none such, `none` when there were no
+ * cells. O(cells + their rows). */
 function columnOf<T>(gridId: string, cells: readonly string[], none: T): number | null | T {
   if (!cells.length) return none;
-  const times = new Map<number, number>();
-  for (const id of cells) {
+  const at = new Set(cells.flatMap(id => {
     const row = node(id)?.parent;
-    if (!row || node(row)?.parent !== gridId) continue;
-    const col = childrenOf(row).indexOf(id);
-    times.set(col, (times.get(col) ?? 0) + 1);
-  }
-  return [...times].reduce<[number, number] | null>((best, each) => best && best[1] >= each[1] ? best : each, null)?.[0] ?? null;
+    return row && node(row)?.parent === gridId ? [childrenOf(row).indexOf(id)] : [];
+  }));
+  return at.size === 1 ? [...at][0] : null;
 }
 
 /** The column chosen now, for its width or total: `at` says where it stands later, `take` also tells the user when it is
@@ -44,9 +41,9 @@ export const cellsIn = (gridId: string, rect: SheetRect): string[] => cellsOf(gr
 export const rowsOfEmpty = (gridId: string, rect: SheetRect): string[] =>
   cellsOf(gridId, rect).flatMap((cells, i) => cells.includes("") ? [childrenOf(gridId)[rect.top + i]] : []);
 
-/** What goes with rows `top` to `bottom`: a row with no text of its own is its cells. O(their cells). */
+/** What goes with rows `top` to `bottom`: their cells, and each row with a text of its own or no cell. O(their cells). */
 export const rowBlocks = (gridId: string, top: number, bottom = top): string[] => childrenOf(gridId).slice(Math.max(0, top), bottom + 1).flatMap(row =>
-  !node(row).raw.trim() && childrenOf(row).length ? childrenOf(row) : [row]);
+  !node(row).raw.trim() && childrenOf(row).length ? childrenOf(row) : [row, ...childrenOf(row)]);
 
 /** Whether a selection was whole rows or columns, which its removal takes with all in them. */
 export type Lines = "rows" | "columns" | null;
@@ -77,13 +74,14 @@ export function standsBy(sel: SheetSel, lines: Lines): { blocks: readonly string
     } };
   }
   const rect = rectForSheetSelection(sel), was = cellsOf(gridId, rect), down = was.findIndex(cells => cells.some(Boolean));
-  // The first cell there is says where the others went, or, with none, the first row and column; the last column, where it ends.
-  const first = down < 0 ? null : was[down].find(Boolean)!, across = first ? was[down].indexOf(first) : 0, column = first ? [] : columnCells(gridId, rect.left);
-  const end = was.some(cells => cells.at(-1)) ? [] : columnCells(gridId, rect.right);
+  // The first cell there is says where the others went, or, with none, the first row and column; a column with an empty
+  // position in it stands by all its cells.
+  const first = down < 0 ? null : was[down].find(Boolean)!, across = first ? was[down].indexOf(first) : 0;
+  const columns = was[0]?.map((_, i) => was.every(cells => cells[i]) ? [] : columnCells(gridId, rect.left + i)) ?? [];
   return { blocks: [...cellsIn(gridId, rect), ...lines === "rows" ? rowBlocks(gridId, rect.top, rect.bottom) : []], rows: rowsOfEmpty(gridId, rect), find: () => {
     const rows = childrenOf(gridId), top = first ? rows.indexOf(node(first)?.parent ?? "") - down : rows.indexOf(had[rect.top]);
-    const left = first ? (columnOf(gridId, [first], null) ?? -1) - across : columnOf(gridId, column, rect.left) ?? -1, right = left + rect.right - rect.left;
-    if (top < 0 || left < 0 || columnOf(gridId, end, right) !== right) return null;
+    const left = first ? (columnOf(gridId, [first], null) ?? -1) - across : columnOf(gridId, columns[0] ?? [], rect.left) ?? -1, right = left + rect.right - rect.left;
+    if (top < 0 || left < 0 || columns.some((cells, i) => columnOf(gridId, cells, left + i) !== left + i)) return null;
     // A row with none of the cells is where it was among them, or gone: a command that writes there asks.
     if (was.some((cells, i) => !cells.some(Boolean) && rows[top + i] !== had[rect.top + i] && !(first && !node(had[rect.top + i])))) return null;
     const by = { row: top - rect.top, col: left - rect.left };

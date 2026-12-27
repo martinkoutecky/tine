@@ -436,12 +436,10 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
       dragWindow.removeEventListener("pointercancel", finish, true);
       setResizing(false);
       if (me?.type === "pointerup") {
-        if (lastWidth === undefined) setCellSel(colSeamSel(props.id, (column.at() ?? resizeCol) + 1, hit.row, surfaceId));
-        else {
-          const col = column.take();
-          if (col === null) grid.style.gridTemplateColumns = effectiveColumns();
-          else setColumnWidth(props.id, col, lastWidth);
-        }
+        const col = column.take();
+        if (col === null) grid.style.gridTemplateColumns = effectiveColumns();
+        else if (lastWidth === undefined) setCellSel(colSeamSel(props.id, col + 1, hit.row, surfaceId));
+        else setColumnWidth(props.id, col, lastWidth);
         me.preventDefault();
       } else grid.style.gridTemplateColumns = effectiveColumns();
     };

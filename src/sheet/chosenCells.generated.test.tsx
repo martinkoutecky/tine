@@ -3,8 +3,10 @@
 // change that was made, never asked of Tine.
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { editingId, endEdit, loadRoutedPage, loadedPage, resetStore } from "../document";
+import { cellSel } from "../actions";
+import { editingId, endEdit, loadRoutedPage, loadedPage, redo, resetStore, undo } from "../document";
 import { corePage, type CorePage } from "../document/coreKeys.test.support";
+import { pageToDto } from "../document/convert";
 import { doc } from "../document/model";
 import { reloadPage } from "../document/workingSet";
 import { t } from "../i18n";
@@ -14,18 +16,21 @@ import { setToasts, toasts } from "../toasts";
 import { colSeamSel, handleCellSelectionKey, handleSheetPasteEvent, resetCellSelectionForTests, rowSeamSel, setCellSel } from "./selection";
 
 beforeAll(initParser);
-let core: CorePage | undefined, dispose = () => {};
+let core: CorePage | undefined, other: CorePage | undefined, dispose = () => {};
 const close = () => {
   endEdit("blur"); dispose(); dispose = () => {}; resetCellSelectionForTests(); resetStore(); setToasts([]);
-  document.body.replaceChildren(); core?.graph.free(); core = undefined;
+  document.body.replaceChildren(); core?.graph.free(); other?.graph.free(); core = other = undefined;
 };
 afterEach(() => { vi.restoreAllMocks(); close(); });
 
 interface Cell { text: string }
 interface Row { own: string; cells: Cell[] }
 type Grid = Row[];
-const file = (grid: Grid) => "- g\n  tine.view:: grid\n" + grid.map(row => `\t- ${row.own}\n` + row.cells.map(cell => `\t\t- ${cell.text}\n`).join("")).join("");
-const g = () => loadedPage("P")!.roots[0];
+/** The grid stands under a heading; both have a text of their own. */
+interface Above { heading: string; title: string; width: number }
+const file = (grid: Grid, { heading, title, width }: Above) => `- ${heading}\n\t- ${title}\n\t  tine.view:: grid\n${width ? `\t  tine.col-widths:: 0=${width}\n` : ""}`
+  + grid.map(row => `\t\t- ${row.own}\n` + row.cells.map(cell => `\t\t\t- ${cell.text}\n`).join("")).join("");
+const g = () => doc.byId[loadedPage("P")!.roots[0]].children[0];
 const shown = (): { own: string; cells: string[] }[] => doc.byId[g()].children.map(id => ({ own: doc.byId[id].raw, cells: doc.byId[id].children.map(cell => doc.byId[cell].raw) }));
 const textOf = (row: Row) => JSON.stringify([row.own, row.cells.map(cell => cell.text)]);
 const press = (key: string, more: KeyboardEventInit = {}) => handleCellSelectionKey(new KeyboardEvent("keydown", { key, ...more }));
@@ -39,13 +44,34 @@ async function play(seed: number, changes: number): Promise<void> {
   let made = 0;
   const cell = (): Cell => ({ text: pick([`c${++made}`, `c${made}`, `c${made}`, "yes", ""]) });
   const row = (): Row => ({ own: pick(["", "", `r${++made}`, "same"]), cells: Array.from({ length: below(4) }, cell) });
-  const grid: Grid = Array.from({ length: 2 + below(3) }, row), before = grid.map(each => ({ row: each, text: textOf(each), own: each.own, cells: [...each.cells] }));
-  const cols = Math.max(1, ...grid.map(each => each.cells.length));
-  const touched = new Set<Cell | Row>(), log: string[] = [file(grid)];
+  const grid: Grid = Array.from({ length: 2 + below(3) }, row), above: Above = { heading: "H", title: "T", width: 0 };
+  const touched = new Set<Cell | Row>(), log: string[] = [];
+  const copy = () => grid.map(each => ({ row: each, text: textOf(each), own: each.own, cells: [...each.cells] }));
+  const back = (to: ReturnType<typeof copy>) => { grid.splice(0, grid.length, ...to.map(each => { each.row.cells = [...each.cells]; return each.row; })); };
+  const reads = (to: ReturnType<typeof copy>) => JSON.stringify(shown()) === JSON.stringify(to.map(each => ({ own: each.own, cells: each.cells.map(cell => cell.text) })));
 
-  core = await corePage("pages/P.md", file(grid)); loadRoutedPage(core.read() as never);
+  core = await corePage("pages/P.md", file(grid, above)); loadRoutedPage(core.read() as never);
+  other = await corePage("pages/Q.md", "- q\n"); loadRoutedPage(other.read() as never);
   dispose = render((() => <SurfaceContext.Provider value="main"><Block id={g()} /></SurfaceContext.Provider>) as never, document.body.appendChild(document.createElement("div")));
   await Promise.resolve();
+
+  // Now and then the user removed a row or a column first, and takes that back, or does it again, after the choice.
+  const own = next() < 0.35 && grid.length > 2 ? pick(["undo", "redo"] as const) : null, full = copy();
+  if (own) {
+    const wide = Math.max(1, ...grid.map(each => each.cells.length)), row = wide < 2 || next() < 0.5, i = below(row ? grid.length : wide);
+    setCellSel(row ? rowSeamSel(g(), i, 0, "main") : colSeamSel(g(), i, 0, "main"));
+    press("Delete");
+    if (row) grid.splice(i, 1); else grid.forEach(each => each.cells.splice(i, 1));
+    if (!reads(copy())) throw new Error(`${seed}/${changes}: the user's own removal`);
+    log.push(`the user removed ${row ? "row" : "column"} ${i}, to ${own}`);
+  }
+  const less = copy();
+  if (own === "redo") { undo(); back(full); }
+  if (own) core.save({ ...core.read(), blocks: pageToDto("P")!.blocks });
+  setToasts([]);
+  let before = copy();
+  const cols = Math.max(1, ...grid.map(each => each.cells.length)), first = file(grid, above);
+  log.push(first);
 
   const point = () => ({ row: below(grid.length), col: below(cols) });
   const kind = pick(["cell", "cell", "range", "row-seam", "col-seam"] as const), from = point(), to = point(), at = below((kind === "row-seam" ? grid.length : cols) + 1);
@@ -53,7 +79,10 @@ async function play(seed: number, changes: number): Promise<void> {
   else if (kind === "range") setCellSel({ kind, gridId: g(), surfaceId: "main", anchor: from, focus: to } as never);
   else setCellSel(kind === "row-seam" ? rowSeamSel(g(), at, from.col, "main") : colSeamSel(g(), at, from.row, "main"));
 
+  const elsewhere = !!own && next() < 0.7;
+  let text = first, came = elsewhere && changes > 0;
   for (let i = 0; i < changes; i++) {
+    if (elsewhere) { reloadPage(other.outside(`- q${i}\n`) as never); log.push("another page changed"); continue; }
     const on = pick(grid), full = grid.filter(each => each.cells.length), lose = full.length ? pick(full) : null;
     const change = pick([
       ["row added", () => grid.splice(below(grid.length + 1), 0, row())], ["row removed", () => { if (grid.length > 1) grid.splice(grid.indexOf(on), 1); }],
@@ -61,20 +90,38 @@ async function play(seed: number, changes: number): Promise<void> {
       ["cell added", () => on.cells.splice(below(on.cells.length + 1), 0, cell())], ["cell removed", () => lose?.cells.splice(below(lose.cells.length), 1)],
       ["cell moved", () => { if (lose) { const [moved] = lose.cells.splice(below(lose.cells.length), 1); on.cells.splice(below(on.cells.length + 1), 0, moved); } }],
       ["cell rewritten", () => { if (lose) { const which = pick(lose.cells); which.text = `c${++made}`; touched.add(which); } }],
+      ["column added", () => { const at = below(cols + 1); for (const each of grid) if (each.cells.length >= at) each.cells.splice(at, 0, cell()); }],
+      ["column removed", () => { const at = below(cols); for (const each of grid) each.cells.splice(at, 1); }],
+      ["grid's own text", () => { if (next() < 0.5) above.title = `t${++made}`; else above.width = 50 + ++made; }], ["heading above", () => { above.heading = `h${++made}`; }],
       ["all cells replaced", () => { on.cells = on.cells.map(cell); }],
       ["another row in its place", () => { grid[grid.indexOf(on)] = { own: on.own && `r${++made}`, cells: on.cells.map(() => ({ text: `c${++made}` })) }; }],
     ] as const);
     change[1](); log.push(change[0]);
-    if (next() < 0.5 || i === changes - 1) { reloadPage(core.outside(file(grid)) as never); log.push(file(grid)); }
+    if (next() < 0.5 || i === changes - 1) { came ||= text !== file(grid, above); reloadPage(core.outside(text = file(grid, above)) as never); log.push(text); }
+  }
+  if (own) {
+    (own === "undo" ? undo : redo)();
+    const to = own === "undo" ? full : less;
+    if (!reads(copy())) { back(to); if (!reads(copy())) throw new Error(`${seed}/${changes}: the user's own ${own}`); }
+    log.push(own, file(grid, above));
+    // With no change from outside the selection is where it is drawn.
+    if (!came) before = copy();
+    setToasts([]);
   }
   const was = shown(), line = kind === "row-seam" || kind === "col-seam";
   const command = pick(line ? ["Enter", "x", "Delete", "Backspace"] : ["Enter", "x", "paste", "Delete", "Backspace", "fill down", "fill right", "move"]);
+  const sel = cellSel(), wide = Math.max(1, ...grid.map(each => each.cells.length)), edge = line ? 1 : 0;
+  const drawn = !!sel && (sel.kind === "cell" ? [sel] : sel.kind === "range" ? [sel.anchor, sel.focus] : [sel.anchor]).every(({ row, col }) => row < grid.length + edge && col < wide + edge);
   if (command === "paste") paste("x"); else if (command.startsWith("fill")) press(command === "fill down" ? "d" : "r", { ctrlKey: true });
   else if (command === "move") press("ArrowDown", { ctrlKey: true }); else press(command);
   const now = shown(), told = toasts().some(toast => toast.message === t("document-block-changed")), same = JSON.stringify(now) === JSON.stringify(was);
   const say = `${seed}/${changes}: ${log.join("\n")}\n${command} at ${kind} ${JSON.stringify(line ? { at, from } : { from, to })}\n${JSON.stringify(now)}`;
 
   if (!changes) expect(told, say).toBe(false);
+  // The user's own step can take the place selected out of the grid: the selection just ends, as ever.
+  // So can it take the row of a line between columns: the new column is made, and no cell opened.
+  if (own && !came && kind === "col-seam" && from.row >= grid.length) return;
+  if (own && !drawn) { expect(same, say).toBe(true); return; }
   if (told) { expect(same, say).toBe(true); expect(editingId(), say).toBeNull(); return; }
   /** Whether what stands as row `i` is the row that was number `n`: that very one with its own text, or one that reads the same. */
   const isRow = (i: number, n: number) => !!grid[i] && !!before[n] && (grid[i] === before[n].row && grid[i].own === before[n].own || textOf(grid[i]) === before[n].text);
@@ -83,8 +130,10 @@ async function play(seed: number, changes: number): Promise<void> {
   const isCell = (i: number, col: number, n: number, m: number) => {
     const here = grid[i]?.cells[col], chosen = before[n]?.cells[m];
     const text = chosen && JSON.parse(before[n].text)[1][m] as string;
-    return !!here && !!chosen && (here === chosen && !touched.has(here) || !!text && here.text === text && once(text, log[0]) && once(text, file(grid)) || isRow(i, n) && here.text === text);
+    return !!here && !!chosen && (here === chosen && !touched.has(here) || !!text && here.text === text && once(text, first) && once(text, file(grid, above)) || isRow(i, n) && here.text === text);
   };
+  /** Whether column `col` is the one that was number `m`: all of its cells that are surely still there stand in it. */
+  const isColumn = (col: number, m: number) => before.every((each, n) => !each.cells[m] || grid.every((row, i) => row.cells.every((_, k) => k === col || !(grid[i] === each.row && row.cells[k] === each.cells[m] && !touched.has(row.cells[k]) && once(row.cells[k].text, first) && once(row.cells[k].text, file(grid, above))))));
   const changed = was.length === now.length ? was.flatMap((each, i) => JSON.stringify(each) === JSON.stringify(now[i]) ? [] : [i]) : null;
   const focus = kind === "range" && command !== "paste" ? to : kind === "range" ? { row: Math.min(from.row, to.row), col: Math.min(from.col, to.col) } : from;
   if (!line && (command === "x" || command === "paste")) {
@@ -95,6 +144,7 @@ async function play(seed: number, changes: number): Promise<void> {
     else {
       expect(isRow(i, focus.row), say).toBe(true);
       expect(col, say).toBeGreaterThanOrEqual(was[i].cells.length);
+      expect(isColumn(col, focus.col), say).toBe(true);
     }
     expect(now[i].cells.filter((text, at) => at !== col && text !== ""), say).toEqual(was[i].cells.filter((text, at) => at !== col && text !== ""));
   } else if (!line && command === "Enter") {
@@ -126,7 +176,12 @@ async function play(seed: number, changes: number): Promise<void> {
   } else if (command === "Enter" || command === "x") {
     expect(now.map(each => each.cells.filter(text => text && text !== "x")), say).toEqual(was.map(each => each.cells.filter(Boolean)));
     const id = editingId()!;
-    expect(isRow(doc.byId[g()].children.indexOf(doc.byId[id].parent!), from.row), say).toBe(true);
+    if (!id) throw new Error(`no editor: ${say}`);
+    const i = doc.byId[g()].children.indexOf(doc.byId[id].parent!), col = doc.byId[doc.byId[id].parent!].children.indexOf(id);
+    expect(isRow(i, from.row), say).toBe(true);
+    // As it was before the new column: what stood before the line still does, and what stood behind it.
+    if (at > 0) expect(isColumn(col - 1, at - 1), say).toBe(true);
+    expect(isColumn(col, at), say).toBe(true);
   } else {
     // Of every row at most the one cell that stood in that column.
     const gone = command === "Delete" ? at : at - 1;

@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "solid-js/web";
 import { cellSel, clearCellSelection } from "../actions";
 import { ContextMenu } from "../actions/ContextMenu";
-import { answerRead, endEdit, editingId, loadRoutedPage, loadedPage, resetStore, setRaw, undo } from "../document";
+import { answerRead, endEdit, editingId, loadRoutedPage, loadedPage, redo, resetStore, setRaw, undo } from "../document";
 import { corePage, type CorePage } from "../document/coreKeys.test.support";
 import { pageToDto } from "../document/convert";
 import { doc } from "../document/model";
@@ -31,7 +31,9 @@ afterEach(() => {
 let blankRows = false;
 const grid = (rows: readonly (readonly string[])[], config = "", tail = "") => `- g\n  tine.view:: grid\n${config}` + rows.map(([row, ...cells]) =>
   `\t- ${blankRows ? "" : row}\n` + cells.map(cell => `\t\t- ${cell}\n`).join("")).join("") + tail;
-const g = () => loadedPage("P")!.roots[0];
+/** The grid is the page's first block, or the one under a heading. */
+let heading = "";
+const g = () => { const first = loadedPage("P")!.roots[0]; return heading ? doc.byId[first].children[0] : first; };
 const rows = (): string[][] => doc.byId[g()].children.map(row => doc.byId[row].children.map(id => doc.byId[id].raw));
 const at = (raw: string) => { for (const [row, cells] of rows().entries()) if (cells.includes(raw)) return { row, col: cells.indexOf(raw) }; throw new Error(raw); };
 const mount = (view: () => unknown) => { const before = dispose, end = render(view as never, document.body.appendChild(document.createElement("div"))); dispose = () => { end(); before(); dispose = () => {}; }; };
@@ -557,13 +559,13 @@ describe("blank and equal cells nobody touched", () => {
     expect(rows()[0]).toEqual(["maybe", ""]);
     expect(messages()).toEqual([]);
   });
-  it("and one in the edited row itself: refused", async () => {
+  it("and over a blank in the edited row itself, which is still the only one there", async () => {
     await open(grid(twins));
     setCellSel({ gridId: g(), surfaceId: surface, row: 0, col: 1 });
     outside(grid([["", "maybe", ""], ...twins.slice(1)]));
     press("x");
-    expect(rows()[0]).toEqual(["maybe", ""]);
-    expect(messages()).toEqual(refused);
+    expect(rows()[0]).toEqual(["maybe", "x"]);
+    expect(messages()).toEqual([]);
   });
   it("typing over a blank after a column came, in rows known by another cell", async () => {
     await open(grid(blank));
@@ -579,11 +581,11 @@ describe("blank and equal cells nobody touched", () => {
     expect(rows()).toEqual([["a1", "no"], ["p", "yes"], ["p", "yes"]]);
     expect(messages()).not.toContain(refused[0]);
   });
-  it("a blank came into the row, or the row changed: refused", async () => {
-    for (const row of [["", "a1", "", "", "x"], ["", "a1 phone", "", "x"]]) {
-      dispose(); resetStore(); setToasts([]); core?.graph.free(); await deleteColumn(blank, [row, blank[1]]);
-      expect(rows()[0]).toEqual(row.slice(1));
-      expect(messages()).toEqual(refused);
+  it("Delete column: a blank came into the row, refused; another cell of the row was edited, it acts", async () => {
+    for (const [row, acts] of [[["", "a1", "", "", "x"], false], [["", "a1 phone", "", "x"], true]] as const) {
+      dispose(); resetStore(); setToasts([]); core?.graph.free(); await deleteColumn(blank, [[...row], blank[1]]);
+      expect(rows()[0]).toEqual(acts ? ["a1 phone", "x"] : row.slice(1));
+      expect(messages().filter(text => text === refused[0])).toEqual(acts ? [] : refused);
     }
   });
 });
@@ -601,6 +603,141 @@ describe("with no outside change, or only the user's own", () => {
     press("d", { ctrlKey: true });
     expect(rows()).toEqual([["typed", "typed"], ["typed", "typed"]]);
     expect(messages()).toEqual([]);
+  });
+});
+
+describe("a change of the text above the cells, or in another page", () => {
+  afterEach(() => { heading = ""; blankRows = false; });
+  const under = (name: string, text: string) => { heading = name; return `- ${name}\n${text.replace(/^(?=.)/gm, "\t")}`; };
+  const equal = [["r1", "yes", "", "yes"], ["r2", "yes", "", "yes"], ["r3", "yes"]];
+  const texts: [string, () => string, () => string][] = [
+    ["the heading is renamed", () => under("H", grid(equal)), () => under("H phone", grid(equal))],
+    ["the grid's title is renamed", () => grid(equal), () => grid(equal).replace("- g", "- g phone")],
+    ["a column width is changed", () => grid(equal, "  tine.col-widths:: 0=90\n"), () => grid(equal, "  tine.col-widths:: 0=140\n")],
+    ["a total is changed", () => grid(equal, "  tine.col-aggregates:: 1=count\n"), () => grid(equal, "  tine.col-aggregates:: 1=sum\n")]];
+  const commands: [string, () => unknown, string | null][] = [["Delete", () => press("Delete"), ""], ["typing", () => press("x"), "x"], ["Enter", () => press("Enter"), null], ["paste", () => paste("pasted"), "pasted"]];
+  describe.each([false, true])("rows without a text: %s", blank => {
+    beforeEach(() => { blankRows = blank; });
+    it.each(texts.flatMap(text => commands.flatMap(command => ([["an equal cell", 1, 0], ["a blank cell", 1, 1], ["an empty position", 2, 2]] as const).map(place => [text[0], command[0], place[0], text[1], text[2], command[1], command[2], place[1], place[2]] as const))))(
+      "%s: %s acts on %s", async (_, name, place, before, after, run, text, row, col) => {
+        await open(before());
+        setCellSel({ gridId: g(), surfaceId: surface, row, col });
+        outside(after());
+        const expected = rows();
+        if (text !== null && !(name === "Delete" && place === "an empty position")) { while (expected[row].length <= col) expected[row].push(""); expected[row][col] = text; }
+        run();
+        expect(rows(), place).toEqual(expected);
+        if (name === "Enter" && place !== "an empty position") expect(editingId()).toBe(doc.byId[doc.byId[g()].children[row]].children[col]);
+        expect(messages()).toEqual([]);
+      });
+    it.each(texts)("%s: Delete column acts", async (_, before, after) => {
+      await open(before());
+      mount(() => <ContextMenu />);
+      const row = doc.byId[g()].children[0];
+      openSheetCellContextMenu(1, 1, doc.byId[row].children[1], { rowId: row, column: true }, "main");
+      outside(after());
+      [...document.querySelectorAll<HTMLElement>(".ctx-item")].find(item => item.textContent === t("context-menu-ui-delete-column"))!.click();
+      expect(rows()).toEqual([["yes", "yes"], ["yes", "yes"], ["yes"]]);
+      expect(messages()).not.toContain(refused[0]);
+    });
+    it.each<[string, [string, string], "undo" | "redo", [string, string], string]>([
+      ["whole row 1", ["c1", "c3"], "undo", ["a1", "b1"], "refused"], ["whole rows 1 and 2", ["c1", "c3"], "undo", ["a1", "b2"], "refused"],
+      ["whole column a", ["a3", "c3"], "undo", ["a1", "a2"], "refused"], ["whole column a, a row back above it", ["a1", "c1"], "undo", ["a2", "a3"], "refused"],
+      ["a part of row 1 that is made whole", ["c1", "c3"], "redo", ["a1", "b1"], "cleared"], ["a part of column a that is made whole", ["a3", "c3"], "redo", ["a1", "a2"], "cleared"],
+    ])("%s, then the user's own undo or redo after another page changed: Delete takes nothing outside the selection", async (_, gone, step, chosen, result) => {
+      await open(grid(three));
+      const other = await corePage("pages/Q.md", "- q\n");
+      try {
+        loadRoutedPage(other.read() as never);
+        range(...gone); press("Delete");
+        if (step === "redo") undo();
+        range(...chosen);
+        reloadPage(other.outside("- q phone\n") as never);
+        (step === "undo" ? undo : redo)();
+        setToasts([]);
+        const before = rows(), selected = cellSel();
+        expect(selected).not.toBeNull();
+        press("Delete");
+        expect(rows()).toEqual(result === "refused" ? before : before.map(row => row.map(text => chosen[0] <= text && text <= chosen[1] && (chosen[0][1] === chosen[1][1] ? text[1] === "1" : text[0] === "a") ? "" : text)));
+        expect(messages()).toEqual(result === "refused" ? refused : []);
+      } finally { other.graph.free(); }
+    });
+  });
+});
+
+it.each<[string, () => void, [string, string], string]>([
+  ["a line between rows", () => setCellSel(rowSeamSel(g(), 1, 0, surface)), ["a1", "c1"], "Enter"],
+  ["a line between columns", () => setCellSel(colSeamSel(g(), 1, 0, surface)), ["a1", "a4"], "x"],
+  ["an empty position", () => setCellSel({ gridId: g(), surfaceId: surface, row: 1, col: 1 }), ["a1", "a4"], "x"],
+])("%s, moved by the user's own undo after another page changed: nothing changes and the user is told", async (_, choose, gone, key) => {
+  await open(grid([["r1", "a1", "b1", "c1"], ["r2", "a2", "b2", "c2"], ["r3", "a3"], ["r4", "a4", "b4", "c4"]]));
+  const other = await corePage("pages/Q.md", "- q\n");
+  try {
+    loadRoutedPage(other.read() as never);
+    range(...gone); press("Delete");
+    choose();
+    reloadPage(other.outside("- q phone\n") as never);
+    undo(); setToasts([]);
+    const before = JSON.stringify(rows());
+    press(key);
+    expect(JSON.stringify(rows())).toBe(before);
+    expect(messages()).toEqual(refused);
+  } finally { other.graph.free(); }
+});
+
+describe("a column is its cells", () => {
+  const four = [["r1", "a1", "b1", "c1", "d1"], ["r2"], ["r3", "a3", "b3", "c3", "d3"]], two = [four[0], four[2]];
+  const swapped = [["r1", "a1", "c1", "b1", "d1"], four[1], four[2]], pushed = [["r1", "n", "a1", "b1", "c1", "d1"], two[1]];
+  const commands: [string, () => unknown, string][] = [["typing", () => press("x"), "x"], ["Enter", () => press("Enter"), ""], ["paste", () => paste("pasted"), "pasted"]];
+  const nothing = (run: () => unknown) => {
+    const before = JSON.stringify(doc.byId);
+    run();
+    expect(JSON.stringify(doc.byId)).toBe(before);
+    expect(messages()).toEqual(refused);
+    expect(cellSel()).toBeNull();
+  };
+  it.each(commands)("%s at an empty position, two cells of its column no more in one column: nothing changes and the user is told", async (_, run) => {
+    await open(grid(four));
+    setCellSel({ gridId: g(), surfaceId: surface, row: 1, col: 1 });
+    outside(grid(swapped));
+    nothing(run);
+  });
+  it.each([["typing", "x"], ["Enter", "Enter"], ["Delete", "Delete"]])("%s at a line between columns, a cell put before them in another row only: nothing changes and the user is told", async (_, key) => {
+    await open(grid(two));
+    setCellSel(colSeamSel(g(), 2, 1, surface));
+    outside(grid(pushed));
+    nothing(() => press(key));
+  });
+  it("fill over an empty position inside a range, its column no more one: nothing changes and the user is told", async () => {
+    await open(grid([["r1", "a1", "b1", "c1", "d1"], ["r2", "a2"], ["r3", "a3", "b3", "c3", "d3"]]));
+    setCellSel({ kind: "range", gridId: g(), surfaceId: surface, anchor: { row: 1, col: 0 }, focus: { row: 1, col: 3 } } as never);
+    outside(grid([["r1", "a1", "c1", "b1", "d1"], ["r2", "a2"], ["r3", "a3", "b3", "c3", "d3"]]));
+    nothing(() => press("r", { ctrlKey: true }));
+  });
+  it("its width and total, too", async () => {
+    await open(grid(four));
+    const column = chosenColumn(g(), 1);
+    outside(grid(swapped));
+    expect(column.at()).toBeNull();
+    expect(column.take()).toBeNull();
+    expect(messages()).toEqual(refused);
+  });
+  const insert = four.map(([row, ...cells]) => cells.length ? [row, "n", ...cells] : [row]), remove = four.map(([row, , ...cells]) => [row, ...cells]);
+  it.each([["put in", insert, 2], ["taken out", remove, 0]] as const)("the same column %s in every row: typing, Enter, paste, width and total act in the chosen column", async (_, after, to) => {
+    for (const [name, run, text] of commands) {
+      dispose(); resetStore(); setToasts([]); core?.graph.free(); await open(grid(four));
+      setCellSel({ gridId: g(), surfaceId: surface, row: 1, col: 1 });
+      const column = chosenColumn(g(), 1);
+      outside(grid(after));
+      expect(column.take(), name).toBe(to);
+      const expected = rows();
+      if (text) expected[1] = [...Array<string>(to).fill(""), text];
+      expect(cellSel(), name).toMatchObject({ row: 1, col: to });
+      run();
+      expect(rows(), name).toEqual(expected);
+      expect(messages(), name).toEqual([]);
+      endEdit("blur"); clearCellSelection();
+    }
   });
 });
 

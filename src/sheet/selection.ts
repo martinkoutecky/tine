@@ -213,8 +213,9 @@ function rememberSelection(sel: SheetSel): void {
 
 /** The selected cells as chosen: asked by every command on them (`take`). `after`: the same for what is behind a selected
  * line, `held` being what is before it. `rows`: for the rows of a line, and of positions without a cell. `lines`: which
- * whole rows or columns this selection was when another text first came in; one of another shape is asked anew. */
-let chosen: { held: Held; rows: Held; after?: Held; lines?: Lines } | undefined;
+ * whole rows or columns this selection was when another text first came in, and `find` where it stands since; one of another
+ * shape is asked anew. */
+let chosen: { held: Held; rows: Held; after?: Held; lines?: Lines; find?: () => SheetSel | null } | undefined;
 
 /** The blocks a command on the selected cells changes: a record's own, a grid's cells, or for a line none. */
 function selectedBlocks(sel: SheetSel): string[] {
@@ -227,10 +228,13 @@ function selectedBlocks(sel: SheetSel): string[] {
 /** The rows of the selected positions that have no cell. */
 const emptyRows = (sel: SheetSel): string[] => isSeamSel(sel) || listsRecords(sel) ? [] : rowsOfEmpty(sel.gridId, rectForSheetSelection(sel));
 
+/** Whether the selection is where its cells, rows and columns stand: the user's own undo moves them, too. O(rows). */
+const inPlace = (): boolean => !chosen!.find || JSON.stringify(chosen!.find()) === JSON.stringify(cellSel());
+
 /** `what` for a command that changes `ids` of the selection; null, after the notice, when they are not the ones the user
  * chose: the selection ends. */
 function take<T>(what: T, ids: readonly string[], reach: Parameters<Held>[1], held = chosen!.held): AsChosen<T> | null {
-  const taken = held.take(what, ids, reach);
+  const taken = held.take(inPlace() ? what : null, ids, reach);
   if (taken === null) clearCellSelection();
   return taken;
 }
@@ -248,17 +252,20 @@ onTextReplaced(() => {
     const ids = selectedBlocks(sel);
     return () => { if (!ids.every(id => docNode(id))) choice.held.chose(null); };
   }
-  if (choice.lines === undefined) choice.lines = isRangeSel(sel) ? wholeLines(sel) : null;
-  const { blocks, after, rows, find } = standsBy(sel, choice.lines);
-  choice.held.chose(blocks);
-  choice.rows.chose(rows);
-  choice.after?.chose(after!);
-  return () => {
+  if (!choice.find) {
+    choice.lines = isRangeSel(sel) ? wholeLines(sel) : null;
+    const { blocks, after, rows, find } = standsBy(sel, choice.lines);
+    choice.held.chose(blocks);
+    choice.rows.chose(rows);
+    choice.after?.chose(after!);
     // A line has its place at its rows: with one that is not the one any more, it is gone.
-    const now = !isSeamSel(sel) || choice.rows.standing(() => rows, "block") ? find() : null;
+    choice.find = () => !isSeamSel(sel) || choice.rows.standing(() => rows, "block") ? find() : null;
+  }
+  return () => {
+    const now = choice.find!();
     if (!now) { choice.held.chose(null); choice.after?.chose(null); }
     // One that did not move is left alone: showing it anew would scroll the sheet back to it.
-    else if (JSON.stringify(now) !== JSON.stringify(sel)) replaceCellSelection(normalizeSel({ ...now, surfaceId: sel.surfaceId }));
+    else if (!inPlace()) replaceCellSelection(normalizeSel({ ...now, surfaceId: sel.surfaceId }));
   };
 });
 
@@ -788,7 +795,7 @@ function removeCellsOrClear(sel: CellSel | RangeSel): boolean {
   const bounds = sheetView(sel.gridId, sel.surfaceId).bounds();
   const rows = rowSpan(bounds);
   if (rows <= 0 || bounds.cols <= 0) return false;
-  // Rows and columns chosen whole are removed whole, with nothing that came into them since.
+  // Rows and columns chosen whole are removed while they are whole: `take` refuses with any block in them that was not chosen.
   const lines = sel.kind === "cell" ? null : chosen!.lines === undefined ? wholeLines(sel) : chosen!.lines;
   const rect = rectForSheetSelection(sel);
   if (lines === "rows") {
