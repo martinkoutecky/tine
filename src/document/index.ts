@@ -122,7 +122,7 @@ export { pasteAsLinkEdit } from "./edits/pasteAsLink";
 export { heldBlocks, liveWriteTarget, noticeChangedResults, planningTarget, recordingTarget, resolveResultRow, type ResultRow } from "./resultWriteTarget";
 export { cycleTasks, deleteRoots, indentRoots, mergeBlocks, outdentRoots, setHeadings } from "./edits/manyBlocks";
 export { extendFeedForScroll, isBlockMoving, moveBlocksRelative, moveBlockFeed, moveItem, moveRoots, nextVisibleOrExtend, setFeedExtender, withBlockMoving } from "./edits/moves";
-export { installPageIdentityNavigation, rekeyPageIdentityByPath } from "./workingSet";
+export { installPageIdentityNavigation, oneCopy, rekeyPageIdentityByPath } from "./workingSet";
 export { pageInstanceGeneration } from "./instance";
 export { retireFeedPages } from "./workingSet";
 export { carryUnfinished, dayMovePlan, moveDayBlocks } from "./edits/carry";

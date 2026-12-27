@@ -3,8 +3,8 @@ import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names
 import { holdsCommittedFile, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { heldTargets } from "./resultWriteTarget";
-import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, letGo, pageFrozen, rekeyPage, releaseHolds, setBaseText, unsettledPages, untombstone } from "./host/wiring";
-import { doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, type ReadonlyFeedPage } from "./model";
+import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, letGo, pageFrozen, rekeyPage, releaseHolds, setBaseText, unsettledPages, untombstone, whenPublished } from "./host/wiring";
+import { doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, loadedPageByPath, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { pageClock } from "./queryResultsEpoch";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, lonePlaceholder, type WorkingPage } from "./convert";
@@ -28,7 +28,7 @@ import { pushToastUnique } from "../toasts";
 import { render, renderEnglish, t } from "../i18n";
 import { dbg } from "../debug";
 import { msg, type UiText } from "../i18n";
-import { admitRead, invalidatePageRead } from "./readAdmission";
+import { admitRead, canReadAgain, invalidatePageRead, ReadAgain } from "./readAdmission";
 import { conflictPolicyAlwaysAsk, holdExternalChange } from "../conflictPolicy";
 import type { GraphChange } from "../graphAnswers";
 import type { Content } from "./host/client";
@@ -53,18 +53,40 @@ export function rekeyPageIdentityByPath(id: string, newName: string, ownSaved = 
   const from: PageTarget = file(id, oldName, old.kind);
   const to: PageTarget = file(id, newName, old.kind);
   if (!publishIdentityNavigation) return false;
-  publishIdentityNavigation(from, to);
-  invalidatePageRead(oldName);
-  invalidatePageRead(newName);
-  rekeyPage(oldName, newName);
-  editPages([oldName, newName], (state) => {
-    const page = state.pages.find((candidate) => candidate.id === id && candidate.name === oldName);
-    if (page) { page.name = newName; page.title = newName; }
-    state.feed = state.feed.map((name) => name === oldName ? newName : name);
-    for (const node of Object.values(state.byId)) if (node.page === oldName) node.page = newName;
+  // Views see the new name of the route and of the page in one step.
+  const publish = publishIdentityNavigation;
+  batch(() => {
+    publish(from, to);
+    invalidatePageRead(oldName);
+    invalidatePageRead(newName);
+    rekeyPage(oldName, newName);
+    editPages([oldName, newName], (state) => {
+      const page = state.pages.find((candidate) => candidate.id === id && candidate.name === oldName);
+      if (page) { page.name = newName; page.title = newName; }
+      state.feed = state.feed.map((name) => name === oldName ? newName : name);
+      for (const node of Object.values(state.byId)) if (node.page === oldName) node.page = newName;
+    });
   });
   invalidateUndoForPage(oldName);
   return true;
+}
+
+/** One file has one working copy: a read may call a loaded file by another name.
+ * While the window's own new title is on its way to the file, the read is too
+ * early and is made again after the write; a read made after that has the file's
+ * name, and the loaded page takes it. Null: the file is loaded under the read's
+ * name now, or not at all. O(1). */
+export function oneCopy(dto: { readonly id?: string; readonly name: string }): PageLoadRefusal | null {
+  const held = dto.id ? loadedPageByPath(dto.id) : undefined;
+  if (!dto.id || !held || held.name === dto.name) return null;
+  const { id } = dto, owed = hostBlocksReload(held.name);
+  if (canReadAgain(owed)) throw new ReadAgain(() => whenPublished(id));
+  if (!owed && !textPinned(held.name)) {
+    // Another file in the name's slot gives way as it does to a load (`slotRefusal`).
+    if (loadedPage(dto.name) && reloadDisposition(dto.name) === "reload") forgetPage(dto.name);
+    if (rekeyPageIdentityByPath(id, dto.name, true)) return null;
+  }
+  return { page: held.name, holder: id, requested: id, reason: "unsaved-work" };
 }
 
 /** Only walk the written page, never all observed grids. Collect before and
@@ -310,6 +332,8 @@ export function reportPageLoadRefusal(refusal: PageLoadRefusal, after?: string):
  *  read, so "always ask" never keeps the older copy in its place. Cost
  *  O(loaded pages + page blocks). */
 export function ensurePageLoaded(dto: WorkingPage, write = false): PageLoadRefusal | null {
+  const elsewhere = oneCopy(dto);
+  if (elsewhere) return elsewhere;
   const existing = doc.pages.find((p) => p.name === dto.name);
   if (existing && existing.id === dto.id && (dto.id || existing.proposalPath === dto.proposalPath)) {
     adoptPageDay(dto, existing);
@@ -715,7 +739,7 @@ export function resetStore() {
 // Returns the refusal when ANOTHER file holding the name has unsaved input; the
 // caller must not publish the name as though the requested file were loaded.
 function upsertUnlessDirty(dto: WorkingPage, asks = true): PageLoadRefusal | null {
-  const refusal = slotRefusal(dto);
+  const refusal = oneCopy(dto) ?? slotRefusal(dto);
   if (refusal) return refusal;
   const loaded = loadedPage(dto.name);
   const disp = loaded ? reloadDisposition(dto.name, dto.id ?? null) : "reload";

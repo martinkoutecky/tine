@@ -1,24 +1,43 @@
 import { backend } from "../interface";
-import { admitRead, followPageIdentity, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, rekeyPageIdentityByPath, writtenProposal } from "../document";
+import { admitRead, flushPage, followPageIdentity, loadedPage, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, oneCopy, writtenProposal } from "../document";
 import { t } from "../i18n";
 import { adoptsPathRead, fromFile, fromRow, matches, ownerFilePath } from "../names";
-import { graphOwner, readOwned, type Owner } from "../owned";
+import { bindingOwner, graphOwner, readOwned, type Owner } from "../owned";
 import { pageIdentityKey } from "../pageIdentity";
 import { refreshPageIndex } from "../pageIndex";
 import type { PageLocation, Route } from "./routeTypes";
 import type { PageRead } from "../types";
 import { followPagesInNavigation, renamePageInNavigation } from "../ui";
-import { rewritePageTargetAcrossPanes } from "./panes";
+import { rewritePagesAcrossPanes, rewritePageTargetAcrossPanes } from "./panes";
 
 /** Follow a `title::` identity change into config.edn home and favorites (FAV-RETITLE).
  *  Spelling adoption of the same page identity is browsing and never writes config (D11). */
 export function followChangedIdentity(from: PageLocation, to: PageLocation): void {
-  if (to.path && from.pageKind === "page" && pageIdentityKey(from.name) !== pageIdentityKey(to.name))
-    void followPageIdentity(to.path, from.name);
+  const path = to.path;
+  if (!path || from.pageKind !== "page" || pageIdentityKey(from.name) === pageIdentityKey(to.name)) return;
+  const owner = bindingOwner();
+  // The core reads the new name from the file, so ask once the file holds it.
+  // (From a microtask: the loaded page is renamed after the views of it.)
+  queueMicrotask(async () => {
+    await flushPage(to.name);
+    if (owner()) await followPageIdentity(path, from.name);
+  });
+}
+
+/** Every view of `from`'s file (pane, tab, Recent, sidebar) goes on showing it as
+ *  `to`. A view with a path shows that file; one with only a name shows the file
+ *  that is loaded under it. */
+export function followFileInViews(from: PageLocation, to: PageLocation): void {
+  const loaded = loadedPage(from.name)?.id === from.path;
+  const follow = (page: PageLocation) => (page.path ? page.path === from.path
+    : loaded && page.name === from.name && page.pageKind === from.pageKind)
+    && (page.name !== to.name || page.path !== to.path || page.pageKind !== to.pageKind) ? to : null;
+  followPagesInNavigation(follow);
+  rewritePagesAcrossPanes(follow);
 }
 
 /** Follow a resolved page read whose identity differs from `target`: path case/kind
- *  adoption, exact-path retitle (with config follow and active-edit refusal), pathless
+ *  adoption, exact-path retitle (with config follow; refused while the window has text the file cannot take), pathless
  *  kind correction (leaving pathed twins alone), or pathless case/alias adoption
  *  (views only, never rewriting config). Returns true when navigation state changed. */
 export function adoptPageRead(target: PageLocation,
@@ -28,13 +47,12 @@ export function adoptPageRead(target: PageLocation,
   if (target.path && dto.id) {
     const retitle = dto.id === target.path && dto.kind === target.pageKind && dto.name !== target.name;
     if (adoptsPathRead({ kind: "page", ...fromRow(target) }, dto as PageRead) || retitle) {
-      if (retitle && !rekeyPageIdentityByPath(dto.id, dto.name) && loadedPage(target.name)?.id === dto.id)
-        throw new Error("The selected physical page has an active edit or conflicting identity.");
+      const refusal = retitle ? oneCopy({ id: dto.id, name: dto.name }) : null;
+      if (refusal) throw new Error(pageLoadRefusalMessage(refusal));
       const from = fromFile(target.path, target.name, target.pageKind);
       const to = fromFile(dto.id, dto.name, dto.kind);
-      renamePageInNavigation(from, to);
+      followFileInViews(from, to);
       followChangedIdentity(from, to);
-      rewritePageTargetAcrossPanes(from, to);
       return true;
     }
   }

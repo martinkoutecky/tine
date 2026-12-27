@@ -14,6 +14,7 @@
 //! value: spaces and commas inside a reference belong to its name.
 
 use crate::editor_text::{is_js_whitespace, js_trim};
+use crate::render::builtin_macro;
 use lsdoc::ast::{Inline, Url};
 use std::ops::Range;
 
@@ -219,7 +220,7 @@ fn place_in_macros(nodes: &[Inline], out: &mut [Member]) {
             ..
         } = node
         {
-            macros.push(if name.eq_ignore_ascii_case("embed") {
+            macros.push(if builtin_macro(name, false) == Some("embed") {
                 Within::Embed(s.0..s.1)
             } else {
                 Within::Macro(s.0..s.1)

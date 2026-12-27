@@ -2,7 +2,7 @@
 // payload slot lives in src/document/clipboardSlot.ts below actions.
 
 import { backend } from "../interface";
-import { clearClipboardPayload, publishClipboardPayload, rollbackClipboardPayload, type ClipboardPayloadData } from "../document/clipboardSlot";
+import { clearClipboardPayload, publishClipboardPayload, type ClipboardPayloadData } from "../document/clipboardSlot";
 import { graphMeta } from "../graphSession";
 import { onEachWindow } from "../windowRealm";
 
@@ -117,13 +117,10 @@ export function copyBlockOutline(
 ): Promise<void> {
   clearClipboardPayload();
   const write = backend().writeRich(text, outlineToHtml(text));
-  const pendingGeneration = payload
-    ? publishClipboardPayload(op, graphMeta()?.root ?? "", text, payload)
-    : undefined;
+  const rollback = payload && publishClipboardPayload(op, graphMeta()?.root ?? "", text, payload);
   return write.catch((error) => {
     // A rejected external write must not leave a private cut grant behind.
-    // A newer clipboard action owns its own generation and must survive.
-    if (pendingGeneration !== undefined) rollbackClipboardPayload(pendingGeneration);
+    rollback?.();
     throw error;
   });
 }

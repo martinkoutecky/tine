@@ -2,6 +2,7 @@
 // file. Every key here comes from the core itself (`corePage`).
 import { readNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { For, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { editorIn } from "./tests/editorDriver";
@@ -27,7 +28,7 @@ import * as clipboard from "./actions/clipboard";
 import { QueryMacro } from "./query/QueryMacro";
 import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestkit";
 import { installFileDrop } from "./filedrop";
-import { closeContextMenu, openBlockInSidebar, openContextMenu, openSheetCellContextMenu, rightSidebar, setRightSidebar } from "./ui";
+import { closeContextMenu, openBlockInSidebar, openContextMenu, openSheetCellContextMenu, rightSidebar, setRightSidebar, sidebarSurface } from "./ui";
 import { tabTitle } from "./shell/TabBar";
 import { beginPageHeaderEdit, deleteBlock, heldBlocks, setCollapsedTrees } from "./document";
 import { pageToDto } from "./document/convert";
@@ -189,6 +190,25 @@ describe("a text rewritten in its place", () => {
   });
 });
 
+it("before the index is there, a change elsewhere on the page leaves the editor, the zoomed view, the card and a menu on their block", () => {
+  // What a store without an index gives: the Rust test `the_window_test_shows_what_a_store_without_an_index_gives` holds the file.
+  const { before, after } = JSON.parse(readFileSync("tests/fixtures/changed-before-the-index.json", "utf8"));
+  const page = (dto: object) => ({ ...dto, id: "pages/P.md" }) as never;
+  loadRoutedPage(page(before));
+  const id = key("b");
+  zoom(id); openBlockInSidebar({ uuid: id, page: "P", pageKind: "page" });
+  startEditing(id, 1);
+  const dispose = mount(() => <ContextMenu />);
+  openContextMenu(1, 1, id);
+  reloadPage(page(after));
+  expect(shown()).toEqual(["top", "a", "b", "  c", "end"]);
+  expect([editingId(), zoomed(), ...carded()]).toEqual([key("b"), key("b"), key("b")]);
+  expect(told()).toBe(false);
+  click(t("context-menu-ui-delete", { count: 1 }));
+  expect(shown()).toEqual(["top", "a", "end"]);
+  dispose();
+});
+
 describe("another program changes the text of a block known by its id::, on which a command waits", () => {
   const id = "6a3b0c1e-1111-4111-8111-111111111111";
   const text = (words: string, day: string, kid = "kid") => `- a\n- ${words}\n  SCHEDULED: <2026-10-${day} Wed>\n  id:: ${id}\n\t- ${kid}\n- c\n`;
@@ -254,8 +274,8 @@ describe("with the page and the sidebar on screen", () => {
 
   it.each([["the zoomed page", "main", "b"], ["the zoomed page, on a child", "main", "kid"], ["the card", "card", "b"], ["the card, on a child", "card", "kid"]])(
     "another program rewrites the block under an open editor in %s: editor, caret, scroll position and card stay", async (_, where, edited) => {
-      const { id, read, dispose } = await seen("- a\n- b\n\t- kid\n- c\n", "b");
-      const surface = where === "main" ? "main" : `sidebar:block:${id}`, root = () => where === "main" ? page() : cards();
+      const { read, dispose } = await seen("- a\n- b\n\t- kid\n- c\n", "b");
+      const surface = where === "main" ? "main" : sidebarSurface(rightSidebar()[0]), root = () => where === "main" ? page() : cards();
       startEditing(key(edited), 1, null, surface);
       await vi.waitFor(() => expect(editorIn(root()).value()).toBe(edited));
       const outline = page().querySelector(".ls-block")!.parentElement!, card = cards().firstElementChild!, reads = read.mock.calls.length, route = mainPaneRouter.route();

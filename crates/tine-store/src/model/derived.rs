@@ -397,7 +397,7 @@ impl Graph {
                 keep_ids(&mut doc, Some(saved));
                 assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
             } else {
-                follow_ids(&mut doc, self.held.document(key).as_deref());
+                follow_ids(&mut doc, self.held_reference(key, &entry.path).as_deref());
                 self.key_blocks(&entry.path, &mut doc.roots);
             }
             prime_projections(&doc);
@@ -1056,14 +1056,7 @@ impl Graph {
         if built {
             Some(Fallback::CacheBuilt)
         } else if !self.held.is_empty()
-            || !self
-                .derived
-                .cold_moves
-                .lock()
-                .unwrap()
-                .ids
-                .pending
-                .is_empty()
+            || self.derived.cold_moves.lock().unwrap().moved_an_outline()
         {
             Some(Fallback::PageHeld)
         } else {

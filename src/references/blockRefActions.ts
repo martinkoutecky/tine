@@ -1,3 +1,4 @@
+import { builtin_macro } from "../interface/wasm/lsdoc_wasm.js";
 import { msg } from "../i18n";
 import {
   blockHasFoldableBody,
@@ -144,7 +145,7 @@ export function mergeSelectedBlocks(): boolean {
     if (!n) continue;
     const format = formatForBlock(id);
     if (blockHasQueryBody(id) || blockHasPageEmbed(id) || blockIsGridView(id)
-      || soleBlockMacro(n.raw, format)?.name === "embed" || isAnnotationBlock(n.raw, format)) {
+      || builtin_macro(soleBlockMacro(n.raw, format)?.name ?? "") === "embed" || isAnnotationBlock(n.raw, format)) {
       pushToast(msg("selection-merge-special-blocks"), "warn");
       return false;
     }

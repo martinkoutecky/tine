@@ -5,7 +5,7 @@ import { isMobilePlatform } from "../nativeChrome";
 import { isPdfTarget } from "../media";
 import type { Format, LinkInline } from "../text/ast";
 import {
-  filePathUrl, isSchemeLess, localTarget, mediaSource, resolveFileTarget, webUrlPrefix,
+  filePathUrl, isSchemeLess, localTarget, resolveFileTarget, routeSource, webUrlPrefix,
   type AnchorDecision, type AssetName, type LocalFileRoute, type MediaSource,
 } from "./link";
 
@@ -41,7 +41,7 @@ export function writtenLink(s: LinkInline, format: Format | undefined): WrittenL
   if (orgBare && route.kind === "drive") return { kind: "page", name: url.v };
   if (route.kind === "refused_malformed") return { kind: "refused", dest };
   const relative = isSchemeLess(decision), web = decision === "web";
-  const source = mediaSource(route);
+  const source = routeSource(route);
   if (orgBare && (relative || web)) return { kind: "image", source };
   const file = route.kind === "graph_file" || route.kind === "outside_file" || route.kind === "drive" ? route : null;
   if (isQuickShareViewer() && (source?.asset !== undefined || file !== null)) return { kind: "share", dest };

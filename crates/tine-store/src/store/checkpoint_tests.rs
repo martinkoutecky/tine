@@ -2389,6 +2389,14 @@ fn a_checkpoint_is_declined_whole_while_a_page_is_held() {
         Some(Fallback::PageHeld),
         "R2: installed while a held page is indexed"
     );
+    // A page only read before the install has the keys its file's text gives: no reason to build.
+    let graph = crate::model::Graph::open(&header.root);
+    let read = graph.load_by_validated_path(&graph.root.join("pages/A.md"));
+    assert!(read.unwrap().is_some());
+    let body = decode(&bytes, &header.root, &header.config_key, &|| None).unwrap();
+    let config = (*graph.current_config()).clone();
+    let installed = graph.checkpoint_install(body.graph, config);
+    assert_eq!(installed.err(), None, "declined for a page that was read");
 }
 
 /// Card hB0p3s: a race that arrives while the body decodes (a page held at

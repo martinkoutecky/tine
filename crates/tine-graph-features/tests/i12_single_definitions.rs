@@ -193,7 +193,7 @@ fn shared_answers_have_one_definition() {
     assert!(query.contains("pub(crate) fn crumb_line("));
     let wasm = include_str!("../../lsdoc-wasm/src/lib.rs");
     assert!(query.contains("tine_text::render::authored::block_crumb("));
-    assert!(wasm.contains("tine_text::render::authored::{body_lines, crumb_label}"));
+    assert!(wasm.contains("tine_text::render::authored::authored_body("));
     let store = fs::read_to_string(root.join("crates/tine-store/src/store.rs")).unwrap();
     assert!(store.contains("tine_base::hash::fnv1a64(bytes)"));
     assert!(store.contains("tine_base::hash::fnv1a64_extend(hash, &buf[..count])"));

@@ -12,7 +12,8 @@ import { batch } from "solid-js";
 // lets the margin extend inside the scroller instead of being clipped by it.
 //
 // `observeNear(el, cb)` fires `cb` once when `el` first intersects the viewport
-// (expanded by rootMargin), then unobserves it.
+// (expanded by rootMargin), then unobserves it. The stop it returns cancels a
+// still-pending registration, as `unobserveNear(el)` does.
 //
 // Block bodies reach only ABOVE the view (`"above"`): mounting there before it is
 // seen is what keeps scrolling up steady (GH #810), while a body below the view
@@ -76,22 +77,24 @@ function observerFor(el: Element, reach: NearReach = "around"): NearObserver | n
   return observer;
 }
 
-export function observeNear(el: Element, cb: (entry?: IntersectionObserverEntry) => void, reach: NearReach = "around") {
+export function observeNear(el: Element, cb: (entry?: IntersectionObserverEntry) => void, reach: NearReach = "around"): () => void {
   // jsdom / SSR / any non-browser path has no IntersectionObserver. There, lazy
   // gating is meaningless (no layout, no scrolling), so fire the callback
   // synchronously — every consumer renders immediately, exactly today's behavior.
   // This keeps the jsdom render-test suite green. Checked at call time (not cached)
   // so a late polyfill / a test stub is honored.
   unobserveNear(el);
+  const stop = () => unobserveNear(el);
   const observer = observerFor(el, reach);
   if (!observer) {
     cb();
-    return;
+    return stop;
   }
   nearCbs.set(el, cb);
   observing.set(el, observer);
   observer.count++;
   observer.io.observe(el);
+  return stop;
 }
 
 export function unobserveNear(el: Element) {

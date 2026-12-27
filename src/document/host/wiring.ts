@@ -22,7 +22,7 @@ import { bumpPageInventoryRev } from "../../graphSession";
 import { changed, installOwnPublication, noteOwnPublication, pendingDataRevision } from "../../changeKeys";
 import type { GraphChange } from "../../graphAnswers";
 import { notifyDocumentChange } from "../changeNotice";
-import { dismissToast, pushToast } from "../../toasts";
+import { dismissToast, pushToast, pushToastUnique } from "../../toasts";
 import { msg, renderEnglish, type Msg, type UiText } from "../../i18n";
 import type { BlockDto, MergeDecision, PageDto, PageKind } from "../../types";
 import { openUnsavedRecovery } from "../../unsavedRecovery";
@@ -604,6 +604,23 @@ export function hostBlocksReload(name: string): boolean {
   return early.has(name) || transferPages.has(name) || (!!c && (c.busy(name) || c.owes(name) || c.conflicted(name)));
 }
 
+/** Resolves true once the window's text of the loaded file `path` is in it (at
+ * once when none is on its way), and false when it cannot get there: a conflict
+ * or a failed save. Only waits: the text goes when it would have gone anyway. */
+export async function whenPublished(path: string): Promise<boolean> {
+  const c = host(), name = () => loadedPageByPath(path)?.name;
+  const stuck = (page: string) => isConflicted(page) || !!c?.notice(page)?.saveError;
+  await new Promise<void>((resolve) => createRoot((dispose) => createEffect(() => {
+    hostRevision();
+    const page = name();
+    if (page && hostBlocksReload(page) && !stuck(page) && (!c || c.busy(page) || !c.owes(page))) return;
+    resolve();
+    queueMicrotask(dispose);
+  })));
+  const page = name();
+  return !page || !c || !stuck(page) && c.takenPublished(page);
+}
+
 /** The host holds the page for this window: its mail is the page's authority. */
 export function hostHolds(name: string): boolean {
   const c = host();
@@ -845,7 +862,7 @@ async function settleTitleIdentity(name: string, path: string, dto: PageDto): Pr
   }
   if (host() !== c || pageInstanceGeneration(name) !== generation || loadedPage(name)?.id !== path) return;
   if (effective && effective !== name && !rekeyPageIdentityByPath(path, effective, true)) {
-    pushToast(msg("document-wiring-saved-the-title-but-its-page-identity-could-not-be"), "error");
+    pushToastUnique(msg("document-wiring-saved-the-title-but-its-page-identity-could-not-be"), "error");
     return;
   }
   titleIntents.delete(name);

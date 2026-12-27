@@ -2,7 +2,7 @@ import { fromRow } from "../names";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import { resetStore, undo, extendFeedForScroll } from "../document";
+import { rekeyPageIdentityByPath, resetStore, undo, extendFeedForScroll } from "../document";
 import { selectBlock, selectedIds, mergeSelection, moveSelection } from "../actions";
 import { pageToDto } from "../document/convert";
 import { mainPaneRouter, resetTabsToJournals, type PaneRouter } from "../navigation/router";
@@ -17,7 +17,8 @@ import { SurfaceContext } from "../render/BlockView";
 import { RightSidebar } from "../shell/RightSidebar";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
-import type { PageRead } from "../types";
+import type { PageRead, RefGroup } from "../types";
+import { readNow } from "../tests/shownNow.test.support";
 import { journalTitle, localDayKey } from "../journal";
 
 const page = (name: string): PageRead => ({
@@ -146,6 +147,84 @@ it("a sidebar selection survives main-pane navigation and retires when its own c
   setRightSidebar([]); pressDelete();
   expect(selectedIds()).toEqual([]);
   expect(pageToDto("Cold")).toEqual(before);
+});
+
+const command = (key: string) => document.body.dispatchEvent(new KeyboardEvent("keydown",
+  { key, ctrlKey: key === "x", bubbles: true, cancelable: true }));
+/** Two sidebar cards, Cold and Other; Escape selects a block of the first, or of a reference group in it. */
+async function selectedInCard(where: "body" | "reference") {
+  const source = page("Source");
+  vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => ({ rev: "0", answer: name === "Cold"
+    ? [{ page: "Source", kind: "page", path: source.id, blocks: [source.blocks[0]], ...readNow() } as RefGroup] : [] }));
+  mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Other", pageKind: "page" });
+  applySidebarSession({ right: true, items: ["Cold", "Other"].map(name => ({ kind: "page", name, pageKind: "page" })) });
+  const sidebar = document.createElement("div"); document.body.append(sidebar);
+  disposers.push(render(() => <RightSidebar />, sidebar));
+  const owner = where === "body" ? "Cold" : "Source", id = `${owner}-root`;
+  const select = async () => {
+    const row = () => sidebar.querySelector<HTMLElement>(`.rs-item [data-block-id="${id}"]`);
+    const content = await vi.waitFor(() => {
+      const content = row()?.querySelector<HTMLElement>(".block-content");
+      expect(content).toBeTruthy(); return content!;
+    });
+    content.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+    const editor = await vi.waitFor(() => {
+      const editor = maybeEditorIn(sidebar, id); expect(editor).not.toBeNull(); return editor!;
+    });
+    editor.keydown({ key: "Escape", code: "Escape" });
+    expect(selectedIds()).toEqual([id]);
+  };
+  await select();
+  return { sidebar, owner, select };
+}
+const press = (root: ParentNode, selector: string, at = 0) => root.querySelectorAll<HTMLElement>(selector)[at].click();
+const cardMenu = (sidebar: HTMLElement, action: string) => {
+  press(sidebar, "[data-right-sidebar-item-actions]", 1);
+  press(document, `[data-right-sidebar-item-action="${action}"]`);
+};
+const allMenu = (sidebar: HTMLElement, action: string) => {
+  press(sidebar, "[data-right-sidebar-actions]");
+  press(document, `[data-right-sidebar-action="${action}"]`);
+};
+const leaveCard: Record<string, (sidebar: HTMLElement) => void> = {
+  "its fold button": sidebar => press(sidebar, "[data-right-sidebar-item-toggle]"),
+  "Collapse all": sidebar => allMenu(sidebar, "collapse-all"),
+  "Collapse others": sidebar => cardMenu(sidebar, "collapse-others"),
+  "its close button": sidebar => press(sidebar, ".rs-item .rs-close"),
+  "Close others": sidebar => cardMenu(sidebar, "close-others"),
+  "Close all": sidebar => allMenu(sidebar, "close-all"),
+};
+it.each(Object.keys(leaveCard).flatMap(way => (["body", "reference"] as const).flatMap(where =>
+  ["Delete", "x"].map(key => [way, where, key] as const))),
+)("%s ends a selection in the card's %s: %s takes nothing out of sight", async (way, where, key) => {
+  const { sidebar, owner } = await selectedInCard(where);
+  const before = pageToDto(owner);
+  leaveCard[way](sidebar);
+  expect(sidebar.querySelector(`[data-block-id="${owner}-root"]`)).toBeNull();
+  expect(selectedIds()).toEqual([]);
+  command(key);
+  await new Promise(resolve => setTimeout(resolve));
+  expect(pageToDto(owner)).toEqual(before);
+});
+
+it("a card folded and opened again ends its next selection when it is folded once more", async () => {
+  const { sidebar, select } = await selectedInCard("body");
+  const fold = leaveCard["its fold button"];
+  fold(sidebar); fold(sidebar);
+  expect(selectedIds()).toEqual([]);
+  await select();
+  fold(sidebar);
+  expect(selectedIds()).toEqual([]);
+});
+
+it.each(["Delete", "x"])("a rename of the page keeps the selection in its open card, and %s takes the block", async key => {
+  const { sidebar } = await selectedInCard("body");
+  expect(rekeyPageIdentityByPath("pages/Cold.md", "Fresh")).toBe(true);
+  await vi.waitFor(() => expect(sidebar.querySelector(".rs-item-title")?.textContent).toBe("Fresh"));
+  expect(selectedIds()).toEqual(["Cold-root"]);
+  command(key);
+  await vi.waitFor(() => expect(pageToDto("Fresh")!.blocks.map(block => block.id)).toEqual(["Cold-link"]));
 });
 
 it("navigation retires selection made by Escape inside a nested editable page embed", async () => {
