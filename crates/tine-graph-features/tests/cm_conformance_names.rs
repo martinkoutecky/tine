@@ -85,17 +85,7 @@ fn conflict_and_merge_names() {
             let Some(answer) = shared::answered_name(&view, rel) else {
                 continue;
             };
-            let reverted =
-                match run_revert::revert_page(&store, &PageId::from(rel.as_str()), text, &[]) {
-                    Ok(r) => r,
-                    Err(e) => {
-                        diffs.push(Diff::new(
-                            "harness: revert_page refused",
-                            format!("harness: {rel}: {e:?}"),
-                        ));
-                        continue;
-                    }
-                };
+            let reverted = run_revert::revert_page(&store, &PageId::from(rel.as_str()), text, &[]);
             for (field, got) in [("name", &reverted.doc.name), ("title", &reverted.doc.title)] {
                 if *got != answer {
                     diffs.push(Diff::new(

@@ -575,18 +575,20 @@ branch. A same-branch concurrent commit still uses compare-and-swap retries.
 - **`run.revert RUN [--author NAME]`**: kind `run-revert`; `run`, `revert_run` (the revert's own run id),
   `pages` (one per page the run's agent commits touched: `page`, `reverted` (boolean), `rev`, `git` (as for
   `written`; the commit carries `Tine-Run: REVERT_RUN` and `Tine-Run-Revert: RUN`), `kept` (disclosure: blocks
-  the revert left as the user has them, each `text` and `reason`: `changed-since` = the user changed it after the
-  agent, `no-base` = the merge could not place it, `unclear` = an old block not brought back because the agent
-  removed or rewrote it beyond pairing and the user has since changed or removed what the agent wrote; `text` is
-  then the old block's first line), or `error` + `message` when that page was not reverted). The agent commits
-  are undone newest first by a Concord three-way merge per page and one guarded write per page. Every page is
+  that were not settled, each `text` and `reason`: `changed-since` = the user changed it after the
+  agent, `no-base` = the agent's own block, which stays because something of the user's is below it or because a
+  block it may have replaced did not come back, `unclear` = an old block not brought back because the user has
+  since changed or removed what the agent made of it, or the block it was below; `text` is
+  then the old block's first line), or `error` + `message` when that page was not reverted). The page's versions
+  before and after each agent commit give every block one history; its text, its place and its `id::` go back to
+  what the user last made of them, with one guarded write per page. Every page is
   read and merged before any is written: a page that cannot be read or merged refuses the whole revert with
   `refused:merge` and nothing changed. The pages are then saved one by one, not as one transaction: a page whose
   save fails is listed with its error and the pages saved before it stay reverted. The revert is itself a run, so
   `run revert REVERT_RUN` undoes its committed pages in one command; it is not a step of the app's Undo. Text:
   `reverted PAGE` / `unchanged PAGE` / `not reverted PAGE (ERROR): MESSAGE`, each kept block as
-  `  kept your text (REASON): FIRST LINE` (`  not brought back (unclear whether you removed it) (unclear): FIRST
-  LINE`), then `undo this revert: COMMAND run revert REVERT_RUN`. `run revert` passes the same index-lock gate as a
+  `  kept your text (REASON): FIRST LINE` (`  left the run's text (no-base): FIRST LINE`, `  not brought back
+  (unclear whether you removed it) (unclear): FIRST LINE`), then `undo this revert: COMMAND run revert REVERT_RUN`. `run revert` passes the same index-lock gate as a
   `--run` write.
 
 Only commits within 10 minutes before the run's begin time and at most 20,000 first-parent commits back are
@@ -899,7 +901,7 @@ whose reply is lost reports `uncertain` (exit 8) and is never resent automatical
 | `git` | a run verb or `--run` write: the graph's git repository cannot take the run's commits (none, bare, a merge/rebase in progress, a detached HEAD, an ignored file, a libgit2 error) |
 | `git-busy` | a `--run` write while another git command holds the index (before any change), or inside a `git` object: the branch kept moving while a run write committed |
 | `quitting` | a `--run` write while Tine is exiting: nothing was saved; retry once it has restarted |
-| `merge` | `run.revert`: a page's Concord merge refused it (nothing changed); inside a page entry, the same for a page that changed between the check and its write |
+| `merge` | `run.revert`: a page could not be read or checked (nothing changed); inside a page entry, the same for a page that changed between the check and its write |
 | `kernel` | the edit itself cannot apply to the block (message says why) |
 | `kernel:<reason>` | the outline refused the verb: `kernel:depth_cap`, `kernel:cycle`, `kernel:read_only`, `kernel:frozen`, `kernel:cross_page_merge`, `kernel:header_root`, `kernel:no_outline_step`, `kernel:incomplete`, `kernel:unparseable` |
 

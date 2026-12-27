@@ -817,8 +817,7 @@ fn a_pages_directory_day_is_labelled_a_journal_in_conflict_data() {
         &tine_names::PageId::from(day),
         "- the day\n",
         &[],
-    )
-    .unwrap();
+    );
     assert_eq!(
         (reverted.doc.name.as_str(), reverted.doc.kind),
         ("Nov 2nd, 2026", PageKind::Journal)

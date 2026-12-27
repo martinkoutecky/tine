@@ -614,7 +614,7 @@ const SIMILARITY_KEY_MAX_CHARS: usize = 512;
 /// First visible line of a block (property lines stripped), lowercased,
 /// trimmed, and capped at [`SIMILARITY_KEY_MAX_CHARS`] — the key the L2
 /// similarity pairing compares.
-fn first_line_key(b: &DocBlock) -> String {
+pub(crate) fn first_line_key(b: &DocBlock) -> String {
     b.visible_text()
         .lines()
         .find(|l| !l.trim().is_empty())
@@ -650,6 +650,11 @@ fn similarity(a: &str, b: &str) -> f32 {
     1.0 - (d as f32 / max as f32)
 }
 
+/// Whether two keys of [`first_line_key`] are close enough to be one block's.
+pub(crate) fn similar(a: &str, b: &str) -> bool {
+    similarity(a, b) >= SIMILARITY_THRESHOLD
+}
+
 fn levenshtein(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
@@ -673,12 +678,12 @@ fn levenshtein(a: &str, b: &str) -> usize {
 }
 
 const SIMILARITY_THRESHOLD: f32 = 0.8;
-const MAX_GAP_SIMILARITY_COMPARISONS: usize = 250_000;
+pub(crate) const MAX_GAP_SIMILARITY_COMPARISONS: usize = 250_000;
 /// Work budget for the exact (Hirschberg) LCS, in `n·m` products. At the old
 /// 1e6 budget an all-conflicted 1000×1000 pair spent ~0.95 s in the exact
 /// branch while 1001×1001 took 14 ms in the patience fallback — an inverted
 /// cliff. 250k keeps the exact branch's worst case around a quarter second.
-const MAX_LCS_COMPARISONS: usize = 250_000;
+pub(crate) const MAX_LCS_COMPARISONS: usize = 250_000;
 
 /// One aligned position in the two trees — the SINGLE source of alignment truth
 /// that both the diff rows ([`nodes_to_rows`]) and the merged output

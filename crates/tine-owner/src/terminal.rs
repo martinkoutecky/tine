@@ -442,10 +442,10 @@ pub fn render(ok: &Value, out: &mut String, shell_text: ShellText) {
                 };
                 let _ = writeln!(out, "{verb} {}", text(page, "page"));
                 for kept in list(page, "kept") {
-                    let what = if text(kept, "reason") == "unclear" {
-                        "not brought back (unclear whether you removed it)"
-                    } else {
-                        "kept your text"
+                    let what = match text(kept, "reason") {
+                        "unclear" => "not brought back (unclear whether you removed it)",
+                        "no-base" => "left the run's text",
+                        _ => "kept your text",
                     };
                     let _ = writeln!(
                         out,

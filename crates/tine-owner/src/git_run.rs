@@ -1329,8 +1329,7 @@ pub(crate) fn run_revert(slot: &impl Binding, args: &Value) -> Result<Value, Err
                 let current = std::str::from_utf8(bytes).map_err(|_| {
                     crate::write::refused("store", Some(page), "the page is not UTF-8 text")
                 })?;
-                let reverted = revert_page(slot.store(), page, current, &steps)
-                    .map_err(|e| crate::write::refused("merge", Some(page), e.to_string()))?;
+                let reverted = revert_page(slot.store(), page, current, &steps);
                 kept = reverted.kept;
                 merged = true;
                 if !reverted.changed {

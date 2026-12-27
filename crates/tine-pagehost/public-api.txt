@@ -260,7 +260,7 @@ pub struct tine_pagehost::run_revert::RevertedPage
 pub tine_pagehost::run_revert::RevertedPage::changed: bool
 pub tine_pagehost::run_revert::RevertedPage::doc: tine_index::model::PageDto
 pub tine_pagehost::run_revert::RevertedPage::kept: alloc::vec::Vec<tine_pagehost::run_revert::KeptBlock>
-pub fn tine_pagehost::run_revert::revert_page(&tine_store::store::Store, &tine_names::identity::PageId, &str, &[tine_pagehost::run_revert::RevertStep<'_>]) -> core::result::Result<tine_pagehost::run_revert::RevertedPage, tine_pagehost::sync_diff::MergeRefused>
+pub fn tine_pagehost::run_revert::revert_page(&tine_store::store::Store, &tine_names::identity::PageId, &str, &[tine_pagehost::run_revert::RevertStep<'_>]) -> tine_pagehost::run_revert::RevertedPage
 pub mod tine_pagehost::sync_diff
 pub enum tine_pagehost::sync_diff::Diff3Verdict
 pub tine_pagehost::sync_diff::Diff3Verdict::BothChanged
