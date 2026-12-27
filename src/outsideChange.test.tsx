@@ -2,6 +2,7 @@
 // file. Every key here comes from the core itself (`corePage`).
 import { readNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { For, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { editorIn } from "./tests/editorDriver";
@@ -187,6 +188,25 @@ describe("a text rewritten in its place", () => {
     const id = "\n  id:: 6a3b0c1e-1111-4111-8111-111111111111";
     expect(await follows(`- a\n- b\n- c${id}\n`, `- a\n- c2${id}\n- d\n`)).toBeNull();
   });
+});
+
+it("before the index is there, a change elsewhere on the page leaves the editor, the zoomed view, the card and a menu on their block", () => {
+  // What a store without an index gives: the Rust test `the_window_test_shows_what_a_store_without_an_index_gives` holds the file.
+  const { before, after } = JSON.parse(readFileSync("tests/fixtures/changed-before-the-index.json", "utf8"));
+  const page = (dto: object) => ({ ...dto, id: "pages/P.md" }) as never;
+  loadRoutedPage(page(before));
+  const id = key("b");
+  zoom(id); openBlockInSidebar({ uuid: id, page: "P", pageKind: "page" });
+  startEditing(id, 1);
+  const dispose = mount(() => <ContextMenu />);
+  openContextMenu(1, 1, id);
+  reloadPage(page(after));
+  expect(shown()).toEqual(["top", "a", "b", "  c", "end"]);
+  expect([editingId(), zoomed(), ...carded()]).toEqual([key("b"), key("b"), key("b")]);
+  expect(told()).toBe(false);
+  click(t("context-menu-ui-delete", { count: 1 }));
+  expect(shown()).toEqual(["top", "a", "end"]);
+  dispose();
 });
 
 describe("another program changes the text of a block known by its id::, on which a command waits", () => {

@@ -3413,7 +3413,7 @@ impl Graph {
                     "page path is no longer eligible",
                 )
             })?;
-        Ok((self.dto_of(&entry, content, None), entry.date_key))
+        Ok((self.dto_of(&entry, content, None, true), entry.date_key))
     }
 
     /// Directly read the caller-selected file, including a duplicate-day stray;
@@ -3431,7 +3431,7 @@ impl Graph {
         };
         Ok(self
             .entry_for_path_in(abs, Some(&content))
-            .map(|entry| (self.dto_of(&entry, &content, None), entry.date_key)))
+            .map(|entry| (self.dto_of(&entry, &content, None, true), entry.date_key)))
     }
 
     pub(crate) fn page_dto_and_day(
@@ -3452,15 +3452,25 @@ impl Graph {
         // other guard, and a parser or projection panic must reach it as an
         // unreadable page, never unwind through its driver (merge review F1).
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            (self.dto_of(&entry, content, submitted), entry.date_key)
+            (
+                self.dto_of(&entry, content, submitted, false),
+                entry.date_key,
+            )
         }))
         .map(Some)
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, ParserPanicked))
     }
 
     /// An own answer may precede publication. Its matching handoff takes
-    /// precedence over the row, just as in `owned_row`.
-    pub(crate) fn dto_of(&self, e: &PageEntry, text: &str, own: Option<&Document>) -> PageDto {
+    /// precedence over the row, just as in `owned_row`. `read`: the caller read
+    /// `text` from the page's file.
+    pub(crate) fn dto_of(
+        &self,
+        e: &PageEntry,
+        text: &str,
+        own: Option<&Document>,
+        read: bool,
+    ) -> PageDto {
         let (mut doc, observed) = parse_page_unkeyed(e, text);
         if own.is_some() {
             keep_ids(&mut doc, own);
@@ -3473,6 +3483,7 @@ impl Graph {
         let mut dto = page_dto(e, &doc);
         dto.read_only = read_only_org(&e.path, text);
         dto.rev = Some(observed.rev);
+        self.keep_shown(&e.path, text, read, doc);
         dto
     }
 
