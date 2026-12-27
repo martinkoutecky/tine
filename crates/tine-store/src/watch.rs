@@ -87,16 +87,27 @@ fn path_is_tool_noise(root: &Path, path: &Path) -> bool {
     })
 }
 
-/// True only when EVERY path of the event is tool noise. Never for a
-/// rescan-required or pathless event, and never for a rename with one
-/// ordinary side (a file moved out of `.git` must still be seen).
-fn event_is_tool_noise(event: &notify::Event, root: &Path) -> bool {
-    !event.need_rescan()
-        && !event.paths.is_empty()
-        && event
-            .paths
-            .iter()
-            .all(|path| path_is_tool_noise(root, path))
+/// True when the event cannot mean a change: opening or reading a file or
+/// folder (inotify reports each, Tine's own walks included; a closed write is
+/// the one access that does), or every path of it is tool noise. Never for a
+/// rescan-required event, and tool noise never for a pathless event or for a
+/// rename with one ordinary side (a file moved out of `.git` must still be
+/// seen).
+fn event_changes_nothing(event: &notify::Event, root: &Path) -> bool {
+    use notify::event::{AccessKind, AccessMode, EventKind};
+    if event.need_rescan() {
+        return false;
+    }
+    let only_read = matches!(
+        event.kind,
+        EventKind::Access(kind) if kind != AccessKind::Close(AccessMode::Write)
+    );
+    only_read
+        || (!event.paths.is_empty()
+            && event
+                .paths
+                .iter()
+                .all(|path| path_is_tool_noise(root, path)))
 }
 
 /// Observed OS metadata and optional byte revision for one file.
@@ -431,8 +442,6 @@ fn incremental_paths(event: &notify::Event) -> Option<Vec<PathBuf>> {
             | ModifyKind::Name(RenameMode::From | RenameMode::To | RenameMode::Both),
         )
         | EventKind::Remove(RemoveKind::File | RemoveKind::Any) => {}
-        // Opening or reading a file changes nothing.
-        EventKind::Access(_) => return Some(Vec::new()),
         _ => return None,
     }
     if event.paths.is_empty() {
@@ -541,7 +550,7 @@ impl Pending {
         config: &tine_config::Config,
         assets: &AssetScope,
     ) -> bool {
-        if matches!(&event, Ok(event) if event_is_tool_noise(event, root)) {
+        if matches!(&event, Ok(event) if event_changes_nothing(event, root)) {
             return false;
         }
         if note_asset_event(&mut self.assets, &event, assets) {
@@ -559,7 +568,7 @@ impl Pending {
         root: &Path,
         config: &tine_config::Config,
     ) -> bool {
-        if matches!(&event, Ok(event) if event_is_tool_noise(event, root)) {
+        if matches!(&event, Ok(event) if event_changes_nothing(event, root)) {
             return false;
         }
         self.first_event_at.get_or_insert_with(Instant::now);
@@ -1399,6 +1408,10 @@ fn install_watch(
         // land in a measured save depends on the host's scheduling.
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::mark_watcher_thread();
+        // No notification at all: nothing below counts or answers it.
+        if matches!(&event, Ok(event) if event_changes_nothing(event, &callback_graph.root)) {
+            return;
+        }
         #[cfg(feature = "test-faults")]
         barrier.pass_gate(&event);
         #[cfg(feature = "test-faults")]
@@ -1575,6 +1588,51 @@ mod tests {
         let mut pending = Pending::default();
         assert!(pending.add_event(Err(notify::Error::generic("boom")), &root, &config, &scope));
         assert!(pending.full && pending.assets.drain().1);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Reading is no change: the OS notifications for opening files and
+    /// listing folders (notify 8 reports them on Linux) wake nothing and
+    /// queue no scan. Tine's own reads and asset walks raise them.
+    #[test]
+    fn reading_the_graph_admits_no_event() {
+        use notify::Watcher;
+        let root = fs::canonicalize(temp_root("read-only-events")).unwrap();
+        fs::create_dir_all(root.join("assets")).unwrap();
+        fs::write(root.join("pages/A.md"), "- a\n").unwrap();
+        fs::write(root.join("assets/pic.png"), b"x").unwrap();
+        let config = tine_config::Config::default();
+        let graph = crate::model::Graph::open(&root);
+        let scope = AssetScope::new(graph.assets_path(), graph.root.join("assets"));
+        let (tx, rx) = mpsc::channel();
+        let mut watcher = notify::recommended_watcher(move |event| {
+            let _ = tx.send(event);
+        })
+        .unwrap();
+        watcher
+            .watch(&root, notify::RecursiveMode::Recursive)
+            .unwrap();
+        for _ in 0..3 {
+            for file in ["pages/A.md", "assets/pic.png"] {
+                fs::read(root.join(file)).unwrap();
+            }
+            for folder in ["", "pages", "assets"] {
+                fs::read_dir(root.join(folder)).unwrap().count();
+            }
+        }
+        let mut pending = Pending::default();
+        let admitted: Vec<_> =
+            std::iter::from_fn(|| rx.recv_timeout(Duration::from_millis(500)).ok())
+                .filter(|event| {
+                    let copy = event.as_ref().unwrap().clone();
+                    pending.add_event(Ok(copy), &root, &config, &scope)
+                })
+                .collect();
+        assert!(
+            admitted.is_empty(),
+            "reading was taken as a change: {admitted:?}"
+        );
+        drop(watcher);
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -2197,7 +2255,7 @@ mod tests {
 
     /// GH #623: the events Tine's own atomic save produces (temp write, then
     /// rename onto the page) name exactly the page; none forces the full stat
-    /// diff. Sequences per notify 6.1.1's inotify and ReadDirectoryChangesW
+    /// diff. Sequences per notify's inotify and ReadDirectoryChangesW
     /// backends; the temp file is gone by the time the callback runs.
     #[test]
     fn an_own_atomic_save_event_sequence_stays_incremental() {
