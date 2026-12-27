@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { dismissToasts } from "./lib/e2e-notifications.mjs";
+import { cardSelector } from "./lib/e2e-sidebar-card.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = process.env.TINE_APP || path.join(ROOT, "target/release/tine");
@@ -69,9 +70,7 @@ async function waitItemCount(browser, count) {
   });
 }
 
-async function itemSelector(name) {
-  return `[data-sidebar-surface="sidebar:page:page:${name}"]`;
-}
+
 
 async function openPagesInSidebar(browser) {
   const navigate = async (name) => {
@@ -137,7 +136,7 @@ async function openActionsWithKeyboard(browser) {
 await withApp(0, async (browser) => {
   await openPagesInSidebar(browser);
   await browser.saveScreenshot(`${ARTIFACT}/expanded-items.png`);
-  const pageA = await itemSelector("Page A");
+  const pageA = await cardSelector(browser, "Page A");
   const parentBlock = `${pageA} [data-block-ref="sidebar-fold-parent-159"]`;
   const childBlock = `${pageA} [data-block-ref="sidebar-fold-child-159"]`;
   const parentToggle = `${parentBlock} > .block-main .collapse-toggle.has-children`;
