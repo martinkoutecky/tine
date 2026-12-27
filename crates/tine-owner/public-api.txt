@@ -193,6 +193,7 @@ pub tine_owner::git_pull::PullOutcome::Held(tine_owner::git_pull::Held)
 pub tine_owner::git_pull::PullOutcome::Incomplete(alloc::string::String)
 pub tine_owner::git_pull::PullOutcome::Landed
 pub tine_owner::git_pull::PullOutcome::Landed::from: git2::oid::Oid
+pub tine_owner::git_pull::PullOutcome::Landed::overtaken: alloc::vec::Vec<alloc::string::String>
 pub tine_owner::git_pull::PullOutcome::Landed::to: git2::oid::Oid
 pub tine_owner::git_pull::PullOutcome::Landed::written: usize
 pub tine_owner::git_pull::PullOutcome::NoUpstream

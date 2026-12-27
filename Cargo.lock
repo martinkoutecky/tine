@@ -5368,6 +5368,7 @@ dependencies = [
  "tine-base",
  "tine-config",
  "tine-engine",
+ "tine-files",
  "tine-index",
  "tine-names",
  "tine-ops",

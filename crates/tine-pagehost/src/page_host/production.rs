@@ -43,7 +43,7 @@ use tine_files::atomic_file::{PreparedWrite, Published};
 use tine_files::directory_durability::{self as durability, DirectoryWitness};
 use tine_files::stamp::FileStamp;
 use tine_files::storage_diag::{StorageCounters, UncertainProof};
-use tine_store::host_seam::{read_parse_open_file, DayProposal, Spellings, Stamp};
+use tine_store::host_seam::{self, read_parse_open_file, DayProposal, Spellings, Stamp, Written};
 use tine_store::root_binding::BoundDirectory;
 use tine_store::{FileRev, Store};
 
@@ -475,10 +475,6 @@ thread_local! {
     /// Graph directory syncs asked for (`sync_graph_directory`), for cost
     /// tests.
     pub(super) static DIR_SYNCS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    /// Run once after the publication read's last byte, before its handle is
-    /// asked what it read.
-    pub(super) static PUBLICATION_READ_HOOK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
-        const { std::cell::RefCell::new(None) };
 }
 
 /// A synced temporary file for `path`. The host's writes and syncs are
@@ -769,8 +765,10 @@ impl HostIo for ProductionIo {
         // failed read leaves the watcher its own stamp.
         let written = written.as_deref().unwrap_or_default();
         let read = (self.check_path(&path).ok())
-            .and_then(|_| read_back::read_published(&path, written).ok());
-        let (before, after) = read.unwrap_or((None, Err(UncertainProof::PublicationUnread)));
+            .and_then(|_| host_seam::read_back(&path, Written::Page(written)).ok());
+        let (before, after) = read.map_or((None, Err(UncertainProof::PublicationUnread)), |read| {
+            (read.before, read.written)
+        });
         self.stamp(page, before);
         self.publications.insert(page.into(), after);
         Ok(PagePublished::Done)

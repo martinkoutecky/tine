@@ -4,12 +4,13 @@
 use super::drafts::{self, Stage, Vehicle};
 use super::driver::BindingIo;
 use super::io::{HostIo, Phase, Witness};
-use super::production::{ProductionIo, PUBLICATION_READ_HOOK};
+use super::production::ProductionIo;
 use super::tests::{gives_up, text};
 use super::*;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use tine_store::test_host_probes::PUBLICATION_READ_HOOK;
 
 #[path = "production_guard_tests.rs"]
 mod guard_tests;

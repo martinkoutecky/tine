@@ -86,6 +86,9 @@ describe("dates and times are written in Tine's language, not the browser's", ()
     const text = gitSyncResult({ at, code: "pulled", running: false } as never)!;
     expect(text).toContain(new Date(at * 1000).toLocaleTimeString("zh-CN"));
   });
+  it("a pull that another program overtook names the file", () => {
+    expect(gitSyncResult({ at: 1767225600, code: "pulled", path: "logseq/custom.css", running: false } as never)).toContain("logseq/custom.css");
+  });
 });
 
 const inventory = (...rows: { name: string; not_namespace?: boolean }[]): PageInventoryWire => ({ entries: rows.map((r) => ({

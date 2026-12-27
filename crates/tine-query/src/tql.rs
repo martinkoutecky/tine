@@ -23,18 +23,19 @@
 //! `crate::export_definition`); in any other query block it stays, as in OG.
 
 use std::cell::Cell;
-use std::ops::ControlFlow;
+use std::ops::{ControlFlow, Range};
 
 use sqlparser::ast::{
-    BinaryOperator, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, Spanned as _,
+    BinaryOperator, Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments, Spanned as _,
     UnaryOperator, Value as SqlValue, Visit, Visitor,
 };
 use sqlparser::parser::Parser;
-use sqlparser::tokenizer::{Token, Tokenizer};
+use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
 
 mod boolean;
 mod calls;
 mod prepass;
+pub(crate) use prepass::{capsule, take_anchor};
 mod vocabulary;
 use calls::*;
 use prepass::*;
@@ -92,42 +93,37 @@ fn lower_tql(
     text: &str,
     og_options: String,
     registry: &dyn crate::IndexRead,
-    name_literals: Option<&mut Vec<(std::ops::Range<usize>, String)>>,
+    name_literals: Option<&mut Vec<(Range<usize>, String)>>,
 ) -> (Query, ViewSettings) {
+    let mut pre = pre_pass(text);
     let mut diagnostics = Vec::new();
-    let pre = pre_pass(text, &mut diagnostics);
-    let filter = match parse_expr_guarded(&pre.sql) {
-        Ok(expr) => match reject_forbidden_shapes(&expr) {
-            Some(message) => {
-                diagnostics.push(Diagnostic::new(DiagnosticKind::Syntax, message));
-                Filter::False
-            }
-            None => {
-                let mut lower = Lower {
-                    diagnostics: &mut diagnostics,
-                    registry,
-                    disabled_depth: 0,
-                    original: text,
-                    source: &pre.sql,
-                    places: Places::of(&pre.sql),
-                    spanned: Cell::default(),
-                    source_offset: pre.offset,
-                    origins: &pre.origins,
-                    not_applicable: None,
-                    name_literals,
-                };
-                let scope = match pre.anchor {
-                    Anchor::Block => Scope::Block,
-                    Anchor::Page => Scope::Page,
-                };
-                lower.filter(&expr, scope)
-            }
+    let read = match parse_expr_guarded(&pre.sql) {
+        Ok((expr, tokens)) => match reject_forbidden_shapes(&expr) {
+            Some(message) => Err(message.to_string()),
+            None => Ok((expr, tokens)),
         },
-        Err(message) => {
-            diagnostics.push(Diagnostic::new(DiagnosticKind::Syntax, message));
-            Filter::False
-        }
+        Err(message) => Err(message),
     };
+    let filter = match &read {
+        Ok((expr, tokens)) => {
+            let scope = Scope::of(pre.anchor);
+            Lower::new(
+                text,
+                &mut pre,
+                tokens,
+                registry,
+                &mut diagnostics,
+                name_literals,
+            )
+            .filter(expr, scope, 0..tokens.len())
+        }
+        // Refused as a whole: there is no condition to keep, only the text.
+        Err(_) => Filter::False,
+    };
+    diagnostics.extend(pre.problems.drain(..).map(|(_, diagnostic)| diagnostic));
+    if let Err(message) = read {
+        diagnostics.push(Diagnostic::new(DiagnosticKind::Syntax, message));
+    }
     let query = Query {
         anchor: pre.anchor,
         filter: if pre.empty { Filter::True } else { filter },
@@ -144,7 +140,7 @@ fn lower_tql(
 // 4.2.2 Guards
 // ---------------------------------------------------------------------------
 
-fn parse_expr_guarded(sql: &str) -> Result<Expr, String> {
+fn parse_expr_guarded(sql: &str) -> Result<(Expr, Vec<TokenWithSpan>), String> {
     let dialect = boolean::BooleanDialect;
     let tokens = Tokenizer::new(&dialect, sql)
         .tokenize_with_location()
@@ -152,7 +148,7 @@ fn parse_expr_guarded(sql: &str) -> Result<Expr, String> {
     boolean::admit_tokens(&tokens)?;
     let mut parser = Parser::new(&dialect)
         .with_recursion_limit(RECURSION_LIMIT)
-        .with_tokens_with_locations(tokens);
+        .with_tokens_with_locations(tokens.clone());
     let expr = parser.parse_expr().map_err(|error| error.to_string())?;
     boolean::admit_ast(&expr)?;
     if parser.peek_token().token != Token::EOF {
@@ -161,7 +157,7 @@ fn parse_expr_guarded(sql: &str) -> Result<Expr, String> {
             parser.peek_token()
         ));
     }
-    Ok(expr)
+    Ok((expr, tokens))
 }
 
 struct ForbiddenShapes;
@@ -195,6 +191,42 @@ fn reject_forbidden_shapes(expr: &Expr) -> Option<&'static str> {
     }
 }
 
+/// Whether the query `text` is refused as a whole, so it has no conditions to
+/// change and only its text can be edited.
+pub(crate) fn refused_whole(text: &str) -> bool {
+    if !crate::query_source_within_limit(text) {
+        return true;
+    }
+    let (query, _) = parse_tql(text, &());
+    query.is_invalid() && query.filter == Filter::False
+}
+
+/// `text` read where a condition about `scope` stands, when it stands there by
+/// itself: as one condition, to its last character.
+pub(crate) fn read_condition(text: &str, scope: Scope) -> Option<Filter> {
+    // A note to the end of the line would swallow the bracket.
+    let text = format!("({text})");
+    let mut pre = pre_pass(&text);
+    let (expr, tokens) = parse_expr_guarded(&pre.sql).ok()?;
+    let Expr::Nested(inner) = &expr else {
+        return None;
+    };
+    let one = !matches!(
+        **inner,
+        Expr::Nested(_)
+            | Expr::UnaryOp {
+                op: UnaryOperator::Not,
+                ..
+            }
+    ) && boolean::items(inner).is_none();
+    if !one || reject_forbidden_shapes(&expr).is_some() {
+        return None;
+    }
+    let mut diagnostics = Vec::new();
+    let mut lower = Lower::new(&text, &mut pre, &tokens, &(), &mut diagnostics, None);
+    Some(lower.filter(&expr, scope, 0..tokens.len()))
+}
+
 // ---------------------------------------------------------------------------
 // 4.2.3 Vocabulary → IR
 // ---------------------------------------------------------------------------
@@ -203,7 +235,7 @@ fn reject_forbidden_shapes(expr: &Expr) -> Option<&'static str> {
 /// relation predicate, identifiers bind to the ELEMENT, never to the outer row
 /// (§3.2).
 #[derive(Clone, Copy, PartialEq)]
-enum Scope {
+pub(crate) enum Scope {
     Block,
     Page,
     /// The atom of one property key: the single identifier `value`.
@@ -213,6 +245,27 @@ enum Scope {
     /// (`journal`, `day`, graph-parser `page-name->map`). Exactly what
     /// `eval_direct_ref` answers, so no leaf here silently matches nothing.
     Ref,
+}
+
+impl Scope {
+    pub(crate) fn of(anchor: Anchor) -> Scope {
+        match anchor {
+            Anchor::Block => Scope::Block,
+            Anchor::Page => Scope::Page,
+        }
+    }
+
+    /// What a condition on an element of `rel` is about.
+    pub(crate) fn within(rel: Rel) -> Scope {
+        match rel {
+            Rel::Children | Rel::Parent | Rel::Ancestors | Rel::Descendants | Rel::Blocks => {
+                Scope::Block
+            }
+            Rel::Page | Rel::Links | Rel::LinkedBy => Scope::Page,
+            Rel::Props => Scope::Atom,
+            Rel::Refs | Rel::DirectRefs | Rel::Tags => Scope::Ref,
+        }
+    }
 }
 
 /// The left-hand side of a comparison, resolved.
@@ -243,31 +296,46 @@ struct Lower<'a> {
     disabled_depth: usize,
     /// The text the author typed, which every [`Span`] counts in.
     original: &'a str,
-    /// The text the PARSER saw — `pre.sql`. sqlparser's spans index
-    /// into this, so a retained payload is sliced from here (§7.4).
-    source: &'a str,
-    /// The places of `source`.
+    /// The tokens the PARSER read, white space and notes included. A stretch of
+    /// the query is a range of them.
+    tokens: &'a [TokenWithSpan],
+    /// How many notes the conditions kept so far hold.
+    kept_notes: usize,
+    /// The places of `pre.sql`, which the tokens' places count in.
     places: Places,
     /// Where the last span ended ([`Span::counted_from`]).
     spanned: Cell<(usize, u32)>,
-    /// `original` byte offset of `source[0]`, or `None` when the pre-pass
-    /// rewrote something and the two no longer line up.
-    source_offset: Option<usize>,
     origins: &'a [usize],
-    /// **The one deferred rejection (§7.4).** A name that resolves on the OTHER
-    /// row is not unknown — it does not APPLY here — and §7.4 requires the
-    /// author's leaf to stay in the tree instead of collapsing to `False`. The
-    /// resolver cannot build that leaf: it only sees the identifier, not the
-    /// comparison or quantifier that encloses it. So it parks the message here
-    /// and [`Lower::leaf`], which does hold the whole expression, turns it into
-    /// the retained `Raw` capsule. Always consumed by the enclosing `leaf`
-    /// call, so it never leaks across siblings.
-    not_applicable: Option<(String, Vec<String>)>,
+    /// [`PrePass::problems`] no condition has taken yet, in order of place.
+    problems: &'a mut Problems,
     /// [`page_name_literals`]' collector; `None` for an ordinary parse.
-    name_literals: Option<&'a mut Vec<(std::ops::Range<usize>, String)>>,
+    name_literals: Option<&'a mut Vec<(Range<usize>, String)>>,
 }
 
-impl Lower<'_> {
+impl<'a> Lower<'a> {
+    fn new(
+        original: &'a str,
+        pre: &'a mut PrePass,
+        tokens: &'a [TokenWithSpan],
+        registry: &'a dyn crate::IndexRead,
+        diagnostics: &'a mut Vec<Diagnostic>,
+        name_literals: Option<&'a mut Vec<(Range<usize>, String)>>,
+    ) -> Self {
+        Lower {
+            diagnostics,
+            registry,
+            disabled_depth: 0,
+            original,
+            tokens,
+            kept_notes: 0,
+            places: Places::of(&pre.sql),
+            spanned: Cell::default(),
+            origins: &pre.origins,
+            problems: &mut pre.problems,
+            name_literals,
+        }
+    }
+
     /// Record `operand` for [`page_name_literals`] when it is a quoted literal
     /// the author typed in an active row; the name in a `[[x]]` has no place of
     /// its own.
@@ -311,92 +379,163 @@ impl Lower<'_> {
         });
     }
 
-    fn filter(&mut self, expr: &Expr, scope: Scope) -> Filter {
-        if let Some((and, items)) = boolean::items(expr) {
-            let items = items.iter().map(|item| self.filter(item, scope)).collect();
+    /// `expr`, which the tokens `at` spell.
+    fn filter(&mut self, expr: &Expr, scope: Scope, at: Range<usize>) -> Filter {
+        if let Some((and, items, joins)) = boolean::items(expr) {
+            let mut start = at.start;
+            let mut read = Vec::with_capacity(items.len());
+            for (n, item) in items.iter().enumerate() {
+                let end = joins.get(n).map_or(at.end, |join| {
+                    let place = join.span().start;
+                    self.tokens
+                        .partition_point(|token| token.span.start < place)
+                });
+                read.push(self.filter(item, scope, start..end));
+                start = end + 1;
+            }
             return if and {
-                Filter::and(items)
+                Filter::and(read)
             } else {
-                Filter::or(items)
+                Filter::or(read)
             };
         }
+        // The brackets and the `not` are the first and last tokens but notes; a
+        // note behind the condition of a `not` is that condition's.
+        let inside = || {
+            let is_note = |token: &TokenWithSpan| matches!(token.token, Token::Whitespace(_));
+            self.trimmed(at.clone(), is_note)
+        };
         match expr {
-            Expr::Nested(inner) => self.filter(inner, scope),
+            Expr::Nested(inner) => {
+                let at = inside();
+                self.filter(inner, scope, at.start + 1..at.end - 1)
+            }
             Expr::UnaryOp {
                 op: UnaryOperator::Not,
                 expr,
-            } => Filter::not(self.filter(expr, scope)),
-            // Everything else is ONE condition of the author's, which is the
-            // unit §7.4 retains when it does not apply to the anchor.
-            leaf => self.leaf(leaf, scope),
+            } => Filter::not(self.filter(expr, scope, inside().start + 1..at.end)),
+            // Everything else is ONE condition of the author's.
+            leaf => self.leaf(leaf, scope, at),
         }
     }
 
-    /// One condition, plus the §7.4 wrong-anchor retention.
-    ///
-    /// The IDENTIFIER is what resolves wrongly, but the LEAF is what the author
-    /// wrote and what has to survive the anchor switch, so the check lands
-    /// here: lower the condition, and if the resolver parked a "does not apply"
-    /// on the way through, discard the `False` it produced and keep the exact
-    /// source text of this condition as a `Raw` capsule instead.
-    fn leaf(&mut self, expr: &Expr, scope: Scope) -> Filter {
-        let diagnostic_start = self.diagnostics.len();
-        let filter = self.condition(expr, scope);
-        let Some((message, suggestions)) = self.not_applicable.take() else {
-            if self.disabled_depth > 0 && !matches!(filter, Filter::Raw { .. }) {
-                if let Some(diagnostic) = self.diagnostics.get(diagnostic_start) {
-                    let kind = diagnostic.kind;
-                    let (text, _) = self.retained_slice(expr);
-                    return Filter::raw(text, kind);
-                }
-            }
+    /// One condition. **A refused one is kept as it was typed** (§4.3.2), from
+    /// the connector, bracket or comma before it to the one behind it, whatever
+    /// refused it: it was refused when it left an error no condition inside it
+    /// has taken for its own. One around a refused condition is kept with it when
+    /// it holds a note elsewhere: what is read has no place for a note.
+    fn leaf(&mut self, expr: &Expr, scope: Scope, at: Range<usize>) -> Filter {
+        let first = self.diagnostics.len();
+        let notes = self.kept_notes;
+        let filter = self.condition(expr, scope, at.clone());
+        let authored = self.authored(at.clone());
+        let (original, spanned) = (self.original, &self.spanned);
+        let span = Some(Span::counted_from(original, spanned, authored.clone()));
+        // What the text itself does wrong. Then what the lowering made of it is
+        // no news, but that the condition is about the other row is.
+        let count = (self.problems).partition_point(|(place, _)| place.start < authored.end);
+        let mut raised = self.diagnostics.split_off(first);
+        if count > 0 {
+            raised.retain(|d| d.span.is_some() || d.kind == DiagnosticKind::NotApplicable);
+        }
+        let mut refused = None;
+        for diagnostic in raised.iter_mut().filter(|d| d.span.is_none()) {
+            diagnostic.span = span;
+            refused = refused.or(Some(diagnostic.kind));
+        }
+        self.diagnostics.append(&mut raised);
+        for _ in 0..count {
+            let (_, problem) = self.problems.pop_front().expect("counted");
+            refused = refused.or(Some(problem.kind));
+            self.diagnose(problem);
+        }
+        // An error of a switched-off condition inside does not refuse this one.
+        let off = self.disabled_depth > 0;
+        let inside = self.diagnostics[first..].iter().find(|d| d.disabled == off);
+        let Some(kind) = refused.or(inside.map(|d| d.kind)) else {
             return filter;
         };
-        let (text, span) = self.retained_slice(expr);
-        let mut diagnostic =
-            Diagnostic::new(DiagnosticKind::NotApplicable, message).with_span(span);
-        diagnostic.suggestions = suggestions;
-        self.diagnose(diagnostic);
-        Filter::Raw {
-            text,
-            kind: DiagnosticKind::NotApplicable,
-            span,
+        let is_note = |token: &&TokenWithSpan| {
+            use Whitespace::{MultiLineComment, SingleLineComment};
+            matches!(
+                &token.token,
+                Token::Whitespace(SingleLineComment { .. } | MultiLineComment(_))
+            )
+        };
+        let notes = notes + self.tokens[at].iter().filter(is_note).count();
+        match filter {
+            // A capsule holds what was typed.
+            Filter::Raw { text, kind, .. } if notes == self.kept_notes => {
+                Filter::Raw { text, kind, span }
+            }
+            filter if refused.is_none() && notes == self.kept_notes => filter,
+            _ => {
+                self.kept_notes = notes;
+                Filter::Raw {
+                    text: self.original[authored].to_string(),
+                    kind,
+                    span,
+                }
+            }
         }
     }
 
-    /// The exact source text of `expr`, and its span in the ORIGINAL when the
-    /// two texts line up.
-    ///
-    /// The bytes the author typed are preferred; `Display` of the rebuilt AST
-    /// is the fallback for an expression whose span sqlparser leaves empty. It
-    /// is lossless in meaning (that is what the canonical printer is), it is
-    /// just not the author's spelling — so it is unspanned, because there is
-    /// nothing honest to point at.
-    fn retained_slice(&self, expr: &Expr) -> (String, Option<Span>) {
-        // sqlparser 0.62's `Spanned for Function` unions the name and the
-        // ARGUMENT spans and never the parentheses, so `any(children, true)`
-        // reports through `true` and stops. Measured, not assumed — the
-        // `any`/`blocks` cases below pin it. Closing what the span left open is
-        // a lexical repair of the span, not a second parser.
-
-        let range = (self.places.range(expr.span())).filter(|(start, end)| start < end);
-        let Some((start, end)) = range else {
-            return (expr.to_string(), None);
-        };
-        let end = balanced_end(self.source, start, end);
-        let authored = self.origins.get(start).zip(self.origins.get(end));
-        let text = authored
-            .and_then(|(from, to)| self.original.get(*from..*to))
-            .filter(|text| !text.is_empty())
-            .unwrap_or_else(|| self.source.get(start..end).expect("SQL span boundaries"))
-            .to_string();
-        let span = self.source_offset.map(|offset| {
-            Span::counted_from(self.original, &self.spanned, offset + start..offset + end)
-        });
-        (text, span)
+    /// `at` without the tokens at its ends that `skip` names.
+    fn trimmed(&self, at: Range<usize>, skip: impl Fn(&TokenWithSpan) -> bool) -> Range<usize> {
+        let tokens = &self.tokens[at.clone()];
+        let from = tokens.iter().take_while(|token| skip(token)).count();
+        let after = tokens[from..].iter().rev().take_while(|token| skip(token));
+        at.start + from..at.end - after.count()
     }
 
-    fn condition(&mut self, expr: &Expr, scope: Scope) -> Filter {
+    /// The bytes the author typed for the tokens `at`, without white space at
+    /// the ends; a note there belongs to them.
+    fn authored(&self, at: Range<usize>) -> Range<usize> {
+        let at = self.trimmed(at, |token| {
+            matches!(
+                token.token,
+                Token::Whitespace(Whitespace::Space | Whitespace::Newline | Whitespace::Tab)
+            )
+        });
+        let origin = |token: usize| {
+            let place = self.tokens.get(token).map(|token| token.span.start);
+            let sql = place.and_then(|place| self.places.byte(place));
+            self.origins[sql.unwrap_or(self.origins.len() - 1)]
+        };
+        let (from, to) = (origin(at.start), origin(at.end));
+        // An open link takes the white space up to the next line with it.
+        from..from + self.original[from..to].trim_end().len()
+    }
+
+    /// The tokens of each argument of the call that `at` spells.
+    fn arguments(&self, at: Range<usize>) -> Vec<Range<usize>> {
+        let (mut found, mut depth, mut start) = (Vec::new(), 0usize, at.start);
+        for n in at {
+            match self.tokens[n].token {
+                Token::LParen | Token::LBracket | Token::LBrace => {
+                    depth += 1;
+                    if depth == 1 {
+                        start = n + 1;
+                    }
+                }
+                Token::RParen | Token::RBracket | Token::RBrace => {
+                    depth -= 1;
+                    if depth == 0 {
+                        found.push(start..n);
+                        break;
+                    }
+                }
+                Token::Comma if depth == 1 => {
+                    found.push(start..n);
+                    start = n + 1;
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+
+    fn condition(&mut self, expr: &Expr, scope: Scope, at: Range<usize>) -> Filter {
         match expr {
             Expr::BinaryOp {
                 left,
@@ -477,7 +616,7 @@ impl Lower<'_> {
                     filter
                 }
             }
-            Expr::Function(function) => self.function(function, scope),
+            Expr::Function(function) => self.function(function, scope, at),
             Expr::Value(value) => match &value.value {
                 SqlValue::Boolean(true) => Filter::True,
                 SqlValue::Boolean(false) => Filter::False,
@@ -802,8 +941,7 @@ impl Lower<'_> {
     /// throws away the condition they wrote — which is exactly what an anchor
     /// switch must not do, because switching back has to bring it home.
     ///
-    /// Returns whether the name belongs to the OTHER row; when it does, the
-    /// message is parked for [`Lower::leaf`] to attach to the retained capsule.
+    /// Returns whether the name belongs to the OTHER row, and says so.
     fn wrong_row_ident(&mut self, name: &str, scope: Scope) -> bool {
         let suggestions = match scope {
             // A page field asked of a block row has an honest spelling that
@@ -812,16 +950,21 @@ impl Lower<'_> {
             Scope::Page if block_attr(name).is_some() => Vec::new(),
             _ => return false,
         };
-        self.park_not_applicable(name, scope, suggestions);
+        self.not_applicable(name, scope, suggestions);
         true
     }
 
-    fn park_not_applicable(&mut self, name: &str, scope: Scope, suggestions: Vec<String>) {
+    fn not_applicable(&mut self, name: &str, scope: Scope, suggestions: Vec<String>) -> Filter {
         let row = match scope {
             Scope::Page => "pages",
             _ => "blocks",
         };
-        self.not_applicable = Some((format!("`{name}` does not apply to {row}"), suggestions));
+        let message = format!("`{name}` does not apply to {row}");
+        self.diagnose(Diagnostic {
+            suggestions,
+            ..Diagnostic::new(DiagnosticKind::NotApplicable, message)
+        });
+        Filter::False
     }
 
     /// SPEC §4.2.2 guard 2. Suggestions are the registry's nearest keys —
@@ -974,21 +1117,22 @@ impl Lower<'_> {
 
     // -- functions used as conditions ---------------------------------------
 
-    fn function(&mut self, function: &sqlparser::ast::Function, scope: Scope) -> Filter {
+    /// The call `function`, which the tokens `at` spell.
+    fn function(&mut self, function: &Function, scope: Scope, at: Range<usize>) -> Filter {
         let name = function_name(function);
         if let Some(message) = function_modifier(function, &name) {
             return self.reject(DiagnosticKind::Syntax, message);
         }
         // A reference has fields, not relations or page conditions: only the
-        // `off(…)` wrapper applies to a condition on one.
-        if scope == Scope::Ref && name != "off" {
+        // `off(…)` wrapper and the capsule stand for a condition on one.
+        if scope == Scope::Ref && !matches!(name.as_str(), "off" | "raw_hex") {
             return self.reject(
                 DiagnosticKind::Syntax,
                 format!("`{name}(…)` is not a condition on a reference; compare its `name`, `journal` or `day`"),
             );
         }
         if name == "near" {
-            return self.near(function, scope);
+            return self.near(function, scope, at);
         }
         if let Some(message) = non_positional_argument(function, &name) {
             return self.reject(DiagnosticKind::Syntax, message);
@@ -1031,14 +1175,14 @@ impl Lower<'_> {
             },
             ("off", 1) => {
                 self.disabled_depth += 1;
-                let inner = self.filter(args[0], scope);
+                let inner = self.filter(args[0], scope, self.arguments(at)[0].clone());
                 self.disabled_depth -= 1;
                 Filter::off(inner)
             }
             ("raw_hex", 2) => self.raw_hex(args[0], args[1]),
-            ("any", 2) => self.quantified(Quant::Any, args[0], args[1], scope),
-            ("every", 2) => self.quantified(Quant::Every, args[0], args[1], scope),
-            ("none", 2) => self.quantified(Quant::None, args[0], args[1], scope),
+            ("any", 2) => self.quantified(Quant::Any, args[0], args[1], scope, at),
+            ("every", 2) => self.quantified(Quant::Every, args[0], args[1], scope, at),
+            ("none", 2) => self.quantified(Quant::None, args[0], args[1], scope, at),
             _ => self.reject_ident(
                 &name,
                 format!("`{name}` is not a function of the query language"),
@@ -1051,9 +1195,7 @@ impl Lower<'_> {
     /// Literal arguments only, decoded strictly, and **never evaluated or
     /// reparsed**: the result is a `Raw` node carrying the exact original
     /// payload and the kind that rejected it, plus that kind's diagnostic. A
-    /// capsule that will not decode degrades to `Syntax` with the undecodable
-    /// text retained — a corrupt capsule must not become an executable
-    /// predicate, and it must not silently lose the author's bytes either.
+    /// capsule that will not decode is a refused condition like any other.
     fn raw_hex(&mut self, kind_arg: &Expr, hex_arg: &Expr) -> Filter {
         let (Some(kind_name), Some(hex)) = (self.string_arg(kind_arg), self.string_arg(hex_arg))
         else {
@@ -1071,11 +1213,10 @@ impl Lower<'_> {
                     CapsuleError::NotUtf8 => "bytes that are not text",
                     CapsuleError::TooLarge => "more text than a query may hold",
                 };
-                self.diagnose(Diagnostic::new(
+                self.reject(
                     DiagnosticKind::Syntax,
                     format!("this preserved condition carries {why} and cannot be read back"),
-                ));
-                Filter::raw(hex, DiagnosticKind::Syntax)
+                )
             }
         }
     }
@@ -1085,12 +1226,11 @@ impl Lower<'_> {
     /// never a silently different search. A fourth argument, and any named
     /// argument (the prototype's `through => …`), is reserved for hub control
     /// (D-20261018-T1) and refused with a message that says so.
-    fn near(&mut self, function: &sqlparser::ast::Function, scope: Scope) -> Filter {
+    fn near(&mut self, function: &Function, scope: Scope, at: Range<usize>) -> Filter {
         match scope {
             Scope::Page => {}
             Scope::Block => {
-                self.park_not_applicable("near", scope, Vec::new());
-                return Filter::False;
+                return self.not_applicable("near", scope, Vec::new());
             }
             Scope::Atom | Scope::Ref => {
                 return self.reject(
@@ -1162,11 +1302,20 @@ impl Lower<'_> {
             },
             Some(_) => return self.reject(DiagnosticKind::Syntax, USAGE),
         };
-        let seeds = self.filter(positional[0], Scope::Page);
+        let seeds = self.filter(positional[0], Scope::Page, self.arguments(at)[0].clone());
         Filter::near(seeds, k, dir)
     }
 
-    fn quantified(&mut self, quant: Quant, over: &Expr, pred: &Expr, scope: Scope) -> Filter {
+    /// `quant(over, pred)`, which the tokens `at` spell.
+    fn quantified(
+        &mut self,
+        quant: Quant,
+        over: &Expr,
+        pred: &Expr,
+        scope: Scope,
+        at: Range<usize>,
+    ) -> Filter {
+        let pred_at = self.arguments(at)[1].clone();
         // `every(prop('k'), value op v)`: the collection is the atoms of one key
         // and the predicate is the atom test, conjoined with the key equality
         // that scopes it (§3.3).
@@ -1182,7 +1331,7 @@ impl Lower<'_> {
                 let Some(key) = self.string_arg(args[0]) else {
                     return Filter::False;
                 };
-                let atom = self.filter(pred, Scope::Atom);
+                let atom = self.filter(pred, Scope::Atom, pred_at);
                 let leaf = Filter::rel(
                     Rel::Props,
                     quant,
@@ -1204,54 +1353,31 @@ impl Lower<'_> {
                 "a quantifier ranges over a relation or a property",
             );
         };
-        match (ident.value.to_ascii_lowercase().as_str(), scope) {
-            (name @ ("children" | "parent" | "ancestors" | "descendants"), Scope::Block) => {
-                let pred = self.filter(pred, Scope::Block);
-                Filter::rel(
-                    match name {
-                        "parent" => Rel::Parent,
-                        "ancestors" => Rel::Ancestors,
-                        "descendants" => Rel::Descendants,
-                        _ => Rel::Children,
-                    },
-                    quant,
-                    pred,
-                )
-            }
+        let rel = match (ident.value.to_ascii_lowercase().as_str(), scope) {
+            ("children", Scope::Block) => Rel::Children,
+            ("parent", Scope::Block) => Rel::Parent,
+            ("ancestors", Scope::Block) => Rel::Ancestors,
+            ("descendants", Scope::Block) => Rel::Descendants,
             // OG `:block/refs`, the references authored on this block. Its
             // element is one reference: `name`, `journal`, `day` (card BhkrU:
             // `any(direct_refs, day > today)` is "mentions a day after today").
-            ("direct_refs", Scope::Block) => {
-                let pred = self.filter(pred, Scope::Ref);
-                Filter::rel(Rel::DirectRefs, quant, pred)
-            }
-            ("blocks", Scope::Page) => {
-                let pred = self.filter(pred, Scope::Block);
-                Filter::rel(Rel::Blocks, quant, pred)
-            }
+            ("direct_refs", Scope::Block) => Rel::DirectRefs,
+            ("blocks", Scope::Page) => Rel::Blocks,
             // The link table's two directions (docs/contracts/tql-links-near.md):
             // the element is a page row.
-            (name @ ("links" | "linked_by"), Scope::Page) => {
-                let pred = self.filter(pred, Scope::Page);
-                Filter::rel(
-                    if name == "links" {
-                        Rel::Links
-                    } else {
-                        Rel::LinkedBy
-                    },
-                    quant,
-                    pred,
-                )
-            }
+            ("links", Scope::Page) => Rel::Links,
+            ("linked_by", Scope::Page) => Rel::LinkedBy,
             // The relation exists — on the other row (§7.4).
             (name @ ("children" | "parent" | "ancestors" | "descendants"), Scope::Page)
             | (name @ ("blocks" | "links" | "linked_by"), Scope::Block)
             | (name @ "direct_refs", Scope::Page) => {
-                self.park_not_applicable(name, scope, Vec::new());
-                Filter::False
+                return self.not_applicable(name, scope, Vec::new());
             }
-            (name, _) => self.reject_ident(name, format!("`{name}` is not a relation of this row")),
-        }
+            (name, _) => {
+                return self.reject_ident(name, format!("`{name}` is not a relation of this row"));
+            }
+        };
+        Filter::rel(rel, quant, self.filter(pred, Scope::within(rel), pred_at))
     }
 }
 
@@ -1263,31 +1389,31 @@ impl Lower<'_> {
 /// the payload and its kind may not be lost (§4.3.2). The renderer shows the
 /// decoded original text, never the hexadecimal.
 fn retained_message(kind: DiagnosticKind, text: &str) -> String {
-    let what = match kind {
+    format!("`{text}` {}", retained_reason(kind))
+}
+
+fn retained_reason(kind: DiagnosticKind) -> &'static str {
+    match kind {
         DiagnosticKind::UnknownHead => "is not a query filter",
         DiagnosticKind::UnknownIdent => "is not part of the query language",
         DiagnosticKind::NotApplicable => "does not apply to this row",
         DiagnosticKind::Depth => "is nested too deeply",
         DiagnosticKind::Size => "is too large",
         DiagnosticKind::Syntax => "does not parse",
-    };
-    format!("`{text}` {what}")
+    }
 }
 
-/// `end`, or the end of the bracket that closes the parentheses
-/// `text[start..end]` left open, so a partial function span still yields the
-/// author's whole call.
-fn balanced_end(text: &str, start: usize, end: usize) -> usize {
-    let mut scan = crate::tql_scan::Scan::new(text);
-    let mut at = start;
-    while at < text.len() && (at < end || scan.groups > 0) {
-        at = scan.piece(at).1;
-    }
-    if scan.groups == 0 {
-        at
-    } else {
-        end
-    }
+/// What a published page says of the errors that stop `query`. The message of a
+/// TQL error is for the author and may quote the query, which the page's readers
+/// were never shown, so they get the reason alone, whatever the message says.
+pub fn published_messages(query: &Query, diagnostics: &[Diagnostic]) -> Vec<String> {
+    let tql = matches!(query.source, Source::Tql { .. });
+    (diagnostics.iter().filter(|d| !d.disabled))
+        .map(|d| match tql {
+            true => format!("A condition {}", retained_reason(d.kind)),
+            false => d.message.clone(),
+        })
+        .collect()
 }
 
 /// Where each character and each line of a text begins, read once, so finding a

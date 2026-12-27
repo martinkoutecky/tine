@@ -13,6 +13,9 @@
 #   `test-faults` gate (rule 4);
 # - no public name, signature or doc promises cache, load or readiness state,
 #   and nothing answers `Option<bool>` (rule 5).
+# read_back/Written: the one answer to "does the file hold what Tine wrote", asked by the
+# transaction and the page host. read_parse_bytes_observed cannot give it with a parameter: it
+# takes no written bytes, reads a page whole and once, and a copied stream must not be held in memory.
 # Totals (operations, WholeGraph questions, types) are derived from these
 # sections and printed with TINE_SHALLOW_PRINT=1; they are not targets.
 # History: honest baseline 50 ops / 26 questions / 56 types (og-surface step 1,
@@ -296,7 +299,7 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 97)
+## Transaction steps (ceiling: 99)
 # finish-17a split (150 -> 100): the write engine (`transaction`, `tx_error`, `commit_retry`)
 # left `tine-store` for `crates/tine-engine`. What remains here is the store's refusal
 # vocabulary (`page_save`, `io_error`) and the write door (`write_door`, fenced to `tine-engine`
@@ -330,6 +333,8 @@ fn model::remove_graph_file
 fn model::replace_if
 fn model::trash_file
 fn model::trash_stamp
+enum model::Written
+fn model::read_back
 fn model::unchanged_save
 fn model::validate_parse_bytes_for_path
 fn page_save::config_write_failure
@@ -688,7 +693,7 @@ fn feature_refusal::FeatureRefusal::unsaved_in_app
 fn feature_refusal::FeatureRefusal::unsaved_page
 fn feature_refusal::FeatureRefusal::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 22)
+## Re-exports (ceiling: 23)
 use store::answer_changes::GraphAnswers
 # The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
@@ -697,7 +702,7 @@ use crate::storage_diag::DraftAdoptionReason
 use crate::store::change_summary::{QueryRegistration,QuerySubscription}
 use crate::tine_outline::edit_kind
 use host_seam::crate::store::restore::RestoreSession
-use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings},model::read_parse_open_file,model::write_target::WriteTarget,store::page_read::DayProposal,store::writing::{NoSection,Writing},watch::{directory_identity,mark_observer_thread,Stamp,OBSERVED_WAIT},}
+use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings},model::read_back::{read_back,Written},model::read_parse_open_file,model::write_target::WriteTarget,store::page_read::DayProposal,store::writing::{NoSection,Writing},watch::{directory_identity,mark_observer_thread,Stamp,OBSERVED_WAIT},}
 use crate::edit_kind::EditKind
 use crate::model::PARSE_INPUT_MAX_BYTES
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).
@@ -705,6 +710,7 @@ use crate::model::PARSE_INPUT_MAX_BYTES
 # `Refusal`, `Why` stay re-exported from `page_save`.
 use crate::page_save::{Guarantee,Refusal,TypedOn,Why}
 use write_door::crate::launch_diag::SaveTiming
+use write_door::crate::model::read_back::{read_back,Written}
 use write_door::crate::model::unchanged_save::unchanged_save
 use write_door::crate::model::write_rules::{atomic_copy_file_new,atomic_copy_new,atomic_write,atomic_write_new,is_trash_rel,move_file_noreplace,read_parse_bytes_observed,remove_graph_dir,remove_graph_file,replace_if,trash_file,trash_stamp,validate_parse_bytes_for_path,Withdrawal,TRASH_REL,}
 use write_door::crate::model::write_target::WriteTarget
