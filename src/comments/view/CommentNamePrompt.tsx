@@ -33,7 +33,7 @@ function NameForm(props: { request: CommentNameRequest }) {
     <form class="floating-form" onSubmit={submit}>
       <div class="export-head">{t("comment-name-prompt-title")}</div>
       <p class="comment-name-prompt-body">{t("comment-name-prompt-body")}</p>
-      <label class="graph-name-field">{t("comment-name-label")}<input ref={input} value={name()} maxLength={80}
+      <label class="graph-name-field">{t("comment-name-label")}<input data-typed="none" ref={input} value={name()} maxLength={80}
           placeholder={t("comment-name-placeholder")} aria-label={t("comment-name-label")}
           onInput={event => setName(event.currentTarget.value)} />
       </label>

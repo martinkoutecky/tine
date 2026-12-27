@@ -79,8 +79,10 @@ impl<'a> AuthoredId<'a> {
 
     /// The authored ID of a block's projected fields, a flat `[key0, val0, ...]` slice:
     /// the last `id` ([`crate::block_text::visit_block_properties`]), unless it is blank.
+    /// It is read as the block's text is: trimmed the way Logseq trims a value.
     pub fn of_flat_properties(entries: &'a [String]) -> Option<Self> {
-        let id = entries.chunks_exact(2).rfind(|pair| is_id(&pair[0]))?[1].trim();
+        let id = &entries.chunks_exact(2).rfind(|pair| is_id(&pair[0]))?[1];
+        let id = crate::editor_text::js_trim(id).trim();
         (!id.is_empty()).then_some(Self(id))
     }
 
@@ -282,6 +284,36 @@ mod tests {
                 same.replace("U", "u"),
             ] {
                 assert!(r.id_change(&raw, &other, org).is_some(), "{other}");
+            }
+        }
+    }
+
+    /// A row carries a block's property list to the window; both readings of
+    /// its id must give one answer, wherever an invisible U+FEFF stands.
+    #[test]
+    fn a_property_list_gives_the_id_the_block_text_gives() {
+        const BOM: &str = "\u{feff}";
+        for written in [
+            LOWER.to_string(),
+            format!("{BOM}{LOWER}"),
+            format!("{LOWER}{BOM}"),
+            format!("{BOM}{UPPER}{BOM}"),
+            BOM.to_string(),
+        ] {
+            for (org, raw) in [
+                (false, format!("one\nid:: {written}")),
+                (true, format!("one\n:PROPERTIES:\n:ID: {written}\n:END:")),
+            ] {
+                let mut doc = DocBlock::new(raw.clone());
+                doc.set_org(org);
+                let flat: Vec<String> = doc
+                    .properties()
+                    .into_iter()
+                    .flat_map(|(key, value)| [key, value])
+                    .collect();
+                let row = AuthoredId::of_flat_properties(&flat).map(|id| id.folded_key());
+                assert_eq!(row, crate::block_regions::block_id(&raw, org), "{raw:?}");
+                assert_eq!(row.is_none(), written == BOM, "{raw:?}");
             }
         }
     }

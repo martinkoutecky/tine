@@ -564,7 +564,7 @@ function QueryItem(props: {
         <div id={bodyId} class="rs-item-body">
           <label class="rs-review-author">
             <span>{t("comment-review-author-label")}</span>
-            <input type="text" value={props.item.author ?? ""} placeholder={t("comment-review-author-placeholder")}
+            <input data-typed="leave" type="text" value={props.item.author ?? ""} placeholder={t("comment-review-author-placeholder")}
               data-comment-review-author
               onChange={(event) => commit(event.currentTarget)}
               onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit(event.currentTarget); } }} />

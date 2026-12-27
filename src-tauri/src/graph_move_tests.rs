@@ -99,7 +99,6 @@ impl Fixture {
         crate::settings::update_settings_at(&self.settings_path(), |json| {
             json["last_graph_path"] = json!(root);
             json["known_graphs"] = json!([{ "path": root, "name": "notes" }]);
-            json[format!("css_draft_graph_v1:{root}")] = json!("unsaved css");
             json["git_autocommit"] =
                 json!({ root.as_str(): { "policy": "commit", "interval_minutes": 7 } });
         })
@@ -140,7 +139,7 @@ impl Fixture {
     }
 
     /// One file of each kind of device state kept for the graph.
-    fn device_files(&self) -> [PathBuf; 5] {
+    fn device_files(&self) -> [PathBuf; 6] {
         let (id, backups) = (self.key().id(), self.key().backups());
         [
             self.data.join(format!("backups/{backups}.zips/one.zip")),
@@ -148,6 +147,7 @@ impl Fixture {
             self.data.join(format!("sessions/{id}-notices.json")),
             self.data.join(format!("seen-git/{id}.json")),
             self.data.join(format!("drafts-v2/{id}/unreadable/damaged")),
+            self.data.join(format!("kept-text/{id}/one.json")),
         ]
     }
 
@@ -181,8 +181,6 @@ impl Fixture {
         assert_eq!(known[0]["path"], json!(root_text));
         assert_eq!(Folder::read(root).graph(&json), (self.key(), None));
         assert_eq!(self.now(), root);
-        let css_draft = format!("css_draft_graph_v1:{}", self.key().as_str());
-        assert_eq!(json[css_draft], json!("unsaved css"));
         let git = tine_owner::git_autocommit::settings_from_json(&json, &self.key());
         assert_eq!(git.interval, Duration::from_secs(7 * 60));
         assert!(git.policy.commits());

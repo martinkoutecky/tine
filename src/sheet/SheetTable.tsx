@@ -896,7 +896,7 @@ export function SheetTable(props: {
                   </>
                 }
               >
-                <input
+                <input data-typed="leave"
                   class="sheet-prop-input sheet-header-rename-input"
                   ref={(input) => focusOnMount(input)}
                   value={renamingField()?.value ?? ""}
@@ -942,7 +942,7 @@ export function SheetTable(props: {
                 </Show>
               }
             >
-              <input
+              <input data-typed="leave"
                 class="sheet-prop-input sheet-add-field-input"
                 ref={(input) => focusOnMount(input)}
                 placeholder={t("sheet-sheet-table-property")}
@@ -1398,7 +1398,7 @@ function FieldCell(props: {
           </Show>
         }
       >
-        <input
+        <input data-typed="leave"
           class="sheet-prop-input"
           classList={{ "sheet-input-invalid": inputInvalid() }}
           ref={(el) => {

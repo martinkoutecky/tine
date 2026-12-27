@@ -467,7 +467,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
           <Show when={filterOpen()}>
             <div class="reference-filter-panel">
               <div class="reference-filter-search-row">
-                <input
+                <input data-typed="none"
                   ref={searchInput}
                   class="reference-filter-search"
                   type="search"

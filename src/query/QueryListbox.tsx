@@ -157,7 +157,7 @@ export function Listbox(props: {
       onKeyDown={onKeyDown}
     >
       <Show when={props.filterable}>
-        <input
+        <input data-typed="none"
           ref={(element) => { props.inputRef?.(element); focusOnMount(element); }}
           class="qs-menu-filter"
           role="combobox"

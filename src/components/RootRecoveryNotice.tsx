@@ -8,6 +8,7 @@ import { bindingOwner, writeOwned } from "../owned";
 import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "../document";
 import { graphMeta, graphTransitioning, setGraphTransitioning } from "../graphSession";
 import { pushToast } from "../toasts";
+import { loadKeptTexts } from "../keptText";
 
 export function RootRecoveryNotice() {
   const [busy,setBusy] = createSignal(false);
@@ -37,7 +38,7 @@ export function RootRecoveryNotice() {
       // imported draft may be conflicted, so showing it cannot require a save.
       await bindHost({refreshLoaded:true});
       if (!owner()) return;
-      await refreshRootRecovery();
+      await Promise.all([refreshRootRecovery(),loadKeptTexts()]);
       if (error) throw error;
     } catch (error) {
       const token = error instanceof Error ? error.message : String(error);

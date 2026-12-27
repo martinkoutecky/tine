@@ -98,7 +98,7 @@ export function ConflictFileRow(props: {
       </div>
       <Show when={renaming()}>
         <div ref={renameRoot} class="journal-conflict-rename">
-          <input
+          <input data-typed="none"
             class="settings-input"
             placeholder={t("journal-conflict-file-row-new-page-name")}
             value={newName()}

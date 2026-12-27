@@ -323,7 +323,7 @@ function Field(props: { value: string; locked: boolean; there: boolean; spec: Pa
           <button class="pp-remove" disabled={props.locked || !props.there} title={t("page-props-remove", { key: String(props.spec.key) })} onClick={remove}>{t("page-props-remove-action")}</button>
         </Show>
       </div>
-      <input
+      <input data-typed="leave"
         class="pp-input"
         disabled={!editable}
         readOnly={props.locked}
@@ -362,8 +362,8 @@ function AddRow(props: { row: Added; locked: boolean; refusal: string | null; ed
     <div class="pp-field pp-add">
       <label class="pp-label">{t("page-props-add-a-property")}</label>
       <div class="pp-add-row">
-        <input class="pp-input pp-add-key" readOnly={props.locked} value={props.row.key} placeholder={t("page-props-key")} onInput={(e) => typed(e, (key) => props.edit({ key }), () => props.row.key)} onKeyDown={onKeyDown} />
-        <input class="pp-input pp-add-value" readOnly={props.locked} value={props.row.value} placeholder={t("page-props-value")} onInput={(e) => typed(e, (value) => props.edit({ value }), () => props.row.value)} onKeyDown={onKeyDown} />
+        <input data-typed="none" class="pp-input pp-add-key" readOnly={props.locked} value={props.row.key} placeholder={t("page-props-key")} onInput={(e) => typed(e, (key) => props.edit({ key }), () => props.row.key)} onKeyDown={onKeyDown} />
+        <input data-typed="none" class="pp-input pp-add-value" readOnly={props.locked} value={props.row.value} placeholder={t("page-props-value")} onInput={(e) => typed(e, (value) => props.edit({ value }), () => props.row.value)} onKeyDown={onKeyDown} />
         <button class="pp-add-commit" disabled={props.locked || !props.row.key.trim() || !!props.refusal} onClick={() => props.add()}>{t("page-props-add")}</button>
       </div>
       <Show when={props.refusal} fallback={<div class="pp-hint">{t("page-props-any-key-you-like-written-to-the-file")}</div>}>

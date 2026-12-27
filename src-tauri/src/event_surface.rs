@@ -68,6 +68,8 @@ events! {
     "quick-capture-abandon": QuickCaptureAbandon,
     "quick-capture": QuickCaptureRequest,
     "quick-capture-ack": QuickCaptureAck,
+    "capture-request-unsaved": CaptureWindowTarget,
+    "capture-unsaved": CaptureUnsaved,
     "capture-request-theme": CaptureWindowTarget,
     "capture-request-shortcuts": CaptureWindowTarget,
     "capture-apply-theme": CaptureTheme,
@@ -159,6 +161,12 @@ mod projected_payloads {
     #[derive(Serialize, TS)]
     pub(super) struct CaptureWindowTarget {
         target: String,
+    }
+
+    /// The titles of the captures that the capture window could not keep.
+    #[derive(Serialize, TS)]
+    pub(super) struct CaptureUnsaved {
+        titles: Vec<String>,
     }
 
     #[derive(Serialize, TS)]

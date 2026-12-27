@@ -913,7 +913,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         <LineGutter lines={codeLines()} code />
       </Show>
       <Show when={isCalc()}><LineGutter lines={calcRows().map(row => row.input)} /></Show>
-      <textarea
+      <textarea data-typed="leave"
         ref={ref}
         class="block-editor"
         classList={{ [`h${editorHeadingLevel()}`]: editorHeadingLevel() != null, "code-edit": codeEditing() }}

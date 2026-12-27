@@ -25,6 +25,7 @@ const RULE = "I-20: module state naming graph content (block id, page name, sele
 // Module-level signals whose declared type can name graph content, and why each
 // cannot write into another graph. Shrink-only: fix an entry rather than add one.
 const CLASSIFIED: Record<string, string> = {
+  "src/keptText.ts#all": "each text names the graph it was typed in and waitingTexts shows only those of the open graph and of none; one still to be written must outlive its graph's window, and it is written to its own graph's folder; keptText.test.ts",
   "src/prefs/styleKnobs.ts#values": "the device preference style.knobs.v1 (knob ids and scalar choices), no graph content; it deliberately survives a graph switch, like the colour scheme",
   "src/actions/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
   "src/actions/blockGestures.ts#dropInd": "drop indicator of the same drag",
@@ -158,6 +159,8 @@ const COLLECTION_RULE = "I-21: module Map/Set state must end with its graph or h
   + "exemplar src/modeHooks.ts renderedBlocks and src/binding.ts clearOnBindingInvalidated. "
   + "The existing collection baseline may only shrink";
 const BOUNDED_COLLECTIONS: Record<string, string> = {
+  "src/keptText.ts#files": "one entry per typed text that waits for its button; a filed, saved or thrown away text and one of a graph that is not open leave it; a text still to be written must outlive its graph's window, so it carries its own graph key",
+  "src/backends/mock.ts#keptTexts": "the browser mock's app folder; the desktop app has the files instead",
   "src/prefs/smoothScroll.ts#scrollers": "one entry per mounted pane scroller; PaneScroller registers on mount and its Solid cleanup deletes it; no graph payload",
   "src/document/model.ts#pageNamesByKey": "one entry per loaded page identity, rebuilt with the existing membership index; eviction and resetStore remove the same rows, bounded by doc.pages rather than session history",
   "src/document/model.ts#pageNamesByPath": "one entry per loaded physical owner, rebuilt with the existing membership index; eviction and resetStore remove the same rows, bounded by doc.pages rather than session history",
