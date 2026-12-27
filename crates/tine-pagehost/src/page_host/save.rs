@@ -125,8 +125,7 @@ impl<F: HostIo> Host<F> {
             self.order.replaced(key, from, &buf);
         }
         let asks = self.fs.always_asks();
-        let format = self.format(key);
-        page.join(&mut self.documents.of(key, format), &before, &theirs, asks);
+        page.join(self.documents.of(key), &before, &theirs, asks);
         if page.buf != buf {
             page.version = self.next_version();
             self.version = page.version;

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { remote } from "webdriverio";
+import { assertGraphUnchanged, graphBytes } from "./lib/e2e-graph-bytes.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
 import { accountHomeFixture, assertAppLease } from "./lib/e2e-account-home.mjs";
@@ -74,13 +75,6 @@ const driver = spawn(process.env.TAURI_DRIVER || "tauri-driver",
 const base = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const hash = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const appSha256 = hash(fs.readFileSync(app));
-function snapshot(directory, prefix = "") {
-  return Object.fromEntries(fs.readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)).flatMap(entry => {
-    const rel = prefix + entry.name, full = path.join(directory, entry.name);
-    return entry.isDirectory() ? [[rel + "/", "directory"], ...Object.entries(snapshot(full, rel + "/"))]
-      : [[rel, hash(fs.readFileSync(full))]];
-  }));
-}
 let browser, stage = "startup";
 const evidence = [];
 const screenshot = name => execFileSync("import", ["-window", "root", path.join(out, `${name}.png`)], { timeout: 10000 });
@@ -117,8 +111,8 @@ try {
   await assertAppLease(fixture);
   await browser.setWindowSize(1700, 1050);
   await openPageByName(browser, "Outside PDFs");
-  const before = snapshot(graph);
-  fs.writeFileSync(path.join(out, "graph-before.json"), JSON.stringify(before, null, 2));
+  const before = graphBytes(graph);
+  fs.writeFileSync(path.join(out, "graph-before.json"), JSON.stringify(Object.fromEntries(before), null, 2));
   stage = "Markdown link opens outside PDF beside its source";
   await clickLink("Outside paper"); await waitReady();
   assert.ok(await browser.$("h1.page-title").isDisplayed(), "source notes stay visible beside the reader");
@@ -204,11 +198,11 @@ try {
     await browser.$(".pdf-close-btn").click();
   }
   stage = "entire graph directory remains byte-identical";
-  const after = snapshot(graph);
-  fs.writeFileSync(path.join(out, "graph-after.json"), JSON.stringify(after, null, 2));
-  assert.deepEqual(after, before, "Opening/reading outside PDFs changed graph files or directories");
+  const after = graphBytes(graph);
+  fs.writeFileSync(path.join(out, "graph-after.json"), JSON.stringify(Object.fromEntries(after), null, 2));
+  assertGraphUnchanged(before, graph, "Opening/reading outside PDFs");
   assert.equal(hash(fs.readFileSync(outside)), hash(syntheticPdf()));
-  evidence.push({ stage, entries: Object.keys(before).length });
+  evidence.push({ stage, entries: before.size });
   fs.writeFileSync(path.join(out, "receipt.json"), JSON.stringify({ outcome: "PASS", base, app, appSha256, evidence }, null, 2));
   console.log(`PASS ${out}`);
 } catch (error) {

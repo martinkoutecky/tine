@@ -34,6 +34,7 @@ pub mod page_header;
 pub mod page_join;
 pub mod page_preamble;
 pub mod page_properties;
+pub mod page_texts;
 pub mod parse_depth;
 pub mod property_keys;
 pub mod property_refs;

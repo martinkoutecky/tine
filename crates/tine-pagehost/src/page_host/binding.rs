@@ -581,7 +581,7 @@ impl Book {
         }
         let documents = &mut progress.host.documents;
         for (key, (text, document)) in made {
-            documents.keep(&key, &text, &document);
+            documents.of(&key).keep(&text, &document);
         }
         let mut answered = BTreeMap::new();
         let mut refused = BTreeMap::new();
@@ -1006,9 +1006,9 @@ fn admit(
             let documents = &mut state.progress.host.documents;
             for (page, mut handoff) in handoffs {
                 if let Some((text, document)) = handoff.typed_on.take() {
-                    documents.keep(&page, &text, &document);
+                    documents.of(&page).keep(&text, &document);
                 }
-                documents.keep(&page, &handoff.bytes, &handoff.document);
+                documents.of(&page).keep(&handoff.bytes, &handoff.document);
                 state.book.pending.insert((page, id), handoff);
             }
             state.book.own(open, &state.progress.host);

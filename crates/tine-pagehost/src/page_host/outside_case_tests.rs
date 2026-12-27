@@ -457,6 +457,24 @@ fn only_words_that_are_gone_are_named() {
         assert_eq!(w.file().as_deref(), Some(new));
         assert!(w.notice().is_empty() && !w.asks());
     }
+    // The rest of the page goes later: that is another change.
+    let mut w = saved("- a\n- b\n", "- a typed\n- b too\n");
+    w.program(Some("- a\n- b too\n"));
+    assert_eq!(w.notice(), ["a typed"]);
+    w.wait(70_000);
+    w.program(Some(""));
+    assert_eq!(w.notice(), ["a typed"]);
+    w.program(Some("- a typed\n"));
+    assert!(w.notice().is_empty());
+    // What stood there before stays so when the user leaves theirs out.
+    let mut w = saved(old, "- a b c typed\n- e\n");
+    w.program(Some("- a b c d\n- e\n"));
+    w.look();
+    w.types("- a b c d\n- e f\n");
+    w.wait(3000);
+    w.answer(false);
+    w.program(Some(""));
+    assert_eq!(w.notice(), ["e f"]);
 }
 
 /// Two texts clash that are both in no file yet, and Tine is killed once they
@@ -472,6 +490,25 @@ fn a_kill_after_a_clash_keeps_both_texts() {
     w.wait(20_000);
     assert!(w.asks());
     assert!(w.text().contains("typed") && w.text().contains("other"));
+}
+
+/// A page asks though its file has the same text, as after a crash: what is
+/// typed on it is recorded all the same.
+#[test]
+fn text_typed_while_the_page_asks_about_its_own_file_outlives_a_kill() {
+    let mine = "- new b c\n-\n\t- same\n- x y\n";
+    let mut w = held("- old b c\n-\n- x y\n", mine);
+    w.wait(900);
+    fs::write(w.path(), format!("{mine}- e f\n")).unwrap();
+    w.kill();
+    w.wait(20_000);
+    assert_eq!((w.asks(), w.file()), (true, Some(w.text())));
+    w.look();
+    w.types(&format!("{mine}- e f\n- typed\n"));
+    w.wait(20_000);
+    w.kill();
+    w.wait(20_000);
+    assert!(w.text().contains("typed"), "{}", w.text());
 }
 
 /// Typed on a page whose deletion has not taken the file away: what was

@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use tine_base::format::Format;
 use tine_text::block_id::BlockId;
 use tine_text::doc::{DocBlock, Document};
-use tine_text::page_join::{join_files, words_that_went, Joined, Keyed, Which};
+use tine_text::page_join::{join_files, words_that_went, Joined, Keyed};
 
 /// Two texts made from a third, whose blocks nobody has the keys of.
 fn join_texts(format: Format, texts: [&str; 3]) -> Joined {
@@ -442,13 +442,15 @@ fn one_piece_changed_twice_asks() {
 fn words_that_went_are_named_and_come_back_alone() {
     let md = Format::Md;
     let lost = |before, saved, now, back: &str| {
-        let Some(lost) = words_that_went(md, before, saved, now, Which::NotRead) else {
+        let Some(lost) = words_that_went(md, before, saved, now) else {
             assert_eq!(back, now);
             return vec![];
         };
         let joined = join_texts(md, [&lost.before, saved, now]);
-        assert!(joined.asks.is_none());
-        assert_eq!(joined.text.trim_end(), back.trim_end());
+        match joined.asks {
+            None => assert_eq!(joined.text.trim_end(), back.trim_end()),
+            Some(_) => assert_eq!(back, "asks"),
+        }
         lost.blocks
     };
     let page = "- a\n\t- b c\n";
@@ -468,11 +470,17 @@ fn words_that_went_are_named_and_come_back_alone() {
         lost("- a\n", "- x\n- a\n", "- a\n- x\n", "- a\n- x\n"),
         none
     );
-    // A new block that is there with another word: its writer had read it. Only
-    // the one that is not there comes back.
+    // A new block that a program rewrote is named with the one that is not
+    // there: putting them back asks, for both changed the first.
     let (was, saved) = ("- k\n", "- a b c\n- k\n- d e\n");
-    let (now, back) = ("- a b y\n- k\n", "- a b y\n- k\n- d e\n");
-    assert_eq!(lost(was, saved, now, back), ["d e"]);
+    let now = "- a b y\n- k\n";
+    assert_eq!(lost(was, saved, now, "asks"), ["a b c", "d e"]);
+    // A program's block is not named for the property names a user's has too.
+    let names = |before, saved, now| words_that_went(Format::Org, before, saved, now);
+    let props = |a, b, c| format!("* {a}\n:PROPERTIES:\n:kind: {b}\n:END:\n{c}\n");
+    let (user, program) = (props("m1", "m2", "m3"), props("p1", "p2", "p3"));
+    let named = names("* p1 p2 p3\n", &[user, program].concat(), "").unwrap();
+    assert_eq!(named.words, ["m1 m2 m3"]);
     // A word that stands elsewhere too went from its block.
     let (old, saved) = ("- x\n- a b\n", "- x\n- a b x\n");
     assert_eq!(lost(old, saved, old, saved), ["a b x"]);

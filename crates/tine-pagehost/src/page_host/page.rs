@@ -1,7 +1,7 @@
 //! One page the host holds: its text, what that was made from, and how it
 //! meets a window's text or its file's.
-use super::known::Texts;
 use super::*;
+use tine_text::page_texts::Texts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) enum Base {
@@ -180,8 +180,8 @@ impl Page {
         self.base = Base::Known(left.unwrap_or_else(|| theirs.clone()));
         self.buf = page;
         if self.buf == *theirs {
-            // Nothing in it is unsaved.
-            (self.typed, self.risk) = (false, false);
+            // Nothing in it is unsaved; while it asks, what comes is recorded.
+            (self.typed, self.risk) = (false, self.conflict);
         }
     }
 
@@ -203,7 +203,7 @@ impl Page {
     pub(super) fn recorded(&self) -> (Base, Text) {
         match &self.first {
             Some(first) if first.lost.is_some() => {
-                (Base::Unknown, known::and(&self.buf, &first.lost))
+                (Base::Unknown, Texts::and(&self.buf, &first.lost))
             }
             _ if self.beside => (Base::Unknown, self.buf.clone()),
             _ => (self.base.clone(), self.buf.clone()),
@@ -296,13 +296,4 @@ impl Page {
     pub(super) fn waits_for_user(&self) -> bool {
         self.conflict && !self.unjoined
     }
-}
-
-/// What was, and two texts made from it, when they can be joined: to two texts
-/// for a page that had no file all is new, but a page one side took away is
-/// a question.
-pub(super) fn strings([was, a, b]: [&Text; 3]) -> Option<[&str; 3]> {
-    let read = |text| std::str::from_utf8(text).ok();
-    let was = read(was.as_deref().unwrap_or_default())?;
-    Some([was, read(a.as_deref()?)?, read(b.as_deref()?)?])
 }

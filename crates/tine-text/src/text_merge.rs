@@ -7,8 +7,11 @@
 
 use crate::block_regions::{header_of, raw_range, Range};
 use crate::block_text::{text_format, Coords};
+use crate::doc::{parse_page, serialize, DocBlock, Document};
+use crate::org::{org_round_trips, serialize_org};
 use crate::BlockText;
 use lsdoc::ast::{Block, Inline};
+use tine_base::format::Format;
 
 /// Inputs larger than this (per text, in bytes) get no merge proposal
 /// without diffing; the bounded search below stays cheap.
@@ -288,6 +291,31 @@ pub fn merge_disjoint(base: &str, mine: &str, theirs: &str) -> Option<String> {
         return None;
     }
     Some(compose(&base_chars, &my_hunks, &their_hunks))
+}
+
+/// Whether the text of a merged block is still ONE block with that very text,
+/// written and read back: composing two edits can start a bullet, leave a
+/// drawer open or break an Org headline. Nor is an empty one: emptying a block
+/// is the user's decision, never a merge.
+pub fn is_one_block(merged: &str, is_org: bool) -> bool {
+    if merged.trim().is_empty() {
+        return false;
+    }
+    let mut block = DocBlock::new(merged);
+    block.set_org(is_org);
+    let page = Document {
+        pre_block: None,
+        roots: vec![block],
+        org: is_org,
+    };
+    let text = [serialize, serialize_org][usize::from(is_org)](&page);
+    if is_org && !org_round_trips(&text) {
+        return false;
+    }
+    let format = [Format::Md, Format::Org][usize::from(is_org)];
+    let read = parse_page(format, &text, false).0;
+    let one = |block: &DocBlock| block.children.is_empty() && block.raw() == merged;
+    read.pre_block.is_none() && read.roots.len() == 1 && one(&read.roots[0])
 }
 
 /// Minimal character diff of `base -> target` as replaced base regions, via

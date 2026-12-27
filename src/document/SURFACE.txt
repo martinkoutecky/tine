@@ -25,7 +25,6 @@ admitSelectedJournalDay  # why: carry admits the selected journal without repeat
 annotationInfo  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 annotationInfoForBlock  # why: moved non-rendering helper from render to document; batch-unit-finish-19a-editor
 answerRead  # why: the one place an answer of block rows gets the time of its read, taken before the host is asked; batch-block-keys
-answerTaken  # why: the conflict bar answers for the words another program took out of a page; batch-outside-typing
 appendFeed
 appendQueryBlock  # why: the share dialog appends a definition block to the exports page through the single capture writer; batch-share-dialog-ui
 appendToTodayJournal
@@ -238,6 +237,7 @@ resolveResultRow  # why: moved to its owner; batch/unit-finish-19a-moves
 restoreHistoryEditorContext  # why: document owns the moved restoreHistoryEditorContext entry; batch/unit-finish-20-shell
 restoreTodayJournalInFeed
 retireFeedPages  # why: releases measured offscreen journal documents through the shared safety gate; batch-og-l10-03
+returnKeyboard  # why: closing Find and a moved block give the keyboard to the editor open now, which only the editing state knows; batch/find-gives-back
 seenPageSnapshot  # why: "changed since you last looked" sends the page's unsaved-inclusive text to the git read and maps block paths back to runtime ids (ADR 0079); batch-og-seen-ui
 selectedJournalDay  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 selectionOrder  # why: the visible order a block selection is resolved against, a read of the outline; batch-crate-wactions-1
@@ -262,7 +262,7 @@ storedFold  # why: the bullet's fold including a query's authored default, read 
 subscribeOwnerFlush  # why: the window answers its graph owner's flush before a CLI write (CLI slice 2); batch-cli-slice2
 takeCaretFor  # why: document owns the moved takeCaretFor entry; batch/unit-finish-20-shell
 takeHistoryEditorSelectionFor  # why: document owns the moved takeHistoryEditorSelectionFor entry; batch/unit-finish-20-shell
-takenWords  # why: the conflict bar names the words another program took out of a page; batch-outside-typing
+takenWords  # why: the conflict bar names the words another program took out of a page and answers for them; batch-outside-typing
 threadRootOf  # why: GH #891: one thread-membership predicate for body editing, drag, paste and navigation; batch-fix-beta-mc-structure
 threadRootsOf  # why: comment index batches the same ancestry as outline and export; batch-comment-ownership
 toggleListItemAtIndex

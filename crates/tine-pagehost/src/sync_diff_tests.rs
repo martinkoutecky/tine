@@ -1,5 +1,6 @@
 use super::*;
 use tine_text::doc;
+use tine_text::text_merge::is_one_block;
 
 #[test]
 fn review_json_omits_two_way_fields_and_serializes_three_way_suggestions() {
@@ -977,20 +978,20 @@ fn merged_body_refuses_two_disagreeing_base_bodies() {
 
 #[test]
 fn the_gate_accepts_an_ordinary_one_block_body() {
-    assert!(merged_body_is_valid("Desktop kk", false));
-    assert!(merged_body_is_valid(
+    assert!(is_one_block("Desktop kk", false));
+    assert!(is_one_block(
         "Desktop kk\nid:: aaaaaaaa-0000-0000-0000-0000000000ab",
         false
     ));
-    assert!(merged_body_is_valid("Desktop kk", true));
+    assert!(is_one_block("Desktop kk", true));
 }
 
 /// A merged body whose continuation line became a bullet would re-parse as
 /// a parent with a CHILD — a different tree than the row the user decided.
 #[test]
 fn the_gate_rejects_a_body_that_would_split_into_two_blocks() {
-    assert!(!merged_body_is_valid("alpha\n- beta gamma", false));
-    assert!(!merged_body_is_valid("alpha\n* beta gamma", true));
+    assert!(!is_one_block("alpha\n- beta gamma", false));
+    assert!(!is_one_block("alpha\n* beta gamma", true));
 }
 
 /// Empty merged text: documented behavior, whatever the serializer does
@@ -999,9 +1000,9 @@ fn the_gate_rejects_a_body_that_would_split_into_two_blocks() {
 fn the_gate_refuses_an_empty_merged_body() {
     // Complementary disjoint deletions compose to "" (audit 2026-08-24,
     // A9); emptying the block is a decision, never a merge proposal.
-    assert!(!merged_body_is_valid("", false));
-    assert!(!merged_body_is_valid("", true));
-    assert!(!merged_body_is_valid("  ", false));
+    assert!(!is_one_block("", false));
+    assert!(!is_one_block("", true));
+    assert!(!is_one_block("  ", false));
 }
 
 #[test]
@@ -1241,7 +1242,7 @@ fn an_artifact_that_would_split_into_two_blocks_is_not_offered() {
     let mut forged = parse(&format!("- the quick brown fox leapt\n{ID}"));
     // A body that re-parses as a bullet of its own.
     forged.roots[0].set_raw("leapt\n- and a second bullet");
-    assert!(!merged_body_is_valid(&forged.roots[0].raw(), false));
+    assert!(!is_one_block(&forged.roots[0].raw(), false));
     let d = diff3_docs_with_artifact(&base, &mine, &theirs, Some(&forged));
     assert!(d.rows[0].merged.is_none());
 }

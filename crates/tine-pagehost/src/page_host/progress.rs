@@ -239,6 +239,15 @@ fn apply_events(
                     failed.insert(page.clone());
                 }
             }
+            // Whoever was in a hurry has it in the file: what is typed later,
+            // and the same text once more, wait again.
+            Event::Saved { page, now, .. } => {
+                touched.insert(page.clone());
+                let done = pages.get(page).is_some_and(|page| page.buf == *now);
+                if let Some(t) = times.get_mut(page).filter(|_| done) {
+                    t.hurried = false;
+                }
+            }
             Event::Outside(page) => {
                 touched.insert(page.clone());
                 if let Some(t) = times.get_mut(page) {

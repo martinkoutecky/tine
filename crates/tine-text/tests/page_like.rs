@@ -587,18 +587,24 @@ fn cannot_tell<'a>(
         let shared = a.iter().filter(same).count();
         longer > 0 && 2 * shared >= longer
     };
-    let read = |page: &Page, no: usize| -> (Vec<String>, Vec<String>) {
+    let read = |page: &Page, no: usize| -> (Vec<(usize, String)>, Vec<String>) {
         let below = page.whole(no).iter().map(|row| row.1.to_owned()).collect();
         let (mut above, mut at) = (vec![], page.find(no).unwrap());
         while at != 0 {
             at = page.0[at].up;
-            above.push(page.0[at].text.clone());
+            above.push((page.0[at].no, page.0[at].text.clone()));
         }
         (above, below)
     };
+    // The blocks above are the same ones, or read the same.
+    let stands = |page: &Page, other: usize, no: usize| {
+        let ((above, below), (old, under)) = (read(page, other), read(was, no));
+        let same =
+            |((at, text), (no, old)): (&(usize, String), &(usize, String))| at == no || text == old;
+        below == under && above.len() == old.len() && above.iter().zip(&old).all(same)
+    };
     for no in all.into_iter().filter(|no| (1..USER).contains(*no)) {
-        let twin =
-            |other: &usize| other != no && *other != 0 && read(was, *other) == read(was, *no);
+        let twin = |other: &usize| other != no && *other != 0 && stands(was, *other, *no);
         if was
             .0
             .iter()
@@ -608,7 +614,7 @@ fn cannot_tell<'a>(
         }
         // The program took it apart and made it of others: the file reads as before.
         let mut order = file.order().into_iter().skip(1);
-        if order.any(|at| file.0[at].no != *no && read(file, file.0[at].no) == read(was, *no)) {
+        if order.any(|at| file.0[at].no != *no && stands(file, file.0[at].no, *no)) {
             return Some("equal blocks that read the same");
         }
         let old = was.text_of(*no).unwrap();
@@ -1091,6 +1097,9 @@ fn a_question_outlives_what_a_program_writes_next() {
         }
         let mut r = Rng(seed.wrapping_mul(0x2545_f491_4f6c_dd1d) | 1);
         let (mut sides, mut next) = (case.sides(), PROGRAM + 500);
+        // The file had them as the user wrote them: what a program does to
+        // them later is its own.
+        let mut agreed = HashSet::new();
         for again in 0..3 {
             // The file is the page on the screen: nothing is left to choose.
             if again > 0 && sides.mine.0 == write(&case.file.doc(case.org)) {
@@ -1135,7 +1144,12 @@ fn a_question_outlives_what_a_program_writes_next() {
             (sides.was, sides.asked) = ((asks.text, asks.page), asks.blocks);
             sides.mine = (joined.text, joined.page);
             let did = did(&case.was, &case.mine);
-            for no in did.touched.iter().filter(|no| **no > 0) {
+            let both = |no: &usize| {
+                let text = case.mine.text_of(*no);
+                *no == 0 || text.is_some() && text == case.file.text_of(*no)
+            };
+            agreed.extend(did.touched.iter().copied().filter(both));
+            for no in did.touched.iter().filter(|no| !agreed.contains(*no)) {
                 let there = case.mine.find(*no).is_some();
                 assert!(
                     mine.contains_key(no) == there,

@@ -818,10 +818,6 @@ pub fn tine_text::page_header::promotable_first_root(core::option::Option<&str>,
 pub fn tine_text::page_header::promotable_first_root_in(&tine_text::doc::native::NativeDocument, bool) -> bool
 pub fn tine_text::page_header::title_property_in(&tine_text::block_regions::BlockRegions) -> core::option::Option<core::ops::range::Range<usize>>
 pub mod tine_text::page_join
-pub enum tine_text::page_join::Which<'a>
-pub tine_text::page_join::Which::All
-pub tine_text::page_join::Which::Named(&'a [alloc::string::String])
-pub tine_text::page_join::Which::NotRead
 pub struct tine_text::page_join::Joined
 pub tine_text::page_join::Joined::asks: core::option::Option<tine_text::page_join::Question>
 pub tine_text::page_join::Joined::page: tine_text::doc::Document
@@ -841,7 +837,7 @@ pub tine_text::page_join::Question::blocks: alloc::vec::Vec<tine_text::block_id:
 pub tine_text::page_join::Question::page: tine_text::doc::Document
 pub tine_text::page_join::Question::text: alloc::string::String
 pub fn tine_text::page_join::join_files(tine_base::format::Format, tine_text::page_join::Keyed<'_>, tine_text::page_join::Keyed<'_>, tine_text::page_join::Keyed<'_>, &[tine_text::block_id::BlockId], &mut dyn core::ops::function::FnMut() -> tine_text::block_id::BlockId) -> tine_text::page_join::Joined
-pub fn tine_text::page_join::words_that_went(tine_base::format::Format, &str, &str, &str, tine_text::page_join::Which<'_>) -> core::option::Option<tine_text::page_join::Lost>
+pub fn tine_text::page_join::words_that_went(tine_base::format::Format, &str, &str, &str) -> core::option::Option<tine_text::page_join::Lost>
 pub mod tine_text::page_preamble
 pub struct tine_text::page_preamble::HeaderEntry
 pub tine_text::page_preamble::HeaderEntry::end: usize
@@ -912,6 +908,22 @@ pub fn tine_text::page_properties::preamble_range_in(&str, bool, &tine_text::blo
 pub fn tine_text::page_properties::property_projection(&str, bool) -> tine_text::doc::DocBlock
 pub fn tine_text::page_properties::property_projection_with_config(&str, bool, &tine_config::parse_config::ParseConfig) -> tine_text::doc::DocBlock
 pub fn tine_text::page_properties::read_pre_block_header(&str, bool) -> tine_text::page_properties::PreBlockHeader
+pub mod tine_text::page_texts
+pub struct tine_text::page_texts::Texts
+impl tine_text::page_texts::Texts
+pub fn tine_text::page_texts::Texts::and(&core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<alloc::sync::Arc<[u8]>>
+pub fn tine_text::page_texts::Texts::ask_too(&mut self, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<alloc::sync::Arc<[u8]>>
+pub fn tine_text::page_texts::Texts::beside(&mut self, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<alloc::sync::Arc<[u8]>>
+pub fn tine_text::page_texts::Texts::carry(tine_base::format::Format, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<core::option::Option<alloc::sync::Arc<[u8]>>>
+pub fn tine_text::page_texts::Texts::join(&mut self, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<(core::option::Option<alloc::sync::Arc<[u8]>>, core::option::Option<core::option::Option<alloc::sync::Arc<[u8]>>>)>
+pub fn tine_text::page_texts::Texts::keep(&mut self, &core::option::Option<alloc::sync::Arc<[u8]>>, &alloc::sync::Arc<tine_text::doc::Document>)
+pub fn tine_text::page_texts::Texts::lost(&self, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<alloc::sync::Arc<[u8]>>
+pub fn tine_text::page_texts::Texts::new(tine_base::format::Format) -> Self
+pub fn tine_text::page_texts::Texts::page(&self, &core::option::Option<alloc::sync::Arc<[u8]>>) -> core::option::Option<&alloc::sync::Arc<tine_text::doc::Document>>
+pub fn tine_text::page_texts::Texts::retain(&mut self, &[&core::option::Option<alloc::sync::Arc<[u8]>>]) -> bool
+pub fn tine_text::page_texts::Texts::went(tine_base::format::Format, [&core::option::Option<alloc::sync::Arc<[u8]>>; 3]) -> core::option::Option<tine_text::page_join::Lost>
+impl core::clone::Clone for tine_text::page_texts::Texts
+pub fn tine_text::page_texts::Texts::clone(&self) -> tine_text::page_texts::Texts
 pub mod tine_text::parse_depth
 pub const tine_text::parse_depth::OUTLINE_MAX_DEPTH: usize
 pub fn tine_text::parse_depth::within_limit(&str, usize) -> bool
@@ -1141,6 +1153,7 @@ pub fn tine_text::text_merge::Piece::eq(&self, &tine_text::text_merge::Piece) ->
 impl core::fmt::Debug for tine_text::text_merge::Piece
 pub fn tine_text::text_merge::Piece::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_text::text_merge::Piece
+pub fn tine_text::text_merge::is_one_block(&str, bool) -> bool
 pub fn tine_text::text_merge::join_text(&str, &str, &str, bool) -> alloc::vec::Vec<tine_text::text_merge::Piece>
 pub fn tine_text::text_merge::merge_disjoint(&str, &str, &str) -> core::option::Option<alloc::string::String>
 pub mod tine_text::text_trace

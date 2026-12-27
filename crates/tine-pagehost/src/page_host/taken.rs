@@ -1,10 +1,8 @@
 //! What another program takes out of a page within a minute of its save, most
 //! likely because it read the page before: the page and the file are as it
 //! wrote them, and the page names the words that went. In memory only.
-use super::known::{and, Documents};
-use super::page::strings;
 use super::*;
-use tine_text::page_join::{words_that_went, Lost, Which};
+use tine_text::page_texts::Texts;
 
 const MINUTE_MS: u64 = 60_000;
 
@@ -39,23 +37,9 @@ impl Saves {
     fn carry(&mut self, page: &str, was: &Text, now: &Text) {
         let format = Format::from_path(page.as_ref());
         for text in [&mut self.first, &mut self.newer] {
-            let mut none_known = Documents::default();
-            let joined = none_known.of(page, format).join(was, text, now);
-            let Some((both, asks)) = joined else { continue };
-            let theirs = strings([was, now, &both]).filter(|_| asks.is_some());
-            let theirs = theirs
-                .and_then(|[was, now, both]| words_that_went(format, was, now, both, Which::All));
-            *text = theirs.map_or(both.clone(), |theirs| {
-                let bullet = ["- ", "* "][usize::from(format == Format::Org)];
-                let blocks = theirs
-                    .words
-                    .iter()
-                    .map(|words| format!("{bullet}{words}\n"));
-                and(
-                    &both,
-                    &Some(Arc::from(blocks.collect::<String>().as_bytes())),
-                )
-            });
+            if let Some(both) = Texts::carry(format, text, was, now) {
+                *text = both;
+            }
         }
     }
 }
@@ -66,13 +50,11 @@ fn words(text: &Text) -> Text {
 }
 
 /// The words Tine put in the page `from` that are in `saved` and not `now`.
-fn lost(page: &str, [from, saved, now]: [&Text; 3], which: Which) -> Option<Taken> {
-    let [was, text, now] = strings([from, saved, now])?;
-    let format = Format::from_path(page.as_ref());
-    let Lost { blocks, before, .. } = words_that_went(format, was, text, now, which)?;
+fn lost(page: &str, [from, saved, now]: [&Text; 3]) -> Option<Taken> {
+    let lost = Texts::went(Format::from_path(page.as_ref()), [from, saved, now])?;
     Some(Taken {
-        blocks,
-        from: Some(Arc::from(before.as_bytes())),
+        blocks: lost.blocks,
+        from: Some(Arc::from(Vec::from(lost.before))),
         saved: saved.clone(),
         first: from.clone(),
     })
@@ -97,7 +79,11 @@ impl Written {
             return;
         };
         if let Some(saves) = self.saves.get_mut(page).filter(|_| !put_back) {
-            saves.carry(page, &taken.from, &taken.saved);
+            let format = Format::from_path(page.as_ref());
+            let left_out = Texts::new(format).lost(&taken.from, &taken.saved, &taken.from);
+            for text in [&mut saves.first, &mut saves.newer] {
+                *text = Texts::and(text, &left_out);
+            }
         }
     }
 
@@ -107,9 +93,15 @@ impl Written {
             return;
         };
         all.retain_mut(|taken| {
-            let named = Which::Named(&taken.blocks);
-            let left = lost(page, [&taken.first, &taken.saved, file], named);
-            left.map(|left| *taken = left).is_some()
+            let Some(left) = lost(page, [&taken.first, &taken.saved, file]) else {
+                return false;
+            };
+            // What goes later is not of this change.
+            (taken.blocks).retain(|block| left.blocks.contains(block));
+            if left.blocks.len() == taken.blocks.len() {
+                *taken = left;
+            }
+            !taken.blocks.is_empty()
         });
     }
 
@@ -145,9 +137,8 @@ impl Written {
                     self.are_back(page, bytes);
                     let saves = self.saves.get(page);
                     let saves = saves.filter(|s| now <= s.last + MINUTE_MS && s.saved != *bytes);
-                    let new = saves.and_then(|saves| {
-                        lost(page, [&saves.first, &saves.saved, bytes], Which::NotRead)
-                    });
+                    let new =
+                        saves.and_then(|saves| lost(page, [&saves.first, &saves.saved, bytes]));
                     if let Some(new) = new {
                         let all = self.taken.entry(page.clone()).or_default();
                         all.retain_mut(|old| {

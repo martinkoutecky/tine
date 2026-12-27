@@ -436,15 +436,12 @@ installOwnPublication(() => {
 export type ConflictReason = { kind: "disk-changed" | "not-removed"; observedRev?: string | null;
   /** Which two texts the host last compared (`HostClient.comparison`); null when there is no file. */
   comparison: string | null };
-/** A page and its blocks that lost words to another program just after a save. */
-export interface Taken { name: string; blocks: string[] }
+/** A page's blocks that lost words to another program just after a save; `answer` puts them back into the page as it is now, or leaves them out. */
+export interface Taken { name: string; blocks: string[]; answer(putBack: boolean): Promise<void> }
 const [takenList, setTakenList] = createSignal<Taken[]>([]);
-/** The pages whose words another program took out, until the user answers
- * ([`answerTaken`]) or the session ends. */
+/** The pages with such blocks, until the user answers or the session ends. */
 export const takenWords = takenList;
-
-/** Put the words back into the page as it is now, or leave them out. */
-export async function answerTaken(name: string, putBack: boolean): Promise<void> {
+async function answerTaken(name: string, putBack: boolean): Promise<void> {
   const answer = await host()?.answerTaken(name, putBack);
   if (answer?.refusal) pushToast(msg("document-wiring-changed-meanwhile-choose-again", { value1: name }), "info");
 }
@@ -466,12 +463,9 @@ function hostChanged(): void {
   const shown = bound && c ? names.filter((name) => c.conflicted(name) && c.notice(name)?.conflictReported) : [];
   const current = conflictList();
   if (shown.length !== current.length || shown.some((name, i) => name !== current[i])) setConflictList(shown);
-  const taken = names.flatMap((name) => {
-    const blocks = c!.notice(name)?.taken;
-    return blocks?.length ? [{ name, blocks }] : [];
-  });
-  const named = takenList();
-  if (taken.length !== named.length || taken.some(({ name, blocks }, i) => name !== named[i].name || blocks !== named[i].blocks)) setTakenList(taken);
+  const taken = names.map((name) => ({ name, blocks: c!.notice(name)?.taken ?? [], answer: (putBack: boolean) => answerTaken(name, putBack) }))
+    .filter(({ blocks }) => blocks.length);
+  if (taken.length !== takenList().length || taken.some(({ name, blocks }, i) => name !== takenList()[i].name || blocks !== takenList()[i].blocks)) setTakenList(taken);
   const compared = shown.map((name) => `${name}\u0000${c!.comparison(name)}`).join("\u0001");
   if (compared !== comparisonKey) {
     comparisonKey = compared;

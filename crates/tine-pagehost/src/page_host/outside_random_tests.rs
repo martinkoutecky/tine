@@ -62,24 +62,35 @@ struct World {
     cut: HashSet<String>,
     typed_on_cut: bool,
     /// What a program is still to write into the file it has open, when, and
-    /// the words that adds.
-    rest: Option<(u64, fs::File, String, HashSet<String>)>,
+    /// the whole text and the part of it that is there.
+    rest: Option<(u64, fs::File, String, [String; 2])>,
     /// The file changed at this time, and nobody has told the host.
     seen: Option<u64>,
     /// Since when the host has text that is not in the file.
     held: Option<u64>,
+    /// The save of a closed page is still to come: it does not wait for a
+    /// program, so one that writes in parts then is not waited for.
+    closing: bool,
     /// When a program last wrote the file, until Tine saves it.
     written: Option<u64>,
     /// Words the user took out in text that is not in the file yet.
     unsaved: HashSet<String>,
     /// Words a program took out again within a minute of their save.
     taken: HashSet<String>,
+    /// Words Tine wrote a second time, as the other side of a clash: one of
+    /// the two is its own, whoever wrote the first, and may go alone.
+    double: HashSet<String>,
+    /// Words the user took out of their own side of a clash: when the other
+    /// side goes, theirs stands, without them.
+    halved: HashSet<String>,
     /// Words the file had before, which the user kept in an answer, and those
     /// they left out: the notice is not about them.
     kept: HashSet<String>,
     /// What a command of Tine's is making of the page: until the host has it,
     /// a kill may lose it.
     landing: Option<(String, String)>,
+    /// Words a command took out of text that is not in the file yet.
+    undone: HashSet<String>,
     /// The user's block, when the sides stay in blocks of their own: nothing
     /// may ask.
     apart: Option<usize>,
@@ -177,11 +188,15 @@ impl World {
             rest: None,
             seen: None,
             held: None,
+            closing: false,
             written: Some(0),
             unsaved: HashSet::new(),
             taken: HashSet::new(),
+            double: HashSet::new(),
+            halved: HashSet::new(),
             kept: HashSet::new(),
             landing: None,
+            undone: HashSet::new(),
             apart: page.iter().position(|row| long(&row.1)).filter(|_| apart),
             commands: apart && seed % 2 == 0,
             log: Vec::new(),
@@ -234,32 +249,51 @@ impl World {
     }
 
     fn settle(&mut self) {
-        let mut file = self.file();
         for _ in 0..400 {
-            let step = self.p.poll();
-            self.lands();
-            let now = self.file();
-            if now != file {
-                self.written = None;
-                let there = Words::split(&now);
-                let saved = self.page().is_none_or(Page::clean);
-                self.unsaved.retain(|word| !saved || there.contains(word));
-                // Tine saved: only its host runs here.
-                let at = Some(self.now());
-                for word in Words::split(&now).difference(&Words::split(&file)) {
-                    if let Some(word) = self.words.get_mut(word) {
-                        word.saved = at;
-                    }
-                }
-                self.older.push(std::mem::replace(&mut file, now));
-            }
-            let clean = self.page().is_none_or(Page::clean);
-            self.held = self.held.or(Some(self.now())).filter(|_| !clean);
+            let step = self.poll();
             if !matches!(step, Disposition::Applied | Disposition::Pending) {
                 return;
             }
         }
         panic!("the host never rests");
+    }
+
+    /// One step of the host.
+    fn poll(&mut self) -> Disposition {
+        let file = self.file();
+        let step = self.p.poll();
+        self.lands();
+        let now = self.file();
+        if now != file {
+            self.written = None;
+            self.undone.clear();
+            let there = Words::split(&now);
+            let saved = self.page().is_none_or(Page::clean);
+            self.unsaved.retain(|word| !saved || there.contains(word));
+            self.double.extend(twice(&now, self.case.org).into_keys());
+            // Tine saved: only its host runs here.
+            let at = Some(self.now());
+            for word in there.difference(&Words::split(&file)) {
+                if let Some(word) = self.words.get_mut(word) {
+                    word.saved = at;
+                }
+            }
+            self.older.push(file.clone());
+        }
+        // A command whose page asks before its change is in the file hears
+        // that it is not: what it took out may be there again.
+        if self.asks() {
+            for word in std::mem::take(&mut self.undone) {
+                self.words
+                    .entry(word)
+                    .and_modify(|story| story.again = true);
+            }
+        }
+        let clean = self.page().is_none_or(Page::clean);
+        self.held = self.held.or(Some(self.now())).filter(|_| !clean);
+        let saved = |page: &Page| page.clean() || now != file && text_of(&page.buf) == now;
+        self.closing &= !self.page().is_none_or(saved);
+        step
     }
 
     /// The host has what the command made.
@@ -268,6 +302,7 @@ impl World {
         let landed = |(_, made): &mut (String, String)| page.as_ref() == Some(made);
         if let Some((was, now)) = self.landing.take_if(landed) {
             self.note(&was, &now, true);
+            self.undone = &Words::split(&was) - &Words::split(&now);
         }
     }
 
@@ -341,12 +376,17 @@ impl World {
         }
         let named = Words::split(&taken.blocks.join(" "));
         let there = Words::split(&self.file());
-        // It makes the change again, so what that took out goes too.
-        let without = &Words::split(&text_of(&taken.from)) - &Words::split(&text_of(&taken.saved));
+        // It makes the change again: what that took out goes too, and only what
+        // it put in comes back, not what the user took out since.
+        let [from, saved] = [&taken.from, &taken.saved].map(|text| Words::split(&text_of(text)));
+        let (without, put_in) = (&from - &saved, &saved - &from);
         for word in without.iter().filter(|_| put_back) {
             if let Some(story) = self.words.get_mut(word) {
                 (story.there, story.again) = (false, true);
             }
+        }
+        if put_back {
+            self.unsaved.extend(without);
         }
         if !put_back {
             self.kept.extend(named.iter().cloned());
@@ -357,8 +397,9 @@ impl World {
                 self.taken.remove(word);
             }
             if let Some(story) = self.words.get_mut(word).filter(|_| put_back) {
-                (story.there, story.again) = (story.there || gone, true);
-                story.mine |= gone;
+                let back = gone && put_in.contains(word);
+                (story.there, story.again) = (story.there || back, true);
+                story.mine |= back;
             }
         }
         self.log
@@ -453,8 +494,7 @@ impl World {
     /// The host takes some steps, and the window hears of nothing yet.
     fn steps(&mut self, steps: usize) {
         for _ in 0..steps {
-            self.p.poll();
-            self.lands();
+            self.poll();
         }
     }
 
@@ -626,7 +666,9 @@ impl World {
         });
         let documents = &mut self.p.host.documents;
         for (text, page) in [(&from, &self.window.typed_on), (&to, &self.window.page)] {
-            documents.keep(self.key, &Some(Arc::from(text.as_bytes())), page);
+            documents
+                .of(self.key)
+                .keep(&Some(Arc::from(text.as_bytes())), page);
         }
         let version = self.window.version;
         let sent = |from: Option<&str>| RequestKind::Submit {
@@ -658,7 +700,24 @@ impl World {
         let two = |line: &&str| line.contains("TODO DONE") || line.contains("DONE TODO");
         let two = Words::split(&was.lines().filter(two).collect::<Vec<_>>().join("\n"));
         let mut with = blocks(now, self.case.org);
+        let (shared, still) = (twice(was, self.case.org), twice(now, self.case.org));
         let (was, now) = (Words::split(was), Words::split(now));
+        let clash = |page: &Page| page.conflict || page.first.is_some();
+        let clash = mine && self.page().is_some_and(clash);
+        for (word, both) in shared {
+            if clash && now.contains(&word) && !still.contains_key(&word) {
+                self.halved.insert(word.clone());
+            }
+            // Either block may lose it: with it stands what both have.
+            let story = self.words.get_mut(&word);
+            story.map(|story| story.with.retain(|word| both.contains(word)));
+        }
+        // One put in again is with the words of the block it is in now.
+        for story in self.words.values_mut() {
+            story
+                .with
+                .retain(|word| was.contains(word) || !now.contains(word));
+        }
         if self.page().is_none_or(Page::clean) {
             self.unsaved.clear();
         }
@@ -738,8 +797,8 @@ impl World {
         if !rest.is_empty() {
             self.cut.insert(now.into());
             let pause = 100 + self.case.rng.below(1700) as u64;
-            let words = &Words::split(text) - &Words::split(now);
-            self.rest = Some((self.now() + pause, file, rest.into(), words));
+            let texts = [text, now].map(str::to_owned);
+            self.rest = Some((self.now() + pause, file, rest.into(), texts));
         }
         self.seen = Some(self.now() + 50 + self.case.rng.below(500) as u64);
     }
@@ -772,7 +831,8 @@ impl World {
         };
         // Text waits ten seconds for a program to be done, no longer.
         let held = self.held.map_or(0, |since| self.now() - since);
-        let half = self.case.rng.below(4) == 0 && text.len() > 8 && held < 8000;
+        let waits = held < 8000 && !self.closing;
+        let half = self.case.rng.below(4) == 0 && text.len() > 8 && waits;
         self.log.push(format!(
             "{}\n{text}",
             if half { "half of" } else { "a program writes" }
@@ -862,8 +922,10 @@ impl World {
                 self.log.push("closes".into());
                 self.send();
                 self.p.save_now(&[self.key.into()]);
+                self.closing = true;
                 // Nothing waits now, for the rest of a program's write either.
-                if let Some((.., rest)) = &self.rest {
+                if let Some((.., [whole, cut])) = &self.rest {
+                    let rest = &Words::split(whole) - &Words::split(cut);
                     self.words.retain(|word, _| !rest.contains(word));
                     self.typed_on_cut = true;
                 }
@@ -887,8 +949,8 @@ impl World {
             13 if self.apart.is_none() => {
                 // Its file, whatever a program has open.
                 self.log.push("the file is deleted".into());
-                if let Some((.., rest)) = self.rest.take() {
-                    self.words.retain(|word, _| !rest.contains(word));
+                if let Some((.., [whole, cut])) = self.rest.take() {
+                    self.note(&whole, &cut, false);
                 }
                 let was = self.file();
                 self.note(&was, "", false);
@@ -964,10 +1026,10 @@ impl World {
             if asks && by(word) == 'c' && saved.is_none() {
                 continue;
             }
-            if *there {
+            if *there && !self.halved.contains(word) {
                 must!(has, "{word} is gone");
                 must!(*mine || in_file.contains(word), "{word} is not in the file");
-            } else if !asks && !self.typed_on_cut && !again {
+            } else if !*there && !asks && !self.typed_on_cut && !again {
                 must!(!has, "{word} is back");
             }
         }
@@ -1005,7 +1067,8 @@ impl World {
                 let story = self.words.get(word);
                 !['w', 'p'].contains(&by(word)) || story.is_some_and(|word| word.mine)
             };
-            let lost = |word: &String| ours(word) && !in_file.contains(word);
+            let gone = |word: &String| ours(word) && !in_file.contains(word);
+            let lost = |word: &String| self.double.contains(word) || gone(word);
             let words = Words::split(block);
             must!(
                 words.is_empty()
@@ -1055,6 +1118,26 @@ fn long(text: &str) -> bool {
 fn blocks(text: &str, org: bool) -> HashMap<String, HashSet<String>> {
     let words = Words::of(&read(text, org)).0.into_iter();
     words.map(|(word, (block, ..))| (word, block)).collect()
+}
+
+/// The words that stand in more than one block, each with what those share.
+fn twice(text: &str, org: bool) -> HashMap<String, HashSet<String>> {
+    let page = read(text, org);
+    let mut twice: HashMap<_, _> = Words::of(&page).1.into_iter().map(|w| (w, None)).collect();
+    each(&page.roots, &mut |block| {
+        let words = Words::split(block.raw());
+        for word in &words {
+            if let Some(shared) = twice.get_mut(word) {
+                *shared = Some(
+                    shared
+                        .take()
+                        .map_or(words.clone(), |s: HashSet<_>| &s & &words),
+                );
+            }
+        }
+    });
+    let shared = |(word, shared): (String, Option<_>)| (word, shared.unwrap_or_default());
+    twice.into_iter().map(shared).collect()
 }
 
 /// The blocks the page says a program took words out of.
@@ -1129,12 +1212,24 @@ fn typing_beside_programs_loses_and_restores_nothing() {
     assert!(failed.is_empty(), "{} kinds of fault", failed.len());
 }
 
+/// What comes of a late text: whether it clashed with one that was in no file,
+/// what the page and the file have, and what it asks from.
+struct Late {
+    clash: bool,
+    asks: Option<Base>,
+    page: String,
+    file: String,
+    log: String,
+}
+
 /// Text typed on the page before a command's change arrives when that change is
-/// in the file, or before: what comes of it, and whether anything asks.
-fn late(seed: u64, saved: bool) -> Option<(bool, String, String, Option<Base>, String)> {
+/// in the file, or while its save waits for a program that has just written.
+fn late(seed: u64, saved: bool) -> Option<Late> {
     let mut world = World::new(seed);
     world.wait(3000);
     world.window.composing = true;
+    let file = world.file();
+    world.put(&file, false);
     if !world.command(seed % 2 == 0) {
         return None;
     }
@@ -1147,40 +1242,56 @@ fn late(seed: u64, saved: bool) -> Option<(bool, String, String, Option<Base>, S
     }
     world.types();
     world.send();
+    let clash = world.page()?.first.is_some();
     world.wait(31_000);
     let page = world.page()?;
-    Some((
-        page.conflict,
-        text_of(&page.buf),
-        world.file(),
-        page.conflict.then(|| page.base.clone()),
-        world.log.join("\n"),
-    ))
+    Some(Late {
+        clash,
+        asks: page.conflict.then(|| page.base.clone()),
+        page: text_of(&page.buf),
+        file: world.file(),
+        log: world.log.join("\n"),
+    })
 }
 
 #[test]
 fn a_late_text_ends_the_same_before_and_after_the_other_change_is_saved() {
-    let cases = std::env::var("TINE_OUTSIDE_CASES").ok();
-    let cases = cases.map_or(300, |n| n.parse().unwrap());
-    let (mut asked, mut done) = (0, 0);
-    for seed in 1..=cases {
-        let (Some(before), Some(after)) = (late(seed, false), late(seed, true)) else {
-            continue;
-        };
-        done += 1;
-        asked += u64::from(before.0);
-        assert!(
-            (before.0, &before.1, &before.2, &before.3) == (after.0, &after.1, &after.2, &after.3),
-            "seed {seed}\n{}\nbefore: asks {}\n{}\nfile\n{}\nafter: asks {}\n{}\nfile\n{}",
-            before.4,
-            before.0,
-            before.1,
-            before.2,
-            after.0,
-            after.1,
-            after.2
-        );
-    }
-    println!("{done} late texts, {asked} ended with a question");
-    assert!(done > cases / 2);
+    let env = |name, or| std::env::var(name).map_or(or, |n| n.parse::<u64>().unwrap());
+    let (cases, from) = (env("TINE_OUTSIDE_CASES", 300), env("TINE_OUTSIDE_FROM", 1));
+    let next = std::sync::atomic::AtomicU64::new(from);
+    let count = Mutex::new([0, 0, 0]);
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| loop {
+                let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if seed >= from + cases {
+                    return;
+                }
+                let (Some(before), Some(after)) = (late(seed, false), late(seed, true)) else {
+                    continue;
+                };
+                let one = [true, before.asks.is_some(), before.clash];
+                let mut count = count.lock().unwrap();
+                (count.iter_mut().zip(one)).for_each(|(all, one)| *all += u64::from(one));
+                drop(count);
+                assert!(
+                    (&before.asks, &before.page, &before.file)
+                        == (&after.asks, &after.page, &after.file),
+                    "seed {seed}\n{}\nbefore: asks {}\n{}\nfile\n{}\nafter: asks {}\n{}\nfile\n{}",
+                    before.log,
+                    before.asks.is_some(),
+                    before.page,
+                    before.file,
+                    after.asks.is_some(),
+                    after.page,
+                    after.file
+                );
+            });
+        }
+    });
+    let [done, asked, clashed] = count.into_inner().unwrap();
+    println!(
+        "{done} late texts, {asked} ended with a question, {clashed} clashed with text in no file"
+    );
+    assert!(done > cases / 2 && (clashed > 0 || cases < 100));
 }

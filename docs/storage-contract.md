@@ -170,8 +170,8 @@ file is not what the page was made from, the host joins the three
   the file's text with only them as they were, and the review
   (`live_conflict_diff`, `PageHost::base_text`) shows no other. It goes on
   asking, whatever is written meanwhile, until the user answers or the file has
-  there what one of the two had. A late text that clashes with a page that asks
-  already puts what gave way beside the page's blocks; then only the user ends
+  there again what was there before, or reads as the user's page but for layout.
+  A late text that clashes with a page that asks already puts what gave way beside the page's blocks; then only the user ends
   the question (`Page::beside`). A side without the block says "not found": a
   program may have moved it. No part of the
   page is saved while it asks. The review is read again when the host takes
@@ -183,8 +183,8 @@ file is not what the page was made from, the host joins the three
   refused for good.
 - **Taken words.** When a program, within a minute of a save, writes a page
   without words Tine had just saved, the page and the file are as it wrote, and
-  the page names those blocks with **Put back** and **Leave out**
-  (`MailNotice::taken`, `page_answer_taken`). In memory only: up to three texts
+  the page names those blocks, also a new one the program rewrote, with **Put
+  back** and **Leave out** (`MailNotice::taken`, `page_answer_taken`). In memory only: up to three texts
   of each page saved in the last minute, and nothing of the answer is kept. The
   window keeps a page open for that minute.
 - "Always ask before applying an external change" asks instead of joining.

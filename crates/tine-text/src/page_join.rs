@@ -6,6 +6,7 @@
 //! is a question about one closed place, never a guess.
 
 use crate::block_id::BlockId;
+use crate::block_regions;
 use crate::doc::{parse_page, DocBlock, Document, SerializeOpts};
 use crate::layout_retention::save_page;
 use crate::same_blocks::{half, without_layout, Line, Names, Was};
@@ -46,7 +47,7 @@ pub struct Question {
 /// when both sides changed one block in ways [`join_text`] cannot join. The
 /// question is the whole place between the nearest found blocks the user did
 /// not touch, and there the page is as in `mine`. `asked` ([`Question::blocks`])
-/// goes on asking until `theirs` has there what `mine` or `before` has.
+/// goes on asking until `theirs` has there what `before` has, or is `mine`.
 ///
 /// Which block is which is told by the keys of two pages, else by their texts,
 /// and then asks more often. A text with merge markers, and a page
@@ -65,14 +66,16 @@ pub fn join_files(
         let page = side.page.cloned();
         page.unwrap_or_else(|| parse_page(format, side.text, false).0)
     };
-    let (mut old, mut own, file) = (read(before), read(mine), read(theirs));
+    let (mut old, mut own, mut file) = (read(before), read(mine), read(theirs));
     let known = [before, mine, theirs].map(|side| side.page.is_some());
     let theirs = theirs.text;
     let mut names = Names::default();
     let lines = [&old, &own, &file].map(|page| names.lines(page));
     let mut join = Join::new([&old, &own, &file], &lines, &names, known, new_key);
     let marked = |text| !vcs_conflict_markers(text, format).is_empty();
-    let made = (mine.text != theirs && !marked(mine.text) && !marked(theirs)).then(|| {
+    // The user's page is the file's but for layout: the file stands as it is.
+    let same = lines[MINE][0].whole == lines[FILE][0].whole;
+    let made = (!same && !marked(mine.text) && !marked(theirs)).then(|| {
         join.make_changes(asked);
         join.close_places();
         join.key_file(new_key);
@@ -84,10 +87,11 @@ pub fn join_files(
     for (page, keys) in [(&mut old, &keys[WAS]), (&mut own, &keys[MINE])] {
         give(&mut page.roots, &mut keys.iter().skip(1));
     }
-    if mine.text == theirs {
+    if same {
+        give(&mut file.roots, &mut keys[MINE].iter().skip(1));
         return Joined {
             text: theirs.to_owned(),
-            page: own,
+            page: file,
             asks: None,
         };
     }
@@ -102,10 +106,7 @@ pub fn join_files(
                 Some(Question { text, page, blocks })
             }
         };
-        let (text, page) = match page == own && asks.is_some() {
-            true => (mine.text.to_owned(), page),
-            false => write(page)?,
-        };
+        let (text, page) = write(page)?;
         Some(Joined { text, page, asks })
     };
     joined().unwrap_or_else(|| Joined {
@@ -191,9 +192,8 @@ struct Join<'a, 'l> {
     mine_was: Vec<Option<usize>>,
     kept: Vec<Option<usize>>,
     found: Vec<Option<usize>>,
-    /// The blocks before that the user changed, or that ask already (`asked`).
+    /// The blocks before that the user changed, or that ask already.
     touched: Vec<bool>,
-    asked: Vec<bool>,
     made: Vec<Node<'a>>,
     /// Where each of the user's blocks stands in the page made.
     at: Vec<Option<usize>>,
@@ -204,11 +204,11 @@ struct Join<'a, 'l> {
     place: [Vec<Option<Place>>; 4],
     /// The question each block is in, and each place; and of each question the
     /// one it became part of, and whether the file has there what was there
-    /// before, or what the user has.
+    /// before.
     inside: [Vec<Option<usize>>; 4],
     places: HashMap<Place, usize>,
     part_of: Vec<usize>,
-    settled: Vec<[bool; 2]>,
+    settled: Vec<bool>,
 }
 
 /// The longest part of `all` that is in order.
@@ -333,7 +333,6 @@ impl<'a, 'l> Join<'a, 'l> {
             kept,
             found: reverse(&sure(&file_was), was.len()),
             touched: vec![false; was.len()],
-            asked: vec![false; was.len()],
             made: theirs.iter().map(node).collect(),
             at: vec![None; mine.len()],
             open: Vec::new(),
@@ -352,7 +351,7 @@ impl<'a, 'l> Join<'a, 'l> {
         let [was, mine, theirs] = self.lines;
         let asked: HashSet<_> = asked.iter().collect();
         for line in (1..was.len()).filter(|line| asked.contains(&self.keys[WAS][*line])) {
-            (self.touched[line], self.asked[line]) = (true, true);
+            self.touched[line] = true;
             self.open.push((WAS, line));
         }
         self.at[0] = Some(0);
@@ -411,7 +410,12 @@ impl<'a, 'l> Join<'a, 'l> {
         }
         self.touched[old] = true;
         let Some(at) = self.found[old] else {
-            return self.open.push((WAS, old));
+            // Both may have written the same there.
+            let over = self.at[mine[line].parent].filter(|_| !moved);
+            if !over.is_some_and(|over| self.twin(line, over)) {
+                self.open.push((WAS, old));
+            }
+            return;
         };
         if edited {
             match both(was[old].raw, mine[line].raw, theirs[at].raw, self.org) {
@@ -433,16 +437,11 @@ impl<'a, 'l> Join<'a, 'l> {
         }
     }
 
-    /// The user's new block `line`; one the file has at its place too stays once.
-    fn add(&mut self, line: usize) {
+    /// Whether the file has a new block at the place of the user's `line` under
+    /// `over` that reads the same: it is that one.
+    fn twin(&mut self, line: usize, over: usize) -> bool {
         let [_, mine, theirs] = self.lines;
-        if self.at[line].is_some() {
-            return;
-        }
-        let Some(over) = self.at[mine[line].parent] else {
-            return self.open.push((MINE, line));
-        };
-        let (to, at) = (self.after(line, over), self.made.len());
+        let to = self.after(line, over);
         let new = |at: &&usize| {
             self.file_was
                 .get(**at)
@@ -453,17 +452,32 @@ impl<'a, 'l> Join<'a, 'l> {
             let file = theirs.get(**at).filter(|_| self.made[**at].mine.is_none());
             file.is_some_and(|file| file.whole == mine[line].whole)
         });
-        if let Some(&twin) = twin {
-            let mut pairs = vec![(line, twin)];
-            while let Some((line, twin)) = pairs.pop() {
-                if self.mine_was[line].is_none() && self.was(FILE, twin).is_none() {
-                    (self.at[line], self.made[twin].mine) = (Some(twin), Some(line));
-                    let below = mine[line].children.iter().zip(&theirs[twin].children);
-                    pairs.extend(below.map(|(a, b)| (*a, *b)));
-                }
+        let mut pairs: Vec<_> = twin.map(|twin| (line, *twin)).into_iter().collect();
+        let is_there = !pairs.is_empty();
+        while let Some((one, twin)) = pairs.pop() {
+            let new = one == line || self.mine_was[one].is_none();
+            if new && self.was(FILE, twin).is_none() {
+                (self.at[one], self.made[twin].mine) = (Some(twin), Some(one));
+                let below = mine[one].children.iter().zip(&theirs[twin].children);
+                pairs.extend(below.map(|(a, b)| (*a, *b)));
             }
+        }
+        is_there
+    }
+
+    /// The user's new block `line`; one the file has at its place too stays once.
+    fn add(&mut self, line: usize) {
+        let mine = &self.lines[MINE];
+        if self.at[line].is_some() {
             return;
         }
+        let Some(over) = self.at[mine[line].parent] else {
+            return self.open.push((MINE, line));
+        };
+        if self.twin(line, over) {
+            return;
+        }
+        let (to, at) = (self.after(line, over), self.made.len());
         if let Some(other) = self.elsewhere(line) {
             self.alike.insert(line, other);
             return self.open.push((MINE, line));
@@ -687,42 +701,22 @@ impl<'a, 'l> Join<'a, 'l> {
         lines.filter(here).collect()
     }
 
-    /// A question is none when the file has there what was there before, or what
-    /// the user has. Not the latter when a block the user touched is not found
-    /// while the file has a new one elsewhere: that may be it. Nor does one that
-    /// asks already end because a block the user removed is not there.
+    /// A question is none when the file has there what was there before.
     fn settle(&mut self) {
-        let count = self.part_of.len();
-        let mut as_was = vec![[true; 2]; count];
+        let mut settled = vec![true; self.part_of.len()];
         for (place, question) in &self.places {
-            let [was, mine, file] = [WAS, MINE, FILE].map(|page| {
+            let [was, file] = [WAS, FILE].map(|page| {
                 let lines = self.lines_in(page, *place).into_iter();
                 lines
                     .map(|line| self.lines[page][line].whole)
                     .collect::<Vec<_>>()
             });
-            let question = self.question(*question);
-            as_was[question][0] &= was == file;
-            as_was[question][1] &= mine == file;
+            settled[self.question(*question)] &= was == file;
         }
-        for line in 1..self.lines[WAS].len() {
-            let lost = self.touched[line] && self.found[line].is_none();
-            let Some(question) = self.inside[WAS][line].filter(|_| lost) else {
-                continue;
-            };
-            let question = self.question(question);
-            let elsewhere = |line: usize| {
-                let inside = self.inside[FILE][line].map(|other| self.question(other));
-                self.was(FILE, line).is_none() && inside != Some(question)
-            };
-            let removed = self.asked[line] && self.kept[line].is_none();
-            let mut new = 1..self.lines[FILE].len();
-            if as_was[question][1] && (removed || new.any(elsewhere)) {
-                as_was[question][1] = false;
-            }
-        }
-        let settled = |question| as_was[self.question(question)];
-        self.settled = (0..count).map(settled).collect();
+        let all = 0..settled.len();
+        self.settled = all
+            .map(|question| settled[self.question(question)])
+            .collect();
     }
 
     /// Give the file's blocks their keys: those of the blocks they are, the
@@ -749,7 +743,7 @@ impl<'a, 'l> Join<'a, 'l> {
     }
 
     fn asks(&self) -> bool {
-        self.head || self.settled.contains(&[false; 2])
+        self.head || self.settled.contains(&false)
     }
 
     /// The page made, with the user's version of each place in question. `left`:
@@ -788,7 +782,7 @@ impl Writer<'_, '_, '_> {
     /// Whether `place` is not as in the page written, but as in the other one.
     fn taken(&self, place: Place) -> bool {
         let question = self.join.places.get(&place);
-        question.is_some_and(|question| !self.left || self.join.settled[*question] == [false; 2])
+        question.is_some_and(|question| !self.left || !self.join.settled[*question])
     }
 
     fn under(&mut self, over: usize) -> Vec<DocBlock> {
@@ -824,26 +818,20 @@ impl Writer<'_, '_, '_> {
 
     fn take(&mut self, page: usize, place: Place, out: &mut Vec<DocBlock>) {
         if self.taken(place) {
-            // One that both have reads as in the file.
-            let both = self.join.settled[self.join.places[&place]][1];
-            let layout = [page, FILE][usize::from(both)];
-            let lines = self.join.lines_in(page, place).into_iter();
-            for lines in lines.zip(self.join.lines_in(layout, place)) {
-                out.push(self.copy(page, layout, lines));
+            for line in self.join.lines_in(page, place) {
+                out.push(self.copy(page, line));
             }
         }
     }
 
-    fn copy(&mut self, page: usize, layout: usize, (line, reads): (usize, usize)) -> DocBlock {
+    fn copy(&mut self, page: usize, line: usize) -> DocBlock {
         let join = self.join;
-        let key = &join.keys[page][line];
+        let (key, from) = (&join.keys[page][line], &join.lines[page][line]);
         self.copied.push(key.clone());
-        let [from, reads] = [&join.lines[page][line], &join.lines[layout][reads]];
-        self.block(reads.raw, key, |writer| {
-            let below = from.children.iter().copied();
-            let below = below.zip(reads.children.iter().copied());
-            below
-                .map(|lines| writer.copy(page, layout, lines))
+        self.block(from.raw, key, |writer| {
+            from.children
+                .iter()
+                .map(|line| writer.copy(page, *line))
                 .collect()
         })
     }
@@ -873,24 +861,26 @@ pub struct Lost {
     pub before: String,
 }
 
-/// Which blocks [`words_that_went`] looks at.
-pub enum Which<'a> {
-    All,
-    /// Not a new one that is there with other words: who wrote them had read it.
-    NotRead,
-    /// Those with these texts.
-    Named(&'a [String]),
+/// The words of a block's text, without the names of its properties: many blocks
+/// have the same.
+fn own_words(raw: &str, org: bool) -> Vec<&str> {
+    let regions = block_regions::parse(raw, org);
+    let named = |at: usize| {
+        let mut values = regions.properties.iter().map(|row| row.value_range);
+        let mut all = regions.property_regions.iter();
+        all.any(|all| all.contains(at)) && !values.any(|value| value.contains(at))
+    };
+    let mut end = 0;
+    let words = running(raw).into_iter().filter(|word| {
+        end += word.len();
+        is_word(word) && !named(end - word.len())
+    });
+    words.collect()
 }
 
 /// The words that blocks of the page file `saved` gained since `before` and that
 /// are not there `now`. A block that only moved lost none.
-pub fn words_that_went(
-    format: Format,
-    before: &str,
-    saved: &str,
-    now: &str,
-    which: Which,
-) -> Option<Lost> {
+pub fn words_that_went(format: Format, before: &str, saved: &str, now: &str) -> Option<Lost> {
     let pages = [before, saved, now].map(|text| parse_page(format, text, false).0);
     let [was, page, now] = &pages;
     let mut names = Names::default();
@@ -924,24 +914,15 @@ pub fn words_that_went(
         let one = |lines: &[Line], at: Option<usize>| Some(count(lines, &mut [at?].into_iter()));
         let (before, now) = (one(&old, sure(was_old[at])), one(&new, is_new[at]));
         let mine = one(&saved, Some(at)).unwrap();
-        let mut words = running(raw);
-        words.retain(|word| is_word(word));
+        let mut words = own_words(raw, page.org);
         let (old, new) = (
             before.as_ref().unwrap_or(&other_old),
             now.as_ref().unwrap_or(&other_new),
         );
-        let looks = match which {
-            Which::All => true,
-            Which::NotRead => {
-                let known = words.iter().filter(|word| old.contains_key(**word));
-                now.is_none() || before.is_some() || 2 * known.count() >= words.len()
-            }
-            Which::Named(named) => named.iter().any(|text| text == raw.trim_end()),
-        };
         let less = |there: &HashMap<_, _>, word| there.get(word) < mine.get(word);
         // A word that stood in another block, which is not there any more, is no new one.
         let gained = |word| less(old, word) && (before.is_none() || less(&other_old, word));
-        words.retain(|word| looks && gained(*word) && less(new, *word));
+        words.retain(|word| gained(*word) && less(new, *word));
         words
     };
     let words: Vec<_> = (0..saved.len()).map(went).collect();

@@ -284,10 +284,14 @@ fn a_page_changed_outside_before_the_index_keeps_its_blocks_keys() {
         live.replace_externally(rel, text);
         opened(live, rel)
     };
-    // The user types; the save meets the other program's text, and the user takes the file's.
+    // The user types in the block the other program changes too, and takes the file's text.
+    let clash = [
+        "- a one\n- b\n\t- c\n- d\n- e\n",
+        "- top\n- a two\n- b\n\t- c\n- d\n- e\n- end\n",
+    ];
     let typed_then_theirs = |live: &Live, rel: &str, text: &str| {
-        live.replace_externally(rel, text);
         let (_, page) = live.open(rel);
+        live.replace_externally(rel, text);
         let mut dto = dto_of(&page);
         dto.blocks[0].raw = "typed".into();
         send(live, rel, &dto, page.version);
@@ -316,7 +320,7 @@ fn a_page_changed_outside_before_the_index_keeps_its_blocks_keys() {
         ),
         (
             "a conflict",
-            before_the_index(rel, from, &texts, opened, typed_then_theirs),
+            before_the_index(rel, from, &clash, opened, typed_then_theirs),
         ),
     ] {
         for (at, pair) in shown.windows(2).enumerate() {

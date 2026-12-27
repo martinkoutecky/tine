@@ -23,8 +23,7 @@
 //! no-data-loss alignment when a gap would require excessive pair comparisons.
 
 use serde::{Deserialize, Serialize};
-use tine_base::format::Format;
-use tine_text::doc::{parse_page, DocBlock, Document};
+use tine_text::doc::{DocBlock, Document};
 
 /// One side of a diff row — enough for the UI to render (full `raw`, the UI
 /// emphasizes its first line) and for a human to judge the hunk.
@@ -522,7 +521,7 @@ fn merged_body(
         return None;
     }
     let text = tine_text::text_merge::merge_disjoint(base_mine.raw(), mine.raw(), theirs.raw())?;
-    merged_body_is_valid(&text, mine.is_org()).then_some(text)
+    tine_text::text_merge::is_one_block(&text, mine.is_org()).then_some(text)
 }
 
 /// The merge tool's own proposed body for one aligned `BothChanged` pair, or
@@ -550,46 +549,7 @@ fn artifact_body(
     if text == mine.raw() || text == theirs.raw() {
         return None;
     }
-    merged_body_is_valid(text, mine.is_org()).then(|| text.to_string())
-}
-
-/// Whether a merged body still IS one block: serialized the way the page
-/// serializer writes it and re-parsed, it must come back as exactly one root
-/// block with no children and a byte-identical `raw`.
-///
-/// This is the structural gate a character-level merge needs. Composing two
-/// disjoint edits can produce text that no longer round-trips as one block — a
-/// line that now starts a new bullet, an unbalanced `:LOGBOOK:` drawer, an org
-/// body that breaks its headline. Such a body is never offered and never
-/// applied; the org firewall at write time remains the final authority.
-fn merged_body_is_valid(merged: &str, is_org: bool) -> bool {
-    // Complementary disjoint deletions can compose to an empty body. Emptying
-    // the block is a deletion the user must choose deliberately — it is never
-    // offered (or applied) as a "merge" of the two sides.
-    if merged.trim().is_empty() {
-        return false;
-    }
-    let mut block = DocBlock::new(merged.to_string());
-    block.set_org(is_org);
-    let doc = tine_text::doc::Document {
-        pre_block: None,
-        roots: vec![block],
-        org: is_org,
-    };
-    let serialized = if is_org {
-        tine_text::org::serialize_org(&doc)
-    } else {
-        tine_text::doc::serialize(&doc)
-    };
-    if is_org && !tine_text::org::org_round_trips(&serialized) {
-        return false;
-    }
-    let format = if is_org { Format::Org } else { Format::Md };
-    let (reparsed, _) = parse_page(format, &serialized, false);
-    reparsed.pre_block.is_none()
-        && reparsed.roots.len() == 1
-        && reparsed.roots[0].children.is_empty()
-        && reparsed.roots[0].raw() == merged
+    tine_text::text_merge::is_one_block(text, mine.is_org()).then(|| text.to_string())
 }
 
 fn normalize_pre(pre: Option<&str>) -> Option<String> {

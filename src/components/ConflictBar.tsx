@@ -1,7 +1,7 @@
 import { Rich } from "../i18n/Rich";
 import { t, msg } from "../i18n";
 import { For, Show, type JSX } from "solid-js";
-import { answerTaken, conflictReason, conflicts, loadedPage, resolveConflict, takenWords } from "../document";
+import { conflictReason, conflicts, loadedPage, resolveConflict, takenWords } from "../document";
 import { liveConflictForPage, requestConflictReview } from "../liveConflicts";
 import { open } from "../navigation";
 import { fromFile as file } from "../names";
@@ -49,13 +49,13 @@ export function ConflictBar(): JSX.Element {
         </For>
         {/* Nothing waits for this answer: the page is what the other program wrote. */}
         <For each={takenWords()}>
-          {({ name, blocks }) => (
+          {({ name, blocks, answer }) => (
             <div class="conflict-banner conflict-quiet" role="status">
               <span class="conflict-msg">
                 {t("conflict-bar-taken", { name, words: shortened(blocks[0]), more: blocks.length - 1 })}</span>
               <span class="conflict-actions">
-                <button class="conflict-btn" onClick={() => void answerTaken(name, true)}>{t("conflict-bar-put-back")}</button>
-                <button class="conflict-btn" onClick={() => void answerTaken(name, false)}>{t("conflict-bar-leave-out")}</button>
+                <button class="conflict-btn" onClick={() => void answer(true)}>{t("conflict-bar-put-back")}</button>
+                <button class="conflict-btn" onClick={() => void answer(false)}>{t("conflict-bar-leave-out")}</button>
               </span>
             </div>
           )}

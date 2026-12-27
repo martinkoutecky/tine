@@ -690,10 +690,6 @@ impl<F: HostIo> Host<F> {
         self.pages[key].waits_for_user()
     }
 
-    fn format(&self, key: &str) -> Format {
-        Format::from_path(self.fs.spelling(key).as_ref())
-    }
-
     fn next_version(&self) -> u64 {
         self.version.checked_add(1).expect("host version exhausted")
     }
@@ -1104,9 +1100,8 @@ impl<F: HostIo> Host<F> {
                     page.submit(bytes.clone(), next, carried);
                 } else if let Some(from) = from {
                     let asks = self.fs.always_asks();
-                    let format = self.format(key);
-                    let mut texts = self.documents.of(key, format);
-                    page.submit_behind(&mut texts, from, bytes.clone(), next, asks, carried);
+                    let texts = self.documents.of(key);
+                    page.submit_behind(texts, from, bytes.clone(), next, asks, carried);
                 } else {
                     self.refused(request, key, Refusal::Behind);
                     self.finish_request(request);
