@@ -513,36 +513,46 @@ export function renamePageInNavigation(from: string, to: string): void {
   followPagesInNavigation((page) => page.pageKind === "page" && page.name === from ? { name: to, pageKind: "page" } : null);
 }
 
+/** Recent after a rename moved some of its rows: one row for a name (a merge makes two). */
+export function oneRecentRowPerName<T extends { name?: string; kind?: string }>(rows: readonly T[]): T[] {
+  return rows.reduce<T[]>((out, row) => {
+    if (!out.some((seen) => seen?.kind === row?.kind && seen?.name === row?.name)) out.push(row);
+    return out;
+  }, []);
+}
+
+/** The sidebar after a rename moved some of its cards (`before` and `after` in step): a moved card takes the place of
+ * another card with that name, as it may be the one being typed in. Cards the rename left alone all stay. */
+export function movedCardsTakeTheirSlot<T>(before: readonly T[], after: T[]): T[] {
+  const slot = (card: T): unknown => validSidebarItem(card) ? sidebarItemKey(card) : card;
+  const moved = new Map<unknown, T>();
+  after.forEach((card, i) => { if (card !== before[i] && !moved.has(slot(card))) moved.set(slot(card), card); });
+  return moved.size ? after.filter((card) => (moved.get(slot(card)) ?? card) === card) : after;
+}
+
 /** Re-key the recent and sidebar entries of every page `follow` moved (a
  * rename's `followRename` map). O(recents² + sidebar items). */
 export function followPagesInNavigation(follow: PageFollower): void {
-  const nextRecents = recentPages().reduce<RecentItem[]>((out, item) => {
+  const nextRecents = oneRecentRowPerName(recentPages().map((item): RecentItem => {
     const to = follow({ name: item.name, pageKind: item.kind, path: item.path });
-    const next = to
-      ? { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) }
-      : item;
-    if (!out.some((seen) => seen.kind === next.kind && seen.name === next.name)) out.push(next);
-    return out;
-  }, []);
+    return to ? { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) } : item;
+  }));
   if (nextRecents.some((item, i) => item !== recentPages()[i]) || nextRecents.length !== recentPages().length) {
     setRecentPages(nextRecents);
     scheduleSessionSave();
   }
 
-  const nextSidebar: SidebarItem[] = [], followed = new Map<string, SidebarItem>();
-  for (const item of rightSidebar()) {
+  const cards = rightSidebar();
+  const nextSidebar = cards.map((item): SidebarItem => {
     const to = item.kind === "page" && item.written ? undefined : follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
-    const next: SidebarItem = !to ? item : item.kind === "page"
+    if (!to) return item;
+    const next: SidebarItem = item.kind === "page"
       ? { kind: "page", collapsed: item.collapsed, name: to.name, pageKind: to.pageKind, path: to.path }
       : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
-    nextSidebar.push(next);
-    if (next === item) continue;
     copyCard(item, next);
-    const key = sidebarItemKey(next);
-    if (!followed.has(key)) followed.set(key, next);
-  }
-  // A followed card takes the place of another card with that name: it may be the one being typed in.
-  if (followed.size) setRightSidebar(nextSidebar.filter((item) => (followed.get(sidebarItemKey(item)) ?? item) === item));
+    return next;
+  });
+  if (nextSidebar.some((item, i) => item !== cards[i])) setRightSidebar(movedCardsTakeTheirSlot(cards, nextSidebar));
 }
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.

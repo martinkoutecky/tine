@@ -22,7 +22,7 @@ import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, Cr
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
-  resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
+  resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, followPagesInRetained, removePageTargetAcrossPanes,
   rewritePagesAcrossPanes, open, hasRestoredSession, openConfiguredHomePage,
 } from "./navigation";
 import { fromRow } from "./names";
@@ -41,7 +41,7 @@ import type { DraftStatus, MoveRefusal, RenameOffer, TagUnion } from "./interfac
 import { maybeShowGuideAnnouncement } from "./guide";
 import { journalHasContent } from "./journalContent";
 import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pdfOwnership";
-import { clearWorkspaces } from "./workspaces";
+import { clearWorkspaces, followPagesInWorkspaces } from "./workspaces";
 import { reportGraphOpenFailure } from "./graphOpenFailure";
 import { activeElement, isHTMLElementNode } from "./windowRealm";
 import { askGraphName, type NewGraphPlace } from "./graphNamePrompt";
@@ -549,7 +549,7 @@ async function reportLegacyDrafts(): Promise<void> {
  *  app's navigation and graph-derived views. `follow` is the rename's one map
  *  (`followRename`: the renamed page, file-backed descendants and rewritten
  *  reference-only members): every pane (main, split,
- *  sidebar) history, closed tabs included, Recent and sidebar entry showing a
+ *  sidebar) history, closed tabs included, saved workspace, Recent and sidebar entry showing a
  *  moved page follows it, once, whoever started the rename (OG
  *  `rename-page-aux` re-keys Recent for each moved child; its sidebar holds the
  *  page entity, which survives the move). `reopened`: the page the initiating
@@ -558,6 +558,8 @@ export function refreshAfterRename(follow: PageFollower, reopened?: ReturnType<P
   if (reopened) removePageTargetAcrossPanes(reopened);
   rewritePagesAcrossPanes(follow);
   followPagesInNavigation(follow);
+  followPagesInRetained(follow);
+  followPagesInWorkspaces(follow);
   // Refetch the page index (`pageIndex.ts`). Every other reader follows the
   // rename's precise publication summary (its old and new names, the moved
   // page's blocks, the rewritten referrers), so no display-epoch bump: that
