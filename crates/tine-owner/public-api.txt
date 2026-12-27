@@ -506,8 +506,6 @@ impl tine_owner::lock::OwnerLock
 pub fn tine_owner::lock::OwnerLock::try_take(&std::path::Path, &str) -> core::result::Result<core::option::Option<Self>, tine_owner::OwnerError>
 impl core::fmt::Debug for tine_owner::lock::OwnerLock
 pub fn tine_owner::lock::OwnerLock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::ops::drop::Drop for tine_owner::lock::OwnerLock
-pub fn tine_owner::lock::OwnerLock::drop(&mut self)
 pub mod tine_owner::namespace
 pub struct tine_owner::namespace::GraphPaths
 pub tine_owner::namespace::GraphPaths::lock: std::path::PathBuf

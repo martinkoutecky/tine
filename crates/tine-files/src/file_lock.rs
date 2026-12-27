@@ -33,6 +33,19 @@ compile_error!(
 /// whole operation; the file is never unlinked or replaced.
 pub struct FileLock(File);
 
+impl FileLock {
+    /// Lock the opened `file` once, without waiting. `Ok(None)`: another
+    /// handle holds it; any other error is returned, never read as success.
+    pub fn try_hold(file: File) -> io::Result<Option<Self>> {
+        Ok(try_lock_file(&file)?.then_some(Self(file)))
+    }
+
+    /// The locked file.
+    pub fn file(&self) -> &File {
+        &self.0
+    }
+}
+
 /// Unlock explicitly: a descriptor a spawned child inherited mid-exec must
 /// not keep the lock.
 impl Drop for FileLock {
@@ -55,8 +68,7 @@ fn open_lock_file(path: &Path) -> io::Result<File> {
 /// Lock once. `Ok(None)`: another handle holds it.
 #[cfg(any(test, feature = "test-faults"))]
 pub fn try_lock_exclusive(path: &Path) -> io::Result<Option<FileLock>> {
-    let file = open_lock_file(path)?;
-    Ok(try_lock_file(&file)?.then_some(FileLock(file)))
+    FileLock::try_hold(open_lock_file(path)?)
 }
 
 /// Lock, retrying contention until `deadline` (10 ms backoff doubling to
@@ -86,13 +98,13 @@ pub fn lock_exclusive_until(path: &Path, deadline: Instant) -> io::Result<Option
     target_os = "macos",
     target_os = "ios"
 ))]
-pub fn try_lock_file(file: &File) -> io::Result<bool> {
+fn try_lock_file(file: &File) -> io::Result<bool> {
     use std::os::fd::AsRawFd;
     unix_flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB)
 }
 
 #[cfg(target_os = "windows")]
-pub fn try_lock_file(file: &File) -> io::Result<bool> {
+fn try_lock_file(file: &File) -> io::Result<bool> {
     // std maps ERROR_LOCK_VIOLATION to `WouldBlock`.
     match file.try_lock() {
         Ok(()) => Ok(true),
@@ -107,13 +119,13 @@ pub fn try_lock_file(file: &File) -> io::Result<bool> {
     target_os = "macos",
     target_os = "ios"
 ))]
-pub fn unlock_file(file: &File) {
+fn unlock_file(file: &File) {
     use std::os::fd::AsRawFd;
     let _ = unix_flock(file.as_raw_fd(), libc::LOCK_UN);
 }
 
 #[cfg(target_os = "windows")]
-pub fn unlock_file(file: &File) {
+fn unlock_file(file: &File) {
     let _ = file.unlock();
 }
 

@@ -5,10 +5,10 @@ import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "../components/JournalsIcon";
 import { configuredHomePage, goHome, isHomeRouteName } from "../navigation/index";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
-import { fromFile as file, fromRow, highlightAssetOrName, replacementHome, resolveForPlacement, sameDestination, writtenDestination } from "../names";
+import { fromFile as file, fromRow, replacementHome, resolveForPlacement, sameDestination } from "../names";
 import { current as currentRouter } from "../navigation/index";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation/index";
-import { openJournalsFromClick, sameRoute } from "../navigation/index";
+import { openJournalsFromClick, routeTitle, sameRoute } from "../navigation/index";
 import type { PageTarget } from "../navigation/leaf";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
@@ -26,6 +26,7 @@ import { SidebarFavorites } from "./SidebarFavorites";
 import { SidebarTabs } from "./SidebarTabs";
 import { graphRowMenuActions, opensNewWindow } from "../components/graphRowMenu";
 import { favoriteCount } from "../favorites";
+import { favoriteDestination } from "../favoritesLayout";
 import { writeClipboardText } from "../actions";
 import { FloatingBox } from "../actions/FloatingBox";
 import { canRevealInFileManager } from "../nativeChrome";
@@ -45,8 +46,6 @@ export const graphNavigationActions: GraphNavigationActions = {
   openPicked: switchGraph,
   createNew: createNewGraph,
 };
-
-const favoriteTarget = (name: string, pageKind: PageTarget["pageKind"]) => fromRow({ name, pageKind });
 
 export function Sidebar(props: {
   onActiveNavigationComplete?: () => void;
@@ -140,10 +139,10 @@ export function Sidebar(props: {
             <Show when={favoritesSectionExpanded()}>
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
-                isActive={(name) => { const to = writtenDestination(name); return isActive(favoriteTarget(to.name, to.kind)); }}
+                isActive={(name) => isActive(favoriteDestination(name))}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
-                    const target = resolveForPlacement(favoriteTarget(name, kind));
+                    const target = resolveForPlacement(fromRow({ name, pageKind: kind }));
                     openPageContextMenu(point?.x ?? 0, point?.y ?? 0, target.name, target.pageKind);
                     return;
                   }
@@ -189,7 +188,7 @@ export function Sidebar(props: {
                           openPageContextMenu(e.clientX, e.clientY, target());
                         }}
                       >
-                        <SidebarTitle icon={pageIcon(r.name)} pageName={r.name} text={highlightAssetOrName(r.name)} fullTitle={highlightAssetOrName(r.name)} />
+                        <SidebarTitle icon={pageIcon(r.name)} pageName={r.name} text={routeTitle({ kind: "page", ...target() })} />
                       </div>
                     );
                   }}

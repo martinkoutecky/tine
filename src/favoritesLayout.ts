@@ -14,7 +14,7 @@
 // but its children are kept.
 import type { Format, PageKind } from "./types";
 import type { favoritesArrangementBlocks } from "./document";
-import { exactAuthoredId, writtenDestination } from "./names";
+import { exactAuthoredId, fromRow, resolveForPlacement } from "./names";
 import { pageIdentityKey } from "./pageIdentity";
 import { favorite_row } from "./interface/wasm/lsdoc_wasm.js";
 
@@ -46,7 +46,9 @@ function rowOf(raw: string, format: Format): { page: string | null; block: strin
 }
 const newNode = (raw: string, target: string | null): FavNode => ({ target, raw, title: [0, raw.length], children: [] });
 export const blockFavoriteNode = (id: string): FavNode => ({ ...newNode(`((${id}))`, null), blockId: id });
-export const itemKind = (name: string): PageKind => writtenDestination(name).kind;
+/** The page a favourite named `name` opens, as a written link does. */
+export const favoriteDestination = (name: string) => resolveForPlacement(fromRow({ name, pageKind: "page", written: true }));
+export const itemKind = (name: string): PageKind => favoriteDestination(name).pageKind;
 export const favoriteNode = (name: string): FavNode => newNode(`[[${name}]]`, name);
 export const labelNode = (name: string): FavNode => newNode(name, null);
 
