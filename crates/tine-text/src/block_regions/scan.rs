@@ -28,10 +28,67 @@ pub struct RenderPlanning {
 pub fn top_level_render_planning(raw: &str, text: &BlockText) -> Vec<RenderPlanning> {
     let coords = Coords::Block(text.positions());
     let mut planning = PlanningScan::for_render();
+    planning.skip_title(&title_dates(raw, text.tree(), coords));
     for inline in text.tree().iter().filter_map(flow_inline) {
         visit_inline(raw, inline, coords, None, &mut planning, Some(true));
     }
     planning.into_render()
+}
+
+/// The dates of a block's first line when it holds nothing else: title text, never the
+/// block's dates, as in Logseq. The one answer to "can the first line date the block";
+/// empty for any other first line. O(first line).
+pub(super) fn title_dates(raw: &str, blocks: &[Block], coords: Coords) -> Vec<Planning> {
+    let Some(Block::Bullet { inline, .. } | Block::Heading { inline, .. }) = blocks.first() else {
+        return Vec::new();
+    };
+    let mut parsed = inline
+        .iter()
+        .filter_map(|i| match i {
+            Inline::Timestamp { ts, date, span, .. }
+                if matches!(ts.as_str(), "Scheduled" | "Deadline" | "Closed") =>
+            {
+                Some((ts.as_str(), date.clone(), raw_range(raw, span, coords)?))
+            }
+            _ => None,
+        })
+        .peekable();
+    let line = whole_line(raw, Range(0, 0));
+    let (mut out, mut at) = (Vec::new(), 0);
+    while let Some(rest) = raw.get(at..line.1) {
+        let text = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+        if text.is_empty() {
+            return out;
+        }
+        at = line.1 - text.len();
+        let (kind, date, timestamp) = match parsed.next_if(|(_, _, r)| r.0 == at) {
+            Some(token) => token,
+            None => match unparsed_date(text) {
+                Some((kind, len)) => (kind, serde_json::Value::Null, Range(at, at + len)),
+                None => return Vec::new(),
+            },
+        };
+        at = timestamp.1;
+        out.push(Planning {
+            kind: kind.to_string(),
+            line,
+            timestamp,
+            date,
+        });
+    }
+    out
+}
+
+/// The kind and length of a date at the start of `text` that lsdoc reads as text (no
+/// weekday, `SCHEDULED: <2026-12-25>`) and the query's own scan reads as a date.
+fn unparsed_date(text: &str) -> Option<(&'static str, usize)> {
+    let keys = [("Scheduled", "SCHEDULED:"), ("Deadline", "DEADLINE:")];
+    let (kind, rest) =
+        (keys.iter()).find_map(|(kind, key)| Some((*kind, text.strip_prefix(key)?)))?;
+    let close = rest
+        .find('>')
+        .filter(|_| rest.trim_start().starts_with('<'))?;
+    Some((kind, text.len() - rest.len() + close + 1))
 }
 
 fn flow_inline(block: &Block) -> Option<&[Inline]> {
@@ -243,6 +300,8 @@ fn visit_items(
 }
 #[derive(Default)]
 pub(super) struct PlanningScan {
+    /// Where the title's dates end; no date before it is the block's.
+    title: usize,
     last_line: Option<(Range, usize)>,
     render: Option<Vec<RenderPlanning>>,
     shown: [bool; 2],
@@ -258,6 +317,10 @@ impl PlanningScan {
 
     pub(super) fn into_render(self) -> Vec<RenderPlanning> {
         self.render.unwrap()
+    }
+
+    pub(super) fn skip_title(&mut self, dates: &[Planning]) {
+        self.title = dates.last().map_or(0, |date| date.timestamp.1);
     }
 
     fn line(&mut self, raw: &str, timestamp: Range) -> (Range, usize) {
@@ -326,7 +389,7 @@ fn visit_inline(
                 if matches!(ts.as_str(), "Scheduled" | "Deadline")
                     || (ts == "Closed" && out.is_some()) =>
             {
-                if let Some(r) = raw_range(raw, span, coords) {
+                if let Some(r) = raw_range(raw, span, coords).filter(|r| r.0 >= planning.title) {
                     let (line, first_nonblank) = planning.line(raw, r);
                     // The Timestamp owns the planning prefix. A glued suffix
                     // remains body text; only whitespace may precede the token.

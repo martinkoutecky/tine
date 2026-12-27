@@ -1038,8 +1038,7 @@ fn planning_on_a_block_without_title_text_goes_after_an_empty_first_line() {
 }
 
 /// Replacing or clearing a date on a block without title text keeps the empty
-/// first line; a date written on the first line by an older Tine is replaced
-/// where it is.
+/// first line.
 #[test]
 fn replace_and_clear_below_an_empty_first_line() {
     let lb = ":LOGBOOK:\nCLOCK: [2026-10-01 Wed 10:00]\n:END:";
@@ -1069,11 +1068,6 @@ fn replace_and_clear_below_an_empty_first_line() {
             edit(&cleared, Some("<2026-10-09 Fri>")),
             format!("\nSCHEDULED: <2026-10-09 Fri>\n{lb}"),
             "org={org}"
-        );
-        // Development's first-line shape is replaced in place.
-        assert_eq!(
-            edit("SCHEDULED: <2026-10-03 Sat>", Some("<2026-10-09 Fri>")),
-            "SCHEDULED: <2026-10-09 Fri>"
         );
     }
     // A titled block is unchanged by the rule.
@@ -1142,5 +1136,129 @@ fn opaque_regions_travel_in_json_and_in_the_binary_form() {
         let bytes = postcard::to_stdvec(regions).unwrap();
         let back: tine_text::block_regions::BlockRegions = postcard::from_bytes(&bytes).unwrap();
         assert_eq!(&back, regions);
+    }
+}
+
+/// GH #1012, the way back: a date picked on a block an older Tine dated on its first
+/// line takes that date's place below an empty first line, and is read there. A date
+/// of another kind and other words stay; clearing takes no title text.
+#[test]
+fn a_picked_date_replaces_the_first_line_date_of_its_kind() {
+    const OLD: &str = "SCHEDULED: <2026-10-03 Sat 09:30 .+1w>";
+    const NEW: &str = "SCHEDULED: <2026-10-09 Fri>";
+    const D: &str = "DEADLINE: <2026-10-04 Sun>";
+    const LB: &str = ":LOGBOOK:\nCLOCK: [2026-10-01 Thu 10:00]\n:END:";
+    const PROPS: &str = ":PROPERTIES:\n:id: 6679-abc\n:END:";
+    let cases = [
+        (OLD.to_string(), format!("\n{NEW}")),
+        ("SCHEDULED: <2026-10-03>".into(), format!("\n{NEW}")),
+        (format!("{OLD}  \n{LB}"), format!("\n{NEW}\n{LB}")),
+        (format!("{OLD}\n{PROPS}"), format!("\n{NEW}\n{PROPS}")),
+        (format!("{OLD}\nmore text"), format!("\n{NEW}\nmore text")),
+        (format!("{OLD} {D}"), format!("{D}\n{NEW}")),
+        (D.to_string(), format!("{D}\n{NEW}")),
+        (format!("{OLD}\n{OLD}"), format!("\n{NEW}")),
+        // Words beside it: the block's date as before, and still its date after.
+        (format!("{OLD} call Bob"), format!("\n{NEW}\n call Bob")),
+    ];
+    for org in [false, true] {
+        for nl in ["\n", "\r\n"] {
+            for (raw, expected) in &cases {
+                if nl == "\r\n" && !raw.contains('\n') {
+                    continue; // a one-line block has no line ending to follow
+                }
+                let (raw, expected) = (raw.replace('\n', nl), expected.replace('\n', nl));
+                let out = parse(&raw, org)
+                    .apply(&raw, org, planning("Scheduled", "<2026-10-09 Fri>"))
+                    .unwrap();
+                assert_eq!(out, expected, "org={org} {raw:?}");
+                let mut block = tine_text::doc::DocBlock::new(&out);
+                block.set_org(org);
+                assert_eq!(block.scheduled(), Some("2026-10-09 Fri"), "{out:?}");
+            }
+        }
+        let clear = Edit::Planning {
+            which: "Scheduled".into(),
+            value: None,
+        };
+        assert_eq!(parse(OLD, org).apply(OLD, org, clear).unwrap(), OLD);
+    }
+}
+
+/// GH #1012: no edit turns a dated block into an undated one by leaving its date as
+/// the first line. Every edit that can empty the lines above a date, both formats.
+#[test]
+fn an_edit_never_leaves_a_blocks_date_as_its_first_line() {
+    const S: &str = "SCHEDULED: <2026-10-03 Sat>";
+    let remove = |key: &str| Edit::Property {
+        key: key.into(),
+        value: None,
+        exact: false,
+    };
+    let drawer = |rows: &str| format!(":PROPERTIES:\n{rows}\n:END:\n");
+    let mut cases = Vec::new();
+    for date in [S, "SCHEDULED: <2026-10-03>", "CLOSED: [2026-10-03 Sat]"] {
+        cases.extend([
+            (false, format!("foo:: bar\n{date}"), remove("foo")),
+            (false, format!("id:: x1\n{date}"), remove("id")),
+            (false, format!("id:: x1\n{date}"), Edit::Visible),
+            (
+                false,
+                format!("collapsed:: true\n{date}"),
+                Edit::Fold { value: None },
+            ),
+            (
+                false,
+                format!("id:: x1\n{date}"),
+                Edit::StripCopy { template: true },
+            ),
+            (
+                true,
+                format!("{}{date}", drawer(":foo: bar")),
+                remove("foo"),
+            ),
+            (true, format!("{}{date}", drawer(":id: x1")), Edit::Visible),
+            (
+                true,
+                format!("{}{date}", drawer(":id: x1")),
+                Edit::StripCopy { template: true },
+            ),
+        ]);
+    }
+    for (org, raw, edit) in cases {
+        let label = format!("org={org} {raw:?} {edit:?}");
+        let date = raw.lines().last().unwrap().to_string();
+        let out = parse(&raw, org).apply(&raw, org, edit).unwrap();
+        assert_eq!(out, format!("\n{date}"), "{label}");
+    }
+    // CRLF keeps its line ending.
+    let raw = format!("foo:: bar\r\n{S}");
+    let out = parse(&raw, false).apply(&raw, false, remove("foo"));
+    assert_eq!(out.unwrap(), format!("\r\n{S}"));
+    // A copy that loses the id it shares keeps its date.
+    let raw = format!("id:: x1\n{S}");
+    let out = parse(&raw, false).strip_primary_id(&raw, false);
+    assert_eq!(out, format!("\n{S}"));
+    // A date that was title text before the edit stays title text.
+    let raw = format!("{S}\nfoo:: bar");
+    let out = parse(&raw, false).apply(&raw, false, remove("foo"));
+    assert_eq!(out.unwrap(), S);
+}
+
+/// `title_dates` is in the window's JSON only when there are any, and always in the
+/// checkpoint's positional binary form.
+#[test]
+fn title_dates_travel_in_json_and_in_the_binary_form() {
+    for (raw, count) in [
+        ("x\nSCHEDULED: <2026-10-03 Sat>", 0),
+        ("SCHEDULED: <2026-10-03 Sat>", 1),
+    ] {
+        let regions = parse(raw, false);
+        assert_eq!(regions.title_dates.len(), count);
+        let json = serde_json::to_string(&regions).unwrap();
+        assert_eq!(json.contains("title_dates"), count > 0);
+        let bytes = postcard::to_stdvec(&regions).unwrap();
+        let back: tine_text::block_regions::BlockRegions = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(back, regions);
     }
 }

@@ -594,16 +594,20 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
     let opaque = opaque.unwrap_or_default();
     let properties = array("properties");
     let properties = properties.iter().map(|p| property(raw, &p));
-    let mut planning = Vec::new();
-    for p in array("planning").iter() {
-        planning.push(Planning {
-            kind: text(&p, "kind"),
-            line: range_of(raw, &get(&p, "line"))?,
-            timestamp: range_of(raw, &get(&p, "timestamp"))?,
-            // No edit reads the parsed date.
-            date: serde_json::Value::Null,
-        });
-    }
+    let dates = |items: js_sys::Array| -> Result<Vec<Planning>, JsValue> {
+        let date = |p: JsValue| {
+            Ok(Planning {
+                kind: text(&p, "kind"),
+                line: range_of(raw, &get(&p, "line"))?,
+                timestamp: range_of(raw, &get(&p, "timestamp"))?,
+                // No edit reads the parsed date.
+                date: serde_json::Value::Null,
+            })
+        };
+        items.iter().map(date).collect()
+    };
+    // Omitted from the JSON when the first line holds more than dates.
+    let title_dates = given("title_dates").map(|v| dates(js_sys::Array::from(&v)));
     let mut drawers = Vec::new();
     for d in array("drawers").iter() {
         drawers.push(Drawer {
@@ -627,7 +631,8 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
         swallowed_region: TransientRegion(swallowed.filter(|at| *at < property_regions.len())),
         property_regions,
         properties: properties.collect::<Result<_, _>>()?,
-        planning,
+        planning: dates(array("planning"))?,
+        title_dates: title_dates.transpose()?.unwrap_or_default(),
         drawers,
         id: id.map(Box::new),
         quarantined: get(regions, "quarantined").as_bool().unwrap_or(true),

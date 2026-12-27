@@ -158,6 +158,7 @@ pub tine_text::block_regions::BlockRegions::properties: alloc::vec::Vec<tine_tex
 pub tine_text::block_regions::BlockRegions::property_regions: alloc::vec::Vec<tine_text::block_regions::Range>
 pub tine_text::block_regions::BlockRegions::quarantined: bool
 pub tine_text::block_regions::BlockRegions::swallowed_region: tine_text::block_regions::TransientRegion
+pub tine_text::block_regions::BlockRegions::title_dates: alloc::vec::Vec<tine_text::block_regions::Planning>
 impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::apply(&self, &str, bool, tine_text::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::block_regions::BlockRegions::insert_drawer(&self, &str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>

@@ -57,6 +57,20 @@ The placement follows the block's source format.
 The edit operates on one block using its existing regions. Generic property
 edits retain their own rules for editing the authored property inventory.
 
+A block's dates are read from the lines below its title. A first line that holds only
+planning (`SCHEDULED:`, `DEADLINE:`, `CLOSED:`; any case, active or inactive, also a date
+without a weekday) is title text, as in Logseq, whatever follows below. One function
+decides it, `title_dates` in `block_regions/scan.rs`: those dates are in
+`BlockRegions::title_dates` and in neither `planning` nor the display tokens, so no reader
+of a date meets them. Three callers ask the list itself: the query's own scan
+(`planning_text`), which skips them; a picked date, which takes the place of the
+first-line date of its kind and goes on the line below (a date of another kind stays);
+and a card moved between a board's tags, which gets no tag on such a line. A
+first line with a marker or other words beside its date is no such line.
+`BlockRegions::apply` ends with one check (`keep_dated`): an edit that would leave a date
+line as the first line (a property, id or fold row above it removed, a visible projection)
+keeps an empty first line above it.
+
 The render bundle and native date facets take their display tokens from this
 same region pass. A line-leading run can display consecutive SCHEDULED and
 DEADLINE tokens separated by whitespace, with any suffix after the run kept

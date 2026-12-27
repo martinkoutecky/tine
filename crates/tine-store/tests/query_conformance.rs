@@ -491,13 +491,13 @@ fn optional_block_attributes_are_two_valued() {
         graph,
         "(scheduled)",
         &[
-            "SCHEDULED: <2026-07-29 Wed>",
             "TODO marked and scheduled",
             "`SCHEDULED: <2026-07-29 Wed>` inside inline code",
             "malformed planning",
         ],
     );
-    case(graph, "(deadline)", &["DEADLINE: <2026-08-01 Sat>"]);
+    // GH #1012: a first line that holds only a date is title text, as in Logseq.
+    case(graph, "(deadline)", &[]);
     case(graph, "(between scheduled 2026-07-29 2026-07-31)", &[]);
 }
 
@@ -1567,5 +1567,110 @@ fn hierarchy_guide_example_runs_with_search_syntax_inside_relations() {
             vec!["branch"],
             "{source}"
         );
+    }
+}
+
+/// One block per case, as its raw text; Markdown and Org files hold the same raws.
+fn block_file(raws: &[&str], org: bool) -> String {
+    let (bullet, indent) = if org { ("*", "") } else { ("-", "  ") };
+    let block = |raw: &&str| {
+        let mut lines = raw.split('\n');
+        let title = lines.next().unwrap();
+        let rest: String = lines.map(|line| format!("{indent}{line}\n")).collect();
+        format!("{bullet} {title}\n{rest}")
+    };
+    raws.iter().map(block).collect()
+}
+
+/// GH #1012: a first line that holds only dates is title text, as in Logseq, whatever
+/// follows below. The three places every reader asks give one answer: the block's
+/// date, its planning list, and the query's own scan.
+#[test]
+fn a_first_line_of_dates_alone_dates_no_block() {
+    let _integration_guard = crate::integration_lock();
+    const S: &str = "SCHEDULED: <2026-12-25 Fri>";
+    const D: &str = "DEADLINE: <2026-12-26 Sat>";
+    const LB: &str = ":LOGBOOK:\nCLOCK: [2026-10-01 Thu 10:00]\n:END:";
+    let undated = [
+        S.to_string(),
+        D.to_string(),
+        format!("{S} {D}"),
+        format!("{S}\nmore text"),
+        format!("{S}\n{LB}"),
+        format!("{S}  "),
+        "SCHEDULED: <2026-12-25 Fri 09:30 .+1w>\nid:: 1".to_string(),
+        "SCHEDULED: <2026-12-25>".to_string(),
+        "SCHEDULED: <2026-12-25> DEADLINE: <2026-12-26 Sat>".to_string(),
+        "scheduled: <2026-12-25 Fri>".to_string(),
+        "SCHEDULED: [2026-12-25 Fri]".to_string(),
+        format!("CLOSED: [2026-12-24 Thu] {S}"),
+        format!("{S} CLOSED: [2026-12-24 Thu]"),
+    ];
+    // (raw, the block's date, its planning kinds, a row of `(scheduled)`): as before.
+    let kept = [
+        (format!("TODO x\n{S}"), true, vec!["Scheduled"], true),
+        (format!("\n{S}"), true, vec!["Scheduled"], true),
+        (format!("{S} words"), true, vec!["Scheduled"], true),
+        (format!("{S}\n{S}"), true, vec!["Scheduled"], true),
+        (format!("TODO {S} inline"), false, vec![], true),
+        (format!("TODO {S}"), false, vec![], true),
+        ("SCHEDULED: <2026-12-25> words".into(), false, vec![], true),
+        ("x\nSCHEDULED: <2026-12-25>".into(), false, vec![], true),
+    ];
+    let undated = undated.map(|raw| (raw, false, vec![], false));
+    for org in [false, true] {
+        for (raw, date, planning, row) in undated.iter().chain(&kept) {
+            let mut block = tine_text::doc::DocBlock::new(raw);
+            block.set_org(org);
+            let facet = block.scheduled().or(block.deadline());
+            assert_eq!(facet.is_some(), *date, "facet, org={org} {raw:?}");
+            let regions = tine_text::block_regions::parse(raw, org);
+            let kinds: Vec<_> = regions.planning.iter().map(|p| p.kind.as_str()).collect();
+            assert_eq!(kinds, *planning, "planning, org={org} {raw:?}");
+            let path = if org { "pages/P.org" } else { "pages/P.md" };
+            let fixture = open(&[(path, &block_file(&[raw], org))]);
+            let hits = rows(&fixture.graph, "(or (scheduled) (deadline))");
+            assert_eq!(!hits.is_empty(), *row, "query, org={org} {raw:?}");
+        }
+    }
+}
+
+/// GH #1012, the reporter's file: the date typed as a child of the task, or as the
+/// next block, is no row of the agenda or of any dated query; the open task with
+/// its date on its second line is.
+#[test]
+fn a_date_line_beside_its_task_is_not_on_the_agenda() {
+    let _integration_guard = crate::integration_lock();
+    for org in [false, true] {
+        for key in ["SCHEDULED", "DEADLINE"] {
+            let date = format!("{key}: <2026-11-21 Sat>");
+            let (path, text) = if org {
+                let text = format!(
+                    "* DONE Test task\n** {date}\n* DONE Other\n* {date}\n* TODO open\n{date}\n"
+                );
+                ("pages/Day.org", text)
+            } else {
+                let text = format!(
+                    "- DONE Test task\n\t- {date}\n- DONE Other\n- {date}\n- TODO open\n  {date}\n"
+                );
+                ("pages/Day.md", text)
+            };
+            let fixture = open(&[(path, &text)]);
+            let field = key.to_lowercase();
+            case(&fixture.graph, &format!("({field})"), &["TODO open"]);
+            let agenda = format!("@block and {field} between '2026-11-20' and '2026-11-22' and not (task in ('DONE'))");
+            let found = block_lines(&run_text(&fixture.graph, &agenda, QueryDialect::Tql));
+            assert_eq!(found, ["TODO open"], "org={org} {agenda}");
+            let advanced = format!(
+                "{{:query [:find (pull ?b [*]) :where [?b :block/{field} ?d] [(>= ?d 20261101)]]}}"
+            );
+            let found = run_ir(
+                &fixture.graph,
+                &advanced_query(&advanced),
+                &ViewSettings::default(),
+                &ExecutionContext::none(),
+            );
+            assert_eq!(block_lines(&found), ["TODO open"], "org={org} {advanced}");
+        }
     }
 }

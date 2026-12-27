@@ -204,9 +204,10 @@ impl BlockRegions {
             return raw.to_string();
         };
         let value = winner.value.as_str();
-        self.remove_properties(raw, org, &|p| {
+        let out = self.remove_properties(raw, org, &|p| {
             p.sheet_field && p.primary && is_id(&p.key) && AuthoredId::folded(&p.value) == value
-        })
+        });
+        self.keep_dated(raw, org, out)
     }
 
     /// First mismatch in an ordinary body replacement. Compare the final

@@ -33,8 +33,8 @@ mod scan;
 pub use fold::FoldState;
 pub use page::{parse_document, set_page_properties};
 use place::Opening;
+use scan::{title_dates, visit_blocks, PlanningScan};
 pub use scan::{top_level_render_planning, RenderPlanning};
-use scan::{visit_blocks, PlanningScan};
 
 /// Keep ties in encounter order. Ordered rows need no allocation. Otherwise
 /// all row types share the sort of (start, original index) pairs in wasm.
@@ -396,6 +396,10 @@ pub struct BlockRegions {
     /// closer. The editor shows them as text, and a merge refuses them.
     #[serde(default)]
     pub opaque_regions: Vec<usize>,
+    /// The dates of a first line that holds nothing else: title text, so not in
+    /// `planning`. Asked by the query's own scan, a picked date and a board's tag move.
+    #[serde(default)]
+    pub title_dates: Vec<Planning>,
     /// Index in `property_regions` of trailing Markdown rows recovered from a
     /// final quote's lazy continuation (GH #721/#895). Transient (not in wire).
     #[serde(skip)]
@@ -403,16 +407,17 @@ pub struct BlockRegions {
 }
 
 impl Serialize for BlockRegions {
-    /// The window's JSON omits an empty `opaque_regions` and absent
-    /// `swallowed_region`, as nearly every block has none; a binary form (the
-    /// launch checkpoint) is positional and carries `opaque_regions` only.
+    /// The window's JSON omits an empty `opaque_regions` or `title_dates` and an
+    /// absent `swallowed_region`, as nearly every block has none; a binary form (the
+    /// launch checkpoint) is positional and carries the first two.
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
         let opaque = !s.is_human_readable() || !self.opaque_regions.is_empty();
+        let titled = !s.is_human_readable() || !self.title_dates.is_empty();
         let swallowed = s.is_human_readable() && self.swallowed_region.0.is_some();
         let mut out = s.serialize_struct(
             "BlockRegions",
-            11 + usize::from(opaque) + usize::from(swallowed),
+            11 + usize::from(titled) + usize::from(opaque) + usize::from(swallowed),
         )?;
         out.serialize_field("header", &self.header)?;
         out.serialize_field("literals", &self.literals)?;
@@ -427,6 +432,9 @@ impl Serialize for BlockRegions {
         out.serialize_field("headline_end", &self.headline_end)?;
         if opaque {
             out.serialize_field("opaque_regions", &self.opaque_regions)?;
+        }
+        if titled {
+            out.serialize_field("title_dates", &self.title_dates)?;
         }
         if swallowed {
             out.serialize_field("swallowed_region", &self.swallowed_region.0)?;
@@ -577,6 +585,10 @@ fn mapped_regions(
         None => Some(raw.find('\n').map_or(raw.len(), |p| p + 1)),
         Some(positions) => headline_end(raw, blocks, positions),
     };
+    if !document {
+        result.title_dates = title_dates(raw, blocks, coords);
+        planning.skip_title(&result.title_dates);
+    }
     visit_blocks(raw, is_org, blocks, coords, &mut result, planning, true);
     if let Some(positions) = positions.filter(|_| !is_org) {
         crate::swallowed_rows::add_regions(raw, blocks, positions, &mut result);
@@ -1181,7 +1193,7 @@ impl BlockRegions {
                         return Err("Invalid planning value".into());
                     }
                     let text = format!("{}: {value}", which.to_ascii_uppercase());
-                    if let Some(first) = matches.first() {
+                    let out = if let Some(first) = matches.first() {
                         let suffix = &raw[first.timestamp.1..first.line.1];
                         let text = if suffix.trim().is_empty() {
                             text
@@ -1198,7 +1210,8 @@ impl BlockRegions {
                         splice(raw, edits)
                     } else {
                         self.dated(raw, org, &which, &text).0
-                    }
+                    };
+                    self.without_title_date(&which, out)
                 } else {
                     let edits = matches
                         .iter()
@@ -1269,6 +1282,7 @@ impl BlockRegions {
                 )
             }
         };
+        let out = self.keep_dated(raw, org, out);
         #[cfg(debug_assertions)]
         if out != raw {
             let after = parse(&out, org);

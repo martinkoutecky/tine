@@ -135,7 +135,10 @@ describe("visibleBody strips header chrome from the body text", () => {
   });
   it("removes a standalone SCHEDULED/DEADLINE planning line (it's a date badge)", () => {
     expect(visibleBody("TODO ship it\nSCHEDULED: <2026-07-06 Mon>", "md")).toEqual(["ship it"]);
-    expect(visibleBody("DEADLINE: <2026-07-06 Mon>\npay rent", "md")).toEqual(["pay rent"]);
+    expect(visibleBody("\nDEADLINE: <2026-07-06 Mon>\npay rent", "md")).toEqual(["pay rent"]);
+  });
+  it("shows a first line that holds only a date, which is the block's title (GH #1012)", () => {
+    expect(visibleBody("DEADLINE: <2026-07-06 Mon>\npay rent", "md")).toEqual(["DEADLINE: <2026-07-06 Mon>", "pay rent"]);
   });
   it("keeps an inline (non-standalone) SCHEDULED as body text (not a real timestamp)", () => {
     // Mirrors lsdoc: only a standalone planning line is a Timestamp; inline stays text.

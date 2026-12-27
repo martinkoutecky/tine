@@ -153,7 +153,8 @@ pub(crate) fn planning_day(text: &str) -> Option<i64> {
 ///
 /// The inline fallback asks the parser where it may look (I-12): a marker that
 /// sits inside a block-level literal (a fenced or `#+BEGIN_` container) or ends
-/// a longer word (`UNSCHEDULED:`) is documentation, not planning. Inline code
+/// a longer word (`UNSCHEDULED:`) is documentation, not planning, and one on a
+/// first line of dates alone is title text (`title_dates`). Inline code
 /// stays eligible — that is the recorded og deviation. The parse runs only for
 /// a block whose text contains the marker and lsdoc found no planning of its own.
 fn planning_text<'a>(
@@ -174,6 +175,7 @@ fn planning_text<'a>(
                     .next_back()
                     .is_none_or(|prev| !(prev.is_alphanumeric() || prev == '_'));
                 word_boundary
+                    && !(regions.title_dates.iter()).any(|date| date.timestamp.contains(*at))
                     && !regions
                         .literal_blocks
                         .iter()

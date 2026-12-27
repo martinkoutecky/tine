@@ -8,7 +8,7 @@
 //!   empty line where the content would take the row in. That line stays whole.
 //!   An Org drawer is read only at the title, so there it does break the line.
 //! - The end only where the parser reads the row there and no quote ends the block.
-use super::{newline, raw_range, whole_line, BlockRegions, Property};
+use super::{newline, raw_range, whole_line, BlockRegions, Property, Range};
 use crate::block_text::Coords;
 use lsdoc::ast::Block;
 
@@ -162,6 +162,38 @@ impl BlockRegions {
         }
         let end = self.at_end(raw, org, row, &|| true);
         end.map_or((title, false), |end| (end, true))
+    }
+    /// `out`, a block that got a date of kind `which` below its title line, without
+    /// the dates of that kind on that line. A date of another kind stays there.
+    pub(super) fn without_title_date(&self, which: &str, out: String) -> String {
+        let dates = &self.title_dates;
+        let kept = dates.iter().filter(|date| date.kind != which);
+        let kept: Vec<_> = kept.map(|date| date.timestamp.slice(&out)).collect();
+        if kept.len() == dates.len() {
+            return out;
+        }
+        let line = dates[0].line.slice(&out).trim_end_matches(['\r', '\n']);
+        let line = (Range(0, line.len()), kept.join(" "));
+        super::splice(&out, vec![line])
+    }
+    /// `out`, an edit of `raw`, with an empty first line where the edit left a date
+    /// line first: there it would be the title, and the block would lose its date.
+    /// Parses only where the first line starts like a date.
+    pub(crate) fn keep_dated(&self, raw: &str, org: bool, out: String) -> String {
+        let opens = |key: &str| {
+            let start = out.split('\n').next().unwrap_or("").trim_start();
+            (start.get(..key.len())).is_some_and(|start| start.eq_ignore_ascii_case(key))
+        };
+        if self.title_dates.is_empty()
+            && out != raw
+            && ["SCHEDULED:", "DEADLINE:", "CLOSED:"]
+                .into_iter()
+                .any(opens)
+            && !super::parse(&out, org).title_dates.is_empty()
+        {
+            return Self::below_title_line(raw, 0, &out);
+        }
+        out
     }
     /// `out`, a block whose planning was taken away, without the empty first
     /// line [`Self::dated`] put above it.

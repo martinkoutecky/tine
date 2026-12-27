@@ -91,6 +91,7 @@ export interface RegionLiteralBlock {
 }
 /** The editor-state policy for a fence still being typed (named policy in `block_regions.rs`). */
 export interface RegionOpenFence { lang: string; start: number; open_end: number; delim_end: number }
+interface RegionPlanning { kind: string; line: ByteRange; timestamp: ByteRange; date: unknown }
 type FoldState = "absent" | "authored" | "expanded" | "collapsed";
 export interface BlockRegions {
   header: {
@@ -100,7 +101,9 @@ export interface BlockRegions {
   literals: ByteRange[];
   property_regions: ByteRange[];
   properties: RegionProperty[];
-  planning: { kind: string; line: ByteRange; timestamp: ByteRange; date: unknown }[];
+  planning: RegionPlanning[];
+  /** The dates of a first line that holds nothing else: title text, not the block's dates (Rust `BlockRegions::title_dates`); absent when none. */
+  title_dates?: RegionPlanning[];
   drawers: { name: string; range: ByteRange; close: number; clocks: ByteRange[] }[];
   id: RegionProperty | null;
   quarantined: boolean;

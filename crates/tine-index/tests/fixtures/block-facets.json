@@ -135,6 +135,19 @@
   },
   {
     "expected": {
+      "deadline": null,
+      "heading": null,
+      "marker": null,
+      "priority": null,
+      "properties": [],
+      "scheduled": null,
+      "tags": []
+    },
+    "format": "md",
+    "raw": "SCHEDULED: <2026-06-28 Sun> DEADLINE: <2026-07-01 Wed>\nbody"
+  },
+  {
+    "expected": {
       "deadline": "2026-07-01 Wed",
       "heading": null,
       "marker": null,
@@ -144,7 +157,7 @@
       "tags": []
     },
     "format": "md",
-    "raw": "SCHEDULED: <2026-06-28 Sun> DEADLINE: <2026-07-01 Wed>\nbody"
+    "raw": "\nSCHEDULED: <2026-06-28 Sun> DEADLINE: <2026-07-01 Wed>\nbody"
   },
   {
     "expected": {
