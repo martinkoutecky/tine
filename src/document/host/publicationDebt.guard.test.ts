@@ -42,6 +42,7 @@ const NOT_LET_GO: Record<string, string> = {
   isSaving: "the unanswered-request state a view shows",
   hostHolds: "routes a page's disk changes to host mail; a page in debt stays open",
   landAliasDraft: "a precondition for writing into the alias owner",
+  whenPublished: "waits for the window's text of a page to publish before another read of its file; the loaded page stays",
   deletePageOnDisk: "busy only guards the native delete handoff; ordinary input is settled, and conflicted input is consumed only after native Applied with durable recovery (JJ6)",
 };
 

@@ -137,7 +137,8 @@ export interface SharedContent {
   assets: string[];
 }
 
-/** The block content for one shared item, or null when it carries nothing. */
+/** One shared item as one block of outline Markdown, the form
+ * `appendToTodayJournal` takes, or null when it carries nothing. */
 export function shapeShare(item: SharedContent, context: ShapeContext): string | null {
   const text = item.text?.trim() ? item.text : null;
   const url = item.url?.trim() ? item.url : null;
@@ -157,7 +158,8 @@ export function shapeShare(item: SharedContent, context: ShapeContext): string |
     content = payloadContent(text ?? "", [...(url ? [url] : []), ...item.assets], context);
   }
   const trimmed = content?.replace(/\s+$/, "") ?? "";
-  return trimmed.trim() ? trimmed : null;
+  // Continuation lines are indented under the bullet.
+  return trimmed.trim() ? `- ${trimmed.split("\n").join("\n  ")}` : null;
 }
 
 /** `date/get-current-time`: the locale's two-digit 24-hour time. A system
@@ -179,10 +181,4 @@ export function captureTime(date: Date, locale?: string): string {
     const pad = (n: number) => String(n).padStart(2, "0");
     return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
-}
-
-/** One block of outline Markdown holding `content` (continuation lines
- * indented under its bullet), the form `appendToTodayJournal` takes. */
-export function asOutlineBlock(content: string): string {
-  return `- ${content.split("\n").join("\n  ")}`;
 }

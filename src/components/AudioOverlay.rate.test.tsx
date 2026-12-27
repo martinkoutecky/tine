@@ -1,4 +1,4 @@
-import { localTarget, mediaSource } from "../names";
+import { mediaSource } from "../names";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -10,7 +10,7 @@ import { clearTransientLayersForTest } from "../actions/transientLayers";
 afterEach(() => { clearTransientLayersForTest(); setAudioPlayer(null); vi.restoreAllMocks(); });
 
 const open = (name: string) =>
-  setAudioPlayer({ source: mediaSource(localTarget({ text: "../assets/track.mp3" }, "md-embed").route), name });
+  setAudioPlayer({ source: mediaSource("../assets/track.mp3", "md-embed"), name });
 
 describe("expanded audio player speed", () => {
   it("plays at the speed its list names after closing and opening again", async () => {

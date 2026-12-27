@@ -1,4 +1,4 @@
-import { localTarget, mediaSource } from "../names";
+import { mediaSource } from "../names";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -25,7 +25,7 @@ describe("AudioOverlay resource lifecycle", () => {
     const host = document.createElement("div"); document.body.append(host);
     const dispose = render(() => <AudioOverlay />, host);
     try {
-      setAudioPlayer({ source: mediaSource(localTarget({ text: "..\\ASSETS\\nested\\track.mp3" }, "md-embed").route), name: "Track" });
+      setAudioPlayer({ source: mediaSource("..\\ASSETS\\nested\\track.mp3", "md-embed"), name: "Track" });
       await vi.waitFor(() => expect(stream).toHaveBeenCalledWith("nested/track.mp3"));
       document.querySelector("audio")!.dispatchEvent(new Event("error"));
       await vi.waitFor(() => expect(read).toHaveBeenCalledWith("nested/track.mp3", 64 * 1024 * 1024));
@@ -39,7 +39,7 @@ describe("AudioOverlay resource lifecycle", () => {
     document.body.append(host);
     const dispose = render(() => <AudioOverlay />, host);
     try {
-      setAudioPlayer({ source: mediaSource(localTarget({ text: "../assets/track.mp3" }, "md-embed").route), name: "Track" });
+      setAudioPlayer({ source: mediaSource("../assets/track.mp3", "md-embed"), name: "Track" });
       await vi.waitFor(() => expect(document.querySelector(".audio-play")).not.toBeNull());
       (document.querySelector(".audio-play") as HTMLButtonElement).click();
       await vi.waitFor(() => expect(toasts().some((toast) => toast.message === "Couldn't play this audio file.")).toBe(true));
@@ -58,7 +58,7 @@ describe("AudioOverlay resource lifecycle", () => {
     document.body.append(host);
     const dispose = render(() => <AudioOverlay />, host);
     try {
-      setAudioPlayer({ source: mediaSource(localTarget({ text: "../assets/broken.mp3" }, "md-embed").route), name: "Broken" });
+      setAudioPlayer({ source: mediaSource("../assets/broken.mp3", "md-embed"), name: "Broken" });
       await vi.waitFor(() => expect(document.querySelector("audio")).not.toBeNull());
       document.querySelector("audio")!.dispatchEvent(new Event("error"));
       await vi.waitFor(() => expect(toasts().some((toast) => toast.message === "Couldn't load this audio file.")).toBe(true));
@@ -77,7 +77,7 @@ describe("AudioOverlay resource lifecycle", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const dispose = render(() => <AudioOverlay />, host);
-    setAudioPlayer({ source: mediaSource(localTarget({ text: "../assets/long.mp3" }, "md-embed").route), name: "Long recording" });
+    setAudioPlayer({ source: mediaSource("../assets/long.mp3", "md-embed"), name: "Long recording" });
     await vi.waitFor(() => expect(document.querySelector("audio")).not.toBeNull());
     await Promise.resolve();
 
@@ -100,7 +100,7 @@ describe("AudioOverlay resource lifecycle", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const dispose = render(() => <AudioOverlay />, host);
-    setAudioPlayer({ source: mediaSource(localTarget({ text: "../assets/broken.mp3" }, "md-embed").route), name: "Broken recording" });
+    setAudioPlayer({ source: mediaSource("../assets/broken.mp3", "md-embed"), name: "Broken recording" });
     await vi.waitFor(() => expect(document.querySelector("audio")).not.toBeNull());
     document.querySelector("audio")!.dispatchEvent(new Event("error"));
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
@@ -135,7 +135,7 @@ describe("AudioOverlay resource lifecycle", () => {
       dismiss: () => { lowerDismissals += 1; return true; },
     });
     try {
-      setAudioPlayer({ source: mediaSource(localTarget({ text: "../assets/owned.mp3" }, "md-embed").route), name: "Owned recording" });
+      setAudioPlayer({ source: mediaSource("../assets/owned.mp3", "md-embed"), name: "Owned recording" });
       await vi.waitFor(() => expect(document.querySelector(".audio-overlay")).not.toBeNull());
       const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
       document.querySelector(".audio-overlay")!.dispatchEvent(event);
@@ -144,7 +144,7 @@ describe("AudioOverlay resource lifecycle", () => {
       expect(audioPlayer()).toBeNull();
       expect(lowerDismissals).toBe(0);
 
-      setAudioPlayer({ source: mediaSource(localTarget({ text: "../assets/owned.mp3" }, "md-embed").route), name: "Owned recording" });
+      setAudioPlayer({ source: mediaSource("../assets/owned.mp3", "md-embed"), name: "Owned recording" });
       await vi.waitFor(() => expect(document.querySelector(".audio-overlay")).not.toBeNull());
       expect(dismissTopTransient("back")).toBe(true);
       await Promise.resolve();
