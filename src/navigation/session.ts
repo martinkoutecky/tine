@@ -17,7 +17,7 @@ import {
 } from "./panes";
 import type { Route } from "./routeTypes";
 import type { WindowGeometry } from "../interface/ipc.gen";
-import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages, oneRecentRowPerName, movedCardsTakeTheirSlot } from "../ui";
+import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages, recentAfterRename, cardsAfterRename } from "../ui";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS } from "../windowRealm";
 
 export type PersistedLayoutNode =
@@ -603,34 +603,29 @@ export function applyParsedSession(parsed: NonNullable<ReturnType<typeof parsePe
 }
 
 /** `saved` (a session, or a part of one) with every page it names followed by a rename's map, or the same object when
- * it names none. A page is named the same way wherever it stands: a route, a sidebar card or a Recent entry. O(saved). */
+ * it names none. Recent and the sidebar follow as the shown ones do; everywhere else a page is a route. O(saved). */
 export function followPagesInSession<T>(saved: T, follow: PageFollower): T {
-  const walk = (value: unknown): unknown => {
+  const walk = (value: unknown, field?: string): unknown => {
     if (value instanceof Map) {
       const next = new Map([...value].map(([key, part]) => [key, walk(part)]));
       return [...next].some(([key, part]) => part !== value.get(key)) ? next : value;
     }
     if (Array.isArray(value)) {
-      const next = value.map(walk);
+      if (field === "recentPages") return recentAfterRename(value, follow);
+      if (field === "rightSidebarItems") return cardsAfterRename(value, follow);
+      const next = value.map((part) => walk(part));
       return next.some((part, i) => part !== value[i]) ? next : value;
     }
     if (!value || typeof value !== "object") return value;
     const was = value as Record<string, unknown>;
-    const next = Object.fromEntries(Object.entries(was).map(([key, part]) => [key, walk(part)]));
-    const name = was.kind === "block" ? "page" : "name", kind = was.pageKind === undefined ? "kind" : "pageKind";
-    if (typeof was[name] === "string" && (was[kind] === "page" || was[kind] === "journal") && !was.written) {
-      const to = follow({ name: was[name], pageKind: was[kind], path: was.path as string | undefined });
-      if (to) {
-        delete next.path;
-        Object.assign(next, { [name]: to.name, [kind]: to.pageKind }, to.path ? { path: to.path } : {});
-      }
+    if (was.kind === "page" && typeof was.name === "string" && (was.pageKind === "page" || was.pageKind === "journal")) {
+      const to = follow({ name: was.name, pageKind: was.pageKind, path: was.path as string | undefined });
+      if (!to) return value;
+      const { path: _moved, ...route } = was;
+      return { ...route, ...to };
     }
-    // A saved Recent and sidebar hold a name once, by the rules of the shown ones.
-    if (next.recentPages !== was.recentPages) next.recentPages = oneRecentRowPerName(next.recentPages as { name?: string }[]);
-    if (next.rightSidebarItems !== was.rightSidebarItems) {
-      next.rightSidebarItems = movedCardsTakeTheirSlot(was.rightSidebarItems as unknown[], next.rightSidebarItems as unknown[]);
-    }
-    return Object.keys({ ...was, ...next }).some((key) => next[key] !== was[key]) ? next : value;
+    const next = Object.fromEntries(Object.entries(was).map(([key, part]) => [key, walk(part, key)]));
+    return Object.keys(was).some((key) => next[key] !== was[key]) ? next : value;
   };
   return walk(saved) as T;
 }

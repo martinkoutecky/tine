@@ -5,7 +5,7 @@ import { refreshAfterRename } from "./graph";
 import { paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 import type { PaneSnapshot } from "./navigation/router";
 import { applyParsedSession, buildPersistedSession, parsePersistedSession, type PersistedSession } from "./navigation/session";
-import { applySidebarSession, recentPages, rightSidebar, setRecentPages } from "./ui";
+import { applySidebarSession, recentPages, rightSidebar, setRecentPages, type SidebarItem } from "./ui";
 import { setToasts, toasts } from "./toasts";
 import { initializeWorkspaces, resetWorkspacesForTest, switchWorkspace, workspaces } from "./workspaces";
 
@@ -20,15 +20,18 @@ const snapshot = (...names: string[]): PaneSnapshot => ({
   tabs: [{ history: names.map((name) => ({ kind: "page" as const, name, pageKind: "page" as const })), pos: names.length - 1, pinned: false }],
   activeIndex: 0,
 });
+/** One card of every kind. A new kind does not compile until it is filled in here. */
+const cards = (name: string): { [K in SidebarItem["kind"]]: Extract<SidebarItem, { kind: K }> } => ({
+  page: { kind: "page", name, pageKind: "page", collapsed: true },
+  block: { kind: "block", uuid: "b1", page: `${name}/Kid`, pageKind: "page", blockPos: [0] },
+  query: { kind: "query", scope: "page", page: name, pageKind: "page", author: "Someone", collapsed: false },
+});
 /** Every field of a saved session, each that can name a page naming `name`. A new field does not compile until it is
  * filled in here. */
 const session = (name: string): Required<PersistedSession> => ({
   ...snapshot(name, `${name}/Kid`), scrolls: [12], workspaceId: "away",
   leftSidebar: true, rightSidebar: true, favoritesSectionExpanded: false, recentSectionExpanded: true, focusedPaneId: "side",
-  rightSidebarItems: [
-    { kind: "page", name, pageKind: "page", collapsed: true },
-    { kind: "block", uuid: "b1", page: `${name}/Kid`, pageKind: "page", blockPos: [0] },
-  ],
+  rightSidebarItems: Object.values(cards(name)),
   recentPages: [{ name, kind: "page", path: `pages/${name}.md` }, { name: "Else", kind: "page" }],
   layout: { kind: "split", dir: "row", ratio: 0.5, children: [
     { kind: "pane", paneId: "main", ...snapshot(name) }, { kind: "pane", paneId: "side", ...snapshot("Else", `${name}/Kid`) },
@@ -71,7 +74,7 @@ it("a workspace that is not open names the new page in every field, and the page
   await switchWorkspace("away");
   expect(paneRouter("main").route()).toMatchObject({ kind: "page", name: "New" });
   expect(recentPages()[0]).toMatchObject({ name: "New" });
-  expect(rightSidebar()[0]).toMatchObject({ name: "New" });
+  expect(rightSidebar()).toMatchObject([{ kind: "page", name: "New" }, { kind: "block", page: "New/Kid" }, { kind: "query", page: "New" }]);
 });
 
 it("a rename on the command line reaches them too", async () => {
