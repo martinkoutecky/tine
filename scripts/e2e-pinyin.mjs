@@ -3,6 +3,7 @@
 // Run after source scripts/env.sh, under dbus-run-session and xvfb-run.
 import fs from "node:fs";
 import { editorSelector, withEditor } from "./lib/e2e-block-editor.mjs";
+import { startWindowManager, x11Focus } from "./lib/e2e-x11-focus.mjs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
@@ -29,6 +30,8 @@ const env = { ...process.env, TINE_GRAPH: graph, XDG_DATA_HOME: path.join(out, "
   XDG_CONFIG_HOME: path.join(out, "xdg/config"), XDG_CACHE_HOME: path.join(out, "xdg/cache"),
   WEBKIT_DISABLE_DMABUF_RENDERER: "1", WEBKIT_DISABLE_COMPOSITING_MODE: "1", LIBGL_ALWAYS_SOFTWARE: "1", GDK_BACKEND: "x11" };
 const port = Number(process.env.E2E_DRIVER_PORT || 4790), nativePort = port + 1;
+const wm = await startWindowManager(env, path.join(out, "window-manager.log"));
+const { waitForWindow } = x11Focus(env);
 const target = await startWebdriverApplication(app, env, nativePort, "pinyin");
 const log = fs.openSync(path.join(out, "driver.log"), "w");
 const td = spawn(process.env.TAURI_DRIVER || "tauri-driver", webdriverServerArgs(port, nativePort, process.env.WEBKIT_DRIVER || "/usr/bin/WebKitWebDriver"), {
@@ -73,7 +76,12 @@ try {
       }
       return false;
     }, { timeout: 10000 });
-    await browser.$(editorSelector(".capture-shell")).waitForExist({ timeout: 10000 });
+    // An editor in the page says nothing of the window: a hidden one has it too.
+    // Type only once the desktop shows Quick Capture and gives it the keyboard.
+    await waitForWindow("Quick Capture", 10000);
+    await browser.waitUntil(() => withEditor(browser, ".capture-shell", editor => Boolean(editor?.focused)), {
+      timeout: 10000, timeoutMsg: "the shown Quick Capture did not focus its editor",
+    });
   };
   if (benchmark) {
     const measurements = [];
@@ -169,5 +177,6 @@ try {
   if (browser) await browser.deleteSession().catch(() => {});
   try { process.kill(-td.pid, "SIGTERM"); } catch {}
   await stopWebdriverApplication(target);
+  wm.close();
   fs.closeSync(log);
 }
