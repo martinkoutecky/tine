@@ -18,6 +18,7 @@ impl std::ops::Deref for TestHost {
 pub(crate) fn test_host(store: &std::sync::Arc<tine_store::Store>) -> TestHost {
     let app_data = tempfile::tempdir().unwrap();
     let host = tine_pagehost::PageHost::start_for_tests(store, app_data.path()).unwrap();
+    host.files_are_old_for_tests();
     TestHost {
         host,
         _app_data: app_data,

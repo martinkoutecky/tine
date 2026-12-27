@@ -903,7 +903,11 @@ pub fn made(seed: u64) -> Case {
     let mut r = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
     let org = seed % 5 == 0;
     let blocks = 2 + r.below(8);
-    let was = page(&mut r, blocks, false, seed % 2 == 0, org);
+    let mut was = page(&mut r, blocks, false, seed % 2 == 0, org);
+    let equal = match seed % 3 {
+        1 => make_equal(&mut r, &mut was),
+        _ => vec![],
+    };
     let (mut mine, mut file) = (was.clone(), was.clone());
     let (mut a, mut b) = (USER, PROGRAM);
     for _ in 0..1 + r.below(2) {
@@ -914,12 +918,47 @@ pub fn made(seed: u64) -> Case {
         let what = *r.one(PROGRAM_DOES);
         program(&mut r, &mut file, what, &mut b, false);
     }
+    if !equal.is_empty() {
+        let what = r.below(3);
+        for (page, times) in [(&mut mine, 1), (&mut file, 1 + r.below(2))] {
+            for one in (0..times).map(|_| *r.one(&equal)).collect::<Vec<_>>() {
+                let text = &mut page.0[one].text;
+                *text = match what {
+                    0 => tick(text),
+                    1 => format!("{text} soon").trim().to_owned(),
+                    _ => String::new(),
+                };
+            }
+        }
+        let one = *r.one(&equal);
+        if file.find(one).is_some() && r.below(2) == 0 {
+            move_one(&mut r, &mut file, one);
+        }
+    }
     Case {
         org,
         was,
         mine,
         file,
     }
+}
+
+/// Some blocks that say the same, most of them next to each other and with a
+/// block of their own below: each side then changes some of them, and both in
+/// the same way.
+fn make_equal(r: &mut Rng, page: &mut Page) -> Vec<usize> {
+    let text = ["TODO buy", "note", "TODO call Ann today", ""][r.below(4)];
+    let up = r.below(page.0.len());
+    let mut equal = vec![1 + r.below(page.0.len() - 1)];
+    page.0[equal[0]].text = text.into();
+    for _ in 0..1 + r.below(2) {
+        let one = page.add(up, r.below(4), page.0.len(), text);
+        if r.below(3) > 0 {
+            page.add(one, 0, page.0.len(), &line(r, false));
+        }
+        equal.push(one);
+    }
+    equal
 }
 
 /// `- [number] text` a line; a line without a number goes on with the block above.
@@ -1024,6 +1063,18 @@ fn named() -> Vec<(&'static str, Case)> {
             "8|Top\n1|call Ann about lease\n9|End",
         ),
         (
+            "one of three equal tasks ticked, and others there",
+            "1|TODO buy\n2|note\n3|TODO buy\n\t4|\n5|fix Joe\n6|note\n7|TODO buy\n\t8|send Kim",
+            "1|DONE buy\n2|note\n3|TODO buy\n\t4|\n5|fix Joe\n6|note\n7|TODO buy\n\t8|send Kim",
+            "1|TODO buy\n2|note\n6|note\n3|DONE buy\n5|fix Joe\n7|DONE buy\n\t8|send Kim\n\t\t4|",
+        ),
+        (
+            "a block emptied, and a blank one added below it there",
+            "8|Top\n1|call Ann\n9|End",
+            "8|Top\n1|\n9|End",
+            "8|Top\n1|call Ann about the lease today\n2001|\n9|End",
+        ),
+        (
             "properties of the page changed by both",
             "status:: open\n1|Plan",
             "status:: closed\n1|Plan",
@@ -1056,6 +1107,21 @@ fn a_change_goes_to_the_block_that_was_meant() {
             Ok(_) => println!("{name}: {}", case.shown(&case.join(&mut case.sides()))),
         }
     }
+}
+
+/// A block said once, in which both sides wrote the same other text.
+#[test]
+fn the_same_words_from_both_are_no_question() {
+    let own = "8|Top\n1|ring the bank\n9|End";
+    let [was, mine, file] =
+        ["8|Top\n1|Ann\n9|End", own, &format!("{own}\n2001|more")].map(numbered);
+    let case = Case {
+        org: false,
+        was,
+        mine,
+        file,
+    };
+    assert!(matches!(case.check(), Ok(Outcome::Right)));
 }
 
 #[test]

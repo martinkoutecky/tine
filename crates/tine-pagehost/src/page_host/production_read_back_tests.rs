@@ -124,18 +124,28 @@ fn a_power_cut_after_an_unconfirmed_save_loses_no_text() {
 /// nothing.
 #[test]
 fn typing_on_after_an_undone_save_keeps_both_texts_and_asks_nothing() {
-    for (way, when) in deliveries() {
-        let mut f = Fixture::new();
-        f.edit("a.md", "- mine\n- last\n");
-        let theirs = "- mine\n- last\n- theirs\n";
-        let (outcome, _) = save_with_delivery(&mut f, way, when, theirs);
-        assert_eq!(outcome, Outcome::Uncertain, "{way:?} {when:?}");
-        type_on(&mut f, "- mine, typed on\n- last\n");
-        f.host.observe("a.md");
-        assert!(!f.host.asks("a.md"), "{way:?} {when:?}");
-        assert_eq!(f.save("a.md"), Outcome::Published);
-        let disk = fs::read_to_string(f.graph.join("a.md")).unwrap();
-        assert_eq!(disk, "- mine, typed on\n- last\n- theirs\n");
+    let plain = ["- mine\n- last\n", "- mine, typed on\n- last\n"];
+    // A block the user emptied, and two that say the same.
+    let blank = [
+        "- mine\n-\n- same\n- same\n- last\n",
+        "- mine\n-\n- same, typed on\n- same\n- last\n",
+    ];
+    for ([saved, typed_on], theirs) in [
+        (plain, "- mine\n- last\n- theirs\n"),
+        (blank, "- mine\n-\n- same\n- same\n- last\n- theirs\n"),
+    ] {
+        for (way, when) in deliveries() {
+            let mut f = Fixture::new();
+            f.edit("a.md", saved);
+            let (outcome, _) = save_with_delivery(&mut f, way, when, theirs);
+            assert_eq!(outcome, Outcome::Uncertain, "{way:?} {when:?}");
+            type_on(&mut f, typed_on);
+            f.host.observe("a.md");
+            assert!(!f.host.asks("a.md"), "{way:?} {when:?}");
+            assert_eq!(f.save("a.md"), Outcome::Published);
+            let disk = fs::read_to_string(f.graph.join("a.md")).unwrap();
+            assert_eq!(disk, format!("{typed_on}- theirs\n"));
+        }
     }
 }
 

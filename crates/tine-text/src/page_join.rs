@@ -437,8 +437,12 @@ impl<'a, 'l> Join<'a, 'l> {
         }
         self.touched[old] = true;
         let Some(at) = self.found[old] else {
-            // Both may have written the same there.
-            let over = self.at[mine[line].parent].filter(|_| !moved);
+            // Both may have written the same there. It is certain by the text alone.
+            let once = |page: &[Line], text| page.iter().filter(|l| l.text == text).count() == 1;
+            let sure = !mine[line].raw.trim().is_empty()
+                && once(theirs, mine[line].text)
+                && once(was, was[old].text);
+            let over = self.at[mine[line].parent].filter(|_| sure && !moved);
             if !over.is_some_and(|over| self.twin(line, over)) {
                 self.open.push((WAS, old));
             }

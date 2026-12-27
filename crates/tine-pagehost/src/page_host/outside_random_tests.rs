@@ -101,6 +101,9 @@ struct World {
     log: Vec<String>,
     /// Words the user put back.
     put_back: HashSet<String>,
+    /// The words of blocks that an older page, written by a program, brought
+    /// back: when one goes again within the minute, the notice may not name it.
+    brought_back: HashSet<String>,
     /// What came out as nobody promises it, and is counted.
     assumed: Vec<&'static str>,
     /// What went wrong on the way.
@@ -209,6 +212,7 @@ impl World {
             commands: apart && seed % 2 == 0,
             log: Vec::new(),
             put_back: HashSet::new(),
+            brought_back: HashSet::new(),
             assumed: Vec::new(),
             wrong: None,
             _root: root,
@@ -802,6 +806,9 @@ impl World {
                 },
             );
             self.taken.remove(word);
+            if mine {
+                self.brought_back.remove(word);
+            }
         }
         // A little less: the host sees the write after it is made.
         let minute = self.now().saturating_sub(59_000);
@@ -866,6 +873,10 @@ impl World {
             None if pick == 0 => {
                 let older = self.case.rng.one(&self.older).clone();
                 self.log.push("(an older page)".into());
+                let there = Words::split(&file);
+                let blocks = blocks(&older, self.case.org).into_values();
+                let back = blocks.filter(|block| !block.is_subset(&there));
+                self.brought_back.extend(back.flatten());
                 older
             }
             None if pick == 1 => file.replace("\r\n", "\n").replace('\n', "\r\n"),
@@ -1122,9 +1133,16 @@ impl World {
         for word in &self.taken {
             let shown = on_page.contains(word) || noticed.contains(word);
             let again = self.put_back.contains(word);
-            must!(shown || again, "{word} was taken out without a word");
+            let older = self.brought_back.contains(word);
+            must!(
+                shown || again || older,
+                "{word} was taken out without a word"
+            );
             if !shown {
-                self.assumed.push("words put back are not named again");
+                self.assumed.push(match again {
+                    true => "words put back are not named again",
+                    false => "a block of an older page, gone again, is not named",
+                });
             }
         }
         for block in &named {
