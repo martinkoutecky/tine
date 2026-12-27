@@ -238,6 +238,41 @@ fn the_answer_puts_taken_words_back_or_leaves_them_out() {
     }
 }
 
+/// The words came back before the answer did: it is refused, and what is typed
+/// next is saved. An answer that is taken is always answered.
+#[test]
+fn words_that_are_back_already_are_not_put_back() {
+    let live = Live::new(&[(OTHER, "- one\n")]);
+    let (key, page) = live.open(OTHER);
+    let (id, session) = (live.id(), live.host.session());
+    assert_eq!(
+        live.host.answer_taken(session, id, &key, true),
+        Err(PageRefusal::NotAdmitted)
+    );
+    (live.host.answer_taken(session, live.id(), &key, false)).unwrap();
+    live.submit(&key, "- one more\n", page.version, None)
+        .unwrap();
+    live.until_disk(OTHER, "- one more\n");
+    live.host.stop();
+}
+
+/// A window that made a page out of the empty one it shows, for a page that has
+/// no file, says so in its own way of writing an empty page.
+#[test]
+fn a_page_made_from_the_empty_one_shown_is_saved() {
+    for (file, text) in [(OTHER, "- made\n"), ("pages/Made.org", "* made\n")] {
+        let live = Live::new(&[(REF, "- see\n")]);
+        let (key, _) = live.open(file);
+        let made = live.dto(&key, text);
+        let mut empty = made.clone();
+        empty.blocks.clear();
+        let id = live.submit_dto_from(&key, &made, &empty);
+        assert!(!live.answer(&key, id).page.unwrap().conflict);
+        live.until_disk(file, text);
+        live.host.stop();
+    }
+}
+
 /// Nothing changed since: the words come back to the page's window as well,
 /// although what the host made of them is just what it was given.
 #[test]

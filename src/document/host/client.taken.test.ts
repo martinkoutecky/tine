@@ -1,7 +1,7 @@
 // Another program wrote an older page back just after a save: the window hears
 // which words went, also on a page it was done with, and answers.
 import { afterEach, expect, it, vi } from "vitest";
-import { mail, mailPage, NOTICE, opened, page, setup, tick, took, versionOf } from "./fakes.test.support";
+import { mail, mailPage, NOTICE, opened, page, setup, textOf, tick, took, versionOf } from "./fakes.test.support";
 
 afterEach(() => vi.useRealTimers());
 
@@ -58,6 +58,29 @@ it("the page shows what the other program wrote and stays until the words are an
   says(ctx, []);
   await tick();
   expect([doc.text("P"), host.count("close"), host.count("submit")]).toEqual(["a", 1, 1]);
+  client.retire();
+});
+
+it("put back: letters typed while it waited for the save are sent, never counted as sent", async () => {
+  const ctx = await savedAndLeft();
+  const { client, host, doc } = ctx;
+  says(ctx, ["mine"]);
+  let saved = () => {};
+  host.onWait = () => new Promise((resolve) => { saved = () => resolve([]); });
+  const answered = client.answerTaken("P", true);
+  await tick();
+  doc.type("P", "a more");
+  client.noteEdit("P", "save-block");
+  saved();
+  await tick();
+  expect(host.count("answerTaken")).toBe(1);
+  client.receive(mail(host.session, host.keyOf("P"),
+    mailPage(6, { kind: "page", dto: page("P", "a mine", "r6") }), took(host.last("answerTaken").id, 6)));
+  expect((await answered).took).toBe(true);
+  expect([doc.text("P"), client.isDirty("P")]).toEqual(["a more", true]);
+  await vi.advanceTimersByTimeAsync(5_000);
+  const sent = host.last("submit");
+  expect([textOf(sent.dto), textOf(sent.from!)]).toEqual(["a more", "a"]);
   client.retire();
 });
 

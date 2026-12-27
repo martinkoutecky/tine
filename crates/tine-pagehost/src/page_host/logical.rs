@@ -141,7 +141,7 @@ impl<F: HostIo> Host<F> {
             return false;
         };
         let saves = !p.conflict && p.base != Base::Unknown;
-        let ours = p.version == version || p.base.makes_page(&p.buf);
+        let ours = p.given == version || p.base.makes_page(&p.buf);
         saves && ours && self.order.runs(key, version)
             || removes
                 && p.buf.is_some()

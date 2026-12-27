@@ -27,6 +27,8 @@ pub struct Page(pub Vec<Block>);
 /// What a user's page holds: the first number of what each side adds.
 pub const USER: usize = 1000;
 pub const PROGRAM: usize = 2000;
+/// A block with an `id::` that both add, as one pasted here and delivered there.
+const BOTH: usize = 1900;
 
 impl Page {
     pub fn new() -> Self {
@@ -177,6 +179,13 @@ pub fn line(r: &mut Rng, rich: bool) -> String {
 
 const ID: &str = "11111111-1111-4111-8111-";
 
+fn id(no: usize, org: bool) -> String {
+    match org {
+        true => format!("\n:PROPERTIES:\n:id: {ID}{no:012}\n:END:"),
+        false => format!("\nid:: {ID}{no:012}"),
+    }
+}
+
 pub fn page(r: &mut Rng, blocks: usize, rich: bool, ids: bool, org: bool) -> Page {
     let mut page = Page::new();
     if !rich && r.below(4) == 0 {
@@ -189,10 +198,7 @@ pub fn page(r: &mut Rng, blocks: usize, rich: bool, ids: bool, org: bool) -> Pag
         }
         let mut text = line(r, rich);
         if ids && r.below(4) == 0 {
-            text += &match org {
-                true => format!("\n:PROPERTIES:\n:id: {ID}{no:012}\n:END:"),
-                false => format!("\nid:: {ID}{no:012}"),
-            };
+            text += &id(no, org);
         }
         page.add(up, 999, no, &text);
     }
@@ -534,6 +540,17 @@ fn truth(
             continue;
         };
         let (own, over) = (&mine.0[own], mine.over(*no).unwrap());
+        // One block that both have since: as one, or it is asked about.
+        let both = |at: &usize| file.0[*at].text.contains(id(BOTH, org).trim_start());
+        let both = file.order().into_iter().find(both);
+        let both = both.filter(|at| *no == BOTH || file.0[*at].no != *no);
+        if let Some(at) = both.filter(|_| own.text.contains(id(BOTH, org).trim_start())) {
+            let there = &file.0[at];
+            if *no != BOTH || (&there.text, file.0[there.up].no) != (&own.text, over) {
+                return Err("added by both");
+            }
+            continue;
+        }
         if *no >= USER {
             out.insert(*no, (over, own.text.clone()));
             continue;
@@ -740,6 +757,9 @@ impl Case {
             return Err(fail("its page is not its text"));
         }
         let keyed = keyed(&joined.page).ok_or_else(|| fail("a key stands twice"))?;
+        if one_id_twice(&joined) {
+            return Err(fail("an id stands on two blocks"));
+        }
         let did = did(&self.was, &self.mine);
         let truth = truth(&self.was, &self.mine, &self.file, self.org);
         if joined.asks.is_some() {
@@ -865,11 +885,48 @@ impl Case {
                 return Err(format!("{no} is missing in what it asks from"));
             }
             let own = was.find(no).is_some() && mine.find(no).is_none();
-            if !own && no < PROGRAM && times(&joined.page) == 0 {
+            if !own && no < PROGRAM && no != BOTH && times(&joined.page) == 0 {
                 return Err(format!("{no} is missing on the page"));
             }
         }
         Ok(())
+    }
+}
+
+/// Whether two blocks have one `id::`, on the page or in what it asks from.
+fn one_id_twice(joined: &Joined) -> bool {
+    let from = joined.asks.as_ref().map(|asks| &asks.text);
+    let mut all = from.into_iter().chain([&joined.text]);
+    all.any(|text| {
+        let ids: Vec<_> = text.lines().filter(|line| line.contains(ID)).collect();
+        ids.iter().map(|id| id.trim()).collect::<HashSet<_>>().len() < ids.len()
+    })
+}
+
+/// Both add one block: as it is, or one changed it, or put it elsewhere, or into
+/// a block that was there.
+fn add_both(r: &mut Rng, pages: [&mut Page; 2], org: bool) {
+    let up = pages[0].0[some(r, pages[0], |_| true).unwrap_or(0)].no;
+    let (text, place) = (line(r, false), r.below(3));
+    for (page, below) in pages.into_iter().zip([USER + 800, PROGRAM + 800]) {
+        let text = match r.below(3) {
+            0 => other_word(r, &text),
+            _ => text.clone(),
+        };
+        let up = page.find(up).filter(|_| r.below(4) > 0).unwrap_or(0);
+        let text = text + &id(BOTH, org);
+        let plain = |block: &Block| block.no < USER && !block.text.contains(ID);
+        let over = some(r, page, plain).filter(|at| plain(&page.0[*at]) && r.below(6) == 0);
+        let new = match over {
+            Some(at) => {
+                page.0[at].text = text;
+                at
+            }
+            None => page.add(up, place, BOTH, &text),
+        };
+        if r.below(4) == 0 {
+            page.add(new, 0, below, &format!("new{below}"));
+        }
     }
 }
 
@@ -934,6 +991,9 @@ pub fn made(seed: u64) -> Case {
         if file.find(one).is_some() && r.below(2) == 0 {
             move_one(&mut r, &mut file, one);
         }
+    }
+    if seed % 7 == 3 {
+        add_both(&mut r, [&mut mine, &mut file], org);
     }
     Case {
         org,
@@ -1224,7 +1284,11 @@ fn a_question_outlives_what_a_program_writes_next() {
             let did = did(&case.was, &case.mine);
             let both = |no: &usize| {
                 let text = case.mine.text_of(*no);
-                *no == 0 || text.is_some() && text == case.file.text_of(*no)
+                // A block with an `id::` is that one, whatever its number.
+                let there = |text| *no == BOTH && case.file.times(text) > 0;
+                *no == 0
+                    || text.is_some() && text == case.file.text_of(*no)
+                    || text.is_some_and(there)
             };
             agreed.extend(did.touched.iter().copied().filter(both));
             for no in did.touched.iter().filter(|no| !agreed.contains(*no)) {
@@ -1245,6 +1309,76 @@ fn a_question_outlives_what_a_program_writes_next() {
         }
     }
     println!("{asked} questions, {settled} ended by another write, {exempt} exempt");
+}
+
+/// After a crash nobody has the keys: a new block of the user's that was saved
+/// just before, and that a program changed, asks. Whatever programs write next,
+/// it does not come to stand there twice without a question.
+#[test]
+fn a_question_about_a_block_from_before_a_crash_lasts() {
+    let cases = std::env::var("TINE_JOIN_CASES").map_or(4_000, |n| n.parse().unwrap());
+    let from = std::env::var("TINE_JOIN_FROM").map_or(1, |n| n.parse().unwrap());
+    let (mut asked, mut ended) = (0, 0);
+    for seed in from..from + cases {
+        let mut case = made(seed);
+        let mut r = Rng(seed.wrapping_mul(0x2545_f491_4f6c_dd1d) | 1);
+        let (mut a, mut next) = (USER + 100, PROGRAM + 500);
+        for what in ["adds at the end", "adds a child"] {
+            user(&mut r, &mut case.mine, what, &mut a);
+        }
+        case.file = case.mine.clone();
+        let format = [Format::Md, Format::Org][usize::from(case.org)];
+        let was = write(&case.was.doc(case.org));
+        let mut sides = [(was, None), (write(&case.mine.doc(case.org)), None)];
+        let (mut asks, mut keys, mut shown) = (vec![], 90_000_000, String::new());
+        for again in 0..4 {
+            for _ in 0..1 + r.below(2) {
+                let what = *r.one(PROGRAM_DOES);
+                program(&mut r, &mut case.file, what, &mut next, false);
+            }
+            if !case.reads_back() {
+                break;
+            }
+            let theirs = write(&case.file.doc(case.org));
+            let [was, mine] = [0, 1].map(|at: usize| {
+                let (text, page): &(String, Option<Document>) = &sides[at];
+                let page = page.as_ref();
+                Keyed { text, page }
+            });
+            let mut new_key = || {
+                keys += 1;
+                key(keys)
+            };
+            let file = Keyed {
+                text: &theirs,
+                page: None,
+            };
+            let joined = join_files(format, was, mine, file, was, &asks, &mut new_key);
+            shown += &format!("file\n{theirs}joined\n{}", joined.text);
+            let twice = (USER..=a).find(|no| joined.text.matches(&format!("mine{no}")).count() > 1);
+            // One that lost half its words before anything asked is another block.
+            if again == 0 && twice.is_some() {
+                break;
+            }
+            let Some(question) = joined.asks else {
+                ended += u32::from(again > 0);
+                assert!(
+                    twice.is_none(),
+                    "seed {seed}: {twice:?} stands twice\n{shown}"
+                );
+                break;
+            };
+            asked += u32::from(again == 0);
+            shown += &format!("asks from\n{}", question.text);
+            asks = question.blocks;
+            sides = [
+                (question.text, Some(question.page)),
+                (joined.text, Some(joined.page)),
+            ];
+        }
+    }
+    println!("{asked} questions, {ended} ended by another write");
+    assert!(asked > cases as u32 / 20);
 }
 
 /// One thing each side does to a page of thirty blocks, most of them said once.

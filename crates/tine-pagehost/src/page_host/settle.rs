@@ -125,10 +125,10 @@ impl<F: HostIo> Host<F> {
     }
 
     /// `key` is as the operation that gave its pages `versions` made it:
-    /// nothing newer waits there.
+    /// no newer text was given to it, whatever another program wrote.
     pub(super) fn as_made(&self, key: &str, versions: &BTreeMap<PageKey, u64>) -> bool {
         let page = self.pages.get(key);
-        page.is_some_and(|page| versions.get(key) == Some(&page.version))
+        page.is_some_and(|page| versions.get(key) == Some(&page.given))
     }
 
     /// The old page of a rename that gave its pages `versions` still has its

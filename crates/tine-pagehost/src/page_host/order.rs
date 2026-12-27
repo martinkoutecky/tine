@@ -315,8 +315,9 @@ impl Order {
         self.gates.retain(|g| !g.open.is_empty());
     }
 
-    /// Another program replaced `key`'s file after Tine's rename of it, before
-    /// Tine read it back: no success for its caller, and the order goes on.
+    /// `key`'s file has what `version` gave it, but by another program's write:
+    /// that replaced Tine's own before it was read back, or needs none of
+    /// Tine's. No success for its caller, and the order goes on.
     pub fn replaced(&mut self, key: &str, version: u64, bytes: &Text) {
         self.supersede(key);
         self.written(key, version, bytes);

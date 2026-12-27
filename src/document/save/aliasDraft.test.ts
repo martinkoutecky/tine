@@ -98,6 +98,28 @@ describe("alias draft landing", () => {
     expect(loadedPage("Owner")!.roots.map((id) => doc.byId[id].raw)).toEqual(["owner", "a", "b3"]);
   });
 
+  it("an owner changed just before the draft arrives gets it as typed on the owner's text", async () => {
+    loadFeed([draft(["a"])]);
+    const host = await bindTestHost();
+    const [first] = loadedPage("Draft")!.roots;
+    const { ownerSubmit } = ownerFile(host, ["owner"]);
+    const theirs = () => page("Owner", ["owner", "theirs"], "external");
+    const froms: (string[] | null)[] = [];
+    ownerSubmit.mockImplementation(async (_session, id, key, dto, _version, _resolve, _kinds, from) => {
+      froms.push(from ? raws(from) : null);
+      const took = froms.length > 1;
+      queueMicrotask(() => host.deliver({ key, page: mailPage(7 + froms.length, took ? { ...theirs(), blocks: [...theirs().blocks, dto.blocks[1]] } : theirs()),
+        answer: { id, version: 7 + froms.length, took, outcome: took ? { kind: "applied" } : { kind: "refused", reason: "behind" } } }));
+      return null;
+    });
+    setRaw(first, "a1");
+    await vi.waitFor(() => expect(loadedPage("Draft")).toBeUndefined(), { timeout: 2000 });
+    expect(raws(submittedPages(ownerSubmit, "Owner")[1])).toEqual(["owner", "a1"]);
+    // The host sees what the draft added, and makes it in the owner's text.
+    expect(froms).toEqual([null, ["owner"]]);
+    expect(loadedPage("Owner")!.roots.map((id) => doc.byId[id].raw)).toEqual(["owner", "theirs", "a1"]);
+  });
+
   it("a landed draft whose owner changed since never writes over that change, and the draft keeps its text", async () => {
     loadFeed([draft(["a"])]);
     const host = await bindTestHost();

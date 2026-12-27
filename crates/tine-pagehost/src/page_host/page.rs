@@ -21,6 +21,9 @@ pub(super) struct Page {
     pub(super) buf: Text,
     pub(super) base: Base,
     pub(super) version: u64,
+    /// The version at which it was last given a text. A join gives it none:
+    /// what that version gave is still in the page, or the page asks.
+    pub(super) given: u64,
     pub(super) typed: bool,
     pub(super) risk: bool,
     /// It asks: both changed one place of it. `base` is then the file's text
@@ -37,6 +40,9 @@ pub(super) struct Page {
     /// It was typed on again before its deletion had taken the file away: what
     /// is still there was deleted, and only the user brings it back.
     pub(super) unremoved: bool,
+    /// "Keep mine" was said when it had no file: one that comes before the page
+    /// is saved is asked about, whoever wrote it.
+    pub(super) kept: bool,
     /// A clash came while it asked already: what gave way stands beside its own
     /// blocks, and only the user says which stay.
     pub(super) beside: bool,
@@ -87,7 +93,7 @@ impl Page {
         }
         self.buf = bytes;
         self.typed = true;
-        self.version = version;
+        (self.version, self.given) = (version, version);
     }
 
     /// A text `sent` typed on `from`, an older one than the page's. Its save
@@ -102,6 +108,11 @@ impl Page {
         asks: bool,
         carried: bool,
     ) {
+        // A page without a text shows as an empty one: it was typed on as it is.
+        let blank = |text: &[u8]| text.trim_ascii().is_empty();
+        if self.buf.is_none() && from.as_deref().is_some_and(blank) {
+            return self.submit(sent, version, carried);
+        }
         // With a file that has it already it is still a change of `from`: more
         // of the write that brought it may follow.
         if self.buf == sent && !self.clean() {
@@ -109,12 +120,10 @@ impl Page {
         }
         self.typed_over(carried);
         if self.clean() {
-            // A page without a file is an empty text to its window.
-            let none = self.buf.is_none() && from.as_deref() == Some(b"");
-            self.unjoined = self.buf != *from && !none;
+            self.unjoined = self.buf != *from;
             self.risk |= self.unjoined;
             self.obs = Some(self.buf.clone());
-            self.base = Base::Known(if none { None } else { from.clone() });
+            self.base = Base::Known(from.clone());
             return self.take_text(sent, version);
         }
         // A text the file had: `from` too, once the page's own is in it.
@@ -162,7 +171,7 @@ impl Page {
         }
         self.unjoined = false;
         // Asking from no file: about all its file has, which the user deleted.
-        let deleted = self.unremoved || self.conflict && before.is_none();
+        let deleted = self.unremoved || before.is_none() && (self.conflict || self.kept);
         let whole = deleted || self.beside || self.buf.is_none() || asks && self.buf != *before;
         let joined = match whole {
             true => None,
@@ -208,22 +217,20 @@ impl Page {
     }
 
     /// Keep mine, over the file as `base`, which the user saw. One written
-    /// since is joined with it; where there was none, the page asks about it.
+    /// since is joined with it; where there was none, its save asks about it.
     pub(super) fn resolve(&mut self, bytes: Text, base: Text, version: u64) {
-        self.buf = bytes;
-        self.typed = true;
-        self.version = version;
-        self.conflict = base.is_none() && matches!(self.obs, Some(Some(_)));
-        self.first = None;
-        self.unjoined = !self.conflict && self.obs != Some(base.clone());
+        self.take_text(bytes, version);
+        (self.conflict, self.first) = (false, None);
+        self.unjoined = self.obs != Some(base.clone());
+        self.kept = base.is_none();
         self.base = Base::Known(base);
-        self.risk |= self.unjoined || self.conflict;
+        self.risk |= self.unjoined;
         (self.unremoved, self.beside) = (false, false);
     }
 
     /// Take the page's buffer at `version` and mark it at risk.
     pub(super) fn take(&mut self, version: u64) {
-        self.version = version;
+        (self.version, self.given) = (version, version);
         self.typed = true;
         self.risk = true;
     }
@@ -237,7 +244,7 @@ impl Page {
     /// on them. With them the clash is in the file, and the page asks.
     pub(super) fn renamed(&mut self, bytes: &Text) {
         self.base = Base::Known(bytes.clone());
-        self.unremoved = false;
+        (self.unremoved, self.kept) = (false, false);
         if let Some(first) = self.first.take_if(|first| first.text == *bytes) {
             self.base = Base::Known(first.was);
             self.obs = Some(first.text);
@@ -269,12 +276,12 @@ impl Page {
         } else if self.clean() {
             self.buf = bytes.clone();
             self.base = Base::Known(bytes);
-            self.version = version;
+            (self.version, self.given) = (version, version);
             self.conflict = false;
             self.typed = false;
         } else if self.buf == bytes {
             self.base = Base::Known(bytes);
-            (self.conflict, self.beside) = (false, false);
+            (self.conflict, self.beside, self.kept) = (false, false, false);
         } else {
             self.unjoined = self.base != Base::Unknown;
             self.conflict |= !self.unjoined;

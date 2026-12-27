@@ -331,6 +331,13 @@ impl World {
         let page = self.page().map(|page| text_of(&page.buf));
         let landed = |(_, made): &mut (String, String)| page.as_ref() == Some(made);
         if let Some((was, now)) = self.landing.take_if(landed) {
+            // Both texts come with the keys their blocks have in the window.
+            let from = keyed(&was, self.case.org, &self.window.page);
+            let made = keyed(&now, self.case.org, &from);
+            let documents = self.p.host.documents.of(self.key);
+            for (text, page) in [(&was, &from), (&now, &made)] {
+                documents.keep(&Some(Arc::from(text.as_bytes())), page);
+            }
             self.note(&was, &now, true);
             self.undone = &Words::split(&was) - &Words::split(&now);
         }
@@ -385,6 +392,95 @@ impl World {
         self.landing = Some((was, made));
         self.lands();
         true
+    }
+
+    /// The command's change is in the host, and hardly more has happened.
+    fn host_has_it(&mut self) {
+        while self.landing.is_some() {
+            self.steps(1);
+        }
+    }
+
+    /// A program writes what the rename just made of this page, in another
+    /// layout or with more, before its save: in the blocks the file has.
+    fn links_there(&mut self) {
+        self.host_has_it();
+        let made = self.page().map_or(String::new(), |page| text_of(&page.buf));
+        let new = |block: &HashSet<String>| block.iter().all(|word| by(word) == 'c');
+        if self.rest.is_some() || blocks(&made, self.case.org).values().any(new) {
+            return;
+        }
+        let text = match self.case.rng.below(2) {
+            0 if made.contains("\r\n") => made.replace("\r\n", "\n"),
+            0 => made.replace('\n', "\r\n"),
+            _ => {
+                let mut more = String::new();
+                self.case.words(&mut more, "p");
+                let bullet = ["-", "*"][usize::from(self.case.org)];
+                format!("{}\n{bullet} {more}\n", made.trim_end())
+            }
+        };
+        self.log.push(format!("a program makes the same\n{text}"));
+        let only_here = &Words::split(&made) - &Words::split(&self.file());
+        self.put(&text, false);
+        // The host may see a later write only: its own change then stands.
+        for word in only_here {
+            let story = self.words.get_mut(&word);
+            story.map(|story| story.again = true);
+        }
+    }
+
+    /// A file nobody can join stands at the new name: the rename is given up,
+    /// and what it made of this page goes back, whatever a program added there.
+    fn name_taken(&mut self) {
+        self.host_has_it();
+        let new = [0, 1].map(|at| other(self.key, at));
+        let new = new.into_iter().find(|key| !self.graph.join(key).exists());
+        let (Some(new), None) = (new, &self.rest) else {
+            return;
+        };
+        let taken = "<<<<<<< a\n- one\n=======\n- two\n>>>>>>> b\n";
+        fs::write(self.graph.join(&new), taken).unwrap();
+        let _ = self.p.with_host(|host| host.observe_read(&new));
+        let was = self.file();
+        let made = self.page().map_or(String::new(), |page| text_of(&page.buf));
+        let own = &Words::split(&made) - &self.filed;
+        self.log.push("the new name is taken".into());
+        if self.case.rng.below(3) > 0 {
+            self.program();
+        }
+        self.wait(11_000);
+        let page = &self.p.host.pages[&new];
+        if !page.conflict || self.rest.is_some() {
+            self.wrong = Some("a rename over a taken name does not ask".into());
+            return;
+        }
+        let version = page.version;
+        let host = &self.p.host;
+        let request = Request {
+            id: host.last_admitted + 1,
+            generation: host.generation,
+            page: new.clone(),
+            kind: RequestKind::Discard(version, None),
+        };
+        let given_up = self.p.with_host(|host| host.admit(request));
+        assert_eq!(given_up, Disposition::Applied);
+        self.log.push("the rename is given up".into());
+        let (was, made) = (Words::split(&was), Words::split(&made));
+        for word in made.symmetric_difference(&was) {
+            if let Some(story) = self.words.get_mut(word) {
+                (story.there, story.again) = (false, true);
+            }
+        }
+        self.run();
+        let page = self.page().map_or(String::new(), |page| text_of(&page.buf));
+        let left = &own & &Words::split(&page);
+        if !self.asks() && !left.is_empty() {
+            self.wrong = Some("what a rename made stays without the rename".into());
+        }
+        fs::remove_file(self.graph.join(&new)).unwrap();
+        let _ = self.p.with_host(|host| host.observe_read(&new));
+        self.run();
     }
 
     fn format(&self) -> Format {
@@ -499,13 +595,45 @@ impl World {
         self.window.from = self.window.text.clone();
         self.window.page = keyed(&self.window.text, self.case.org, &self.window.page);
         self.window.typed_on = self.window.page.clone();
+        let none = keeps && theirs.is_none() && self.case.rng.below(2) == 0;
+        if none {
+            // The save fails, and runs again later.
+            let fault = [std::io::ErrorKind::Other].into();
+            (self.p.host.fs.faults).insert(super::io::Phase::PageTemp, fault);
+        }
         self.request(RequestKind::Submit {
             bytes: kept,
             version: 0,
-            resolve: Some(theirs),
+            resolve: Some(theirs.clone()),
             from: None,
         });
         self.run();
+        let none = none && !self.graph.join(self.key).exists();
+        let older = self.older.iter().filter(|text| !text.is_empty()).cloned();
+        let older: Vec<_> = older.collect();
+        if none && !older.is_empty() {
+            self.comes_back(&older);
+        }
+    }
+
+    /// The user kept their page, whose file is gone, and a program brings an
+    /// older one back before the save ends: the page asks about it.
+    fn comes_back(&mut self, older: &[String]) {
+        let wait = self.case.rng.below(300) as u64;
+        self.wait(wait);
+        if self.graph.join(self.key).exists() {
+            return;
+        }
+        let older = self.case.rng.one(older).clone();
+        self.log
+            .push(format!("{wait} ms\nan older page is back\n{older}"));
+        let back = blocks(&older, self.case.org).into_values();
+        self.brought_back.extend(back.flatten());
+        self.put(&older, false);
+        self.wait(11_000);
+        if !self.asks() && self.page().is_some_and(|page| text_of(&page.buf) != older) {
+            self.wrong = Some("it does not ask about a page that came back".into());
+        }
     }
 
     /// The page goes before a clash with a command's change was asked about:
@@ -711,14 +839,25 @@ impl World {
         };
         keep(self);
         let version = self.window.version;
+        // A window made for a page without a file sends the empty page it shows
+        // as it writes one.
+        let empty = from.is_empty() && self.case.rng.below(2) == 0;
+        let typed_on = if empty { "\n" } else { &*from };
+        let new = self
+            .page()
+            .is_some_and(|page| page.buf.is_none() && page.clean());
+        let new = new && self.rest.is_none() && !self.graph.join(self.key).exists();
         let sent = |from: Option<&str>| RequestKind::Submit {
             bytes: Some(Arc::from(to.as_bytes())),
             version,
             resolve: None,
             from: from.map(|from| Some(Arc::from(from.as_bytes()))),
         };
-        self.request(sent(None));
+        self.request(sent(empty.then_some(typed_on)));
         self.settle();
+        if new && self.asks() {
+            self.wrong = Some("it asks about a page that has no file".into());
+        }
         // Behind: again, with the text it was typed on.
         if self
             .p
@@ -728,7 +867,7 @@ impl World {
             .any(|event| matches!(event, Event::Refused { .. }))
         {
             keep(self);
-            self.request(sent(Some(&from)));
+            self.request(sent(Some(typed_on)));
         }
         self.window.from = to;
         self.window.typed_on = self.window.page.clone();
@@ -1025,10 +1164,17 @@ impl World {
             15 | 16 => {
                 let renames = self.case.rng.below(2) == 0;
                 if self.command(renames) {
-                    let steps = self.case.rng.below(20);
-                    self.steps(steps);
-                    self.types();
-                    self.send();
+                    match self.case.rng.below(4) {
+                        // Else both sides change one block.
+                        0 if renames && self.apart.is_none() => self.links_there(),
+                        1 if renames => self.name_taken(),
+                        _ => {
+                            let steps = self.case.rng.below(20);
+                            self.steps(steps);
+                            self.types();
+                            self.send();
+                        }
+                    }
                 }
             }
             _ => {}
@@ -1053,6 +1199,8 @@ impl World {
             return Err(wrong);
         }
         let (file, asks) = (self.file(), self.asks());
+        let names = [0, 1].map(|at| self.graph.join(other(self.key, at)).exists());
+        must!(asks || names[0] != names[1], "a rename did not end");
         let page = self.page().map_or(file.clone(), |page| text_of(&page.buf));
         if asks && self.apart.is_some() && !self.typed_on_cut {
             let equal = |text: &String| {

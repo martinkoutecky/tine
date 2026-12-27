@@ -59,6 +59,21 @@ it("a later or an earlier own-save version proves nothing; the exact one still d
   expect(lost.proved).toBe(false);
 });
 
+it("a text the host joined with another program's proves the blocks it holds, at its own version", async () => {
+  for (const ids of [["P-1"], ["P-1", "gone"]]) {
+    const ctx = await setup();
+    await opened(ctx, "P", 3);
+    const watch = ctx.client.watchBlocks("P", ["P-1"])!;
+    await sendAndTake(ctx, "ab", 4);
+    const joined = page("P", "ab, theirs", "r5");
+    if (ids.length > 1) joined.blocks[0].id = "another";
+    ctx.client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: joined }, { risk: true })));
+    expect(watch.proved).toBe(false);
+    await ownSave(ctx, 5);
+    expect(watch.proved).toBe(ids.length === 1);
+  }
+});
+
 it("a taken text that omits a watched block is not a holding version", async () => {
   const ctx = await setup();
   await opened(ctx, "P", 3);

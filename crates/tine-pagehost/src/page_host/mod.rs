@@ -700,7 +700,7 @@ impl<F: HostIo> Host<F> {
         Record {
             page: key.into(),
             wseq: self.wseq,
-            version: page.version,
+            version: page.given,
             base,
             bytes,
         }
@@ -975,6 +975,7 @@ impl<F: HostIo> Host<F> {
             buf: bytes.clone(),
             base: Base::Known(bytes.clone()),
             version,
+            given: version,
             typed: false,
             risk: false,
             conflict: false,
@@ -982,6 +983,7 @@ impl<F: HostIo> Host<F> {
             first: None,
             obs: Some(bytes),
             unremoved: false,
+            kept: false,
             beside: false,
         }
     }
@@ -1371,6 +1373,7 @@ impl<F: HostIo> Host<F> {
                         buf: record.bytes.clone(),
                         base: record.base.clone(),
                         version: record.version,
+                        given: record.version,
                         typed: true,
                         risk: true,
                         conflict: false,
@@ -1380,6 +1383,7 @@ impl<F: HostIo> Host<F> {
                         // Nobody knows any more whether it was typed over
                         // a deletion that had not taken the file away.
                         unremoved: record.base.makes_page(&record.bytes),
+                        kept: false,
                         beside: false,
                     }),
                 );

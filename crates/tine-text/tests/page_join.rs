@@ -3,10 +3,12 @@
 
 use crate::page_cases::{read, write, Case, Words};
 use std::collections::HashSet;
+use std::sync::Arc;
 use tine_base::format::Format;
 use tine_text::block_id::BlockId;
 use tine_text::doc::{DocBlock, Document};
 use tine_text::page_join::{join_files, words_that_went, Joined, Keyed};
+use tine_text::page_texts::Texts;
 
 /// Two texts made from a third, whose blocks nobody has the keys of.
 fn join_texts(format: Format, texts: [&str; 3]) -> Joined {
@@ -505,6 +507,72 @@ fn page_text_from_before_a_crash_is_not_doubled_unasked() {
     let moved = "- one\n- program\n\t- a\n\t- typed here\n\t\t- below\n- two\n";
     assert!(asks(moved));
     assert!(asks("- one\n\t- a\n- two\n- typed here too\n"));
+}
+
+/// The question about such a block is there until the user answers, or the
+/// file has no new block any more: not only until a program writes again.
+#[test]
+fn page_question_about_two_new_blocks_outlives_the_next_write() {
+    let (was, mine) = ("- one\n- two\n", "- one\n- typed here now\n- two\n");
+    let first = "- one\n- two\n- typed here too\n";
+    for (next, asks) in [
+        (format!("{first}- more\n"), true),
+        ("- one\n- two\n- quite another line by now\n".into(), true),
+        ("- one\n- two\n".into(), false),
+        ("- one more\n- two\n".into(), false),
+    ] {
+        let mut texts = Texts::new(Format::Md);
+        let text = |text: &str| -> Option<Arc<[u8]>> { Some(Arc::from(text.as_bytes())) };
+        let (was, first) = (text(was), text(first));
+        let (page, left) = texts.join([&was, &text(mine), &first], &was).unwrap();
+        assert_eq!(page, text(mine));
+        let left = left.expect("one block or two?");
+        let (page, left) = texts.join([&left, &page, &text(&next)], &left).unwrap();
+        assert_eq!(left.is_some(), asks, "{next}");
+        let page = String::from_utf8(page.unwrap().to_vec()).unwrap();
+        assert_eq!(page.matches("typed here").count(), 1, "{page}");
+    }
+}
+
+/// A block both sides added, known by its `id::`, stands there once: as it is
+/// when they are the same, and with a question when they differ or stand apart.
+#[test]
+fn page_new_block_with_one_id_on_both_sides_is_one_block() {
+    const ID: &str = "id:: 11111111-1111-4111-8111-111111111111";
+    let was = "- one\n- two\n";
+    let mine = format!("- one\n- pasted here\n  {ID}\n- two\n");
+    for (file, asks) in [
+        (mine.replace("- two", "- two more"), false),
+        (mine.replace("here", "there"), true),
+        (format!("{was}- pasted here\n  {ID}\n"), true),
+        (mine.replace("- two", "\t- below\n- two"), true),
+        (
+            format!("- one\n- new\n\t- other words\n\t  {ID}\n- two\n"),
+            true,
+        ),
+    ] {
+        let joined = join_texts(Format::Md, [was, &mine, &file]);
+        assert_eq!(joined.asks.is_some(), asks, "{file}");
+        assert_eq!(joined.text.matches(ID).count(), 1, "{}", joined.text);
+        let from = joined.asks.map_or(String::new(), |asks| asks.text);
+        assert!(!from.contains(ID), "{from}");
+        // By the keys the window has, the same.
+        let page = |text: &str| {
+            let mut page = read(text, false);
+            for block in &mut page.roots {
+                block.uuid = match block.raw().contains(ID) {
+                    true => "pasted".into(),
+                    false => block.raw().into(),
+                };
+            }
+            page
+        };
+        let (a, b) = (page(was), page(&mine));
+        let sides = [(was, Some(&a)), (&mine, Some(&b)), (&file, None)];
+        let joined = join(Format::Md, sides.map(|(text, page)| Keyed { text, page }));
+        assert_eq!(joined.asks.is_some(), asks, "{file}");
+        assert_eq!(joined.text.matches(ID).count(), 1, "{}", joined.text);
+    }
 }
 
 /// A block with one key on both sides that was not there before is one block:

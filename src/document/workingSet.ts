@@ -127,7 +127,7 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
   if (existing && pageContentMatches(dto, existing) && dtoHasSameKeys(dto, existing)) {
     adoptFileKind(dto);
     adoptPageDay(dto, existing);
-    setBaseText(dto);
+    if (by !== "window") setBaseText(dto);
     return;
   }
   // Replacing an already-loaded copy means the page's content changed under us
@@ -143,8 +143,9 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
   let after: string[] = [];
   const sameFile = existing && existing.id === dto.id && existing.kind === dto.kind;
   const id = editingId(), was = id ? doc.byId[id] : undefined, editor = { id: id!, raw: was?.raw ?? "", first: existing?.roots[0] === id, context: captureHistoryEditorContext() };
-  // Record the load baseline (the on-disk rev) so saves conflict against it.
-  setBaseText(dto);
+  // Record the load baseline (the on-disk rev) so saves conflict against it. A text
+  // this window made is itself typed on the last one of the host's.
+  if (by !== "window") setBaseText(dto);
   batch(() => {
     if (own) reshapeHistory(dto.name);
     const at = own ? null : activatePageInstance(dto.name);

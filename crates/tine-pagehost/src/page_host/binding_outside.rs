@@ -23,7 +23,8 @@ impl PageHost {
     /// The user's answer about the words another program took out of `key`
     /// ([`MailNotice::taken`]): `put_back` makes Tine's change again in the
     /// page as it is now; else they stay out. Text of the page that is not in
-    /// its file goes there first: then the call is refused.
+    /// its file goes there first: then the call is refused, as it is when no
+    /// words are named any more.
     pub fn answer_taken(
         &self,
         session: u64,
@@ -33,8 +34,10 @@ impl PageHost {
     ) -> Result<(), PageRefusal> {
         let key = PageKey::from(key);
         let answer = move |state: &mut State<ProductionIo, SystemClock>| {
-            let taken = state.progress.written.taken(&key);
-            if let Some(taken) = taken.filter(|_| put_back) {
+            if put_back {
+                // The words may be back by now: then nothing is asked.
+                let taken = state.progress.written.taken(&key);
+                let taken = taken.ok_or(PageRefusal::NotAdmitted)?;
                 if state.progress.host.holding(&key).unsaved() {
                     state.progress.save_now(&[key.clone()]);
                     return Err(PageRefusal::NotAdmitted);

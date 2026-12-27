@@ -30,8 +30,8 @@ pub(crate) struct Line<'a> {
     /// One number for one text, whatever its layout.
     pub text: usize,
     /// What it is called: its `id::` (`named`), else its text.
-    name: usize,
-    named: bool,
+    pub name: usize,
+    pub named: bool,
     /// One number for one text with the same below it.
     pub whole: usize,
     pub block: Option<&'a DocBlock>,

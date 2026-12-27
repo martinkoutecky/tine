@@ -34,7 +34,8 @@ pub struct Joined {
 
 /// The file `theirs` with the places in question as they were before, and the
 /// keys of the blocks in question there; the empty key is the text before the
-/// first bullet.
+/// first bullet. The user's new ones that may be a new block of the file are
+/// among them: nothing there says that they ask.
 pub struct Question {
     pub text: String,
     pub page: Document,
@@ -81,12 +82,21 @@ pub fn join_files(
     let had = other.as_ref().map(|other| names.lines(other));
     let had = had.as_ref().unwrap_or(&lines[WAS]).iter();
     let had: HashSet<_> = had.map(|line| line.text).collect();
-    let mut join = Join::new([&old, &own, &file], &lines, &names, known, had, new_key);
+    let asks: HashSet<_> = asked.iter().collect();
+    let mut join = Join::new(
+        [&old, &own, &file],
+        &lines,
+        &names,
+        known,
+        had,
+        &asks,
+        new_key,
+    );
     let marked = |text| !vcs_conflict_markers(text, format).is_empty();
     // The user's page is the file's but for layout: the file stands as it is.
     let same = lines[MINE][0].whole == lines[FILE][0].whole;
     let made = (!same && !marked(mine.text) && !marked(theirs)).then(|| {
-        join.make_changes(asked);
+        join.make_changes(&asks);
         join.close_places();
         join.key_file(new_key);
         let page = join.page(false).0;
@@ -204,13 +214,17 @@ struct Join<'a, 'l> {
     /// The texts (`Line::text`) that a file is known to have had.
     had: HashSet<usize>,
     keys: [Vec<BlockId>; 3],
-    /// Without keys, as after a crash: the words of the blocks that are new in
-    /// the file, where each stands.
-    new_words: HashMap<&'a str, Vec<usize>>,
-    /// The blocks that are new in the file, by key.
+    /// The user's new blocks are told by their words too: they came without keys,
+    /// as after a crash, or some ask already.
+    by_words: bool,
+    /// The blocks that are new in the file, by key, and by the words of each.
+    new: Vec<usize>,
     new_keys: HashMap<BlockId, usize>,
-    /// The user's new blocks that may be one of those, which that is.
-    alike: HashMap<usize, usize>,
+    /// The blocks whose `id::` is new in the file.
+    new_ids: HashMap<usize, usize>,
+    new_words: HashMap<&'a str, Vec<usize>>,
+    /// The user's blocks that may be one of those, which that may be.
+    alike: HashMap<usize, Vec<usize>>,
     /// For each block of the file, the one before it is.
     file_was: Vec<Option<Was>>,
     /// For each of the user's, by key; and the reverse of both, sure ones only.
@@ -280,6 +294,7 @@ impl<'a, 'l> Join<'a, 'l> {
         names: &Names,
         known: [bool; 3],
         had: HashSet<usize>,
+        asked: &HashSet<&BlockId>,
         new_key: &mut dyn FnMut() -> BlockId,
     ) -> Self {
         let [was, mine, theirs] = lines;
@@ -317,14 +332,21 @@ impl<'a, 'l> Join<'a, 'l> {
         let file_was = same(FILE, file, &file_keys);
         let kept = reverse(&mine_was, was.len());
         let mut new_words: HashMap<_, Vec<_>> = HashMap::new();
-        let mut new_keys = HashMap::new();
+        let (mut new_keys, mut new_ids) = (HashMap::new(), HashMap::new());
+        let mut added = (1..mine.len()).filter(|line| mine_was[*line].is_none());
+        let by_words = !known[MINE] || added.any(|line| asked.contains(&own_keys[line]));
         let is_new = |line: &usize| file_was[*line].is_none_or(|was| !was.sure);
-        for line in (1..theirs.len()).filter(is_new) {
+        let new: Vec<_> = (1..theirs.len()).filter(is_new).collect();
+        for (line, is) in theirs.iter().enumerate().filter(|(_, is)| is.named) {
+            // A block it had may have its `id::` since this write.
+            let old = file_was[line].filter(|old| old.sure);
+            if old.is_none_or(|old| was[old.line].name != is.name) {
+                new_ids.insert(is.name, line);
+            }
+        }
+        for &line in &new {
             new_keys.insert(file_keys[line].clone(), line);
-            for word in running(theirs[line].raw)
-                .into_iter()
-                .filter(|_| !known[MINE])
-            {
+            for word in running(theirs[line].raw).into_iter().filter(|_| by_words) {
                 new_words.entry(word).or_default().push(line);
             }
         }
@@ -354,8 +376,11 @@ impl<'a, 'l> Join<'a, 'l> {
             lines,
             had,
             keys: [old_keys, own_keys, file_keys],
-            new_words,
+            by_words,
+            new,
             new_keys,
+            new_ids,
+            new_words,
             alike: HashMap::new(),
             kept,
             found: reverse(&sure(&file_was), was.len()),
@@ -374,9 +399,8 @@ impl<'a, 'l> Join<'a, 'l> {
         }
     }
 
-    fn make_changes(&mut self, asked: &[BlockId]) {
+    fn make_changes(&mut self, asked: &HashSet<&BlockId>) {
         let [was, mine, theirs] = self.lines;
-        let asked: HashSet<_> = asked.iter().collect();
         for line in (1..was.len()).filter(|line| asked.contains(&self.keys[WAS][*line])) {
             self.touched[line] = true;
             self.open.push((WAS, line));
@@ -409,7 +433,7 @@ impl<'a, 'l> Join<'a, 'l> {
         for line in 1..mine.len() {
             match self.mine_was[line] {
                 Some(old) => self.change(line, old, !steady[old]),
-                None => self.add(line),
+                None => self.add(line, asked.contains(&self.keys[MINE][line])),
             }
         }
         for line in 1..was.len() {
@@ -436,6 +460,14 @@ impl<'a, 'l> Join<'a, 'l> {
             return;
         }
         self.touched[old] = true;
+        // An `id::` that both gave a block is one block's.
+        let same = self
+            .new_id(line)
+            .filter(|_| mine[line].name != was[old].name);
+        if let Some(other) = same.filter(|other| self.found[old] != Some(*other)) {
+            self.may_be(line, vec![other]);
+            return self.open.push((WAS, old));
+        }
         let Some(at) = self.found[old] else {
             // Both may have written the same there. It is certain by the text alone.
             let once = |page: &[Line], text| page.iter().filter(|l| l.text == text).count() == 1;
@@ -496,23 +528,27 @@ impl<'a, 'l> Join<'a, 'l> {
         is_there
     }
 
-    /// The user's new block `line`; one the file has at its place too stays once.
-    fn add(&mut self, line: usize) {
+    /// The user's new block `line`, which `asks` already or not; one the file has
+    /// at its place too stays once.
+    fn add(&mut self, line: usize, asks: bool) {
         let mine = &self.lines[MINE];
         if self.at[line].is_some() {
             return;
         }
-        let Some(over) = self.at[mine[line].parent] else {
-            return self.open.push((MINE, line));
-        };
-        if self.twin(line, over) {
+        let over = self.at[mine[line].parent];
+        if over.is_some_and(|over| self.twin(line, over)) {
             return;
         }
-        let (to, at) = (self.after(line, over), self.made.len());
-        if let Some(other) = self.elsewhere(line) {
-            self.alike.insert(line, other);
+        let other = self.elsewhere(line).map(|other| vec![other]);
+        // The one it asks about may read otherwise by now.
+        if let Some(others) = other.or_else(|| asks.then(|| self.new.clone())) {
+            self.may_be(line, others);
             return self.open.push((MINE, line));
         }
+        let Some(over) = over else {
+            return self.open.push((MINE, line));
+        };
+        let (to, at) = (self.after(line, over), self.made.len());
         self.at[line] = Some(at);
         self.made[over].children.insert(to, at);
         self.made.push(Node {
@@ -524,12 +560,15 @@ impl<'a, 'l> Join<'a, 'l> {
         });
     }
 
-    /// The new block of the file that may be the user's new one: it has its key,
-    /// or, for text from before a crash, half its words. It may be in the file
-    /// already, by a save of Tine's, and changed on both sides since.
+    /// The new block of the file that may be the user's new one: it has its key
+    /// or its `id::`, or, for text from before a crash, half its words. It may be
+    /// in the file already, by a save of Tine's, and changed on both sides since.
     fn elsewhere(&self, line: usize) -> Option<usize> {
         if let Some(same) = self.new_keys.get(&self.keys[MINE][line]) {
             return Some(*same);
+        }
+        if let Some(same) = self.new_id(line) {
+            return Some(same);
         }
         let raw = self.lines[MINE][line].raw;
         let words: HashSet<_> = running(raw).into_iter().filter(|w| is_word(w)).collect();
@@ -537,6 +576,22 @@ impl<'a, 'l> Join<'a, 'l> {
         let there: BTreeSet<_> = there.flatten().copied().collect();
         let mut there = there.into_iter();
         there.find(|at| half(raw, self.lines[FILE][*at].raw, self.org))
+    }
+
+    /// The user's `line` may be one of `others` in the file, which so are in question.
+    fn may_be(&mut self, line: usize, others: Vec<usize>) {
+        for other in &others {
+            if let Some(old) = self.was(FILE, *other) {
+                self.touched[old] = true;
+            }
+        }
+        self.alike.insert(line, others);
+    }
+
+    /// The block of the file that has the `id::` of the user's `line` since this write.
+    fn new_id(&self, line: usize) -> Option<usize> {
+        let mine = &self.lines[MINE][line];
+        self.new_ids.get(&mine.name).copied().filter(|_| mine.named)
     }
 
     /// The place under `over` right after the nearest block before `line` that
@@ -697,7 +752,8 @@ impl<'a, 'l> Join<'a, 'l> {
                     if page == FILE && self.was(FILE, line).is_none() {
                         places.append(&mut lost);
                     }
-                    if let Some(other) = self.alike.get(&line).filter(|_| page == MINE) {
+                    let others = self.alike.get(&line).filter(|_| page == MINE);
+                    for other in others.into_iter().flatten() {
                         places.push(self.nearest(FILE, *other));
                     }
                     all.extend(self.children(page, line));
@@ -804,7 +860,15 @@ impl<'a, 'l> Join<'a, 'l> {
             roots: writer.under(0),
             org: self.org,
         };
-        (page, writer.copied)
+        let mut asks = writer.copied;
+        for (line, question) in self.inside[MINE].iter().enumerate() {
+            let new = self.by_words && self.mine_was[line].is_none();
+            let new = new || self.alike.contains_key(&line);
+            if new && question.is_some_and(|question| !self.settled[question]) {
+                asks.push(self.keys[MINE][line].clone());
+            }
+        }
+        (page, asks)
     }
 }
 

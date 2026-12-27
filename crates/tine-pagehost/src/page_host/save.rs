@@ -133,6 +133,10 @@ impl<F: HostIo> Host<F> {
         }
         let asks = self.fs.always_asks();
         page.join(self.documents.of(key), &before, &theirs, asks);
+        if buf != before && page.clean() {
+            // The file has all of it already: no save will say so.
+            self.order.replaced(key, from, &page.buf);
+        }
         if page.buf != buf {
             page.version = self.next_version();
             self.version = page.version;

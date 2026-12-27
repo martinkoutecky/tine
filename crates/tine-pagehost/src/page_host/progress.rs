@@ -184,10 +184,10 @@ fn names(draft_errors: &BTreeMap<String, DraftFailure>, key: &str) -> bool {
 }
 
 impl Record {
-    /// This draft is exactly what the page would record at its version.
+    /// This draft is exactly what the page would record.
     pub(super) fn holds(&self, page: &Page) -> bool {
         let (base, bytes) = page.recorded();
-        self.bytes == bytes && self.base == base && self.version == page.version
+        self.bytes == bytes && self.base == base && self.version == page.given
     }
 }
 

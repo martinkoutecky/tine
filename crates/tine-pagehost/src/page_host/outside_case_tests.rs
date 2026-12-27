@@ -600,18 +600,26 @@ fn a_question_is_asked_from_text_a_file_had() {
 }
 
 /// "Keep mine" was said to a page that had no file. A program has written one
-/// by then, seen or not: the page asks about it, and neither text stands twice.
+/// by then, seen or not, or writes it before the save ends: the page asks about it,
+/// and neither text stands twice.
 #[test]
 fn keep_mine_over_no_file_asks_about_one_written_since() {
-    for seen in [true, false] {
+    for when in ["seen", "unseen", "since", "since, typed on"] {
         let (old, mine) = ("- a\n- b\n", "- typed here\n- b\n");
         let mut w = held(old, mine);
         w.program(None);
         w.wait(20_000);
         assert!(w.asks());
-        match seen {
-            true => w.program(Some(old)),
-            false => fs::write(w.path(), old).unwrap(),
+        match when {
+            "seen" => w.program(Some(old)),
+            "unseen" => fs::write(w.path(), old).unwrap(),
+            _ => {}
+        }
+        if when.starts_with("since") {
+            // Its save fails, and runs again later.
+            let faults = &mut w.p.host.fs.faults;
+            let fault = [std::io::ErrorKind::Other].into();
+            faults.insert(super::io::Phase::PageTemp, fault);
         }
         let version = w.page().version;
         w.request(RequestKind::Submit {
@@ -620,9 +628,19 @@ fn keep_mine_over_no_file_asks_about_one_written_since() {
             resolve: Some(None),
             from: None,
         });
+        if when.starts_with("since") {
+            assert_eq!(w.file(), None, "its save is still to come");
+            w.program(Some(old));
+        }
+        let mut mine = mine.to_owned();
+        if when.ends_with("on") {
+            w.look();
+            mine += "- on\n";
+            w.types(&mine);
+        }
         w.wait(20_000);
-        assert_eq!((w.text().as_str(), w.asks()), (mine, true), "seen {seen}");
-        assert_eq!(w.file().as_deref(), Some(old));
+        assert_eq!((w.text(), w.asks()), (mine, true), "{when}");
+        assert_eq!(w.file().as_deref(), Some(old), "{when}");
     }
 }
 

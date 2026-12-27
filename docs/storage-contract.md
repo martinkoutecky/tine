@@ -75,8 +75,10 @@ as a new file, ends the save as not done:
   that read it before, stands too, and the page names the words that went;
 - a write Tine makes without showing the page (a rename's linking pages, a
   capture, a date shift) hears that another version stands in its place. A rename keeps the old page
-  until its new page and linking pages are saved or their questions answered,
-  then ends.
+  until its new page and linking pages are saved, stand in their files as another
+  program wrote them, or have their questions answered, then ends. Giving up its
+  new page takes its links back too, also where another program's text was joined
+  with them.
 
 Not covered: the ordinary rename's window above (Windows, and file systems
 without an exchange), where the other version is overwritten before the read back
@@ -154,7 +156,7 @@ file is not what the page was made from, the host joins the three
   window gave them (`page_host/known.rs` keeps the pages of the texts in use;
   a text without one, as after a crash, is told by its words, and asks more
   often: also when a new block of it is like one that is new in the file). A block that is new on both sides under one
-  key is one block, and its two texts ask. A change is made where its block is found in the file. Which block is
+  key or one `id::` is one block, and its two texts or places ask. A change is made where its block is found in the file. Which block is
   which is answered in one place, `tine_text::same_blocks`, also for the keys the
   index keeps: surely the same by its `id::`, by a text that stands once in
   both, in an unchanged run, or alone in its place with half its words; else by
@@ -170,7 +172,7 @@ file is not what the page was made from, the host joins the three
   the file's text with only them as they were (blank where no file is known to
   have had that text), and the review
   (`live_conflict_diff`, `PageHost::base_text`) shows no other. "Keep mine" over
-  a missing file looks for one first and asks about it. It goes on
+  a missing file asks about one that is there, or comes before the page is saved. It goes on
   asking, whatever is written meanwhile, until the user answers or the file has
   there again what was there before, or reads as the user's page but for layout.
   A late text that clashes with a page that asks already puts what gave way beside the page's blocks; then only the user ends

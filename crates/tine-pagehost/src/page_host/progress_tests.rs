@@ -2146,6 +2146,7 @@ fn a_draft_holds_its_page_only_when_bytes_base_and_version_all_match() {
         buf,
         base,
         version,
+        given: version,
         typed: true,
         risk: true,
         conflict: false,
@@ -2153,6 +2154,7 @@ fn a_draft_holds_its_page_only_when_bytes_base_and_version_all_match() {
         first: None,
         obs: None,
         unremoved: false,
+        kept: false,
         beside: false,
     };
     let record = |b: Text, base: Base, version: u64| Record {

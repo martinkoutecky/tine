@@ -99,7 +99,7 @@ interface Watch {
   ids: readonly string[];
   /** The page's outstanding text request, and whether the DTO it sent held every id. */
   sent: { id: number; holds: boolean } | null;
-  /** The newest version the host took, when its DTO held every id; else null. */
+  /** The newest version the host took, or joined with another program's text, when its DTO held every id; else null. */
   held: number | null;
   proved: boolean;
   /** Released: forgotten at the page's next send. */
@@ -770,6 +770,15 @@ export class HostClient {
     for (const watch of page.watches) watch.sent = { id, holds: watch.ids.every((block) => held.has(block)) };
   }
 
+  /** The host joined what it took with another program's text: its save writes
+   * `dto` at `version`, which holds the watched blocks or does not. */
+  private rewatch(page: Page, { risk, version }: MailPage, content: Content | null): void {
+    const watches = risk && content?.kind === "page" ? page.watches.filter((watch) => !watch.dead && !watch.proved) : [];
+    if (!watches.length || content?.kind !== "page") return;
+    const held = heldIds(content.dto, null);
+    for (const watch of watches) if (watch.ids.every((block) => held.has(block))) watch.held = version;
+  }
+
   /** The host's own save wrote `version` of the page at `key`. */
   private witnessed(key: string, version: number): void {
     const page = this.byKey.get(key);
@@ -1008,6 +1017,7 @@ export class HostClient {
     // After the took revision is known, so a disk that already holds it proves it.
     this.observe(page, mail.page);
     const content = this.contentOf(mail.page);
+    this.rewatch(page, mail.page, content);
     const newer = page.editSeq > page.sentSeq;
     // A refusal's text is the rollback of the window's own request; a discard,
     // move or close answer is no external change: none of them is asked.
@@ -1048,6 +1058,7 @@ export class HostClient {
     if (!mail.page || !page.on) return;
     this.observe(page, mail.page);
     const content = this.contentOf(mail.page);
+    this.rewatch(page, mail.page, content);
     if (!content) { this.onChange(); this.maybeClose(page); return; }
     const asks = asksAlways(mail.page);
     if (page.phase.kind === "idle" && page.editSeq === page.sentSeq && !this.holds(page) && !(asks && this.doc.holdsPush(page.name, content)))
@@ -1245,12 +1256,14 @@ export class HostClient {
 
   /** Capture synchronously and send; resolves with the request's answer. `text` is
    * the page text this request hands to the host, when it hands one, and `fold`
-   * the root its producer folded into its pre-block. */
+   * the root its producer folded into its pre-block. A submit without one leaves
+   * what was typed since the last send to be sent. */
   private request(page: Page, request: Request, call: (id: number) => Promise<PageRefusal | null>,
     text?: SentText, fold: Fold | null = null): Promise<Answered> {
     const id = this.nextId++;
     if (text) this.sent(page, id, text.dto, fold);
-    page.phase = { kind: "sending", id, request, editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock, text };
+    const editSeq = request === "submit" && !text ? page.sentSeq : page.editSeq;
+    page.phase = { kind: "sending", id, request, editSeq, instance: this.instanceOf(page), clock: this.editClock, text };
     const answered = new Promise<Answered>((resolve) => page.answered.push(resolve));
     void call(id).then((refusal) => {
       if (refusal) for (const kind of text?.kinds ?? []) if (!page.kinds.includes(kind)) page.kinds.push(kind);

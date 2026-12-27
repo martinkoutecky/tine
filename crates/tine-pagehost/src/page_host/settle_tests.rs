@@ -221,6 +221,54 @@ fn a_taken_or_changed_place_leaves_the_old_page_and_its_links() {
     assert_eq!(at(&f, "c.md").as_deref(), Some("- other\n"));
 }
 
+/// Another program changes a page with a rewritten link before its save. What
+/// the rename made of it is joined with that, and is still the rename's: giving
+/// up the new page takes the link back too, now or after a restart.
+#[test]
+fn a_joined_link_goes_back_with_its_rename() {
+    let theirs = format!("{LINK}- theirs\n");
+    // A merge nobody finished: the new page asks about it.
+    let taken = "<<<<<<< a\n- one\n=======\n- two\n>>>>>>> b\n";
+    for restarts in [false, true] {
+        let mut f = renaming();
+        fs::write(f.graph.join("c.md"), taken).unwrap();
+        f.host.observe("c.md");
+        f.host.start_save("c.md");
+        assert!(f.host.pages["c.md"].conflict);
+        fs::write(f.graph.join("b.md"), &theirs).unwrap();
+        f.host.observe("b.md");
+        f.host.start_save("b.md");
+        let joined = f.host.pages["b.md"].buf.clone();
+        assert_eq!(joined, text(&format!("{RELINKED}- theirs\n")));
+        if restarts {
+            for key in ["b.md", "c.md"] {
+                f.host.begin_draft(key);
+                f.drain();
+            }
+            f = start(f);
+        } else {
+            // It holds the rename up no less than before, and is let go with it.
+            assert!(f.host.order.gated("b.md"));
+            let give_up = gives_up(&f.host, "c.md");
+            f.send("c.md", give_up);
+        }
+        ends(&mut f, Some(OLD), &theirs, Some(taken));
+    }
+}
+
+/// Another program writes the new link itself, in its own layout or with more:
+/// the page needs no save of Tine's, and the rename goes on to its end.
+#[test]
+fn a_link_another_program_rewrote_holds_no_rename_up() {
+    for theirs in ["- see [[C]]\r\n", "- see [[C]]\n- theirs\n"] {
+        let mut f = renaming();
+        fs::write(f.graph.join("b.md"), theirs).unwrap();
+        f.host.observe("b.md");
+        ends(&mut f, None, theirs, Some(OLD));
+        assert!(f.host.order.view().next().is_none());
+    }
+}
+
 /// The new page was written, then something changed before the start.
 #[test]
 fn a_change_after_the_new_page_was_written_keeps_every_text() {
