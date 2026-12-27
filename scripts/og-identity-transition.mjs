@@ -25,6 +25,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { remote } from "webdriverio";
 import { tauriCapabilities, webdriverServerArgs } from "./e2e-capabilities.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
+import { graphBytes, graphChanges } from "./lib/e2e-graph-bytes.mjs";
 import { IDENTITIES } from "./lib/app-identity.mjs";
 
 const need = (name) => {
@@ -163,11 +164,11 @@ const masterData = `${masterHome}/.local/share/${RELEASE_ID}`;
 const pristine = `${TMP}/master-home.pristine`;
 copyHome(masterHome, pristine);
 const masterTree = hashTree(masterData);
-// Opening a graph writes nothing into it on either build; any master-written
-// `.tine*` entry in the graph dir must survive og byte for byte.
-const graphTree = hashTree(graph);
+// Neither build writes into the graph beyond its id; any master-written `.tine*`
+// entry in the graph dir must survive og byte for byte.
+const graphBefore = graphBytes(graph);
 const graphUnchanged = (phase) => {
-  const changed = changedKeys(graphTree, hashTree(graph));
+  const changed = Object.values(graphChanges(graphBefore, graphBytes(graph))).flat();
   expect(phase, changed.length === 0, `graph dir changed: ${changed.join(", ")}`);
 };
 report.phases.master.files = Object.keys(masterTree).sort();
