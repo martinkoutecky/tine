@@ -1448,3 +1448,95 @@ fn a_refused_directive_leaves_the_view_as_it_was() {
         assert_eq!(view(&format!("{kept} {refused}")), view(kept), "{refused}");
     }
 }
+
+/// Whatever a page or a string is called, the printed query is read back as
+/// the same query, from the text pane and from a saved macro.
+#[test]
+fn any_name_and_any_string_read_back_as_the_same_query() {
+    const PARTS: [&str; 24] = [
+        "a",
+        "Martin's",
+        "\"q\"",
+        "@John",
+        "@",
+        "-7d",
+        " +3m",
+        " -- ",
+        "--",
+        "[",
+        "]",
+        "[[",
+        "]]",
+        "(",
+        ")",
+        "{",
+        ",",
+        "#",
+        "/*",
+        "\\",
+        " ",
+        "\u{e9}\u{4e2d}",
+        ".",
+        "'",
+    ];
+    let mut seed = 0x2545_F491_u64;
+    let mut pick = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
+    let mut saved = 0;
+    for round in 0..4000 {
+        let mut word = |breaks: bool| {
+            let mut word: String = (0..1 + pick(4)).map(|_| PARTS[pick(PARTS.len())]).collect();
+            if breaks && pick(12) == 0 {
+                word.push_str("\n-- x");
+            }
+            word + "z"
+        };
+        let filter = Filter::or(vec![
+            Filter::page_ref(word(false)),
+            Filter::off(Filter::attr(
+                Attr::Content,
+                CmpOp::Eq,
+                Value::text(word(true)),
+            )),
+            Filter::rel(Rel::Children, Quant::Any, Filter::page_ref(word(false))),
+            Filter::off(Filter::page_ref(word(false))),
+            Filter::attr(Attr::Content, CmpOp::Eq, Value::text(word(true))),
+        ]);
+        let query = Query {
+            anchor: Anchor::Block,
+            filter,
+            diagnostics: Vec::new(),
+            source: Source::Builder,
+        };
+        let pane = print_tql(&query);
+        let again = tql(&pane);
+        assert!(
+            again.diagnostics.is_empty(),
+            "{pane}: {:?}",
+            again.diagnostics
+        );
+        assert_eq!(again.filter, query.filter, "{pane}");
+        // Some text cannot stand in a macro; that is refused, never misread.
+        let view = ViewSettings::default();
+        let Ok(argument) = query_print(&query, &view, PrintDialect::TqlMacro, false) else {
+            continue;
+        };
+        saved += 1;
+        let raw = format!("x {{{{tine-query {argument} {{:limit 5}}}}}} it's");
+        let extent = crate::query_macro_extent(&raw).unwrap_or_else(|| panic!("{raw}"));
+        assert_eq!(extent.end, raw.len() - 5, "{raw}");
+        let (again, _) = crate::parse_query_input(
+            &extent.argument,
+            crate::QueryInput::MacroTql,
+            JournalDate::from_ordinal(20260904),
+            &(),
+        );
+        assert_eq!(again.filter, query.filter, "round {round}: {raw}");
+        assert_eq!(again.source.og_options(), "{:limit 5}", "{raw}");
+    }
+    assert!(saved > 400, "only {saved} queries could be saved");
+}
