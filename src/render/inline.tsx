@@ -23,7 +23,7 @@ import { changed, changedAny, pageChangeKey } from "../changeKeys";
 import { pushToast } from "../toasts";
 import { outboundAnchorAttrs } from "./ExternalLink";
 import {
-  anchorDecision, localTarget, mediaSource, webFileName, writtenLink, type MediaSource,
+  anchorDecision, mediaSource, webFileName, writtenLink, type MediaSource,
 } from "../names";
 import { copyImageFromSrc } from "../copyImage";
 import { parseBlock, parserReady } from "../text/parse";
@@ -109,10 +109,7 @@ function renderMacroBody(raw: string, blockId?: string, userArgs?: string[], raw
     case "youtube-timestamp": return drawn(<YoutubeTimestamp body={body} />);
     case "video": return drawn(<VideoMacro body={body} />);
     case "tweet": return drawn(<TweetMacro body={body} />);
-    case "img": {
-      const target = localTarget({ text: userArgs?.[0] ?? "" }, "img-macro");
-      return drawn(drawImage(body, mediaSource(target.route), blockId));
-    }
+    case "img": return drawn(drawImage(body, mediaSource(userArgs?.[0] ?? "", "img-macro"), blockId));
     case "cloze": return drawn(<ClozeMacro body={body} />);
     case "zotero": return drawn(<ZoteroMacro body={body} />);
     case "namespace": {

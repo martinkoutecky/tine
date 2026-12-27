@@ -248,10 +248,12 @@ describe("package-manager builds (TINE_PACKAGED_BY, tine#187)", () => {
       expect(updaterCheckMock, packaging).not.toHaveBeenCalled();
       expect(pushToastMock, packaging).not.toHaveBeenCalled();
     }
-    expect(await (await loadUpdate({ packagedBy: "Nixpkgs" })).update.packagedBy()).toEqual({ name: "Nixpkgs" });
-    expect(await (await loadUpdate({})).update.packagedBy()).toBe("none");
-    // An unanswerable probe is "unknown", never a fabricated "none": the controls stay as they were.
-    expect(await (await loadUpdate({ packagingReject: true })).update.packagedBy()).toBe("unknown");
+    expect(await (await loadUpdate({ packagedBy: "Nixpkgs" })).update.updatesComeFrom()).toEqual({ name: "Nixpkgs" });
+    expect(await (await loadUpdate({ packagedBy: "Nixpkgs", packaging: "msix" })).update.updatesComeFrom()).toEqual({ name: "Nixpkgs" });
+    expect(await (await loadUpdate({ packaging: "msix" })).update.updatesComeFrom()).toBe("store");
+    expect(await (await loadUpdate({})).update.updatesComeFrom()).toBe("none");
+    // An unanswerable probe names nobody: the controls stay as they were.
+    expect(await (await loadUpdate({ packagingReject: true })).update.updatesComeFrom()).toBe("unknown");
   });
 
   it("an unset packager changes nothing: the normal offer is still made", async () => {

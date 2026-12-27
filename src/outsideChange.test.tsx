@@ -27,7 +27,7 @@ import * as clipboard from "./actions/clipboard";
 import { QueryMacro } from "./query/QueryMacro";
 import { backendReadsQueries, blockRunResult } from "./tests/queryReadingsTestkit";
 import { installFileDrop } from "./filedrop";
-import { closeContextMenu, openBlockInSidebar, openContextMenu, openSheetCellContextMenu, rightSidebar, setRightSidebar } from "./ui";
+import { closeContextMenu, openBlockInSidebar, openContextMenu, openSheetCellContextMenu, rightSidebar, setRightSidebar, sidebarSurface } from "./ui";
 import { tabTitle } from "./shell/TabBar";
 import { beginPageHeaderEdit, deleteBlock, heldBlocks, setCollapsedTrees } from "./document";
 import { pageToDto } from "./document/convert";
@@ -254,8 +254,8 @@ describe("with the page and the sidebar on screen", () => {
 
   it.each([["the zoomed page", "main", "b"], ["the zoomed page, on a child", "main", "kid"], ["the card", "card", "b"], ["the card, on a child", "card", "kid"]])(
     "another program rewrites the block under an open editor in %s: editor, caret, scroll position and card stay", async (_, where, edited) => {
-      const { id, read, dispose } = await seen("- a\n- b\n\t- kid\n- c\n", "b");
-      const surface = where === "main" ? "main" : `sidebar:block:${id}`, root = () => where === "main" ? page() : cards();
+      const { read, dispose } = await seen("- a\n- b\n\t- kid\n- c\n", "b");
+      const surface = where === "main" ? "main" : sidebarSurface(rightSidebar()[0]), root = () => where === "main" ? page() : cards();
       startEditing(key(edited), 1, null, surface);
       await vi.waitFor(() => expect(editorIn(root()).value()).toBe(edited));
       const outline = page().querySelector(".ls-block")!.parentElement!, card = cards().firstElementChild!, reads = read.mock.calls.length, route = mainPaneRouter.route();

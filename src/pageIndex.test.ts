@@ -464,7 +464,7 @@ describe("page index: name-only inventory deltas", () => {
   it("patches typed link names in place: no page_inventory call, the same answers as a fresh read", async () => {
     const base = [file("Existing Page"), file("b"), alias("Nick", "pages/b.md"), absent("Ex"), absent("Team/Child")];
     const index = await answers(inventory(1, ...sorted(...base)));
-    const aliasRev = index.pageAliasRev();
+    const aliasRev = index.aliasNamesRev();
     // `[[E]]`, `[[Ex]]` (already referenced elsewhere), `[[Exi]]`, ... `[[Existing Page]]`.
     index.applyGraphAnswers(change(2, ["e"], [absent("E")]));
     index.applyGraphAnswers(change(3, ["e"], []));
@@ -473,7 +473,7 @@ describe("page index: name-only inventory deltas", () => {
     index.applyGraphAnswers(change(6, ["zz/ns", "😀", "￿"], [absent("😀"), absent("￿")]));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(backendMock.pageInventory).not.toHaveBeenCalled();
-    expect(index.pageAliasRev()).toBe(aliasRev);
+    expect(index.aliasNamesRev()).toBe(aliasRev);
     const names = ["Existing Page", "b", "Nick", "Ex", "E", "Exi", "ZZ/ns", "😀", "￿"];
     const patched = snapshot(index, names);
     // Rust orders keys by code point: U+FFFF before U+1F600 (JS `<` would not).
@@ -484,12 +484,14 @@ describe("page index: name-only inventory deltas", () => {
   it("an alias edit patches the alias entry and re-asks alias groups, still with no inventory IPC", async () => {
     const base = [file("a"), file("b"), absent("Later Alias")];
     const index = await answers(inventory(1, ...base));
-    const aliasRev = index.pageAliasRev();
+    const aliasRev = index.aliasNamesRev();
     index.applyGraphAnswers(change(2, ["later alias"], [alias("Later Alias", "pages/a.md")]));
+    const afterFirst = index.aliasNamesRev();
+    expect(afterFirst).not.toBe(aliasRev);
     index.applyGraphAnswers(change(3, ["nick"], [alias("nick", "pages/a.md", "pages/b.md")]));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(backendMock.pageInventory).not.toHaveBeenCalled();
-    expect(index.pageAliasRev()).toBe(aliasRev + 2);
+    expect(index.aliasNamesRev()).not.toBe(afterFirst);
     expect(index.navigationName("LATER ALIAS")).toBe("a");
     expect(index.resolvedTarget("Nick")).toEqual({ kind: "alias", owners: ["pages/a.md", "pages/b.md"] });
   });

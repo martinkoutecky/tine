@@ -1,4 +1,4 @@
-import { ednSlice, readEdn } from "./edn";
+import { readEdn } from "./edn";
 
 export interface QueryListOptions { breadcrumb?: boolean; groupByPage?: boolean; table?: boolean }
 
@@ -8,10 +8,9 @@ export function queryListOptions(source: string): QueryListOptions {
   const form = readEdn(source);
   const options: QueryListOptions = {};
   if (form?.kind !== "map") return options;
-  const bytes = new TextEncoder().encode(source);
-  for (let i = 0; i < form.children.length; i += 2) {
-    const key = ednSlice(bytes, form.children[i]);
-    const value = ednSlice(bytes, form.children[i + 1]);
+  for (let i = 0; i < form.items.length; i += 2) {
+    const key = form.items[i].text;
+    const value = form.items[i + 1].text;
     // OG treats nil as absent for breadcrumb-show?, but as false for grouping.
     if (key === ":breadcrumb-show?") options.breadcrumb = value !== "false";
     if (key === ":group-by-page?") options.groupByPage = value !== "false" && value !== "nil";
