@@ -27,8 +27,8 @@ const [ready, setReady] = createSignal(false);
 const [failed, setFailed] = createSignal(false);
 let initPromise: Promise<void> | null = null;
 
-/** Instantiate the wasm parser once (idempotent). Main awaits it before paint;
- *  Capture starts it before paint and defers structural reads until ready.
+/** Instantiate the wasm parser once (idempotent). Main and Capture await it
+ *  before they mount.
  *  Async (not `initSync`) so the vendored module compiles off the
  *  synchronous-compile size limit some engines enforce on the main thread. */
 export function initParser(): Promise<void> {
