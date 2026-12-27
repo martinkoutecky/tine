@@ -88,20 +88,10 @@ export interface Answered { took: boolean; refusal: Refusal | null }
 
 /** Whether Tine's own save wrote a version of a page whose sent text held given
  * blocks (`HostClient.watchBlocks`). `proved` turns true once and stays. */
-export interface BlockWatch { readonly proved: boolean; /** The page it is watched on now. */ readonly page: string; release(): void }
-
-/** What was put into one block, or on the page itself (its id is then ""), when the block being there proves nothing. */
-export interface SentText {
-  /** Whether the block's text, or the page's, still has it. */
-  holds(text: string): boolean;
-  /** No save can prove it any more: a text without it was taken since (Undo), the file's version was, or the page was
-   * given up. Told once, and it ends the watch. */
-  lost(): void;
-}
+export interface BlockWatch { readonly proved: boolean; release(): void }
 
 interface Watch {
   ids: readonly string[];
-  text?: SentText;
   /** The page's outstanding text request, and whether the DTO it sent held every id. */
   sent: { id: number; holds: boolean } | null;
   /** The newest version the host took, when its DTO held every id; else null. */
@@ -111,29 +101,25 @@ interface Watch {
   dead: boolean;
 }
 
-/** The blocks a sent text holds, with their texts: every id of its outline, the page's own text (its pre-block and,
- * since that can hold page properties too, its first block) under "", plus the root its
+/** The blocks a sent text holds: every id of its outline, plus the root its
  * producer folded into the pre-block when the pre-block still begins with the
  * fold's text as whole lines, where the projection put it (a reviewed union can
  * rewrite it; an equal line further down is someone else's). The text as sent,
  * never the window's document, and never an earlier send's fold.
  * O(blocks + fold text). */
-function heldTexts(dto: PageDto, fold: Fold | null): Map<string, string> {
+function heldIds(dto: PageDto, fold: Fold | null): Set<string> {
+  const ids = new Set<string>();
   const pending = [...dto.blocks];
-  const texts = new Map([["", `${dto.pre_block ?? ""}\n${pending[0]?.raw ?? ""}`]]);
   while (pending.length) {
     const block = pending.pop()!;
-    texts.set(block.id, block.raw);
+    ids.add(block.id);
     pending.push(...block.children);
   }
   const text = fold?.text.replace(/\n+$/, "");
   const pre = dto.pre_block ?? "";
-  if (fold && text && (pre === text || pre.startsWith(`${text}\n`))) texts.set(fold.id, text);
-  return texts;
+  if (fold && text && (pre === text || pre.startsWith(`${text}\n`))) ids.add(fold.id);
+  return ids;
 }
-
-const holds = ({ ids, text }: Watch, held: ReadonlyMap<string, string>): boolean =>
-  ids.every((id) => held.has(id) && (!text || text.holds(held.get(id)!)));
 
 /** Whether host text is what "always ask" asks about: the host's last disk
  * observation (equal revisions, or no file), clean and not at risk. Other
@@ -600,15 +586,6 @@ export class HostClient {
     this.doc.install(receiver, { kind: "page", dto: receiverDto });
     const clock = this.editClock;
     for (const page of [a, b]) this.edited(page);
-    // What was put into a block that moves goes with it: the receiver's save proves it.
-    const live = a.watches.filter((watch) => watch.text && !watch.dead && !watch.proved);
-    if (live.length) {
-      const left = heldTexts(sourceDto, folds[0]), received = heldTexts(receiverDto, folds[1]);
-      for (const watch of live) if (!holds(watch, left) && holds(watch, received)) {
-        a.watches = a.watches.filter((one) => one !== watch);
-        b.watches.push(Object.assign(watch, { held: null }));
-      }
-    }
     const id = this.nextId++;
     for (const page of [a, b]) page.phase = { kind: "sending", id, request: "move", editSeq: page.editSeq, instance: this.instanceOf(page), clock: this.editClock };
     this.sent(a, id, sourceDto, folds[0]);
@@ -775,36 +752,24 @@ export class HostClient {
    * took, and the DTO it took held them: a later version proves nothing (Use
    * disk leaves the page clean at one without them), an older one is not the
    * text the page holds now. The window's document speaks only through the fold
-   * its projection reports with the text it sends (`heldTexts`). A watch keeps
+   * its projection reports with the text it sends (`heldIds`). A watch keeps
    * that one version, however long a save stays blocked, and keeps the page
    * open until it is proved or released. A session change, a release or a
    * successful discard (Use disk) ends it. Null without client state for the page.
-   * With `text` the blocks being there is not enough: theirs must have it, and
-   * the watch ends as `lost` when no save can prove that any more.
    * A watched send walks its outline once and checks each watched id.
    * Publication checks one version per watch. */
-  watchBlocks(name: string, ids: readonly string[], text?: SentText): BlockWatch | null {
+  watchBlocks(name: string, ids: readonly string[]): BlockWatch | null {
     const page = this.pages.get(name);
     if (!page || !ids.length) return null;
-    const watch: Watch = { ids: [...ids], text, sent: null, held: null, proved: false, dead: false };
+    const watch: Watch = { ids: [...ids], sent: null, held: null, proved: false, dead: false };
     page.watches.push(watch);
-    // A move can have taken it to another page.
-    const on = () => [...this.pages.values()].find(({ watches }) => watches.includes(watch)) ?? page;
     return {
       get proved() { return watch.proved; },
-      get page() { return on().name; },
       release: () => {
-        const page = on();
         watch.dead = true; watch.ids = []; watch.sent = null; watch.held = null;
         queueMicrotask(() => this.maybeClose(page));
       },
     };
-  }
-
-  private lose(watch: Watch): void {
-    if (!watch.text || watch.proved || watch.dead) return;
-    watch.dead = true;
-    watch.text.lost();
   }
 
   /** The text request `id` hands `dto`, whose producer folded `fold` into its pre-block, to the host for `page`. */
@@ -813,8 +778,8 @@ export class HostClient {
     if (!page.watches.length) return;
     page.watches = page.watches.filter((watch) => !watch.dead);
     if (!page.watches.length) return;
-    const held = heldTexts(dto, fold);
-    for (const watch of page.watches) watch.sent = { id, holds: holds(watch, held) };
+    const held = heldIds(dto, fold);
+    for (const watch of page.watches) watch.sent = { id, holds: watch.ids.every((block) => held.has(block)) };
   }
 
   /** The host's own save wrote `version` of the page at `key`. */
@@ -1011,11 +976,10 @@ export class HostClient {
     for (const watch of page.watches) {
       // Use disk can retain ids on an equal install. End the watch before
       // considering a close or a later own save of those ids.
-      if (request === "discard" && result.refusal === null && !watch.proved) { this.lose(watch); watch.dead = true; }
+      if (request === "discard" && result.refusal === null && !watch.proved) watch.dead = true;
       if (watch.sent?.id !== answer.id) continue;
       // The host's buffer is this text now: an earlier taken version is superseded.
       if (answer.took) watch.held = watch.sent.holds ? answer.version : null;
-      if (answer.took && !watch.sent.holds) this.lose(watch);
       watch.sent = null;
     }
     // Text held from before the host took this window's input must never be
@@ -1467,7 +1431,6 @@ export class HostClient {
 
   private drop(page: Page): void {
     this.unwatch(page);
-    for (const watch of page.watches) this.lose(watch);
     if (page.timer) clearTimeout(page.timer);
     if (page.retry) clearTimeout(page.retry);
     if (page.key) this.byKey.delete(page.key);

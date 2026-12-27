@@ -355,7 +355,6 @@ export interface MessageArgs {
   "comment-replies": { "count": number };
   "comment-reply": {};
   "comment-reply-placeholder": {};
-  "comment-reply-waits": {};
   "comment-resolve": {};
   "comment-resolved-count": { "count": string | number };
   "comment-review-author-label": {};
@@ -1402,18 +1401,11 @@ export interface MessageArgs {
   "journals-prose-tasks-today": { "count": number };
   "journals-upcoming": {};
   "kept-text-capture": { "named": number; "title": string | number };
-  "kept-text-changed": {};
   "kept-text-copied": {};
-  "kept-text-draft": {};
-  "kept-text-formula": { "filter": number; "name": string | number; "page": string | number };
   "kept-text-list": { "count": number };
   "kept-text-not-copied": {};
   "kept-text-other": {};
   "kept-text-place-gone": {};
-  "kept-text-query": { "page": string | number; "placed": number };
-  "kept-text-query-changed": {};
-  "kept-text-reply": { "page": string | number };
-  "kept-text-show-saved": {};
   "kept-text-throw-away-confirmation": { "name": string | number };
   "kept-text-unreadable": { "count": number; "files": string | number };
   "kept-text-waits": { "count": number; "places": string | number };

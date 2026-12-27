@@ -21,7 +21,8 @@ import { node, formatForBlock, threadRootOf, editingId, editingSurface, endEdit 
 import { replyFocusRequest } from "../commentReplyFocus";
 import { newResizeObserver, requestFrame, viewportOf } from "../../windowRealm";
 import { t } from "../../i18n";
-import { drawThread, replyWaits } from "../commentMargin";
+import { commentDraftState } from "../commentDraftState";
+import { registerReplyDraft } from "../commentMargin";
 import { useResolvedComments } from "./CommentResolutionScope";
 import { NO_COMMENT_CHILDREN, type CommentChildren } from "../commentChildren";
 import { useCommentReview } from "../commentReview";
@@ -53,8 +54,8 @@ function CommentEntry(props: { parentId: string; comments: readonly string[]; so
   });
   const openComments = createMemo(() => entries().filter(entry => !entry.resolved).map(entry => entry.id), [], { equals: sameIds });
   const resolvedComments = createMemo(() => entries().filter(entry => entry.resolved).map(entry => entry.id), [], { equals: sameIds });
-  // Medium only: open threads the renderer drew no highlight for, or in which an
-  // unsent reply waits, keep a block marker. One answer (review round 2, AR-1): the coverage the renderer
+  // Medium only: open threads the renderer drew no highlight for keep a block
+  // marker. One answer (review round 2, AR-1): the coverage the renderer
   // reported, never a re-derivation from the source. While the block is edited
   // nothing is rendered, so the last answer stays (minus closed threads).
   const unanchored = createMemo<string[]>(previous => {
@@ -62,10 +63,8 @@ function CommentEntry(props: { parentId: string; comments: readonly string[]; so
     const open = openComments();
     const drawn = props.coverage?.drawn();
     if (!drawn) return previous.filter(id => open.includes(id));
-    return open.filter(id => !drawn.has(id) || replyWaits(id));
+    return open.filter(id => !drawn.has(id));
   }, [], { equals: sameIds });
-  const waits = () => openComments().find(replyWaits);
-  const markerLabel = () => waits() ? t("comment-reply-waits") : phone() ? openLabel() : t("comment-unanchored-marker", { count: unanchored().length });
   // One bridge per block: hover arms it, explicit entry (tap, Enter, marker) holds it open.
   const peek = createPeekBridge(wide);
   const [target, setTarget] = createSignal<{ id: string; anchor: HTMLElement }>();
@@ -224,18 +223,24 @@ function CommentEntry(props: { parentId: string; comments: readonly string[]; so
     </div>
     <SurfaceContext.Provider value={surface}>
       {/* Only the selected passage's threads are mounted (review round 3,
-          PC-4/PC-9); an unsent reply outlives its composer (src/keptText.ts). */}
+          PC-4/PC-9); unsent drafts outlive their composers through the leases
+          this entry holds below (`commentDraftState`). */}
       <Show when={visibleOrder()[0]} keyed>{_key =>
         <CommentGroup ids={visibleOrder()} render={id => <MarginContext.Provider value={{ api, thread: { root: id, parent: props.parentId, order: visibleOrder } }}><Block id={id} /></MarginContext.Provider>} />}</Show>
     </SurfaceContext.Provider>
   </div>;
   return <span class="comment-entry" ref={host}>
-    <For each={props.comments}>{id => { onCleanup(drawThread(id)); return null; }}</For>
+    <For each={props.comments}>{id => {
+      const state = commentDraftState(id);
+      onCleanup(registerReplyDraft(state.draft, id));
+      return null;
+    }}</For>
     <Show when={!wide()}>
       <Show when={phone() ? openComments().length > 0 : unanchored().length > 0}>
-        <button type="button" class="margin-marker" classList={{ "comment-unanchored-marker": !phone(), "comment-reply-waits": !!waits() }}
-          title={markerLabel()} aria-label={markerLabel()}
-          onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); open(waits() ?? (phone() ? openComments() : unanchored())[0], e.currentTarget); }}><CommentGlyph /></button>
+        <button type="button" class="margin-marker" classList={{ "comment-unanchored-marker": !phone() }}
+          title={phone() ? openLabel() : t("comment-unanchored-marker", { count: unanchored().length })}
+          aria-label={phone() ? openLabel() : t("comment-unanchored-marker", { count: unanchored().length })}
+          onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); open((phone() ? openComments() : unanchored())[0], e.currentTarget); }}><CommentGlyph /></button>
       </Show>
       <Show when={resolvedComments().length > 0}><button type="button" class="comment-resolved-entry" title={resolvedLabel()} aria-label={resolvedLabel()}
         onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); open(resolvedComments()[0], e.currentTarget); }}>{resolvedLabel()}</button></Show>

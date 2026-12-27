@@ -466,7 +466,7 @@
       "stability":"burn-in"
     },
     "scripts/e2e-typed-text.mjs": {
-      "contracts": [{"class":"exact-safety-interoperability","userOutcome":"A comment reply, a formula, a query edited as text, custom CSS and a Quick Capture with its title are typed, one per start, and the app is killed a second after the last key. After the next start each text is whole in its own box and all five are in Unsaved work with what they belong to; the graph's files are unchanged.","blocking":true,"authority":"GH #967; GH #1041; docs/adr/0084; UI-TYPED-TEXT-WAITS"}],
+      "contracts": [{"class":"exact-safety-interoperability","userOutcome":"Custom CSS and a Quick Capture with its title are typed, one per start, and the app is killed a second after the last key. After the next start each text is whole in its own box and both are in Unsaved work with what they belong to; the graph's files are unchanged.","blocking":true,"authority":"GH #967; GH #1041; docs/adr/0084; UI-TYPED-TEXT-WAITS"}],
       "acceptableVariations": ["Notice wording beyond the capture's title, list order and layout, start and render latency."],
       "nonRequirements": ["Exact pixels or DOM nesting; native certification outside Linux WebKitGTK; closing, switching, full disks and two windows are covered by component and store tests."],
       "stability":"burn-in"

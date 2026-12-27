@@ -1,7 +1,7 @@
 // What is typed into a box that waits for its button survives a kill (SIGKILL) a second after the last key:
-// a comment reply, a formula, a query as text, custom CSS, and Quick Capture with a title. One box is typed
-// per start, and nothing is closed or left before the kill. The last start finds each text in its own box and
-// all five in "Unsaved work"; the graph's files are as they were.
+// custom CSS, and Quick Capture with a title. One box is typed per start, and nothing is closed or left before
+// the kill. The last start finds each text in its own box and both in "Unsaved work"; the graph's files are as
+// they were.
 // Env: TINE_APP, E2E_ARTIFACT_DIR; Linux only (SIGKILL, a second `tine --capture`).
 import fs from "node:fs";
 import os from "node:os";
@@ -13,7 +13,6 @@ import { remote } from "webdriverio";
 import { APP_ID } from "./lib/app-identity.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { ensurePrivateSessionBus } from "./lib/e2e-session-bus.mjs";
-import { openPageByName } from "./lib/e2e-navigation.mjs";
 import { editorSelector } from "./lib/e2e-block-editor.mjs";
 import { installAccountHome } from "./lib/e2e-account-home.mjs";
 import { tauriCapabilities, webdriverServerArgs } from "./e2e-capabilities.mjs";
@@ -27,9 +26,7 @@ const run = fs.mkdtempSync(path.join(artifacts, "native-"));
 const graph = path.join(run, "graph");
 const FILES = {
   "logseq/config.edn": "{:tine/guide-announced? true}\n",
-  "pages/Talk.md": "- first then last\n\t- Needle one\n\t  tine.quote:: first\n",
-  "pages/Table.md": "- Sums\n  tine.view:: table\n  tine.fields:: points=number\n  tine.formula.tier:: points + 1\n\t- Alpha\n\t  points:: 1\n",
-  "pages/Ask.md": "- {{query (task TODO)}}\n- TODO one\n",
+  "pages/Talk.md": "- first then last\n",
 };
 for (const [name, text] of Object.entries(FILES)) {
   fs.mkdirSync(path.dirname(path.join(graph, name)), { recursive: true });
@@ -82,11 +79,6 @@ async function launch() {
   await browser.$(".graph-switch-btn").waitForExist({ timeout: 30_000 });
 }
 const until = (condition, timeoutMsg, timeout = 15_000) => browser.waitUntil(condition, { timeout, interval: 100, timeoutMsg });
-const press = (selector, text) => until(() => browser.execute((selector, text) => {
-  const found = [...document.querySelectorAll(selector)].find(element => (element.textContent ?? "").includes(text));
-  found?.click();
-  return !!found;
-}, selector, text), `no ${selector} ${text}`);
 async function command(query, label) {
   await browser.keys(["Control", "k"]);
   await browser.keys("NULL");
@@ -103,38 +95,6 @@ const focus = async selector => {
 };
 
 const BOXES = [
-  { name: "a reply", text: "a reply not sent", field: ".comment-reply-draft", open: async () => {
-    await openPageByName(browser, "Talk");
-    await until(() => browser.execute(() => {
-      if (document.querySelector(".comment-reply-draft")) return true;
-      // A tap: a mouse click on the quoted words edits their block.
-      const quote = document.querySelector(".comment-quote-anchor[data-comment-id]");
-      quote?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch" }));
-      quote?.click();
-      return false;
-    }), "the thread did not open");
-  } },
-  { name: "a formula", text: "points + ", field: "textarea.formula-editor-textarea", open: async () => {
-    await openPageByName(browser, "Table");
-    await until(() => browser.execute(() => {
-      const header = [...document.querySelectorAll(".sheet-field-header")].find(element => (element.textContent ?? "").includes("tier"));
-      header?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 120, clientY: 120 }));
-      return !!header;
-    }), "the formula has no column");
-    await press(".ctx-item", "Edit formula");
-    await until(() => browser.execute(() => {
-      if (document.querySelector("textarea.formula-editor-textarea")) return true;
-      document.querySelector(".formula-editor-raw-toggle")?.click();
-      return false;
-    }), "the formula did not open as text");
-  } },
-  { name: "a query", text: "@block and content has", field: ".query-text-pane-input", open: async () => {
-    await openPageByName(browser, "Ask");
-    await browser.$(".page-blocks .query-block .qc-actions > summary").waitForExist({ timeout: 15_000 });
-    await browser.$(".page-blocks .query-block .qc-actions > summary").click();
-    await press("button", "Edit as text");
-    await until(async () => !!await value(".query-text-pane-input"), "the query did not open as text");
-  } },
   { name: "custom CSS", text: "/* a style not saved */", field: ".css-editor textarea", open: () => command("custom.css", "Edit custom.css") },
 ];
 const CAPTURE = { title: "A page to be", text: "a thought not filed" };
@@ -196,10 +156,10 @@ try {
 
   stage = "all are in Unsaved work, with their places";
   await command("unsaved", "Unsaved work");
-  await until(async () => await browser.execute(() => document.querySelectorAll(".kept-text-entry").length) === 5, "the list does not hold five texts");
+  await until(async () => await browser.execute(() => document.querySelectorAll(".kept-text-entry").length) === 2, "the list does not hold two texts");
   const listed = await browser.execute(() => [...document.querySelectorAll(".kept-text-entry")].map(entry => entry.textContent));
   await browser.saveScreenshot(path.join(run, "unsaved-work.png"));
-  for (const [text, place] of [["a reply not sent", "Talk"], ["points + ", "Table"], ["@block and content has", "Ask"], ["a style not saved", ""], [CAPTURE.text, CAPTURE.title]])
+  for (const [text, place] of [["a style not saved", ""], [CAPTURE.text, CAPTURE.title]])
     assert(listed.some(entry => entry.includes(text) && entry.includes(place)), `${text} (${place}) is not listed: ${JSON.stringify(listed)}`);
   passed.push(stage);
 
@@ -211,8 +171,9 @@ try {
 
   stage = "nothing was written into the graph";
   for (const [name, text] of Object.entries(FILES)) assert(fs.readFileSync(path.join(graph, name), "utf8") === text, `${name} changed`);
+  assert(!fs.existsSync(path.join(graph, "logseq/custom.css")), "custom.css was written");
   for (const dir of ["pages", "journals"]) for (const name of fs.readdirSync(path.join(graph, dir)))
-    assert(!/not sent|not filed|points \+ $/m.test(fs.readFileSync(path.join(graph, dir, name), "utf8")), `a kept text is in ${name}`);
+    assert(!/not saved|not filed/.test(fs.readFileSync(path.join(graph, dir, name), "utf8")), `a kept text is in ${name}`);
   passed.push(stage);
   console.log(`PASS: ${passed.join("; ")}. ${run}`);
 } catch (error) {

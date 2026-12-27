@@ -1,6 +1,5 @@
-//! Typed text that is in no page yet: a reply, a capture, custom CSS, a formula
-//! or a query that waits for its button. It waits here, in the app folder, never
-//! in the graph.
+//! Typed text that is in no page yet: a capture or custom CSS that waits for its
+//! button. It waits here, in the app folder, never in the graph.
 //!
 //! Layout: `<app data>/kept-text/<graph id>/<name>.json`, one file per stretch of
 //! typing. The graph id is the register's lasting name

@@ -305,7 +305,6 @@
   white-space: nowrap;
 }
 .comment-header > .comment-actions { flex: 0 0 auto; }
-.comment-reply-waits { color: var(--text-muted); font-size: 10px; font-style: italic; }
 .comment-date { color: var(--text-muted); font-size: 10px; margin-inline-start: auto; }
 .comment-header { flex-wrap: wrap; gap: 4px; }
 .comment-resolved-toggle {

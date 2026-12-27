@@ -369,34 +369,3 @@ it("releasing the last watch installs held content before close", async () => {
   expect(ctx.doc.dto("P")!.blocks[0].raw).toBe("external");
   expect(ctx.host.count("close")).toBe(1);
 });
-
-const part = (text: string, lost: () => void = () => {}) => ({ holds: (raw: string) => raw.includes(text), lost });
-
-it("with a text the block being there proves nothing: its text must hold it, and one taken without it says that it is lost", async () => {
-  const ctx = await setup();
-  await opened(ctx, "P", 3);
-  const lost = vi.fn(), kept = vi.fn();
-  const gone = ctx.client.watchBlocks("P", ["P-1"], part("typed", lost))!, there = ctx.client.watchBlocks("P", ["P-1"], part("other", kept))!;
-  await sendAndTake(ctx, "typed and other", 4);
-  expect(lost).not.toHaveBeenCalled();
-  await sendAndTake(ctx, "other", 5);
-  expect(lost).toHaveBeenCalledTimes(1);
-  await sendAndTake(ctx, "typed and other", 6);
-  await ownSave(ctx, 6);
-  expect([gone.proved, there.proved]).toEqual([false, true]);
-  expect(kept).not.toHaveBeenCalled();
-  expect(lost).toHaveBeenCalledTimes(1);
-});
-
-it("a page's own text is watched under no id, and a retired client says that what is not proved is lost", async () => {
-  const ctx = await setup();
-  await opened(ctx, "P", 3);
-  const lost = vi.fn(), saved = vi.fn();
-  const own = ctx.client.watchBlocks("P", [""], part("typed", saved))!;
-  await sendAndTake(ctx, "typed", 4);
-  await ownSave(ctx, 4);
-  expect(own.proved).toBe(true);
-  ctx.client.watchBlocks("P", ["P-1"], part("typed", lost));
-  ctx.client.retire();
-  expect([saved.mock.calls.length, lost.mock.calls.length]).toEqual([0, 1]);
-});

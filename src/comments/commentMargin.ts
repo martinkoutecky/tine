@@ -6,28 +6,23 @@
 
 import { editingId, startEditing, formatForBlock, node as docNode } from "../document";
 import { commentMarginHidden, forceCommentMarginShown, persistCommentMarginHidden } from "../prefs/state";
-import { keptBoxAt } from "../keptPlace";
+import { clearOnBindingInvalidated } from "../binding";
 import { threadRootOf } from "./margin";
 import { pushToast } from "../toasts";
 import { msg } from "../i18n";
 
-/** The box of a reply to the comment `root`: its text is kept until it is sent. */
-export const replyBox = (root: string) => keptBoxAt(root, undefined, (place) => place.kind === "reply", (at) => ({ kind: "reply", at: at! }));
-/** Whether an unsent reply waits in the thread of the comment `root`. */
-export const replyWaits = (root: string): boolean => !!replyBox(root).waiting();
-
-// The threads that are drawn now, one entry per place that draws them.
-const drawn = new Set<{ readonly root: string }>();
-/** A thread is drawn until the returned call. */
-export function drawThread(root: string): () => void {
-  const entry = { root };
-  drawn.add(entry);
-  return () => void drawn.delete(entry);
+// Unsent reply drafts live in the composers' textareas, outside the document.
+const replyDrafts = new Map<() => string, string | undefined>();
+clearOnBindingInvalidated(() => replyDrafts.clear());
+/** A mounted reply composer registers how to read its draft. */
+export function registerReplyDraft(draft: () => string, root?: string): () => void {
+  replyDrafts.set(draft, root);
+  return () => void replyDrafts.delete(draft);
 }
 
-/** Whether an unsent reply waits in one of `roots`, or in any thread that is drawn. */
-export function hasPendingReplyDraft(roots: readonly string[] = [...drawn].map((entry) => entry.root)): boolean {
-  return roots.some(replyWaits);
+/** Visibility changes must not discard a mounted composer's unsent text. */
+export function hasPendingReplyDraft(roots?: readonly string[]): boolean {
+  return [...replyDrafts].some(([draft, root]) => (!roots || root !== undefined && roots.includes(root)) && !!draft().trim());
 }
 
 /** Move a caret that sits in a comment thread to the commented block (its text is

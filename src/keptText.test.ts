@@ -1,14 +1,13 @@
 // The one holder of typed text that is in no page yet, against a file store that can fail, answer late, or
 // belong to two windows at once.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createEffect, createRoot } from "solid-js";
 import { backend } from "./interface/backend";
 import { setGraphMeta } from "./graphSession";
-import { dropText, flushKeptTexts, keepText, keptBox, loadKeptTexts, resetKeptTextsForTests, sentText, settle, unreadableTexts, waitingTexts, type KeptPlace } from "./keptText";
+import { dropText, flushKeptTexts, keepText, keptBox, loadKeptTexts, resetKeptTextsForTests, settle, unreadableTexts, waitingTexts, type KeptPlace } from "./keptText";
 import { setToasts, toasts } from "./toasts";
 import type { GraphMeta } from "./types";
 
-const reply: KeptPlace = { kind: "reply", at: { on: "block", page: "P", kind: "page", raw: "a comment" } };
+const style: KeptPlace = { kind: "css", global: false, saved: "" };
 const graph = (key: string) => setGraphMeta({ key, root: `/${key}` } as unknown as GraphMeta);
 const files = async (of: string | null = "g") => (await backend().keptTexts(of)).texts.map(({ text }) => text).sort();
 const shown = () => waitingTexts().map(({ text }) => text);
@@ -25,12 +24,12 @@ afterEach(async () => {
 
 it("a minute of typing without a pause writes at most once a second, only its own text, and loses at most the last second", async () => {
   const keep = vi.spyOn(backend(), "keepText");
-  const other = keepText(undefined, reply, "another reply");
+  const other = keepText(undefined, style, "another style");
   await vi.advanceTimersByTimeAsync(1);
   let id: string | undefined, typed = "";
   for (let ms = 0; ms < 60_000; ms += 50) {
     typed += "x";
-    id = keepText(id, reply, typed);
+    id = keepText(id, style, typed);
     await vi.advanceTimersByTimeAsync(50);
     const file = (await files()).find((text) => text.startsWith("x"))!;
     expect(typed.length - file.length).toBeLessThanOrEqual(1000 / 50);
@@ -44,56 +43,31 @@ it("a minute of typing without a pause writes at most once a second, only its ow
 });
 
 it("a box that is left is written at that moment, not when the second is over", async () => {
-  const id = keepText(undefined, reply, "one");
+  const id = keepText(undefined, style, "one");
   await vi.advanceTimersByTimeAsync(1);
-  keepText(id, reply, "one two");
+  keepText(id, style, "one two");
   await settle(id);
   expect(await files()).toEqual(["one two"]);
 });
 
-it("a box made again and again only to ask what waits, as a thread's marker is, brings no write forward", async () => {
-  const place = (): KeptPlace => reply, mine = ({ place }: { place: KeptPlace }) => place.kind === "reply";
-  const box = keptBox(mine, place);
-  box.type("a");
-  await vi.advanceTimersByTimeAsync(1);
-  const keep = vi.spyOn(backend(), "keepText");
-  const stop = createRoot((dispose) => {
-    createEffect(() => void keptBox(mine, place).waiting());
-    return dispose;
-  });
-  for (const text of ["ab", "abc", "abcd"]) { box.type(text); await vi.advanceTimersByTimeAsync(10); }
-  stop();
-  await vi.advanceTimersByTimeAsync(10);
-  expect(keep).not.toHaveBeenCalled();
-  box.leave();
-  await vi.advanceTimersByTimeAsync(1);
-  expect(await files()).toEqual(["abcd"]);
-});
-
-it("a sent text goes only once what it was sent to is saved; killed before that it is offered again, killed after it is not", async () => {
-  let saved = false;
-  const id = keepText(undefined, reply, "sent at once");
-  sentText(id, async () => saved);
-  await vi.advanceTimersByTimeAsync(1);
-  expect(shown(), "no box shows it any more").toEqual([]);
-  expect(await files()).toEqual(["sent at once"]);
-  killed();
+it("an open box keeps the title typed in it, whatever another window makes of the file; both stay", async () => {
+  await backend().keepText(null, { id: "c.json", rev: "r", place: titled("Monday"), text: "milk", at: 1 }, []);
   await loadKeptTexts();
-  expect(shown()).toEqual(["sent at once"]);
-  sentText(waitingTexts()[0].id, async () => saved);
-  saved = true;
-  await vi.advanceTimersByTimeAsync(5000);
-  expect(await files()).toEqual([]);
-  killed();
+  const box = keptBox(({ place }) => place.kind === "capture", () => titled(""));
+  box.open();
+  await backend().keepText(null, { id: "c.json", rev: "theirs", place: titled("Tuesday"), text: "milk", at: 2 }, ["r"]);
   await loadKeptTexts();
-  expect(shown()).toEqual([]);
+  expect(box.waiting()?.place).toEqual(titled("Monday"));
+  box.type("milk", { title: "Monday, early" });
+  await flushKeptTexts();
+  expect(await titles()).toEqual(["Monday, early", "Tuesday"]);
 });
 
 it("a removal comes after the write that is still on its way, and the text does not come back", async () => {
   const real = backend().keepText.bind(backend());
   let land!: () => void;
   vi.spyOn(backend(), "keepText").mockImplementationOnce(async (...args) => { await new Promise<void>((done) => { land = done; }); return real(...args); });
-  const id = keepText(undefined, reply, "gone");
+  const id = keepText(undefined, style, "gone");
   await vi.advanceTimersByTimeAsync(1);
   const dropped = dropText(id);
   land();
@@ -104,11 +78,11 @@ it("a removal comes after the write that is still on its way, and the text does 
 });
 
 it("two windows that type on from one text keep both, and Throw away removes the one that was shown", async () => {
-  const id = keepText(undefined, reply, "one");
+  const id = keepText(undefined, style, "one");
   await settle(id);
   const [file] = (await backend().keptTexts("g")).texts;
   await backend().keepText("g", { ...file, rev: "theirs", text: "one, the other window" }, [file.rev]);
-  keepText(id, reply, "one, this window");
+  keepText(id, style, "one, this window");
   await settle(id);
   expect(await files()).toEqual(["one, the other window", "one, this window"]);
   await loadKeptTexts();
@@ -125,7 +99,7 @@ it("two windows that type on from one text keep both, and Throw away removes the
 });
 
 it("a text belongs to its graph and is offered in no other; one of no graph is offered in each", async () => {
-  await settle(keepText(undefined, reply, "for g"));
+  await settle(keepText(undefined, style, "for g"));
   await settle(keepText(undefined, { kind: "capture", title: "" }, "captured"));
   graph("other");
   await loadKeptTexts();
@@ -136,10 +110,10 @@ it("a text belongs to its graph and is offered in no other; one of no graph is o
 });
 
 it("a full disk: one notice, the text counts as unsaved, the older file stays, and it is written once there is room", async () => {
-  const id = keepText(undefined, reply, "older");
+  const id = keepText(undefined, style, "older");
   await settle(id);
   const failing = full();
-  keepText(id, reply, "older and newer");
+  keepText(id, style, "older and newer");
   expect((await flushKeptTexts()).map(({ text }) => text)).toEqual(["older and newer"]);
   await vi.advanceTimersByTimeAsync(20_000);
   expect(toasts().filter(({ kind }) => kind === "error")).toHaveLength(1);
@@ -150,10 +124,11 @@ it("a full disk: one notice, the text counts as unsaved, the older file stays, a
   expect(await flushKeptTexts()).toEqual([]);
 });
 
-it("a full disk does not hold a text that is saved where it was sent", async () => {
+it("a full disk does not hold a text that was saved or thrown away", async () => {
   full();
-  const id = keepText(undefined, reply, "sent");
-  sentText(id, async () => true);
+  const id = keepText(undefined, style, "saved");
+  await flushKeptTexts();
+  void dropText(id);
   expect(await flushKeptTexts()).toEqual([]);
 });
 
@@ -173,7 +148,7 @@ it("a listing that was asked for before a text was kept does not remove it", asy
     .mockImplementationOnce(async () => { await asked; return { texts: [], unreadable: [] }; });
   const listing = loadKeptTexts();
   await vi.advanceTimersByTimeAsync(1);
-  await settle(keepText(undefined, reply, "typed meanwhile"));
+  await settle(keepText(undefined, style, "typed meanwhile"));
   answer();
   await listing;
   expect(shown()).toEqual(["typed meanwhile"]);
@@ -186,7 +161,7 @@ it.each(["before", "after"])("the first key of a new text %s the folder is asked
   vi.spyOn(backend(), "keepText").mockImplementationOnce(async (...args) => { await new Promise<void>((done) => { land = done; }); return write(...args); });
   const empty = async () => { await new Promise<void>((done) => { read.push(done); }); return { texts: [], unreadable: [] }; };
   vi.spyOn(backend(), "keptTexts").mockImplementationOnce(empty).mockImplementationOnce(empty).mockImplementation(real);
-  const key = async () => { const id = keepText(undefined, reply, "a"); await vi.advanceTimersByTimeAsync(1); return id; };
+  const key = async () => { const id = keepText(undefined, style, "a"); await vi.advanceTimersByTimeAsync(1); return id; };
   let id = when === "before" ? await key() : "";
   const listing = loadKeptTexts();
   await vi.advanceTimersByTimeAsync(1);
@@ -197,7 +172,7 @@ it.each(["before", "after"])("the first key of a new text %s the folder is asked
   read.forEach((answer) => answer());
   await listing;
   expect(waitingTexts().map((text) => text.id)).toEqual([id]);
-  keepText(id, reply, "ab");
+  keepText(id, style, "ab");
   await settle(id);
   await loadKeptTexts();
   expect(shown()).toEqual(["ab"]);
@@ -205,7 +180,7 @@ it.each(["before", "after"])("the first key of a new text %s the folder is asked
 });
 
 it("a text thrown away while the folder is read does not come back with that reading", async () => {
-  const id = keepText(undefined, reply, "gone");
+  const id = keepText(undefined, style, "gone");
   await settle(id);
   const real = backend().keptTexts.bind(backend()), old = await real("g");
   let answer!: () => void;
@@ -223,23 +198,20 @@ it("a text thrown away while the folder is read does not come back with that rea
 const titled = (title: string): KeptPlace => ({ kind: "capture", title });
 const titles = async () => (await backend().keptTexts(null)).texts.map(({ place }) => (place as { title: string }).title).sort();
 
-it.each<[string, (typed: string) => KeptPlace, string | null]>([
-  ["the title of a capture", titled, null],
-  ["the name of a new formula", (typed) => ({ kind: "formula", at: null, mode: "add", typed }), "g"],
-])("another window changes only %s: the list shows it, and Throw away of the older one leaves it", async (_what, place, of) => {
-  const id = keepText(undefined, place("Monday"), "milk");
+it("another window changes only the title of a capture: the list shows it, and Throw away of the older one leaves it", async () => {
+  const id = keepText(undefined, titled("Monday"), "milk");
   await settle(id);
-  const older = waitingTexts()[0], [file] = (await backend().keptTexts(of)).texts;
-  await backend().keepText(of, { ...file, rev: "theirs", place: place("Tuesday") }, [file.rev]);
+  const older = waitingTexts()[0], [file] = (await backend().keptTexts(null)).texts;
+  await backend().keepText(null, { ...file, rev: "theirs", place: titled("Tuesday") }, [file.rev]);
   await dropText(id, older.rev);
-  expect((await backend().keptTexts(of)).texts).toHaveLength(1);
+  expect(await titles()).toEqual(["Tuesday"]);
   await loadKeptTexts();
-  expect(waitingTexts().map((text) => text.place)).toEqual([place("Tuesday")]);
+  expect(waitingTexts().map((text) => text.place)).toEqual([titled("Tuesday")]);
   // The question was asked about the older one.
   await dropText(waitingTexts()[0].id, older.rev);
   expect(waitingTexts()).toHaveLength(1);
   await dropText(waitingTexts()[0].id);
-  expect((await backend().keptTexts(of)).texts).toEqual([]);
+  expect(await titles()).toEqual([]);
 });
 
 it("two windows that change only the title of one capture keep both", async () => {
@@ -254,12 +226,12 @@ it("two windows that change only the title of one capture keep both", async () =
 
 it.each([0, 1])("%i writes reached the disk but were answered with an error: Throw away removes the text for good", async (before) => {
   let id: string | undefined;
-  if (before) await settle(id = keepText(undefined, reply, "one"));
+  if (before) await settle(id = keepText(undefined, style, "one"));
   const real = backend().keepText.bind(backend());
   const failing = vi.spyOn(backend(), "keepText").mockImplementation(async (...args) => { await real(...args); throw new Error("the folder was not synced"); });
-  id = keepText(id, reply, "one two");
+  id = keepText(id, style, "one two");
   await settle(id);
-  id = keepText(id, reply, "one two three");
+  id = keepText(id, style, "one two three");
   await settle(id);
   expect(await files()).toEqual(["one two three"]);
   await dropText(id);
@@ -274,9 +246,9 @@ it("a key typed while an earlier write is under way, or while another text is wr
   const real = backend().keepText.bind(backend());
   let land!: () => void;
   const slow = vi.spyOn(backend(), "keepText").mockImplementation(async (...args) => { await new Promise<void>((done) => { land = done; }); return real(...args); });
-  const id = keepText(undefined, reply, "A");
+  const id = keepText(undefined, style, "A");
   await vi.advanceTimersByTimeAsync(1);
-  keepText(id, reply, "AB");
+  keepText(id, style, "AB");
   land();
   // The write of "A" is answered; its step has not ended yet, however many turns that takes.
   for (let turns = 0; turns < 8; turns++) {
@@ -285,15 +257,15 @@ it("a key typed while an earlier write is under way, or while another text is wr
     await vi.advanceTimersByTimeAsync(0);
     expect(await flushed).toEqual([]);
     expect(await files()).toEqual([`AB${"C".repeat(turns)}`]);
-    keepText(id, reply, `AB${"C".repeat(turns + 1)}`);
+    keepText(id, style, `AB${"C".repeat(turns + 1)}`);
     for (let turn = 0; turn < turns; turn++) await Promise.resolve();
   }
   await flushKeptTexts();
   const other = vi.spyOn(backend(), "keepText").mockImplementationOnce(async (...args) => { await new Promise<void>((done) => { land = done; }); return real(...args); });
-  keepText(undefined, reply, "another");
+  keepText(undefined, style, "another");
   const flushed = flushKeptTexts();
   await vi.advanceTimersByTimeAsync(1);
-  keepText(id, reply, "last");
+  keepText(id, style, "last");
   land();
   expect(await flushed).toEqual([]);
   expect(await files()).toEqual(["another", "last"]);
@@ -302,21 +274,22 @@ it("a key typed while an earlier write is under way, or while another text is wr
 
 it("a text of a newer Tine, or of a box this one does not know, is listed, never written again, and can be thrown away", async () => {
   const theirs = (id: string, place: unknown) => ({ id, rev: id, place, text: id, at: 1 });
-  const strange = [theirs("newer.json", null), theirs("kind.json", { kind: "poem" }), theirs("shape.json", { kind: "reply", at: { page: "P" } })];
+  const strange = [theirs("newer.json", null), theirs("kind.json", { kind: "poem" }), theirs("shape.json", { kind: "css", saved: 5 }),
+    theirs("reply.json", { kind: "reply", at: { on: "block", page: "P", kind: "page", raw: "a comment" } })];
   for (const text of strange) await backend().keepText("g", text, []);
   await loadKeptTexts();
-  expect(shown().sort()).toEqual(["kind.json", "newer.json", "shape.json"]);
-  expect(waitingTexts().map(({ place }) => place.kind)).toEqual(["other", "other", "other"]);
+  expect(shown().sort()).toEqual(["kind.json", "newer.json", "reply.json", "shape.json"]);
+  expect(waitingTexts().map(({ place }) => place.kind)).toEqual(["other", "other", "other", "other"]);
   const keep = vi.spyOn(backend(), "keepText");
   await flushKeptTexts();
   await vi.advanceTimersByTimeAsync(10_000);
   expect(keep).not.toHaveBeenCalled();
   await dropText("kind.json");
-  expect(await files()).toEqual(["newer.json", "shape.json"]);
+  expect(await files()).toEqual(["newer.json", "reply.json", "shape.json"]);
 });
 
 it("a file that cannot be read for a moment does not empty the box of its text", async () => {
-  const id = keepText(undefined, reply, "typed");
+  const id = keepText(undefined, style, "typed");
   await settle(id);
   vi.spyOn(backend(), "keptTexts").mockResolvedValue({ texts: [], unreadable: [`/app/kept-text/g/${id}`] });
   await loadKeptTexts();

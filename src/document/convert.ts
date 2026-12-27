@@ -1,14 +1,13 @@
 import { type BlockDto, type Format, type PageDto, type RefGroup } from "../types";
 import { type ReadonlyNode, Node, FeedPage, DocState, doc, freshId, loadedPage, type ReadonlyFeedPage } from "./model";
 import { facetsFromDto, acquireSeededFacets, trimBlockTrailingSpace, headerForFold, hides, commentEditorHide, titleSpan } from "../text";
-import { blockRegions, parserReady } from "../text/parse";
+import { blockRegions } from "../text/parse";
 import { utf8ByteLength } from "../text/utf16Cursor";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
 import { rawWithCollapsed } from "./edits/properties";
 import { existingBlockId, orgRawWithProperty } from "./edits/identity";
 import { exactAuthoredId } from "../names";
 import { pageClock } from "./queryResultsEpoch";
-import { untrack } from "solid-js";
 import { unwrap } from "solid-js/store";
 
 /** Wire DTO constructors live here; callers choose the intent and supply content.
@@ -30,6 +29,11 @@ export function formatOfFile(path: string): Format {
  * syntax, e.g. a Markdown `id::` line in an `.org` file. */
 export function inFileFormat(dto: PageDto, path: string): PageDto {
   return { ...dto, format: formatOfFile(path) };
+}
+
+export function captureScratchPage(name: string, blockId: string): PageDto {
+  if (!blockId.trim()) throw new Error("Quick Capture scratch block id must not be empty");
+  return { name, kind: "page", title: name, pre_block: null, blocks: [{ id: blockId, raw: "", collapsed: false, children: [] }], rev: null };
 }
 
 export function captureEmptyPage(name: string, kind: "journal" | "page"): PageDto {
@@ -189,11 +193,10 @@ function flatten(
       Object.assign(unwrap(existing), mark(d, unwrap(existing)));
       return key;
     }
-    // A block that the window built from text alone carries no facets, whether it has an id or not, and says so:
-    // the backend's parse always answers `has_id`. They come from its text then, as an edited block's do (GH #1036).
-    // Seeding its empty fields would also overwrite another block's seed for the same text. As long as there is no
-    // parser, what the block says is all there is: Quick Capture shows its empty block before.
-    if (d.has_id !== undefined || !untrack(parserReady)) acquireSeededFacets(d.raw, format, facetsFromDto(d), () => doc.byId[key]);
+    // A block without an id was built by the window from text alone and carries no
+    // facets, so they come from its text, as an edited block's do (GH #1036).
+    // Seeding its empty fields would also overwrite another block's seed for the same text.
+    if (d.id) acquireSeededFacets(d.raw, format, facetsFromDto(d), () => doc.byId[key]);
     byId[key] = {
       id: key,
       raw: d.raw,

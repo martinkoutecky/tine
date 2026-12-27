@@ -100,7 +100,7 @@ export { admitRead } from "./readAdmission";
 export { admitPageFile, admitSelectedJournalDay, appendFeed, confirmDiscardUntaken, deletePage, ensurePageLoaded, forgetPage, journalFeedTarget, journalWorkingPage, loadFeed, loadGuidePages, loadedJournalDestinations, loadRoutedPage, pageLoadRefusalMessage, pinPageNearViewport, pinPageWhileDrafting, registerPaneRouteProvider, registerSelectedRootsProvider, reportPageLoadRefusal, resetStore, restoreTodayJournalInFeed, type PageLoadRefusal } from "./workingSet";
 export { followPageIdentity, installRenameRefreshHandler, renamePageOnDisk } from "./graphRewrite";
 export { graphRewriteFrozen, tryFreezeGraphRewrite } from "./graphRewriteState";
-export { emptyPage, captureEmptyPage, favoritesArrangementPage, favoritesArrangementBlocks, journalSectionsPage, exportsPage, queryBlockRaw, resolveGuideBlockRef, resolveGuidePageDto, journalTemplatePage, queryWorkspacePage } from "./convert";
+export { emptyPage, captureEmptyPage, favoritesArrangementPage, favoritesArrangementBlocks, journalSectionsPage, exportsPage, queryBlockRaw, resolveGuideBlockRef, resolveGuidePageDto, captureScratchPage, journalTemplatePage, queryWorkspacePage } from "./convert";
 export { depthOf, depthsOf, nextVisible, prevVisible, selectionOrder, visibleOrder } from "./tree";
 export { commentsFirst } from "./commentOrder";
 export { bodyScopeOf, commentBodyChildren, commentMessageIds, commentThreadVisibleOrder, datedThreadRoot, hasMessageDate, isCommentId, threadRootOf, threadRootsOf } from "./commentThreads";
@@ -116,7 +116,7 @@ export { appendToTodayJournal, appendQueryBlock, captureToPage, installDayTempla
 export { installShareReveal, listShareIntake } from "./edits/share";
 export { beginPageHeaderEdit, blockPageReadOnly, blockProperty, blockWritable, pageEditable, propertyHomeEditable, collapsibleDescendantIds, expandAncestors, finishPageHeaderEdit, isOwnNumberedList, makeOwnNumberedList, orderedListMarker, pageAliasNames, pageHeaderIcon, pageHeaderProperties, pageOpening, promotePagePreamble, readPageProperties, readPageProperty, removeOwnNumberedList, setBlockProperty, setCellProperty, setCollapsedTrees, setEmbedRootFold, setHeading, setPageProperty, setSchedule, stopOwnNumberedListOnEmptyEnter, toggleListItemAtIndex, toggleOwnNumberedList, writeFoldBatch } from "./edits/properties";
 export { ensurePagePropertyOnKeyPage } from "./edits/propertyDeclaration";
-export { blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, holdBlock, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
+export { blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
 export { blockSubtreeMarkdown, buildClipboardPayload, dashedOutlineBlockLines, exportNodesFor, type ExportNode } from "./edits/serialize";
 export { pasteAsLinkEdit } from "./edits/pasteAsLink";
 export { heldBlocks, liveWriteTarget, noticeChangedResults, planningTarget, recordingTarget, resolveResultRow, type ResultRow } from "./resultWriteTarget";

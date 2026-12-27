@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
-import { resetKeptTextsForTests } from "../keptText";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
@@ -149,7 +148,7 @@ beforeEach(() => {
   vi.spyOn(backend(), "printQuery").mockResolvedValue("@block and task is TODO");
 });
 
-afterEach(() => { resetKeptTextsForTests();
+afterEach(() => {
   clearTransientLayersForTest();
   resetSharedQueryResultsForTests();
   resetQueryRegistryRevisionForTests();
@@ -275,7 +274,7 @@ describe("I-20: only an answer about what is on screen right now", () => {
     }
   });
 
-  it("drops an answer for a pane that was closed, and reopens with what was typed, as a draft", async () => {
+  it("drops an answer for a pane that was closed, and reopens clean", async () => {
     const parser = deferredParser();
     const builder = mountBuilder(session(taskFilter(["TODO"])));
     try {
@@ -296,15 +295,11 @@ describe("I-20: only an answer about what is on screen right now", () => {
 
       builder.open();
       await settle();
-      // Reopened: the error is gone, and the text typed before is there as a draft, asked about again.
+      // Reopened: the draft and the error are gone, and the text is the
+      // engine's print of the query that is actually saved.
       expect(errorText()).toBe("");
-      expect(textarea().value).toBe("@block and task is BROKEN");
-      expect(saveButton().disabled).toBe(true);
-      await settleParse();
-      expect(parser.pending()).toEqual(["@block and task is BROKEN"]);
-      document.querySelector<HTMLButtonElement>(".kept-draft-saved")!.click();
-      await settle();
       expect(textarea().value).toBe("@block and task is TODO");
+      expect(saveButton().disabled).toBe(true);
     } finally {
       builder.dispose();
     }

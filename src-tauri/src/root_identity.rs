@@ -606,12 +606,12 @@ mod tests {
         // A text that waited in a box is offered alike, and goes over with its file.
         fs::remove_dir_all(data.path().join("drafts-v2")).unwrap();
         assert_eq!(offers(&settings, &copy), vec![]);
-        let reply = |graph: &GraphKey| data.path().join("kept-text").join(graph.id());
-        fs::create_dir_all(reply(&key)).unwrap();
-        fs::write(reply(&key).join("a.json"), b"a reply").unwrap();
+        let texts = |graph: &GraphKey| data.path().join("kept-text").join(graph.id());
+        fs::create_dir_all(texts(&key)).unwrap();
+        fs::write(texts(&key).join("a.json"), b"a style").unwrap();
         assert_eq!(offers(&settings, &copy).len(), 1);
         crate::kept_text::hand_texts_to(data.path(), &key.id(), &copy).unwrap();
-        assert_eq!(fs::read(reply(&copy).join("a.json")).unwrap(), b"a reply");
+        assert_eq!(fs::read(texts(&copy).join("a.json")).unwrap(), b"a style");
         assert_eq!(offers(&settings, &copy), vec![]);
         kept(data.path(), &key);
 

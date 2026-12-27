@@ -1,4 +1,4 @@
-import { emptyPage } from "./document";
+import { captureScratchPage } from "./document";
 import type { BlockDto, PageDto } from "./types";
 
 export const CAPTURE_SCRATCH_NAME = "·capture·";
@@ -9,13 +9,13 @@ export interface CaptureBlock { raw: string; children: CaptureBlock[] }
 /**
  * Build the isolated one-block page used by Quick Capture. Its root must have a
  * real id: editor activation intentionally treats an empty id as "no block".
- * With `text`, the page holds the outline that `text` is.
+ * With `text`, the page holds the outline that `text` is; those blocks get their ids as the page is loaded, and
+ * with that what a block shows (checkbox, heading, properties) is read from its text.
  */
 export function createCaptureScratchPage(blockId: string = crypto.randomUUID(), text?: string): PageDto {
-  if (!blockId.trim()) throw new Error("Quick Capture scratch block id must not be empty");
-  const block = ({ raw, children }: CaptureBlock, id: string = crypto.randomUUID()): BlockDto => ({ id, raw, collapsed: false, children: children.map((child) => block(child)) });
-  const blocks = captureOutline(text ?? "- ").map((one, at) => block(one, at ? undefined : blockId));
-  return { ...emptyPage(CAPTURE_SCRATCH_NAME, "page"), blocks, rev: null };
+  const page = captureScratchPage(CAPTURE_SCRATCH_NAME, blockId);
+  const block = ({ raw, children }: CaptureBlock): BlockDto => ({ id: "", raw, collapsed: false, children: children.map(block) });
+  return text === undefined ? page : { ...page, blocks: captureOutline(text).map(block) };
 }
 
 // A kept capture as text, and back: the way a page's file spells an outline, and exact both ways, so that what is

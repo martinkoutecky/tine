@@ -11,7 +11,7 @@ import { loadSingle } from "../document/workingSet";
 import type { BlockDto } from "../types";
 import { endEdit } from "../document/editorController";
 import { commentMarginHidden, forceCommentMarginShown } from "../prefs/commentMarginPref";
-import { revealCommentMargin, revealCommentMarginFor, setCommentMarginVisible, toggleCommentMargin } from "./commentMargin";
+import { registerReplyDraft, revealCommentMargin, revealCommentMarginFor, setCommentMarginVisible, toggleCommentMargin } from "./commentMargin";
 import { createComment } from "./commentActions";
 import { setToasts, toasts } from "../toasts";
 import { PageView } from "../render/Page";
@@ -127,7 +127,19 @@ describe("a comment is never written into something invisible", () => {
 });
 
 describe("hiding waits for work in the thread", () => {
-  it("refuses, with a toast, while an unsent reply waits in a drawn thread, and hides once there is none", async () => {
+  it("refuses, with a toast, while a reply draft holds text, and hides once it is empty", () => {
+    let draft = "half a reply";
+    const unregister = registerReplyDraft(() => draft);
+    expect(setCommentMarginVisible(false)).toBe(false);
+    expect(commentMarginHidden()).toBe(false);
+    expect(toasts().length).toBe(1);
+    draft = "  ";
+    expect(setCommentMarginVisible(false)).toBe(true);
+    expect(commentMarginHidden()).toBe(true);
+    unregister();
+  });
+
+  it("a real composer registers its draft", async () => {
     paneRouter("main").replaceActiveRoute({ kind: "page", name: PAGE, pageKind: "page", block: "p" });
     const root = document.createElement("div");
     document.body.appendChild(root);
@@ -142,8 +154,6 @@ describe("hiding waits for work in the thread", () => {
       area.value = "unsent";
       area.dispatchEvent(new InputEvent("input", { bubbles: true }));
       expect(setCommentMarginVisible(false)).toBe(false);
-      expect(commentMarginHidden()).toBe(false);
-      expect(toasts().length).toBe(1);
       expect(document.querySelector('[data-block-id="c"]')).not.toBeNull();
       area.value = "";
       area.dispatchEvent(new InputEvent("input", { bubbles: true }));

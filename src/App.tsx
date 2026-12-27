@@ -40,8 +40,7 @@ import { installPageIndex } from "./pageIndex";
 import { installNameIndex } from "./nameIndex";
 import { t, msg } from "./i18n";
 import { reloadTine, scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
-import { flushKeptTexts } from "./keptText";
-import { keptPlaceName } from "./keptPlace";
+import { flushKeptTexts, keptPlaceName } from "./keptText";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
 import {

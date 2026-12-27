@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { captureOutline, captureText, createCaptureScratchPage } from "./captureSeed";
+import { CAPTURE_SCRATCH_NAME, captureOutline, captureText, createCaptureScratchPage } from "./captureSeed";
 import { generatedOutline, OUTLINES } from "./tests/captureOutlines";
 import { initParser } from "./text/parse";
-import { ensurePageLoaded, forgetPage, node } from "./document";
+import { ensurePageLoaded, forgetPage, loadedPage, node } from "./document";
 import { facetsOf } from "./text";
 
 describe("Quick Capture scratch seed", () => {
@@ -16,19 +16,19 @@ describe("Quick Capture scratch seed", () => {
 
   it("holds the outline of a waiting text, with an id for each block", async () => {
     await initParser();
-    const { blocks } = createCaptureScratchPage("first", "- one\n\t- two\n- three");
-    expect(blocks).toMatchObject([{ id: "first", raw: "one", children: [{ raw: "two" }] }, { raw: "three", children: [] }]);
-    const ids = [blocks[0].id, blocks[0].children[0].id, blocks[1].id];
-    expect(new Set(ids.filter(Boolean)).size).toBe(3);
+    ensurePageLoaded(createCaptureScratchPage(undefined, "- one\n\t- two\n- three"));
+    const [one, three] = loadedPage(CAPTURE_SCRATCH_NAME)!.roots, [two] = node(one).children;
+    expect([one, two, three].map((id) => node(id).raw)).toEqual(["one", "two", "three"]);
+    expect(new Set([one, two, three].filter(Boolean)).size).toBe(3);
+    forgetPage(CAPTURE_SCRATCH_NAME);
   });
 
   it("a task, a heading and properties show at once in what was read back", async () => {
     await initParser();
-    const { blocks, ...page } = createCaptureScratchPage("task", "- TODO [#A] milk\n- ## Head\n- plain\n  tine.view:: table");
-    ensurePageLoaded({ ...page, blocks });
-    const [task, head, plain] = blocks.map(({ id }) => facetsOf(node(id).raw, "md"));
+    ensurePageLoaded(createCaptureScratchPage(undefined, "- TODO [#A] milk\n- ## Head\n- plain\n  tine.view:: table"));
+    const [task, head, plain] = loadedPage(CAPTURE_SCRATCH_NAME)!.roots.map((id) => facetsOf(node(id).raw, "md"));
     expect([task.marker, task.priority, head.headingLevel, plain.properties]).toEqual(["TODO", "A", 2, [["tine.view", "table"]]]);
-    forgetPage(page.name);
+    forgetPage(CAPTURE_SCRATCH_NAME);
   });
 
   it("rejects the empty sentinel that made the first visible bullet non-editable", () => {

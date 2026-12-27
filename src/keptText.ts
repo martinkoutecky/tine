@@ -1,42 +1,34 @@
-// The one answer to "which typed text is in no page yet": a reply, a capture, custom CSS, a formula or a
-// query that waits for its button. Such a box owns no text; it reads and writes it here (`keptBox`), so an
-// unmounted box, a closed graph or a killed Tine takes nothing with it.
+// The one answer to "which typed text is in no page yet": a capture or custom CSS that waits for its button.
+// Such a box owns no text; it reads and writes it here (`keptBox`), so an unmounted box, a closed graph or a
+// killed Tine takes nothing with it.
 //
 // Each text has a file in Tine's app folder (src-tauri/src/kept_text.rs), never in the graph. It is written
 // at the first key and then at most once a second while typing goes on, and at once when its box is left
-// (`settle`). It ends in two ways: thrown away, or sent, and then its file goes only once what it was sent
-// to is saved. Steps of one text never overlap, so a removal is never followed by an older write.
+// (`settle`). It ends when its box or "Unsaved work" drops it: saved, filed or thrown away. Steps of one text
+// never overlap, so a removal is never followed by an older write.
 //
-// Every change of a text is a new `rev`, and where the text belongs is written with it, never by itself. Whether a
-// file still holds what this window has seen is decided by the store alone, from the revisions the window names.
+// Every change of a text is a new `rev`. Whether a file still holds what this window has seen is decided by the
+// store alone, from the revisions the window names.
 //
 // A text belongs to the graph it was typed in, by the graph's lasting key, or to none (Quick Capture, the
 // CSS for every graph). Cost: work is O(waiting texts) per key; blocks and pages write nothing here.
 //
 // A box has one text, from when it is opened until it is left (`KeptBox`): the one that waited for it, or the
-// one begun in it at the first key. Everything it does is done to that text; it never looks for another. When what
-// the text belongs to is not under the box any more, the box is left.
-import { batch, createComponent, createSignal, getOwner, onCleanup, untrack, type Accessor, type JSX } from "solid-js";
+// one begun in it at the first key. Everything it does is done to that text; it never looks for another.
+import { batch, createSignal, getOwner, onCleanup, untrack, type Accessor } from "solid-js";
 import { backend, isPublishedExport } from "./interface";
 import { graphMeta } from "./graphSession";
 import { reportUiFailure } from "./uiFailure";
 import { dbg } from "./debug";
-import { KeptDraftNotice } from "./components/KeptDraftNotice";
-import type { PageKind } from "./types";
+import { msg, t } from "./i18n";
+import { pushToastUnique } from "./toasts";
+import { openUnsavedRecovery } from "./unsavedRecovery";
 
-/** Where a text belongs in the graph. A block that has an `id::` is found by it wherever it is now, and `page`
- *  only says where it was; one without is found by its text `raw` on that page. */
-export type KeptAt = { page: string; kind: PageKind } & ({ on: "page" } | { on: "block"; id: string } | { on: "block"; raw: string });
 /** What a text belongs to. */
 export type KeptPlace =
   | { kind: "capture"; title: string }
   | { kind: "css"; global: boolean; saved: string; revision?: string | null }
-  | { kind: "reply"; at: KeptAt }
-  /** `name`: the column; for a new one `typed` is the name typed so far. `saved`: the formula it was typed on. */
-  | { kind: "formula"; at: KeptAt | null; mode: "add" | "edit" | "filter"; name?: string; typed?: string; saved?: string }
-  /** `saved`: the query it was typed on, as it is written there. */
-  | { kind: "query"; at: KeptAt | null; saved: string }
-  /** What this Tine cannot place: a newer one wrote it. It stands in no box, so it is never written again. */
+  /** What this Tine cannot place: a newer one wrote it (its kind is not one of these). It stands in no box, so it is never written again. */
   | { kind: "other" };
 
 export interface Waiting {
@@ -59,8 +51,6 @@ interface Kept {
   holds: string | null;
   /** Every state that it can hold: that one, and those whose write was answered with an error. */
   may: Set<string>;
-  /** Set while it is sent: whether a file that Tine wrote holds it. */
-  saved?: () => Promise<boolean>;
   failed: boolean;
   /** How many open boxes show it: another window's text does not come into them. */
   open: number;
@@ -83,14 +73,13 @@ let told = false;
 const graphNow = () => graphMeta()?.key ?? "";
 const byAge = (texts: readonly Waiting[]) => [...texts].sort((a, b) => b.at - a.at);
 const ofNow = (text: { graph: string | null }) => text.graph === null || text.graph === graphNow();
-const unsent = (text: Waiting) => !files.get(text.id)?.saved;
 const now = (id: string) => untrack(all).find((text) => text.id === id);
 const newFile = () => `${crypto.randomUUID()}.json`;
 /** Whether the file of `id` is as it has to be. */
-const upToDate = (id: string, kept: Kept) => { const text = now(id); return text ? text.rev === kept.holds && !kept.saved : !kept.may.size; };
+const upToDate = (id: string, kept: Kept) => { const text = now(id); return text ? text.rev === kept.holds : !kept.may.size; };
 
 /** The texts of no graph and of the open one that wait, the newest first. */
-export const waitingTexts: Accessor<readonly Waiting[]> = () => byAge(all().filter((text) => ofNow(text) && unsent(text)));
+export const waitingTexts: Accessor<readonly Waiting[]> = () => byAge(all().filter(ofNow));
 /** The kept files that cannot be read, or why they could not be listed. */
 export const unreadableTexts = unreadable;
 
@@ -99,40 +88,24 @@ function change(id: string, text: Waiting | null): void {
   setAll(text ? [...rest, text] : rest);
 }
 
-/** Keep `text`, typed `at`, as the text `id`, or as a new one. Returns its id. */
-export function keepText(id: string | undefined, place: KeptPlace, text: string, at = Date.now()): string {
+/** Keep `text` as the text `id`, or as a new one. Returns its id. */
+export function keepText(id: string | undefined, place: KeptPlace, text: string): string {
   const name = id ?? newFile();
   let kept = files.get(name);
   if (!kept) {
     const graph = place.kind === "capture" || place.kind === "css" && place.global ? null : graphNow();
     files.set(name, kept = { file: name, graph, holds: null, may: new Set(), failed: false, open: 0, hurry: false, wrote: -Infinity });
   }
-  change(name, { id: name, rev: crypto.randomUUID(), graph: kept.graph, place, text, at });
+  change(name, { id: name, rev: crypto.randomUUID(), graph: kept.graph, place, text, at: Date.now() });
   if (!kept.step && kept.timer === undefined) later(name, kept, kept.wrote + EVERY_MS - Date.now());
   return name;
 }
 
-/** The text was thrown away: the state `rev` of it, when one was shown. A newer one stays. */
+/** The text was saved, filed or thrown away: the state `rev` of it, when one was shown. A newer one stays. */
 export function dropText(id: string, rev?: string): Promise<void> {
   if (!files.has(id) || rev !== undefined && now(id)?.rev !== rev) return Promise.resolve();
   change(id, null);
   return settle(id);
-}
-
-/** The text was sent to where `saved` answers for. It is in no box from now on, and its file goes once
- *  `saved` says yes; until then a new start offers it again. The result makes it wait again as before it was sent:
- *  for when `saved` can never say yes any more. */
-export function sentText(id: string, saved: () => Promise<boolean>): () => void {
-  const kept = files.get(id);
-  if (!kept) return () => {};
-  kept.saved = saved;
-  setAll([...untrack(all)]);
-  void settle(id);
-  return () => {
-    if (files.get(id) !== kept || kept.saved !== saved) return;
-    kept.saved = undefined;
-    setAll([...untrack(all)]);
-  };
 }
 
 function later(id: string, kept: Kept, ms: number): void {
@@ -155,7 +128,7 @@ export async function settle(id: string): Promise<void> {
 function run(id: string, kept: Kept): Promise<void> {
   return kept.step ??= step(id, kept).then(() => { kept.failed = told = false; }, (error: unknown) => {
     kept.failed = true;
-    if (!kept.saved && !told) { told = true; reportUiFailure("kept-text", error); }
+    if (!told) { told = true; reportUiFailure("kept-text", error); }
     later(id, kept, RETRY_MS);
   }).finally(() => {
     kept.step = undefined;
@@ -165,7 +138,6 @@ function run(id: string, kept: Kept): Promise<void> {
   });
 }
 
-const NOT_SAVED = new Error("what the text was sent to is not saved");
 async function step(id: string, kept: Kept): Promise<void> {
   for (;;) {
     const text = now(id);
@@ -178,30 +150,17 @@ async function step(id: string, kept: Kept): Promise<void> {
       continue;
     }
     const { rev, place, at } = text;
-    if (rev === kept.holds) {
-      const { saved } = kept;
-      if (!saved) return;
-      if (await saved()) change(id, null);
-      else if (kept.saved) throw NOT_SAVED;
-      continue;
-    }
+    if (rev === kept.holds) return;
     kept.wrote = Date.now();
     const was = [...kept.may];
     kept.may.add(rev);
-    try {
-      const written = await backend().keepText(kept.graph, { id: kept.file, rev, place, text: text.text, at }, was);
-      answered++;
-      kept.holds = written ? rev : null;
-      kept.may = new Set(written ? [rev] : []);
-      // Another window typed on from the same text: both stay, side by side.
-      if (!written) { kept.file = newFile(); continue; }
-    } catch (error) {
-      // Sent, and saved there: it needs no file.
-      if (!kept.saved || !await kept.saved()) throw error;
-      change(id, null);
-      continue;
-    }
-    if (!kept.hurry && !kept.saved && (now(id) ?? text).rev !== rev) {
+    const written = await backend().keepText(kept.graph, { id: kept.file, rev, place, text: text.text, at }, was);
+    answered++;
+    kept.holds = written ? rev : null;
+    kept.may = new Set(written ? [rev] : []);
+    // Another window typed on from the same text: both stay, side by side.
+    if (!written) { kept.file = newFile(); continue; }
+    if (!kept.hurry && (now(id) ?? text).rev !== rev) {
       later(id, kept, kept.wrote + EVERY_MS - Date.now());
       return;
     }
@@ -213,25 +172,16 @@ async function step(id: string, kept: Kept): Promise<void> {
 export async function flushKeptTexts(): Promise<readonly Waiting[]> {
   do await Promise.all([...files.keys()].map(settle));
   while ([...files].some(([id, kept]) => !kept.failed && !upToDate(id, kept)));
-  return untrack(all).filter((text) => files.get(text.id)?.failed && unsent(text));
+  return untrack(all).filter((text) => files.get(text.id)?.failed);
 }
 
 const isText = (value: unknown): value is string => typeof value === "string";
-const maybeText = (value: unknown) => value === undefined || value === null || isText(value);
-function isAt(value: unknown): value is KeptAt {
-  const at = value as Record<string, unknown> | null;
-  return !!at && isText(at.page) && (at.kind === "page" || at.kind === "journal")
-    && (at.on === "page" || at.on === "block" && (isText(at.id) || isText(at.raw)));
-}
 /** The place in a file, or "other" when this Tine does not know it. */
 function placeOf(value: unknown): KeptPlace {
   const place = value as Record<string, unknown> | null;
   const known = !!place && (
     place.kind === "capture" ? isText(place.title)
-    : place.kind === "css" ? typeof place.global === "boolean" && isText(place.saved) && maybeText(place.revision)
-    : place.kind === "reply" ? isAt(place.at)
-    : place.kind === "formula" ? (place.at === null || isAt(place.at)) && ["add", "edit", "filter"].includes(place.mode as string) && maybeText(place.name) && maybeText(place.typed) && maybeText(place.saved)
-    : place.kind === "query" && (place.at === null || isAt(place.at)) && isText(place.saved));
+    : place.kind === "css" && typeof place.global === "boolean" && isText(place.saved) && (place.revision == null || isText(place.revision)));
   return known ? value as KeptPlace : { kind: "other" };
 }
 
@@ -242,18 +192,14 @@ function adopt(id: string, kept: Kept, text: Listed): void {
   kept.may = new Set([text.rev]);
   change(id, { ...text, graph: kept.graph, place: placeOf(text.place), id });
 }
-/** Whether an open box shows `text` and the file holds another by now. It stays as it is until the box is left. */
-const anothers = (kept: Kept, text: Waiting, listed: Listed) => kept.open > 0 && listed.text !== text.text;
 
 let listing = Promise.resolve();
-/** The graph whose texts were read last. */
-let listed: string | undefined;
 /** Read what waits in the app folder for the open graph and for none, with what other windows of Tine kept
  *  or removed. Never rejects: a folder that cannot be read is named among the files that cannot. */
 export function loadKeptTexts(): Promise<void> {
   return listing = listing.then(async () => {
     const graph = untrack(graphNow), graphs = graph ? [null, graph] : [null];
-    if (isPublishedExport()) { listed = graph; return; }
+    if (isPublishedExport()) return;
     let asked: number, bad: string[], found: Waiting[], whole: boolean;
     do {
       asked = answered; bad = []; found = []; whole = true;
@@ -271,7 +217,6 @@ export function loadKeptTexts(): Promise<void> {
       if (untrack(graphNow) !== graph) return;
     } while (asked !== answered);
     setUnreadable((was) => was.length === bad.length && was.every((one, i) => one === bad[i]) ? was : bad);
-    listed = graph;
     // A file's name is one in its folder: that of the graph, or of the device.
     const name = (of: string | null, file: string) => JSON.stringify([of, file]);
     const there = new Map(found.map((text) => [name(text.graph, text.id), text]));
@@ -281,9 +226,9 @@ export function loadKeptTexts(): Promise<void> {
       // This window's own change is on its way to the file.
       if (kept.step || !shown || shown.rev !== kept.holds) continue;
       if (!ofNow(kept)) { clearTimeout(kept.timer); files.delete(id); change(id, null); continue; }
-      if (kept.saved) continue;
       if (text) {
-        if (text.rev !== kept.holds && !anothers(kept, shown, text)) adopt(id, kept, text);
+        // An open box keeps the text it has, whatever another window makes of that file.
+        if (text.rev !== kept.holds && !kept.open) adopt(id, kept, text);
       } else if (whole && graphs.some((of) => of === kept.graph) && !bad.some((file) => file.endsWith(kept.file))) { files.delete(id); change(id, null); }
     }
     for (const text of there.values()) {
@@ -296,104 +241,82 @@ export function loadKeptTexts(): Promise<void> {
   });
 }
 
-/** What is typed beside the text itself, and kept with its place. */
-type TypedPlace = { title?: string; typed?: string; saved?: string };
-
 /** A box whose text is kept: everything that such a box asks or says. */
 export interface KeptBox {
   /** For `data-typed`: only this module makes one. */
   readonly kept: "kept";
-  /** Read what waits in the app folder. */
+  /** Read what waits in the app folder; before `open`. */
   read(): Promise<void>;
   /** The user comes to the box: from now on it has the newest text that waits for it, or none. One that has a
    *  text keeps it. */
   open(): void;
-  /** Its text. A box that was not opened yet shows what it would be opened with; one whose text was sent, thrown
-   *  away or cleared has none until it is opened again. */
+  /** Its text. One whose text was saved, thrown away or cleared has none until it is opened again or typed in. */
   waiting: Accessor<Waiting | undefined>;
-  /** Stands over the box while its text was begun before it was opened: what is shown is not the saved version,
-   *  which is one click away. `say`: what else the box knows about it: what it was typed on is another by now, and,
-   *  for a query, it cannot be saved there. */
-  notice(say?: () => Said | undefined): JSX.Element;
   /** What the box holds now; null when that is nothing to keep. */
-  type(text: string | null, typed?: TypedPlace): void;
-  /** Thrown away with a visible button. */
+  type(text: string | null, typed?: { title: string }): void;
+  /** Saved, or thrown away with a visible button. */
   drop(): void;
   /** What was typed is written now. */
   write(): void;
   /** The box is left; what was typed is written now. */
   leave(): void;
 }
-export type Said = Parameters<typeof KeptDraftNotice>[0]["say"] & string;
 
-/** The box that is opened with a text that `mine` accepts. `place` says at each key what its text `id` belongs to:
- *  `was` is what it said before, none for a new text; what is typed beside the text is added to it. `here`: whether
- *  the box still stands where its text belongs. Disposing the box leaves it. One made only to ask what waits costs
- *  nothing: it owns no computation. */
-export function keptBox(mine: (text: Waiting) => boolean, place: (id: string, was?: KeptPlace) => KeptPlace, here: (text: Waiting) => boolean = () => true): KeptBox {
-  /** The one text; `kept` tells it from a later one whose file has the same name. Without: opened with none. */
-  type Held = { id?: string; kept?: Kept; found?: boolean };
-  const [held, setHeld] = createSignal<Held>();
-  let opened = false, shown: Kept | undefined;
+/** The box that is opened with a text that `mine` accepts. `place` says what a new one belongs to; what is typed
+ *  beside the text is added to it. Disposing the box leaves it. */
+export function keptBox(mine: (text: Waiting) => boolean, place: () => KeptPlace): KeptBox {
+  /** The one text; `kept` tells it from a later one whose file has the same name. */
+  const [held, setHeld] = createSignal<{ id: string; kept: Kept | undefined }>();
+  let shown: Kept | undefined;
   /** While the box is open, its text is no other's to change. */
   const claim = (kept: Kept | undefined) => { if (shown) shown.open--; shown = kept; if (kept) kept.open++; };
-  const hold = (id: string | undefined, found: boolean) => {
-    const kept = id === undefined ? undefined : files.get(id);
-    claim(opened ? kept : undefined);
-    setHeld(id === undefined ? {} : { id, kept, found });
-  };
+  const hold = (id: string) => { const kept = files.get(id); claim(kept); setHeld({ id, kept }); };
   const waiting = () => {
-    const texts = waitingTexts(), own = held();
-    const text = own?.id !== undefined && files.get(own.id) === own.kept ? texts.find((text) => text.id === own.id) : undefined;
-    // Not opened yet, or left because its text belongs elsewhere now.
-    return !own || text && !here(text) ? texts.find(mine) : text;
+    const own = held(), text = waitingTexts().find((one) => one.id === own?.id);
+    return text && files.get(text.id) === own?.kept ? text : undefined;
   };
-  /** Its text now; one that is only shown so far becomes its text. */
-  const own = () => { const text = untrack(waiting); if (text && untrack(held)?.id !== text.id) hold(text.id, true); return text; };
-  const take = () => { const text = untrack(waitingTexts).find((one) => untrack(() => mine(one))); hold(text?.id, true); };
-  const write = () => { const now = untrack(held); if (now?.id !== undefined && files.get(now.id) === now.kept) void settle(now.id); };
-  const leave = () => {
-    opened = false;
-    claim(undefined);
-    write();
-    if (untrack(held)?.id === undefined) setHeld(undefined);
-  };
+  const write = () => { const now = untrack(held); if (now && files.get(now.id) === now.kept) void settle(now.id); };
+  const leave = () => { claim(undefined); write(); };
   if (getOwner()) onCleanup(leave);
   return {
     kept: "kept", read: loadKeptTexts, waiting, write, leave,
     open() {
-      opened = true;
-      const text = own();
-      if (text) return hold(text.id, true);
-      if (listed === untrack(graphNow)) return take();
-      // The texts of this graph are still being read: what is shown meanwhile is what waits.
-      setHeld(undefined);
-      void loadKeptTexts().then(() => { if (opened && !untrack(held)) take(); });
-    },
-    notice(say) {
-      return createComponent(KeptDraftNotice, {
-        get say() { return waiting() && (say?.() ?? (held()?.found ? "draft" : undefined)); },
-        drop: () => this.drop(),
-      });
+      const text = untrack(() => waiting() ?? waitingTexts().find(mine));
+      if (text) hold(text.id);
     },
     type(text, typed) {
-      const was = own();
+      const was = untrack(waiting);
       if (text === null) return this.drop();
-      const id = was?.id ?? newFile();
-      opened = true;
-      batch(() => {
-        keepText(id, { ...place(id, was?.place), ...typed } as KeptPlace, text);
-        if (!was) hold(id, false);
-        else claim(files.get(id));
-      });
+      batch(() => hold(keepText(was?.id, { ...was?.place ?? untrack(place), ...typed } as KeptPlace, text)));
     },
-    drop() { const text = own(); if (text) void dropText(text.id); },
+    drop() { const text = untrack(waiting); if (text) void dropText(text.id); },
   };
+}
+
+/** What a text belongs to, in words. */
+export function keptPlaceName({ place }: Pick<Waiting, "place">): string {
+  switch (place.kind) {
+    case "capture": return t("kept-text-capture", { title: place.title, named: place.title.trim() ? 1 : 0 });
+    case "css": return t(place.global ? "css-global-file" : "css-graph-file");
+    case "other": return t("kept-text-other");
+  }
+}
+
+/** A graph was opened: name what waits and has no box in this window. */
+export async function announceKeptTexts(): Promise<void> {
+  const graph = graphMeta()?.key;
+  await loadKeptTexts();
+  if (graphMeta()?.key !== graph) return;
+  const review = { sticky: true, action: { label: msg("document-review-unsaved"), run: () => openUnsavedRecovery() } };
+  const waits = untrack(waitingTexts).filter(({ place }) => place.kind !== "css");
+  if (waits.length) pushToastUnique(msg("kept-text-waits", { count: waits.length, places: waits.map(keptPlaceName).join(", ") }), "info", review);
+  const bad = untrack(unreadableTexts);
+  if (bad.length) pushToastUnique(msg("kept-text-unreadable", { count: bad.length, files: bad.join(", ") }), "error", review);
 }
 
 /** Tests start from an empty app folder. */
 export function resetKeptTextsForTests(): void {
   for (const kept of files.values()) clearTimeout(kept.timer);
-  files.clear(); told = false; listed = undefined;
+  files.clear(); told = false;
   setAll([]); setUnreadable([]);
 }

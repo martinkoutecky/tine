@@ -7,7 +7,7 @@ fn kept(id: &str, text: &str) -> KeptText {
     KeptText {
         id: id.into(),
         rev: text.into(),
-        place: serde_json::json!({ "kind": "reply", "page": "Notes" }),
+        place: serde_json::json!({ "kind": "css", "global": false, "saved": "" }),
         text: text.into(),
         at: 7,
     }
@@ -114,7 +114,7 @@ fn a_text_that_was_not_typed_on_from_the_kept_one_does_not_replace_it() {
     assert_eq!(texts(&folder), ["one three"]);
 }
 
-/// The place is typed too: the title of a capture, the name of a new formula.
+/// The place is typed too: the title of a capture.
 #[test]
 fn a_text_whose_place_alone_changed_is_another_state_of_it() {
     let temp = tempfile::tempdir().unwrap();

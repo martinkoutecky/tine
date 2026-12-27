@@ -118,7 +118,7 @@ describe("what is written", () => {
 describe("what is shown", () => {
   it("exposes the exact stored facet value with author marks hidden", () => {
     setAuthorMarksHidden(true);
-    const root = mount([{ id: "p", raw: "Words\nTiNe.Author:: Ada  ", collapsed: false, children: [], has_id: false, properties: [["TiNe.Author", "Ada  "]] }]);
+    const root = mount([{ id: "p", raw: "Words\nTiNe.Author:: Ada  ", collapsed: false, children: [], properties: [["TiNe.Author", "Ada  "]] }]);
     expect(root.querySelector('[data-block-id="p"]')?.getAttribute("data-author")).toBe("Ada  ");
   });
   it.each(["md", "org"] as const)("keeps data-author current through property edits in %s, including empty values", format => {

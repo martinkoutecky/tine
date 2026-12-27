@@ -24,14 +24,10 @@ Each question has one owner in the code; details are in each file's header.
 
 ## Typed text that is in no page yet
 
-- **Which text waits for a button** (a reply, a capture, custom CSS, a formula, a
-  query as text) is `src/keptText.ts`; a box holds none of its own, only which one it
-  was opened with. Its files are `src-tauri/src/kept_text.rs`.
+- **Which typed text waits for a button and is kept** (a capture, custom CSS) is
+  `src/keptText.ts`; a box holds none of its own, only which one it was opened with.
+  Its files are `src-tauri/src/kept_text.rs`.
 - **A capture's outline as text and back** is `src/captureSeed.ts`.
-- **The query in force in a builder** is `session` in `src/query/QueryBuilderView.tsx`:
-  the typed text while it can be read and its query is still there, else the saved one.
-- **Which block or page it belongs to now, and when a sent one ends** is
-  `src/keptPlace.ts`; the proof is `HostClient.watchBlocks`, as for a capture.
 - **What becomes of the text of a text box** is said by the box itself, in
   `data-typed`, and checked by `src/typedBoxes.guard.test.ts`.
 

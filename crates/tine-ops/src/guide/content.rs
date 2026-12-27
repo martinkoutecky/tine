@@ -2036,7 +2036,7 @@ mod query_guide_tests {
             "with the page's properties as text underneath; press the pencil beside a result to edit those properties",
             "reveal the pencil (**Edit query**) and **⋯**",
             "**Done** (at the bottom right of the builder)",
-            "**Cancel** beside it throws the unsaved text away",
+            "**Cancel** beside it drops unsaved text",
             "and **Pages and blocks** travel with it",
             "a query whose top level is **Any of** says so above its rows",
             "**Grouped by**",

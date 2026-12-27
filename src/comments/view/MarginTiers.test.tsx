@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetKeptTextsForTests } from "../../keptText";
 import { render } from "solid-js/web";
 import { SurfaceContext } from "../../render/BlockView";
 import { BlockList } from "../../render/BlockList";
@@ -35,7 +34,7 @@ beforeAll(async () => {
 });
 afterAll(() => keys?.());
 beforeEach(async () => { answerOpensFromDocument(await bindTestHost()); persistCommentMarginHidden(false); resetCommentAuthorNameForTests("Ada"); });
-afterEach(() => { resetKeptTextsForTests(); endEdit("page-navigation"); dispose?.(); if (disposeSettings) chooseComments("margin"); disposeSettings?.(); disposeSettings = undefined; resetStore(); document.body.replaceChildren(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { endEdit("page-navigation"); dispose?.(); if (disposeSettings) chooseComments("margin"); disposeSettings?.(); disposeSettings = undefined; resetStore(); document.body.replaceChildren(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function chooseComments(value: "margin" | "popup") {
   if (!disposeSettings) {
     const root = document.createElement("div"); document.body.append(root);
@@ -143,12 +142,12 @@ it("releasing a source block closes its compact thread surface", () => {
   loadSingle({ name: "Tiers", title: "Tiers", kind: "page", pre_block: null, format: "md", blocks: [] });
   expect(popup()).toBeNull(); expect(pane.querySelector(".margin-marker")).toBeNull();
 });
-it("reply Escape closes the box before dismissing the preview, and both keep the unsent reply", () => {
+it("reply Escape cancels the draft before dismissing the preview, and closing retains other unsent drafts", () => {
   const pane = mount(800); openCommentThread(pane);
   const draft = popup().querySelector<HTMLTextAreaElement>(".comment-reply-draft")!;
-  draft.focus(); draft.value = "Keep me"; draft.dispatchEvent(new Event("input", { bubbles: true }));
+  draft.focus(); draft.value = "Discard me"; draft.dispatchEvent(new Event("input", { bubbles: true }));
   draft.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-  expect(popup()).not.toBeNull(); expect(draft.value).toBe("Keep me");
+  expect(popup()).not.toBeNull(); expect(draft.value).toBe("");
   draft.focus(); draft.value = "Retain me"; draft.dispatchEvent(new Event("input", { bubbles: true }));
   popup().querySelector<HTMLButtonElement>(".comment-popup-close")!.click(); openCommentThread(pane);
   expect(popup().querySelector<HTMLTextAreaElement>(".comment-reply-draft")!.value).toBe("Retain me");

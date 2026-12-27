@@ -22,7 +22,6 @@ import { openCalmQuery } from "../tests/calmQueryActions";
 //      answered by switching dialect, and any OTHER refusal writes nothing and
 //      shows the printer's own message (I-9).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetKeptTextsForTests } from "../keptText";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
@@ -66,7 +65,7 @@ beforeEach(() => {
   resetQueryTextOpenForTests(true);
 });
 
-afterEach(() => { resetKeptTextsForTests();
+afterEach(() => {
   vi.restoreAllMocks();
   resetSharedQueryResultsForTests();
   resetStore();

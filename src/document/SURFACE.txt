@@ -53,6 +53,7 @@ captureEditInstance  # why: document owns the moved captureEditInstance entry; b
 captureEditIntent  # why: document owns the moved captureEditIntent entry; batch/unit-finish-20-shell
 captureEmptyPage  # why: the tine://capture route admits today's journal exactly as the capture append does (ADR 0073); batchNativeIntegrations
 captureHistoryEditorContext  # why: document owns the moved captureHistoryEditorContext entry; batch/unit-finish-20-shell
+captureScratchPage
 captureToPage
 captureTyping  # why: document owns changed-input typing guard for foreground reads; batch/unit-finish-20-window
 caretRequest  # why: document owns the moved caretRequest entry; batch/unit-finish-20-shell
@@ -117,7 +118,6 @@ hasUnsavedText  # why: the feed, the conflict view and kept results asked typed,
 heldBlocks  # why: a menu holds what it was opened on, and one place decides whether its command may still change them; batch-block-keys
 historyReplaying  # why: an editor that undo or redo closes during a composition saves nothing, so history keeps its stacks (GH #767); batch-fix-767-composition
 historyStep  # why: a panel over the page undoes only the steps made in it; batch/floating-boxes
-holdBlock  # why: a typed text that waits keeps to its block, and finds it again after a restart; batch/typed-drafts
 holdsDayDestination  # why: moved from navigation/routeTypes to document/dayDestination (F3); batch/unit-finish-19a-lower
 indentBlock
 indentRoots  # why: indent the subtree roots the block selection supplies, within its view scope; batch-crate-wactions-1

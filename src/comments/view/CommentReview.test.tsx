@@ -5,7 +5,6 @@ import { CommentSurface } from "./CommentSurface";
 import { Block } from "../../render/BlockView";
 import { initParser, blockRegions } from "../../text/parse";
 import { loadSingle } from "../../document/workingSet";
-import { loadKeptTexts } from "../../keptText";
 import { node, loadedPage, resetStore, setRaw } from "../../document";
 import { backend } from "../../interface/backend";
 import { answerOpensFromDocument } from "../../document/host/documentHost.test.support";
@@ -19,7 +18,7 @@ import type { BlockDto } from "../../types";
 
 let dispose: (() => void) | undefined;
 beforeAll(async () => { await initParser(); if (!Range.prototype.getClientRects) Range.prototype.getClientRects = () => [] as unknown as DOMRectList; });
-beforeEach(async () => { answerOpensFromDocument(await bindTestHost()); await loadKeptTexts(); persistCommentMarginHidden(false); });
+beforeEach(async () => { answerOpensFromDocument(await bindTestHost()); persistCommentMarginHidden(false); });
 afterEach(() => { endEdit("page-navigation"); dispose?.(); resetStore(); changeCommentsInPopup(false); document.body.replaceChildren(); vi.restoreAllMocks(); });
 const b = (id: string, raw: string, children: BlockDto[] = [], collapsed = false): BlockDto => ({ id, raw, children, collapsed,
   properties: blockRegions(raw, "md").properties.filter(p => p.primary).map(p => [p.key, p.value]) });

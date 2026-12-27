@@ -2066,25 +2066,23 @@ failure alike. Proof `src-tauri/src/backup/restore.rs`
 
 ## Text that waits for a button (ADR 0084)
 
-A reply, a Quick Capture, custom CSS, a formula and a query edited as text are in
-no page until the user presses their button. They wait in Tine's app folder, one
-file each: `<app data>/kept-text/<graph key id>/<name>.json`, or `kept-text/device/`
-for a text of no graph (`src-tauri/src/kept_text.rs`; the window's owner is
+A Quick Capture and custom CSS are in no file of the user until their button is
+pressed. They wait in Tine's app folder, one file each:
+`<app data>/kept-text/<graph key id>/<name>.json`, or `kept-text/device/` for a text of no graph (`src-tauri/src/kept_text.rs`; the window's owner is
 `src/keptText.ts`). They are never in the graph, and Tine never puts one on a
-page by itself.
+page or into a CSS file by itself. A comment reply, a formula and a query edited as
+text wait for a button too and are not kept: they are lost with Tine
+(`data-typed="waits"`, `src/typedBoxes.guard.test.ts`).
 
 - **Written** through a private temporary file, fsync and rename, at the first
   key, then at most once a second while typing goes on, and at once when the box
-  is left: Escape, Back, a click beside it, focus loss, its view going away, a
-  graph switch, a close. A kill loses at most the last second. A box writes only
-  its own text; typing in blocks writes nothing here.
-- **Removed** in two cases: thrown away with a visible button; or sent, and what
-  it was sent to is saved with it. Killed between sending and saving, or when the page
-  is saved without it (the file's version is taken, or it is undone first), the text is
-  offered again at the next start: twice is chosen over lost.
+  is left: Escape, Back, a click beside it, focus loss, a graph switch, a close. A
+  kill loses at most the last second. A box writes only its own text; typing in blocks writes nothing here.
+- **Removed** in two cases: thrown away with a visible button; or saved, for a
+  capture once the graph window confirms that its page is. Killed between filing and
+  that, the text is offered again at the next start: twice is chosen over lost.
 - **Never overwritten unseen.** Every change of a text or of its place (a
-  capture's title, a new formula's name) is a new state, `rev`. A write and a
-  removal name the states their window has seen, those included whose write was
+  capture's title) is a new state, `rev`. A write and a removal name the states their window has seen, those included whose write was
   answered with an error. `kept_text.rs` alone compares them with the file: when it
   holds another state (another window or process), it stays and the new text gets
   its own file. One file lock, `kept-text.lock`, orders the steps of all processes.
@@ -2095,34 +2093,14 @@ page by itself.
   is a text of its own.
 - **One text per box.** A box takes one text when it is opened, the newest that waits
   for it, or begins one at the first key; until it is left, everything done there is
-  done to that text. Sent, saved or thrown away, the box shows what is saved, and
+  done to that text. Saved or thrown away, the box shows what is saved, and
   another text for the same place comes with the next opening. What another window
-  types on in the same text does not come into the open box either, and nothing done
-  there ends it. A text carries what it was typed on: custom CSS the file's revision, a
-  query or a formula the one that was written there. An older CSS text is refused as a
-  conflict on a newer file. Over a changed query its box says so and cannot save it,
-  because another query can stand there now; over a changed formula it says so.
+  types on in the same text, or in its title, does not come into the open box either,
+  and nothing done there ends it. A CSS text carries the revision of the file it was
+  typed on, so an older one is refused as a conflict on a newer file.
 - **Of its graph.** The folder is named by the graph's lasting key, so a renamed or
   moved graph keeps its texts and no other graph offers them. A graph copied to
   another disk is offered them with its unsaved pages ("Recover into this graph").
-- **Placed only when certain.** A text is shown in the box of its own block. While the
-  window knows the block it was typed at, that block is the answer: moved, also to
-  another page, means there; deleted means nowhere, until Undo brings it back. A key
-  that a load gives to another block is another block. After a restart, or when the page
-  was loaded anew, it is the one with the same `id::`, on whatever page the lookup of
-  block references finds it; for a block without one, the only block on its page with
-  the same text, but none that this window deleted. Where a text belongs is written
-  together with the text, never by itself: following a block writes nothing. A block that has
-  a twin then is written down with an `id` that no block has; so is that of a query
-  written twice in its block. A query's text belongs to the one query of that block that
-  is written as it was typed on, and goes along when Tine itself writes that query anew.
-  Otherwise a text is in "Unsaved work" only, and a notice names it. When the block under
-  an open box becomes another, the box is left, and nothing is sent from there.
-- **Sent ends on proof.** A text that was sent is kept until a version of the page that
-  Tine wrote held what came with it (`HostClient.watchBlocks`), also when the page is
-  loaded anew since. When no save can prove that any more (Undo or another edit of it
-  before the save, the file's version taken, the page given up) it waits again at once.
-  A dialog has no page: its text ends when the dialog's query was set to it.
 - **A capture is read back as it was**, block for block: `src/captureSeed.ts` writes and
   reads its text exactly, and reading it is no edit. Its attempt to be filed ends with it.
 - **From another version of Tine.** A text whose format or kind of box this Tine does
@@ -2134,21 +2112,18 @@ page by itself.
   that closes asks the Quick Capture window too, also a hidden one; no answer within
   3 s counts as unsaved. A file that cannot move to a recovered graph's folder stays
   and is offered again; the pages do not wait for it. A file whose
-  text cannot be read stays where it is and is named at every start.
+  text cannot be read stays where it is and is named each time a graph is opened.
 
 | Taken for granted | When it is false |
 |---|---|
 | Tine is not killed within a second of the last key | That second is lost |
 | A new folder's name reaches the disk with its first file | After a power cut in that very second the graph's first kept text is lost |
-| The app folder can be written when a sent text's file is removed | The text is offered once more after the next start |
-| Nobody restores an old copy of the app folder over the present one | Texts sent since then are offered again |
-| Two blocks of one page with the same text and no `id::` are rare | The text is in the list only |
-| While Tine does not run, nobody puts a block with the same text in the place of one without `id::` | The new block's box shows the text |
-| A block without `id::` is not changed or moved between the last key in its box and the end of Tine (or its page being loaded anew) | The text is in the list only |
+| The app folder can be written when a filed or saved text's file is removed | The text is offered once more after the next start |
+| Nobody restores an old copy of the app folder over the present one | Texts filed or saved since then are offered again |
 
 Cost: per key O(waiting texts) in memory; at most one file write a second for the
-box typed in; one block lookup per waiting text whose block has an `id::`; a listing of two folders when a graph is opened, and every 500 ms
-while "Unsaved work" is open.
+box typed in; a listing of two folders when a graph is opened, when a box is,
+and every 500 ms while "Unsaved work" is open.
 
 ## Memory graphs (browser core, export build)
 

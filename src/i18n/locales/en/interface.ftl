@@ -328,15 +328,6 @@ kept-text-capture = { $named ->
     [0] Quick Capture
    *[other] Quick Capture “{ $title }”
     }
-kept-text-reply = Reply to a comment on “{ $page }”
-kept-text-formula = { $filter ->
-    [1] Filter on “{ $page }”
-   *[other] Formula “{ $name }” on “{ $page }”
-    }
-kept-text-query = { $placed ->
-    [0] Query text
-   *[other] Query text on “{ $page }”
-    }
 kept-text-other = Text from a newer version of Tine
 kept-text-list = { $count ->
     [one] { NUMBER($count, useGrouping: 0) } text you have not sent or saved
@@ -346,10 +337,6 @@ kept-text-place-gone = Tine can't tell where this belongs any more, so it waits 
 kept-text-throw-away-confirmation = Throw away “{ $name }”? This is the only copy of the text.
 kept-text-copied = Copied.
 kept-text-not-copied = Could not copy. Select the text and copy it yourself.
-kept-text-draft = This is a draft you have not saved.
-kept-text-changed = This is a draft you have not saved, and what you typed it on has changed since.
-kept-text-query-changed = The query has changed since you typed this draft, so it can't be saved here. Copy it if you still need it.
-kept-text-show-saved = Throw it away and show the saved version
 kept-text-waits = { $count ->
     [one] A text you typed is waiting: { $places }.
    *[other] { NUMBER($count, useGrouping: 0) } texts you typed are waiting: { $places }.

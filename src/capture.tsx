@@ -139,7 +139,7 @@ function Capture() {
   // What is typed here waits in src/keptText.ts until it is filed or thrown away; the outline shows it. The box is
   // opened by each show, and shows nothing that is not in the outline, so nothing is offered in between.
   let opening = false;
-  const box = keptBox(({ place }) => opening && place.kind === "capture", (_, was) => was ?? { kind: "capture", title: title() });
+  const box = keptBox(({ place }) => opening && place.kind === "capture", () => ({ kind: "capture", title: title() }));
   const outline = (ids: readonly string[] = roots()): CaptureBlock[] => ids.map((id) => ({ raw: docNode(id)?.raw ?? "", children: outline(docNode(id)?.children ?? []) }));
   const scratchMarkdown = () => roots().map((r) => blockSubtreeMarkdown(r)).join("\n");
   const blank = () => !title().trim() && scratchNodes().every((node) => !node.raw.trim());

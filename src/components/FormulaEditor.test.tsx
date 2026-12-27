@@ -1,6 +1,5 @@
 import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { resetKeptTextsForTests } from "../keptText";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { FormulaEditor } from "../sheet/FormulaEditor";
@@ -22,7 +21,7 @@ beforeAll(async () => {
   await initParser();
 });
 
-afterEach(() => { resetKeptTextsForTests();
+afterEach(() => {
   closeFormulaEditor();
   resetStore();
   document.body.innerHTML = "";
@@ -472,7 +471,7 @@ describe("FormulaEditor", () => {
     dispose();
   });
 
-  it("closing a picker keeps a raw text in the draft, drops a transform's arguments, and saves nothing", async () => {
+  it("dismisses raw and transform drafts without mutating the expression", async () => {
     const { root, dispose } = openValueEditor();
     let face = valueFaces(root)[0];
     face.click();
@@ -485,8 +484,7 @@ describe("FormulaEditor", () => {
     expect(dismissTopTransient("escape")).toBe(true);
     await Promise.resolve();
     expect(pickerFor(face)).toBeNull();
-    face = valueFaces(root)[0];
-    expect(face.textContent?.trim()).toBe('status');
+    expect(face.textContent?.trim()).toBe('"todo"');
 
     face.click();
     const replace = [...(pickerFor(face)?.querySelectorAll<HTMLButtonElement>(".formula-builder-transform") ?? [])]
@@ -503,10 +501,9 @@ describe("FormulaEditor", () => {
     await Promise.resolve();
     face = valueFaces(root)[0];
     expect(pickerFor(face)).toBeNull();
-    expect(face.textContent?.trim()).toBe('status');
+    expect(face.textContent?.trim()).toBe('"todo"');
     rawToggle(root).click();
-    expect((document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement).value).toBe('status');
-    expect(blockProperty("table", "tine.formula.label") ?? null).toBeNull();
+    expect((document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement).value).toBe('"todo"');
     dispose();
   });
 

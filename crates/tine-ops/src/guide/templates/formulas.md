@@ -16,7 +16,7 @@ icon:: 🧮
 - ## Add one yourself
 	- 1. Make a table (see [[Features/Sheets]]) with at least one field to compute from, for example a `hours=number` column.
 	- 2. **Right-click a table column header** — or right-click the table body / open its **⋮** menu — and choose **Add formula…**. Give it a short lowercase name like `plan`.
-	- 3. The **visual builder** opens. You build the value by clicking *faces* — no syntax to memorize. Press **Save** and a read-only column appears, filling in live. If you close the editor without **Save** or **Cancel**, Tine keeps what you typed and shows it as a draft next time.
+	- 3. The **visual builder** opens. You build the value by clicking *faces* — no syntax to memorize. Press **Save** and a read-only column appears, filling in live.
 	- 4. To change it later, right-click the formula column and choose **Edit formula…**.
 - ## The building blocks
 	- **Value face** — click it to open a picker with these sections:

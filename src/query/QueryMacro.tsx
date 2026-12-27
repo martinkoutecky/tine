@@ -560,13 +560,10 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       || current.name !== source.name || current.argument !== source.argument) return null;
     return current;
   };
-  let writer = (_to: string, write: () => void, _next?: BuilderSession) => write();
-  /** `next`: the edit that it is, for what is typed in the builder. */
-  const rewriteMacro = (newMacro: string, target: MacroExtent, next?: BuilderSession) => {
-    const { blockId } = props;
-    if (!blockId) return;
-    const raw = docNode(blockId)?.raw ?? "";
-    writer(newMacro, () => setRaw(blockId, raw.slice(0, target.start) + newMacro + raw.slice(target.end)), next);
+  const rewriteMacro = (newMacro: string, target: MacroExtent) => {
+    if (!props.blockId) return;
+    const raw = docNode(props.blockId)?.raw ?? "";
+    setRaw(props.blockId, raw.slice(0, target.start) + newMacro + raw.slice(target.end));
   };
   /** OG text re-emits only `(sort-by …)` and `(sample …)`; TQL text keeps no
    *  view at all. A save must not drop the view facts its reprint loses, so
@@ -649,7 +646,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     // ONE undo unit for the whole save; the tag is what the notice's Undo
     // recognises, so only a CROSSING save carries the crossing tag.
     const saved = withUndoUnit(crossing ? `query:cross:${blockId}` : `query:save:${blockId}`, [node.page], () => {
-      rewriteMacro(formatQueryMacro(argument, dialect === "tql_macro" ? "tql" : "edn"), target, next);
+      rewriteMacro(formatQueryMacro(argument, dialect === "tql_macro" ? "tql" : "edn"), target);
       materializeView(blockId, next.view, dialect);
       if (previousDisplay) for (const [key, value] of displayPropertyPatch(next.view)) {
         if (previousDisplay.get(key) !== value || key === "tine.group-field"
@@ -850,10 +847,10 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     />
   );
   /** What the builder edits: the AUTHORING reading, never the substituted one. */
-  const builderSession = createMemo((): BuilderSession | undefined => {
+  const builderSession = (): BuilderSession | undefined => {
     const current = reading();
     return current ? { query: current.query, view: current.view } : undefined;
-  });
+  };
   const showBuilder = () => !!props.blockId && !isAdvanced() && !!builderSession();
   const [paneStale, setPaneStale] = createSignal(false);
   const legacyDefaultColumns = createMemo(() => !legacyTable() ? [] : defaultHostColumns(groups().flatMap(group =>
@@ -1128,8 +1125,6 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                   formulas: () => [...formulasOf(hostProperties()).keys()] }}
                 paneDialect="tql"
                 blockId={props.blockId}
-                source={() => props.sourceRaw ?? props.body}
-                writer={(write) => { writer = write; }}
                 previewContext={executionContext}
                 both={props.blockId ? { on: bothKinds, set: setBothKinds } : undefined}
                 onStale={setPaneStale}

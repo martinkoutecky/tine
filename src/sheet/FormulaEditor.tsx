@@ -1,13 +1,12 @@
 import { msg, render, t } from "../i18n";
 import { DialogActions } from "../components/DialogActions";
-import { For, Show, createContext, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onMount, type JSX } from "solid-js";
 import { closeFormulaEditor, formulaEditor, type FormulaEditorHome, type FormulaEditorTarget } from "../ui";
 import { propertyHomeEditable, setBlockProperty, setPageProperty, node as docNode } from "../document";
 import { astToExpr, encodeFormulaExpr, parseFormula, type Ast, type BinaryOp } from ".";
 import { newFormulaNameValid } from "./formula";
 import { FloatingBox } from "../actions/FloatingBox";
 import { refuseStaleWrite } from "../binding";
-import { keptBoxAt } from "../keptPlace";
 
 // Deferred catalog messages; property getters resolve in the consuming computation.
 const UI_MESSAGES = {
@@ -207,21 +206,6 @@ function transformAst(object: Ast, spec: TransformSpec, values: readonly string[
   };
 }
 
-/** What the raw fields inside the builder do with a key: it goes at once into the text that is kept, while the
- *  builder stays drawn from the expression before it, so the field keeps its caret. */
-interface RawTyping {
-  readonly box: ReturnType<typeof keptBoxAt>;
-  /** `put` places an expression where the field stands. */
-  type(text: string, put: (ast: Ast) => void): void;
-  /** The builder is drawn from the kept text again; what does not parse is shown as text. */
-  end(): void;
-  /** `put` only asks for the whole expression: nothing is chosen yet. */
-  asking(): boolean;
-}
-const RawTypingContext = createContext<RawTyping>();
-/** Stands for a text that is no expression yet. */
-const HOLE = "tine_raw_hole";
-
 export function FormulaEditor(): JSX.Element {
   return (
     <Show when={formulaEditor()} keyed>
@@ -231,23 +215,10 @@ export function FormulaEditor(): JSX.Element {
 }
 
 function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element {
-  const target = props.target;
-  const box = keptBoxAt(target.ownerId, target.schemaPage, (place) => place.kind === "formula" && place.mode === target.mode && place.name === target.name,
-    (at) => ({ kind: "formula", at, mode: target.mode, name: target.name, ...(target.mode === "add" ? {} : { saved: target.expr }) }));
-  box.open();
-  // Another block is under it by now, or none: what is typed is kept, and nothing can be written from here.
-  const stands = box.stands();
-  createEffect(() => { if (!stands()) closeFormulaEditor(); });
-  const draft = () => { const text = box.waiting(); return text?.place.kind === "formula" ? { expr: text.text, name: text.place.typed } : null; };
-  const changed = () => { const place = box.waiting()?.place; return place?.kind === "formula" && place.saved !== undefined && place.saved !== target.expr ? "changed" : undefined; };
-  const expr = () => draft()?.expr ?? target.expr;
-  const name = () => draft()?.name ?? target.name ?? "";
-  const keep = (nextExpr: string, nextName: string) =>
-    box.type(nextExpr === target.expr && nextName === (target.name ?? "") ? null : nextExpr, target.mode === "add" ? { typed: nextName } : undefined);
-  const setName = (next: string) => keep(untrack(expr), next);
-  const setExpr = (next: string) => keep(next, untrack(name));
+  const [name, setName] = createSignal(props.target.mode === "add" ? "" : props.target.name ?? "");
+  const [expr, setExpr] = createSignal(props.target.expr);
   const initialParsed = (() => {
-    const value = untrack(expr).trim();
+    const value = props.target.expr.trim();
     if (props.target.mode === "filter" && value === "") return null;
     const parsed = parseFormula(value);
     return parsed.ok ? parsed.ast : null;
@@ -261,40 +232,11 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
   const modeLabel = () =>
     props.target.mode === "filter" ? t("formula-prose-edit-filter") : props.target.mode === "edit" ? t("formula-prose-edit-formula") : t("formula-prose-add-formula");
 
-  const parse = (source: string): EditorParseResult => {
-    const value = source.trim();
+  const parseResult = createMemo((): EditorParseResult => {
+    const value = expr().trim();
     if (props.target.mode === "filter" && value === "") return { ok: true, ast: null };
     return parseFormula(value);
-  };
-  const parseResult = createMemo(() => parse(expr()));
-  // The expression the builder is drawn from: the kept one, or the one before the raw field that has the caret.
-  const [before, setBefore] = createSignal<string | null>(null);
-  const drawnFrom = createMemo(() => before() ?? expr());
-  const drawn = createMemo(() => parse(drawnFrom()));
-  let asked = "", asking = false;
-  const chooseAst = (next: Ast) => {
-    if (asking) { asked = astToExpr(next); return; }
-    setBefore(null);
-    setExpr(astToExpr(next));
-  };
-  const typing: RawTyping = {
-    box,
-    asking: () => asking,
-    type(text, put) {
-      setBefore(untrack(drawnFrom));
-      /** The whole expression with `ast` where the field stands. */
-      const whole = (ast: Ast): string => {
-        asked = "";
-        asking = true;
-        try { put(ast); } finally { asking = false; }
-        return asked;
-      };
-      const ast = parseAstText(text), around = whole({ kind: "field", name: HOLE });
-      // As it was typed, unless its place in the expression may ask for parentheses.
-      setExpr(ast && around !== HOLE ? whole(ast) : around.replace(HOLE, () => text));
-    },
-    end: () => void setBefore(null),
-  };
+  });
   const parseError = () => {
     const parsed = parseResult();
     return parsed.ok ? null : parsed.error;
@@ -323,7 +265,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     return `${" ".repeat(col)}^`;
   };
   const ast = () => {
-    const parsed = drawn();
+    const parsed = parseResult();
     return parsed.ok ? parsed.ast : null;
   };
   const showBuilder = () => !rawMode() && ast() != null;
@@ -348,7 +290,6 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
       textarea?.setSelectionRange(start + text.length, start + text.length);
     });
   };
-  const cancel = () => { box.drop(); closeFormulaEditor(); };
   const save = () => {
     // I-20: the target was opened in this graph; a switch retires it.
     if (formulaEditor() !== props.target) return refuseStaleWrite("The formula");
@@ -357,7 +298,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     if (!h) return;
     const value = expr().trim();
     if (props.target.mode === "filter") {
-      if (h.kind === "block" && box.send(() => setBlockProperty(h.id, "tine.filter", value ? encodeFormulaExpr(value) : null), h)) closeFormulaEditor();
+      if (h.kind === "block" && setBlockProperty(h.id, "tine.filter", value ? encodeFormulaExpr(value) : null)) closeFormulaEditor();
       return;
     }
 
@@ -365,7 +306,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     if (!formulaName) return;
     const key = `tine.formula.${formulaName}`;
     // A graph-wide rename or restore pauses writes: the typed formula then stays in its open window.
-    if (box.send(() => h.kind === "block" ? setBlockProperty(h.id, key, encodeFormulaExpr(value)) : setPageProperty(h.name, key, encodeFormulaExpr(value)), h)) closeFormulaEditor();
+    if (h.kind === "block" ? setBlockProperty(h.id, key, encodeFormulaExpr(value)) : setPageProperty(h.name, key, encodeFormulaExpr(value))) closeFormulaEditor();
   };
 
   onMount(() => queueMicrotask(() => firstInput?.focus()));
@@ -381,11 +322,9 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
         }}
       >
         <div class="formula-editor-head">{modeLabel()}</div>
-        {box.notice(changed)}
         <Show when={props.target.mode === "add"}>
           <label class="formula-editor-label">
-            {t("formula-name")}<input
-              data-typed={box.kept}
+            {t("formula-name")}<input data-typed="waits"
               class="formula-editor-input"
               classList={{ invalid: !!nameError() }}
               ref={(el) => {
@@ -416,8 +355,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
             keyed
             when={showBuilder() && ast()}
             fallback={
-              <textarea
-                data-typed={box.kept}
+              <textarea data-typed="waits"
                 class="formula-editor-textarea"
                 classList={{ invalid: !!parseError() }}
                 ref={(el) => {
@@ -429,15 +367,16 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
               />
             }
           >
-            {(node) => (<RawTypingContext.Provider value={typing}>
+            {(node) => (
               <FormulaBuilder
                 ast={node}
                 source={expr()}
                 fields={props.target.fields}
                 formulas={props.target.formulas}
-                onAst={chooseAst}
+                onExpr={setExpr}
+                onAst={(next) => setExpr(astToExpr(next))}
               />
-            </RawTypingContext.Provider>)}
+            )}
           </Show>
         </div>
         <Show when={parseError()}>
@@ -474,7 +413,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
           </div>
         </Show>
         <DialogActions
-          cancel={<button type="button" class="formula-editor-btn" onClick={cancel}>
+          cancel={<button type="button" class="formula-editor-btn" onClick={closeFormulaEditor}>
             {t("formula-cancel")}</button>}
           primary={<button type="submit" class="formula-editor-btn primary" disabled={!canSave()}>
             {t("formula-save")}</button>} />
@@ -488,13 +427,14 @@ function FormulaBuilder(props: {
   source: string;
   fields: readonly string[];
   formulas: readonly [string, string][];
+  onExpr: (expr: string) => void;
   onAst: (ast: Ast) => void;
 }): JSX.Element {
   return (
     <div class="formula-builder qb-bar">
       <Show
         when={formulaBuilderCanRenderRoot(props.ast)}
-        fallback={<AstRawExpressionFace root source={props.source} onAst={props.onAst} />}
+        fallback={<RootRawExpressionFace source={props.source} onExpr={props.onExpr} />}
       >
         <RootFormulaFace
           ast={props.ast}
@@ -502,6 +442,7 @@ function FormulaBuilder(props: {
           fields={props.fields}
           formulas={props.formulas}
           onAst={props.onAst}
+          onExpr={props.onExpr}
         />
       </Show>
     </div>
@@ -514,6 +455,7 @@ function RootFormulaFace(props: {
   fields: readonly string[];
   formulas: readonly [string, string][];
   onAst: (ast: Ast) => void;
+  onExpr: (expr: string) => void;
 }): JSX.Element {
   if (isConditional(props.ast)) {
     return (
@@ -545,7 +487,7 @@ function RootFormulaFace(props: {
       />
     );
   }
-  return <AstRawExpressionFace root source={props.source} onAst={props.onAst} />;
+  return <RootRawExpressionFace source={props.source} onExpr={props.onExpr} />;
 }
 
 function ConditionalFace(props: {
@@ -669,12 +611,11 @@ function ValueFace(props: {
     return <AstRawExpressionFace source={astToExpr(props.ast)} onAst={props.onChange} />;
   }
 
-  const typing = useContext(RawTypingContext)!;
   const [open, setOpen] = createSignal(false);
   let trigger!: HTMLButtonElement;
   const commit = (next: Ast) => {
     props.onChange(next);
-    if (!typing.asking()) setOpen(false);
+    setOpen(false);
   };
 
   return (
@@ -890,68 +831,69 @@ function TransformPick(props: {
   );
 }
 
-/** Parse/commit state shared by the full raw input and inline face. */
-function createAstCommit(source: () => string, put: (ast: Ast) => void, done?: (ast: Ast) => void) {
-  const typing = useContext(RawTypingContext)!;
+/** Parse/commit state shared by the full raw input and inline face. No extra effects. */
+function createAstCommit(source: () => string, onCommit: (ast: Ast) => void) {
   const [value, setValue] = createSignal(source());
   const [error, setError] = createSignal<string | null>(null);
   createEffect(() => {
     setValue(source());
     setError(null);
   });
-  onCleanup(typing.end);
-  const type = (text: string) => { setValue(text); typing.type(text, put); };
   const commit = () => {
     const ast = parseAstText(value());
-    if (!ast) { setError("Invalid expression"); return false; }
-    // What was typed is already in the kept expression.
-    if (done) done(ast); else typing.end();
-    return true;
+    if (!ast) { setError("Invalid expression"); return; }
+    onCommit(ast);
   };
-  /** The field is left. One that nobody typed in changes nothing. */
-  const leave = () => { if (value() === source() || !commit()) typing.end(); };
-  return { value, type, error, commit, leave, kept: typing.box.kept };
+  return { value, setValue, error, commit };
 }
 
 function RawCommitInput(props: { source: string; onCommit: (ast: Ast) => void }): JSX.Element {
-  const put = (ast: Ast) => props.onCommit(ast);
-  const field = createAstCommit(() => props.source, put, put);
+  const { value, setValue, error, commit } = createAstCommit(() => props.source, (ast) => props.onCommit(ast));
   return (
     <div class="formula-builder-raw-commit">
-      <input
-        data-typed={field.kept}
+      <input data-typed="waits"
         class="qb-input formula-builder-raw-input"
-        classList={{ invalid: !!field.error() }}
-        value={field.value()}
-        onInput={(e) => field.type(e.currentTarget.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") field.commit(); }}
-        onBlur={field.leave}
+        classList={{ invalid: !!error() }}
+        value={value()}
+        onInput={(e) => setValue(e.currentTarget.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
+        onBlur={commit}
       />
-      <Show when={field.error()}>
+      <Show when={error()}>
         {(message) => <div class="formula-builder-raw-error">{message()}</div>}
       </Show>
     </div>
   );
 }
 
-/** `root`: the field is the whole expression, and stays as it is typed. */
-function AstRawExpressionFace(props: { source: string; root?: boolean; onAst: (ast: Ast) => void }): JSX.Element {
-  const field = createAstCommit(() => props.source, (ast) => props.onAst(ast));
+function AstRawExpressionFace(props: { source: string; onAst: (ast: Ast) => void }): JSX.Element {
+  const { value, setValue, error, commit } = createAstCommit(() => props.source, (ast) => props.onAst(ast));
   return (
-    <span class="formula-builder-raw-face qb-chip-raw" classList={{ "formula-builder-root-raw": props.root }}>
-      <input
-        data-typed={field.kept}
+    <span class="formula-builder-raw-face qb-chip-raw">
+      <input data-typed="waits"
         class="formula-builder-raw-inline"
-        classList={{ invalid: !!field.error() }}
-        value={field.value()}
-        onInput={(e) => field.type(e.currentTarget.value)}
+        classList={{ invalid: !!error() }}
+        value={value()}
+        onInput={(e) => setValue(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            field.commit();
+            commit();
           }
         }}
-        onBlur={field.leave}
+        onBlur={commit}
+      />
+    </span>
+  );
+}
+
+function RootRawExpressionFace(props: { source: string; onExpr: (expr: string) => void }): JSX.Element {
+  return (
+    <span class="formula-builder-raw-face formula-builder-root-raw qb-chip-raw">
+      <input data-typed="waits"
+        class="formula-builder-raw-inline"
+        value={props.source}
+        onInput={(e) => props.onExpr(e.currentTarget.value)}
       />
     </span>
   );

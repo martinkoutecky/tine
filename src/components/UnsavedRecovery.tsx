@@ -16,9 +16,8 @@ import { FloatingBox } from "../actions/FloatingBox";
 import { MAIN_WINDOW_ID, useWindowId } from "../windowRealm";
 import { closeUnsavedRecovery, openUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
-import type { PageDto, PageKind } from "../types";
-import { dropText, loadKeptTexts, unreadableTexts, waitingTexts, type Waiting } from "../keptText";
-import { keptPage, keptPlaceName } from "../keptPlace";
+import type { PageDto } from "../types";
+import { dropText, keptPlaceName, loadKeptTexts, unreadableTexts, waitingTexts, type Waiting } from "../keptText";
 import "../styles/unsavedRecovery.css";
 
 registerCommands("recovery", { "ui/unsaved-work": () => openUnsavedRecovery() });
@@ -56,12 +55,10 @@ export function UnsavedRecovery(): JSX.Element {
   return <Show when={unsavedRecoveryOpen(windowId)}><RecoveryPanel windowId={windowId} /></Show>;
 }
 
-/** A typed text that is in no page yet (`keptText.ts`). It is put on a page only from its own box, or copied. */
-function KeptEntry(props: { text: Waiting; open: (page: string, kind: PageKind) => void }): JSX.Element {
-  const [page, setPage] = createSignal<Awaited<ReturnType<typeof keptPage>>>();
+/** A typed text that is in no page yet (`keptText.ts`). It is saved or filed only from its own box, or copied. */
+function KeptEntry(props: { text: Waiting }): JSX.Element {
   const [message, setMessage] = createSignal("");
   const name = () => keptPlaceName(props.text);
-  onMount(() => void keptPage(props.text).then(setPage, () => setPage(null)));
   const throwAway = async () => {
     // The answer is about the text that was shown with the question.
     const { id, rev } = props.text;
@@ -72,11 +69,9 @@ function KeptEntry(props: { text: Waiting; open: (page: string, kind: PageKind) 
   const copy = () => void writeClipboardText(props.text.text).then(() => setMessage(t("kept-text-copied")), () => setMessage(t("kept-text-not-copied")));
   return <section class="unsaved-recovery-entry kept-text-entry">
     <h4>{name()}</h4>
-    <Show when={page() === null}><p>{t("kept-text-place-gone")}</p></Show>
+    <Show when={props.text.place.kind === "other"}><p>{t("kept-text-place-gone")}</p></Show>
     <pre tabIndex={0}>{props.text.text}</pre>
     <button class="settings-btn" type="button" onClick={copy}>{t("unsaved-recovery-copy-draft")}</button>
-    <Show when={page()}>{(place) =>
-      <button class="settings-btn" type="button" onClick={() => props.open(place().page, place().kind)}>{t("unsaved-recovery-open-page")}</button>}</Show>
     <button class="settings-btn" type="button" onClick={() => void throwAway()}>{t("unsaved-recovery-throw-away")}</button>
     <p role="status">{message()}</p>
   </section>;
@@ -155,8 +150,7 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
       </section>}</For>
       <Show when={ids().length > 0}>
         <h3>{t("kept-text-list", { count: ids().length })}</h3>
-        <For each={ids()}>{(id) => <Show when={waitingTexts().find((text) => text.id === id)}>{(text) =>
-          <KeptEntry text={text()} open={(name, pageKind) => openHere(fromRow({ name, pageKind }))} />}</Show>}</For>
+        <For each={ids()}>{(id) => <Show when={waitingTexts().find((text) => text.id === id)}>{(text) => <KeptEntry text={text()} />}</Show>}</For>
       </Show>
       <For each={unreadableTexts()}>{(name) => <p role="alert">{t("kept-text-unreadable", { count: 1, files: name })}</p>}</For>
       <Show when={!report().complete && report().loadedPages.length > 0}>

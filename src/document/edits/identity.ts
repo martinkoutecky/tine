@@ -8,7 +8,6 @@ import { blockWritable } from "./properties";
 import { isConflicted, markDirty, settleWithWitness } from "../host/wiring";
 import { backend } from "../../interface";
 import { ensurePageLoaded } from "../workingSet";
-import { pageInstanceGeneration } from "../instance";
 import { editBlock, type BlockIdentityFacts } from "../../text/parse";
 
 export { existingBlockId } from "../../blockIdentity";
@@ -30,35 +29,6 @@ export function blockExternalId(id: string, facts?: BlockIdentityFacts): string 
 export function authoredBlockId(id: string, facts?: BlockIdentityFacts): string | null {
   const node = doc.byId[id];
   return node ? existingBlockId(node.raw, formatForBlock(id), facts) : null;
-}
-
-/** What finds a block again after its page was loaded anew or Tine was started again: its `id::` wherever it
- * is, or for a block without one its text on that page. */
-export type BlockAddress = { page: string; kind: PageKind } & ({ id: string } | { raw: string });
-
-/** The loaded block `id`, held. A key alone does not say which block it is, since a load can give it to another one:
- * the block is the key with the load that gave it (`givenAt`), which moves and Undo keep.
- * `here`: true while it is that block, whatever was typed in it and whatever page Tine moved it to; false once it
- * was deleted, until Undo brings it back; undefined when its page was loaded anew without it or is not loaded, so
- * that only its address can find it. Ask it again after each change (it is reactive): it follows the block from page to page.
- * `address`: what finds it later, as it is now. O(1); an address costs O(block bytes) when its facts are not cached. */
-export function holdBlock(id: string): { readonly id: string; here(): boolean | undefined; address(): BlockAddress | null } {
-  const given = doc.byId[id]?.givenAt;
-  let page = doc.byId[id]?.page, held = page === undefined ? null : pageInstanceGeneration(page);
-  return {
-    id,
-    here() {
-      const node = doc.byId[id];
-      if (node && node.givenAt === given) { page = node.page; held = pageInstanceGeneration(page); return true; }
-      return page !== undefined && held !== null && pageInstanceGeneration(page) === held ? false : undefined;
-    },
-    address() {
-      const node = doc.byId[id], page = node && loadedPage(node.page);
-      if (!page) return null;
-      const authored = authoredBlockId(id);
-      return { page: page.name, kind: page.kind, ...(authored === null ? { raw: node.raw } : { id: authored }) };
-    },
-  };
 }
 
 export interface LoadedBlockRef {

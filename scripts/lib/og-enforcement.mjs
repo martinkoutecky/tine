@@ -125,7 +125,7 @@ export const PERSISTED_FORMATS = Object.freeze([
   "git-credentials-json",
   // D-20261028-SG, seen design rev 2; docs/adr/0079.
   "seen-git-json",
-  // Texts of boxes that wait for a button; docs/adr/0084 (acceptance pending).
+  // Texts of boxes that wait for a button; docs/adr/0084.
   "kept-text-json",
 ]);
 export const PINNED_FORMAT_COUNT = 36;

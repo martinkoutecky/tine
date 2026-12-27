@@ -22,7 +22,7 @@ describe("a heading inside a bullet body", () => {
   it("displays without its raw indentation", async () => {
     const page: PageDto = {
       name: "Body Heading", kind: "page", title: "Body Heading", pre_block: null,
-      blocks: [{ id: "bh-1", raw: "x", collapsed: false, children: [{ id: "bh-2", raw: "  # H", has_id: false, collapsed: false, children: [] }, { id: "bh-3", raw: "# H", has_id: false, collapsed: false, children: [] }] }],
+      blocks: [{ id: "bh-1", raw: "x", collapsed: false, children: [{ id: "bh-2", raw: "  # H", collapsed: false, children: [] }, { id: "bh-3", raw: "# H", collapsed: false, children: [] }] }],
     };
     loadSingle(page);
     const root = document.createElement("div");

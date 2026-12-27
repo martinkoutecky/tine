@@ -22,13 +22,10 @@ const [preference, setPreferenceSignal] = createSignal(SETTING.defaultValue);
 export const uiLanguagePreference = preference;
 
 /** The system's language list, most preferred first. */
-function systemLanguages(): readonly string[] {
+export function systemLanguages(): readonly string[] {
   if (typeof navigator === "undefined") return [];
   return navigator.languages?.length ? navigator.languages : navigator.language ? [navigator.language] : [];
 }
-
-/** The locale that the system default resolves to. */
-export const systemLocale = (): string => negotiateLocale("", systemLanguages());
 
 // One owner for the UI language (review CODE-1 F1/F2, CODE-2 A/B, CODE-3 B2):
 // every change (the startup read, its fallback, a broadcast from another window,
