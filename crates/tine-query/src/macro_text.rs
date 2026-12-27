@@ -34,9 +34,10 @@
 use crate::ir::{Diagnostic, DiagnosticKind, Span};
 use tine_config::date::JournalFormat;
 
-use super::macro_extent::{page_ref_end, query_macro_extent, scan_braces, sql_quoted_end};
+use super::macro_extent::{query_macro_extent, scan_braces};
 #[cfg(test)]
 use super::macro_extent::{query_macro_extents, SCAN_WORK};
+use super::tql_scan::{Piece, Scan};
 use super::{macro_dialect, FormFamily};
 
 // ---------------------------------------------------------------------------
@@ -187,68 +188,31 @@ fn map_end(argument: &str, options: &str, family: FormFamily, format: &JournalFo
 /// be misread are touched; text inside `'…'` strings and `[[…]]` references is
 /// copied verbatim. Pure and linear in the length of `form`.
 pub(crate) fn guard_page_ref_arguments(form: &str) -> String {
-    let bytes = form.as_bytes();
     let mut out = String::with_capacity(form.len() + 8);
-    let mut depth = 0i32;
+    let mut scan = Scan::new(form);
     // Paren depths at which a synthetic `(` is still open.
-    let mut wraps: Vec<i32> = Vec::new();
+    let mut wraps: Vec<usize> = Vec::new();
     let mut after_comma = false;
-    let mut i = 0usize;
-    while i < bytes.len() {
-        let byte = bytes[i];
-        let close_wraps = |out: &mut String, wraps: &mut Vec<i32>, depth: i32| {
-            while wraps.last() == Some(&depth) {
-                out.push(')');
-                wraps.pop();
-            }
-        };
-        match byte {
-            b'\'' => {
-                let end = sql_quoted_end(form, i, b'\'');
-                out.push_str(&form[i..end]);
-                i = end;
-                after_comma = false;
-                continue;
-            }
-            b'[' if form[i..].starts_with("[[") => {
-                if after_comma && depth > 0 {
-                    out.push('(');
-                    wraps.push(depth);
-                }
-                let end = page_ref_end(form, i);
-                out.push_str(&form[i..end]);
-                i = end;
-                after_comma = false;
-                continue;
-            }
-            b'(' => depth += 1,
-            b')' => {
-                close_wraps(&mut out, &mut wraps, depth);
-                depth -= 1;
-            }
-            b',' => {
-                close_wraps(&mut out, &mut wraps, depth);
-                after_comma = true;
-                out.push(',');
-                i += 1;
-                continue;
-            }
-            b' ' | b'\t' => {
-                out.push(byte as char);
-                i += 1;
-                continue;
-            }
-            _ => {}
+    let mut at = 0usize;
+    while at < form.len() {
+        let depth = scan.groups;
+        let (piece, end) = scan.piece(at);
+        let token = &form[at..end];
+        while matches!(token, ")" | ",") && wraps.last() == Some(&depth) {
+            out.push(')');
+            wraps.pop();
         }
-        after_comma = false;
-        // Copy one whole character so multibyte text is never split.
-        let width = form[i..].chars().next().map_or(1, char::len_utf8);
-        out.push_str(&form[i..i + width]);
-        i += width;
+        if piece == Piece::Link && after_comma && depth > 0 {
+            out.push('(');
+            wraps.push(depth);
+        }
+        if !token.trim().is_empty() {
+            after_comma = token == ",";
+        }
+        out.push_str(token);
+        at = end;
     }
-    while wraps.pop().is_some() {
-        out.push(')');
-    }
+    out.push_str(&")".repeat(wraps.len()));
     out
 }
 
