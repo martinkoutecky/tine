@@ -152,7 +152,7 @@ describe("an answer kept and taken up again keeps the time of its read", () => {
     vi.spyOn(ResultsTicket, "settled").mockReturnValue(true);
     expect(ResultsTicket.capture().adopt(answer)).toBe(answer);
     expect(row(answer[0])).not.toBeNull();
-    outside("- a\n- c\n- a\n- new\n");
+    outside("- a\n- c\n- a\n- a\n");
     expect(ResultsTicket.capture().adopt(answer)).toBe(answer);
     expect(row(answer[0])).toBeNull();
   });

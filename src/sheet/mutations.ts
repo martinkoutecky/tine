@@ -1,5 +1,5 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, heldBlocks, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, blockProperty, blockSubtreeMarkdown, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, heldBlocks, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode, type AsChosen } from "../document";
 import { copyRich, type SheetPoint } from "../actions";
 import { SHEET_CELL_HIDE, FORM_MANAGED, fitsUnderDepthCap, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
@@ -20,6 +20,10 @@ export interface SheetRect {
 export type SheetMutationSelection =
   | { kind: "cell"; gridId: string; row: number; col: number }
   | { kind: "range"; gridId: string; anchor: SheetPoint; focus: SheetPoint };
+
+/** Cells, or a grid whose rows or columns a command removes, after `heldBlocks` was asked. */
+type ChosenCells = AsChosen<SheetMutationSelection>;
+type ChosenIn = AsChosen<string>;
 
 export type SheetMoveDirection = "up" | "down" | "left" | "right";
 
@@ -235,7 +239,7 @@ export function insertRow(gridId: string, at: number): string | null {
   return result ?? null;
 }
 
-export function deleteRow(gridId: string, row: number): boolean {
+export function deleteRow(gridId: ChosenIn, row: number): boolean {
   const rows = gridRows(gridId);
   const page = gridPage(gridId);
   if (!rows || !page || row < 0 || row >= rows.length) return false;
@@ -261,7 +265,7 @@ export function insertColumn(gridId: string, at: number): void {
   invalidateMatrixDimensions(gridId);
 }
 
-export function deleteColumn(gridId: string, col: number): boolean {
+export function deleteColumn(gridId: ChosenIn, col: number): boolean {
   const rows = gridRows(gridId);
   const page = gridPage(gridId);
   if (!rows || !page) return false;
@@ -286,15 +290,16 @@ export function columnRemoval(cellId: string): (() => void) | null {
     const row = docNode(cellId)?.parent, gridId = row && docNode(row)?.parent, col = row ? docNode(row).children.indexOf(cellId) : -1;
     return gridId ? { gridId, col, cells: (gridRows(gridId) ?? []).flatMap(id => docNode(id)?.children[col] ?? []) } : null;
   };
-  const opened = column(), shown = new Set(opened?.cells), removable = heldBlocks();
+  const opened = column(), removable = heldBlocks(opened?.cells);
   return opened && (() => {
     const now = column();
     // The cells are named, not the place: one that was not in the column shown stops the removal.
-    if (removable(now?.gridId === opened.gridId && now.cells.every(id => shown.has(id)) ? now.cells : [], "tree")) deleteColumn(now!.gridId, now!.col);
+    const grid = removable.take(now?.gridId === opened.gridId ? now.gridId : null, now?.cells ?? [], "tree");
+    if (grid) deleteColumn(grid, now!.col);
   });
 }
 
-export function deleteRows(gridId: string, top: number, bottom: number): boolean {
+export function deleteRows(gridId: ChosenIn, top: number, bottom: number): boolean {
   const rows = gridRows(gridId);
   const page = gridPage(gridId);
   if (!rows || !page) return false;
@@ -308,7 +313,7 @@ export function deleteRows(gridId: string, top: number, bottom: number): boolean
   return true;
 }
 
-export function deleteColumns(gridId: string, left: number, right: number): boolean {
+export function deleteColumns(gridId: ChosenIn, left: number, right: number): boolean {
   const rows = gridRows(gridId);
   const page = gridPage(gridId);
   if (!rows || !page) return false;
@@ -458,7 +463,7 @@ function sheetCellIds(sel: SheetMutationSelection): (string | null)[] {
  * (`cutSheetSelection`). Preparation may throw synchronously;
  * clipboard failure rejects without updating the cache. Cost grows with area
  * and descendant blocks, plus clipboard latency. */
-export function copySheetSelection(sel: SheetMutationSelection, cut = false): Promise<void> {
+export function copySheetSelection(sel: ChosenCells, cut = false): Promise<void> {
   const { text, html } = sheetSelectionText(sel);
   const copy = { fingerprint: text, outlineMd: sheetSelectionOutlineMarkdown(sel) };
   const ids = cut && JSON.stringify(sheetCellIds(sel));
@@ -468,7 +473,7 @@ export function copySheetSelection(sel: SheetMutationSelection, cut = false): Pr
     () => clearSheetSelection(sel), undefined, () => { lastSheetCopy = copy; });
 }
 
-export function clearSheetSelection(sel: SheetMutationSelection): boolean {
+export function clearSheetSelection(sel: ChosenCells): boolean {
   const rect = rectForSheetSelection(sel);
   return withSheetUndo(sel.gridId, "sheet:clear", () => {
     for (let row = rect.top; row <= rect.bottom; row++) {
@@ -487,7 +492,7 @@ export function clearSheetSelection(sel: SheetMutationSelection): boolean {
  * Changed source or read-only page can silently leave a copy. Write/clear errors
  * toast and resolve, and so do preparation errors. Cost grows with
  * selected area and descendants, plus clipboard I/O and document mutation. */
-export async function cutSheetSelection(sel: SheetMutationSelection): Promise<void> {
+export async function cutSheetSelection(sel: ChosenCells): Promise<void> {
   try {
     await copySheetSelection(sel, true);
   } catch {
@@ -538,7 +543,7 @@ export function appendSheetCellChild(cellId: string): string | null {
   return result || null;
 }
 
-export function fillSheetSelection(sel: SheetMutationSelection, dir: "down" | "right"): boolean {
+export function fillSheetSelection(sel: ChosenCells, dir: "down" | "right"): boolean {
   const rect = rectForSheetSelection(sel);
   if (dir === "down" && rect.top === rect.bottom) return true;
   if (dir === "right" && rect.left === rect.right) return true;
@@ -658,7 +663,7 @@ function moveRectContent(gridId: string, rect: SheetRect, dir: SheetMoveDirectio
   return ok ? offsetRect(rect, dir) : null;
 }
 
-export function moveSheetSelection(sel: SheetMutationSelection, dir: SheetMoveDirection): SheetMutationSelection | null {
+export function moveSheetSelection(sel: ChosenCells, dir: SheetMoveDirection): SheetMutationSelection | null {
   const rect = rectForSheetSelection(sel);
   const bounds = sheetBounds(sel.gridId);
   if (sel.kind === "cell") {
@@ -721,7 +726,7 @@ function pushPasteOverwriteToast(): void {
 }
 
 export function splatStructuralSheetSelection(
-  sel: SheetMutationSelection,
+  sel: ChosenCells,
   text: string
 ): SheetMutationSelection | null | undefined {
   if (!lastSheetCopy || lastSheetCopy.fingerprint !== text) return undefined;
@@ -777,7 +782,7 @@ export function splatStructuralSheetSelection(
   };
 }
 
-export function pasteTextIntoSheetSelection(sel: SheetMutationSelection, text: string): SheetMutationSelection | null {
+export function pasteTextIntoSheetSelection(sel: ChosenCells, text: string): SheetMutationSelection | null {
   const rect = rectForSheetSelection(sel);
   const anchor = { row: rect.top, col: rect.left };
   if (looksLikeDelimitedText(text)) {

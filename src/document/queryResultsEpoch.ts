@@ -35,6 +35,16 @@ const adopted = new WeakMap<object, number>();
 let clock = 0;
 export const pageClock = (): number => clock;
 export const advancePageClock = (): number => ++clock;
+const places: (() => (() => void) | undefined)[] = [];
+/** For whoever keeps a place in the outline (a row and a column) instead of a block: `before` runs before another text
+ * takes a loaded page's place and answers what finds the place again after it. */
+export const onTextReplaced = (before: () => (() => void) | undefined): void => { places.push(before); };
+/** Puts another text in a loaded page's place. */
+export function replaceText(install: () => void): void {
+  const after = places.map(before => before());
+  install();
+  after.forEach(find => find?.());
+}
 /** An answer as the host gives it, with the page clock of its read in everything that holds block rows: a group, a page
  * and a block hit. */
 type Read<T> = T extends { blocks: readonly BlockDto[] } | { entity: "block" } ? T & { readAt: number }

@@ -245,14 +245,14 @@ describe("another program changes the text of a block known by its id::, on whic
   });
 });
 
-it("Delete takes neither of two equal blocks when their parents change places", async () => {
+it("Delete takes the block it was opened on, not its equal, when their parents change places", async () => {
   await open("- P\n\t- TODO review\n- Q\n\t- TODO review\n");
   const dispose = mount(() => <ContextMenu />);
   openContextMenu(1, 1, doc.byId[key("Q")].children[0]);
   outside("- Q\n\t- TODO review\n- P\n\t- TODO review\n");
   click(t("context-menu-ui-delete", { count: 1 }));
-  expect(shown()).toEqual(["Q", "  TODO review", "P", "  TODO review"]);
-  expect(told()).toBe(true);
+  expect(shown()).toEqual(["Q", "P", "  TODO review"]);
+  expect(told()).toBe(false);
   dispose();
 });
 

@@ -1,3 +1,4 @@
+AsChosen  # why: a command on cells takes only what heldBlocks was asked about, so none can leave out the question; batch-cells-that-were-chosen
 CaretPos  # why: document owns the moved CaretPos entry; batch/unit-finish-20-shell
 ClipboardPayloadData  # why: private clipboard payload owned by document below actions; batch-unit-wactions-home
 ClipboardPayloadSlot  # why: private clipboard slot snapshot read by paste and copy callers; batch-unit-wactions-home
@@ -7,6 +8,7 @@ EditorSelection  # why: document owns the moved EditorSelection entry; batch/uni
 ExportNode  # why: moved to its owner; batch/unit-finish-19a-moves
 FeedPage
 HeadingState  # why: the heading state a selection heading command passes to setHeadings; batch-crate-wactions-1
+Held  # why: the cell selection keeps the one answer about its blocks beside itself; batch-cells-that-were-chosen
 Node
 OutlineScope
 PageFollower  # why: moved with DayDestination to document/dayDestination; batch/unit-finish-19a-lower
@@ -180,6 +182,7 @@ onBlockRawChanged  # why: outline window geometry keeps one raw-change listener 
 onDocumentChange  # why: features subscribe to document working-set, history, reset and input notices without document importing features; batch/unit-finish-19a-lower
 onHostPageReady  # why: a refused load retries once HostClient's pending slot says the holder is replaceable; batch-unit-pagehost3
 onPageRawChanged  # why: one comment index per surface follows raw edits of its pages with one listener per page, not one per block (GH #891 review round 3); batch-og-mc010-popup
+onTextReplaced  # why: a selection kept by row and column finds its blocks again around another program's text; batch-cells-that-were-chosen
 oneCopy  # why: the one place that says by file whether a read is a page already loaded under another name; batch-title-loses-letters
 openEditors  # why: which block editors are open and where, so a fold opened to show something does not close over one; batch/find-folds
 orderedListMarker

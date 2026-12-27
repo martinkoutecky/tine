@@ -3,6 +3,7 @@ import { Show, createEffect, createMemo, onCleanup, type Accessor, type JSX } fr
 import { aggregate, AGGREGATE_FNS, AGGREGATE_LABELS, QUERY_AGGREGATE_FNS, type AggregateFn } from "./aggregate";
 import type { FieldValue } from "./fields";
 import type { AggFn } from "../interface/ipc.gen";
+import { chosenColumn } from "./chosenCells";
 import { setColumnAggregate } from "./mutations";
 import { aggregateFooterPinned, setAggregateFooterPinned, toggleAggregateFooterPinned } from "./selection";
 import type { SheetContainerOverlay } from "./SheetContainerOverlay";
@@ -115,7 +116,12 @@ export function SheetAggregateFooterCell(props: {
       ]);
       return;
     }
-    const set = (value: AggregateFn | null) => setColumnAggregate(props.ownerId, props.columnKey, value);
+    // A grid's column is a number, which follows its cells while the menu is open; a table's is its field.
+    const key = props.columnKey, column = /^\d+$/.test(key) ? chosenColumn(props.ownerId, Number(key)) : null;
+    const set = (value: AggregateFn | null) => {
+      const now = column ? column.take() : key;
+      if (now !== null) setColumnAggregate(props.ownerId, `${now}`, value);
+    };
     const item = (label: () => string, value: AggregateFn | null) => aggregateMenuItem(label, value, props.fn ?? null, set);
     openActionContextMenu(rect.left, rect.bottom + 4, [
       item(() => t("sheet-aggregate-none"), null),

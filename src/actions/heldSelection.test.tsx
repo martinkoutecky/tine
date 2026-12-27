@@ -7,7 +7,8 @@ import { applyGraphChange, captureToPage, ensurePageLoaded, loadFeed, node, load
 import { LiveRefGroup } from "../references/view/LiveRefGroup";
 import { backend } from "../interface/backend";
 import { ContextMenu } from "./ContextMenu";
-import { cellSel, selectCells } from "./index";
+import { cellSel } from "./index";
+import { setCellSel } from "../sheet/selection";
 import { Block } from "../render";
 import { setGraphMeta } from "../graphSession";
 import { closeContextMenu, closeDatePicker, contextMenu, datePicker, openContextMenu } from "../ui";
@@ -374,7 +375,7 @@ it.each(["local", "foreign"])("a cell selected in this window: %s Delete and pas
       () => new target.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }),
       () => Object.defineProperty(new target.Event("paste", { bubbles: true, cancelable: true }), "clipboardData", { value: { getData: () => "Z" } }),
     ]) {
-      selectCells({ kind: "cell", gridId: "g", row: 0, col: 1, surfaceId });
+      setCellSel({ kind: "cell", gridId: "g", row: 0, col: 1, surfaceId });
       const before = node("c1").raw;
       target.document.body.dispatchEvent(press());
       if (side === "foreign") {

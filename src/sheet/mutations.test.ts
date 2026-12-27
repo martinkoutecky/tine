@@ -13,30 +13,27 @@ import { handleCellSelectionKey, registerSheetViewAdapter, setCellSel } from "./
 import { convertGridToPipeTable } from "./conversions";
 import type { BlockDto, PageDto } from "../types";
 import {
-  deleteColumn,
-  deleteRow,
-  copySheetSelection,
   appendSheetCellChild,
-  clearSheetSelection,
-  cutSheetSelection,
-  fillSheetSelection,
   insertColumn,
   insertRow,
   materializeCell,
-  moveSheetSelection,
-  pasteTextIntoSheetSelection,
   sheetSelectionText,
-  splatStructuralSheetSelection,
   structuralSheetPasteNode,
-  deleteRows,
-  deleteColumns,
+  type SheetMutationSelection,
 } from "./mutations";
+import * as mutations from "./mutations";
 import { parseDelimitedText } from "./tsv";
 import { setToasts, toasts } from "../toasts";
 import { observeMatrixDimensions } from "./matrix";
 import { backend } from "../interface/backend";
 import { writeClipboardText } from "../actions/clipboard";
 import { outlineMaxDepth, outlineDepth } from "../text/outlineDepth.test.support";
+
+/** The commands as they are once `heldBlocks` was asked: these tests are about what they write. */
+type Asked<F> = F extends (what: never, ...rest: infer R) => infer T ? (what: SheetMutationSelection, ...rest: R) => T : never;
+const { copySheetSelection, clearSheetSelection, cutSheetSelection, fillSheetSelection, moveSheetSelection, pasteTextIntoSheetSelection, splatStructuralSheetSelection } =
+  mutations as unknown as { [K in keyof typeof mutations]: Asked<(typeof mutations)[K]> };
+const { deleteRow, deleteRows, deleteColumn, deleteColumns } = mutations as unknown as Record<"deleteRow" | "deleteRows" | "deleteColumn" | "deleteColumns", (gridId: string, from: number, to?: number) => boolean>;
 
 let counter = 0;
 function blk(raw: string, children: BlockDto[] = []): BlockDto {

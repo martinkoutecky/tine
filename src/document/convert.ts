@@ -132,8 +132,11 @@ const keepMarks: Mark = (_, existing) => existing ? { givenAt: existing.givenAt,
 
 /** I-12: decides, once, where another program's text comes in, which blocks of the page are still the ones that were shown:
  * those whose text is the same and which their `id::`, or else that text, names alone, before and now (the text above the
- * first block is one of the texts). The others, and those over a text or block that changed, came or went, carry the
- * clock's number `at` from here on. O(page). */
+ * first block is one of the texts). A blank or repeated text names nothing; its block is still the one while nobody
+ * touched it: all below it reads as before, and either a block so named stands there, or its parent is still the one and
+ * has the same blocks of that text, none of them changed below, as before (`untouched`). So a twin that took its place
+ * reads the same with all below it, or the count or a key around it differs. The others, and those over a text or block
+ * that changed, came or went, carry the clock's number `at` from here on. O(page). */
 function marksOf(page: FeedPage, dto: PageDto, byId: Record<string, Node>, at: number): Mark {
   const texts = new Map<string, string>(), changedBelow = new Set<string>(), times = [new Map<string, number>(), new Map<string, number>()];
   const nameOf = (raw: string) => {
@@ -151,8 +154,22 @@ function marksOf(page: FeedPage, dto: PageDto, byId: Record<string, Node>, at: n
   };
   [page.preBlock, dto.pre_block].forEach((head, side) => { if (head?.trim()) count(head.trim(), side); });
   page.roots.forEach(was); dto.blocks.forEach(now);
+  const still = new Set<string>();
+  const named = (d: BlockDto): boolean => {
+    const below = d.children.filter(named).length > 0 && !changedBelow.has(d.id);
+    if (texts.get(d.id) === d.raw && (below || times.every(all => all.get(nameOf(d.raw)) === 1))) still.add(d.id);
+    return still.has(d.id);
+  };
+  const untouched = (blocks: BlockDto[], before: readonly string[]) => {
+    const twins = new Map<string, [now: string[], before: string[]]>();
+    const note = (id: string, raw: string, side: number) => { if (!still.has(id)) { if (!twins.has(raw)) twins.set(raw, [[], []]); twins.get(raw)![side].push(id); } };
+    blocks.forEach(d => note(d.id, d.raw, 0)); before.forEach(id => note(id, texts.get(id)!, 1));
+    for (const [ids, had] of twins.values()) if (sameKeys(ids, had) && !ids.some(id => changedBelow.has(id))) ids.forEach(id => still.add(id));
+    for (const d of blocks) if (still.has(d.id)) untouched(d.children, byId[d.id].children);
+  };
+  dto.blocks.forEach(named); untouched(dto.blocks, page.roots);
   return (d, existing) => {
-    const name = nameOf(d.raw), same = texts.get(d.id) === d.raw && times.every(all => all.get(name) === 1);
+    const same = still.has(d.id);
     if (!same) savedTexts.get(page)?.delete(d.id);
     return { givenAt: same && existing ? existing.givenAt : at, underAt: changedBelow.has(d.id) || !existing ? at : existing.underAt };
   };

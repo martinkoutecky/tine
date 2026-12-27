@@ -6,7 +6,7 @@ import { heldTargets } from "./resultWriteTarget";
 import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone, whenPublished } from "./host/wiring";
 import { doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, loadedPageByPath, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
-import { pageClock } from "./queryResultsEpoch";
+import { pageClock, replaceText } from "./queryResultsEpoch";
 import { purgePageNodes, toFeedPage, reconcileLoadedPage, emptyPage, foldMarkedPageHeader, lonePlaceholder, type WorkingPage } from "./convert";
 import { notifyDocumentChange } from "./changeNotice";
 import { invalidateUndoForPage, clearUndoHistory, reshapeHistory } from "./history";
@@ -157,7 +157,7 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
       if (i >= 0) s.pages[i] = fp;
       else s.pages.push(fp);
     });
-    if (replacing) write(); else hydrateWorkingSet(write);
+    if (replacing) replaceText(write); else hydrateWorkingSet(write);
     after = matrixRowsForPage(dto.name);
     if (was?.page === dto.name && doc.byId[id!] !== was) { endEdit("external-reload"); reopenEditor(dto, editor); }
   });

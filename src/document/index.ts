@@ -119,7 +119,7 @@ export { ensurePagePropertyOnKeyPage } from "./edits/propertyDeclaration";
 export { blockExternalId, blockPositionRef, blockRef, ensureBlockId, existingBlockId, persistBlockRefTarget, resolveBlockRef, settleBlockRef } from "./edits/identity";
 export { blockSubtreeMarkdown, buildClipboardPayload, dashedOutlineBlockLines, exportNodesFor, type ExportNode } from "./edits/serialize";
 export { pasteAsLinkEdit } from "./edits/pasteAsLink";
-export { heldBlocks, liveWriteTarget, noticeChangedResults, planningTarget, recordingTarget, resolveResultRow, type ResultRow } from "./resultWriteTarget";
+export { heldBlocks, liveWriteTarget, noticeChangedResults, planningTarget, recordingTarget, resolveResultRow, type AsChosen, type Held, type ResultRow } from "./resultWriteTarget";
 export { cycleTasks, deleteRoots, indentRoots, mergeBlocks, outdentRoots, setHeadings } from "./edits/manyBlocks";
 export { extendFeedForScroll, isBlockMoving, moveBlocksRelative, moveBlockFeed, moveItem, moveRoots, nextVisibleOrExtend, setFeedExtender, withBlockMoving } from "./edits/moves";
 export { installPageIdentityNavigation, oneCopy, rekeyPageIdentityByPath } from "./workingSet";
@@ -130,6 +130,6 @@ export { clearClipboardPayload, commitClipboardWrite, peekClipboardPayload, type
 export { blockNodeBinding } from "./nodeBinding";
 export { annotationInfo, annotationInfoForBlock, isAnnotationBlock, pdfAssetFile, pdfFileForPage, resolveAnnotationPdf } from "./annotation";
 export { propertyEditorSession } from "./propertySession";
-export { answerRead, ResultsTicket } from "./queryResultsEpoch";
+export { answerRead, onTextReplaced, ResultsTicket } from "./queryResultsEpoch";
 export { activeSurface, captureEditInstance, captureEditIntent, captureHistoryEditorContext, caretRequest, clearFocusSurface, editingId, editingOwner, editingSurface, endEdit, endEditForSurface, focusSurfaceFor, isEditingId, noteSurfaceFocused, openEditors, prepareEditEntry, registerEditEntryGuard, registerEditExitGuard, registerHistoryEditorTarget, restoreHistoryEditorContext, returnKeyboard, startEditing, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos, type EditorSelection, installEditEffects } from "./editorController";
 export { installSidebar } from "./sidebar";

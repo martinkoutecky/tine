@@ -17,7 +17,7 @@ import {
   cellForBlockId,
   handleCellSelectionKey,
   resetCellSelectionForTests,
-  setCellRangeSelection,
+  extendCellSelectionTo,
   setCellSel,
   startCellEditing,
 } from "./selection";
@@ -384,7 +384,7 @@ describe("SheetTable", () => {
     });
     const { root, dispose } = mount(() => <Block id="table" />);
     (root.querySelector(".sheet-title-header") as HTMLElement).click();
-    setCellRangeSelection("table", { row: 1, col: 0 }, { row: 0, col: 0 }, "main");
+    setCellSel({ gridId: "table", surfaceId: "main", ...{ row: 1, col: 0 } }); extendCellSelectionTo("table", { row: 0, col: 0 }, "main");
     const before = cellSel();
     expect(before?.kind === "range" ? before.anchorRowId : null).toBe("b");
     expect(before?.kind === "range" ? before.focusRowId : null).toBe("a");
@@ -472,7 +472,7 @@ describe("SheetTable", () => {
     const group = (blocks: typeof filler): RefGroup[] => [{ page: remote.name, kind: "page", blocks, ...readNow() }];
     const [groups, setGroups] = createSignal(group([a, b, ...filler]));
     const { root, dispose } = mount(() => <SheetTable ownerId="table" rowSource="query" groups={groups()} />);
-    setCellRangeSelection("table", { row: 0, col: 0 }, { row: 1, col: 0 }, "main");
+    setCellSel({ gridId: "table", surfaceId: "main", ...{ row: 0, col: 0 } }); extendCellSelectionTo("table", { row: 1, col: 0 }, "main");
 
     setGroups(group([...filler.slice(0, 250), a, ...filler.slice(250, 259), b, ...filler.slice(259)]));
 
@@ -2008,7 +2008,7 @@ describe("SheetTable", () => {
       pages: [page(["table"])], feed: ["Sheet"], loaded: true,
     });
     const { dispose } = mount(() => <Block id="table" />);
-    setCellRangeSelection("table", { row: 0, col: 0 }, { row: 1, col: 0 }, "main");
+    setCellSel({ gridId: "table", surfaceId: "main", ...{ row: 0, col: 0 } }); extendCellSelectionTo("table", { row: 1, col: 0 }, "main");
     expect(cellSel()?.kind).toBe("range");
 
     setRaw("r2", "Three\npoints:: 0");

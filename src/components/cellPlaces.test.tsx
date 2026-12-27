@@ -18,7 +18,7 @@ import { togglePaneMaximize, layoutRoot, moveActiveTabToPane } from "../navigati
 import { closeOtherRightSidebarItems, setAllRightSidebarItemsCollapsed } from "../ui";
 import { revealOutlineBlock } from "../navigation/outlineViewport";
 import { applyGraphChange } from "../document";
-import { setCellRangeSelection } from "../sheet/selection";
+import { extendCellSelectionTo } from "../sheet/selection";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetSharedQueryResultsForTests } from "../query/queryResultCache";
 const choices = (s:string) => s.split(" ");
@@ -175,7 +175,8 @@ it.each(Object.keys(outcomes))("%s",async event=>{
   try {
     if(name==="Table"){
       await ready(()=>host.querySelector(".sheet-title-header"),host);
-      expect(setCellRangeSelection("table",{row:0,col:0},{row:1,col:0},"main")).toBe(true);
+      setCellSel({gridId:"table",surfaceId:"main",row:0,col:0});
+      expect(extendCellSelectionTo("table", {row:1,col:0}, "main")).toBe(true);
       expect(cellSel()?.kind).toBe("range");
       setRaw("t3","Three\npoints:: 0");await tick();
       expect({live:position(),handled:send(window,"Enter"),editor:editingId(),raw:node("t5").raw}).toEqual(outcomes[event]);

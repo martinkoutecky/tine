@@ -3,7 +3,6 @@ import { bumpGraphEpoch } from "../graphSession";
 
 const selection = vi.hoisted(() => ({
   extendCellSelectionTo: vi.fn(),
-  setCellRangeSelection: vi.fn(),
   setCellSel: vi.fn(),
 }));
 vi.mock("./selection", () => selection);
@@ -46,37 +45,37 @@ describe("sheet drag selection owns its window listeners (I-20/I-21)", () => {
   it("extends the range while the same pointer drags", () => {
     begin();
     drag();
-    expect(selection.setCellRangeSelection).toHaveBeenCalledOnce();
+    expect(selection.extendCellSelectionTo).toHaveBeenCalledOnce();
   });
   it("stops after the pointer is released", () => {
     begin();
     window.dispatchEvent(pointer("pointerup"));
     drag();
-    expect(selection.setCellRangeSelection).not.toHaveBeenCalled();
+    expect(selection.extendCellSelectionTo).not.toHaveBeenCalled();
   });
   it("ignores another pointer", () => {
     begin();
     window.dispatchEvent(pointer("pointermove", { pointerId: 2, clientX: 40 }));
-    expect(selection.setCellRangeSelection).not.toHaveBeenCalled();
+    expect(selection.extendCellSelectionTo).not.toHaveBeenCalled();
     drag();
-    expect(selection.setCellRangeSelection).toHaveBeenCalledOnce();
+    expect(selection.extendCellSelectionTo).toHaveBeenCalledOnce();
   });
   it("ends when the window loses focus without a release", () => {
     begin();
     window.dispatchEvent(new Event("blur"));
     drag();
-    expect(selection.setCellRangeSelection).not.toHaveBeenCalled();
+    expect(selection.extendCellSelectionTo).not.toHaveBeenCalled();
   });
   it("ends when another graph opens before any release", () => {
     begin();
     bumpGraphEpoch();
     drag();
-    expect(selection.setCellRangeSelection).not.toHaveBeenCalled();
+    expect(selection.extendCellSelectionTo).not.toHaveBeenCalled();
   });
   it("ends when the anchor cell is removed before any release", () => {
     begin();
     a.remove();
     drag();
-    expect(selection.setCellRangeSelection).not.toHaveBeenCalled();
+    expect(selection.extendCellSelectionTo).not.toHaveBeenCalled();
   });
 });

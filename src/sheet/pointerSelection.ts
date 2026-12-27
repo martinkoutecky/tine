@@ -1,6 +1,6 @@
 import type { SheetCellCtx } from "../actions";
 import { graphOwner } from "../owned";
-import { extendCellSelectionTo, setCellRangeSelection, setCellSel } from "./selection";
+import { extendCellSelectionTo, setCellSel } from "./selection";
 import { isElementNode, windowOf } from "../windowRealm";
 
 const DRAG_THRESHOLD_PX = 4;
@@ -64,7 +64,7 @@ export function beginCellPointerSelection(e: PointerEvent, gridId: string, surfa
     if (focus.row === lastRow && focus.col === lastCol) return;
     lastRow = focus.row;
     lastCol = focus.col;
-    setCellRangeSelection(gridId, { row: anchor.row, col: anchor.col }, { row: focus.row, col: focus.col }, anchor.surfaceId);
+    extendCellSelectionTo(gridId, { row: focus.row, col: focus.col }, anchor.surfaceId);
   };
   const removeListeners = () => {
     dragWindow.removeEventListener("pointermove", onMove, true);

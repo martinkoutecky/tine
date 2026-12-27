@@ -29,6 +29,7 @@ import {
   beginCellPointerSelection,
   sheetGridIdFromEventTarget,
 } from "./pointerSelection";
+import { chosenColumn } from "./chosenCells";
 import { setColumnWidth } from "./mutations";
 import { SHEET_CELL_HIDE } from "../text";
 import { sheetMenuOpener } from "./SheetMenu";
@@ -413,7 +414,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
     }
 
     cancelRuling?.();
-    const resizeCol = hit.at - 1;
+    const resizeCol = hit.at - 1, column = chosenColumn(props.id, resizeCol);
     const dragWindow = windowOf(grid); // the drag's own window (P1)
     const anchor = cellInGrid(grid, 0, resizeCol);
     const startWidth = anchor?.getBoundingClientRect().width ?? 40;
@@ -425,7 +426,7 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
       if (lastWidth === undefined && Math.abs(dx) < 3) return;
       setResizing(true);
       lastWidth = Math.max(40, Math.round(startWidth + dx));
-      grid.style.gridTemplateColumns = columnTracks(renderedCols(), config().colWidths, { col: resizeCol, px: lastWidth }, columnStart());
+      grid.style.gridTemplateColumns = columnTracks(renderedCols(), config().colWidths, { col: column.at() ?? -1, px: lastWidth }, columnStart());
       me.preventDefault();
     };
     const finish = (me?: PointerEvent) => {
@@ -435,8 +436,12 @@ function SheetGridInner(props: { id: string; depth: number }): JSX.Element {
       dragWindow.removeEventListener("pointercancel", finish, true);
       setResizing(false);
       if (me?.type === "pointerup") {
-        if (lastWidth !== undefined) setColumnWidth(props.id, resizeCol, lastWidth);
-        else setCellSel(colSeamSel(props.id, hit.at, hit.row, surfaceId));
+        if (lastWidth === undefined) setCellSel(colSeamSel(props.id, (column.at() ?? resizeCol) + 1, hit.row, surfaceId));
+        else {
+          const col = column.take();
+          if (col === null) grid.style.gridTemplateColumns = effectiveColumns();
+          else setColumnWidth(props.id, col, lastWidth);
+        }
         me.preventDefault();
       } else grid.style.gridTemplateColumns = effectiveColumns();
     };
