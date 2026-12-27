@@ -147,7 +147,7 @@ export function DiagnosticsTab(): JSX.Element {
             <Show when={current().text.length > DIAGNOSTIC_PREVIEW_LIMIT}>
               <span class="settings-hint">{t("diagnostics-tab-large-report-this-preview-is-shortened-to-keep")}</span>
             </Show>
-            <textarea readonly spellcheck={false} value={diagnosticReportPreview(current().text)} />
+            <textarea data-typed="none" readonly spellcheck={false} value={diagnosticReportPreview(current().text)} />
           </label>
         )}
       </Show>

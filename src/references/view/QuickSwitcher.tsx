@@ -504,7 +504,7 @@ export function QuickSwitcher(): JSX.Element {
     <Show when={switcherOpen()}>
         <FloatingBox id="quick-switcher" at="centre" veilClass="switcher-overlay" class="switcher" role="dialog" label={t("quick-switcher-jump-to-page-search-or-run-a-command")}
           runs={runs} dismiss={dismiss}>
-          <input
+          <input data-typed="none"
             ref={inputRef}
             class="switcher-input"
             type="text"

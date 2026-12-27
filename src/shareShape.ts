@@ -6,7 +6,7 @@
  * - `frontend/quick_capture.cljs` `quick-capture` (the link shape: video
  *   embed, tweet embed, raw URL or a titled link);
  * - `frontend/util/text.cljs` (the video URL patterns).
- * Pure: the caller supplies time, date, format, templates and asset links.
+ * The caller supplies the moment, date, format, templates and asset links.
  *
  * Each item keeps the path its platform takes in OG (`ShareSource`):
  * - android: OG's legacy `SendIntent` result (`handle-result`): text goes
@@ -138,8 +138,9 @@ export interface SharedContent {
 }
 
 /** One shared item as one block of outline Markdown, the form
- * `appendToTodayJournal` takes, or null when it carries nothing. */
-export function shapeShare(item: SharedContent, context: ShapeContext): string | null {
+ * `appendToTodayJournal` takes, or null when it carries nothing. `at`: when it was shared. */
+export function shapeShare(item: SharedContent, at: Date, given: Omit<ShapeContext, "time">): string | null {
+  const context = { ...given, time: captureTime(at) };
   const text = item.text?.trim() ? item.text : null;
   const url = item.url?.trim() ? item.url : null;
   let content: string | null;

@@ -521,7 +521,7 @@ export function SheetBoard(props: {
                   </button>
                 }
               >
-                <input
+                <input data-typed="none"
                   class="sheet-board-add-tag-input"
                   classList={{ "sheet-input-invalid": tagInputInvalid() }}
                   ref={(input) => focusOnMount(input)}

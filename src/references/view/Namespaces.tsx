@@ -83,7 +83,7 @@ export function Namespaces(props: { router: PaneRouter }): JSX.Element {
     <div class="all-pages ns-view">
       <h1 class="page-title">{t("sidebar-namespaces-title")}</h1>
       <div class="all-pages-controls">
-        <input
+        <input data-typed="none"
           class="all-pages-filter"
           type="search"
           placeholder={t("pages-namespaces-filter")}

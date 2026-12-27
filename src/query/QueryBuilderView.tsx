@@ -299,7 +299,7 @@ function QueryTextPane(props: {
       <label class="query-text-pane-label" for={undefined}>
         {props.dialect === "tql" ? t("query-query-builder-query-text") : t("query-query-builder-raw-query-dsl")}
       </label>
-      <textarea
+      <textarea data-typed="waits"
         ref={textarea}
         class="qb-input query-text-pane-input"
         classList={{ "query-text-pane-invalid": !!error() }}

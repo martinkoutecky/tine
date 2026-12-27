@@ -4,17 +4,17 @@
 //! stale owner. The file is never unlinked or recreated (a contender may
 //! hold an open handle to it); its content is diagnostic only.
 
-use std::fs::File;
 #[cfg(not(windows))]
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::OwnerError;
+use tine_files::file_lock::FileLock;
 
 /// A held owner lock. Dropping it unlocks the file before closing the handle.
 pub struct OwnerLock {
-    file: File,
+    lock: FileLock,
     path: PathBuf,
 }
 
@@ -43,31 +43,31 @@ impl OwnerLock {
                 .map_err(|e| OwnerError::Lock(format!("cannot open {}: {e}", path.display())))?;
             // `file_lock`'s arm per target: std's `try_lock` answers
             // `Unsupported` on Android.
-            match tine_files::file_lock::try_lock_file(&file) {
-                Ok(true) => {}
-                Ok(false) => return Ok(None),
+            let lock = match FileLock::try_hold(file) {
+                Ok(Some(lock)) => lock,
+                Ok(None) => return Ok(None),
                 Err(e) => {
                     return Err(OwnerError::Lock(format!(
                         "cannot lock {}: {e}",
                         path.display()
                     )))
                 }
-            }
+            };
             // The path still names the inode we locked (it was not replaced
             // between open and lock); else retry once.
-            let same = same_file::Handle::from_file(file.try_clone().map_err(lock_io)?)
+            let same = same_file::Handle::from_file(lock.file().try_clone().map_err(lock_io)?)
                 .ok()
                 .zip(same_file::Handle::from_path(path).ok())
                 .is_some_and(|(held, named)| held == named);
             if !same {
                 continue;
             }
-            let mut lock = Self {
-                file,
+            let held = Self {
+                lock,
                 path: path.to_owned(),
             };
-            lock.describe(owner);
-            return Ok(Some(lock));
+            held.describe(owner);
+            return Ok(Some(held));
         }
         Err(OwnerError::Lock(format!(
             "{} keeps being replaced while it is locked",
@@ -76,22 +76,15 @@ impl OwnerLock {
     }
 
     /// Diagnostic content: pid, owner kind, version. Nobody trusts it.
-    fn describe(&mut self, owner: &str) {
-        let _ = self.file.set_len(0);
+    fn describe(&self, owner: &str) {
+        let mut file = self.lock.file();
+        let _ = file.set_len(0);
         let _ = writeln!(
-            self.file,
+            file,
             "pid {}\nowner {owner}\nversion {}",
             std::process::id(),
             env!("CARGO_PKG_VERSION")
         );
-    }
-}
-
-/// Unlock explicitly: a descriptor a spawned child inherited mid-exec must
-/// not keep the lock (as `file_lock::FileLock`).
-impl Drop for OwnerLock {
-    fn drop(&mut self) {
-        tine_files::file_lock::unlock_file(&self.file);
     }
 }
 
@@ -124,7 +117,7 @@ mod tests {
         // dup and fork share the open file description, and therefore its
         // flock. Keep a duplicate alive deterministically instead of relying
         // on another test to spawn a child during the lease release.
-        let inherited = first.file.try_clone().unwrap();
+        let inherited = first.lock.file().try_clone().unwrap();
         assert!(OwnerLock::try_take(&path, "app").unwrap().is_none());
         drop(first);
         let next = OwnerLock::try_take(&path, "app")

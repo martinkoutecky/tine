@@ -913,14 +913,9 @@ fn render_query_with_title(
     ctx: &Ctx,
     depth: u8,
 ) -> String {
-    if !tine_query::query_source_within_limit(src) {
-        return format!(
-            "<div class=\"query query-too-large\">Query source exceeds the {} KiB publication limit.</div>",
-            tine_query::QUERY_SOURCE_MAX_BYTES / 1024
-        );
-    }
-    if !tine_query::query_nesting_within_limit(src) {
-        return "<div class=\"query query-too-large\">Query nesting is too deep to publish safely.</div>".to_string();
+    if let Err(refusal) = tine_query::admit_source(src) {
+        let message = refusal.published_message();
+        return format!("<div class=\"query query-too-large\">{message}</div>");
     }
     let is_advanced = tine_query::is_advanced(src);
     let dialect = family.into();

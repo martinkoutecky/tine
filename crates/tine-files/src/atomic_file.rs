@@ -69,6 +69,11 @@ impl TempTag {
         }
     }
 
+    /// Whether `name` is a temp of this tag, whatever file it was for. O(name length), no I/O.
+    pub fn is_temp(self, name: &str) -> bool {
+        parse_temp_name(name).is_some_and(|(_, tag)| tag == self.suffix())
+    }
+
     /// Whether `name` is a temp of this tag that a run of Tine, this or an
     /// earlier one, can have made for `path` ([`temp_path`]). Two long names can
     /// share a shortened one. O(name length), no I/O.
@@ -1618,6 +1623,9 @@ mod tests {
                 assert!(!is(Path::new("/g/pages/B.md"), TempTag::New), "{temp}");
             }
         }
+        assert!(TempTag::New.is_temp(".A.md.7.1.new.tmp"));
+        assert!(!TempTag::New.is_temp(".A.md.7.1.private.tmp"));
+        assert!(!TempTag::New.is_temp("A.md"));
         let theirs = OsStr::new(".A.md.new.tmp");
         assert!(!TempTag::New.is_temp_of(theirs, Path::new("A.md")));
     }

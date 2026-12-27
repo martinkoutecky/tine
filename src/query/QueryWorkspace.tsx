@@ -627,7 +627,7 @@ function AdvancedModal(props: {
             <div class="query-friendly-raw">
               <p>{t("query-query-workspace-this-search-uses-a-combination-that-cannot-be-split-into")}</p>
               <label>
-                {t("query-query-workspace-friendly-search-syntax")}<textarea
+                {t("query-query-workspace-friendly-search-syntax")}<textarea data-typed="none"
                   ref={(element) => { firstField = element; }}
                   rows={4}
                   value={rawFriendly()}
@@ -641,19 +641,19 @@ function AdvancedModal(props: {
           }>
           <div class="query-friendly-fields">
             <label>
-              {t("query-query-workspace-all-of-these-words")}<input ref={(element) => { firstField = element; }} value={all()} onInput={(event) => { setAll(event.currentTarget.value); setFriendlyDirty(true); }} />
+              {t("query-query-workspace-all-of-these-words")}<input data-typed="none" ref={(element) => { firstField = element; }} value={all()} onInput={(event) => { setAll(event.currentTarget.value); setFriendlyDirty(true); }} />
             </label>
             <label>
-              {t("query-query-workspace-any-of-these-words")}<input value={any()} onInput={(event) => { setAny(event.currentTarget.value); setFriendlyDirty(true); }} />
+              {t("query-query-workspace-any-of-these-words")}<input data-typed="none" value={any()} onInput={(event) => { setAny(event.currentTarget.value); setFriendlyDirty(true); }} />
             </label>
             <label>
-              {t("query-query-workspace-this-exact-phrase")}<input value={exact()} onInput={(event) => { setExact(event.currentTarget.value); setFriendlyDirty(true); }} />
+              {t("query-query-workspace-this-exact-phrase")}<input data-typed="none" value={exact()} onInput={(event) => { setExact(event.currentTarget.value); setFriendlyDirty(true); }} />
             </label>
             <label>
-              {t("query-query-workspace-exclude-these-words")}<input value={exclude()} onInput={(event) => { setExclude(event.currentTarget.value); setFriendlyDirty(true); }} />
+              {t("query-query-workspace-exclude-these-words")}<input data-typed="none" value={exclude()} onInput={(event) => { setExclude(event.currentTarget.value); setFriendlyDirty(true); }} />
             </label>
             <label>
-              {t("query-query-workspace-case-sensitive-regular-expression")}<input value={regex()} onInput={(event) => { setRegex(event.currentTarget.value); setFriendlyDirty(true); }} placeholder={t("query-query-workspace-pattern-without")} />
+              {t("query-query-workspace-case-sensitive-regular-expression")}<input data-typed="none" value={regex()} onInput={(event) => { setRegex(event.currentTarget.value); setFriendlyDirty(true); }} placeholder={t("query-query-workspace-pattern-without")} />
             </label>
             <button type="button" class="query-switch-to-dsl" onClick={switchToDsl}>
               {t("query-query-workspace-edit-as-visual-query")}</button>
@@ -1180,7 +1180,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
         <div class="query-workspace-search-row">
           <label class="query-workspace-source-label">
             <span class="sr-only">{sourceKind() === "search" ? t("query-query-workspace-search") : t("query-query-workspace-query-dsl")}</span>
-            <input
+            <input data-typed="none"
               ref={sourceInput}
               class="query-workspace-source"
               type="search"
@@ -1246,7 +1246,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
         <form class="query-workspace-save" onSubmit={save}>
           <label>
             <span class="sr-only">{t("query-query-workspace-page-title")}</span>
-            <input
+            <input data-typed="none"
               value={title()}
               onInput={(event) => { setTitle(event.currentTarget.value); setSaveError(null); setSaveNotice(null); }}
               placeholder={t("query-query-workspace-name-this-search-to-save-it-as-a-page")}

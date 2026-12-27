@@ -70,6 +70,11 @@ describe("editorController", () => {
 
     startEditing("block-c", 0, "owner-c");
     expect(focusSurfaceFor("block-c")).toBeUndefined();
+
+    // An editor that mounts after the stamp is spent still goes to the active surface.
+    startEditing("block-c", 0, null);
+    clearFocusSurface("block-c");
+    expect(focusSurfaceFor("block-c")).toBe("surface-a");
   });
 
   it("only ends editing for navigation in the active surface", () => {

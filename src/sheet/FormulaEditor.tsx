@@ -324,7 +324,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
         <div class="formula-editor-head">{modeLabel()}</div>
         <Show when={props.target.mode === "add"}>
           <label class="formula-editor-label">
-            {t("formula-name")}<input
+            {t("formula-name")}<input data-typed="waits"
               class="formula-editor-input"
               classList={{ invalid: !!nameError() }}
               ref={(el) => {
@@ -355,7 +355,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
             keyed
             when={showBuilder() && ast()}
             fallback={
-              <textarea
+              <textarea data-typed="waits"
                 class="formula-editor-textarea"
                 classList={{ invalid: !!parseError() }}
                 ref={(el) => {
@@ -749,7 +749,7 @@ function CommitTextInput(props: { placeholder: string; onCommit: (value: string)
     if (text) props.onCommit(text);
   };
   return (
-    <input
+    <input data-typed="none"
       class="qb-input"
       placeholder={props.placeholder}
       value={value()}
@@ -767,7 +767,7 @@ function CommitNumberInput(props: { onCommit: (value: number) => void }): JSX.El
     if (ready()) props.onCommit(parsed());
   };
   return (
-    <input
+    <input data-typed="none"
       class="qb-input"
       placeholder={t("formula-number-literal")}
       value={value()}
@@ -811,7 +811,7 @@ function TransformPick(props: {
         <div class="formula-builder-transform-title">{props.spec.label}</div>
         <For each={props.spec.args}>
           {(arg, index) => (
-            <input
+            <input data-typed="none"
               class="qb-input"
               placeholder={arg.placeholder}
               value={values()[index()]}
@@ -851,7 +851,7 @@ function RawCommitInput(props: { source: string; onCommit: (ast: Ast) => void })
   const { value, setValue, error, commit } = createAstCommit(() => props.source, (ast) => props.onCommit(ast));
   return (
     <div class="formula-builder-raw-commit">
-      <input
+      <input data-typed="waits"
         class="qb-input formula-builder-raw-input"
         classList={{ invalid: !!error() }}
         value={value()}
@@ -870,7 +870,7 @@ function AstRawExpressionFace(props: { source: string; onAst: (ast: Ast) => void
   const { value, setValue, error, commit } = createAstCommit(() => props.source, (ast) => props.onAst(ast));
   return (
     <span class="formula-builder-raw-face qb-chip-raw">
-      <input
+      <input data-typed="waits"
         class="formula-builder-raw-inline"
         classList={{ invalid: !!error() }}
         value={value()}
@@ -890,7 +890,7 @@ function AstRawExpressionFace(props: { source: string; onAst: (ast: Ast) => void
 function RootRawExpressionFace(props: { source: string; onExpr: (expr: string) => void }): JSX.Element {
   return (
     <span class="formula-builder-raw-face formula-builder-root-raw qb-chip-raw">
-      <input
+      <input data-typed="waits"
         class="formula-builder-raw-inline"
         value={props.source}
         onInput={(e) => props.onExpr(e.currentTarget.value)}
