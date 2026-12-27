@@ -242,7 +242,7 @@ pub(crate) fn read_settings_value(app: &tauri::AppHandle) -> Option<serde_json::
     settings_path(app).and_then(|path| read_settings_value_at(&path))
 }
 
-fn graph_display_name(path: &str) -> String {
+pub(crate) fn graph_display_name(path: &str) -> String {
     std::path::Path::new(path)
         .file_name()
         .and_then(|name| name.to_str())

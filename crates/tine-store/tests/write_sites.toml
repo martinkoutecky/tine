@@ -243,6 +243,26 @@ note = "Makes the parent folder of a new Android graph when it is missing; graph
 mutations = "fs::create_dir_all=1"
 
 [[site]]
+file = "src-tauri/src/root_identity_elsewhere.rs"
+fn = "throw_away"
+domain = "app"
+guard = ""
+test = "src-tauri/src/root_identity_elsewhere_tests.rs#throwing_away_removes_what_was_shown_and_nothing_else"
+oracle = false
+note = "The user's Throw away of another graph's app-data drafts: only files whose name and bytes were shown, under graph_load, with that graph held by no window and its owner lock taken. No graph path."
+mutations = "directory_durability::sync_private_directory=1, fs::remove_file=1"
+
+[[site]]
+file = "src-tauri/src/kept_text.rs"
+fn = "drop_files_of"
+domain = "app"
+guard = ""
+test = "src-tauri/src/root_identity_elsewhere_tests.rs#throwing_away_removes_what_was_shown_and_nothing_else"
+oracle = false
+note = "The kept texts of that Throw away, in the store's turn: only files that were shown. No graph path."
+mutations = "fs::remove_file=1, sync_private_directory=1"
+
+[[site]]
 file = "src-tauri/src/root_identity.rs"
 fn = "remove_skeleton"
 domain = "app"

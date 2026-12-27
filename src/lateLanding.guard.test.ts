@@ -116,7 +116,7 @@ const PREF_READERS = new Map([["readFileBool", "getAppBool"], ["readFileString",
 // Durable backend operations are classified by interface verb, including names
 // such as rename and paste that a write-prefix expression cannot recognize.
 const DURABLE_BACKEND_METHODS = new Set([
-  "keepText", "dropKeptText",
+  "keepText", "dropKeptText", "throwAwayKeptElsewhere",
   "gitCloneGraph", "gitInitGraph", "gitSetupSignIn", "gitFinishSetup",
   "markPageSeen", "markGraphSeen", "forgetSeenState",
   "retryOwnerProtection",
@@ -174,7 +174,7 @@ const NON_DURABLE_BACKEND_METHODS = new Set([
   // bind; it writes no graph data (master 027b5ae15).
   "pickGraphFolder", "prepareGraphFolder", "pickFile", "fileName", "capturePhoto", "startRecording", "stopRecording", "cancelRecording",
   "openPdf", "readHighlights", "onGraphChanged", "onGraphChangedBulk", "onGraphWatchStatus", "onGraphRescanComplete", "rescanGraphNow", "onGraphConfigChanged", "onCustomCssChanged", "onAssetChanged", "onOwnerFlushRequest", "ownerFlushAnswer", "getBackupKeep", "gitAutocommitStatus", "gitSyncNotice", "getCaptureEnterFiles", "getLinkFirstMatch",
-  "getWatchMode", "listBackups", "orphanDrafts", "loadSession", "loadWorkspaces", "localClock", "gpuEnv", "getSmoothScroll",
+  "getWatchMode", "listBackups", "orphanDrafts", "keptElsewhere", "readKeptElsewhere", "loadSession", "loadWorkspaces", "localClock", "gpuEnv", "getSmoothScroll",
   "getAppBool", "getAppString", "listSpellcheckDictionaries", "getSpellcheckLanguages", "debugInfo",
   "diagnosticReport", "defenderHint", "appArchitecture", "watcherLatencyRecent", "takeDataHomeFallbackNotice", "takeIdentifierMigrationNotice",
   // Quick share reads and in-memory controls: prepare keeps a payload in memory,

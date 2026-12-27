@@ -334,6 +334,55 @@ pub(crate) fn graphs_in(data: &Path) -> Vec<String> {
         .collect()
 }
 
+/// One file that waits for a graph, read as it is.
+pub(crate) struct KeptFile {
+    pub(crate) file: PathBuf,
+    pub(crate) bytes: Vec<u8>,
+    /// Its place, text and time; `None`: Tine cannot read it.
+    pub(crate) text: Option<(serde_json::Value, String, i64)>,
+}
+
+/// Every file of the graph named `id`, for a graph that is not open: nothing changes.
+pub(crate) fn files_of(data: &Path, id: &str) -> Result<Vec<KeptFile>, String> {
+    let folder = data.join(FOLDER).join(id);
+    let entries = match std::fs::read_dir(&folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(vec![]),
+        Err(error) => return Err(shown(&folder, error)),
+    };
+    let mut found = vec![];
+    for entry in entries {
+        let file = entry.map_err(|error| shown(&folder, error))?.path();
+        let kept = read(&file).ok().flatten();
+        let text = kept.map(|kept| (kept.place, kept.text, kept.at));
+        let bytes = std::fs::read(&file).unwrap_or_default();
+        found.push(KeptFile { file, bytes, text });
+    }
+    found.sort_by(|a, b| a.file.cmp(&b.file));
+    Ok(found)
+}
+
+/// Remove the files of the graph named `id` that `shown` says were shown, as they are now.
+pub(crate) fn drop_files_of(
+    data: &Path,
+    id: &str,
+    shown_file: impl Fn(&KeptFile) -> bool,
+) -> Result<(), String> {
+    let folder = data.join(FOLDER).join(id);
+    if !folder.is_dir() {
+        return Ok(());
+    }
+    in_turn(&folder, || {
+        for kept in files_of(data, id)?
+            .into_iter()
+            .filter(|kept| shown_file(kept))
+        {
+            std::fs::remove_file(&kept.file).map_err(|error| shown(&kept.file, error))?;
+        }
+        sync_private_directory(&folder).map_err(|error| shown(&folder, error))
+    })
+}
+
 /// Give the texts of the graph named `id` to `graph`. None replaces another: one that
 /// cannot move, as when its name is taken, stays and is offered again.
 pub(crate) fn hand_texts_to(data: &Path, id: &str, graph: &GraphKey) -> Result<(), String> {

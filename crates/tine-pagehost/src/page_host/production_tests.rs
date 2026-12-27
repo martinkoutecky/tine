@@ -2116,7 +2116,9 @@ fn the_adapter_never_lists_the_graph_or_its_trash() {
             "for entry in fs::read_dir(&dir).map_err(report)? {",
             "for entry in fs::read_dir(dir)? {",
             "if !is_skeleton_dir(&entry)? || fs::read_dir(entry.path())?.next().transpose()?.is_some() {",
-            "for entry in fs::read_dir(drafts)? {"
+            "for entry in fs::read_dir(drafts)? {",
+            "let entries = match fs::read_dir(dir) {",
+            "for inner in fs::read_dir(entry.path())? {"
         ],
         "only app-data directories are listed (REVIEW-A3 R1)"
     );

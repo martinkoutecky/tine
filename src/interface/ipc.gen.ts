@@ -377,6 +377,41 @@ export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
 export type EditorFocusMissed = { entry: EditorFocusEntry, documentHasFocus: boolean, guard: EditorFocusGuard, targetMounted: boolean, activeTag: EditorFocusTag, activeIsBlockEditor: boolean, };
 export type EditorFocusTag = "textarea" | "input" | "button" | "select" | "iframe" | "a" | "div" | "span" | "body" | "none" | "other";
 export type Effect = { pages: Array<string>, pageCount: number, retargeted: Array<Retarget>, };
+export type Elsewhere = { id: string, 
+/**
+ * The folder it was in; `None`: Tine cannot name the graph.
+ */
+folder: string | null, name: string | null, 
+/**
+ * It is not here. Otherwise its texts are offered to the open graph.
+ */
+missing: boolean, };
+export type ElsewhereText = { 
+/**
+ * The page's file; `None` for a text that waited in a box.
+ */
+page: string | null, 
+/**
+ * What a box's text belongs to, in the window's words.
+ */
+place: unknown, 
+/**
+ * `None`: the record has none (a deletion that was not finished), or it cannot be read.
+ */
+text: string | null, 
+/**
+ * The file that cannot be read.
+ */
+unreadable: string | null, 
+/**
+ * A newer text of the same page is listed before it.
+ */
+earlier: boolean, };
+export type ElsewhereTexts = { graph: Elsewhere, 
+/**
+ * The tokens of the files that these texts are all of.
+ */
+files: Array<string>, texts: Array<ElsewhereText>, };
 export type EmptyExplanation = { 
 /**
  * The conjunct, printed in TQL so the answer reads as query text.
@@ -2478,6 +2513,7 @@ export interface Commands {
   journal_day: { args: { day: number }; result: PagePathAnswer };
   journal_feed_page: { args: { limit: number; beforeDay?: number | null; waitForReferences?: boolean | null; throughDay?: number | null }; result: FeedPage<PageWire> };
   keep_text: { args: { graph?: string | null; kept: KeptText; was: Array<string> }; result: boolean };
+  kept_elsewhere: { args: Record<string, never>; result: Array<Elsewhere> };
   kept_texts: { args: { graph?: string | null }; result: KeptTexts };
   legacy_drafts_file: { args: Record<string, never>; result: string | null };
   list_backups: { args: Record<string, never>; result: Array<BackupInfo> };
@@ -2569,6 +2605,7 @@ export interface Commands {
   read_external_pdf: { args: { url: string; purpose?: FilePurpose | null }; result: ArrayBuffer };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
   read_journal_file: { args: { name: string }; result: string };
+  read_kept_elsewhere: { args: Record<string, never>; result: Array<ElsewhereTexts> };
   read_local_image: { args: { path: string }; result: ArrayBuffer };
   read_plugin_entry: { args: { id: string; version: string }; result: ArrayBuffer };
   read_text_file: { args: { path: string }; result: string };
@@ -2642,6 +2679,7 @@ export interface Commands {
   take_data_home_fallback_notice: { args: Record<string, never>; result: DataHomeNotice | null };
   take_identifier_migration_notice: { args: Record<string, never>; result: boolean };
   take_tine_links: { args: Record<string, never>; result: Array<LinkDelivery> };
+  throw_away_kept_elsewhere: { args: { id: string; files: Array<string> }; result: boolean };
   tine_open_devtools: { args: Record<string, never>; result: void };
   trash_asset: { args: { name: string }; result: TrashAssetWire };
   trash_journal_file: { args: { name: string }; result: void };
@@ -2751,6 +2789,7 @@ export abstract class NativePassThrough {
   journalContentDays() { return this.call("journal_content_days"); }
   journalDay(day: IpcPayload<"journal_day">["day"]) { return this.call("journal_day", { day }); }
   keepText(graph: IpcPayload<"keep_text">["graph"], kept: IpcPayload<"keep_text">["kept"], was: IpcPayload<"keep_text">["was"]) { return this.call("keep_text", { graph, kept, was }); }
+  keptElsewhere() { return this.call("kept_elsewhere"); }
   keptTexts(graph?: IpcPayload<"kept_texts">["graph"]) { return this.call("kept_texts", { graph }); }
   legacyDraftsFile() { return this.call("legacy_drafts_file"); }
   listBackups() { return this.call("list_backups"); }
@@ -2819,6 +2858,7 @@ export abstract class NativePassThrough {
   readCustomCss() { return this.call("read_custom_css"); }
   readHighlights(pdf: IpcPayload<"read_highlights">["pdf"]) { return this.call("read_highlights", { pdf }); }
   readJournalFile(name: IpcPayload<"read_journal_file">["name"]) { return this.call("read_journal_file", { name }); }
+  readKeptElsewhere() { return this.call("read_kept_elsewhere"); }
   async readLocalImage(path: IpcPayload<"read_local_image">["path"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_local_image", { path })); }
   async readPluginEntry(id: IpcPayload<"read_plugin_entry">["id"], version: IpcPayload<"read_plugin_entry">["version"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_plugin_entry", { id, version })); }
   readTextFile(path: IpcPayload<"read_text_file">["path"]) { return this.call("read_text_file", { path }); }
@@ -2867,6 +2907,7 @@ export abstract class NativePassThrough {
   taggedPages(name: IpcPayload<"tagged_pages">["name"]) { return this.call("tagged_pages", { name }); }
   takeDataHomeFallbackNotice() { return this.call("take_data_home_fallback_notice"); }
   takeIdentifierMigrationNotice() { return this.call("take_identifier_migration_notice"); }
+  throwAwayKeptElsewhere(id: IpcPayload<"throw_away_kept_elsewhere">["id"], files: IpcPayload<"throw_away_kept_elsewhere">["files"]) { return this.call("throw_away_kept_elsewhere", { id, files }); }
   openDevtools() { return this.call("tine_open_devtools"); }
   trayApply() { return this.call("tray_apply"); }
   uninstallPlugin(id: IpcPayload<"uninstall_plugin">["id"], version: IpcPayload<"uninstall_plugin">["version"]) { return this.call("uninstall_plugin", { id, version }); }

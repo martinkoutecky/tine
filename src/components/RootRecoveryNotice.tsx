@@ -9,6 +9,12 @@ import { bindHost, consumedAnswer, flushAll, tryFreezeGraphRewrite } from "../do
 import { graphMeta, graphTransitioning, setGraphTransitioning } from "../graphSession";
 import { pushToast } from "../toasts";
 import { loadKeptTexts } from "../keptText";
+import { openUnsavedRecovery } from "../unsavedRecovery";
+
+/** Stop offering the texts `id`, for this opening: "Not now", or they were thrown away. */
+export const dropRootRecoveryOffer = (id: string): void => {
+  setRootRecoveryOffers((rootRecoveryOffers() ?? []).filter((offer) => offer.id !== id));
+};
 
 export function RootRecoveryNotice() {
   const [busy,setBusy] = createSignal(false);
@@ -58,7 +64,8 @@ export function RootRecoveryNotice() {
   };
   return <For each={rootRecoveryOffers()}>{(orphan) => <div class="root-recovery-notice" role="status" data-testid="root-recovery-notice">
     <span>{t("root-recovery-notice",{ location: orphan.old_root })}</span>
+    <button class="settings-btn" onClick={() => openUnsavedRecovery()}>{t("root-recovery-look")}</button>
     <button class="settings-btn" disabled={busy()} onClick={() => void recover(orphan)}>{t("root-recovery-recover")}</button>
-    <button class="settings-btn" disabled={busy()} onClick={() => setRootRecoveryOffers((rootRecoveryOffers() ?? []).filter(item => item.id !== orphan.id))}>{t("root-recovery-not-now")}</button>
+    <button class="settings-btn" disabled={busy()} onClick={() => dropRootRecoveryOffer(orphan.id)}>{t("root-recovery-not-now")}</button>
   </div>}</For>;
 }

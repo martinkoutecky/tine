@@ -152,3 +152,12 @@ page-props-read-only =
     }
 backup-restore-confirmation = نسخهٔ لحظه‌ای { $when } بازیابی شود؟{ "\u000A\u000A" }این کار { $files } فایل آن پشتیبان را به مکان اصلی‌شان برمی‌گرداند. ابتدا از وضعیت کنونی نسخهٔ لحظه‌ای گرفته می‌شود، پس برگشت‌پذیر است.
 unsaved-recovery-summary = { NUMBER($count, useGrouping: 0) } صفحهٔ تأثیرپذیرفته. پیش از بستن پیش‌نویس‌ها را بررسی یا کپی کنید. کپی کردن گراف را ذخیره نمی‌کند.
+unsaved-elsewhere-graph = { $name } — { $folder }
+unsaved-elsewhere-unnamed = گرافی که Tine نمی‌تواند نام آن را بگوید
+unsaved-elsewhere-help = این متن‌های ذخیره‌نشده متعلق به این گراف نیستند. آنچه لازم دارید کپی کنید، یا آن‌ها را دور بیندازید.
+unsaved-elsewhere-earlier = متنی قدیمی‌تر از همان صفحه.
+unsaved-elsewhere-deletion = حذفی که تمام نشده است.
+unsaved-elsewhere-unreadable = ‏Tine نمی‌تواند این فایل را بخواند: { $file }
+unsaved-elsewhere-confirmation = متن‌های ذخیره‌نشدهٔ { $graph } دور انداخته شوند؟ این موارد حذف می‌شوند: { $texts }. این کار برگشت‌پذیر نیست.
+unsaved-elsewhere-back = پوشهٔ گراف برگشته است، یا متن‌های آن دیگر وجود ندارند. چیزی حذف نشد.
+unsaved-elsewhere-failed = دسترسی به این متن‌های ذخیره‌نشده ممکن نشد: { $error }

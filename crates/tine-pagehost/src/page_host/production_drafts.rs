@@ -1,6 +1,7 @@
 //! The draft directory listings of the production adapter (`production.rs`):
 //! the skeleton check, the empty-directory answer and the census listings.
-use super::{CUSTODY, QUARANTINE};
+use super::{key_base, CUSTODY, QUARANTINE};
+use crate::page_host::drafts::{decode_body, decode_marker, Body};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -86,4 +87,71 @@ pub(super) fn listed(
         found.insert(name, (entry.path(), bytes));
     }
     Ok(found)
+}
+
+/// One file that a graph's draft directory keeps.
+pub struct KeptDraft {
+    pub file: PathBuf,
+    pub bytes: Vec<u8>,
+    /// What it holds. `None`: Tine cannot read it.
+    pub pages: Option<Vec<KeptDraftPage>>,
+}
+
+pub struct KeptDraftPage {
+    /// The page's file in its graph; empty when the record does not say.
+    pub path: String,
+    /// Higher is newer.
+    pub wseq: u64,
+    /// The text; `None`: a deletion that was not finished.
+    pub text: Option<Vec<u8>>,
+}
+
+/// Every file that the directory `drafts-v2/<graph-id>` keeps, read without changing
+/// anything: what [`drafts_dir_empty`] counts, for a graph that has no host.
+pub fn kept_drafts(dir: &Path) -> io::Result<Vec<KeptDraft>> {
+    let mut found = vec![];
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(found),
+        Err(e) => return Err(e),
+    };
+    for entry in entries {
+        let entry = entry?;
+        if !is_skeleton_dir(&entry)? {
+            found.push(kept_draft(entry.path(), false));
+            continue;
+        }
+        let custody = entry.file_name() == CUSTODY;
+        for inner in fs::read_dir(entry.path())? {
+            found.push(kept_draft(inner?.path(), custody));
+        }
+    }
+    found.sort_by(|a, b| a.file.cmp(&b.file));
+    Ok(found)
+}
+
+fn kept_draft(file: PathBuf, custody: bool) -> KeptDraft {
+    let page = |path: &str, wseq, text: Option<&[u8]>| KeptDraftPage {
+        path: key_base(path).to_owned(),
+        wseq,
+        text: text.map(<[u8]>::to_vec),
+    };
+    let read = fs::read(&file);
+    let pages = read.as_ref().ok().and_then(|bytes| {
+        if custody {
+            let marker = decode_marker(bytes).ok()?;
+            return Some(vec![page(&marker.page, 0, None)]);
+        }
+        let records = match decode_body(bytes).ok()? {
+            Body::Records(records) | Body::Operation { records, .. } => records,
+            Body::Decision(record) => record.into_iter().collect(),
+        };
+        let of = |r: &crate::page_host::Record| page(&r.page, r.wseq, r.bytes.as_deref());
+        Some(records.iter().map(of).collect())
+    });
+    KeptDraft {
+        file,
+        bytes: read.unwrap_or_default(),
+        pages,
+    }
 }

@@ -18,6 +18,7 @@ import { closeUnsavedRecovery, openUnsavedRecovery, unsavedRecoveryOpen } from "
 import { DEFAULT_EXPORT_OPTIONS, exportOutline, type ExportNode } from "../render/export";
 import type { PageDto } from "../types";
 import { dropText, keptPlaceName, loadKeptTexts, unreadableTexts, waitingTexts, type Waiting } from "../keptText";
+import { ElsewhereSection } from "./ElsewhereTexts";
 import "../styles/unsavedRecovery.css";
 
 registerCommands("recovery", { "ui/unsaved-work": () => openUnsavedRecovery() });
@@ -82,6 +83,8 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
   const [looking, setLooking] = createSignal(true);
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
+  /** Whether texts of other graphs are listed; undefined while they are read. */
+  const [elsewhere, setElsewhere] = createSignal<boolean>();
   let alive = true, polling: Promise<void> | null = null, timer: ReturnType<typeof setTimeout> | undefined;
   const refresh = (): Promise<void> => polling ??= Promise.all([readUnsavedReport(), loadKeptTexts()]).then(([next]) => {
     if (alive && JSON.stringify(next) !== JSON.stringify(report())) setReport(next);
@@ -106,7 +109,7 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
   const ids = createMemo(() => waitingTexts().map((text) => text.id), [], { equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]) });
   const pages = () => report().entries;
   /** Only texts that wait for their button: no page failed to save, and there is nothing to retry. */
-  const calm = () => report().complete && pages().length === 0 && ids().length > 0;
+  const calm = () => report().complete && pages().length === 0 && (ids().length > 0 || !!elsewhere());
   const openHere = (target: ReturnType<typeof file> | ReturnType<typeof fromRow>) => {
     closeUnsavedRecovery();
     open(target, "here", { router: props.windowId === MAIN_WINDOW_ID ? paneRouter("main") : current(props.windowId), inPlace: true });
@@ -134,7 +137,7 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
         cancel={<button class="settings-btn" type="button" onClick={closeUnsavedRecovery}>{t("unsaved-recovery-keep-working")}</button>}
         primary={<Show when={!calm()}><button class="settings-btn" type="button" disabled={busy()} onClick={() => void retry()}>{busy() ? t("unsaved-recovery-saving") : t("unsaved-recovery-retry-saving")}</button></Show>} />
       <p role="status">{message()}</p>
-      <Show when={!looking() && report().complete && pages().length === 0 && ids().length === 0}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
+      <Show when={!looking() && report().complete && pages().length === 0 && ids().length === 0 && elsewhere() === false}><p>{t("unsaved-recovery-no-pending-page-drafts-if-closing-still-fails")}</p></Show>
       <For each={pages()}>{(entry) => <section class="unsaved-recovery-entry">
         <h3>{entry.name} — {t("unsaved-recovery-state", { state: entry.state })}</h3>
         <Show when={entry.state !== "NoFile"} fallback={<>
@@ -153,6 +156,7 @@ function RecoveryPanel(props: { windowId: string }): JSX.Element {
         <For each={ids()}>{(id) => <Show when={waitingTexts().find((text) => text.id === id)}>{(text) => <KeptEntry text={text()} />}</Show>}</For>
       </Show>
       <For each={unreadableTexts()}>{(name) => <p role="alert">{t("kept-text-unreadable", { count: 1, files: name })}</p>}</For>
+      <ElsewhereSection shown={setElsewhere} />
       <Show when={!report().complete && report().loadedPages.length > 0}>
         <h3>{t("unsaved-recovery-loaded-fallback")}</h3>
         <For each={report().loadedPages}>{(loaded) => <section class="unsaved-recovery-entry">

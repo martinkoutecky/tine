@@ -127,6 +127,11 @@ impl Entry {
         }
     }
 
+    /// Whether it is not here: its folder is gone, or nobody knows where it is.
+    pub fn is_missing(&self) -> bool {
+        self.place().is_none() || self.is_gone()
+    }
+
     /// Whether what is kept for it may be offered in the folder `at`: its own, or any once
     /// its own is gone. While nobody knows where it is, only one with its id.
     pub fn is_offered(&self, at: &Folder) -> bool {

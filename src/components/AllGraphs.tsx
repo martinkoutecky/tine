@@ -9,12 +9,19 @@ import { canRevealInFileManager } from "../nativeChrome";
 import { writeClipboardText } from "../actions";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { ownedWhen, writeOwned } from "../owned";
+import { openUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
+import { useWindowId } from "../windowRealm";
 
 /** A view of the same registry and operations as the sidebar, never a graph file. */
 export function AllGraphs(props: { actions?: GraphNavigationActions } = {}) {
   const [graphs, { refetch }] = createResource(() => backend().listKnownGraphs());
   const rows = () => readOr(graphs, [], "known graphs") ?? [];
   const actions = () => props.actions ?? graphNavigationActions;
+  const windowId = useWindowId();
+  // Asked again when "Unsaved work", where such texts are thrown away, opens or closes. No text is read.
+  const [elsewhere] = createResource(() => ({ open: unsavedRecoveryOpen(windowId) }),
+    () => backend().keptElsewhere?.() ?? Promise.resolve([]));
+  const missing = () => readOr(elsewhere, [], "kept texts of other graphs")?.filter((graph) => graph.missing).length ?? 0;
   let list!: HTMLDivElement;
   let alive = true;
   let focused = false;
@@ -43,6 +50,7 @@ export function AllGraphs(props: { actions?: GraphNavigationActions } = {}) {
     <p>{t("all-graphs-keyboard-help")}</p>
     <Show when={canRevealInFileManager()}><p>{t("all-graphs-new-window-help")}</p></Show>
     <ResourceFailure of={graphs} what={t("command-go-all-graphs")} onRetry={() => void refetch()} />
+    <Show when={missing() > 0}><p><button data-missing-texts onClick={() => openUnsavedRecovery(windowId)}>{t("all-graphs-missing-texts", { count: missing() })}</button></p></Show>
     <div ref={list} onKeyDown={move}>
       <For each={rows()}>{graph => <div class="all-graphs-row" role="group" aria-label={graph.name} style={{ "margin-bottom": "16px" }}>
         <button data-graph-open title={graph.display_path}
