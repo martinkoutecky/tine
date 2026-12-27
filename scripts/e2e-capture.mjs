@@ -16,13 +16,13 @@ import { openPageByName } from "./lib/e2e-navigation.mjs";
 import { waitForFileText } from "./e2e-file-poll.mjs";
 import { withEditor, withEditors } from "./lib/e2e-block-editor.mjs";
 import { installAccountHome } from "./lib/e2e-account-home.mjs";
+import { matchesWindowName, startWindowManager, x11Focus } from "./lib/e2e-x11-focus.mjs";
 
 ensurePrivateSessionBus();
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const COLD_CAPTURE = process.env.E2E_CAPTURE_COLD === "1";
 const APP = process.env.TINE_APP || path.join(ROOT, "target/release/tine");
-const XDOTOOL = process.env.E2E_XDOTOOL || "xdotool";
 const TD = process.env.TAURI_DRIVER || "tauri-driver";
 const WD = process.env.WEBKIT_DRIVER || "/usr/bin/WebKitWebDriver";
 const DRIVER_PORT = Number(process.env.E2E_DRIVER_PORT || 4456);
@@ -80,72 +80,8 @@ const env = {
   GDK_BACKEND: "x11",
 };
 fs.mkdirSync(ARTIFACT_DIR, { recursive: true });
-const wmLogPath = `${ARTIFACT_DIR}/window-manager.log`;
-const wmLog = fs.openSync(wmLogPath, "w");
-const wm = process.env.E2E_WINDOW_MANAGER
-  ? spawn(process.env.E2E_WINDOW_MANAGER, ["--sm-disable"], { env, stdio: ["ignore", wmLog, wmLog], detached: true })
-  : null;
-if (wm) await sleep(600);
-if (wm?.exitCode != null) {
-  fs.closeSync(wmLog);
-  throw new Error(`window manager exited before the app launched: ${fs.readFileSync(wmLogPath, "utf8")}`);
-}
-const xdo = (...args) => execFileSync(XDOTOOL, args, {
-  encoding: "utf8",
-  env: process.env.E2E_XDOTOOL_LIB
-    ? { ...env, LD_LIBRARY_PATH: process.env.E2E_XDOTOOL_LIB }
-    : env,
-}).trim();
-const allowFocusWhenEwmhIsUnavailable = process.env.E2E_ALLOW_SYNTHETIC_FOCUS === "1";
-const describeWindow = (selector) => {
-  try {
-    const id = xdo(selector);
-    return { id, name: xdo("getwindowname", id), error: "" };
-  } catch (error) {
-    return {
-      id: "",
-      name: "",
-      error: error?.stderr?.toString().trim() || error?.message || String(error),
-    };
-  }
-};
-const matchesWindowName = (actual, wanted) => actual === wanted || actual.startsWith(`${wanted} —`);
-const namedWindows = (wanted) => {
-  try {
-    return xdo("search", "--name", wanted).split(/\s+/).filter(Boolean).map((id) => ({
-      id,
-      name: xdo("getwindowname", id),
-    }));
-  } catch (error) {
-    return [{ error: error?.stderr?.toString().trim() || error?.message || String(error) }];
-  }
-};
-const windowState = () => ({
-  active: describeWindow("getactivewindow"),
-  focus: describeWindow("getwindowfocus"),
-});
-const waitForWindow = async (wanted, timeoutMs) => {
-  const deadline = Date.now() + timeoutMs;
-  let state;
-  // Always look at least once: reading the state spawns xdotool several times,
-  // which on a busy host can outlast a short timeout, and a loop guarded by the
-  // clock alone then reports "never received focus" without ever checking the
-  // state it prints (it printed the focused window).
-  do {
-    state = windowState();
-    if (matchesWindowName(state.active.name, wanted)) return state;
-    // Openbox under GitHub's nested Xvfb occasionally leaves
-    // _NET_ACTIVE_WINDOW pointing at a just-destroyed frame even though the
-    // real X input focus has already moved to Quick Capture. The hosted gate
-    // explicitly allows that EWMH-only defect, but still requires the target
-    // window to own actual keyboard focus before injecting any input.
-    if (allowFocusWhenEwmhIsUnavailable && state.active.error && matchesWindowName(state.focus.name, wanted)) {
-      return state;
-    }
-    await sleep(50);
-  } while (Date.now() < deadline);
-  throw new Error(`${wanted} never received native focus; state=${JSON.stringify(state)} windows=${JSON.stringify(namedWindows(wanted))}`);
-};
+const wm = await startWindowManager(env, `${ARTIFACT_DIR}/window-manager.log`);
+const { xdo, namedWindows, windowState, waitForWindow } = x11Focus(env);
 const waitForForwarderExit = (child, timeoutMs) => new Promise((resolve, reject) => {
   const timeout = setTimeout(() => reject(new Error(`secondary --capture process did not exit within ${timeoutMs}ms`)), timeoutMs);
   child.once("error", (error) => {
@@ -844,7 +780,6 @@ try {
 } finally {
   try { await browser?.deleteSession(); } catch {}
   try { process.kill(-td.pid, "SIGKILL"); } catch {}
-  try { if (wm) process.kill(-wm.pid, "SIGKILL"); } catch {}
+  wm.close();
   fs.closeSync(driverLog);
-  fs.closeSync(wmLog);
 }
