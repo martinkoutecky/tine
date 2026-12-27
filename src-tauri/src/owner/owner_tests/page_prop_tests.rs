@@ -122,11 +122,7 @@ fn gh839_page_properties_are_guarded_and_indexed_in_both_formats() {
         std::fs::write(graph.root.join(format!("pages/Props.{ext}")), text).unwrap();
         graph.store.refresh(tine_store::Depth::Stamps).unwrap();
         let slot = graph.slot();
-        for (key, value) in [
-            ("tags", "technical"),
-            ("alias", "Shortcut"),
-            ("title", "Nice Title"),
-        ] {
+        for (key, value) in [("tags", "technical"), ("alias", "Shortcut")] {
             let result = verb(
                 &slot,
                 "page.prop",
@@ -136,10 +132,10 @@ fn gh839_page_properties_are_guarded_and_indexed_in_both_formats() {
             assert_eq!(result["blocks"], json!([]));
         }
         let read = verb(&slot, "page.show", json!({"name":"Shortcut"})).unwrap();
-        assert_eq!(read["page"]["name"], "Nice Title");
+        assert_eq!(read["page"]["name"], "Props");
         assert!(!read["text"].as_str().unwrap().contains("tine.author"));
         let tagged = verb(&slot, "query", json!({"text":"(page-tags technical)"})).unwrap();
-        assert!(tagged.to_string().contains("Nice Title"), "{tagged}");
+        assert!(tagged.to_string().contains("Props"), "{tagged}");
         assert_eq!(
             error_code(verb(
                 &slot,

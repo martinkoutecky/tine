@@ -644,6 +644,20 @@ pub(crate) fn write_page_in_turn(
             ));
         };
         let reparsed = &saved.document;
+        // A page's name changes by the rename, which its links follow, never by
+        // a write of its title line. An undone run puts a file back as it was.
+        let old = &current.doc.name;
+        let renames = !absent
+            && current.doc.kind == tine_names::PageKind::Page
+            && !tine_names::refs::same_page(old, &saved.name);
+        if renames && kind != EditKind::ReplacePage {
+            let (command, new) = (crate::command_name(), &saved.name);
+            return Err(refused(
+                "renames-page",
+                Some(&read.page),
+                format!("this would rename the page {old} to {new}, and its links would not follow; use `{command} page rename {} {}`; nothing changed", argument(old), argument(new)),
+            ));
+        }
         if !same_tree(&doc.blocks, &reparsed.roots)
             || doc.pre_block.as_deref().map(str::trim_end)
                 != reparsed.pre_block.as_deref().map(str::trim_end)
@@ -692,24 +706,15 @@ pub(crate) fn write_page_in_turn(
                     handles,
                     changed.len().saturating_sub(REPLY_HANDLES),
                 );
-                // A write that changed the page's name (its `title::`) moves
-                // home and favorites through the rename's config step and
-                // answerer, after the page landed:
-                // the page write stands whatever the config step does.
-                if !absent
-                    && current.doc.kind == tine_names::PageKind::Page
-                    && saved.kind == tine_names::PageKind::Page
-                    && !tine_names::refs::same_page(&current.doc.name, &saved.name)
-                {
-                    let follow = tine_ops::pages::follow_page_identity(
+                // An undone run that changed the page's name moves home and
+                // favorites, as a file changed by another program does; the
+                // page write stands whatever the config step does.
+                if renames && saved.kind == tine_names::PageKind::Page {
+                    let _ = tine_ops::pages::follow_page_identity(
                         slot.store(),
                         read.page.as_str(),
                         &current.doc.name,
                     );
-                    reply["config"] = match follow {
-                        Ok(follow) => json!(follow),
-                        Err(error) => json!({ "error": error.to_string() }),
-                    };
                 }
                 crate::git_run::commit_if_in_run(
                     slot,
@@ -729,6 +734,15 @@ pub(crate) fn write_page_in_turn(
         "the page kept changing while the command ran; read it again",
         json!({}),
     ))
+}
+
+/// `name` as one argument of a command line that can be pasted into a shell.
+fn argument(name: &str) -> String {
+    if cfg!(windows) || !name.contains(['"', '$', '`', '\\', '!']) {
+        format!("\"{name}\"")
+    } else {
+        format!("'{}'", name.replace('\'', "'\\''"))
+    }
 }
 
 fn written(
