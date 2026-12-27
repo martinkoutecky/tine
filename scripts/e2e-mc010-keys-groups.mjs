@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import { remote } from "webdriverio";
 import { chooseEditor } from "./lib/e2e-editor-choice.mjs";
+import { graphBytes, graphChanges } from "./lib/e2e-graph-bytes.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
 import { accountHomeFixture, assertAppLease } from "./lib/e2e-account-home.mjs";
@@ -163,25 +164,17 @@ async function resolutionJourney(file, mode) {
 }
 async function measureUnitCosts() {
   proof.unitCosts = [];
-  const hashes = () => new Map(fs.readdirSync(graph, { recursive: true }).flatMap(name => {
-    const file = path.join(graph, name);
-    return fs.statSync(file).isFile() ? [[name, crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")]] : [];
-  }));
-  const changes = before => {
-    const after = hashes();
-    return { changed: [...after.keys()].filter(name => before.get(name) !== after.get(name)), added: [...after.keys()].filter(name => !before.has(name)) };
-  };
   await browser.setWindowSize(1700, 1000);
   for (const count of [1, 60]) for (const format of ["md", "org"]) {
     stage = `unit cost: ${count} ${format} body blocks`;
     const file = path.join(graph, `pages/Cost ${count} ${format}.${format}`);
     const before = fs.readFileSync(file, "utf8");
     await openPageByName(browser, `Cost ${count} ${format}`);
-    const beforeResolve = hashes();
+    const beforeResolve = graphBytes(graph);
     const action = await browser.$(".main-content .comment-resolve"); await action.waitForDisplayed(); await action.click();
     const resolved = await waitForFileText(file, text => text.includes("tine.resolved"));
-    const resolveFiles = changes(beforeResolve);
-    assert.deepEqual(resolveFiles, { changed: [path.relative(graph, file)], added: [] });
+    const resolveFiles = graphChanges(beforeResolve, graphBytes(graph));
+    assert.deepEqual(resolveFiles, { changed: [path.relative(graph, file)], added: [], removed: [] });
     assert.equal(resolved, format === "md" ? before.replace("    tine.quote:: visible\n", "    tine.quote:: visible\n    tine.resolved:: true\n")
       : before.replace(":tine.quote: visible\n", ":tine.quote: visible\n:tine.resolved: true\n"));
     await browser.$(".main-content .comment-resolved-toggle").click();
@@ -205,11 +198,11 @@ async function measureUnitCosts() {
     await shot(`cost-${count}-${format}-resolved-placement`);
     const draft = await browser.$(".main-content .comment-reply-draft"); await draft.waitForExist();
     await browser.execute(() => document.querySelector(".main-content .comment-reply-draft").focus());
-    const beforeReply = hashes();
+    const beforeReply = graphBytes(graph);
     await browser.keys("Cost reply"); await keys("Control", "Enter");
     const replied = await waitForFileText(file, text => text.includes("Cost reply") && !text.includes("tine.resolved"));
-    const replyFiles = changes(beforeReply);
-    assert.deepEqual(replyFiles, { changed: [path.relative(graph, file)], added: [] });
+    const replyFiles = graphChanges(beforeReply, graphBytes(graph));
+    assert.deepEqual(replyFiles, { changed: [path.relative(graph, file)], added: [], removed: [] });
     const dateLine = replied.match(format === "md" ? /^ *tine.date:: \d{4}-\d\d-\d\dT\d\d:\d\dZ\n/m : /^:tine.date: \d{4}-\d\d-\d\dT\d\d:\d\dZ\n/m)?.[0];
     assert.ok(dateLine);
     proof.unitCosts.push({ format, bodyBlocks: count, existingThreadRoots: 1, beforeFileBytes: Buffer.byteLength(before),

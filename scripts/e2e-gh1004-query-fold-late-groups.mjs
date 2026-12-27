@@ -5,13 +5,13 @@
 // chord, each on a fresh page (a fresh result list). Result folds are local
 // presentation: no file changes.
 import { spawn } from "node:child_process";
-import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { remote } from "webdriverio";
 import { startWebdriverApplication, stopWebdriverApplication, tauriCapabilities, webdriverServerArgs } from "./e2e-capabilities.mjs";
 import { accountHomeFixture, assertAppLease } from "./lib/e2e-account-home.mjs";
+import { assertGraphUnchanged, graphBytes } from "./lib/e2e-graph-bytes.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
 
@@ -32,15 +32,7 @@ for (let i = 1; i <= N; i++) {
 }
 const MODES = ["palette", "chord"];
 for (const mode of MODES) fs.writeFileSync(path.join(graph, `pages/Q ${mode}.md`), "- Intro\n- {{query (and [[Ticket]])}}\n");
-const digest = () => {
-  const hash = crypto.createHash("sha256");
-  for (const dir of ["pages", "journals", "logseq"]) for (const name of fs.readdirSync(path.join(graph, dir)).sort()) {
-    const file = path.join(graph, dir, name);
-    if (fs.statSync(file).isFile()) hash.update(`${dir}/${name}\0`).update(fs.readFileSync(file));
-  }
-  return hash.digest("hex");
-};
-const before = digest();
+const before = graphBytes(graph);
 
 const fixture = accountHomeFixture(run, out, {
   ...process.env, TINE_GRAPH: graph,
@@ -167,7 +159,7 @@ try {
     if (open.length) throw new Error(`${mode}: tickets still showing their child after Collapse: ${open.join(", ")}`);
   }
   phase = "files";
-  if (digest() !== before) throw new Error("a graph file changed on disk");
+  assertGraphUnchanged(before, graph, "folding query results");
   fs.writeFileSync(path.join(out, "proof.json"), JSON.stringify(proof, null, 2) + "\n");
   console.log(`PASS: Collapse (one level) folded all ${N} results, including groups not drawn at the press; files unchanged`);
 } catch (error) {
