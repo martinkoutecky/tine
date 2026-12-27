@@ -1276,8 +1276,7 @@ mod tests {
     }
 
     fn scratch(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("tine-graph-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::test_support::fresh_dir(&format!("tine-graph-{tag}-"));
         std::fs::create_dir_all(dir.join("journals")).unwrap();
         std::fs::create_dir_all(dir.join("pages")).unwrap();
         dir

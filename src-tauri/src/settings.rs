@@ -1386,13 +1386,7 @@ mod tests {
 
     #[test]
     fn app_bool_reader_preserves_defaults_for_missing_or_invalid_settings() {
-        let root = std::env::temp_dir().join(format!(
-            "tine-settings-bool-{}-{}",
-            std::process::id(),
-            std::thread::current().name().unwrap_or("test")
-        ));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
+        let root = crate::test_support::fresh_dir("tine-settings-bool-");
         let path = root.join("settings.json");
 
         assert!(app_bool_at(&path, "frame", true));

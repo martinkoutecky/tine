@@ -268,7 +268,7 @@ mod tests {
     use super::*;
 
     fn tmp(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("tine-data-home-{}-{tag}", std::process::id()))
+        crate::test_support::fresh_dir(&format!("tine-data-home-{tag}-"))
     }
 
     fn set_mode(dir: &Path, mode: u32) {
