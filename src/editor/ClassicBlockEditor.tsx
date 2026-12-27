@@ -488,6 +488,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       element: () => ref,
       selection: () => codeView.selection(ref.selectionStart, ref.selectionEnd),
       focused: () => !!ref && documentOf(ref).activeElement === ref,
+      focus: () => ref.focus({ preventScroll: true }),
     });
     onCleanup(unregisterHistoryTarget);
     focusMountedEditor(props.id, surfaceKey, () => ref, focusNow, text => {
