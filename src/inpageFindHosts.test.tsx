@@ -66,7 +66,8 @@ it.each(["opening", "mounting"] as const)("pending-host timing budget: %s on a 1
 
 it.each(["md", "org"] as const)("counts parser hosts, including inline queries, without counting literal macros (%s)", format => {
   expect(countFindHosts("{{embed [[Source]]}}", format)).toBe(1);
-  expect(countFindHosts("inline {{EMBED [[Source]]}}", format)).toBe(1);
+  expect(countFindHosts("inline {{embed [[Source]]}}", format)).toBe(1);
+  expect(countFindHosts("inline {{EMBED [[Source]]}}", format)).toBe(0);
   expect(countFindHosts('before {{query (task TODO)}} and {{tine-query from blocks where text match "word"}}', format)).toBe(2);
   expect(countFindHosts('{{query (task TODO) {:title "}} {{embed [[Literal]]}}"}}}', format)).toBe(1);
   expect(countFindHosts("`{{embed [[Literal]]}}`", format)).toBe(0);

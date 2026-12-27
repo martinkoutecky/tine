@@ -102,7 +102,8 @@ fn target_as(row: &Value, origin: Origin) -> Link {
     let nodes = serde_json::to_value(&nodes).unwrap();
     if origin == Origin::ImgMacro {
         let macro_node = find(&nodes, "macro").unwrap();
-        let first = macro_node["args"][0].as_str().unwrap_or("");
+        let args: Vec<String> = serde_json::from_value(macro_node["args"].clone()).unwrap();
+        let first = &tine_text::render::img_args(&args)[0];
         return classify(Destination::Text(first), origin);
     }
     match find(&nodes, "link") {
@@ -324,15 +325,12 @@ fn destinations_of(row: &Value) -> Vec<String> {
         tine_text::bound::parse_inline_bounded(source, row["format"].as_str().unwrap()).unwrap();
     let nodes = serde_json::to_value(&nodes).unwrap();
     if row["origin"] == "img-macro" {
-        let first = find(&nodes, "macro").unwrap()["args"][0]
-            .as_str()
-            .unwrap_or("")
-            .to_owned();
-        return first
-            .split_whitespace()
-            .next()
+        let args = find(&nodes, "macro").unwrap()["args"].clone();
+        let args: Vec<String> = serde_json::from_value(args).unwrap();
+        return tine_text::render::img_args(&args)
+            .first()
+            .cloned()
             .into_iter()
-            .map(str::to_owned)
             .collect();
     }
     let Some(link) = find(&nodes, "link") else {

@@ -39,7 +39,7 @@ test-faults = ["tine-base/test-faults", "tine-store?/test-faults", "tine-engine?
 
 [dev-dependencies]
 # Keep this pin IN SYNC with the other lsdoc pins (scripts/wasm-artifacts.mjs checks them).
-lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.18" }
+lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.19" }
 tine-testhost = { path = "../tine-testhost", features = ["host"] }
 libc = "0.2"
 tempfile = "3"

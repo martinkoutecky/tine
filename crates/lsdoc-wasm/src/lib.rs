@@ -283,27 +283,10 @@ pub fn authored_body_json(
     priority_start: usize,
     priority_end: usize,
 ) -> String {
-    use block_regions::Range;
-    use tine_text::render::authored::{body_lines, crumb_label};
-    let mut ranges: Vec<_> = metadata
-        .chunks_exact(2)
-        .map(|p| Range(p[0] as usize, p[1] as usize))
-        .collect();
-    ranges.sort_by_key(|range| range.0);
-    let byte = |at| editor_text::utf16_to_byte(raw, at);
-    let lines: Vec<_> = body_lines(
-        raw,
-        is_org,
-        byte(marker_end),
-        Range(byte(priority_start), byte(priority_end)),
-        ranges.into_iter(),
-    )
-    .collect();
-    let label = crumb_label(std::borrow::Cow::Borrowed(&lines[0]));
-    // Where the first line stands in `raw`; none when it was put together from two parts.
-    let at = (lines[0].as_ptr() as usize).wrapping_sub(raw.as_ptr() as usize);
-    let at = (at < raw.len()).then_some(at);
-    json(&(&lines, (label != lines[0]).then_some(label), at))
+    let priority = (priority_start, priority_end);
+    json(&tine_text::render::authored::authored_body(
+        raw, is_org, marker_end, priority, metadata,
+    ))
 }
 
 /// Markdown page header (the parser's page properties, whether they are the
@@ -360,9 +343,7 @@ pub fn mime_from_path(path: &str) -> String {
 /// Read one block's stored text into lsdoc's render tree, serialized to JSON with
 /// stored positions ([`BlockText::json`]).
 ///
-/// Mirrors `tine_text::render::parse_block` exactly: both call the same read,
-/// OG-compatible parsing plus Tine's deliberate correction for line-leading
-/// Markdown inline code containing `::`.
+/// Mirrors `tine_text::render::parse_block` exactly: both call the same read.
 #[wasm_bindgen]
 pub fn parse_block_json(raw: &str, is_org: bool) -> String {
     BlockText::titled(raw, text_format(is_org)).json()
@@ -1090,6 +1071,12 @@ pub fn is_query_macro_name(name: &str) -> bool {
 #[wasm_bindgen]
 pub fn builtin_macro(name: &str) -> String {
     String::from(tine_text::render::builtin_macro(name, false).unwrap_or(""))
+}
+
+/// The picture, width, height and class of an `{{img}}` macro's arguments.
+#[wasm_bindgen]
+pub fn img_args(args: Vec<String>) -> Vec<String> {
+    tine_text::render::img_args(&args)
 }
 
 /// The raw reader's literal grammar for a macro name; O(name bytes), no I/O.
