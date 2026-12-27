@@ -9,10 +9,7 @@ use std::time::{Duration, Instant};
 use tine_files::file_lock::{lock_exclusive_until, try_lock_exclusive};
 
 fn scratch(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("tine-file-lock-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    crate::test_support::fresh_dir(&format!("tine-file-lock-{tag}-"))
 }
 
 /// AGENTS §2 sibling: every advisory file lock in the app and the owner

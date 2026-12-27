@@ -25,3 +25,32 @@ fn stale_legacy_directory_does_not_get_reused() {
         "old export"
     );
 }
+
+#[test]
+fn a_test_process_removes_its_folders_when_it_ends_even_after_a_failure() {
+    let _integration_guard = crate::integration_lock();
+    const CHILD: &str = "TINE_TEMP_DIR_CHILD";
+    if let Some(report) = std::env::var_os(CHILD) {
+        // Made on a thread that ends at once: the folder outlives it.
+        let dir = std::thread::spawn(|| crate::test_support::fresh_dir("tine-removed-at-exit-"))
+            .join()
+            .unwrap();
+        std::fs::write(dir.join("output"), "x").unwrap();
+        std::fs::write(report, dir.to_str().unwrap()).unwrap();
+        panic!("a failing test cleans up too");
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let report = scratch.path().join("made");
+    let output = std::process::Command::new(tine_store::test_binary::own_test_binary())
+        .args(["--exact", "--nocapture"])
+        .arg("test_temp_dirs::a_test_process_removes_its_folders_when_it_ends_even_after_a_failure")
+        .env(CHILD, &report)
+        .output()
+        .unwrap();
+    assert!(
+        !output.status.success(),
+        "the child's case fails on purpose"
+    );
+    let made = std::path::PathBuf::from(std::fs::read_to_string(&report).unwrap());
+    assert!(!made.exists(), "left behind: {}", made.display());
+}

@@ -14,7 +14,7 @@ const PAGES: [&str; 3] = ["pages/A.md", "pages/P.md", "pages/Q.md"];
 type Row = (String, String, String, Option<String>);
 
 struct World {
-    dir: tempfile::TempDir,
+    dir: PathBuf,
     store: Store,
     held: HashSet<String>,
 }
@@ -45,14 +45,14 @@ fn dto_block(raw: &str) -> BlockDto {
 
 impl World {
     fn new(files: &[(&str, &str)]) -> Self {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = crate::test_support::fresh_dir("tine-one-key-");
         for area in ["pages", "journals", "logseq"] {
-            std::fs::create_dir_all(dir.path().join("graph").join(area)).unwrap();
+            std::fs::create_dir_all(dir.join("graph").join(area)).unwrap();
         }
         for (rel, text) in files {
-            std::fs::write(dir.path().join("graph").join(rel), text).unwrap();
+            std::fs::write(dir.join("graph").join(rel), text).unwrap();
         }
-        let store = open(dir.path());
+        let store = open(&dir);
         World {
             dir,
             store,
@@ -130,7 +130,7 @@ impl World {
         self.store.write_checkpoint_now();
         self.store.close();
         let World { dir, .. } = self;
-        let store = open(dir.path());
+        let store = open(&dir);
         World {
             dir,
             store,

@@ -149,11 +149,7 @@ mod tests {
 
     #[test]
     fn streams_nested_asset_paths_but_refuses_traversal() {
-        let root = std::env::temp_dir().join(format!(
-            "tine-media-nested-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
+        let root = crate::test_support::fresh_dir("tine-media-nested-");
         std::fs::create_dir_all(root.join("pages")).unwrap();
         std::fs::create_dir_all(root.join("assets/sub")).unwrap();
         std::fs::write(root.join("assets/sub/clip.mp3"), b"audio").unwrap();
