@@ -102,7 +102,7 @@ pub use name_publication::{
 };
 pub use real_page_names::{RealPageNames, RealPageOwners};
 pub use target::{
-    propose, requested_day, validate_claimants, Deletion, IndexedEntries, Inventory,
+    markdown_leaf, propose, requested_day, validate_claimants, Deletion, IndexedEntries, Inventory,
     LinkDestination, Listing, Operation, Proposal, ProposalOp, Provisional, PublishedSet,
     PublishedTitle, Refusal, Row, Subject, Target,
 };

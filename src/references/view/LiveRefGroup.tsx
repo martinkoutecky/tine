@@ -10,7 +10,7 @@ import { loadSourcePage } from "../../sourcePage";
 import { Block, BulletOpenContext, CollapseSurfaceContext, EmbedNavExitContext, OutlineScopeContext, RefBlocks, SurfaceContext, detectMacro, AncestorCrumb, BlockList } from "../../render";
 import { inPageFindOpen, openPageProps } from "../../ui";
 import { isBlockEmbedMacro } from "../../render/blockParts";
-import { observeNear, trackNear, unobserveNear } from "../../lazyObserve";
+import { observeNear, trackNear } from "../../lazyObserve";
 import type { BlockDto, Format, PageKind, ReferenceBlockEvidence } from "../../types";
 import { graphEpoch, graphMeta } from "../../graphSession";
 import { OccurrenceControls, ReferenceExcerptBlocks, occurrenceSelection } from "./ReferenceEvidence";
@@ -202,8 +202,7 @@ export function LiveRefGroup(props: LiveRefGroupProps): JSX.Element {
       return;
     }
     if (near()) return;
-    observeNear(node, () => setNear(true));
-    onCleanup(() => unobserveNear(node));
+    onCleanup(observeNear(node, () => setNear(true)));
   });
   createEffect(() => {
     if (!el || !windowed() || !visited()) return;

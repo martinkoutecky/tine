@@ -2,7 +2,7 @@
 // (components/query_table.cljs:61-109, 163-179): `query-properties:: [:block :page :k]`
 // (column set and order), `query-sort-by:: k` and `query-sort-desc:: false`.
 // OG parity (Discussion #617 audit #9); the same keys a Logseq graph already carries.
-import { ednSlice, readEdn } from "../render/edn";
+import { readEdn } from "../render/edn";
 import { propertyKeyNorm } from "../propertyKey";
 import { is_og_built_in_property } from "../interface/wasm/lsdoc_wasm";
 
@@ -25,7 +25,7 @@ export function hostColumns(raw: string | null): string[] | null {
   if (!raw) return null;
   const form = readEdn(raw);
   if (!form || form.kind !== "vector") return null;
-  const names = form.children.map((child) => columnKey(ednSlice(raw, child)));
+  const names = form.items.map((item) => columnKey(item.text));
   return names.length > 0 ? [...new Set(names)] : null;
 }
 

@@ -9,7 +9,7 @@ import { msg } from "../../i18n";
 import { journalClock, journalTitle } from "../../journal";
 import { assetFileName, assetMarkdown } from "../../media";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../../owned";
-import { asOutlineBlock, captureTime, shapeShare } from "../../shareShape";
+import { captureTime, shapeShare } from "../../shareShape";
 import type { PageRead } from "../../types";
 import { admitRead } from "../readAdmission";
 import { trackAssetWrite } from "../assetWrites";
@@ -113,14 +113,14 @@ async function shape(item: ShareContent, day: string, live: () => boolean, impor
     links.push(assetMarkdown(asset.value, { label, pagePath, format }));
   }
   const meta = graphMeta();
-  const content = shapeShare({ source: item.source, text: item.text, title: item.title, url: item.url, assets: links }, {
+  const markdown = shapeShare({ source: item.source, text: item.text, title: item.title, url: item.url, assets: links }, {
     time: captureTime(item.created ? new Date(item.created) : journalClock.now()),
     date: day,
     format,
     textTemplate: meta?.quick_capture_template_text,
     mediaTemplate: meta?.quick_capture_template_media,
   });
-  return { markdown: content === null ? null : asOutlineBlock(content), assets: names };
+  return { markdown, assets: names };
 }
 
 /** Append one inbox operation's text and attachments to its frozen day and
