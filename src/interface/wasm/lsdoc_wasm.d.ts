@@ -30,11 +30,6 @@ export function absent_link_is_journal(name: string, file_format: string, title_
 export function authored_body_json(raw: string, is_org: boolean, metadata: Uint32Array, marker_end: number, priority_start: number, priority_end: number): string;
 
 /**
- * The key two authored ids are compared under (`AuthoredId::folded`).
- */
-export function authored_id_key(raw: string): string;
-
-/**
  * Parser-boundary negative-only prefilter; true still needs drawer ownership.
  */
 export function block_may_have_logbook(raw: string): boolean;
@@ -90,10 +85,10 @@ export function editor_offset_of_raw(raw: string, is_org: boolean, regions: any,
 export function editor_text_join(visible: string, hidden: string, is_org: boolean, visible_regions: any, source?: string | null, policy?: string | null): string;
 
 /**
- * One editor-session commit (`editor_text::commit_session`), returning JSON
+ * One editor-session commit (`editor_text::join_session`), returning JSON
  * `[raw, replaced, typedDrawer, authoredId, assigning]`.
  */
-export function editor_text_join_session(visible: string, hidden: string, is_org: boolean, source: string, policy: string, replaced: boolean, assigning: boolean, joined?: string | null): string;
+export function editor_text_join_session(visible: string, hidden: string, is_org: boolean, source: string, policy: string, replaced: boolean, assigning: boolean): string;
 
 /**
  * The editor's view of one block (outline kernel `editor_text`, twin 13):
@@ -534,7 +529,6 @@ export interface InitOutput {
     readonly __wbg_nameindex_free: (a: number, b: number) => void;
     readonly absent_link_is_journal: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly authored_body_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
-    readonly authored_id_key: (a: number, b: number) => [number, number];
     readonly block_may_have_logbook: (a: number, b: number) => number;
     readonly block_reference_names: (a: number, b: number, c: number) => [number, number];
     readonly builtin_macro: (a: number, b: number) => [number, number];
@@ -545,7 +539,7 @@ export interface InitOutput {
     readonly edit_block_regions_json: (a: number, b: number, c: number, d: any, e: any) => [number, number, number, number];
     readonly editor_offset_of_raw: (a: number, b: number, c: number, d: any, e: number, f: number, g: number) => [number, number, number];
     readonly editor_text_join: (a: number, b: number, c: number, d: number, e: number, f: any, g: number, h: number, i: number, j: number) => [number, number, number, number];
-    readonly editor_text_join_session: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number, number];
+    readonly editor_text_join_session: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
     readonly editor_text_json: (a: number, b: number, c: number, d: any, e: number, f: number) => [number, number, number, number];
     readonly favorite_row: (a: number, b: number, c: number) => [number, number];
     readonly fold_property_keys: (a: number, b: number) => [number, number];

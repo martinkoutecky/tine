@@ -483,31 +483,6 @@ fn pre_reference_only_checkpoints_are_rebuilt() {
     store.close();
 }
 
-/// FORMAT 57: a format-56 checkpoint keyed an `id::` that starts with U+FEFF as
-/// text with the mark, so the block's bare id missed it and a paste could make a
-/// second block of one id; it must rebuild.
-#[test]
-fn pre_bare_id_key_checkpoints_are_rebuilt() {
-    let root = graph();
-    let id = "5e8f9c7b-1234-5678-abcd-ef1234567890";
-    fs::write(
-        root.path().join("pages/Held.md"),
-        format!("- held\n  id:: \u{feff}{id}\n"),
-    )
-    .unwrap();
-    let cp = root.path().join("launch.bin");
-    write_checkpoint(root.path(), &cp);
-    let mut bytes = fs::read(&cp).unwrap();
-    bytes[8..12].copy_from_slice(&56_u32.to_le_bytes());
-    fs::write(&cp, bytes).unwrap();
-    let store = open_cp(root.path(), &cp);
-    let graph = store.view(crate::Purpose::Lookup).unwrap();
-    assert_eq!(load_outcome(&store), "format");
-    let blocks = graph.blocks(&[id.to_owned()], true).unwrap();
-    assert!(blocks[0].is_some());
-    store.close();
-}
-
 /// FORMAT 23 (CM step 2 batch 8): a format-22 checkpoint's reference indexes
 /// never read the prose before a page's first block; it must rebuild, so a
 /// warm launch over unchanged files lists that prose in Linked References.
@@ -1825,7 +1800,7 @@ fn the_golden_body_is_pinned_to_format() {
     let digest: String = sha256(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         (FORMAT, digest.as_str()),
-        (57, GOLDEN),
+        (56, GOLDEN),
         "ADR 0070: the checkpoint body changed; bump FORMAT and re-pin GOLDEN"
     );
 }

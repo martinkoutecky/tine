@@ -431,7 +431,6 @@ export function joinProps(visible: string, hidden: string, format: PropFormat = 
   return editorTextJoin(visible, hidden, format);
 }
 /** Save an edit session's `visible` text over `source` with its `hidden` part, and say what the session shows next.
- *  `joined` is the whole text a code view has already put together: it is only checked for the block's identity.
  *  `buffer` is present when a plain split of the saved `raw` would show something else than what was typed:
  *  - a hidden property or drawer typed by hand stays in the text until exit; reentry splits and hides it;
  *  - saving gathered later Markdown properties into the first group OG reads. That layout stays out of the live
@@ -439,11 +438,11 @@ export function joinProps(visible: string, hidden: string, format: PropFormat = 
  *  - an Org block keeps its hidden rows beside its visible ones.
  *  `hiddenFacts` are the source's hidden properties (`retained` when the session already holds them) and `count` the
  *  visible text's own ones. O(text bytes); the rejoined Org text is not parsed again. */
-export function joinSession(visible: string, hidden: string, format: PropFormat, source: string, hide: HidePolicy, replaced: boolean, assigning: boolean, retained?: [string, string][], joined?: string) {
-  const [raw, now, drawer, id, next] = editorTextJoinSession(visible, hidden, format, source, policyText(hide), replaced, assigning, joined);
+export function joinSession(visible: string, hidden: string, format: PropFormat, source: string, hide: HidePolicy, replaced: boolean, assigning: boolean, retained?: [string, string][]) {
+  const [raw, now, drawer, id, next] = editorTextJoinSession(visible, hidden, format, source, policyText(hide), replaced, assigning);
   const own = visible.includes(format === "org" ? ":" : "::") ? blockRegions(visible, format).properties.filter(p => p.primary) : [];
   const result = { raw, replaced: now, id, assigning: next };
-  if (joined !== undefined || !own.length && !drawer) return result;
+  if (!own.length && !drawer) return result;
   if (!retained) {
     const prior = blockRegions(source, format).properties.filter(p => p.primary).map((p): [string, string] => [p.key, p.value]);
     retained = prior.filter(([key]) => hides(hide, key, prior));

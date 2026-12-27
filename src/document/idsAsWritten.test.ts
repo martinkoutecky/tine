@@ -1,6 +1,6 @@
-// An `id::` keeps the spelling it was written with; only a comparison ignores
-// its case, a leading invisible character and nothing else, and the window and
-// the core compare alike.
+// An `id::` keeps the spelling it was written with. An invisible character at
+// either end is no part of it, a comparison ignores the case of ASCII letters,
+// and the window and the core compare alike.
 import { beforeAll, describe, expect, it } from "vitest";
 import { initParser, pasteIds } from "../text/parse";
 import { authored, exactAuthoredId, sameBlockId } from "../names";
@@ -15,7 +15,7 @@ const UUID = "6a56b1c2-d3e4-4f50-8a9b-0c1d2e3f4a5b";
 const BOM = "﻿";
 const spellings = [
   UUID, UUID.toUpperCase(), "6A56b1c2-D3E4-4f50-8a9b-0C1D2e3f4a5B", `${BOM}${UUID}`, `${BOM}${UUID.toUpperCase()}`,
-  "Ä", "ä", "Word", "word", `${BOM}word`,
+  `${UUID}${BOM}`, "Ä", "ä", "Word", "word", `${BOM}word`,
 ];
 const file = (id: string) => `- kept\n  id:: ${id}\n`;
 const found = (graph: ReturnType<typeof openCorePage>["graph"], asked: string) =>
@@ -27,7 +27,9 @@ describe("ids as written", () => {
     for (const written of spellings) {
       const page = openCorePage("pages/A.md", file(written));
       for (const asked of spellings) {
-        const core = found(page.graph, asked);
+        // The window asks the core by its own key; a spelling without the mark is also asked as it stands.
+        const core = found(page.graph, exactAuthoredId(asked));
+        if (!asked.includes(BOM) && found(page.graph, asked) !== core) disagreements.push(`${JSON.stringify(asked)} raw and by key differ`);
         const window = sameBlockId(written, asked);
         if (core !== window) disagreements.push(`${JSON.stringify(written)} asked ${JSON.stringify(asked)}: core ${core}, window ${window}`);
       }
@@ -38,9 +40,19 @@ describe("ids as written", () => {
   });
 
   it("opens a block whose id starts with an invisible character from a row the core sends", () => {
-    const page = openCorePage("pages/A.md", file(`${BOM}${UUID}`), { "pages/B.md": `- see ((${UUID}))\n` });
-    const rows = [page.read().blocks[0], ...(JSON.parse(page.graph.search_json("kept", 10)) as { blocks: unknown[] }[]).flatMap(group => group.blocks)];
-    expect(rows.length).toBeGreaterThan(1);
+    const page = openCorePage("pages/A.md", `- TODO kept [[B]]\n  id:: ${BOM}${UUID}\n`, { "pages/B.md": `- see ((${UUID}))\n` });
+    type Groups = { blocks: unknown[] }[];
+    const from = (groups: Groups) => groups.flatMap(group => group.blocks);
+    const { query } = JSON.parse(page.graph.parse_query_json("(task todo)", "macro_query", undefined));
+    const queried = JSON.parse(page.graph.query_run_json(JSON.stringify(query), "{}", undefined)).answer as { groups: Groups };
+    const sources = [
+      [page.read().blocks[0]], // the page itself
+      from(JSON.parse(page.graph.search_json("kept", 10)) as Groups), // a search hit, the `((` picker
+      from(JSON.parse(page.graph.get_backlinks_json("B")).answer as Groups), // a reference row
+      from(queried.groups), // a query result
+    ];
+    for (const source of sources) expect(source.length).toBeGreaterThan(0);
+    const rows = sources.flat();
     for (const row of rows) {
       const { external } = authored(row as Parameters<typeof authored>[0]);
       expect(external).toBe(UUID);

@@ -33,11 +33,11 @@ export function propertyEditorSession() {
       edited = undefined;
       return splitProps(raw, hide, format);
     },
-    join(visible: string, hidden: string, previous: string, hide: HidePolicy, format: PropFormat, coded?: string) {
+    join(visible: string, hidden: string, previous: string, hide: HidePolicy, format: PropFormat) {
       hide = editorHidePolicy(hide);
       const same = state?.raw === previous && state.format === format && state.hide === hide;
       const retained = edited?.raw === previous && edited.format === format && edited.hide === hide ? edited.hiddenFacts : undefined;
-      const joined = joinSession(visible, hidden, format, previous, hide, same && state!.replaced, same && state!.assigning, retained, coded);
+      const joined = joinSession(visible, hidden, format, previous, hide, same && state!.replaced, same && state!.assigning, retained);
       const { raw, replaced, assigning, id } = joined;
       state = replaced || assigning ? { raw, format, hide, replaced, assigning } : undefined;
       edited = undefined;

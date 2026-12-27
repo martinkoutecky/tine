@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { authored_id_key, dto_authored_id } from "../interface/wasm/lsdoc_wasm.js";
+import { dto_authored_id } from "../interface/wasm/lsdoc_wasm.js";
 import type { BlockDto, PageKind } from "../types";
 
 declare const boundPageBrand: unique symbol;
@@ -34,8 +34,8 @@ export interface AuthoredIds {
   readonly external: string;
 }
 
-/** The key an authored id is compared under, as the core gives it (`AuthoredId::folded`). */
-export const exactAuthoredId = (raw: string): ExactAuthoredId => authored_id_key(raw) as ExactAuthoredId;
+/** The key an authored id is compared under, as the core reads and compares it (`AuthoredId`). */
+export const exactAuthoredId = (raw: string): ExactAuthoredId => (dto_authored_id(["id", raw]) ?? "") as ExactAuthoredId;
 
 /** Whether two `id::` values name the same block. */
 export const sameBlockId = (one: string | null, other: string | null): boolean =>

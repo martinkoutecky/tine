@@ -1224,26 +1224,6 @@ function __tine_raw_authored_body_json(raw, is_org, metadata, marker_end, priori
 }
 
 /**
- * The key two authored ids are compared under (`AuthoredId::folded`).
- * @param {string} raw
- * @returns {string}
- */
-function __tine_raw_authored_id_key(raw) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.authored_id_key(ptr0, len0);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
  * Parser-boundary negative-only prefilter; true still needs drawer ownership.
  * @param {string} raw
  * @returns {boolean}
@@ -1465,7 +1445,7 @@ function __tine_raw_editor_text_join(visible, hidden, is_org, visible_regions, s
 }
 
 /**
- * One editor-session commit (`editor_text::commit_session`), returning JSON
+ * One editor-session commit (`editor_text::join_session`), returning JSON
  * `[raw, replaced, typedDrawer, authoredId, assigning]`.
  * @param {string} visible
  * @param {string} hidden
@@ -1474,12 +1454,11 @@ function __tine_raw_editor_text_join(visible, hidden, is_org, visible_regions, s
  * @param {string} policy
  * @param {boolean} replaced
  * @param {boolean} assigning
- * @param {string | null} [joined]
  * @returns {string}
  */
-function __tine_raw_editor_text_join_session(visible, hidden, is_org, source, policy, replaced, assigning, joined) {
-    let deferred7_0;
-    let deferred7_1;
+function __tine_raw_editor_text_join_session(visible, hidden, is_org, source, policy, replaced, assigning) {
+    let deferred6_0;
+    let deferred6_1;
     try {
         const ptr0 = passStringToWasm0(visible, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
@@ -1489,20 +1468,18 @@ function __tine_raw_editor_text_join_session(visible, hidden, is_org, source, po
         const len2 = WASM_VECTOR_LEN;
         const ptr3 = passStringToWasm0(policy, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len3 = WASM_VECTOR_LEN;
-        var ptr4 = isLikeNone(joined) ? 0 : passStringToWasm0(joined, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        var len4 = WASM_VECTOR_LEN;
-        const ret = wasm.editor_text_join_session(ptr0, len0, ptr1, len1, is_org, ptr2, len2, ptr3, len3, replaced, assigning, ptr4, len4);
-        var ptr6 = ret[0];
-        var len6 = ret[1];
+        const ret = wasm.editor_text_join_session(ptr0, len0, ptr1, len1, is_org, ptr2, len2, ptr3, len3, replaced, assigning);
+        var ptr5 = ret[0];
+        var len5 = ret[1];
         if (ret[3]) {
-            ptr6 = 0; len6 = 0;
+            ptr5 = 0; len5 = 0;
             throw takeFromExternrefTable0(ret[2]);
         }
-        deferred7_0 = ptr6;
-        deferred7_1 = len6;
-        return getStringFromWasm0(ptr6, len6);
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
     } finally {
-        wasm.__wbindgen_free(deferred7_0, deferred7_1, 1);
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
     }
 }
 
@@ -3640,7 +3617,6 @@ function __tineHandleMethods(Handle, Raw, name) {
 }
 export const absent_link_is_journal = __tineGuard("absent_link_is_journal", __tine_raw_absent_link_is_journal);
 export const authored_body_json = __tineGuard("authored_body_json", __tine_raw_authored_body_json);
-export const authored_id_key = __tineGuard("authored_id_key", __tine_raw_authored_id_key);
 export const block_may_have_logbook = __tineGuard("block_may_have_logbook", __tine_raw_block_may_have_logbook);
 export const block_reference_names = __tineGuard("block_reference_names", __tine_raw_block_reference_names);
 export const builtin_macro = __tineGuard("builtin_macro", __tine_raw_builtin_macro);

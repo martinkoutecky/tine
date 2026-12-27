@@ -187,9 +187,7 @@ const MAGIC: &[u8; 8] = b"TINECKPT";
 // 55: a `#[[a [[b]]]]` tag names `a [[b]]`, without its outer brackets.
 // 56: a block's key also comes from the outline it was first read in; answers no
 // longer carry outline stamps, and name their blocks by the next launch's keys.
-// 57: an id is compared and indexed without surrounding U+FEFF, so cached
-// projections, block-reference targets and id rows rebuild.
-pub(crate) const FORMAT: u32 = 57;
+pub(crate) const FORMAT: u32 = 56;
 /// The lsdoc release tine-index parses with (`crates/tine-index/Cargo.toml`;
 /// `checkpoint_tests::the_parser_tag_matches_the_lsdoc_pin` keeps them equal).
 pub(crate) const PARSER: &str = "lsdoc v0.5.19";

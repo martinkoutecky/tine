@@ -546,43 +546,13 @@ pub fn join_with(
     regions.insert_drawer(&raw, is_org, &drawer)
 }
 
-/// What one commit of an open block gives back, as
-/// `(raw, replaced, typed_drawer, authored_id, assigning)`. The editor buffer is
-/// joined by `join_session`; `joined`, a text the code view joined itself, is
-/// only checked. Either way a block that had an authored ID row keeps its rows
-/// as they are (error `identity-change`), and `authored_id` is the joined text's.
-#[allow(clippy::too_many_arguments)]
-pub fn commit_session(
-    visible: &str,
-    hidden: &str,
-    is_org: bool,
-    source: &str,
-    hide: &HidePolicy,
-    replaced: bool,
-    assigning: bool,
-    joined: Option<String>,
-) -> Result<(String, bool, bool, Option<String>, bool), String> {
-    let (raw, replaced, typed, assigning) = match joined {
-        Some(raw) => {
-            let regions = (!assigning).then(|| block_regions::parse(source, is_org));
-            let assigning = identity_kept(source, &raw, is_org, regions.as_ref(), assigning)?;
-            (raw, replaced, false, assigning)
-        }
-        None => join_session(visible, hidden, is_org, source, hide, replaced, assigning)?,
-    };
-    let text = crate::BlockText::titled(&raw, crate::block_text::text_format(is_org));
-    let id = block_regions::from_blocks(&raw, is_org, &text).id;
-    Ok((raw, replaced, typed, id.map(|p| p.value), assigning))
-}
-
-/// Join one editor buffer in an active session, returning
+/// Commit one editor buffer in an active session, returning
 /// `(raw, replaced, typed_drawer, assigning)`. The owner alone decides retained
 /// LOGBOOK history and whether the edit began without an authored ID row: once
 /// `replaced` is set, any hidden LOGBOOK in `hidden` is stripped here and typed
 /// drawers stay canonical; once `assigning` is set, consecutive commits in the
-/// same session may finish typing a newly added ID row. `hidden` is what the
-/// editor does not show: an ID row there is no longer being typed.
-fn join_session(
+/// same session may finish typing a newly added ID row.
+pub fn join_session(
     visible: &str,
     hidden: &str,
     is_org: bool,
@@ -600,14 +570,8 @@ fn join_session(
         (hidden.to_string(), false)
     };
     let replaced = replaced || (typed && had_drawer);
-    let regions = (!assigning || !hidden.is_empty()).then(|| block_regions::parse(source, is_org));
-    let assigning = assigning
-        && !regions.as_ref().is_some_and(|r| {
-            r.id_rows(source, is_org).any(|p| {
-                let row = p.line.slice(source).trim_end_matches(['\r', '\n']);
-                hidden.lines().any(|line| line == row)
-            })
-        });
+    let regions =
+        (!assigning || (!typed && !props.is_empty())).then(|| block_regions::parse(source, is_org));
     let raw = if typed && replaced {
         replace_logbook(visible, props, is_org)?
     } else if let Some(r) = r.as_ref().filter(|_| typed) {
@@ -624,26 +588,18 @@ fn join_session(
             regions.as_ref().unwrap(),
         )?
     };
-    let assigning = identity_kept(source, &raw, is_org, regions.as_ref(), assigning)?;
-    Ok((raw, replaced, typed, assigning))
-}
-
-/// The one identity check of an editor commit: a block that had an authored ID
-/// row keeps its rows as they are, however the new one was entered. Returns the
-/// session's `assigning`.
-/// `regions` are `source`'s; only a session already `assigning` may omit them.
-fn identity_kept(
-    source: &str,
-    raw: &str,
-    is_org: bool,
-    regions: Option<&BlockRegions>,
-    assigning: bool,
-) -> Result<bool, String> {
-    let assigning = assigning || regions.is_none_or(|r| r.id_rows(source, is_org).next().is_none());
-    if !assigning && regions.is_some_and(|r| r.id_change(source, raw, is_org).is_some()) {
+    let assigning = assigning
+        || regions
+            .as_ref()
+            .is_none_or(|r| r.id_rows(source, is_org).next().is_none());
+    if !assigning
+        && regions
+            .as_ref()
+            .is_some_and(|r| r.id_change(source, &raw, is_org).is_some())
+    {
         return Err("identity-change".into());
     }
-    Ok(assigning)
+    Ok((raw, replaced, typed, assigning))
 }
 
 /// Set a block's text as typing `text` into its editor would (Spec §2.4
@@ -2049,23 +2005,6 @@ mod tests {
                 .unwrap(),
             ":LOGBOOK:\nCLOCK: [2026-01-01 Thu 10:00]--[2026-01-01 Thu 10:05] =>  0:05\n:END:"
         );
-    }
-
-    #[test]
-    fn an_id_row_the_editor_hides_is_no_longer_being_typed() {
-        for (is_org, source) in [
-            (false, "title\nid:: a"),
-            (true, "title\n:PROPERTIES:\n:id: a\n:END:"),
-        ] {
-            let hide = HidePolicy::Builtin;
-            let hidden = split(source, is_org, &hide).hidden;
-            let typed = source.replace('a', "b");
-            let joined = join_session(&typed, &hidden, is_org, source, &hide, false, true);
-            assert_eq!(joined, Err("identity-change".into()), "{source}");
-            // While the row is in the editor, typing on in it stays open.
-            let joined = join_session(&typed, "", is_org, source, &hide, false, true).unwrap();
-            assert_eq!((joined.0, joined.3), (typed, true));
-        }
     }
 
     #[test]
