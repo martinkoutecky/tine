@@ -8,7 +8,7 @@ import { shortcutKey } from "../base/shortcutKey";
 import { hasTagMember } from "../names";
 import { clearOnBindingInvalidated } from "../binding";
 import { decodeNavIntent, navDirectionForKey, type NavDirection } from "../navigation";
-import { cellsIn, columnCells, rowBlocks, standsBy, type Lines } from "./chosenCells";
+import { cellsIn, columnCells, rowBlocks, rowsOfEmpty, standsBy, type Lines } from "./chosenCells";
 import { formulaRowBlock } from "./formulaEval";
 import { blockAt, containingGridCell } from "./gridNeighbour";
 import {
@@ -212,9 +212,9 @@ function rememberSelection(sel: SheetSel): void {
 }
 
 /** The selected cells as chosen: asked by every command on them (`take`). `after`: the same for what is behind a selected
- * line, `held` being what is before it. `lines`: which whole rows or columns this selection was when another text first
- * came in; one of another shape is asked anew. */
-let chosen: { held: Held; after?: Held; lines?: Lines } | undefined;
+ * line, `held` being what is before it. `rows`: for the rows of a line, and of positions without a cell. `lines`: which
+ * whole rows or columns this selection was when another text first came in; one of another shape is asked anew. */
+let chosen: { held: Held; rows: Held; after?: Held; lines?: Lines } | undefined;
 
 /** The blocks a command on the selected cells changes: a record's own, a grid's cells, or for a line none. */
 function selectedBlocks(sel: SheetSel): string[] {
@@ -224,6 +224,9 @@ function selectedBlocks(sel: SheetSel): string[] {
   return id && docNode(id) ? [id] : [];
 }
 
+/** The rows of the selected positions that have no cell. */
+const emptyRows = (sel: SheetSel): string[] => isSeamSel(sel) || listsRecords(sel) ? [] : rowsOfEmpty(sel.gridId, rectForSheetSelection(sel));
+
 /** `what` for a command that changes `ids` of the selection; null, after the notice, when they are not the ones the user
  * chose: the selection ends. */
 function take<T>(what: T, ids: readonly string[], reach: Parameters<Held>[1], held = chosen!.held): AsChosen<T> | null {
@@ -232,6 +235,9 @@ function take<T>(what: T, ids: readonly string[], reach: Parameters<Held>[1], he
   return taken;
 }
 const takeCells = <T extends CellSel | RangeSel>(sel: T, reach: Parameters<Held>[1]): AsChosen<T> | null => take(sel, selectedBlocks(sel), reach);
+/** The same for a command that also writes where there is no cell: a position without one is its row's. */
+const takePlaces = <T extends CellSel | RangeSel>(sel: T, reach: Parameters<Held>[1]): AsChosen<T> | null =>
+  takeCells(sel, reach) && take(sel, emptyRows(sel), "block", chosen!.rows);
 
 // The selection is kept by row and column: around another text it follows its blocks, or its place is gone. A record's place
 // is its row's (`rebaseSelectedCell`).
@@ -243,11 +249,13 @@ onTextReplaced(() => {
     return () => { if (!ids.every(id => docNode(id))) choice.held.chose(null); };
   }
   if (choice.lines === undefined) choice.lines = isRangeSel(sel) ? wholeLines(sel) : null;
-  const { blocks, after, find } = standsBy(sel, choice.lines);
+  const { blocks, after, rows, find } = standsBy(sel, choice.lines);
   choice.held.chose(blocks);
+  choice.rows.chose(rows);
   choice.after?.chose(after!);
   return () => {
-    const now = find();
+    // A line has its place at its rows: with one that is not the one any more, it is gone.
+    const now = !isSeamSel(sel) || choice.rows.standing(() => rows, "block") ? find() : null;
     if (!now) { choice.held.chose(null); choice.after?.chose(null); }
     // One that did not move is left alone: showing it anew would scroll the sheet back to it.
     else if (JSON.stringify(now) !== JSON.stringify(sel)) replaceCellSelection(normalizeSel({ ...now, surfaceId: sel.surfaceId }));
@@ -261,10 +269,11 @@ export function setCellSel(sel: SheetSelInput | null, further = false): void {
     const normalized = normalizeSel(sel), was = cellSel();
     const same = further && was?.gridId === normalized.gridId && was.surfaceId === normalized.surfaceId;
     const line = isSeamSel(normalized), record = !line && listsRecords(normalized) ? focusCell(normalized).rowId : undefined;
-    if (same && chosen && (!record || !isSeamSel(was) && focusCell(was).rowId === record) && !chosen.held.standing(() => selectedBlocks(was), "tree")) {
-      chosen.held.further();
-      chosen = { held: chosen.held };
-    } else chosen = { held: heldBlocks(undefined, record ? adapterFor(normalized.gridId, normalized.surfaceId)?.record?.(record) : null), ...line && { after: heldBlocks() } };
+    if (same && chosen && (!record || !isSeamSel(was) && focusCell(was).rowId === record) && !(chosen.held.standing(() => selectedBlocks(was), "tree") && chosen.rows.standing(() => emptyRows(was), "block"))) {
+      const { held, rows } = chosen;
+      held.further(); rows.further();
+      chosen = { held, rows };
+    } else chosen = { held: heldBlocks(undefined, record ? adapterFor(normalized.gridId, normalized.surfaceId)?.record?.(record) : null), rows: heldBlocks(), ...line && { after: heldBlocks() } };
     adapterFor(normalized.gridId, normalized.surfaceId)?.reveal?.(normalized);
     rememberSelection(normalized);
     selectCells(normalized);
@@ -710,7 +719,7 @@ function overtypeCell(sel: CellSel, text: string): boolean {
 }
 
 function overtypeCellSelection(sel: CellSel | RangeSel, text: string): boolean {
-  const cell = takeCells(focusCell(sel), "block");
+  const cell = takePlaces(focusCell(sel), "block");
   return !cell || overtypeCell(cell, text);
 }
 
@@ -799,6 +808,7 @@ function removeCellsOrClear(sel: CellSel | RangeSel): boolean {
 }
 
 function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"): boolean {
+  if (!take(sel, [], "place")) return true;
   if (sel.kind === "row-seam") {
     const row = side === "before" ? sel.at - 1 : sel.at;
     if (row < 0 || row >= (docNode(sel.gridId)?.children.length ?? 0)) return true;
@@ -818,11 +828,11 @@ function deleteFromSeam(sel: RowSeamSel | ColSeamSel, side: "before" | "after"):
 }
 
 function fillSelection(sel: CellSel | RangeSel, dir: "down" | "right"): boolean {
-  const cells = takeCells(gridCells(sel), "block");
+  const cells = takePlaces(gridCells(sel), "block");
   if (!cells) return true;
   const filled = fillSheetSelection(cells, dir);
   // The cells it made are chosen too.
-  if (filled) chosen = { held: heldBlocks() };
+  if (filled) chosen = { held: heldBlocks(), rows: heldBlocks() };
   return filled;
 }
 
@@ -831,7 +841,7 @@ export function handleSheetPasteEvent(e: ClipboardEvent): boolean {
   if (!sel || isSeamSel(sel) || listsRecords(sel)) return false;
   const text = e.clipboardData?.getData("text/plain") ?? "";
   if (text === "") return false;
-  const cells = takeCells(sel, "tree");
+  const cells = takePlaces(sel, "tree");
   if (!cells) return true;
   const structural = splatStructuralSheetSelection(cells, text);
   if (structural !== undefined) {
@@ -858,7 +868,7 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
   if (mod && !e.altKey && !e.shiftKey && arrowDir && !isSeamSel(sel)) {
     const cell = focusCell(sel);
     const adapter = adapterFor(cell.gridId, cell.surfaceId);
-    const cells = takeCells(sel, "block");
+    const cells = takePlaces(sel, "block");
     if (!cells) return true;
     if (adapter?.moveWithMod) return adapter.moveWithMod(cell, arrowDir);
     const next = moveSheetSelection(gridCells(cells), arrowDir as SheetMoveDirection);
@@ -910,7 +920,7 @@ export function handleCellSelectionKey(e: KeyboardEvent): boolean {
       return isSeamSel(sel) ? deleteFromSeam(sel, intent.side) : removeCellsOrClear(sel);
     case "activate":
       if (!isSeamSel(sel)) {
-        const cell = takeCells(focusCell(sel), "block");
+        const cell = takePlaces(focusCell(sel), "block");
         if (!cell) return true;
         const adapter = adapterFor(cell.gridId, cell.surfaceId);
         if (!adapter?.activate?.(cell)) startCellEditing(cell);

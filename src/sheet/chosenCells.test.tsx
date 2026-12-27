@@ -110,11 +110,17 @@ describe("a position with no cell selected", () => {
   it.each(into.flatMap(each => ([
     ["another cell of its row is rewritten", 0, 2, swap(short, "a1", "a1 phone"), 0, 2], ["its row had no cell and gets one", 3, 2, [...short.slice(0, 3), ["r4", "a4"]], 3, 2],
     ["a row comes above", 0, 2, [with0[0], ...short], 1, 2], ["a column comes before", 0, 2, short.map(([row, ...rest], i) => i === 3 ? [row] : [row, `n${i}`, ...rest]), 0, 3],
-  ] as const).map(([change, ...more]) => [each[0], change, each[1], each[2], ...more] as const)))("%s, %s: it acts there", async (_, __, run, text, row, col, after, toRow, toCol) => {
+  ] as const).map(([change, ...more]) => [each[0], change, each[1], each[2], ...more] as const)))("%s, %s: it acts there; in a row with no text and no cell left that says it is the one, it is refused", async (_, change, run, text, row, col, after, toRow, toCol) => {
     await open(grid(short));
     point(row, col);
     outside(grid(after));
     const expected = rows();
+    if (blank && change !== "a column comes before") {
+      run();
+      expect(rows()).toEqual(expected);
+      expect(messages()).toEqual(refused);
+      return;
+    }
     if (text) { while (expected[toRow].length < toCol) expected[toRow].push(""); expected[toRow].push(text); }
     run();
     expect(rows()).toEqual(expected);
@@ -132,13 +138,90 @@ describe("a position with no cell selected", () => {
     expect(rows()).toEqual(before);
     expect(messages()).toEqual(refused);
   });
-  it("inside a range: Delete and fill act after a cell elsewhere in its row is rewritten", async () => {
+  const wide = [["r1", "a1", "k1"], ["r2", "a2", "b2", "c2", "d2"], ["r3", "a3"]];
+  it.each(into.flatMap(([name, run, text]) => [
+    ["rewritten", swap(wide, "a1", "a1 phone")], ["added", [["r1", "a1", "n1", "k1"], ...wide.slice(1)]], ["removed", [["r1", "k1"], ...wide.slice(1)]]].map(([change, after]) => [name, change, run, text, after] as [string, string, () => unknown, string, string[][]])))(
+    "%s, another cell of its row %s and one still there: it acts there", async (_, __, run, text, after) => {
+      await open(grid(wide));
+      point(0, 3);
+      outside(grid(after));
+      const expected = rows();
+      if (text) { while (expected[0].length < 3) expected[0].push(""); expected[0].push(text); }
+      run();
+      expect(rows()).toEqual(expected);
+      expect(messages()).toEqual([]);
+    });
+  it("inside a range: fill acts after a cell elsewhere in its row is rewritten", async () => {
+    await open(grid(wide));
+    setCellSel({ kind: "range", gridId: g(), surfaceId: surface, anchor: { row: 0, col: 2 }, focus: { row: 1, col: 3 } } as never);
+    outside(grid(swap(wide, "a1", "a1 phone")));
+    press("r", { ctrlKey: true });
+    expect(rows().slice(0, 2)).toEqual([["a1 phone", "k1", "", ""], ["a2", "b2", "c2", "c2"]]);
+    expect(messages()).toEqual([]);
+  });
+  it.each([["Delete", () => press("Delete"), true], ["fill", () => press("d", { ctrlKey: true }), false]] as const)("inside a range, %s, its row not the one any more: only a command that writes there is refused", async (_, run, acts) => {
     await open(grid(short));
     setCellSel({ kind: "range", gridId: g(), surfaceId: surface, anchor: { row: 0, col: 1 }, focus: { row: 1, col: 2 } } as never);
-    outside(grid(swap(short, "a1", "a1 phone")));
-    press("r", { ctrlKey: true });
-    expect(rows().slice(0, 2)).toEqual([["a1 phone", "", ""], ["a2", "b2", "b2"]]);
-    expect(messages()).toEqual([]);
+    outside(grid([["r1 phone", "a1 phone"], ...short.slice(1)]));
+    const before = rows();
+    run();
+    expect(rows()).toEqual(acts ? [before[0], ["a2", "", ""], ...before.slice(2)] : before);
+    expect(messages()).toEqual(acts ? [] : refused);
+  });
+  it.each(into.flatMap(([name, run]) => [
+    [name, "rewritten, with its text", run, [["Bob", "99"], ...three.slice(1)]], [name, "gone and another one in its place", run, [["Bob", "99", "98"], ...three.slice(1)]]] as const))(
+    "%s, its row %s: nothing changes and the user is told", async (_, __, run, after) => {
+      await open(grid([["Alice", "10"], ...three.slice(1)]));
+      point(0, 2);
+      outside(grid(after));
+      const before = rows();
+      run();
+      expect(rows()).toEqual(before);
+      expect(editingId()).toBeNull();
+      expect(messages()).toEqual(refused);
+    });
+  it.each(into)("%s, its row gone and its cell now in a row that had none: nothing changes and the user is told", async (_, run) => {
+    await open(grid([["R", "a1"], ["S"], three[2]]));
+    point(0, 2);
+    outside(grid([["S", "a1"], three[2]]));
+    const before = rows();
+    run();
+    expect(rows()).toEqual(before);
+    expect(messages()).toEqual(refused);
+  });
+  it.each([["typing", "x"], ["Enter", "Enter"]])("%s at a line between columns whose row is gone, its cells in another row: nothing changes and the user is told", async (_, key) => {
+    await open(grid([["R", "a1", "b1"], ["S", "a2", "b2"], ["T", "a3", "b3"]]));
+    setCellSel(colSeamSel(g(), 1, 0, surface));
+    outside(grid([["S", "a2", "b2"], ["T", "a1", "b1", "a3", "b3"]]));
+    const before = rows();
+    press(key);
+    expect(rows()).toEqual(before);
+    expect(messages()).toEqual(refused);
+  });
+  it("a range that reaches a column that is gone: the user is told", async () => {
+    await open(grid([["r1"], ["r2", "a2", "b2", "c2"]]));
+    setCellSel({ kind: "range", gridId: g(), surfaceId: surface, anchor: { row: 0, col: 1 }, focus: { row: 0, col: 2 } } as never);
+    outside(grid([["r1"], ["r2", "a2", "b2"]]));
+    paste("x");
+    expect(rows()).toEqual([[], ["a2", "b2"]]);
+    expect(messages()).toEqual(refused);
+  });
+  it("typing, Copy and Delete on a range or column across a row with no cell, after a row comes", async () => {
+    const copied: string[] = [], { backend } = await import("../interface/backend");
+    vi.spyOn(backend(), "writeRich").mockImplementation(async text => { copied.push(text); });
+    const sparse = [["r1", "a1", "b1"], ["r2"], ["r3", "a3", "b3"]], column = () => setCellSel({ kind: "range", gridId: g(), surfaceId: surface, anchor: { row: 0, col: 1 }, focus: { row: 2, col: 1 } } as never);
+    for (const [after, by] of [[[["r0", "a0"], ...sparse], 1], [[...sparse, ["r4"]], 0]] as const) for (const command of ["x", "Copy", "Delete"]) {
+      dispose(); resetStore(); setToasts([]); core?.graph.free(); await open(grid(sparse));
+      column();
+      outside(grid(after));
+      const expected = rows();
+      if (command === "x") { press("x"); expected[2 + by][1] = "x"; }
+      else if (command === "Copy") { press("c", { ctrlKey: true }); await vi.waitFor(() => expect(copied.splice(0)).toEqual(["b1\n\nb3"])); }
+      else { press("Delete"); expected.forEach(row => row.splice(1, 1)); }
+      expect(rows(), command).toEqual(expected);
+      expect(messages().filter(text => text === refused[0]), command).toEqual([]);
+      endEdit("blur"); clearCellSelection();
+    }
   });
 });
 
@@ -220,6 +303,14 @@ describe("a range selected", () => {
 });
 
 describe("rows and columns selected", () => {
+  it.each(["Delete", "Backspace"])("%s at the line before the last row, which is gone: the user is told", async key => {
+    await open(grid(three));
+    setCellSel(rowSeamSel(g(), 2, 0, surface));
+    outside(grid(three.slice(0, 2)));
+    press(key);
+    expect(rows()).toEqual(three.slice(0, 2).map(row => row.slice(1)));
+    expect(messages()).toEqual(refused);
+  });
   const whole: [string, () => void, string, string[][]][] = [
     ["row 2", () => range("a2", "c2"), "a row comes above", with0], ["row 2", () => range("a2", "c2"), "another row is rewritten", swap(three, "a1", "a1 phone")],
     ["column b", () => range("b1", "b3"), "a column comes before", wider], ["column b", () => range("b1", "b3"), "another column is rewritten", swap(three, "a2", "a2 phone")]];
@@ -306,13 +397,19 @@ describe("rows and columns selected", () => {
   });
   const seams: [string, () => void, string[][]][] = [
     ["row", () => setCellSel(rowSeamSel(g(), 2, 0, surface)), with0], ["column", () => setCellSel(colSeamSel(g(), 2, 0, surface)), wider]];
-  it.each(seams)("the line after %s 2: Backspace, Delete and Enter there", async (line, choose, after) => {
+  it.each(seams)("the line after %s 2: Backspace, Delete and Enter there; between rows with no text, whose keys a new row changes, refused", async (line, choose, after) => {
     for (const [key, gone] of [["Backspace", "2b"], ["Delete", "3c"], ["Enter", ""]]) {
       dispose(); resetStore(); setToasts([]); core?.graph.free(); await open(grid(three));
       choose();
       outside(grid(after));
       const expected = line === "row" ? rows().filter(row => key === "Enter" || !row[0].endsWith(gone[0])) : rows().map(row => row.filter(text => key === "Enter" || text[0] !== gone[1]));
+      const before = rows();
       press(key);
+      if (blank && line === "row") {
+        expect(rows(), key).toEqual(before);
+        expect(messages(), key).toEqual(refused);
+        continue;
+      }
       if (key === "Enter") { if (line === "row") expected.splice(3, 0, [""]); else expected.forEach(row => row.splice(3, 0, "")); }
       expect(rows(), key).toEqual(expected);
       expect(messages(), key).not.toContain(refused[0]);

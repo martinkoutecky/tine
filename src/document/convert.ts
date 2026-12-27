@@ -158,7 +158,7 @@ function marksOf(page: FeedPage, dto: PageDto, byId: Record<string, Node>, at: n
   const named = (d: BlockDto): boolean => {
     const from = (child: BlockDto) => byId[child.id]?.parent;
     const below = d.children.filter(named).some(child => from(child) === d.id) && d.children.every(child => !texts.has(child.id) || from(child) === d.id);
-    if (texts.get(d.id) === d.raw && (below || times.every(all => all.get(nameOf(d.raw)) === 1))) still.add(d.id);
+    if (texts.get(d.id) === d.raw && (below || d.raw.trim() !== "" && times.every(all => all.get(nameOf(d.raw)) === 1))) still.add(d.id);
     return still.has(d.id);
   };
   const untouched = (blocks: BlockDto[], before: readonly string[]) => {
