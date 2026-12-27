@@ -3,7 +3,10 @@
 //! into SQLite expression text before [`sqlparser`] sees it.
 
 use super::*;
-use crate::tql_scan::{switched_off, unquoted_date, Piece, Scan};
+use crate::tql_scan::{
+    has_note, names_page, page_ref, switched_off, tag_parts, unquoted_date, Piece, Scan,
+};
+use std::collections::VecDeque;
 use std::ops::Range;
 
 // ---------------------------------------------------------------------------
@@ -17,20 +20,13 @@ pub(super) struct PrePass {
     pub(super) anchor: Anchor,
     /// The anchor token was the whole query: every row of the anchor.
     pub(super) empty: bool,
-    /// Where `sql` starts inside the ORIGINAL text — `Some` only when the
-    /// pre-pass rewrote NOTHING, so a byte offset into `sql` is also a byte
-    /// offset into text the author actually typed.
-    ///
-    /// §4.3.2 makes spans presentation metadata, and §7.4's retained
-    /// wrong-anchor leaf carries one. A span into desugared or run-lifted text
-    /// would point at characters the user never wrote, so when the pre-pass
-    /// rewrote anything this is `None` and the retained leaf is simply
-    /// unspanned. Nothing downstream depends on the span: the frontend finds
-    /// the retained leaves by walking the tree.
-    pub(super) offset: Option<usize>,
+    /// What is wrong with the text itself, and the authored bytes it is about.
+    pub(super) problems: Problems,
 }
 
-pub(super) fn pre_pass(text: &str, diagnostics: &mut Vec<Diagnostic>) -> PrePass {
+pub(super) type Problems = VecDeque<(Range<usize>, Diagnostic)>;
+
+pub(super) fn pre_pass(text: &str) -> PrePass {
     let (anchor, rest, offset) = take_anchor(text);
     if rest.trim().is_empty() {
         return PrePass {
@@ -38,28 +34,27 @@ pub(super) fn pre_pass(text: &str, diagnostics: &mut Vec<Diagnostic>) -> PrePass
             origins: vec![offset; 5],
             anchor,
             empty: true,
-            offset: None,
+            problems: Problems::new(),
         };
     }
-    let mut problems = Vec::new();
-    let sql = rewrite(&rest, true, &mut problems);
+    let mut problems = Problems::new();
+    let sql = rewrite(&rest, &mut problems);
     let spanned = Cell::default();
-    diagnostics.extend(problems.into_iter().map(|(at, diagnostic)| {
-        let at = offset + at.start..offset + at.end;
-        diagnostic.with_span(Some(Span::counted_from(text, &spanned, at)))
-    }));
-    let unchanged = sql.text == rest;
+    for (at, diagnostic) in &mut problems {
+        *at = offset + at.start..offset + at.end;
+        diagnostic.span = Some(Span::counted_from(text, &spanned, at.clone()));
+    }
     PrePass {
         sql: sql.text,
         origins: sql.origins.iter().map(|origin| offset + origin).collect(),
         anchor,
         empty: false,
-        offset: unchanged.then_some(offset),
+        problems,
     }
 }
 
 /// Step 1: a leading `@block` / `@page`, plus one following `and`.
-pub(super) fn take_anchor(text: &str) -> (Anchor, String, usize) {
+pub(crate) fn take_anchor(text: &str) -> (Anchor, String, usize) {
     let lead = text.len() - text.trim_start().len();
     let body = &text[lead..];
     let lower = body.to_ascii_lowercase();
@@ -152,16 +147,15 @@ enum Slot {
 /// value (the lowering knows by its place in the tree), and a run of `-- `
 /// lines becomes one `off(…)` where it stands (Q12), so a run inside a group
 /// is an operand of that group. A line keeps the connector written on it; one is
-/// added where only a line parts two conditions. `rows` is false for the text
-/// of such a run.
-fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)>) -> Sql {
-    let mut problem = |at: usize, end: usize, message: String, suggestions: Vec<String>| {
+/// added where only a line parts two conditions.
+fn rewrite(text: &str, problems: &mut Problems) -> Sql {
+    let problem = |at: Range<usize>, message: String, suggestions: Vec<String>| {
         let diagnostic = Diagnostic::new(DiagnosticKind::Syntax, message);
         let diagnostic = Diagnostic {
             suggestions,
             ..diagnostic
         };
-        problems.push((at..end, diagnostic));
+        (at, diagnostic)
     };
     let mut out = Sql {
         text: String::with_capacity(text.len()),
@@ -183,10 +177,6 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
             out.write(&format!("{join} "), at, at);
         }
         match piece {
-            // The filter has no place for a note: the line is kept as typed.
-            Piece::Comment if !rows => {
-                problem(at, end, "a note in a switched-off line".into(), vec![]);
-            }
             Piece::Comment => {
                 let (lines, last_end) = switched_off(text, at);
                 if lines.is_empty() {
@@ -198,7 +188,7 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
                 if below.0 < end {
                     below = scan.clone().next_token(end);
                 }
-                let (own, off) = off_row(text, &lines);
+                let (own, off) = off_row(text, &lines, problems);
                 let (last, next_join) = (joins.pop().flatten(), connector(below.1));
                 let join = match slot {
                     // Nothing before it to join.
@@ -228,21 +218,15 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
                 if glued {
                     out.write(" ", at, at);
                 }
-                let name = match piece {
-                    Piece::Tag => token.strip_prefix('#').filter(|name| !name.is_empty()),
-                    _ => token[2..].strip_suffix("]]"),
-                };
-                match name {
-                    Some(name) => {
-                        let name = crate::print::sql_string(name);
+                match page_named(piece, token) {
+                    Ok(name) => {
+                        let name = crate::print::sql_string(&name);
                         out.write(&format!("ref({name})"), at, end);
                     }
-                    None => {
-                        if piece == Piece::Link {
-                            let message = "a page reference opened with `[[` is never closed";
-                            problem(at, end, message.to_string(), Vec::new());
-                        }
-                        out.copy(token, at);
+                    Err(message) => {
+                        problems.push_back(problem(at..end, message, vec![]));
+                        // Refused wherever it stands, with the condition around it.
+                        out.write("unnamed()", at, end);
                     }
                 }
                 slot = Slot::Full;
@@ -252,18 +236,17 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
                     "(" => joins.push(None),
                     ")" => drop(joins.pop()),
                     // The author reaching for an anchor in the wrong place.
-                    "@" => problem(at, end, "the anchor goes first".to_string(), Vec::new()),
+                    "@" => {
+                        problems.push_back(problem(at..end, "the anchor goes first".into(), vec![]))
+                    }
                     // `today` is a vocabulary identifier; every other relative
                     // date is quoted. `-7d` would be arithmetic on a name.
                     "-" | "+" => {
                         if let Some(end) = unquoted_date(text, at) {
                             let date = &text[at..end];
-                            problem(
-                                at,
-                                end,
-                                format!("`{date}` is a relative date and must be quoted"),
-                                vec![format!("quote relative dates: '{date}'")],
-                            );
+                            let message = format!("`{date}` is a relative date and must be quoted");
+                            let help = vec![format!("quote relative dates: '{date}'")];
+                            problems.push_back(problem(at..end, message, help));
                         }
                     }
                     _ => {}
@@ -281,7 +264,12 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
                     _ if code => Slot::Full,
                     _ => slot,
                 };
-                out.copy(token, at);
+                if code || token.is_ascii() {
+                    out.copy(token, at);
+                } else {
+                    // SQL knows no other white space.
+                    out.write(" ", at, end);
+                }
             }
         }
         at = end;
@@ -289,26 +277,30 @@ fn rewrite(text: &str, rows: bool, problems: &mut Vec<(Range<usize>, Diagnostic)
     out
 }
 
-/// The connector a run of switched-off lines begins with, and the run as
-/// `off(…)`. It is read apart from the text around it: an open quote or
+/// The connector a run of switched-off lines begins with, and the run as `off(…)`. It is read apart from the text around it: an open quote or
 /// bracket in it cannot swallow the next active line (§4.2.1, §4.3.2 R4).
-fn off_row(text: &str, lines: &[Range<usize>]) -> (Option<&'static str>, Sql) {
+fn off_row(
+    text: &str,
+    lines: &[Range<usize>],
+    problems: &mut Problems,
+) -> (Option<&'static str>, Sql) {
     let authored: Vec<&str> = lines.iter().map(|line| &text[line.clone()]).collect();
     let payload = authored.join(" ");
     let places: Vec<usize> = lines.iter().flat_map(|l| l.start..=l.end).collect();
     let (own, body) = split_connector(&payload);
     let places = &places[payload.len() - body.len()..];
     let (from, to) = (places[0], places[body.len()]);
-    let mut problems = Vec::new();
-    let mut inner = rewrite(body, false, &mut problems);
+    let mut found = Problems::new();
+    let mut inner = rewrite(body, &mut found);
     for origin in &mut inner.origins {
         *origin = places[*origin];
     }
     // A forbidden shape (`@page` placeholder, subquery, …) parses but would
     // fail the WHOLE query's shape check, so it counts as malformed too.
-    let parses = problems.is_empty()
+    // The filter has no place for a note either: the line is kept as typed.
+    let parses = !has_note(body)
         && parse_expr_guarded(&inner.text)
-            .is_ok_and(|expr| reject_forbidden_shapes(&expr).is_none());
+            .is_ok_and(|(expr, _)| reject_forbidden_shapes(&expr).is_none());
     let mut off = Sql {
         origins: vec![from],
         text: String::new(),
@@ -316,10 +308,12 @@ fn off_row(text: &str, lines: &[Range<usize>]) -> (Option<&'static str>, Sql) {
     off.write("off(", from, from);
     if parses {
         off.append(inner);
+        let authored = |at: Range<usize>| places[at.start]..places[at.end];
+        problems.extend(found.into_iter().map(|(at, what)| (authored(at), what)));
     } else {
         // **Captured, never `off(false)` (§4.2.1, R4)**: the capsule keeps the
         // exact bytes, so a save and reopen returns the same broken row.
-        off.write(&capsule(body), from, to);
+        off.write(&capsule(body, DiagnosticKind::Syntax), from, to);
     }
     off.write(")", to, to);
     // The parser names the line of an error: the lines below keep theirs.
@@ -328,10 +322,45 @@ fn off_row(text: &str, lines: &[Range<usize>]) -> (Option<&'static str>, Sql) {
     (own, off)
 }
 
-/// `text`, which the query cannot read, as the call that keeps its exact bytes.
-fn capsule(text: &str) -> String {
-    let kind = DiagnosticKind::Syntax.capsule_name();
+/// `text`, which cannot stand in a query by itself, as the call that keeps its
+/// exact bytes and why it was refused (§4.3.2).
+pub(crate) fn capsule(text: &str, kind: DiagnosticKind) -> String {
+    let kind = kind.capsule_name();
     format!("raw_hex('{kind}', '{}')", encode_raw_hex(text))
+}
+
+/// The page a [`Piece::Link`] or [`Piece::Tag`] names, or what is wrong with it.
+fn page_named(piece: Piece, token: &str) -> Result<String, String> {
+    let read = match piece {
+        Piece::Tag => tag_parts(token),
+        _ => (token.strip_suffix("]]")).map(|link| (link[2..].to_string(), token.len())),
+    };
+    let left = match read {
+        Some((name, end)) if end == token.len() && names_page(&name) => return Ok(name),
+        Some((name, end)) if end < token.len() => Some((name, end)),
+        _ if token.contains("[[") && !token.contains("]]") => {
+            return Err("a page reference opened with `[[` is never closed".to_string());
+        }
+        _ => None,
+    };
+    // The page the author may have meant: all of it is the name.
+    let whole = match &left {
+        Some((name, end)) if token.starts_with("#[[") => format!("{name}{}", &token[*end..]),
+        _ => token.trim_start_matches('#').to_string(),
+    };
+    let link = page_ref(&whole);
+    let link = (link.starts_with("[[") && !whole.contains("[[")).then(|| format!("`#{link}`"));
+    Err(match (left, link) {
+        (Some((_, end)), link) => {
+            let (tag, left) = token.split_at(end);
+            let ways = link.map_or(String::new(), |link| format!("{link} or "));
+            format!("`{left}` is left over after the tag `{tag}`: write {ways}`{tag}`")
+        }
+        (None, Some(link)) if piece == Piece::Tag => {
+            format!("`{token}` names no page: write {link}")
+        }
+        _ => format!("`{token}` names no page"),
+    })
 }
 
 /// Whether a condition begins with `token`, the next one of the query.
