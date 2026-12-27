@@ -97,3 +97,4 @@ where an ADR below names an older owner, that page wins.
 | [0081](0081-browser-mock-on-the-core.md) | The browser mock answers no graph question: the browser core does | Accepted |
 | [0082](0082-durable-rename-pairing.md) | A rename's pairing is recorded in its operation draft | Superseded by 0083 |
 | [0083](0083-a-start-decides-and-the-running-order-writes.md) | A start decides about a cut-off rename or merge, and the running order does the writing | Accepted |
+| [0084](0084-text-that-waits-for-a-button.md) | Text that waits for a button is kept outside the graph | Accepted |

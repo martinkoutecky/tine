@@ -195,7 +195,7 @@ export function WorkspaceSwitcher(props: { compact?: boolean; toolbarStyle?: JSX
                   submitEdit();
                 }}
               >
-                <input
+                <input data-typed="none"
                   ref={editInput}
                   class="workspace-edit-input"
                   aria-label={state.kind === "new" ? t("workspace-switcher-new-workspace-name") : t("workspace-switcher-workspace-name")}

@@ -15,7 +15,7 @@ export function CommentNameSetting(): JSX.Element {
   };
   return (
     <Field setting={settings["comment-name-label"]} hint={<Rich message={settingHint(settings["comment-name-label"])} />}>
-      <input
+      <input data-typed="leave"
         class="settings-input"
         aria-label={t("comment-name-label")}
         placeholder={t("comment-name-placeholder")}

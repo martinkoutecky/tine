@@ -36,7 +36,7 @@ export function ContentWidthFields(): JSX.Element {
               value={standardContentWidth() ?? DEFAULT_STANDARD_CONTENT_WIDTH}
               onInput={(event) => changeStandardContentWidth(event.currentTarget.valueAsNumber)}
             />
-            <input
+            <input data-typed="leave"
               class="settings-num settings-width-number"
               aria-label={t("content-width-fields-standard-page-width-in-pixels")}
               type="number"
@@ -84,7 +84,7 @@ export function ContentWidthFields(): JSX.Element {
                 value={wideContentWidth() ?? DEFAULT_CUSTOM_WIDE_CONTENT_WIDTH}
                 onInput={(event) => changeWideContentWidth(event.currentTarget.valueAsNumber)}
               />
-              <input
+              <input data-typed="leave"
                 class="settings-num settings-width-number"
                 aria-label={t("content-width-fields-wide-page-width-in-pixels")}
                 type="number"

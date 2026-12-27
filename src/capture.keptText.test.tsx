@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("./text/parse", () => ({ initParser: async () => {}, parserFailed: () => false }));
-vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}) }));
+vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}), captureText: () => h.markdown }));
 vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({
   Block: () => null,
@@ -29,7 +29,7 @@ vi.mock("./render", () => ({
 vi.mock("./components/DatePicker", () => ({ DatePicker: () => null }));
 vi.mock("./document", () => ({
   startEditing: () => {},
-  ensurePageLoaded: () => null, loadedPage: () => ({ roots: ["scratch-root"] }),
+  ensurePageLoaded: () => null, forgetPage: () => {}, loadedPage: () => ({ roots: ["scratch-root"] }),
   blockSubtreeMarkdown: () => h.markdown,
   deleteBlock: (id: unknown) => { h.deleted.push(id); }, setRaw: (id: unknown) => { h.setRaw.push(id); }, node: () => null,
 }));

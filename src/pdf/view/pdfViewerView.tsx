@@ -125,7 +125,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
             <button class="icon-btn" title={t("pdf-previous-page")} onClick={() => scrollToPage(curPage() - 1)}>
               ‹
             </button>
-            <input
+            <input data-typed="leave"
               class="pdf-page-input"
               title={t("pdf-page-type-a-number-and-press-enter-to-jump")}
               value={pageField()}
@@ -308,7 +308,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
       </Show>
       <Show when={findOpen()}>
         <div ref={setFindRootEl} class="pdf-find-bar">
-          <input
+          <input data-typed="none"
             ref={setFindInputEl}
             class="pdf-find-input"
             placeholder={t("pdf-find-in-document")}

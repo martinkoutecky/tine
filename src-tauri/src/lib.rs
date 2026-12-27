@@ -51,6 +51,7 @@ mod i18n_shell;
 mod identity_follow;
 #[cfg(target_os = "ios")]
 mod ios_folder_picker;
+mod kept_text;
 #[cfg(target_os = "linux")]
 mod linux_clipboard;
 #[cfg(target_os = "linux")]
@@ -479,6 +480,19 @@ fn present_capture(window: tauri::WebviewWindow, show: u64) -> Result<(), String
     Ok(())
 }
 
+/// Whether the Quick Capture page runs, and so can be asked what it could not keep.
+#[tine_interface::command]
+fn capture_answers(app: tauri::AppHandle) -> bool {
+    #[cfg(desktop)]
+    return app.get_webview_window("capture").is_some()
+        && app.state::<AppState>().capture().registered();
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        false
+    }
+}
+
 /// No number registers the listener and reconciles a missed event. An editor
 /// acknowledgement for the leased show admits it, and maps the window unless the
 /// unanswered-page fallback already did.
@@ -701,6 +715,9 @@ tine_interface::commands! {
         backup::list_backups => _,
         backup::restore::restore_backup,
         drafts::legacy_drafts_file => _,
+        kept_text::kept_texts => _,
+        kept_text::keep_text => _,
+        kept_text::drop_kept_text => _,
         #[ordered] plugins::install_plugin,
         #[ordered] plugins::uninstall_plugin => _,
         plugins::list_installed_plugins => _,
@@ -730,6 +747,7 @@ tine_interface::commands! {
         graph::capture_target => _,
         capture_receipts::capture_receipt => _,
         graph::capture_graph_binding,
+        capture_answers => _,
         capture_frontend_ready,
         #[ordered] graph::create_graph => _,
         graph::suggest_graph_name => _,

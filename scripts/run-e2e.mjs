@@ -157,6 +157,7 @@ const suites = {
     ["all-graphs", "scripts/e2e-all-graphs.mjs", {}, BY_NAME],
     ["gh1041-switch-draft", "scripts/e2e-gh1041-switch-draft.mjs", {}, BY_NAME],
     ["cut-off-work", "scripts/e2e-cut-off-work.mjs", {}, BY_NAME],
+    ["typed-text", "scripts/e2e-typed-text.mjs", {}, BY_NAME],
     ["cm-query-alias", "scripts/e2e-cm-query-alias.mjs", {}, BY_NAME],
     ["keyed-refresh", "scripts/e2e-keyed-refresh.mjs", {}, BY_NAME],
     ["panes-keys", "scripts/e2e-panes-keys.mjs", {}, BY_NAME],

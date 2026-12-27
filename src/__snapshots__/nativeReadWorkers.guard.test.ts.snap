@@ -8,6 +8,7 @@ exports[`L7s4-03 native read dispatch > requires review for every new synchronou
   "bench_event",
   "cancel_graph_verification",
   "cancel_print_document",
+  "capture_answers",
   "capture_frontend_ready",
   "capture_graph_binding",
   "capture_receipt",

@@ -1057,7 +1057,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                 {(() => {
                   let canceled = false;
                   return (
-                    <input
+                    <input data-typed="leave"
                       ref={(input) => focusOnMount(input, true)}
                       class="query-title-input"
                       value={titleOption() ?? ""}

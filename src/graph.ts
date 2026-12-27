@@ -34,7 +34,8 @@ import { setFileNameFormat } from "./text";
 import { applyTemplateVars, prepareTemplateVars } from "./editor";
 import { resetPageIndex } from "./pageIndex";
 import { setChangeSummaryBaseline } from "./changeSummary";
-import { injectCustomCss, flushCssEditor, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./prefs/cssEditor";
+import { announceKeptTexts, flushKeptTexts, keptPlaceName } from "./keptText";
+import { injectCustomCss, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./prefs/cssEditor";
 import { platformKind } from "./platform";
 import type { BlockDto, GraphMeta } from "./types";
 import type { DraftStatus, MoveRefusal, RenameOffer, TagUnion } from "./interface/ipc.gen";
@@ -230,10 +231,10 @@ export async function loadGraphPath(
   // answer, read below after the iOS rebase; until then any open may leave, and a
   // refresh of the same graph meets the full publication barrier at the late flush.
   const unflushed = await flushAllUnsettled(hadGraph);
-  const cssFlushed = await flushCssEditor();
+  const textsKept = await keptForSwitch();
   if (!bindingCurrent(startingBinding)) return { kind: "aborted" };
-  if (hadGraph && (unflushed || !cssFlushed)) {
-    refuseUnsaved(unflushed);
+  if (hadGraph && (unflushed || !textsKept)) {
+    if (unflushed) refuseUnsaved(unflushed);
     return { kind: "aborted" };
   }
   if (hadGraph) {
@@ -325,7 +326,7 @@ export async function loadGraphPath(
     refuseUnsaved(lateUnflushed);
     return { kind: "aborted" };
   }
-  if (hadGraph && !(await flushCssEditor())) {
+  if (hadGraph && !(await keptForSwitch())) {
     if (rebindsPdfOwner && prev) activatePdfOwnership(prev);
     return { kind: "aborted" };
   }
@@ -418,6 +419,7 @@ export async function loadGraphPath(
   // In the epoch just set, before any reader of this binding fetches.
   setChangeSummaryBaseline(result.published_rev);
   void refreshRootRecovery();
+  void announceKeptTexts();
   void refreshGraphHome();
   const configProblem = ("config_problem" in result ? result.config_problem : null) ?? null;
   setGraphConfigProblem(configProblem);
@@ -471,6 +473,14 @@ function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): v
     return;
   }
   pushToast(msg("graph-switch-refused-pages", firstOf(reason.files)), "error");
+}
+
+/** Whether every typed text that waits for a button is in its file. One that is not
+ * holds the switch, by name. */
+async function keptForSwitch(): Promise<boolean> {
+  const lost = await flushKeptTexts();
+  if (lost.length) pushToast(msg("graph-switch-refused-texts", { places: lost.map(keptPlaceName).join(", ") }), "error");
+  return !lost.length;
 }
 
 /** The first three of `names`, and how many more there are. */
