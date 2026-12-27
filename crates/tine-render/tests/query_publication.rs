@@ -590,6 +590,65 @@ fn static_fallback_renders_tql_page_rows_from_the_ir_answerer() {
 }
 
 #[test]
+fn a_refused_condition_gives_no_rows_no_export_and_none_of_its_own_text_away() {
+    let _integration_guard = crate::integration_lock();
+    let (graph, output, store) = fixture();
+    let hex = |text: &str| -> String { text.bytes().map(|b| format!("{b:02x}")).collect() };
+    let queries = [
+        ("frob = 'private-1' and content = 'x'", "frob"),
+        ("content not like 5 or true", "like"),
+        ("#foo. is null or true", ""),
+        ("#a and", ""),
+        (
+            &format!("raw_hex('syntax', '{}') or true", hex("stat = 'private-2")),
+            "A condition does not parse",
+        ),
+        (
+            &format!(
+                "raw_hex('not_applicable', '{}') or true",
+                hex("task = 'private-3'")
+            ),
+            "A condition does not apply to this row",
+        ),
+    ];
+    for (at, (query, says)) in queries.into_iter().enumerate() {
+        fs::write(
+            graph.join("pages/Public.md"),
+            format!("public:: true\n- a block x\n- {{{{tine-query {query}}}}}\n"),
+        )
+        .unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
+        let name = format!("Refused {at}");
+        publish_live(&store, &output, &name, false, true, &bundle()).unwrap();
+        let page = output.join(format!("refused-{at}/public.html"));
+        let html = fs::read_to_string(page).unwrap();
+        assert!(html.contains("Query could not run"), "{query}: {html}");
+        assert!(html.contains(says), "{query}: {html}");
+        assert!(!html.contains("private-"), "{query}: {html}");
+        assert!(!html.contains("query-results"), "{query}: {html}");
+        let request = QueryExportRequest {
+            argument: query.into(),
+            dialect: QueryTextDialect::Tql,
+            properties: vec![],
+            current_page: None,
+            textual_current_page: None,
+            name: "Refused".into(),
+            host_block_id: None,
+            folder: None,
+            replace: false,
+            asset_budget_bytes: None,
+            include_query_text: false,
+            include_comments: None,
+        };
+        assert!(
+            plan_query(&store, &store.plan_view().unwrap(), &request).is_err(),
+            "{query}"
+        );
+    }
+    store.close();
+}
+
+#[test]
 fn selected_static_page_keeps_outside_references_inert() {
     let _integration_guard = crate::integration_lock();
     let (graph, _output, store) = fixture();

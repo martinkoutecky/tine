@@ -704,6 +704,12 @@ mod rename_site_tests {
             rename(tql, false, "Old", "New"),
             "- {{tine-query @page name = 'New' and content = 'Old'}}\n"
         );
+        // A condition Tine cannot read is like another one: a link that begins an argument follows.
+        let refused = "- {{tine-query [[Old]] is null and #b}}\n";
+        assert_eq!(
+            rename(refused, false, "Old", "New"),
+            "- {{tine-query [[New]] is null and #b}}\n"
+        );
         // A query macro inside code is no macro.
         let code = "- ```\n  {{query [[Old]]}}\n  ```\n";
         assert_eq!(rename(code, false, "Old", "New"), code);

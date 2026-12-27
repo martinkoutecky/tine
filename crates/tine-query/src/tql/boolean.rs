@@ -3,7 +3,7 @@
 //! operator tags cannot be emitted by its SQLite tokenizer. Parentheses remain
 //! Nested nodes, so explicit groups survive lowering. O(tokens), bounded depth.
 use sqlparser::{
-    ast::{BinaryOperator, Expr, Visit, Visitor},
+    ast::{BinaryOperator, Expr, Ident, Visit, Visitor},
     dialect::{Dialect, SQLiteDialect},
     keywords::Keyword,
     parser::{Parser, ParserError},
@@ -65,18 +65,20 @@ impl Dialect for BooleanDialect {
         left: &Expr,
         precedence: u8,
     ) -> Option<Result<Expr, ParserError>> {
-        // sqlparser's SQLite MATCH hook uses parse_expr(), swallowing a
-        // following AND/OR into the right operand. Respect infix precedence.
-        if parser.parse_keyword(Keyword::MATCH) {
-            return Some(
-                parser
-                    .parse_subexpr(precedence)
-                    .map(|right| Expr::BinaryOp {
-                        left: Box::new(left.clone()),
-                        op: BinaryOperator::Match,
-                        right: Box::new(right),
-                    }),
-            );
+        // sqlparser's SQLite MATCH and REGEXP hook uses parse_expr(), swallowing
+        // a following AND/OR into the right operand. Respect infix precedence.
+        for (keyword, op) in [
+            (Keyword::MATCH, BinaryOperator::Match),
+            (Keyword::REGEXP, BinaryOperator::Regexp),
+        ] {
+            if parser.parse_keyword(keyword) {
+                let right = parser.parse_subexpr(precedence);
+                return Some(right.map(|right| Expr::BinaryOp {
+                    left: Box::new(left.clone()),
+                    op,
+                    right: Box::new(right),
+                }));
+            }
         }
         let (keyword, tag) = match &parser.peek_token().token {
             Token::Word(word) if word.keyword == Keyword::AND => (Keyword::AND, AND),
@@ -84,34 +86,41 @@ impl Dialect for BooleanDialect {
             _ => return SQLiteDialect {}.parse_infix(parser, left, precedence),
         };
         Some((|| {
-            let mut items = vec![left.clone()];
+            let (mut items, mut joins) = (vec![left.clone()], Vec::new());
             while parser.parse_keyword(keyword) {
+                let join = parser.get_current_token();
+                joins.push(Expr::Identifier(Ident::with_span(
+                    join.span,
+                    join.token.to_string(),
+                )));
                 items.push(parser.parse_subexpr(precedence)?);
             }
             Ok(Expr::BinaryOp {
                 left: Box::new(Expr::Tuple(items)),
                 op: BinaryOperator::Custom(tag.into()),
-                right: Box::new(Expr::Tuple(Vec::new())),
+                right: Box::new(Expr::Tuple(joins)),
             })
         })())
     }
 }
 
-pub(super) fn items(expr: &Expr) -> Option<(bool, &[Expr])> {
+/// Whether `expr` is a chain of `and` (else of `or`), its items, and the
+/// connectors between them, each with its place.
+pub(super) fn items(expr: &Expr) -> Option<(bool, &[Expr], &[Expr])> {
     let Expr::BinaryOp {
         left,
         op: BinaryOperator::Custom(tag),
-        ..
+        right,
     } = expr
     else {
         return None;
     };
-    let Expr::Tuple(items) = left.as_ref() else {
+    let (Expr::Tuple(items), Expr::Tuple(joins)) = (left.as_ref(), right.as_ref()) else {
         return None;
     };
     match tag.as_str() {
-        AND => Some((true, items)),
-        OR => Some((false, items)),
+        AND => Some((true, items, joins)),
+        OR => Some((false, items, joins)),
         _ => None,
     }
 }

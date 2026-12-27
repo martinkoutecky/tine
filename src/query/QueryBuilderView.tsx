@@ -587,9 +587,16 @@ export function QueryBuilder(props: {
         : first ?? inlinePanel?.querySelector<HTMLElement>(".qc-done"))?.focus();
     });
   });
+  // A TQL text refused as a whole has no conditions: rows over it would replace what was typed with their own.
+  const refusedWhole = createMemo(() => {
+    const query = props.session()?.query;
+    return query?.source.kind === "tql" && query.filter.kind === "false"
+      && !!query.diagnostics?.some((d) => !d.disabled);
+  });
   // The text pane is mounted only while its toggle is on (default off, remembered).
   // The remembered state is a durable device preference (navSettings), not localStorage.
-  const textOpen = () => props.inline ? tab() === "text" : queryTextOpen();
+  const textOpen = () => (refusedWhole() && tab() !== "display")
+    || (props.inline ? tab() === "text" : queryTextOpen());
   const setTextOpen = (next: boolean) => {
     if (props.inline) setTab(next ? "text" : "filter");
     else rememberTextOpen(next);
@@ -792,7 +799,7 @@ export function QueryBuilder(props: {
           primary editor; "Edit as text" opens the pane (remembered across sheets), and a
           retained leaf that rows cannot edit opens it for the user. A resting sentence and a
           closed toggle mount no pane at all. */}
-      <Show when={!props.inline}><button
+      <Show when={!props.inline && !refusedWhole()}><button
         type="button"
         class="qs-text-toggle"
         aria-expanded={textOpen()}
@@ -828,27 +835,30 @@ export function QueryBuilder(props: {
   );
 
   const sheet = () => (
-    <QuerySheet
-      anchor={() => session()?.query.anchor ?? "block"}
-      onAnchor={(anchor) => void switchAnchor(anchor)}
-      both={props.both}
-      anchorPrompt={anchorPrompt}
-      root={root}
-      query={() => session()?.query}
-      apply={apply}
-      registry={registry}
-      onEditText={() => {
-        if (textOpen()) return paneHandle()?.focus();
-        setTextOpen(true);
-        // The pane mounts on the next flush; focus its textarea once it has published its handle.
-        queueMicrotask(() => paneHandle()?.focus());
-      }}
-      suggestions={suggestions}
-      openMenu={openMenu}
-      setOpenMenu={setOpenMenu}
-      footer={footer()}
-      stale={stale()}
-    />
+    <Show when={!refusedWhole()} fallback={props.inline ? footer()
+      : <div class="qs-sheet"><div class="qs-footer">{footer()}</div></div>}>
+      <QuerySheet
+        anchor={() => session()?.query.anchor ?? "block"}
+        onAnchor={(anchor) => void switchAnchor(anchor)}
+        both={props.both}
+        anchorPrompt={anchorPrompt}
+        root={root}
+        query={() => session()?.query}
+        apply={apply}
+        registry={registry}
+        onEditText={() => {
+          if (textOpen()) return paneHandle()?.focus();
+          setTextOpen(true);
+          // The pane mounts on the next flush; focus its textarea once it has published its handle.
+          queueMicrotask(() => paneHandle()?.focus());
+        }}
+        suggestions={suggestions}
+        openMenu={openMenu}
+        setOpenMenu={setOpenMenu}
+        footer={footer()}
+        stale={stale()}
+      />
+    </Show>
   );
 
   return (
@@ -881,7 +891,7 @@ export function QueryBuilder(props: {
               <Show when={tab() === "filter"} fallback={footer()}>{sheet()}</Show>
               {/* GH #619 c6 (D-20261018-Q619, UI1): Done sits bottom-right under the conditions. The text
                   tab keeps Save and its dismiss together in the pane, at the same trailing end. */}
-              <Show when={tab() !== "text"}>
+              <Show when={!textOpen()}>
                 <div class="qc-panel-actions">
                   <button type="button" class="qc-done" onClick={closeInline}>{t("query-calm-done")}</button>
                 </div>
