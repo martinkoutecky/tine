@@ -82,6 +82,8 @@ const outcomes: Record<string, object> = {
   cardCollapseExpand: { ...KEPT, route: "Other" },
   // A collapsed card draws no cell: the key is not taken and the selection ends.
   cardCollapsed: { ...ENDED, live: F, route: "Other" },
+  // Chosen in a card that was folded and opened before: closing the card ends it.
+  cardReopenedClosed: { ...ENDED, route: "Other" },
   scroll: { ...KEPT, route: "Host" },
   fold: { ...KEPT, route: "Host" },
   unfoldArrow: { ...KEPT, value: "ABCD/EFGH/IJKL/MNOP", end: ["col-seam", 2], route: "Host" },
@@ -182,6 +184,10 @@ it.each(Object.keys(outcomes))("%s",async event=>{
     await ready(cell,host);
     if(name==="Search")expect(run).toHaveBeenCalled();
     if(name==="Nested")expect(cell()!.parentElement!.closest(".sheet-cell")).toBeTruthy();
+    if(event==="cardReopenedClosed"){
+      for(const collapsed of [true,false])setAllRightSidebarItemsCollapsed(collapsed);
+      await ready(cell,host);
+    }
     const surface=cell()!.dataset.sheetSurfaceId!;
     const pointer=(type:string,x:number)=>new MouseEvent(type,{bubbles:true,cancelable:true,button:0,clientX:x,clientY:15});
     if(gesture){
@@ -207,6 +213,7 @@ it.each(Object.keys(outcomes))("%s",async event=>{
       expect(undo()).toBe(true);expect(node("c11").raw).toBe("F");
     }
     if(event==="cardCloseOthers")closeOtherRightSidebarItems(0);
+    if(event==="cardReopenedClosed")closeOtherRightSidebarItems(1);
     if(event.startsWith("cardCollapse")){
       setAllRightSidebarItemsCollapsed(true);expect(cell()).toBeNull();
       if(event==="cardCollapseExpand")setAllRightSidebarItemsCollapsed(false);
@@ -263,7 +270,7 @@ it.each(Object.keys(outcomes))("%s",async event=>{
     }
     if(event!=="immediate"){
       await tick();
-      if(["hide","cardCollapsed","embedGoneFold","inlineGone","macroGone","selfFoldGone","cardGone"].includes(event)||event.endsWith("Leave"))expect(cell()).toBeNull();
+      if(["hide","cardCollapsed","cardReopenedClosed","embedGoneFold","inlineGone","macroGone","selfFoldGone","cardGone"].includes(event)||event.endsWith("Leave"))expect(cell()).toBeNull();
       else await ready(cell,host);
     }
     const live=position(),highlight=!!cell()?.classList.contains("sheet-cell-selected");

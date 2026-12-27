@@ -156,7 +156,9 @@ export function RightSidebar(): JSX.Element {
               {(key, i) => {
                 // A row is its card; a rename of its page changes the item, not the row.
                 const item = createMemo<SidebarItem>((shown) => rightSidebar().find((it) => sidebarSurface(it) === key) ?? shown!);
-                ownSelectionSurface(key);
+                // Folding or opening a card makes it another place: selected blocks end, selected cells come back with the sheet.
+                const folded = createMemo(() => !!item().collapsed);
+                ownSelectionSurface(key, folded, undefined, { equals: () => true });
                 const collapse = (control: HTMLButtonElement) => {
                   const doc = documentOf(control);
                   const keepFocus = doc.activeElement === control;
