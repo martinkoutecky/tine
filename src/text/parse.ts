@@ -12,7 +12,7 @@
 declare const __TINE_PARSER__: { name: string; integrity: string };
 
 import { createSignal } from "solid-js";
-import init, { parse_block_bundle_json, shown_block_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_fits, paste_ids_json, paste_blocks_json, paste_outline_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "../interface/wasm/lsdoc_wasm.js";
+import init, { parse_block_bundle_json, shown_block_json, parse_inline_json, edit_block_regions_json, editor_text_json, editor_offset_of_raw, raw_byte_of_editor, editor_text_join, editor_text_join_session, block_may_have_logbook, hide_policy_hides, outline_apply_json, outline_reads_json, outline_fits, paste_ids_json, paste_outline_json, removal_refs_json, lsdoc_tag, __tineReinstantiate } from "../interface/wasm/lsdoc_wasm.js";
 import { WASM_B64, LSDOC_TAG } from "../interface/wasm/lsdoc_wasm_bytes";
 import type { Block, MacroInline, Inline } from "./ast";
 import type { OutlineNode } from "./outline";
@@ -358,13 +358,13 @@ export function pasteIds(nodes: readonly OutlineNode[], format: "md" | "org"): s
 export function pasteOutline(text: string, format: "sheet"): OutlineNode[] | null;
 export function pasteOutline(text: string, format?: "md" | "org"): OutlineNode[];
 export function pasteOutline(text: string, format: "md" | "org" | "sheet" = "md"): OutlineNode[] | null {
-  return (format === "sheet" || text.length <= 64 * 1024 * 1024) && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", format === "sheet" ? undefined : false)) : [];
+  return (format === "sheet" || text.length <= 64 * 1024 * 1024) && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", format === "sheet" ? "sheet" : "outline")) : [];
 }
 /** The blocks of a pasted plain text, or null to insert it at the caret: those of a page with this text
- *  (`tine_text::paste_blocks`). The Quick Capture window (`capture`) reads it as its submit does (`paste_outline`). */
+ *  (`tine_text::paste_outline`). The Quick Capture window (`capture`) reads it as its submit does. */
 export function pastedPlainBlocks(text: string, format: "md" | "org", capture = false): OutlineNode[] | null {
   if (text.length > 64 * 1024 * 1024 || !parserReady()) return null;
-  return JSON.parse(capture ? paste_outline_json(text, format === "org", true) : paste_blocks_json(text, format === "org"));
+  return JSON.parse(paste_outline_json(text, format === "org", capture ? "capture" : "page"));
 }
 
 /** Sole visible macro from the native AST policy (standalone_macro::sole_macro).

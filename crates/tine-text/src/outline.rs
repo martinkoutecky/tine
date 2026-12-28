@@ -258,7 +258,7 @@ fn paragraphs(lf: &str, lits: &[crate::block_regions::Range]) -> Option<Vec<Past
 /// finds in it; else the items of a list whose lines all start with a bullet;
 /// else one block per paragraph. `None`, a text of one paragraph, goes in at the
 /// caret. At most two parses of `text`.
-pub fn paste_blocks(text: &str, format: Format) -> Option<Vec<PasteNode>> {
+fn paste_blocks(text: &str, format: Format) -> Option<Vec<PasteNode>> {
     if text.len() > 64 * 1024 * 1024 {
         return None;
     }
@@ -337,20 +337,19 @@ fn parse_flat_paste(lf: &str, org: bool, lits: &[crate::block_regions::Range]) -
     paste_tree(flat)
 }
 
-/// What captured, HTML or grid text becomes ([`paste_blocks`] is a page's paste):
-/// an outline (Org `* ` headlines via lsdoc's parser so drawers/planning/body stay
-/// attached). `admission`: `Some(false)` always reads an outline; `Some(true)`, a
-/// plain paste in the Quick Capture window, applies OG's plain-text admission
-/// (`paste.cljs:101-107,34-47`); `None` is a sheet cell, which takes an outline
-/// only from tabless lines at different space indents. A refused text returns
-/// `None`, to insert as inline text.
-pub fn paste_outline(
-    text: &str,
-    format: Format,
-    admission: Option<bool>,
-) -> Option<Vec<PasteNode>> {
+/// What a text becomes, by where it goes. `"page"`: a plain paste, read as a file
+/// is ([`paste_blocks`]). The others read an outline (Org `* ` headlines via
+/// lsdoc's parser so drawers/planning/body stay attached): `"outline"` (captured
+/// or HTML text) always; `"capture"`, a plain paste in the Quick Capture window,
+/// after OG's plain-text admission (`paste.cljs:101-107,34-47`); `"sheet"`, a grid
+/// cell, only from tabless lines at different space indents. A refused text
+/// returns `None`, to insert as inline text.
+pub fn paste_outline(text: &str, format: Format, into: &str) -> Option<Vec<PasteNode>> {
+    if into == "page" {
+        return paste_blocks(text, format);
+    }
     let lf = crate::lf_form(text);
-    if admission.is_none() {
+    if into == "sheet" {
         let mut first = None;
         let nested = lf
             .split('\n')
@@ -360,7 +359,7 @@ pub fn paste_outline(
             return None;
         }
     }
-    let plain = admission == Some(true);
+    let plain = into == "capture";
     if text.len() > 64 * 1024 * 1024 {
         return (!plain).then(Vec::new);
     }
@@ -421,7 +420,7 @@ mod paste_tests {
 
     #[test]
     fn a_sheet_cell_takes_an_outline_only_from_lines_at_different_indents() {
-        let sheet = |text| paste_outline(text, Format::Markdown, None);
+        let sheet = |text| paste_outline(text, Format::Markdown, "sheet");
         for literal in [
             "",
             "one",
@@ -586,8 +585,8 @@ mod paste_tests {
         let mut digest = 0xcbf2_9ce4_8422_2325_u64;
         for (_, text) in generated_texts() {
             for format in [Format::Markdown, Format::Org] {
-                for admission in [Some(false), Some(true), None] {
-                    let got = format!("{:?}", paste_outline(&text, format, admission));
+                for into in ["outline", "capture", "sheet"] {
+                    let got = format!("{:?}", paste_outline(&text, format, into));
                     for byte in got.bytes() {
                         digest = (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
                     }
@@ -618,7 +617,7 @@ mod paste_tests {
                 "head\n  ```py\n  def f():\n      return 1\n  ```",
             ),
         ] {
-            let out = paste_outline(src, Format::Markdown, Some(false)).unwrap();
+            let out = paste_outline(src, Format::Markdown, "outline").unwrap();
             assert_eq!(out.len(), 2, "{src:?}");
             assert_eq!(out[0].raw, want, "{src:?}");
             assert_eq!(out[1].raw, "next", "{src:?}");
@@ -635,8 +634,8 @@ mod paste_tests {
             ("* a\n\nbody\n\n* b", vec!["a\n\nbody", "b"]),
         ] {
             for out in [
-                paste_outline(src, Format::Org, Some(false)),
-                paste_outline(src, Format::Org, Some(true)),
+                paste_outline(src, Format::Org, "outline"),
+                paste_outline(src, Format::Org, "capture"),
                 paste_blocks(src, Format::Org),
             ] {
                 let out = out.unwrap();
@@ -647,7 +646,7 @@ mod paste_tests {
         let with_drawer = paste_outline(
             "* Parent\n:PROPERTIES:\n:id: x\n:END:\n\n** Child",
             Format::Org,
-            Some(false),
+            "outline",
         )
         .unwrap();
         assert_eq!(
@@ -669,25 +668,22 @@ mod paste_tests {
 
     #[test]
     fn unicode_whitespace_after_list_marker_strips_marker_consistently() {
-        for plain in [false, true] {
-            let nested =
-                paste_outline("-\u{a0}a\n  -\u{a0}b", Format::Markdown, Some(plain)).unwrap();
+        for into in ["outline", "capture"] {
+            let nested = paste_outline("-\u{a0}a\n  -\u{a0}b", Format::Markdown, into).unwrap();
             assert_eq!(
                 nested,
                 vec![PasteNode {
                     raw: "a".into(),
                     children: vec![node("b")],
                 }],
-                "plain={plain}"
+                "{into}"
             );
-            let wide =
-                paste_outline("-\u{3000}a\n-\u{3000}b", Format::Markdown, Some(plain)).unwrap();
-            assert_eq!(wide, vec![node("a"), node("b")], "plain={plain}");
+            let wide = paste_outline("-\u{3000}a\n-\u{3000}b", Format::Markdown, into).unwrap();
+            assert_eq!(wide, vec![node("a"), node("b")], "{into}");
         }
-        let numbered =
-            paste_outline("1.\u{a0}a\n2.\u{a0}b", Format::Markdown, Some(false)).unwrap();
+        let numbered = paste_outline("1.\u{a0}a\n2.\u{a0}b", Format::Markdown, "outline").unwrap();
         assert_eq!(numbered, vec![node("a"), node("b")]);
-        let org_list = paste_outline("-\u{a0}a\n-\u{a0}b", Format::Org, Some(false)).unwrap();
+        let org_list = paste_outline("-\u{a0}a\n-\u{a0}b", Format::Org, "outline").unwrap();
         assert_eq!(org_list, vec![node("a"), node("b")]);
     }
 }

@@ -1396,27 +1396,6 @@ function __tine_raw_parse_journal_format_json(text, pattern) {
 }
 
 /**
- * The blocks of a plain text pasted into a page (`tine_text::paste_blocks`).
- * @param {string} text
- * @param {boolean} is_org
- * @returns {string}
- */
-function __tine_raw_paste_blocks_json(text, is_org) {
-    let deferred2_0;
-    let deferred2_1;
-    try {
-        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.paste_blocks_json(ptr0, len0, is_org);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
-        return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-}
-
-/**
  * IDs the nodes may claim, in their source formats. Returns null if quarantined.
  * @param {string} nodes
  * @param {boolean} is_org
@@ -1444,24 +1423,26 @@ function __tine_raw_paste_ids_json(nodes, is_org) {
 }
 
 /**
- * Parse captured, HTML or grid text (`plain` false: outline; true: a plain paste in Quick Capture; absent: sheet-cell admission).
+ * The blocks of a text put `into` a "page", "capture", "outline" or "sheet" (`tine_text::paste_outline`).
  * @param {string} text
  * @param {boolean} is_org
- * @param {boolean | null} [plain]
+ * @param {string} into
  * @returns {string}
  */
-function __tine_raw_paste_outline_json(text, is_org, plain) {
-    let deferred2_0;
-    let deferred2_1;
+function __tine_raw_paste_outline_json(text, is_org, into) {
+    let deferred3_0;
+    let deferred3_1;
     try {
         const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.paste_outline_json(ptr0, len0, is_org, isLikeNone(plain) ? 0xFFFFFF : plain ? 1 : 0);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
+        const ptr1 = passStringToWasm0(into, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.paste_outline_json(ptr0, len0, is_org, ptr1, len1);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -2569,7 +2550,6 @@ export const parse_block_bundle_json = __tineGuard("parse_block_bundle_json", __
 export const parse_block_json = __tineGuard("parse_block_json", __tine_raw_parse_block_json);
 export const parse_inline_json = __tineGuard("parse_inline_json", __tine_raw_parse_inline_json);
 export const parse_journal_format_json = __tineGuard("parse_journal_format_json", __tine_raw_parse_journal_format_json);
-export const paste_blocks_json = __tineGuard("paste_blocks_json", __tine_raw_paste_blocks_json);
 export const paste_ids_json = __tineGuard("paste_ids_json", __tine_raw_paste_ids_json);
 export const paste_outline_json = __tineGuard("paste_outline_json", __tine_raw_paste_outline_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
