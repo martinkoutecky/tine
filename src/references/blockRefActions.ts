@@ -21,7 +21,7 @@ import {
   node as docNode,
   type ClipboardPayloadSlot,
 } from "../document";
-import { collapseCommandRow, commandTargetIds, writeTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, isViewRoot, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
+import { collapseCommandRow, commandTargetIds, writeTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
 import { openSwitcher } from "../ui";
 import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing, isAnnotationBlock } from "../document";
@@ -125,7 +125,7 @@ export function insertChildIntoTarget(): string | null {
   const n = id ? docNode(id) : undefined;
   if (!id || !n) return null;
   // A zoom or card root opens in its view; its file fold is the page's.
-  const row = collapseCommandRow(id), viewRoot = row && isViewRoot(row.surface, row.id) ? row.surface : undefined;
+  const row = collapseCommandRow(id), viewRoot = row?.root ? row.surface : undefined;
   const child = withUndoUnit("insert-child-block", [n.page], () => {
     if (!viewRoot && docNode(id)!.collapsed) setCollapsed(id, false);
     return insertEmptyChildBlock(id, docNode(id)!.children.length);
@@ -177,7 +177,7 @@ interface FoldWalk {
 }
 
 /** A block menu's own targets, and the drawn row it was opened on when no selection or caret names one. */
-export interface FoldTargets { ids: readonly string[]; row?: { id: string; surface: FoldView } }
+export interface FoldTargets { ids: readonly string[]; row?: ReturnType<typeof collapseCommandRow> }
 
 function foldWalk(pageFallback: boolean, given?: FoldTargets): FoldWalk | null {
   let parents = given ? [...given.ids] : writeTargetIds(true, "tree");
@@ -192,7 +192,7 @@ function foldWalk(pageFallback: boolean, given?: FoldTargets): FoldWalk | null {
   }
   const row = parents.length ? given?.row ?? collapseCommandRow(parents[0]) : undefined;
   // A zoom or card root answers for its own row only; its other rows are the file's.
-  const viewRoot = row && isViewRoot(row.surface, row.id) ? row : undefined;
+  const viewRoot = row?.root ? row : undefined;
   const rootView = viewRoot ? undefined : row?.surface;
   // A selected whole-block embed host folds its visible root row (D-20261030-EMB).
   if (row) parents = parents.map((id, i) => i === 0 ? row.id : id);

@@ -129,6 +129,27 @@ it("Enter in a folded card root makes a child, opens the root and writes no fold
   } finally { dispose(); }
 });
 
+for (const how of ["New block after subtree", "Insert child"]) {
+  it(`${how} in a folded card root opens it there and leaves the page's fold`, async () => {
+    installKeybindings();
+    const { root, dispose } = await sidebar(pageOf("md", true));
+    try {
+      arrow(root).click(); await tick();
+      expect(childShown(root)).toBe(false);
+      root.querySelector<HTMLElement>('[data-block-id="r"] .block-content')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      await tick();
+      if (how === "Insert child") runGlobalCommand("editor/insert-child-block");
+      else editorIn(root).keydown({ key: "Enter", altKey: true });
+      await tick();
+      expect(childShown(root)).toBe(true);
+      expect(node("r").children).toHaveLength(2);
+      expect(node(editingId()!).parent).toBe("r");
+      expect(node("r").raw).toBe(foldedRaw("md"));
+    } finally { dispose(); }
+  });
+}
+
 it("arrow keys skip the rows of a folded card root", async () => {
   const { root, dispose } = await sidebar(pageOf("md", false));
   try {

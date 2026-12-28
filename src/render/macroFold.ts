@@ -1,7 +1,6 @@
 import { createComputed, createSignal, onCleanup, useContext } from "solid-js";
 import { blockWritable, formatForBlock, loadedPage, node as docNode, reportQueryFoldOption, resolveBlockRef, resolveResultRow } from "../document";
 import { loadSourcePage } from "../sourcePage";
-import { blockFoldState } from "../text/parse";
 import { copyIn, folded, setFolds } from "../actions";
 import { embedBlockTarget, embedMacroArg } from "../embedTarget";
 import { resolvedBlockRefSync } from "../resolveBatch";
@@ -29,8 +28,9 @@ export function embedHostSource(hostId: string): string | null {
 }
 
 /** The block whose fold a query shows when its macro is not drawn in that block: a section of the Journal
- *  sections page (GH #957). `raw` is the block as read, for the first drawing before its page is loaded. */
-interface FoldSection { readonly id: string; readonly page: string; readonly raw: string; readonly format: "md" | "org" }
+ *  sections page (GH #957). `folded` is what the block said when it was read, if it did,
+ *  for the first drawing before its page is loaded. */
+interface FoldSection { readonly id: string; readonly page: string; readonly folded: boolean | undefined }
 
 /** The loaded block of `section`, loading its page first; undefined until then, and on a page that cannot be read. */
 function sectionBlock(section: FoldSection): () => string | undefined {
@@ -57,7 +57,6 @@ export function createQueryFold(remembered: boolean | null, sourceDefault: () =>
   const view = useContext(CollapseSurfaceContext);
   const ofSection = section && sectionBlock(section);
   const hostId = () => blockId() ?? ofSection?.();
-  const stated = section && blockFoldState(section.raw, section.format);
   // Report the authored default before the first paint, so the bullet agrees.
   createComputed(() => {
     const id = hostId();
@@ -65,7 +64,7 @@ export function createQueryFold(remembered: boolean | null, sourceDefault: () =>
     onCleanup(reportQueryFoldOption(id));
   });
   const shared = () => { const id = hostId(); return !!id && !!docNode(id); };
-  const [override, setOverride] = createSignal(remembered ?? (stated === "collapsed" ? true : stated === "expanded" ? false : null));
+  const [override, setOverride] = createSignal(remembered ?? section?.folded ?? null);
   const bulletFolded = () => { const id = hostId(); return !!id && folded(copyIn(view, id)); };
   const collapsed = () => shared() ? bulletFolded() : bulletFolded() || (override() ?? sourceDefault());
   const toggle = () => {

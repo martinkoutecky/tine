@@ -103,6 +103,8 @@ export interface OutlineScope {
   navOnly?: boolean;
   /** O(1) result-root membership for child splits (OG editor.cljs outliner-insert-block!); head placement stays kernel-owned. */
   splitAsChild?: (id: string) => boolean;
+  /** A child was put under `id`: opens it where this outline holds that fold itself (a zoom's or a card's top block). */
+  showChildOf?: (id: string) => void;
 }
 
 type Shown = { order: string[]; at?: number };

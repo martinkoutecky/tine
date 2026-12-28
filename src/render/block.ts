@@ -3,7 +3,7 @@
 
 import type { Format } from "../text/ast";
 import { MARKERS } from "../markers";
-import { BUILTIN_HIDE, acceptedPropertyLine, authoredBody, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, visibleBody, type PropFormat, labelText } from "../text";
+import { BUILTIN_HIDE, acceptedPropertyLine, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, shownBody, type PropFormat, labelText } from "../text";
 import { parseBlock, parserReady } from "../text/parse";
 import {
   linkable_property_names,
@@ -12,8 +12,7 @@ import {
 } from "../interface/wasm/lsdoc_wasm.js";
 import { PAGE_ICON_PROPERTIES } from "../graphConfigDefaults.gen";
 import { propertyKeyNorm } from "../propertyKey";
-export { splitLinkableProperty, visibleBody };
-export { authoredLineStart } from "../text";
+export { splitLinkableProperty };
 
 export { MARKERS };
 
@@ -84,6 +83,8 @@ export function normalizeImplicitPageName(value: string): string {
   return trimmed.trim();
 }
 
+export const visibleBody = (raw: string, format: Format): readonly string[] => shownBody(raw, format).lines;
+
 export { firstBlockSourceLine, literalBlockLine };
 
 /** First visible body line, retaining inline markup. With no source format,
@@ -113,8 +114,8 @@ export function authoredPreviewExcerpt(block: { raw: string; marker?: string }, 
  * Formats one block body. */
 export function crumbLineLabel(raw: string, format: Format): string {
   if (!parserReady()) return literalBlockLine(raw) || "…";
-  const [lines, blank] = authoredBody(raw, format);
-  return blank ?? lines[0];
+  const { blankCrumb, lines } = shownBody(raw, format);
+  return blankCrumb ?? lines[0];
 }
 
 const MAX_TITLE = 32;

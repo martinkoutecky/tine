@@ -45,7 +45,6 @@ blockPositionRef  # why: a saved session names an ID-less zoomed block by positi
 blockProperty
 blockRef
 blockSubtreeMarkdown
-blockTitleSource  # why: the arrow, the drawn row and Find share what a title-folded block still draws; batch-folds-where-you-are
 blockWritable
 bodyScopeOf  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
 buildClipboardPayload

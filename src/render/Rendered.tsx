@@ -1,9 +1,9 @@
 import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
 import { Show, Switch, Match, type JSX } from "solid-js";
-import { blockPageReadOnly, blockExternalId, type Node as ReadonlyNode, startEditing, annotationInfo, blockTitleSource } from "../document";
+import { blockPageReadOnly, blockExternalId, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
 import { authoredBlockLine } from "./block";
-import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
+import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, shownBody, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
 import { AstBody } from "./body";
 import { DeferredStandaloneMacro } from "./DeferredStandaloneMacro";
@@ -128,8 +128,11 @@ function RenderedContent(props: {
     return blockBackgroundColor(facets().properties);
   };
 
-  // A plain function: only a graph with title folding asks whether the row is folded.
-  const drawn = () => (graphConfig().block_title_collapse && props.folded?.() ? blockTitleSource(props.id) : null) ?? node().raw;
+  // The title first: only a block that has one follows whether the row is folded.
+  const drawn = () => {
+    const { raw } = node(), { title } = shownBody(raw, fmt());
+    return title !== null && props.folded?.() ? title : raw;
+  };
   const body = () => (
     <Show when={annotation()} fallback={<AstBody raw={drawn()} blockId={props.id} format={fmt()} headingLevel={headingLevel()} codeEditAction={() => readOnly() || props.inertBody ? undefined : byte => {
       if (readOnly()) return;

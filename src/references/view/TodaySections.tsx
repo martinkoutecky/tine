@@ -27,7 +27,7 @@ import { detectMacro } from "../../render";
 import { ResourceFailure } from "../../components/ResourceFailure";
 import { DEFAULT_JOURNAL_SECTIONS_PAGE, locateSectionsPages, sectionItems, seedSectionsPage, type SectionItem } from "../../journalSections";
 import type { Format } from "../../types";
-import { soleBlockMacro } from "../../text/parse";
+import { blockFoldState, soleBlockMacro } from "../../text/parse";
 import { createGraphResource } from "../../graphResource";
 import { QueryLocationContext, queryBlockLocation } from "../../render/queryLocation";
 
@@ -35,6 +35,12 @@ const classify = (raw: string, format: Format): SectionItem["kind"] | null => {
   const macro = soleBlockMacro(raw, format);
   if (macro?.name === "upcoming" && macro.args.length === 0) return "upcoming";
   return detectMacro(raw, format)?.kind === "query" ? "query" : inspectBeginQuery(raw, format) ? "begin-query" : null;
+};
+
+/** The block on the sections page that holds the section's fold (GH #957). */
+const foldSection = (item: SectionItem, page: string) => {
+  const fold = blockFoldState(item.raw, item.format);
+  return { id: item.id, page, folded: fold === "absent" ? undefined : fold === "collapsed" };
 };
 
 type Sections = { page: string; items: SectionItem[]; ambiguous: string[] } | null;
@@ -151,13 +157,13 @@ export function TodaySections(props: { today: string; upcoming?: JSX.Element }):
                   <Match when={item.kind === "upcoming"}>{props.upcoming}</Match>
                   <Match when={item.kind === "query" && detectMacro(item.raw, item.format)}>
                     {(macro) => <QueryMacro body={macro().inner} currentPage={props.today} hideWhenEmpty sourceOffset={macro().sourceExtent?.start}
-                      section={{ id: item.id, page: found().page, raw: item.raw, format: item.format }}
+                      section={foldSection(item, found().page)}
                       // View edits happen on the sections page; result blocks remain live.
                       hostRaw={{ raw: item.raw, format: item.format }} />}
                   </Match>
                   <Match when={item.kind === "begin-query" && inspectBeginQuery(item.raw, item.format)}>
                     {(match) => <BeginQuery match={match()} currentPage={props.today} hideWhenEmpty
-                      section={{ id: item.id, page: found().page, raw: item.raw, format: item.format }} />}
+                      section={foldSection(item, found().page)} />}
                   </Match>
                 </Switch>
               </QueryLocationContext.Provider></div>}

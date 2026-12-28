@@ -1,4 +1,5 @@
-// The lines a reader sees in one block: what the core's `body_lines` says, with header tokens and metadata left out.
+// What a block shows a reader, whole and folded to its title.
+import { graphConfig } from "../graphSession";
 import type { Format } from "./ast";
 import { headerTokens } from "../markers";
 import { blockRegions, parseBlock, parserReady, type BlockRegions } from "./parse";
@@ -13,7 +14,7 @@ const authoredBodies = new WeakMap<BlockRegions, AuthoredBody>();
  * regions. Preserve inline markup, omitting metadata lines and the display heading prefix.
  * A one-line body without possible metadata uses the light header read; the core's
  * `body_lines` alone says what shows. Other bodies are projected once per retained block parse. */
-export function authoredBody(raw: string, format: Format): AuthoredBody {
+function authoredBody(raw: string, format: Format): AuthoredBody {
   const needsRegions = raw.includes("\n") || raw.includes(":");
   const parsed = needsRegions ? blockRegions(raw, format) : undefined;
   const regions = parsed?.quarantined ? undefined : parsed;
@@ -29,26 +30,29 @@ export function authoredBody(raw: string, format: Format): AuthoredBody {
   return body;
 }
 
-export function visibleBody(raw: string, format: Format): readonly string[] {
-  return parserReady() ? authoredBody(raw, format)[0] : raw.split("\n");
-}
-
-/** Where the first visible body line begins in the block (UTF-8 bytes); null when it is no one run of the block's text. */
-export const authoredLineStart = (raw: string, format: Format): number | null => authoredBody(raw, format)[2];
-
-/** GH #1135, `:outliner/block-title-collapse-enabled?`: the source a folded block still draws, up to the end of its
- *  first shown line (OG `block.cljs`), or null when folding hides none of its text: no second shown line, a body with a
- *  query (stays shown), or no first line to title it (code, table, quote). O(1) for a one-line block, else one parse. */
-export function titleSource(raw: string, format: Format): string | null {
+/** The source up to the end of the first shown line, or null: no second shown line, a body with a query (OG
+ *  `block.cljs` keeps it shown), or no first line to title it (code, table, quote). */
+function titleOf(raw: string, format: Format): string | null {
   if (!raw.includes("\n") || !parserReady()) return null;
-  if (!visibleBody(raw, format).slice(1).some((line) => line.trim())) return null;
-  const start = authoredLineStart(raw, format);
-  if (start === null) return null;
+  const [lines, , start] = authoredBody(raw, format);
+  if (start === null || !lines.slice(1).some((line) => line.trim())) return null;
   const first = parseBlock(raw, format === "org").find((block) =>
     !(block.kind === "properties" || block.kind === "drawer" || (block.kind === "bullet" && !block.inline.length)));
   if (!first || !["bullet", "paragraph", "heading", "raw_html", "hiccup"].includes(first.kind)) return null;
   const end = raw.indexOf("\n", utf8ByteToUtf16Offset(raw, start));
   const title = raw.slice(0, end);
-  if (end < 0 || (queryMacroExtent(raw) && !queryMacroExtent(title))) return null;
-  return title;
+  return end < 0 || (queryMacroExtent(raw) && !queryMacroExtent(title)) ? null : title;
 }
+
+/** What block text `raw` shows, each part read when asked for: at most one parse of the block, retained. */
+export const shownBody = (raw: string, format: Format) => ({
+  /** The body lines, inline markup kept; the text's own lines before the parser is ready. */
+  get lines(): readonly string[] { return parserReady() ? authoredBody(raw, format)[0] : raw.split("\n"); },
+  /** What labels a block whose first line is blank. */
+  get blankCrumb() { return authoredBody(raw, format)[1]; },
+  /** Where the first line begins (UTF-8 bytes); null when it is no one run of the text. */
+  get firstLineStart() { return authoredBody(raw, format)[2]; },
+  /** The source a folded block still draws (GH #1135), or null when a fold hides none of its text, as in every graph
+   *  without `:outliner/block-title-collapse-enabled?`. */
+  get title(): string | null { return graphConfig().block_title_collapse ? titleOf(raw, format) : null; },
+});

@@ -1,5 +1,4 @@
 import { msg, type Msg } from "./i18n";
-import type { FoldView } from "./actions";
 import { configUnreadableText, errorFamily } from "./errorFamily";
 import { listenEvent, type BackupFailed, type JournalConflict, type ShortcutBinding } from "./interface/ipc.gen";
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
@@ -1121,7 +1120,7 @@ export type OwnedOccurrence = RefOccurrence & { owner: string | null };
 export type SheetCellRemoveCtx = { rowId?: string; column?: boolean };
 
 export type CtxTarget =
-  | { kind: "block"; blockId: string; row?: { id: string; surface: FoldView } }
+  | { kind: "block"; blockId: string; row?: object }
   | {
       kind: "page";
       name: string;
@@ -1162,8 +1161,8 @@ export interface ContextMenuAction {
 export const [contextMenu, setContextMenu] = graphScopedSignal<
   { x: number; y: number } & CtxTarget
 >();
-/** `row`: the drawn row the menu was opened on, where it has folds of its own (a result, an embed, a view root). */
-export function openContextMenu(x: number, y: number, blockId: string, row?: { id: string; surface: FoldView }) {
+/** `row`: the drawn row the menu was opened on, for the menu alone to read. */
+export function openContextMenu(x: number, y: number, blockId: string, row?: object) {
   setContextMenu({ x, y, kind: "block", blockId, row });
 }
 export function openWrittenContextMenu(x: number, y: number, name: string) {

@@ -92,15 +92,14 @@ export function rootOutline(rootId: () => string): { view: FoldView; scope: Outl
     get roots() { return [rootId()]; },
     get forceExpandedRoot() { return rootId(); },
     collapsed: (id, stored) => id === rootId() ? folded(copyIn(view, id), stored) : fileFold.drawn(id, stored),
+    showChildOf: (id) => { if (id === rootId()) setFolds([copyIn(view, id)], false, "collapse"); },
   } };
 }
-/** Whether `id` is the top block of the root view `view`. */
-export const isViewRoot = (view: FoldView | null, id: string): boolean => {
-  const v = view as unknown as ViewImpl | null;
-  return v?.kind === "root" && v.rootId() === id;
+/** The one row a zoom's or a card's view folds itself; undefined for a view that answers for all its rows. */
+export const viewRoot = (view: FoldView): string | undefined => {
+  const v = view as unknown as ViewImpl;
+  return v.kind === "root" ? v.rootId() : undefined;
 };
-/** Whether a command on row `id` of `view` acts through that row's mount: any row of a result or embed view, and only the top block of a root view. */
-export const ownsRows = (view: FoldView, id: string): boolean => (view as unknown as ViewImpl).kind !== "root" || isViewRoot(view, id);
 
 export function clearResultFolds(view: FoldView, keep?: (id: string) => boolean): void {
   const v = view as unknown as ViewImpl;

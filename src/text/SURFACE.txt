@@ -43,9 +43,7 @@ acceptedPropertyLine
 acquireSeededFacets  # why: moved with seededFacets.ts to its owner, named by document; batch-unit-finish-18b
 arrowLeave  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 authorOf  # why: moved to its owner; batch/unit-finish-19a-moves
-authoredBody  # why: the shown lines of a block, moved beside the title reading that uses them; render draws from them; batch-folds-where-you-are
 authoredIdOf  # why: block identity asks for the id, not for the fact and the regions; batch-narrow-at-the-limit
-authoredLineStart  # why: moved with authoredBody; batch-folds-where-you-are
 blockDirAttr  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 blockTextDirection  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 calcSource  # why: extract calc body shared by renderer and editor; batch-unit-wrender-home
@@ -150,12 +148,12 @@ setFileNameFormat  # why: moved to its owner; batch/unit-finish-19a-moves
 setMarker
 setPriority
 sheetConfig  # why: moved to its owner; batch/unit-finish-19a-moves
+shownBody  # why: what a block shows, whole and folded to its title, for the arrow, the drawn row, labels and Find; batch-folds-where-you-are
 splitLogbook
 splitPagePreamble
 splitProps
 storedAuthorOf  # why: moved to its owner; batch/unit-finish-19a-moves
 stripPlanningLines  # why: moved with facets.ts to its owner, named by render; batch-unit-finish-18b
-titleSource  # why: the one parser-backed reading of a block title, asked by document; batch-folds-where-you-are
 titleSpan  # why: where a favorites group's name stands in its bullet, asked by document/convert.ts; batch/which-file
 toggleInlineFormat
 toggleMarkerLabel
@@ -168,7 +166,6 @@ typographicSegments  # why: moved non-rendering helper from render to text; batc
 utf16ToUtf8ByteOffset  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 utf8ByteLength  # why: moved to its owner; batch/unit-finish-19a-moves
 utf8ByteToUtf16Offset  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
-visibleBody  # why: moved with authoredBody; batch-folds-where-you-are
 visibleOffsetToRawByte
 visitFieldSchema  # why: moved to its owner; batch/unit-finish-19a-moves
 withoutLeadingBlankLines

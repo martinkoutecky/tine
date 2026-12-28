@@ -4,7 +4,7 @@ import { nestedLabel } from "./inline";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "./journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
-import { AncestorCrumb, Block, BlockList, CollapseSurfaceContext, OutlineScopeContext, PagePropertyValue, PageRef, PropertyKey } from ".";
+import { AncestorCrumb, Block, BlockList, PagePropertyValue, PageRef, PropertyKey, RootBlock } from ".";
 import { ExternalChangeBar } from "./ExternalChangeBar";
 import { JournalFeedDays } from "./JournalFeedDays";
 import { PageConflictPanel } from "./ConflictResolution";
@@ -21,7 +21,7 @@ import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER } from "../graphConfigDefaults.
 import { hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
-import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing, shouldOpenTextContextMenu, copyIn, rootOutline, setFolds } from "../actions";
+import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing, shouldOpenTextContextMenu } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../actions/carry";
 import { backend, isPublishedExport, readOr } from "../interface";
 import { recordFeedReason } from "../journalFeedDiagnostic";
@@ -820,7 +820,7 @@ function JournalLinkedReferences(props: { name: string }): JSX.Element {
 
 // A single zoomed-in block (its subtree) with an ancestor breadcrumb.
 function ZoomedView(props: { id: string }): JSX.Element {
-  const { CommentSurface, revealCommentMarginFor } = slots();
+  const { revealCommentMarginFor } = slots();
   const pane = paneContextFromContext();
   const router = pane.router;
   const ancestors = (): string[] => {
@@ -838,9 +838,8 @@ function ZoomedView(props: { id: string }): JSX.Element {
   const pageTarget = () => pageTargetFromFeedPage(loadedPage(pageName()) ?? { name: pageName(), kind: "page" });
   const editSurface = () => paneSurface(pane.paneId);
   // The zoom root's fold is this zoom's own, forgotten when the zoom is left.
-  const outline = rootOutline(() => props.id), scope = outline.scope;
-  createEffect(on(() => router.route(), outline.reset, { defer: true }));
-  const owner = createOutlineOwner({ surface: editSurface(), scope });
+  const owner = createOutlineOwner({ surface: editSurface(), root: () => props.id });
+  createEffect(on(() => router.route(), owner.reset, { defer: true }));
   const focusTrailing = () => {
     const root = docNode(props.id);
     if (!root) return;
@@ -849,7 +848,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
     // is an empty, possibly deeper-nested, bullet.
     const id = insertEmptyChildBlock(props.id, root.children.length);
     if (!id) return;
-    setFolds([copyIn(outline.view, props.id)], false, "collapse");
+    owner.scope.showChildOf?.(props.id);
     startEditing(id, 0, null, editSurface());
   };
 
@@ -881,14 +880,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
         </For>
       </div>
       <div class="zoomed-block" ref={el => registerOutlineBlankZone(el, owner)}>
-        {/* A zoom root is a viewing boundary: it opens showing its children even when
-            collapsed on the parent page, and folds in this zoom only. Descendants
-            keep their own collapse state. */}
-        <OutlineScopeContext.Provider value={scope}><OutlineBlankOwner.Provider value={owner}>
-          <CollapseSurfaceContext.Provider value={outline.view}>
-            <CommentSurface main page={loadedPage(pageName())} roots={[props.id]}><Block id={props.id} /></CommentSurface>
-          </CollapseSurfaceContext.Provider>
-        </OutlineBlankOwner.Provider></OutlineScopeContext.Provider>
+        <OutlineBlankOwner.Provider value={owner}><RootBlock main id={props.id} outline={owner} /></OutlineBlankOwner.Provider>
       </div>
       <Show when={pageEditable(pageName())}>
         <TrailingBlockTarget onActivate={focusTrailing} />

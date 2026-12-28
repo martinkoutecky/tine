@@ -1,5 +1,5 @@
 import { PAGE_ICON_PROPERTIES } from "../graphConfigDefaults.gen";
-import type { FoldView } from "./fold";
+import type { CommandRow } from "./collapseCommandSurface";
 import { markPageSeenNow, seenAvailable, seenIdentityOf } from "../seen/seenState";
 import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
@@ -76,7 +76,7 @@ export function ContextMenu(): JSX.Element {
           >
             <Switch>
               <Match when={m().kind === "block"}>
-                <BlockMenu id={(m() as { blockId: string }).blockId} row={(m() as { row?: FoldRow }).row} x={m().x} y={m().y} close={close} />
+                <BlockMenu id={(m() as { blockId: string }).blockId} row={(m() as { row?: CommandRow }).row} x={m().x} y={m().y} close={close} />
               </Match>
               <Match when={m().kind === "blockref"}>
                 <BlockRefMenu
@@ -249,9 +249,7 @@ function CopyAsSubmenu(props: { items: MenuAction[]; page?: boolean; close: () =
   </div>;
 }
 
-type FoldRow = { id: string; surface: FoldView };
-
-function BlockMenu(props: { id: string; row?: FoldRow; x: number; y: number; close: () => void }): JSX.Element {
+function BlockMenu(props: { id: string; row?: CommandRow; x: number; y: number; close: () => void }): JSX.Element {
   // What the menu acts on and which entries it has are fixed as it opens, and each click asks whether that still
   // stands: a block that went meanwhile leaves its entries, which then say so. A new selection closes the menu.
   const opened = createMemo(on(() => props.id, id => {
@@ -900,7 +898,7 @@ function favoriteAction(id: string): MenuActionItem {
     : { label: msg("favorites-block-action"), run: () => void favoriteBlock(id) };
 }
 
-function blockActions(id: string, ids: string[], x: number, y: number, { one, all, writes, trees }: Record<"one" | "all" | "writes" | "trees", MenuGuard>, commentSelection: unknown, row?: FoldRow): MenuAction[] {
+function blockActions(id: string, ids: string[], x: number, y: number, { one, all, writes, trees }: Record<"one" | "all" | "writes" | "trees", MenuGuard>, commentSelection: unknown, row?: CommandRow): MenuAction[] {
   const multi = ids.length > 1;
   const commentRoot = threadRootOf(id);
   const commentParent = commentRoot ? docNode(commentRoot)!.parent! : id;

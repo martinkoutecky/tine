@@ -1,8 +1,8 @@
 import { admitWrittenRoute, adoptPageRead, holdReadingPlace } from "../navigation/index";
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
-import { beginRowReorderDrag, ownSelectionSurface, rootOutline, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
-import { AncestorCrumb, Block, BlockList, CollapseSurfaceContext, OutlineScopeContext, SurfaceContext } from "../render";
+import { beginRowReorderDrag, ownSelectionSurface, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
+import { AncestorCrumb, BlockList, RootBlock, SurfaceContext } from "../render";
 import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
 import { dragSidebarEdge, setLeftSidebarReserve } from "../sidebarSizing";
@@ -519,17 +519,7 @@ function BlockItem(props: {
         >
           {(n) => (
             <div id={bodyId} class="rs-item-body">
-              {/* GH #358, #1089: a block parked here is the root of this view, like a
-                  zoom root: it opens showing its children whatever its page says, and
-                  folds in this card only; descendants keep their own collapse state. */}
-              {(() => {
-                const outline = rootOutline(() => n().id);
-                return (
-                  <CollapseSurfaceContext.Provider value={outline.view}><OutlineScopeContext.Provider value={outline.scope}>
-                    <CommentSurface page={loadedPage(n().page)} roots={[n().id]}><Block id={n().id} /></CommentSurface>
-                  </OutlineScopeContext.Provider></CollapseSurfaceContext.Provider>
-                );
-              })()}
+              <RootBlock id={n().id} />
             </div>
           )}
         </Show>
