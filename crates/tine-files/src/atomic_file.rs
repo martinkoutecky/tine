@@ -676,6 +676,7 @@ impl PreparedWrite {
                     return Err(at("rename temporary file over target")(error));
                 }
                 self.published = true;
+                let _ = step(&self.target, "inspect");
                 Ok(Published::Done)
             }
         }
@@ -1103,9 +1104,11 @@ static STEP_HOOKS: std::sync::Mutex<Vec<(PathBuf, &str, StepHook)>> =
 
 /// Run `hook` once, on the publishing thread, at `step` of the next guarded
 /// replace of `target`, any thread's: `"exchange"` between the move to the
-/// displaced name and the exchange (an error is the exchange's own), or
-/// `"inspect"` between the exchange and the displaced file's inspection (an
-/// error is the inspection's).
+/// displaced name and the exchange (an error is the exchange's own; never
+/// reached where there is no exchange), or `"inspect"` right after the
+/// replace: before the displaced file's inspection (an error is the
+/// inspection's), or after the rename where there is no exchange (nothing is
+/// inspected, so an error does nothing).
 #[cfg(any(test, feature = "test-faults"))]
 pub fn on_step(
     target: &Path,

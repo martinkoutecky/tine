@@ -1,7 +1,7 @@
 // GH #944 comment 11: does a fold, unfold or task tick move the block under the pointer?
 // `installFoldProbe` is self-contained for WebDriver.execute; geometry is in CSS pixels.
-// It follows one block (by id) through every animation frame after an action and counts the
-// backend commands the action causes. `summarizeFold` is the pure reduction of those frames.
+// It follows one block (by id) through every drawn frame after an action (`installDrawnFrames` runs first)
+// and counts the backend commands the action causes. `summarizeFold` is the pure reduction of those frames.
 
 export function installFoldProbe(targetId) {
   const scroller = document.querySelector('.main-content');
@@ -15,10 +15,9 @@ export function installFoldProbe(targetId) {
     return sections().map(el => ({ label: label(el), height: el.getBoundingClientRect().height,
       above: !!t && !el.contains(t) && !!(el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) }));
   };
-  const p = window.__gh944fold = { frames: [], commands: {}, stopped: false, before: snapshot(), pointerEvents: [] };
+  const p = window.__gh944fold = { frames: [], commands: {}, before: snapshot(), pointerEvents: [] };
+  let box = target()?.getBoundingClientRect(); // as last drawn
   const sample = source => {
-    const t = target();
-    const box = t?.getBoundingClientRect();
     const agenda = scroller.querySelector('.agenda-block');
     return { t: performance.now(), source, top: box?.top ?? null, height: box?.height ?? null,
       scrollTop: scroller.scrollTop, scrollHeight: scroller.scrollHeight, clientHeight: scroller.clientHeight,
@@ -48,16 +47,11 @@ export function installFoldProbe(targetId) {
     document.addEventListener(type, on, true);
     p[`off-${type}`] = () => document.removeEventListener(type, on, true);
   }
-  const tick = () => {
-    if (p.stopped) return;
-    p.frames.push(sample('raf'));
-    p.raf = requestAnimationFrame(tick);
-  };
   p.frames.push(sample('initial'));
-  p.raf = requestAnimationFrame(tick);
+  const stopFrames = window.drawnFrames(() => [target()], ([rect]) => { box = rect; p.frames.push(sample('drawn')); });
   p.stop = () => {
-    p.stopped = true;
-    cancelAnimationFrame(p.raf);
+    stopFrames();
+    if (!p.frames.some(f => f.source === 'drawn')) throw new Error('no drawn frame was recorded');
     window.fetch = realFetch;
     p['off-pointerdown']?.(); p['off-keydown']?.();
     p.frames.push(sample('final'));

@@ -130,15 +130,8 @@ const EMPTY_FIRST_LINE = /^[ \t\r]*(\n|$)/;
 
 /** Whether the block's first line is a title: not empty, and no property, drawer or line of dates alone. */
 function startsWithTitle(raw: string): boolean {
-  const { property_regions, planning, drawers } = blockRegions(raw);
-  if (EMPTY_FIRST_LINE.test(raw) || property_regions.some(([from]) => from === 0) || drawers.some(({ range }) => range[0] === 0)) return false;
-  if (!planning.some(({ line }) => line[0] === 0)) return true;
-  // The regions list only a date that starts a line; the tree has every date on it.
-  for (const item of (parseBody(raw, "md")[0] as { inline: any[] }).inline) {
-    if (item.k === "break" || item.k === "hardbreak") break;
-    if (item.k !== "timestamp" && !(item.k === "plain" && !item.text.trim())) return true;
-  }
-  return false;
+  const { property_regions, title_dates, drawers } = blockRegions(raw);
+  return !(EMPTY_FIRST_LINE.test(raw) || title_dates || property_regions.some(([from]) => from === 0) || drawers.some(({ range }) => range[0] === 0));
 }
 
 /** The parser's reading of the text apart from the tags `moved` (member keys), blank space and where each
@@ -294,7 +287,8 @@ export function writeField(id: string, field: FieldId, value: string, refuse = (
   if (field === "scheduled" || field === "deadline") {
     const date = trimmed ? parseIsoDateLike(trimmed) : null;
     if (trimmed && !date) return refuse();
-    setSchedule(id, field, date);
+    // Clearing a cell that shows no date leaves the title alone, also one that is only a date (GH #1012).
+    if (date || readField(id, field)) setSchedule(id, field, date, undefined, date?.time ?? undefined);
     return true;
   }
 

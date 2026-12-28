@@ -12,6 +12,7 @@ import { startWebdriverApplication, stopWebdriverApplication, tauriCapabilities,
 import { ensureMainWindow } from './lib/e2e-main-window.mjs';
 import { openJournals, openPageByName } from './lib/e2e-navigation.mjs';
 import { generateRealisticGraph } from './generate-realistic-graph.mjs';
+import { installDrawnFrames } from './lib/drawn-frames.mjs';
 import { installFoldProbe, summarizeFold, classifyFold } from './lib/gh944-fold-probe.mjs';
 import { accountHomeFixture, assertAppLease } from './lib/e2e-account-home.mjs';
 import { ensurePrivateSessionBus } from './lib/e2e-session-bus.mjs';
@@ -276,6 +277,7 @@ try {
     connectionRetryTimeout: 60_000, capabilities: tauriCapabilities(app, 'default', process.platform, target.debuggerAddress)
   });
   await ensureMainWindow(browser);
+  await browser.execute(installDrawnFrames);
   try { await browser.setWindowRect(0, 0, 1280, 800); } catch (error) { results.windowRectError = String(error); }
   await browser.waitUntil(() => browser.execute(() => !!document.querySelector('.nav-item')), { timeout: 60_000 });
   await openJournals(browser);
