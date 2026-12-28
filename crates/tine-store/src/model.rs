@@ -78,6 +78,7 @@ use page_parse::{
 
 use crate::reference_occurrences::{BlockSignature, ReferenceFilter};
 use crate::store::TrashKind;
+use crate::{store::FileRev, watch::Stamp};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Read};
@@ -165,19 +166,50 @@ impl std::error::Error for ParserPanicked {}
 /// A config read: the effective config, its read problem and its text.
 pub(crate) type ConfigRead = (Config, Option<IoError>, Option<Arc<str>>);
 
-/// The config read at `path` through `source`, for open, the browser's file
+/// One reading of the config file at `path`: its text, and the stamp of exactly
+/// what was read, `None` without a file. The stamp has no metadata, only the
+/// bytes' revision, or none when they could not be read. Cost: one read and
+/// hash; a file over the parse limit is streamed once more for its revision.
+pub(crate) fn read_config_file<'a>(
+    source: &'a FileSource,
+    path: &Path,
+) -> (Option<Stamp>, io::Result<std::borrow::Cow<'a, str>>) {
+    if let Some(text) = memory_graph::memory_parse_text(source, path) {
+        return (None, text);
+    }
+    let (rev, text) = match read_parse_bytes_in(source, path) {
+        Ok((bytes, _)) => (
+            Some(FileRev::from_bytes(&bytes)),
+            crate::parsed_text::admit_owned(bytes, Format::from_path(path))
+                .map(std::borrow::Cow::Owned),
+        ),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return (None, Err(error)),
+        // Every text over the limit reads as the same config, whichever it is.
+        Err(error) => {
+            let streamed = fs::File::open(path).and_then(|mut f| FileRev::from_reader(&mut f));
+            let over = streamed
+                .ok()
+                .filter(|(_, len)| *len > PARSE_INPUT_MAX_BYTES);
+            (over.map(|(rev, _)| rev), Err(error))
+        }
+    };
+    (Some(Stamp::in_memory(None).with_rev(rev)), text)
+}
+
+/// The config `read` gives ([`read_config_file`]), for open, the browser's file
 /// replace and live reload: the parsed text; a missing file is the defaults
 /// with [`missing_config_problem`], or `None` (keep the config in effect) when
 /// `previous_from_file`, as Logseq's watcher ignores the unlink
 /// (watcher_handler.cljs `handle-changed!`): an iCloud placeholder or a sync
 /// tool's replace must not switch to the defaults' :legacy file names. Another
-/// read error is the defaults with that error. Cost: one read, one parse.
-pub(crate) fn read_config_at(
+/// read error is the defaults with that error. Cost: one parse.
+pub(crate) fn config_of_read(
     source: &FileSource,
     path: &Path,
+    read: io::Result<std::borrow::Cow<str>>,
     previous_from_file: bool,
 ) -> Option<ConfigRead> {
-    Some(match read_parse_input_in(source, path) {
+    Some(match read {
         Ok(text) => (Config::parse(&text), None, Some(Arc::from(text.as_ref()))),
         Err(error) if error.kind() == io::ErrorKind::NotFound && previous_from_file => return None,
         Err(error) if error.kind() == io::ErrorKind::NotFound => (
@@ -626,6 +658,8 @@ pub(crate) struct Graph {
     settings: RwLock<(Arc<Config>, Arc<JournalFormat>)>,
     pub(crate) config_read_problem: Option<IoError>,
     pub(crate) config_source: Option<Arc<str>>,
+    /// The stamp of the config file the open read, for the watcher to start from.
+    pub(crate) config_seen: Option<Stamp>,
     /// Launch/diff/save timings and load-pass accounting behind `Store::diagnostics`.
     pub(crate) diag: crate::launch_diag::DiagRecorder,
     pub(crate) storage_diag: Arc<tine_files::storage_diag::StorageCounters>,
@@ -2936,16 +2970,18 @@ impl Graph {
     /// `logseq/config.edn`: the one config read of a graph open.
     fn open_from(root: PathBuf, source: FileSource) -> Graph {
         let path = root.join(memory_graph::CONFIG_FILE);
-        let (config, problem, config_source) = read_config_at(&source, &path, false)
+        let (stamp, read) = read_config_file(&source, &path);
+        let (config, problem, config_source) = config_of_read(&source, &path, read, false)
             .expect("a read that keeps no previous config answers");
         let journal_format = config.journal_format();
         let mut graph = Self::empty_with_config(root, source, config, journal_format);
         graph.config_read_problem = problem;
         graph.config_source = config_source;
+        graph.config_seen = stamp;
         graph
     }
 
-    /// Install a config read ([`read_config_at`]) as the one this graph
+    /// Install a config read ([`config_of_read`]) as the one this graph
     /// opened with: the config, its journal formats, its problem and its
     /// text. Returns the read it replaces.
     pub(crate) fn set_config_read(&mut self, read: ConfigRead) -> ConfigRead {
@@ -2978,6 +3014,7 @@ impl Graph {
             settings: RwLock::new((Arc::new(config), Arc::new(journal_format))),
             config_read_problem: None,
             config_source: None,
+            config_seen: None,
             diag: crate::launch_diag::DiagRecorder::new(),
             #[cfg(any(test, feature = "test-faults"))]
             cache_publish_pause: std::sync::Mutex::new(None),

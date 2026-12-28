@@ -169,7 +169,8 @@ impl Graph {
         let undo = self.memory_files()?.replace(changes)?;
         let before = reread.then(|| {
             let path = self.root.join(CONFIG_FILE);
-            let read = super::read_config_at(&self.source, &path, false)
+            let read = super::read_config_file(&self.source, &path).1;
+            let read = super::config_of_read(&self.source, &path, read, false)
                 .expect("a read that keeps no previous config answers");
             self.set_config_read(read)
         });
