@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { applyOwnerPageRename, followRename } from "./document/graphRewrite";
 import { refreshAfterRename } from "./graph";
+import { followFileInViews } from "./navigation";
 import { paneRouter, resetPaneLayoutToSingle } from "./navigation/panes";
 import type { PaneSnapshot } from "./navigation/router";
 import { applyParsedSession, buildPersistedSession, parsePersistedSession, type PersistedSession } from "./navigation/session";
@@ -150,4 +151,15 @@ it("the panes and windows a narrow start keeps without showing them follow", () 
   const saved = buildPersistedSession();
   expect(JSON.stringify(saved)).not.toContain("Old");
   expect(saved.windows).toHaveLength(1);
+});
+
+it("they also follow a file that the window finds under a new page name", () => {
+  viewport.singlePane = true;
+  const at = (name: string) => ({ name, pageKind: "page" as const, path: "pages/Old.md" });
+  const kept: PaneSnapshot = { tabs: [{ history: [{ kind: "page", ...at("Old") }], pos: 0, pinned: false }], activeIndex: 0 };
+  applyParsedSession(parsePersistedSession(JSON.stringify({ ...plain("Here"), layout: { kind: "split", dir: "row", ratio: 0.5, children: [
+    { kind: "pane", paneId: "main", ...snapshot("Here") }, { kind: "pane", paneId: "side", ...kept },
+  ] } }))!);
+  followFileInViews(at("Old"), at("New"));
+  expect(buildPersistedSession().layout).toMatchObject({ children: [{}, { tabs: [{ history: [at("New")] }] }] });
 });

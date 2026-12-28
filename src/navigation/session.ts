@@ -12,7 +12,7 @@ import { installSessionPersistence } from "./sessionPersistence";
 import { mintPdfViewId, sameRoute, type PaneSnapshot, type SerializedTab } from "./router";
 import {
   allPaneIds,
-  feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter,
+  feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter, paneRouters,
   resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode,
 } from "./panes";
 import type { Route } from "./routeTypes";
@@ -630,8 +630,9 @@ export function followPagesInSession<T>(saved: T, follow: PageFollower): T {
   return walk(saved) as T;
 }
 
-/** The panes and windows a single-pane start keeps without showing them follow a rename too. */
-export function followPagesInRetained(follow: PageFollower): void {
+/** Every pane follows: the shown ones, and the panes and windows a single-pane start keeps without showing them. */
+export function rewritePagesAcrossPanes(follow: PageFollower): void {
+  for (const router of paneRouters()) router.rewritePages(follow);
   const next = followPagesInSession(retained, follow);
   if (next === retained) return;
   retained = next;

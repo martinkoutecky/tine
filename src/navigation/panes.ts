@@ -4,7 +4,7 @@ import {
   tabRoute, type AdoptedTab, type PaneSnapshot, type PaneRouter, type Tab,
 } from "./router";
 import { duplicateFeedRoute, fromRow, resolveForPlacement } from "../names";
-import { notifyNavigation, takeSplitAnchor, type ExternalPdfRead, type PageFollower, type PageLocation, type PdfRoute, type Route } from "./routeTypes";
+import { notifyNavigation, takeSplitAnchor, type ExternalPdfRead, type PageLocation, type PdfRoute, type Route } from "./routeTypes";
 import { publishPdfNavigationIntent } from "./pdfNavigation";
 import { registerPaneRouteProvider, installHistoryRouteContextAdapter, loadedPage, node as docNode, feedNames } from "../document";
 import { journalClock } from "../journal";
@@ -199,12 +199,11 @@ export function activePaneRoutes(): Route[] {
   return allPaneIds().map((id) => paneRouter(id).route());
 }
 
+/** The routers of every pane now on screen, in every window. Panes a single-pane start keeps are in session.ts. */
+export const paneRouters = () => [...routers.values()];
+
 export function rewritePageTargetAcrossPanes(from: PageLocation, to: PageLocation) {
   for (const router of routers.values()) router.rewritePageTarget(from, to);
-}
-
-export function rewritePagesAcrossPanes(follow: PageFollower) {
-  for (const router of routers.values()) router.rewritePages(follow);
 }
 
 export function removePageTargetAcrossPanes(target: PageLocation, deletedPath?: string) {

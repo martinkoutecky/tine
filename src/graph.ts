@@ -22,7 +22,7 @@ import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, Cr
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
-  resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, followPagesInRetained, removePageTargetAcrossPanes,
+  resetTabsToJournals, restoreSession, flushSession, resetPaneLayoutToSingle, removePageTargetAcrossPanes,
   rewritePagesAcrossPanes, open, hasRestoredSession, openConfiguredHomePage,
 } from "./navigation";
 import { fromRow } from "./names";
@@ -568,7 +568,6 @@ export function refreshAfterRename(follow: PageFollower, reopened?: ReturnType<P
   if (reopened) removePageTargetAcrossPanes(reopened);
   rewritePagesAcrossPanes(follow);
   followPagesInNavigation(follow);
-  followPagesInRetained(follow);
   followPagesInWorkspaces(follow);
   // Refetch the page index (`pageIndex.ts`). Every other reader follows the
   // rename's precise publication summary (its old and new names, the moved
