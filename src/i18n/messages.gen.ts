@@ -3421,8 +3421,10 @@ export interface MessageArgs {
   "unsaved-elsewhere-earlier": {};
   "unsaved-elsewhere-failed": { "error": string | number };
   "unsaved-elsewhere-graph": { "folder": string | number; "name": string | number };
+  "unsaved-elsewhere-held": {};
   "unsaved-elsewhere-help": {};
   "unsaved-elsewhere-unnamed": {};
+  "unsaved-elsewhere-unnamed-help": {};
   "unsaved-elsewhere-unreadable": { "file": string | number };
   "unsaved-recovery-copy-complete-recovery-data": {};
   "unsaved-recovery-copy-draft": {};

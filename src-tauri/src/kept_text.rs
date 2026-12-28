@@ -124,34 +124,39 @@ fn read(path: &Path) -> Result<Option<KeptText>, String> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(shown(path, error)),
     };
+    parse(path, &bytes).map(Some)
+}
+
+/// The text in the file `path`, which holds `bytes`.
+fn parse(path: &Path, bytes: &[u8]) -> Result<KeptText, String> {
     let name = path.file_name().and_then(|name| name.to_str());
     let id = name
         .ok_or_else(|| shown(path, "not a Unicode name"))?
         .into();
     let value: serde_json::Value =
-        serde_json::from_slice(&bytes).map_err(|error| shown(path, error))?;
+        serde_json::from_slice(bytes).map_err(|error| shown(path, error))?;
     let text = value["text"].as_str();
     let text = text.ok_or_else(|| shown(path, "holds no text"))?.to_owned();
     let at = value["at"].as_i64().unwrap_or(0);
     if value["version"] == VERSION {
         if let Ok(Stored { rev, place, .. }) = serde_json::from_value(value) {
-            return Ok(Some(KeptText {
+            return Ok(KeptText {
                 id,
                 rev,
                 place,
                 text,
                 at,
-            }));
+            });
         }
     }
-    Ok(Some(KeptText {
+    Ok(KeptText {
         id,
         // Whatever that version calls its states, other bytes are another one.
-        rev: digest(&bytes),
+        rev: digest(bytes),
         place: serde_json::Value::Null,
         text,
         at,
-    }))
+    })
 }
 
 fn make(folder: &Path) -> Result<(), String> {
@@ -334,7 +339,7 @@ pub(crate) fn graphs_in(data: &Path) -> Vec<String> {
         .collect()
 }
 
-/// One file that waits for a graph, read as it is.
+/// One file that waits for a graph, read once: `text` is what `bytes` hold.
 pub(crate) struct KeptFile {
     pub(crate) file: PathBuf,
     pub(crate) bytes: Vec<u8>,
@@ -353,9 +358,9 @@ pub(crate) fn files_of(data: &Path, id: &str) -> Result<Vec<KeptFile>, String> {
     let mut found = vec![];
     for entry in entries {
         let file = entry.map_err(|error| shown(&folder, error))?.path();
-        let kept = read(&file).ok().flatten();
-        let text = kept.map(|kept| (kept.place, kept.text, kept.at));
         let bytes = std::fs::read(&file).unwrap_or_default();
+        let kept = parse(&file, &bytes).ok();
+        let text = kept.map(|kept| (kept.place, kept.text, kept.at));
         found.push(KeptFile { file, bytes, text });
     }
     found.sort_by(|a, b| a.file.cmp(&b.file));

@@ -8,6 +8,7 @@ import { t } from "../i18n";
 import { bindingOwner, readOwned, writeOwned } from "../owned";
 import { writeClipboardText } from "../actions";
 import { keptPlaceName, placeOf } from "../keptText";
+import { refreshKeptElsewhere } from "../rootRecoveryState";
 import { dropRootRecoveryOffer } from "./RootRecoveryNotice";
 
 const textName = (text: ElsewhereText) =>
@@ -40,7 +41,7 @@ export function ElsewhereSection(props: { shown: (any: boolean) => void }) {
   const failed = (error: unknown) => {
     const token = error instanceof Error ? error.message : String(error);
     setMessage(token === "kept-elsewhere-back" ? t("unsaved-elsewhere-back")
-      : token === "draft-recovery-owner-held" ? t("root-recovery-owner-held")
+      : token === "draft-recovery-owner-held" ? t("unsaved-elsewhere-held")
       : t("unsaved-elsewhere-failed", { error: token }));
   };
   const load = async () => {
@@ -63,18 +64,20 @@ export function ElsewhereSection(props: { shown: (any: boolean) => void }) {
     if (sure.kind === "stale" || !sure.value) return;
     setMessage("");
     try {
-      const result = await writeOwned(owner, backend().throwAwayKeptElsewhere!(id, files));
+      // The texts are gone for the whole window, also when this panel was closed meanwhile.
+      const result = await writeOwned(bindingOwner(), backend().throwAwayKeptElsewhere!(id, files));
       if (result.kind === "stale") return;
       // Nothing is left to offer; what the user put aside with "Not now" stays put aside.
       if (result.value) dropRootRecoveryOffer(id);
     } catch (error) { if (alive) failed(error); }
-    await load();
+    await Promise.all([refreshKeptElsewhere(), alive ? load() : undefined]);
   };
   return <>
     <Show when={message()}><p role="status">{message()}</p></Show>
     <For each={graphs()}>{(kept) => <section class="unsaved-recovery-entry unsaved-elsewhere">
       <h3>{graphName(kept)}</h3>
       <p>{t("unsaved-elsewhere-help")}</p>
+      <Show when={kept.graph.folder === null}><p>{t("unsaved-elsewhere-unnamed-help")}</p></Show>
       <For each={kept.texts}>{(text) => <Text text={text} />}</For>
       <button class="settings-btn" type="button" onClick={() => void throwAway(kept)}>{t("unsaved-recovery-throw-away")}</button>
     </section>}</For>

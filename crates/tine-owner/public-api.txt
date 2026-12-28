@@ -518,6 +518,7 @@ pub fn tine_owner::namespace::GraphPaths::fmt(&self, &mut core::fmt::Formatter<'
 pub struct tine_owner::namespace::Namespace
 impl tine_owner::namespace::Namespace
 pub fn tine_owner::namespace::Namespace::graph(&self, &std::path::Path) -> core::result::Result<tine_owner::namespace::GraphPaths, tine_owner::OwnerError>
+pub fn tine_owner::namespace::Namespace::reserve(&self, &serde_json::value::Value, &str, &std::path::Path) -> core::result::Result<core::option::Option<alloc::vec::Vec<tine_owner::lock::OwnerLock>>, tine_owner::OwnerError>
 pub fn tine_owner::namespace::Namespace::resolve() -> core::result::Result<Self, tine_owner::OwnerError>
 pub fn tine_owner::namespace::check_socket_path(&std::path::Path) -> core::result::Result<(), tine_owner::OwnerError>
 pub fn tine_owner::namespace::directory() -> core::result::Result<std::path::PathBuf, tine_owner::OwnerError>

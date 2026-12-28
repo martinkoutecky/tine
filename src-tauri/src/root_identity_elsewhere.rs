@@ -14,9 +14,11 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use sha2::{Digest, Sha256};
+use tine_owner::lock::OwnerLock;
+use tine_owner::namespace::Namespace;
 use tine_owner::register::{Entry, Folder, GraphKey};
 
-use super::{keepers, orphan_owner_lock};
+use super::keepers;
 
 /// A graph that keeps unsaved texts which are not the open graph's.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -55,12 +57,13 @@ pub(crate) struct ElsewhereTexts {
     pub(crate) texts: Vec<ElsewhereText>,
 }
 
-fn listed_with_graph(
+/// The graphs whose unsaved texts the open graph `open`, in `folder`, lists.
+pub(crate) fn listed(
     data: &Path,
     settings: &serde_json::Value,
     open: &GraphKey,
     folder: &Folder,
-) -> Vec<(Elsewhere, Option<Entry>)> {
+) -> Vec<Elsewhere> {
     let listed = keepers(data, settings, open, folder).filter_map(|(id, owner)| {
         let missing = owner.as_ref().is_none_or(Entry::is_missing);
         let offered = owner.as_ref().is_some_and(|owner| owner.is_offered(folder));
@@ -72,20 +75,9 @@ fn listed_with_graph(
             name,
             missing,
         };
-        (missing || offered).then_some((graph, owner))
+        (missing || offered).then_some(graph)
     });
     listed.collect()
-}
-
-/// The graphs whose unsaved texts the open graph `open`, in `folder`, lists.
-pub(crate) fn listed(
-    data: &Path,
-    settings: &serde_json::Value,
-    open: &GraphKey,
-    folder: &Folder,
-) -> Vec<Elsewhere> {
-    let listed = listed_with_graph(data, settings, open, folder);
-    listed.into_iter().map(|(graph, _)| graph).collect()
 }
 
 fn token(data: &Path, file: &Path, bytes: &[u8]) -> String {
@@ -161,9 +153,19 @@ pub(crate) fn texts(data: &Path, graph: Elsewhere) -> Result<ElsewhereTexts, Str
 /// The graph was listed and is not any more: its folder is back, or its texts are gone.
 const BACK: &str = "kept-elsewhere-back";
 
-/// Remove the files of the graph `id` whose tokens `shown` holds, while it is still listed
-/// and `claim` can hold it: its own folder, when that is not the open one. `true`: it keeps
-/// none any more.
+/// Every other Tine is kept away from the graph `id`; this process has the one in `here`.
+fn reserve(settings: &serde_json::Value, id: &str, here: &Path) -> Result<Vec<OwnerLock>, String> {
+    // One process has the app's folder there.
+    if cfg!(any(target_os = "ios", target_os = "android")) {
+        return Ok(vec![]);
+    }
+    let reserved = Namespace::resolve().and_then(|owners| owners.reserve(settings, id, here));
+    let reserved = reserved.map_err(|error| error.to_string())?;
+    reserved.ok_or_else(|| super::HELD.into())
+}
+
+/// Remove the files of the graph `id` whose tokens `shown` holds, once `claim` keeps every
+/// host away from it, and while it is still listed. `true`: it keeps none any more.
 pub(crate) fn throw_away<Claim>(
     data: &Path,
     settings: &serde_json::Value,
@@ -171,14 +173,11 @@ pub(crate) fn throw_away<Claim>(
     folder: &Folder,
     id: &str,
     shown: &[String],
-    claim: impl FnOnce(Option<&Path>) -> Result<Claim, String>,
+    claim: impl FnOnce() -> Result<Claim, String>,
 ) -> Result<bool, String> {
-    let mut graphs = listed_with_graph(data, settings, open, folder).into_iter();
-    let (_, owner) = graphs.find(|(graph, _)| graph.id == id).ok_or(BACK)?;
-    let place = owner.as_ref().and_then(Entry::place);
-    // This process has the lock of the open graph's own folder.
-    let other = place.filter(|place| *place != Path::new(&folder.place));
-    let _claim = claim(other)?;
+    let _claim = claim()?;
+    let mut graphs = listed(data, settings, open, folder).into_iter();
+    graphs.find(|graph| graph.id == id).ok_or(BACK)?;
     let shown: HashSet<&str> = shown.iter().map(String::as_str).collect();
     let was_shown = |file: &Path, bytes: &[u8]| shown.contains(token(data, file, bytes).as_str());
     let mut parents: Vec<PathBuf> = vec![];
@@ -251,11 +250,11 @@ pub(crate) async fn throw_away_kept_elsewhere(
         let _load = state.graph_load.lock().unwrap();
         let settings = crate::settings::read_register(&app)?;
         let folder = Folder::read(&slot.root_key);
-        let claim = |place: Option<&Path>| {
+        let claim = || {
             if (state.graphs.read().unwrap()).draft_namespace_held(&id, &id, None) {
                 return Err(super::HELD.into());
             }
-            place.map(orphan_owner_lock).transpose()
+            reserve(&settings, &id, &slot.root_key)
         };
         throw_away(&data, &settings, &slot.key, &folder, &id, &files, claim)
     })

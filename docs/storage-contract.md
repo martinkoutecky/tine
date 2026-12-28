@@ -801,14 +801,19 @@ warns the user to keep it open; it is distinct from a rename that did not happen
 
 **Texts of other graphs** (`root_identity_elsewhere.rs`). A graph is not here when
 its folder is gone, its place is unknown (another graph took it), or Tine cannot
-name it. "Unsaved work" lists what such graphs keep, and what the open graph is
+name it. On iOS a place in the app's documents is looked for in the container of today.
+Not knowing is kept rare: every graph that only the older list of graphs names gets its
+entry with the next opening of any graph, before it can be taken off that list, and
+`tine serve` writes down a graph that no settings know. "Unsaved work" lists what such graphs keep, and what the open graph is
 offered: page texts (the newest of a page first) and box texts, whole, and every
 file that cannot be read, by name. They are never opened or saved from there. All
 graphs says how many graphs that are not here keep texts; that and the notice read
 no text. The list reads texts when it opens and after a removal. Throw away asks
 first and removes only files whose name and bytes are the ones listed, under
-graph_load, with the graph in no window of this process and its owner lock taken
-(desktop); a graph whose folder is back is refused, and so keeps everything.
+graph_load, with the graph in no window of this process and, on desktop, open in no
+other: every held owner lock of the account counts, except that of a folder known to be
+another graph's (`Namespace::reserve`), since a graph can be open where no settings say.
+What is listed and its token come from one reading of the file. A graph whose folder is back is refused, and so keeps everything.
 Nothing else removes such texts: not "Not now", not removing the graph from the
 list. A graph whose folder is there and is not the open one is not listed; its
 texts wait for it.

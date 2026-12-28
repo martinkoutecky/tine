@@ -117,14 +117,25 @@ impl Entry {
         if moved { &self.place } else { &self.key }.clone()
     }
 
+    /// Its place as the system spells it now: on iOS in the app's container of today, by
+    /// the rule of [`is_container_rebase`]. `None`: that cannot be told.
+    fn place_now(&self) -> Option<PathBuf> {
+        let place = self.place()?;
+        match ios_container_parts(place).filter(|_| on_ios()) {
+            Some((_, _, below)) => Some(documents()?.join(below.iter().collect::<PathBuf>())),
+            None => Some(place.to_owned()),
+        }
+    }
+
     /// Whether the disk says that its folder is not at its place any more. No other
     /// error says so, and neither does an unknown place. A link there leads elsewhere.
     fn is_gone(&self) -> bool {
-        let place = Path::new(&self.place);
-        match std::fs::metadata(place) {
-            Err(error) => self.place().is_some() && error.kind() == std::io::ErrorKind::NotFound,
-            Ok(_) => Store::canonical_root(place).is_ok_and(|real| real != place),
-        }
+        self.place_now().is_some_and(|place| {
+            std::fs::metadata(&place).map_or_else(
+                |error| error.kind() == std::io::ErrorKind::NotFound,
+                |_| Store::canonical_root(&place).is_ok_and(|real| real != place),
+            )
+        })
     }
 
     /// Whether it is not here: its folder is gone, or nobody knows where it is.
@@ -222,14 +233,24 @@ impl Folder {
 
     /// The graph `key` is in this folder, and no other graph is. Answers the place it
     /// left. A part of the one settings write of an open or a move. A graph that was here before
-    /// keeps its id: nobody knows where it is.
+    /// keeps its id: nobody knows where it is. The graphs that only an earlier Tine's list
+    /// names get their entry, so that one taken off that list is still known.
     pub fn arrive(&self, settings: &mut Value, key: &GraphKey) -> Option<String> {
-        let new = written(settings).all(|entry| entry.key != key.0);
+        let mut entries: Vec<_> = written(settings).collect();
+        let before = entries.len();
+        for path in known(settings) {
+            if !entries.iter().any(|at| at.key == path || at.place == path) {
+                entries.push(Entry::new(path));
+            }
+        }
+        if entries.iter().all(|entry| entry.key != key.0) {
+            entries.push(Entry::new(&key.0));
+        }
         if settings["graphs"].is_null() {
             settings["graphs"] = json!([]);
         }
         let all = settings["graphs"].as_array_mut()?;
-        all.extend(new.then(|| json!(Entry::new(&key.0))));
+        all.extend(entries.drain(before..).map(|entry| json!(entry)));
         let mut left = self.place.clone();
         for written in all {
             let Ok(mut entry) = Entry::deserialize(&*written) else {
@@ -264,8 +285,21 @@ fn is_container_rebase(old: &str, new: &str) -> bool {
 fn on_ios() -> bool {
     cfg!(target_os = "ios")
 }
+/// The app's documents in its container of today, on iOS.
+#[cfg(not(test))]
+fn documents() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")?;
+    std::fs::canonicalize(Path::new(&home).join("Documents")).ok()
+}
 #[cfg(test)]
-use tests::on_ios;
+use tests::{documents, on_ios};
+
+/// Every folder that a graph is known to be in.
+pub(crate) fn places(settings: &Value) -> impl Iterator<Item = String> + '_ {
+    let places = written(settings).map(|entry| entry.place);
+    let all = places.chain(known(settings).map(str::to_owned));
+    all.filter(|place| !place.is_empty())
+}
 
 fn known(settings: &Value) -> impl Iterator<Item = &str> {
     let graphs = settings["known_graphs"].as_array().into_iter().flatten();

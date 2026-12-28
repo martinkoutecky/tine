@@ -347,6 +347,8 @@ kept-text-unreadable = { $count ->
     }
 unsaved-elsewhere-graph = { $name } — { $folder }
 unsaved-elsewhere-unnamed = A graph Tine cannot name
+unsaved-elsewhere-unnamed-help = Tine does not know which folder this graph is in. If you still have the folder, open it as a graph instead: its texts are with it then.
+unsaved-elsewhere-held = Another Tine window or process may still have this graph open. Close the others, wait until they have finished, then try again. Nothing was removed.
 unsaved-elsewhere-help = These unsaved texts are not this graph's. Copy what you need, or throw them away.
 unsaved-elsewhere-earlier = An earlier text of the same page.
 unsaved-elsewhere-deletion = A deletion that was not finished.

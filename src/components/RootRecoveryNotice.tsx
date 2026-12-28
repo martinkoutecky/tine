@@ -1,7 +1,7 @@
 import { For, createSignal } from "solid-js";
 import { t, msg } from "../i18n";
 import { backend } from "../interface";
-import { rootRecoveryOffers, setRootRecoveryOffers, refreshRootRecovery } from "../rootRecoveryState";
+import { rootRecoveryOffers, setRootRecoveryOffers, refreshKeptElsewhere, refreshRootRecovery } from "../rootRecoveryState";
 import type { Orphan } from "../interface/ipc.gen";
 import { refuseStaleWrite } from "../binding";
 import { bindingOwner, writeOwned } from "../owned";
@@ -44,7 +44,7 @@ export function RootRecoveryNotice() {
       // imported draft may be conflicted, so showing it cannot require a save.
       await bindHost({refreshLoaded:true});
       if (!owner()) return;
-      await Promise.all([refreshRootRecovery(),loadKeptTexts()]);
+      await Promise.all([refreshRootRecovery(),refreshKeptElsewhere(),loadKeptTexts()]);
       if (error) throw error;
     } catch (error) {
       const token = error instanceof Error ? error.message : String(error);

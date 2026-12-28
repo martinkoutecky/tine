@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createResource, onCleanup } from "solid-js";
+import { For, Show, createEffect, createResource, on, onCleanup } from "solid-js";
 import { backend, readOr } from "../interface";
 import { t } from "../i18n";
 import { graphMeta } from "../graphSession";
@@ -9,8 +9,9 @@ import { canRevealInFileManager } from "../nativeChrome";
 import { writeClipboardText } from "../actions";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
 import { ownedWhen, writeOwned } from "../owned";
-import { openUnsavedRecovery, unsavedRecoveryOpen } from "../unsavedRecovery";
-import { useWindowId } from "../windowRealm";
+import { openUnsavedRecovery } from "../unsavedRecovery";
+import { graphsElsewhere, refreshKeptElsewhere } from "../rootRecoveryState";
+import { onAppReturn, useWindowId } from "../windowRealm";
 
 /** A view of the same registry and operations as the sidebar, never a graph file. */
 export function AllGraphs(props: { actions?: GraphNavigationActions } = {}) {
@@ -18,10 +19,11 @@ export function AllGraphs(props: { actions?: GraphNavigationActions } = {}) {
   const rows = () => readOr(graphs, [], "known graphs") ?? [];
   const actions = () => props.actions ?? graphNavigationActions;
   const windowId = useWindowId();
-  // Asked again when "Unsaved work", where such texts are thrown away, opens or closes. No text is read.
-  const [elsewhere] = createResource(() => ({ open: unsavedRecoveryOpen(windowId) }),
-    () => backend().keptElsewhere?.() ?? Promise.resolve([]));
-  const missing = () => readOr(elsewhere, [], "kept texts of other graphs")?.filter((graph) => graph.missing).length ?? 0;
+  const missing = () => graphsElsewhere()?.filter((graph) => graph.missing).length ?? 0;
+  const askKept = () => void refreshKeptElsewhere();
+  // With the list of graphs, and when the user comes back, perhaps with the drive.
+  createEffect(on([rows, () => graphMeta()?.root], askKept));
+  onCleanup(onAppReturn(askKept));
   let list!: HTMLDivElement;
   let alive = true;
   let focused = false;

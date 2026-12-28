@@ -132,6 +132,34 @@ const scenarios = {
     } finally { await kill(); fs.renameSync(A, X); }
     return r;
   },
+  // All graphs is open while the notice's texts are taken into this graph.
+  async recover_ends_the_line() {
+    fs.renameSync(A, gone); await launch(B); await allGraphs(); const r = { before: await line() };
+    await click('[data-testid="root-recovery-notice"] button', "Recover into this graph"); await sleep(6000);
+    r.after = { line: await line(), notices: (await seen()).notices }; await shot("recovered-line"); return r;
+  },
+  // A graph that only an older Tine's list names is taken off that list, its folder still there.
+  async old_list_removed() {
+    setSettings(s => { delete s.graphs; s.known_graphs = [A, B].map(p => ({ name: path.basename(p), path: p })); });
+    await launch(B); await allGraphs(); const r = { before: await line() };
+    r.removed = await rowButton(A, "Remove from this list"); await sleep(2000);
+    r.after = { line: await line(), rows: await browser.execute(() => document.querySelectorAll(".all-graphs-row").length), known: settings().known, stores: stores() };
+    await shot("old-list"); return r;
+  },
+  // `tine serve` has a graph open that the settings of the app do not know.
+  async served_elsewhere() {
+    const id = Object.keys(stores())[0]; const r = {};
+    setSettings(s => { delete s.graphs; s.known_graphs = [B].map(p => ({ name: path.basename(p), path: p })); });
+    const env = { ...base }; delete env.TINE_GRAPH;
+    await launch(B); await allGraphs(); r.unknown = await line();
+    await click("button", "Unsaved texts of graphs"); await sleep(2000); r.panel = (await panelText())?.slice(0, 400); await shot("unnamed");
+    const saved = { files: contents().length, pages: pages(A) };
+    const serve = spawn(app, ["serve", A], { env, stdio: ["ignore", log, log] }); await sleep(4000);
+    await click(".unsaved-elsewhere button", "Throw away"); await answerDialog();
+    r.whileServed = { panel: (await panelText())?.slice(0, 700), files: contents().length, pages: pages(A), saved }; await shot("served");
+    await close(); await sleep(1000); r.lineOnceServed = await line(); r.graphs = settings().graphs.map(g => g.place); r.known = settings().known;
+    serve.kill("SIGTERM"); r.id = id; return r;
+  },
   async recover_then_look() {
     fs.renameSync(A, gone); await launch(B);
     await openPageByName(browser, "Notes"); await sleep(1500);

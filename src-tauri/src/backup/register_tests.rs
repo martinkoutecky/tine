@@ -496,6 +496,34 @@ fn the_command_line_where_another_graph_got_its_name() {
     assert!(served.is_err(), "{served:?}");
 }
 
+/// A graph that only the command line uses is known from then on, and stays out of the
+/// list of graphs. Settings that take no write do not keep it from being served.
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+#[test]
+fn the_command_line_in_a_graph_the_app_never_opened() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = Disk::new();
+    let other = d.graph("c", Some(OTHER));
+    let theirs = d.open(&other);
+    let served = d.graph("a", None);
+    let mode = |mode| fs::set_permissions(&d.data, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o555);
+    let unwritten = d.serve("a");
+    mode(0o755);
+    let key = d.serve("a").unwrap();
+    assert_eq!(unwritten, Ok(key.clone()));
+    d.text(&key, "typed");
+    let listed = || {
+        let folder = Folder::read(&other);
+        crate::root_identity::elsewhere::listed(&d.data, &d.settings(), &theirs, &folder)
+    };
+    assert_eq!(listed(), vec![]);
+    assert_eq!(d.settings()["known_graphs"].as_array().unwrap().len(), 1);
+    assert_eq!(d.settings()["last_graph_path"], other.display().to_string());
+    fs::remove_dir_all(&served).unwrap();
+    assert_eq!(listed()[0].name.as_deref(), Some("a"));
+}
+
 /// `tine serve` in a renamed graph writes its place first, so that no other graph is
 /// offered the texts it works on. When it cannot, nothing is
 /// served.
