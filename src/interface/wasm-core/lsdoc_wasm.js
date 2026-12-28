@@ -3111,6 +3111,10 @@ function __wbg_get_imports() {
         __wbg___wbindgen_throw_ea4887a5f8f9a9db: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_entries_c261c3fa1f281256: function(arg0) {
+            const ret = Object.entries(arg0);
+            return ret;
+        },
         __wbg_error_93e15b0debaf64cc: function(arg0, arg1) {
             console.error(getStringFromWasm0(arg0, arg1));
         },

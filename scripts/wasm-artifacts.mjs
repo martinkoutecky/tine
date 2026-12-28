@@ -41,7 +41,8 @@ export const wasmArtifacts = [
   // Rust paste_outline and lsdoc::parse_outline moved into lite wasm (text unit 3): 1,730,480 parser bytes on the merge.
   // The export's colour rule (html_sanitize) and the pages moved since: 1,734,108 parser bytes on the merge (WSM: measured + 2,000).
   // The one place that finds and rewrites a block's title: 1,745,902 parser and 5,003,235 core bytes (WSM: measured + 2,000).
-  { dir: "src/interface/wasm", feature: null, maxBytes: 1_747_902 },
+  // A block edit's request is read by the edit's own serde derive: 1,766,441 parser and 5,023,098 core bytes (WSM: measured + 2,000).
+  { dir: "src/interface/wasm", feature: null, maxBytes: 1_768_441 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.
@@ -58,7 +59,7 @@ export const wasmArtifacts = [
   // The same rebuild: 4,986,097 core bytes (WSM: measured + 2,000).
   // Definition lists, byte marks and the page icon in the text crate, on the merge with the rename step: 4,985,115 core bytes (WSM: measured + 2,000).
   // A split save keeps the keys of the blocks it wrote: 4,989,800 core bytes (WSM: measured + 2,000).
-  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 5_005_235 },
+  { dir: "src/interface/wasm-core", feature: "core", maxBytes: 5_025_098 },
 ];
 
 /** The one size check for a vendored module, used before regeneration writes

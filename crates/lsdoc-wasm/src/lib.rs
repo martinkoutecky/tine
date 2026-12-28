@@ -648,52 +648,26 @@ pub fn edit_block_regions_json(
     regions: &JsValue,
     request: &JsValue,
 ) -> Result<String, JsValue> {
-    use block_regions::Edit;
-    fn get(v: &JsValue, key: &str) -> JsValue {
-        js_sys::Reflect::get(v, &JsValue::from_str(key)).unwrap_or(JsValue::UNDEFINED)
-    }
-    fn text(v: &JsValue, key: &str) -> String {
-        get(v, key).as_string().unwrap_or_default()
-    }
-    fn optional(v: &JsValue, key: &str) -> Option<String> {
-        get(v, key).as_string()
+    // Only strings and flags count: a request leaves out or nulls a value it does not give.
+    // `as_string` also replaces half a surrogate pair, which JSON text would refuse.
+    let mut given = serde_json::Map::new();
+    for pair in js_sys::Object::entries(&js_sys::Object::from(request.clone())).iter() {
+        let pair = js_sys::Array::from(&pair);
+        let value = pair.get(1);
+        let value = (value.as_string().map(Into::into)).or_else(|| value.as_bool().map(Into::into));
+        if let (Some(key), Some(value)) = (pair.get(0).as_string(), value) {
+            given.insert(key, value);
+        }
     }
     let r = regions_from_js(raw, regions)?;
-    if text(request, "kind") == "reattach_properties" {
+    let text = |key: &str| given.get(key).and_then(|v: &serde_json::Value| v.as_str());
+    if text("kind") == Some("reattach_properties") {
         return r
-            .reattach_org_properties(raw, &text(request, "hidden"))
+            .reattach_org_properties(raw, text("hidden").unwrap_or_default())
             .map_err(|e| JsValue::from_str(&e));
     }
-    let edit = match text(request, "kind").as_str() {
-        "fold" => Edit::Fold {
-            value: get(request, "value").as_bool(),
-        },
-        "property" => Edit::Property {
-            key: text(request, "key"),
-            value: optional(request, "value"),
-            exact: get(request, "exact").as_bool().unwrap_or(false),
-        },
-        "planning" => Edit::Planning {
-            which: text(request, "which"),
-            value: optional(request, "value"),
-        },
-        "strip_copy" => Edit::StripCopy {
-            template: get(request, "template").as_bool().unwrap_or(false),
-        },
-        "visible" => Edit::Visible,
-        "normalize_planning" => Edit::NormalizePlanning,
-        "title" => Edit::Title {
-            heading: optional(request, "heading"),
-            marker: optional(request, "marker"),
-            priority: optional(request, "priority"),
-            append: optional(request, "append"),
-        },
-        "drawer_row" => Edit::DrawerRow {
-            name: text(request, "name"),
-            value: text(request, "value"),
-        },
-        _ => return Err(JsValue::from_str("Invalid structural operation")),
-    };
+    let edit = serde_json::from_value(given.into())
+        .map_err(|_| JsValue::from_str("Invalid structural operation"))?;
     r.apply(raw, is_org, edit)
         .map_err(|e| JsValue::from_str(&e))
 }

@@ -677,6 +677,8 @@ pub use crate::page_preamble::{
     page_header, page_header_in, page_header_only, HeaderEntry, PageHeader,
 };
 
+/// The derive is the one place that says how the window's request is read. A
+/// variant it skips is the core's own, and refused from the window.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Edit {
@@ -690,6 +692,7 @@ pub enum Edit {
         #[serde(default)]
         exact: bool,
     },
+    #[serde(skip)]
     Properties {
         values: Vec<(String, String)>,
     },
@@ -698,6 +701,7 @@ pub enum Edit {
         value: Option<String>,
     },
     StripCopy {
+        #[serde(default)]
         template: bool,
     },
     Visible,
@@ -713,6 +717,7 @@ pub enum Edit {
         name: String,
         value: String,
     },
+    #[serde(skip)]
     ClockOut {
         value: String,
     },
