@@ -14,6 +14,7 @@ import { HostClient } from "./client";
 import { settle } from "./settle";
 import { beginPageHeaderEdit, finishPageHeaderEdit } from "../edits/properties";
 import { setRaw } from "../edits/blocks";
+import { captureToPage } from "../edits/capture";
 import { redo, undo } from "../history";
 import { runSequence } from "./planner";
 import { createMemo, createRoot } from "solid-js";
@@ -241,6 +242,24 @@ it("a key pressed as early as possible never takes the place of a text whose fil
   expect(buffers["pages/Alpha.md"].bytes).toBe("- first text\n");
   expect(pageToDto("Alpha")!.blocks[0].raw).toBe("first text");
   expect(pageFrozen("Alpha")).toBe(false);
+  vi.useRealTimers();
+}, 60_000);
+
+it("a quick capture goes after a text whose file was deleted after the window bound", async () => {
+  const { before } = await textWithoutFile();
+  await bindHost({ held: before });
+  const read = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
+  const captured = captureToPage("Alpha", "- captured");
+  for (let i = 0; !queued.length && i < 100; i++) await ticks();
+  await pump(1);
+  client.sendNow("Alpha");
+  await pump(1);
+  // The text without a file still waits for the user, and says so; the capture stands with it.
+  expect(await captured).toBe(false);
+  const { buffers } = await peer.rpc<{ buffers: Record<string, { bytes: string }> }>({ op: "inspect" });
+  expect(buffers["pages/Alpha.md"].bytes).toBe("- first text\n- captured\n");
+  expect(pageToDto("Alpha")!.blocks.map(block => block.raw)).toEqual(["first text", "captured"]);
+  read.mockRestore();
   vi.useRealTimers();
 }, 60_000);
 

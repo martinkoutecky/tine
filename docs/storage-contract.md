@@ -2009,11 +2009,15 @@ it, the window asks again after 1 s. The window keeps the page open until that t
 in its file (`HostClient.owes`), so no later view reads the old file. Without this the page showed its file, and an
 early key replaced the recovered text and its only copy. A file can be deleted after
 the window bound, so while such a text waits a page without a file asks the host too:
-it takes input once the host answered with the text or with none. A page with a file
+it takes input once the host answered with the text or with none. A write that loads
+its page and writes at once (a capture, a shared text or query, a property's type, a
+day's notes) waits for that one answer (`heldTextAsked`) and goes after the text it
+brings; a host that cannot answer refuses it. A page with a file
 not in `unsaved` costs no call. Wire-only; unit cost: one Open per listed page, and per
 page without a file loaded while a text waits (nothing persisted).
 Proof `src/document/host/wiring.heldText.test.ts`, `scripts/e2e-cut-off-work.mjs`,
 `src/document/host/nativeConformance.test.ts`,
+`src/document/edits/heldTextWrites.test.ts`,
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `s9_draft_status_names_recovered_and_unsaved_pages`,
 `src/graphDraftStatus.test.tsx`.

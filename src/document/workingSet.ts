@@ -3,7 +3,7 @@ import { fromFile as file, type BrandedPageTarget as PageTarget } from "../names
 import { holdsCommittedFile, journalFeedDestination, loadedDayDestination, selectedJournalDay, type DayDestination } from "./dayDestination";
 import { activatePageInstance, pageInstanceGenerations, retirePageInstance } from "./instance";
 import { heldTargets } from "./resultWriteTarget";
-import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone, whenPublished } from "./host/wiring";
+import { baseRevFor, deferExternalDelivery, deletePageOnDisk, deliverPendingChanges, forgetSaveState, heldTextAsked, hostBlocksReload, hostHolds, isConflicted, pageFrozen, rekeyPage, releaseHolds, setBaseRev, unsettledPages, untombstone, whenPublished } from "./host/wiring";
 import { doc, editPages, hydrateWorkingSet, setDoc, setPageKind, setPageDay, writeWholePages, loadedPage, loadedPageByPath, type ReadonlyFeedPage } from "./model";
 import { batch } from "solid-js";
 import { pageClock } from "./queryResultsEpoch";
@@ -386,17 +386,21 @@ export function admitSelectedJournalDay({ page, target }: NonNullable<ReturnType
  * page's own name (another spelling, an alias or a date can resolve to it),
  * and that file (null: none yet, the slot under `absent`'s name). "stale"
  * when `owner` retired; a failed read rejects. With `reuseAt`, a loaded page
- * that already holds that file (null: none yet) is admitted without a read. */
+ * that already holds that file (null: none yet) is admitted without a read.
+ * A text the page host may hold for the page is in it first (`heldTextAsked`). */
 export async function admitPageFile(
   name: string, kind: PageKind, owner: Owner, absent: PageDto, reuseAt?: string | null,
 ): Promise<PageAdmission> {
-  if (reuseAt !== undefined && owner() && holdsCommittedFile(loadedPage(name), reuseAt)) return { kind: "admitted", target: { name, file: reuseAt } };
-  const result = await admitRead(owner, () => backend().getPage(name, kind), dto => [name, ...(dto ? [dto.name] : [])], (dto): PageAdmission => {
+  const reused: PageAdmission | false = reuseAt !== undefined && owner() && holdsCommittedFile(loadedPage(name), reuseAt)
+    && { kind: "admitted", target: { name, file: reuseAt } };
+  const result = reused ? { kind: "current" as const, value: reused } : await admitRead(owner, () => backend().getPage(name, kind), dto => [name, ...(dto ? [dto.name] : [])], (dto): PageAdmission => {
     const page: PageDto & { id?: string } = dto ?? absent;
     const refusal = ensurePageLoaded(page, true);
     return refusal ? { kind: "refused", refusal } : { kind: "admitted", target: { name: page.name, file: page.id || null } };
   });
-  return result.kind === "stale" ? result : result.value;
+  if (result.kind === "stale") return result;
+  if (result.value.kind === "admitted") await heldTextAsked(result.value.target.name);
+  return owner() ? result.value : { kind: "stale" };
 }
 
 /** Where an admitted write lands: the name slot and the file it holds (null: no file yet). */

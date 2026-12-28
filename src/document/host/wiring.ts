@@ -357,29 +357,47 @@ function watch(): void {
   });
 }
 
-const showing = new Set<string>();
+const showing = new Map<string, Promise<void>>();
+/** For a write that loads its page and writes at once: resolves when loaded page
+ * `name` shows the text the host may hold for it, or has none, so the write goes
+ * after that text. If the host cannot answer now, the page stays frozen. */
+export async function heldTextAsked(name: string): Promise<void> {
+  const path = unshownFile(name);
+  if (path !== undefined) await showHeld(name, path);
+}
+
 /** Open loaded page `name`, for which the host holds a text beside the file
  * `path` (null: may hold one): the answer puts that text in the page, which
- * takes input from then on. One the host cannot give now is asked for again. */
-async function showHeld(name: string, path: string | null): Promise<void> {
+ * takes input from then on. One the host cannot give now is asked for again.
+ * Whoever asks for the same text meanwhile waits for the same answer. */
+function showHeld(name: string, path: string | null): Promise<void> {
   const c = host();
   const asked = path ?? nameEntry(name);
-  if (!c || showing.has(asked)) return;
-  showing.add(asked);
-  const instance = pageInstanceGeneration(name);
+  const asking = showing.get(asked);
+  if (asking || !c) return asking ?? Promise.resolve();
+  const answer = Promise.resolve().then(() => askHeld(c, name, path)).then((shown) => {
+    if (client !== c) return;
+    showing.delete(asked);
+    setUnshown((held) => new Map([...held ?? []].filter(([, file]) => file !== shown)));
+  });
+  showing.set(asked, answer);
+  return answer;
+}
+
+/** The file whose held text loaded page `name` shows now; null when none. */
+async function askHeld(c: HostClient, name: string, path: string | null): Promise<string | null> {
   const release = c.acquire(name, path === null ? {} : { at: { path } });
-  try {
-    await c.whenIdle(name);
-    // A name the host opens no page for (an alias, say) has no text there to lose.
-    const refusal = c.refusal(name);
-    const none = path === null && typeof refusal === "object" && refusal !== null
-      && refusal.reason !== "failed" && refusal.reason !== "not-admitted";
-    if (client === c && instance !== null && (none || c.isOpen(name))) answered.add(instance);
-    else await new Promise((resolve) => setTimeout(resolve, 1000));
-  } finally { showing.delete(asked); }
-  const shown = c.isOpen(name) ? path ?? c.pathOf(name) : null;
-  if (client === c) setUnshown((held) => new Map([...held ?? []].filter(([, file]) => file !== shown)));
+  await c.whenIdle(name);
+  // A name the host opens no page for (an alias, say) has no text there to lose.
+  const refusal = c.refusal(name);
+  const none = path === null && typeof refusal === "object" && refusal !== null
+    && refusal.reason !== "failed" && refusal.reason !== "not-admitted";
+  // The answer may have replaced the page: the one loaded now has it.
+  const instance = pageInstanceGeneration(name);
+  if (client === c && instance !== null && (none || c.isOpen(name))) answered.add(instance);
+  else await new Promise((resolve) => setTimeout(resolve, 1000));
   release();
+  return c.isOpen(name) ? path ?? c.pathOf(name) : null;
 }
 
 let watchingPending = false;
