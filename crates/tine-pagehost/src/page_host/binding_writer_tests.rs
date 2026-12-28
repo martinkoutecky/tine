@@ -191,6 +191,78 @@ fn a_page_whose_draft_cannot_be_made_does_not_wait() {
     live.host.stop();
 }
 
+/// A file that is gone is no text: its removal starts no wait and ends one that
+/// runs. Kept by the user, the typed text is a file again at once.
+#[test]
+fn a_removed_file_is_not_waited_for() {
+    for waits in [false, true] {
+        let live = Live::new(&[("pages/a.md", FIRST)]);
+        live.submits_wait();
+        let (key, page) = live.open("pages/a.md");
+        let version = match waits {
+            true => live.external(&key, SAVED).version,
+            false => page.version,
+        };
+        let typed = "- one\n- two typed\n";
+        live.submit(&key, typed, version, None).unwrap();
+        fs::remove_file(live.root.join(&key)).unwrap();
+        live.wait(&key, "the removal", |mail| {
+            (mail.page.as_ref()).is_some_and(|page| page.disk == Some(DiskToken::NoFile))
+        });
+        let (session, removed) = (live.host.session(), Instant::now());
+        let (id, version) = (live.id(), live.version(&key));
+        let kept = live.host.discard(session, id, &key, version, Some(true));
+        kept.unwrap();
+        assert!(live.answer(&key, id).answer.unwrap().took);
+        while !live.root.join(&key).exists() {
+            let took = removed.elapsed();
+            assert!(
+                took < Duration::from_millis(1700),
+                "waits {waits}: {took:?}"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(live.disk(&key), typed);
+        live.host.stop();
+    }
+}
+
+/// A program deletes the file, writes the first half a second later and the
+/// rest after another second, while the user types a word every 100 ms.
+#[test]
+fn a_program_that_deletes_the_file_and_writes_it_anew_keeps_all_its_text() {
+    let live = Live::new(&[("pages/a.md", FIRST)]);
+    let (key, page) = live.open("pages/a.md");
+    let path = live.root.join(&key);
+    let program = std::thread::spawn(move || {
+        let second = Duration::from_secs(1);
+        std::thread::sleep(Duration::from_millis(250));
+        fs::remove_file(&path).unwrap();
+        std::thread::sleep(second);
+        let mut file = fs::File::create(&path).unwrap();
+        file.write_all(b"- the first half\n").unwrap();
+        std::thread::sleep(second);
+        file.write_all(b"- the rest\n").unwrap();
+    });
+    let (mut typed, mut version) = (FIRST.to_owned(), page.version);
+    for n in 0..30 {
+        typed += &format!("- typed{n}.\n");
+        let id = live.submit(&key, &typed, version, None).unwrap();
+        version = live.answer(&key, id).page.unwrap().version;
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    program.join().unwrap();
+    std::thread::sleep(Duration::from_secs(4));
+    let disk = live.disk(&key);
+    for half in ["the first half", "the rest"] {
+        assert!(disk.contains(half), "{half:?}: lost from {disk:?}");
+    }
+    for n in 0..30 {
+        assert!(live.keeps(&key, &format!("typed{n}.")), "word {n}");
+    }
+    live.host.stop();
+}
+
 /// Run `action` while a program writes `rel` again and again, for longer than a
 /// save waits: the same bytes in place, so that the file always holds that text.
 fn while_written<R>(live: &Live, rel: &str, action: impl FnOnce() -> R) -> (R, Duration) {

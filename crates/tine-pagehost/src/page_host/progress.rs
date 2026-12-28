@@ -38,7 +38,8 @@ struct Timing {
     /// failure's backoff is not.
     urgent: bool,
     retry: Option<u64>,
-    /// When another program's write of the file was first and last seen.
+    /// When another program's write of the file was first and last seen; `None`
+    /// also once the file is gone.
     others: Option<(u64, u64)>,
     /// Since when the page has words that no draft has.
     bare: Option<u64>,
@@ -250,6 +251,13 @@ fn apply_events(
                 touched.insert(page.clone());
                 if let Some(t) = times.get_mut(page) {
                     t.written(now);
+                }
+            }
+            // The file is gone: there is no text to wait for.
+            Event::Observed { page, bytes: None } => {
+                touched.insert(page.clone());
+                if let Some(t) = times.get_mut(page) {
+                    t.others = None;
                 }
             }
             Event::OperationDropped(dropped) => {

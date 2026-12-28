@@ -310,10 +310,13 @@ impl ProductionIo {
         };
     }
 
-    /// A read found `page`'s file as `look`.
+    /// A read found `page`'s file as `look`. A file that is gone is no text of
+    /// another program's.
     fn look(&mut self, page: &str, look: Look) {
         let before = self.seen.insert(page.into(), look);
-        if before.is_some_and(|before| before != look) {
+        if look.is_none() {
+            self.rewritten.remove(page);
+        } else if before.is_some_and(|before| before != look) {
             self.rewritten.insert(page.into());
         }
     }

@@ -1843,6 +1843,8 @@ place, so what the program writes afterwards goes into a file nobody sees.
   look is taken at each read and once more right before a save's rename: one more
   file metadata call per save, no read, write, flush or hash. A page nobody else
   writes never waits. A program that only sets a file's time makes one save wait 2 s.
+- *A file that is gone is no text:* its removal starts no wait and ends one that runs;
+  a program that writes the file anew starts one with its first piece, also an empty one.
 - *While it waits,* the page has a draft from the first moment, also in a stop. If
   the file gets another text meanwhile, the page is a live conflict, below.
 - *Only while a draft has its words.* Words that no draft has are in memory only, so
