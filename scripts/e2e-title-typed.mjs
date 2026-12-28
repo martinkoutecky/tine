@@ -60,7 +60,11 @@ async function start() {
   const log = fs.openSync(`${TMP}/tauri-driver.log`, "a");
   driver = spawn(process.env.TAURI_DRIVER || "tauri-driver", webdriverServerArgs(DRIVER_PORT, NATIVE_PORT, process.env.WEBKIT_DRIVER || "/usr/bin/WebKitWebDriver"),
     { env: target.env, stdio: ["ignore", log, log], detached: true });
-  await sleep(2500);
+  const answers = () => fetch(`http://127.0.0.1:${DRIVER_PORT}/status`).then((reply) => reply.ok, () => false);
+  for (const until = Date.now() + 15_000; !(await answers());) {
+    assert.ok(Date.now() < until, "the WebDriver server did not start");
+    await sleep(100);
+  }
   browser = await remote({ hostname: "127.0.0.1", port: DRIVER_PORT, path: "/", logLevel: "error", connectionRetryCount: 1,
     connectionRetryTimeout: 60_000, capabilities: tauriCapabilities(APP, "default", process.platform, target.debuggerAddress) });
   await ensureMainWindow(browser);
@@ -359,12 +363,14 @@ const failed = [];
 try {
   await start();
   for (const name of (process.env.E2E_CASES || Object.keys(cases).join(" ")).split(" ")) {
+    const began = Date.now();
+    const took = () => `${((Date.now() - began) / 1000).toFixed(1)} s`;
     try {
       await cases[name]();
-      console.log(`PASS ${KIND} ${name}`);
+      console.log(`PASS ${KIND} ${name} (${took()})`);
     } catch (error) {
       failed.push(name);
-      console.log(`FAIL ${KIND} ${name}: ${String(error.message).slice(0, 600)}`);
+      console.log(`FAIL ${KIND} ${name} (${took()}): ${String(error.message).slice(0, 600)}`);
       // A failed case leaves unknown focus and tabs; the next one starts clean.
       await stop();
       await start();

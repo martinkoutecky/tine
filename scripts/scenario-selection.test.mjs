@@ -36,3 +36,15 @@ test("no release scenario needs a test-faults build that a release binary cannot
     assert.deepEqual(needFaults, [], `${suite} lists journeys whose contract setup needs an app built with tine-store/test-faults`);
   }
 });
+
+test("the two halves of the title journey run each of its cases once, in both editors", async () => {
+  const fs = await import("node:fs");
+  const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
+  const cases = [...read("e2e-title-typed.mjs").matchAll(/^  async (\w+)\(\) \{$/gm)].map(([, name]) => name).sort();
+  assert.ok(cases.length > 1);
+  const rows = [...read("run-e2e.mjs").matchAll(/"scripts\/e2e-title-typed\.mjs", \{ E2E_EDITOR: "(\w+)", E2E_CASES: "([^"]+)" \}/g)];
+  for (const editor of ["cm6", "textarea"]) {
+    const run = rows.filter(([, kind]) => kind === editor).flatMap(([, , names]) => names.split(" "));
+    assert.deepEqual(run.sort(), cases, editor);
+  }
+});
