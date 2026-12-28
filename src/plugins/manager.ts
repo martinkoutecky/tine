@@ -754,7 +754,7 @@ export class PluginManager {
         const block = docNode(effect.blockId);
         if (!block || block.raw !== effect.expectedRaw) return false;
         if (!this.invocationAuthorityCurrent(authority)) return false;
-        setRaw(effect.blockId, effect.raw, { timetracking: false });
+        setRaw(effect.blockId, effect.raw);
         return true;
       }
       case "insert-at-caret":

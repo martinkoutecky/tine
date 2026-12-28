@@ -22,9 +22,8 @@ const INDEPENDENT = new Map([
   ["src/document/edits/properties.ts::applyBlockProperty", "rewrites each selected block's properties on its own page"],
   ["src/document/edits/properties.ts::writeFoldBatch", "rewrites fold properties in place on each page; no block changes page (extracted from setCollapsedTrees)"],
   ["src/document/edits/moves.ts::moveRoots", "reorders siblings within each page; no block changes page"],
-  ["src/document/edits/manyBlocks.ts::cycleTasks", "rewrites each selected block's marker in place"],
+  ["src/document/edits/title.ts::changeTitle", "rewrites each selected block's title in place"],
   ["src/document/edits/manyBlocks.ts::deleteRoots", "removes blocks from their own pages; nothing is inserted elsewhere"],
-  ["src/document/edits/manyBlocks.ts::setHeadings", "rewrites each selected block's heading in place"],
   ["src/renameHelpers.ts::applyHelperEdits", "rewrites one header property (alias:: or tags::) in place on each page; no block changes page (D-20261115-HELP, D-20261116-TAGH)"],
 ]);
 

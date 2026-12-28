@@ -38,7 +38,7 @@ it.each([false, true])("isolates a live block throw, keeps children and siblings
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <FailureBoundary region="This page"><For each={["bad", "good"]}>{id => <Block id={id} />}</For></FailureBoundary>, root);
   try {
-    if (reactive) setRaw("bad", "broken render", { timetracking: false });
+    if (reactive) setRaw("bad", "broken render");
     expect(root.textContent).toContain("healthy sibling");
     expect(root.textContent).toContain("healthy child");
     expect(root.querySelector('[data-failed-region="This page"]')).toBeNull();

@@ -34,7 +34,7 @@ it("refuses typing, paste, and move while rename IPC is in flight", async () => 
   installRenameRefreshHandler(() => expect(doc.pages).toHaveLength(0));
   const pending = renamePageOnDisk("A", "B");
   await vi.waitFor(() => expect(rename).toHaveBeenCalledTimes(1));
-  setRaw("a", "typed", { timetracking: false });
+  setRaw("a", "typed");
   moveItem("a", 1);
   await moveBlocksRelative(["a"], "b", "after");
   expect(doc.byId.a.raw).toBe("first");
@@ -203,7 +203,7 @@ it("keeps rewritten referrers frozen until their disk reload lands (OG-P10C)", a
   const pending = renamePageOnDisk("Old", "New", undefined, undefined, refreshed).then((value) => { completed = true; return value; });
   await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
   expect(refreshed).toHaveBeenCalledOnce(); expect(completed).toBe(false);
-  setRaw("ref", "typed during reload", { timetracking: false });
+  setRaw("ref", "typed during reload");
   expect(doc.byId.ref.raw).toBe("[[Old]]");
   finish(null); expect(await pending).toBe("renamed");
   expect(doc.pages).toHaveLength(0);

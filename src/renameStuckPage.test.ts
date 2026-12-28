@@ -104,7 +104,7 @@ it.each(cases)("a stuck page blocks a rename only when the rename would touch it
   } as PageRead;
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue(rewritten);
   // A real edit, refused on every save attempt.
-  setRaw(itself ? "old" : "other", mentions ? "draft about [[old]]" : "Other draft", { timetracking: false });
+  setRaw(itself ? "old" : "other", mentions ? "draft about [[old]]" : "Other draft");
 
   const outcome = await renameOrMergePage("Old", "New", fromRow({ name: "Old", pageKind: "page", path: "pages/Old.md" }));
 
@@ -179,7 +179,7 @@ it.each([true, false])("a stuck page blocks a rename exactly when the rename wou
   const rename = vi.spyOn(backend(), "renamePage").mockResolvedValue({ home_page: null, skipped_conflicted_referrers: [], site_exceptions: [], outcome: "renamed", renamed: [{ from: "Old", to: "New", path: null }], touched: [] });
   const asked = vi.spyOn(backend(), "renameWouldChange").mockResolvedValue([false, changes]);
   setDoc("pages", doc.pages.findIndex((loaded) => loaded.name === "Other"), "preBlock", "title:: Other");
-  setRaw("other", "draft about [[old]]", { timetracking: false });
+  setRaw("other", "draft about [[old]]");
 
   const outcome = await renameOrMergePage("Old", "New");
 

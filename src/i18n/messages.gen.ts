@@ -1324,6 +1324,9 @@ export interface MessageArgs {
   "help-unbound": {};
   "help-welcome-screen": {};
   "help-works-on-pages-block-references-bullets-and": {};
+  "history-command-page-refused": { "page": string | number };
+  "history-command-refused": {};
+  "history-command-too-deep": {};
   "history-newer-step-on-another-page": { "direction": string | number; "page": string | number };
   "history-redo-skipped-a-block-with-the-same-id": {};
   "history-undo-history-for-this-page-was-discarded-the": {};

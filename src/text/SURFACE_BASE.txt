@@ -26,7 +26,6 @@ caretOnOpeningFence
 caretOnPropertyLine
 codeFences
 commentEditorHide
-cycleMarkerSmart
 editorHidePolicy
 formFamilyForMacroName
 hasLogbookDrawer
@@ -46,7 +45,6 @@ killWordBackward
 killWordForward
 lineStartsInFence
 macroNameForDialect
-markerLabelClickable
 multilineExitTrim
 nextMarker
 offsetInLiteral
@@ -69,14 +67,10 @@ rawOffsetToVisibleOffset
 readPropertyValue
 rendersAsPageHeader
 scheduleParts
-setMarker
-setPriority
 splitLogbook
 splitPagePreamble
 splitProps
 toggleInlineFormat
-toggleMarkerLabel
-toggleTaskDone
 toggleWrap
 trimBlockTrailingSpace
 videoPasteMacro

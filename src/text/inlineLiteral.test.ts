@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "./parse";
 import { typoTypeReplace } from "./typography";
 import { rangeInLiteral } from "./inlineLiteral";
+import { titled } from "../tests/title.test.support";
 
 beforeAll(initParser);
 
@@ -60,12 +61,11 @@ describe("display math ignores literal `$$`", () => {
 
 // C5 B properties.ts:392: the ATX heading marker is the parser's (header.heading), not a `^#+\s+` regex.
 describe("markdown heading edits ask the parser for the marker", () => {
-  it("a `#tag` first word is not a heading; a heading keeps only whitespace-trimmed text", async () => {
-    const { rawWithHeading } = await import("../document/edits/properties");
-    expect(rawWithHeading("#tag item", "md", 2)).toBe("## #tag item");
-    expect(rawWithHeading("## Title", "md", 3)).toBe("### Title");
-    expect(rawWithHeading("##  Title", "md", null)).toBe("Title");
+  it("a `#tag` first word is not a heading; a heading keeps only whitespace-trimmed text", () => {
+    expect(titled("#tag item", { heading: 2 })).toBe("## #tag item");
+    expect(titled("## Title", { heading: 3 })).toBe("### Title");
+    expect(titled("##  Title", { heading: null })).toBe("Title");
     // A blank-after-marker heading must not swallow the next line's text: `\s+` crossed the newline.
-    expect(rawWithHeading("# \nbody", "md", null)).toBe("\nbody");
+    expect(titled("# \nbody", { heading: null })).toBe("\nbody");
   });
 });

@@ -36,7 +36,7 @@ it("a window page whose save keeps failing (tine#1033's shape): the barrier name
   loadRoutedPage(dto("Failing"));
   await bindTestHost();
   const submit = vi.spyOn(backend(), "pageSubmit");
-  setRaw("Failing-block", "typed", { timetracking: false });
+  setRaw("Failing-block", "typed");
   await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce(), { timeout: 2000 });
   // The host owes the version it took (its save keeps failing), and the native
   // wait refuses for that needed key (its save-error notice).
@@ -83,7 +83,7 @@ it("still busy: work arriving across every round is refused as busy, as before",
   vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 2 }]);
   let typed = 0;
   vi.spyOn(backend(), "pageWait").mockImplementation(async (_session, needs) => {
-    setRaw("Busy-block", `typed ${typed++}`, { timetracking: false });
+    setRaw("Busy-block", `typed ${typed++}`);
     return needs.map(({ key, version }) => ({ key, path: key, version, rev: null }));
   });
   expect(await flushAllUnsettled(false)).toEqual({ kind: "busy" });
@@ -91,7 +91,7 @@ it("still busy: work arriving across every round is refused as busy, as before",
 
 it("no client with early edits: refused as unbound, as before", async () => {
   loadRoutedPage(dto("Early"));
-  setRaw("Early-block", "typed before any binding", { timetracking: false });
+  setRaw("Early-block", "typed before any binding");
   expect(await flushAllUnsettled(false)).toEqual({ kind: "unbound" });
   expect(await flushAll()).toBe(false);
 });

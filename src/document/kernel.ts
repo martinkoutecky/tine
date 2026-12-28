@@ -4,7 +4,7 @@
 // applies its answer in one store mutation. commitOutlineChange records undo,
 // applies the change (with a pending write or batched reparenting), hands
 // off the editor and marks the changed pages dirty.
-import { pushUndo, withUndoUnit } from "./history";
+import { pushUndo, refuseWrite, tellRefusal, withUndoUnit } from "./history";
 import { unwrap } from "solid-js/store";
 import type { EditKinds } from "../editKind";
 import type { EditKind } from "../interface/ipc.gen";
@@ -191,7 +191,7 @@ class OutlineParserFault extends Error {
  *  set that missed a block) is asked again with whole pages. `edited` names a
  *  block whose text a same-gesture edit is about to write: the kernel reads
  *  that text instead of the store's, so a refusal has written nothing. */
-export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], edited?: EditedBlock, hide?: HidePolicy): OutlineChange | { refused: OutlineRefusal } {
+export function outlineAnswer(verb: OutlineVerb, pageNames: readonly string[], edited?: EditedBlock, hide?: HidePolicy): OutlineChange | { refused: OutlineRefusal } {
   const bodyVerb = bodyStructureVerb(verb);
   if (!bodyVerb) return { refused: "no_outline_step" };
   verb = bodyVerb;
@@ -241,6 +241,13 @@ export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], e
   return bodyStructureChangeAllowed(verb, result) ? result : { refused: "no_outline_step" };
 }
 
+/** {@link outlineAnswer} for a caller that will write it: inside a command a refusal ends the command. */
+export function outlineChange(...ask: Parameters<typeof outlineAnswer>): ReturnType<typeof outlineAnswer> {
+  const answer = outlineAnswer(...ask);
+  if ("refused" in answer) refuseWrite(answer.refused === "unparseable" ? null : answer.refused === "depth_cap" ? msg("history-command-too-deep") : refusalNotice(answer.refused, ask[0].verb));
+  return answer;
+}
+
 /** Tell the user why a verb did nothing, when the refusal is theirs to learn
  *  about and no caller has a more specific message. Today that is the page
  *  header (GH #210 F1, D-20261019-H210F2): a move, drop, paste or indent that
@@ -250,10 +257,12 @@ export function outlineChange(verb: OutlineVerb, pageNames: readonly string[], e
  *  unique while it shows (key repeat on Alt+Shift+Up shows it once). A refusal
  *  is not a write: the document is untouched. */
 export function noteOutlineRefusal(refused: OutlineRefusal, verb?: OutlineVerb["verb"]): void {
-  if (refused === "header_root") pushToastUnique(msg(verb === "indent"
-    ? "kernel-block-cant-be-indented-under-page-properties"
-    : "kernel-page-properties-stay-at-the-top-of-the-page"), "info");
+  const why = refusalNotice(refused, verb);
+  if (why) tellRefusal(why, "info");
 }
+const refusalNotice = (refused: OutlineRefusal, verb?: OutlineVerb["verb"]) => refused !== "header_root" ? undefined : msg(verb === "indent"
+  ? "kernel-block-cant-be-indented-under-page-properties"
+  : "kernel-page-properties-stay-at-the-top-of-the-page");
 
 /** The pages a change edits, for undo snapshots and conflict checks. */
 export function outlineChangePages(change: OutlineChange): string[] {

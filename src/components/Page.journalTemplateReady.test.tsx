@@ -280,7 +280,7 @@ describe("daily journal template Ready ownership and timing", () => {
     startEditing(root, 0);
     return {
       ...ctx, root,
-      type: (raw: string) => setRaw(root, raw, { timetracking: false }),
+      type: (raw: string) => setRaw(root, raw),
       text: () => loadedPage(ctx.todayName)!.roots.map((id) => docNode(id)?.raw),
       saved: () => ctx.files.get(ctx.todayPath)?.dto.blocks.map((b) => b.raw),
       line: () => mounted.root.querySelector(".journal-template-pending")?.textContent ?? "",
@@ -512,7 +512,7 @@ describe("daily journal template Ready ownership and timing", () => {
       await vi.waitFor(() => expect(ctx.submit).toHaveBeenCalledTimes(1));
       await vi.waitFor(() => expect(mounted.root.textContent).toContain("TPL-SENTINEL-1"));
       const rootId = loadedPage(ctx.todayName)!.roots[0];
-      setRaw(rootId, "", { timetracking: false });
+      setRaw(rootId, "");
       ctx.files.set(ctx.todayPath, {
         dto: { name: ctx.todayName, title: ctx.todayName, kind: "journal", pre_block: null, blocks: [{ id: rootId, raw: "", collapsed: false, children: [] }] },
         rev: "rev-cleared",

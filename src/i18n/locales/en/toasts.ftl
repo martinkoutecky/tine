@@ -254,6 +254,13 @@ graph-rewrite-rename-failed = Rename failed: { $error }
 
 history-undo-history-for-this-page-was-discarded-the = Undo history for this page was discarded: the page was reloaded since those edits
 
+# $page is a page name.
+history-command-page-refused = Nothing was changed: “{ $page }” cannot be edited right now.
+
+history-command-too-deep = Nothing was changed: the outline would become too deep.
+
+history-command-refused = Nothing was changed: a step of the command could not be done.
+
 history-redo-skipped-a-block-with-the-same-id = Redo skipped: a block with the same id now exists
 # $page is a page name; $direction is "undo" or "redo".
 history-newer-step-on-another-page = { $direction ->

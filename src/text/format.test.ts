@@ -9,12 +9,12 @@ import {
   wordBackward,
   killWordForward,
   killWordBackward,
-  setPriority,
   trimBlockTrailingSpace,
   wrapLink,
   isPasteableUrl,
   toggleInlineFormat,
 } from "./format";
+import { titled } from "../tests/title.test.support";
 
 describe("toggleWrap", () => {
   it("wraps a selection", () => {
@@ -171,19 +171,14 @@ describe("word motions", () => {
   });
 });
 
-describe("setPriority", () => {
-  it("adds priority to a plain block", () => {
-    expect(setPriority("buy milk", "A")).toBe("[#A] buy milk");
-  });
-  it("places priority after a task marker", () => {
-    expect(setPriority("TODO buy milk", "B")).toBe("TODO [#B] buy milk");
-  });
-  it("replaces an existing priority", () => {
-    expect(setPriority("TODO [#A] buy milk", "C")).toBe("TODO [#C] buy milk");
-    expect(setPriority("[#A] buy milk", "B")).toBe("[#B] buy milk");
-  });
-  it("handles an empty body", () => {
-    expect(setPriority("TODO", "A")).toBe("TODO [#A]");
+describe("setting a priority", () => {
+  it("stands before a plain text, after a state, in place of another", () => {
+    expect(titled("buy milk", { priority: "A" })).toBe("[#A] buy milk");
+    expect(titled("TODO buy milk", { priority: "B" })).toBe("TODO [#B] buy milk");
+    expect(titled("TODO [#A] buy milk", { priority: "C" })).toBe("TODO [#C] buy milk");
+    expect(titled("[#A] buy milk", { priority: "B" })).toBe("[#B] buy milk");
+    // The space every mark ends with goes when the page is saved.
+    expect(trimBlockTrailingSpace(titled("TODO", { priority: "A" }))).toBe("TODO [#A]");
   });
 });
 

@@ -601,8 +601,8 @@ export function SheetTable(props: {
     }
     const plan = result.plan;
     withUndoUnit("sheet:rename-field", [plan.page], () => {
-      setRaw(plan.ownerId, plan.ownerRaw, { timetracking: false });
-      for (const row of plan.rows) setRaw(row.id, row.raw, { timetracking: false });
+      setRaw(plan.ownerId, plan.ownerRaw);
+      for (const row of plan.rows) setRaw(row.id, row.raw);
     });
     setExtraFields((current) => current.filter((candidate) => candidate !== plan.oldField && candidate !== plan.newField));
     setRenamingField(null);

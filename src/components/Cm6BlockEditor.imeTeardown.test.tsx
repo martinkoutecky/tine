@@ -88,7 +88,7 @@ it("a block written since its composition began is not overwritten by the laggin
   composeThroughEditContext(view, ["hello world"], true);
   // What a split in the middle does: it writes this block's first part and moves editing in one batch, so the
   // editor is unmounted before its view is brought up to date.
-  batch(() => { setRaw("a", "first hello", { timetracking: false }); startEditing("b", 0); });
+  batch(() => { setRaw("a", "first hello"); startEditing("b", 0); });
   await Promise.resolve(); await Promise.resolve();
   expect(view.state.doc.toString()).toBe("first hello");
   expect(doc.byId.a.raw).toBe("first hello");

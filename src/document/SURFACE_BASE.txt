@@ -112,7 +112,6 @@ setCollapsed
 setCollapsedDeep
 setCollapsedDescendants
 setFeedExtender
-setHeading
 setPageProperty
 setRaw
 setSchedule

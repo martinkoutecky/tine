@@ -16,7 +16,7 @@ export function cm6SheetKeys(id: string, cell: SheetCellCtx, commit: (text: stri
       id, cell, grid, command, read: () => v.state.doc.toString(), start: s.from, end: s.to, commit, ...mode,
       deleteSelection: (from, to) => mode.deleteSelection(v, from, to),
       softNewline: () => v.dispatch(v.state.replaceSelection("\n"), { scrollIntoView: true, userEvent: "input" }),
-      cancel() { if (node(id).raw !== initial) setRaw(id, initial, { timetracking: false }); },
+      cancel() { if (node(id).raw !== initial) setRaw(id, initial); },
       edge() {
         const leave = cm6ArrowLeave(e.key, v);
         if (leave) return { move: leave === "forward" ? "right" : "left", col: 0 };

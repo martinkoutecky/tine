@@ -30,6 +30,7 @@ mod place;
 mod preservation;
 mod property_drawers;
 mod scan;
+mod title;
 pub use fold::FoldState;
 pub use page::{parse_document, set_page_properties};
 use place::Opening;
@@ -701,6 +702,13 @@ pub enum Edit {
     },
     Visible,
     NormalizePlanning,
+    /// The block's title ([`title`]): an absent part stays, an empty one is taken away.
+    Title {
+        heading: Option<String>,
+        marker: Option<String>,
+        priority: Option<String>,
+        append: Option<String>,
+    },
     DrawerRow {
         name: String,
         value: String,
@@ -1122,6 +1130,23 @@ impl BlockRegions {
         if self.quarantined {
             return Err("Structural edit refused: block parsing is quarantined".into());
         }
+        let edit = match edit {
+            Edit::Title {
+                heading,
+                marker,
+                priority,
+                append,
+            } => {
+                let want = title::Title {
+                    heading,
+                    marker,
+                    priority,
+                    append,
+                };
+                return self.set_title(raw, org, want);
+            }
+            edit => edit,
+        };
         #[cfg(debug_assertions)]
         let (property_keys, all_properties, planning_kind, drawer_name) = match &edit {
             Edit::Fold { .. } => (vec!["collapsed".into()], false, None, None),
@@ -1145,9 +1170,10 @@ impl BlockRegions {
             Edit::Planning { which, .. } => (vec![], false, Some(which.clone()), None),
             Edit::DrawerRow { name, .. } => (vec![], false, None, Some(name.clone())),
             Edit::ClockOut { .. } => (vec![], false, None, Some("LOGBOOK".into())),
-            Edit::NormalizePlanning => (vec![], false, None, None),
+            Edit::NormalizePlanning | Edit::Title { .. } => (vec![], false, None, None),
         };
         let out = match edit {
+            Edit::Title { .. } => unreachable!("answered above"),
             Edit::Fold { value } => self.set_fold(raw, org, value)?,
             Edit::Property { key, value, exact } => {
                 if !valid_property_input(&key, value.as_deref()) {

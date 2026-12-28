@@ -66,8 +66,8 @@ it("keeps the recorded guarded-save bytes for Rename field", async () => {
       expect(ensurePageLoaded({ ...dto, id: path })).toBeNull();
       const plan = result.plan;
       withUndoUnit("sheet:rename-field", [plan.page], () => {
-        setRaw(plan.ownerId, plan.ownerRaw, { timetracking: false });
-        for (const row of plan.rows) setRaw(row.id, row.raw, { timetracking: false });
+        setRaw(plan.ownerId, plan.ownerRaw);
+        for (const row of plan.rows) setRaw(row.id, row.raw);
       });
       await saveFixture(peer, fixturePage, fixture.output);
     }

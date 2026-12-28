@@ -111,15 +111,15 @@ it("the resolved control follows blocks gaining and losing a quote and roots bec
   const toggle = () => el.querySelector<HTMLButtonElement>(".comment-resolved-toggle")?.textContent ?? null;
   expect(toggle()).toBe("1 resolved");
   // A root becomes a reply: its own flag no longer closes anything.
-  setRaw("a", "Aside\ntine.quote:: here", { timetracking: false });
+  setRaw("a", "Aside\ntine.quote:: here");
   expect(toggle()).toBeNull();
-  setRaw("a", "Aside", { timetracking: false });
+  setRaw("a", "Aside");
   expect(toggle()).toBe("1 resolved");
   // A resolved root loses its quote: it is an ordinary block again.
-  setRaw("n", "Note\ntine.resolved:: true", { timetracking: false });
+  setRaw("n", "Note\ntine.resolved:: true");
   expect(toggle()).toBeNull();
   // The reviewer's case: an existing ordinary child becomes a comment, then Resolve.
-  setRaw("o", "Ordinary child\ntine.quote:: some", { timetracking: false });
+  setRaw("o", "Ordinary child\ntine.quote:: some");
   expect(el.querySelector('.margin-column [data-block-id="o"]')?.classList.contains("comment-card")).toBe(true);
   setThreadResolved("o", true);
   expect(el.querySelector('[data-block-id="o"]')).toBeNull();

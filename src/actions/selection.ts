@@ -1,7 +1,9 @@
 import { ancestorsOf, copyIn, folded as copyFolded, registerFoldHold } from "./fold";
 import { msg } from "../i18n";
 import { onNavigationNotice, revealOutlineBlock } from "../navigation/leaf";
-import { heldBlocks, installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, cycleTasks, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, setHeadings, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit, endEditForSurface } from "../document";
+import { heldBlocks, installEditEffects, blockIsGridView, blockIsOpaqueSheetView, blockSubtreeMarkdown, commentsFirst, changeTitle, deleteRoots, depthsOf, indentRoots, mergeBlocks, moveRoots, node, outdentRoots, registerSelectedRootsProvider, selectionOrder, type HeadingState, type OutlineScope, activeSurface, editingId, endEdit, endEditForSurface } from "../document";
+import { nextMarker } from "../text";
+import { workflow } from "../taskWorkflow";
 import { batch, createSignal, createRoot, createMemo, createComputed, getOwner, onCleanup, onMount, runWithOwner, untrack, type Accessor } from "solid-js";
 import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { checkEditorFocus } from "./editorFocus";
@@ -604,7 +606,8 @@ function selectWhole(blank = false) {
  * operation is all-or-nothing across read-only pages and preserves the visual
  * selection for repeated cycling. */
 export function cycleSelectionTasks(): boolean {
-  return selectionStands("tree") && cycleTasks(selectedIds());
+  const tasks = selectedIds().filter((id) => !!node(id)?.raw.trim());
+  return selectionStands("tree") && changeTitle(tasks, ({ marker }) => ({ marker: nextMarker(marker, workflow()) }));
 }
 
 /** Keep the active end of a keyboard selection on screen: as the user holds
@@ -706,7 +709,7 @@ export function selectionMarkdown(): string {
  * when the pointer is outside it (GH #240). A mixed writable/read-only selection is an exact no-op. */
 export function setSelectionHeading(pointerId: string, state: HeadingState): boolean {
   const ids = writeTargetIds(false, "tree", pointerId);
-  return !!ids && setHeadings(ids, state);
+  return !!ids && changeTitle(ids, { heading: state });
 }
 
 /** Move every top-level selected block up/down by one slot, preserving the

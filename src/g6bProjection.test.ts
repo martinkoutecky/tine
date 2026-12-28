@@ -34,7 +34,7 @@ describe("G6b private graph frontend projection", () => {
       leaf ??= emptyLeaf;
       if (!leaf) { output.push({ id: entry.id, cause: propertyLeaf ? "property-only-leaf" : "no-leaf-block" }); continue; }
       const first = leaf.raw.split("\n")[0];
-      setRaw(leaf.id, first + (first ? " " : "") + "__TINE_G6B_06D__" + leaf.raw.slice(first.length), { timetracking: false });
+      setRaw(leaf.id, first + (first ? " " : "") + "__TINE_G6B_06D__" + leaf.raw.slice(first.length));
       const projected = pageToDto(entry.doc.name);
       output.push(projected ? { id: entry.id, doc: projected, span_lines: leaf.raw.split("\n").length }
         : { id: entry.id, cause: "projection-refused" });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { clearSelection, selectedIds } from "../actions";
-import { node, resetStore } from "../document";
+import { node, resetStore, setRaw } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { editorCommandTable, type EditorCommandTarget } from "./editorCommands";
@@ -45,10 +45,12 @@ describe("editorCommandTable", () => {
     ]);
   });
 
-  it("cycles the task marker, keeping the caret inside the text", () => {
-    const { table, calls } = fake("alpha beta", 10);
+  it("cycles the task marker of the stored text, keeping the caret at its place", () => {
+    load("alpha");
+    const { table, calls } = fake("", 7, 7, { text: () => node("b")!.raw, commit: raw => setRaw("b", raw) });
+    setRaw("b", "alpha beta");
     expect(table["editor/cycle-todo"]()).toBe(true);
-    expect(calls).toEqual([["edit", { text: "LATER alpha beta", start: 16, end: 16 }]]);
+    expect(calls).toEqual([["edit", { text: "LATER alpha beta", start: 13, end: 13 }]]);
   });
 
   it("leaves the key to the engine where a command declines", () => {

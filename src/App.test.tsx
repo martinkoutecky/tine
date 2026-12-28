@@ -476,7 +476,7 @@ describe("journal watcher feed reconciliation", () => {
       const read = vi.spyOn(backend(), "getPage").mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
       const changed = handleGraphChange({ name, kind, created: false, removed: false });
       await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-      setRaw("local", "typed during fetch", { timetracking: false });
+      setRaw("local", "typed during fetch");
       finish({ name, kind, title: name, id: `${kind}s/${name}.md`, pre_block: null,
         blocks: [{ id: "disk", raw: "from disk", collapsed: false, children: [] }] });
       await changed;

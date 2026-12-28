@@ -106,7 +106,7 @@ export function removeOccurrence(o: RefOccurrence): boolean {
   else if (blank(raw[end])) end += 1;
   const next = raw.slice(0, start) + raw.slice(end);
   withUndoUnit(o.kind === "embed" ? "remove-embed" : "remove-reference", [n.page], () => {
-    setRaw(o.host, next, { timetracking: false });
+    setRaw(o.host, next);
   });
   return true;
 }
@@ -149,7 +149,7 @@ function replaceOccurrence(o: RefOccurrence, replacement: string, unit: string):
   if (!n || !range || !blockWritable(o.host)) return reportStale();
   const next = n.raw.slice(0, range.start) + replacement + n.raw.slice(range.end);
   withUndoUnit(unit, [n.page], () => {
-    setRaw(o.host, next, { timetracking: false });
+    setRaw(o.host, next);
   });
   return true;
 }

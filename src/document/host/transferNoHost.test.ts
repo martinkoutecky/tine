@@ -95,7 +95,7 @@ for (const unfinished of ["Dst", "Src"]) {
       id: `pages/${name}.md`, rev: name, pre_block: "tags:: x", format: "md",
       blocks: [{ id: name, raw: name === "Src" ? "the moved block" : "destination", collapsed: false, children: [] }] });
     const header = beginPageHeaderEdit(unfinished)!;
-    setRaw(header, "tags:: x\nunfinished", { timetracking: false });
+    setRaw(header, "tags:: x\nunfinished");
     const before = capturePages(["Src", "Dst"]);
     expect(before.has(unfinished)).toBe(false);
     const other = unfinished === "Dst" ? "Src" : "Dst";

@@ -115,7 +115,7 @@ it("a refused Enter makes no document mutation, and one that succeeds asks the p
 
 it("a pending edit is written only once the kernel has answered, and the kernel splits the text it leaves", () => {
   load();
-  const write = vi.fn(() => setRaw("last", " block", { timetracking: false }));
+  const write = vi.fn(() => setRaw("last", " block"));
   // `last` selected in `last block`, Enter: the text the selection leaves is ` block`.
   wasm.failNextApply = true;
   writes.document = 0;
@@ -141,7 +141,7 @@ it("a failed multiline exit writes no trim, enters no undo unit and keeps the bl
       { id: "last", raw: "```js\nconst x = 1\n\n```", collapsed: false, children: [] }] });
   const slot = doc.byId.last;
   const trimmed = "```js\nconst x = 1\n```";
-  const write = vi.fn(() => setRaw("last", trimmed, { timetracking: false }));
+  const write = vi.fn(() => setRaw("last", trimmed));
   wasm.failNextApply = true;
   writes.document = 0; wasm.calls = {};
   expect(exitMultilineBlock("last", { raw: trimmed, write })).toBeNull();

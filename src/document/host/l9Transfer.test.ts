@@ -21,7 +21,7 @@ it.each(["Src", "Dst"])("L9-07: refuses a transfer with an invalid %s header wit
     blocks: [{ id: name, raw: name === "Src" ? "the moved block" : "destination", collapsed: false, children: [] }] });
   await bindTestHost();
   const header = beginPageHeaderEdit(invalid)!;
-  setRaw(header, "tags:: x\nhalf typed", { timetracking: false });
+  setRaw(header, "tags:: x\nhalf typed");
   finishPageHeaderEdit(header);
   expect(pageToDto(invalid)).toBeNull();
   const submit = vi.spyOn(backend(), "pageSubmit");
@@ -41,7 +41,7 @@ it("L9-07: rolls back an applied transfer if an endpoint cannot serialize", asyn
     blocks: [{ id: name, raw: name, collapsed: false, children: [] }] });
   await bindTestHost();
   const header = beginPageHeaderEdit("Dst")!;
-  setRaw(header, "tags:: x\nunfinished", { timetracking: false });
+  setRaw(header, "tags:: x\nunfinished");
   const before = capturePages(["Src", "Dst"]);
   setDoc("pages", p => p.name === "Src", "roots", []);
   setDoc("pages", p => p.name === "Dst", "roots", roots => [...roots, "Src"]);

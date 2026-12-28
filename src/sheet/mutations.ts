@@ -104,7 +104,7 @@ function writeCellVisible(id: string, visible: string): void {
   const hidden = splitProps(docNode(id)?.raw ?? "", SHEET_CELL_HIDE, fmt).hidden;
   const incoming = splitProps(visible, FORM_MANAGED, fmt);
   const body = joinProps(incoming.visible, splitLogbook(incoming.hidden, "md").drawers, fmt);
-  setRaw(id, hidden ? joinProps(body, hidden, fmt) : body, { timetracking: false });
+  setRaw(id, hidden ? joinProps(body, hidden, fmt) : body);
 }
 
 function rawForCellTransfer(id: string): string {
@@ -149,7 +149,7 @@ function sheetBounds(gridId: string): { rows: number; cols: number } {
   return { rows: rows.length, cols: colCount(rows) };
 }
 
-function withSheetUndo<T>(gridId: string, tag: string, fn: () => T): T | null {
+function withSheetUndo<T>(gridId: string, tag: string, fn: Parameters<typeof withUndoUnit<T>>[2]): T | null {
   // Defense in depth for every coordinate-based compound mutation. Non-grid
   // sheet surfaces must mutate through their adapter's row-id/field semantics.
   if (!gridRows(gridId)) return null;
@@ -519,12 +519,9 @@ export function wrapCompactGridCell(cellId: string, preserveFirstChild = false):
   if (!hostId) return null;
   // joinProps wraps the config in a :PROPERTIES: drawer for org; md passes through.
   const config = hidden || (fmt === "org" ? ":tine.view: grid" : "tine.view:: grid");
-  setRaw(hostId, joinProps("", config, fmt), { timetracking: false });
-  if (!replaceChildOrders({ [cellId]: [...kept, hostId], [hostId]: rowIds })) {
-    deleteBlock(hostId);
-    return null;
-  }
-  setRaw(cellId, visible, { timetracking: false });
+  setRaw(hostId, joinProps("", config, fmt));
+  if (!replaceChildOrders({ [cellId]: [...kept, hostId], [hostId]: rowIds })) return null;
+  setRaw(cellId, visible);
   return hostId;
 }
 

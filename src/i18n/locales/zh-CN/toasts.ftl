@@ -233,6 +233,12 @@ graph-rewrite-config-skipped = “{ $page }”已重命名，但 config.edn 未�
 
 history-undo-history-for-this-page-was-discarded-the = 此页面的撤销历史已丢弃：这些编辑后，页面曾被重新加载
 
+history-command-page-refused = 未做任何更改：“{ $page }”现在无法编辑。
+
+history-command-too-deep = 未做任何更改：大纲会变得过深。
+
+history-command-refused = 未做任何更改：该命令的某一步无法执行。
+
 history-redo-skipped-a-block-with-the-same-id = 已跳过重做：相同 id 的块现已存在
 
 history-newer-step-on-another-page = { $direction ->

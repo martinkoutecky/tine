@@ -3,15 +3,15 @@ import { embedPageTarget } from "../../embedTarget";
 import { fileFold } from "../../modeHooks";
 import { graphConfig, graphEpoch } from "../../graphSession";
 import { msg, type Msg } from "../../i18n";
-import { blockWritable, pageWritable, writeFoldBatch } from "./properties";
+import { blockWritable, writeFoldBatch } from "./properties";
 import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, loadedPage, type SlotName } from "../model";
 
-import { applyMarkerTransition } from "../../logbook";
+import { withClock } from "./title";
 import { sidebar } from "../sidebar";
 import { newMarks } from "../convert";
-import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
+import { blockTakesWrite, pageTakesWrite, pushRawUndo, refuseWrite, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
-import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
+import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineAnswer, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
 import { captureEditIntent, admitEditing, editingId, admitExit, type EditorSelection } from "../editorController";
 import { batch } from "solid-js";
@@ -65,22 +65,10 @@ function importedOutlineChange(anchor: string, nodes: OutlineNode[], place: Outl
   return outlineChange({ verb: "insert_outline", place, blocks: nodes, live_ids, host }, [doc.byId[anchor].page], edited);
 }
 
-type SetRawOptions = { timetracking?: boolean; markerBaseline?: string };
-
-/** What `setRaw(id, raw, opts)` stores: `raw` with the marker transition (the
- *  clock) applied. Pure; one parser call when time tracking is on. A caller
- *  that must know the stored text before writing it settles it here, then
- *  writes it with `timetracking: false` so the transition runs once. */
-export function rawToWrite(id: string, raw: string, opts?: SetRawOptions): string {
-  return opts?.timetracking === false
-    ? raw
-    : applyMarkerTransition(
-        opts?.markerBaseline ?? doc.byId[id].raw,
-        raw,
-        formatForBlock(id),
-        graphConfig().enable_timetracking,
-        graphConfig().logbook_with_second_support,
-      );
+/** The text the end of typing stores: `raw` with the clock started or stopped for a state typed in place of the
+ *  one in `before`. Pure; one parser call when time tracking is on. */
+export function rawToWrite(id: string, raw: string, before: string): string {
+  return withClock(before, raw, formatForBlock(id));
 }
 
 /** An edit to a block's text that the editor has decided on but not written:
@@ -105,16 +93,16 @@ export function editingAddress(id: string): string | null | undefined {
   return id === editingId() ? authoredBlockId(id) : undefined;
 }
 
-export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
-  if (!blockWritable(id)) return;
+/** Store block `id`'s whole text as given. */
+export function setRaw(id: string, next: string) {
+  if (!blockTakesWrite(id)) return;
   const prev = doc.byId[id].raw;
   const page = loadedPage(doc.byId[id].page);
   if (page?.kind === "page" && page.roots[0] === id
       && (doc.byId[id].originatedFromPageHeader || (!page.preBlock && isPropertiesOnly(prev)))
-      && readPropertyValue(prev, "title") !== readPropertyValue(raw, "title")) {
+      && readPropertyValue(prev, "title") !== readPropertyValue(next, "title")) {
     noteTitleIdentityIntent(page.name);
   }
-  const next = rawToWrite(id, raw, opts);
   if (next !== prev && editingId() === id) typingRevision++;
   pushRawUndo(id, prev);
   setDoc("byId", id, "raw", next);
@@ -123,7 +111,8 @@ export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
 
 export function insertEmptyChildBlock(parentId: string, at: number): string | null {
   const parent = doc.byId[parentId];
-  if (!parent || !blockWritable(parentId) || at < 0 || at > parent.children.length) return null;
+  if (!blockTakesWrite(parentId) || !parent) return null;
+  if (at < 0 || at > parent.children.length) return refuseWrite() || null;
   const change = outlineChange({ verb: "insert_empty_child", parent: parentId, at }, [parent.page]);
   if ("refused" in change) {
     if (change.refused === "depth_cap") pushToast(msg("blocks-outline-is-too-deep-to-insert-a-child"), "error");
@@ -220,7 +209,7 @@ export function splitBlock(
   // With `pending` the gesture is one undo unit: one Undo restores the selected text and the single block.
   const enter = change.focus && admitEditing(change.focus.key, change.focus.editorOffset ?? 0, editingSurface, "enter-split");
   if (change.focus && !enter) return false;
-  let unitOk = true;
+  let unitOk = !afterApplyInUnit;
   commitOutlineChange(
     change, "split", [node.page], undefined, enter ?? undefined, undefined,
     pending && (() => pending.write()),
@@ -255,7 +244,7 @@ export function indentBlock(id: string, caretOffset: number | EditorSelection, e
  *  (DESIGN §5.4), so a preflight never restates the rule. O(page blocks). */
 export function canIndentBlock(id: string): boolean {
   const node = doc.byId[id];
-  return !!node && blockWritable(id) && !("refused" in outlineChange({ verb: "indent", keys: [id] }, [node.page]));
+  return !!node && blockWritable(id) && !("refused" in outlineAnswer({ verb: "indent", keys: [id] }, [node.page]));
 }
 
 /** Run a reparenting tree update and the editor handoff in one reactive batch,
@@ -397,8 +386,8 @@ export function insertOutlineWithEdit(
   const host = doc.byId[id];
   // Read-only gate at the choke point: file drops (and any future caller) must not mutate a page the
   // round-trip self-check marked read-only (Phase-6 review finding, validated).
-  if (!nodes.length || !host || !blockWritable(id)) return { refused: "refused" };
-  if (!fitsUnderDepthCap(depthOf(id) + (place === "children" ? 1 : 0), nodes)) return { refused: "too_deep" };
+  if (!nodes.length || !host || !blockTakesWrite(id)) return refuseWrite() || { refused: "refused" };
+  if (!fitsUnderDepthCap(depthOf(id) + (place === "children" ? 1 : 0), nodes)) return refuseWrite(msg("history-command-too-deep")) || { refused: "too_deep" };
   const at: OutlinePlace = place === "children" ? { at: "last_child", key: id } : { at: place === "after" ? "after" : "before", key: id };
   const change = importedOutlineChange(id, nodes, at, hostRule, lookup, edit ? { id, raw: edit.raw } : undefined);
   if ("refused" in change) {
@@ -412,8 +401,8 @@ export function insertOutlineWithEdit(
     markOutlineDirty(change);
     return change.focus?.key ?? null;
   });
-  // A frozen graph rewrite skipped the unit: nothing was written.
-  return inserted === undefined ? { refused: "refused" } : { inserted };
+  // A frozen graph rewrite skipped the unit and said so: nothing was written.
+  return inserted === undefined ? { refused: "told" } : { inserted };
 }
 
 /** An editor gesture's outline with its text edit: a template completed from the slash menu or a
@@ -459,12 +448,12 @@ export function commitRemoval(change: OutlineChange, tag: string, pages: string[
 
 /** Remove a block and its subtree (outline::delete). Returns false when refused. */
 export function deleteBlock(id: string): boolean {
-  if (!blockWritable(id)) return false;
+  if (!blockTakesWrite(id)) return false;
   const pageName = doc.byId[id].page;
   const change = outlineChange({ verb: "delete", keys: [id] }, [pageName]);
   if ("refused" in change) return false;
   const exit = removalExit(change, "delete-block");
-  if (!exit) return false;
+  if (!exit) return refuseWrite();
   const notice = prepareReferenceChangeNotice([id], true);
   commitRemoval(change, notice.tag, [pageName], exit);
   notice.show();
@@ -482,7 +471,7 @@ export function deleteBlock(id: string): boolean {
  *  read-only, or already non-empty. */
 export function ensureEmptyBlock(pageName: SlotName, opts: { afterProperties?: boolean } = {}): string | null {
   const page = loadedPage(pageName);
-  if (!page || !pageWritable(pageName)) return null;
+  if (!page || !pageTakesWrite(pageName)) return null;
   const onlyPropertyRoot =
     opts.afterProperties === true &&
     page.format === "md" &&

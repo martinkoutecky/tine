@@ -20,3 +20,13 @@ export function offsetThroughRewrite(before: string, after: string, offset: numb
   if (offset >= before.length - suffix) return offset + after.length - before.length;
   return after.length - suffix;
 }
+
+/** Where a caret of `before` stands after a title change: at the same place of the title's text, whose line may have
+ *  moved to the top, or of the text below it. O(length). */
+export function caretThroughTitle(before: string, after: string, caret: number): number {
+  const rest = before.slice(caret), tail = rest.split("\n", 1)[0], lines = after.split("\n"), title = lines[0];
+  const head = before.slice(0, caret).split("\n").at(-1)!, below = lines.indexOf(head + tail, 1);
+  if (below < 0 && title.endsWith(tail)) return title.length - tail.length;
+  if (after.endsWith(rest)) return after.length - rest.length;
+  return below < 0 ? offsetThroughRewrite(before, after, caret) : lines.slice(0, below).join("\n").length + 1 + head.length;
+}

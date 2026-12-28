@@ -1,8 +1,29 @@
-import { describe, it, expect, vi } from "vitest";
-import { rollRepeat, cycleMarkerSmart, toggleTaskDone, markerLabelClickable, toggleMarkerLabel } from "./repeat";
+import { beforeAll, describe, it, expect, vi } from "vitest";
+import { initParser } from "./parse";
+import { advanceRepeat } from "./repeat";
+import { checkboxTarget } from "./marker";
+import { leadingMarker } from "../markers";
+import { cycled, titled } from "../tests/title.test.support";
+import { setWorkflow } from "../taskWorkflow";
 
-/** A parser-owned planning repeater exists exactly when `rollRepeat` rolls it. */
-const hasRepeater = (raw: string, format: "md" | "org"): boolean => rollRepeat(raw, "todo", format) !== null;
+beforeAll(() => initParser());
+
+/** A parser-owned planning repeater exists exactly when `advanceRepeat` advances it. */
+const hasRepeater = (raw: string, format: "md" | "org"): boolean => advanceRepeat(raw, format) !== null;
+type Flow = "todo" | "now";
+/** The block completed through the one title function. */
+const rollRepeat = (raw: string, flow: Flow, format: "md" | "org") => {
+  setWorkflow(flow);
+  try { return titled(raw, { marker: "DONE" }, format); } finally { setWorkflow("todo"); }
+};
+/** A click on the checkbox; null without one. */
+const toggleTaskDone = (raw: string, flow: Flow, format: "md" | "org") => {
+  setWorkflow(flow);
+  try {
+    return checkboxTarget(leadingMarker(raw, format), flow) === undefined ? null
+      : titled(raw, ({ marker }) => ({ marker: checkboxTarget(marker, flow) }), format);
+  } finally { setWorkflow("todo"); }
+};
 
 describe("repeaters", () => {
   it("threads Org through planning and protects Org literal repeaters", () => {
@@ -28,13 +49,13 @@ describe("repeaters", () => {
     expect(out).toBe("LATER pay rent\nDEADLINE: <2026-07-16 Thu +1m>");
   });
 
-  it("cycleMarkerSmart rolls a repeater instead of marking DONE", () => {
-    const { raw } = cycleMarkerSmart("DOING jog\nSCHEDULED: <2026-06-16 Tue +1d>", "todo", "md");
+  it("the state key rolls a repeater instead of marking DONE", () => {
+    const raw = cycled("DOING jog\nSCHEDULED: <2026-06-16 Tue +1d>");
     expect(raw).toBe("TODO jog\nSCHEDULED: <2026-06-17 Wed +1d>");
   });
 
-  it("cycleMarkerSmart behaves normally for non-repeating tasks", () => {
-    const { raw } = cycleMarkerSmart("DOING jog", "todo", "md");
+  it("the state key behaves normally for non-repeating tasks", () => {
+    const raw = cycled("DOING jog");
     expect(raw).toBe("DONE jog");
   });
 
@@ -72,17 +93,6 @@ describe("repeaters", () => {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     expect(d.getTime()).toBeGreaterThan(todayStart.getTime());
-  });
-
-  it("marker-label clicks use Logseq's two-state toggle instead of the keyboard cycle", () => {
-    expect(toggleMarkerLabel("TODO buy milk")).toBe("DOING buy milk");
-    expect(toggleMarkerLabel("DOING buy milk")).toBe("TODO buy milk");
-    expect(toggleMarkerLabel("LATER buy milk")).toBe("NOW buy milk");
-    expect(toggleMarkerLabel("NOW buy milk")).toBe("LATER buy milk");
-    expect(toggleMarkerLabel("DONE buy milk")).toBeNull();
-    expect(toggleMarkerLabel("CANCELED buy milk")).toBeNull();
-    expect(["TODO", "DOING", "LATER", "NOW"].every(markerLabelClickable)).toBe(true);
-    expect(markerLabelClickable("DONE")).toBe(false);
   });
 });
 

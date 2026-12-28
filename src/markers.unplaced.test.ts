@@ -1,7 +1,6 @@
-// A marker or priority the parser accepts without a position: the writers that
-// splice at the header tokens leave the text unchanged rather than add a second
-// token next to the one they cannot place.
-import { beforeAll, describe, expect, it, vi } from "vitest";
+// A marker or priority the parser accepts without a position is reported, so that nobody takes a place for it from
+// elsewhere. That the title's writer then leaves the text is held in crates/tine-text (block_regions/title.rs).
+import { beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "./text/parse";
 
 vi.mock("./interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
@@ -16,24 +15,10 @@ vi.mock("./interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
 });
 
 import { headerTokens } from "./markers";
-import { cycleMarker, setMarker } from "./text/marker";
-import { setPriority } from "./text/format";
 
 beforeAll(() => initParser());
 
-describe("an accepted header token with no position", () => {
-  it("is reported, and no writer splices at it", () => {
-    const raw = "TODO [#B] buy milk";
-    expect(headerTokens(raw)).toMatchObject({ marker: null, priority: null, unplaced: true });
-    expect(setPriority(raw, "A")).toBe(raw);
-    expect(setPriority(raw, null)).toBe(raw);
-    expect(setMarker(raw, "DONE")).toBe(raw);
-    expect(cycleMarker(raw, "todo")).toEqual({ raw, delta: 0 });
-  });
-
-  it("does not stop a writer on a block without a header token", () => {
-    expect(headerTokens("buy milk").unplaced).toBe(false);
-    expect(setMarker("buy milk", "TODO")).toBe("TODO buy milk");
-    expect(setPriority("buy milk", "A")).toBe("[#A] buy milk");
-  });
+it("an accepted header token with no position is reported", () => {
+  expect(headerTokens("TODO [#B] buy milk")).toMatchObject({ marker: null, priority: null, unplaced: true });
+  expect(headerTokens("buy milk").unplaced).toBe(false);
 });

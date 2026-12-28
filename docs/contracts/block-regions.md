@@ -107,6 +107,17 @@ keeps a date where it stands when no place reads it. One edit parses the block a
 fixed number of times, whatever its size: at most six for leaving the editor (a
 definition under the title and a quote at the end), at most eight for a clock.
 
+The title of a block is its first line with text that is no property, date or drawer;
+without one, a new empty first line. A block that opens with code and a page's property
+block have no title. `Edit::Title` takes the title apart (heading, state, priority, the
+rest) and is the one writer of those marks and of a tag at its end. When every part it is
+asked for already stands so, the text stays byte for byte; otherwise the title is written
+anew with single spaces and stands first, and what stood above it follows. A line that
+opens with a mark is the title also when a property follows on it, and takes no tag then; dates
+before words on one line go below the title when a mark is set, which would hide them. A command in
+the window reaches it through `changeTitle` (`src/document/edits/title.ts`), which also
+decides the clock and the repeat.
+
 The window makes these edits with the regions it has cached. `regions_from_js` hands
 over every field an edit reads, the title's marks and the id among them, so an edit in
 the window writes the text the core writes (`src/editor/rowDoors.test.ts`).

@@ -3,7 +3,6 @@
 // the raw text + selection and returns the new text + selection, so Block.tsx
 // just applies the result to the textarea. Unit-testable.
 
-import { headerTokens } from "../markers";
 import { anchorDecision, mediaHttpUrl } from "../names";
 import { parseBlock, parserReady } from "./parse";
 
@@ -199,27 +198,6 @@ export function killWordForward(text: string, caret: number): Edit {
 export function killWordBackward(text: string, caret: number): Edit {
   const from = wordBackward(text, caret);
   return { text: text.slice(0, from) + text.slice(caret), start: from, end: from };
-}
-
-// --- priority (sets/replaces `[#A]` after a leading task marker) ---
-// The marker and priority spans are the parser's accepted header tokens (src/markers.ts
-// `headerTokens`, I-12): this writer only splices at them.
-
-/** Set (`level`), replace, or remove (`null`) the `[#X]` priority on the first line of `raw`,
- *  placed after any task marker. Mirrors OG's add-or-update-priority. Text after the first line
- *  is returned unchanged. */
-export function setPriority(raw: string, level: "A" | "B" | "C" | null): string {
-  const { marker, priority, unplaced } = headerTokens(raw);
-  if (unplaced) return raw;
-  const lineEnd = raw.indexOf("\n") === -1 ? raw.length : raw.indexOf("\n");
-  const onLine = (t: { end: number } | null) => (t && t.end <= lineEnd ? t : null);
-  const m = onLine(marker);
-  const p = onLine(priority);
-  const head = m ? raw.slice(0, m.end) : ""; // "TODO" (plus any lead ws)
-  const rest = raw.slice(p ? p.end : (m?.end ?? 0), lineEnd).replace(/^\s+/, ""); // body after the tokens
-  const prefix = head ? `${head} ` : "";
-  const title = level ? (rest ? `${prefix}[#${level}] ${rest}` : `${prefix}[#${level}]`) : `${prefix}${rest}`;
-  return title + raw.slice(lineEnd);
 }
 
 // A trimmed last line that is JUST an (empty) in-block list-item prefix — a bare

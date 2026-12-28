@@ -12,12 +12,12 @@ import * as parser from "../text/parse";
 import { BUILTIN_HIDE } from "../text";
 import type { Format, PageDto, PageRead } from "../types";
 import {
-  buildClipboardPayload, deleteBlock, ensurePageLoaded, flushPage, indentBlock,
+  buildClipboardPayload, changeTitle, deleteBlock, ensurePageLoaded, flushPage, indentBlock,
   insertEditorOutline, insertEmptyChildBlock, insertOutlineAfter, installHistoryRouteContextAdapter,
   installPageIdentityNavigation, loadRoutedPage, moveBlocksRelative, moveItem, loadedPage,
   pasteClipboardPayload, redo, rekeyPageIdentityByPath, resetStore, lookupOutlinePasteIds,
   type PasteIdLookup,
-  setBlockProperty, setHeadings, setPageProperty, setRaw, splitBlock, toggleUndoRedoMode, undo,
+  setBlockProperty, setPageProperty, setRaw, splitBlock, toggleUndoRedoMode, undo,
 } from ".";
 import { bindTestHost } from "./host/wiring.test.support";
 import { transferInProgress, unsettledPages } from "./host/wiring";
@@ -310,7 +310,7 @@ it("matches the develop walk after each operation in generated editing sequences
         expect(insertOutlineAfter(head, [template])).toBeTruthy();
         break;
       }
-      case 8: setHeadings([head, ...rest], 2); break;
+      case 8: changeTitle([head, ...rest], { heading: 2 }); break;
       case 9: setBlockProperty(target, "description", `Value ${i}`); break;
       case 10: if (rest[0]) deleteBlock(rest[0]); break;
       case 11: {

@@ -5,7 +5,7 @@ import { isFormulaField, type FieldId, type FieldValue } from "./fields";
 import { type FieldType } from "./config";
 import { cellView, isEnumFieldType, type CellView } from "./cellPresentation";
 import type { FormulaValue } from "./formula";
-import { markerLabelClickable } from "../text";
+import { labelTarget } from "../text";
 import type { FormulaEvalRow } from "./formulaEval";
 
 /** Render one field value in its declared presentation; read-only and O(value length).
@@ -42,7 +42,7 @@ export function FieldValueView(props: {
         {(v) => (
           <span
             class={`block-marker marker-${v().raw.toLowerCase()}`}
-            classList={{ "marker-clickable": markerLabelClickable(v().raw) }}
+            classList={{ "marker-clickable": labelTarget(v().raw) !== undefined }}
             onClick={click()}
             onDblClick={dbl()}
           >

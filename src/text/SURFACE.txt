@@ -41,6 +41,7 @@ TextDirection  # why: moved non-rendering helper from render to text; batch-unit
 TypoSeg  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 acceptedPropertyLine
 acquireSeededFacets  # why: moved with seededFacets.ts to its owner, named by document; batch-unit-finish-18b
+advanceRepeat  # why: the dates of a repeating task a title change completes; batch-title-change
 arrowLeave  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 authorOf  # why: moved to its owner; batch/unit-finish-19a-moves
 authoredIdOf  # why: block identity asks for the id, not for the fact and the regions; batch-narrow-at-the-limit
@@ -50,6 +51,7 @@ calcSource  # why: extract calc body shared by renderer and editor; batch-unit-w
 caretInDisplayMath
 caretInFence
 caretOnOpeningFence
+checkboxTarget  # why: the state a click on a task checkbox sets; batch-title-change
 childrenSheetConfig  # why: the document and the sheets ask one place which sheet draws a block's children; batch/step-unsaved-text
 clearSeededFacets  # why: moved with facets.ts to its owner, named by document; batch-unit-finish-18b
 codeBodyEnd  # why: closed fence payload end shared by shown and codeFence; batch-unit-wrender-home
@@ -57,7 +59,6 @@ codeFences
 codeSourceCaret  # why: map rendered code fence byte to language caret; batch-unit-wrender-home
 commentDateOf  # why: moved to its owner; batch/unit-finish-19a-moves
 commentEditorHide
-cycleMarkerSmart
 decodeAggregateSegment  # why: moved to its owner; batch/unit-finish-19a-moves
 decodeFormulaExpr  # why: moved to its owner; batch/unit-finish-19a-moves
 editorHidePolicy
@@ -100,6 +101,7 @@ killLineAfter
 killLineBefore
 killWordBackward
 killWordForward
+labelTarget  # why: the state a click on a marker label sets; batch-title-change
 labelText  # why: moved with labelText.ts to its owner, named by actions, render, sheet; batch/unit-finish-19a-moves
 languageEntry  # why: info-string language caret position on a fence; batch-unit-wrender-home
 lineStartsInFence
@@ -107,7 +109,6 @@ linkTargetName  # why: moved to its owner; batch/unit-finish-19a-moves
 listLineAt  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 literalBlockLine  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
 literalBlockOfLine  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor
-markerLabelClickable
 multilineExitTrim
 nameFolds  # why: the cached search fold the list filters and the completion ranking both ask; batch-fuzzy-reads-accents-alike
 nestedRef  # why: the page a nested reference names, read by render and editor follow; batch/nested-names
@@ -145,8 +146,6 @@ schemaScalar  # why: moved to its owner; batch/unit-finish-19a-moves
 searchFold  # why: moved with searchFold.ts to its owner, named by query; batch/unit-finish-19a-moves
 serializeCalcExitCommit  # why: normalize calc exit commit text; batch-unit-wrender-home
 setFileNameFormat  # why: moved to its owner; batch/unit-finish-19a-moves
-setMarker
-setPriority
 sheetConfig  # why: moved to its owner; batch/unit-finish-19a-moves
 splitLogbook
 splitPagePreamble
@@ -155,8 +154,6 @@ storedAuthorOf  # why: moved to its owner; batch/unit-finish-19a-moves
 stripPlanningLines  # why: moved with facets.ts to its owner, named by render; batch-unit-finish-18b
 titleSpan  # why: where a favorites group's name stands in its bullet, asked by document/convert.ts; batch/which-file
 toggleInlineFormat
-toggleMarkerLabel
-toggleTaskDone
 toggleWrap
 trimBlockTrailingSpace
 typoTypeReplace  # why: moved non-rendering helper from render to text; batch-unit-finish-19a-editor

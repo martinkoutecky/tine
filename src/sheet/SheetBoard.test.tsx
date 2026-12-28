@@ -561,7 +561,7 @@ describe("SheetBoard", () => {
     const { dispose } = mount(() => <Block id="board" />);
     setCellSel({ gridId: "board", surfaceId: "main", rowId: "todo", row: 0, col: 0 });
 
-    setRaw("todo", "DOING Write tests\nowner:: Codex", { timetracking: false });
+    setRaw("todo", "DOING Write tests\nowner:: Codex");
     await tick();
 
     const selected = cellSel();
@@ -1221,15 +1221,6 @@ describe("SheetBoard", () => {
     }
 
     it.each([
-      ["a property", "owner:: Alice", "(none)", "work"],
-      ["a property above the tag", "owner:: Alice\n#old", "old", "new"],
-      ["a date line", "SCHEDULED: <2026-12-24 Thu>", "(none)", "work"],
-      ["a CLOSED date line", "CLOSED: [2026-12-24 Thu]\n#old", "old", "new"],
-      ["two dates", "SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", "(none)", "work"],
-      ["a closed and a scheduled date", "CLOSED: [2026-12-24 Thu] SCHEDULED: <2026-12-24 Thu>", "(none)", "work"],
-      ["a drawer", ":LOGBOOK:\nCLOCK: [2026-12-24 Thu 10:00:00]\n:END:", "(none)", "work"],
-      ["an empty line", "\nCall Bob", "(none)", "work"],
-      ["an empty line above the tag", "\n#old", "old", "(none)"],
       ["a tag before what reads as an id", `#old id:: ${uuid}`, "old", "(none)"],
       ["a tag before what reads as a property", "#old owner:: Alice", "old", "new"],
       ["a tag before what reads as a task", "#old TODO call", "old", "(none)"],
@@ -1266,6 +1257,23 @@ describe("SheetBoard", () => {
       dispose();
     });
 
+    it.each([
+      ["owner:: Alice", "(none)", "work", "#work\nowner:: Alice"],
+      ["owner:: Alice\n#old", "old", "new", "#new\nowner:: Alice"],
+      ["SCHEDULED: <2026-12-24 Thu>", "(none)", "work", "#work\nSCHEDULED: <2026-12-24 Thu>"],
+      ["CLOSED: [2026-12-24 Thu]\n#old", "old", "new", "#new\nCLOSED: [2026-12-24 Thu]"],
+      ["SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", "(none)", "work", "#work\nSCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>"],
+      ["CLOSED: [2026-12-24 Thu] SCHEDULED: <2026-12-24 Thu>", "(none)", "work", "#work\nCLOSED: [2026-12-24 Thu] SCHEDULED: <2026-12-24 Thu>"],
+      [":LOGBOOK:\nCLOCK: [2026-12-24 Thu 10:00:00]\n:END:", "(none)", "work", "#work\n:LOGBOOK:\nCLOCK: [2026-12-24 Thu 10:00:00]\n:END:"],
+      ["\nCall Bob", "(none)", "work", "Call Bob #work"],
+      ["\n#old", "old", "(none)", ""],
+    ])("writes %j, whose title is not on its first line, moved from %s to %s", (raw, from, to, expected) => {
+      const { dispose } = move(raw, from, to);
+      expect(doc.byId.move.raw).toBe(expected);
+      expect(toasts()).toEqual([]);
+      dispose();
+    });
+
     // No board has two columns for one tag, so only the write itself can be asked to respell it.
     it("has one column for two capitalisations, and a respelling follows the same rule", () => {
       loadSavedTagBoard({ move: "Call #old", peer: "Peer #Old" });
@@ -1276,8 +1284,8 @@ describe("SheetBoard", () => {
       dispose();
       document.body.innerHTML = "";
       loadSavedTagBoard({ move: "owner:: Alice\n#old\nBody", peer: "Peer" });
-      expect(writeTagDelta("move", { remove: "old", add: "Old" })).toBe(false);
-      expect(doc.byId.move.raw).toBe("owner:: Alice\n#old\nBody");
+      expect(writeTagDelta("move", { remove: "old", add: "Old" })).toBe(true);
+      expect(doc.byId.move.raw).toBe("#Old\nowner:: Alice\nBody");
     });
 
     it("says so and writes nothing when the tag is only below the title", () => {

@@ -43,7 +43,7 @@ for (const [name, load] of Object.entries(loaders)) it(`${name}: a delayed A rea
     .mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }))
     .mockResolvedValue(page("B"));
   const request = admitRead(bindingOwner(), read, dto => [dto.name], load);
-  setRaw("fresh-block", "B", { timetracking: false });
+  setRaw("fresh-block", "B");
   expect(await flushPage("Fresh")).toBe(true);
   await vi.waitFor(() => expect(hostHolds("Fresh")).toBe(false));
   deliver(page("A"));
@@ -62,7 +62,7 @@ it("custody invalidates a delayed read before publication is proved", async () =
   const wait = vi.spyOn(backend(), "pageWait").mockReturnValue(new Promise(resolve => {
     publish = published => resolve(published ? [{ key: "pages/Fresh.md", path: "pages/Fresh.md", version: 4, rev: "B" }] : false);
   }));
-  setRaw("fresh-block", "B", { timetracking: false });
+  setRaw("fresh-block", "B");
   const flushed = flushPage("Fresh");
   await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
   let deliver!: (dto: PageDto) => void;

@@ -17,7 +17,7 @@ describe("G6b synthetic fixture projection", () => {
     };
     resetStore();
     loadSingle(dto);
-    setRaw("g6b-0", dto.blocks[0].raw + " edited  ", { timetracking: false });
+    setRaw("g6b-0", dto.blocks[0].raw + " edited  ");
     const projected = pageToDto(dto.name)!;
     expect(projected.blocks[0].raw).toBe(dto.blocks[0].raw + " edited");
     expect(projected.blocks[1].raw).toBe(dto.blocks[1].raw);

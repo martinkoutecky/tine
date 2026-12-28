@@ -5,8 +5,7 @@ import { render } from "solid-js/web";
 import { startEditing, endEdit, editingId } from "../document/editorController";
 import { installKeybindings } from "../actions/keybindings";
 import { initParser } from "../text/parse";
-import { loadedPage, resetStore, setRaw } from "../document";
-import { setMarker } from "../text/marker";
+import { changeTitle, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
 import { pageToDto } from "../document/convert";
@@ -87,7 +86,7 @@ it.each(['md', 'org'] as const)('GH741 F2 Ctrl+Enter on bare DOING completes it 
 it.each(['md', 'org'] as const)('GH741 F2 explicit marker command on full raw closes the bare task clock (%s)', format => {
   const { blockId, dispose } = mountPage(`DOING\n:LOGBOOK:\n${CLOCK}\n:END:`, false, format);
   try {
-    setRaw(blockId, setMarker(doc.byId[blockId].raw, 'DONE'));
+    changeTitle(blockId, { marker: 'DONE' });
     expect(doc.byId[blockId].raw.split('\n')[0].trim()).toBe('DONE');
     const info = logbookInfo(doc.byId[blockId].raw, format);
     expect(info.rows).toHaveLength(1);

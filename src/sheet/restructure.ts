@@ -118,7 +118,7 @@ export function hierarchify(parentId: string, field: FieldId): boolean {
     for (const bucket of buckets) {
       const groupId = insertEmptyChildBlock(parentId, docNode(parentId)?.children.length ?? 0);
       if (!groupId) throw new Error("failed to create group block");
-      setRaw(groupId, bucket.label, { timetracking: false });
+      setRaw(groupId, bucket.label);
       groupIds.push(groupId);
       nextOrders[groupId] = bucket.rows;
     }

@@ -912,7 +912,7 @@ describe("sheet hidden metadata transfer class", () => {
           false,
           null,
           SHEET_CELL_HIDE,
-          { raw: pendingRaw, editorText: nextVisible, write: () => { pendingWrites++; setRaw(id, pendingRaw, { timetracking: false }); } },
+          { raw: pendingRaw, editorText: nextVisible, write: () => { pendingWrites++; setRaw(id, pendingRaw); } },
           undefined,
           "tail_to_first_child",
           undefined,

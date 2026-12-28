@@ -1,39 +1,23 @@
 import { embedBlockTarget, embedMacroArg } from "../embedTarget";
-import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
 /** Small stateless pieces of the block view, split out of BlockView.tsx:
- * task-marker/checkbox toggles on one block (each one `setRaw` of that block),
+ * task-marker/checkbox toggles on one block (each one `changeTitle` of that block),
  * the clock badge and calendar glyph, and in-block list line detection. None of
  * them reads or writes anything beyond its arguments and, for the two toggles,
  * the block they name. */
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { FloatingBox } from "../actions/FloatingBox";
-import { formatForBlock, node as docNode, setRaw } from "../document";
-import { toggleMarkerLabel, toggleTaskDone } from "../text";
+import { changeTitle } from "../document";
+import { checkboxTarget, labelTarget } from "../text";
 import type { LogbookInfo } from "../logbook";
 import { workflow } from "../ui";
-// Marker-label clicks follow OG's separate two-state toggle (TODO <-> DOING,
-// LATER <-> NOW). Keyboard marker cycling remains cycleMarkerSmart and may
-// still reach DONE / no marker; a label click never removes completion.
 export function toggleBlockMarkerLabel(id: string) {
-  const raw = toggleMarkerLabel(docNode(id).raw, {
-    format: formatForBlock(id),
-    enabled: graphConfig().enable_timetracking,
-    withSeconds: graphConfig().logbook_with_second_support,
-  });
-  if (raw === null) return;
-  setRaw(id, raw, { timetracking: false });
+  changeTitle(id, ({ marker }) => ({ marker: labelTarget(marker) }));
 }
 
-// Toggle the task checkbox (OG check/uncheck): open → DONE (rolling a repeater
-// forward instead), DONE → the workflow's open marker. Used by the block checkbox.
+/** Toggle the task checkbox. A repeating task moves on instead of being done (`changeTitle`). */
 export function toggleBlockCheckbox(id: string) {
-  const raw = toggleTaskDone(docNode(id).raw, workflow(), formatForBlock(id), {
-    format: formatForBlock(id),
-    enabled: graphConfig().enable_timetracking,
-    withSeconds: graphConfig().logbook_with_second_support,
-  });
-  if (raw !== null) setRaw(id, raw, { timetracking: false });
+  changeTitle(id, ({ marker }) => ({ marker: checkboxTarget(marker, workflow()) }));
 }
 
 export function ClockBadge(props: { info: LogbookInfo }): JSX.Element {

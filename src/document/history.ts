@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, type Msg } from "../i18n";
 import { FeedPage, Node, doc, documentWriteCount, editPages, loadedPage, setDoc, hasLoadedIdentityCollision } from "./model";
 import { capturePages, markDirty as addDirty, persistTransfer, transferInProgress } from "./host/wiring";
 import { pageInstanceGeneration, pageInstanceGenerations } from "./instance";
@@ -64,7 +64,25 @@ let redoStack: UndoEntry[] = [];
 const undoDiscarded = new Set<string>(), redoDiscarded = new Set<string>();
 clearOnBindingInvalidated(() => { undoDiscarded.clear(); redoDiscarded.clear(); });
 let lastUndoTag: string | null = null;
-let undoSuppressionDepth = 0;
+/** A write that a running command may not do. Only the outermost `withUndoUnit` catches it. */
+class RefusedWrite extends Error {
+  constructor(readonly why: Msg | null) { super("write refused"); }
+}
+/** The pages the running command named; null outside a command. */
+let command: ReadonlySet<string> | null = null;
+/** The answer of a refused write: `false`, or inside a command the end of that command with `why` shown (null: told already). */
+export function refuseWrite(why: Msg | null = msg("history-command-refused")): false {
+  if (command) throw new RefusedWrite(why);
+  return false;
+}
+/** Tell why nothing was changed; once while it shows. */
+export const tellRefusal = (why: Msg, level: "error" | "info" = "error") => pushToastUnique(why, level);
+const pageRefused = (page: string) => msg("history-command-page-refused", { page });
+/** Whether a write may change page `name` now; a running command must also have named it. */
+export const pageTakesWrite = (name: string): boolean =>
+  (pageWritable(name) && (!command || command.has(name))) || refuseWrite(pageRefused(name));
+/** Whether a write may change block `id` now. */
+export const blockTakesWrite = (id: string): boolean => (doc.byId[id] ? pageTakesWrite(doc.byId[id].page) : refuseWrite());
 let replaying = false;
 /** True while undo or redo replays an entry and restores its context. An editor that this closes must not
  *  write its block: the write would be a new edit and clear the stack the action has just filled. */
@@ -146,7 +164,7 @@ export function clearUndoHistory() {
   redoStack = [];
   lastUndoTag = null;
   bumpHistory();
-  undoSuppressionDepth = 0;
+  command = null;
 }
 
 /** Does an undo entry reference page `name`? A raw entry by its `page`; a snap
@@ -349,7 +367,11 @@ function snapEntry(affected?: string[] | null, preservedIds?: readonly string[])
  *  op changes, including a cross-page move's source AND destination, or undo
  *  would miss a page. `tag` resets the typing-coalesce marker. */
 export function pushUndo(tag: string, affected?: string[], preservedIds?: readonly string[]) {
-  if (undoSuppressionDepth > 0) return;
+  if (command) {
+    const other = affected?.find((page) => !command!.has(page));
+    if (other !== undefined) refuseWrite(pageRefused(other));
+    return;
+  }
   recordUndo({ ...snapEntry(affected, preservedIds), tag }, tag);
 }
 
@@ -390,7 +412,7 @@ const MOVE_BURST_IDLE_MS = 400, MOVE_BURST_MAX_MS = 3_000;
 export function pushMoveSelectionUndo(roots: readonly string[], pages: string[]): void {
   const now = Date.now();
   const burst = moveBurst;
-  if (burst && undoSuppressionDepth === 0 && !redoStack.length && undoStack[undoStack.length - 1] === burst.entry
+  if (burst && !command && !redoStack.length && undoStack[undoStack.length - 1] === burst.entry
       && burst.roots.length === roots.length && burst.roots.every((id, i) => id === roots[i])
       && now - burst.lastAt < MOVE_BURST_IDLE_MS && now - burst.startedAt < MOVE_BURST_MAX_MS
       && pages.every((name) => name in burst.entry.instances) && !isStale(burst.entry)) {
@@ -399,13 +421,13 @@ export function pushMoveSelectionUndo(roots: readonly string[], pages: string[])
   }
   pushUndo("move-sel", pages);
   const entry = undoStack[undoStack.length - 1];
-  moveBurst = entry && undoSuppressionDepth === 0 ? { entry, roots: [...roots], startedAt: now, lastAt: now } : null;
+  moveBurst = entry && !command ? { entry, roots: [...roots], startedAt: now, lastAt: now } : null;
 }
 
 /** Record an O(1) inverse patch for a single-block text edit (typing). A typing
  *  burst in one block coalesces to a single entry holding the pre-burst text. */
 export function pushRawUndo(id: string, prevRaw: string) {
-  if (undoSuppressionDepth > 0) return;
+  if (command) return;
   const tag = `type:${id}`;
   if (tag === lastUndoTag) return; // mid-burst: keep the first (pre-burst) raw
   const node = doc.byId[id];
@@ -500,26 +522,31 @@ function applyEntry(e: UndoEntry): UndoEntry {
   return inverse;
 }
 
-/** Run a synchronous edit as one undo step over `pages`, O(their blocks) to
- *  snapshot. Nested units fold into the outer unit. A thrown error or a literal
- *  `false` return restores the snapshot and stacks (then rethrows / returns).
- *  A frozen rewrite or loaded read-only page skips `fn` and returns undefined;
- *  success-reporting callers must check it. */
-export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T): T | undefined {
-  if (graphRewriteFrozen()) return undefined;
-  if (pages.some((page) => loadedPage(page) && !pageWritable(page))) return undefined;
-  if (undoSuppressionDepth > 0) return fn();
+/** Run a synchronous command as one undo step over `pages`, O(their blocks) to snapshot: all of it happens or
+ *  nothing does. A write refused inside it (`refuseWrite`) ends it: every page is put back, the user is told, and
+ *  the answer is undefined; so is a page that cannot be edited. A nested command folds into the outer one, and its
+ *  refusal or `false` ends that. A `false` from the outermost puts everything back too, for the caller to explain;
+ *  any other error is rethrown. A command that means to skip blocks chooses them before it writes. */
+export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T & (T extends PromiseLike<unknown> ? never : unknown)): T | undefined {
+  const refused = pages.find((page) => (command && !command.has(page)) || graphRewriteFrozen() || (loadedPage(page) && !pageWritable(page)));
+  if (command) {
+    if (refused !== undefined) refuseWrite(pageRefused(refused));
+    const result = fn();
+    return result === false ? refuseWrite() as T : result;
+  }
+  if (refused !== undefined) {
+    tellRefusal(pageRefused(refused));
+    return undefined;
+  }
 
   const undoBefore = undoStack.slice();
   const redoBefore = redoStack.slice(), redoDiscardedBefore = [...redoDiscarded];
   const tagBefore = lastUndoTag;
   const writesBefore = documentWriteCount();
   pushUndo(tag, pages);
-  undoSuppressionDepth++;
-  let suppressed = true;
+  command = new Set(pages);
   const rollback = () => {
-    suppressed = false;
-    undoSuppressionDepth--;
+    command = null;
     const entry = undoStack[undoStack.length - 1];
     if (documentWriteCount() !== writesBefore && entry) applyEntry(entry);
     undoStack.length = 0;
@@ -529,17 +556,19 @@ export function withUndoUnit<T>(tag: string, pages: string[], fn: () => T): T | 
     lastUndoTag = tagBefore;
     bumpHistory();
   };
+  let result: T;
   try {
-    const result = fn();
-    // A unit that changed nothing is no step (as in Logseq: an empty transaction is not recorded).
-    if (result === false || documentWriteCount() === writesBefore) rollback();
-    return result;
+    result = fn();
   } catch (err) {
-    if (suppressed) rollback();
-    throw err;
-  } finally {
-    if (suppressed) undoSuppressionDepth--;
+    rollback();
+    if (!(err instanceof RefusedWrite)) throw err;
+    if (err.why) tellRefusal(err.why);
+    return;
   }
+  // A unit that changed nothing is no step (as in Logseq: an empty transaction is not recorded).
+  if (result === false || documentWriteCount() === writesBefore) rollback();
+  command = null;
+  return result;
 }
 
 function transferOrder(entry: UndoEntry, inverse: UndoEntry): (readonly [string, string])[] {

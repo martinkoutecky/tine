@@ -147,7 +147,7 @@ it("groups resolved ranges rather than quote strings and leaves uncertain anchor
     }
   };
   expect(newThreadPerGroup()).toEqual([false, false, false, false, true, true, true]);
-  setRaw("p", "replacement", { timetracking: false });
+  setRaw("p", "replacement");
   expect(groups().filter(ids => ids.includes("a") || ids.includes("z"))).toEqual([["a"], ["z"]]);
   expect(newThreadPerGroup().filter(Boolean)).toHaveLength(1);
 });

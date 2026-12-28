@@ -35,7 +35,7 @@ async function start(held = true) {
 }
 afterEach(() => { stop(); vi.useRealTimers(); resetStore(); vi.restoreAllMocks(); });
 
-const type = (raw: string) => setRaw("notes-block", raw, { timetracking: false });
+const type = (raw: string) => setRaw("notes-block", raw);
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const never = () => new Promise<never>(() => {});
 

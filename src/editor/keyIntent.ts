@@ -86,7 +86,7 @@ export function deleteEmptyCodeKey(e: KeyboardEvent, read: () => string, ctx: {
   const currentPage = node(id).page;
   const adjacent = [prevVisible(id, scope, "merge"), nextVisible(id, scope, "merge")].find(key => key && node(key)?.page === currentPage);
   if (adjacent) { if (deleteBlock(id)) startEditing(adjacent, 0, null, surface); }
-  else setRaw(id, "", { timetracking: false });
+  else setRaw(id, "");
   return true;
 }
 

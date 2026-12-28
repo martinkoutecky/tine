@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import { initParser } from "./text/parse";
 import { clearSeededFacets, facetsOf } from "./text/facets";
 import { MARKERS, OPEN_MARKERS, DONE_MARKERS, matchLeadingMarker, leadingMarker, taskCheckboxState } from "./markers";
-import { cycleMarker, leadingMarker as leadingMarkerViaEditor, setMarker } from "./text/marker";
-import { setPriority } from "./text/format";
+import { cycled, titled } from "./tests/title.test.support";
 import { visibleBody } from "./render/block";
 import { MARKERS as QUERY_MARKERS } from "./query/queryBuilder";
 import { buildBoardColumns } from "./sheet/boardColumns";
@@ -87,8 +86,8 @@ describe("task markers (single source of truth)", () => {
     expect(matchLeadingMarker(raw, format)).toEqual({ marker: "DOING", start: 0, end: 5 });
     expect(facetsOf(raw, format).marker).toBe("DOING");
     expect(visibleBody(raw, format).join("").trim()).toBe("");
-    expect(cycleMarker(raw, "now").raw.split("\n")[0].trim()).toBe("DONE");
-    expect(setMarker(raw, "DONE").split("\n")[0]).toBe("DONE ");
+    expect(cycled(raw, "now", format).split("\n")[0].trim()).toBe("DONE");
+    expect(titled(raw, { marker: "DONE" }, format).split("\n")[0]).toBe("DONE ");
     for (const prose of ["DOING\nbody", "DOING: sentence", "DOING\n```\n:LOGBOOK:\n:END:\n```", "> DOING\n> :LOGBOOK:\n> :END:"]) {
       expect(matchLeadingMarker(prose, format)).toBeNull();
     }
@@ -138,9 +137,8 @@ describe("task markers (single source of truth)", () => {
     ];
     it.each(cases)("matchLeadingMarker %j -> %s", (raw, want) => {
       expect(matchLeadingMarker(raw)?.marker ?? null).toBe(want);
-      // leadingMarker is the same recognizer's name-only view, twice over.
+      // leadingMarker is the same recognizer's name-only view.
       expect(leadingMarker(raw)).toBe(want);
-      expect(leadingMarkerViaEditor(raw)).toBe(want);
     });
 
     // The table above is a claim about lsdoc; hold it against the wasm this
@@ -161,13 +159,13 @@ describe("task markers (single source of truth)", () => {
     });
   });
 
-  // DUP-7 consumers splice at the recognized offsets: an indented or
+  // DUP-7: the title is taken apart where the parser recognizes its marks: an indented or
   // blank-line-led task gets its marker replaced, never a second one prepended,
   // and a tab-separated word that renders no checkbox is not treated as a task.
-  it("marker writers splice at the shared recognizer's offsets", () => {
-    expect(cycleMarker("  TODO x", "todo").raw).toBe("  DOING x");
-    expect(setMarker("\nTODO x", "DONE")).toBe("\nDONE x");
-    expect(setMarker("TODO\tx", "DONE")).toBe("DONE TODO\tx");
-    expect(setPriority("TODO\tx", "A")).toBe("[#A] TODO\tx");
+  it("a title command replaces the mark the parser recognizes", () => {
+    expect(cycled("  TODO x")).toBe("DOING x");
+    expect(titled("\nTODO x", { marker: "DONE" })).toBe("DONE x");
+    expect(titled("TODO\tx", { marker: "DONE" })).toBe("DONE TODO\tx");
+    expect(titled("TODO\tx", { priority: "A" })).toBe("[#A] TODO\tx");
   });
 });

@@ -149,7 +149,7 @@ describe("batch 11e page identity and journal continuity", () => {
       expect(loadedPage("Effective")?.id).toBe(id);
       expect(loadedPage("Physical")).toBeUndefined();
       expect(doc.byId.body?.page).toBe("Effective");
-      setRaw("body", "Saved after title change", { timetracking: false });
+      setRaw("body", "Saved after title change");
       expect(isDirty("Effective")).toBe(true);
       expect(await flushPage("Effective")).toBe(true);
       expect(save).toHaveBeenCalledTimes(2);
@@ -202,7 +202,7 @@ describe("batch 11e page identity and journal continuity", () => {
     // Reads of this page's file, by its path or by a name it has had.
     const reads = () => byPath.mock.calls.length + byName.mock.calls.filter(([name]) => name !== "Tine").length;
     const save = async (block: string, raw: string) => {
-      setRaw(block, raw, { timetracking: false });
+      setRaw(block, raw);
       expect(await flushPage(doc.byId[block].page)).toBe(true);
       await new Promise((resolve) => setTimeout(resolve, 0));
     };
@@ -383,7 +383,7 @@ describe("batch 11e page identity and journal continuity", () => {
         blocks: [{ id: "other", raw: "The other page", children: [], collapsed: false }] } as PageRead);
       const header = beginPageHeaderEdit("Old")!;
       startEditing(header, 0);
-      setRaw(header, "title:: Project", { timetracking: false });
+      setRaw(header, "title:: Project");
       // The save goes on its own time, and nobody asks whether it arrived.
       await vi.waitFor(() => expect(errors()).toHaveLength(1), { timeout: 5000 });
       expect(loadedPage("Old")?.id).toBe(id);

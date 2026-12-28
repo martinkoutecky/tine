@@ -423,7 +423,7 @@ function Capture() {
       if (!node || !node.raw.startsWith(prior.raw)) continue;
       const remainder = node.raw.slice(prior.raw.length);
       if (!remainder && !node.children.length && (node.parent || roots().length > 1)) deleteBlock(prior.id);
-      else setRaw(prior.id, remainder, { timetracking: false });
+      else setRaw(prior.id, remainder);
     }
     resumeScratchEditor();
   };

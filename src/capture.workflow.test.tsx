@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import type { GraphConfigChange, GraphMeta } from "./interface/ipc.gen";
-import { cycleMarkerSmart } from "./text/repeat";
+import { nextMarker } from "./text/marker";
 import { setWorkflow, workflow } from "./ui";
 import { pushToast, toasts } from "./toasts";
 import { msg } from "./i18n";
@@ -51,32 +51,32 @@ afterAll(async () => {
 });
 
 function sequence() {
-  let raw = "buy milk";
+  let marker: string | null = null;
   return Array.from({ length: 4 }, () => {
-    raw = cycleMarkerSmart(raw, workflow(), "md").raw;
-    return raw;
+    marker = nextMarker(marker, workflow());
+    return marker;
   });
 }
 
 it("cold Quick Capture uses TODO -> DOING -> DONE -> plain text from its bound graph", async () => {
   await vi.waitFor(() => expect(h.ready).toHaveBeenCalledWith("capture_frontend_ready", { generation: 1 }));
-  await vi.waitFor(() => expect(sequence()).toEqual(["TODO buy milk", "DOING buy milk", "DONE buy milk", "buy milk"]));
+  await vi.waitFor(() => expect(sequence()).toEqual(["TODO", "DOING", "DONE", null]));
 });
 
 it("live changes use the same cycle and ignore another graph's config", async () => {
   expect(h.config).toBeTypeOf("function");
   h.config!({ binding_generation: 17, meta: meta("now"), config_problem: null });
-  expect(sequence()).toEqual(["LATER buy milk", "NOW buy milk", "DONE buy milk", "buy milk"]);
+  expect(sequence()).toEqual(["LATER", "NOW", "DONE", null]);
   h.config!({ binding_generation: 18, meta: meta("todo"), config_problem: null });
-  expect(sequence()[0]).toBe("LATER buy milk");
+  expect(sequence()[0]).toBe("LATER");
   h.config!({ binding_generation: 17, meta: meta("todo"), config_problem: null });
-  expect(sequence()).toEqual(["TODO buy milk", "DOING buy milk", "DONE buy milk", "buy milk"]);
+  expect(sequence()).toEqual(["TODO", "DOING", "DONE", null]);
 });
 
 it("reopening refreshes the workflow changed while hidden", async () => {
   vi.mocked(backend().bindCaptureGraph).mockResolvedValue(meta("now"));
   h.listeners.get("capture-shown")!({ payload: 2 });
-  await vi.waitFor(() => expect(sequence()).toEqual(["LATER buy milk", "NOW buy milk", "DONE buy milk", "buy milk"]));
+  await vi.waitFor(() => expect(sequence()).toEqual(["LATER", "NOW", "DONE", null]));
 });
 
 // The editor cannot take focus, so the page returns without answering; native
@@ -87,7 +87,7 @@ it("a show whose editor cannot be focused is not answered", async () => {
   const focus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(() => {});
   h.ready.mockClear();
   h.listeners.get("capture-shown")!({ payload: 3 });
-  await vi.waitFor(() => expect(sequence()[0]).toBe("LATER buy milk"));
+  await vi.waitFor(() => expect(sequence()[0]).toBe("LATER"));
   await new Promise(done => setTimeout(done, 20));
   expect(h.ready).not.toHaveBeenCalled();
   focus.mockRestore();
@@ -103,5 +103,5 @@ it("a delayed show snapshot cannot overwrite a newer live preference", async () 
   h.config!({ binding_generation: 17, meta: meta("todo"), config_problem: null });
   resolve(meta("now"));
   await new Promise(done => setTimeout(done, 0));
-  expect(sequence()).toEqual(["TODO buy milk", "DOING buy milk", "DONE buy milk", "buy milk"]);
+  expect(sequence()).toEqual(["TODO", "DOING", "DONE", null]);
 });

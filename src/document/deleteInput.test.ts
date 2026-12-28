@@ -38,7 +38,7 @@ async function typeDuringRefusedDelete(outcome: PageOperation | "throw") {
   expect(blockPageReadOnly("d1")).toBe(true);
   // Textarea and plugin replacement both use setRaw. Properties, sheets and
   // outline paste must reject their edits through the same write boundary.
-  setRaw("d1", "typed while deleting", { timetracking: false });
+  setRaw("d1", "typed while deleting");
   setBlockProperty("d1", "color", "red");
   setPageProperty("Doomed", "tags", "blocked");
   expect(beginPageHeaderEdit("Doomed")).toBeNull();
@@ -57,7 +57,7 @@ async function typeDuringRefusedDelete(outcome: PageOperation | "throw") {
   expect(pageWritable("Doomed")).toBe(true);
   expect(blockWritable("d1")).toBe(true);
   expect(blockPageReadOnly("d1")).toBe(false);
-  setRaw("d1", "typed after delete failed", { timetracking: false });
+  setRaw("d1", "typed after delete failed");
   return submit;
 }
 
@@ -94,7 +94,7 @@ describe("L9-06: typing during a delete that does not apply", () => {
     const deleting = deletePage("Doomed", "page", PATH);
     await vi.waitFor(() => expect(remove).toHaveBeenCalledOnce());
     expect(pageWritable("Doomed")).toBe(false);
-    setRaw("d1", "blocked", { timetracking: false });
+    setRaw("d1", "blocked");
     expect(doc.byId.d1.raw).toBe("before");
     answer("applied");
     expect(await deleting).toBe(true);
@@ -102,7 +102,7 @@ describe("L9-06: typing during a delete that does not apply", () => {
   });
   it("control: the same typing with no delete in flight is tracked", async () => {
     const submit = vi.spyOn(backend(), "pageSubmit");
-    setRaw("d1", "typed while deleting", { timetracking: false });
+    setRaw("d1", "typed while deleting");
     const tracked = isDirty("Doomed") || (await readUnsavedReport()).entries.some((d) => d.name === "Doomed");
     await flushAll();
     const sent = submittedPages(submit, "Doomed").some((dto) => JSON.stringify(dto).includes("typed while deleting"));

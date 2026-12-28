@@ -1,5 +1,5 @@
 import { leadingMarker, OPEN_MARKERS } from "../../markers";
-import { doc, loadedPage } from "../model";
+import { doc, formatForBlock, loadedPage } from "../model";
 import { holdsDayDestination, type DayDestination } from "../dayDestination";
 import { msg } from "../../i18n";
 import { pushToast } from "../../toasts";
@@ -15,7 +15,7 @@ import { draftPinned } from "../workingSet";
 
 function isOpenTask(id: string): boolean {
   // Use the shared leading task marker recognizer.
-  const m = leadingMarker(doc.byId[id]?.raw ?? "");
+  const m = leadingMarker(doc.byId[id]?.raw ?? "", formatForBlock(id));
   return !!m && OPEN_MARKERS.has(m);
 }
 function subtreeHasOpenTask(id: string): boolean {

@@ -145,7 +145,7 @@ it("a header's removal, Undo and Redo write the exact outline through the native
       expect(await peer.rpc({ op: "file_text", path })).toBe(text);
     };
 
-    setRaw(header, "", { timetracking: false });
+    setRaw(header, "");
     finishPageHeaderEdit(header);
     await expectFile(removed);
     const successor = loadedPage(name)!.roots[0];
@@ -210,11 +210,11 @@ it("a key pressed as early as possible never takes the place of a text without a
   expect(ensurePageLoaded({ name: "Alpha", kind: "page", title: "Alpha", pre_block: null,
     blocks: [{ id: "early", raw: "", collapsed: false, children: [] }] })).toBeNull();
   expect(pageFrozen("Alpha")).toBe(true);
-  setRaw(loadedPage("Alpha")!.roots[0], "too early", { timetracking: false });
+  setRaw(loadedPage("Alpha")!.roots[0], "too early");
   await pump(1);
   expect(pageToDto("Alpha")!.blocks[0].raw).toBe("first text and more");
   expect(pageFrozen("Alpha")).toBe(false);
-  setRaw(loadedPage("Alpha")!.roots[0], "first text and more, and typed", { timetracking: false });
+  setRaw(loadedPage("Alpha")!.roots[0], "first text and more, and typed");
   client.sendNow("Alpha");
   await pump(1);
   const { buffers } = await peer.rpc<{ buffers: Record<string, { bytes: string }> }>({ op: "inspect" });

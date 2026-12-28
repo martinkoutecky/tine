@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { Show, Switch, Match, type JSX } from "solid-js";
 import { blockPageReadOnly, blockExternalId, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
 import { authoredBlockLine } from "./block";
-import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
+import { renderedProperties, type Facets, codeSourceCaret, labelTarget, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
 import { AstBody } from "./body";
 import { DeferredStandaloneMacro } from "./DeferredStandaloneMacro";
@@ -206,7 +206,7 @@ function RenderedContent(props: {
       <Show when={facets().marker}>
         <span
           class={`block-marker marker-${facets().marker?.toLowerCase()}`}
-          classList={{ "marker-clickable": markerLabelClickable(facets().marker) }}
+          classList={{ "marker-clickable": labelTarget(facets().marker) !== undefined }}
           onClick={(e) => {
             e.stopPropagation();
             const chip = e.currentTarget;

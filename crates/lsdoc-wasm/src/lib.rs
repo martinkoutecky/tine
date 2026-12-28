@@ -682,6 +682,12 @@ pub fn edit_block_regions_json(
         },
         "visible" => Edit::Visible,
         "normalize_planning" => Edit::NormalizePlanning,
+        "title" => Edit::Title {
+            heading: optional(request, "heading"),
+            marker: optional(request, "marker"),
+            priority: optional(request, "priority"),
+            append: optional(request, "append"),
+        },
         "drawer_row" => Edit::DrawerRow {
             name: text(request, "name"),
             value: text(request, "value"),

@@ -121,6 +121,11 @@ pub tine_text::block_regions::Edit::Property::key: alloc::string::String
 pub tine_text::block_regions::Edit::Property::value: core::option::Option<alloc::string::String>
 pub tine_text::block_regions::Edit::StripCopy
 pub tine_text::block_regions::Edit::StripCopy::template: bool
+pub tine_text::block_regions::Edit::Title
+pub tine_text::block_regions::Edit::Title::append: core::option::Option<alloc::string::String>
+pub tine_text::block_regions::Edit::Title::heading: core::option::Option<alloc::string::String>
+pub tine_text::block_regions::Edit::Title::marker: core::option::Option<alloc::string::String>
+pub tine_text::block_regions::Edit::Title::priority: core::option::Option<alloc::string::String>
 pub tine_text::block_regions::Edit::Visible
 impl core::fmt::Debug for tine_text::block_regions::Edit
 pub fn tine_text::block_regions::Edit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

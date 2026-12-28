@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
-import { indentBlock, outdentBlock, loadedPage, resetStore, setHeading } from "../document";
+import { changeTitle, indentBlock, outdentBlock, loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { pageToDto } from "../document/convert";
 import { doc } from "../document/model";
@@ -136,12 +136,12 @@ describe("automatic heading serialization", () => {
       { id: "target", raw: "### Title\nbody bytes", collapsed: false, children: [], heading_level: 3 },
     ]));
 
-    setHeading("target", true);
+    changeTitle("target", { heading: true });
     expect(doc.byId.target.raw).toBe("Title\nheading:: true\nbody bytes");
     expect(pageToDto("Headings")!.blocks[1].raw).toBe("Title\nheading:: true\nbody bytes");
     expect(doc.byId.untouched.raw).toBe("untouched");
 
-    setHeading("target", 4);
+    changeTitle("target", { heading: 4 });
     expect(doc.byId.target.raw).toBe("#### Title\nbody bytes");
     expect(pageToDto("Headings")!.blocks[1].raw).toBe("#### Title\nbody bytes");
     expect(pageToDto("Headings")!.blocks[0].raw).toBe("untouched");
@@ -159,12 +159,12 @@ describe("automatic heading serialization", () => {
       },
     ], "org"));
 
-    setHeading("target-org", true);
+    changeTitle("target-org", { heading: true });
     expect(doc.byId["target-org"].raw).toBe("Title\n:PROPERTIES:\n:heading: true\n:END:\nbody bytes");
     expect(pageToDto("Headings")!.blocks[1].raw).toBe("Title\n:PROPERTIES:\n:heading: true\n:END:\nbody bytes");
     expect(doc.byId["untouched-org"].raw).toBe("untouched-org");
 
-    setHeading("target-org", 4);
+    changeTitle("target-org", { heading: 4 });
     expect(doc.byId["target-org"].raw).toBe("Title\n:PROPERTIES:\n:heading: 4\n:END:\nbody bytes");
     expect(pageToDto("Headings")!.blocks[1].raw).toBe("Title\n:PROPERTIES:\n:heading: 4\n:END:\nbody bytes");
     expect(pageToDto("Headings")!.blocks[0].raw).toBe("untouched-org");

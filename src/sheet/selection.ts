@@ -666,22 +666,19 @@ function pageForGrid(gridId: string): string | null {
 function seamInsertTarget(sel: RowSeamSel | ColSeamSel): CellSel | null {
   const page = pageForGrid(sel.gridId);
   if (!page) return null;
-  let target: CellSel | null = null;
-  withUndoUnit("sheet:seam-insert", [page], () => {
+  return withUndoUnit("sheet:seam-insert", [page], () => {
     if (sel.kind === "row-seam") {
       const rowId = insertRow(sel.gridId, sel.at);
-      if (!rowId) return;
+      if (!rowId) return null;
       const col = Math.max(0, sel.anchor.col);
-      if (!materializeCell(sel.gridId, sel.at, col)) return;
-      target = withCellMeta({ kind: "cell", gridId: sel.gridId, row: sel.at, col } as CellSel, sel.surfaceId);
-      return;
+      if (!materializeCell(sel.gridId, sel.at, col)) return null;
+      return withCellMeta({ kind: "cell", gridId: sel.gridId, row: sel.at, col } as CellSel, sel.surfaceId);
     }
     insertColumn(sel.gridId, sel.at);
     const row = Math.max(0, sel.anchor.row);
-    if (!materializeCell(sel.gridId, row, sel.at)) return;
-    target = withCellMeta({ kind: "cell", gridId: sel.gridId, row, col: sel.at } as CellSel, sel.surfaceId);
-  });
-  return target;
+    if (!materializeCell(sel.gridId, row, sel.at)) return null;
+    return withCellMeta({ kind: "cell", gridId: sel.gridId, row, col: sel.at } as CellSel, sel.surfaceId);
+  }) ?? null;
 }
 
 export function growSheetEdge(gridId: string, edge: "row" | "col", surfaceId: string): CellSel | null {

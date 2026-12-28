@@ -19,7 +19,7 @@ it("a detached-root save shows the sticky kept-edits and reopen instruction",asy
   const pageSubmit = backend().pageSubmit.bind(backend());
   const submit = vi.spyOn(backend(),"pageSubmit");
   const submitted = new Promise<void>(resolve => submit.mockImplementation((...args) => { resolve(); return pageSubmit(...args); }));
-  setRaw("p","after",{ timetracking:false });
+  setRaw("p","after");
   startEditing("p");
   await submitted;
   expect(submit).toHaveBeenCalledOnce();

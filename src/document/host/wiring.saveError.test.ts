@@ -21,7 +21,7 @@ async function heldPage() {
     blocks: [{ id: "failing-block", raw: "before", collapsed: false, children: [] }] });
   const host = await bindTestHost();
   const submit = vi.spyOn(backend(), "pageSubmit");
-  setRaw("failing-block", "after", { timetracking: false });
+  setRaw("failing-block", "after");
   startEditing("failing-block");
   await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce(), { timeout: 1000 });
   return host;
@@ -56,7 +56,7 @@ it("says so when the host answers that saving has stopped", async () => {
   await heldPage();
   const message = "saving has stopped. Copy your edits, then restart Tine";
   vi.spyOn(backend(), "pageSubmit").mockResolvedValue({ reason: "failed", message });
-  setRaw("failing-block", "typed after it stopped", { timetracking: false });
+  setRaw("failing-block", "typed after it stopped");
   await vi.waitFor(() => expect(saveToasts()).toHaveLength(1), { timeout: 2000 });
   expect(saveToasts()[0]).toMatchObject({ kind: "error", sticky: true });
   expect(saveToasts()[0].message).toContain(message);

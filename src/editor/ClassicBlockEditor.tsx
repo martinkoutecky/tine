@@ -675,7 +675,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       id: props.id, cell: sheetCell, grid, command, read, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
       cancel() {
         sheetCanceling = true;
-        if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) setRaw(props.id, sheetInitialRaw, { timetracking: false });
+        if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) setRaw(props.id, sheetInitialRaw);
       },
       edge() {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;

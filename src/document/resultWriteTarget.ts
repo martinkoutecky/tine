@@ -117,7 +117,7 @@ export function recordingTarget(id: string): { key: () => string | null; append:
     if (!page || (page.roots[0] === id && foldMarkedPageHeader(page, true)?.rootIds[0] !== id)) return false;
     const { raw } = node(id), format = formatForBlock(id), { visible, hidden } = splitProps(raw, BUILTIN_HIDE, format);
     return !!withUndoUnit("voice-memo", [page.name], () => {
-      setRaw(id, joinProps(visible ? `${visible}\n${line}` : line, hidden, format, raw), { timetracking: false });
+      setRaw(id, joinProps(visible ? `${visible}\n${line}` : line, hidden, format, raw));
       return true;
     });
   };

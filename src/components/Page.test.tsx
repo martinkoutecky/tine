@@ -1443,7 +1443,7 @@ describe("page actions entry point", () => {
     };
     try {
       await vi.waitFor(() => expect(root.querySelector(".page-title")).not.toBeNull());
-      setRaw(draft, "unsent", { timetracking: false });
+      setRaw(draft, "unsent");
       await vi.waitFor(() => expect(disk.submit).toHaveBeenCalled());
       await ask();
       await vi.waitFor(() => expect(toasts().map(t => t.message)).toContain("“DRAFT” has changes Tine could not save. Save or discard them, then try the rename again."));
@@ -1451,7 +1451,7 @@ describe("page actions entry point", () => {
       expect(mainPaneRouter.route()).toMatchObject({ name: "Old" });
       expect(written).toEqual([]);
       blocked = false;
-      setRaw(draft, "unsent edits", { timetracking: false });
+      setRaw(draft, "unsent edits");
       await flushPage("Draft");
       expect(written).toEqual(["unsent edits"]);
       await ask();
@@ -1668,7 +1668,7 @@ describe("page actions entry point", () => {
       await flushMicrotasks();
       expect(rename).toHaveBeenCalledTimes(1);
       expect(rename).toHaveBeenLastCalledWith("Rename me", "Blurred name", "rename-page", dto.id, undefined, [], undefined, []);
-      setRaw("rename-root", "typed during rename", { timetracking: false });
+      setRaw("rename-root", "typed during rename");
       expect(doc.byId["rename-root"].raw).toBe("Body");
       finishFirstRename();
       await flushMicrotasks();

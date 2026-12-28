@@ -30,7 +30,7 @@ it("R1: a taken, unpublished page stays loaded, listed and unreloadable under wo
     pending ? [{ key: "pages/P.md", path: "pages/P.md", version: 1, recovered: false, conflict: false, failing: false, page: null }] : []);
   vi.spyOn(backend(), "pageWait").mockImplementation(() => new Promise((resolve) => { answers.push(published => resolve(published ? [] : false)); }));
   const submit = vi.spyOn(backend(), "pageSubmit");
-  setRaw("P-block", "typed", { timetracking: false });
+  setRaw("P-block", "typed");
   await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce(), { timeout: 2000 });
   // The host took the text (mock mail); its publication wait is pending.
   await vi.waitFor(() => expect(answers.length).toBeGreaterThan(0), { timeout: 2000 });

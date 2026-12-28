@@ -80,7 +80,7 @@ describe("plugin slash editor ownership", () => {
   it.each([
     { label: "id:: stamp (insert-at-caret)", write: (raw: string) => setDoc("byId", "shared-id", "raw", raw), next: "/Delayed\nid:: 11111111-1111-4111-8111-111111111111", insertText: undefined, effects: [{ kind: "insert-at-caret", text: "obsolete" }] as PluginEffect[] },
     { label: "id:: stamp (declarative insertText)", write: (raw: string) => setDoc("byId", "shared-id", "raw", raw), next: "/Delayed\nid:: 11111111-1111-4111-8111-111111111111", insertText: "obsolete", effects: [] as PluginEffect[] },
-    { label: "hidden property via setRaw", write: (raw: string) => setRaw("shared-id", raw, { timetracking: false }), next: "/Delayed\ncollapsed:: true", insertText: undefined, effects: [{ kind: "insert-at-caret", text: "obsolete" }] as PluginEffect[] },
+    { label: "hidden property via setRaw", write: (raw: string) => setRaw("shared-id", raw), next: "/Delayed\ncollapsed:: true", insertText: undefined, effects: [{ kind: "insert-at-caret", text: "obsolete" }] as PluginEffect[] },
   ])("refuses a delayed plugin result after an in-place $label", async ({ write, next, insertText, effects }) => {
     vi.spyOn(pluginManager, "slashCommands").mockReturnValue([{
       pluginId: "page.tine.delayed",

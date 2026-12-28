@@ -131,7 +131,7 @@ it("Org typing reattaches the ID to the accepted mixed drawer after CLOSED", () 
     expect(root.querySelector(".bullet-order")?.textContent).toBe("1.");
     expect(root.querySelector(".ls-block")?.getAttribute("data-block-ref")).toBe("own-id");
     expect(existingBlockId(doc.byId.target.raw, "org")).toBe("own-id");
-    withUndoUnit("outside-edit", ["Reattach"], () => setRaw("target", "Other\n:PROPERTIES:\n:owner: Alex\n:id: external-id\n:END:", { timetracking: false }));
+    withUndoUnit("outside-edit", ["Reattach"], () => setRaw("target", "Other\n:PROPERTIES:\n:owner: Alex\n:id: external-id\n:END:"));
     expect(ta.value()).toBe("Other\n:PROPERTIES:\n:owner: Alex\n:END:");
     expect(root.querySelector(".bullet-order")).toBeNull();
     expect(root.querySelector(".ls-block")?.getAttribute("data-block-ref")).toBe("external-id");

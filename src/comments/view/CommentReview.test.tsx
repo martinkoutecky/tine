@@ -168,7 +168,7 @@ it("review metadata stays current after the outline releases its shared comment 
     createRoot(dispose => { releaseOutline = dispose; return index.childrenOf("p"); });
     const reviewed = createRoot(dispose => { releaseReview = dispose; return index.childrenOf("p"); });
     releaseOutline();
-    setRaw("first", node("first")!.raw + "\ntine.resolved:: true", { timetracking: false });
+    setRaw("first", node("first")!.raw + "\ntine.resolved:: true");
     expect(reviewed().entries.find(entry => entry.id === "first")?.resolved).toBe(true);
     releaseReview();
     const reopenedView = createRoot(dispose => {

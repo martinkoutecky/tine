@@ -63,7 +63,7 @@ async function start() {
 /** One keystroke burst: the page is sent (400 ms debounce), published, and the
  * 700 ms coalescing timer runs out. */
 async function type(text: string) {
-  setRaw("P-block", text, { timetracking: false });
+  setRaw("P-block", text);
   await vi.advanceTimersByTimeAsync(1200);
 }
 
@@ -110,7 +110,7 @@ it("a failed refresh read ends its round like an answered one", async () => {
 it("a read that never settles holds the trailing bump for at most REFRESH_HOLD_MAX_MS", async () => {
   const { rounds } = await start();
   await type("a");
-  setRaw("P-block", "ab", { timetracking: false });
+  setRaw("P-block", "ab");
   await vi.advanceTimersByTimeAsync(1200);
   expect(rounds).toHaveLength(1);
   expect(pendingDataRevision()).toBe(true);

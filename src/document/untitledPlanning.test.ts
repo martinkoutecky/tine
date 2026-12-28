@@ -6,13 +6,13 @@ import { blockRegions, initParser } from "../text/parse";
 import { resetStore } from "./index";
 import { loadSingle } from "./workingSet";
 import { doc } from "./model";
-import { rawWithHeading, setSchedule } from "./edits/properties";
-import { cycleMarker, setMarker } from "../text/marker";
-import { toggleTaskDone } from "../text/repeat";
+import { setSchedule } from "./edits/properties";
+import { cycled, titled } from "../tests/title.test.support";
+import { setWorkflow } from "../taskWorkflow";
 import type { Format } from "../types";
 
 beforeAll(() => initParser());
-beforeEach(() => resetStore());
+beforeEach(() => { resetStore(); setWorkflow("todo"); });
 
 const LB = ":LOGBOOK:\nCLOCK: [2026-10-01 Wed 10:00]--[2026-10-01 Wed 10:05] =>  00:05:00\n:END:";
 
@@ -36,21 +36,21 @@ describe("a date picked on a block without title text (GH #1012)", () => {
 
   it.each(["md", "org"] as const)("a marker goes on the empty title line and comes off it again (%s)", (format) => {
     const raw = picked("", format);
-    const todo = cycleMarker(raw, "todo").raw;
+    const todo = cycled(raw, "todo", format);
     expect(todo).toBe("TODO \nSCHEDULED: <2026-10-03 Sat>");
     expect(blockRegions(todo, format).header.marker).toBe("TODO");
     expect(datedOffLine0(todo, format)).toBe(true);
-    const done = setMarker(todo, "DONE");
-    expect(cycleMarker(done, "todo").raw).toBe("\nSCHEDULED: <2026-10-03 Sat>");
-    expect(setMarker(todo, null)).toBe("\nSCHEDULED: <2026-10-03 Sat>");
+    const done = titled(todo, { marker: "DONE" }, format);
+    expect(cycled(done, "todo", format)).toBe("\nSCHEDULED: <2026-10-03 Sat>");
+    expect(titled(todo, { marker: null }, format)).toBe("\nSCHEDULED: <2026-10-03 Sat>");
   });
 
   it.each(["md", "org"] as const)("completing a repeating task rolls the date on its own line (%s)", (format) => {
-    const todo = setMarker(picked("", format, "+1w"), "TODO");
-    expect(toggleTaskDone(todo, "todo", format)).toBe("TODO \nSCHEDULED: <2026-10-10 Sat +1w>");
+    const todo = titled(picked("", format, "+1w"), { marker: "TODO" }, format);
+    expect(titled(todo, { marker: "DONE" }, format)).toBe("TODO \nSCHEDULED: <2026-10-10 Sat +1w>");
   });
 
   it("a heading on a titled block after an empty first line is unchanged", () => {
-    expect(rawWithHeading("\nTitle", "md", 1)).toBe("# Title");
+    expect(titled("\nTitle", { heading: 1 })).toBe("# Title");
   });
 });

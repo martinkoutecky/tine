@@ -5,7 +5,6 @@ import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../
 import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf, propertyKeyIdentities } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../text/parse";
 import { doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
-import { orgRawWithProperty } from "./identity";
 import { noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
 import { batch, untrack } from "solid-js";
 import { type Format } from "../../types";
@@ -14,11 +13,8 @@ import { dismissToast, pushToast, toasts } from "../../toasts";
 import { clearOnBindingInvalidated } from "../../binding";
 import { blockHasFoldableBody, blockHasPageEmbed } from "./blocks";
 import { queryOptionFolds, storedFold } from "./queryFoldOption";
-import { applyOutlineChange, commitBlockEdit, outlineChange } from "../kernel";
-
-function markdownRawWithProperty(raw: string, key: string, value: string | null): string {
-  return editBlock(raw, "md", { kind: "property", key, value });
-}
+import { applyOutlineChange, commitBlockEdit, outlineAnswer, outlineChange } from "../kernel";
+import { blockTakesWrite, pageTakesWrite, refuseWrite } from "../history";
 
 /** Current value of a block property, read through the ONE lsdoc-backed
  *  recognizer (facetsOf) — a raw line scan here returned property-lookalikes
@@ -97,21 +93,18 @@ function reportPropertyError(error: unknown): void {
 }
 
 function applyBlockProperty(target: string | readonly string[], edit: BlockPropertyEdit, onError = reportPropertyError): boolean {
-  const ids = typeof target === "string" ? [target] : target;
+  if (typeof target === "string" && !blockTakesWrite(target)) return false;
+  const ids = typeof target === "string" ? [target] : target.filter(blockTakesWrite);
   const changes: { id: string; page: string; raw: string }[] = [];
   try {
     for (const id of ids) {
       const node = doc.byId[id];
-      if (!node || !blockWritable(id)) {
-        if (typeof target === "string") return false;
-        continue;
-      }
       const raw = editBlock(node.raw, formatForBlock(id), edit);
       if (raw !== node.raw) changes.push({ id, page: node.page, raw });
     }
   } catch (e) {
     onError(e);
-    return false;
+    return refuseWrite(null);
   }
   if (!changes.length) return true;
   const pages = [...new Set(changes.map(change => change.page))];
@@ -210,12 +203,12 @@ export function setPageProperty(pageName: SlotName, key: string, value: string |
  *  read-only, or its header takes no such edit. O(property text). */
 export function pagePropertyEdit(pageName: SlotName, key: string, value: string | null, header?: Node | null): (() => void) | null | false {
   const idx = doc.pages.findIndex((x) => x.name === pageName);
-  if (idx < 0 || !pageWritable(pageName)) return false;
+  if (idx < 0 || !pageTakesWrite(pageName)) return refuseWrite();
   const page = doc.pages[idx];
   const root = header === undefined ? pageHeaderRoot(page) : header;
   const parts = headerSources(page, root);
   const next = pagePartsWithProperty(parts, page.format, key, value);
-  if (!next) return false;
+  if (!next) return refuseWrite();
   if (next.every((text, i) => text === parts[i])) return null;
   const removed = root?.originatedFromPageHeader && parts[1] && !next[1] && !root.children.length;
   const change = removed ? outlineChange({ verb: "remove_page_header", key: root.id }, [pageName]) : null;
@@ -271,7 +264,7 @@ export function finishPageHeaderEdit(id: string): void {
   dropHeaderLeadingBlankLines(id);
   const node = doc.byId[id];
   if (!node?.originatedFromPageHeader || node.raw !== "" || node.children.length > 0 || graphRewriteFrozen()) return;
-  const change = outlineChange({ verb: "remove_page_header", key: id }, [node.page]);
+  const change = outlineAnswer({ verb: "remove_page_header", key: id }, [node.page]);
   if (!("refused" in change)) applyOutlineChange(change);
 }
 
@@ -371,7 +364,7 @@ export function isOwnNumberedList(id: string | null | undefined): boolean {
 
 function setOwnNumberedList(id: string, enabled: boolean, visibleText?: string): boolean {
   const node = doc.byId[id];
-  if (!node || !blockWritable(id) || !parserReady()) return false;
+  if (!node || !blockTakesWrite(id) || !parserReady()) return refuseWrite();
   const format = formatForBlock(id);
   const base = visibleText === undefined
     ? node.raw
@@ -434,58 +427,13 @@ export function orderedListMarker(id: string, ownNumbered = isOwnNumberedList(id
  *  as standard markdown (and renders/ticks in OG + mobile). A position that is not a checkbox token is a no-op. */
 export function toggleListItemAtIndex(id: string, lineIndex: number, column: number) {
   const node = doc.byId[id];
-  if (!node || !blockWritable(id)) return;
+  if (!node || !blockTakesWrite(id)) return;
   const lines = node.raw.split("\n");
   const ln = lines[lineIndex];
   const token = ln?.slice(column, column + 3);
   if (ln === undefined || (token !== "[ ]" && token !== "[x]" && token !== "[X]")) return;
   lines[lineIndex] = ln.slice(0, column) + (token === "[ ]" ? "[x]" : "[ ]") + ln.slice(column + 3);
   commitBlockEdit(`listcheck:${id}`, node.page, () => setDoc("byId", id, "raw", lines.join("\n")));
-}
-
-export type HeadingState = number | true | null;
-
-// The ATX marker is the parser's to find (I-12): `header.heading` is the `#` count lsdoc accepted for
-// the block's first line, so `#tag`, a `#` run inside prose and a heading-looking line in a later
-// line are never mistaken for one. Only the whitespace after the known-length marker is removed here.
-const markdownHeadingLevel = (raw: string): number =>
-  parserReady() && raw.includes("#") ? blockRegions(raw, "md").header.heading ?? 0 : 0;
-const afterMarkdownHeading = (raw: string, level: number): string => raw.slice(level).replace(/^[ \t]+/, "");
-const clearMarkdownHeading = (raw: string): string => {
-  const level = markdownHeadingLevel(raw);
-  return level ? afterMarkdownHeading(raw, level) : raw;
-};
-const setMarkdownHeading = (raw: string, level: number): string => {
-  const prefix = `${"#".repeat(level)} `;
-  const current = markdownHeadingLevel(raw);
-  return current ? prefix + afterMarkdownHeading(raw, current) : prefix + raw.trimStart();
-};
-
-/** Pure format-aware heading transition shared by single-block and selection
- * commands so their Markdown/Org serialization cannot drift apart. */
-export function rawWithHeading(raw: string, format: Format, state: HeadingState): string {
-  const level = typeof state === "number" && state >= 1 && state <= 6 ? state : null;
-  if (format === "org") {
-    return orgRawWithProperty(raw, "heading", state === true ? "true" : level === null ? null : String(level));
-  }
-  if (state === true) return markdownRawWithProperty(clearMarkdownHeading(raw), "heading", "true");
-  if (level !== null) return setMarkdownHeading(markdownRawWithProperty(raw, "heading", null), level);
-  return markdownRawWithProperty(clearMarkdownHeading(raw), "heading", null);
-}
-
-/** Switch between boolean automatic headings and explicit numeric headings.
- * Markdown writes ATX prefixes for numeric state and `heading:: true` for auto;
- * Org writes both states through its property drawer. Each transition clears the
- * incompatible representation. OG parity:
- * `src/main/frontend/handler/editor.cljs:3822-3862` and
- * `src/main/frontend/commands.cljs:623-638` at `6e7afa8eb`; the format-aware
- * property writer is `handler/editor.cljs:888-904` at the same commit. */
-export function setHeading(id: string, state: HeadingState) {
-  const node = doc.byId[id];
-  if (!node || !blockWritable(id)) return;
-  const next = rawWithHeading(node.raw, formatForBlock(id), state);
-  if (next === node.raw) return;
-  commitBlockEdit(`heading:${id}`, node.page, () => setDoc("byId", id, "raw", next));
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -526,7 +474,7 @@ export function setSchedule(
   time?: string | null
 ) {
   const node = doc.byId[id];
-  if (!node || !blockWritable(id)) return;
+  if (!node || !blockTakesWrite(id)) return;
   const whichKind = which === "scheduled" ? "Scheduled" : "Deadline";
   let value: string | null = null;
   if (date) {
@@ -535,7 +483,7 @@ export function setSchedule(
   }
   let raw: string;
   try { raw = editBlock(node.raw, formatForBlock(id), {kind:"planning",which:whichKind,value}); }
-  catch (e) { pushToast(rawText(String(e)), "error"); return; }
+  catch (e) { pushToast(rawText(String(e)), "error"); refuseWrite(null); return; }
   if (raw === node.raw) return;
   commitBlockEdit(`sched:${id}:${which}`, node.page, () => setDoc("byId", id, "raw", raw));
 }
@@ -553,7 +501,7 @@ export function rawWithCollapsed(raw: string, collapsed: boolean, format: Format
  *  persists — the on-disk markdown is the source of truth on the next load. */
 export function writeCollapsed(id: string, collapsed: boolean, explicit = false) {
   const n = doc.byId[id];
-  if (!n || !blockWritable(id)) return;
+  if (!n || !blockTakesWrite(id)) return;
   fileFold.chosen([id]);
   const nextRaw = rawWithCollapsed(n.raw, collapsed, formatForBlock(id), explicit);
   setDoc("byId", id, "collapsed", collapsed);

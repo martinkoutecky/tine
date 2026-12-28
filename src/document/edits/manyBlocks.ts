@@ -1,44 +1,18 @@
-import { graphConfig } from "../../graphSession";
 import { msg } from "../../i18n";
 import { commitRemoval, prepareReferenceChangeNotice, removalExit } from "./blocks";
 import { existingBlockId } from "./identity";
 import { captureReferenceChangeCount } from "../../toasts";
 import { OutlineScope, visibleOrder } from "../tree";
-import { doc, editPages, writeRaw } from "../model";
-import { commitBlockEdit, commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
+import { doc } from "../model";
+import { commitOutlineChange, noteOutlineRefusal, outlineChange } from "../kernel";
 import { previousBodySibling } from "../bodyStructure";
-import { blockWritable, rawWithHeading, type HeadingState } from "./properties";
+import { blockWritable } from "./properties";
+import { refuseWrite } from "../history";
 import { formatForBlock } from "../model";
-import { cycleMarkerSmart } from "../../text";
-import { workflow } from "../../taskWorkflow";
 import { pushToast } from "../../toasts";
 
 // Writes over a list of blocks. The block selection that usually supplies the
 // list, and what is selected afterwards, belong to the caller.
-
-/** Cycle every non-empty block of `selected` as one document
- * transaction. Each block advances from its own current marker, so a mixed
- * selection stays mixed (plain -> open, open -> active, active -> done). The
- * operation is all-or-nothing across read-only pages. */
-export function cycleTasks(selected: readonly string[]): boolean {
-  const ids = selected.filter((id) => !!doc.byId[id]?.raw.trim());
-  if (!ids.length || ids.some((id) => !blockWritable(id))) return false;
-
-  const pages = [...new Set(ids.map((id) => doc.byId[id].page))];
-  commitBlockEdit("cycle-task-sel", pages, () => editPages(pages, (state) => {
-    for (const id of ids) {
-      const node = state.byId[id];
-      if (!node) continue;
-      // OG cycle-todos! saves through with-timetracking. Reuse the shared
-      // old/new-raw transition without adding per-block undo or save work.
-      const format = formatForBlock(id);
-      writeRaw(state, id, cycleMarkerSmart(node.raw, workflow(), format, {
-        format, enabled: graphConfig().enable_timetracking, withSeconds: graphConfig().logbook_with_second_support,
-      }).raw);
-    }
-  }));
-  return true;
-}
 
 /** Indent the subtree roots `ids` (top-level selected blocks) under the first one's
  *  previous sibling; inside `scope`, only under a sibling visible there. */
@@ -93,7 +67,7 @@ export function deleteRoots(ids: string[]): { tag: string; show: () => void } | 
   const change = outlineChange({ verb: "delete", keys: ids }, pages);
   if ("refused" in change) return null;
   const exit = removalExit(change, "delete-selection");
-  if (!exit) return null;
+  if (!exit) return refuseWrite() || null;
   const notice = prepareReferenceChangeNotice(ids, true);
   commitRemoval(change, notice.tag, pages, exit);
   return notice;
@@ -139,19 +113,4 @@ export function mergeBlocks(ids: readonly string[]): { survivor: string; show: (
   const notice = prepareReferenceChangeNotice(absorbed, false, transferred);
   commitOutlineChange(change, notice.tag);
   return { survivor, show: notice.show };
-}
-
-/** Apply a heading state to `ids` as one undo step. The preflight makes a
- * mixed writable/read-only list an exact no-op. */
-export function setHeadings(ids: readonly string[], state: HeadingState): boolean {
-  if (!ids.length || ids.some((id) => !blockWritable(id))) return false;
-  const changes = ids
-    .map((id) => ({ id, page: doc.byId[id].page, raw: rawWithHeading(doc.byId[id].raw, formatForBlock(id), state) }))
-    .filter((change) => change.raw !== doc.byId[change.id].raw);
-  if (!changes.length) return true;
-  const pages = [...new Set(changes.map((change) => change.page))];
-  commitBlockEdit("heading-selection", pages, () => editPages(pages, (stateDoc) => {
-    for (const change of changes) writeRaw(stateDoc, change.id, change.raw);
-  }));
-  return true;
 }

@@ -7,8 +7,7 @@ import { codeBodyProjection, codeFenceOnly } from "./editor/codeFence";
 import { calcSource } from "./text/calc";
 import { visibleBody } from "./render/block";
 import { matchLeadingMarker, headerTokens } from "./markers";
-import { cycleMarker, setMarker } from "./text/marker";
-import { setPriority } from "./text/format";
+import { cycled, titled } from "./tests/title.test.support";
 import { blockRegions } from "./text/parse";
 import { detectTrigger } from "./editor/autocomplete";
 
@@ -90,15 +89,15 @@ describe("D13: one accepted marker/priority answer for readers and writers", () 
   it("OG trims BOM before parsing a marker, while NEL remains content", () => {
     expect(matchLeadingMarker("\u0085TODO x")).toBeNull();
     expect(matchLeadingMarker("\ufeffTODO x")).toEqual({ marker: "TODO", start: 1, end: 5 });
-    expect(cycleMarker("\ufeffTODO x", "todo").raw).toBe("\ufeffDOING x");
-    expect(setMarker("\ufeffTODO x", "DONE")).toBe("\ufeffDONE x");
+    expect(cycled("\ufeffTODO x")).toBe("DOING x");
+    expect(titled("\ufeffTODO x", { marker: "DONE" })).toBe("DONE x");
   });
   it("priority is read and written on the parser's span (after the marker only)", () => {
     expect(headerTokens("TODO [#A] x").priority).toEqual({ text: "A", start: 5, end: 9 });
     expect(headerTokens("héé TODO [#A]").priority).toBeNull();
-    expect(setPriority("TODO [#A] x", "B")).toBe("TODO [#B] x");
-    expect(setPriority("TODO [#A] x", null)).toBe("TODO x");
-    expect(setPriority("TODO x [#A]", "B")).toBe("TODO [#B] x [#A]");
+    expect(titled("TODO [#A] x", { priority: "B" })).toBe("TODO [#B] x");
+    expect(titled("TODO [#A] x", { priority: null })).toBe("TODO x");
+    expect(titled("TODO x [#A]", { priority: "B" })).toBe("TODO [#B] x [#A]");
     expect(visibleBody("TODO [#A] x", "md")).toEqual(["x"]);
   });
 });

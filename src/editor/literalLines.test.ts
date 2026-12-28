@@ -9,13 +9,13 @@ import { initParser } from "../text/parse";
 import { facetsOf } from "../text/facets";
 import { node as docNode, resetStore } from "../document";
 import { doc, setDoc, type FeedPage, type Node } from "../document/model";
-import { setBlockProperty, rawWithHeading } from "../document/edits/properties";
+import { setBlockProperty } from "../document/edits/properties";
 import { existingBlockId, rawWithBlockId } from "../document/edits/identity";
 import { writeField } from "../sheet/fields";
 import { setWorkflow } from "../ui";
 import { joinProps, splitProps, BUILTIN_HIDE } from "../text/properties";
 import { normalizePlanning } from "./planning";
-import { rollRepeat, toggleTaskDone } from "../text/repeat";
+import { titled } from "../tests/title.test.support";
 import { literalBlockOfLine } from "../text";
 
 beforeAll(async () => {
@@ -56,10 +56,8 @@ describe("property and id writers leave code bytes alone (C3 L13)", () => {
     expect(facetsOf(raw, "md").properties).toContainEqual(["background-color", "red"]);
   });
 
-  it("the heading toggle writes its property outside the fence", () => {
-    const raw = rawWithHeading(CODE, "md", true);
-    expect(raw.startsWith(`${CODE}\n`), JSON.stringify(raw)).toBe(true);
-    expect(facetsOf(raw, "md").properties).toContainEqual(["heading", "true"]);
+  it("a block that is code has no title: a heading, a state, a priority and a tag leave it alone", () => {
+    for (const change of [{ heading: true }, { heading: 2 }, { marker: "TODO" }, { priority: "A" }, { tag: "#x" }] as const) expect(titled(CODE, change)).toBe(CODE);
   });
 
   it("an Org id drawer never hoists a SCHEDULED line out of a src block", () => {
@@ -90,11 +88,11 @@ describe("property and id writers leave code bytes alone (C3 L13)", () => {
 describe("planning, repeater and priority edits leave code bytes alone (C3 L10/L14/L16)", () => {
   it("a repeater roll advances only the real planning line", () => {
     const code = "```\nSCHEDULED: <2026-01-01 Thu +1d>\n```";
-    expect(rollRepeat(`TODO x\nSCHEDULED: <2026-01-01 Thu +1d>\n${code}`, "todo", "md")).toBe(
+    expect(titled(`TODO x\nSCHEDULED: <2026-01-01 Thu +1d>\n${code}`, { marker: "DONE" })).toBe(
       `TODO x\nSCHEDULED: <2026-01-02 Fri +1d>\n${code}`
     );
     // A repeater only inside code does not make the task repeating.
-    expect(toggleTaskDone(`TODO x\n${code}`, "todo", "md")).toBe(`DONE x\n${code}`);
+    expect(titled(`TODO x\n${code}`, { marker: "DONE" })).toBe(`DONE x\n${code}`);
   });
 
   it("planning normalization never moves a line into a leading code fence", () => {

@@ -5,10 +5,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { backend } from "../interface/backend";
 import { copyBlockOutline } from "../actions/clipboard";
 import {
-  buildClipboardPayload, carryUnfinished, clearClipboardPayload, cycleTasks, deleteBlock, deletePage, deleteRoots, ensurePageLoaded,
+  buildClipboardPayload, carryUnfinished, clearClipboardPayload, changeTitle, deleteBlock, deletePage, deleteRoots, ensurePageLoaded,
   flushAll, indentBlock, insertSiblingAfterSubtree, installHistoryRouteContextAdapter, loadFeed, loadedPage,
   moveBlockFeed, moveBlocksRelative, moveDayBlocks, moveRoots, outdentBlock, pasteClipboardPayload, peekClipboardPayload,
-  pinPageNearViewport, redo, resetStore, retireFeedPages, setBlockProperty, setHeadings, setRaw, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit,
+  pinPageNearViewport, redo, resetStore, retireFeedPages, setBlockProperty, setRaw, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit,
 } from "./index";
 import { historyPageOnlyMode, invalidateUndoForPage } from "./history";
 import { evictIfNeeded, forgetPage, installPageContent, installPageIdentityNavigation, rekeyPageIdentityByPath, reloadPageIfStillSafe } from "./workingSet";
@@ -17,6 +17,7 @@ import { journalFeedDestination } from "./dayDestination";
 import { captureBinding } from "../binding";
 import { endEdit } from "./editorController";
 import { doc, setDoc } from "./model";
+import { nextMarker } from "../text";
 import { pageToDto } from "./convert";
 import { initParser } from "../text/parse";
 import { setGraphMeta } from "../graphSession";
@@ -25,6 +26,8 @@ import { bindTestHost } from "./host/wiring.test.support";
 import { transferInProgress, unsettledPages } from "./host/wiring";
 import { installDiskHost } from "../diskHost.test.support";
 import type { BlockDto, PageDto } from "../types";
+
+const cycleTasks = (ids: string[]) => changeTitle(ids, ({ marker }) => ({ marker: nextMarker(marker, "todo") }));
 
 type File = PageDto & { id: string; rev: string };
 const NAMES = ["A", "B", "C", "D"];
@@ -222,7 +225,7 @@ describe.each([["global", false], ["page only", true]] as const)("Undo and Redo,
     "cut and paste": () => cutPaste("a2", "b4"),
     "delete a selection": () => deleteRoots([key("a2"), key("b2")]),
     "cycle tasks": () => cycleTasks([key("a2"), key("b2")]),
-    "set headings": () => setHeadings([key("a2"), key("b2")], 2),
+    "set headings": () => changeTitle([key("a2"), key("b2")], { heading: 2 }),
     "set a property": () => setBlockProperty([key("a2"), key("b2")], "color", "red"),
     "fold": () => setCollapsedTrees([key("a1"), key("b1")], true),
     "a unit of edits (replace, table fields, menu)": () => withUndoUnit("find-replace", ["A", "B"], () => { setRaw(key("a2"), "a2 new"); setRaw(key("b2"), "b2 new"); return true; }),

@@ -7,16 +7,13 @@ type SheetSlashView = "grid" | "table" | "board";
 export function applySheetViewSlashAction(id: string, view: SheetSlashView): string | null {
   const node = docNode(id);
   if (!node) return null;
-  let seededCellId: string | null = null;
-  withUndoUnit(`sheet:view:${view}`, [node.page], () => {
+  const seededCellId = withUndoUnit(`sheet:view:${view}`, [node.page], () => {
     const shouldSeedGrid = view === "grid" && (docNode(id)?.children.length ?? 0) === 0;
     setBlockProperty(id, "tine.view", view);
     if (view === "board") setBlockProperty(id, "tine.group-by", "state");
-    if (shouldSeedGrid) {
-      const rowId = insertEmptyChildBlock(id, 0);
-      if (rowId) seededCellId = insertEmptyChildBlock(rowId, 0);
-    }
-  });
+    const rowId = shouldSeedGrid ? insertEmptyChildBlock(id, 0) : null;
+    return rowId && insertEmptyChildBlock(rowId, 0);
+  }) ?? null;
   endEdit("select-block");
   if (seededCellId) startEditing(seededCellId, 0);
   return seededCellId;

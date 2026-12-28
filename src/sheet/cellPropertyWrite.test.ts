@@ -135,11 +135,11 @@ describe("setBlockProperty (non-cell callers)", () => {
 
   it("a failed write inside an undo unit leaves no step and nothing dirty", () => {
     // The core adds to an Org drawer only before a whole `:END:` line. The
-    // setter answers false, and the unit wrote nothing.
+    // unit ends at the refusal and says why, once.
     const raw = "#+BEGIN_QUERY\n(and)\n#+END_QUERY\n:PROPERTIES:\n:ready: false\n:END: trailing";
     load(raw, "org");
     const result = withUndoUnit("query:breadcrumbs", ["Sheet"], () => setBlockProperty("r", "tine.breadcrumbs", "false"));
-    expect(result).toBe(false);
+    expect(result).toBeUndefined();
     expect(doc.byId.r.raw).toBe(raw);
     expect(undoTopTag()).toBeNull();
     expect(saveFixture.markDirty).not.toHaveBeenCalled();

@@ -5,13 +5,17 @@ import { leadingMarker } from "../markers";
 import { normalizePlanning } from "./planning";
 import type { propertyEditorSession } from "../document";
 
-/** Retain the accepted task state through incomplete typed markers. setRaw
- * owns the clock transition and always receives the current reattached history. */
-function editorMarkerBaseline(initial: string, format: Format): (raw: string) => string {
-  let baseline = initial;
-  return raw => {
-    if (leadingMarker(raw, format)) baseline = raw;
-    return baseline;
+/** Retain the accepted task state through incomplete typed markers. The end of typing
+ * asks for the clock (`rawToWrite`) with the current reattached history. */
+function editorMarkerBaseline(initial: string, format: Format) {
+  let baseline = initial, own = initial;
+  return {
+    /** `raw` is what the block holds now: a state a command took away meanwhile is gone, not half typed. */
+    before(raw: string): string {
+      if (raw !== own || leadingMarker(raw, format)) baseline = own = raw;
+      return baseline;
+    },
+    wrote(raw: string): void { own = raw; },
   };
 }
 
@@ -37,10 +41,11 @@ export function editorCommit(e: {
     const next = recovery.join(() => (calc ? null : e.code.join(text))
       ?? e.session.join(calc ? serializeCalcExitCommit(text, e.visible()) : text, e.hidden(), raw, e.hide(), format()), text);
     if (next === raw) return unchanged();
-    const settled = rawToWrite(id, next, { markerBaseline: baseline(raw) });
+    const settled = rawToWrite(id, next, baseline.before(raw));
     return { raw: settled, editorText: text, write: () => e.write(() => {
       rawBeforeCommit = binding.node().raw;
-      setRaw(id, settled, { timetracking: false });
+      setRaw(id, settled);
+      baseline.wrote(settled);
     }, calc) };
   };
   return { stage, commit: (text: string) => stage(text).write(), writable, recovery, rawBeforeCommit: () => rawBeforeCommit };

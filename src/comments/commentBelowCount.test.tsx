@@ -31,21 +31,21 @@ it("keeps the folded count current through text, resolution and structural chang
   const roots = createRoot(root => { dispose = root; return createFoldedOpenRoots(() => active() ? "p" : null); });
   const same = (expected: number) => expect(roots()).toHaveLength(expected);
   same(2);
-  setRaw("p", "Folded parent, edited", { timetracking: false }); same(2);
-  setRaw("r1", "A reply edited\ntine.quote:: passage", { timetracking: false }); same(2);
+  setRaw("p", "Folded parent, edited"); same(2);
+  setRaw("r1", "A reply edited\ntine.quote:: passage"); same(2);
   setThreadResolved("t1", true); same(1);
   setThreadResolved("t1", false); same(2);
-  setRaw("plain", "Plain child\ntine.quote:: Body", { timetracking: false }); same(3);
-  setRaw("plain", "Plain child again", { timetracking: false }); same(2);
-  setRaw("t2", "No longer a thread", { timetracking: false }); same(1);
-  setRaw("t2", "Thread two again\ntine.quote:: Deeper", { timetracking: false }); same(2);
+  setRaw("plain", "Plain child\ntine.quote:: Body"); same(3);
+  setRaw("plain", "Plain child again"); same(2);
+  setRaw("t2", "No longer a thread"); same(1);
+  setRaw("t2", "Thread two again\ntine.quote:: Deeper"); same(2);
   // Structure: hidden subtrees move between levels, and a counted thread is deleted.
   outdentBlock("deep", 0); same(2);
   deleteBlock("t1"); same(1);
   indentBlock("body2", 0); same(1);
   // The folded block joining a thread counts nothing below it.
-  setRaw("p", "Folded parent\ntine.quote:: Top", { timetracking: false }); same(0);
-  setRaw("p", "Folded parent", { timetracking: false }); same(1);
+  setRaw("p", "Folded parent\ntine.quote:: Top"); same(0);
+  setRaw("p", "Folded parent"); same(1);
   setActive(false); same(0);
   setActive(true); same(1);
   deleteBlock("deep"); same(0);

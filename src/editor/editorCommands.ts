@@ -1,10 +1,11 @@
-import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving, captureEditIntent, startEditing, type EditorSelection } from "../document";
+import { blockHasFoldableBody, changeTitle, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving, captureEditIntent, startEditing, type EditorSelection } from "../document";
 import { copyIn, rowPosition, rowPositionOf, selectAtPosition, selectBlock, selectBlockSubtree, setFolds, type FoldView } from "../actions";
 import { commentHost } from "./hosts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";
-import { cycleMarkerSmart, insertLink, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
+import { insertLink, nextMarker, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
 import { workflow } from "../ui";
+import { caretThroughTitle } from "./caretThroughRewrite";
 import { indentKeyIntent } from "./keyIntent";
 
 const inlineFormats: Readonly<Record<string, InlineFormat>> = {
@@ -66,10 +67,14 @@ export function editorCommandTable(t: EditorCommandTarget): Record<string, () =>
     ...Object.fromEntries(Object.entries(inlineFormats).map(([id, kind]) => [id, () =>
       format((text, s) => toggleInlineFormat(text, s.start, s.end, t.format(), kind, s.direction))])),
     "editor/insert-link": () => format((text, s) => insertLink(text, s.start, s.end, t.format())),
-    "editor/cycle-todo": () => format((text, s) => {
-      const { raw, delta } = cycleMarkerSmart(text, workflow(), t.format()), caret = Math.max(0, Math.min(raw.length, s.start + delta));
-      return { text: raw, start: caret, end: caret };
-    }),
+    "editor/cycle-todo": () => {
+      const before = t.text(), { start } = t.selection();
+      publish();
+      changeTitle(t.id, ({ marker }) => ({ marker: nextMarker(marker, workflow()) }));
+      const text = t.text(), caret = caretThroughTitle(before, text, start);
+      t.edit({ text, start: caret, end: caret });
+      return true;
+    },
     // Margin dialogue. The capture window shows one block, so there it does nothing.
     "editor/comment": () => {
       if (t.capture) return true;

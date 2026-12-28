@@ -4,7 +4,7 @@ import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
 import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, asWritten, writtenForm, TYPED, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
-import { answerRead, node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
+import { answerRead, node, formatForBlock, insertEditorOutline, changeTitle, withUndoUnit, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
 import { pinyinMatchingEnabled } from "../prefs/state";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, latestOwner, ownedWhen, readOwned } from "../owned";
@@ -13,7 +13,8 @@ import { clock } from "./templateVars";
 import { isMobilePlatform } from "../nativeChrome";
 import { slashCommands } from "./hosts";
 import { linkAutocompletePolicy, spaceAfterRefCompletion } from "../prefs/state";
-import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO, nameFolds } from "../text";
+import { caretThroughTitle } from "./caretThroughRewrite";
+import { codeFences, insertLink, EMPTY_QUERY_MACRO, nameFolds } from "../text";
 import { runJournalSlash } from "../journalSlash";
 import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker, openPageProps, setQueryBuilderAutoOpen, searchRemoveAccents } from "../ui";
@@ -314,6 +315,13 @@ export function editorCompletions(props: CompletionAdapter) {
     const rect = props.element().getBoundingClientRect();
     openDatePicker(props.id, kind, rect.left, rect.bottom + 4);
   };
+  /** Take the typed command out, store the text and change the block's title, as one undo step. */
+  const setTitle = (trigger: Trigger, change: Parameters<typeof changeTitle>[1], end = false) => {
+    const { raw, caret } = applyCompletion(text(), trigger.start, trigger.end, "");
+    closeAc();
+    withUndoUnit(`title:${props.id}`, [node(props.id).page], () => { apply(raw, caret); changeTitle(props.id, change); });
+    props.afterEdit(() => { const now = props.visible(); apply(now, end ? now.length : caretThroughTitle(raw, now, caret)); });
+  };
   const selectAc = (item: AcItem) => {
     const t = ac(); if (!t || !current() || props.composing()) return;
     if (item.propertyName) {
@@ -388,24 +396,11 @@ export function editorCompletions(props: CompletionAdapter) {
       return;
     }
     switch (item.action) {
-      case "task-marker": {
-        if (!item.taskMarker) return;
-        const removed = applyCompletion(text(), t.start, t.end, "");
-        const raw = setMarker(removed.raw, item.taskMarker);
-        closeAc(); apply(raw, raw.length); return;
-      }
-      case "heading-auto": case "heading-1": case "heading-2": case "heading-3": case "heading-4": {
-        const state = item.action === "heading-auto" ? true : Number(item.action.slice("heading-".length)) as 1 | 2 | 3 | 4;
-        const removed = applyCompletion(text(), t.start, t.end, "");
-        closeAc();
-        withUndoUnit(`heading:${props.id}`, [node(props.id).page], () => {
-          apply(removed.raw, removed.caret); setHeading(props.id, state);
-        });
-        props.afterEdit(() => {
-          const raw = props.visible();
-          apply(raw, Math.min(raw.length, removed.caret + (state === true ? 0 : state + 1)));
-        }); return;
-      }
+      case "task-marker": if (item.taskMarker) setTitle(t, { marker: item.taskMarker }, true); return;
+      case "heading-auto": setTitle(t, { heading: true }); return;
+      case "heading-1": case "heading-2": case "heading-3": case "heading-4":
+        setTitle(t, { heading: Number(item.action.slice("heading-".length)) }); return;
+      case "priority-a": case "priority-b": case "priority-c": setTitle(t, { priority: item.action.slice(-1).toUpperCase() }); return;
       case "scheduled": case "deadline":
         replaceTrigger(""); openPlanning(item.action); return;
       case "now-time": replaceTrigger(clock()); return;
@@ -436,11 +431,6 @@ export function editorCompletions(props: CompletionAdapter) {
       case "upload-asset": replaceTrigger(""); void props.assets.uploadAsset(); return;
       case "record": replaceTrigger(""); void props.assets.desktopVoiceMemoToggle(); return;
       case "drawio": replaceTrigger(""); void props.assets.createDrawioDiagram(); return;
-      case "priority-a": case "priority-b": case "priority-c": {
-        const lines = (text().slice(0, t.start) + text().slice(t.end)).split("\n");
-        lines[0] = setPriority(lines[0], item.action === "priority-a" ? "A" : item.action === "priority-b" ? "B" : "C") + " ";
-        closeAc(); apply(lines.join("\n"), lines[0].length); return;
-      }
     }
     replaceTrigger(item.insert ?? "", item.caret);
   };

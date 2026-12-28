@@ -66,7 +66,7 @@ export function convertPipeTableToGrid(id: string): boolean {
   const page = node.page;
   return withUndoUnit("sheet:pipe-table-to-grid", [page], () => {
     const raw = docNode(id)?.raw ?? "";
-    setRaw(id, rawWithoutTable(raw, table), { timetracking: false });
+    setRaw(id, rawWithoutTable(raw, table));
     setBlockProperty(id, "tine.view", "grid");
     setBlockProperty(id, "tine.header", hasHeader ? "true" : null);
     for (const row of rows) {
@@ -75,7 +75,7 @@ export function convertPipeTableToGrid(id: string): boolean {
       for (const cell of row) {
         const cellId = insertEmptyChildBlock(rowId, docNode(rowId)?.children.length ?? 0);
         if (!cellId) throw new Error("failed to create grid cell");
-        setRaw(cellId, cellRaw(raw, cell), { timetracking: false });
+        setRaw(cellId, cellRaw(raw, cell));
       }
     }
     return true;
@@ -139,7 +139,7 @@ function stripTineSheetProps(id: string): void {
 
 function appendTableToHead(id: string, table: string): void {
   const head = trimTrailingBlankLines(docNode(id)?.raw ?? "");
-  setRaw(id, head ? `${head}\n${table}` : table, { timetracking: false });
+  setRaw(id, head ? `${head}\n${table}` : table);
 }
 
 interface GridTableData {

@@ -14,7 +14,7 @@ it("saves a page routed directly after startup, without first opening the journa
       { id: "block", raw: "id:: 33333333-3333-4333-8333-333333333333", collapsed: false, children: [] },
     ] });
   await bindTestHost();
-  setRaw("block", "[[Fuzzy Existing]] \nid:: 33333333-3333-4333-8333-333333333333", { timetracking: false });
+  setRaw("block", "[[Fuzzy Existing]] \nid:: 33333333-3333-4333-8333-333333333333");
   await vi.waitFor(() => expect(write).toHaveBeenCalledOnce(), { timeout: 1000 });
   expect(submittedPages(write)[0].blocks[0].raw).toBe("[[Fuzzy Existing]] \nid:: 33333333-3333-4333-8333-333333333333");
 });

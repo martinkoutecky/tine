@@ -124,8 +124,8 @@ it("phone swipes change passages and keep the selected source's threads reachabl
 });
 it("resolved roots and a reply's quote metadata add no highlight, marker or count", () => {
   const pane = mount(800);
-  setRaw("two", "Second thread\ntine.quote:: second\ntine.resolved:: true", { timetracking: false });
-  setRaw("reply", "Existing reply\ntine.quote:: First", { timetracking: false });
+  setRaw("two", "Second thread\ntine.quote:: second\ntine.resolved:: true");
+  setRaw("reply", "Existing reply\ntine.quote:: First");
   expect([...pane.querySelectorAll<HTMLElement>(".comment-quote-anchor")].map(mark => mark.dataset.commentId)).toEqual(["one"]);
   expect(chip(pane)).toBeNull();
 });
@@ -227,10 +227,10 @@ it("wide expanded blocks have no count badge beside visible margin threads", () 
 
 it.each([800, 390])("width %s reveals closed-only threads with dates and Reopen without open entry points", width => {
   const pane = mount(width);
-  setRaw("one", "First thread\ntine.quote:: First\ntine.date:: 2026-11-07T13:37Z", { timetracking: false });
+  setRaw("one", "First thread\ntine.quote:: First\ntine.date:: 2026-11-07T13:37Z");
   openCommentThread(pane);
   popup().querySelector<HTMLButtonElement>('[data-block-id="one"] .comment-resolve')!.click();
-  setRaw("two", "Second thread\ntine.quote:: second\ntine.resolved:: true", { timetracking: false });
+  setRaw("two", "Second thread\ntine.quote:: second\ntine.resolved:: true");
   expect(document.querySelector(".comment-thread-popup,.margin-marker,.comment-rail-marker,.comment-quote-anchor")).toBeNull();
   pane.querySelector<HTMLButtonElement>(".comment-resolved-toggle")!.click();
   expect(pane.querySelector(".margin-marker,.comment-rail-marker,.comment-quote-anchor")).toBeNull();
@@ -248,7 +248,7 @@ it.each([800, 390])("width %s reveals closed-only threads with dates and Reopen 
 
 it.each(["sidebar:item", "ref:item", "embed:item"].flatMap(surface => [800, 390].map(width => ({ surface, width }))))("$surface width $width reveals closed threads and replying reopens them", ({ surface, width }) => {
   const pane = mount(width, surface);
-  setRaw("one", "First thread\ntine.quote:: First\ntine.resolved:: true\ntine.date:: 2026-11-07T13:37Z", { timetracking: false });
+  setRaw("one", "First thread\ntine.quote:: First\ntine.resolved:: true\ntine.date:: 2026-11-07T13:37Z");
   expect(pane.querySelectorAll(".comment-quote-anchor")).toHaveLength(1);
   if (width === 390) expect(chip(pane).textContent).toBe(""); else expect(chip(pane)).toBeNull();
   pane.querySelector<HTMLButtonElement>(".comment-resolved-toggle")?.click();
@@ -262,7 +262,7 @@ it.each(["sidebar:item", "ref:item", "embed:item"].flatMap(surface => [800, 390]
 
 it.each([800, 390])("width %s retains a closed thread's unsent draft when its compact view is closed", width => {
   const pane = mount(width);
-  setRaw("one", node("one")!.raw + "\ntine.resolved:: true", { timetracking: false });
+  setRaw("one", node("one")!.raw + "\ntine.resolved:: true");
   const reveal = pane.querySelector<HTMLButtonElement>(".comment-resolved-toggle")!;
   reveal.click(); pane.querySelector<HTMLButtonElement>(".comment-resolved-entry")!.click();
   const draft = popup().querySelector<HTMLTextAreaElement>('[data-reply-root="one"]')!;
@@ -275,7 +275,7 @@ it.each([800, 390])("width %s retains a closed thread's unsent draft when its co
 
 it.each([800, 390])("width %s compact reveal and passage navigation perform zero page reads or writes", async width => {
   const pane = mount(width);
-  setRaw("one", node("one")!.raw + "\ntine.resolved:: true", { timetracking: false });
+  setRaw("one", node("one")!.raw + "\ntine.resolved:: true");
   await flushPage("Tiers");
   const reads = vi.spyOn(backend(), "pageOpen"); reads.mockClear();
   const writes = vi.spyOn(backend(), "pageSubmit"); writes.mockClear();
@@ -434,7 +434,7 @@ it.each([
 ])("a $why quote gets the one small marker, and it opens that thread", ({ raw }) => {
   const pane = mount(800);
   expect(pane.querySelector(".margin-marker")).toBeNull();
-  setRaw("two", raw, { timetracking: false });
+  setRaw("two", raw);
   const marker = pane.querySelector<HTMLButtonElement>(".comment-unanchored-marker")!;
   expect(marker).not.toBeNull(); expect(marker.textContent).toBe("");
   expect(marker.getAttribute("aria-label")).toBe("Open the comment whose quoted text has no highlight");
@@ -472,8 +472,8 @@ it.each([
   endEdit("blur"); await Promise.resolve();
   expect(marker()).not.toBeNull();
   // Once the passage becomes highlightable the marker goes.
-  setRaw("p", "Some codeword text and an ordinary passage then bold words", { timetracking: false });
-  setRaw("code", "Code thread\ntine.quote:: codeword", { timetracking: false });
+  setRaw("p", "Some codeword text and an ordinary passage then bold words");
+  setRaw("code", "Code thread\ntine.quote:: codeword");
   expect(pane.querySelector('.comment-quote-anchor[data-comment-id="code"]')).not.toBeNull();
   expect(marker()).toBeNull();
 });

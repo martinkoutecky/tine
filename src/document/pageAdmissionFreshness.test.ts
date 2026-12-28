@@ -48,7 +48,7 @@ for (const kind of ["journal", "page"] as const) it.each([
 
 it("a fresh read preserves an edit that has not reached the host", () => {
   loadFeed([page("journal")]);
-  setRaw("sentinel-0", "unsent input", { timetracking: false });
+  setRaw("sentinel-0", "unsent input");
   expect(loadRoutedPage(page("journal", true))).toBeNull();
   expect(shown()).toEqual(["unsent input"]);
   expect(baseRevFor("Oct 26th, 2026")).toBe("before");

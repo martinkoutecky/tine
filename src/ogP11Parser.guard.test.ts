@@ -371,13 +371,10 @@ describe("OG-P12B one answerer for page headers, fences and task markers", () =>
     expect(rust, "the unclosed-fence editor policy has exactly one home").toMatch(/fn open_fence\(/);
   });
   it("I-12: marker and priority spans come from markers.ts headerTokens (the parser's header)", () => {
-    for (const path of ["src/markers.ts", "src/render/block.ts", "src/sheet/fields.ts"]) {
+    for (const path of ["src/markers.ts", "src/render/block.ts", "src/sheet/fields.ts", "src/text/format.ts", "src/document/edits/title.ts"]) {
       expect(priorityOrMarkerRecognizers(readFileSync(path, "utf8")),
         `I-12: ${path} must not recognize markers/priority; use headerTokens() in src/markers.ts`).toEqual([]);
     }
-    const format = readFileSync("src/text/format.ts", "utf8");
-    const setPriority = format.slice(format.indexOf("export function setPriority"), format.indexOf("\nexport ", format.indexOf("export function setPriority") + 1));
-    expect(priorityOrMarkerRecognizers(setPriority), "I-12: setPriority must edit the parser's priority span").toEqual([]);
     expect(readFileSync("src/markers.ts", "utf8")).toContain("header_tokens_json(");
   });
   it("detects planted second fence and marker grammars", () => {

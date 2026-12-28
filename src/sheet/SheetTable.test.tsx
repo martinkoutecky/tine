@@ -418,7 +418,7 @@ describe("SheetTable", () => {
     const before = cellSel();
     expect(before?.kind === "cell" ? before.columnId : null).toBe("prop:b");
 
-    setRaw("table", "Table\ntine.view:: table\ntine.fields:: b=text;c=text", { timetracking: false });
+    setRaw("table", "Table\ntine.view:: table\ntine.fields:: b=text;c=text");
     await tick();
 
     const selected = cellSel();
@@ -1061,7 +1061,7 @@ describe("SheetTable", () => {
     inherited.dispose();
 
     document.body.innerHTML = "";
-    setRaw("table", "Table\ntine.view:: table\ntine.fields:: occurrence=number", { timetracking: false });
+    setRaw("table", "Table\ntine.view:: table\ntine.fields:: occurrence=number");
     const groups: RefGroup[] = [{ page: "Sheet", kind: "page", blocks: [{
       id: "r1", raw: doc.byId.r1.raw, collapsed: false, children: [], properties: [["occurrence", "2"]],
     }], ...readNow() }];

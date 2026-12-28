@@ -1,17 +1,14 @@
-import { graphConfig } from "../graphSession";
 import { msg, t } from "../i18n";
-import { formatForBlock, setRaw, setCellProperty, setSchedule, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
+import { changeTitle, formatForBlock, setRaw, setCellProperty, setSchedule, retitled, blockPageReadOnly, withUndoUnit, node as docNode } from "../document";
 import { hasTagMember, tagMemberKey } from "../names";
-import { facetsFromDto, facetsOf, parseBody, type Facets, nextMarker, setMarker, cycleMarkerSmart, toggleMarkerLabel, setPriority, propertiesByIdentity, propertyKeyCanCreate, hides, FORM_MANAGED } from "../text";
-import { blockRegions, visibleTagsOf } from "../text/parse";
+import { facetsFromDto, facetsOf, parseBody, type Facets, labelTarget, nextMarker, propertiesByIdentity, propertyKeyCanCreate, hides, FORM_MANAGED } from "../text";
+import { visibleTagsOf } from "../text/parse";
 import { isRenderHiddenPropertyIdentity } from "../render/block";
-import { leadingMarker } from "../markers";
 import { MARKERS } from "../markers";
 import { workflow } from "../ui";
 import { utf8ByteLength } from "../text/utf16Cursor";
 import { utf8ByteToUtf16Offset } from "../render/spans";
 import { tagRef } from "../tags";
-import { literalBlockOfLine } from "../text";
 import { parseIsoDateLike } from "./typed";
 import { evaluateFormulaForRow, formulaValueText, liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
 import type { FormulaClock } from "./formula";
@@ -119,27 +116,7 @@ function removeTagFromRaw(raw: string, tag: string): string | null {
   return normalizeFirstLineCut(raw.slice(0, start) + raw.slice(end), start);
 }
 
-function addTagToRaw(raw: string, tag: string): string {
-  const lineEnd = raw.search(/\r?\n|$/);
-  const first = raw.slice(0, lineEnd).replace(/[ \t]+$/, "");
-  const rest = raw.slice(lineEnd);
-  return `${first}${first ? " " : ""}${tagRef(tag)}${rest}`;
-}
-
 const EMPTY_FIRST_LINE = /^[ \t\r]*(\n|$)/;
-
-/** Whether the block's first line is a title: not empty, and no property, drawer or line of dates alone. */
-function startsWithTitle(raw: string): boolean {
-  const { property_regions, planning, drawers } = blockRegions(raw);
-  if (EMPTY_FIRST_LINE.test(raw) || property_regions.some(([from]) => from === 0) || drawers.some(({ range }) => range[0] === 0)) return false;
-  if (!planning.some(({ line }) => line[0] === 0)) return true;
-  // The regions list only a date that starts a line; the tree has every date on it.
-  for (const item of (parseBody(raw, "md")[0] as { inline: any[] }).inline) {
-    if (item.k === "break" || item.k === "hardbreak") break;
-    if (item.k !== "timestamp" && !(item.k === "plain" && !item.text.trim())) return true;
-  }
-  return false;
-}
 
 /** The parser's reading of the text apart from the tags `moved` (member keys), blank space and where each
  * thing stands in the source. */
@@ -160,17 +137,16 @@ function treeBeside(raw: string, moved: readonly string[]): string {
   });
 }
 
-/** May `next` be written for a tag move from `raw`? Only when the first line is a title, the added tag reads
+/** May `next` be written for a tag move from `raw`? Only when the added tag reads
  * as a tag, and nothing else becomes another thing: not a word, property, date or drawer. Both texts are read
  * by the same parse, never from a loaded block's stored facets, which spell the same answer differently. */
 function keepsText(raw: string, next: string, add?: string, remove?: string): boolean {
-  if (!startsWithTitle(raw)) return false;
   const before = facetsOf(raw, "md", true), after = facetsOf(next, "md", true);
   if (add && !tagSetHas(after, add)) return false;
   const facts = (read: Facets) => JSON.stringify({ ...read, tags: undefined });
   const moved = [add, remove].flatMap((tag) => tag ? [tagMemberKey(tag)] : []);
-  // A title that was only the tag leaves an empty first line; the lines below keep their bytes.
-  return facts(before) === facts(after) && (EMPTY_FIRST_LINE.test(next) || treeBeside(raw, moved) === treeBeside(next, moved));
+  // A title that was only the tag leaves an empty first line, and gets one back; the lines below keep their bytes.
+  return facts(before) === facts(after) && (EMPTY_FIRST_LINE.test(next) || EMPTY_FIRST_LINE.test(raw) || treeBeside(raw, moved) === treeBeside(next, moved));
 }
 
 export function fieldIdsForBlocks(ids: readonly string[], opts: { includePage?: boolean } = {}): FieldId[] {
@@ -263,33 +239,10 @@ export function writeField(id: string, field: FieldId, value: string, refuse = (
 
   if (field === "state") {
     const target = trimmed && MARKERS.all.includes(trimmed as (typeof MARKERS.all)[number]) ? trimmed : null;
-    const cur = leadingMarker(n.raw);
-    let raw: string;
-    if (target && target === nextMarker(cur, workflow())) {
-      raw = cycleMarkerSmart(n.raw, workflow(), formatForBlock(id), {
-        format: formatForBlock(id),
-        enabled: graphConfig().enable_timetracking,
-        withSeconds: graphConfig().logbook_with_second_support,
-      }).raw;
-      // cycleMarkerSmart already baked the LOGBOOK/timetracking transition in --
-      // letting setRaw apply it AGAIN wrote a duplicate (never-closed) CLOCK
-      // entry on every kanban card move (review finding, validated).
-      if (raw !== n.raw) setRaw(id, raw, { timetracking: false });
-    } else {
-      // Direct set (non-adjacent state): setRaw's own applyMarkerTransition is
-      // the ONE place the clock transition applies.
-      raw = setMarker(n.raw, target);
-      if (raw !== n.raw) setRaw(id, raw);
-    }
-    return true;
+    return changeTitle(id, { marker: target }) || refuse();
   }
 
-  if (field === "priority") {
-    setRaw(id, setPriorityRaw(n.raw, trimmed === "A" || trimmed === "B" || trimmed === "C" ? trimmed : null), {
-      timetracking: false,
-    });
-    return true;
-  }
+  if (field === "priority") return changeTitle(id, { priority: ["A", "B", "C"].includes(trimmed) ? trimmed : null }) || refuse();
 
   if (field === "scheduled" || field === "deadline") {
     const date = trimmed ? parseIsoDateLike(trimmed) : null;
@@ -330,58 +283,34 @@ export function writeTagDelta(id: string, delta: { add?: string; remove?: string
   const add = delta.add?.trim() || undefined;
   if (!remove && !add) return false;
 
-  let raw = n.raw;
-  if (remove) {
-    // The first line may carry the same tag more than once — cut until gone
-    // (a single cut would return true while the block still carries the tag;
-    // Phase-6 review finding, validated).
-    let next = removeTagFromRaw(raw, remove);
-    if (next == null) return false;
-    while (next != null) {
-      raw = next;
-      next = removeTagFromRaw(raw, remove);
-    }
+  // Worked out before anything is written, so that a refused move changes nothing on the screen.
+  const first = retitled(id, { tag: "" });
+  if (first === false) return false;
+  // The first line may carry the same tag more than once: cut until gone (a single cut would return true while
+  // the block still carries the tag; Phase-6 review finding, validated).
+  const cut = (raw: string) => remove ? removeTagFromRaw(raw, remove) : null;
+  let kept = first, cuts = 0;
+  for (let less = cut(first); less !== null; less = cut(less)) { kept = less; cuts++; }
+  if (remove && !cuts) return false;
+  let next: string | false = kept;
+  if (add && !tagSetHas(facetsOf(kept, "md"), add)) {
+    // Added before the old one is cut: the line with the old tag is the title, also when it holds nothing else.
+    next = retitled(id, { tag: tagRef(add) }, first);
+    for (; next !== false && cuts; cuts--) next = cut(next)!;
   }
-
-  if (add && !tagSetHas(facetsOf(raw, "md"), add)) raw = addTagToRaw(raw, add);
-  if (!keepsText(n.raw, raw, add, remove)) return false;
-
-  if (raw !== n.raw) {
-    withUndoUnit("sheet:tag-move", [n.page], () => {
-      setRaw(id, raw, { timetracking: false });
-    });
-  }
-  return true;
+  if (next === false || !keepsText(first, next, add, remove)) return false;
+  const text = next;
+  return text === n.raw || withUndoUnit("sheet:tag-move", [n.page], () => { setRaw(id, text); return true; }) === true;
 }
 
 /** A state-cell label click: OG's two-state toggle, never the keyboard cycle. */
 export function toggleStateMarkerLabel(id: string): boolean {
-  if (blockPageReadOnly(id)) return false;
-  const n = docNode(id);
-  if (!n) return false;
-  const raw = toggleMarkerLabel(n.raw, {
-    format: formatForBlock(id),
-    enabled: graphConfig().enable_timetracking,
-    withSeconds: graphConfig().logbook_with_second_support,
-  });
-  if (raw === null) return false;
-  setRaw(id, raw, { timetracking: false });
-  return true;
+  return changeTitle(id, ({ marker }) => ({ marker: labelTarget(marker) }));
 }
 
 export function cycleField(id: string, field: "state" | "priority"): boolean {
-  if (blockPageReadOnly(id)) return false; // org round-trip gate
-  const n = docNode(id);
-  if (!n) return false;
-  if (field === "state") {
-    const raw = cycleMarkerSmart(n.raw, workflow(), formatForBlock(id), {
-      format: formatForBlock(id),
-      enabled: graphConfig().enable_timetracking,
-      withSeconds: graphConfig().logbook_with_second_support,
-    }).raw;
-    setRaw(id, raw, { timetracking: false });
-    return true;
-  }
+  if (blockPageReadOnly(id) || !docNode(id)) return false;
+  if (field === "state") return changeTitle(id, ({ marker }) => ({ marker: nextMarker(marker, workflow()) }));
   const cur = facetsForBlock(id)?.priority ?? null;
   const next = cur === "A" ? "B" : cur === "B" ? "C" : cur === "C" ? null : "A";
   return writeField(id, "priority", next ?? "");
@@ -425,10 +354,4 @@ export function groupKeysForBlock(input: GroupKeyInput, field: FieldId, opts: Gr
   if (field === "priority" || field === "scheduled" || field === "deadline") return [facets[field]];
   if (field === "page") return [input.page ?? null];
   return [fieldValueFromFacets(facets, field, "", identity)?.raw ?? null];
-}
-
-function setPriorityRaw(raw: string, level: "A" | "B" | "C" | null): string {
-  // A block whose first line opens a code/src block has no title to carry a
-  // priority; prefixing it would stop the fence opening (C3 L16).
-  return literalBlockOfLine(raw)[0] !== -1 ? raw : setPriority(raw, level);
 }

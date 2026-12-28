@@ -3,7 +3,7 @@ import { msg } from "./i18n";
 // pane find was opened in: never sidebar items, query/reference surfaces or a
 // fallback pane after the opened pane closes. Every write uses the exact
 // source range Find reads for a match (`inPageFindSources`),
-// committed through `setRaw(..., { timetracking: false })` inside one
+// committed through `setRaw(...)` inside one
 // `withUndoUnit`, so writability, undo, base-revision saves and external-change
 // handling match typing. This module never touches a file or re-derives ranges.
 import { batch, createRoot, createSignal } from "solid-js";
@@ -73,14 +73,15 @@ function spliceSources(raw: string, ranges: readonly WritableSourceRange[], repl
 function commitWrites(writes: readonly { id: string; raw: string }[]): boolean {
   const pages = [...new Set(writes.map(w => docNode(w.id)!.page))];
   return withUndoUnit("find-replace", pages, () => {
-    batch(() => { for (const w of writes) setRaw(w.id, w.raw, { timetracking: false }); });
+    batch(() => { for (const w of writes) setRaw(w.id, w.raw); });
     return true;
   }) === true;
 }
 
+const REFUSED: InPageReplaceOutcome = { replaced: 0, skipped: 0, refused: "read-only" };
 function reportRefusedUnit(): InPageReplaceOutcome {
   pushToast(msg("inpage-replace-nothing-was-replaced-this-page-cannot-be-edited"), "error");
-  return { replaced: 0, skipped: 0, refused: "read-only" };
+  return REFUSED;
 }
 
 /** Replace find's active match, then move to the next match. */
@@ -112,7 +113,7 @@ export function replaceActiveInPageFindMatch(replacement = inPageReplaceText()):
     activateInPageFindIndex(index + 1);
     return { replaced: 0, skipped: 0, refused: "no-match" };
   }
-  if (!commitWrites([{ id: match.blockId, raw: next }])) return reportRefusedUnit();
+  if (!commitWrites([{ id: match.blockId, raw: next }])) return REFUSED; // the command said why
   // The replacement's own occurrences stay behind the caret: skip past them.
   const reintroduced = findTextOccurrences(replacement, query.trim(), searchRemoveAccents()).length;
   activateInPageFindIndex(index + reintroduced);
@@ -162,7 +163,7 @@ export function replaceAllInPageFindMatches(replacement = inPageReplaceText()): 
     activateInPageFindIndex(0);
     return { replaced: 0, skipped: totalSkipped, refused };
   }
-  if (!commitWrites(writes)) return reportRefusedUnit();
+  if (!commitWrites(writes)) return REFUSED;
   const replaced = writes.reduce((n, w) => n + w.replaced, 0);
   pushToast(msg("inpage-replace-result", { count: replaced, skipped: totalSkipped }), "success");
   activateInPageFindIndex(0);

@@ -2103,7 +2103,7 @@ describe("save engine (persistence)", () => {
     const reload = publishOwnPage("hls__paper");
     await vi.waitFor(() => expect(read).toHaveBeenCalled());
     const id = loadedPage("hls__paper")!.roots[0];
-    setRaw(id, "typed during fetch", { timetracking: false });
+    setRaw(id, "typed during fetch");
     finish({ name: "hls__paper", kind: "page", title: "hls__paper", id: "pages/hls__paper.md", pre_block: null, blocks: [blk("disk note")], rev: "disk-rev" });
     await reload;
     expect(pageToDto("hls__paper")!.blocks[0].raw).toBe("typed during fetch");
@@ -2113,7 +2113,7 @@ describe("save engine (persistence)", () => {
   it("does not replace a dirty loaded name with a different physical file", () => {
     loadSingle({ name: "Duplicate", kind: "page", title: "Duplicate", id: "pages/original.md", pre_block: null, blocks: [blk("original")] });
     const id = loadedPage("Duplicate")!.roots[0];
-    setRaw(id, "local edit", { timetracking: false });
+    setRaw(id, "local edit");
     ensurePageLoaded({ name: "Duplicate", kind: "page", title: "Duplicate", id: "pages/stray.md", pre_block: null, blocks: [blk("stray")] });
     expect(loadedPage("Duplicate")!.id).toBe("pages/original.md");
     expect(pageToDto("Duplicate")!.blocks[0].raw).toBe("local edit");

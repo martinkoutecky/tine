@@ -319,6 +319,9 @@ describe("writeTagDelta", () => {
     ["#old\nCall Bob", { remove: "old" }, "\nCall Bob"],
     ["<div>x</div> #old\nbody", { remove: "old" }, "<div>x</div>\nbody"],
     ["<div>x</div>", { add: "new" }, "<div>x</div> #new"],
+    // Dates above the title follow it.
+    ["SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", { add: "new" }, "#new\nSCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>"],
+    ["DEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>\nbody", { add: "new" }, "body #new\nDEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>"],
     ["#old\nsee #old notes", { remove: "old", add: "Old" }, "\nsee #old notes"],
   ])("still writes %j, where the text only loses or gains the tag", (raw, delta, expected) => {
     loadOne(raw);
@@ -327,8 +330,6 @@ describe("writeTagDelta", () => {
   });
 
   it.each([
-    ["SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", { add: "new" }],
-    ["DEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>\nbody", { add: "new" }],
     ["TODO #old\nbody", { remove: "old" }],
     ["DONE\nCall Bob", { add: "new" }],
     ["> quoted", { add: "new" }],

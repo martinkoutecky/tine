@@ -49,7 +49,7 @@ function appendQuotedComment(destination: Node, selector: QuoteSelector, format:
     const id = withUndoUnit("comment:create", [destination.page], () => {
       const id = insertEmptyChildBlock(destination.id, destination.children.length);
       if (!id) return null;
-      setRaw(id, stampCommentDate(commentRaw(selector, format, commentAuthorName()), format), { timetracking: false });
+      setRaw(id, stampCommentDate(commentRaw(selector, format, commentAuthorName()), format));
       if (reopen && threadResolved(destination.id)) setBlockProperty(destination.id, COMMENT_RESOLVED_KEY, null);
       return id;
     });
@@ -123,17 +123,16 @@ export function submitReply(commentId: string, text: string): string | null {
   if (!text.trim() || !comment || !blockWritable(commentId)
     || threadRootOf(commentId, formatForBlock(commentId)) === null) return null;
   const root = docNode(threadRootOf(commentId, formatForBlock(commentId))!)!;
-  let id: string | null = null;
-  batch(() => withUndoUnit("comment:reply", [comment.page], () => {
-    id = insertEmptyChildBlock(root.id, root.children.length);
+  return batch(() => withUndoUnit("comment:reply", [comment.page], () => {
+    const id = insertEmptyChildBlock(root.id, root.children.length);
     if (id) {
       const author = commentAuthorName();
       const metadata = author ? replyRaw(formatForBlock(commentId), author) : "";
-      setRaw(id, text + stampCommentDate(metadata || "\n", formatForBlock(commentId)), { timetracking: false });
+      setRaw(id, text + stampCommentDate(metadata || "\n", formatForBlock(commentId)));
       if (threadResolved(root.id)) setBlockProperty(root.id, COMMENT_RESOLVED_KEY, null);
     }
-  }));
-  return id;
+    return id;
+  })) ?? null;
 }
 
 /** Ctrl/Cmd+R in a nonempty reply draft follows the same quoted-child action
@@ -141,12 +140,11 @@ export function submitReply(commentId: string, text: string): string | null {
 export function commentFromReplyDraft(commentId: string, text: string, start: number, end: number, surface: string | null): string | null {
   const comment = docNode(commentId);
   if (!comment || !text.trim()) return null;
-  let reply: string | null = null;
-  withUndoUnit("comment:reply", [comment.page], () => {
-    reply = submitReply(commentId, text);
+  return withUndoUnit("comment:reply", [comment.page], () => {
+    const reply = submitReply(commentId, text);
     if (reply && !createComment(reply, text, start, end, { surface })) startEditing(reply, start, null, surface);
-  });
-  return reply;
+    return reply;
+  }) ?? null;
 }
 
 /** The document door removes the complete subtree, ends an editor inside it, and

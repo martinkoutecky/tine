@@ -38,7 +38,7 @@ it("a page becoming busy does not notify unchanged input-freeze readers", async 
   });
   try {
     expect(reads).toBe(1);
-    setRaw("P-block", "Typed text", { timetracking: false });
+    setRaw("P-block", "Typed text");
     expect(reads).toBe(1);
   } finally { dispose(); }
 });
