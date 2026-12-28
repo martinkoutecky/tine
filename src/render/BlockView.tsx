@@ -3,7 +3,7 @@ import { stickyParents } from "../stickyParents";
 import { StickyAncestor } from "./StickyAncestor";
 import { splitProps, BUILTIN_HIDE, childrenSheetConfig, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
-import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, blockNodeBinding, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
+import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, blockTitleSource, type OutlineScope, blockNodeBinding, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
 import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, opensRowContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { Rendered, detectMacro } from "./Rendered";
@@ -114,7 +114,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const { outlineChildren, marginComments, commentChildren, commentIndex, quoteCoverage } = marginOutline(node, surfaceKey, fmt);
   const groupedQuote = quoteInGroup(props.id);
   const hasChildren = () => outlineChildren().length > 0;
-  const hasFoldableBody = () => hasChildren() || blockHasPageEmbed(props.id) || blockHasQueryBody(props.id); // a query host folds its results (OG; GH #619)
+  const hasFoldableBody = () => hasChildren() || blockHasPageEmbed(props.id) || blockHasQueryBody(props.id) || blockTitleSource(props.id) !== null; // a query host folds its results (OG; GH #619), a title its body (#1135)
   // The children-source sheet this block owns (a query block's table/board is the macro's).
   const sheet = createMemo(() => childrenSheetConfig(blockFacets().properties, node().raw));
   // Bulletless comments keep their own presentation instead of outline threading.
@@ -267,6 +267,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
                   facets={blockFacets}
                   headingLevel={headingLevel}
                   macro={macro}
+                  folded={collapsed}
                   owner={instanceId}
                   refCountBadge={[
                     authorChip(),

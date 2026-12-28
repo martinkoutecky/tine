@@ -12,7 +12,7 @@ import { newMarks } from "../convert";
 import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
-import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
+import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent, titleSource } from "../../text";
 import { captureEditIntent, admitEditing, editingId, admitExit, type EditorSelection } from "../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
@@ -513,7 +513,14 @@ export function blockHasPageEmbed(id: string): boolean {
 export function blockHasFoldableBody(id: string): boolean {
   const n = doc.byId[id];
   if (!n) return false;
-  return n.children.length > 0 || blockHasPageEmbed(id) || blockHasQueryBody(id);
+  return n.children.length > 0 || blockHasPageEmbed(id) || blockHasQueryBody(id) || blockTitleSource(id) !== null;
+}
+
+/** GH #1135: what a title-folded block still draws (`titleSource`), or null: the graph has not asked for title
+ *  folding, or folding would hide none of this block's text. */
+export function blockTitleSource(id: string): string | null {
+  const n = doc.byId[id];
+  return n && graphConfig().block_title_collapse ? titleSource(n.raw, formatForBlock(id)) : null;
 }
 
 /** A query macro host: its results are the body a fold hides (OG `custom-query*`). */

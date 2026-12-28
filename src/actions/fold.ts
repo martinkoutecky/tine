@@ -37,7 +37,8 @@ clearOnBindingInvalidated(() => {
 type Opener = object;
 /** Holds what a session left open where the reader was, until it is folded by hand. */
 const KEPT: Opener = {};
-type Shown = { readonly id: string; readonly by: ReadonlySet<Opener> };
+/** `text`: opened for a hit in the block's own folded text (GH #1135), so stopping there keeps it open. */
+type Shown = { readonly id: string; readonly by: ReadonlySet<Opener>; readonly text?: boolean };
 const [shown, setShown] = createSignal<ReadonlyMap<string, Shown>>(new Map());
 // Per-key subscriptions: a change re-runs only the rows whose own answer changed.
 const isShown = createRoot(() => createSelector<ReadonlyMap<string, Shown>, string>(shown, (key, map) => map.has(key)));
@@ -242,17 +243,18 @@ export function shownFolds() {
   const opener: Opener = {};
   return {
     /** Open the outline's own fold of each block above `id`; with `roots`, from the outline root down, and
-     *  nothing when `id` is under none. A result's or an embed root's fold is another and stays. */
-    openAbove(id: string, roots?: readonly string[]): void {
+     *  nothing when `id` is under none. A result's or an embed root's fold is another and stays. `text`: also
+     *  `id`'s own fold, which hides the text to be shown (title folding, GH #1135). */
+    openAbove(id: string, roots?: readonly string[], text?: boolean): void {
       untrack(() => {
         const above = ancestorsOf(id);
         const from = roots ? [...above, id].findIndex((at) => roots.includes(at)) : 0;
         if (from < 0) return;
-        for (const ancestor of above.slice(from)) {
-          const copy = copyIn(null, ancestor);
+        for (const at of text ? [...above.slice(from), id] : above.slice(from)) {
+          const copy = copyIn(null, at);
           if (!keptFold(copy)) continue;
           const key = shownKey(copy), was = shown().get(key);
-          if (!was?.by.has(opener)) setShown(new Map(shown()).set(key, { id: ancestor, by: new Set([...(was?.by ?? []), opener]) }));
+          if (!was?.by.has(opener) || (text && at === id)) setShown(new Map(shown()).set(key, { id: at, by: new Set([...(was?.by ?? []), opener]), text: was?.text || (text && at === id) }));
         }
       });
     },
@@ -271,8 +273,8 @@ export function shownFolds() {
           if (!entry.by.has(opener)) return entry;
           const rest = new Set(entry.by);
           rest.delete(opener);
-          if (keep.has(entry.id)) rest.add(KEPT);
-          return rest.size ? { id: entry.id, by: rest } : null;
+          if (keep.has(entry.id) || (entry.text && entry.id === stoppedAt)) rest.add(KEPT);
+          return rest.size ? { id: entry.id, by: rest, text: entry.text } : null;
         });
       });
     },

@@ -3,6 +3,7 @@
  * and the small text edits over them. This file is the only door; production code outside src/text imports from
  * here (`npm run check:window`). SURFACE.txt lists every export. */
 export { type MacroExtent, EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, QUERY_MACRO_NAMES, formFamilyForMacroName, formatMacroLiteral, formatQueryMacro, isQueryMacroName, queryMacroExtent, queryMacroExtentAtSpan, queryMacroExtents } from "./queryMacro";
+export { authoredBody, authoredLineStart, titleSource, visibleBody } from "./visibleBody";
 export { offsetInLiteral, rangeInLiteral } from "./inlineLiteral";
 export { propertiesByIdentity, propertyKeyCanCreate, propertyKeyIdentities } from "./propertyKey";
 export { type LiteralContainer, caretInDisplayMath, caretInFence, caretOnOpeningFence, codeBodyEnd, codeFences, codeSourceCaret, isCalcLang, languageEntry, lineStartsInFence } from "./fences";

@@ -106,7 +106,7 @@ export { commentsFirst } from "./commentOrder";
 export { bodyScopeOf, commentBodyChildren, commentMessageIds, commentThreadVisibleOrder, datedThreadRoot, hasMessageDate, isCommentId, threadRootOf, threadRootsOf } from "./commentThreads";
 export type { OutlineScope } from "./tree";
 export { historyReplaying, historyStep, installHistoryRouteContextAdapter, redo, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit } from "./history";
-export { captureTyping, editingAddress, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, canIndentBlock, deleteBlock, ensureEmptyBlock, exitMultilineBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertSiblingAfterSubtree, insertOutlineChildren, insertEditorOutline, mergeWithNext, mergeWithPrev, outdentBlock, replaceChildOrders, rawToWrite, setCollapsed, setRaw, splitBlock } from "./edits/blocks";
+export { captureTyping, editingAddress, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, blockTitleSource, canIndentBlock, deleteBlock, ensureEmptyBlock, exitMultilineBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertSiblingAfterSubtree, insertOutlineChildren, insertEditorOutline, mergeWithNext, mergeWithPrev, outdentBlock, replaceChildOrders, rawToWrite, setCollapsed, setRaw, splitBlock } from "./edits/blocks";
 export type { PendingEdit } from "./edits/blocks";
 export type { HeadingState } from "./edits/properties";
 export { reportQueryFoldOption, storedFold } from "./edits/queryFoldOption";

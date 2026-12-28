@@ -63,6 +63,7 @@ impl Config {
             enable_journals: _,
             doc_mode_enter_for_new_block: _,
             logical_outdenting: _,
+            block_title_collapse: _,
             logbook: _,
             guide_announced: _,
         } = self;

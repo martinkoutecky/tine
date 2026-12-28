@@ -1,7 +1,7 @@
 import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
 import { Show, Switch, Match, type JSX } from "solid-js";
-import { blockPageReadOnly, blockExternalId, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
+import { blockPageReadOnly, blockExternalId, type Node as ReadonlyNode, startEditing, annotationInfo, blockTitleSource } from "../document";
 import { authoredBlockLine } from "./block";
 import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
@@ -64,6 +64,8 @@ function RenderedContent(props: {
   headingLevel: () => number | null;
   macro: () => ReturnType<typeof detectMacro>;
   owner?: string;
+  /** Whether this row is folded: then a graph with title folding draws the first line only (GH #1135). */
+  folded?: () => boolean;
   // Leading right floats (author, then optional reference count). Keep them
   // before the body: a float attaches to the current line box, so emitting it
   // after the text parked the badge on a wrapped block's LAST line (GH #454).
@@ -126,8 +128,10 @@ function RenderedContent(props: {
     return blockBackgroundColor(facets().properties);
   };
 
+  // A plain function: only a graph with title folding asks whether the row is folded.
+  const drawn = () => (graphConfig().block_title_collapse && props.folded?.() ? blockTitleSource(props.id) : null) ?? node().raw;
   const body = () => (
-    <Show when={annotation()} fallback={<AstBody raw={node().raw} blockId={props.id} format={fmt()} headingLevel={headingLevel()} codeEditAction={() => readOnly() || props.inertBody ? undefined : byte => {
+    <Show when={annotation()} fallback={<AstBody raw={drawn()} blockId={props.id} format={fmt()} headingLevel={headingLevel()} codeEditAction={() => readOnly() || props.inertBody ? undefined : byte => {
       if (readOnly()) return;
       const raw = node().raw;
       const caret = codeSourceCaret(raw, fmt(), byte);

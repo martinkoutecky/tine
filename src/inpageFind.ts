@@ -2,7 +2,7 @@ import { shownFolds, registerCommands, hasTextCaret } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
-import { mainPages, loadedPage, feedNames, resolveBlockRef, openEditors, returnKeyboard, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView } from "./document";
+import { mainPages, loadedPage, feedNames, resolveBlockRef, openEditors, returnKeyboard, onBlockRawChanged, formatForBlock, node as docNode, blockIsOpaqueSheetView, blockTitleSource } from "./document";
 import { buildBlockFindModel, findParts, locateHits, placeHits, type BlockFindModel, type FindTextOptions, type WritableSourceRange } from "./render/shown";
 import { selectionText } from "./render";
 import { graphConfig } from "./graphSession";
@@ -682,7 +682,10 @@ export async function revealInPageFindMatch(match: InPageFindMatch): Promise<boo
   if (!match.surfaceId && !node && !inPageFindBlockElement(match.blockId, scopeId)) return false;
   if (node) {
     renderedBlocks.add(match.blockId);
-    findFolds.openAbove(match.blockId, findScopes().filter(s => s.id === scopeId).flatMap(s => s.roots));
+    // GH #1135: a hit past the first line of a title-folded block needs that block's own fold open too.
+    const title = blockTitleSource(match.blockId);
+    const hidden = title !== null && match.start >= buildBlockFindModel(title, formatForBlock(match.blockId), findTextOptions()).text.length;
+    findFolds.openAbove(match.blockId, findScopes().filter(s => s.id === scopeId).flatMap(s => s.roots), hidden);
   }
   for (let i = 0; i < 20; i++) {
     await animationFrame();
