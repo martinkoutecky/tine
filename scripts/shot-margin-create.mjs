@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
+import { installDrawnFrames } from "./lib/drawn-frames.mjs";
 
 const out = process.argv[2] ?? "target/artifacts/fix-beta-margin-110/browser";
 const port = Number(process.env.MARGIN_SHOT_PORT || 5227);
@@ -54,19 +55,20 @@ try {
     }
     const button = route === "editor" ? page.locator('.sel-toolbar [data-selection-action="comment"]') : page.locator(".ctx-item").filter({ hasText: /^Comment on selection$/ });
     await button.waitFor();
+    await page.evaluate(installDrawnFrames);
     await page.evaluate(() => {
       const parent = [...document.querySelectorAll(".page-blocks .ls-block")].find(el => el.querySelector(":scope > .block-main .block-content, :scope > .block-main textarea")?.textContent.includes("Discuss these words here") || el.querySelector(":scope > .block-main textarea")?.value === "Discuss these words here");
       const scroller = parent.closest(".main-content");
       window.__marginFrames = [];
       window.__marginBefore = { top: parent.querySelector(":scope > .block-main").getBoundingClientRect().top, scroll: scroller.scrollTop, id: parent.dataset.blockId };
-      const tick = () => {
+      const stop = window.drawnFrames(() => {
         const edit = document.querySelector(".block-main.editing textarea");
-        window.__marginFrames.push({ top: parent.querySelector(":scope > .block-main").getBoundingClientRect().top, rowHeight: parent.querySelector(":scope > .block-main").getBoundingClientRect().height,
-          scroll: scroller.scrollTop, editorTop: edit?.getBoundingClientRect().top,
-          editorParent: edit?.closest(".ls-block")?.dataset.blockId, threadTop: edit?.closest(".margin-thread")?.getBoundingClientRect().top, margin: !!edit?.closest(".margin-thread") });
-        if (window.__marginFrames.length < 45) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
+        return [parent.querySelector(":scope > .block-main"), edit, edit?.closest(".margin-thread")];
+      }, ([row, editor, thread], time, [, edit]) => {
+        window.__marginFrames.push({ top: row.top, rowHeight: row.height, scroll: scroller.scrollTop, editorTop: editor?.top,
+          editorParent: editor ? edit.closest(".ls-block")?.dataset.blockId : undefined, threadTop: thread?.top, margin: !!thread });
+        if (window.__marginFrames.length >= 45) stop();
+      });
     });
     await button.click();
     await page.locator(".comment-in-thread .editing textarea").waitFor();

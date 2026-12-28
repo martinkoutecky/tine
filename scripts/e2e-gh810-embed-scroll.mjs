@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { startWebdriverApplication, stopWebdriverApplication, tauriCapabilities, webdriverServerArgs } from "./e2e-capabilities.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
+import { installDrawnFrames } from "./lib/drawn-frames.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = process.env.TINE_APP || path.join(ROOT, process.platform === "win32" ? "target/release/tine.exe" : "target/release/tine");
@@ -80,6 +81,7 @@ try {
   console.log(JSON.stringify({ env: info }));
   if (info.windows < 4) throw new Error(`fixture did not window (${info.windows} outline windows); the journey would not exercise remounts`);
 
+  await browser.execute(installDrawnFrames);
   await browser.execute((compensated, trace) => {
     const sc = document.querySelector(".main-content");
     const ids = new WeakMap(); let n = 0;
@@ -92,13 +94,19 @@ try {
       return { c: el.className, top: rect.top, height: rect.height, style: el.getAttribute("style") };
     });
     let previousScroll = sc.scrollTop;
-    const tick = () => {
-      const sr = sc.getBoundingClientRect();
-      const st = sc.scrollTop;
+    const inner = sc.firstElementChild, scrolledAtZero = sc.scrollTop + inner.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+    const inputs = []; // the scroll input that went into each frame
+    const stop = window.drawnFrames(() => {
+      inputs.push(rec.inputScroll);
+      rec.inputScroll = 0;
+      return [sc, inner, ...document.querySelectorAll(".ls-block > .block-main")];
+    }, ([sr, content, ...rects], time, [, , ...elements]) => {
+      const input = inputs.shift();
+      const st = scrolledAtZero + sr.top - content.top;
       const seen = new Map();
-      for (const el of document.querySelectorAll(".ls-block > .block-main")) {
-        const r = el.getBoundingClientRect();
-        if (r.bottom < sr.top || r.top > sr.bottom) continue;
+      for (const [i, el] of elements.entries()) {
+        const r = rects[i];
+        if (!r || r.bottom < sr.top || r.top > sr.bottom) continue;
         seen.set(idOf(el), { y: r.top - sr.top + st, text: (el.textContent || "").slice(0, 28) });
       }
       if (prev) {
@@ -109,23 +117,18 @@ try {
           // For the fresh-up journey, each explicit scroll input records its
           // applied distance. Any remaining scrollTop change is compensation
           // (browser or app); compare what the reader actually sees.
-          const d = v.y - p.y - (compensated ? st - previousScroll - rec.inputScroll : 0);
+          const d = v.y - p.y - (compensated ? st - previousScroll - input : 0);
           if (Math.abs(d) > Math.abs(worst)) { worst = d; who = v.text; }
         }
         if (Math.abs(worst) >= 2) rec.shifts.push({ phase: rec.phase, st: Math.round(st), shift: Math.round(worst), block: who,
-          ...(trace ? { before: previousShape, after: shape(), previousScroll, input: rec.inputScroll } : {}) });
+          ...(trace ? { before: previousShape, after: shape(), previousScroll, input } : {}) });
       }
       rec.frames++;
       previousScroll = st;
-      rec.inputScroll = 0;
       prev = seen;
       if (trace) previousShape = shape();
-      // ResizeObserver corrections run after rAF, before paint. Sample the
-      // rendered outcome in the following task, not intermediate pre-paint
-      // geometry that the user never sees.
-      if (rec.running) requestAnimationFrame(() => setTimeout(tick, 0));
-    };
-    requestAnimationFrame(() => setTimeout(tick, 0));
+      if (!rec.running) stop();
+    });
   }, CONTROLLED_SCROLL, !!process.env.GH810_TRACE);
   const wheelX = await browser.execute(() => { const r = document.querySelector(".main-content").getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
   const position = () => browser.execute(() => { const sc = document.querySelector(".main-content"); return { st: sc.scrollTop, sh: sc.scrollHeight, ch: sc.clientHeight }; });

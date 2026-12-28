@@ -10,6 +10,7 @@ import { startWebdriverApplication, stopWebdriverApplication, tauriCapabilities,
 import { ensureMainWindow } from './lib/e2e-main-window.mjs';
 import { openJournals, openPageByName } from './lib/e2e-navigation.mjs';
 import { generateRealisticGraph } from './generate-realistic-graph.mjs';
+import { installDrawnFrames } from './lib/drawn-frames.mjs';
 import { installAgendaProbe, summarizeKeys } from './lib/gh944-probe.mjs';
 import { BLOCK_EDITOR, withEditor, withEditors } from './lib/e2e-block-editor.mjs';
 import { accountHomeFixture, assertAppLease } from './lib/e2e-account-home.mjs';
@@ -73,6 +74,7 @@ try {
     connectionRetryTimeout: 60_000, capabilities: tauriCapabilities(app, 'default', process.platform, target.debuggerAddress)
   });
   await ensureMainWindow(browser);
+  await browser.execute(installDrawnFrames);
   try { await browser.setWindowRect(0, 0, 1280, 800); }
   catch (error) { results.windowRectError = String(error); }
   await browser.waitUntil(() => browser.execute(() => !!document.querySelector('.nav-item')), { timeout: 60_000 });

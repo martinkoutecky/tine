@@ -9,6 +9,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { gh745Page, gh745Png } from "./lib/gh745-fixture.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
+import { installDrawnFrames } from "./lib/drawn-frames.mjs";
 import { idOf, mockBlockIds } from "./lib/mock-block-ids.mjs";
 
 const out = process.env.GH745_OUT || "artifacts/gh745-outdent/chromium";
@@ -107,6 +108,7 @@ try {
       t.setSelectionRange(at, at);
     }, caret);
     await page.waitForTimeout(300);
+    await page.evaluate(installDrawnFrames);
     for (const key of keys) {
       const before = await page.evaluate(() => {
         const sc = document.querySelector(".main-content"), ed = document.querySelector("textarea.block-editor");
@@ -133,8 +135,12 @@ try {
           };
         }
         const end = performance.now() + 700;
-        const tick = (ts) => { window.__frames.push(ts); window.__samples.push(snapshot()); if (performance.now() < end) requestAnimationFrame(tick); };
-        requestAnimationFrame(tick);
+        const inner = sc.firstElementChild, scrolledAtZero = sc.scrollTop + inner.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+        const stop = window.drawnFrames(() => [sc, inner, document.querySelector("textarea.block-editor")], ([view, content, editor], ts) => {
+          window.__frames.push(ts);
+          window.__samples.push({ ...snapshot(), scrollTop: scrolledAtZero + view.top - content.top, editorTop: editor?.top - view.top });
+          if (performance.now() >= end) stop();
+        });
         return { ...snapshot(), editorHeight: ed.clientHeight };
       });
       if (key === "type") {
