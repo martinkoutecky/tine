@@ -189,7 +189,7 @@ export function stripPlanningLines(blocks: Block[], raw: string): Block[] {
   const planning = renderPlanningOf(blocks);
   // Preserve the existing body filter for blocks with uppercase keywords.
   if (planning.length === 0 || (!raw.includes("SCHEDULED:") && !raw.includes("DEADLINE:"))) return blocks;
-  const byStart = new Map(planning.filter((p) => p.top_level).map((p) => [p.span_start, p]));
+  const byStart = new Map(planning.map((p) => [p.span_start, p]));
   if (byStart.size === 0) return blocks;
   return blocks.map((b) => {
     if (b.kind !== "paragraph" && b.kind !== "bullet" && b.kind !== "heading") return b;

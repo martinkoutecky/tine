@@ -108,7 +108,7 @@ export type { OutlineScope } from "./tree";
 export { historyReplaying, historyStep, installHistoryRouteContextAdapter, redo, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit } from "./history";
 export { captureTyping, editingAddress, blockHasFoldableBody, blockHasPageEmbed, blockHasQueryBody, canIndentBlock, deleteBlock, ensureEmptyBlock, exitMultilineBlock, indentBlock, insertEmptyChildBlock, insertOutlineAfter, insertOutlineBefore, insertSiblingAfterSubtree, insertOutlineChildren, insertEditorOutline, mergeWithNext, mergeWithPrev, outdentBlock, replaceChildOrders, rawToWrite, setCollapsed, setRaw, splitBlock } from "./edits/blocks";
 export type { PendingEdit } from "./edits/blocks";
-export { changeTitle, retitled, type HeadingState } from "./edits/title";
+export { changeTitle, retitled, titleMarks, type HeadingState } from "./edits/title";
 export { reportQueryFoldOption, storedFold } from "./edits/queryFoldOption";
 export { seenPageSnapshot } from "./seenSnapshot";
 export { pasteClipboardPayload, lookupOutlinePasteIds, type PasteIdLookup } from "./edits/paste";

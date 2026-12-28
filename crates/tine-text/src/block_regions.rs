@@ -729,6 +729,8 @@ pub enum Edit {
         priority: Option<String>,
         append: Option<String>,
     },
+    /// Only puts the title first, as a mark set on it finds it: its marks are the title's.
+    TitleFirst,
     DrawerRow {
         name: String,
         value: String,
@@ -1173,6 +1175,7 @@ impl BlockRegions {
                 let out = self.set_title(raw, org, want)?;
                 return Ok(self.keep_dated(raw, org, out));
             }
+            Edit::TitleFirst => return Ok(self.with_title_first(raw, org)),
             edit => edit,
         };
         #[cfg(debug_assertions)]
@@ -1198,10 +1201,12 @@ impl BlockRegions {
             Edit::Planning { which, .. } => (vec![], false, Some(which.clone()), None),
             Edit::DrawerRow { name, .. } => (vec![], false, None, Some(name.clone())),
             Edit::ClockOut { .. } => (vec![], false, None, Some("LOGBOOK".into())),
-            Edit::NormalizePlanning | Edit::Title { .. } => (vec![], false, None, None),
+            Edit::NormalizePlanning | Edit::Title { .. } | Edit::TitleFirst => {
+                (vec![], false, None, None)
+            }
         };
         let out = match edit {
-            Edit::Title { .. } => unreachable!("answered above"),
+            Edit::Title { .. } | Edit::TitleFirst => unreachable!("answered above"),
             Edit::Fold { value } => self.set_fold(raw, org, value)?,
             Edit::Property { key, value, exact } => {
                 if !valid_property_input(&key, value.as_deref()) {

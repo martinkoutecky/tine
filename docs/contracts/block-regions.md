@@ -136,7 +136,8 @@ fixed number of times, whatever its size: at most six for leaving the editor (a
 definition under the title and a quote at the end), at most eight for a clock.
 
 The title of a block is its first line with text that is no property, date or drawer;
-without one, a new empty first line. A first line of dates alone (`title_dates`) is title text
+without one, a new empty first line. The first row of a table, quote or list is the title only
+where nothing stands above it, not even a blank line. A first line of dates alone (`title_dates`) is title text
 and so the title: a mark goes in front of its dates, and it takes no tag. A block that opens with code and a page's property
 block have no title. `Edit::Title` takes the title apart (heading, state, priority, the
 rest) and is the one writer of those marks and of a tag at its end. When every part it is
@@ -148,7 +149,11 @@ opens with a mark is the title also when a property follows on it, and takes no 
 before words on one line go below the title when a mark is set, which would hide them. A command in
 the window reaches it through `src/document/edits/title.ts` (`changeTitle`, and an open editor
 through its one commit, `editorCommit`), which also decides the clock and the repeat: only an
-open task moves on, and only its dates that repeat change.
+open task moves on, and only its dates that repeat change. Which state and priority a title has is
+what it reads as once it stands first (`Edit::TitleFirst`, `titleMarks`), also where the block shows
+none because the title stands below a property or behind a date; the state cycle and the flattening
+of a table ask that. The clock stands in every state but `DOING` and `NOW`; taking the state away
+leaves it as it is.
 
 The window makes these edits with the regions it has cached. `regions_from_js` hands
 over every field an edit reads, the title's marks and the id among them, so an edit in

@@ -181,12 +181,9 @@ pub fn apply_marker_transition_at(
             .expect("parsed clock transition");
     }
 
-    let should_clock_out = matches!(
-        (old_marker, new_marker),
-        (Some("doing"), "todo") | (Some("now"), "later")
-    ) || (matches!(old_marker, Some("now") | Some("doing"))
-        && new_marker == "done");
-    if should_clock_out {
+    // The clock runs while the state is DOING or NOW, and stands in every other.
+    let runs = |marker| matches!(marker, "doing" | "now");
+    if old_marker.is_some_and(runs) && !runs(new_marker) {
         return clock_out_with_regions(
             raw,
             format == LogbookFormat::Org,
@@ -393,6 +390,21 @@ mod tests {
     /// The marker transition's clock-out (DOING to TODO).
     fn clock_out_at(raw: &str, f: LogbookFormat, secs: bool, now: TimestampParts) -> String {
         apply_marker_transition_at(raw, f, Some("doing"), Some("todo"), true, secs, now)
+    }
+
+    #[test]
+    fn the_clock_stands_in_every_state_but_doing_and_now() {
+        let now = ts(2026, 7, 10, 10, 0, 0, 5);
+        let raw = "x\n:LOGBOOK:\nCLOCK: [2026-07-10 Fri 09:00:00]\n:END:";
+        for old in ["DOING", "NOW"] {
+            for new in [
+                "TODO", "LATER", "WAITING", "CANCELED", "DONE", "DOING", "NOW",
+            ] {
+                let f = LogbookFormat::Markdown;
+                let out = apply_marker_transition_at(raw, f, Some(old), Some(new), true, true, now);
+                assert_eq!(out == raw, matches!(new, "DOING" | "NOW"), "{old} {new}");
+            }
+        }
     }
 
     /// og 14 Q5 follow-up: the TypeScript properties panel writes only keys in

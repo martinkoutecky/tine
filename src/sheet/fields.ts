@@ -312,9 +312,7 @@ export function toggleStateMarkerLabel(id: string): boolean {
 export function cycleField(id: string, field: "state" | "priority"): boolean {
   if (blockPageReadOnly(id) || !docNode(id)) return false;
   if (field === "state") return changeTitle(id, ({ marker }) => ({ marker: nextMarker(marker, workflow()) }));
-  const cur = facetsForBlock(id)?.priority ?? null;
-  const next = cur === "A" ? "B" : cur === "B" ? "C" : cur === "C" ? null : "A";
-  return writeField(id, "priority", next ?? "");
+  return changeTitle(id, ({ priority }) => ({ priority: priority === "A" ? "B" : priority === "B" ? "C" : priority === "C" ? null : "A" }));
 }
 
 export function groupKeyForBlock(id: string, field: FieldId, identity?: FieldId): string | null {

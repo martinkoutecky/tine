@@ -10,9 +10,11 @@ import type { propertyEditorSession } from "../document";
 function editorMarkerBaseline(initial: string, format: Format) {
   let baseline = initial, own = initial;
   return {
-    /** `raw` is what the block holds now: a state a command took away meanwhile is gone, not half typed. */
+    /** `raw` is what the block holds now: a state a command took away meanwhile is gone, not half typed. Any other
+     *  line written meanwhile, as an id is, leaves the state kept. */
     before(raw: string): string {
-      if (raw !== own || leadingMarker(raw, format)) baseline = own = raw;
+      if (leadingMarker(raw, format) || raw !== own && leadingMarker(own, format)) baseline = raw;
+      own = raw;
       return baseline;
     },
     wrote(raw: string): void { own = raw; },

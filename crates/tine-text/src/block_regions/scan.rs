@@ -8,7 +8,7 @@ use lsdoc::ast::{Block, EntrySyntax, Inline, ListItem};
 use serde::Serialize;
 use std::collections::HashMap;
 
-/// A parser-recognized token used by the date chips and body renderer.
+/// A date the block shows as a chip, not one of the text in a quote, a list or a box.
 /// `span_start` is the stored start of the token's node, as the window's tree
 /// writes it ([`crate::BlockText::json`]), `span_end` its end. `line_start` is a raw UTF-8
 /// offset. `date` is lsdoc's, for the repeat, which advances exactly these.
@@ -21,7 +21,6 @@ pub struct RenderPlanning {
     pub date: serde_json::Value,
     pub value: Option<String>,
     pub has_trailing_body: bool,
-    pub top_level: bool,
     /// The one token per kind whose value is the block's date facet.
     pub facet: bool,
 }
@@ -33,7 +32,7 @@ pub fn top_level_render_planning(raw: &str, text: &BlockText) -> Vec<RenderPlann
     let mut planning = PlanningScan::for_render();
     planning.title = title_dates(raw, text.tree(), coords);
     for inline in text.tree().iter().filter_map(flow_inline) {
-        visit_inline(raw, inline, coords, None, &mut planning, Some(true));
+        visit_inline(raw, inline, coords, None, &mut planning, true);
     }
     planning.into_render()
 }
@@ -124,7 +123,7 @@ pub(super) fn visit_blocks(
 ) {
     for block in blocks {
         if let Some(inline) = flow_inline(block) {
-            visit_inline(raw, inline, coords, Some(out), planning, Some(top_level));
+            visit_inline(raw, inline, coords, Some(out), planning, top_level);
             continue;
         }
         match block {
@@ -165,13 +164,13 @@ pub(super) fn visit_blocks(
                 visit_blocks(raw, org, children, coords, out, planning, false)
             }
             Block::FootnoteDef { inline, .. } => {
-                visit_inline(raw, inline, coords, Some(out), planning, None)
+                visit_inline(raw, inline, coords, Some(out), planning, false)
             }
             Block::List { items, .. } => visit_items(raw, org, items, coords, out, planning),
             Block::Table { header, rows, .. } => {
                 for row in header.iter().chain(rows) {
                     for cell in row {
-                        visit_inline(raw, cell, coords, Some(out), planning, None);
+                        visit_inline(raw, cell, coords, Some(out), planning, false);
                     }
                 }
             }
@@ -307,7 +306,7 @@ fn visit_items(
 ) {
     for item in items {
         visit_blocks(raw, org, &item.content, coords, out, planning, false);
-        visit_inline(raw, &item.name, coords, Some(out), planning, None);
+        visit_inline(raw, &item.name, coords, Some(out), planning, false);
         visit_items(raw, org, &item.items, coords, out, planning);
     }
 }
@@ -379,7 +378,7 @@ fn visit_inline(
     coords: Coords,
     mut out: Option<&mut BlockRegions>,
     planning: &mut PlanningScan,
-    render_flow: Option<bool>,
+    top_level: bool,
 ) {
     let mut run: Option<PlanningRun> = None;
     for i in inline {
@@ -421,8 +420,7 @@ fn visit_inline(
                     if titled || ts == "Closed" {
                         continue;
                     }
-                    let (Some(top_level), Some(render)) = (render_flow, &mut planning.render)
-                    else {
+                    let Some(render) = planning.render.as_mut().filter(|_| top_level) else {
                         continue;
                     };
                     if run.as_ref().is_some_and(|run| !run.line.contains(r.0)) {
@@ -452,8 +450,7 @@ fn visit_inline(
                             .and_then(|(_, rest)| rest.split_once('>'))
                             .map(|(value, _)| value.to_owned());
                         let shown = &mut planning.shown[usize::from(kind == "Deadline")];
-                        let facet =
-                            top_level && value.is_some() && text.starts_with(keyword) && !*shown;
+                        let facet = value.is_some() && text.starts_with(keyword) && !*shown;
                         *shown |= facet;
                         render.push(RenderPlanning {
                             kind,
@@ -463,7 +460,6 @@ fn visit_inline(
                             date: date.clone(),
                             value,
                             has_trailing_body: false,
-                            top_level,
                             facet,
                         });
                         run.end = r.1;
@@ -479,7 +475,7 @@ fn visit_inline(
                 label: children, ..
             } => {
                 if let Some(out) = out.as_deref_mut() {
-                    visit_inline(raw, children, coords, Some(out), planning, None);
+                    visit_inline(raw, children, coords, Some(out), planning, false);
                 }
             }
             _ => {}

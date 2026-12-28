@@ -251,7 +251,7 @@ fn reads_row_at(raw: &str, org: bool, start: usize, after_quote: bool) -> bool {
     let own = |p: &Property| p.primary && p.sheet_field && !regions.is_swallowed(p);
     (regions.properties.iter()).any(|p| p.line.0 == start && own(p))
         || regions.drawers.iter().any(|d| d.range.0 == start)
-        || (planning.iter()).any(|p| p.line_start == start && p.top_level)
+        || (planning.iter()).any(|p| p.line_start == start)
 }
 
 #[cfg(test)]

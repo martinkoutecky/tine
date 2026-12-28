@@ -1,4 +1,4 @@
-import { deleteBlock, formatForBlock, insertEmptyChildBlock, replaceChildOrders, setRaw, withUndoUnit, blockPageReadOnly, node as docNode } from "../document";
+import { deleteBlock, formatForBlock, insertEmptyChildBlock, replaceChildOrders, setRaw, titleMarks, withUndoUnit, blockPageReadOnly, node as docNode } from "../document";
 import { authoredBlockLine } from "../render/block";
 import { MARKERS } from "../markers";
 import { fieldIdsForBlocks, groupKeyForBlock, isFieldId, readField, writeFieldVisibly, type FieldId } from "./fields";
@@ -29,6 +29,12 @@ function groupLabel(field: FieldId, key: string | null, sampleId: string): strin
 
 function writable(field: FieldId): field is WritableGroupField {
   return field === "state" || field === "priority" || field.startsWith("prop:");
+}
+
+/** What a row holds for the grouping `field`; its state and priority are its title's, as the command that writes them reads. */
+function rowKey(id: string, field: FieldId, identity: FieldId): string | null {
+  if (field === "state") return titleMarks(id).marker;
+  return field === "priority" ? titleMarks(id).priority : groupKeyForBlock(id, field, identity);
 }
 
 function firstVisibleLine(id: string): string {
@@ -71,7 +77,7 @@ function inferFlattenField(parentId: string, groups: readonly FlattenGroup[], ch
       }
       if (parsed !== null) sawValueLabel = true;
       for (const row of group.rows) {
-        const existing = groupKeyForBlock(row, field, identity);
+        const existing = rowKey(row, field, identity);
         if (existing !== null) {
           sawExisting = true;
           if (existing !== parsed) {
@@ -100,7 +106,7 @@ export function hierarchify(parentId: string, field: FieldId): boolean {
   const identity = fieldIdentity(field);
   for (const row of parent.children) {
     if (!docNode(row) || docNode(row).page !== parent.page) return false;
-    const key = groupKeyForBlock(row, field, identity);
+    const key = rowKey(row, field, identity);
     const mapKey = key ?? "\0";
     let bucket = byKey.get(mapKey);
     if (!bucket) {
@@ -169,7 +175,7 @@ export function flatten(parentId: string): boolean {
         const value = parseLabel(field, group.label);
         if (value == null) continue;
         for (const row of group.rows) {
-          if (!readField(row, field, identity) && !writeFieldVisibly(row, field, value)) return false;
+          if (rowKey(row, field, identity) === null && !writeFieldVisibly(row, field, value)) return false;
         }
       }
     }

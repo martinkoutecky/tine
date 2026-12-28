@@ -5,7 +5,7 @@ import { applyMarkerTransition } from "../../logbook";
 import { headerTokens, leadingMarker, taskCheckboxState, WORKFLOW_CHAIN } from "../../markers";
 import { workflow } from "../../taskWorkflow";
 import { advanceRepeat } from "../../text";
-import { editBlock } from "../../text/parse";
+import { blockRegions, editBlock } from "../../text/parse";
 import { pushToast } from "../../toasts";
 import type { Format } from "../../types";
 import { blockTakesWrite, refuseWrite } from "../history";
@@ -24,21 +24,38 @@ export function withClock(before: string, next: string, format: Format): string 
   return applyMarkerTransition(before, next, format, enable_timetracking, logbook_with_second_support);
 }
 
+type TitleMarks = { marker: string | null; priority: string | null };
+type Change = TitleChange | ((now: TitleMarks) => TitleChange);
+
+/** `raw` with its title first, as a mark set on it finds it. */
+const titleFirst = (raw: string, format: Format) => editBlock(raw, format, { kind: "title_first" });
+/** The marks of a title that stands first. */
+function marksOf(first: string, format: Format): TitleMarks {
+  const { marker, priority } = headerTokens(first, format);
+  return { marker: marker?.text ?? null, priority: priority?.text ?? null };
+}
+
+/** The state and the priority the title of block `id` has for a command, also below a property, where the block shows
+ *  none. What decides a write asks this, or gets it as the argument of a `Change`. At most one parse. */
+export function titleMarks(id: string): TitleMarks {
+  const { raw } = doc.byId[id], format = formatForBlock(id);
+  return blockRegions(raw, format).quarantined ? { marker: null, priority: null } : marksOf(titleFirst(raw, format), format);
+}
+
 /** `raw` with its title changed, null when it holds no title that can take the state or priority. Which line that is,
  *  and how it is written, is the parser's (`Edit::Title`). `before` is the block before this edit began: an open task in
  *  it whose dates repeat is not done but moves on, its dates advance and it is open again. */
-function titled(raw: string, before: string, format: Format, { heading, marker, priority, tag }: TitleChange): string | null {
-  const rolled = marker === "DONE" && taskCheckboxState(leadingMarker(before, format)) === false ? advanceRepeat(raw, format) : null;
+function titled(raw: string, before: string, format: Format, change: Change): string | null {
+  const first = titleFirst(raw, format), begun = before === raw ? first : titleFirst(before, format), now = marksOf(first, format);
+  let { heading, marker, priority, tag } = typeof change === "function" ? change(now) : change;
+  const rolled = marker === "DONE" && taskCheckboxState(leadingMarker(begun, format)) === false ? advanceRepeat(raw, format) : null;
   if (rolled !== null) marker = WORKFLOW_CHAIN[workflow()][0];
   const part = (value: HeadingState | string | undefined) => value === undefined ? undefined : String(value ?? "");
   const next = editBlock(rolled ?? raw, format, { kind: "title", heading: part(heading), marker: part(marker), priority: part(priority), append: tag });
-  if (marker === undefined && priority === undefined) return next;
-  const has = headerTokens(next, format);
-  if (marker !== undefined && (has.marker?.text ?? null) !== marker || priority !== undefined && (has.priority?.text ?? null) !== priority) return null;
-  return marker === undefined ? next : withClock(before, next, format);
+  // Left as it was, and not because it stands as asked.
+  if (next === raw && (marker !== undefined && marker !== now.marker || priority !== undefined && priority !== now.priority)) return null;
+  return marker === undefined ? next : withClock(begun, next, format);
 }
-
-type Change = TitleChange | ((now: { marker: string | null; priority: string | null }) => TitleChange);
 
 /** The text of block `id`, or `raw` in its place, with its title changed, and nothing written. `before` is
  *  the block before this edit began. Null: no title that can take the change, as in a block that opens with code or the
@@ -47,8 +64,7 @@ export function retitled(id: string, change: Change, raw = doc.byId[id].raw, bef
   const { page, originatedFromPageHeader } = doc.byId[id], format = formatForBlock(id);
   if (originatedFromPageHeader || pageHeaderRoot(loadedPage(page)!)?.id === id) return null;
   try {
-    const { marker, priority } = headerTokens(raw, format);
-    return titled(raw, before, format, typeof change === "function" ? change({ marker: marker?.text ?? null, priority: priority?.text ?? null }) : change);
+    return titled(raw, before, format, change);
   } catch (error) {
     pushToast(rawText(String(error)), "error");
     return false;

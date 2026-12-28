@@ -9,11 +9,12 @@ import { editorCommit } from "../editor/commitExit";
 import { graphMeta, setGraphMeta } from "../graphSession";
 import { toggleBlockCheckbox, toggleBlockMarkerLabel } from "../render/blockParts";
 import { cycleField, writeField, writeTagDelta } from "../sheet/fields";
+import { flatten } from "../sheet/restructure";
 import { setWorkflow } from "../taskWorkflow";
 import { BUILTIN_HIDE } from "../text";
 import { initParser } from "../text/parse";
 import type { Format, GraphMeta } from "../types";
-import { changeTitle, propertyEditorSession, resetStore, setRaw, undo } from "./index";
+import { changeTitle, ensureBlockId, propertyEditorSession, resetStore, setBlockProperty, setRaw, undo } from "./index";
 import { doc } from "./model";
 import { loadSingle } from "./workingSet";
 
@@ -319,4 +320,117 @@ it("a block that cannot take a state says so, and the others in a selection do",
   load(["first", CODE, "Text"]);
   expect(changeTitle(["b1", "b2"], { marker: "TODO" })).toBe(true);
   expect(raw("b2")).toBe("TODO Text");
+});
+
+describe("a first row of a table, quote or list below a blank line is no title", () => {
+  it.each(["| a | b |\n|---|---|\n| c | d |", "> a\n> b", "- a\n- b", "- a", "#+BEGIN_QUOTE\na\n#+END_QUOTE"])("%j", (body) => {
+    for (const above of ["", "id:: u"]) {
+      const below = above ? `\n${above}\n${body}` : `\n${body}`, text = above ? `${above}\n${body}` : below;
+      for (const [run, mark] of [[() => command("editor/cycle-todo"), "TODO "], [() => writeField("b1", "state", "TODO"), "TODO "], [() => writeField("b1", "priority", "A"), "[#A] "],
+        [() => changeTitle("b1", { heading: 2 }), "## "]] as const) {
+        load(["first", text]);
+        run();
+        expect(raw()).toBe(mark + below);
+      }
+    }
+  });
+});
+
+it.each(["NOTE", "TIP", "WARNING", "CENTER", "QUOTE"])("a repeating date in a %s box is no date of the task", (box) => {
+  const example = `#+BEGIN_${box}\nSCHEDULED: <2026-07-01 Wed +1w>\n#+END_${box}`, date = (day: string) => `SCHEDULED: <2026-07-${day} Wed +1w>`;
+  for (const as of ["md", "org"] as const) for (const done of [() => toggleBlockCheckbox("b1"), () => writeField("b1", "state", "DONE")]) {
+    load(["first", `TODO Text\n${example}`], as);
+    done();
+    expect(raw()).toBe(`DONE Text\n${example}`);
+    load(["first", `TODO Text\n${date("01")}\n${example}`], as);
+    done();
+    expect(raw()).toBe(`TODO Text\n${date("08")}\n${example}`);
+  }
+});
+
+it("a mark is taken away once, also when the next word looks like one", () => {
+  for (const [text, run, want] of [
+    ["DONE TODO list cleanup", () => command("editor/cycle-todo"), "TODO list cleanup"],
+    ["DONE WAIT for Bob", () => writeField("b1", "state", ""), "WAIT for Bob"],
+    ["TODO TODO items", () => writeField("b1", "state", ""), "TODO items"],
+    ["[#A] [#B] x", () => writeField("b1", "priority", ""), "[#B] x"],
+  ] as const) {
+    load(["first", text]);
+    run();
+    expect(raw()).toBe(want);
+  }
+});
+
+describe("a title below a property or behind a date has the state it begins with", () => {
+  const flat = (text: string) => {
+    resetStore();
+    loadSingle({ name: "P", kind: "page", title: "P", pre_block: null, blocks: [{ id: "t", raw: "Table", collapsed: false, children: [
+      { id: "g", raw: "DONE", marker: "DONE", collapsed: false, children: [{ id: "b1", raw: text, collapsed: false, children: [] }] }] }] });
+    expect(flatten("t")).toBe(true);
+    return [raw(), !!doc.byId.g];
+  };
+  it("flattening a group keeps it, and the group's label beside it", () => {
+    for (const text of ["id:: u\nWAIT for Bob", "id:: u\nTODO Buy", `${DAY} TODO Buy`]) expect(flat(text)).toEqual([text, true]);
+    expect(flat("id:: u\nBuy")).toEqual(["DONE Buy\nid:: u", false]);
+  });
+  it("the state key goes on from it at the first press, and a cleared cell clears it", () => {
+    load(["first", "id:: u\nTODO Buy milk"]);
+    command("editor/cycle-todo");
+    expect(raw()).toBe("DOING Buy milk\nid:: u");
+    load(["first", "id:: u\nTODO Buy milk"]);
+    writeField("b1", "state", "");
+    expect(raw()).toBe("Buy milk\nid:: u");
+  });
+  it("a card dropped on a tag column keeps it as its state", () => {
+    load(["first", "id:: u\nDONE shopping"]);
+    expect(writeTagDelta("b1", { add: "x" })).toBe(true);
+    expect(raw()).toBe("DONE shopping #x\nid:: u");
+  });
+  it("its repeat moves on and its clock stands when it is done", () => {
+    clock(true);
+    load(["first", "id:: u\nDOING Text\nSCHEDULED: <2026-07-01 Wed +1w>\n:LOGBOOK:\nCLOCK: [2026-07-01 Wed 09:00:00]\n:END:"]);
+    changeTitle("b1", { marker: "DONE" });
+    expect(raw()).toMatch(/^TODO Text\nid:: u\nSCHEDULED: <2026-07-08 Wed \+1w>\n:LOGBOOK:\nCLOCK: \[[^\]]*\]--\[/);
+  });
+});
+
+describe("the clock stands in every state but DOING and NOW", () => {
+  const log = "\n:LOGBOOK:\nCLOCK: [2026-07-01 Wed 09:00:00]\n:END:", stands = /CLOCK: \[2026-07-01 Wed 09:00:00\]--\[/;
+  beforeEach(() => clock(true));
+  it.each([["now", "DOING"], ["todo", "NOW"]] as const)("a repeating task of the other workflow (%s, %s)", (flow, state) => {
+    for (const done of [() => slash("task-marker", "DONE"), () => toggleBlockCheckbox("b1"), () => writeField("b1", "state", "DONE"), () => command("editor/cycle-todo")]) {
+      setWorkflow(flow);
+      load(["first", `${state} Text\nSCHEDULED: <2026-07-01 Wed +1w>${log}`]);
+      done();
+      expect(raw()).toMatch(flow === "now" ? /^LATER Text/ : /^TODO Text/);
+      expect(raw()).toMatch(stands);
+    }
+  });
+  it("a state set or typed", () => {
+    for (const state of ["TODO", "LATER", "WAITING", "CANCELED", "DONE"]) for (const from of ["DOING", "NOW"]) for (const set of [
+      () => changeTitle("b1", { marker: state }), () => { const editor = editing(); editor.commit("DO Text"); editor.commit(`${state} Text`); }]) {
+      load(["first", `${from} Text${log}`]);
+      set();
+      expect(raw()).toMatch(stands);
+    }
+    for (const state of ["DOING", "NOW"]) {
+      load(["first", `DOING Text${log}`]);
+      changeTitle("b1", { marker: state });
+      expect(raw()).not.toMatch(stands);
+    }
+  });
+});
+
+it("an id or a property written while a state is half typed does not end the kept one", async () => {
+  clock(true);
+  for (const meanwhile of [() => ensureBlockId("b1"), () => setBlockProperty("b1", "k", "v")]) {
+    load(["first", "DOING Text\n:LOGBOOK:\nCLOCK: [2026-07-01 Wed 09:00:00]\n:END:"]);
+    const editor = editing(), typed = (state: string) => editor.commit(editor.visible().replace(/^\S+/, state));
+    typed("DO");
+    await meanwhile();
+    typed("DON");
+    typed("DONE");
+    expect(raw()).toMatch(/^DONE Text/);
+    expect(raw()).toMatch(/CLOCK: \[2026-07-01 Wed 09:00:00\]--\[/);
+  }
 });

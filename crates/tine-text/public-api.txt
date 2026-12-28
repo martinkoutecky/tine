@@ -126,6 +126,7 @@ pub tine_text::block_regions::Edit::Title::append: core::option::Option<alloc::s
 pub tine_text::block_regions::Edit::Title::heading: core::option::Option<alloc::string::String>
 pub tine_text::block_regions::Edit::Title::marker: core::option::Option<alloc::string::String>
 pub tine_text::block_regions::Edit::Title::priority: core::option::Option<alloc::string::String>
+pub tine_text::block_regions::Edit::TitleFirst
 pub tine_text::block_regions::Edit::Visible
 impl core::fmt::Debug for tine_text::block_regions::Edit
 pub fn tine_text::block_regions::Edit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -364,7 +365,6 @@ pub tine_text::block_regions::RenderPlanning::kind: &'static str
 pub tine_text::block_regions::RenderPlanning::line_start: usize
 pub tine_text::block_regions::RenderPlanning::span_end: usize
 pub tine_text::block_regions::RenderPlanning::span_start: usize
-pub tine_text::block_regions::RenderPlanning::top_level: bool
 pub tine_text::block_regions::RenderPlanning::value: core::option::Option<alloc::string::String>
 impl core::fmt::Debug for tine_text::block_regions::RenderPlanning
 pub fn tine_text::block_regions::RenderPlanning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

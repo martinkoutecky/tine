@@ -3,11 +3,13 @@
 //! - The title is the first line with text that is no property, date or drawer; without one it is a
 //!   new empty line. A block whose first text is code has none, and is left alone.
 //! - Dates alone on the block's first line are title text (`title_dates`), so that line is the title.
+//! - A first row of a table, quote or list is a title only where nothing stands above it, not even a blank line.
+//! - The marks of a title are those it has once it stands first ([`Edit::TitleFirst`]).
 //! - What already is as asked leaves the text byte for byte.
 //! - Else the title line is taken apart and written anew, heading, state, priority and text with one
 //!   space after each mark, and stands first. What stood above it follows, blank lines go.
 //! - Markup or code among the title's words that ends below its line moves as one with it.
-use super::{newline, parse, raw_range, scan::flow_inline, BlockRegions, Edit, Range};
+use super::{newline, parse, raw_range, scan::flow_inline, BlockRegions, Edit, Header, Range};
 use crate::block_text::Coords;
 use lsdoc::ast::{Block, Inline, Span};
 
@@ -26,26 +28,27 @@ impl BlockRegions {
         let Some(line) = self.title_line(raw, org) else {
             return Ok(raw.to_string());
         };
-        let h = &self.header;
         let heading = want.heading.as_deref();
         let level = heading.map(|level| level.parse().unwrap_or(0));
         let level = level.filter(|_| !org);
         let same = |want: &Option<String>, has: &Option<String>| {
             want.is_none() || want.as_deref() == Some(has.as_deref().unwrap_or(""))
         };
+        let holds = |h: &Header| {
+            same(&want.marker, &h.marker)
+                && same(&want.priority, &h.priority)
+                && (level.is_none() || level == Some(h.heading.unwrap_or(0)))
+        };
         // A new empty line stands first only once a line ending follows it.
         let stands = line.0 == 0 && (line.1 > 0 || !raw.starts_with(|c| c != '\r' && c != '\n'));
-        let holds = same(&want.marker, &h.marker)
-            && same(&want.priority, &h.priority)
-            && (level.is_none() || level == Some(h.heading.unwrap_or(0)))
-            && (want.append.is_none() || want.append.as_deref() == Some("") && stands);
+        let appended = want.append.is_none() || want.append.as_deref() == Some("") && stands;
         let mut text = raw.to_string();
-        if !holds {
-            // A mark before dates would hide them, so they go below it; a tag leaves them.
-            let set = |part: &Option<String>| part.as_ref().is_some_and(|part| !part.is_empty());
-            let marks = set(&want.marker) || set(&want.priority) || level > Some(0);
-            let first = self.title_first(raw, org, line, marks);
-            match parse(&first, org).written(&first, org, level, &want) {
+        // A mark before dates would hide them, so they go below it; a tag leaves them.
+        let marks = want.marker.is_some() || want.priority.is_some() || level.is_some();
+        let first = self.title_first(raw, org, line, marks);
+        let title = parse(&first, org);
+        if !(appended && holds(&self.header) && holds(&title.header)) {
+            match title.written(&first, org, level, &want) {
                 Some(written) => text = written,
                 None => return Ok(text),
             }
@@ -63,27 +66,37 @@ impl BlockRegions {
         parse(&text, org).apply(&text, org, edit)
     }
 
+    /// `raw` as a mark set on its title finds it: the title first, its dates below it.
+    pub(super) fn with_title_first(&self, raw: &str, org: bool) -> String {
+        let line = self.title_line(raw, org);
+        line.map_or_else(
+            || raw.to_string(),
+            |line| self.title_first(raw, org, line, true),
+        )
+    }
+
     /// Where the title stands in `raw`: its line without the line ending, or an empty place for a
     /// new one. None when the block opens with code.
     fn title_line(&self, raw: &str, org: bool) -> Option<Range> {
-        let (mut above, mut start) = (false, raw.len());
+        let mut start = raw.len();
         for line in super::line_ranges(raw, Range(0, raw.len())) {
             let text = line.slice(raw);
             if crate::bound::trim_block_start(text).is_empty() {
                 continue;
             }
             start = start.min(line.0);
-            let marked = !above && start == line.0 && self.header.marks_title();
+            let marked = start == line.0 && self.header.marks_title();
             if !marked && self.is_metadata(raw, org, line.0) {
-                above = true;
-            } else if self.opens_code(
+                continue;
+            }
+            if self.opens_code(
                 crate::bound::block_content_start(text) + line.0,
                 raw,
                 line.1,
             ) && !Self::opens_with_words(&raw[line.0..], org)
             {
                 return None;
-            } else if above && !Self::opens_with_words(&raw[line.0..], org) {
+            } else if line.0 > 0 && !Self::opens_with_words(&raw[line.0..], org) {
                 break;
             } else {
                 let line = self
@@ -135,18 +148,13 @@ impl BlockRegions {
             || (self.drawers.iter()).any(|d| super::whole_line(raw, d.range).contains(at))
     }
 
-    /// Whether the text that starts `below` opens with words, which can leave the lines under them: the
-    /// first row of a table, a quote or a list cannot. One parse.
+    /// Whether the text that starts `below` another line opens with words, which can leave the lines under
+    /// them: the first row of a table, a quote or a list cannot. One parse.
     fn opens_with_words(below: &str, org: bool) -> bool {
-        let Some(text) = super::read(below, org) else {
-            return false;
-        };
-        let (Some(Block::Bullet { inline, .. } | Block::Heading { inline, .. }), one) =
-            (text.tree().first(), text.tree().len() == 1)
-        else {
-            return false;
-        };
-        one || !inline.is_empty()
+        super::read(&format!("x\n{below}"), org).is_some_and(|text| {
+            let first = text.tree().get(1);
+            matches!(first, Some(Block::Paragraph { .. } | Block::Heading { .. }))
+        })
     }
 
     /// Where the lines end that move with the title's `line`: markup and code among its words stay whole. One parse.
@@ -421,6 +429,24 @@ mod tests {
                 ],
             ),
             (
+                "\n| a |\n|---|",
+                [
+                    "## \n| a |\n|---|",
+                    "TODO \n| a |\n|---|",
+                    "[#A] \n| a |\n|---|",
+                    "#x\n| a |\n|---|",
+                ],
+            ),
+            (
+                "id:: u\n- a",
+                [
+                    "## \nid:: u\n- a",
+                    "TODO \nid:: u\n- a",
+                    "[#A] \nid:: u\n- a",
+                    "#x\nid:: u\n- a",
+                ],
+            ),
+            (
                 "id:: u\r\nText\r\nmore",
                 [
                     "## Text\r\nid:: u\r\nmore",
@@ -657,6 +683,14 @@ mod tests {
                 "#x",
                 "SCHEDULED: <2026-12-20>\nText",
             ),
+            // A title has the state it begins with, also behind a date or below a property.
+            (
+                "SCHEDULED: <2026-12-20 Sun> DONE Text",
+                1,
+                "",
+                "Text\nSCHEDULED: <2026-12-20 Sun>",
+            ),
+            ("id:: u\nDONE TODO Text", 1, "", "TODO Text\nid:: u"),
             // A date a mark kept for the block is still its date without the mark.
             (
                 "TODO SCHEDULED: <2026-12-20 Sun>\nText",

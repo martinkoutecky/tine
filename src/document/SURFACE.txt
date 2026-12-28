@@ -264,6 +264,7 @@ takeCaretFor  # why: document owns the moved takeCaretFor entry; batch/unit-fini
 takeHistoryEditorSelectionFor  # why: document owns the moved takeHistoryEditorSelectionFor entry; batch/unit-finish-20-shell
 threadRootOf  # why: GH #891: one thread-membership predicate for body editing, drag, paste and navigation; batch-fix-beta-mc-structure
 threadRootsOf  # why: comment index batches the same ancestry as outline and export; batch-comment-ownership
+titleMarks  # why: flattening a table asks the title's own state before it decides a write; batch-title-change
 toggleListItemAtIndex
 toggleOwnNumberedList
 toggleUndoRedoMode

@@ -91,7 +91,7 @@ fn a_date_below_an_id_is_still_read_when_the_id_goes() {
         let left = edit(&dated, false, property("id", None)).unwrap();
         let text = BlockText::titled(&left, text_format(false));
         let shown = tine_text::block_regions::top_level_render_planning(&left, &text);
-        assert!(shown.iter().any(|p| p.top_level), "{raw:?} -> {left:?}");
+        assert!(!shown.is_empty(), "{raw:?} -> {left:?}");
         assert!(left.starts_with(raw), "{raw:?} -> {left:?}");
     }
     // Org reads a date under an example, but not the clock that follows it.
@@ -106,8 +106,7 @@ fn a_date_below_an_id_is_still_read_when_the_id_goes() {
 fn dates(raw: &str, org: bool) -> Vec<&'static str> {
     let text = BlockText::titled(raw, text_format(org));
     let shown = tine_text::block_regions::top_level_render_planning(raw, &text);
-    let shown = shown.iter().filter(|p| p.top_level);
-    shown.map(|p| p.kind).collect()
+    shown.iter().map(|p| p.kind).collect()
 }
 
 /// Text typed over a block with an id can leave the id right under a quote, as
@@ -361,7 +360,7 @@ fn every_written_row_reads_back_and_leaves_each_line_where_it_was() {
         check("date", date(Some(DAY)), &|out| {
             let text = BlockText::titled(out, text_format(org));
             let shown = tine_text::block_regions::top_level_render_planning(out, &text);
-            shown.iter().any(|p| p.top_level && p.value.is_some())
+            shown.iter().any(|p| p.value.is_some())
         });
         check("clock", clock(), &|out| parse(out, org).drawers.len() == 1);
     }
