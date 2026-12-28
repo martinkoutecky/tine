@@ -70,9 +70,10 @@ and a card moved between a board's tags, which gets no tag on such a line. A
 first line with a marker or other words beside its date is no such line, and neither is one
 with words in the angle brackets: whether they hold a date is the parser's answer, asked
 again with a weekday put in where none was written. `picked_over` says which dates a write
-replaces or clears, the block's own before its title's; the edit removes those, and the
-date picker starts from the first of them (`picked_over_date`), so its time and repeat are
-kept. A write that names only a day keeps the time and repeat of that same date. A sheet
+replaces or clears, the block's own before its title's. The date picker starts from the
+first of them (`picked_over_date`), so its time and repeat are kept. A write that names
+only a day keeps the time and repeat of that same date. The title line and the lines below
+it change in one edit, with every place measured in the text the edit starts from. A sheet
 field with no value writes nothing on a block whose cell shows no date.
 `BlockRegions::apply` ends with one check (`keep_dated`): an edit that would leave a date
 line as the first line (a property, id or fold row above it removed, a visible projection)

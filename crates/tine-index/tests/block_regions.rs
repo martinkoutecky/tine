@@ -1163,6 +1163,8 @@ fn a_picked_date_replaces_the_first_line_date_of_its_kind() {
         (format!("{OLD} {D}"), format!("{D}\n{NEW}")),
         (D.to_string(), format!("{D}\n{NEW}")),
         (format!("{OLD}\n{OLD}"), format!("\n{NEW}")),
+        // The date is asked for in the text without the old title: here it is read.
+        (format!("{OLD}\n: meaning"), format!("\n{NEW}\n: meaning")),
         // Words beside it: the block's date as before, and still its date after.
         (format!("{OLD} call Bob"), format!("\n{NEW}\n call Bob")),
     ];
@@ -1221,6 +1223,101 @@ fn clearing_a_date_takes_the_first_line_date_of_its_kind_too() {
             }
         }
     }
+}
+
+/// GH #1012: every small block, every clear and every write of a date: the dates the
+/// picker acts on go, the new one is the block's, and all else stands in its order.
+#[test]
+fn a_date_written_or_cleared_leaves_the_rest_of_every_small_block() {
+    const ROWS: [&str; 4] = ["SCHEDULED:", "DEADLINE:", "word", ""];
+    const TITLES: [&[&str]; 8] = [
+        &[""],
+        &["title"],
+        &["SCHEDULED: <2026-10-01>"],
+        &["SCHEDULED: <2026-10-01 Thu 09:30 .+1w>"],
+        &["DEADLINE: <2026-10-01 Thu>"],
+        &["SCHEDULED: <2026-10-01 Thu>", "call Bob"],
+        &["SCHEDULED: <2026-10-01 Thu>", "DEADLINE: <2026-10-02 Fri>"],
+        &["DEADLINE: <2026-10-01 Thu>", "SCHEDULED: <2026-10-02 Fri>"],
+    ];
+    // Each date below the title is its own; the middle one has a time and a repeat.
+    let row = |row: usize, at: usize| match (ROWS[row], at) {
+        (key, 1) if row < 2 => format!("{key} <2026-10-11 Sun 10:00 ++2d>"),
+        (key, _) if row < 2 => format!("{key} <2026-10-1{at} {}>", ["Sat", "", "Mon"][at]),
+        (text, _) => text.to_string(),
+    };
+    let mut bodies: Vec<Vec<String>> = vec![vec![]];
+    for at in 0..3 {
+        let longest: Vec<_> = bodies.iter().filter(|b| b.len() == at).cloned().collect();
+        for body in longest {
+            bodies.extend((0..ROWS.len()).map(|r| [body.clone(), vec![row(r, at)]].concat()));
+        }
+    }
+    assert_eq!(bodies.len(), 85);
+    let bodies = &bodies;
+    let forms = (0..8).map(|n| (["\n", "\r\n"][n & 1], n & 2 > 0, n & 4 > 0));
+    let every = |(nl, end, org): (&str, bool, bool)| {
+        for (title, body) in TITLES
+            .iter()
+            .flat_map(|t| bodies.iter().map(move |b| (t, b)))
+        {
+            let mut raw = [&[title.join(" ")], &body[..]].concat().join(nl);
+            raw.push_str(if end { nl } else { "" });
+            let texts = title.iter().copied().chain(body.iter().map(String::as_str));
+            let texts: Vec<_> = texts.filter(|text| !text.is_empty()).collect();
+            for (which, value) in ["Scheduled", "Deadline"].into_iter().flat_map(|which| {
+                [
+                    None,
+                    Some("<2026-11-09 Mon>"),
+                    Some("<2026-11-09 Mon 08:15 .+1w>"),
+                ]
+                .map(|value| (which, value))
+            }) {
+                let label = format!("org={org} {raw:?} {which} {value:?}");
+                let edit = |raw: &str| {
+                    let edit = Edit::Planning {
+                        which: which.into(),
+                        value: value.map(Into::into),
+                    };
+                    std::panic::catch_unwind(|| parse(raw, org).apply(raw, org, edit).unwrap())
+                        .unwrap_or_else(|_| panic!("{label}"))
+                };
+                let out = edit(&raw);
+                let key = format!("{}:", which.to_uppercase());
+                let new = value.map(|value| format!("{key} {value}"));
+                let mut rest = out.clone();
+                if let Some(new) = &new {
+                    assert_eq!(out.matches(new.as_str()).count(), 1, "{label} -> {out:?}");
+                    rest = out.replacen(new.as_str(), "", 1);
+                }
+                // What stands beside the dates taken, word for word and in its order.
+                let kept = texts.iter().filter(|text| !text.starts_with(&key));
+                let kept: Vec<_> = kept.flat_map(|text| text.split_whitespace()).collect();
+                let left: Vec<_> = rest.split_whitespace().collect();
+                assert_eq!(left, kept, "{label} -> {out:?}");
+                let bare = |text: &str| text.replace("\r\n", "").contains(['\r', '\n']);
+                assert!(!raw.contains("\r\n") || !bare(&out), "{label} -> {out:?}");
+                let mut block = tine_text::doc::DocBlock::new(&out);
+                block.set_org(org);
+                let shown = [block.scheduled(), block.deadline()][usize::from(which == "Deadline")];
+                assert_eq!(
+                    shown,
+                    value.map(|v| &v[1..v.len() - 1]),
+                    "{label} -> {out:?}"
+                );
+                let picked = parse(&out, org).picked_over_date(which).is_some();
+                assert_eq!(picked, value.is_some(), "{label} -> {out:?}");
+                if value.is_none() {
+                    assert_eq!(edit(&out), out, "again: {label}");
+                }
+            }
+        }
+    };
+    std::thread::scope(|threads| {
+        for form in forms {
+            threads.spawn(move || every(form));
+        }
+    });
 }
 
 /// GH #1012: the picker starts from the date its pick replaces, with the time and repeat,

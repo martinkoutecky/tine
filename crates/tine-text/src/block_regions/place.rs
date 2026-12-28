@@ -8,7 +8,7 @@
 //!   empty line where the content would take the row in. That line stays whole.
 //!   An Org drawer is read only at the title, so there it does break the line.
 //! - The end only where the parser reads the row there and no quote ends the block.
-use super::{newline, raw_range, whole_line, BlockRegions, Planning, Property, Range};
+use super::{newline, raw_range, splice, whole_line, BlockRegions, Planning, Property, Range};
 use crate::block_text::Coords;
 use lsdoc::ast::Block;
 
@@ -87,32 +87,36 @@ impl BlockRegions {
         }
         start
     }
-    /// The one end-of-block rule: `rows` after `raw`'s last line, or `None` where
-    /// the parser would not read them there. They never lean on the rows that
-    /// already stand there: the parser is asked without those, since a copy can
-    /// drop them. Under a quote the one empty line goes before them all.
+    /// The one end-of-block rule: the edits of `raw` that put `rows` after its last
+    /// line, or `None` where the parser would not read them there. They never lean on
+    /// the rows that already stand there: the parser is asked without those, since a
+    /// copy can drop them. Under a quote the one empty line goes before them all.
     pub(super) fn at_end(
         &self,
         raw: &str,
         org: bool,
         rows: &str,
         marked: &dyn Fn() -> bool,
-    ) -> Option<String> {
-        let mut out = raw.to_string();
-        if !raw.is_empty() && !raw.ends_with('\n') {
-            out.push_str(newline(raw));
-        }
-        let last = (self.last_rows(raw)).map_or(String::new(), |at| out.split_off(at));
-        let mut parted = !last.is_empty() && out.lines().last().map(str::trim) == Some("");
+    ) -> Option<Vec<(Range, String)>> {
+        let ended = raw.is_empty() || raw.ends_with('\n');
+        let ending = if ended { "" } else { newline(raw) };
+        let (end, last) = (raw.len(), self.last_rows(raw));
+        let at = last.unwrap_or(end);
+        let mut out = [&raw[..at], if at == end { ending } else { "" }].concat();
+        let place = out.len();
+        let mut parted = last.is_some() && out.lines().last().map(str::trim) == Some("");
         loop {
             // Org reads a date in more places than a drawer. The rows that follow a date
             // must not lean on it, so what is asked there is the drawer.
             let stricter = org && !parted && marked();
             let row = if stricter { ":LOGBOOK:\n:END:" } else { rows };
             if reads_row_at(&[&out, row].concat(), org, out.len(), parted) {
-                return Some(out + &last + rows);
+                return Some(vec![
+                    (Range(at, at), out.split_off(place)),
+                    (Range(end, end), [ending, rows].concat()),
+                ]);
             }
-            if parted || last.is_empty() && !marked() {
+            if parted || last.is_none() && !marked() {
                 return None;
             }
             out.push_str(newline(raw));
@@ -138,8 +142,10 @@ impl BlockRegions {
         // Typing: most text takes the rows at the end, and costs that one parse.
         let opening = std::cell::LazyCell::new(|| self.opening(raw, false));
         let marked = || *opening == Opening::Marked;
-        let end = self.at_end(&format!("{raw}\n"), false, hidden, &marked);
+        let text = format!("{raw}\n");
+        let end = self.at_end(&text, false, hidden, &marked);
         let hidden = hidden.strip_suffix('\r').unwrap_or(hidden);
+        let end = end.map(|edits| splice(&text, edits));
         end.unwrap_or_else(|| self.inserted(raw, self.group_place(raw, &opening), hidden))
     }
     /// Dates for the place `at`. A block's first line is its title, and Logseq
@@ -147,21 +153,37 @@ impl BlockRegions {
     pub(super) fn below_title_line(raw: &str, at: usize, row: &str) -> String {
         [if at == 0 { newline(raw) } else { "" }, row].concat()
     }
-    /// `raw` with the date rows `row`, and whether they are read there. Where no place
-    /// reads them they stand at the title.
-    pub(super) fn dated(&self, raw: &str, org: bool, which: &str, row: &str) -> (String, bool) {
+    /// `edits` (what the write does to the title line of `raw`) and those that put the date
+    /// rows `row` in it, and whether the rows are read there. Where no place reads them
+    /// they stand at the title.
+    pub(super) fn dated(
+        &self,
+        raw: &str,
+        org: bool,
+        which: &str,
+        row: &str,
+        mut edits: Vec<(Range, String)>,
+    ) -> (Vec<(Range, String)>, bool) {
         let opening = self.opening(raw, org);
         let at = self.title_place(raw, org, &opening);
-        let title = self.inserted(raw, at, &Self::below_title_line(raw, at, row));
+        let place = Self::insertion(raw, at, &Self::below_title_line(raw, at, row));
+        let below = raw.len() - at + place.1.len() - place.1.find(row).unwrap_or(0);
+        edits.push(place);
+        let out = splice(raw, edits.clone());
         // A definition under the title would take the (last) date as its term.
-        let start = at + title[at..].find(row).unwrap_or(0) + row.rfind('\n').map_or(0, |p| p + 1);
+        let start = out.len() - below + row.rfind('\n').map_or(0, |p| p + 1);
         // The reader lists no closing date; its place is the title's.
-        let read = which == "Closed" || reads_row_at(&title, org, start, true);
+        let read = which == "Closed" || reads_row_at(&out, org, start, true);
         if opening != Opening::Marked && read {
-            return (title, true);
+            return (edits, true);
         }
         let end = self.at_end(raw, org, row, &|| true);
-        end.map_or((title, false), |end| (end, true))
+        let read = end.is_some();
+        if let Some(end) = end {
+            edits.pop();
+            edits.extend(end);
+        }
+        (edits, read)
     }
     /// The dates a write of kind `which` replaces or clears, the block's own before those of
     /// its title line. The one answer for the edit and for what the picker starts from.
@@ -173,17 +195,14 @@ impl BlockRegions {
     pub fn picked_over_date<'a>(&'a self, which: &'a str) -> Option<&'a serde_json::Value> {
         self.picked_over(which).next().map(|date| &date.date)
     }
-    /// `out`, a block edited below its title line, without the dates `taken` from that
-    /// line. The other dates stay there.
-    pub(super) fn without_title_dates(&self, taken: &[&Planning], out: String) -> String {
-        let Some(first) = taken.first() else {
-            return out;
-        };
+    /// The edit of `raw` that takes the dates `taken` out of its title line, if there are
+    /// any. The other dates stay there.
+    pub(super) fn title_without(&self, raw: &str, taken: &[&Planning]) -> Option<(Range, String)> {
+        let line = taken.first()?.line.slice(raw);
         let kept = self.title_dates.iter().filter(|date| !taken.contains(date));
-        let kept: Vec<_> = kept.map(|date| date.timestamp.slice(&out)).collect();
-        let line = first.line.slice(&out).trim_end_matches(['\r', '\n']);
-        let line = (Range(0, line.len()), kept.join(" "));
-        super::splice(&out, vec![line])
+        let kept: Vec<_> = kept.map(|date| date.timestamp.slice(raw)).collect();
+        let end = line.trim_end_matches(['\r', '\n']).len();
+        Some((Range(0, end), kept.join(" ")))
     }
     /// `out`, an edit of `raw`, with an empty first line where the edit left a date
     /// line first: there it would be the title, and the block would lose its date.

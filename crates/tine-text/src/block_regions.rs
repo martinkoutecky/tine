@@ -842,8 +842,12 @@ impl BlockRegions {
         let text = text + ending.unwrap_or_default();
         let dates = entries.iter().map(|p| p.timestamp.slice(raw));
         let dates = dates.collect::<Vec<_>>().join(newline(&text));
-        let (moved, read) = parse(&text, org).dated(&text, org, "Scheduled", &dates);
-        Some(moved).filter(|_| read).unwrap_or(raw.to_string())
+        let (edits, read) = parse(&text, org).dated(&text, org, "Scheduled", &dates, Vec::new());
+        if read {
+            splice(&text, edits)
+        } else {
+            raw.to_string()
+        }
     }
     /// Where rows after the title go: after lsdoc's headline, or around a
     /// container the block opens with.
@@ -886,6 +890,10 @@ impl BlockRegions {
         at
     }
     fn inserted(&self, raw: &str, at: usize, text: &str) -> String {
+        splice(raw, vec![Self::insertion(raw, at, text)])
+    }
+    /// The edit that puts `text` on a line of its own at `at`.
+    fn insertion(raw: &str, at: usize, text: &str) -> (Range, String) {
         let nl = newline(raw);
         let prefix = if at > 0 && !raw[..at].ends_with('\n') {
             nl
@@ -893,10 +901,7 @@ impl BlockRegions {
             ""
         };
         let suffix = if at < raw.len() { nl } else { "" };
-        splice(
-            raw,
-            vec![(Range(at, at), format!("{prefix}{text}{suffix}"))],
-        )
+        (Range(at, at), format!("{prefix}{text}{suffix}"))
     }
 
     /// Reinsert an opaque, parser-owned drawer at the same head position used
@@ -919,7 +924,8 @@ impl BlockRegions {
         // id) and drawer. This runs in release as well as debug builds.
         let keeps = |out: &String| self.insertion_preserves_metadata(raw, org, drawer, out);
         if opening == Opening::Marked {
-            if let Some(out) = self.at_end(raw, org, drawer, &|| true).filter(keeps) {
+            let end = self.at_end(raw, org, drawer, &|| true);
+            if let Some(out) = end.map(|edits| splice(raw, edits)).filter(keeps) {
                 return Ok(out);
             }
         }
@@ -1068,8 +1074,8 @@ impl BlockRegions {
                 let marked = || opening == Opening::Marked;
                 let left = (!edits.is_empty()).then(|| parse(&kept, org));
                 let regions = left.as_ref().unwrap_or(self);
-                if let Some(out) = regions.at_end(&kept, org, lines, &marked) {
-                    return Ok(out);
+                if let Some(rows) = regions.at_end(&kept, org, lines, &marked) {
+                    return Ok(splice(&kept, rows));
                 }
             }
             let at = self.group_place(raw, &opening);
@@ -1188,35 +1194,33 @@ impl BlockRegions {
                 }
                 let (title, matches): (Vec<_>, Vec<_>) =
                     (self.picked_over(&which)).partition(|p| self.title_dates.contains(p));
-                if let Some(value) = value {
+                // One edit: every place in it is measured in `raw`.
+                let mut edits = Vec::from_iter(self.title_without(raw, &title));
+                if let Some(value) = &value {
                     if value.contains(['\n', '\r']) {
                         return Err("Invalid planning value".into());
                     }
                     let text = format!("{}: {value}", which.to_ascii_uppercase());
-                    let out = if let Some(first) = matches.first() {
+                    if let Some(first) = matches.first() {
                         let suffix = &raw[first.timestamp.1..first.line.1];
                         let text = if suffix.trim().is_empty() {
                             text
                         } else {
                             format!("{text}{}", newline(raw))
                         };
-                        let mut edits = vec![(first.timestamp, text)];
-                        edits.extend(
-                            matches
-                                .iter()
-                                .skip(1)
-                                .map(|p| (Self::planning_removal(raw, p), String::new())),
-                        );
-                        splice(raw, edits)
+                        edits.push((first.timestamp, text));
                     } else {
-                        self.dated(raw, org, &which, &text).0
-                    };
-                    self.without_title_dates(&title, out)
+                        edits = self.dated(raw, org, &which, &text, edits).0;
+                    }
+                }
+                let kept = usize::from(value.is_some());
+                for p in matches.iter().skip(kept) {
+                    edits.push((Self::planning_removal(raw, p), String::new()));
+                }
+                let out = splice(raw, edits);
+                if value.is_some() {
+                    out
                 } else {
-                    let edits = matches
-                        .iter()
-                        .map(|p| (Self::planning_removal(raw, p), String::new()));
-                    let out = self.without_title_dates(&title, splice(raw, edits.collect()));
                     self.without_planning_line(raw, org, &out)
                 }
             }

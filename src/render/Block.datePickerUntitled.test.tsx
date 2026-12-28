@@ -84,6 +84,7 @@ describe.each(["textarea", "cm6"] as const)("%s: typing after a date picked on a
 
   it.each([
     ["the date an older Tine wrote on the first line", "SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", ""],
+    ["it and the one below it that ends the block", "SCHEDULED: <2026-11-21 Sat>\nSCHEDULED: <2026-11-22 Sun>", ""],
     ["it and the one below it", `SCHEDULED: <2026-11-21>\nSCHEDULED: <2026-11-22 Sun>\n${LB}`, `\n${LB}`],
   ] as const)("Clear removes %s", async (_name, raw, expected) => {
     mount(raw, false);
