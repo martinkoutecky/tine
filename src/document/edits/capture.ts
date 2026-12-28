@@ -11,7 +11,7 @@ import { pageWritable } from "./properties";
 import { insertOutlineAfter, deleteBlock, ensureEmptyBlock, captureTyping } from "./blocks";
 import { destinationPlaceholder } from "./carry";
 import { withUndoUnit } from "../history";
-import { markDirty, flushPage, baseRevFor, heldTextAsked } from "../host/wiring";
+import { markDirty, flushPage, baseRevFor } from "../host/wiring";
 
 /** What a day still gets before a capture writes to it: the daily template
  *  (GH #1095), installed by its owner (graph.ts). Resolves at once without one. */
@@ -154,8 +154,7 @@ async function captureOutlineInto(
   const target = await admit(owner);
   if (!target || !owner()) return false;
   const written = target.name;
-  await heldTextAsked(written); // a journal day's: a page admitted by its name has it
-  if (!owner() || !loadedPage(written) || !pageWritable(written)) return false;
+  if (!loadedPage(written) || !pageWritable(written)) return false;
   // A builder is spelled for the format of the page this name resolved to.
   const nodes = typeof built === "function"
     ? built(formatForPage(written), loadedPage(written)!.roots.map((id) => doc.byId[id]?.raw ?? ""))

@@ -114,35 +114,6 @@ describe("text the host holds beside a file when the window opens", () => {
     expect(host.open.mock.calls[0][2].path).toBe("pages/New.md");
     expect(isConflicted("New")).toBe(true);
   });
-
-  it("is asked for by a page without a file while the list knows only a file, which may be deleted since", async () => {
-    const host = await hostHolding({ dto: dto("New", "first text"), version: 3, conflict: true, disk: { kind: "no-file" } });
-    await bindHost({ held: [held("New", { conflict: true })] });
-    loadRoutedPage({ name: "New", kind: "page", title: "New", pre_block: null, blocks: [] });
-    expect(pageEditable("New")).toBe(false);
-    await vi.waitFor(() => expect(text("New")).toEqual(["first text"]));
-    expect(pageEditable("New")).toBe(true);
-    expect(host.open).toHaveBeenCalledOnce();
-  });
-
-  it.each(["has none", "opens no page of that name"])("holds up a new page only until the host says it %s", async (answer) => {
-    const { delivery, open } = await hostHolding({ dto: dto("P", "recovered"), version: 7 });
-    open.mockImplementation(async (session, id) => {
-      if (answer !== "has none") return { reason: "invalid-target", message: "no such page" };
-      const key = "pages/Other.md";
-      setTimeout(() => delivery.deliver({ session, key, answer: { id, version: 0, took: false, outcome: { kind: "applied" } },
-        page: { version: 0, conflict: false, risk: false, disk: { kind: "no-file" }, text: { kind: "no-file" } } }), 0);
-      return { key, path: key, baselineEntry: false };
-    });
-    await bindHost({ held: [held("P")] });
-    loadRoutedPage({ name: "Other", kind: "page", title: "Other", pre_block: null, blocks: [] });
-    expect(pageEditable("Other")).toBe(false);
-    await vi.waitFor(() => expect(pageEditable("Other")).toBe(true), { timeout: 500 });
-    expect(open).toHaveBeenCalledOnce();
-    // The held text still waits for its own page.
-    loadRoutedPage(dto("P", "on disk"));
-    expect(pageEditable("P")).toBe(false);
-  });
 });
 
 describe("the text of a page without a file", () => {
