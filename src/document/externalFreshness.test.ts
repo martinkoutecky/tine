@@ -38,7 +38,7 @@ beforeEach(async () => {
   vi.spyOn(backend(), "getPage").mockImplementation(async (name) => { reads.push(name); return (disk[name] ?? null) as never; });
   vi.spyOn(backend(), "setAppBool").mockResolvedValue(undefined);
   installExternalChangeUiHandler(() => ({
-    pageOpen: (name) => name === "Open", journalsOpen: true, leaveRemovedPage: () => {}, restartJournalFeed: () => { feedRestarts++; },
+    pageOpen: (name) => name === "Open", journalsOpen: true, bothVersions: () => {}, leaveRemovedPage: () => {}, restartJournalFeed: () => { feedRestarts++; },
   }));
 });
 afterEach(() => { setConflictPolicyAlwaysAsk(false); resetStore(); vi.restoreAllMocks(); });

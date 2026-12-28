@@ -1,3 +1,5 @@
+import { takeHistoryEditorSelectionFor } from "../document";
+
 /** Where a text offset lands after `before` was rewritten into `after` by something other than the user's typing: a
  *  time-tracking clock-in appended to the block (GH #741), or another program's change of the block that is open.
  *
@@ -47,4 +49,14 @@ function inSpan(before: string, after: string, offset: number): number {
   if (offset <= prefix) return offset;
   if (offset >= before.length - suffix) return offset + after.length - before.length;
   return after.length - suffix;
+}
+
+/** The selection the editor of block `id` opens with after a replay, a move or another program's change of the page. One
+ *  that counts in the text the block had before such a change (`before`) goes between the same letters of the text `now`
+ *  in the editor; `visible` gives a block's text as this editor shows it. */
+export function takeSelectionThroughRewrite(id: string, surface: string, now: string, visible: (raw: string) => string) {
+  const taken = takeHistoryEditorSelectionFor(id, surface);
+  if (taken?.before === undefined) return taken;
+  const was = visible(taken.before), at = (offset: number) => offsetThroughRewrite(was, now, offset);
+  return { start: at(taken.start), end: at(taken.end), codeBodyStart: taken.codeBodyStart === undefined ? undefined : at(taken.codeBodyStart) };
 }

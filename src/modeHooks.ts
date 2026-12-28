@@ -4,10 +4,6 @@ import { clearOnBindingInvalidated } from "./binding";
 export let revealEditingBlock: ((id: string) => void) | undefined;
 export function installEditReveal(reveal: NonNullable<typeof revealEditingBlock>) { revealEditingBlock = reveal; }
 
-// The shell shows the notice (`shell/bothVersions.ts`); the document only knows the blocks.
-export let bothVersions: ((page: string, blocks: readonly string[]) => void) | undefined;
-export function installBothVersions(tell: NonNullable<typeof bothVersions>) { bothVersions = tell; }
-
 // The file fold where no view has its own, for code below actions/fold.ts, which owns it and fills this in:
 // `drawn` is `collapsed::` unless Find or Seen shows the row open; a written fold choice (`chosen`) ends that.
 export const fileFold = {

@@ -618,7 +618,7 @@ impl crate::host_seam::HostStore<'_> {
                 None => _ = graph.kept_row(&path, &mut now),
             }
             let mut joined = tine_text::join::join_page(old.as_ref(), mine, &now);
-            join_keys(&mut joined, mine, &now);
+            join_keys(&mut joined.document, &joined.mine, mine, &now);
             graph.key_blocks(&path, &mut joined.document.roots, Some(mine));
             let mut keys = Vec::new();
             each_block(&joined.document.roots, &mut |block| {
@@ -627,14 +627,10 @@ impl crate::host_seam::HostStore<'_> {
             // Number 0, the text before the first bullet, is seen at the first one.
             let look = (joined.look.iter()).filter_map(|at| keys.get(at.saturating_sub(1)));
             let look = look.cloned().collect();
-            let (text, mut document) = tine_text::layout_retention::save_page(
-                &mut joined.document,
-                format == Format::Org,
-                Some((theirs, &now, &layout)),
-            )
-            .ok()?;
-            if !keep_ids(&mut document, Some(&joined.document)) {
-                keep_written_ids(&mut document, &joined.document);
+            let base = Some((theirs, &now, &layout));
+            let (text, (mut document, exact)) =
+                unchanged_save::save_content(joined.document, &path, base, false).ok()?;
+            if !exact {
                 graph.key_blocks(&path, &mut document.roots, Some(mine));
             }
             Some((text, document, look))

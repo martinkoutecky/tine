@@ -37,7 +37,7 @@ beforeEach(async () => {
   answerOpensFromDocument(host);
   vi.spyOn(backend(), "getPage").mockImplementation(async () => disk as never);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async () => disk as never);
-  installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: false, leaveRemovedPage: (name) => { left.push(name); },
+  installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: false, bothVersions: () => {}, leaveRemovedPage: (name) => { left.push(name); },
     restartJournalFeed: () => {} }));
 });
 afterEach(() => { resetStore(); vi.restoreAllMocks(); });

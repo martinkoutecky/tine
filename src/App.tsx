@@ -83,6 +83,7 @@ import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePr
 import { MobileKeyboardToolbar, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { dbg, recordDiagnostic, recordSessionActive } from "./debug";
 import { initDebug } from "./shell/initDebug";
+import { bothVersions } from "./shell/bothVersions";
 import { WindowControls, ResizeGrips, installWindowChrome, maximized } from "./components/WindowChrome";
 import { initNativeChrome, isMac, isMobilePlatform, osDrawsWindowControls, touchGesturePlatform } from "./nativeChrome";
 import { touchPrimary } from "./inputCapability";
@@ -213,6 +214,7 @@ installExternalChangeUiHandler(() => {
       }
     },
     restartJournalFeed: () => requestJournalFeedWatcherRestart(routes),
+    bothVersions,
   };
 });
 

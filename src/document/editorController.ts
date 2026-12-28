@@ -134,6 +134,8 @@ export interface HistoryEditorContext {
   selectionEnd: number;
   /** Visible-source body start when code editing was chosen; absent for source. */
   codeBodyStart?: number;
+  /** The block's text these offsets count in, where another program changed it since: the editor moves them. */
+  before?: string;
   owner: string | null;
   surface: string;
 }
@@ -249,14 +251,15 @@ export function restoreHistoryEditorContext(
   return true;
 }
 
+/** With `before`, for the editor of any surface: the plain caret request does not say which text it counts in. */
 export function takeHistoryEditorSelectionFor(
   blockId: string,
   surface: string,
-): { start: number; end: number; codeBodyStart?: number } | null {
+): { start: number; end: number; codeBodyStart?: number; before?: string } | null {
   const pending = pendingHistoryEditorRestore();
-  if (!pending || pending.blockId !== blockId || pending.surface !== surface) return null;
+  if (!pending || pending.blockId !== blockId || pending.surface !== surface && pending.before === undefined) return null;
   setPendingHistoryEditorRestore(null);
-  return { start: pending.selectionStart, end: pending.selectionEnd, codeBodyStart: pending.codeBodyStart };
+  return { start: pending.selectionStart, end: pending.selectionEnd, codeBodyStart: pending.codeBodyStart, before: pending.before };
 }
 
 export { activeSurface, editingId, editingOwner, editingSurface };

@@ -69,7 +69,7 @@ beforeEach(async () => {
     queueMicrotask(() => host.deliver({ key, page: mailPage(at, dto), answer: { id, version: at, took: false, outcome: { kind: "applied" } } }));
     return { key, path: key, baselineEntry: true };
   });
-  installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: false, leaveRemovedPage: () => {}, restartJournalFeed: () => {} }));
+  installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: false, bothVersions: () => {}, leaveRemovedPage: () => {}, restartJournalFeed: () => {} }));
 });
 afterEach(() => { endEdit("graph-switch"); setConflictPolicyAlwaysAsk(false); resetStore(); vi.restoreAllMocks(); });
 

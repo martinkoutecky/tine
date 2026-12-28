@@ -113,7 +113,6 @@ nameFolds  # why: the cached search fold the list filters and the completion ran
 nestedRef  # why: the page a nested reference names, read by render and editor follow; batch/nested-names
 nextMarker
 offsetInLiteral
-offsetThroughRewrite  # why: a caret kept through a rewrite, in both editors and the open page; batch-plain-join
 openingSegments
 pageIconEntry  # why: the core's answer for the page icon, asked by document/edits/properties.ts; batch-step-fields-text
 pagePartsWithProperty

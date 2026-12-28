@@ -18,7 +18,6 @@ import {
   registerHistoryEditorTarget,
   takeCaretFor,
   type CaretPos,
-  takeHistoryEditorSelectionFor,
 } from "../document";
 import { arrowLeave, blockDirAttr, codeFences, commentEditorHide, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret, effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
 import { editorKey, registerFocusedEditorCommandBridge, takeTextPress, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
@@ -34,6 +33,7 @@ import { editorCompletions } from "./editorCompletions";
 import { ctrlArrowCaret, navigateBlockHorizontal, navigateBlockVertical } from "./editorNavigation";
 import { doubleRefKind } from "./autopair";
 import { codeLanguageChange, editOnTypedChar, fullWidthOnCompositionEnd, selectionWrapOnKey, typedCharEdit } from "./typingRules";
+import { takeSelectionThroughRewrite } from "./caretThroughRewrite";
 import { restoreMovedSelection, keepCaretThroughRewrite, syncTextareaToStore } from "./restoreMovedSelection";
 import { focusMountedEditor } from "./surfaceFocus";
 import { captureKeyIntent } from "./captureKeys";
@@ -424,7 +424,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     // After its block took a calculator's text (a template in the empty block) the editor enters calc
     // mode, as a fresh mount would.
     if (!editingCalc() && calcSource(editorValue()) !== null) setEditingCalc(true);
-    const historySelection = again ? null : takeHistoryEditorSelectionFor(props.id, surfaceKey);
+    const historySelection = again ? null : takeSelectionThroughRewrite(props.id, surfaceKey, editorValue(), raw => propertySession.split(raw, hideFn(), pageFmt()).visible);
     const request = again ? again.offset : takeCaretFor(props.id);
     const pressed = request && typeof request === "object" && "press" in request ? request : null;
     const want = pressed ? pressed.offset ?? Infinity : request as Exclude<typeof request, { press: unknown }>;

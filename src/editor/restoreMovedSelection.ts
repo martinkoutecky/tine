@@ -1,6 +1,6 @@
 import { editingId, returnKeyboard } from "../document";
 import { isElementTag } from "../windowRealm";
-import { offsetThroughRewrite } from "../text";
+import { offsetThroughRewrite } from "./caretThroughRewrite";
 /** A feed move can remount a block's editor under another day. Find its live
  * textarea before restoring the selection captured by the keyboard handler. */
 export function restoreMovedSelection(

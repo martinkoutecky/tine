@@ -41,7 +41,7 @@ async function setup(path = "journals/2026_12_22.md", alternate = "pages/2026-12
     return files.size > 1 ? { reason: "day-files" as const, files: [...files.keys()] }
       : open(session, id, { ...page, path: owner()!.id, proposalDay: undefined });
   });
-  installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: true, leaveRemovedPage: () => {}, restartJournalFeed: () => { void feed(); } }));
+  installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: true, bothVersions: () => {}, leaveRemovedPage: () => {}, restartJournalFeed: () => { void feed(); } }));
   await feed();
   const watcher = (at: string) => applyGraphChange({ name, kind: "journal", path: at, created: true, removed: false } as never);
   const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0)); };

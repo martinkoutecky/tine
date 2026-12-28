@@ -16,7 +16,7 @@ import { backend } from "../interface";
 import { sidebar } from "./sidebar";
 import { bumpPageInventoryRev } from "../graphSession";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "./editorController";
-import { BUILTIN_HIDE, clearSeededFacets, editorHidePolicy, offsetThroughRewrite, splitProps } from "../text";
+import { clearSeededFacets } from "../text";
 import { clearParseCache } from "../text/parse";
 import { isBlockMoving } from "./edits/moves";
 import { ensureEmptyBlock } from "./edits/blocks";
@@ -214,14 +214,7 @@ function reopenEditor(dto: PageDto, { id, raw, first, context }: { id: string; r
   const seeded = first && !loadedPage(dto.name)!.roots.length && dto.rev == null, block = seeded ? ensureEmptyBlock(dto.name) : id;
   if (!block || doc.byId[block]?.page !== dto.name) pushToastUnique(msg("document-block-changed"), "error");
   // Null without a mounted editor surface (no caret to keep): open at the start.
-  else if (context) {
-    // An editor's offsets count in the text it shows.
-    const format = dto.format ?? "md", [was, now] = [raw, doc.byId[block].raw].map(text => splitProps(text, editorHidePolicy(BUILTIN_HIDE), format).visible);
-    const at = (offset: number) => offsetThroughRewrite(was, now, offset);
-    const { selectionStart, selectionEnd, codeBodyStart } = context;
-    restoreHistoryEditorContext({ ...context, blockId: block, selectionStart: at(selectionStart), selectionEnd: at(selectionEnd),
-      ...codeBodyStart === undefined ? {} : { codeBodyStart: at(codeBodyStart) } }, now.length);
-  }
+  else if (context) restoreHistoryEditorContext({ ...context, blockId: block, before: raw }, raw.length);
   else startEditing(block, 0);
 }
 

@@ -4,7 +4,7 @@ import { initParser } from "../../text/parse";
 import { loadRoutedPage } from "../workingSet";
 import * as toasts from "../../toasts";
 import { unsettledPages } from "./wiring";
-import { bindHost, captureToPage, conflicts, decideWithoutFile, isConflicted, loadedPage, node, ensurePagePropertyOnKeyPage, moveDayBlocks, pageEditable, readUnsavedReport, resetStore, resolveConflict, setRaw, withBlockMoving } from "../index";
+import { bindHost, captureToPage, installExternalChangeUiHandler, conflicts, decideWithoutFile, isConflicted, loadedPage, node, ensurePagePropertyOnKeyPage, moveDayBlocks, pageEditable, readUnsavedReport, resetStore, resolveConflict, setRaw, withBlockMoving } from "../index";
 import { bindTestHost, mailPage, submittedPages } from "./wiring.test.support";
 import type { MailPage, PageDto as HostPageDto, PublishedWait, UnsavedPage } from "../../interface/ipc.gen";
 import type { PageDto } from "../../types";
@@ -62,9 +62,11 @@ describe("text the host holds beside a file when the window opens", () => {
     both.blocks = [...both.blocks, ...dto("Other", "recovered").blocks];
     const submit = vi.spyOn(backend(), "pageSubmit").mockImplementation(async (session, id, key) => {
       setTimeout(() => host.delivery.deliver({ session, key, answer: { id, version: 8, took: true, outcome: { kind: "applied" } },
-        page: mailPage(9, both, { risk: true }) }), 0);
+        page: mailPage(9, both, { risk: true }), look: ["block-Other"] }), 0);
       return null;
     });
+    const bothVersions = vi.fn();
+    installExternalChangeUiHandler(() => ({ pageOpen: () => true, journalsOpen: false, leaveRemovedPage() {}, restartJournalFeed() {}, bothVersions }));
     await bindHost({ held: [held("P")] });
     loadRoutedPage(dto("P", "on disk"));
     expect(pageEditable("P")).toBe(true);
@@ -77,6 +79,8 @@ describe("text the host holds beside a file when the window opens", () => {
     expect(submit.mock.calls[0][4]).toBeNull();
     expect(submittedPages(submit, "P")[0].blocks[0].raw).toBe("on disk, typed early");
     await vi.waitFor(() => expect(text("P")).toEqual(["on disk, typed early", "recovered"]));
+    // The app is told, once, which blocks its notice leads to.
+    expect(bothVersions.mock.calls).toEqual([["P", ["block-Other"]]]);
   });
 
   it("stays in the page while its file still has the old text, however often the page is opened", async () => {

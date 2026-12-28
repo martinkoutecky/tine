@@ -193,7 +193,7 @@ describe("an external change declined mid-edit is replayed (GH #337)", () => {
     installExternalChangeUiHandler(() => ({
       pageOpen: () => true,
       journalsOpen: false,
-      leaveRemovedPage: () => { leftRemoved++; },
+      bothVersions: () => {}, leaveRemovedPage: () => { leftRemoved++; },
       restartJournalFeed: () => {},
     }));
     load("P", ["mine"]);

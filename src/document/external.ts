@@ -24,6 +24,8 @@ export interface ExternalChangeUi {
   journalsOpen: boolean;
   leaveRemovedPage(name: string): void;
   restartJournalFeed(): void;
+  /** These blocks of the page another program changed, and the user too: say so. */
+  bothVersions(name: string, blocks: readonly string[]): void;
 }
 
 /** Replay a pending external change or removal once its page is replaceable. */
@@ -39,6 +41,9 @@ installResultsPendingGate(installHeldExternalChangeApplier((change) => void appl
 let captureExternalChangeUi: (() => ExternalChangeUi) | null = null;
 export function installExternalChangeUiHandler(capture: () => ExternalChangeUi): void {
   captureExternalChangeUi = capture;
+}
+export function tellBothVersions(name: string, blocks: readonly string[]): void {
+  captureExternalChangeUi?.().bothVersions(name, blocks);
 }
 
 function invalidateObservedRead(change: GraphChange): void {

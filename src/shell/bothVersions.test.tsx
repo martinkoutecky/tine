@@ -15,8 +15,7 @@ import { openAsLoaded } from "../components/hostConflict.test.support";
 import { Toasts } from "../components/Toasts";
 import { setToasts } from "../toasts";
 import { fromRow } from "../names";
-import { bothVersions } from "../modeHooks";
-import "./bothVersions";
+import { bothVersions } from "./bothVersions";
 
 beforeAll(async () => { await initParser(); });
 let dispose = () => {};
@@ -48,7 +47,7 @@ it("names the block that stands twice, leads to it, and stays until it is closed
   startEditing("b0", 2);
   await vi.waitFor(() => expect(document.activeElement?.closest('[data-block-id="b0"]')).not.toBeNull());
   const focused = document.activeElement;
-  bothVersions!("Day", ["b1"]);
+  bothVersions("Day", ["b1"]);
   expect(notices(root)).toHaveLength(1);
   expect(notices(root)[0].querySelector(".toast-msg")!.textContent).toBe("Another program changed “call Ann today” too.");
   // It takes neither the focus nor the open block.
@@ -67,8 +66,8 @@ it("names the block that stands twice, leads to it, and stays until it is closed
 
 it("one notice for a page, the newest in place of the last, leads to each of its blocks in turn", async () => {
   const root = await page();
-  bothVersions!("Day", ["b0"]);
-  bothVersions!("Day", ["b1", "b3"]);
+  bothVersions("Day", ["b0"]);
+  bothVersions("Day", ["b1", "b3"]);
   expect(notices(root)).toHaveLength(1);
   expect(notices(root)[0].textContent).toContain("Another program changed 2 blocks that you changed too.");
   for (const id of ["b1", "b3", "b1"]) {

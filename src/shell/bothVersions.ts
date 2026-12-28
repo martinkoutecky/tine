@@ -5,7 +5,6 @@
 import { clearOnBindingInvalidated } from "../binding";
 import { loadedPage, node as docNode, startEditing } from "../document";
 import { msg } from "../i18n";
-import { installBothVersions } from "../modeHooks";
 import { fromRow } from "../names";
 import { focusedSurfaceOwner, open } from "../navigation/index";
 import { blockSummary } from "../render/block";
@@ -26,7 +25,7 @@ function show(at: Row, id: string): void {
   setTimeout(() => { if (owner() && docNode(id)) startEditing(id, 0, null, "main"); }, 60);
 }
 
-installBothVersions((name, ids) => {
+export function bothVersions(name: string, ids: readonly string[]): void {
   const page = loadedPage(name);
   if (!page) return;
   const at = { name, pageKind: page.kind, path: page.id ?? undefined };
@@ -44,4 +43,4 @@ installBothVersions((name, ids) => {
     ? pushToast(msg("both-versions-block", { text }), "info", options)
     : pushToast(msg("both-versions-blocks", { count: ids.length }), "info", options);
   told.set(name, toast);
-});
+}

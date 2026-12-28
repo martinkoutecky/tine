@@ -16,7 +16,6 @@ import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed, UnsavedPage } from "../../interface/ipc.gen";
 import { editingId } from "../editorController";
 import { pagePropertyEntries, propertyKeyIdentities } from "../../text";
-import { bothVersions } from "../../modeHooks";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { bumpPageInventoryRev } from "../../graphSession";
@@ -32,7 +31,7 @@ import { aliasDraftBlocks, appendAliasDraft, emptyPage, pageToDto, projectPage, 
 import { isBlockMoving } from "../edits/moves";
 import { adoptFoldedPageHeader, pageWritable, reportInvalidPageHeaderOnExit } from "../edits/properties";
 import { graphRewriteFrozen, onGraphRewriteThaw } from "../graphRewriteState";
-import { replayObservedChange, type ExternalChangeUi } from "../external";
+import { replayObservedChange, tellBothVersions, type ExternalChangeUi } from "../external";
 import { pageInstanceGeneration, rekeyPageInstance } from "../instance";
 import { doc, loadedPage, loadedPageByPath, pageReadOnly, setPageId, type SlotName } from "../model";
 import { loadedAddress } from "../dayDestination";
@@ -195,7 +194,7 @@ const documentPort: DocumentPort = {
   took(name) { invalidatePageRead(name); },
   published: (name, rev) => { baseRev.set(name, rev); },
   released: invalidatePageRead,
-  look: (name, blocks) => bothVersions?.(name, blocks),
+  look: tellBothVersions,
 };
 
 /** The document port for one binding's client: a client the binding has

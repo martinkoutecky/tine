@@ -77,18 +77,23 @@ pub(super) fn each_block<'a>(blocks: &'a [DocBlock], block: &mut impl FnMut(&'a 
     }
 }
 
-/// Key the blocks of a joined page: the user's have the keys they have in `mine`, the others follow `theirs`
-/// ([`follow_ids`]), but never to a key that is taken.
-pub(super) fn join_keys(joined: &mut tine_text::join::Joined, mine: &Document, theirs: &Document) {
+/// Key the blocks of a joined page: the user's, each with its number in `mine` (`own`), have the keys they have there,
+/// the others follow `theirs` ([`follow_ids`]), but never to a key that is taken.
+pub(super) fn join_keys(
+    joined: &mut Document,
+    own: &[Option<usize>],
+    mine: &Document,
+    theirs: &Document,
+) {
     let mut keys = Vec::new();
     each_block(&mine.roots, &mut |block| keys.push(&block.uuid));
     // Number 0 is the text before the first bullet.
-    let own = joined.mine.iter().skip(1);
+    let own = own.iter().skip(1);
     let own: Vec<_> = own.map(|at| Some(keys[(*at)?.checked_sub(1)?])).collect();
     let taken: HashSet<_> = own.iter().flatten().collect();
-    follow_ids(&mut joined.document, Some(theirs));
+    follow_ids(joined, Some(theirs));
     let mut followed = Vec::new();
-    each_block(&joined.document.roots, &mut |block| {
+    each_block(&joined.roots, &mut |block| {
         followed.push(block.uuid.clone())
     });
     let keys = own.iter().zip(followed).map(|(own, other)| {
@@ -100,7 +105,7 @@ pub(super) fn join_keys(joined: &mut tine_text::join::Joined, mine: &Document, t
         Some(own.cloned().unwrap_or(free))
     });
     let keys: Vec<_> = keys.collect();
-    give(&mut joined.document.roots, &mut keys.into_iter());
+    give(&mut joined.roots, &mut keys.into_iter());
 }
 
 /// Give the blocks, in page order, the `ids` that are there.

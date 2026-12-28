@@ -243,6 +243,14 @@ describe("document admission before mutation", () => {
     expect(restoreHistoryEditorContext(ctx, null)).toBe(false);
   });
 
+  it("offsets in a replaced text go, with that text, to the editor of any surface that opens", () => {
+    primeTwoBlocks();
+    const ctx = { blockId: "bb", owner: "two", surface: "alt", selectionStart: 2, selectionEnd: 3, before: "was this" };
+    expect(restoreHistoryEditorContext(ctx, 8)).toBe(true);
+    expect(takeHistoryEditorSelectionFor("bb", "main")).toEqual({ start: 2, end: 3, before: "was this" });
+    expect(takeHistoryEditorSelectionFor("bb", "alt")).toBeNull();
+  });
+
   it("pins the page during failed join recovery, skips reload until released, and ignores stale feeds", async () => {
     primeTwoBlocks();
     const fakeEl = { isConnected: true, focus: vi.fn() } as unknown as HTMLElement;

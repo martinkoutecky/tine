@@ -27,4 +27,3 @@ export { nameFolds } from "./nameFolds";
 export { type TypoSeg, typoTypeReplace, typographic, typographicSegments } from "./typography";
 export { type TextDirection, arrowLeave, blockDirAttr, blockTextDirection, firstStrongDirection } from "./textDirection";
 export { listLineAt, literalBlockOfLine } from "./literalLines";
-export { offsetThroughRewrite } from "./caretThroughRewrite";

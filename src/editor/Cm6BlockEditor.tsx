@@ -4,12 +4,12 @@ import { render } from "solid-js/web";
 import { Annotation, Compartment, EditorState, StateEffect, StateField, type Range, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { cursorLineDown, cursorLineUp, defaultKeymap } from "@codemirror/commands";
-import { annotationInfo, depthOf, finishPageHeaderEdit, historyReplaying, isBlockMoving, nextVisible, node, loadedPage, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, takeHistoryEditorSelectionFor, type CaretPos } from "../document";
+import { annotationInfo, depthOf, finishPageHeaderEdit, historyReplaying, isBlockMoving, nextVisible, node, loadedPage, prevVisible, propertyEditorSession, type OutlineScope, type PendingEdit, blockNodeBinding, captureEditIntent, editingId, editingOwner, endEdit, noteSurfaceFocused, registerHistoryEditorTarget, takeCaretFor, type CaretPos } from "../document";
 import { focusMountedEditor } from "./surfaceFocus";
 import { cm6CaretReveal } from "./cm6CaretReveal";
 import { cm6EmptyCaret } from "./cm6EmptyCaret";
 import { cm6CodeHighlight, refreshCodeHighlight } from "./cm6CodeHighlight";
-import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource, commentEditorHide, offsetThroughRewrite, evalCalc, effectiveHeadingLevel } from "../text";
+import { SHEET_CELL_HIDE, blockDirAttr, codeFences, codeSourceCaret, calcSource, commentEditorHide, evalCalc, effectiveHeadingLevel } from "../text";
 import { commitBlockEditorExit, editorCommit } from "./commitExit";
 import { LENT_FOCUS, editorWindowFocus } from "./windowFocus";
 import { glyphsShown, inPageFindPreservesEditorBlur, openContextMenu } from "../ui";
@@ -33,6 +33,7 @@ import { editorClipboard } from "./editorClipboard";
 import { editorAssets } from "./editorAssets";
 import { cm6Completions } from "./cm6Completions";
 import { cm6Typing } from "./cm6Typing";
+import { offsetThroughRewrite, takeSelectionThroughRewrite } from "./caretThroughRewrite";
 import { spellcheckEnabled } from "../prefs/state";
 import { documentHasFocus, isNodeValue } from "../windowRealm";
 import { createCodeBodyEditor } from "./codeBodyEditor";
@@ -543,7 +544,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       const request = again ? again.offset : takeCaretFor(props.id);
       const pressed = request && typeof request === "object" && "press" in request ? request : null;
       const want = pressed ? pressed.offset ?? Infinity : request;
-      const historySelection = again ? null : takeHistoryEditorSelectionFor(props.id, props.surface);
+      const historySelection = again ? null : takeSelectionThroughRewrite(props.id, props.surface, visible(), raw => propertySession.split(raw, hiddenProperties, format).visible);
       // Numeric and history targets use visible-source coordinates; structural
       // remounts carry their body start separately from editor coordinates.
       if (!isCalc()) {
