@@ -131,7 +131,7 @@ it.each(journalSurfaces.flatMap(surface => removalKeys.map(action => ({ ...surfa
     const otherTask = { ...task, id: "other-task", raw: "TODO Another result" };
     const otherSource: PageRead = { ...source, id: "pages/Other.md", name: "Other", blocks: [otherTask] };
     const sections: PageRead = {
-      ...source, id: "pages/Sections.md", name: "Sections", title: "Sections", blocks: [{ ...task, raw: "{{query (task TODO)}}" }],
+      ...source, id: "pages/Sections.md", name: "Sections", title: "Sections", blocks: [{ ...task, id: "section", raw: "{{query (task TODO)}}" }],
     };
     const group = { page: source.name, kind: source.kind, path: source.id, blocks: [task], ...readNow() };
     const otherGroup = { page: otherSource.name, kind: otherSource.kind, path: otherSource.id, blocks: [otherTask], ...readNow() };

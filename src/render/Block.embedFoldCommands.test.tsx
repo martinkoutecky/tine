@@ -379,3 +379,20 @@ describe("the source identity check shared by the embed row and the fold command
     } finally { dispose(); }
   });
 });
+
+describe("Collapse (one level) inside a block embed (GH #1022)", () => {
+  it("folds the deepest open level under the embed's row through that row, one undo step per press", async () => {
+    const deep = block("s1", "Source one", [block("s1c", "Child of one", [block("s1g", "Grand of one")])]);
+    loadParent([block("h", "{{embed ((s1))}}")], [deep]);
+    const { root, dispose } = mount(["p"]);
+    try {
+      await tick(8);
+      await target(root, "s1", "caret");
+      runGlobalCommand("editor/collapse-one-level");
+      await tick();
+      expect([doc.byId.s1c.collapsed, doc.byId.s1.collapsed, doc.byId.h.collapsed]).toEqual([true, false, false]);
+      undo();
+      expect(doc.byId.s1c.collapsed).toBe(false);
+    } finally { dispose(); }
+  });
+});

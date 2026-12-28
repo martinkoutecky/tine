@@ -1,5 +1,5 @@
-import type { Block as AstBlock, Format } from "../text/ast";
-import { parseBody } from "../text";
+import type { Format } from "../text/ast";
+import { shownBody } from "../text";
 import { query_edn_json } from "../interface/wasm/lsdoc_wasm.js";
 import { BEGIN_QUERY_CLOSER, BEGIN_QUERY_OPENER } from "../interface/wasm/lsdoc_wasm_bytes";
 import { queryListOptions, type QueryListOptions } from "./queryListOptions";
@@ -24,21 +24,11 @@ export function wholeBeginQueryPayload(raw: string): string | null {
  * OG dispatches this exact markup node to its custom-query component rather than
  * recursively painting the payload (og/src/main/frontend/components/block.cljs:3278-3284).
  * The payload is sliced from authored raw text; AST text is never used to rebuild EDN. */
-export function inspectBeginQuery(
-  raw: string,
-  format: Format,
-  parsed?: AstBlock[],
-): BeginQueryMatch | null {
-  const payload = wholeBeginQueryPayload(raw);
+export function inspectBeginQuery(raw: string, format: Format): BeginQueryMatch | null {
+  const container = shownBody(raw, format).queryContainer;
+  const payload = wholeBeginQueryPayload(container ?? raw);
   if (payload === null) return null;
-  const blocks = parsed ?? parseBody(raw, format);
-  const body = blocks.filter((block, index) => {
-    if (index === 0 && (block.kind === "bullet" || block.kind === "heading")) return false;
-    return true;
-  });
-  if (body.length !== 1 || body[0].kind !== "custom" || body[0].name.toLowerCase() !== "query") {
-    return { kind: "unsupported", reason: "container was not recognized as a query" };
-  }
+  if (container === null) return { kind: "unsupported", reason: "container was not recognized as a query" };
   const match = JSON.parse(query_edn_json(payload, "begin_query", "")) as BeginQueryMatch;
   const options = queryListOptions(payload);
   return match.kind === "supported" && Object.keys(options).length ? { ...match, listOptions: options } : match;

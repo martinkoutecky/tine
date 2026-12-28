@@ -6,6 +6,7 @@ import { msg, t, rawText, render as renderMessage, type UiText } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { TableWrap } from "../render/TableWrap";
 import { For, Show, Switch, Match, createComputed, createEffect, createMemo, createSignal, createUniqueId, onCleanup, useContext, type JSX } from "solid-js";
+import { clearOnBindingInvalidated } from "../binding";
 import { reservedGroupHeight } from "../reservedGroupHeight";
 import { SurfaceContext, createQueryFold } from "../render";
 import { backend, isPublishedExport, isQuickShareViewer, PublishedQueryLimitError, QueryPrintRefusedError, readLatestOr, readOr } from "../interface";
@@ -57,6 +58,9 @@ import { pref, updatePref } from "../prefs";
 
 // Collapsed state for query results, keyed by graph + rendered query identity.
 // A raw query-string key made unrelated dashboards across pages/graphs collide.
+// A block's query fold that cannot go to the block (its page is not loaded): kept until the app closes.
+const unwritten = new Map<string, boolean>();
+clearOnBindingInvalidated(() => unwritten.clear());
 function loadCollapsed(key: string): boolean | null {
   const v = (pref("queryCollapsed", graphMeta()) as Record<string, unknown>)[key];
   return typeof v === "boolean" ? v : null;
@@ -175,6 +179,10 @@ export function QueryMacro(props: {
    *  Its complete properties feed the same query and sheet readers as the live
    *  block; without a blockId no host editing controls are offered. */
   hostRaw?: { raw: string; format: Format };
+  /** The block whose fold this query shows, where `blockId` does not name it: a BEGIN_QUERY's own block. */
+  foldBlock?: string;
+  /** The journal section this query is drawn for: its block on the sections page holds the fold (GH #957). */
+  section?: Parameters<typeof createQueryFold>[4];
 }): JSX.Element {
   return <FailureBoundary region="Query results"><QueryMacroContent {...props} /></FailureBoundary>;
 }
@@ -348,9 +356,15 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   };
 
   const currentPage = () => props.currentPage ?? (props.blockId ? docNode(props.blockId)?.page : undefined);
-  const collapseKey = () => JSON.stringify([graphMeta()?.key ?? "", props.blockId ?? currentPage() ?? "global", arg()]);
-  const { collapsed, toggle: toggleCollapsed } = createQueryFold(loadCollapsed(collapseKey()), () => optionValues()?.collapsed ?? false,
-    () => props.blockId, (v) => saveCollapsed(collapseKey(), v));
+  // A query drawn for a block folds with that block: its own, a BEGIN_QUERY's, or a journal section's (GH #957).
+  // One without a block (a config.edn default query, the agenda) keeps its fold on this device, not per day.
+  const collapseKey = () => JSON.stringify([graphMeta()?.key ?? "", (props.configQuery || props.builtIn ? "" : currentPage()) || "global", arg()]);
+  const foldBlock = () => props.blockId ?? props.foldBlock;
+  const foldOwner = () => foldBlock() ?? props.section?.id;
+  const ownerKey = () => JSON.stringify([graphMeta()?.key ?? "", foldOwner(), arg()]);
+  const { collapsed, toggle: toggleCollapsed } = createQueryFold(foldOwner() ? unwritten.get(ownerKey()) ?? null : loadCollapsed(collapseKey()),
+    () => optionValues()?.collapsed ?? false, foldBlock,
+    (v) => { if (foldOwner()) unwritten.set(ownerKey(), v); else saveCollapsed(collapseKey(), v); }, props.section);
 
   // Host-classified dependencies share S3's publication gates. Graph-wide
   // reruns wait for input quiet; identical requests still share one IPC.

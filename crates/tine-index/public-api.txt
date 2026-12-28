@@ -142,6 +142,7 @@ impl core::fmt::Debug for tine_index::model::BoundedRefGroups
 pub fn tine_index::model::BoundedRefGroups::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_index::model::GraphMeta
 pub tine_index::model::GraphMeta::block_hidden_properties: alloc::vec::Vec<alloc::string::String>
+pub tine_index::model::GraphMeta::block_title_collapse: bool
 pub tine_index::model::GraphMeta::default_home: core::option::Option<alloc::string::String>
 pub tine_index::model::GraphMeta::default_journal_queries: alloc::vec::Vec<tine_config::JournalQuery>
 pub tine_index::model::GraphMeta::default_journal_template: core::option::Option<alloc::string::String>
@@ -716,6 +717,7 @@ impl core::clone::Clone for tine_index::corpus::CorpusPage
 pub fn tine_index::corpus::CorpusPage::clone(&self) -> tine_index::corpus::CorpusPage
 pub struct tine_index::GraphMeta
 pub tine_index::GraphMeta::block_hidden_properties: alloc::vec::Vec<alloc::string::String>
+pub tine_index::GraphMeta::block_title_collapse: bool
 pub tine_index::GraphMeta::default_home: core::option::Option<alloc::string::String>
 pub tine_index::GraphMeta::default_journal_queries: alloc::vec::Vec<tine_config::JournalQuery>
 pub tine_index::GraphMeta::default_journal_template: core::option::Option<alloc::string::String>

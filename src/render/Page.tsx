@@ -4,14 +4,14 @@ import { nestedLabel } from "./inline";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "./journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
-import { AncestorCrumb, Block, BlockList, OutlineScopeContext, PagePropertyValue, PageRef, PropertyKey } from ".";
+import { AncestorCrumb, Block, BlockList, PagePropertyValue, PageRef, PropertyKey, RootBlock } from ".";
 import { ExternalChangeBar } from "./ExternalChangeBar";
 import { JournalFeedDays } from "./JournalFeedDays";
 import { PageConflictPanel } from "./ConflictResolution";
 import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../names";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
-import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
+import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, emptyPage, mainPages, pageInstanceGeneration, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, hasUnsavedText, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal, editingId, endEditForSurface, startEditing } from "../document";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, removeDeletedFileFromNavigation, pageActions } from "../ui";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
@@ -820,7 +820,7 @@ function JournalLinkedReferences(props: { name: string }): JSX.Element {
 
 // A single zoomed-in block (its subtree) with an ancestor breadcrumb.
 function ZoomedView(props: { id: string }): JSX.Element {
-  const { CommentSurface, revealCommentMarginFor } = slots();
+  const { revealCommentMarginFor } = slots();
   const pane = paneContextFromContext();
   const router = pane.router;
   const ancestors = (): string[] => {
@@ -837,8 +837,9 @@ function ZoomedView(props: { id: string }): JSX.Element {
   createEffect(() => revealCommentMarginFor(props.id));
   const pageTarget = () => pageTargetFromFeedPage(loadedPage(pageName()) ?? { name: pageName(), kind: "page" });
   const editSurface = () => paneSurface(pane.paneId);
-  const scope = { get roots() { return [props.id]; }, get forceExpandedRoot() { return props.id; } };
-  const owner = createOutlineOwner({ surface: editSurface(), scope });
+  // The zoom root's fold is this zoom's own, forgotten when the zoom is left.
+  const owner = createOutlineOwner({ surface: editSurface(), root: () => props.id });
+  createEffect(on(() => router.route(), owner.reset, { defer: true }));
   const focusTrailing = () => {
     const root = docNode(props.id);
     if (!root) return;
@@ -846,7 +847,9 @@ function ZoomedView(props: { id: string }): JSX.Element {
     // the affordance can always add a new last block even when the current last one
     // is an empty, possibly deeper-nested, bullet.
     const id = insertEmptyChildBlock(props.id, root.children.length);
-    if (id) startEditing(id, 0, null, editSurface());
+    if (!id) return;
+    owner.scope.showChildOf?.(props.id);
+    startEditing(id, 0, null, editSurface());
   };
 
   return (
@@ -877,12 +880,7 @@ function ZoomedView(props: { id: string }): JSX.Element {
         </For>
       </div>
       <div class="zoomed-block" ref={el => registerOutlineBlankZone(el, owner)}>
-        {/* A zoom root is a viewing boundary: reveal its immediate subtree even
-            when collapsed on the parent page, without mutating collapsed::.
-            Descendants still honor their own individual collapse state. */}
-        <OutlineScopeContext.Provider value={scope}><OutlineBlankOwner.Provider value={owner}>
-          <CommentSurface main page={loadedPage(pageName())} roots={[props.id]}><Block id={props.id} forceExpanded /></CommentSurface>
-        </OutlineBlankOwner.Provider></OutlineScopeContext.Provider>
+        <OutlineBlankOwner.Provider value={owner}><RootBlock main id={props.id} outline={owner} /></OutlineBlankOwner.Provider>
       </div>
       <Show when={pageEditable(pageName())}>
         <TrailingBlockTarget onActivate={focusTrailing} />
