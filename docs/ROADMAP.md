@@ -1,6 +1,6 @@
 # Roadmap
 
-*Written by Claude (Opus 5.5), read and approved by Martin. Version status last updated 2026-12-23.*
+*Written by Claude (Opus 5.5), read and approved by Martin. Version status last updated 2026-12-28.*
 
 This page says where Tine is going as Martin sees it today. It is not a promise: it changes whenever the plan
 changes, and this file's git history shows every change. Each issue with a planned version carries it as a
@@ -19,7 +19,7 @@ quick-share links, margin comments, and page saving tested against a published s
 
 ## 0.10: in Beta now
 
-Beta since 17 November; the third Beta is of 23 December.
+Beta since 17 November; the fourth Beta is of 28 December.
 
 - **The CodeMirror editor becomes the default.** It shows formatting as you type; Martin has used it daily
   since early November. The classic editor stays: **Settings → Editor → Advanced → Use classic editor**. If you
