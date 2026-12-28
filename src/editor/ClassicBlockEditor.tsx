@@ -5,7 +5,7 @@ import { codeWrapping } from "../codeDisplay";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
 import { autoPairing, typographyMode, inPageFindPreservesEditorBlur } from "../ui";
-import { annotationInfo, loadedPage, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
+import { annotationInfo, loadedPage, blockWritable, beginCancelableEdit, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
 import { historyReplaying } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
 import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame } from "../windowRealm";
@@ -97,7 +97,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const binding = blockNodeBinding(() => props.id, () => editorMounted);
   const { node, shownNode, live: liveNode } = binding;
   const replacedUnderEditor = () => !binding.writable();
-  const sheetInitialRaw = sheetCell ? node()?.raw ?? "" : null;
+  const cancelSheetEdit = sheetCell ? beginCancelableEdit(props.id) : undefined;
   // Page format drives in-block list markers (`-` is an org bullet, not md).
   const pageFmt = (): "md" | "org" => (loadedPage(node().page)?.format === "org" ? "org" : "md");
   const commentHide = commentEditorHide(node(), propertySession.facets(node().raw, pageFmt()).properties, pageFmt(), docNode);
@@ -689,7 +689,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       id: props.id, cell: sheetCell, grid, command, read, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
       cancel() {
         sheetCanceling = true;
-        if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) setRaw(props.id, sheetInitialRaw, { timetracking: false });
+        cancelSheetEdit?.();
       },
       edge() {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;
@@ -834,7 +834,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     if (sheetCanceling) return;
     // The engine's blur on a textarea removed by a page replacement: not the
     // user leaving the block. The carried editor (if any) owns editing now.
-    if (replacedUnderEditor()) return;
+    if (replacedUnderEditor() || historyReplaying()) return;
     // A block-move reorder blurs us momentarily — stay in edit mode (the move
     // handler refocuses and restores the caret). Commit as-is, don't normalize.
     if (isBlockMoving()) {

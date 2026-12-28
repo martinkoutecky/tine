@@ -9,7 +9,7 @@ import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, loadedP
 import { applyMarkerTransition } from "../../logbook";
 import { sidebar } from "../sidebar";
 import { newMarks } from "../convert";
-import { pushRawUndo, undo, undoTopTag, withUndoUnit, type UndoStep } from "../history";
+import { captureRawSteps, pushRawUndo, undo, undoTopTag, withUndoUnit, type UndoStep } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent, shownBody } from "../../text";
@@ -119,6 +119,16 @@ export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
   pushRawUndo(id, prev, opts?.step);
   setDoc("byId", id, "raw", next);
   markDirty(doc.byId[id].page, "save-block");
+}
+
+/** Begins an edit of `id` that the returned function cancels: the text of now is back, and Undo no longer knows the edit. */
+export function beginCancelableEdit(id: string): () => void {
+  const { raw } = doc.byId[id], dropSteps = captureRawSteps(id);
+  return () => {
+    if (!blockWritable(id)) return;
+    const step = dropSteps() ? "none" : "typing";
+    if (doc.byId[id].raw !== raw) setRaw(id, raw, { timetracking: false, step });
+  };
 }
 
 export function insertEmptyChildBlock(parentId: string, at: number): string | null {

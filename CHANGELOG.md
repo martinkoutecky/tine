@@ -617,6 +617,8 @@ The first Tine 0.10 Beta, with every fix in stable 0.9.0. CodeMirror becomes the
 
 ### Fixed
 
+- Undo in Quick Capture no longer brings a capture of several blocks that you filed or threw away back into the next one.
+- Leaving a block after Undo no longer empties Redo when Tine puts a SCHEDULED or DEADLINE line in its place or takes off empty lines at the end. That tidying is no longer an Undo step.
 - On Android, Search and Commands opened while editing accept typing straight away; before, the search field stayed empty (UI-CM6-PALETTE-FOCUS-HANDOFF-1116).
 - While you type in the CodeMirror editor, the caret stays visible below the sticky notice and pinned parent blocks, as it does in the classic editor (UI-CM6-CARET-REVEAL-SCROLL-HANDLER-1116).
 - A page link with a label, Org `[[Page][label]]` or Markdown `[label](Page)`, now renders as a page reference with the Show brackets setting, and opens the page, like a plain `[[Page]]` link (#966).

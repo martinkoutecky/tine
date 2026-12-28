@@ -403,13 +403,14 @@ export function pushMoveSelectionUndo(roots: readonly string[], pages: string[])
 }
 
 /** What a change of one block's text is to Undo. "typing" joins the typing just before it. "own" is a step by itself:
- *  text put in or taken out as a whole (paste, cut, drop). "join" finishes the change just before it, of either kind. */
-export type UndoStep = "typing" | "own" | "join";
+ *  text put in or taken out as a whole (paste, cut, drop). "join" finishes the change just before it, of either kind.
+ *  "none" is no edit of the user's: no step, and Redo stays. Steps hold whole texts, so those around it stay right. */
+export type UndoStep = "typing" | "own" | "join" | "none";
 
 /** Record an O(1) inverse patch for a single-block text edit, unless it joins the
  *  step before it (`UndoStep`), which then keeps the text from before both. */
 export function pushRawUndo(id: string, prevRaw: string, step: UndoStep = "typing") {
-  if (undoSuppressionDepth > 0) return;
+  if (undoSuppressionDepth > 0 || step === "none") return;
   const typing = `type:${id}`, own = `own:${id}`;
   if (step !== "own" && (lastUndoTag === typing || step === "join" && lastUndoTag === own)) return;
   const node = doc.byId[id];
@@ -422,6 +423,18 @@ export function pushRawUndo(id: string, prevRaw: string, step: UndoStep = "typin
     instances: captureInstances([node.page]),
     ...(node.originatedFromPageHeader && node.parent === null ? { headerRoot: cloneNode(node) } : {}),
   }, step === "own" ? own : typing);
+}
+
+/** From here on, the steps of the edit of `id` that begins now can be dropped as if it never was: false, and nothing is
+ *  dropped, when another kind of step was made meanwhile. O(steps of that edit). */
+export function captureRawSteps(id: string): () => boolean {
+  const last = undoStack[undoStack.length - 1];
+  return () => {
+    const from = undoStack.lastIndexOf(last) + 1, steps = undoStack.slice(from);
+    if (!steps.every((e) => e.kind === "raw" && e.id === id)) return false;
+    if (steps.length) { undoStack.length = from; lastUndoTag = null; bumpHistory(); }
+    return true;
+  };
 }
 
 /** Apply one entry and return its inverse (to push onto the opposite stack). */

@@ -48,7 +48,8 @@ export function editorCommit(e: {
   return { stage, commit: (text: string, step?: UndoStep) => stage(text, step).write(), writable, recovery, rawBeforeCommit: () => rawBeforeCommit };
 }
 
-/** Normalize only a real exit, never a literal body or an occurrence handoff.
+/** Normalize only a real exit, never a literal body or an occurrence handoff. What was typed is the user's edit; putting
+ * it in order is not, also after an Undo that brought back a text in the middle of an edit.
  * Header validation and cleanup use the same document boundary in both editors. */
 export function commitBlockEditorExit(ctx: {
   id: string;
@@ -58,6 +59,7 @@ export function commitBlockEditorExit(ctx: {
   handoff: boolean;
   commit(text: string, step?: UndoStep): void;
 }): void {
-  ctx.commit(ctx.literal || ctx.handoff ? ctx.text : normalizePlanning(ctx.text, ctx.format), "join");
+  ctx.commit(ctx.text);
+  if (!ctx.literal && !ctx.handoff) ctx.commit(normalizePlanning(ctx.text, ctx.format), "none");
   if (!ctx.handoff) finishPageHeaderEdit(ctx.id);
 }

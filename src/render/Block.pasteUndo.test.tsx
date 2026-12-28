@@ -163,6 +163,56 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s", kind => {
       expect(historyStep("undo")).toBeUndefined();
     });
 
+    it.each([
+      ["a line left empty at the end", "TODO x\nSCHEDULED: <2026-12-28 Mon>\n"],
+      ["a planning line out of place", "TODO x\nnote\nSCHEDULED: <2026-12-28 Mon>"],
+    ])("leaving the block after Undo keeps Redo, with %s", async (_name, untidy) => {
+      const editor = await mount("");
+      type(editor, "q"); await settle();
+      editor.select(0, 1);
+      editor.keydown({ key: "V", code: "KeyV", ctrlKey: true, shiftKey: true });
+      await paste(editor, untidy);
+      editor.select(6);
+      await paste(editor, "LINK");
+      type(editorIn(), "z"); await settle();
+      const all = raw();
+      undo(); await settle(); undo(); await settle();
+      expect(raw()).toBe(untidy);
+      editorIn().blur(); await settle();
+      const tidy = raw();
+      expect(tidy).not.toBe(untidy);
+      redo(); redo(); await settle();
+      expect(raw()).toBe(all);
+      undo(); undo(); await settle();
+      expect(raw()).toBe(tidy);
+      undo(); await settle();
+      expect(raw()).toBe("q");
+    });
+
+    it("an editor that Undo closes writes nothing when the browser blurs it", async () => {
+      const editor = await mount("");
+      editor.keydown({ key: "V", code: "KeyV", ctrlKey: true, shiftKey: true });
+      await paste(editor, "TODO x\nnote\nSCHEDULED: <2026-12-28 Mon>");
+      const untidy = raw();
+      editor.select(6);
+      await paste(editor, "LINK");
+      // Chromium blurs a focused element that is taken out of the page; jsdom does not.
+      const remove = Element.prototype.remove, element = editor.element;
+      const observer = vi.spyOn(Node.prototype, "removeChild").mockImplementation(function (this: Node, child) {
+        if (child.contains(element)) element.dispatchEvent(new FocusEvent("blur"));
+        remove.call(child as Element);
+        return child;
+      });
+      const replace = Node.prototype.replaceChild;
+      vi.spyOn(Node.prototype, "replaceChild").mockImplementation(function (this: Node, next, child) {
+        if (child.contains(element)) element.dispatchEvent(new FocusEvent("blur"));
+        return replace.call(this, next, child) as typeof child;
+      });
+      undo(); observer.mockRestore(); await settle();
+      expect(raw()).toBe(untidy);
+      expect(historyStep("redo")).toBeDefined();
+    });
+
     it("a paste of 1 MB keeps only the text from before it", async () => {
       const editor = await mount();
       type(editor, "b"); await settle();
@@ -174,26 +224,59 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s", kind => {
     });
   });
 
-  it("Escape in a sheet cell takes back all that was typed and pasted there", async () => {
-    const read = (id: string, text: string, children: BlockDto[] = []): BlockDto => {
-      const { marker, tags, properties } = facetsOf(text, "md");
-      return { id, raw: text, collapsed: false, children, marker: marker ?? undefined, tags, properties };
+  describe("Escape in a sheet cell", () => {
+    const openCard = async () => {
+      const read = (id: string, text: string, children: BlockDto[] = []): BlockDto => {
+        const { marker, tags, properties } = facetsOf(text, "md");
+        return { id, raw: text, collapsed: false, children, marker: marker ?? undefined, tags, properties };
+      };
+      loadSingle({ ...emptyPage("Paste", "page"), blocks: [read("board", "Board\ntine.view:: board\ntine.group-by:: state", [read("a", "TODO card")])] });
+      const root = document.createElement("div"); document.body.append(root);
+      dispose = render(() => <Block id="board" />, root);
+      await settle();
+      return open();
     };
-    loadSingle({ ...emptyPage("Paste", "page"), blocks: [read("board", "Board\ntine.view:: board\ntine.group-by:: state", [read("a", "TODO card")])] });
-    const root = document.createElement("div"); document.body.append(root);
-    dispose = render(() => <Block id="board" />, root);
-    await settle();
-    root.querySelector(".sheet-board-card")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, button: 0 }));
-    await settle();
-    const editor = editorIn(root), at = editor.value().length;
-    editor.focus(); editor.select(at);
-    editor.type("x");
-    if (!editor.paste({ text: "PASTED" }).defaultPrevented) editor.input(`${editor.value()}PASTED`, undefined, { inputType: "insertFromPaste" });
-    await settle();
-    editor.type("y");
-    expect(raw()).toBe("TODO cardxPASTEDy");
-    editor.keydown({ key: "Escape" });
-    await settle();
-    expect(raw()).toBe("TODO card");
+    const open = async () => {
+      document.querySelector(".sheet-board-card")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, button: 0 }));
+      await settle();
+      const editor = editorIn();
+      editor.focus(); editor.select(editor.value().length);
+      return editor;
+    };
+    const paste = async (editor: EditorDriver) => {
+      if (!editor.paste({ text: "PASTED" }).defaultPrevented) editor.input(`${editor.value()}PASTED`, undefined, { inputType: "insertFromPaste" });
+      await settle();
+    };
+    const escape = async () => { editorIn().keydown({ key: "Escape" }); await settle(); };
+
+    it.each([["typing", "y"], ["the paste", ""]])("takes back all that was typed and pasted there, %s last, and Undo does not bring it back", async (_name, last) => {
+      const editor = await openCard();
+      editor.type("x");
+      await paste(editor);
+      if (last) editor.type(last);
+      expect(raw()).toBe(`TODO cardxPASTED${last}`);
+      await escape();
+      expect(raw()).toBe("TODO card");
+      expect(historyStep("undo")).toBeUndefined();
+      expect(historyStep("redo")).toBeUndefined();
+    });
+
+    it("leaves the steps from before that edit", async () => {
+      let editor = await openCard();
+      await paste(editor);
+      editor.type("k");
+      editor.keydown({ key: "Enter" }); await settle();
+      const kept = raw();
+      expect(kept).toBe("TODO cardPASTEDk");
+      editor = await open();
+      editor.type("x");
+      await paste(editor);
+      await escape();
+      expect(raw()).toBe(kept);
+      undo(); await settle();
+      expect(raw()).toBe("TODO cardPASTED");
+      undo(); await settle();
+      expect(raw()).toBe("TODO card");
+    });
   });
 });

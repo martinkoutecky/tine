@@ -31,6 +31,7 @@ appendToTodayJournal
 applyGraphChange
 applyGraphChangesBulk  # why: a checkout-sized watcher batch (graph-changed-bulk) is applied once (family 10); batch22a
 applyLiveResolution  # why: conflict dock applies a live-buffer resolution through the page host; batch-og-s3b
+beginCancelableEdit  # why: Escape in a sheet cell cancels the edit and its Undo steps, in both editors; batch-paste-own-step
 beginPageHeaderEdit
 bindHost  # why: graph open binds the page host client; explicit L9-01 draft adoption can refresh loaded pages from relaunched host custody without requiring publication; batch-og-s3b
 blockExternalId
@@ -61,6 +62,7 @@ carryUnfinished
 childIds
 clearClipboardPayload  # why: OS clipboard writes clear the document-owned private payload slot; batch-unit-wactions-home
 clearFocusSurface  # why: document owns the moved clearFocusSurface entry; batch/unit-finish-20-shell
+clearUndoHistory  # why: Quick Capture starts Undo anew when a capture was filed or thrown away; batch-paste-own-step
 collapsibleDescendantIds
 commentBodyChildren  # why: rendering and navigation share the dated message body; batch-comment-ownership
 commentMessageIds  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111
