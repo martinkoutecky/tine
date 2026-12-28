@@ -426,11 +426,14 @@ export function pushRawUndo(id: string, prevRaw: string, step: UndoStep = "typin
 }
 
 /** From here on, the steps of the edit of `id` that begins now can be dropped as if it never was: false, and nothing is
- *  dropped, when another kind of step was made meanwhile. O(steps of that edit). */
+ *  dropped, when another kind of step was made meanwhile, or the step before the edit left the history or was replaced:
+ *  which steps are the edit's is then unknown. O(steps of that edit), O(steps) when the step before it left. */
 export function captureRawSteps(id: string): () => boolean {
   const last = undoStack[undoStack.length - 1];
   return () => {
-    const from = undoStack.lastIndexOf(last) + 1, steps = undoStack.slice(from);
+    const from = undoStack.lastIndexOf(last) + 1;
+    if (last && !from) return false;
+    const steps = undoStack.slice(from);
     if (!steps.every((e) => e.kind === "raw" && e.id === id)) return false;
     if (steps.length) { undoStack.length = from; lastUndoTag = null; bumpHistory(); }
     return true;

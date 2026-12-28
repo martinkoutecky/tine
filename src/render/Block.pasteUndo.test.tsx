@@ -7,9 +7,9 @@ import { useEditorKind } from "../tests/editorKind";
 import * as clipboard from "../actions/clipboard";
 import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { endEdit, startEditing } from "../document/editorController";
-import { loadedPage, redo, resetStore, undo } from "../document";
+import { loadedPage, redo, resetStore, setRaw, undo } from "../document";
 import { historyStep } from "../document/history";
-import { loadSingle } from "../document/workingSet";
+import { ensurePageLoaded, forgetPage, installPageContent, installPageIdentityNavigation, loadSingle, rekeyPageIdentityByPath, reloadPage } from "../document/workingSet";
 import { doc } from "../document/model";
 import { emptyPage } from "../document/convert";
 import { facetsOf } from "../text";
@@ -277,6 +277,34 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s", kind => {
       expect(raw()).toBe("TODO cardPASTED");
       undo(); await settle();
       expect(raw()).toBe("TODO card");
+    });
+
+    const other = (text: string) => ({ ...emptyPage("Other", "page"), id: "pages/Other.md", blocks: [{ id: "o", raw: text, collapsed: false, children: [] }] });
+    it.each<[string, () => unknown]>([
+      ["its page is reloaded", () => reloadPage(other("from outside"))],
+      ["its page is renamed", () => { installPageIdentityNavigation(() => {}); expect(rekeyPageIdentityByPath("pages/Other.md", "Renamed", true)).toBe(true); }],
+      ["its page is forgotten", () => forgetPage("Other")],
+      ["an own save reshapes its page", () => installPageContent("Other", { ...other("changed"), blocks: [...other("changed").blocks, { id: "p", raw: "split off", collapsed: false, children: [] }] }, null, true)],
+    ])("keeps the steps of earlier edits when the step before this one goes: %s", async (_name, goes) => {
+      let editor = await openCard();
+      await paste(editor);
+      editor.type("k");
+      editor.keydown({ key: "Enter" }); await settle();
+      const kept = raw();
+      expect(ensurePageLoaded(other("first"))).toBeNull();
+      setRaw("o", "changed");
+      const before = historyStep("undo");
+      editor = await open();
+      goes(); await settle();
+      expect(historyStep("undo")).not.toBe(before);
+      editor = editorIn();
+      editor.type("x");
+      await paste(editor);
+      await escape();
+      expect(raw()).toBe(kept);
+      const undone = [];
+      while (historyStep("undo") && undone.length < 9) { undo(); await settle(); undone.push(raw()); }
+      expect(undone.slice(-2)).toEqual(["TODO cardPASTED", "TODO card"]);
     });
   });
 });
