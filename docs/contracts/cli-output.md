@@ -405,6 +405,10 @@ or is killed while its write stands in line does not cancel it: the write can la
   preserve other properties and preamble prose. Markdown writes `key:: value`; Org writes
   `#+key: value` for a new key and preserves existing drawer/directive placement.
   Blank values remove, as in the app. Tags, alias and title use the existing page identity rules.
+  A title that would give the page another name, set or removed, is refused (`renames-page`): links follow only
+  `page rename`. The message gives both names and the graph (as `--graph` named it, else "this graph") in its
+  sentence and points to `page rename`; it holds no command to paste. A title that changes no name, or stands on a
+  day, is written. The same holds for every other write of an existing page, such as `edit` of a bullet that names it.
   No implicit author property is added (including with `--author`, which still names run commits).
   Reply kind `written`, with `blocks: []` and `more: 0`: a header has no outline handle.
 - **`block.edit`**: the text replaces the block's text. Every accepted property the text does not name (OG hidden
@@ -472,7 +476,6 @@ Kind `written`. Write replies carry no page text.
 | `blocks` | array of string | always | no | the handles (`PAGE/POS~FP`) of the blocks created or changed, in the new text, in outline order; at most 200 |
 | `more` | integer | always | yes | blocks created or changed beyond the 200 listed; the text output says how many |
 | `git` | object | optional | yes | present only for a write with `--run`: its commit, or why it has none |
-| `config` | object | optional | yes | present only when the write changed the page's name (its `title::`): the rename config step's answer, `{name, home_page, favorites, config_skipped}` as `follow_page_identity` returns it, or `{error}` when that step failed (the page write stands) |
 | `git.committed` | boolean | optional | yes | `true`: the write's bytes are committed. `false`: the file is saved but not committed (`git.error`, `git.message` say why: `refused:git` for a repository error, `refused:git-busy` when the branch kept moving) |
 | `git.commit` | string | optional | no | the agent commit's id |
 | `git.snapshot` | string | nullable | yes | the commit of the user's uncommitted edits to the file, made first under the user's git identity; `null` when `HEAD` already had the bytes the write started from |
@@ -887,6 +890,7 @@ whose reply is lost reports `uncertain` (exit 8) and is never resent automatical
 | `read-only` | the page or graph is read-only in Tine (unreadable `config.edn`, a bundled Guide page, or an Org page that cannot round-trip) |
 | `owner-lock` | this window does not hold the graph's owner lock, so draft-backed deletions cannot run |
 | `does-not-round-trip` | the new text would not read back as written (an unclosed fence, a line that becomes a new block) |
+| `renames-page` | the write would give the page another name through its title; nothing was written; pages are renamed with `COMMAND page rename` |
 | `page-properties` | malformed agent input would turn an outline write into page properties, changing page metadata; use `COMMAND prop set --page PAGE KEY VALUE` on an existing page |
 | `store` | the store refused the save plan |
 | `cross-page` | `move` between two pages (not supported yet) |
