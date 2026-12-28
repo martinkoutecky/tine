@@ -55,7 +55,7 @@ async function open(source: string, action = "Edit") {
   return { raw, root, dispose, panel: await openCalmQuery(root, action) };
 }
 
-it.each(REFUSED)("%s opens as text, and only a text that can be read is saved", async (source) => {
+it.each(REFUSED)("%s opens as text, and its conditions come once the text can be read", async (source) => {
   const { raw, root, dispose, panel } = await open(source);
   try {
     const input = await vi.waitFor(() => {
@@ -68,7 +68,6 @@ it.each(REFUSED)("%s opens as text, and only a text that can be read is saved", 
     const type = (value: string) => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); };
     type(`@block and ${source} `);
     await vi.waitFor(() => expect(root.querySelector(".query-text-pane-pending")).toBeNull());
-    expect(save().disabled).toBe(true);
     expect(doc.byId.query.raw).toBe(raw);
     type("@block and task = 'TODO'");
     await vi.waitFor(() => expect(save().disabled).toBe(false));

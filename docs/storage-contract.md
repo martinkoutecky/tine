@@ -2126,9 +2126,14 @@ A Quick Capture and custom CSS are in no file of the user until their button is
 pressed. They wait in Tine's app folder, one file each:
 `<app data>/kept-text/<graph key id>/<name>.json`, or `kept-text/device/` for a text of no graph (`src-tauri/src/kept_text.rs`; the window's owner is
 `src/keptText.ts`). They are never in the graph, and Tine never puts one on a
-page or into a CSS file by itself. A comment reply, a formula and a query edited as
-text wait for a button too and are not kept: they are lost with Tine
-(`data-typed="waits"`, `src/typedBoxes.guard.test.ts`).
+page or into a CSS file by itself. A comment reply waits for a button too and is
+not kept: it is lost with Tine (`data-typed="waits"`, `src/typedBoxes.guard.test.ts`).
+A formula, a sheet's filter and a query edited as text are not kept here either: they
+are written into their block when their box is left, also with a mistake in them
+(Escape and Cancel write nothing), and a kill loses what was typed since the box was
+opened. A TQL text that its macro cannot hold as typed (a line end, `}`, an open quote)
+is written as `raw_hex('syntax', '<hex>')` with nothing beside it but the options map,
+and is read as the text itself (`crates/tine-query/src/refused_tests.rs`).
 
 - **Written** through a private temporary file, fsync and rename, at the first
   key, then at most once a second while typing goes on, and at once when the box

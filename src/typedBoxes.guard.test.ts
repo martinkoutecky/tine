@@ -1,10 +1,10 @@
 // Every box one types in says what becomes of its text, in `data-typed`:
-//   "leave": it is written when the box is left (blocks, cells, titles, settings);
+//   "leave": it is written when the box is left (blocks, cells, titles, formulas, queries as text, settings);
 //   "none": there is nothing to keep (search, filter, number, name, password, a box that is only read);
 //   {box.kept}: it waits for a button and is kept. Only src/keptText.ts makes that value, so a box that says
 //   so has a kept text (`KeptBox.kept`); the compiler refuses the property on anything else.
-//   "waits": it waits for a button and is not kept yet, so its text can be lost: a comment reply, a formula and
-//   a query as text. No other file may say so (`NOT_KEPT_YET`).
+//   "waits": it waits for a button and is not kept yet, so its text can be lost: a comment reply.
+//   No other file may say so (`NOT_KEPT_YET`).
 // The boxes are found in the parsed source, so a new one that says nothing fails here by name.
 import fs from "node:fs";
 import path from "node:path";
@@ -16,8 +16,6 @@ const NOT_TYPED = /^(checkbox|radio|range|file|color|button|submit|reset|hidden|
 /** Where the boxes are that wait for a button and are not kept yet, and how many. It only gets shorter. */
 const NOT_KEPT_YET: Record<string, number> = {
   "src/comments/view/CommentParts.tsx": 1,
-  "src/query/QueryBuilderView.tsx": 1,
-  "src/sheet/FormulaEditor.tsx": 5,
 };
 
 /** The boxes in `source` that do not say what becomes of their text, or say what cannot be. */

@@ -18,7 +18,7 @@ import { createQuerySubscription } from "./querySubscription";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "./resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";
-import { answerRead, blockProperty, blockWritable, formatForBlock, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode, ResultsTicket, startEditing } from "../document";
+import { answerRead, blockProperty, blockWritable, formatForBlock, graphRewriteFrozen, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode, ResultsTicket, startEditing } from "../document";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryBlockColumns } from "./queryResultColumns";
@@ -599,17 +599,22 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   // **The save path (§4.3).** `query_og_expressible` first; an edit OG cannot
   // express crosses to `{{tine-query}}` (and says so, §7.5). The bytes written
   // are the engine's; a refused print writes nothing and says why (I-4).
-  const applyEdit = async (next: BuilderSession, displayEdit = false): Promise<boolean> => {
+  // `kind` "text": the query was typed. It stands over what else was made of this query meanwhile, and a text with a
+  // mistake, or one that the printer cannot spell, is written as it was typed.
+  const applyEdit = async (next: BuilderSession, kind: "edit" | "display" | "text" = "edit"): Promise<boolean> => {
+    const displayEdit = kind === "display", typed = kind === "text";
     const startedInSheet = sheetOpen();
     const blockId = props.blockId;
     if (!blockId || !docNode(blockId)) return false;
     // GH #911: an edit built on the reading of older block text (an external
     // change still reparsing) would write that older query back.
-    if (!sameJson(parsed.latest?.request, parseRequest())) return refuseChanged();
+    if (!typed && !sameJson(parsed.latest?.request, parseRequest())) return refuseChanged();
     const rawAtStart = docNode(blockId).raw;
     const previousDisplay = displayEdit ? new Map(displayPropertyPatch(displayView())) : null;
     const previousGroup = displayEdit ? reading()?.view.group_by : undefined;
-    const owner = bindingOwner(() => docNode(blockId)?.raw === rawAtStart);
+    const place = queryMacroExtents(rawAtStart).findIndex((extent) => extent.start === props.sourceExtent?.start);
+    const owner = bindingOwner(() => typed ? !!docNode(blockId) : docNode(blockId)?.raw === rawAtStart);
+    const asTyped = () => { dialect = "tql_macro"; return readOwned(owner, backend().printQuery(next.query, next.view, dialect, true)); };
     const current = macroTextDialect(macroName()) === "macro_tql" ? "tql_macro" : "og";
     let dialect: "og" | "tql_macro" = current;
     let printed: Owned<string> | undefined;
@@ -622,6 +627,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable)) { setPrintError(rawText(errorText(error))); return false; }
     }
     if (!printed) try {
+      if (typed && next.query.diagnostics?.some((d) => !d.disabled)) printed = await asTyped();
+      else {
       const expressible = await readOwned(owner, backend().queryOgExpressible(next.query, next.view));
       if (expressible.kind === "stale") {
         return refuseChanged();
@@ -634,7 +641,11 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
         // is the other dialect, not a refusal shown to the user.
         if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable && dialect === "og")) throw error;
         dialect = "tql_macro";
-        printed = await readOwned(owner, backend().printQuery(next.query, next.view, dialect));
+        printed = await readOwned(owner, backend().printQuery(next.query, next.view, dialect)).catch((refusal) => {
+          if (!typed || !(refusal instanceof QueryPrintRefusedError)) throw refusal;
+          return asTyped();
+        });
+      }
       }
     } catch (error) {
       setPrintError(rawText(errorText(error)));
@@ -647,10 +658,10 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     // A page that turned read-only while the print was in flight refuses the
     // write; report "not saved" so the sheet arms no focus (master 93ff682a3).
     if (!blockWritable(blockId)) {
-      setPrintError(msg("macro-query-read-only"));
+      setPrintError(graphRewriteFrozen() ? msg("typed-text-page-busy") : msg("macro-query-read-only"));
       return false;
     }
-    const target = targetMacro(node.raw);
+    const target = typed ? queryMacroExtents(node.raw)[place] : targetMacro(node.raw);
     if (!target) {
       return refuseChanged();
     }
@@ -713,7 +724,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       setQueryView(view.view ?? "list");
       return Promise.resolve(true);
     }
-    return current ? applyEdit({ query: current.query, view }, true) : Promise.resolve(false);
+    return current ? applyEdit({ query: current.query, view }, "display") : Promise.resolve(false);
   };
 
   // **A title edit is not a filter conversion (§4.3.1).** The new options map
@@ -1131,7 +1142,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                 inline
                 openRequest={editRequest}
                 session={builderSession}
-                onChange={applyEdit}
+                onChange={(next, text) => applyEdit(next, text ? "text" : "edit")}
                 display={{ view: displayView, apply: applyDisplay,
                   // A legacy table (query-table, trailing `table`) renders as a table, so the switch would do nothing.
                   get breadcrumbs() { return legacyTable() ? undefined : { shown: () => listOptions().breadcrumb !== false, set: setBreadcrumbs }; },

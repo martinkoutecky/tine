@@ -3365,6 +3365,7 @@ export interface MessageArgs {
   "topbar-overflow-menu-toggle-right-sidebar": {};
   "topbar-overflow-menu-toggle-theme": {};
   "tray-the-tray-setting-was-saved-but-could-not": {};
+  "typed-text-page-busy": {};
   "ui-conflict-policy-could-not-load-always-ask": { "value1": string | number };
   "ui-conflict-policy-could-not-remember-always-ask": { "value1": string | number };
   "ui-failure-asset-inventory": {};

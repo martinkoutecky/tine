@@ -35,7 +35,7 @@ import type { ExplainEmptyResult, ParsedQuery, Query, QueryResult, ViewSettings 
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetTabsToJournals } from "../navigation/router";
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
-import { toasts, setToasts } from "../toasts";
+import { setToasts } from "../toasts";
 import { bumpGraphEpoch } from "../graphSession";
 import { applyChangeSummary } from "../changeSummary";
 import { noteQueryInput, QUERY_QUIET_MS } from "./querySubscription";
@@ -844,7 +844,6 @@ describe("B4: the query text pane", () => {
       expect(root.querySelector(".query-block")?.classList.contains("query-stale")).toBe(true);
       // …and no spinner outliving the response.
       expect(document.querySelector(".query-text-pane-pending")).toBeNull();
-      expect(document.querySelector<HTMLButtonElement>(".query-text-pane-save")!.disabled).toBe(true);
       expect(document.querySelector(".query-text-pane-error")?.getAttribute("role")).toBe("alert");
     } finally {
       dispose();
@@ -1082,7 +1081,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     load("{{query (task TODO)}}");
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
-    vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task DONE");
+    vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql" ? "-- task TODO" : "-- task DONE");
     const { root, dispose } = mount(() => <Block id="query" />);
     let release: (() => void) | null = null;
     try {
@@ -1097,7 +1096,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
       release = tryFreezeGraphRewrite();
       expect(release).not.toBeNull();
       save.click();
-      await vi.waitFor(() => expect(root.textContent).toContain("not changed"));
+      await vi.waitFor(() => expect(root.textContent).toContain("still in this box"));
       expect(doc.byId.query.raw).toBe("{{query (task TODO)}}");
       expect(root.querySelector(".query-crossing-notice")).toBeNull();
     } finally {
@@ -1136,7 +1135,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
       dispose();
     }
   });
-  it("refuses an in-flight edit when the authored macro's raw extent moves", async () => {
+  it("writes the typed text into its own macro when the block changes while it is printed", async () => {
     const original = "{{query (task TODO)}} and {{query (task TODO)}}";
     load(original);
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
@@ -1169,8 +1168,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
       setRaw("query", `prefix ${original}`);
       finishPrint!("(task DONE)");
       await settle();
-      expect(doc.byId.query.raw).toBe(`prefix ${original}`);
-      expect(toasts().some((toast) => toast.kind === "error" && toast.message.includes("changed"))).toBe(true);
+      expect(doc.byId.query.raw).toBe("prefix {{query (task TODO)}} and {{query (task DONE)}}");
     } finally {
       dispose();
     }
@@ -1199,7 +1197,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     load('{{query (task TODO)}}');
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
-    const print = vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task DONE");
+    const print = vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql" ? "-- task TODO" : "-- task DONE");
     // The pane's parse answers with the session's own view, so state one worth
     // carrying: TQL text has nowhere to put it (§4.3 Y2).
     vi.spyOn(backend(), "parseQuery").mockImplementation(async (text: string) => ({
@@ -1241,7 +1239,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
           disabled: false,
         });
       }
-      return "-- content ~ /x/"; // `tql_macro` for the save, `tql` for the pane
+      return dialect === "tql" ? "-- task TODO" : "-- content ~ /x/";
     });
 
     const { root, dispose } = mount(() => <Block id="query" />);

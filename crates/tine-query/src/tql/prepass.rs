@@ -329,6 +329,21 @@ pub(crate) fn capsule(text: &str, kind: DiagnosticKind) -> String {
     format!("raw_hex('{kind}', '{}')", encode_raw_hex(text))
 }
 
+/// The whole text of a query that its macro cannot hold as typed: one capsule
+/// and nothing else, not even the anchor every printed query begins with.
+pub(crate) fn carried(text: &str) -> String {
+    capsule(text, DiagnosticKind::Syntax)
+}
+
+/// The text that [`carried`] wrote as `form`, or none when `form` is itself the text.
+pub(crate) fn as_carried(form: &str) -> Option<String> {
+    let hex = form
+        .strip_prefix("raw_hex('syntax', '")?
+        .strip_suffix("')")?;
+    let (_, text) = decode_raw_hex("syntax", hex).ok()?;
+    (carried(&text) == form).then_some(text)
+}
+
 /// The page a [`Piece::Link`] or [`Piece::Tag`] names, or what is wrong with it.
 fn page_named(piece: Piece, token: &str) -> Result<String, String> {
     let read = match piece {

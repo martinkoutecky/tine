@@ -35,7 +35,7 @@ use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
 mod boolean;
 mod calls;
 mod prepass;
-pub(crate) use prepass::{capsule, take_anchor};
+pub(crate) use prepass::{as_carried, capsule, carried, take_anchor};
 mod vocabulary;
 use calls::*;
 use prepass::*;

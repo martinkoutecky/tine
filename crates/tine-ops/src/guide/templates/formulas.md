@@ -17,6 +17,7 @@ icon:: 🧮
 	- 1. Make a table (see [[Features/Sheets]]) with at least one field to compute from, for example a `hours=number` column.
 	- 2. **Right-click a table column header** — or right-click the table body / open its **⋮** menu — and choose **Add formula…**. Give it a short lowercase name like `plan`.
 	- 3. The **visual builder** opens. You build the value by clicking *faces* — no syntax to memorize. Press **Save** and a read-only column appears, filling in live.
+	- Leaving the box keeps what you typed, as **Save** does, also with a mistake in it: the column then shows the error. **Cancel** and Escape drop it, and Undo brings the old formula back. A new formula without a usable name is called `formula-1` and so on.
 	- 4. To change it later, right-click the formula column and choose **Edit formula…**.
 - ## The building blocks
 	- **Value face** — click it to open a picker with these sections:

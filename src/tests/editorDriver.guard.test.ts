@@ -39,9 +39,11 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/references/view/ExportModal.qd6.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/references/view/ExportModal.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/components/FormulaEditor.test.tsx", "Standalone formula-editor-textarea (FormulaEditor.tsx)."],
+  ["src/components/FormulaEditor.leave.test.tsx", "Standalone formula-editor-textarea (FormulaEditor.tsx)."],
   ["src/references/view/LinkedReferences.copy.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/components/GraphVerification.test.tsx", "Graph report comparison input (GraphVerification.tsx)."],
   ["src/query/QueryTextPane.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
+  ["src/query/QueryTextLeave.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
   ["src/query/refusedQuery.test.tsx", "The query text pane (QueryBuilderView.tsx)."],
   ["src/components/graphResourceEpoch.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
 ]);

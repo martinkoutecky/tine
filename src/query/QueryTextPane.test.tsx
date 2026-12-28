@@ -23,8 +23,8 @@ import { setActiveLocale } from "../i18n";
 //  - **Both landing paths take the same gate.** A parse that succeeds for text
 //    the user has replaced is stale; a parse that FAILS for it is worse, because
 //    it reads as "your current text is broken" about text nobody has judged.
-//  - **Save never writes an earlier good parse.** The button is enabled only for
-//    a good parse OF THE CURRENT REVISION.
+//  - **Save never writes an earlier good parse.** What is saved is the text as it
+//    stands, read anew when its check has not answered; also with a mistake in it.
 //  - **A refusal is shown, never swallowed** (I-4/I-9), and a rejection keeps the
 //    last reading on screen, greyed, rather than reporting a typo as an empty
 //    graph.
@@ -212,7 +212,6 @@ describe("I-20: only an answer about what is on screen right now", () => {
       // The FIRST parse now succeeds — for text nobody is looking at.
       parser.resolve("@block and task is TODO", parsedOf(taskFilter(["TODO"])));
       await settle();
-      expect(saveButton().disabled).toBe(true);
       expect(builder.changes).toHaveLength(0);
 
       // The second one lands and is the one that counts.
@@ -252,7 +251,7 @@ describe("I-20: only an answer about what is on screen right now", () => {
     }
   });
 
-  it("drops an answer for a session that was replaced underneath the pane", async () => {
+  it("keeps what is typed when the session is replaced underneath the pane", async () => {
     const parser = deferredParser();
     const builder = mountBuilder(session(taskFilter(["TODO"])));
     try {
@@ -267,7 +266,8 @@ describe("I-20: only an answer about what is on screen right now", () => {
 
       parser.resolve("@block and task is TODO", parsedOf(taskFilter(["TODO"])));
       await settle();
-      expect(saveButton().disabled).toBe(true);
+      expect(textarea().value).toBe("@block and task is TODO");
+      expect(saveButton().disabled).toBe(false);
       expect(builder.changes).toHaveLength(0);
     } finally {
       builder.dispose();
@@ -287,8 +287,8 @@ describe("I-20: only an answer about what is on screen right now", () => {
       await settle();
       expect(document.querySelector(".query-text-pane")).toBeNull();
 
-      // The in-flight answer lands into a pane that no longer exists. Nothing
-      // is rendered and nothing is committed.
+      // Closing saves, but the engine gives no reading of this text at all:
+      // nothing is committed, and nothing is rendered into the closed pane.
       parser.reject("@block and task is BROKEN", new Error("unknown marker `BROKEN`"));
       await settle();
       expect(builder.changes).toHaveLength(0);
@@ -317,7 +317,6 @@ describe("invalid text is recoverable, not destructive", () => {
       type(source);
       expect(errorText()).toContain("请使用标题和显示控件编辑选项映射");
       expect(textarea().value).toBe(source);
-      expect(saveButton().disabled).toBe(true);
     } finally { builder.dispose(); await setActiveLocale("en"); }
   });
   it("keeps the rows on screen greyed while the text is invalid, and clears on repair", async () => {
@@ -343,7 +342,7 @@ describe("invalid text is recoverable, not destructive", () => {
       // Once, not twice: the structured item carries it and the status line
       // stands down.
       expect(document.querySelectorAll(".query-text-pane-error")).toHaveLength(0);
-      expect(saveButton().disabled).toBe(true);
+      expect(saveButton().disabled).toBe(false);
       // The last reading that RAN is still drawn — blanking it would report a
       // typo as an empty graph.
       expect(sheet.querySelectorAll(".qs-row").length).toBe(rowsBefore);
@@ -375,7 +374,6 @@ describe("invalid text is recoverable, not destructive", () => {
       expect(errorText()).toContain("options map");
       expect(errorText()).toContain("Display");
       expect(parse).not.toHaveBeenCalled();
-      expect(saveButton().disabled).toBe(true);
     } finally {
       builder.dispose();
     }
@@ -458,8 +456,9 @@ describe("§4.3.2: the diagnostic's own structure survives to the UI", () => {
       expect(items[1].classList.contains("is-disabled")).toBe(true);
       expect(items[1].textContent).toContain("the query still runs");
       // A disabled-only diagnostic does not invalidate (§3.5); this parse has a
-      // live one too, so it does.
-      expect(saveButton().disabled).toBe(true);
+      // live one too, so it does: the sheet is stale. The text is saved all the same.
+      expect(document.querySelector(".qs-sheet")!.classList.contains("qs-sheet-stale")).toBe(true);
+      expect(saveButton().disabled).toBe(false);
     } finally {
       builder.dispose();
     }

@@ -339,3 +339,5 @@ unsaved-elsewhere-earlier = 同一页面的较早文字。
 unsaved-elsewhere-deletion = 一次未完成的删除。
 unsaved-elsewhere-unreadable = Tine 无法读取此文件或文件夹：{ $file }
 unsaved-elsewhere-failed = 无法处理这些未保存的文字：{ $error }
+
+typed-text-page-busy = Tine 正在重命名或恢复页面。您输入的文字仍在此框中：请稍后再离开此框。

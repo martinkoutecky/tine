@@ -32,7 +32,7 @@ use crate::ir::{
     Anchor, Attr, CmpOp, Diagnostic, DiagnosticKind, Filter, Leaf, Quant, Query, Rel, SortDir,
     Source, Value, ViewSettings,
 };
-use crate::tql::{capsule, read_condition, take_anchor, Scope};
+use crate::tql::{as_carried, capsule, carried, read_condition, take_anchor, Scope};
 use crate::tql_scan::{has_note, Scan};
 use crate::{macro_text, FormFamily};
 use tine_config::date::JournalFormat;
@@ -82,7 +82,9 @@ pub enum PrintDialect {
 /// `og_expressible`, so an unsupported authored query can still have its title
 /// edited. It requires a source-backed query whose macro dialect matches the
 /// source variant; a `Builder` query is refused, because there is no authored
-/// form to preserve. `advanced_macro` is source-preserving whether or not the
+/// form to preserve. A TQL text that a macro cannot hold (a line end, `}`, an open
+/// quote) is written as the call that carries it, and is read back to the letter.
+/// `advanced_macro` is source-preserving whether or not the
 /// flag is set — Q13 keeps advanced filters read-only.
 ///
 /// Every macro dialect validates its final argument before returning: the
@@ -112,13 +114,29 @@ pub fn query_print(
         }
         // The pane is not a document: no options, no view directives, no
         // macro-safety check.
-        return Ok(match refused_whole(query) {
-            Some((original, _)) => original.to_string(),
+        return Ok(match typed_with_a_mistake(query) {
+            Some(original) => original.to_string(),
             None => print_tql(&tql_reading(query)),
         });
     }
     let argument = if preserve_form || dialect == PrintDialect::AdvancedMacro {
-        preserved_form(query, dialect)?
+        let argument = preserved_form(query, dialect)?;
+        match &query.source {
+            Source::Tql {
+                original,
+                og_options,
+            } => {
+                // Blanks around a text are no part of it.
+                let text = original.trim();
+                let argument = with_options(text.to_string(), og_options);
+                if stands_as_typed(&argument, text, og_options, format, parse_inline) {
+                    argument
+                } else {
+                    with_options(carried(text), og_options)
+                }
+            }
+            _ => argument,
+        }
     } else if let Some((_, reason)) = refused_whole(query) {
         return Err(reason.clone());
     } else {
@@ -148,6 +166,12 @@ pub fn query_print(
     } else {
         FormFamily::Edn
     };
+    if !crate::query_source_within_limit(&argument) {
+        return Err(Diagnostic::new(
+            DiagnosticKind::Size,
+            "the query source is too large",
+        ));
+    }
     macro_text::check_macro_argument(&argument, family, format, parse_inline)?;
     Ok(argument)
 }
@@ -160,6 +184,36 @@ fn refused_whole(query: &Query) -> Option<(&str, &Diagnostic)> {
     };
     let reason = query.diagnostics.iter().find(|d| !d.disabled)?;
     crate::tql::refused_whole(original).then_some((original, reason))
+}
+
+/// The text of a TQL query as it was typed, when it has a mistake and nothing
+/// in its tree was changed since. A capsule in it is no typed text.
+fn typed_with_a_mistake(query: &Query) -> Option<&str> {
+    if let Some((original, _)) = refused_whole(query) {
+        return Some(original);
+    }
+    let Source::Tql { original, .. } = &query.source else {
+        return None;
+    };
+    let read = crate::tql::parse_tql(original, &()).0;
+    (query.is_invalid()
+        && (read.anchor, &read.filter) == (query.anchor, &query.filter)
+        && !original.contains("raw_hex("))
+    .then_some(original)
+}
+
+/// Whether a macro holds `argument` as it is and gives `text` back to the letter.
+fn stands_as_typed(
+    argument: &str,
+    text: &str,
+    options: &str,
+    format: &JournalFormat,
+    parse_inline: macro_text::InlineParse,
+) -> bool {
+    macro_text::check_macro_argument(argument, FormFamily::Tql, format, parse_inline).is_ok()
+        && as_carried(text).is_none()
+        && macro_text::split_trailing_map(argument, FormFamily::Tql, format)
+            == (text.to_string(), options.to_string())
 }
 
 /// Whether `candidate` reads back through the shared EDN macro reader as one

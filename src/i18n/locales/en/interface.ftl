@@ -354,3 +354,6 @@ unsaved-elsewhere-earlier = An earlier text of the same page.
 unsaved-elsewhere-deletion = A deletion that was not finished.
 unsaved-elsewhere-unreadable = Tine can't read this file or folder: { $file }
 unsaved-elsewhere-failed = Could not get at these unsaved texts: { $error }
+
+# A formula or query box that is left while the page takes no text.
+typed-text-page-busy = Tine is renaming or restoring pages. Your text is still in this box: leave it again in a moment.

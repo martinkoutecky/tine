@@ -53,8 +53,10 @@ import { t, msg } from "../i18n";
 import { Rich } from "../i18n/Rich";
 import { QueryLivePreview } from "./QueryLivePreview";
 import { readLatestOr } from "../interface";
-import { requestFrame } from "../windowRealm";
+import { activeElement, requestFrame } from "../windowRealm";
 import { createGraphResource } from "../graphResource";
+import { node as docNode, pinPageWhileDrafting, registerEditExitGuard, trackAssetWrite } from "../document";
+import { pushToast } from "../toasts";
 
 /** One animation frame later on the active window's clock (a timer where there
  * is no rAF); returns the canceller (OG-MULTIWINDOW P1). */
@@ -65,9 +67,10 @@ const cancelFrame = (cancel: (() => void) | undefined) => cancel?.();
 
 export type { RegistryAccess };
 
+/** `typed`: `next` was read from a text; that text is what is saved when it has a mistake. */
 export type QueryBuilderChange =
-  | ((next: BuilderSession) => void)
-  | ((next: BuilderSession) => Promise<boolean>);
+  | ((next: BuilderSession, typed?: true) => void)
+  | ((next: BuilderSession, typed?: true) => Promise<boolean>);
 
 /** One landed registry read, tagged with the graph scope and declaration
 *  revision it answers — and carrying either the snapshot or the terminal
@@ -105,6 +108,8 @@ const PANE_DEBOUNCE_MS = 150;
 /** The handle the sheet's `⟨advanced⟩` control and its retained rows use to reach the text. */
 export interface PaneHandle {
   focus: () => void;
+  /** Escape and Cancel: what was typed is not kept. */
+  discard: () => void;
   /** Put the selection on a span of the CURRENT draft, when there is one that belongs to this exact text. */
   select: (span: Span, forText: string) => void;
 }
@@ -118,7 +123,7 @@ interface PaneDiagnostics {
   items: Diagnostic[];
 }
 
-/** The query text pane. */
+/** The query text pane. Its text is saved when the pane is left, whatever the way, also with a mistake in it. */
 function QueryTextPane(props: {
   session: () => BuilderSession | undefined;
   dialect: Extract<QueryPrintDialect, "og" | "tql">;
@@ -126,8 +131,8 @@ function QueryTextPane(props: {
   visible: () => boolean;
   /** A successful parse of the current revision: the new filter/anchor, ready to be shown. */
   onParsed: (query: Query) => void;
-  /** Commit the last-good parse. Enabled only when the current revision parsed. */
-  onCommit: (query: Query) => void;
+  /** The pane is left: what saves a reading of its text in the query it belongs to. False: not saved. */
+  onLeave: () => (query: Query) => void | Promise<boolean>;
   onStale: (stale: boolean) => void;
   /** Published while mounted so the sheet above can bring the user here. */
   handle?: (handle: PaneHandle | null) => void;
@@ -140,6 +145,8 @@ function QueryTextPane(props: {
   dismiss?: () => void;
 }): JSX.Element {
   const [draft, setDraft] = createSignal<string | null>(null);
+  /** The draft is being saved, or is saved and its query is not read again yet. */
+  const [kept, setKept] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
   const [pending, setPending] = createSignal(false);
   const [good, setGood] = createSignal<Query | null>(null);
@@ -150,7 +157,10 @@ function QueryTextPane(props: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
   let textarea: HTMLTextAreaElement | undefined;
+  // The graph or Tine is left.
+  onCleanup(registerEditExitGuard(() => { leave(); return true; }));
   onCleanup(() => {
+    leave();
     clearTimeout(timer);
     // Disposal invalidates every outstanding response.
     disposed = true;
@@ -193,9 +203,12 @@ function QueryTextPane(props: {
     return landed.query === current.query && landed.view === current.view ? landed : undefined;
   };
 
-  // A session arriving from outside the pane (a chip edit, a save landing, a different block) invalidates …
+  // A session arriving from outside the pane (a chip edit, a save landing) replaces what the pane shows, but
+  // never what is typed in it and not saved.
   createEffect(() => {
     props.session();
+    if (untrack(() => draft() !== null && !kept())) return;
+    setKept(false);
     setRevision((n) => n + 1);
     setGoodRevision(null);
     clearTimeout(timer);
@@ -243,7 +256,32 @@ function QueryTextPane(props: {
     props.onParsed(parsed.query);
   };
 
+  const leave = () => {
+    const typed = untrack(draft);
+    if (typed === null || untrack(() => kept() || typed === printedNow()?.text)) return;
+    const mine = revision(), checked = goodRevision() === mine ? good() : null, save = props.onLeave();
+    setKept(true);
+    const refused = (why?: string) => {
+      if (disposed) pushToast(msg("editor-block-edit-refused", { detail: why ?? "" }), "error", { copyText: typed });
+      else if (accepts(mine)) { setKept(false); if (why) setError(why); }
+    };
+    void trackAssetWrite((async () => {
+      try {
+        let query = checked;
+        if (!query) {
+          const landed = await readOwned(graphOwner(), backend().parseQuery(typed, props.dialect));
+          if (landed.kind === "stale") return;
+          query = landed.value.query;
+        }
+        const mistake = query.diagnostics?.find((d) => !d.disabled);
+        // Only TQL has a place for a text with a mistake; the workspace's own box keeps the other.
+        if (mistake && props.dialect === "og" || await save(query) === false) refused(mistake?.message);
+      } catch (error) { refused(errorMessage(error)); }
+    })());
+  };
+
   const onInput = (next: string) => {
+    setKept(false);
     setDraft(next);
     const mine = revision() + 1;
     setRevision(mine);
@@ -261,13 +299,17 @@ function QueryTextPane(props: {
     timer = setTimeout(() => void run(next, mine), PANE_DEBOUNCE_MS);
   };
 
-  /** Only a good parse OF THE CURRENT REVISION is saveable. */
-  const savable = () =>
-    draft() !== null && !pending() && !error() && good() !== null && goodRevision() === revision();
+  const unsaved = () => draft() !== null && !kept();
+  /** What is wrong with the text shown: the check's answer for a draft, the saved query's own else. */
+  const shownDiagnostics = (): PaneDiagnostics | null => {
+    if (draft() !== null) return diagnostics();
+    const query = props.session()?.query, items = query?.diagnostics;
+    return items?.length && query?.source.kind === "tql" ? { revision: revision(), text: query.source.original, items } : null;
+  };
 
   // **Spans are already UTF-16 code units** (`queryIr.ts`: converted once, at the Rust boundary, precisely …
   const spanFor = (diagnostic: Diagnostic): Span | null => {
-    const current = diagnostics();
+    const current = shownDiagnostics();
     const span = diagnostic.span;
     if (!current || !span) return null;
     if (current.revision !== revision() || current.text !== text()) return null;
@@ -279,7 +321,7 @@ function QueryTextPane(props: {
     textarea.focus();
     textarea.setSelectionRange(span.start, span.end);
   };
-  onMount(() => props.handle?.({ focus: () => textarea?.focus(), select }));
+  onMount(() => props.handle?.({ focus: () => textarea?.focus(), discard: () => setDraft(null), select }));
 
   const find = nameFilter();
   /** The registry keys that CONTAIN the token an unknown identifier names. */
@@ -295,11 +337,16 @@ function QueryTextPane(props: {
   };
 
   return (
-    <div class="query-text-pane">
+    // A press on a button in the pane does not leave it, also where a button takes no focus (WebKit).
+    <div class="query-text-pane" onMouseDown={(event) => { if ((event.target as Element).closest("button")) event.preventDefault(); }} onFocusOut={(event) => {
+      // The focus of a window that is only put aside stays where it is.
+      if (event.currentTarget.contains(event.relatedTarget as Node | null) || event.currentTarget.contains(activeElement())) return;
+      leave();
+    }}>
       <label class="query-text-pane-label" for={undefined}>
         {props.dialect === "tql" ? t("query-query-builder-query-text") : t("query-query-builder-raw-query-dsl")}
       </label>
-      <textarea data-typed="waits"
+      <textarea data-typed="leave"
         ref={textarea}
         class="qb-input query-text-pane-input"
         classList={{ "query-text-pane-invalid": !!error() }}
@@ -326,23 +373,23 @@ function QueryTextPane(props: {
           class="query-text-pane-actions"
           cancel={<Show when={props.dismiss}>
             {(dismiss) => (
-              <button type="button" class="qc-done query-text-pane-dismiss" onClick={() => dismiss()()}>
-                {draft() !== null ? t("query-calm-cancel") : t("query-calm-done")}</button>
+              <button type="button" class="qc-done query-text-pane-dismiss" onClick={() => { setDraft(null); dismiss()(); }}>
+                {unsaved() ? t("query-calm-cancel") : t("query-calm-done")}</button>
             )}
           </Show>}
           primary={<button
             type="button"
             class="qb-commit query-text-pane-save"
-            disabled={!savable()}
-            onClick={() => { const q = good(); if (q) props.onCommit(q); }}
+            disabled={!unsaved()}
+            onClick={() => { textarea?.focus(); leave(); }}
           >
             {t("query-query-builder-save-query-text")}</button>} />
       </div>
       {/* The structured half of §4.3.2: the kind, the span, the parser's own
           alternatives, and whether the diagnostic is inside an `off` subtree. */}
-      <Show when={diagnostics()?.items.length}>
+      <Show when={shownDiagnostics()?.items.length}>
         <ul class="query-text-pane-diagnostics">
-          <For each={diagnostics()!.items}>
+          <For each={shownDiagnostics()!.items}>
             {(diagnostic) => (
               <li
                 class="query-text-pane-diagnostic"
@@ -358,7 +405,7 @@ function QueryTextPane(props: {
                     <button
                       type="button"
                       class="query-text-pane-locate"
-                      onClick={() => select(span(), diagnostics()!.text)}
+                      onClick={() => select(span(), shownDiagnostics()!.text)}
                     >
                       {t("query-query-builder-show-me")}</button>
                   )}
@@ -554,9 +601,9 @@ export function QueryBuilder(props: {
   let inlinePanel: HTMLDivElement | undefined;
   const focusQuery = () => builderEl?.closest(".query-block")?.querySelector<HTMLElement>(".qc-actions > summary")?.focus();
   const closeInline = () => { setOpen(false); focusQuery(); };
-  const change = (next: BuilderSession): void | Promise<boolean> => {
-    const outcome = props.onChange(next);
-    if (!props.inline) return outcome;
+  const change = (next: BuilderSession, typed?: true): void | Promise<boolean> => {
+    const outcome = props.onChange(next, typed);
+    if (!props.inline || typed) return outcome;
     // Applying a value removes its popover and a reparse can replace the
     // condition rows. Recover only focus that fell onto the body, never a
     // user's deliberate move to another control while the save was pending.
@@ -682,8 +729,7 @@ export function QueryBuilder(props: {
     return outcome;
   };
   /** §4.3.1 carry-forward: a parse replaces only the filter, the anchor and the diagnostics. */
-  const carryForward = (parsed: Query): Query => {
-    const current = props.session();
+  const carryForward = (parsed: Query, current = props.session()): Query => {
     const options = current && current.query.source.kind !== "builder"
       ? current.query.source.og_options ?? ""
       : "";
@@ -816,14 +862,13 @@ export function QueryBuilder(props: {
           notice={props.notice}
           handle={setPaneHandle}
           onParsed={(parsed) => setPaneQuery(carryForward(parsed))}
-          onCommit={(parsed) => {
-            const current = props.session();
-            if (!current) return;
-            // Like a condition Apply, continue editing in the same panel.
-            // Save becomes disabled as the session is replaced; focus the
-            // textarea first so native WebKit cannot drop focus onto the body.
-            if (props.inline) paneHandle()?.focus();
-            void change({ query: carryForward(parsed), view: current.view });
+          onLeave={() => {
+            const current = props.session(), page = props.blockId && docNode(props.blockId)?.page;
+            const unpin = page ? pinPageWhileDrafting(() => page) : undefined;
+            return async (parsed) => {
+              try { return !!current && await change({ query: carryForward(parsed, current), view: current.view }, true) !== false; }
+              finally { unpin?.(); }
+            };
           }}
           onStale={(value) => {
             setStale(value);
@@ -887,7 +932,7 @@ export function QueryBuilder(props: {
           <Show when={props.sheetAlwaysOpen}>{sheet()}</Show>
           <Show when={props.inline && open()}>
             <div ref={inlinePanel} class="qc-panel" onClick={stop} onMouseDown={(event) => event.stopPropagation()}
-              onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); closeInline(); } }}>
+              onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); paneHandle()?.discard(); closeInline(); } }}>
               <Show when={tab() === "filter"} fallback={footer()}>{sheet()}</Show>
               {/* GH #619 c6 (D-20261018-Q619, UI1): Done sits bottom-right under the conditions. The text
                   tab keeps Save and its dismiss together in the pane, at the same trailing end. */}
@@ -899,7 +944,7 @@ export function QueryBuilder(props: {
             </div>
           </Show>
           <Show when={!props.inline && open() && !props.sheetAlwaysOpen}>
-            <FloatingBox id={sheetLayerId} at={sentenceEl!} gap={0} veilClass="qs-overlay" class="qs-sheet-anchor" dismiss={() => setOpen(false)}>
+            <FloatingBox id={sheetLayerId} at={sentenceEl!} gap={0} veilClass="qs-overlay" class="qs-sheet-anchor" dismiss={(reason) => { if (reason === "escape") paneHandle()?.discard(); setOpen(false); }}>
               {sheet()}
             </FloatingBox>
           </Show>

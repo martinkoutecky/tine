@@ -140,9 +140,9 @@ describe("FormulaEditor", () => {
     dispose();
   });
 
-  it("shows live parse errors and disables save", () => {
+  it("shows live parse errors", () => {
     loadEditorDoc();
-    const { root, dispose } = mount(() => <FormulaEditor />);
+    const { dispose } = mount(() => <FormulaEditor />);
     openFormulaEditor({
       mode: "add",
       ownerId: "table",
@@ -160,7 +160,6 @@ describe("FormulaEditor", () => {
     expect([...document.querySelectorAll(".formula-editor-error")].map((el) => el.textContent).join("\n")).toContain(
       "Expected expression"
     );
-    expect(saveButton(root).disabled).toBe(true);
     dispose();
   });
 
@@ -191,9 +190,9 @@ describe("FormulaEditor", () => {
     dispose();
   });
 
-  it("blocks duplicate names in add mode", () => {
+  it("says that a name is taken in add mode", () => {
     loadEditorDoc();
-    const { root, dispose } = mount(() => <FormulaEditor />);
+    const { dispose } = mount(() => <FormulaEditor />);
     openFormulaEditor({
       mode: "add",
       ownerId: "table",
@@ -209,7 +208,6 @@ describe("FormulaEditor", () => {
     input(name);
 
     expect(document.querySelector(".formula-editor-error")?.textContent).toContain("already exists");
-    expect(saveButton(root).disabled).toBe(true);
     dispose();
   });
 
@@ -284,7 +282,10 @@ describe("FormulaEditor", () => {
     loadEditorDoc();
     const { root, dispose } = mount(() => <FormulaEditor />);
     const thaw = tryFreezeGraphRewrite()!;
-    openFormulaEditor({ mode: "edit", ownerId: "table", x: 10, y: 10, name: "kept", expr: "1 + 2", formulas: [], fields: [], home });
+    openFormulaEditor({ mode: "edit", ownerId: "table", x: 10, y: 10, name: "kept", expr: "1 +", formulas: [], fields: [], home });
+    const textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    textarea.value = "1 + 2";
+    input(textarea);
     saveButton(root).click();
     expect(document.querySelector(".formula-editor-btn")).not.toBeNull();
     expect(stored()).toBeNull();
@@ -295,28 +296,36 @@ describe("FormulaEditor", () => {
     dispose();
   });
 
-  it("opens a conditional whose THEN is a 10,000-term sum without throwing, and saves it unchanged (og C, I-22)", () => {
+  it("opens a conditional whose THEN is a 10,000-term sum without throwing, and saves it as it was typed (og C, I-22)", () => {
     loadEditorDoc();
     const { root, dispose } = mount(() => <FormulaEditor />);
     const expr = `if(true, ${"1 + ".repeat(10_000)}1, 0)`;
     openFormulaEditor({
       mode: "edit", ownerId: "table", x: 10, y: 10, name: "long",
-      expr, formulas: [], fields: [], home: { kind: "block", id: "table" },
+      expr: `${expr} +`, formulas: [], fields: [], home: { kind: "block", id: "table" },
     });
+    const textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    textarea.value = expr;
+    input(textarea);
+    rawToggle(root).click();
     expect(document.querySelector(".formula-builder-if")).not.toBeNull();
     saveButton(root).click();
     expect(decodeFormulaExpr(blockProperty("table", "tine.formula.long") ?? "")).toBe(expr);
     dispose();
   });
 
-  it("opens a 13,000-link transform chain (to the 64 KiB cap) without throwing, and saves it unchanged (og C, I-22)", () => {
+  it("opens a 13,000-link transform chain (to the 64 KiB cap) without throwing, and saves it as it was typed (og C, I-22)", () => {
     loadEditorDoc();
     const { root, dispose } = mount(() => <FormulaEditor />);
     const expr = `points${".abs()".repeat(5_000)}${".day".repeat(8_000)}`;
     openFormulaEditor({
       mode: "edit", ownerId: "table", x: 10, y: 10, name: "chain",
-      expr, formulas: [], fields: ["points"], home: { kind: "block", id: "table" },
+      expr: `${expr} +`, formulas: [], fields: ["points"], home: { kind: "block", id: "table" },
     });
+    const textarea = document.querySelector(".formula-editor-textarea") as HTMLTextAreaElement;
+    textarea.value = expr;
+    input(textarea);
+    rawToggle(root).click();
     saveButton(root).click();
     expect(decodeFormulaExpr(blockProperty("table", "tine.formula.chain") ?? "")).toBe(expr);
     dispose();

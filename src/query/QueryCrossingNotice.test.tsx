@@ -145,7 +145,7 @@ async function saveThroughPane(root: HTMLElement, text: string): Promise<void> {
 function arrangeCrossing(dismissed: string[] = []): void {
   vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
-  vi.spyOn(backend(), "printQuery").mockResolvedValue("-- task DONE");
+  vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql" ? "-- task TODO" : "-- task DONE");
   vi.spyOn(backend(), "getAppBool").mockImplementation(async (key, fallback) =>
     key === NOTICE_KEY ? dismissed.includes("query-crossing") : fallback);
   resetDismissedNoticesForTests();

@@ -125,9 +125,12 @@ fn only_text_that_cannot_stand_by_itself_is_written_as_a_capsule() {
     // An open quote would swallow the end of the macro, so there it is a capsule.
     let tag = parse("#it's and #b");
     let pane = print(&tag, PrintDialect::Tql).unwrap();
-    assert_eq!(pane, "#it's and [[b]]");
+    assert_eq!(pane, "#it's and #b");
     assert_eq!(kept(&open(&save(&tag)).filter), kept(&tag.filter));
-    assert_eq!(print(&open(&save(&tag)), PrintDialect::Tql).unwrap(), pane);
+    assert_eq!(
+        print(&open(&save(&tag)), PrintDialect::Tql).unwrap(),
+        "#it's and [[b]]"
+    );
     // One that does not apply is as good as any other on its own row.
     let hex = |text| encode_raw_hex(text);
     let valid = format!(
@@ -375,7 +378,7 @@ fn a_query_refused_as_a_whole_is_written_by_nothing_but_its_text() {
             &JournalFormat::default(),
             tine_text::bound::parse_inline_bounded,
         );
-        assert!(same.map_or(true, |same| same == text), "{text}");
+        assert_eq!(open(&same.unwrap()).source.original(), Some(text));
     }
 }
 
@@ -524,4 +527,89 @@ fn printing_kept_conditions_takes_time_in_proportion_to_their_length() {
         best = (best.0.min(time(4_000)), best.1.min(time(32_000)));
     }
     assert!(best.1 < best.0 * 16, "{best:?}");
+}
+
+/// The box of a query edited as text is left with `text` in it: what is written.
+fn leave_box(text: &str, options: &str) -> Result<String, Diagnostic> {
+    let today = JournalDate::from_ordinal(20260904);
+    let mut query = parse_query_input(text, QueryInput::Tql, today, &()).0;
+    if let Source::Tql { og_options, .. } = &mut query.source {
+        *og_options = options.to_string();
+    }
+    query_print(
+        &query,
+        &ViewSettings::default(),
+        PrintDialect::TqlMacro,
+        true,
+        &JournalFormat::default(),
+        tine_text::bound::parse_inline_bounded,
+    )
+}
+
+/// The texts a macro holds as typed (true), and those it does not (false).
+const LEFT: &[(bool, &str)] = &[
+    (true, "#a and"),
+    (true, "(#a"),
+    (true, "@page and ("),
+    (true, "stat = 'x'"),
+    (true, "#b and   stat = 'x'"),
+    (false, "#a and {"),
+    (true, "true and"),
+    (true, "cont\u{e9}nt = '\u{732b} it''s' and #b"),
+    (false, "content = 'x"),
+    (false, "#it's and #b"),
+    (false, "#a and [[b"),
+    (false, "#a }} b"),
+    (false, "#a } b"),
+    (false, "#{a"),
+    (false, "#a and\n#b and"),
+    (false, "#a\n-- and #b\nand"),
+    (false, "[[a]] and"),
+    (false, "#a {:title \"x\"}"),
+    (false, "content = 'a}b'"),
+    (false, "raw_hex('syntax', '2361')"),
+];
+
+/// A text with a mistake comes back from its block to the letter, with the same
+/// error, whatever is in it, and nothing of it is left beside the macro.
+#[test]
+fn a_text_left_in_its_box_comes_back_as_typed_with_its_error() {
+    let today = JournalDate::from_ordinal(20260904);
+    for &(as_typed, text) in LEFT {
+        for options in ["", "{:title \"T\"}"] {
+            let argument = leave_box(text, options).unwrap_or_else(|e| panic!("{text}: {e:?}"));
+            assert_eq!(argument.starts_with(text), as_typed, "{text}: {argument}");
+            let raw = format!("before {{{{tine-query {argument}}}}} after");
+            let found = crate::query_macro_extents(&raw);
+            assert_eq!(found.len(), 1, "{raw}");
+            assert_eq!(found[0].argument, argument);
+            assert_eq!(&raw[found[0].end..], " after");
+            let read = open(&argument);
+            let typed = parse_query_input(text, QueryInput::Tql, today, &()).0;
+            assert_eq!(read.source.original(), Some(text));
+            assert_eq!(read.source.og_options(), options);
+            assert_eq!(
+                (&read.filter, &read.diagnostics),
+                (&typed.filter, &typed.diagnostics)
+            );
+            if read.is_invalid() && !text.contains("raw_hex(") {
+                assert_eq!(print(&read, PrintDialect::Tql).unwrap(), text);
+            }
+        }
+    }
+}
+
+#[test]
+fn blanks_around_a_text_left_in_its_box_are_no_part_of_it() {
+    assert_eq!(leave_box(" #a and \n", "").unwrap(), "#a and");
+    assert_eq!(
+        leave_box("#a and ", "{:title \"T\"}").unwrap(),
+        "#a and {:title \"T\"}"
+    );
+}
+
+#[test]
+fn a_text_too_long_for_a_block_is_refused() {
+    let long = format!("#a and\n{}", "x".repeat(crate::QUERY_SOURCE_MAX_BYTES / 2));
+    assert_eq!(leave_box(&long, "").unwrap_err().kind, DiagnosticKind::Size);
 }
