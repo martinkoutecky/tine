@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
+- Unsaved texts of a graph Tine cannot find (folder gone or renamed, drive not connected, another graph in its place) can now be read and copied in **Unsaved work**; All graphs says they exist, the recovery notice can show them before you recover them into the open graph, and a checkbox beside them ends that reminder for good.
+
 - The top block of a zoom or of a right-sidebar card now folds there: its arrow, Mod+Up and Mod+Down, Set depth and the fold commands act in that view only and write nothing to your files (it used to fold the block on its page, unseen) (#1089).
 - With `:outliner/block-title-collapse-enabled? true` in `config.edn`, a folded block shows its first line only, as in Logseq (#1135).
 - Folding a section under today's journal now folds its block on the Journal sections page, so it stays folded tomorrow and after a restart, and `config.edn` default queries no longer forget their fold each day (#957).

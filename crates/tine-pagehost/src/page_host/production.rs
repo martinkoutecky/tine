@@ -32,8 +32,8 @@ mod guard;
 #[path = "production_read_back.rs"]
 mod read_back;
 use dates::{page_date, Date};
-pub use drafts_dir::drafts_dir_empty;
 use drafts_dir::list;
+pub use drafts_dir::{drafts_dir_empty, kept_drafts, KeptDraft, KeptDraftPage};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;

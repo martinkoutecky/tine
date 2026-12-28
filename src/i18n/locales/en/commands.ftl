@@ -185,3 +185,4 @@ command-sidebar-open-today = Open today's journal in right sidebar
 command-sidebar-open-current-page = Open current page in right sidebar
 command-favorites-write-to-config = Write favorites to config.edn
 command-ui-unsaved-work = Unsaved work
+all-graphs-missing-texts = Unsaved texts of graphs that are not here ({ $count })

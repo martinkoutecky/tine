@@ -31,6 +31,7 @@ export interface MessageArgs {
   "about-version-label": { "build": string | number; "product": string | number; "version": string | number };
   "about-website": {};
   "all-graphs-keyboard-help": {};
+  "all-graphs-missing-texts": { "count": string | number };
   "all-graphs-new-window-help": {};
   "annotation-body-open-in-pdf-p": { "pageNumber": string | number };
   "app-capture-couldn-t-be-saved-its-text": {};
@@ -2626,6 +2627,7 @@ export interface MessageArgs {
   "root-recovery-current-unsaved": {};
   "root-recovery-failed": { "error": string | number };
   "root-recovery-lock-unavailable": {};
+  "root-recovery-look": {};
   "root-recovery-moved-durability-unwitnessed": {};
   "root-recovery-not-now": {};
   "root-recovery-notice": { "location": string | number };
@@ -3414,6 +3416,15 @@ export interface MessageArgs {
   "ui-ui-could-not-load-display-preference": {};
   "ui-ui-could-not-save-journal-title-format": { "value1": string | number };
   "ui-ui-pdf-export-needs-the-desktop-app-a-mobile-webview-cannot": {};
+  "unsaved-elsewhere-deletion": {};
+  "unsaved-elsewhere-earlier": {};
+  "unsaved-elsewhere-failed": { "error": string | number };
+  "unsaved-elsewhere-graph": { "folder": string | number; "name": string | number };
+  "unsaved-elsewhere-help": {};
+  "unsaved-elsewhere-remind": {};
+  "unsaved-elsewhere-unnamed": {};
+  "unsaved-elsewhere-unnamed-help": {};
+  "unsaved-elsewhere-unreadable": { "file": string | number };
   "unsaved-recovery-copy-complete-recovery-data": {};
   "unsaved-recovery-copy-draft": {};
   "unsaved-recovery-host-unreachable": {};

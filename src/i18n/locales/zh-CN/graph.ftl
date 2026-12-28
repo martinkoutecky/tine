@@ -161,3 +161,4 @@ graph-move-refused = { $reason ->
    *[failed] 图谱未移动。（{ $detail }）
     }
 graph-switch-refused-texts = 您输入的文本无法保存到 Tine 的应用文件夹，因此未切换图谱：{ $places }。请复制文本，或释放一些磁盘空间。
+root-recovery-look = 查看文字
