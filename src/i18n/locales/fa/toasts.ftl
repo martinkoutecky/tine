@@ -158,6 +158,7 @@ manager-could-not-load-installed-themes = پوسته‌های نصب‌شده ب
 tray-the-tray-setting-was-saved-but-could-not = تنظیم سینی ذخیره شد، اما اکنون اعمال نشد.
 workspace-windows-at-most-extra-windows-can-be-open-at = حداکثر { $windowLimit } پنجرهٔ اضافی می‌تواند هم‌زمان باز باشد.
 workspace-windows-couldn-t-open-a-new-window = پنجرهٔ جدید باز نشد.
+workspaces-rename-not-saved = صفحه‌ای که نامش عوض شد در فضاهای کارِ بسته نام قدیمی را نگه می‌دارد: ذخیره نشدند ({ $error }).
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = تغییرات فضای کار دیده می‌شوند، اما همگام‌سازی پوشه ناموفق بود؛ شاید با قطع برق از بین بروند.
 zoom-could-not-apply-interface-zoom = بزرگ‌نمایی رابط اعمال نشد.
 ui-failure-custom-css = custom.css خوانده نشد. هیچ CSS سفارشی‌ای اعمال نشد؛ اگر تازه ویرایشش کردید، نسخهٔ قبلی همچنان برقرار است. فایل را اصلاح و دوباره ذخیره کنید.

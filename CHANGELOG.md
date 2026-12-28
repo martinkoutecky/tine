@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Text you typed that is still not in the file after a minute is now named in a strip at the bottom of every Tine window, with the time you typed it (or "earlier" for text kept from before) and a way to review it, whatever kept it from being saved (#1146).
 
 ### Changed
+- `tine prop set`, `tine prop remove` and `tine edit` refuse a change of `title` that would give the page another name, since its links would not follow. The message gives both names and says that pages are renamed with `tine page rename`.
 - The `/` menu offers a **Markdown table**, on an empty Markdown block only, beside **Tine table**, the new name of its "Table" ([#1046](https://github.com/martinkoutecky/tine/issues/1046)).
 - Tine's own tests and release checks now use the CodeMirror editor, the default, unless they name the old one.
 - Tine's Rust tests remove the temporary folders they made when they end, also after a failing test; a test that aborts its own process on purpose can still leave one.
@@ -30,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - Settings: the caret starts in the search box (not on a touch screen), Up, Down and Enter work in the results, and "System" in the Mode switch stays on one line. The spelling section says which system does the checking and offers dictionaries only on Linux. Tine now says so when it cannot read its settings file, and the graph menu (on macOS also the File menu) has New window for this graph and Open another graph in a new window. (GH #996, #1007, #1114, #1115, #1042, #1108)
 
 ### Fixed
+- After you rename a page, the workspaces that are not open show its new name too, in tabs, their history, split panes, windows, the sidebar and Recent. Before, such a tab showed an empty page of the old name.
 - When a sync tool or another editor replaces a file just as Tine has written it, Tine no longer says it saved yours. Your custom CSS stays in the editor, a setting is put into the other version, and a pasted or imported attachment gets the next free name. A git sync and a restored backup finish the other files and name the one that holds the other program's version.
 - In a Tine query (`{{tine-query …}}`), an apostrophe, an `@`, `--` or something like `-7d` inside a page name, a tag or a comment no longer drops a condition you switched off, or refuses the query. `day between [[2026-01-01]] and [[2026-01-31]]` works, and a switched-off line without `and` or `or` no longer breaks the query. A switched-off line keeps the note you wrote in it.
 - A condition of a Tine query (`{{tine-query …}}`) that Tine cannot read, such as `stat = 'x'`, stays in the block as you typed it when you change another condition in the query builder. Before, it was saved as `false`, and `content not like 5` as a condition every block meets. A query that cannot be read as a whole, such as `#a and`, opens as text, and its text is replaced only when you save a query Tine can read. A published page says why such a query could not run without showing any of its text.
