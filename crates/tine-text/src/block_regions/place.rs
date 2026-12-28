@@ -8,6 +8,7 @@
 //!   empty line where the content would take the row in. That line stays whole.
 //!   An Org drawer is read only at the title, so there it does break the line.
 //! - The end only where the parser reads the row there and no quote ends the block.
+use super::scan::{after_blank, date_key};
 use super::{newline, raw_range, splice, whole_line, BlockRegions, Planning, Property, Range};
 use crate::block_text::Coords;
 use lsdoc::ast::Block;
@@ -185,39 +186,35 @@ impl BlockRegions {
         }
         (edits, read)
     }
-    /// The dates a write of kind `which` replaces or clears, the block's own before those of
-    /// its title line. The one answer for the edit and for what the picker starts from.
-    pub(super) fn picked_over<'a>(&'a self, which: &'a str) -> impl Iterator<Item = &'a Planning> {
-        let dates = self.planning.iter().chain(&self.title_dates);
-        dates.filter(move |date| date.kind == which)
+    /// The dates a write of kind `which` replaces or clears: the one in the title line, if
+    /// there is any, and the block's own. The one answer for the edit and for what the
+    /// picker starts from.
+    pub(super) fn picked_over(&self, which: &str) -> (Option<&Planning>, Vec<&Planning>) {
+        let title = self.title_date.as_deref().filter(|date| date.kind == which);
+        let own = self.planning.iter().filter(|date| date.kind == which);
+        (title, own.collect())
     }
-    /// What the date picker starts from: the first date a pick of kind `which` replaces.
-    pub fn picked_over_date<'a>(&'a self, which: &'a str) -> Option<&'a serde_json::Value> {
-        self.picked_over(which).next().map(|date| &date.date)
+    /// What the date picker starts from: the first date a pick of kind `which` replaces,
+    /// the block's own before the one in its title line.
+    pub fn picked_over_date(&self, which: &str) -> Option<&serde_json::Value> {
+        let (title, own) = self.picked_over(which);
+        own.first().copied().or(title).map(|date| &date.date)
     }
-    /// The edit of `raw` that takes the dates `taken` out of its title line, if there are
-    /// any. The other dates stay there.
-    pub(super) fn title_without(&self, raw: &str, taken: &[&Planning]) -> Option<(Range, String)> {
-        let line = taken.first()?.line.slice(raw);
-        let kept = self.title_dates.iter().filter(|date| !taken.contains(date));
-        let kept: Vec<_> = kept.map(|date| date.timestamp.slice(raw)).collect();
-        let end = line.trim_end_matches(['\r', '\n']).len();
-        Some((Range(0, end), kept.join(" ")))
+    /// The edit of `raw` that takes its title date `date` out. All else on the line stays.
+    pub(super) fn title_without(raw: &str, date: &Planning) -> (Range, String) {
+        let line = raw[..date.line.1].trim_end_matches(['\r', '\n']);
+        let rest = line[date.timestamp.1..].trim_start();
+        (Range(0, line.len() - rest.len()), String::new())
     }
     /// `out`, an edit of `raw`, with an empty first line where the edit left a date
     /// line first: there it would be the title, and the block would lose its date.
     /// Parses only where the first line starts like a date.
     pub(crate) fn keep_dated(&self, raw: &str, org: bool, out: String) -> String {
-        let opens = |key: &str| {
-            let start = out.split('\n').next().unwrap_or("").trim_start();
-            (start.get(..key.len())).is_some_and(|start| start.eq_ignore_ascii_case(key))
-        };
-        if self.title_dates.is_empty()
+        let first = after_blank(out.split('\n').next().unwrap_or(""));
+        if self.title_dates.is_none()
             && out != raw
-            && ["SCHEDULED:", "DEADLINE:", "CLOSED:"]
-                .into_iter()
-                .any(opens)
-            && !super::parse(&out, org).title_dates.is_empty()
+            && date_key(first).is_some()
+            && super::parse(&out, org).title_dates.is_some()
         {
             return Self::below_title_line(raw, 0, &out);
         }

@@ -102,8 +102,10 @@ export interface BlockRegions {
   property_regions: ByteRange[];
   properties: RegionProperty[];
   planning: RegionPlanning[];
-  /** The dates of a first line that holds nothing else: title text, not the block's dates (Rust `BlockRegions::title_dates`); absent when none. */
-  title_dates?: RegionPlanning[];
+  /** Where a first line holds its dates and nothing else: title text, not the block's dates (Rust `BlockRegions::title_dates`); absent when it does not. */
+  title_dates?: ByteRange;
+  /** The date a write may take from that line, if any. */
+  title_date?: RegionPlanning | null;
   drawers: { name: string; range: ByteRange; close: number; clocks: ByteRange[] }[];
   id: RegionProperty | null;
   quarantined: boolean;

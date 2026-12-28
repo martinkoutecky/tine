@@ -389,6 +389,7 @@ fn compact_regions_keep_the_existing_flat_wire() {
         let mut wire = postcard::to_stdvec(&flat).unwrap();
         wire.extend(postcard::to_stdvec(&regions.opaque_regions).unwrap());
         wire.extend(postcard::to_stdvec(&regions.title_dates).unwrap());
+        wire.extend(postcard::to_stdvec(&regions.title_date).unwrap());
         assert_eq!(bytes, wire, "{raw}");
         assert_eq!(
             serde_json::to_string(&regions).unwrap(),

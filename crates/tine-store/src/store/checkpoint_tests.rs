@@ -1836,7 +1836,7 @@ fn the_golden_body_is_pinned_to_format() {
 }
 
 #[cfg(unix)]
-const GOLDEN: &str = "2e7701dff370122c6baea5c9081a38a0374fb258ea62fb97fa5ca2f8a3941cd6";
+const GOLDEN: &str = "136d3fd9f7380f4789a103910c28e2c13fa276acae594fb10e435673833d8c3d";
 
 /// GH #623 (FORMAT 6): which cached pages carried a VCS anchor line travels
 /// in the checkpoint, so a warm launch answers the conflict inventory with no

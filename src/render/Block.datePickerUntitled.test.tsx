@@ -69,6 +69,8 @@ describe.each(["textarea", "cm6"] as const)("%s: typing after a date picked on a
 
   it.each([
     ["the date an older Tine wrote there gives its time and repeat", "SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", /^\nSCHEDULED: <2026-11-22 Sun 09:00 \.\+1w>$/],
+    ["a date without a weekday is kept, with its time range", "SCHEDULED: <2026-11-21 09:00-10:00>", /^SCHEDULED: <2026-11-21 09:00-10:00>\nSCHEDULED: <\d{4}-\d\d-\d\d [A-Z][a-z]{2}>$/],
+    ["a second date on the line is kept", "DEADLINE: <2026-11-20 Fri> SCHEDULED: <2026-11-21 Sat 09:00-10:00>", /^DEADLINE: <2026-11-20 Fri> SCHEDULED: <2026-11-21 Sat 09:00-10:00>\nSCHEDULED: <\d{4}-\d\d-\d\d [A-Z][a-z]{2}>$/],
     ["words in angle brackets are kept", "SCHEDULED: <ask Alice about the release>", /^SCHEDULED: <ask Alice about the release>\nSCHEDULED: <\d{4}-\d\d-\d\d [A-Z][a-z]{2}>$/],
   ] as const)("a date picked over the first line: %s", async (_name, raw, expected) => {
     vi.spyOn(document, "hasFocus").mockReturnValue(true);
@@ -85,7 +87,7 @@ describe.each(["textarea", "cm6"] as const)("%s: typing after a date picked on a
   it.each([
     ["the date an older Tine wrote on the first line", "SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", ""],
     ["it and the one below it that ends the block", "SCHEDULED: <2026-11-21 Sat>\nSCHEDULED: <2026-11-22 Sun>", ""],
-    ["it and the one below it", `SCHEDULED: <2026-11-21>\nSCHEDULED: <2026-11-22 Sun>\n${LB}`, `\n${LB}`],
+    ["the one below a date without a weekday, which stays", `SCHEDULED: <2026-11-21>\nSCHEDULED: <2026-11-22 Sun>\n${LB}`, `SCHEDULED: <2026-11-21>\n${LB}`],
   ] as const)("Clear removes %s", async (_name, raw, expected) => {
     mount(raw, false);
     openDatePicker("b", "scheduled", 0, 0);

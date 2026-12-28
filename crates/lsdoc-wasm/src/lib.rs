@@ -586,7 +586,7 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
         })
     }
     let given = |key| Some(get(regions, key)).filter(|v| !v.is_null() && !v.is_undefined());
-    // The JSON omits an empty `opaque_regions` or `title_dates`.
+    // The JSON omits an empty `opaque_regions`.
     let array = |key| given(key).map_or(Vec::new(), |v| js_sys::Array::from(&v).to_vec());
     let head = get(regions, "header");
     let property_regions = ranges(raw, regions, "property_regions")?;
@@ -595,18 +595,16 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
     let opaque = array("opaque_regions");
     let properties = array("properties");
     let properties = properties.iter().map(|p| property(raw, p));
-    let dates = |key| {
-        let date = |p: &JsValue| {
-            Ok(Planning {
-                kind: text(p, "kind"),
-                line: range_of(raw, &get(p, "line"))?,
-                timestamp: range_of(raw, &get(p, "timestamp"))?,
-                // No edit reads the parsed date.
-                date: serde_json::Value::Null,
-            })
-        };
-        array(key).iter().map(date).collect::<Result<_, JsValue>>()
+    let date = |p: &JsValue| {
+        Ok::<_, JsValue>(Planning {
+            kind: text(p, "kind"),
+            line: range_of(raw, &get(p, "line"))?,
+            timestamp: range_of(raw, &get(p, "timestamp"))?,
+            // No edit reads the parsed date.
+            date: serde_json::Value::Null,
+        })
     };
+    let title_date = given("title_date").map(|p| date(&p)).transpose()?;
     let mut drawers = Vec::new();
     for d in array("drawers") {
         drawers.push(Drawer {
@@ -630,8 +628,9 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
         swallowed_region: TransientRegion(swallowed.filter(|at| *at < property_regions.len())),
         property_regions,
         properties: properties.collect::<Result<_, _>>()?,
-        planning: dates("planning")?,
-        title_dates: dates("title_dates")?,
+        planning: (array("planning").iter().map(date)).collect::<Result<_, _>>()?,
+        title_dates: (given("title_dates").map(|r| range_of(raw, &r))).transpose()?,
+        title_date: title_date.map(Box::new),
         drawers,
         id: id.map(Box::new),
         quarantined: get(regions, "quarantined").as_bool().unwrap_or(true),

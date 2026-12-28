@@ -33,8 +33,8 @@ mod scan;
 pub use fold::FoldState;
 pub use page::{parse_document, set_page_properties};
 use place::Opening;
+pub use scan::{planning_day, top_level_render_planning, RenderPlanning};
 use scan::{title_dates, visit_blocks, PlanningScan};
-pub use scan::{top_level_render_planning, RenderPlanning};
 
 /// Keep ties in encounter order. Ordered rows need no allocation. Otherwise
 /// all row types share the sort of (start, original index) pairs in wasm.
@@ -396,10 +396,13 @@ pub struct BlockRegions {
     /// closer. The editor shows them as text, and a merge refuses them.
     #[serde(default)]
     pub opaque_regions: Vec<usize>,
-    /// The dates of a first line that holds nothing else: title text, so not in
-    /// `planning`. Asked by the query's own scan, a picked date and a board's tag move.
+    /// Where a first line holds its dates and nothing else: title text, so none is in
+    /// `planning`. Asked by the query's own scan and a board's tag move.
     #[serde(default)]
-    pub title_dates: Vec<Planning>,
+    pub title_dates: Option<Range>,
+    /// The date such a line starts with, if lsdoc reads it: the one a write may take there.
+    #[serde(default)]
+    pub title_date: Option<Box<Planning>>,
     /// Index in `property_regions` of trailing Markdown rows recovered from a
     /// final quote's lazy continuation (GH #721/#895). Transient (not in wire).
     #[serde(skip)]
@@ -407,17 +410,17 @@ pub struct BlockRegions {
 }
 
 impl Serialize for BlockRegions {
-    /// The window's JSON omits an empty `opaque_regions` or `title_dates` and an
-    /// absent `swallowed_region`, as nearly every block has none; a binary form (the
-    /// launch checkpoint) is positional and carries the first two.
+    /// The window's JSON omits an empty `opaque_regions` and absent title dates
+    /// and `swallowed_region`, as nearly every block has none; a binary form (the
+    /// launch checkpoint) is positional and carries all but the last.
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
         let opaque = !s.is_human_readable() || !self.opaque_regions.is_empty();
-        let titled = !s.is_human_readable() || !self.title_dates.is_empty();
+        let titled = !s.is_human_readable() || self.title_dates.is_some();
         let swallowed = s.is_human_readable() && self.swallowed_region.0.is_some();
         let mut out = s.serialize_struct(
             "BlockRegions",
-            11 + usize::from(titled) + usize::from(opaque) + usize::from(swallowed),
+            11 + 2 * usize::from(titled) + usize::from(opaque) + usize::from(swallowed),
         )?;
         out.serialize_field("header", &self.header)?;
         out.serialize_field("literals", &self.literals)?;
@@ -435,6 +438,7 @@ impl Serialize for BlockRegions {
         }
         if titled {
             out.serialize_field("title_dates", &self.title_dates)?;
+            out.serialize_field("title_date", &self.title_date)?;
         }
         if swallowed {
             out.serialize_field("swallowed_region", &self.swallowed_region.0)?;
@@ -587,7 +591,7 @@ fn mapped_regions(
     };
     if !document {
         result.title_dates = title_dates(raw, blocks, coords);
-        planning.skip_title(&result.title_dates);
+        planning.title = result.title_dates;
     }
     visit_blocks(raw, is_org, blocks, coords, &mut result, planning, true);
     if let Some(positions) = positions.filter(|_| !is_org) {
@@ -1192,10 +1196,10 @@ impl BlockRegions {
                 if !matches!(which.as_str(), "Scheduled" | "Deadline" | "Closed") {
                     return Err("Invalid planning kind".into());
                 }
-                let (title, matches): (Vec<_>, Vec<_>) =
-                    (self.picked_over(&which)).partition(|p| self.title_dates.contains(p));
+                let (title, matches) = self.picked_over(&which);
                 // One edit: every place in it is measured in `raw`.
-                let mut edits = Vec::from_iter(self.title_without(raw, &title));
+                let title = title.map(|date| Self::title_without(raw, date));
+                let mut edits = Vec::from_iter(title);
                 if let Some(value) = &value {
                     if value.contains(['\n', '\r']) {
                         return Err("Invalid planning value".into());

@@ -28,80 +28,77 @@ pub struct RenderPlanning {
 pub fn top_level_render_planning(raw: &str, text: &BlockText) -> Vec<RenderPlanning> {
     let coords = Coords::Block(text.positions());
     let mut planning = PlanningScan::for_render();
-    planning.skip_title(&title_dates(raw, text.tree(), coords));
+    planning.title = title_dates(raw, text.tree(), coords);
     for inline in text.tree().iter().filter_map(flow_inline) {
         visit_inline(raw, inline, coords, None, &mut planning, Some(true));
     }
     planning.into_render()
 }
 
-/// The dates of a block's first line when it holds nothing else: title text, never the
-/// block's dates, as in Logseq. The one answer to "can the first line date the block";
-/// empty for any other first line. O(first line).
-pub(super) fn title_dates(raw: &str, blocks: &[Block], coords: Coords) -> Vec<Planning> {
-    let Some(Block::Bullet { inline, .. } | Block::Heading { inline, .. }) = blocks.first() else {
-        return Vec::new();
-    };
-    let mut parsed = inline
+/// The part of a block's first line that holds its dates, when it holds nothing else: title
+/// text, never the block's dates, as in Logseq. The one answer to "can the first line date
+/// the block". A date is what lsdoc reads as one or the query's own scan takes for one
+/// ([`planning_day`]). O(first line).
+pub(super) fn title_dates(raw: &str, blocks: &[Block], coords: Coords) -> Option<Range> {
+    let stamps = flow_inline(blocks.first()?)?
         .iter()
         .filter_map(|i| match i {
-            Inline::Timestamp { ts, date, span, .. }
+            Inline::Timestamp { ts, span, .. }
                 if matches!(ts.as_str(), "Scheduled" | "Deadline" | "Closed") =>
             {
-                Some((ts.as_str(), date.clone(), raw_range(raw, span, coords)?))
+                raw_range(raw, span, coords)
             }
             _ => None,
-        })
-        .peekable();
-    let line = whole_line(raw, Range(0, 0));
-    let (mut out, mut at) = (Vec::new(), 0);
-    while let Some(rest) = raw.get(at..line.1) {
-        let text = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
-        if text.is_empty() {
-            return out;
-        }
-        at = line.1 - text.len();
-        let (kind, date, timestamp) = match parsed.next_if(|(_, _, r)| r.0 == at) {
-            Some(token) => token,
-            None => match unparsed_date(text) {
-                Some((kind, date, len)) => (kind, date, Range(at, at + len)),
-                None => return Vec::new(),
-            },
-        };
-        at = timestamp.1;
-        out.push(Planning {
-            kind: kind.to_string(),
-            line,
-            timestamp,
-            date,
         });
+    let mut stamps = stamps.peekable();
+    let (line, mut at) = (whole_line(raw, Range(0, 0)), 0);
+    loop {
+        let rest = after_blank(raw.get(at..line.1)?);
+        if rest.is_empty() {
+            return (at > 0).then_some(Range(0, at));
+        }
+        let from = line.1 - rest.len();
+        while stamps.next_if(|r| r.0 < from).is_some() {}
+        at = match stamps.next_if(|r| r.0 == from) {
+            Some(read) => read.1,
+            None => from + unread_date(rest)?,
+        };
     }
-    out
 }
 
-/// The kind, date and length of a date at the start of `text` that lsdoc reads as text (no
-/// weekday, `SCHEDULED: <2026-12-25 09:00>`) and the query's own scan reads as a date.
-/// lsdoc decides whether it is one: it is asked again with the missing part put in. Words
-/// it would pass over are the user's, so the line is no date alone. At most two parses of
-/// one line.
-fn unparsed_date(text: &str) -> Option<(&'static str, serde_json::Value, usize)> {
-    let keys = [("Scheduled", "SCHEDULED:"), ("Deadline", "DEADLINE:")];
-    let (kind, rest) =
-        (keys.iter()).find_map(|(kind, key)| Some((*kind, text.strip_prefix(key)?)))?;
-    let (body, after) = rest.trim_start().strip_prefix('<')?.split_once('>')?;
-    let (day, more) = body.split_once(' ').unwrap_or((body, ""));
-    let date = [format!("{day} {more}"), format!("{day} Day {more}")]
-        .iter()
-        .find_map(|body| {
-            let read = super::read(&format!("SCHEDULED: <{}>", body.trim_end()), false)?;
-            let [Inline::Timestamp { date, .. }] = flow_inline(read.tree().first()?)? else {
-                return None;
-            };
-            let parts = ["date", "wday", "time", "repetition"];
-            let known = parts.iter().filter(|part| date.get(part).is_some());
-            (known.count() == body.split_whitespace().count()).then(|| date.clone())
-        })?;
-    Some((kind, date, text.len() - after.len()))
+/// The length of a date at the start of `line` that lsdoc reads as text: up to its closing
+/// bracket or, without one, to the end of the line.
+fn unread_date(line: &str) -> Option<usize> {
+    let body = line[date_key(line)?..].trim_start();
+    let close = match body.chars().next()? {
+        '<' => '>',
+        '[' => ']',
+        _ => return None,
+    };
+    let end = body.find(close).map_or(body.len(), |at| at + 1);
+    planning_day(body[1..end].trim_end_matches(close))?;
+    Some(line.len() - body.len() + end)
+}
+
+/// The length of the planning keyword `text` starts with, in any case.
+pub(super) fn date_key(text: &str) -> Option<usize> {
+    let keys = ["SCHEDULED:", "DEADLINE:", "CLOSED:"];
+    let is = |key: &str| (text.get(..key.len())).is_some_and(|t| t.eq_ignore_ascii_case(key));
+    keys.into_iter().find(|key| is(key)).map(str::len)
+}
+
+pub(super) fn after_blank(text: &str) -> &str {
+    text.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+}
+
+/// A SCHEDULED/DEADLINE text's day ordinal (`yyyymmdd`), accepting the bracketless
+/// projection text and the `<…>` form. Calendar-validated, so a malformed
+/// `<2026-13-45 …>` has no day.
+pub fn planning_day(text: &str) -> Option<i64> {
+    let text = text.trim();
+    let text = text.strip_prefix('<').unwrap_or(text);
+    let date = &text[..text.find([' ', '>']).unwrap_or(text.len())];
+    tine_config::date::JournalDate::from_iso(date).map(|day| day.ordinal_key())
 }
 
 fn flow_inline(block: &Block) -> Option<&[Inline]> {
@@ -313,8 +310,8 @@ fn visit_items(
 }
 #[derive(Default)]
 pub(super) struct PlanningScan {
-    /// Where the title's dates end; no date before it is the block's.
-    title: usize,
+    /// Where a title of dates alone stands; no date in it is the block's.
+    pub(super) title: Option<Range>,
     last_line: Option<(Range, usize)>,
     render: Option<Vec<RenderPlanning>>,
     shown: [bool; 2],
@@ -330,10 +327,6 @@ impl PlanningScan {
 
     pub(super) fn into_render(self) -> Vec<RenderPlanning> {
         self.render.unwrap()
-    }
-
-    pub(super) fn skip_title(&mut self, dates: &[Planning]) {
-        self.title = dates.last().map_or(0, |date| date.timestamp.1);
     }
 
     fn line(&mut self, raw: &str, timestamp: Range) -> (Range, usize) {
@@ -402,21 +395,27 @@ fn visit_inline(
                 if matches!(ts.as_str(), "Scheduled" | "Deadline")
                     || (ts == "Closed" && out.is_some()) =>
             {
-                if let Some(r) = raw_range(raw, span, coords).filter(|r| r.0 >= planning.title) {
+                if let Some(r) = raw_range(raw, span, coords) {
+                    let titled = planning.title.is_some_and(|title| title.contains(r.0));
                     let (line, first_nonblank) = planning.line(raw, r);
                     // The Timestamp owns the planning prefix. A glued suffix
                     // remains body text; only whitespace may precede the token.
                     if let Some(out) = out.as_deref_mut().filter(|_| r.0 <= first_nonblank) {
-                        out.planning.push(Planning {
+                        let date = Planning {
                             kind: ts.clone(),
                             line,
                             timestamp: r,
                             date: date.clone(),
-                        });
+                        };
+                        if titled {
+                            out.title_date = Some(Box::new(date));
+                        } else {
+                            out.planning.push(date);
+                        }
                     }
                     // The body and date chips also own subsequent Scheduled/Deadline
                     // tokens separated only by whitespace in this inline flow.
-                    if ts == "Closed" {
+                    if titled || ts == "Closed" {
                         continue;
                     }
                     let (Some(top_level), Some(render)) = (render_flow, &mut planning.render)

@@ -98,7 +98,6 @@ describe("sheet fields", () => {
 
     it.each([
       ["a date on the first line", "SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "\nSCHEDULED: <2026-12-01 Tue 09:00 .+1w>"],
-      ["one without a weekday", "SCHEDULED: <2026-11-21 09:00 .+1w>", "\nSCHEDULED: <2026-12-01 Tue 09:00 .+1w>"],
       ["a date below the title", "Call\nSCHEDULED: <2026-11-21 Sat 09:00 ++2d>", "Call\nSCHEDULED: <2026-12-01 Tue 09:00 ++2d>"],
       ["a date with neither", "Call\nSCHEDULED: <2026-11-21 Sat>", "Call\nSCHEDULED: <2026-12-01 Tue>"],
       ["no date", "Call", "Call\nSCHEDULED: <2026-12-01 Tue>"],
@@ -107,6 +106,12 @@ describe("sheet fields", () => {
       const deadline = (text: string) => text.replace("SCHEDULED", "DEADLINE");
       expect(written(deadline(raw), "deadline", "2026-12-01")).toBe(deadline(expected));
     });
+
+    // It stays in the title, and the cell's day goes on the line below.
+    it.each(["SCHEDULED: <2026-11-21 09:00 .+1w>", "SCHEDULED: <2026-11-21 09:00-10:00>", "DEADLINE: <2026-11-20 Fri> SCHEDULED: <2026-11-21 Sat 09:00-10:00>"])(
+      "a day leaves a first-line date the picker did not write: %s", (raw) => {
+        expect(written(raw, "scheduled", "2026-12-01")).toBe(`${raw}\nSCHEDULED: <2026-12-01 Tue>`);
+      });
 
     it("a time that is named takes the old one's place", () => {
       expect(written("Call\nSCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "scheduled", "2026-12-01 14:30"))
