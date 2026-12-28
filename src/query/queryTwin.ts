@@ -44,7 +44,9 @@ export async function bothFamilies(owner: Owner, args: {
   const reread = await readOwned(owner, sharedQueryResult(scope, `ir-twin-parse\0${key}`, floor, async () =>
     ({ rev: floor.toString(), answer: await backend().parseQuery(printed.value, "tql", args.hostProperties) })));
   if (reread.kind === "stale") return undefined;
-  const { query: twinQuery, view: twinView } = reread.value.answer;
+  const { query: twinRead, view: twinView } = reread.value.answer;
+  // A text refused as a whole is refused for both, also one that would run outside its macro.
+  const twinQuery = query.filter.kind === "false" ? { ...twinRead, filter: query.filter, diagnostics: query.diagnostics } : twinRead;
   const twin = await readOwned(owner, sharedQueryResult(scope, `ir-twin\0${key}`, floor, () =>
     answerRead(() => backend().queryRun(twinQuery, twinView, context)), JSON.stringify([twinQuery, twinView, context])));
   if (twin.kind === "stale") return undefined;

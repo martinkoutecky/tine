@@ -72,13 +72,19 @@ fn export_expands_a_tine_query_macro_through_the_tql_dialect() {
     fs::write(dir.join("pages/Notes.md"), "- TODO plan\n- DONE other\n").unwrap();
     let (store, _, _) = Store::open(&dir, OpenOptions::default()).unwrap();
     let view = store.whole_graph().unwrap();
+    let spec = |key: &str, query: &str| QueryExportSpec {
+        key: key.into(),
+        query: query.into(),
+        dialect: QueryDialect::Tql,
+    };
+    // The second is the first as a macro keeps a text that must not run.
     let batch = view
-        .export_query_subtrees(&[QueryExportSpec {
-            key: "tql".into(),
-            query: "task = 'TODO'".into(),
-            dialect: QueryDialect::Tql,
-        }])
+        .export_query_subtrees(&[
+            spec("tql", "task = 'TODO'"),
+            spec("kept", "raw_hex('syntax', '7461736b203d2027544f444f27')"),
+        ])
         .unwrap();
+    assert!(batch.results[1].groups.is_empty());
     let raws: Vec<String> = batch.results[0]
         .groups
         .iter()

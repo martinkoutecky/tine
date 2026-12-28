@@ -191,8 +191,7 @@ pub fn parse_query_input_details(
                 let (query, view) = refuse_tql_source(&form, og_options);
                 return (query, view, false);
             }
-            let form = tql::as_carried(&form).unwrap_or(form);
-            tql::parse_tql_with_options(&form, og_options, registry)
+            tql::parse_tql_macro(&form, og_options, registry)
         }
         QueryInput::MacroQuery => {
             return with_index_format(registry, |format| {

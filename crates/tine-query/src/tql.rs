@@ -34,8 +34,10 @@ use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
 
 mod boolean;
 mod calls;
+mod carried;
 mod prepass;
-pub(crate) use prepass::{as_carried, capsule, carried, take_anchor};
+pub(crate) use carried::{carried, parse_tql_macro};
+pub(crate) use prepass::{capsule, take_anchor};
 mod vocabulary;
 use calls::*;
 use prepass::*;
@@ -191,14 +193,15 @@ fn reject_forbidden_shapes(expr: &Expr) -> Option<&'static str> {
     }
 }
 
-/// Whether the query `text` is refused as a whole, so it has no conditions to
-/// change and only its text can be edited.
+/// Whether a query with an error is refused as a whole, so it has no conditions to
+/// change and only its `text` can be edited. One without a mistake that is refused
+/// all the same is a text no macro can hold ([`carried`]).
 pub(crate) fn refused_whole(text: &str) -> bool {
     if !crate::query_source_within_limit(text) {
         return true;
     }
     let (query, _) = parse_tql(text, &());
-    query.is_invalid() && query.filter == Filter::False
+    !query.is_invalid() || query.filter == Filter::False
 }
 
 /// `text` read where a condition about `scope` stands, when it stands there by

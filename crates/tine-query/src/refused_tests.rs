@@ -530,14 +530,93 @@ fn printing_kept_conditions_takes_time_in_proportion_to_their_length() {
 }
 
 /// The box of a query edited as text is left with `text` in it: what is written.
+/// The window asks for a new spelling first, unless the text has a mistake.
 fn leave_box(text: &str, options: &str) -> Result<String, Diagnostic> {
-    let today = JournalDate::from_ordinal(20260904);
-    let mut query = parse_query_input(text, QueryInput::Tql, today, &()).0;
+    let mut query = typed(text);
     if let Source::Tql { og_options, .. } = &mut query.source {
         *og_options = options.to_string();
     }
+    let anew = (!query.is_invalid()).then(|| print(&query, PrintDialect::TqlMacro));
+    anew.and_then(Result::ok).map_or_else(|| keep(&query), Ok)
+}
+
+/// What the box of `query` shows.
+fn shown(query: &Query) -> String {
+    print(query, PrintDialect::Tql).unwrap()
+}
+
+fn typed(text: &str) -> Query {
+    let today = JournalDate::from_ordinal(20260904);
+    parse_query_input(text, QueryInput::Tql, today, &()).0
+}
+
+/// Texts with a mistake: those a macro holds as typed (true), and those it does not (false).
+const LEFT: &[(bool, &str)] = &[
+    (true, "#a and"),
+    (true, "(#a"),
+    (true, "@page and ("),
+    (true, "stat = 'x'"),
+    (true, "#b and   stat = 'x'"),
+    (true, "true and"),
+    (true, "cont\u{e9}nt = '\u{732b} it''s' and #b"),
+    (true, "#b and stat = 'raw_hex(1)'"),
+    (true, "#b and stat = 'raw_hex(''syntax'', ''7a'')'"),
+    (false, "#a and {"),
+    (false, "content = 'x"),
+    (false, "content = 'x  "),
+    (false, " content = 'x\n "),
+    (false, "#it's and #b"),
+    (false, "#a and [[b"),
+    (false, "#a }} b"),
+    (false, "#a } b"),
+    (false, "#a and\n#b and"),
+    (false, "#a\n-- and #b\nand"),
+    (false, "#a\r\nand"),
+    (false, "[[a]] and"),
+    (false, "#a {:title \"x\"}"),
+    // What reads as a capsule itself, whole or in part.
+    (false, "raw_hex('syntax', '2361')"),
+    (false, "raw_hex('syntax', '')"),
+    (
+        false,
+        "raw_hex('syntax', '7261775f686578282773796e746178272c202732333631272729')",
+    ),
+    (false, "raw_hex('syntax', '7a') and #b"),
+    (false, "#b and raw_hex('nonsense', '61')"),
+    (false, "RAW_HEX('syntax', '7a') and #b and stat = 5"),
+];
+
+/// A text with a mistake comes back from its block to the letter, with the same
+/// error and no condition that could run, whatever is in it, and nothing of it
+/// is left beside the macro.
+#[test]
+fn a_text_left_in_its_box_comes_back_as_typed_with_its_error() {
+    for &(as_typed, text) in LEFT {
+        for options in ["", "{:title \"T\"}"] {
+            assert!(typed(text).is_invalid(), "{text}");
+            let argument = leave_box(text, options).unwrap_or_else(|e| panic!("{text}: {e:?}"));
+            let kept = argument.strip_suffix(options).unwrap().trim_end();
+            assert_eq!(kept == text, as_typed, "{text}: {argument}");
+            let raw = format!("before {{{{tine-query {argument}}}}} after");
+            let found = crate::query_macro_extents(&raw);
+            assert_eq!(found.len(), 1, "{raw}");
+            assert_eq!(found[0].argument, argument);
+            assert_eq!(&raw[found[0].end..], " after");
+            let read = open(&argument);
+            assert!(read.is_invalid(), "{text}");
+            assert_eq!(read.source.og_options(), options);
+            assert_eq!(errors(&read), errors(&typed(text)), "{text}");
+            assert_eq!(shown(&read), text);
+            // An edit of its title or view writes the same again.
+            assert_eq!(keep(&read).unwrap(), argument);
+        }
+    }
+}
+
+/// `query` with its text kept, as an edit of its title or view writes it.
+fn keep(query: &Query) -> Result<String, Diagnostic> {
     query_print(
-        &query,
+        query,
         &ViewSettings::default(),
         PrintDialect::TqlMacro,
         true,
@@ -546,61 +625,128 @@ fn leave_box(text: &str, options: &str) -> Result<String, Diagnostic> {
     )
 }
 
-/// The texts a macro holds as typed (true), and those it does not (false).
-const LEFT: &[(bool, &str)] = &[
-    (true, "#a and"),
-    (true, "(#a"),
-    (true, "@page and ("),
-    (true, "stat = 'x'"),
-    (true, "#b and   stat = 'x'"),
-    (false, "#a and {"),
-    (true, "true and"),
-    (true, "cont\u{e9}nt = '\u{732b} it''s' and #b"),
-    (false, "content = 'x"),
-    (false, "#it's and #b"),
-    (false, "#a and [[b"),
-    (false, "#a }} b"),
-    (false, "#a } b"),
-    (false, "#{a"),
-    (false, "#a and\n#b and"),
-    (false, "#a\n-- and #b\nand"),
-    (false, "[[a]] and"),
-    (false, "#a {:title \"x\"}"),
-    (false, "content = 'a}b'"),
-    (false, "raw_hex('syntax', '2361')"),
-];
-
-/// A text with a mistake comes back from its block to the letter, with the same
-/// error, whatever is in it, and nothing of it is left beside the macro.
+/// A capsule never runs, however it is written, whatever stands in it and
+/// whichever reader it is given to.
 #[test]
-fn a_text_left_in_its_box_comes_back_as_typed_with_its_error() {
+fn a_capsule_is_refused_wherever_it_is_read() {
     let today = JournalDate::from_ordinal(20260904);
-    for &(as_typed, text) in LEFT {
-        for options in ["", "{:title \"T\"}"] {
-            let argument = leave_box(text, options).unwrap_or_else(|e| panic!("{text}: {e:?}"));
-            assert_eq!(argument.starts_with(text), as_typed, "{text}: {argument}");
-            let raw = format!("before {{{{tine-query {argument}}}}} after");
-            let found = crate::query_macro_extents(&raw);
-            assert_eq!(found.len(), 1, "{raw}");
-            assert_eq!(found[0].argument, argument);
-            assert_eq!(&raw[found[0].end..], " after");
-            let read = open(&argument);
-            let typed = parse_query_input(text, QueryInput::Tql, today, &()).0;
-            assert_eq!(read.source.original(), Some(text));
-            assert_eq!(read.source.og_options(), options);
-            assert_eq!(
-                (&read.filter, &read.diagnostics),
-                (&typed.filter, &typed.diagnostics)
-            );
-            if read.is_invalid() && !text.contains("raw_hex(") {
-                assert_eq!(print(&read, PrintDialect::Tql).unwrap(), text);
+    for held in [
+        "#a",
+        "",
+        "true",
+        "@page",
+        "content = 'a}b'",
+        "#a and",
+        "#a or #b",
+    ] {
+        let hex = encode_raw_hex(held);
+        for form in [
+            format!("raw_hex('syntax', '{hex}')"),
+            format!("raw_hex('syntax','{hex}')"),
+            format!("(raw_hex('syntax', '{hex}'))"),
+            format!("@block and raw_hex('syntax', '{hex}')"),
+            format!("raw_hex('syntax', '{hex}') {{:title \"T\"}}"),
+        ] {
+            for input in [QueryInput::Tql, QueryInput::MacroTql] {
+                let query = parse_query_input(&form, input, today, &()).0;
+                assert!(query.is_invalid(), "{form}");
+                // Nor does anything written from it.
+                for dialect in [PrintDialect::TqlMacro, PrintDialect::Og] {
+                    if let Ok(saved) = print(&query, dialect) {
+                        assert!(open(&saved).is_invalid(), "{form}: {saved}");
+                    }
+                }
             }
+        }
+        let read = open(&format!("raw_hex('syntax', '{hex}')"));
+        assert_eq!(shown(&read), held);
+        assert_eq!(read.filter, Filter::False);
+        assert!(print(&read, PrintDialect::TqlMacro).is_err());
+    }
+}
+
+/// A text without a mistake is never written as hex when it has a spelling the
+/// macro can hold. One that has none does not run, and says which sign it is.
+#[test]
+fn a_text_without_a_mistake_is_spelled_for_its_macro_or_says_what_stops_it() {
+    for (text, saved) in [
+        ("#a", "@block and [[a]]"),
+        ("#a\nand #b", "@block and [[a]] and [[b]]"),
+        ("#a\n-- and #b", "@block and [[a]] and off([[b]])"),
+        ("[[a]] or #b", "@block and [[a]] or [[b]]"),
+        ("#{a", "@block and [[{a]]"),
+        (
+            "content = 'raw_hex(1)'\nand #b",
+            "@block and content = 'raw_hex(1)' and [[b]]",
+        ),
+    ] {
+        assert_eq!(leave_box(text, "").unwrap(), saved);
+        assert!(!open(saved).is_invalid());
+    }
+    for (text, sign, at) in [
+        ("content = 'a}b'", "`}`", 12),
+        ("#b\nand /* } */ content = 'a}b'", "`}`", 27),
+        ("#b and [[c}d]]", "`}`", 10),
+        ("content = 'a#{b'", "`#{`", 12),
+        ("content = 'a\nb'", "a line end", 12),
+        ("content = 'a, [[b]]tail'", "`[[` behind a comma", 14),
+    ] {
+        assert!(!typed(text).is_invalid(), "{text}");
+        let saved = leave_box(text, "").unwrap();
+        assert!(saved.starts_with("raw_hex('syntax', '"), "{text}: {saved}");
+        let read = open(&saved);
+        assert!(read.is_invalid(), "{text}");
+        assert_eq!(shown(&read), text);
+        let [why] = &read.diagnostics[..] else {
+            panic!("{:?}", read.diagnostics)
+        };
+        assert!(why.message.contains(sign), "{text}: {}", why.message);
+        assert_eq!(why.span.unwrap().start, at, "{text}");
+    }
+}
+
+/// Every text of up to three of these pieces: with a mistake it comes back to the
+/// letter and does not run, without one it runs as typed or does not run at all.
+#[test]
+fn every_text_of_awkward_pieces_is_kept_or_runs_as_typed() {
+    const PIECES: [&str; 15] = [
+        "#a",
+        " and ",
+        " or #b",
+        "content = 'x'",
+        "content = 'a}b'",
+        "stat = 5",
+        "'",
+        "[[c]]",
+        "[[",
+        "}",
+        "{:title \"x\"}",
+        "\n",
+        "\n-- and #d\n",
+        "raw_hex('syntax', '2361')",
+        "/* raw_hex */",
+    ];
+    let one = || PIECES.into_iter().chain([""]);
+    for text in one().flat_map(|a| one().flat_map(move |b| one().map(move |c| [a, b, c].concat())))
+    {
+        let query = typed(&text);
+        let saved = leave_box(&text, "").unwrap_or_else(|e| panic!("{text:?}: {e:?}"));
+        let read = open(&saved);
+        if query.is_invalid() || read.is_invalid() {
+            assert!(read.is_invalid(), "{text:?}: {saved}");
+            let whole = saved.starts_with("raw_hex('syntax', '") && shown(&read) == text;
+            assert!(whole || shown(&read) == text.trim(), "{text:?}: {saved}");
+            if !query.is_invalid() {
+                assert!(print(&query, PrintDialect::TqlMacro).is_err(), "{text:?}");
+            }
+        } else {
+            assert_eq!(read.normalized().filter, query.normalized().filter);
         }
     }
 }
 
 #[test]
-fn blanks_around_a_text_left_in_its_box_are_no_part_of_it() {
+fn blanks_around_a_text_that_stands_as_typed_are_no_part_of_it() {
     assert_eq!(leave_box(" #a and \n", "").unwrap(), "#a and");
     assert_eq!(
         leave_box("#a and ", "{:title \"T\"}").unwrap(),

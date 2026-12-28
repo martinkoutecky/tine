@@ -199,3 +199,62 @@ it("a text whose query is gone when it is written is offered to be copied", asyn
   expect(now()).toBe("no query");
   expect(toasts().some((toast) => toast.copyText === "#ab")).toBe(true);
 });
+
+const capsule = (text: string) => `raw_hex('syntax', '${Buffer.from(text).toString("hex")}')`;
+
+it.each(["content = 'x", "#a\n-- and #b\nand  ", "raw_hex('syntax', '2361')"])("%j, which its macro holds in coded form, opens as typed with its error", async (text) => {
+  await open(`{{tine-query ${capsule(text)}}}`);
+  expect(box().value).toBe(text);
+  expect(document.querySelector(".query-text-pane-diagnostic-message")?.textContent).toBeTruthy();
+  // One text, so no conditions to change.
+  expect(document.querySelector(".qs-sheet")).toBeNull();
+});
+
+it("a text without a mistake that no macro can hold is kept and says which sign it is", async () => {
+  await open(`${MACRO}\ntine.result-kinds:: pages-and-blocks`);
+  const text = "content = 'a}b'";
+  vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect, preserve) => {
+    if (dialect === "tql") return (query.source as { original: string }).original;
+    if (!preserve) throw new QueryPrintRefusedError("syntax", { kind: "syntax", message: "refused" });
+    return capsule((query.source as { original: string }).original);
+  });
+  type(text);
+  LEAVE["a click beside it or a Tab away"]();
+  await written();
+  expect(now()).toBe(`{{tine-query ${capsule(text)}}}\ntine.result-kinds:: pages-and-blocks`);
+  await vi.waitFor(() => expect(document.querySelector(".query-text-pane-diagnostic-message")?.textContent).toContain("`}` cannot stand in a quoted text"));
+  expect(box().value).toBe(text);
+});
+
+it("a text without a mistake that its macro holds in coded form runs neither for blocks nor for pages", async () => {
+  await open(`{{tine-query ${capsule("content = 'a}b'")}}}\ntine.result-kinds:: pages-and-blocks`);
+  const run = vi.mocked(backend().queryRun);
+  await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+  expect(run.mock.calls.every(([query]) => query.diagnostics?.some((d) => !d.disabled))).toBe(true);
+});
+
+it("a text too long for its macro is not written; the box stays open with it and says why", async () => {
+  const root = await open();
+  vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect) => {
+    if (dialect === "tql") return (query.source as { original: string }).original;
+    throw new QueryPrintRefusedError("size", { kind: "size", message: "the query source is too large" });
+  });
+  const long = `#a and\n${"x".repeat(33_000)}`;
+  type(long);
+  LEAVE["a click beside it or a Tab away"]();
+  await written();
+  expect(now()).toBe(MACRO);
+  expect(box().value).toBe(long);
+  expect(root.querySelector(".query-print-refused")?.textContent).toContain("too large");
+});
+
+it("several lines without a mistake are written in the one-line spelling of the printer, never in coded form", async () => {
+  await open();
+  const print = vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect, preserve) =>
+    dialect === "tql" ? (query.source as { original: string }).original : preserve ? capsule("not this") : "@block and [[a]] and [[b]]");
+  type("#a\nand #b");
+  LEAVE["a click beside it or a Tab away"]();
+  await written();
+  expect(now()).toBe("{{tine-query @block and [[a]] and [[b]]}}");
+  expect(print.mock.calls.some(([, , , preserve]) => preserve)).toBe(false);
+});

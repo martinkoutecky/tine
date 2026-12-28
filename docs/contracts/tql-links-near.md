@@ -251,7 +251,8 @@ from the connector, bracket or comma before it to the one behind it
 refused condition, and `raw_hex('<kind>', '<hex>')` where it cannot stand by
 itself. A text refused as a whole has no conditions (its filter is `false`
 beside an enabled diagnostic): the text pane shows it, and the printer refuses
-to write it for anyone else. What Tine reads is printed anew
+to write it for anyone else. So does a query that is one `raw_hex('syntax', …)`
+and nothing else, not even an anchor: a text its macro cannot hold. What Tine reads is printed anew
 and has no place for a note, so a condition around a refused one is kept whole
 when it holds a note elsewhere, and one with a note that does not apply to the
 row stays `raw_hex` on the other row. A published page gives the reason alone

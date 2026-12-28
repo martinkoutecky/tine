@@ -2132,8 +2132,9 @@ A formula, a sheet's filter and a query edited as text are not kept here either:
 are written into their block when their box is left, also with a mistake in them
 (Escape and Cancel write nothing), and a kill loses what was typed since the box was
 opened. A TQL text that its macro cannot hold as typed (a line end, `}`, an open quote)
-is written as `raw_hex('syntax', '<hex>')` with nothing beside it but the options map,
-and is read as the text itself (`crates/tine-query/src/refused_tests.rs`).
+and that has a mistake, or no other spelling, is written as `raw_hex('syntax', '<hex>')`
+with nothing beside it but the options map. Such a query never runs: what is in it is
+read only for the box and for its error (`crates/tine-query/src/refused_tests.rs`).
 
 - **Written** through a private temporary file, fsync and rename, at the first
   key, then at most once a second while typing goes on, and at once when the box

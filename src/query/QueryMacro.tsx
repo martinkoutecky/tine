@@ -639,12 +639,12 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       } catch (error) {
         // `og_expressible` said yes and the printer said no: the entitled answer
         // is the other dialect, not a refusal shown to the user.
-        if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable && dialect === "og")) throw error;
-        dialect = "tql_macro";
-        printed = await readOwned(owner, backend().printQuery(next.query, next.view, dialect)).catch((refusal) => {
-          if (!typed || !(refusal instanceof QueryPrintRefusedError)) throw refusal;
-          return asTyped();
-        });
+        const orAsTyped = (refusal: unknown) => { if (!typed || !(refusal instanceof QueryPrintRefusedError)) throw refusal; return asTyped(); };
+        if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable && dialect === "og")) printed = await orAsTyped(error);
+        else {
+          dialect = "tql_macro";
+          printed = await readOwned(owner, backend().printQuery(next.query, next.view, dialect)).catch(orAsTyped);
+        }
       }
       }
     } catch (error) {

@@ -618,6 +618,19 @@ fn a_refused_condition_gives_no_rows_no_export_and_none_of_its_own_text_away() {
             ),
             "A condition does not apply to this row",
         ),
+        // A whole text in a capsule, also one that would run if it stood there.
+        (
+            &format!("raw_hex('syntax', '{}')", hex("content = 'private-a}'")),
+            "A condition does not parse",
+        ),
+        (
+            &format!("raw_hex('syntax', '{}')", hex("content = 'a block x'")),
+            "A condition does not parse",
+        ),
+        (
+            &format!("raw_hex('syntax','{}')", hex("")),
+            "A condition does not parse",
+        ),
     ];
     for (at, (query, says)) in queries.into_iter().enumerate() {
         fs::write(
