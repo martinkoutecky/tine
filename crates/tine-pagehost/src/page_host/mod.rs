@@ -10,7 +10,8 @@ pub use binding::{
     HostReadError, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,
     StopMode, StopState, Stopped, UnsavedPage,
 };
-pub use {io::DraftStatus, production::drafts_dir_empty};
+pub use io::DraftStatus;
+pub use production::{drafts_dir_empty, kept_drafts, KeptDraft, KeptDraftPage};
 #[cfg(test)]
 mod command_tests;
 #[cfg(test)]

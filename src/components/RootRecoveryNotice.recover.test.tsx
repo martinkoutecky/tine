@@ -33,7 +33,7 @@ it.each([false,true])("rebinds the relaunched host and distinguishes an unwitnes
   const root=document.createElement("div"); document.body.append(root);
   const dispose=render(() => <RootRecoveryNotice/>,root);
   try {
-    root.querySelector("button")!.click();
+    [...root.querySelectorAll("button")].find((button) => button.textContent === "Recover into this graph")!.click();
     await vi.waitFor(() => expect(graphTransitioning()).toBe(false));
     expect(host.bind).toHaveBeenCalledOnce();
     expect(host.bind).toHaveBeenCalledWith({refreshLoaded:true});

@@ -496,6 +496,18 @@ fn the_command_line_where_another_graph_got_its_name() {
     assert!(served.is_err(), "{served:?}");
 }
 
+/// `tine serve` in a graph that the settings do not know leaves the settings as they are.
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[test]
+fn the_command_line_in_a_graph_the_app_never_opened() {
+    let d = Disk::new();
+    d.open(&d.graph("c", Some(OTHER)));
+    d.graph("a", None);
+    let before = fs::read(d.file()).unwrap();
+    d.serve("a").unwrap();
+    assert_eq!(fs::read(d.file()).unwrap(), before);
+}
+
 /// `tine serve` in a renamed graph writes its place first, so that no other graph is
 /// offered the texts it works on. When it cannot, nothing is
 /// served.

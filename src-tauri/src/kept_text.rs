@@ -58,11 +58,11 @@ pub(crate) struct KeptText {
     /// What it belongs to, in the window's own words; null when another version of
     /// Tine wrote the file.
     #[cfg_attr(test, ts(type = "unknown"))]
-    place: serde_json::Value,
-    text: String,
+    pub(crate) place: serde_json::Value,
+    pub(crate) text: String,
     /// When it was typed, in ms since 1970.
     #[cfg_attr(test, ts(type = "number"))]
-    at: i64,
+    pub(crate) at: i64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -325,13 +325,28 @@ fn list_all(data: &Path, graph: Option<&GraphKey>) -> Result<KeptTexts, String> 
 /// The names of the graphs in `data` that texts wait for.
 pub(crate) fn graphs_in(data: &Path) -> Vec<String> {
     let graphs = std::fs::read_dir(data.join(FOLDER)).into_iter().flatten();
-    let waits = |graph: &std::fs::DirEntry| {
-        std::fs::read_dir(graph.path()).is_ok_and(|mut texts| texts.next().is_some())
-    };
-    let graphs = graphs.flatten().filter(waits);
+    let graphs = graphs.flatten().filter(|graph| holds(&graph.path()));
     graphs
         .filter_map(|graph| graph.file_name().into_string().ok())
         .collect()
+}
+
+/// Every file of the graph named `id`, for a graph that is not open: nothing changes.
+/// `None`: Tine cannot read it, or it is the folder and Tine cannot list it.
+pub(crate) fn files_of(data: &Path, id: &str) -> Vec<(PathBuf, Option<KeptText>)> {
+    let folder = data.join(FOLDER).join(id);
+    let files = std::fs::read_dir(&folder)
+        .and_then(|files| files.map(|file| Ok(file?.path())).collect::<Result<_, _>>());
+    let files: Vec<PathBuf> = match files {
+        Err(error) if error.kind() == ErrorKind::NotFound => vec![],
+        Err(_) => return vec![(folder, None)],
+        Ok(files) => files,
+    };
+    let text = |file: PathBuf| match read(&file) {
+        Ok(None) => None,
+        kept => Some((file, kept.ok().flatten())),
+    };
+    files.into_iter().filter_map(text).collect()
 }
 
 /// Give the texts of the graph named `id` to `graph`. None replaces another: one that
@@ -358,14 +373,18 @@ pub(crate) fn hand_texts_to(data: &Path, id: &str, graph: &GraphKey) -> Result<(
     })
 }
 
-/// Whether the app folder `data` holds a kept text. An error says yes.
-pub(crate) fn any_in(data: &Path) -> bool {
-    let holds = |folder: PathBuf| match std::fs::read_dir(folder) {
+/// Whether a graph's `folder` holds a kept text. An error says yes.
+fn holds(folder: &Path) -> bool {
+    match std::fs::read_dir(folder) {
         Ok(mut entries) => entries.next().is_some(),
         Err(error) => error.kind() != ErrorKind::NotFound,
-    };
+    }
+}
+
+/// Whether the app folder `data` holds a kept text. An error says yes.
+pub(crate) fn any_in(data: &Path) -> bool {
     match std::fs::read_dir(data.join(FOLDER)) {
-        Ok(mut graphs) => graphs.any(|graph| graph.map_or(true, |graph| holds(graph.path()))),
+        Ok(mut graphs) => graphs.any(|graph| graph.map_or(true, |graph| holds(&graph.path()))),
         Err(error) => error.kind() != ErrorKind::NotFound,
     }
 }

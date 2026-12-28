@@ -535,3 +535,7 @@ pub(super) fn older_vehicles(
     files.sort();
     files.into_iter().map(|(_, name)| name).collect()
 }
+
+#[cfg(test)]
+#[path = "production_drafts_tests.rs"]
+mod listing_tests;

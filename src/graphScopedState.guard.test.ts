@@ -321,6 +321,7 @@ export function unprovenPopupConsumers(sources: Sources = repoSources()): string
 const CLASSIFIED_CONSUMERS: Record<string, string> = {
   "src/components/GraphHome.tsx#graphHomeState": "draws the notice and the old copy's path and hands that path to deleteOldGraphCopy, which refuses a stale one; no write here",
   "src/comments/view/CommentEntry.tsx#replyFocusRequest": "reveals the mounted block's thread only; no graph write or delayed action. The entry unmounts with its source block and graphScopedSignal clears the request on binding invalidation",
+  "src/components/AllGraphs.tsx#graphsElsewhere": "counts the graphs that are not here for one line that opens Unsaved work; no write here",
   "src/changeSummary.ts#latest": "read-only publication evidence; graphScopedSignal clears it at binding invalidation, the accessor checks graphEpoch, and it never writes graph content",
   "src/query/queryResultDrafts.ts#drafts": "read-only result retention leases, not a popup writer; graphScopedSignal clears them at binding invalidation, release checks its captured binding, and liveWriteTarget guards the actual cell write",
   "src/render/Page.tsx#upcomingFeed": "reads graph-bound feed metadata for rendering only; the owned feed restart publishes it after its graph/surface admission checks",
