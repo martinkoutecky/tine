@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { startWebdriverApplication, stopWebdriverApplication, tauriCapabilities, webdriverServerArgs } from "./e2e-capabilities.mjs";
 import { ensureMainWindow } from "./lib/e2e-main-window.mjs";
 import { openPageByName } from "./lib/e2e-navigation.mjs";
+import { installDrawnFrames } from "./lib/drawn-frames.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = process.env.TINE_APP || path.join(ROOT, process.platform === "win32" ? "target/release/tine.exe" : "target/release/tine");
@@ -44,6 +45,7 @@ try {
     capabilities: tauriCapabilities(APP, "default", process.platform, webviewTarget.debuggerAddress)
   });
   await ensureMainWindow(browser);
+  await browser.execute(installDrawnFrames);
   try { await browser.setWindowRect(0, 0, 1920, 1040); } catch (e) { console.log(`setWindowRect: ${e.message}`); }
   await sleep(500);
   const env0 = await browser.execute(() => ({ ua: navigator.userAgent, dpr: devicePixelRatio, w: innerWidth, h: innerHeight }));
@@ -123,12 +125,11 @@ try {
         };
       }
       window.__t0 = t0;
-      const tick = () => {
-        const ed = document.querySelector(selector);
-        window.__frames.push([Math.round(performance.now() - t0), Math.round(sc.scrollTop), sc.scrollHeight, ed ? Math.round(ed.getBoundingClientRect().top - sc.getBoundingClientRect().top) : null, document.querySelectorAll(".inline-image-missing").length]);
-        if (performance.now() - t0 < 2500) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
+      const inner = sc.firstElementChild, scrolledAtZero = sc.scrollTop + inner.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+      const stop = window.drawnFrames(() => [sc, inner, document.querySelector(selector)], ([view, content, ed]) => {
+        window.__frames.push([Math.round(performance.now() - t0), Math.round(scrolledAtZero + view.top - content.top), sc.scrollHeight, ed ? Math.round(ed.top - view.top) : null, document.querySelectorAll(".inline-image-missing").length]);
+        if (performance.now() - t0 >= 2500) stop();
+      });
     }, editorSelector());
     await browser.keys(v.key);
     await sleep(2800);
