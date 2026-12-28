@@ -5,7 +5,6 @@ use crate::write_door::{read_back, read_parse_bytes_observed, Landing, Written};
 use crate::Origin;
 use std::collections::HashMap;
 use tine_base::io_error::IoError;
-use tine_files::storage_diag::UncertainProof;
 
 pub(super) struct FilePublication {
     pub(super) spelling_moves: HashSet<FileId>,
@@ -116,15 +115,7 @@ impl PagePlan<'_> {
             } else if let Some(wrote) = wrote {
                 read_back(&path, wrote).and_then(|mut read| {
                     stamped = read.before.take();
-                    match read.written {
-                        Ok(_) => {}
-                        Err(UncertainProof::PublicationDiffers) => holds_ours = false,
-                        Err(_) => {
-                            return Err(io::Error::other(
-                                "the file kept changing as it was read back",
-                            ))
-                        }
-                    }
+                    holds_ours = read.holds_written()?;
                     Ok(read.into_bytes())
                 })
             } else if page {

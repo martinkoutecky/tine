@@ -274,10 +274,10 @@ export function takeCaretFor(id: string): CaretPos | null {
   return null;
 }
 
-/** The surface that should take the caret for `id`, or undefined for "no
- *  constraint" (single-surface edit -> focus normally). */
+/** The surface that should take the caret for `id`: the stamped one, else for an
+ *  unscoped edit the active one. Undefined: no constraint, focus normally. */
 export function focusSurfaceFor(id: string): string | undefined {
-  return pendingFocusSurface.get(id);
+  return pendingFocusSurface.get(id) ?? (editingOwner() === null ? activeSurface() ?? undefined : undefined);
 }
 
 export function clearFocusSurface(id: string) {

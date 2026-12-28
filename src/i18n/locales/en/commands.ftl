@@ -184,3 +184,4 @@ command-comment-review-graph = Review open comments in the graph
 command-sidebar-open-today = Open today's journal in right sidebar
 command-sidebar-open-current-page = Open current page in right sidebar
 command-favorites-write-to-config = Write favorites to config.edn
+command-ui-unsaved-work = Unsaved work

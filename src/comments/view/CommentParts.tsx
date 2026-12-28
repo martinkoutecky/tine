@@ -178,7 +178,7 @@ export function CommentComposer(props: { id: string; surface: string; card?: () 
   const submit = () => { if (draft().trim()) runWithCommentName(() => { if (submitReply(props.id, draft())) cancel(); }); };
   return <Show when={blockWritable(props.id)}><Show when={!props.collapsed?.()}>
     <div class="comment-composer" classList={{ expanded: expanded() }} onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
-      <textarea ref={input} class="comment-reply-draft" data-reply-root={props.id} rows={expanded() ? 3 : 1}
+      <textarea ref={input} class="comment-reply-draft" data-typed="waits" data-reply-root={props.id} rows={expanded() ? 3 : 1}
         placeholder={t("comment-reply-placeholder")} aria-label={t("comment-reply-placeholder")}
         value={draft()} onInput={e => setDraft(e.currentTarget.value)}
         onFocus={() => { setFocused(true); setExpanded(true); }}

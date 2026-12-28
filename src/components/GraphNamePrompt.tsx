@@ -56,7 +56,7 @@ function NameForm(props: { request: GraphNameRequest }) {
         <ul><li>{t("graph-name-prompt-app-storage-no-sync")}</li><li>{t("graph-name-prompt-app-storage-erased")}</li></ul>
         <Show when={!error()}><p>{t("graph-name-prompt-app-storage-instead")}</p></Show>
       </div>}>
-        <label class="graph-name-field">{t("graph-name-prompt-graph-name")}<input ref={input} value={name()} disabled={!!busy()} aria-invalid={!!error()}
+        <label class="graph-name-field">{t("graph-name-prompt-graph-name")}<input data-typed="none" ref={input} value={name()} disabled={!!busy()} aria-invalid={!!error()}
             aria-describedby={error() ? "graph-name-error" : undefined}
             onInput={event => { setName(event.currentTarget.value); setError(""); }} />
         </label>

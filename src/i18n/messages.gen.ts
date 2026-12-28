@@ -301,6 +301,7 @@ export interface MessageArgs {
   "command-ui-toggle-right-sidebar": {};
   "command-ui-toggle-theme": {};
   "command-ui-toggle-wide-mode": {};
+  "command-ui-unsaved-work": {};
   "command-window-open-in-new-window": {};
   "command-workspace-new": {};
   "commands-at-the-start-of-a-block-merges": {};
@@ -1221,6 +1222,7 @@ export interface MessageArgs {
   "graph-session-couldn-t-save-the-journal-template-setting": { "error": string | number };
   "graph-some-pages-couldn-t-be-saved-resolve": {};
   "graph-switch-refused-pages": { "more": number; "pages": string | number };
+  "graph-switch-refused-texts": { "places": string | number };
   "graph-text-without-page": { "count": string | number; "more": number; "pages": string | number };
   "graph-this-graph-s-assets-folder-points-outside-the": { "assetsDirectory": string | number };
   "graph-tine-left-unreadable-crash-recovery-file-s-in-place": { "count": number; "files": string | number };
@@ -1400,6 +1402,15 @@ export interface MessageArgs {
   "journals-prose-task-summary": { "progress": string | number; "tasks": string | number };
   "journals-prose-tasks-today": { "count": number };
   "journals-upcoming": {};
+  "kept-text-capture": { "named": number; "title": string | number };
+  "kept-text-copied": {};
+  "kept-text-list": { "count": number };
+  "kept-text-not-copied": {};
+  "kept-text-other": {};
+  "kept-text-place-gone": {};
+  "kept-text-throw-away-confirmation": { "name": string | number };
+  "kept-text-unreadable": { "count": number; "files": string | number };
+  "kept-text-waits": { "count": number; "places": string | number };
   "kernel-block-cant-be-indented-under-page-properties": {};
   "kernel-outline-edit-failed": { "detail": string | number };
   "kernel-page-properties-stay-at-the-top-of-the-page": {};
@@ -3368,13 +3379,13 @@ export interface MessageArgs {
   "ui-failure-config-read": {};
   "ui-failure-config-read-after": { "done": string | number };
   "ui-failure-conflict-inventory": {};
-  "ui-failure-css-draft": {};
   "ui-failure-custom-css": {};
   "ui-failure-editor-load": {};
   "ui-failure-export-preview": {};
   "ui-failure-external-link": {};
   "ui-failure-graph-verification": {};
   "ui-failure-journal-feed": {};
+  "ui-failure-kept-text": {};
   "ui-failure-logbook": {};
   "ui-failure-marker-read": {};
   "ui-failure-page-header-read": {};

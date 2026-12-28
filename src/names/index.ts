@@ -7,8 +7,8 @@ export { namespaceAncestors, namespaceTree, type NamespaceNode } from "./namespa
 export { hasTagMember, tagMemberKey, tags, type TagMembers } from "./tags";
 export {
   DEFERRED_HREF, anchorDecision, anchorKeepsHref, assetDestination, filePathUrl, iconName,
-  isExternalPdf, isSchemeLess, linkDestination, linkScheme, localTarget, mediaHttpUrl, mediaSource,
-  previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath, refusedLinkScheme,
+  isExternalPdf, isSchemeLess, linkDestination, linkOpening, linkScheme, localTarget, mediaHttpUrl, mediaSource,
+  previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath,
   rememberableLinkScheme, resolveFileTarget, verifyBrowserHandoff, webUrlPrefix,
   type AnchorDecision, type AssetName, type LocalDestination, type LocalFileRoute,
   type LocalPdf, type LocalRoute, type LocalTarget, type LocalTargetOrigin, type MediaSource,

@@ -486,7 +486,7 @@ function MakeTemplate(props: { id: string; target: () => string | null; close: (
       }
     >
       <div class="ctx-template-form">
-        <input
+        <input data-typed="none"
           class="ctx-template-name"
           ref={(el) => { el.addEventListener("tine-dismiss-inline", () => setEditing(false), { once: true }); focusOnMount(el); }}
           placeholder={t("context-menu-ui-template-name")}
@@ -765,7 +765,7 @@ function PageIconMenu(props: { name: string; close: () => void }): JSX.Element {
         onClick={() => setEditing(true)}>{t("page-icon-set")}</button>
     }>
       <div class="ctx-rename-form" onClick={e => e.stopPropagation()}>
-        <input ref={(el) => { input = el; el.addEventListener("tine-dismiss-inline", cancel, { once: true }); }} class="ctx-rename-name" data-page-icon-input aria-label={t("page-icon-label")}
+        <input data-typed="none" ref={(el) => { input = el; el.addEventListener("tine-dismiss-inline", cancel, { once: true }); }} class="ctx-rename-name" data-page-icon-input aria-label={t("page-icon-label")}
           value={value()} onInput={e => setValue(e.currentTarget.value)}
           onKeyDown={e => {
             e.stopPropagation();
@@ -872,7 +872,7 @@ function RenamePage(props: {
       }
     >
       <div class="ctx-rename-form" onClick={(e) => e.stopPropagation()}>
-        <input
+        <input data-typed="none"
           class="ctx-rename-name"
           ref={(el) => {
             queueMicrotask(() => (el.focus(), el.select()));

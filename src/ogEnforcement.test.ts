@@ -36,7 +36,7 @@ describe("og campaign enforcement", () => {
   }, 30_000);
 
   it("pins persisted format count and low-level writer sites", () => {
-    expect(PINNED_FORMAT_COUNT).toBe(35);
+    expect(PINNED_FORMAT_COUNT).toBe(36);
     expect(PERSISTED_FORMATS).toEqual([
       "page-markdown", "page-org", "graph-config-edn", "graph-custom-css",
       "graph-assets", "asset-sidecar-edn", "asset-trash", "graph-trash",
@@ -55,6 +55,7 @@ describe("og campaign enforcement", () => {
       "quick-share-records-json", "quick-share-account-json",
       "git-credentials-json",
       "seen-git-json",
+      "kept-text-json",
     ]);
     expect(() => checkFormatCount()).not.toThrow();
     const { current, baseline } = writerCounts;

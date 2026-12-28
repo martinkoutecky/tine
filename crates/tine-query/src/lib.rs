@@ -126,6 +126,19 @@ pub enum SourceRefusal {
     TooDeep,
 }
 
+impl SourceRefusal {
+    /// What a published page says in the query's place.
+    pub fn published_message(self) -> String {
+        match self {
+            SourceRefusal::TooLarge => format!(
+                "Query source exceeds the {} KiB publication limit.",
+                QUERY_SOURCE_MAX_BYTES / 1024
+            ),
+            SourceRefusal::TooDeep => "Query nesting is too deep to publish safely.".into(),
+        }
+    }
+}
+
 /// Admit a query before parsing or storing its source in a cache key.
 pub fn admit_source(source: &str) -> Result<(), SourceRefusal> {
     if !query_source_within_limit(source) {

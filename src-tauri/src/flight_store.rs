@@ -39,7 +39,8 @@ pub(crate) const HISTORY_READ_CAP: u64 = crate::flight::FLIGHT_MAX_BYTES as u64;
 
 pub(crate) struct FlightStore {
     dir: PathBuf,
-    lock: File,
+    /// `None`: this filesystem has no advisory locks. Held until drop.
+    _lock: Option<tine_files::file_lock::FileLock>,
 }
 
 /// What a launch learns about the run before it.
@@ -48,14 +49,6 @@ pub(crate) struct Opened {
     pub(crate) previous_unclean: bool,
     /// The previous run's valid event lines, oldest first.
     pub(crate) previous: Vec<String>,
-}
-
-/// `flock`/`LockFileEx` belong to the open file description; unlock explicitly
-/// so a descriptor a spawned child inherited cannot keep the directory owned.
-impl Drop for FlightStore {
-    fn drop(&mut self) {
-        tine_files::file_lock::unlock_file(&self.lock);
-    }
 }
 
 impl FlightStore {
@@ -72,13 +65,13 @@ impl FlightStore {
         // on Android). A filesystem without advisory locks still gets its
         // history: the single-instance plugin already forwards a second
         // desktop launch.
-        match tine_files::file_lock::try_lock_file(&lock) {
-            Ok(true) | Err(_) => {}
-            Ok(false) => return Err(io::ErrorKind::WouldBlock.into()),
-        }
+        let _lock = match tine_files::file_lock::FileLock::try_hold(lock) {
+            Ok(None) => return Err(io::ErrorKind::WouldBlock.into()),
+            held => held.ok().flatten(),
+        };
         let store = Self {
             dir: dir.to_path_buf(),
-            lock,
+            _lock,
         };
         let previous_unclean = fs::symlink_metadata(store.dir.join(MARKER_FILE)).is_ok();
         let previous = read_history(&store.dir.join(HISTORY_FILE));
@@ -218,7 +211,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path().join("diagnostics");
         let first = FlightStore::open(&dir).unwrap();
-        let duplicate = first.store.lock.try_clone().unwrap();
+        let held = first.store._lock.as_ref().unwrap();
+        let duplicate = held.file().try_clone().unwrap();
         assert_eq!(
             FlightStore::open(&dir).err().map(|error| error.kind()),
             Some(io::ErrorKind::WouldBlock)

@@ -570,7 +570,7 @@ export function TextInput(props: {
   const [v, setV] = createSignal(props.initial ?? "");
   return (
     <div class="qs-value-editor">
-      <input
+      <input data-typed="none"
         class="qs-input"
         ref={(input) => focusOnMount(input)}
         placeholder={props.placeholder}
@@ -604,7 +604,7 @@ export function PageInput(props: {
   const matches = () => (readOr(matchesResource, undefined, "value completions"));
   return (
     <div class="qs-value-editor">
-      <input
+      <input data-typed="none"
         class="qs-input"
         ref={(input) => focusOnMount(input)}
         placeholder={props.placeholder}
@@ -672,7 +672,7 @@ export function DateBoundInput(props: {
   const preview = createMemo(() => previewDate(props.value));
   return (
     <div class="qs-bound">
-      <input
+      <input data-typed="none"
         class="qs-input"
         ref={(input) => { if (props.focused) focusOnMount(input); }}
         placeholder={props.placeholder}
@@ -1065,7 +1065,7 @@ export function PropertyValueCell(props: {
       <PropertyType propertyKey={props.test.key} rows={props.registry.rows}
         onDeclarationWritten={props.registry.request} readOnly={props.disabled} />
       <Show when={arity() > 0}>
-        <input
+        <input data-typed="leave"
           class="qs-input"
           aria-label={arity() === 2 ? t("query-query-sheet-parts-from") : t("query-query-sheet-parts-value")}
           placeholder={arity() === 2 ? t("query-query-sheet-parts-from") : t("query-query-sheet-parts-value")}
@@ -1079,7 +1079,7 @@ export function PropertyValueCell(props: {
         />
       </Show>
       <Show when={arity() === 2}>
-        <input
+        <input data-typed="leave"
           class="qs-input"
           aria-label={t("query-query-sheet-parts-to")}
           placeholder={t("query-query-sheet-parts-to")}
@@ -1268,7 +1268,7 @@ export function AddCondition(props: {
                       />
                     </Show>
                     <Show when={propertyOperatorArity(propertyId()) > 0}>
-                      <input
+                      <input data-typed="none"
                         class="qs-input"
                         ref={(input) => focusOnMount(input)}
                         aria-label={propertyOperatorArity(propertyId()) === 2 ? t("query-query-sheet-parts-from") : t("query-query-sheet-parts-value")}
@@ -1282,7 +1282,7 @@ export function AddCondition(props: {
                       />
                     </Show>
                     <Show when={propertyOperatorArity(propertyId()) === 2}>
-                      <input
+                      <input data-typed="none"
                         class="qs-input"
                         aria-label={t("query-query-sheet-parts-to")}
                         placeholder={t("query-query-sheet-parts-to")}

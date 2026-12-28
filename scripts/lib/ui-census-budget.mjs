@@ -34,11 +34,11 @@ const mobileMenu = (key, budget) => ({ env: "mobile", budget, what: `rows, menu.
 export const SURFACES = Object.freeze({
   // --- Commands: registries, no rendering ---------------------------------
   // GH #805 (0.10 lane brief): Quit Tine must be remappable in Shortcuts.
-  "commands.registry": { env: "desktop", budget: 162, // +2 beginning / end of block, GH #1110; +1 Go to today's journal, GH #1061; +2 open-comments review (this page / the graph), margin DESIGN §12 (D-20261108-MC4 family); +2 sidebar commands, GH #928; +1 Write favorites to config.edn; +1 Collapse (one level), GH #1022
+  "commands.registry": { env: "desktop", budget: 163, // +1 Unsaved work, GH #1041; +2 beginning / end of block, GH #1110; +1 Go to today's journal, GH #1061; +2 open-comments review (this page / the graph), margin DESIGN §12 (D-20261108-MC4 family); +2 sidebar commands, GH #928; +1 Write favorites to config.edn; +1 Collapse (one level), GH #1022
     what: "command ids in the Shortcuts list (remappable)", source: "src/actions/keybindings.ts COMMANDS via commandDefaults()" },
   "commands.registry.editor": { env: "desktop", budget: 29, // +2 beginning / end of block, GH #1110
     what: "editor-scope command ids", source: "commandDefaults() rows with scope \"editor\"" },
-  "commands.palette": { env: "desktop", budget: 99, // +1 Go to today's journal, GH #1061; +2 open-comments review commands, margin DESIGN §12; +1 open today in sidebar, GH #928; +1 Remove author listed without a block in play, GH #918; +1 Collapse (one level), GH #1022
+  "commands.palette": { env: "desktop", budget: 100, // +1 Unsaved work, GH #1041; +1 Go to today's journal, GH #1061; +2 open-comments review commands, margin DESIGN §12; +1 open today in sidebar, GH #928; +1 Remove author listed without a block in play, GH #918; +1 Collapse (one level), GH #1022
     what: "built-in rows in the command palette (plugin rows excluded)", source: "paletteCommands() minus plugin: ids; a registry command with paletteHidden stays out of it" },
   "keys.builtin": { env: "desktop", budget: 23, what: "non-remappable builtin key rows (documentation only)", source: "src/actions/keybindings.ts BUILTIN_KEYS" },
   "slash.menu": { env: "desktop", budget: 54, // +1 Markdown table, GH #1046

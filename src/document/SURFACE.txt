@@ -110,6 +110,7 @@ flushAllUnsettled  # why: the graph switch reads why the barrier refused, to nam
 flushPage
 focusSurfaceFor  # why: document owns the moved focusSurfaceFor entry; batch/unit-finish-20-shell
 followPageIdentity  # why: a title:: name change moves home and favorites through the rename's Rust config step (FAV-RETITLE, I-12); batch-cm-favorites
+forgetPage
 formatForBlock
 formatForPage
 graphRewriteFrozen  # why: hide query crossing Undo while graph rewrites freeze edits; batch14q4a-followup

@@ -7,7 +7,7 @@
 // store's write paths beyond one page's text are refused.
 import { filePref } from "../prefs";
 import { base64ToBytes, type Backend, type DiagnosticFrontendKind, type InstalledPluginRecord, type PluginRegistryCacheEnvelope } from "../interface";
-import type { Commands, Highlight } from "../interface/ipc.gen";
+import type { Commands, Highlight, KeptText } from "../interface/ipc.gen";
 import { ASSET_INGRESS_MAX_BYTES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { graphIdentity, graphReads, graphStoreReads } from "./graphForwards";
 import { mockConflictApi } from "./mockConflicts";
@@ -39,6 +39,8 @@ let mockWorkspaces: string | null = null;
 let mockGuideAnnounced = false;
 const mockAssets: Record<string, Uint8Array> = {};
 const mockAppBools: Record<string, boolean> = {};
+/** The texts that wait, by graph. */
+const keptTexts = new Map<string | null, Map<string, KeptText>>();
 const mockAppStrings: Record<string, string> = {};
 
 // A tiny valid silent WAV (0.2s, 8kHz/8-bit mono) so the mock audio asset actually
@@ -88,6 +90,9 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     async startupGraphPath() {
       return "/mock/graph";
+    },
+    async captureAnswers() {
+      return false;
     },
     async captureTarget() {
       return "main";
@@ -442,6 +447,20 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     async setAppString(key, value) {
       if (value === null) delete mockAppStrings[key]; else mockAppStrings[key] = value;
+    },
+    async keptTexts(graph) { return { texts: [...keptTexts.get(graph ?? null)?.values() ?? []], unreadable: [] }; },
+    async keepText(graph = null, kept, was) {
+      const texts = keptTexts.get(graph) ?? new Map<string, typeof kept>();
+      const there = texts.get(kept.id)?.rev;
+      if (there !== undefined && there !== kept.rev && !was.includes(there)) return false;
+      keptTexts.set(graph, texts.set(kept.id, structuredClone(kept)));
+      return true;
+    },
+    async dropKeptText(graph = null, id, seen) {
+      const texts = keptTexts.get(graph), there = texts?.get(id)?.rev;
+      if (there !== undefined && !seen.includes(there)) return false;
+      texts?.delete(id);
+      return true;
     },
     async setUiLocale() { /* no native shell in the mock */ },
     async applySpellcheck() { /* no native webview in the mock */ },
