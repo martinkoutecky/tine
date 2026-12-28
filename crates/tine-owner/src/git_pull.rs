@@ -25,7 +25,7 @@
 //! graph switch before step 5, is overwritten by the resume; that text is
 //! `H`'s blob and stays in git history.
 //!
-//! A diverged branch has no such `U`. When the user takes the server's version,
+//! A diverged branch has no such `U`. When the user goes on all the same,
 //! [`crate::git_way_out`] makes one: a commit on top of `H` and the server's
 //! tip, which the same steps apply, its conflict copies first.
 //!
@@ -176,11 +176,25 @@ fn publication_sink(
 
 /// Admission pins the target before asynchronous work can outlive the caller.
 /// A fetch may advance its tracking ref but cannot replace this provenance.
+/// A target the server's tip no longer contains (its history was replaced) is
+/// forgotten here: what the pull already wrote is this device's text then.
 fn pinned_target(repo: &Repo) -> Option<(Oid, Oid, String)> {
     let key = work_tree_key(repo)?;
-    let map = APPLIED.lock().unwrap_or_else(|p| p.into_inner());
-    let entry = map.as_ref()?.get(&key)?;
-    Some((entry.base, entry.upstream, entry.branch.clone()))
+    let (base, up, branch) = {
+        let map = APPLIED.lock().unwrap_or_else(|p| p.into_inner());
+        let entry = map.as_ref()?.get(&key)?;
+        (entry.base, entry.upstream, entry.branch.clone())
+    };
+    let replaced = repo.branch == branch
+        && git_way_out::pending(repo, base) != Some(up)
+        && upstream(repo).is_some_and(|tip| {
+            tip != up && !repo.repo.graph_descendant_of(tip, up).unwrap_or(true)
+        });
+    if replaced {
+        forget_applied(&key);
+        return None;
+    }
+    Some((base, up, branch))
 }
 
 pub(crate) fn forget_applied(key: &Path) {
@@ -503,11 +517,6 @@ fn pull_locked(slot: &dyn WorkerBinding, git: &'static GitEnvironment) -> PullOu
         if head != base || repo.branch != branch {
             return PullOutcome::Diverged("the branch changed while a pull was pending".into());
         }
-        if fetched != pending && !descends(fetched, pending) {
-            return PullOutcome::Diverged(
-                "the remote replaced the pending pull target (force push)".into(),
-            );
-        }
         pending
     } else {
         fetched
@@ -602,7 +611,6 @@ fn changes(
     repo: &Repo,
     h_tree: &git2::Tree<'_>,
     u_tree: &git2::Tree<'_>,
-    copies: &BTreeSet<String>,
 ) -> Result<Vec<Change>, PullOutcome> {
     let git = |e: git2::Error| PullOutcome::Unusable(Unusable::Failed(e.message().into()));
     let mut diff = repo
@@ -617,10 +625,9 @@ fn changes(
         .ok()
         .and_then(|c| c.get_bool("core.filemode").ok())
         .unwrap_or(cfg!(unix));
-    // A conflict copy is a file beside a page, never a page.
     let is_page = |path: &str| {
         let file = FileId::from(path.to_string());
-        !copies.contains(path) && slot.store().as_page(&file).is_some()
+        slot.store().as_page(&file).is_some()
     };
     let mut out = Vec::new();
     for delta in diff.deltas() {
@@ -664,7 +671,7 @@ fn changes(
         let old = side(delta.old_file(), &old_path)?;
         let new = side(delta.new_file(), &new_path)?;
         match (&old, &new) {
-            (Some(o), Some(n)) if o.mode != n.mode && !copies.contains(&n.path) => {
+            (Some(o), Some(n)) if o.mode != n.mode => {
                 return Err(refused(&new_path, "a file mode change"))
             }
             (None, Some(n)) if filemode && n.mode == 0o100755 => {
@@ -694,7 +701,7 @@ fn changes(
             new,
         });
     }
-    pair_spellings(&mut out);
+    let out = pair_pages(slot.store(), out);
     // A file that becomes a folder or the other way round.
     let old_paths: BTreeSet<&str> = out
         .iter()
@@ -719,27 +726,48 @@ fn changes(
     Ok(out)
 }
 
-/// Two spellings of one page are one directory entry on a volume that folds
-/// case, however little their text has in common: always a move.
-fn pair_spellings(changes: &mut Vec<Change>) {
-    let folded = |side: &Side| tine_names::fold_file_name(&side.path);
-    let gone: HashMap<String, Side> = (changes.iter())
-        .filter(|c| c.page && c.new.is_none())
-        .filter_map(|c| c.old.clone())
-        .map(|old| (folded(&old), old))
+/// A page whose file went and came back under another path (folder, letter
+/// case, format, spelling of the day) moved, however little its text has in
+/// common: git pairs files by their text, the store knows the page. Written as
+/// a new file instead, it would meet its own old one.
+fn pair_pages(store: &tine_store::Store, changes: Vec<Change>) -> Vec<Change> {
+    let page = |side: &Side| store.page_by_path(&FileId::from(side.path.clone()));
+    let moved = |c: &&Change| {
+        let path = |side: &Option<Side>| side.as_ref().map(|side| side.path.clone());
+        c.page && path(&c.old) != path(&c.new)
+    };
+    let mut gone: HashMap<_, Side> = (changes.iter().filter(moved))
+        .filter_map(|c| c.old.as_ref())
+        .filter_map(|old| Some((page(old)?, old.clone())))
         .collect();
-    let mut moved = BTreeSet::new();
-    for change in changes.iter_mut().filter(|c| c.page && c.old.is_none()) {
-        let Some(new) = &change.new else { continue };
-        let id = |side: &Side| FileId::from(side.path.clone());
-        change.old = (gone.get(&folded(new)))
-            .filter(|old| old.mode == new.mode)
-            .filter(|old| tine_names::file_kind::case_only(&id(old), &id(new)))
-            .filter(|old| moved.insert(old.path.clone()))
-            .cloned();
+    let mut pairs: HashMap<String, Side> = HashMap::new();
+    for new in changes.iter().filter(moved).filter_map(|c| c.new.as_ref()) {
+        let old = page(new).and_then(|page| gone.remove(&page));
+        if let Some(old) = old.filter(|old| old.mode == new.mode) {
+            pairs.insert(new.path.clone(), old);
+        }
     }
-    changes
-        .retain(|c| c.new.is_some() || c.old.as_ref().is_none_or(|old| !moved.contains(&old.path)));
+    let paired: BTreeSet<String> = pairs.values().map(|old| old.path.clone()).collect();
+    let mut out = Vec::new();
+    for mut change in changes {
+        let own = (change.new.as_ref()).and_then(|new| pairs.remove(&new.path));
+        let other = change
+            .old
+            .take_if(|old| own.is_some() || paired.contains(&old.path));
+        // What git had paired this file with, when that is another page.
+        if let Some(old) = other.filter(|old| !paired.contains(&old.path)) {
+            out.push(Change {
+                old: Some(old),
+                new: None,
+                page: change.page,
+            });
+        }
+        change.old = own.or(change.old.take());
+        if change.old.is_some() || change.new.is_some() {
+            out.push(change);
+        }
+    }
+    out
 }
 
 /// Step 1: refuse by name before anything is written, and return what is
@@ -753,7 +781,9 @@ fn pre_check(
     applied: &HashSet<String>,
 ) -> Result<Vec<Change>, PullOutcome> {
     let git = |e: git2::Error| PullOutcome::Unusable(Unusable::Failed(e.message().into()));
-    let index = repo.repo.index().map_err(git)?;
+    let mut index = repo.repo.index().map_err(git)?;
+    // `repo` may have been opened before the commit this pull starts from.
+    index.read(false).map_err(git)?;
     let mut todo = Vec::new();
     for change in changes {
         let mut pending: Vec<&str> = Vec::new();
@@ -865,39 +895,75 @@ fn listed_entry(path: &Path) -> std::io::Result<bool> {
     Ok(false)
 }
 
-/// The pull's steps 1–5 over `H` = `head`, `U` = `up`.
-fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> PullOutcome {
+/// Everything a pull does to the graph, planned and checked, nothing written.
+struct Ready<'a> {
+    changes: Vec<Change>,
+    written: usize,
+    ops: Vec<HostOp>,
+    /// A way out's conflict copies, then the other files that are no pages.
+    copies: Vec<(Change, tine_engine::OneChange<'a>)>,
+    others: Vec<(Change, tine_engine::OneChange<'a>)>,
+}
+
+/// Whether the steps would go through from `HEAD` = `head` to the tree `to`:
+/// each refusal [`apply_target`] can give before it writes, asked beforehand.
+pub(crate) fn check_target(
+    slot: &dyn WorkerBinding,
+    repo: &Repo,
+    head: Oid,
+    to: Oid,
+    copies: &BTreeSet<String>,
+) -> Result<(), PullOutcome> {
+    plan_target(slot, repo, head, to, copies, &HashSet::new()).map(|_| ())
+}
+
+/// Step 1 and the planning of steps 2 and 3, from `HEAD` = `head` to `to`.
+fn plan_target<'a>(
+    slot: &'a dyn WorkerBinding,
+    repo: &Repo,
+    head: Oid,
+    to: Oid,
+    copies: &BTreeSet<String>,
+    applied: &HashSet<String>,
+) -> Result<Ready<'a>, PullOutcome> {
     let git = |e: git2::Error| PullOutcome::Unusable(Unusable::Failed(e.message().into()));
-    let Some(key) = work_tree_key(repo) else {
-        return PullOutcome::Unusable(Unusable::Repository("the work tree is gone".into()));
-    };
     // Tine's own `logseq/.tine-*` files are per-device (D-20261029-GT): a
     // pull neither writes them nor refuses over them, so both sides are
     // compared without them (an old Tine may have committed its trash).
-    let own_free = |commit: Oid| -> Result<git2::Tree<'_>, git2::Error> {
-        let tree = repo.repo.find_commit(commit)?.tree()?;
+    let own_free = |tree: git2::Tree<'_>| -> Result<git2::Tree<'_>, git2::Error> {
         repo.repo
             .find_tree(git_autocommit::without_tine_own(repo, &tree, "")?)
     };
-    let trees = (|| Ok::<_, git2::Error>((own_free(head)?, own_free(up)?)))();
-    let (h_tree, u_tree) = match trees {
-        Ok(trees) => trees,
-        Err(error) => return git(error),
-    };
-    let copies = match git_way_out::copies(repo, head, up) {
-        Ok(copies) => copies,
-        Err(error) => return git(error),
-    };
-    let changes = match changes(slot, repo, &h_tree, &u_tree, &copies) {
-        Ok(changes) => changes,
-        Err(outcome) => return outcome,
-    };
-    let is_copy = |c: &Change| c.new.as_ref().is_some_and(|s| copies.contains(&s.path));
-    let applied = applied_paths(&key, head, up);
-    let todo = match pre_check(slot, repo, &changes, &applied) {
-        Ok(todo) => todo,
-        Err(outcome) => return outcome,
-    };
+    // Nor with the conflict copies, which are new files and nothing else: by
+    // its text a copy is the page it is of, and git would pair the two.
+    let trees = (|| {
+        let to = repo.repo.find_tree(to)?;
+        let (mut to, mut new) = (own_free(to)?, Vec::new());
+        if !copies.is_empty() {
+            let mut index = git2::Index::new()?;
+            index.read_tree(&to)?;
+            for path in copies {
+                let entry = to.get_path(Path::new(path))?;
+                index.remove(Path::new(path), 0)?;
+                new.push(Change {
+                    old: None,
+                    new: Some(Side {
+                        path: path.clone(),
+                        blob: entry.id(),
+                        mode: entry.filemode() as u32,
+                    }),
+                    page: false,
+                });
+            }
+            repo.guard.check_git(&repo.repo, &repo.branch)?;
+            to = repo.repo.find_tree(index.write_tree_to(&repo.repo)?)?;
+        }
+        let from = own_free(repo.repo.find_commit(head)?.tree()?)?;
+        Ok::<_, git2::Error>((from, to, new))
+    })();
+    let (h_tree, u_tree, mut changes) = trees.map_err(git)?;
+    changes.extend(self::changes(slot, repo, &h_tree, &u_tree)?);
+    let todo = pre_check(slot, repo, &changes, applied)?;
     let blob = |oid: Oid| -> Result<Vec<u8>, PullOutcome> {
         repo.repo
             .find_blob(oid)
@@ -909,44 +975,68 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
         todo.iter().filter(|c| c.page).partition(|c| c.renamed());
     let mut ops: Vec<HostOp> = Vec::new();
     for change in &renames {
-        match plan_rename(slot, change, &blob) {
-            Ok(op) => ops.push(op),
-            Err(outcome) => return outcome,
-        }
+        ops.extend(plan_rename(slot, change, &blob)?);
     }
     if !pages.is_empty() {
         // Identify each planning refusal before combining the pages. Why's
         // Refused variant has no path; a batch's first path is not evidence
         // that it was the page which refused.
         for change in &pages {
-            if let Err(outcome) = plan_pages(slot, &[*change], &blob) {
-                return outcome;
-            }
+            plan_pages(slot, &[*change], &blob)?;
         }
-        match plan_pages(slot, &pages, &blob) {
-            Ok(op) => ops.push(op),
-            Err(outcome) => return outcome,
-        }
+        ops.push(plan_pages(slot, &pages, &blob)?);
     }
-    let (mut kept, mut others) = (Vec::new(), Vec::new());
-    for change in todo.iter().filter(|c| !c.page) {
-        let mut tx = match plan_other(slot, change, &blob) {
-            Ok(tx) => tx,
-            Err(outcome) => return outcome,
-        };
-        if let Err(why) = tx.validate() {
-            return planned(why, change.paths()[0]);
-        }
-        if is_copy(change) {
-            kept.push((change, tx));
+    let mut ready = Ready {
+        changes,
+        written: todo.len(),
+        ops,
+        copies: Vec::new(),
+        others: Vec::new(),
+    };
+    for change in todo.into_iter().filter(|c| !c.page) {
+        let mut tx = plan_other(slot, &change, &blob)?;
+        tx.validate()
+            .map_err(|why| planned(why, change.paths()[0]))?;
+        let copy = (change.new.as_ref()).is_some_and(|new| copies.contains(&new.path));
+        let files = if copy {
+            &mut ready.copies
         } else {
-            others.push((change, tx));
-        }
+            &mut ready.others
+        };
+        files.push((change, tx));
     }
+    Ok(ready)
+}
+
+/// The pull's steps 1–5 over `H` = `head`, `U` = `up`.
+fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> PullOutcome {
+    let git = |e: git2::Error| PullOutcome::Unusable(Unusable::Failed(e.message().into()));
+    let Some(key) = work_tree_key(repo) else {
+        return PullOutcome::Unusable(Unusable::Repository("the work tree is gone".into()));
+    };
+    let target = (|| {
+        let tree = repo.repo.find_commit(up)?.tree_id();
+        Ok((tree, git_way_out::copies(repo, head, up)?))
+    })();
+    let (tree, copies) = match target {
+        Ok(target) => target,
+        Err(error) => return git(error),
+    };
+    let applied = applied_paths(&key, head, up);
+    let Ready {
+        changes,
+        written,
+        ops,
+        copies,
+        others,
+    } = match plan_target(slot, repo, head, tree, &copies, &applied) {
+        Ok(ready) => ready,
+        Err(outcome) => return outcome,
+    };
     let sink = publication_sink(&key, head, up, &repo.branch);
     // A way out's copies are written, and durable, before anything they are
     // copies of is replaced: if the rest never happens, both versions exist.
-    if let Err(outcome) = commit_others(kept, &sink) {
+    if let Err(outcome) = commit_others(copies, &sink) {
         return outcome;
     }
     #[cfg(any(test, feature = "test-hooks"))]
@@ -1052,7 +1142,7 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
             PullOutcome::Landed {
                 from: head,
                 to: up,
-                written: todo.len(),
+                written,
             }
         }
         // The index stays at `U`, which matches the working tree.
@@ -1161,10 +1251,14 @@ fn planned(why: Why, path: &str) -> PullOutcome {
         Why::Failed(error) | Why::Refused(tine_store::Refusal::ConfigUnreadable(error)) => {
             PullOutcome::Incomplete(format!("{error:?}"))
         }
-        Why::Refused(refusal) => PullOutcome::Refused {
-            path: path.to_string(),
-            reason: format!("{refusal:?}"),
-        },
+        Why::Refused(tine_store::Refusal::Twin { existing }) => refused(
+            path,
+            format!(
+                "{existing} already has this page's name on this device; rename one of the two \
+                 pages, then sync again"
+            ),
+        ),
+        why => refused(path, std::io::Error::from(why).to_string()),
     }
 }
 
@@ -1224,12 +1318,14 @@ fn plan_pages(
 }
 
 /// One detected page rename as its own host operation: the move, with the
-/// receiver taking `U`'s blob.
+/// receiver taking `U`'s blob. A page that changes only its format is two: the
+/// host never has `.md` and `.org` of one name side by side, not even for the
+/// moment a move needs, so the old file goes first.
 fn plan_rename(
     slot: &dyn WorkerBinding,
     change: &Change,
     blob: &dyn Fn(Oid) -> Result<Vec<u8>, PullOutcome>,
-) -> Result<HostOp, PullOutcome> {
+) -> Result<Vec<HostOp>, PullOutcome> {
     let (Some(old), Some(new)) = (&change.old, &change.new) else {
         unreachable!("a rename has both sides")
     };
@@ -1254,7 +1350,17 @@ fn plan_rename(
         }
     }
     op.policy = Input::Refuse;
-    Ok(op)
+    let stem = |side: &Side| Path::new(&side.path).with_extension("");
+    if stem(old) != stem(new) {
+        return Ok(vec![op]);
+    }
+    op.moves.clear();
+    let mut gone = op.clone();
+    gone.pages.retain(|page| page.1 == HostEffect::Delete);
+    gone.kinds = vec![EditKind::DeletePage];
+    op.pages.retain(|page| page.1 != HostEffect::Delete);
+    op.kinds = vec![EditKind::CreatePage];
+    Ok(vec![gone, op])
 }
 
 fn host_apply(slot: &dyn WorkerBinding, op: HostOp) -> Result<(), PullOutcome> {
@@ -1312,7 +1418,7 @@ fn plan_other<'a>(
 
 /// Publish planned non-page changes one by one, each recorded in `sink`.
 fn commit_others(
-    others: Vec<(&Change, tine_engine::OneChange<'_>)>,
+    others: Vec<(Change, tine_engine::OneChange<'_>)>,
     sink: &Mutex<BTreeSet<PageId>>,
 ) -> Result<(), PullOutcome> {
     for (change, tx) in others {

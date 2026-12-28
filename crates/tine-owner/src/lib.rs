@@ -15,7 +15,7 @@
 //!   worker's cadence. The binding supplies the device identity and diagnostics;
 //! - `git_sync`, `git_pull` and `git_sync_cycle`: the remote transport, the
 //!   fast-forward pull and one sync cycle on the worker; `git_way_out`: what
-//!   a diverged branch moves to when the server's version is taken;
+//!   a diverged branch moves to when the user goes on all the same;
 //!   `git_status`,
 //!   `git_ignore_setup` and `git_setup`: what Git settings show and set up.
 

@@ -393,8 +393,9 @@ pub fn tine_owner::git_sync::remote(&std::path::Path, &'static tine_owner::git_a
 pub fn tine_owner::git_sync::sign_in_origin(&std::path::Path, &'static tine_owner::git_autocommit::GitEnvironment) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub mod tine_owner::git_way_out
 pub struct tine_owner::git_way_out::WayOut
-pub tine_owner::git_way_out::WayOut::copies: usize
-pub tine_owner::git_way_out::WayOut::replaced: usize
+pub tine_owner::git_way_out::WayOut::both: alloc::vec::Vec<alloc::string::String>
+pub tine_owner::git_way_out::WayOut::deleted: alloc::vec::Vec<alloc::string::String>
+pub tine_owner::git_way_out::WayOut::sent: alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for tine_owner::git_way_out::WayOut
 pub fn tine_owner::git_way_out::WayOut::clone(&self) -> tine_owner::git_way_out::WayOut
 impl core::cmp::Eq for tine_owner::git_way_out::WayOut

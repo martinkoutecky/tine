@@ -836,6 +836,7 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::as_page(&self, &tine_names::identity::FileId) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::Store::may_carry_vcs_markers(&self, &tine_names::identity::FileId) -> bool
 pub fn tine_store::store::Store::move_occupant(&self, &tine_names::identity::FileId) -> core::result::Result<core::option::Option<tine_names::identity::FileId>, tine_store::store::StoreError>
+pub fn tine_store::store::Store::page_by_path(&self, &tine_names::identity::FileId) -> core::option::Option<(tine_names::identity::PageKind, tine_names::identity::Identity)>
 pub fn tine_store::store::Store::path_for_os_handoff(&self, &tine_names::identity::FileId, bool) -> core::result::Result<std::path::PathBuf, tine_store::store::StoreError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::check_graph_root(&self) -> core::result::Result<(), tine_base::io_error::IoError>
@@ -1650,6 +1651,7 @@ impl tine_store::store::Store
 pub fn tine_store::store::Store::as_page(&self, &tine_names::identity::FileId) -> core::option::Option<tine_names::identity::PageId>
 pub fn tine_store::store::Store::may_carry_vcs_markers(&self, &tine_names::identity::FileId) -> bool
 pub fn tine_store::store::Store::move_occupant(&self, &tine_names::identity::FileId) -> core::result::Result<core::option::Option<tine_names::identity::FileId>, tine_store::store::StoreError>
+pub fn tine_store::store::Store::page_by_path(&self, &tine_names::identity::FileId) -> core::option::Option<(tine_names::identity::PageKind, tine_names::identity::Identity)>
 pub fn tine_store::store::Store::path_for_os_handoff(&self, &tine_names::identity::FileId, bool) -> core::result::Result<std::path::PathBuf, tine_store::store::StoreError>
 impl tine_store::store::Store
 pub fn tine_store::store::Store::check_graph_root(&self) -> core::result::Result<(), tine_base::io_error::IoError>

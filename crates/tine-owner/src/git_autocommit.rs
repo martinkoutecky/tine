@@ -362,6 +362,12 @@ pub(crate) fn new_trash(path: &[u8], status: Status) -> bool {
     status.contains(Status::WT_NEW) && path.starts_with(b"logseq/.recycle/")
 }
 
+/// A graph-relative path no autocommit adds, whatever the ignore rules say.
+pub(crate) fn never_added(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    syncthing_temp(bytes) || tine_own(bytes) || new_trash(bytes, Status::WT_NEW) || tine_temp(path)
+}
+
 /// `tree` without the graph's `logseq/.tine-*` entries (`prefix`: the graph
 /// root in the work tree, "" for the top folder).
 pub(crate) fn without_tine_own(

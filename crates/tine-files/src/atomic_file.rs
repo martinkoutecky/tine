@@ -1050,11 +1050,16 @@ fn copy_name(name: &str, stamp: &str, n: u32) -> Option<String> {
 
 /// A name for a conflict copy of the file name `name` made now, the first
 /// that `free` accepts, for a writer that creates the copy itself. `None`:
-/// `name` is too long to carry the mark, or every name is taken.
-pub fn free_copy_name(name: &str, mut free: impl FnMut(&str) -> bool) -> Option<String> {
+/// every name is taken, or `name` is too long to carry the mark and may not
+/// be `cut` for it (a cut name pairs with a different page).
+pub fn free_copy_name(name: &str, cut: bool, mut free: impl FnMut(&str) -> bool) -> Option<String> {
     let stamp = utc_stamp(now());
+    let (stem, ext) = split_short_ext(name);
     COPIES
-        .filter_map(|n| copy_name(name, &stamp, n))
+        .filter_map(|n| match cut {
+            true => Some(marked_name(stem, &copy_mark(&stamp, n), ext)),
+            false => copy_name(name, &stamp, n),
+        })
         .find(|copy| free(copy))
 }
 

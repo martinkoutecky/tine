@@ -219,8 +219,48 @@ domain = "dotgit"
 guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_git"
 test = "src-tauri/src/owner/owner_tests/git_way_out_tests.rs#changed_on_both_sides"
 oracle = false
-note = "ADR 0078 §4, the way out: under RUN_LOCK, the tree and commit objects of the way out, then its private ref refs/tine/way-out/<branch>. check_git runs before the objects and again before the ref; no HEAD, branch, index or work-tree write. The same libgit2 multi-syscall limit as Repo::advance."
-mutations = ".commit=1, .reference=1, .write_tree_to=1"
+note = "ADR 0078 §4, the way out: under RUN_LOCK, the commit object of the way out, then its private ref refs/tine/way-out. check_git runs before the object and again before the ref; no HEAD, branch, index or work-tree write. The same libgit2 multi-syscall limit as Repo::advance."
+mutations = ".commit=1, .reference=1"
+
+[[site]]
+file = "crates/tine-owner/src/git_way_out.rs"
+fn = "joined_tree"
+domain = "dotgit"
+guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_git"
+test = "src-tauri/src/owner/owner_tests/git_way_out_tests.rs#changed_on_both_sides"
+oracle = false
+note = "ADR 0078 §4, the way out: under RUN_LOCK, the tree objects of the joined state, for the question and for the commit. check_git runs right before; objects only."
+mutations = ".write_tree_to=1"
+
+[[site]]
+file = "crates/tine-owner/src/git_way_out.rs"
+fn = "under_rules"
+domain = "dotgit"
+guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_path"
+test = "src-tauri/src/owner/owner_tests/git_way_out_rule_tests.rs#files_the_servers_rules_no_longer_ignore_are_named"
+oracle = false
+note = "ADR 0078 §4, the way out: the ignore files as they will be, in the fixed folder tine-ignore-rules inside the bound git directory, for git to be asked under them. Names that lead out of it are refused before. Scratch: never read again, replaced when a crash left it."
+mutations = "fs::create_dir=1, fs::create_dir_all=1, fs::write=1"
+
+[[site]]
+file = "crates/tine-owner/src/git_way_out.rs"
+fn = "clear"
+domain = "dotgit"
+guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_path"
+test = "src-tauri/src/owner/owner_tests/git_way_out_rule_tests.rs#files_the_servers_rules_no_longer_ignore_are_named"
+oracle = false
+note = "ADR 0078 §4, the way out: removes only the scratch folder tine-ignore-rules inside the bound git directory, before and after its one use."
+mutations = "fs::remove_dir_all=1"
+
+[[site]]
+file = "crates/tine-owner/src/git_pull.rs"
+fn = "plan_target"
+domain = "dotgit"
+guard = "crates/tine-owner/src/git_run.rs#GitMutationGuard::check_git"
+test = "src-tauri/src/owner/owner_tests/git_way_out_tests.rs#changed_on_both_sides"
+oracle = false
+note = "ADR 0078 §4, the way out: tree objects of its target without the conflict copies, so that git's rename detection cannot pair a copy with its page. An ordinary pull has no copies and writes none."
+mutations = ".write_tree_to=1"
 
 [[site]]
 file = "crates/tine-owner/src/git_way_out.rs"

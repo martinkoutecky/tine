@@ -98,7 +98,7 @@ pub fn prepare_git_ignore(
 /// unlike libgit2's single-path query, a path below an ignored folder is
 /// ignored whatever a later negation for the path itself says; each folder
 /// is asked with a trailing slash so folder-only rules apply.
-fn git_ignores(repo: &git2::Repository, path: &str) -> Result<bool, git2::Error> {
+pub(crate) fn git_ignores(repo: &git2::Repository, path: &str) -> Result<bool, git2::Error> {
     for (at, _) in path.match_indices('/') {
         if repo.status_should_ignore(Path::new(&path[..=at]))? {
             return Ok(true);

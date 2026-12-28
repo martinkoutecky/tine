@@ -3842,6 +3842,22 @@ impl Graph {
 
     /// The page entry `path` names, its page name from `text` when given.
     pub(crate) fn page_entry_in(&self, path: &Path, text: Option<&str>) -> Option<PageEntry> {
+        self.page_entry_named(path, |stem, format| {
+            self.discover_page_name(path, stem, format, text)
+        })
+    }
+
+    /// [`Self::page_entry_in`] of the file name alone, whatever the file
+    /// says and whether or not it exists. Reads nothing, notes nothing.
+    pub(crate) fn page_entry_by_path(&self, path: &Path) -> Option<PageEntry> {
+        self.page_entry_named(path, |stem, format| Some(decode_page_name(stem, format)))
+    }
+
+    fn page_entry_named(
+        &self,
+        path: &Path,
+        name: impl FnOnce(&str, FileNameFormat) -> Option<String>,
+    ) -> Option<PageEntry> {
         let config = self.current_config();
         if !graph_text_eligible(&self.root, path, &config) {
             return None;
@@ -3857,7 +3873,7 @@ impl Graph {
                 path: path.to_path_buf(),
             }
         } else {
-            let name = self.discover_page_name(path, stem, config.file_name_format, text)?;
+            let name = name(stem, config.file_name_format)?;
             let (name, kind, date_key) =
                 tine_names::claims::page_file_claim(&self.current_journal_format(), name);
             PageEntry {

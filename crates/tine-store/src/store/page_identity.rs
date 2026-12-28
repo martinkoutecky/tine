@@ -137,6 +137,21 @@ impl Store {
         Some(PageId::from(path))
     }
 
+    /// The page `file` is by its path alone: its kind, and its day or folded
+    /// name. Two paths with one answer are two files of one page, in whatever
+    /// folder, letter case, format or spelling of the day. `None`: not a page
+    /// file. A `title::` inside is not asked. No disk read; O(path).
+    pub fn page_by_path(
+        &self,
+        file: &FileId,
+    ) -> Option<(tine_names::PageKind, tine_names::identity::Identity)> {
+        self.as_page(file)?;
+        let entry = (self.graph).page_entry_by_path(&self.graph.root.join(file.as_str()))?;
+        let format = self.graph.current_journal_format();
+        let page = tine_names::identity::read(&tine_names::identity::subject(&entry), &format);
+        Some((entry.kind, page.ok()?))
+    }
+
     /// `file_id(Area::Graph, rel)`: an eligible graph-text file anywhere in
     /// the graph, named by its graph-relative path.
     pub(super) fn graph_text_file_id(&self, rel: &str) -> Result<FileId, StoreError> {

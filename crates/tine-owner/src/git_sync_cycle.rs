@@ -107,7 +107,7 @@ pub fn cycle(
     if stopped() {
         return cycle_of(Class::Quit, "cancelled", "");
     }
-    // The graph may be half at the server's version: that comes before the
+    // The graph may be half joined: that comes before the
     // network, which may be gone.
     match git_way_out::finish_pending(slot, git) {
         None | Some(PullOutcome::Landed { .. }) => {}
@@ -141,13 +141,13 @@ pub enum WayOutAnswer {
     /// Nothing was changed. This is what it would do now: the first answer,
     /// or a new one because either side moved since `agreed`.
     Ask(WayOut),
-    /// How it went, as a cycle: after the graph is at the server's version an
+    /// How it went, as a cycle: after the two sides are joined an
     /// ordinary one runs, which sends the result.
     Went(Cycle),
 }
 
-/// Both sides have new commits: take the server's version and keep this
-/// device's as conflict copies ([`git_way_out`]). Without `agreed`, or when
+/// Both sides have new commits: join them, with a conflict copy of this
+/// device's version where both changed a file ([`git_way_out`]). Without `agreed`, or when
 /// the server or this device moved since, it only answers what it would do.
 /// Always fetches first; without the network nothing is changed.
 pub fn way_out(
@@ -162,7 +162,7 @@ pub fn way_out(
     let went = match operation(credentials, git).map(|op| op.fetch(slot.root_key())) {
         // Text not committed yet can still make the two sides part.
         Ok(Net::Diverged | Net::UpToDate | Net::Fetched { .. }) => match git_way_out::finish_pending(slot, git) {
-            None => match git_way_out::take_servers(slot, agreed, git) {
+            None => match git_way_out::join_sides(slot, agreed, git) {
                 Ok(Some(way_out)) => return WayOutAnswer::Ask(way_out),
                 Ok(None) | Err(PullOutcome::UpToDate) => cycle(slot, credentials, git),
                 Err(outcome) => pull_outcome(outcome),

@@ -254,7 +254,9 @@ design. The changed paths between `H` and `U` inside the graph root are applied 
    `CreatePage`, `DeletePage`, `RenamePage`; the first version's new `GitPull` kind is dropped, so the closed
    edit-kind vocabulary shared with the frontend does not change). Each upstream rename
    (git's rename detection) is its own op with `moves`, as the host allows one move per op; case-only renames
-   follow the #609 contract. The remaining pages are one op. The host admits an op only if every page still holds
+   follow the #609 contract. A page whose file went and came back under another path (folder, letter case, format,
+   spelling of the day; the store names the page from the path) is a rename too, however little text the two share.
+   `.md` to `.org` is a deletion, then a creation: the host never holds both. The remaining pages are one op. The host admits an op only if every page still holds
    exactly the `H` bytes and none has unsaved input. A path that already holds its `U` blob is skipped.
 3. **Other files** (assets, files Tine does not parse) are written by the store's checked atomic writer (temp,
    fsync, rename, directory sync, pre-rename check against the `H` blob), parents created as needed; deletions by
@@ -289,8 +291,10 @@ Case-only candidates use the store's Unicode fold; actual alias/absence checks
 and guarded no-replace publication still decide whether the entry can move.
 An admitted pull pins its `H`, `U` and branch in memory:
 later fetches may advance the tracking tip, but pull and P3 finish that same `U`
-first. A tracking tip that no longer descends from the pending `U` stops as
-`diverged` with a force-push reason, retaining the pending provenance.
+first. When the tracking tip no longer contains the pending `U` (the server's
+history was replaced), the pin is forgotten: what the pull already wrote is
+committed as this device's own text, and the sides are compared afresh. A way
+out's `W` is exempt, since no server has it yet.
 
 **Stated limit (D-20261028-GU).** If the user edits a pulled path back to exactly its `H` bytes while the pull is
 held, and the process then crashes, loses power or switches graph before step 5 (or another program, such as a
@@ -307,7 +311,7 @@ Refusals (contract refusal table rows, each with its in-scope threat):
 | `pull-incomplete` (HostOp `Unwritten`, `Superseded`, `Uncertain`, `DraftFailed`, a failed non-page write or durability barrier) | disk error, full disk, a page edited back before it published | the ref stays at `H`; the resume rule finishes it |
 | `pull-refused: <path> <reason>` (symlink, submodule, type or mode change, a staged change other than `H`'s or `U`'s, ignored local file in the way) | the user's repository content | Settings names the path; the user resolves it in git |
 | `pull-stopped: <path> <reason>` (a refusal after publication began, including a staged-blob race) | another git program or external writer changes a guard after planning | Settings names the path and says files were already updated; resolve it in git, then retry the pinned target |
-| `diverged` (the remote is not a descendant of `HEAD`, a force push replaced a pending target, the captured branch changed, or a push is rejected) | multi-device divergence or another git program | phase 1 stops and says so; a mid-apply branch race may leave earlier file updates in place; phase 2 merges with Concord |
+| `diverged` (the remote is not a descendant of `HEAD`, the captured branch changed, or a push is rejected) | multi-device divergence or another git program | phase 1 stops and says so; a mid-apply branch race may leave earlier file updates in place; phase 2 merges with Concord |
 | `refused: conversion` | `core.autocrlf` or attributes would rewrite checkout bytes | For truthy autocrlf, hash each tracked regular file without filters against its index oid. Missing/unreadable/nonregular files or gitlinks count as differing paths, with a count and sample in the notice. If all match and no `text`/`eol`/`crlf`/filter/encoding conversion remains, offer **Turn off line-ending conversion for this repository**. Under `RUN_LOCK` and `index.lock`, repeat the probe and write only `core.autocrlf=false` at local config level; no graph files change. A higher-level worktree override refuses the fix. Otherwise link to Guide **Git line endings on Windows**: commit edits, verify a clean status, set local autocrlf false, then `git reset --hard HEAD` to re-check out that saved commit. Sync still refuses conversion. |
 | `refused: sparse / precompose / bare / detached / mid-merge` | user's repository configuration | Settings explains; commit-only where possible |
 | `ssh-address` (the stored fetch or push address is an SSH one) | user's repository configuration | Settings says Tine syncs over HTTPS only and how to change the address in git; nothing is contacted |
@@ -319,40 +323,52 @@ Refusals (contract refusal table rows, each with its in-scope threat):
 
 Push never forces and never rebases.
 
-**The way out of `diverged` (#1141).** A phone has no terminal, so sync itself offers one: take the server's
-version and keep this device's differing files as conflict copies. It is not a merge (that is phase 2).
+**The way out of `diverged` (#1141).** A phone has no terminal, so sync itself offers one: go on, and where both
+sides changed a file, take the server's version and keep this device's as a conflict copy. It does not merge inside
+a file (that is phase 2).
 
 With `H` this device's tip and `U` the fetched one, neither descending from the other, Tine makes one commit `W`
-with the parents `H` and `U`, in that order. Its tree is `U`'s, plus the files only this device has, plus a
-conflict copy of each file this device changed and the server has otherwise (or no longer has). The branch then
-goes to `W` by steps 1–5 above, with `W` in the place of `U`: `W` is a strict descendant of `H`, so the pull takes
-no step the storage model s3.7 does not have. `W` also descends from `U`, so the push that follows is an ordinary
-fast-forward. Nothing but that push reaches the server.
+with the parents `H` and `U`, in that order. The branch then goes to `W` by steps 1–5 above, with `W` in the place
+of `U`: `W` is a strict descendant of `H`, so the pull takes no step the storage model s3.7 does not have. `W` also
+descends from `U`, so the push that follows is an ordinary fast-forward. Nothing but that push reaches the server.
 
-- **Which files get a copy.** A file is this device's own version when its content is in none of the merge bases of
-  `H` and `U`, under that name or its other spelling. A file only the server changed gets none: its old content is
-  in the history both sides have, and copying it would copy the whole graph on a device that was long away.
-  Without a merge base every difference is this device's own. A copy with the same content, of the same file,
-  that the server or this device already has is not made again, so two devices taking the way out in turn add none.
-- **Names that differ only in case.** The server's spelling stays. A page is moved to it, as a case-only rename is.
-  Another file is refused by name where the volume folds case (`core.ignorecase`): its two names are one entry there.
+- **The rule, file by file, against the last common state** (the merge base of `H` and `U`):
+  - Only one side added, changed, moved or deleted the file since: that side's stands.
+  - Both did, and the results differ: the server's stands. This device's version is a conflict copy beside it, or
+    beside its own old place if the server deleted the file. A deletion here leaves no copy.
+  - No common state, or several that disagree about this file: as if both had changed it, except that a file only
+    this device has is kept. Nothing is deleted on a guess.
+- **The same file** is the same page as the store names it from the path (`Store::page_by_path`): another folder,
+  letter case, `.md` against `.org`, one journal day under two names. For anything else it is the same path. A name
+  two pages share only through `title::` is not seen here; the pull's own twin check refuses it by name.
+- **No copy twice.** A version whose copy the server or this device already has gets no second one, so two devices
+  taking the way out in turn add none. A copy keeps its text's own format. A long attachment name is cut to make
+  room for the mark; a page's is not (it would name another page) and refuses.
+- **Ignore rules** follow the same rule as any file. If git ignores a file here now, and would not under the rules
+  afterwards, the question names it, since it will be sent from then on. Git answers which: the ignored files are
+  listed, and a second view of the repository, whose work tree (`.git/tine-ignore-rules`, removed at once) holds only
+  the ignore files as they will be, is asked about each. Rules are not merged, and `.git/info/exclude` is not written.
 - **Copies come first.** In step 2 the copies are written, each durable, before the first page operation. Wherever
-  the apply stops, a file still holds this device's version or its copy exists.
-- **Asking.** The first press changes no page of the server's or this device's: it saves what is typed in every open
-  editor, commits it, and answers how many files are replaced and how many of them are kept as copies. Only a press
-  that carries that same answer (both tips and both counts) goes on. If either side moved since, it asks again.
-- **`refs/tine/way-out/<branch>`** names `W` before the first write. While `HEAD` is `W`'s first parent, `W` is the
+  the apply stops, a file still holds this device's version or its copy exists. Copies are left out of git's rename
+  detection: by its text a copy is the page it is of.
+- **Asking.** The first press changes no file: it saves what is typed in every open editor, commits it, runs the
+  whole pre-check and planning of steps 1–3 against `W`'s tree, and answers which files both sides changed, which
+  files deleted here will be deleted on the server, and which ignored files will be sent. A refusal therefore comes
+  before the question. Only a press that carries that same answer goes on. It is worked out again at the press, and
+  if anything in it changed, Tine asks again.
+- **`refs/tine/way-out`** names `W` before the first write. While `HEAD` is `W`'s first parent, `W` is the
   pending target of the pull and of the resume rule, before the pin in memory and before the tracking tip, also
   after a restart and without a network. The ref goes when the branch reaches `W`. If `HEAD` is anything else, the
   ref means nothing. A server that moved meanwhile is met after `W` landed, as an ordinary `diverged`.
-- **Withdrawn.** A refusal before anything was replaced names the file, moves the copies already written to the
-  graph's trash and drops the ref: the graph is as it was. After the first replacement the way out is not
-  withdrawn. The next cycle finishes it, and until then the graph is not reported as synced.
+- **Withdrawn.** A refusal at the press, before anything was replaced, names the file, moves the copies already
+  written to the graph's trash and drops the ref: the graph is as it was. After the first replacement the way out is
+  not withdrawn. The next cycle finishes it, and until then the graph is not reported as synced.
 - **This device's commits** stay in its repository as the first parent of `W`: `git log HEAD^1` right afterwards.
 
-Its own refusals, all before anything is written: `pull-refused` for a non-page file whose name differs from the
-server's only in case on a folding volume, a name too long for a copy beside it, a file here that is a folder on
-the server (or the reverse); `pull-held-unsaved` for a page whose text cannot be saved.
+Its own refusals, all before the question: `pull-refused` for a file whose name differs from the server's only in
+case on a folding volume (`core.ignorecase`; a page inside one folder is moved instead), a page name too long for a
+copy beside it, a file here that is a folder on the server (or the reverse); `pull-held-unsaved` for a page whose
+text cannot be saved. Each names the file and says what to do on this device.
 
 ### 5. Transport and credentials
 HTTPS through a libgit2 smart transport registered over Tine's Rust HTTP/TLS stack (spike `gitspike/src/transport.rs`),

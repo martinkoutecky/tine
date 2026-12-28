@@ -179,6 +179,7 @@ export const APPROVED_WRITER_SITES = Object.freeze({
   // libgit2's blob writer, i.e. a git object in .git (git's format, not Tine's;
   // never a graph file). Same category as git_run's CL4 entry.
   "crates/tine-owner/src/git_autocommit.rs": { sites: 1, approval: "docs/adr/0078, autocommit Git objects" },
+  "crates/tine-owner/src/git_way_out.rs": { sites: 1, approval: "docs/adr/0078 §4, ignore files in a scratch folder inside .git, removed at once, not a persisted format" },
   "src-tauri/src/youtube_identity.rs": { sites: 1, approval: "Martin's OG-QBY native YouTube identity task; temporary bundled WebProcess module, no new persisted format" },
 });
 

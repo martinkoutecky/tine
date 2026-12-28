@@ -223,11 +223,11 @@ impl Phone {
     }
 
     fn unfinished(&self) -> bool {
-        self.repo.find_reference("refs/tine/way-out/main").is_ok()
+        self.repo.find_reference("refs/tine/way-out").is_ok()
     }
 
-    /// The whole promise: the disk is the server's `server` plus `extra`, the
-    /// copies hold exactly `copies`, sync is up to date and nothing is left.
+    /// The whole promise: the disk is `server` plus `extra`, the copies hold
+    /// exactly `copies`, sync is up to date and nothing is left.
     fn assert_done(&self, server: &Files, extra: &[(&str, &str)], copies: &[(&str, &str)]) {
         let mut disk = self.disk();
         let found = copies_in(&disk);
@@ -278,9 +278,11 @@ struct Row<'a> {
     base: &'a [(&'a str, &'a str)],
     here: &'a [(&'a str, Option<&'a str>)],
     there: &'a [(&'a str, Option<&'a str>)],
-    replaced: usize,
+    /// What the question names: files both sides changed, files deleted here.
+    both: &'a [&'a str],
+    deleted: &'a [&'a str],
     copies: &'a [(&'a str, &'a str)],
-    /// Files only this device has, which stay.
+    /// This device's files that stand, beside or instead of the server's.
     stays: &'a [(&'a str, &'a str)],
 }
 
@@ -295,7 +297,9 @@ fn row(row: Row<'_>) -> Phone {
     phone.here(&here);
     let before = phone.disk();
     let ask = phone.ask();
-    assert_eq!((ask.replaced, ask.copies), (row.replaced, row.copies.len()));
+    assert_eq!(ask.both, row.both);
+    assert_eq!(ask.deleted, row.deleted);
+    assert_eq!(ask.sent, [""; 0]);
     assert_eq!(phone.disk(), before, "asking changes nothing");
     assert_eq!(phone.remote_tip(), server);
     let device = head(&phone.repo);
@@ -303,7 +307,15 @@ fn row(row: Row<'_>) -> Phone {
     assert_eq!(went.code, "pushed", "{went:?}");
     let mut stays = row.stays.to_vec();
     stays.push(("pages/phone.md", "- phone\n"));
-    phone.assert_done(&tree_files(&phone.bare, server), &stays, row.copies);
+    let mut files = tree_files(&phone.bare, server);
+    // What only this device removed, or moved elsewhere, is gone.
+    files.retain(|path, _| {
+        let named = |files: &[(&str, Option<&str>)], text: Option<()>| {
+            (files.iter()).any(|(p, t)| p == path && t.map(|_| ()) == text)
+        };
+        !named(row.here, None) || named(row.there, Some(()))
+    });
+    phone.assert_done(&files, &stays, row.copies);
     // Point 7: this device's commits are the first parent's history.
     let parents: Vec<Oid> = {
         let done = phone.repo.find_commit(head(&phone.repo)).unwrap();
@@ -358,7 +370,16 @@ fn changed_on_both_sides() {
             ),
             (".gitignore", Some("x\ntheirs\n")),
         ],
-        replaced: 7,
+        both: &[
+            ".gitignore",
+            "assets/LICENSE",
+            "assets/n.txt",
+            "journals/2026_12_20.md",
+            "logseq/config.edn",
+            "logseq/custom.css",
+            "pages/b.md",
+        ],
+        deleted: &[],
         copies: &[
             (".gitignore", "x\nmine\n"),
             ("assets/LICENSE", "mine\n"),
@@ -387,9 +408,10 @@ fn changed_only_here() {
         base: &[],
         here: &[("pages/b.md", Some("- mine\n"))],
         there: &[],
-        replaced: 1,
-        copies: &[("pages/b.md", "- mine\n")],
-        stays: &[],
+        both: &[],
+        deleted: &[],
+        copies: &[],
+        stays: &[("pages/b.md", "- mine\n")],
     });
 }
 
@@ -399,7 +421,8 @@ fn changed_only_there() {
         base: &[],
         here: &[],
         there: &[("pages/b.md", Some("- theirs\n")), ("pages/dup.md", None)],
-        replaced: 2,
+        both: &[],
+        deleted: &[],
         copies: &[],
         stays: &[],
     });
@@ -414,7 +437,8 @@ fn new_only_here() {
             ("assets/a/new.txt", Some("new\n")),
         ],
         there: &[],
-        replaced: 0,
+        both: &[],
+        deleted: &[],
         copies: &[],
         stays: &[("pages/new.md", "- new\n"), ("assets/a/new.txt", "new\n")],
     });
@@ -426,7 +450,8 @@ fn new_on_both_sides_with_other_content() {
         base: &[],
         here: &[("journals/2026_12_24.md", Some("- mine\n"))],
         there: &[("journals/2026_12_24.md", Some("- theirs\n"))],
-        replaced: 1,
+        both: &["journals/2026_12_24.md"],
+        deleted: &[],
         copies: &[("journals/2026_12_24.md", "- mine\n")],
         stays: &[],
     });
@@ -438,7 +463,8 @@ fn deleted_here_changed_there() {
         base: &[],
         here: &[("pages/b.md", None)],
         there: &[("pages/b.md", Some("- theirs\n"))],
-        replaced: 0,
+        both: &[],
+        deleted: &[],
         copies: &[],
         stays: &[],
     });
@@ -453,7 +479,8 @@ fn changed_here_deleted_there() {
             ("assets/n.txt", Some("my note\n")),
         ],
         there: &[("pages/b.md", None), ("assets/n.txt", None)],
-        replaced: 2,
+        both: &["assets/n.txt", "pages/b.md"],
+        deleted: &[],
         copies: &[("assets/n.txt", "my note\n"), ("pages/b.md", "- mine\n")],
         stays: &[],
     });
@@ -469,7 +496,8 @@ fn renamed_here() {
             ("pages/renamed.md", Some("- same\n- same\n")),
         ],
         there: &[],
-        replaced: 0,
+        both: &[],
+        deleted: &["pages/dup.md"],
         copies: &[],
         stays: &[("pages/renamed.md", "- same\n- same\n")],
     });
@@ -487,7 +515,8 @@ fn the_same_content_on_both_sides() {
             ("pages/b.md", Some("- alike\n")),
             ("pages/c.md", Some("- new\n")),
         ],
-        replaced: 0,
+        both: &[],
+        deleted: &[],
         copies: &[],
         stays: &[],
     });
@@ -513,12 +542,13 @@ fn names_that_differ_only_in_case() {
             ("pages/two.md", None),
             ("pages/Two.md", Some("- second page here\n")),
         ],
-        replaced: 3,
+        both: &["pages/Trip.md", "pages/two.md"],
+        deleted: &[],
         copies: &[
             ("pages/Two.md", "- edited beyond recognition\n"),
             ("pages/trip.md", "- mine, about mountains\n"),
         ],
-        stays: &[],
+        stays: &[("pages/One.md", "- first page here\n")],
     });
 }
 
@@ -576,7 +606,8 @@ fn one_page_name_in_two_files() {
         base: &[],
         here: &[("pages/Plan.md", Some("- mine\n"))],
         there: &[("pages/x.md", Some("title:: Plan\n\n- theirs\n"))],
-        replaced: 0,
+        both: &[],
+        deleted: &[],
         copies: &[],
         stays: &[("pages/Plan.md", "- mine\n")],
     });
@@ -645,7 +676,7 @@ fn text_in_an_open_editor_is_in_the_copy() {
     phone.here(&[("pages/phone.md", Some("- phone\n"))]);
     open_window(&phone.slot, "pages/b.md", "- just typed\n");
     let ask = phone.ask();
-    assert_eq!((ask.replaced, ask.copies), (1, 1));
+    assert_eq!(ask.both, ["pages/b.md"]);
     assert_eq!(phone.went(&ask).code, "pushed");
     phone.assert_done(
         &tree_files(&phone.bare, server),
@@ -806,9 +837,8 @@ fn an_edit_after_an_interruption_is_kept_and_copies_do_not_repeat() {
         assert_eq!(phone.cycle().code, "diverged", "{step:?}");
         assert_nothing_lost(&phone, "after the edit");
         assert_eq!(phone.went(&phone.ask()).code, "pushed");
-        let mut copies = EVERY_KIND_COPIES.to_vec();
-        copies.insert(1, ("pages/a.md", "- written after\n"));
-        phone.assert_done(&server, &[], &copies);
+        let after = [("pages/a.md", "- written after\n")];
+        phone.assert_done(&server, &after, EVERY_KIND_COPIES);
     }
 }
 
@@ -840,16 +870,16 @@ fn a_side_that_moved_since_the_question_is_asked_about_again() {
     let WayOutAnswer::Ask(again) = phone.press(Some(&ask)) else {
         panic!("expected a new question")
     };
-    assert_eq!((again.replaced, again.copies), (ask.replaced + 1, 3));
+    assert_eq!((&again.both, again == ask), (&ask.both, false));
     assert_eq!(phone.disk(), before);
-    phone.here(&[("pages/ns___child.md", Some("- newer here\n"))]);
+    phone.here(&[("pages/a.md", Some("- newer here\n"))]);
     let WayOutAnswer::Ask(third) = phone.press(Some(&again)) else {
         panic!("expected a new question")
     };
-    assert_eq!((third.replaced, third.copies), (ask.replaced + 2, 4));
+    assert_eq!(third.both.len(), ask.both.len() + 1);
     assert_eq!(phone.went(&third).code, "pushed");
     let mut copies = EVERY_KIND_COPIES.to_vec();
-    copies.push(("pages/ns___child.md", "- newer here\n"));
+    copies.insert(1, ("pages/a.md", "- newer here\n"));
     phone.assert_done(&tree_files(&phone.bare, newer), &[], &copies);
 }
 
@@ -919,7 +949,7 @@ fn two_devices_in_turn_do_not_multiply_copies() {
     let WayOutAnswer::Ask(ask) = laptop_press(None) else {
         panic!("expected a question")
     };
-    assert_eq!((ask.replaced, ask.copies), (1, 1));
+    assert_eq!(ask.both, ["pages/b.md"]);
     assert!(matches!(laptop_press(Some(&ask)), WayOutAnswer::Went(c) if c.code == "pushed"));
     assert_eq!(phone.cycle().code, "pulled");
     assert_eq!(
@@ -932,3 +962,6 @@ fn two_devices_in_turn_do_not_multiply_copies() {
     assert_eq!(phone.cycle().code, "up-to-date");
     assert_eq!(cycle(&slot, &credentials(), &GIT).code, "up-to-date");
 }
+
+#[path = "git_way_out_rule_tests.rs"]
+mod rule;

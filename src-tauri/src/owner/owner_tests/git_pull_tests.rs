@@ -1119,8 +1119,10 @@ fn q_git_pending_target_survives_refetch() {
     }
 }
 
+/// A pending target the server's history no longer contains is forgotten:
+/// what the pull wrote is kept as this device's commit, never overwritten.
 #[test]
-fn q_git_force_push_preserves_the_pending_target() {
+fn q_git_force_push_forgets_the_pending_target_and_keeps_its_text() {
     test_hook::clear();
     let graph = Graph::new();
     let repo = repo(&graph);
@@ -1130,18 +1132,12 @@ fn q_git_force_push_preserves_the_pending_target() {
     test_hook::crash_at(Step::BarrierFails);
     assert!(matches!(pull(&slot, &GIT), PullOutcome::Incomplete(_)));
     upstream(&repo, &[Edit::Write("pages/a.md", b"- force pushed\n")]);
-    assert_eq!(
-        commit_now(&graph.root, "Tine: autosave", &GIT).unwrap(),
-        Outcome::PullPending
-    );
     let outcome = pull(&slot, &GIT);
-    assert!(
-        matches!(outcome, PullOutcome::Diverged(ref why) if why.contains("force push")),
-        "{outcome:?}"
-    );
-    assert_eq!(head(&repo), h);
+    assert!(matches!(outcome, PullOutcome::Diverged(_)), "{outcome:?}");
+    let tip = repo.find_commit(head(&repo)).unwrap();
+    assert_eq!(tip.parent_id(0).unwrap(), h);
     assert_eq!(disk(&graph, "pages/a.md").unwrap(), b"- first\n");
-    assert_eq!(test_hook::applied(&graph.root), ["pages/a.md"]);
+    assert!(test_hook::applied(&graph.root).is_empty());
 }
 
 #[test]
