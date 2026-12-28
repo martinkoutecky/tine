@@ -144,7 +144,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     ...(commentHost()?.marginNavigation(props.id, scope, props.surface, () => format)
       ?? { viewPrev: () => prevVisible(props.id, scope), viewNext: () => nextVisible(props.id, scope) }),
   });
-  const sheet = cell ? cm6SheetKeys(props.id, cell, commit, { format: () => format, calc: isCalc, code: () => code() !== null, hide: () => hiddenProperties, deleteSelection }) : null;
+  const sheet = cell ? cm6SheetKeys(props.id, cell, commit, { format: () => format, calc: isCalc, code: () => code() !== null, hide: () => hiddenProperties, deleteSelection, cancel: binding.beginCancelableEdit() }) : null;
   /** Insert at the caret, however late. Text CodeMirror still holds goes in first; the insertion would drop it (GH #767). */
   const insertAtCaret = (text: string) => {
     typing.beforeKey();

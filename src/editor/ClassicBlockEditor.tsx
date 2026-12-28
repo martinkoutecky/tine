@@ -5,7 +5,7 @@ import { codeWrapping } from "../codeDisplay";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
 import { autoPairing, typographyMode, inPageFindPreservesEditorBlur } from "../ui";
-import { annotationInfo, loadedPage, blockWritable, beginCancelableEdit, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
+import { annotationInfo, loadedPage, blockWritable, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
 import { historyReplaying } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
 import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame } from "../windowRealm";
@@ -97,7 +97,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const binding = blockNodeBinding(() => props.id, () => editorMounted);
   const { node, shownNode, live: liveNode } = binding;
   const replacedUnderEditor = () => !binding.writable();
-  const cancelSheetEdit = sheetCell ? beginCancelableEdit(props.id) : undefined;
+  const cancelSheetEdit = sheetCell ? binding.beginCancelableEdit() : undefined;
   // Page format drives in-block list markers (`-` is an org bullet, not md).
   const pageFmt = (): "md" | "org" => (loadedPage(node().page)?.format === "org" ? "org" : "md");
   const commentHide = commentEditorHide(node(), propertySession.facets(node().raw, pageFmt()).properties, pageFmt(), docNode);
