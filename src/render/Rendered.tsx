@@ -64,6 +64,8 @@ function RenderedContent(props: {
   headingLevel: () => number | null;
   macro: () => ReturnType<typeof detectMacro>;
   owner?: string;
+  /** The part of the block's source its body draws, when that is not all of it (GH #1135). */
+  drawn?: () => string;
   // Leading right floats (author, then optional reference count). Keep them
   // before the body: a float attaches to the current line box, so emitting it
   // after the text parked the badge on a wrapped block's LAST line (GH #454).
@@ -115,7 +117,7 @@ function RenderedContent(props: {
     beginEditGesture(
       e,
       props.id,
-      contentRef && !e.shiftKey ? drawingOf(contentRef, node().raw, fmt()).press(e) : null,
+      contentRef && !e.shiftKey ? drawingOf(contentRef, node().raw, fmt(), undefined, 0, drawn().length).press(e) : null,
       props.owner ?? null,
       !macro(),
     );
@@ -126,8 +128,9 @@ function RenderedContent(props: {
     return blockBackgroundColor(facets().properties);
   };
 
+  const drawn = () => props.drawn?.() ?? node().raw;
   const body = () => (
-    <Show when={annotation()} fallback={<AstBody raw={node().raw} blockId={props.id} format={fmt()} headingLevel={headingLevel()} codeEditAction={() => readOnly() || props.inertBody ? undefined : byte => {
+    <Show when={annotation()} fallback={<AstBody raw={drawn()} blockId={props.id} format={fmt()} headingLevel={headingLevel()} codeEditAction={() => readOnly() || props.inertBody ? undefined : byte => {
       if (readOnly()) return;
       const raw = node().raw;
       const caret = codeSourceCaret(raw, fmt(), byte);

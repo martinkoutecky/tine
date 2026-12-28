@@ -147,6 +147,7 @@ searchFold  # why: moved with searchFold.ts to its owner, named by query; batch/
 serializeCalcExitCommit  # why: normalize calc exit commit text; batch-unit-wrender-home
 setFileNameFormat  # why: moved to its owner; batch/unit-finish-19a-moves
 sheetConfig  # why: moved to its owner; batch/unit-finish-19a-moves
+shownBody  # why: what a block shows, whole and folded to its title, for the arrow, the drawn row, labels and Find; batch-folds-where-you-are
 splitLogbook
 splitPagePreamble
 splitProps

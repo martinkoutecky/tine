@@ -875,6 +875,46 @@ fn publish_malformed_begin_query_is_inert_and_hides_its_payload() {
 }
 
 #[test]
+fn publish_begin_query_stays_a_query_with_the_blocks_own_rows() {
+    let _integration_guard = crate::integration_lock();
+    let query = "#+BEGIN_QUERY\n  {:title \"Folded tasks\" :query (task TODO)}\n  #+END_QUERY";
+    for (file, page) in [
+        (
+            "Dashboard.md",
+            format!("public:: true\n- {query}\n  collapsed:: true\n"),
+        ),
+        (
+            "Dashboard.md",
+            format!("public:: true\n- id:: 66666666-6666-6666-6666-666666666666\n  {query}\n"),
+        ),
+        (
+            "Dashboard.org",
+            format!("#+PUBLIC: true\n* {query}\n  :PROPERTIES:\n  :collapsed: true\n  :END:\n"),
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("pages")).unwrap();
+        fs::write(dir.path().join("pages").join(file), &page).unwrap();
+        fs::write(
+            dir.path().join("pages/Tasks.md"),
+            "public:: true\n- TODO FOLDED_BEGIN_QUERY_TARGET\n",
+        )
+        .unwrap();
+        let graph = Store::open(dir.path(), Default::default()).unwrap().0;
+        let (outdir, _) = publish_graph(&graph).unwrap();
+        let dashboard =
+            fs::read_to_string(std::path::Path::new(&outdir).join("dashboard.html")).unwrap();
+        assert!(dashboard.contains("Folded tasks"), "{page}{dashboard}");
+        assert!(
+            dashboard.contains("FOLDED_BEGIN_QUERY_TARGET"),
+            "{page}{dashboard}"
+        );
+        assert!(!dashboard.contains(":query (task"), "{page}{dashboard}");
+        graph.close();
+    }
+}
+
+#[test]
 fn publish_simple_begin_query_map_returns_task_rows() {
     let _integration_guard = crate::integration_lock();
     // https://github.com/logseq/docs/blob/master/pages/Advanced%20Queries.md

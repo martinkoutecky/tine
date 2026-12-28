@@ -12,7 +12,7 @@ import { newMarks } from "../convert";
 import { blockTakesWrite, pageTakesWrite, pushRawUndo, refuseWrite, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineAnswer, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
-import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
+import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent, shownBody } from "../../text";
 import { captureEditIntent, admitEditing, editingId, admitExit, type EditorSelection } from "../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
@@ -502,13 +502,14 @@ export function blockHasPageEmbed(id: string): boolean {
 export function blockHasFoldableBody(id: string): boolean {
   const n = doc.byId[id];
   if (!n) return false;
-  return n.children.length > 0 || blockHasPageEmbed(id) || blockHasQueryBody(id);
+  return n.children.length > 0 || blockHasPageEmbed(id) || blockHasQueryBody(id) || shownBody(n.raw, formatForBlock(id)).title !== null;
 }
 
-/** A query macro host: its results are the body a fold hides (OG `custom-query*`). */
+/** A query host, `{{query}}` or `#+BEGIN_QUERY`: its results are the body a fold hides (OG `custom-query*`). */
 export function blockHasQueryBody(id: string): boolean {
   const n = doc.byId[id];
-  return !!n && parserReady() && n.raw.includes("{{") && queryMacroExtent(n.raw) !== null;
+  if (!n || !parserReady()) return false;
+  return n.raw.includes("{{") && queryMacroExtent(n.raw) !== null || shownBody(n.raw, formatForBlock(id)).queryContainer !== null;
 }
 
 /** Explicitly collapse or expand a block (no-op if it has no foldable body or is

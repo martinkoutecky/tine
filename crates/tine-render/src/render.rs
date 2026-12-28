@@ -614,13 +614,13 @@ fn push_written_destination(url: &Url, full: &str, out: &mut String) {
 /// Parse + property/planning-filter one block body the way `render_block` does — the
 /// shared front of the render and search-index paths (one lsdoc parse per call).
 fn body_blocks(raw: &str, org: bool) -> Vec<Block> {
-    body_blocks_with_queries(raw, org).0
+    std::mem::take(body_with_queries(raw, org).0.tree_mut())
 }
 
-fn body_blocks_with_queries(raw: &str, org: bool) -> (Vec<Block>, query_source::QuerySources) {
+fn body_with_queries(raw: &str, org: bool) -> (tine_text::BlockText, query_source::QuerySources) {
     let mut text = parsed_body(raw, org);
     let queries = query_source::restore(&mut text, raw);
-    (std::mem::take(text.tree_mut()), queries)
+    (text, queries)
 }
 
 pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
@@ -672,12 +672,13 @@ enum BeginQueryInspection {
     Unsupported,
 }
 
-/// Inspect raw authored text and use the parsed AST only as a confirmation that
-/// the whole container is the one custom/query node the frontend would dispatch.
-/// EDN is always sliced from `raw`; rendered/flattened AST text is never rebuilt.
-fn inspect_begin_query(raw: &str, blocks: &[Block]) -> Option<BeginQueryInspection> {
-    let payload = begin_query_payload(raw)?;
-    if !is_query_body(blocks) {
+/// Inspect raw authored text. The parsed AST says where the one custom/query
+/// node is that the frontend would dispatch. EDN is always sliced from `raw`;
+/// rendered/flattened AST text is never rebuilt.
+fn inspect_begin_query(raw: &str, body: &tine_text::BlockText) -> Option<BeginQueryInspection> {
+    let container = query_container(raw, body);
+    let payload = begin_query_payload(container.unwrap_or(raw))?;
+    if container.is_none() {
         return Some(BeginQueryInspection::Unsupported);
     }
     Some(match tine_query::query_edn::inspect_begin_query(payload) {
@@ -696,12 +697,28 @@ fn inspect_begin_query(raw: &str, blocks: &[Block]) -> Option<BeginQueryInspecti
     })
 }
 
-pub(crate) fn is_query_body(blocks: &[Block]) -> bool {
-    let body = match blocks {
-        [Block::Bullet { .. } | Block::Heading { .. }, rest @ ..] => rest,
-        _ => blocks,
-    };
-    matches!(body, [Block::Custom { name, .. }] if name.eq_ignore_ascii_case("query"))
+/// The source of the one `#+BEGIN_QUERY` container that is all the block's
+/// body (the window's `shownBody().queryContainer`). The block's own rows (task
+/// word, properties, drawers, planning) may stand on either side of it.
+fn query_container<'a>(raw: &'a str, text: &tine_text::BlockText) -> Option<&'a str> {
+    let mut body = text.tree().iter().filter(|block| match block {
+        Block::Drawer { .. } => false,
+        Block::Bullet { inline, .. }
+        | Block::Heading { inline, .. }
+        | Block::Paragraph { inline, .. } => !inline.is_empty(),
+        _ => true,
+    });
+    match (body.next(), body.next()) {
+        (
+            Some(Block::Custom {
+                name,
+                span: Some(span),
+                ..
+            }),
+            None,
+        ) if name.eq_ignore_ascii_case("query") => raw.get(text.positions().covers(*span)),
+        _ => None,
+    }
 }
 
 /// The first visible block's plain text — a `((block ref))`'s shown label when it has none.
@@ -1168,13 +1185,12 @@ fn render_block(
         out.push_str("</pre></li>");
         return;
     }
-    let blocks = body_blocks(b.raw(), b.is_org());
+    let (body, _) = body_with_queries(b.raw(), b.is_org());
+    let blocks = body.tree();
     // BEGIN_QUERY is a static-site feature. The print context deliberately has
     // no public-page capability (`pages: None`) and retains its prior rendering
     // and whole-graph query behavior.
-    let begin_query = ctx
-        .pages
-        .and_then(|_| inspect_begin_query(b.raw(), &blocks));
+    let begin_query = ctx.pages.and_then(|_| inspect_begin_query(b.raw(), &body));
 
     // Every block gets a stable anchor so a search hit can deep-link straight to it: its
     // `id::` value when present, else a generated per-page `b{n}` that skips all
@@ -1201,7 +1217,7 @@ fn render_block(
     let text = if begin_query.is_some() {
         String::new()
     } else {
-        ast_plain_text(&blocks)
+        ast_plain_text(blocks)
     };
     if !text.is_empty() {
         index.push(json!({"slug": slug, "title": title, "anchor": anchor, "text": text}));
@@ -1269,7 +1285,7 @@ fn render_block(
                 sheets::emit_query(b, at, found, &mut emit, out)
             });
             if sheet.is_none() {
-                out.push_str(&render_body_html(&blocks, b.is_org(), ctx, 0));
+                out.push_str(&render_body_html(blocks, b.is_org(), ctx, 0));
             }
         }
     }

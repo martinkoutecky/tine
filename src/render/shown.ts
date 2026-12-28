@@ -1,6 +1,6 @@
 import { renderedBlockText, type PieceHost, type PieceWrite, type RenderedPiece, type RenderedTextOptions } from "./renderedText";
 import { createContext, onCleanup, onMount, useContext, type Accessor } from "solid-js";
-import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
+import { codeBodyEnd, codeFences, rawOffsetToVisibleOffset, shownBody, splitProps, visibleOffsetToRawByte, type HidePolicy, type PropFormat } from "../text";
 import { utf16ToUtf8ByteOffset, utf8ToUtf16Cursor } from "../text/utf16Cursor";
 import type { Format, Span, SpanMap } from "../text/ast";
 import { rawHtmlPresentation } from "./htmlSanitize";
@@ -18,7 +18,10 @@ export function buildBlockFindModel(raw: string, format: Format, options: FindTe
   const draw = (text: string, output: "find" | "pieces") => renderedBlockText(text, format, { ...renderedTextOptions, ...options, wholeAnnotation }, output);
   const { text, annotation, html } = draw(raw, "find");
   let pieces: readonly RenderedPiece[] | undefined;
-  return { raw, text, annotation, get pieces() { return pieces ??= draw(raw, "pieces").pieces; },
+  return { raw, text, annotation,
+    /** How much of `text` a folded block still draws. */
+    get foldedLength() { const { title } = shownBody(raw, format); return title === null ? text.length : draw(title, "find").text.length; },
+    get pieces() { return pieces ??= draw(raw, "pieces").pieces; },
     redraws: ({ start, end }: FindHit, range: Range, replacement: string) =>
       redrawsOnlyHit(html, draw(raw.slice(0, start) + replacement + raw.slice(end), "find").html, range, replacement) };
 }
