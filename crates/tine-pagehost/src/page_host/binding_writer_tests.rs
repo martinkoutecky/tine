@@ -143,6 +143,54 @@ fn a_page_that_waits_has_a_draft_also_while_tine_stops() {
     }
 }
 
+/// The word typed on `key`, which another program has just written, is on disk
+/// within the time a save takes on any page, though no draft of it can be made.
+fn kept_without_a_draft(live: &Live, key: &str, case: &str) {
+    let theirs = live.external(key, SAVED);
+    let typed = "- one\n- two typed\n";
+    let id = live.submit(key, typed, theirs.version, None).unwrap();
+    live.answer(key, id);
+    let started = Instant::now();
+    while !live.keeps(key, "typed") {
+        let took = started.elapsed();
+        assert!(took < Duration::from_millis(1700), "{case}: in memory only");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// No draft can be made: the one draft worker still removes another page's
+/// draft, the page's own draft fails, or the draft folder takes none. The save
+/// then waits no longer than on a page nobody else writes.
+#[test]
+fn a_page_whose_draft_cannot_be_made_does_not_wait() {
+    use crate::page_host::io::Phase;
+    let files = [("pages/a.md", FIRST), ("pages/b.md", FIRST)];
+
+    let live = Live::new(&files);
+    let (a, _) = live.open("pages/a.md");
+    let (b, _) = live.open("pages/b.md");
+    let theirs = live.external(&b, SAVED);
+    live.faults(Phase::DraftUnlink, 1000);
+    live.submit(&b, "- other\n", theirs.version, None).unwrap();
+    live.until_disk(&b, "- other\n");
+    // Its draft's removal has failed often enough to be tried seldom.
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(live.drafts().len(), 1, "the old draft stays");
+    kept_without_a_draft(&live, &a, "the worker is occupied");
+    live.host.stop();
+
+    let live = Live::new(&files);
+    let (a, _) = live.open("pages/a.md");
+    live.faults(Phase::DraftTemp, 1000);
+    kept_without_a_draft(&live, &a, "the draft fails");
+    live.host.stop();
+
+    let live = Live::unowned(&files);
+    let (a, _) = live.open("pages/a.md");
+    kept_without_a_draft(&live, &a, "no draft folder");
+    live.host.stop();
+}
+
 /// Run `action` while a program writes `rel` again and again, for longer than a
 /// save waits: the same bytes in place, so that the file always holds that text.
 fn while_written<R>(live: &Live, rel: &str, action: impl FnOnce() -> R) -> (R, Duration) {

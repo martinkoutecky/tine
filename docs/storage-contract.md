@@ -1845,13 +1845,19 @@ place, so what the program writes afterwards goes into a file nobody sees.
   writes never waits. A program that only sets a file's time makes one save wait 2 s.
 - *While it waits,* the page has a draft from the first moment, also in a stop. If
   the file gets another text meanwhile, the page is a live conflict, below.
+- *Only while a draft has its words.* Words that no draft has are in memory only, so
+  their save waits for the program at most 1 s, about as long as typed text waits on any
+  page (`Timing::held_until`). That is so when no draft can be made: the draft worker is
+  occupied with another page's record, the page's draft fails, or the recovery folder
+  is unavailable.
 - *What waits for a save* outlasts it. The bound comes from the longest wait
   (`LONGEST_MS`): `OPERATION_WAIT` (12 s) is 2 s longer. It bounds a host operation (deletion, rename,
   merge), the window's flush for `tine` (`FLUSH_WAIT`) and an open of an overlapping
   graph. Quick Capture asks for 15 s, closing for 30 s; a switch and a restore have no
   bound of their own.
 - *Assumed:* a program does not pause for more than 2 s inside a write, does not
-  write for more than 10 s, and is not half way when the page is first opened.
+  write for more than 10 s, and is not half way when the page is first opened; and a
+  draft can be made within 1 s.
   Otherwise the rest of what it writes is lost.
 - *Not seen:* a first piece of the same length as Tine's own save, written within the same
   step of the file system's clock (4 ms on Linux, up to 2 s on a FAT volume): neither the
