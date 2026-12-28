@@ -1216,7 +1216,8 @@ impl BlockRegions {
                     let edits = matches
                         .iter()
                         .map(|p| (Self::planning_removal(raw, p), String::new()));
-                    self.without_planning_line(raw, org, &splice(raw, edits.collect()))
+                    let out = self.without_title_dates(&title, splice(raw, edits.collect()));
+                    self.without_planning_line(raw, org, &out)
                 }
             }
             Edit::StripCopy { template } => {

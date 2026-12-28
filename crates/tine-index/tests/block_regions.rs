@@ -1141,7 +1141,7 @@ fn opaque_regions_travel_in_json_and_in_the_binary_form() {
 
 /// GH #1012, the way back: a date picked on a block an older Tine dated on its first
 /// line takes that date's place below an empty first line, and is read there. A date
-/// of another kind and other words stay; clearing takes no title text.
+/// of another kind and other words stay.
 #[test]
 fn a_picked_date_replaces_the_first_line_date_of_its_kind() {
     const OLD: &str = "SCHEDULED: <2026-10-03 Sat 09:30 .+1w>";
@@ -1182,11 +1182,44 @@ fn a_picked_date_replaces_the_first_line_date_of_its_kind() {
                 assert_eq!(block.scheduled(), Some("2026-10-09 Fri"), "{out:?}");
             }
         }
-        let clear = Edit::Planning {
-            which: "Scheduled".into(),
-            value: None,
-        };
-        assert_eq!(parse(OLD, org).apply(OLD, org, clear).unwrap(), OLD);
+    }
+}
+
+/// GH #1012: clearing a date takes away every date the picker acts on, the one in the
+/// title line too. A date of another kind and other words stay.
+#[test]
+fn clearing_a_date_takes_the_first_line_date_of_its_kind_too() {
+    const OLD: &str = "SCHEDULED: <2026-10-03 Sat 09:30 .+1w>";
+    const D: &str = "DEADLINE: <2026-10-04 Sun>";
+    const LB: &str = ":LOGBOOK:\nCLOCK: [2026-10-01 Thu 10:00]\n:END:";
+    const ASK: &str = "SCHEDULED: <ask Alice about the release>";
+    let cases = [
+        (OLD.to_string(), String::new()),
+        ("SCHEDULED: <2026-10-03 09:30 .+1w>".into(), String::new()),
+        (format!("{OLD}\n{LB}"), format!("\n{LB}")),
+        (format!("{OLD}\nmore text"), "\nmore text".into()),
+        (format!("{OLD} {D}"), D.into()),
+        (format!("{D} {OLD}\nmore text"), format!("{D}\nmore text")),
+        (format!("{OLD}\n{D}"), format!("\n{D}")),
+        (format!("{OLD}\n{OLD}\n{D}\nmore"), format!("\n{D}\nmore")),
+        (D.into(), D.into()),
+        (ASK.into(), ASK.into()),
+        (format!("{ASK}\n{OLD}\nmore"), format!("{ASK}\nmore")),
+    ];
+    for org in [false, true] {
+        for nl in ["\n", "\r\n"] {
+            for (raw, expected) in &cases {
+                let (raw, expected) = (raw.replace('\n', nl), expected.replace('\n', nl));
+                let clear = Edit::Planning {
+                    which: "Scheduled".into(),
+                    value: None,
+                };
+                let out = parse(&raw, org).apply(&raw, org, clear).unwrap();
+                assert_eq!(out, expected, "org={org} {raw:?}");
+                let after = parse(&out, org);
+                assert_eq!(after.picked_over_date("Scheduled"), None, "{out:?}");
+            }
+        }
     }
 }
 

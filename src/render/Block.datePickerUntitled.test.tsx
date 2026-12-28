@@ -81,4 +81,28 @@ describe.each(["textarea", "cm6"] as const)("%s: typing after a date picked on a
     }
     expect(doc.byId.b.raw).toMatch(expected);
   });
+
+  it.each([
+    ["the date an older Tine wrote on the first line", "SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", ""],
+    ["it and the one below it", `SCHEDULED: <2026-11-21>\nSCHEDULED: <2026-11-22 Sun>\n${LB}`, `\n${LB}`],
+  ] as const)("Clear removes %s", async (_name, raw, expected) => {
+    mount(raw, false);
+    openDatePicker("b", "scheduled", 0, 0);
+    await vi.waitFor(() => expect(document.querySelector(".dp-clear")).not.toBeNull());
+    document.querySelector<HTMLButtonElement>(".dp-clear")!.click();
+    expect(document.querySelector(".date-picker")).toBeNull();
+    expect(doc.byId.b.raw).toBe(expected);
+  });
+
+  it("the time and the repeat taken off in the picker stay off", async () => {
+    mount("Call\nSCHEDULED: <2026-11-21 Sat 09:00 .+1w>", false);
+    openDatePicker("b", "scheduled", 0, 0);
+    await vi.waitFor(() => expect(document.querySelector(".dp-time-clear")).not.toBeNull());
+    document.querySelector<HTMLButtonElement>(".dp-time-clear")!.click();
+    const unit = document.querySelector<HTMLSelectElement>(".dp-rep-unit")!;
+    unit.value = "";
+    unit.dispatchEvent(new Event("change", { bubbles: true }));
+    [...document.querySelectorAll<HTMLButtonElement>(".dp-btn")].find(button => button.textContent === "Done")!.click();
+    expect(doc.byId.b.raw).toBe("Call\nSCHEDULED: <2026-11-21 Sat>");
+  });
 });

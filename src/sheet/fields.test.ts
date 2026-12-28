@@ -88,6 +88,39 @@ describe("sheet fields", () => {
     expect(readField("a", "prop:owner")).toEqual({ text: "Martin", raw: "Martin" });
   });
 
+  // GH #1012: a cell or a board column names a day, or no date at all.
+  describe.each(["md", "org"] as const)("a Scheduled or Deadline field (%s)", (format) => {
+    const written = (raw: string, field: "scheduled" | "deadline", value: string) => {
+      setDoc({ byId: { r: node("r", raw) }, pages: [page(["r"], { format })], feed: ["Sheet"], loaded: true });
+      expect(writeField("r", field, value)).toBe(true);
+      return doc.byId.r.raw;
+    };
+
+    it.each([
+      ["a date on the first line", "SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "\nSCHEDULED: <2026-12-01 Tue 09:00 .+1w>"],
+      ["one without a weekday", "SCHEDULED: <2026-11-21 09:00 .+1w>", "\nSCHEDULED: <2026-12-01 Tue 09:00 .+1w>"],
+      ["a date below the title", "Call\nSCHEDULED: <2026-11-21 Sat 09:00 ++2d>", "Call\nSCHEDULED: <2026-12-01 Tue 09:00 ++2d>"],
+      ["a date with neither", "Call\nSCHEDULED: <2026-11-21 Sat>", "Call\nSCHEDULED: <2026-12-01 Tue>"],
+      ["no date", "Call", "Call\nSCHEDULED: <2026-12-01 Tue>"],
+    ])("another day keeps the time and the repeat of %s", (_name, raw, expected) => {
+      expect(written(raw, "scheduled", "2026-12-01")).toBe(expected);
+      const deadline = (text: string) => text.replace("SCHEDULED", "DEADLINE");
+      expect(written(deadline(raw), "deadline", "2026-12-01")).toBe(deadline(expected));
+    });
+
+    it("a time that is named takes the old one's place", () => {
+      expect(written("Call\nSCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "scheduled", "2026-12-01 14:30"))
+        .toBe("Call\nSCHEDULED: <2026-12-01 Tue 14:30 .+1w>");
+    });
+
+    it("no date clears a date the cell shows, and leaves a title that is only a date", () => {
+      expect(written("Call\nSCHEDULED: <2026-11-21 Sat 09:00 .+1w>\nmore", "scheduled", "")).toBe("Call\nmore");
+      for (const raw of ["SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "SCHEDULED: <2026-11-21>\nmore"]) {
+        expect(written(raw, "scheduled", "")).toBe(raw);
+      }
+    });
+  });
+
   it("treats formula fields as read-only derived fields", () => {
     loadRows();
 

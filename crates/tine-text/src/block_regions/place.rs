@@ -163,7 +163,7 @@ impl BlockRegions {
         let end = self.at_end(raw, org, row, &|| true);
         end.map_or((title, false), |end| (end, true))
     }
-    /// The dates a picked date of kind `which` replaces, the block's own before those of
+    /// The dates a write of kind `which` replaces or clears, the block's own before those of
     /// its title line. The one answer for the edit and for what the picker starts from.
     pub(super) fn picked_over<'a>(&'a self, which: &'a str) -> impl Iterator<Item = &'a Planning> {
         let dates = self.planning.iter().chain(&self.title_dates);
@@ -173,8 +173,8 @@ impl BlockRegions {
     pub fn picked_over_date<'a>(&'a self, which: &'a str) -> Option<&'a serde_json::Value> {
         self.picked_over(which).next().map(|date| &date.date)
     }
-    /// `out`, a block that got a date below its title line, without the dates `taken`
-    /// from that line. The other dates stay there.
+    /// `out`, a block edited below its title line, without the dates `taken` from that
+    /// line. The other dates stay there.
     pub(super) fn without_title_dates(&self, taken: &[&Planning], out: String) -> String {
         let Some(first) = taken.first() else {
             return out;

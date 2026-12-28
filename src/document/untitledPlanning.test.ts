@@ -23,7 +23,7 @@ function load(raw: string, format: Format) {
 }
 function picked(raw: string, format: Format, repeater: string | null = null): string {
   load(raw, format);
-  setSchedule("b", "scheduled", { y: 2026, m: 9, d: 3 }, repeater); // m is 0-based
+  setSchedule("b", "scheduled", { y: 2026, m: 9, d: 3 }, repeater, null); // m is 0-based; as the picker, it names the time too
   return doc.byId.b.raw;
 }
 const datedOffLine0 = (raw: string, format: Format) => {

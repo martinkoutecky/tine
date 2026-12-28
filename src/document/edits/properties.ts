@@ -515,7 +515,8 @@ export function readSchedule(
 
 /** Set or clear a block's SCHEDULED/DEADLINE org-timestamp (line 2, like OG).
  *  `repeater` is an org recurrence cookie (`+1w`, `.+1w`, `++1w`) or null; `time`
- *  is a `HH:mm` clock time or null. Both are written inside the `<…>` in OG's fixed
+ *  is a `HH:mm` clock time or null. One left out stays as it is on the date this replaces.
+ *  Both are written inside the `<…>` in OG's fixed
  *  order — `<yyyy-MM-dd EEE[ HH:mm][ repeater]>` — the repeater is consumed by
  *  repeat.ts on completion. */
 export function setSchedule(
@@ -530,8 +531,10 @@ export function setSchedule(
   const whichKind = which === "scheduled" ? "Scheduled" : "Deadline";
   let value: string | null = null;
   if (date) {
+    const old = repeater === undefined || time === undefined ? readSchedule(id, which) : null;
+    if (time === undefined) time = old?.time;
     const hhmm = time ? normalizeHHmm(time) : null;
-    value = planningTimestamp({...date, time:hhmm, repeater});
+    value = planningTimestamp({...date, time:hhmm, repeater: repeater === undefined ? old?.repeater : repeater});
   }
   let raw: string;
   try { raw = editBlock(node.raw, formatForBlock(id), {kind:"planning",which:whichKind,value}); }
