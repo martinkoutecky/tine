@@ -2,11 +2,10 @@
 // authoritative (round-trip); these are computed projections.
 
 import type { Format } from "../text/ast";
-import { MARKERS, headerTokens } from "../markers";
-import { BUILTIN_HIDE, acceptedPropertyLine, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, type PropFormat, labelText } from "../text";
-import { blockRegions, parseBlock, parserReady, type BlockRegions } from "../text/parse";
+import { MARKERS } from "../markers";
+import { BUILTIN_HIDE, acceptedPropertyLine, firstBlockSourceLine, literalBlockLine, pagePropertyEntries, shownBody, type PropFormat, labelText } from "../text";
+import { parseBlock, parserReady } from "../text/parse";
 import {
-  authored_body_json,
   linkable_property_names,
   split_linkable_property as splitLinkableProperty,
   is_render_hidden_prop as isRenderHiddenPropNative,
@@ -84,35 +83,7 @@ export function normalizeImplicitPageName(value: string): string {
   return trimmed.trim();
 }
 
-type AuthoredBody = readonly [lines: readonly string[], blankCrumb: string | null, firstLineStart: number | null];
-const authoredBodies = new WeakMap<BlockRegions, AuthoredBody>();
-
-/** Authored display lines from one raw block. The core supplies the header tokens and metadata
- * regions. Preserve inline markup, omitting metadata lines and the display heading prefix.
- * A one-line body without possible metadata uses the light header read; the core's
- * `body_lines` alone says what shows. Other bodies are projected once per retained block parse. */
-function authoredBody(raw: string, format: Format): AuthoredBody {
-  const needsRegions = raw.includes("\n") || raw.includes(":");
-  const parsed = needsRegions ? blockRegions(raw, format) : undefined;
-  const regions = parsed?.quarantined ? undefined : parsed;
-  const cached = regions && authoredBodies.get(regions);
-  if (cached) return cached;
-  const { marker, priority } = headerTokens(raw, format, regions?.header);
-  const metadata = regions
-    ? [...regions.property_regions, ...regions.planning.map(token => token.line), ...regions.drawers.map(drawer => drawer.range)].flat()
-    : [];
-  const body = JSON.parse(authored_body_json(raw, format === "org", Uint32Array.from(metadata),
-    marker?.end ?? 0, priority?.start ?? 0, priority?.end ?? 0)) as AuthoredBody;
-  if (regions) authoredBodies.set(regions, body);
-  return body;
-}
-
-export function visibleBody(raw: string, format: Format): readonly string[] {
-  return parserReady() ? authoredBody(raw, format)[0] : raw.split("\n");
-}
-
-/** Where the first visible body line begins in the block (UTF-8 bytes); null when it is no one run of the block's text. */
-export const authoredLineStart = (raw: string, format: Format): number | null => authoredBody(raw, format)[2];
+export const visibleBody = (raw: string, format: Format): readonly string[] => shownBody(raw, format).lines;
 
 export { firstBlockSourceLine, literalBlockLine };
 
@@ -143,8 +114,8 @@ export function authoredPreviewExcerpt(block: { raw: string; marker?: string }, 
  * Formats one block body. */
 export function crumbLineLabel(raw: string, format: Format): string {
   if (!parserReady()) return literalBlockLine(raw) || "…";
-  const [lines, blank] = authoredBody(raw, format);
-  return blank ?? lines[0];
+  const { blankCrumb, lines } = shownBody(raw, format);
+  return blankCrumb ?? lines[0];
 }
 
 const MAX_TITLE = 32;

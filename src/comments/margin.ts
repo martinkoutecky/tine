@@ -145,8 +145,7 @@ function lastInThread(root: string, scope: OutlineScope | null): string {
 
 function datedThreadOrder(root: string, scope: OutlineScope | null): string[] | null {
   return datedThreadRoot(root) === root ? commentThreadVisibleOrder(root, id => {
-    if (id === scope?.forceExpandedRoot) return false;
-    return scope?.collapsed?.(id, docNode(id)!.collapsed) ?? folded(copyIn(null, id));
+    return scope?.collapsed?.(id, docNode(id)!.collapsed) ?? (id !== scope?.forceExpandedRoot && folded(copyIn(null, id)));
   }) : null;
 }
 

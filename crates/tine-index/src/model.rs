@@ -592,6 +592,8 @@ pub struct GraphMeta {
     pub doc_mode_enter_for_new_block: bool,
     /// `:editor/logical-outdenting?` effective value; default false.
     pub logical_outdenting: bool,
+    /// `:outliner/block-title-collapse-enabled?` effective value; default false.
+    pub block_title_collapse: bool,
     /// `:logbook/settings :with-second-support?` effective value; default true.
     pub logbook_with_second_support: bool,
     /// `:logbook/settings :enabled-in-timestamped-blocks` effective value.
@@ -715,6 +717,7 @@ impl GraphMeta {
             ),
             doc_mode_enter_for_new_block: config.doc_mode_enter_for_new_block,
             logical_outdenting: config.logical_outdenting,
+            block_title_collapse: config.block_title_collapse,
             logbook_with_second_support: config.logbook.with_second_support,
             logbook_enabled_in_timestamped_blocks: config.logbook.enabled_in_timestamped_blocks,
             logbook_enabled_in_all_blocks: config.logbook.enabled_in_all_blocks,

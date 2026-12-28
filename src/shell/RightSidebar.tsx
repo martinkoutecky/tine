@@ -2,7 +2,7 @@ import { admitWrittenRoute, adoptPageRead, holdReadingPlace } from "../navigatio
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
 import { beginRowReorderDrag, ownSelectionSurface, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
-import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } from "../render";
+import { AncestorCrumb, BlockList, RootBlock, SurfaceContext } from "../render";
 import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
 import { dragSidebarEdge, setLeftSidebarReserve } from "../sidebarSizing";
@@ -519,13 +519,7 @@ function BlockItem(props: {
         >
           {(n) => (
             <div id={bodyId} class="rs-item-body">
-              {/* GH #358: a block parked here is the root of this view, like a
-                  zoom root: its children render regardless of the source
-                  outline's collapsed flag (collapsed:: is not mutated), while
-                  descendants keep their own collapse state. */}
-              <OutlineScopeContext.Provider value={{ roots: [n().id], forceExpandedRoot: n().id }}>
-                <CommentSurface page={loadedPage(n().page)} roots={[n().id]}><Block id={n().id} forceExpanded /></CommentSurface>
-              </OutlineScopeContext.Provider>
+              <RootBlock id={n().id} />
             </div>
           )}
         </Show>

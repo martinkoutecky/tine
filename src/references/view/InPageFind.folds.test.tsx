@@ -11,7 +11,9 @@ import { resetNearObserverForTests } from "../../lazyObserve";
 import { resetSharedQueryResultsForTests } from "../../query/queryResultCache";
 import { initParser } from "../../text/parse";
 import { mainPaneRouter, resetTabsToJournals } from "../../navigation/router";
-import type { BlockDto, PageRead } from "../../types";
+import type { BlockDto, GraphMeta, PageRead } from "../../types";
+import { setGraphMeta } from "../../graphSession";
+import { GRAPH_CONFIG_DEFAULTS } from "../../graphConfigDefaults.gen";
 import { InPageFind } from "./InPageFind";
 import { PageView } from "../../render/Page";
 import { layoutPaneIds, resetPaneLayoutToSingle, restorePaneLayout } from "../../navigation/panes";
@@ -221,6 +223,61 @@ describe("Find folds what it opened", () => {
       await frames();
       expect([shown("o1"), shown("c1"), shown("p1"), shown("m4")]).toEqual([false, false, false, true]);
     } finally { disposeSide(); disposeSecond(); setRightSidebar([]); resetPaneLayoutToSingle(); }
+  });
+
+  for (const place of ["zoom", "sidebar card"] as const) for (const onPage of [false, true]) {
+    it(`opens the folded top block of a ${place} there only, and folds it again (folded on its page: ${onPage})`, async () => {
+      const kids = [block("kid", "needle kid")];
+      const pages = [page("P", [onPage ? folded("r", "root", kids) : block("r", "root", kids), block("tail", "needle tail")])];
+      const host = await mount(pages);
+      const side = document.createElement("div"); document.body.append(side);
+      const disposeSide = render(() => <RightSidebar />, side);
+      try {
+        setRightSidebar([{ kind: "block", uuid: "r", page: "P", pageKind: "page" }, { kind: "block", uuid: "r", page: "P", pageKind: "page" }]);
+        setRightSidebarOpen(true);
+        if (place === "zoom") mainPaneRouter.replaceActiveRoute({ kind: "page", name: "P", pageKind: "page", block: "r" });
+        await frames();
+        const cards = [...side.querySelectorAll<HTMLElement>(".rs-item")];
+        const at = place === "zoom" ? host.querySelector<HTMLElement>(".zoomed-page")! : cards[0];
+        const other = place === "zoom" ? cards[0] : cards[1];
+        const arrow = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-block-id="r"] .collapse-toggle')!.click();
+        const open = (el: HTMLElement) => !!el.querySelector('.ls-block[data-block-id="kid"]');
+        const raw = node("r")!.raw;
+        arrow(at); arrow(other); await frames();
+        expect([open(at), open(other)]).toEqual([false, false]);
+        openInPageFind(); setInPageFindQuery("needle");
+        const surface = at.closest<HTMLElement>("[data-sidebar-surface]")?.dataset.sidebarSurface ?? "main";
+        for (let i = 0; i < 20; i++) {
+          const m = inPageFindMatches()[inPageFindActiveIndex()];
+          if (m?.blockId === "kid" && m.scopeId === surface) break;
+          stepInPageFind(1);
+        }
+        await frames();
+        expect([open(at), open(other)]).toEqual([true, false]);
+        closeInPageFind({ restoreFocus: false }); await frames();
+        expect(open(at)).toBe(true); // the match stopped on stays shown
+        arrow(at); await frames();
+        expect(open(at)).toBe(false);
+        expect([node("r")!.raw, isDirty("P")]).toEqual([raw, false]);
+      } finally { disposeSide(); setRightSidebar([]); setRightSidebarOpen(false); }
+    });
+  }
+
+  it("does not count what a query result folded to its title hides, until it is opened (GH #1135)", async () => {
+    setGraphMeta({ ...GRAPH_CONFIG_DEFAULTS, block_title_collapse: true } as GraphMeta);
+    const hit = block("hit", "TODO needle title\nneedle body");
+    backendReadsQueries({ "(task TODO)": { form: "(task TODO)", opts: "" } });
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [hit] }]) });
+    try {
+      await mount([page("Host", [block("q", "{{query (task TODO)}}")]), page("Tasks", [hit])]);
+      await vi.waitFor(() => expect(shown("hit")).toBe(true));
+      openInPageFind(); setInPageFindQuery("needle");
+      await vi.waitFor(() => expect(count()).toEqual(["hit", "hit"]));
+      toggle("hit");
+      await vi.waitFor(() => expect(count()).toEqual(["hit"]));
+      toggle("hit");
+      await vi.waitFor(() => expect(count()).toEqual(["hit", "hit"]));
+    } finally { setGraphMeta(null); }
   });
 
   const embedHost = (hostRaw: string, extra: BlockDto[] = []) => {

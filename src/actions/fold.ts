@@ -2,7 +2,7 @@ import { batch, createMemo, createRoot, createSelector, createSignal, getOwner, 
 import { createStore } from "solid-js/store";
 import { clearOnBindingInvalidated } from "../binding";
 import { graphEpoch } from "../graphSession";
-import { blockPageReadOnly, formatForBlock, graphRewriteFrozen, node, openEditors, setEmbedRootFold, storedFold, withUndoUnit, writeFoldBatch } from "../document";
+import { blockPageReadOnly, formatForBlock, graphRewriteFrozen, node, openEditors, setEmbedRootFold, storedFold, withUndoUnit, writeFoldBatch, type OutlineScope } from "../document";
 import { blockFoldState } from "../text/parse";
 import { fileFold } from "../modeHooks";
 
@@ -14,8 +14,9 @@ type CopyReader = ((id: string, page?: string) => FoldCopy) & {
   readOnly(id: string, page?: string): boolean;
 };
 
-type ResView = { kind: "result"; id: number; defaultFold: (id: string, stored: boolean) => boolean; readOnlyFold?: (id: string) => boolean | undefined; written: Set<string> };
-type ViewImpl = { kind: "file" } | { kind: "embed"; hostId: string; rootId: string } | ResView;
+type ResView = { kind: "result"; id: number; defaultFold: "open" | ((id: string, stored: boolean) => boolean); readOnlyFold?: (id: string) => boolean | undefined; written: Set<string> };
+type RootView = { kind: "root"; rootId: () => string; own: ResView };
+type ViewImpl = { kind: "file" } | { kind: "embed"; hostId: string; rootId: string } | ResView | RootView;
 type CopyImpl =
   | { id: string; home: "ro"; key: string; hostId?: string; view?: ResView }
   | { id: string; home: "host"; hostId: string; page: string }
@@ -36,7 +37,8 @@ clearOnBindingInvalidated(() => {
 type Opener = object;
 /** Holds what a session left open where the reader was, until it is folded by hand. */
 const KEPT: Opener = {};
-type Shown = { readonly id: string; readonly by: ReadonlySet<Opener> };
+/** `text`: opened for a hit in the block's own folded text (GH #1135), so stopping there keeps it open. */
+type Shown = { readonly id: string; readonly by: ReadonlySet<Opener>; readonly text?: boolean };
 const [shown, setShown] = createSignal<ReadonlyMap<string, Shown>>(new Map());
 // Per-key subscriptions: a change re-runs only the rows whose own answer changed.
 const isShown = createRoot(() => createSelector<ReadonlyMap<string, Shown>, string>(shown, (key, map) => map.has(key)));
@@ -75,8 +77,36 @@ export function embedRootFold(hostId: string, sourceFold: boolean): boolean {
 export const fileView = { kind: "file" } as unknown as FoldView;
 export const embedView = (hostId: string, rootId: string) => ({ kind: "embed", hostId, rootId }) as unknown as FoldView;
 /** `readOnlyFold`: a fold this view has for a row of a read-only page that has none of its own in the session. */
-export const resultView = (o: { defaultFold(id: string, stored: boolean): boolean; readOnlyFold?(id: string): boolean | undefined; dispose?: () => void }) =>
+export const resultView = (o: { defaultFold: ResView["defaultFold"]; readOnlyFold?(id: string): boolean | undefined; dispose?: () => void }) =>
   ({ kind: "result", id: ++nextViewId, defaultFold: o.defaultFold, readOnlyFold: o.readOnlyFold, written: new Set<string>() }) as unknown as FoldView;
+
+/** The root views drawn now, by the surface that draws them. */
+const rootViews = new Map<string, FoldView>();
+
+/** A zoom's or a sidebar card's outline. Its view: the top block `rootId` starts open whatever its page says, and folds
+ *  here only, in memory (GH #358, #1089); every other row keeps the file's fold. Its scope: traversals that follow
+ *  that. The one fold belongs to the view, so it stays when the block is given a new key; `reset` forgets it, as the
+ *  owner's end does. While it is drawn, `surface` names it (`openAbove`). */
+export function rootOutline(rootId: () => string, surface: string): { view: FoldView; scope: OutlineScope; reset(): void } {
+  const own = resultView({ defaultFold: "open" }), key = `v${(own as unknown as ResView).id}\0root`;
+  const reset = () => { editShown((at, entry) => at === key ? null : entry); clearResultFolds(own); };
+  const view = { kind: "root", rootId, own: own as unknown as ResView } as unknown as FoldView;
+  if (getOwner()) {
+    rootViews.set(surface, view);
+    onCleanup(() => { untrack(reset); if (rootViews.get(surface) === view) rootViews.delete(surface); });
+  }
+  return { view, reset, scope: {
+    get roots() { return [rootId()]; },
+    get forceExpandedRoot() { return rootId(); },
+    collapsed: (id, stored) => id === rootId() ? folded(copyIn(view, id), stored) : fileFold.drawn(id, stored),
+    showChildOf: (id) => { if (id === rootId()) setFolds([copyIn(view, id)], false, "collapse"); },
+  } };
+}
+/** The one row a zoom's or a card's view folds itself; undefined for a view that answers for all its rows. */
+export const viewRoot = (view: FoldView): string | undefined => {
+  const v = view as unknown as ViewImpl;
+  return v.kind === "root" ? v.rootId() : undefined;
+};
 
 export function clearResultFolds(view: FoldView, keep?: (id: string) => boolean): void {
   const v = view as unknown as ViewImpl;
@@ -97,6 +127,7 @@ export function restoreResultFold(view: FoldView, id: string, value: boolean): v
 }
 
 function makeCopy(v: ViewImpl, id: string, page: string, ro: (id: string, page: string) => boolean): FoldCopy {
+  if (v.kind === "root" && id === v.rootId()) return { id, home: "result", view: v.own, key: `v${v.own.id}\0root` } as unknown as FoldCopy;
   if (ro(id, page)) return { id, home: "ro", key: `ro\0${page}\0${id}`, view: v.kind === "result" ? v : undefined } as unknown as FoldCopy;
   if (v.kind === "embed" && id === v.rootId) {
     const hp = node(v.hostId)?.page ?? "";
@@ -127,10 +158,10 @@ export function copiesIn(view: FoldView | null): CopyReader {
   return copyOf;
 }
 
-// Only a file's or a read-only page's fold is ever shown open (`openAbove`); the other keys match nothing.
+// An embed host's fold is never shown open (`openAbove`): its key matches nothing.
 const shownKey = (copy: FoldCopy): string => {
   const c = copy as unknown as CopyImpl;
-  return c.home === "file" ? `f\0${c.id}` : c.home === "ro" ? c.key : "";
+  return c.home === "file" ? `f\0${c.id}` : c.home === "host" ? "" : c.key;
 };
 
 export function folded(copy: FoldCopy, stored?: boolean): boolean {
@@ -143,7 +174,9 @@ function keptFold(copy: FoldCopy, stored?: boolean): boolean {
   if (c.home === "ro") return (roEpoch() === graphEpoch() ? readSession(c.key) : undefined)
     ?? c.view?.readOnlyFold?.(c.id) ?? (c.hostId ? embedRootFold(c.hostId, stored ?? storedFold(c.id)) : stored ?? storedFold(c.id));
   if (c.home === "host") return embedRootFold(c.hostId, stored ?? storedFold(c.id));
-  return c.home === "result" ? readSession(c.key) ?? c.view.defaultFold(c.id, stored ?? storedFold(c.id)) : stored ?? storedFold(c.id);
+  if (c.home !== "result") return stored ?? storedFold(c.id);
+  // "open" does not read the block's text, so typing there re-runs nothing that only asks whether it is folded.
+  return readSession(c.key) ?? (c.view.defaultFold === "open" ? false : c.view.defaultFold(c.id, stored ?? storedFold(c.id)));
 }
 
 export function setFolds(copies: readonly FoldCopy[], value: boolean, tag: string): boolean;
@@ -173,7 +206,8 @@ export function setFolds(
   }
   if (!fileOpen.length && !fileClose.length && !hosts.length && !sessions.length) return forgot;
   const pages = [...new Set([...fileOpen, ...fileClose].map(id => node(id)?.page).filter((p): p is string => !!p).concat(hosts.map(h => h.page).filter(Boolean)))];
-  const writeSessions = () => batch(() => { for (const { copy: s, value } of sessions) { if (s.home === "result") s.view.written.add(s.id); writeSession(s.key, value); } });
+  // `written` holds the tail of each key this view wrote (the block; "root" for a root view's one fold).
+  const writeSessions = () => batch(() => { for (const { copy: s, value } of sessions) { if (s.home === "result") s.view.written.add(s.key.slice(s.key.indexOf("\0") + 1)); writeSession(s.key, value); } });
   if (!pages.length) { writeSessions(); return true; }
   if (!hosts.length && !sessions.length && (!fileOpen.length || !fileClose.length)) {
     return writeFoldBatch(fileOpen.length ? fileOpen : fileClose, !fileOpen.length, tag);
@@ -214,18 +248,20 @@ export const registerFoldHold = (provider: () => readonly string[]): void => { s
 export function shownFolds() {
   const opener: Opener = {};
   return {
-    /** Open the outline's own fold of each block above `id`; with `roots`, from the outline root down, and
-     *  nothing when `id` is under none. A result's or an embed root's fold is another and stays. */
-    openAbove(id: string, roots?: readonly string[]): void {
+    /** Open the outline's own fold of each block above `id`; with `within`, from the root of that outline down, in
+     *  the folds that `surface` draws, and nothing when `id` is under no root. A result's or an embed root's fold is
+     *  another and stays. `text`: also `id`'s own fold, which hides the text to be shown (title folding, GH #1135). */
+    openAbove(id: string, within?: { surface: string; roots: readonly string[] }, text?: boolean): void {
       untrack(() => {
+        const roots = within?.roots, view = (within && rootViews.get(within.surface)) ?? null;
         const above = ancestorsOf(id);
         const from = roots ? [...above, id].findIndex((at) => roots.includes(at)) : 0;
         if (from < 0) return;
-        for (const ancestor of above.slice(from)) {
-          const copy = copyIn(null, ancestor);
+        for (const at of text ? [...above.slice(from), id] : above.slice(from)) {
+          const copy = copyIn(view, at);
           if (!keptFold(copy)) continue;
           const key = shownKey(copy), was = shown().get(key);
-          if (!was?.by.has(opener)) setShown(new Map(shown()).set(key, { id: ancestor, by: new Set([...(was?.by ?? []), opener]) }));
+          if (!was?.by.has(opener) || (text && at === id)) setShown(new Map(shown()).set(key, { id: at, by: new Set([...(was?.by ?? []), opener]), text: was?.text || (text && at === id) }));
         }
       });
     },
@@ -244,8 +280,8 @@ export function shownFolds() {
           if (!entry.by.has(opener)) return entry;
           const rest = new Set(entry.by);
           rest.delete(opener);
-          if (keep.has(entry.id)) rest.add(KEPT);
-          return rest.size ? { id: entry.id, by: rest } : null;
+          if (keep.has(entry.id) || (entry.text && entry.id === stoppedAt)) rest.add(KEPT);
+          return rest.size ? { id: entry.id, by: rest, text: entry.text } : null;
         });
       });
     },
@@ -256,5 +292,5 @@ fileFold.drawn = (id, stored) => stored && !isShown(`f\0${id}`);
 fileFold.chosen = (ids) => {
   if (!untrack(shown).size) return;
   const set = new Set(ids);
-  editShown((_key, entry) => set.has(entry.id) ? null : entry);
+  editShown((key, entry) => key === `f\0${entry.id}` && set.has(entry.id) ? null : entry);
 };

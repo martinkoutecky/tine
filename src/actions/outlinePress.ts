@@ -1,5 +1,6 @@
 import { createContext, onCleanup, onMount, useContext } from "solid-js";
 import { documentOf, isElementNode } from "../windowRealm";
+import { rootOutline } from "./fold";
 import { blankOutlineSelection, clearSelection, type OutlineSelectionTarget } from "./selection";
 import { movedPastOutlinePress, primaryPress } from "./press";
 
@@ -13,9 +14,14 @@ interface OutlineOwner {
 const zones = new WeakMap<Element, { owner: OutlineOwner; binding: boolean }>();
 export const OutlineBlankOwner = createContext<OutlineOwner>();
 
-/** Give each rendered outline its own identity, including while its roots are cold. O(1). */
-export function createOutlineOwner(boundary?: OutlineBoundary): OutlineOwner {
-  return { boundary };
+/** Give each rendered outline its own identity, including while its roots are cold. O(1).
+ * With `root`, the outline of one block (a zoom, a sidebar card), whose top block folds there only (`rootOutline`). */
+export function createOutlineOwner(of: { surface: string; root: () => string }): OutlineOwner & ReturnType<typeof rootOutline>;
+export function createOutlineOwner(boundary?: OutlineBoundary): OutlineOwner;
+export function createOutlineOwner(of?: OutlineBoundary | { surface: string; root: () => string }): OutlineOwner {
+  if (!of || !("root" in of)) return { boundary: of };
+  const outline = rootOutline(of.root, of.surface);
+  return { ...outline, boundary: { surface: of.surface, scope: outline.scope } };
 }
 
 function register(element: Element, owner: OutlineOwner, binding: boolean): void {

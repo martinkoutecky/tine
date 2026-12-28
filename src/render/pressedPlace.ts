@@ -2,7 +2,7 @@ import { propertyKeyNorm } from "../propertyKey";
 import { BUILTIN_HIDE, type HidePolicy } from "../text";
 import { blockRegions } from "../text/parse";
 import type { Span } from "../text/ast";
-import { claimedSpan, type Boundary } from "./shown";
+import { claimedSpan, utf16ToUtf8ByteOffset, type Boundary } from "./shown";
 import { RENDERED_BLOCK_ATTR } from "./renderedSelection";
 import { beyondFinalGlyph, editorProjection, FOREIGN_SOURCE_ATTR, onLineOf, type LineBox } from "./spans";
 
@@ -26,9 +26,9 @@ const isFormula = (el: Element) => el.matches(".katex") && !!el.querySelector(":
 
 /** `content` as the drawing of `raw`, asked both ways from one table of its pieces: which character a press names, and
  *  where a range that starts or ends at a character does so in the drawing. Offsets are those of the editor that opens on
- *  it; `from` is where the drawing begins when it draws a part of `raw`. */
-export function drawingOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: HidePolicy = BUILTIN_HIDE, from = 0) {
-  const table = piecesOf(content, raw, fmt, hidden, from), pressed = (at: Press) => pressedPlace(content, table, at);
+ *  it; `from` is where the drawing begins when it draws a part of `raw`, and `to` where the body it draws ends. */
+export function drawingOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: HidePolicy = BUILTIN_HIDE, from = 0, to = raw.length) {
+  const table = piecesOf(content, raw, fmt, hidden, from), pressed = (at: Press) => pressedPlace(content, table, at, to < raw.length ? table.view.visibleAt(utf16ToUtf8ByteOffset(raw, to)) : null);
   /** The character, the formula or the element that a place belongs to, and whether it runs from right to left. */
   const beside = ({ at, side }: Pressed) => {
     const { node, offset } = table.point(at, side > 0 ? "start" : "end"), first = side > 0 ? offset : offset - 1;
@@ -197,7 +197,7 @@ function piecesOf(content: HTMLElement, raw: string, fmt: "md" | "org", hidden: 
  *  drawn from, and the press names the nearer edge of that piece. Null: it names none, because another block, page or
  *  file is drawn there. The caller fills in nothing.
  *  Reads the layout of the whole block once for each press. */
-function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, { clientX: x, clientY: y, target }: Press): Pressed | null {
+function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, { clientX: x, clientY: y, target }: Press, bodyEnd: number | null): Pressed | null {
   const { view, foreignRoot, isForeign, claimOf, cellOf, spanOf, card, piece } = table, { visibleAt } = view;
   // The text's own window: a workspace window is another document.
   const doc = content.ownerDocument as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }, win = doc.defaultView!;
@@ -262,11 +262,16 @@ function pressedPlace(content: HTMLElement, table: ReturnType<typeof piecesOf>, 
   return nearer((width(whole.slice(0, whole.indexOf(rect))) + (rtl ? rect.right - inX : inX - rect.left)) / (width(whole) || 1));
 
   /** After the last line: the end of its code, whose closing fence is a line that is not drawn, else of the block.
-   *  Below everything: the end of the block. */
+   *  Below everything: the end of the block. Where the body is drawn only up to `bodyEnd`, the end is that, or the end
+   *  of the property or date drawn after it. */
   function finalEnd(below = false): Pressed | null {
     const el = elementOf(last.leaf.node), code = below ? null : card(el);
     if (isForeign(el)) return null;
-    return after(code ? code.bodyStart + code.offset(null) : view.buffer().length);
+    if (code) return after(code.bodyStart + code.offset(null));
+    const all = view.buffer().length, own = piece(last.i);
+    if (bodyEnd === null) return after(all);
+    const newline = own ? view.buffer().indexOf("\n", visibleAt(own.hi)) : bodyEnd;
+    return after(Math.max(bodyEnd, newline < 0 ? all : newline));
   }
   function lineStart(i: number, rect: DOMRect): Pressed | null {
     const { node } = table.leaves()[i], source = piece(i);

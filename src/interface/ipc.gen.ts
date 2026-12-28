@@ -800,6 +800,10 @@ doc_mode_enter_for_new_block: boolean,
  */
 logical_outdenting: boolean, 
 /**
+ * `:outliner/block-title-collapse-enabled?` effective value; default false.
+ */
+block_title_collapse: boolean, 
+/**
  * `:logbook/settings :with-second-support?` effective value; default true.
  */
 logbook_with_second_support: boolean, 

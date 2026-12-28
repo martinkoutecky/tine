@@ -267,6 +267,19 @@ it("shares decoded titles, discards and input refusals with native export", () =
 });
 
 describe("I-12 BEGIN_QUERY container", () => {
+  const own = "#+BEGIN_QUERY\n{:query (task TODO)}\n#+END_QUERY", id = "66666666-6666-6666-6666-666666666666";
+  it.each([
+    ["md", `${own}\ncollapsed:: true`], ["md", `id:: ${id}\ncollapsed:: true\n${own}`], ["md", `${own}\né:: any property\nid:: ${id}`],
+    ["org", `${own}\n:PROPERTIES:\n:collapsed: true\n:END:`], ["org", `:PROPERTIES:\n:id: ${id}\n:END:\n${own}`],
+    ["md", `${own}\n:LOGBOOK:\n:END:`], ["org", `${own}\nSCHEDULED: <2026-01-01 Thu>`], ["md", `TODO ${own}`],
+  ] as const)("is the query whatever rows of its own the block has (%s: %j)", (format, raw) => {
+    expect(inspectBeginQuery(raw, format)).toEqual({ kind: "supported", query: "(task TODO)" });
+  });
+
+  it.each([`title\n${own}`, `${own}\nmore text`, `${own}\n${own}`])("is not the query beside other text (%j)", (raw) => {
+    expect(inspectBeginQuery(raw, "md")?.kind).not.toBe("supported");
+  });
+
   it("leaves consecutive markers without a payload line to ordinary rendering", () => {
     expect(inspectBeginQuery("#+BEGIN_QUERY\r\n#+END_QUERY", "md")).toBeNull();
   });
