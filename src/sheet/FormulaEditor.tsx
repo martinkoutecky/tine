@@ -289,6 +289,11 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     return parsed.ok ? parsed.ast : null;
   };
   const showBuilder = () => !rawMode() && ast() != null;
+  /** `tree` as text. One that says what the box or the page has keeps the spelling it has there. */
+  const spelled = (tree: Ast) => {
+    const text = astToExpr(tree), same = (other: Ast | null) => !!other && astToExpr(other) === text;
+    return same(ast()) ? expr() : same(initialParsed) ? props.target.expr : text;
+  };
   const toggleRawMode = () => {
     if (!rawMode()) {
       setRawMode(true);
@@ -314,7 +319,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     // I-20: the target was opened in this graph; a switch retires it.
     if (formulaEditor() !== props.target) return refuseStaleWrite("The formula");
     const { mode } = props.target, typed = new Map([...typedParts].map(([part, text]) => [part(), text()] as const)), tree = ast();
-    const value = (typed.size && tree ? astToExpr(withTypedParts(tree, typed)) : expr()).trim();
+    const value = (typed.size && tree ? spelled(withTypedParts(tree, typed)) : expr()).trim();
     if (mode !== "add" && value === props.target.expr.trim() || !value && mode !== "filter") return closeFormulaEditor();
     const h = home();
     const stored = (key: string) => !h ? null : h.kind === "block" ? blockProperty(h.id, key) : readPageProperty(h.name, key);
@@ -325,7 +330,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
     else setRefused(true);
   };
   // The graph or Tine is left, or the window the box stands in is closed.
-  onCleanup(registerEditExitGuard(() => { leave(); return true; }));
+  onCleanup(registerEditExitGuard((leaves) => { if (leaves) leave(); return true; }));
   onCleanup(() => { if (formulaEditor() === props.target) leave(); });
 
   onMount(() => queueMicrotask(() => firstInput?.focus()));
@@ -401,7 +406,7 @@ function FormulaEditorPopup(props: { target: FormulaEditorTarget }): JSX.Element
                 fields={props.target.fields}
                 formulas={props.target.formulas}
                 onExpr={setExpr}
-                onAst={(next) => setExpr(astToExpr(next))}
+                onAst={(next) => setExpr(spelled(next))}
               />
             )}
           </Show>

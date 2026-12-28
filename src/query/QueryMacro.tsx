@@ -18,11 +18,11 @@ import { createQuerySubscription } from "./querySubscription";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "./resultMembership";
 import { bindingOwner, advanceRevision, graphOwner, latestOwner, readOwned, revisionOwner, writeOwned, type Owned } from "../owned";
-import { answerRead, blockProperty, blockWritable, formatForBlock, graphRewriteFrozen, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode, ResultsTicket, startEditing } from "../document";
+import { answerRead, blockProperty, blockWritable, formatForBlock, graphRewriteFrozen, pinPageWhileDrafting, setBlockProperty, setRaw, sourceFormatForPage, undo, undoTopTag, withUndoUnit, node as docNode, ResultsTicket, startEditing } from "../document";
 import { QueryGroups } from "./QueryGroup";
 import { QueryDisplay } from "./QueryDisplay";
 import { queryBlockColumns } from "./queryResultColumns";
-import { QueryBuilder, createQueryRegistryAccess, type BuilderSession } from "./QueryBuilderView";
+import { QueryBuilder, carryForward, createQueryRegistryAccess, type BuilderSession, type SaveTyped } from "./QueryBuilderView";
 import { CrossingNotice } from "./CrossingNotice";
 import { SearchResultRow } from "../references";
 import { macroTextDialect, sourceOptions, sourceOriginal, sourcePrintDialect, type ExecutionContext, type ExplainEmptyResult, type ParsedQuery, type Query, type QueryPrintDialect, type Source, type ViewSettings, savedDslToFriendlySearch, displayPropertyPatch, isLegacyBareColumnList, isQuerySheetFace, mergeQueryAggregateValue, queryBlockFace } from "./index";
@@ -46,8 +46,8 @@ import { createAnswerDay, journalClock } from "../journal";
 import { configuredHomePage, linkAuxClick, linkMouseDown, open, routedPage, whereOf } from "../navigation";
 import { pushToast, pushToastUnique } from "../toasts";
 import {
-  boundedFeature, cellText, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
-  type BothFamilies, type QueryOperation, type Row,
+  boundedFeature, cellText, followQueryMacro, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY,
+  type BothFamilies, type PlacedMacro, type QueryOperation, type Row,
 } from "./queryMacroSupport";
 export { boundedFeature, withoutHostBlock, PAGES_AND_BLOCKS, RESULT_KINDS_PROPERTY };
 import { QueryLegacyTable } from "./QueryLegacyTable";
@@ -73,6 +73,18 @@ function saveCollapsed(key: string, v: boolean) {
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 const sameJson = <T,>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
+const blockProperties = (id: string): [string, string][] => {
+  const node = docNode(id);
+  return node ? facetsOf(node.raw, formatForBlock(id)).properties : [];
+};
+/** Those of a block's properties that the reading of its query depends on. */
+const queryProperties = (all: [string, string][]) => all.filter(([key]) => {
+  const name = propertyKeyNorm(key);
+  if (name === "tine.breadcrumbs") return false; // Presentation-only: toggling needs no engine read.
+  return name.startsWith("tine.") || name === "query-table";
+});
+/** The dialect that prints a query for the macro it stands in. */
+const macroPrintDialect = (name: string) => macroTextDialect(name) === "macro_tql" ? "tql_macro" : "og";
 const BLOCK_CHANGED = msg("macro-block-changed");
 const TITLE_NEEDS_TEXT = msg("macro-query-title-edit-text");
 
@@ -214,20 +226,13 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
   const hostAllProperties = createMemo<[string, string][]>(() => {
     const id = props.blockId;
     if (id) {
-      const node = docNode(id);
-      return node ? facetsOf(node.raw, formatForBlock(id)).properties : [];
+      return blockProperties(id);
     }
     return props.hostRaw ? facetsOf(props.hostRaw.raw, props.hostRaw.format).properties : [];
   }, [], { equals: sameJson });
   /** One host property, as `blockProperty` reads it. */
   const hostProperty = (key: string) => propertiesByIdentity(hostAllProperties()).get(key)?.[1].trim() ?? null;
-  const hostProperties = createMemo<[string, string][]>(
-    () => hostAllProperties().filter(([key]) => {
-      const name = propertyKeyNorm(key);
-      if (name === "tine.breadcrumbs") return false; // Presentation-only: toggling needs no engine read.
-      return name.startsWith("tine.") || name === "query-table";
-    }),
-    [], { equals: sameJson });
+  const hostProperties = createMemo<[string, string][]>(() => queryProperties(hostAllProperties()), [], { equals: sameJson });
   const parseRequest = createMemo<ReadingRequest | undefined>(
     () => sourceError() ? undefined : ({ argument: arg(), name: macroName(), properties: hostProperties(), location: location() }),
     undefined,
@@ -574,17 +579,16 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       || current.name !== source.name || current.argument !== source.argument) return null;
     return current;
   };
-  const rewriteMacro = (newMacro: string, target: MacroExtent) => {
-    if (!props.blockId) return;
-    const raw = docNode(props.blockId)?.raw ?? "";
-    setRaw(props.blockId, raw.slice(0, target.start) + newMacro + raw.slice(target.end));
+  const rewriteMacro = (blockId: string, newMacro: string, target: MacroExtent) => {
+    const raw = docNode(blockId)?.raw ?? "";
+    setRaw(blockId, raw.slice(0, target.start) + newMacro + raw.slice(target.end));
   };
   /** OG text re-emits only `(sort-by …)` and `(sample …)`; TQL text keeps no
    *  view at all. A save must not drop the view facts its reprint loses, so
    *  they are written to the block's `tine.*` properties in the same undo unit
    *  (§4.3 Y2). Only facts the block does not already spell are written. */
-  const materializeView = (blockId: string, view: ViewSettings, dialect: QueryPrintDialect) => {
-    const spelled = new Set(hostProperties().map(([key]) => propertyKeyNorm(key).replace(/^tine\.group-by$/, "tine.group-field")));
+  const materializeView = (blockId: string, view: ViewSettings, dialect: QueryPrintDialect, properties: [string, string][]) => {
+    const spelled = new Set(properties.map(([key]) => propertyKeyNorm(key).replace(/^tine\.group-by$/, "tine.group-field")));
     const textKeeps = dialect === "og";
     const writes: [string, string | undefined][] = [
       ["tine.sort", !textKeeps && view.sort?.length ? view.sort.map(([f, d]) => `${f} ${d}`).join("; ") : undefined],
@@ -596,26 +600,42 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     ];
     for (const [key, value] of writes) if (value !== undefined && !spelled.has(key)) setBlockProperty(blockId, key, value);
   };
+  /** Writes a printed query and the facts that go beside it. */
+  const store = (blockId: string, argument: string, dialect: "og" | "tql_macro", target: MacroExtent, view: ViewSettings,
+    startedInSheet: boolean, also?: () => void): boolean => {
+    setPrintError(null);
+    const crossing = dialect !== macroPrintDialect(target.name);
+    // ONE undo unit for the whole save; the tag is what the notice's Undo
+    // recognises, so only a CROSSING save carries the crossing tag.
+    const saved = withUndoUnit(crossing ? `query:cross:${blockId}` : `query:save:${blockId}`, [docNode(blockId)!.page], () => {
+      const spelled = queryProperties(blockProperties(blockId));
+      rewriteMacro(blockId, formatQueryMacro(argument, dialect === "tql_macro" ? "tql" : "edn"), target);
+      materializeView(blockId, view, dialect, spelled);
+      also?.();
+      return true;
+    });
+    if (saved !== true) {
+      setPrintError(msg("macro-query-rewrite"));
+      return false;
+    }
+    if (crossing) setCrossed(blockId, boundedFeature(argument), startedInSheet);
+    return true;
+  };
   // **The save path (§4.3).** `query_og_expressible` first; an edit OG cannot
   // express crosses to `{{tine-query}}` (and says so, §7.5). The bytes written
   // are the engine's; a refused print writes nothing and says why (I-4).
-  // `kind` "text": the query was typed. It stands over what else was made of this query meanwhile, and a text with a
-  // mistake, or one that the printer cannot spell, is written as it was typed.
-  const applyEdit = async (next: BuilderSession, kind: "edit" | "display" | "text" = "edit"): Promise<boolean> => {
-    const displayEdit = kind === "display", typed = kind === "text";
+  const applyEdit = async (next: BuilderSession, displayEdit = false): Promise<boolean> => {
     const startedInSheet = sheetOpen();
     const blockId = props.blockId;
     if (!blockId || !docNode(blockId)) return false;
     // GH #911: an edit built on the reading of older block text (an external
     // change still reparsing) would write that older query back.
-    if (!typed && !sameJson(parsed.latest?.request, parseRequest())) return refuseChanged();
+    if (!sameJson(parsed.latest?.request, parseRequest())) return refuseChanged();
     const rawAtStart = docNode(blockId).raw;
     const previousDisplay = displayEdit ? new Map(displayPropertyPatch(displayView())) : null;
     const previousGroup = displayEdit ? reading()?.view.group_by : undefined;
-    const place = queryMacroExtents(rawAtStart).findIndex((extent) => extent.start === props.sourceExtent?.start);
-    const owner = bindingOwner(() => typed ? !!docNode(blockId) : docNode(blockId)?.raw === rawAtStart);
-    const asTyped = () => { dialect = "tql_macro"; return readOwned(owner, backend().printQuery(next.query, next.view, dialect, true)); };
-    const current = macroTextDialect(macroName()) === "macro_tql" ? "tql_macro" : "og";
+    const owner = bindingOwner(() => docNode(blockId)?.raw === rawAtStart);
+    const current = macroPrintDialect(macroName());
     let dialect: "og" | "tql_macro" = current;
     let printed: Owned<string> | undefined;
     // **A display edit is not a filter conversion (§4.3.1)**: unless sort or sample
@@ -627,8 +647,6 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable)) { setPrintError(rawText(errorText(error))); return false; }
     }
     if (!printed) try {
-      if (typed && next.query.diagnostics?.some((d) => !d.disabled)) printed = await asTyped();
-      else {
       const expressible = await readOwned(owner, backend().queryOgExpressible(next.query, next.view));
       if (expressible.kind === "stale") {
         return refuseChanged();
@@ -639,13 +657,9 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       } catch (error) {
         // `og_expressible` said yes and the printer said no: the entitled answer
         // is the other dialect, not a refusal shown to the user.
-        const orAsTyped = (refusal: unknown) => { if (!typed || !(refusal instanceof QueryPrintRefusedError)) throw refusal; return asTyped(); };
-        if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable && dialect === "og")) printed = await orAsTyped(error);
-        else {
-          dialect = "tql_macro";
-          printed = await readOwned(owner, backend().printQuery(next.query, next.view, dialect)).catch(orAsTyped);
-        }
-      }
+        if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable && dialect === "og")) throw error;
+        dialect = "tql_macro";
+        printed = await readOwned(owner, backend().printQuery(next.query, next.view, dialect));
       }
     } catch (error) {
       setPrintError(rawText(errorText(error)));
@@ -658,21 +672,14 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     // A page that turned read-only while the print was in flight refuses the
     // write; report "not saved" so the sheet arms no focus (master 93ff682a3).
     if (!blockWritable(blockId)) {
-      setPrintError(graphRewriteFrozen() ? msg("typed-text-page-busy") : msg("macro-query-read-only"));
+      setPrintError(msg("macro-query-read-only"));
       return false;
     }
-    const target = typed ? queryMacroExtents(node.raw)[place] : targetMacro(node.raw);
+    const target = targetMacro(node.raw);
     if (!target) {
       return refuseChanged();
     }
-    setPrintError(null);
-    const argument = printed.value;
-    const crossing = dialect !== current;
-    // ONE undo unit for the whole save; the tag is what the notice's Undo
-    // recognises, so only a CROSSING save carries the crossing tag.
-    const saved = withUndoUnit(crossing ? `query:cross:${blockId}` : `query:save:${blockId}`, [node.page], () => {
-      rewriteMacro(formatQueryMacro(argument, dialect === "tql_macro" ? "tql" : "edn"), target);
-      materializeView(blockId, next.view, dialect);
+    return store(blockId, printed.value, dialect, target, next.view, startedInSheet, () => {
       if (previousDisplay) for (const [key, value] of displayPropertyPatch(next.view)) {
         if (previousDisplay.get(key) !== value || key === "tine.group-field"
           && previousGroup === undefined && next.view.group_by === "") {
@@ -686,14 +693,65 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
             setBlockProperty(blockId, "tine.fields", null);
         }
       }
-      return true;
     });
-    if (saved !== true) {
-      setPrintError(msg("macro-query-rewrite"));
-      return false;
-    }
-    if (crossing) setCrossed(blockId, boundedFeature(argument), startedInSheet);
-    return true;
+  };
+  /** The macro whose text is typed in the builder, followed through each change of its block. Undefined: it is gone. */
+  let typedIn: PlacedMacro | undefined;
+  const followTyped = (blockId: string) => {
+    const raw = docNode(blockId)?.raw;
+    typedIn = typedIn && raw !== undefined ? followQueryMacro(typedIn, raw) : undefined;
+  };
+  createComputed(() => { if (props.blockId) followTyped(props.blockId); });
+  const macroNow = (blockId: string) => {
+    followTyped(blockId);
+    return typedIn && { ...typedIn.all[typedIn.at], properties: queryProperties(blockProperties(blockId)) };
+  };
+  /** What saves a text that is typed in this query. It stands over what else was made of the query meanwhile; title,
+   *  options and view are the block's own at the write. It is written also with a mistake, or in coded form. */
+  const typeText = (): SaveTyped => {
+    const blockId = props.blockId, raw = blockId ? docNode(blockId)?.raw : undefined;
+    // Not `targetMacro`: `sourceRaw` read in a handler leaves a computation that nothing disposes.
+    const all = queryMacroExtents(raw ?? ""), at = all.findIndex((extent) => sameJson(extent, props.sourceExtent));
+    typedIn = raw === undefined || at < 0 ? undefined : { raw, all, at };
+    return async (text) => {
+      const startedInSheet = sheetOpen(), owner = bindingOwner(), page = blockId && docNode(blockId)?.page;
+      const unpin = page ? pinPageWhileDrafting(() => page) : undefined;
+      try {
+        const typed = await text;
+        for (;;) {
+          const macro = blockId && macroNow(blockId);
+          if (!macro || !owner()) return refuseChanged();
+          const { name, argument, properties } = macro, current = macroPrintDialect(name);
+          const landed = await readOwned(owner, backend().parseQuery(argument.trim(), macroTextDialect(name), properties));
+          if (landed.kind === "stale") return refuseChanged();
+          const query = carryForward(typed, landed.value.query), { view } = landed.value;
+          let dialect: "og" | "tql_macro" = "tql_macro", printed: Owned<string> | undefined;
+          if (current === "og" && !query.diagnostics?.some((d) => !d.disabled)) {
+            const expressible = await readOwned(owner, backend().queryOgExpressible(query, view));
+            if (expressible.kind === "current" && expressible.value) try {
+              printed = await readOwned(owner, backend().printQuery(query, view, dialect = "og"));
+            } catch (error) {
+              if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable)) throw error;
+              dialect = "tql_macro";
+            }
+          }
+          printed ??= await readOwned(owner, backend().printQuery(query, view, "tql_typed"));
+          if (printed.kind === "stale") return refuseChanged();
+          const target = macroNow(blockId);
+          if (!target) return refuseChanged();
+          // The query or its properties changed meanwhile: what was read of them is old.
+          if (!sameJson([target.name, target.argument, target.properties], [name, argument, properties])) continue;
+          if (!blockWritable(blockId)) {
+            setPrintError(graphRewriteFrozen() ? msg("typed-text-page-busy") : msg("macro-query-read-only"));
+            return false;
+          }
+          return store(blockId, printed.value, dialect, target, view, startedInSheet);
+        }
+      } catch (error) {
+        setPrintError(rawText(errorText(error)));
+        throw error;
+      } finally { unpin?.(); }
+    };
   };
   /** Display edits share the guarded property/undo paths; filter changes also print. */
   const applyDisplay = (view: ViewSettings): Promise<boolean> => {
@@ -724,7 +782,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       setQueryView(view.view ?? "list");
       return Promise.resolve(true);
     }
-    return current ? applyEdit({ query: current.query, view }, "display") : Promise.resolve(false);
+    return current ? applyEdit({ query: current.query, view }, true) : Promise.resolve(false);
   };
 
   // **A title edit is not a filter conversion (§4.3.1).** The new options map
@@ -767,7 +825,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
         return;
       }
       const saved = withUndoUnit(`query:title:${blockId}`, [node.page], () => {
-        rewriteMacro(formatMacroLiteral(macroName(), printed.value), target);
+        rewriteMacro(blockId, formatMacroLiteral(macroName(), printed.value), target);
         return true;
       });
       setPrintError(saved === true ? null : msg("macro-query-rewrite"));
@@ -1142,7 +1200,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                 inline
                 openRequest={editRequest}
                 session={builderSession}
-                onChange={(next, text) => applyEdit(next, text ? "text" : "edit")}
+                onChange={(next) => applyEdit(next)}
+                onType={typeText}
                 display={{ view: displayView, apply: applyDisplay,
                   // A legacy table (query-table, trailing `table`) renders as a table, so the switch would do nothing.
                   get breadcrumbs() { return legacyTable() ? undefined : { shown: () => listOptions().breadcrumb !== false, set: setBreadcrumbs }; },

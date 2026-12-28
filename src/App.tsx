@@ -585,7 +585,7 @@ export function App(): JSX.Element {
     return pagesSaved && !lost.length;
   };
   onMount(() => onCleanup(installBackgroundFlush({
-    endEdit: () => endEdit("graph-switch"),
+    endEdit: (gone) => endEdit(gone ? "graph-switch" : "background"),
     flushAll: flushEverything,
     closeInFlight: safeClose.inFlight,
   })));

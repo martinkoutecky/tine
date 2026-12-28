@@ -530,14 +530,12 @@ fn printing_kept_conditions_takes_time_in_proportion_to_their_length() {
 }
 
 /// The box of a query edited as text is left with `text` in it: what is written.
-/// The window asks for a new spelling first, unless the text has a mistake.
 fn leave_box(text: &str, options: &str) -> Result<String, Diagnostic> {
     let mut query = typed(text);
     if let Source::Tql { og_options, .. } = &mut query.source {
         *og_options = options.to_string();
     }
-    let anew = (!query.is_invalid()).then(|| print(&query, PrintDialect::TqlMacro));
-    anew.and_then(Result::ok).map_or_else(|| keep(&query), Ok)
+    print(&query, PrintDialect::TqlTyped)
 }
 
 /// What the box of `query` shows.
@@ -758,4 +756,35 @@ fn blanks_around_a_text_that_stands_as_typed_are_no_part_of_it() {
 fn a_text_too_long_for_a_block_is_refused() {
     let long = format!("#a and\n{}", "x".repeat(crate::QUERY_SOURCE_MAX_BYTES / 2));
     assert_eq!(leave_box(&long, "").unwrap_err().kind, DiagnosticKind::Size);
+}
+
+/// A new title or display setting writes the query as its file has it, or nothing:
+/// what runs is never coded, and a condition that is refused stays one of several.
+#[test]
+fn an_edit_of_the_title_keeps_the_text_of_the_file_or_is_refused() {
+    let retitled = |argument: &str| {
+        let mut query = open(argument);
+        if let Source::Tql { og_options, .. } = &mut query.source {
+            *og_options = "{:title \"T\"}".to_string();
+        }
+        keep(&query)
+    };
+    for runs in [
+        "@block and content = 'a}b'",
+        "@block and content = 'a#{b'",
+        "[[a]] and #b",
+        "@block and any(children, [[a]])",
+    ] {
+        assert!(!open(runs).is_invalid(), "{runs}");
+        assert!(retitled(runs).is_err(), "{runs}: {:?}", retitled(runs));
+    }
+    for stands in [
+        "@block and #b and raw_hex('syntax', '2361')",
+        "@block and [[b]] and raw_hex('syntax', '636f6e74656e74203d202778')",
+        "@block and   #a  or #b",
+        "#a and",
+    ] {
+        let expected = format!("{stands} {{:title \"T\"}}");
+        assert_eq!(retitled(stands).unwrap(), expected);
+    }
 }

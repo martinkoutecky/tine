@@ -14,6 +14,7 @@ import { editorIn } from "../tests/editorDriver";
 import { pendingAssetWrites } from "../document/assetWrites";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
 import { resetQueryTextOpenForTests } from "../prefs/navSettings";
+import { bumpGraphEpoch } from "../graphSession";
 import { toasts } from "../toasts";
 
 vi.mock("../document/host/wiring", async (actual) => ({ ...await actual<object>(), markDirty: vi.fn() }));
@@ -46,10 +47,7 @@ async function open(raw = MACRO, format: "md" | "org" = "md") {
   vi.spyOn(host, "parseQuery").mockImplementation(async (text, dialect) => { await answers; return JSON.parse(graph.parse_query_json(text, dialect, undefined)); });
   vi.spyOn(host, "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   vi.spyOn(host, "queryOgExpressible").mockResolvedValue(false);
-  vi.spyOn(host, "printQuery").mockImplementation(async (query, _view, dialect, preserve) => {
-    if (dialect === "tql_macro" && !preserve && query.diagnostics?.some((d) => !d.disabled)) throw new QueryPrintRefusedError("syntax", { kind: "syntax", message: "refused" });
-    return (query.source as { original: string }).original;
-  });
+  vi.spyOn(host, "printQuery").mockImplementation(async (query) => (query.source as { original: string }).original);
   const root = document.body.appendChild(document.createElement("div"));
   const stop = render(() => <Block id="query" />, root);
   let running = true;
@@ -213,10 +211,9 @@ it.each(["content = 'x", "#a\n-- and #b\nand  ", "raw_hex('syntax', '2361')"])("
 it("a text without a mistake that no macro can hold is kept and says which sign it is", async () => {
   await open(`${MACRO}\ntine.result-kinds:: pages-and-blocks`);
   const text = "content = 'a}b'";
-  vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect, preserve) => {
-    if (dialect === "tql") return (query.source as { original: string }).original;
-    if (!preserve) throw new QueryPrintRefusedError("syntax", { kind: "syntax", message: "refused" });
-    return capsule((query.source as { original: string }).original);
+  vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect) => {
+    const { original } = query.source as { original: string };
+    return dialect === "tql_typed" ? capsule(original) : original;
   });
   type(text);
   LEAVE["a click beside it or a Tab away"]();
@@ -248,13 +245,156 @@ it("a text too long for its macro is not written; the box stays open with it and
   expect(root.querySelector(".query-print-refused")?.textContent).toContain("too large");
 });
 
-it("several lines without a mistake are written in the one-line spelling of the printer, never in coded form", async () => {
+it("several lines without a mistake are written in the one-line spelling of the printer", async () => {
   await open();
-  const print = vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect, preserve) =>
-    dialect === "tql" ? (query.source as { original: string }).original : preserve ? capsule("not this") : "@block and [[a]] and [[b]]");
+  vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect) =>
+    dialect === "tql" ? (query.source as { original: string }).original : "@block and [[a]] and [[b]]");
   type("#a\nand #b");
   LEAVE["a click beside it or a Tab away"]();
   await written();
   expect(now()).toBe("{{tine-query @block and [[a]] and [[b]]}}");
-  expect(print.mock.calls.some(([, , , preserve]) => preserve)).toBe(false);
+});
+
+const SHOWN = "@block and task = 'TODO'";
+const THEIRS = "{{tine-query #theirs}}";
+/** Holds back every reading of `text` that is asked for from now on, until the returned function is called. */
+function hold(text: string) {
+  const parse = vi.mocked(backend().parseQuery), read = parse.getMockImplementation()!;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  parse.mockImplementation(async (source, ...rest) => { if (source === text) await held; return read(source, ...rest); });
+  return release;
+}
+const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
+/** Prints a query with its options, as the core does. */
+const printOptions = () => vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect) => {
+  const { original, og_options } = query.source as { original: string; og_options?: string };
+  return dialect === "tql" || !og_options ? original : `${original} ${og_options}`;
+});
+
+it.each([
+  ["and the query then changes", () => { type("#x"); type(SHOWN); setRaw("query", THEIRS); }],
+  ["after the query changed", () => { type("#x"); setRaw("query", THEIRS); type(SHOWN); }],
+  ["and left before the query changes", () => { type("#x"); type(SHOWN); LEAVE["a click beside it or a Tab away"](); setRaw("query", THEIRS); }],
+])("a text changed back to what the box showed, %s, is no change: the box shows the query and writes nothing", async (_when, act) => {
+  await open();
+  act();
+  await vi.waitFor(() => expect(box().value).toBe("#theirs"));
+  LEAVE["a click beside it or a Tab away"]();
+  dispose();
+  await written();
+  expect(now()).toBe(THEIRS);
+});
+
+it("a text changed back while it is being saved is saved back", async () => {
+  await open();
+  const release = hold("#ab");
+  type("#ab");
+  LEAVE.Save();
+  type(SHOWN);
+  LEAVE.Save();
+  release();
+  await written();
+  expect(now()).toBe(MACRO);
+});
+
+it("Tine put aside does not leave the box; Escape still discards", async () => {
+  await open();
+  type("#half and");
+  endEdit("background");
+  await written();
+  expect(now()).toBe(MACRO);
+  expect(box().value).toBe("#half and");
+  box().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  await written();
+  expect(now()).toBe(MACRO);
+});
+
+it("a title and a property that another pane changed stand, before the box is left and while its text is read", async () => {
+  await open(`{{tine-query ${SHOWN} {:title "Old"}}}\ntine.sort:: a asc`);
+  printOptions();
+  const release = hold("#mine");
+  type("#mine");
+  setRaw("query", `{{tine-query ${SHOWN} {:title "New"}}}\ntine.sort:: a asc`);
+  LEAVE.Save();
+  await settle();
+  setRaw("query", `{{tine-query ${SHOWN} {:title "Newer"}}}`);
+  release();
+  await written();
+  expect(now()).toBe('{{tine-query #mine {:title "Newer"}}}');
+});
+
+describe("the text goes to the query it was typed for", () => {
+  const OTHER = "{{tine-query #other}}";
+  const leaveThen = async (before: string, after: string) => {
+    await open(before);
+    const release = hold("#mine");
+    type("#mine");
+    LEAVE.Save();
+    await settle();
+    setRaw("query", after);
+    release();
+    await written();
+  };
+  it.each([
+    ["one is put before it", `${MACRO} x`, `${OTHER} ${MACRO} x`, `${OTHER} {{tine-query #mine}} x`],
+    ["the one after it goes", `${MACRO} ${OTHER}`, `${MACRO} `, "{{tine-query #mine}} "],
+    ["it is changed itself", `${MACRO} ${OTHER}`, `${THEIRS} ${OTHER}`, `{{tine-query #mine}} ${OTHER}`],
+  ])("when %s", async (_what, before, after, result) => {
+    await leaveThen(before, after);
+    expect(now()).toBe(result);
+  });
+  it("and never to another when it is gone; it is offered to be copied", async () => {
+    await leaveThen(`${MACRO} ${OTHER}`, OTHER);
+    dispose();
+    await written();
+    expect(now()).toBe(OTHER);
+    expect(toasts().some((toast) => toast.copyText === "#mine")).toBe(true);
+  });
+});
+
+it.each(["#second", "#second and"])("of two saves the later text stands, %j, however long the first is read", async (second) => {
+  await open();
+  const release = hold("#first");
+  type("#first");
+  LEAVE.Save();
+  type(second);
+  LEAVE.Save();
+  await settle();
+  release();
+  await written();
+  expect(now()).toBe(`{{tine-query ${second}}}`);
+  await vi.waitFor(() => expect(box().value).toBe(second));
+  undo();
+  expect(now()).toBe("{{tine-query #first}}");
+});
+
+it("a text whose save is refused late is still in the box, also when the block was read anew meanwhile", async () => {
+  const root = await open();
+  vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect) => {
+    if (dialect === "tql") return (query.source as { original: string }).original;
+    throw new QueryPrintRefusedError("size", { kind: "size", message: "the query source is too large" });
+  });
+  const release = hold("#mine and");
+  type("#mine and");
+  LEAVE.Save();
+  setRaw("query", `${MACRO}\ntine.view:: table`);
+  await settle();
+  release();
+  await written();
+  expect(root.querySelector(".query-print-refused")?.textContent).toContain("too large");
+  expect(box().value).toBe("#mine and");
+  expect(document.querySelector<HTMLButtonElement>(".query-text-pane-save")!.disabled).toBe(false);
+});
+
+it("a repaint of the graph while the text is read does not lose the save", async () => {
+  await open();
+  const release = hold("#mine");
+  type("#mine");
+  LEAVE.Save();
+  bumpGraphEpoch();
+  await settle();
+  release();
+  await written();
+  expect(now()).toBe("{{tine-query #mine}}");
 });

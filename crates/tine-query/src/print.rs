@@ -37,15 +37,15 @@ use crate::tql_scan::{has_note, Piece, Scan};
 use crate::{macro_text, FormFamily};
 use tine_config::date::JournalFormat;
 
-/// The four printed forms of a query (§4.3, §7.1).
+/// The printed forms of a query (§4.3, §7.1).
 ///
-/// Three of them are MACRO dialects — they produce the bytes that go inside a
+/// All but one of them are MACRO dialects — they produce the bytes that go inside a
 /// `{{…}}` in a document — and every one of those validates its final argument
 /// before returning (§4.3.1). `Tql` is the text PANE's rendering: the editing
 /// form, multi-line, never options, never checked for macro safety because it
 /// is never written to a document.
 ///
-/// The serde names (`og`, `tql`, `tql_macro`, `advanced_macro`) are the
+/// The serde names (`og`, `tql`, `tql_macro`, `tql_typed`, `advanced_macro`) are the
 /// `query_print` command's wire values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -60,6 +60,10 @@ pub enum PrintDialect {
     /// The persisted TQL macro form (X1): one line, always anchored,
     /// every `Off` inline as `off(…)`, options appended once.
     TqlMacro,
+    /// A text typed in the pane, for `{{tine-query …}}`: printed anew when it
+    /// has no mistake and its macro can hold it, else the text itself
+    /// ([`typed_argument`]).
+    TqlTyped,
     /// A `{{query [:find …]}}` advanced macro, printed from its authored source
     /// rather than regenerated from the IR.
     AdvancedMacro,
@@ -82,9 +86,7 @@ pub enum PrintDialect {
 /// `og_expressible`, so an unsupported authored query can still have its title
 /// edited. It requires a source-backed query whose macro dialect matches the
 /// source variant; a `Builder` query is refused, because there is no authored
-/// form to preserve. A TQL text that a macro cannot hold as typed (a line end, `}`,
-/// an open quote) is written as the call that carries it, does not run, and stands
-/// in the text pane to the letter; one without a mistake is printed anew first.
+/// form to preserve. What the file cannot take again is refused, never coded.
 /// `advanced_macro` is source-preserving whether or not the
 /// flag is set — Q13 keeps advanced filters read-only.
 ///
@@ -119,12 +121,32 @@ pub fn query_print(
     }
     let argument = if preserve_form || dialect == PrintDialect::AdvancedMacro {
         let argument = preserved_form(query, dialect)?;
-        match &query.source {
-            Source::Tql {
-                original,
-                og_options,
-            } => typed_argument(original, og_options, format, parse_inline),
-            _ => argument,
+        match refused_whole(query) {
+            // Its macro may hold the text in coded form.
+            Some((text, _)) => {
+                typed_argument(text, query.source.og_options(), format, parse_inline)
+            }
+            None => argument,
+        }
+    } else if dialect == PrintDialect::TqlTyped {
+        let anew = query_print(
+            query,
+            view,
+            PrintDialect::TqlMacro,
+            false,
+            format,
+            parse_inline,
+        );
+        match (&query.source, anew) {
+            (_, Ok(argument)) if !query.is_invalid() => argument,
+            (
+                Source::Tql {
+                    original,
+                    og_options,
+                },
+                _,
+            ) => typed_argument(original, og_options, format, parse_inline),
+            (_, refused) => return refused,
         }
     } else if let Some((_, reason)) = refused_whole(query) {
         return Err(reason.clone());
@@ -147,10 +169,12 @@ pub fn query_print(
                 }),
                 query.source.og_options(),
             ),
-            PrintDialect::Tql | PrintDialect::AdvancedMacro => unreachable!("handled above"),
+            PrintDialect::Tql | PrintDialect::TqlTyped | PrintDialect::AdvancedMacro => {
+                unreachable!("handled above")
+            }
         }
     };
-    let family = if dialect == PrintDialect::TqlMacro {
+    let family = if matches!(dialect, PrintDialect::TqlMacro | PrintDialect::TqlTyped) {
         FormFamily::Tql
     } else {
         FormFamily::Edn

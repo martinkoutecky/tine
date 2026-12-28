@@ -104,7 +104,8 @@ pub(crate) async fn query_parse(
 }
 
 /// SPEC §7.1 `query_print`: the IR as the MACRO ARGUMENT (no `{{…}}`) for
-/// `og`/`tql_macro`/`advanced_macro`, or the text pane's layout for `tql`.
+/// `og`/`tql_macro`/`tql_typed`/`advanced_macro`, or the text pane's layout for `tql`.
+/// `tql_typed` is a text typed in that pane: it is written also with a mistake in it.
 /// Refusals (`Err("query-print-refused:<reason>:<diagnostic JSON>")`): `og` when
 /// the IR is not OG-expressible; any macro dialect whose output fails the
 /// macro-safety / document-parser check; `advanced_macro`, or
@@ -113,7 +114,7 @@ pub(crate) async fn query_parse(
 /// authored source verbatim plus its options map. View: `og` prints only a
 /// single-key sort and `sample`; aggregates, grouping, columns and the view
 /// kind are NOT printed and must be persisted as `tine.*` properties by the
-/// caller; `tql`/`tql_macro` ignore the view. Pure; no graph access.
+/// caller; the TQL dialects ignore the view. Pure; no graph access.
 #[tine_interface::command]
 pub(crate) async fn query_print(
     query: Query,

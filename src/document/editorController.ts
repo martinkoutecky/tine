@@ -26,6 +26,8 @@ type OpeningPress = { press: MouseEvent; offset: number | null; side: 1 | -1; se
 export type CaretPos = number | { col: number; edge: "first" | "last" } | EditorSelection | OpeningPress;
 
 type EndEditReason =
+  /** Tine is put aside: no window is visible. */
+  | "background"
   | "blur"
   | "delete-block"
   | "delete-selection"
@@ -102,13 +104,14 @@ const pendingFocusSurface = new Map<string, string>();
 
 // A refused editor commit must be resolved before a mode change can unmount
 // its only live buffer. The mounted editor owns and releases its guard.
-const editExitGuards = new Set<() => boolean>();
+// `leaves`: the user goes to another block, page or graph, or closes Tine; else only an editor closes, or Tine is put aside.
+const editExitGuards = new Set<(leaves: boolean) => boolean>();
 clearOnBindingInvalidated(() => editExitGuards.clear());
-export function registerEditExitGuard(guard: () => boolean): () => void {
+export function registerEditExitGuard(guard: (leaves: boolean) => boolean): () => void {
   editExitGuards.add(guard);
   return () => editExitGuards.delete(guard);
 }
-const canExitEdit = () => [...editExitGuards].every(guard => guard());
+const canExitEdit = (leaves: boolean) => [...editExitGuards].every(guard => guard(leaves));
 // Native property inputs hold a draft outside the document. Editor handoffs
 // must commit it before replacing/focusing another editor, even without blur.
 const editEntryGuards = new Set<() => boolean>();
@@ -323,7 +326,7 @@ function requestEditing(
   // Even a refused newer request supersedes pending async navigation.
   editIntentRevision++;
   // Resolve a refused commit first, then commit a property input's draft.
-  const guard = !canExitEdit() ? "exit-guard" : !admit() ? "entry-guard" : "none";
+  const guard = !canExitEdit(true) ? "exit-guard" : !admit() ? "entry-guard" : "none";
   checkEditorFocus?.(id, entry, guard, historyEditorTargets);
   if (guard !== "none") return;
   return () => {
@@ -370,9 +373,9 @@ export function endEdit(reason: EndEditReason) {
   admitExit(reason)?.();
 }
 
-export function admitExit(_reason: EndEditReason) {
+export function admitExit(reason: EndEditReason) {
   editIntentRevision++;
-  return canExitEdit() ? retireEdit : undefined;
+  return canExitEdit(reason === "graph-switch" || reason === "page-navigation") ? retireEdit : undefined;
 }
 
 function retireEdit() {

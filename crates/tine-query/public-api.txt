@@ -827,6 +827,7 @@ pub tine_query::print::PrintDialect::AdvancedMacro
 pub tine_query::print::PrintDialect::Og
 pub tine_query::print::PrintDialect::Tql
 pub tine_query::print::PrintDialect::TqlMacro
+pub tine_query::print::PrintDialect::TqlTyped
 impl core::clone::Clone for tine_query::print::PrintDialect
 pub fn tine_query::print::PrintDialect::clone(&self) -> tine_query::print::PrintDialect
 impl core::cmp::Eq for tine_query::print::PrintDialect

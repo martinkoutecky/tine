@@ -219,6 +219,7 @@ describe("I-20: only an answer about what is on screen right now", () => {
       await settle();
       expect(saveButton().disabled).toBe(false);
       saveButton().click();
+      await settle();
       expect(builder.changes).toHaveLength(1);
       expect(JSON.stringify(builder.changes[0].query.filter)).toContain("DOING");
     } finally {
@@ -235,7 +236,7 @@ describe("I-20: only an answer about what is on screen right now", () => {
 
       type("@block and taskk is TODO");
       await settleParse();
-      type("@block and task is TODO");
+      type("@block and task is LATER");
       await settleParse();
 
       parser.reject("@block and taskk is TODO", new Error("unknown identifier `taskk`"));
@@ -243,7 +244,7 @@ describe("I-20: only an answer about what is on screen right now", () => {
       expect(errorText()).not.toContain("taskk");
       expect(textarea().getAttribute("aria-invalid")).toBeNull();
 
-      parser.resolve("@block and task is TODO", parsedOf(taskFilter(["TODO"])));
+      parser.resolve("@block and task is LATER", parsedOf(taskFilter(["LATER"])));
       await settle();
       expect(saveButton().disabled).toBe(false);
     } finally {
@@ -257,16 +258,16 @@ describe("I-20: only an answer about what is on screen right now", () => {
     try {
       builder.open();
       await settle();
-      type("@block and task is TODO");
+      type("@block and task is LATER");
       await settleParse();
 
       // A chip edit elsewhere, or a save landing: a NEW session object.
       builder.setSession(session(contentFilter("elsewhere")));
       await settle();
 
-      parser.resolve("@block and task is TODO", parsedOf(taskFilter(["TODO"])));
+      parser.resolve("@block and task is LATER", parsedOf(taskFilter(["LATER"])));
       await settle();
-      expect(textarea().value).toBe("@block and task is TODO");
+      expect(textarea().value).toBe("@block and task is LATER");
       expect(saveButton().disabled).toBe(false);
       expect(builder.changes).toHaveLength(0);
     } finally {
@@ -404,6 +405,7 @@ describe("invalid text is recoverable, not destructive", () => {
       );
       await settle();
       saveButton().click();
+      await settle();
 
       const saved = builder.changes.at(-1)!;
       expect(JSON.stringify(saved.query.filter)).toContain("DOING");

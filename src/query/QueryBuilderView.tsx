@@ -17,6 +17,7 @@ import {
   builderRoot,
   filterLabel,
   removeAt,
+  sourceOptions,
 } from "./index";
 import type {
   Anchor,
@@ -42,7 +43,7 @@ import {
 } from "./QuerySheet";
 import { sharedQueryResult } from "./queryResultCache";
 import { answerCurrent, tick, type Stamp } from "../changeKeys";
-import { graphOwner, ownedWhen, readOwned } from "../owned";
+import { bindingOwner, graphOwner, ownedWhen, readOwned } from "../owned";
 import { graphEpoch, graphMeta } from "../graphSession";
 import { createQuerySubscription } from "./querySubscription";
 import { queryBuilderAutoOpen, setQueryBuilderAutoOpen } from "../ui";
@@ -55,7 +56,7 @@ import { QueryLivePreview } from "./QueryLivePreview";
 import { readLatestOr } from "../interface";
 import { activeElement, requestFrame } from "../windowRealm";
 import { createGraphResource } from "../graphResource";
-import { node as docNode, pinPageWhileDrafting, registerEditExitGuard, trackAssetWrite } from "../document";
+import { registerEditExitGuard, trackAssetWrite } from "../document";
 import { pushToast } from "../toasts";
 
 /** One animation frame later on the active window's clock (a timer where there
@@ -67,10 +68,12 @@ const cancelFrame = (cancel: (() => void) | undefined) => cancel?.();
 
 export type { RegistryAccess };
 
-/** `typed`: `next` was read from a text; that text is what is saved when it has a mistake. */
 export type QueryBuilderChange =
-  | ((next: BuilderSession, typed?: true) => void)
-  | ((next: BuilderSession, typed?: true) => Promise<boolean>);
+  | ((next: BuilderSession) => void)
+  | ((next: BuilderSession) => Promise<boolean>);
+
+/** Saves the reading of a typed text, once it is there, in the query it was typed for. False: not saved. */
+export type SaveTyped = (text: Promise<Query>) => Promise<boolean>;
 
 /** One landed registry read, tagged with the graph scope and declaration
 *  revision it answers — and carrying either the snapshot or the terminal
@@ -93,6 +96,15 @@ export interface BuilderSession {
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/** §4.3.1 carry-forward: a parse replaces only the filter, the anchor and the diagnostics of `current`. */
+export const carryForward = (parsed: Query, current: Query | undefined): Query => ({
+  anchor: parsed.anchor,
+  filter: parsed.filter,
+  diagnostics: parsed.diagnostics,
+  source: parsed.source.kind === "builder" ? parsed.source
+    : { ...parsed.source, og_options: current ? sourceOptions(current.source) : "" },
+});
 
 // **`+ sort` and `+ summarize` are gone** (P5B, Q3).
 
@@ -131,8 +143,8 @@ function QueryTextPane(props: {
   visible: () => boolean;
   /** A successful parse of the current revision: the new filter/anchor, ready to be shown. */
   onParsed: (query: Query) => void;
-  /** The pane is left: what saves a reading of its text in the query it belongs to. False: not saved. */
-  onLeave: () => (query: Query) => void | Promise<boolean>;
+  /** The first letter is typed: what saves the text in the query it is typed for. */
+  onType: () => SaveTyped;
   onStale: (stale: boolean) => void;
   /** Published while mounted so the sheet above can bring the user here. */
   handle?: (handle: PaneHandle | null) => void;
@@ -145,8 +157,14 @@ function QueryTextPane(props: {
   dismiss?: () => void;
 }): JSX.Element {
   const [draft, setDraft] = createSignal<string | null>(null);
-  /** The draft is being saved, or is saved and its query is not read again yet. */
-  const [kept, setKept] = createSignal(false);
+  /** What the page has of the draft: the text it began from, then each one that was saved. */
+  const [held, setHeld] = createSignal("");
+  const [saving, setSaving] = createSignal<string | null>(null);
+  /** The draft is nowhere but here. One that was changed back is nothing to save. */
+  const unsaved = createMemo(() => draft() !== null && draft() !== (saving() ?? held()));
+  let save: SaveTyped | undefined;
+  // One save after the other, so that the last text stands.
+  let saves = 0, settled: Promise<void> = Promise.resolve();
   const [error, setError] = createSignal<string | null>(null);
   const [pending, setPending] = createSignal(false);
   const [good, setGood] = createSignal<Query | null>(null);
@@ -157,8 +175,7 @@ function QueryTextPane(props: {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
   let textarea: HTMLTextAreaElement | undefined;
-  // The graph or Tine is left.
-  onCleanup(registerEditExitGuard(() => { leave(); return true; }));
+  onCleanup(registerEditExitGuard((leaves) => { if (leaves) leave(); return true; }));
   onCleanup(() => {
     leave();
     clearTimeout(timer);
@@ -205,10 +222,11 @@ function QueryTextPane(props: {
 
   // A session arriving from outside the pane (a chip edit, a save landing) replaces what the pane shows, but
   // never what is typed in it and not saved.
+  let shown: BuilderSession | undefined;
   createEffect(() => {
-    props.session();
-    if (untrack(() => draft() !== null && !kept())) return;
-    setKept(false);
+    const session = props.session();
+    if (unsaved() || saving() !== null || session === shown) return;
+    shown = session;
     setRevision((n) => n + 1);
     setGoodRevision(null);
     clearTimeout(timer);
@@ -258,30 +276,36 @@ function QueryTextPane(props: {
 
   const leave = () => {
     const typed = untrack(draft);
-    if (typed === null || untrack(() => kept() || typed === printedNow()?.text)) return;
-    const mine = revision(), checked = goodRevision() === mine ? good() : null, save = props.onLeave();
-    setKept(true);
-    const refused = (why?: string) => {
-      if (disposed) pushToast(msg("editor-block-edit-refused", { detail: why ?? "" }), "error", { copyText: typed });
-      else if (accepts(mine)) { setKept(false); if (why) setError(why); }
+    if (typed === null || !untrack(unsaved)) return;
+    const mine = revision(), nth = ++saves, before = settled;
+    const checked = goodRevision() === mine ? good() : null;
+    // For a save, so a repaint does not retire it.
+    const read = checked ? Promise.resolve(checked) : readOwned(bindingOwner(), backend().parseQuery(typed, props.dialect))
+      .then((landed) => { if (landed.kind === "stale") throw new Error(); return landed.value.query; });
+    setSaving(typed);
+    const text = Promise.all([read, before]).then(([query]) => {
+      // Only TQL has a place for a text with a mistake; the workspace's own box keeps the other.
+      const mistake = props.dialect === "og" && query.diagnostics?.find((d) => !d.disabled);
+      if (mistake) throw new Error(mistake.message);
+      return query;
+    });
+    const done = (saved: boolean, why = "") => {
+      if (saved) { setHeld(typed); shown = untrack(props.session); }
+      // A later text is on its way.
+      if (nth !== saves) return;
+      setSaving(null);
+      if (saved) return;
+      if (disposed) pushToast(msg("editor-block-edit-refused", { detail: why }), "error", { copyText: typed });
+      else if (why && accepts(mine)) setError(why);
     };
-    void trackAssetWrite((async () => {
-      try {
-        let query = checked;
-        if (!query) {
-          const landed = await readOwned(graphOwner(), backend().parseQuery(typed, props.dialect));
-          if (landed.kind === "stale") return;
-          query = landed.value.query;
-        }
-        const mistake = query.diagnostics?.find((d) => !d.disabled);
-        // Only TQL has a place for a text with a mistake; the workspace's own box keeps the other.
-        if (mistake && props.dialect === "og" || await save(query) === false) refused(mistake?.message);
-      } catch (error) { refused(errorMessage(error)); }
-    })());
+    settled = trackAssetWrite(save!(text).then(done, (error) => done(false, errorMessage(error))));
   };
 
   const onInput = (next: string) => {
-    setKept(false);
+    if (!unsaved() && saving() === null) {
+      if (draft() === null) setHeld(text());
+      save = props.onType();
+    }
     setDraft(next);
     const mine = revision() + 1;
     setRevision(mine);
@@ -299,7 +323,6 @@ function QueryTextPane(props: {
     timer = setTimeout(() => void run(next, mine), PANE_DEBOUNCE_MS);
   };
 
-  const unsaved = () => draft() !== null && !kept();
   /** What is wrong with the text shown: the check's answer for a draft, the saved query's own else. */
   const shownDiagnostics = (): PaneDiagnostics | null => {
     if (draft() !== null) return diagnostics();
@@ -566,6 +589,8 @@ export function QueryBuilder(props: {
   session: () => BuilderSession | undefined;
   /** Persist an edit. */
   onChange: QueryBuilderChange;
+  /** Where the text pane saves, asked at its first letter; without it, a text is saved as any edit (`onChange`). */
+  onType?: () => SaveTyped;
   /** The text pane's language: `tql` for a query block, `og` for the workspace, which materializes OG text. */
   paneDialect?: Extract<QueryPrintDialect, "og" | "tql">;
   /** The §7.5 crossing notice, drawn inside the pane while the sheet is open. */
@@ -601,9 +626,9 @@ export function QueryBuilder(props: {
   let inlinePanel: HTMLDivElement | undefined;
   const focusQuery = () => builderEl?.closest(".query-block")?.querySelector<HTMLElement>(".qc-actions > summary")?.focus();
   const closeInline = () => { setOpen(false); focusQuery(); };
-  const change = (next: BuilderSession, typed?: true): void | Promise<boolean> => {
-    const outcome = props.onChange(next, typed);
-    if (!props.inline || typed) return outcome;
+  const change = (next: BuilderSession): void | Promise<boolean> => {
+    const outcome = props.onChange(next);
+    if (!props.inline) return outcome;
     // Applying a value removes its popover and a reparse can replace the
     // condition rows. Recover only focus that fell onto the body, never a
     // user's deliberate move to another control while the save was pending.
@@ -728,20 +753,6 @@ export function QueryBuilder(props: {
     setOpenMenu(null);
     return outcome;
   };
-  /** §4.3.1 carry-forward: a parse replaces only the filter, the anchor and the diagnostics. */
-  const carryForward = (parsed: Query, current = props.session()): Query => {
-    const options = current && current.query.source.kind !== "builder"
-      ? current.query.source.og_options ?? ""
-      : "";
-    return {
-      anchor: parsed.anchor,
-      filter: parsed.filter,
-      diagnostics: parsed.diagnostics,
-      source: parsed.source.kind === "builder"
-        ? parsed.source
-        : { ...parsed.source, og_options: options },
-    };
-  };
   const commitQuery = (query: Query) => {
     const current = session();
     if (!current) return;
@@ -778,7 +789,7 @@ export function QueryBuilder(props: {
       return;
     }
     if (mine !== anchorRevision) return;
-    const carried = carryForward(parsed.query);
+    const carried = carryForward(parsed.query, props.session()?.query);
     const notApplicable = (carried.diagnostics ?? []).filter((d) => d.kind === "not_applicable");
     const live = notApplicable.filter((d) => d.disabled !== true);
     if (live.length === 0) {
@@ -861,15 +872,11 @@ export function QueryBuilder(props: {
           dismiss={props.inline ? closeInline : undefined}
           notice={props.notice}
           handle={setPaneHandle}
-          onParsed={(parsed) => setPaneQuery(carryForward(parsed))}
-          onLeave={() => {
-            const current = props.session(), page = props.blockId && docNode(props.blockId)?.page;
-            const unpin = page ? pinPageWhileDrafting(() => page) : undefined;
-            return async (parsed) => {
-              try { return !!current && await change({ query: carryForward(parsed, current), view: current.view }, true) !== false; }
-              finally { unpin?.(); }
-            };
-          }}
+          onParsed={(parsed) => setPaneQuery(carryForward(parsed, props.session()?.query))}
+          onType={props.onType ?? (() => async (text) => {
+            const current = props.session(), query = await text;
+            return !!current && await change({ query: carryForward(query, current.query), view: current.view }) !== false;
+          })}
           onStale={(value) => {
             setStale(value);
             props.onStale?.(value);

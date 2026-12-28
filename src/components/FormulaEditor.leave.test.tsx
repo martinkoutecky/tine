@@ -194,3 +194,38 @@ it("while pages are renamed the box stays open and says why; then it is written"
   LEAVE["a click beside it"]();
   expect(blockProperty("table", "tine.formula.total")).toBe("2");
 });
+
+it.each(["if(isEmpty(a),1,2)", "if(isEmpty(status),'todo',status)"])("a part of %s that is entered, or changed and changed back, writes nothing over the formula of the page", (expr) => {
+  const before = raw("md", ["tine.formula.total", expr]);
+  for (const touch of [() => {}, (part: HTMLInputElement) => { const was = part.value; type("b", part); part.blur(); type(was, box<HTMLInputElement>(".formula-builder-raw-inline")); }]) {
+    show(before, "md", { name: "total", expr });
+    const part = box<HTMLInputElement>(".formula-builder-raw-inline");
+    part.focus();
+    touch(part);
+    box(".formula-builder-raw-inline").focus();
+    box(".formula-builder-raw-inline").blur();
+    LEAVE["a click beside it"]();
+    expect(now()).toBe(before);
+    // Nor over what another pane made of it meanwhile.
+    open({ name: "total", expr });
+    box(".formula-builder-raw-inline").focus();
+    box(".formula-builder-raw-inline").blur();
+    setBlockProperty("table", "tine.formula.total", "7");
+    LEAVE["a click beside it"]();
+    expect(blockProperty("table", "tine.formula.total")).toBe("7");
+    dispose();
+  }
+});
+
+it("Tine put aside, or the editor of a block closed, does not leave the box: a new formula keeps its name and text", () => {
+  show("Table", "md", { mode: "add" });
+  type("named", box<HTMLInputElement>(".formula-editor-input"));
+  for (const reason of ["background", "blur", "external-reload"] as const) endEdit(reason);
+  type("points +");
+  endEdit("background");
+  expect(box<HTMLInputElement>(".formula-editor-input").value).toBe("named");
+  expect(box().value).toBe("points +");
+  expect(now()).toBe("Table");
+  LEAVE["a click beside it"]();
+  expect(blockProperty("table", "tine.formula.named")).toBe("points +");
+});

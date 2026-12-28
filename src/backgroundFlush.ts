@@ -2,7 +2,8 @@ import { externalActivityHeld } from "./externalActivity";
 import { anyWindowVisible, mainWindow, onEachWindow } from "./windowRealm";
 
 export interface BackgroundFlushDeps {
-  endEdit(): void;
+  /** `gone`: main itself goes away, with every window's rendering; else Tine is only put aside. */
+  endEdit(gone: boolean): void;
   flushAll(): Promise<boolean>;
   closeInFlight(): boolean;
   isHidden?(): boolean;
@@ -37,7 +38,7 @@ export function installBackgroundFlush(deps: BackgroundFlushDeps): () => void {
     if ((!force && !isHidden()) || inFlight || deps.closeInFlight()) return;
     inFlight = true;
     try {
-      if (!pickerHeld()) deps.endEdit();
+      if (!pickerHeld()) deps.endEdit(force);
       void deps.flushAll().catch(() => {
         console.error("Background flush failed");
       }).finally(() => { inFlight = false; });

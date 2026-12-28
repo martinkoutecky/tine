@@ -89,6 +89,7 @@ describe("GH #622: a native picker's hide is part of the edit", () => {
     await Promise.resolve();
     handlers.get("pagehide")!();
     expect(endEdit).toHaveBeenCalledOnce();
+    expect(endEdit).toHaveBeenCalledWith(false);
     expect(flushAll).toHaveBeenCalledTimes(2);
     dispose();
   });

@@ -879,14 +879,16 @@ describe("B4: the query text pane", () => {
 function savePrintDialects(print: { mock: { calls: unknown[][] } }): string[] {
   return print.mock.calls
     .map((call) => String(call[2]))
-    .filter((dialect) => dialect === "og" || dialect === "tql_macro" || dialect === "advanced_macro");
+    .filter((dialect) => dialect === "og" || dialect === "tql_macro" || dialect === "tql_typed" || dialect === "advanced_macro");
 }
 
 /** Drive one save through the pane: type valid text, wait for its parse, click
  *  "Save query text". */
 async function saveThroughPane(root: HTMLElement, text: string): Promise<void> {
   const input = await openPane(root);
-  vi.spyOn(backend(), "parseQuery").mockImplementation(async (source: string) => parsedAs(source));
+  // The block itself is still read as the test says.
+  const parse = vi.spyOn(backend(), "parseQuery"), read = parse.getMockImplementation();
+  parse.mockImplementation(async (source, dialect, ...rest) => dialect === "tql" || !read ? parsedAs(source) : read(source, dialect, ...rest));
   type(input, text);
   const save = await vi.waitFor(() => {
     const button = document.querySelector<HTMLButtonElement>(".query-text-pane-save");
@@ -903,7 +905,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     let finish: ((text: string) => void) | undefined;
-    vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_macro"
+    vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_typed"
       ? new Promise<string>(resolve => { finish = resolve; }) : "-- task TODO");
     const { root, dispose } = mount(() => <><Block id="query" /><Block id="todo" /></>);
     try {
@@ -929,7 +931,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     let finish: ((text: string) => void) | undefined;
-    vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_macro"
+    vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_typed"
       ? new Promise<string>(resolve => { finish = resolve; }) : "-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -1209,7 +1211,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     try {
       await saveThroughPane(root, "-- task DONE");
       await vi.waitFor(() => expect(doc.byId.query.raw).toContain("{{tine-query -- task DONE}}"));
-      expect(savePrintDialects(print)).toEqual(["tql_macro"]);
+      expect(savePrintDialects(print)).toEqual(["tql_typed"]);
       expect(blockProperty("query", "tine.sort")).toBe("updated desc");
       expect(blockProperty("query", "tine.sample")).toBe("20");
       expect(blockProperty("query", "tine.group-field")).toBe("page");
@@ -1246,7 +1248,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     try {
       await saveThroughPane(root, "-- content ~ /x/");
       await vi.waitFor(() => expect(doc.byId.query.raw).toBe("{{tine-query -- content ~ /x/}}"));
-      expect(savePrintDialects(print)).toEqual(["og", "tql_macro"]);
+      expect(savePrintDialects(print)).toEqual(["og", "tql_typed"]);
       // The user is never shown a refusal for a query Tine can perfectly well
       // store.
       expect(document.querySelector(".query-print-refused")).toBeNull();

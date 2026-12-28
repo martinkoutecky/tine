@@ -29,6 +29,7 @@ describe("background flush with workspace windows (review F2)", () => {
     expect(flushAll).not.toHaveBeenCalled();
     mainWindow.dispatchEvent(new Event("pagehide"));
     expect(endEdit).toHaveBeenCalledOnce();
+    expect(endEdit).toHaveBeenCalledWith(true);
     expect(flushAll).toHaveBeenCalledOnce();
   });
 });

@@ -2169,10 +2169,14 @@ not kept: it is lost with Tine (`data-typed="waits"`, `src/typedBoxes.guard.test
 A formula, a sheet's filter and a query edited as text are not kept here either: they
 are written into their block when their box is left, also with a mistake in them
 (Escape and Cancel write nothing), and a kill loses what was typed since the box was
-opened. A TQL text that its macro cannot hold as typed (a line end, `}`, an open quote)
+opened. Putting Tine aside does not leave the box, and a text changed back to what the
+box showed is no change. A query's text goes to the query it was typed for, with the
+title, options and properties the block has at the write; when that query is gone,
+nothing is written and the text is offered to be copied. A TQL text that its macro cannot hold as typed (a line end, `}`, an open quote)
 and that has a mistake, or no other spelling, is written as `raw_hex('syntax', '<hex>')`
 with nothing beside it but the options map. Such a query never runs: what is in it is
-read only for the box and for its error (`crates/tine-query/src/refused_tests.rs`).
+read only for the box and for its error (`crates/tine-query/src/refused_tests.rs`). Only a typed text is ever written so: an edit of the title or of a display setting
+writes the query as the file has it, or is refused.
 
 - **Written** through a private temporary file, fsync and rename, at the first
   key, then at most once a second while typing goes on, and at once when the box
