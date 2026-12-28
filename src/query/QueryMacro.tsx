@@ -239,6 +239,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     { equals: sameJson },
   );
   const parsed = createQueryReading(parseRequest);
+  /** The block has been read as it stands now. */
+  const readingIsCurrent = () => parsed.error === undefined && sameJson(parsed.latest?.request, parseRequest());
   /** The authoring reading. Every display and editing derivation uses it. */
   const reading = (): ParsedQuery | undefined => (!sourceError() && parsed.error === undefined ? parsed.latest?.reading : undefined);
   const source = (): Source | undefined => reading()?.query.source;
@@ -630,7 +632,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     if (!blockId || !docNode(blockId)) return false;
     // GH #911: an edit built on the reading of older block text (an external
     // change still reparsing) would write that older query back.
-    if (!sameJson(parsed.latest?.request, parseRequest())) return refuseChanged();
+    if (!readingIsCurrent()) return refuseChanged();
     const rawAtStart = docNode(blockId).raw;
     const previousDisplay = displayEdit ? new Map(displayPropertyPatch(displayView())) : null;
     const previousGroup = displayEdit ? reading()?.view.group_by : undefined;
@@ -695,16 +697,20 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
       }
     });
   };
-  /** The macro whose text is typed in the builder, followed through each change of its block. Undefined: it is gone. */
-  let typedIn: PlacedMacro | undefined;
+  /** The macro whose text is typed in the builder, followed through each change of its block: where it was last seen,
+   *  and whether it is there now. */
+  let typedIn: PlacedMacro | undefined, inPlace = true;
   const followTyped = (blockId: string) => {
     const raw = docNode(blockId)?.raw;
-    typedIn = typedIn && raw !== undefined ? followQueryMacro(typedIn, raw) : undefined;
+    const found = typedIn && raw !== undefined ? followQueryMacro(typedIn, raw, inPlace) : undefined;
+    inPlace = !!found;
+    if (found) typedIn = found;
+    return found;
   };
   createComputed(() => { if (props.blockId) followTyped(props.blockId); });
   const macroNow = (blockId: string) => {
-    followTyped(blockId);
-    return typedIn && { ...typedIn.all[typedIn.at], properties: queryProperties(blockProperties(blockId)) };
+    const found = followTyped(blockId);
+    return found && { ...found.all[found.at], properties: queryProperties(blockProperties(blockId)) };
   };
   /** What saves a text that is typed in this query. It stands over what else was made of the query meanwhile; title,
    *  options and view are the block's own at the write. It is written also with a mistake, or in coded form. */
@@ -713,6 +719,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
     // Not `targetMacro`: `sourceRaw` read in a handler leaves a computation that nothing disposes.
     const all = queryMacroExtents(raw ?? ""), at = all.findIndex((extent) => sameJson(extent, props.sourceExtent));
     typedIn = raw === undefined || at < 0 ? undefined : { raw, all, at };
+    inPlace = true;
     return async (text) => {
       const startedInSheet = sheetOpen(), owner = bindingOwner(), page = blockId && docNode(blockId)?.page;
       const unpin = page ? pinPageWhileDrafting(() => page) : undefined;
@@ -721,21 +728,11 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
         for (;;) {
           const macro = blockId && macroNow(blockId);
           if (!macro || !owner()) return refuseChanged();
-          const { name, argument, properties } = macro, current = macroPrintDialect(name);
+          const { name, argument, properties } = macro;
           const landed = await readOwned(owner, backend().parseQuery(argument.trim(), macroTextDialect(name), properties));
           if (landed.kind === "stale") return refuseChanged();
           const query = carryForward(typed, landed.value.query), { view } = landed.value;
-          let dialect: "og" | "tql_macro" = "tql_macro", printed: Owned<string> | undefined;
-          if (current === "og" && !query.diagnostics?.some((d) => !d.disabled)) {
-            const expressible = await readOwned(owner, backend().queryOgExpressible(query, view));
-            if (expressible.kind === "current" && expressible.value) try {
-              printed = await readOwned(owner, backend().printQuery(query, view, dialect = "og"));
-            } catch (error) {
-              if (!(error instanceof QueryPrintRefusedError && error.isNotApplicable)) throw error;
-              dialect = "tql_macro";
-            }
-          }
-          printed ??= await readOwned(owner, backend().printQuery(query, view, "tql_typed"));
+          const printed = await readOwned(owner, backend().printTypedQuery(query, view, macroPrintDialect(name)));
           if (printed.kind === "stale") return refuseChanged();
           const target = macroNow(blockId);
           if (!target) return refuseChanged();
@@ -745,7 +742,8 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
             setPrintError(graphRewriteFrozen() ? msg("typed-text-page-busy") : msg("macro-query-read-only"));
             return false;
           }
-          return store(blockId, printed.value, dialect, target, view, startedInSheet);
+          const [dialect, written] = printed.value;
+          return store(blockId, written, dialect === "og" ? "og" : "tql_macro", target, view, startedInSheet);
         }
       } catch (error) {
         setPrintError(rawText(errorText(error)));
@@ -1202,6 +1200,7 @@ function QueryMacroContent(props: Parameters<typeof QueryMacro>[0]): JSX.Element
                 session={builderSession}
                 onChange={(next) => applyEdit(next)}
                 onType={typeText}
+                current={readingIsCurrent}
                 display={{ view: displayView, apply: applyDisplay,
                   // A legacy table (query-table, trailing `table`) renders as a table, so the switch would do nothing.
                   get breadcrumbs() { return legacyTable() ? undefined : { shown: () => listOptions().breadcrumb !== false, set: setBreadcrumbs }; },

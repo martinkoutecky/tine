@@ -31,8 +31,9 @@ import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { blockProperty, redo, resetStore, setRaw, undo } from "../document";
 import { doc, setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import type { RefGroup } from "../types";
-import type { ExplainEmptyResult, ParsedQuery, Query, QueryResult, ViewSettings } from "./index";
+import type { ExplainEmptyResult, ParsedQuery, QueryResult, ViewSettings } from "./index";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
+import { typedPrintStandIn } from "../tests/typedPrint.test.support";
 import { resetTabsToJournals } from "../navigation/router";
 import { tryFreezeGraphRewrite } from "../document/graphRewriteState";
 import { setToasts } from "../toasts";
@@ -63,6 +64,7 @@ beforeAll(async () => {
 // tests are about the text pane, so they open the toggle the way a user who wants the text has.
 beforeEach(() => {
   resetQueryTextOpenForTests(true);
+  typedPrintStandIn();
 });
 
 afterEach(() => {
@@ -879,7 +881,7 @@ describe("B4: the query text pane", () => {
 function savePrintDialects(print: { mock: { calls: unknown[][] } }): string[] {
   return print.mock.calls
     .map((call) => String(call[2]))
-    .filter((dialect) => dialect === "og" || dialect === "tql_macro" || dialect === "tql_typed" || dialect === "advanced_macro");
+    .filter((dialect) => dialect === "og" || dialect === "tql_macro" || dialect === "advanced_macro");
 }
 
 /** Drive one save through the pane: type valid text, wait for its parse, click
@@ -905,7 +907,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     let finish: ((text: string) => void) | undefined;
-    vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_typed"
+    vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_macro"
       ? new Promise<string>(resolve => { finish = resolve; }) : "-- task TODO");
     const { root, dispose } = mount(() => <><Block id="query" /><Block id="todo" /></>);
     try {
@@ -931,7 +933,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
     vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
     let finish: ((text: string) => void) | undefined;
-    vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_typed"
+    vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => dialect === "tql_macro"
       ? new Promise<string>(resolve => { finish = resolve; }) : "-- task TODO");
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
@@ -1211,7 +1213,7 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     try {
       await saveThroughPane(root, "-- task DONE");
       await vi.waitFor(() => expect(doc.byId.query.raw).toContain("{{tine-query -- task DONE}}"));
-      expect(savePrintDialects(print)).toEqual(["tql_typed"]);
+      expect(savePrintDialects(print)).toEqual(["tql_macro"]);
       expect(blockProperty("query", "tine.sort")).toBe("updated desc");
       expect(blockProperty("query", "tine.sample")).toBe("20");
       expect(blockProperty("query", "tine.group-field")).toBe("page");
@@ -1222,33 +1224,34 @@ describe("B5: the save path chooses the name and answers NotApplicable", () => {
     }
   });
 
-  it("answers a NotApplicable refusal by switching dialect, not by showing it", async () => {
+  it("answers a NotApplicable refusal of a changed condition by switching dialect, not by showing it", async () => {
     load('{{query (task TODO)}}');
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
-    // `og_expressible` said yes; the printer refuses anyway. This is the ONE
-    // caller entitled to see `NotApplicable`.
-    vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
-    const print = vi.spyOn(backend(), "printQuery").mockImplementation(async (
-      _query: Query,
-      _view,
-      dialect: string,
-    ) => {
-      if (dialect === "og") {
-        throw new QueryPrintRefusedError("not_applicable", {
-          kind: "not_applicable",
-          message: "the OG DSL cannot express a regex comparison",
-          suggestions: [],
-          disabled: false,
-        });
-      }
-      return dialect === "tql" ? "-- task TODO" : "-- content ~ /x/";
+    vi.spyOn(backend(), "parseQuery").mockResolvedValue({
+      query: { anchor: "block", filter: { kind: "leaf", leaf: { kind: "attr", attr: "task", op: "in", value: { kind: "list", items: [{ kind: "text", text: "TODO" }] } } },
+        source: { kind: "og", original: "(task TODO)", og_options: "" } }, view: {},
     });
-
+    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups()) });
+    // `og_expressible` said yes; the printer refuses anyway.
+    vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(true);
+    const print = vi.spyOn(backend(), "printQuery").mockImplementation(async (_query, _view, dialect) => {
+      if (dialect === "og") throw new QueryPrintRefusedError("not_applicable", {
+        kind: "not_applicable", message: "the OG query syntax cannot express this filter", suggestions: [], disabled: false,
+      });
+      return "@block and task = 'DONE'";
+    });
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
-      await saveThroughPane(root, "-- content ~ /x/");
-      await vi.waitFor(() => expect(doc.byId.query.raw).toBe("{{tine-query -- content ~ /x/}}"));
-      expect(savePrintDialects(print)).toEqual(["og", "tql_typed"]);
+      await openCalmQuery(root);
+      root.querySelector<HTMLButtonElement>(".qs-value")!.click();
+      const apply = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLButtonElement>(".qs-value-editor .qs-commit");
+        expect(found).not.toBeNull(); return found!;
+      });
+      [...document.querySelectorAll<HTMLLabelElement>(".qs-check")].find(label => label.textContent?.trim() === "DONE")!
+        .querySelector<HTMLInputElement>("input")!.click();
+      apply.click();
+      await vi.waitFor(() => expect(doc.byId.query.raw).toBe("{{tine-query @block and task = 'DONE'}}"));
+      expect(savePrintDialects(print)).toEqual(["og", "tql_macro"]);
       // The user is never shown a refusal for a query Tine can perfectly well
       // store.
       expect(document.querySelector(".query-print-refused")).toBeNull();

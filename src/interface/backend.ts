@@ -327,6 +327,11 @@ class TauriBackend extends NativePassThrough {
       throw queryPrintRefusal(error) ?? error;
     });
   }
+  printTypedQuery(query: Query, view: ViewSettings, dialect: "og" | "tql_macro") {
+    return this.call("query_print_typed", { query, view, dialect }).catch((error: unknown) => {
+      throw queryPrintRefusal(error) ?? error;
+    });
+  }
   setJournalTitleFormat(format: string, _kinds: EditKinds) {
     return this.call("set_journal_title_format", { format });
   }

@@ -231,6 +231,10 @@ export function mockBackend(options: MockOptions = {}): Backend {
       const { QueryPrintRefusedError } = await import("../interface");
       throw new QueryPrintRefusedError("not_applicable", null);
     },
+    async printTypedQuery(): ReturnType<Backend["printTypedQuery"]> {
+      const { QueryPrintRefusedError } = await import("../interface");
+      throw new QueryPrintRefusedError("not_applicable", null);
+    },
     async readAsset(name, maxBytes) {
       const bytes = mockAssets[name] ?? (name === "sample.pdf" ? base64ToBytes(SAMPLE_PDF_B64)
         : name === "voice_memo.wav" ? base64ToBytes(SILENT_WAV_B64) : new Uint8Array());

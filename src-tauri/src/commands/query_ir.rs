@@ -44,18 +44,19 @@ fn print_query_text(
     format: &tine_config::date::JournalFormat,
 ) -> Result<String, String> {
     use tine_text::bound::parse_inline_bounded as inline;
-    tine_query::print::query_print(query, view, dialect, preserve_form, format, inline).map_err(
-        |diagnostic| {
-            let reason = match diagnostic.kind {
-                tine_query::ir::DiagnosticKind::NotApplicable => "not_applicable",
-                _ => "syntax",
-            };
-            // The diagnostic travels as structure (JSON), never as prose.
-            format!(
-                "query-print-refused:{reason}:{}",
-                serde_json::to_string(&diagnostic).unwrap_or_default()
-            )
-        },
+    tine_query::print::query_print(query, view, dialect, preserve_form, format, inline)
+        .map_err(print_refusal)
+}
+
+fn print_refusal(diagnostic: tine_query::ir::Diagnostic) -> String {
+    let reason = match diagnostic.kind {
+        tine_query::ir::DiagnosticKind::NotApplicable => "not_applicable",
+        _ => "syntax",
+    };
+    // The diagnostic travels as structure (JSON), never as prose.
+    format!(
+        "query-print-refused:{reason}:{}",
+        serde_json::to_string(&diagnostic).unwrap_or_default()
     )
 }
 
@@ -104,8 +105,7 @@ pub(crate) async fn query_parse(
 }
 
 /// SPEC §7.1 `query_print`: the IR as the MACRO ARGUMENT (no `{{…}}`) for
-/// `og`/`tql_macro`/`tql_typed`/`advanced_macro`, or the text pane's layout for `tql`.
-/// `tql_typed` is a text typed in that pane: it is written also with a mistake in it.
+/// `og`/`tql_macro`/`advanced_macro`, or the text pane's layout for `tql`.
 /// Refusals (`Err("query-print-refused:<reason>:<diagnostic JSON>")`): `og` when
 /// the IR is not OG-expressible; any macro dialect whose output fails the
 /// macro-safety / document-parser check; `advanced_macro`, or
@@ -130,6 +130,24 @@ pub(crate) async fn query_print(
         preserve_form.unwrap_or(false),
         &graph_journal_format(&state),
     )
+}
+
+/// The macro dialect and argument that keep a text typed in the text pane of a
+/// query, also with a mistake in it. `dialect` is that of the macro it stands in
+/// (`og` or `tql_macro`). Refused, as `query_print` refuses, only when the text
+/// is too long or its options map cannot be written. Pure; no graph access.
+#[tine_interface::command]
+pub(crate) async fn query_print_typed(
+    query: Query,
+    view: ViewSettings,
+    dialect: PrintDialect,
+    state: GraphContext<'_>,
+) -> Result<(PrintDialect, String), String> {
+    let (format, inline) = (
+        graph_journal_format(&state),
+        tine_text::bound::parse_inline_bounded,
+    );
+    tine_query::print::print_typed(&query, &view, dialect, &format, inline).map_err(print_refusal)
 }
 
 /// SPEC §7.1 `query_og_expressible`: whether the OG DSL can express this

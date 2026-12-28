@@ -109,6 +109,7 @@ export const PUBLISHED_CONSTANT_METHODS = [
   "queryRegistry",
   "queryOgExpressible",
   "printQuery",
+  "printTypedQuery",
   "takeIdentifierMigrationNotice",
   "takeDataHomeFallbackNotice",
   "gitAutocommitStatus",

@@ -11,6 +11,7 @@ import { resetSharedQueryResultsForTests } from "./queryResultCache";
 import { doc, setDoc } from "../document/model";
 import { resetStore } from "../document";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
+import { typedPrintStandIn } from "../tests/typedPrint.test.support";
 import { resetQueryTextOpenForTests } from "../prefs/navSettings";
 import type { Filter, Query } from "./index";
 
@@ -22,7 +23,7 @@ beforeAll(async () => {
   graph = new (await loadBrowserCore()).BrowserGraph([], [], JSON.stringify({ editable: false }));
 });
 afterAll(() => graph.free());
-beforeEach(() => resetQueryTextOpenForTests(false));
+beforeEach(() => { resetQueryTextOpenForTests(false); typedPrintStandIn(); });
 afterEach(() => {
   vi.restoreAllMocks();
   resetSharedQueryResultsForTests();

@@ -45,7 +45,7 @@ use tine_config::date::JournalFormat;
 /// form, multi-line, never options, never checked for macro safety because it
 /// is never written to a document.
 ///
-/// The serde names (`og`, `tql`, `tql_macro`, `tql_typed`, `advanced_macro`) are the
+/// The serde names (`og`, `tql`, `tql_macro`, `advanced_macro`) are the
 /// `query_print` command's wire values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -60,10 +60,6 @@ pub enum PrintDialect {
     /// The persisted TQL macro form (X1): one line, always anchored,
     /// every `Off` inline as `off(…)`, options appended once.
     TqlMacro,
-    /// A text typed in the pane, for `{{tine-query …}}`: printed anew when it
-    /// has no mistake and its macro can hold it, else the text itself
-    /// ([`typed_argument`]).
-    TqlTyped,
     /// A `{{query [:find …]}}` advanced macro, printed from its authored source
     /// rather than regenerated from the IR.
     AdvancedMacro,
@@ -128,26 +124,6 @@ pub fn query_print(
             }
             None => argument,
         }
-    } else if dialect == PrintDialect::TqlTyped {
-        let anew = query_print(
-            query,
-            view,
-            PrintDialect::TqlMacro,
-            false,
-            format,
-            parse_inline,
-        );
-        match (&query.source, anew) {
-            (_, Ok(argument)) if !query.is_invalid() => argument,
-            (
-                Source::Tql {
-                    original,
-                    og_options,
-                },
-                _,
-            ) => typed_argument(original, og_options, format, parse_inline),
-            (_, refused) => return refused,
-        }
     } else if let Some((_, reason)) = refused_whole(query) {
         return Err(reason.clone());
     } else {
@@ -169,16 +145,26 @@ pub fn query_print(
                 }),
                 query.source.og_options(),
             ),
-            PrintDialect::Tql | PrintDialect::TqlTyped | PrintDialect::AdvancedMacro => {
+            PrintDialect::Tql | PrintDialect::AdvancedMacro => {
                 unreachable!("handled above")
             }
         }
     };
-    let family = if matches!(dialect, PrintDialect::TqlMacro | PrintDialect::TqlTyped) {
+    let family = if dialect == PrintDialect::TqlMacro {
         FormFamily::Tql
     } else {
         FormFamily::Edn
     };
+    fits(argument, family, format, parse_inline)
+}
+
+/// `argument`, when a macro of this family can hold it.
+fn fits(
+    argument: String,
+    family: FormFamily,
+    format: &JournalFormat,
+    parse_inline: macro_text::InlineParse,
+) -> Result<String, Diagnostic> {
     if !crate::query_source_within_limit(&argument) {
         return Err(Diagnostic::new(
             DiagnosticKind::Size,
@@ -187,6 +173,41 @@ pub fn query_print(
     }
     macro_text::check_macro_argument(&argument, family, format, parse_inline)?;
     Ok(argument)
+}
+
+/// How the block of a query keeps a text typed for it, and in which macro: the
+/// first of these that the macro can hold, whatever stops the ones before it.
+/// Without a mistake, the query in the language of the macro it stands in
+/// (`stands_in`: `Og` or `TqlMacro`), then in TQL; else the text itself, in
+/// `{{tine-query}}`, as typed or in coded form. Pure, linear in the text.
+pub fn print_typed(
+    query: &Query,
+    view: &ViewSettings,
+    stands_in: PrintDialect,
+    format: &JournalFormat,
+    parse_inline: macro_text::InlineParse,
+) -> Result<(PrintDialect, String), Diagnostic> {
+    let mut refused = None;
+    if !query.is_invalid() {
+        for dialect in [stands_in, PrintDialect::TqlMacro] {
+            match query_print(query, view, dialect, false, format, parse_inline) {
+                Ok(argument) => return Ok((dialect, argument)),
+                Err(why) => refused = Some(why),
+            }
+        }
+    }
+    let Source::Tql {
+        original,
+        og_options,
+    } = &query.source
+    else {
+        return Err(refused.unwrap_or_else(|| {
+            Diagnostic::new(DiagnosticKind::NotApplicable, "not a text of the text pane")
+        }));
+    };
+    let argument = typed_argument(original, og_options, format, parse_inline);
+    let argument = fits(argument, FormFamily::Tql, format, parse_inline)?;
+    Ok((PrintDialect::TqlMacro, argument))
 }
 
 /// The text of a TQL query refused as a whole, and why. It has no conditions,

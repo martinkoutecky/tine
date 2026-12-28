@@ -351,12 +351,26 @@ describe("invalid text is recoverable, not destructive", () => {
       // (`query-stale`, pinned by `QueryMacro.ir.test.tsx`).
       expect(sheet.classList.contains("qs-sheet-stale")).toBe(true);
 
-      type("@block and task is TODO");
+      type("@block and task is DONE");
       await settleParse();
-      parser.resolve("@block and task is TODO", parsedOf(taskFilter(["TODO"])));
+      parser.resolve("@block and task is DONE", parsedOf(taskFilter(["DONE"])));
       await settle();
       expect(errorText()).toBe("");
       expect(sheet.classList.contains("qs-sheet-stale")).toBe(false);
+
+      // Back to the text of the page, which was read already.
+      type("@block and task is");
+      await settleParse();
+      parser.resolve("@block and task is", parsedOf(taskFilter([]), {
+        diagnostics: [{ message: "a task marker is missing", kind: "syntax", span: { start: 17, end: 17 } }],
+      }));
+      await settle();
+      expect(sheet.classList.contains("qs-sheet-stale")).toBe(true);
+      type("@block and task is TODO");
+      await settleParse();
+      expect(errorText()).toBe("");
+      expect(sheet.classList.contains("qs-sheet-stale")).toBe(false);
+      expect(sheet.querySelectorAll(".qs-row").length).toBe(rowsBefore);
     } finally {
       builder.dispose();
     }

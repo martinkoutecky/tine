@@ -827,7 +827,6 @@ pub tine_query::print::PrintDialect::AdvancedMacro
 pub tine_query::print::PrintDialect::Og
 pub tine_query::print::PrintDialect::Tql
 pub tine_query::print::PrintDialect::TqlMacro
-pub tine_query::print::PrintDialect::TqlTyped
 impl core::clone::Clone for tine_query::print::PrintDialect
 pub fn tine_query::print::PrintDialect::clone(&self) -> tine_query::print::PrintDialect
 impl core::cmp::Eq for tine_query::print::PrintDialect
@@ -843,6 +842,7 @@ impl<'de> serde_core::de::Deserialize<'de> for tine_query::print::PrintDialect
 pub fn tine_query::print::PrintDialect::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub fn tine_query::print::og_expressible(&tine_query::ir::Query, &tine_query::ir::ViewSettings, &tine_config::date::JournalFormat) -> bool
 pub fn tine_query::print::print_tql(&tine_query::ir::Query) -> alloc::string::String
+pub fn tine_query::print::print_typed(&tine_query::ir::Query, &tine_query::ir::ViewSettings, tine_query::print::PrintDialect, &tine_config::date::JournalFormat, fn(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>) -> core::result::Result<(tine_query::print::PrintDialect, alloc::string::String), tine_query::ir::Diagnostic>
 pub fn tine_query::print::query_print(&tine_query::ir::Query, &tine_query::ir::ViewSettings, tine_query::print::PrintDialect, bool, &tine_config::date::JournalFormat, fn(&str, &str) -> core::option::Option<alloc::vec::Vec<lsdoc::projection::Inline>>) -> core::result::Result<alloc::string::String, tine_query::ir::Diagnostic>
 pub fn tine_query::print::respell_page_operand(tine_query::FormFamily, &str, &str, &str) -> alloc::string::String
 pub fn tine_query::print::sql_string(&str) -> alloc::string::String

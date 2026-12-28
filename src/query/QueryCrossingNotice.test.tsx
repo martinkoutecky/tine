@@ -34,6 +34,7 @@ import { resetCrossingNoticeForTests as resetDismissedNoticesForTests } from "./
 import { bumpGraphEpoch } from "../graphSession";
 import type { ParsedQuery } from "./queryIr";
 import { blockRunResult } from "../tests/queryReadingsTestkit";
+import { typedPrintStandIn } from "../tests/typedPrint.test.support";
 import type { RefGroup } from "../types";
 import { resetQueryTextOpenForTests } from "../prefs/navSettings";
 
@@ -45,6 +46,7 @@ beforeAll(async () => {
 // tests are about the text pane, so they open the toggle the way a user who wants the text has.
 beforeEach(() => {
   resetQueryTextOpenForTests(true);
+  typedPrintStandIn();
 });
 
 afterEach(() => {

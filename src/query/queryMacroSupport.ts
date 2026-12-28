@@ -90,17 +90,14 @@ export const PAGES_AND_BLOCKS = "pages-and-blocks";
 /** One query macro in the text it was found in: the `at`th of `all`. */
 export interface PlacedMacro { raw: string; all: MacroExtent[]; at: number }
 
-/** The same macro after its text became `raw`: moved by other macros that came or went, or changed itself while they
- * stayed. Undefined when it is gone or cannot be told from another. O(raw bytes). */
-export function followQueryMacro(before: PlacedMacro, raw: string): PlacedMacro | undefined {
+/** The same macro in the text `raw`. Undefined when it could be another one. While it stood in `before` until this one
+ * change (`inPlace`), it is found by its place, also with a new text of its own; else only by its text. O(raw bytes). */
+export function followQueryMacro(before: PlacedMacro, raw: string, inPlace: boolean): PlacedMacro | undefined {
   if (raw === before.raw) return before;
-  const all = queryMacroExtents(raw), grown = all.length - before.all.length;
-  const same = (was: MacroExtent | undefined, is: MacroExtent | undefined) =>
-    !!was && !!is && before.raw.slice(was.start, was.end) === raw.slice(is.start, is.end);
-  let head = 0, tail = 0;
-  while (same(before.all[head], all[head])) head++;
-  while (same(before.all.at(-1 - tail), all.at(-1 - tail))) tail++;
-  const after = before.all.length - 1 - before.at;
-  if (head > before.at || head === before.at && tail === after && grown === 0) return { raw, all, at: before.at };
-  return tail > after ? { raw, all, at: before.at + grown } : undefined;
+  const all = queryMacroExtents(raw), texts = all.map(({ start, end }) => raw.slice(start, end));
+  const old = before.all.map(({ start, end }) => before.raw.slice(start, end));
+  if (inPlace && texts.length === old.length && texts.filter((text, i) => text !== old[i]).length <= 1) return { raw, all, at: before.at };
+  const equal = (list: string[]) => list.flatMap((text, i) => text === old[before.at] ? [i] : []);
+  const were = equal(old), are = equal(texts);
+  return were.length === are.length ? { raw, all, at: are[were.indexOf(before.at)] } : undefined;
 }

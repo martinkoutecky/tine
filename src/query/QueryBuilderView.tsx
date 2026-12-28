@@ -1,6 +1,7 @@
 import {
   For,
   Show,
+  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -145,6 +146,8 @@ function QueryTextPane(props: {
   onParsed: (query: Query) => void;
   /** The first letter is typed: what saves the text in the query it is typed for. */
   onType: () => SaveTyped;
+  /** `session` is the query as the page has it now, not one that is still to be read anew. */
+  current: () => boolean;
   onStale: (stale: boolean) => void;
   /** Published while mounted so the sheet above can bring the user here. */
   handle?: (handle: PaneHandle | null) => void;
@@ -220,13 +223,10 @@ function QueryTextPane(props: {
     return landed.query === current.query && landed.view === current.view ? landed : undefined;
   };
 
-  // A session arriving from outside the pane (a chip edit, a save landing) replaces what the pane shows, but
-  // never what is typed in it and not saved.
-  let shown: BuilderSession | undefined;
+  // The pane goes back to what the page says (a chip edit, a save landing) when that is read and printed as it stands
+  // now, but never over what is typed in it and not saved.
   createEffect(() => {
-    const session = props.session();
-    if (unsaved() || saving() !== null || session === shown) return;
-    shown = session;
+    if (unsaved() || saving() !== null || !props.current() || !printedNow()) return;
     setRevision((n) => n + 1);
     setGoodRevision(null);
     clearTimeout(timer);
@@ -290,7 +290,7 @@ function QueryTextPane(props: {
       return query;
     });
     const done = (saved: boolean, why = "") => {
-      if (saved) { setHeld(typed); shown = untrack(props.session); }
+      if (saved) setHeld(typed);
       // A later text is on its way.
       if (nth !== saves) return;
       setSaving(null);
@@ -301,7 +301,8 @@ function QueryTextPane(props: {
     settled = trackAssetWrite(save!(text).then(done, (error) => done(false, errorMessage(error))));
   };
 
-  const onInput = (next: string) => {
+  // In one step: a text changed back to the page's is let go only after its check was asked for, and with it.
+  const onInput = (next: string) => batch(() => {
     if (!unsaved() && saving() === null) {
       if (draft() === null) setHeld(text());
       save = props.onType();
@@ -321,7 +322,7 @@ function QueryTextPane(props: {
     }
     setPending(true);
     timer = setTimeout(() => void run(next, mine), PANE_DEBOUNCE_MS);
-  };
+  });
 
   /** What is wrong with the text shown: the check's answer for a draft, the saved query's own else. */
   const shownDiagnostics = (): PaneDiagnostics | null => {
@@ -591,6 +592,8 @@ export function QueryBuilder(props: {
   onChange: QueryBuilderChange;
   /** Where the text pane saves, asked at its first letter; without it, a text is saved as any edit (`onChange`). */
   onType?: () => SaveTyped;
+  /** Whether `session` is what the page has now; without it, it always is. */
+  current?: () => boolean;
   /** The text pane's language: `tql` for a query block, `og` for the workspace, which materializes OG text. */
   paneDialect?: Extract<QueryPrintDialect, "og" | "tql">;
   /** The §7.5 crossing notice, drawn inside the pane while the sheet is open. */
@@ -877,6 +880,7 @@ export function QueryBuilder(props: {
             const current = props.session(), query = await text;
             return !!current && await change({ query: carryForward(query, current.query), view: current.view }) !== false;
           })}
+          current={() => props.current?.() ?? true}
           onStale={(value) => {
             setStale(value);
             props.onStale?.(value);

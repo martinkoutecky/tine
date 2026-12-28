@@ -835,6 +835,7 @@ tine_interface::commands! {
         #[refresh_read] commands::run_graph_search,
         #[refresh_read] query_ir::query_parse,
         query_ir::query_print,
+        query_ir::query_print_typed,
         query_ir::query_og_expressible => _,
         #[refresh_read] query_ir::query_run => _,
         query_ir::query_explain_empty => _,

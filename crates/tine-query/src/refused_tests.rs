@@ -2,7 +2,7 @@
 //! whatever else is changed and saved.
 use super::*;
 use crate::ir::ViewSettings;
-use crate::print::{query_print, PrintDialect};
+use crate::print::{print_typed, query_print, PrintDialect};
 use crate::{parse_query_input, QueryInput};
 use tine_config::date::{JournalDate, JournalFormat};
 
@@ -531,11 +531,44 @@ fn printing_kept_conditions_takes_time_in_proportion_to_their_length() {
 
 /// The box of a query edited as text is left with `text` in it: what is written.
 fn leave_box(text: &str, options: &str) -> Result<String, Diagnostic> {
+    let (dialect, argument) = leave_box_of(PrintDialect::TqlMacro, text, options)?;
+    assert_eq!(dialect, PrintDialect::TqlMacro);
+    // From a `{{query}}` the same is written, unless Logseq's language says it.
+    let (dialect, from_og) = leave_box_of(PrintDialect::Og, text, options)?;
+    if dialect == PrintDialect::TqlMacro {
+        assert_eq!(from_og, argument, "{text}");
+    } else {
+        let today = JournalDate::from_ordinal(20260904);
+        let read = parse_query_input(&from_og, QueryInput::MacroQuery, today, &()).0;
+        assert!(!typed(text).is_invalid() && !read.is_invalid(), "{text}");
+        let meant = typed(text).normalized();
+        assert_eq!(read.normalized().filter, meant.filter, "{text}: {from_og}");
+        assert_eq!(read.anchor, meant.anchor, "{text}: {from_og}");
+        assert_eq!(read.source.og_options(), options);
+        let raw = format!("before {{{{query {from_og}}}}} after");
+        let found = crate::query_macro_extents(&raw);
+        assert_eq!(found.len(), 1, "{raw}");
+        assert_eq!(&raw[found[0].end..], " after");
+    }
+    Ok(argument)
+}
+
+fn leave_box_of(
+    stands_in: PrintDialect,
+    text: &str,
+    options: &str,
+) -> Result<(PrintDialect, String), Diagnostic> {
     let mut query = typed(text);
     if let Source::Tql { og_options, .. } = &mut query.source {
         *og_options = options.to_string();
     }
-    print(&query, PrintDialect::TqlTyped)
+    print_typed(
+        &query,
+        &ViewSettings::default(),
+        stands_in,
+        &JournalFormat::default(),
+        tine_text::bound::parse_inline_bounded,
+    )
 }
 
 /// What the box of `query` shows.
@@ -688,6 +721,9 @@ fn a_text_without_a_mistake_is_spelled_for_its_macro_or_says_what_stops_it() {
         ("content = 'a#{b'", "`#{`", 12),
         ("content = 'a\nb'", "a line end", 12),
         ("content = 'a, [[b]]tail'", "`[[` behind a comma", 14),
+        ("content like '%a}b%'", "`}`", 16),
+        ("content like '%#{x%'", "`#{`", 15),
+        ("prop('k') = 'a}b'", "`}`", 14),
     ] {
         assert!(!typed(text).is_invalid(), "{text}");
         let saved = leave_box(text, "").unwrap();
@@ -787,4 +823,29 @@ fn an_edit_of_the_title_keeps_the_text_of_the_file_or_is_refused() {
         let expected = format!("{stands} {{:title \"T\"}}");
         assert_eq!(retitled(stands).unwrap(), expected);
     }
+}
+
+/// Whatever stops the Logseq spelling of a text typed in a `{{query}}`, the text is kept.
+#[test]
+fn a_text_that_a_logseq_query_cannot_hold_is_kept_in_coded_form() {
+    for text in [
+        "content like '%a}b%'",
+        "content like '%#{x%'",
+        "prop('k') = 'a}b'",
+    ] {
+        let format = JournalFormat::default();
+        let view = ViewSettings::default();
+        assert!(crate::print::og_expressible(&typed(text), &view, &format));
+        let (dialect, argument) = leave_box_of(PrintDialect::Og, text, "").unwrap();
+        assert_eq!(dialect, PrintDialect::TqlMacro);
+        assert_eq!(shown(&open(&argument)), text);
+    }
+    let (dialect, argument) = leave_box_of(PrintDialect::Og, "[[a]]", "").unwrap();
+    assert_eq!((dialect, argument.as_str()), (PrintDialect::Og, "[[a]]"));
+    // A `{{tine-query}}` has flat options (`macro_safe`), so beside a map in the map of a
+    // Logseq query only what stays in that query is written.
+    let nested = "{:title \"T\" :x {:a 1}}";
+    let kept = leave_box_of(PrintDialect::Og, "#a", nested).unwrap();
+    assert_eq!(kept, (PrintDialect::Og, format!("(and [[a]]) {nested}")));
+    assert!(leave_box_of(PrintDialect::Og, "#a and", nested).is_err());
 }

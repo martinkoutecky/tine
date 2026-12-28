@@ -48,6 +48,8 @@ async function open(raw = MACRO, format: "md" | "org" = "md") {
   vi.spyOn(host, "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   vi.spyOn(host, "queryOgExpressible").mockResolvedValue(false);
   vi.spyOn(host, "printQuery").mockImplementation(async (query) => (query.source as { original: string }).original);
+  // Which macro takes a text, and how, is the core's answer (crates/tine-query/src/refused_tests.rs).
+  vi.spyOn(host, "printTypedQuery").mockImplementation(async (query, view) => ["tql_macro", await host.printQuery(query, view, "tql_macro")]);
   const root = document.body.appendChild(document.createElement("div"));
   const stop = render(() => <Block id="query" />, root);
   let running = true;
@@ -211,10 +213,7 @@ it.each(["content = 'x", "#a\n-- and #b\nand  ", "raw_hex('syntax', '2361')"])("
 it("a text without a mistake that no macro can hold is kept and says which sign it is", async () => {
   await open(`${MACRO}\ntine.result-kinds:: pages-and-blocks`);
   const text = "content = 'a}b'";
-  vi.mocked(backend().printQuery).mockImplementation(async (query, _view, dialect) => {
-    const { original } = query.source as { original: string };
-    return dialect === "tql_typed" ? capsule(original) : original;
-  });
+  vi.mocked(backend().printTypedQuery).mockImplementation(async (query) => ["tql_macro", capsule((query.source as { original: string }).original)]);
   type(text);
   LEAVE["a click beside it or a Tab away"]();
   await written();
@@ -257,12 +256,13 @@ it("several lines without a mistake are written in the one-line spelling of the 
 
 const SHOWN = "@block and task = 'TODO'";
 const THEIRS = "{{tine-query #theirs}}";
-/** Holds back every reading of `text` that is asked for from now on, until the returned function is called. */
-function hold(text: string) {
+/** Holds back every reading of `text` that is asked for from now on, until the returned function is called. With
+ *  `block`, only the block's own readings of it; at most `count`. */
+function hold(text: string, block = false, count = Infinity) {
   const parse = vi.mocked(backend().parseQuery), read = parse.getMockImplementation()!;
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
-  parse.mockImplementation(async (source, ...rest) => { if (source === text) await held; return read(source, ...rest); });
+  parse.mockImplementation(async (source, ...rest) => { if (source === text && (!block || rest[0] === "macro_tql") && count-- > 0) await held; return read(source, ...rest); });
   return release;
 }
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
@@ -344,11 +344,14 @@ describe("the text goes to the query it was typed for", () => {
     await leaveThen(before, after);
     expect(now()).toBe(result);
   });
-  it("and never to another when it is gone; it is offered to be copied", async () => {
-    await leaveThen(`${MACRO} ${OTHER}`, OTHER);
+  it.each([
+    ["another", `${MACRO} ${OTHER}`, OTHER],
+    ["an equal one", `one ${MACRO} two ${MACRO}`, `one  two ${MACRO}`],
+  ])("and never to %s when it is gone; it is offered to be copied", async (_which, before, after) => {
+    await leaveThen(before, after);
     dispose();
     await written();
-    expect(now()).toBe(OTHER);
+    expect(now()).toBe(after);
     expect(toasts().some((toast) => toast.copyText === "#mine")).toBe(true);
   });
 });
@@ -397,4 +400,83 @@ it("a repaint of the graph while the text is read does not lose the save", async
   release();
   await written();
   expect(now()).toBe("{{tine-query #mine}}");
+});
+
+it("a query that was lost sight of is found by the next save", async () => {
+  await open(`${MACRO} x`);
+  type("#mine");
+  setRaw("query", `${THEIRS} {{tine-query #other}} x`);
+  LEAVE.Save();
+  await written();
+  expect(now()).toBe(`${THEIRS} {{tine-query #other}} x`);
+  expect(box().value).toBe("#mine");
+  setRaw("query", `${MACRO} x`);
+  LEAVE.Save();
+  await written();
+  expect(now()).toBe("{{tine-query #mine}} x");
+});
+
+it("a text typed in a Logseq query is written in the macro and the form that the core names", async () => {
+  await open("{{query (task TODO)}}");
+  const text = "content like '%a}b%'", typed = vi.mocked(backend().printTypedQuery);
+  typed.mockImplementation(async (query) => ["tql_macro", capsule((query.source as { original: string }).original)]);
+  type(text);
+  LEAVE["a click beside it or a Tab away"]();
+  await written();
+  expect(typed.mock.calls.map((call) => call[2])).toEqual(["og"]);
+  expect(now()).toBe(`{{tine-query ${capsule(text)}}}`);
+  await vi.waitFor(() => expect(box().value).toBe(text));
+});
+
+describe("until the saved query is read from the block", () => {
+  it("the box keeps the saved text and the caret, and typing goes on from it", async () => {
+    await open();
+    const release = hold("#ab", true);
+    type("#ab");
+    box().setSelectionRange(1, 1);
+    LEAVE.Save();
+    await written();
+    await settle();
+    expect(now()).toBe("{{tine-query #ab}}");
+    expect([box().value, box().selectionStart]).toEqual(["#ab", 1]);
+    type(`${box().value}c`);
+    release();
+    await settle();
+    LEAVE.Save();
+    await written();
+    expect(now()).toBe("{{tine-query #abc}}");
+  });
+
+  it("a reading of an older state of the block does not bring that state back", async () => {
+    await open();
+    // The save reads the block for itself, and is answered.
+    const older = hold("#theirs", true, 1), newer = hold("#ab", true);
+    type("#ab");
+    setRaw("query", THEIRS);
+    await settle();
+    LEAVE.Save();
+    await written();
+    older();
+    await settle();
+    expect(now()).toBe("{{tine-query #ab}}");
+    expect(box().value).toBe("#ab");
+    newer();
+    await settle();
+    setRaw("query", THEIRS);
+    await vi.waitFor(() => expect(box().value).toBe("#theirs"));
+  });
+});
+
+it("a text changed back, whose query was replaced meanwhile, leaves no error of its own behind", async () => {
+  const broken = "stat = 'x' and #b";
+  await open(`{{tine-query ${broken}}}`);
+  type("#x");
+  setRaw("query", THEIRS);
+  await settle();
+  type(broken);
+  await vi.waitFor(() => expect(box().value).toBe("#theirs"));
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(document.querySelector(".query-text-pane-error, .query-text-pane-diagnostic")).toBeNull();
+  expect(box().getAttribute("aria-invalid")).toBeNull();
+  expect(document.querySelector(".query-stale")).toBeNull();
 });

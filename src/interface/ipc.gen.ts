@@ -1500,7 +1500,7 @@ export type Policy = "off" | "commit" | "sync-on-demand" | "sync-automatically";
 export type Position = { page: number, bounding: Rect, rects: Array<Rect>, };
 export type PreferenceOrigin = { origin: string, };
 export type PreparedGraphFolder = { "status": "ready", location: GraphFolderLocation, path?: string, } | { "status": "refused" };
-export type PrintDialect = "og" | "tql" | "tql_macro" | "tql_typed" | "advanced_macro";
+export type PrintDialect = "og" | "tql" | "tql_macro" | "advanced_macro";
 export type PrintOpts = { include_comments?: boolean, expand_collapsed?: boolean, font_px?: number, margin_mm?: number, };
 export type PublishedNeed = { key: string, version: number, witness?: string | null, };
 export type PublishedRevision = { 
@@ -2584,6 +2584,7 @@ export interface Commands {
   query_og_expressible: { args: { query: Query; view: ViewSettings }; result: boolean };
   query_parse: { args: { text: string; dialect: QueryTextDialect; blockProperties?: Array<[string, string]> | null }; result: ParsedQuery };
   query_print: { args: { query: Query; view: ViewSettings; dialect: PrintDialect; preserveForm?: boolean | null }; result: string };
+  query_print_typed: { args: { query: Query; view: ViewSettings; dialect: PrintDialect }; result: [PrintDialect, string] };
   query_registry: { args: Record<string, never>; result: Served<RegistrySnapshot> };
   query_run: { args: { query: Query; view: ViewSettings; context?: ExecutionContext | null }; result: Served<QueryRunAnswer> };
   quick_share_check: { args: { shareId: string }; result: QuickShareCheckOutcome };

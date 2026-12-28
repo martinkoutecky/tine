@@ -241,6 +241,9 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
     async printQuery(): ReturnType<Backend["printQuery"]> {
       throw new QueryPrintRefusedError("not_applicable", null);
     },
+    async printTypedQuery(): ReturnType<Backend["printTypedQuery"]> {
+      throw new QueryPrintRefusedError("not_applicable", null);
+    },
     async takeIdentifierMigrationNotice() {
       return false;
     },
