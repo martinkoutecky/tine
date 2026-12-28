@@ -513,36 +513,45 @@ export function renamePageInNavigation(from: string, to: string): void {
   followPagesInNavigation((page) => page.pageKind === "page" && page.name === from ? { name: to, pageKind: "page" } : null);
 }
 
+/** Recent, shown or saved, after a rename: `rows` itself when it moved none. One row for a name (a merge makes two). */
+export function recentAfterRename(rows: readonly RecentItem[], follow: PageFollower): readonly RecentItem[] {
+  let moved = false;
+  const next = rows.map((item): RecentItem => {
+    const to = typeof item?.name === "string" ? follow({ name: item.name, pageKind: item.kind, path: item.path }) : null;
+    if (!to) return item;
+    moved = true;
+    return { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) };
+  });
+  return !moved ? rows : next.filter((row, i) => next.findIndex((seen) => seen?.kind === row?.kind && seen?.name === row?.name) === i);
+}
+
+/** The sidebar, shown or saved, after a rename: `cards` itself when it moved none. A moved card takes the place of another
+ * card with that name, as it may be the one being typed in. Cards the rename left alone, or this build cannot read, stay. */
+export function cardsAfterRename(cards: readonly SidebarItem[], follow: PageFollower): readonly SidebarItem[] {
+  const moved = new Map<string, SidebarItem>();
+  const next = cards.map((item): SidebarItem => {
+    if (!validSidebarItem(item) || (item.kind === "page" && item.written)) return item;
+    const to = follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
+    if (!to) return item;
+    const card = copyCard(item, item.kind === "page"
+      ? { kind: "page", collapsed: item.collapsed, name: to.name, pageKind: to.pageKind, path: to.path }
+      : { ...item, page: to.name, pageKind: to.pageKind, path: to.path });
+    if (!moved.has(sidebarItemKey(card))) moved.set(sidebarItemKey(card), card);
+    return card;
+  });
+  return !moved.size ? cards : next.filter((card) => !validSidebarItem(card) || (moved.get(sidebarItemKey(card)) ?? card) === card);
+}
+
 /** Re-key the recent and sidebar entries of every page `follow` moved (a
  * rename's `followRename` map). O(recents² + sidebar items). */
 export function followPagesInNavigation(follow: PageFollower): void {
-  const nextRecents = recentPages().reduce<RecentItem[]>((out, item) => {
-    const to = follow({ name: item.name, pageKind: item.kind, path: item.path });
-    const next = to
-      ? { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) }
-      : item;
-    if (!out.some((seen) => seen.kind === next.kind && seen.name === next.name)) out.push(next);
-    return out;
-  }, []);
-  if (nextRecents.some((item, i) => item !== recentPages()[i]) || nextRecents.length !== recentPages().length) {
-    setRecentPages(nextRecents);
+  const recent = recentAfterRename(recentPages(), follow);
+  if (recent !== recentPages()) {
+    setRecentPages([...recent]);
     scheduleSessionSave();
   }
-
-  const nextSidebar: SidebarItem[] = [], followed = new Map<string, SidebarItem>();
-  for (const item of rightSidebar()) {
-    const to = item.kind === "page" && item.written ? undefined : follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
-    const next: SidebarItem = !to ? item : item.kind === "page"
-      ? { kind: "page", collapsed: item.collapsed, name: to.name, pageKind: to.pageKind, path: to.path }
-      : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
-    nextSidebar.push(next);
-    if (next === item) continue;
-    copyCard(item, next);
-    const key = sidebarItemKey(next);
-    if (!followed.has(key)) followed.set(key, next);
-  }
-  // A followed card takes the place of another card with that name: it may be the one being typed in.
-  if (followed.size) setRightSidebar(nextSidebar.filter((item) => (followed.get(sidebarItemKey(item)) ?? item) === item));
+  const cards = cardsAfterRename(rightSidebar(), follow);
+  if (cards !== rightSidebar()) setRightSidebar([...cards]);
 }
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.

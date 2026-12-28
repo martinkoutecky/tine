@@ -714,3 +714,82 @@ fn seen_shows_a_squashed_runs_changes_after_a_mid_run_leave() {
     assert_eq!(after.baseline_commit, Some(initial.to_string()));
     assert_eq!(after.blocks.len(), 2, "both run edits show: {after:?}");
 }
+
+/// Only the rename changes a page's name: a write of its title that would is
+/// refused before anything is written. The message gives both names in its
+/// sentence and no command that holds one.
+#[test]
+fn a_write_that_would_rename_the_page_says_so_without_a_command_to_paste() {
+    let names = ["Named", "Say \"hi\" for $500", "-Draft"];
+    for ext in ["md", "org"] {
+        let graph = Graph::new();
+        let body = if ext == "md" { "- x\n" } else { "* x\n" };
+        let mut files = vec![("Plain".to_owned(), body.to_owned())];
+        for (i, name) in names.iter().enumerate() {
+            let title = match ext {
+                "md" => format!("title:: {name}"),
+                _ => format!("#+title: {name}"),
+            };
+            files.push((format!("file{i}"), format!("{title}\n\n{body}")));
+        }
+        if ext == "md" {
+            files.push(("Kept".to_owned(), "- title:: Kept\n- x\n".to_owned()));
+        }
+        for (stem, text) in &files {
+            std::fs::write(graph.root.join(format!("pages/{stem}.{ext}")), text).unwrap();
+        }
+        repo(&graph);
+        graph.store.refresh(tine_store::Depth::Stamps).unwrap();
+        let slot = graph.slot();
+        let run = begin(&slot);
+        let read = |name: &str| verb(&slot, "page.show", json!({ "name": name })).unwrap();
+        let prop =
+            |page: &str, value: Value| json!({ "page": page, "key": "title", "value": value });
+        let mut cases = Vec::new();
+        for (i, name) in names.into_iter().enumerate() {
+            let new = format!("{name} 2");
+            cases.push(("page.prop", prop("Plain", json!(new)), "Plain", new.clone()));
+            cases.push((
+                "page.prop",
+                prop(name, json!(null)),
+                name,
+                format!("file{i}"),
+            ));
+            if ext == "md" {
+                let text = format!("title:: {new}");
+                let edit = json!({ "handle": handle(&slot, "Kept", 0), "text": text });
+                cases.push(("block.edit", edit, "Kept", new));
+            }
+        }
+        let on_disk = || {
+            let of = |(stem, _): &(String, String)| disk(&graph, &format!("pages/{stem}.{ext}"));
+            files.iter().map(of).collect::<Vec<_>>()
+        };
+        let before = on_disk();
+        for (command, args, old, new) in cases {
+            for with in ["", "rev", "run"] {
+                let mut args = args.clone();
+                match with {
+                    "rev" => args["rev"] = read(old)["rev"].clone(),
+                    "run" => args["run"] = json!(run),
+                    _ => {}
+                }
+                let error = verb(&slot, command, args).unwrap_err();
+                assert_eq!(error.code, "refused", "{ext} {with}: {}", error.message);
+                assert_eq!(reason(error.detail.as_ref().unwrap()), "renames-page");
+                assert_eq!(
+                    error.message,
+                    format!("the write would rename the page \"{old}\" to \"{new}\" in this graph; nothing was written; pages are renamed with `tine page rename`")
+                );
+                assert_eq!(on_disk(), before, "{ext} {new} {with}");
+            }
+        }
+        // The same name in other capitals, and a title the file's name already is.
+        for value in [json!("plain"), json!("Plain"), json!(null)] {
+            verb(&slot, "page.prop", prop("Plain", value)).unwrap();
+        }
+        assert!(!disk(&graph, &format!("pages/Plain.{ext}"))
+            .to_lowercase()
+            .contains("title"));
+    }
+}

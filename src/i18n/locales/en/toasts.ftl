@@ -384,6 +384,7 @@ tray-the-tray-setting-was-saved-but-could-not = The tray setting was saved but c
 workspace-windows-at-most-extra-windows-can-be-open-at = At most { $windowLimit } extra windows can be open at once.
 
 workspace-windows-couldn-t-open-a-new-window = Couldn't open a new window.
+workspaces-rename-not-saved = A renamed page keeps its old name in the workspaces that are not open: they could not be saved ({ $error }).
 
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = Workspace changes are visible, but directory sync failed; they may not survive a power loss.
 

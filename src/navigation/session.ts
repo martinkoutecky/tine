@@ -4,7 +4,7 @@ import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { backend } from "../interface";
 import { PDF_VIEW, parseBlockPos, routeStateHandler } from "./routeTypes";
-import { blockPositionRef } from "../document";
+import { blockPositionRef, type PageFollower } from "../document";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../owned";
 import { dismissToast, pushToastUnique } from "../toasts";
 import { isSinglePaneShell } from "./viewportClass";
@@ -12,12 +12,12 @@ import { installSessionPersistence } from "./sessionPersistence";
 import { mintPdfViewId, sameRoute, type PaneSnapshot, type SerializedTab } from "./router";
 import {
   allPaneIds,
-  feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter,
+  feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter, paneRouters,
   resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode,
 } from "./panes";
 import type { Route } from "./routeTypes";
 import type { WindowGeometry } from "../interface/ipc.gen";
-import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages } from "../ui";
+import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages, recentAfterRename, cardsAfterRename } from "../ui";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS } from "../windowRealm";
 
 export type PersistedLayoutNode =
@@ -600,6 +600,43 @@ export function applyParsedSession(parsed: NonNullable<ReturnType<typeof parsePe
   }
   windowSession?.open(parsed.windows);
   retained = parsed.retained ? { ...parsed.retained, epoch: mainLayoutEpoch() } : null;
+}
+
+/** `saved` (a session, or a part of one) with every page it names followed by a rename's map, or the same object when
+ * it names none. Recent and the sidebar follow as the shown ones do; everywhere else a page is a route. O(saved). */
+export function followPagesInSession<T>(saved: T, follow: PageFollower): T {
+  const walk = (value: unknown, field?: string): unknown => {
+    if (value instanceof Map) {
+      const next = new Map([...value].map(([key, part]) => [key, walk(part)]));
+      return [...next].some(([key, part]) => part !== value.get(key)) ? next : value;
+    }
+    if (Array.isArray(value)) {
+      if (field === "recentPages") return recentAfterRename(value, follow);
+      if (field === "rightSidebarItems") return cardsAfterRename(value, follow);
+      const next = value.map((part) => walk(part));
+      return next.some((part, i) => part !== value[i]) ? next : value;
+    }
+    if (!value || typeof value !== "object") return value;
+    const was = value as Record<string, unknown>;
+    if (was.kind === "page" && typeof was.name === "string" && (was.pageKind === "page" || was.pageKind === "journal")) {
+      const to = follow({ name: was.name, pageKind: was.pageKind, path: was.path as string | undefined });
+      if (!to) return value;
+      const { path: _moved, ...route } = was;
+      return { ...route, ...to };
+    }
+    const next = Object.fromEntries(Object.entries(was).map(([key, part]) => [key, walk(part, key)]));
+    return Object.keys(was).some((key) => next[key] !== was[key]) ? next : value;
+  };
+  return walk(saved) as T;
+}
+
+/** Every pane follows: the shown ones, and the panes and windows a single-pane start keeps without showing them. */
+export function rewritePagesAcrossPanes(follow: PageFollower): void {
+  for (const router of paneRouters()) router.rewritePages(follow);
+  const next = followPagesInSession(retained, follow);
+  if (next === retained) return;
+  retained = next;
+  scheduleSessionSave();
 }
 
 let sessionSaveFailure: { id: number; message: string } | null = null;

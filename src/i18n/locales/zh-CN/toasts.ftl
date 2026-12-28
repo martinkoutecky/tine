@@ -349,6 +349,7 @@ tray-the-tray-setting-was-saved-but-could-not = 托盘设置已保存，但目�
 workspace-windows-at-most-extra-windows-can-be-open-at = 最多可同时打开 { $windowLimit } 个额外窗口。
 
 workspace-windows-couldn-t-open-a-new-window = 无法打开新窗口。
+workspaces-rename-not-saved = 重命名的页面在未打开的工作区中仍为旧名称：无法保存这些工作区（{ $error }）。
 
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = 工作区更改已显示，但目录同步失败，断电后可能无法保留。
 
