@@ -617,7 +617,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 63)
+## Page host (ceiling: 64)
 # PageHost, page_state and host_write moved to crates/tine-pagehost (step-pagehost-move,
 # D-20261219-HMU); HostOp and the engine's host-check/case-move verbs moved to crates/tine-engine
 # (finish-17a split, 92 -> 65). This section budgets the narrow store-to-host seam
@@ -640,6 +640,9 @@ fn host_seam::HostStore::view_current
 fn host_seam::host_trash_path
 fn host_seam::trash_payload
 fn model::HostStore::bytes_hold_block_id
+# A page's text joined with what the user typed on an older one: page_dto_for_bytes reads one text, and a parameter
+# cannot give it three and have a text to save back (63 -> 64).
+fn model::HostStore::join_page
 fn model::HostStore::note_page
 fn model::HostStore::page_dto_for_bytes
 # Conflict and revert results are keyed and named here, not in tine-pagehost (65 -> 66).

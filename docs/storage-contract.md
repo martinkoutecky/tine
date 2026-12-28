@@ -1081,7 +1081,7 @@ published, even when their disk stamps are unchanged. The host acknowledges
 only after delivering the observation's index publication (or confirming unchanged bytes), so a
 subsequent view includes those observations, including rename drafts recovered
 on launch. The wait uses the existing held-read observation mechanism, outside
-the store writer, with its shared 10 s bound; an observation I/O error or an
+the store writer, with its shared 12 s bound; an observation I/O error or an
 unfinished observation returns `LoadError::Failed`, and a closed store returns
 `LoadError::Closed`. The host driver itself cannot wait for its own observation.
 This adds no scan at open or refresh: `Store::open` still starts background
@@ -1729,7 +1729,7 @@ order itself lives in memory only.
   `DraftFailed`. Page saves are unchanged (their custody marker included).
 - No chaining: an operation over any page of a running order waits until that
   order ends. A deletion answers `Waiting`. A rename waits up to
-  `OPERATION_WAIT` (10 s) and is then refused `Busy`, changing nothing.
+  `OPERATION_WAIT` (12 s) and is then refused `Busy`, changing nothing.
   Feature writers run as host operations too. Admission holds no caller-side
   reservation: it compares the planned bytes and context under the path locks.
   Admission is bounded by `OPERATION_WAIT`; the caller waits on a reply channel.
@@ -1743,7 +1743,7 @@ order itself lives in memory only.
   ask in flight at its deadline has not finished within `ASK_GRACE`; the
   operation still completes once it can. The bound is on a stall, not on
   the operation: a rename that keeps publishing its referrers is waited for
-  however many it has (a thousand on hosted Windows outlast 10 s; Beta had
+  however many it has (a thousand on hosted Windows outlast 12 s; Beta had
   no bound). Proof `binding_rename_tests.rs`
   `a_long_rename_that_keeps_publishing_is_waited_for`.
   Every caller exit removes its reply slot.
@@ -1810,6 +1810,65 @@ collected under, and the window drops mail of any other. A driver that ended
 (`a_submit_after_the_driver_ended_is_a_failure`) and
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `e101_every_host_instance_and_reload_draws_a_fresh_session`.
+
+**A version names one text.** A page can get another text while the user types:
+a rename changes a link in it, Quick Capture or `tine` writes it, another
+program's text is read. What was typed on the text before is then joined with
+the one the page has, and nobody is asked. (A file another program changed under
+text that is still *unsaved* is a live conflict, below.)
+
+1. **Only the host joins.** A window sends its text and the version it was typed
+   on (`page_submit`). Scenario: a late answer, a rename or a second writer; with
+   two places that join, each can join onto the other's half and lose words.
+2. **A window names a version only with the text of that version**: what it sent,
+   or what it shows. Scenario: an answer that comes while the user types on; a
+   window that took the page's newer version with its own older text told the
+   host that the user had removed what the other writer added.
+3. **What was sent has a version of its own**, and the joined page, if it is
+   another text, the next one. The answer names the first and brings the second
+   (`MailAnswer::version`, `MailPage::version`). Scenario: as 2.
+4. **The window shows the joined page only when nothing newer is typed**, no word
+   is being composed and no block is held; else it types on its own text and
+   version. Scenario: the caret jumps or a composed word breaks (IME).
+5. **The host keeps two texts of an open page**: the one the window types on, and
+   the one on its way to it (`Named`). The next is sent only after `page_shown`
+   or a request naming the last. Both go when the window closes the page or is
+   loaded anew. Scenario: a second change between the mail and the next
+   keystroke; without the text a version names, both texts would stand whole.
+6. **No save over another program's text until it stood still**: 2 s after its
+   last change was read, at most 10 s after the first (`Timing::settled`).
+   Scenario: a program empties a file, or appends to it, in several writes; a
+   save renames, and what it writes later goes into a file nobody sees. The page
+   has a crash draft from the first moment of the wait, also while Tine closes.
+   What waits for a save waits for this too: a close, a switch, a deletion, a
+   rename, and `tine` for up to 12 s (`FLUSH_WAIT`). A page no other program
+   writes does not wait. *Assumed:* a program does not pause for over 2 s inside
+   a write, write for over 10 s, or be half way when the page is first opened;
+   else the rest of what it writes is lost, as before.
+7. **A page without a text is no side of a join**: deleted or renamed away
+   (deletion by a sync service or a person), it is asked about.
+
+A text with no version (typed before the page's first answer), or with one the
+host has no text of, is a page *begun in two places*: what stands in both stands
+once, everything else of both stays, the user's first. An open answered with the
+very bytes the text was typed on gives it that version (`openGrants`).
+
+The join (`crates/tine-text/src/join.rs`): a change of one side is taken. Where
+both changed a block's words, the changes are joined if a word nobody touched
+stands between them; else the block stands in both versions, the other's below
+without its `id::`, and the mail names the two (`PageMail::twice`), which the
+window tells with a notice (`src/shell/bothVersions.ts`). Of a task state, a
+priority, a date or a property that both changed, the user's stands. A block that
+one side removed goes, unless the other changed it or wrote below it. An `id::`
+stands once. The rule and its proofs are in `docs/block-text-model/lean`, the
+messages in `docs/storage-model/quint/always-saved.qnt`; `scripts/check-join.sh`
+compares the code with the rule. A page
+that carries another program's merge marks, or an Org page that does not read back
+as it is, is not joined; it is a live conflict. Cost: the join of
+an ordinary change on a 1 MB page takes under 50 ms (`a_large_page_is_joined_in_time`),
+and before it both older texts are read; an ordinary submit is not joined. Proof:
+`crates/tine-pagehost/src/page_host/binding_join_tests.rs`,
+`crates/tine-text/src/join/page_tests.rs`, `src/document/host/client.test.ts`.
 
 **Live conflicts (GH #875).** Every successful disk observation uses the host's
 exact-byte read table: disk equal to the saved base clears the conflict while
@@ -2023,10 +2082,11 @@ files do, and hold when the recovery folder takes no more writes:
 So no save and no input waits for a record to be removed, or for one that cannot
 be made. While the newest record of a page holds another text than the page, or
 the text was typed before a slow save ended (a step over 1 s; input
-admitted up to 0.5 s after it counts), a due save first writes the page's record
+admitted up to 0.5 s after it counts), or the save waits for another program
+("A version names one text", 6), a due save first writes the page's record
 (model `recordFirst`) and waits until it is durable or given up. It runs at once when
-draft I/O is down or failing for that page, during a stop, and for a page held
-back by a rename. What is left of a draft write after its outcome is certain
+draft I/O is down or failing for that page, during a stop (unless it waits for
+another program), and for a page held back by a rename. What is left of a draft write after its outcome is certain
 (removing vehicles, retrying their sync, copying a retired operation's other
 records) holds up only other draft writes, never a save or input. What needs a
 record of its own fails or waits instead: a block moved between pages is refused
@@ -2630,7 +2690,7 @@ by I-9's typed failure paths.
 | `src-tauri::backup::restore_hosted` restore stop (STEP3 §7, R7) | Only with a running page host. A drained edit whose save fails (disk error) or conflicts (external-editor race), an unretired draft, or a known draft copy whose census could not be synced (power loss, M2), at the restore stop: restore nothing, keep the host, and name the pages (today's restore aborts when its flush fails). The binding's host lock is held throughout (S8), so a writer, a retirement or another restore waits for this outcome. A fresh host that cannot start after the restore (an app-data disk error) is reported, and page writers then refuse until the graph is reopened (row above). Proof `src-tauri/src/backup/restore.rs` `a_restore_holds_the_host_gate_until_one_fresh_host_runs`. |
 | `src-tauri::portable` portable Windows app data (GH #719) | A disk error or a filesystem the user cannot write (a write-protected stick, a read-only share): a portable `tine-data` folder that cannot take a file stops the launch in `portable::preflight()` (first in `main` and `run`), before the debug log, CLI, settings or Tauri write anything, with a native error naming the folder and saying to move Tine somewhere writable. Refusal, not recovery: a fallback to the installed profile would split app state across two homes, and the next launch from a writable folder would silently leave the newer half behind. The graph is never touched. Portable identity (manual updates) holds either way. Portable mode never reads, moves or deletes existing `%APPDATA%` / `%LOCALAPPDATA%` state. |
 | `src-tauri::data_home::ensure_usable` app-data home (og I1a, master 8e1ea0bfd) | A disk error or a filesystem the user cannot write (a root-owned `~/.local/share`, a read-only mount): the app-data home is relocated for this launch to the first writable fallback (`~/.tine-data`, `$XDG_RUNTIME_DIR/tine-data`, `$TMPDIR/tine-data-<uid>`) and the frontend says where, once, stickily. Only when none is writable does the launch refuse: one sentence naming the `ErrorKind`, exit 1, instead of Tauri's setup panic. |
-| `src-tauri::state` graph binding | Two windows try to own overlapping roots, or a queued command carries an old binding generation, or a queued worker holds a binding a reopen has since adopted (`review_p1_late_old_slot_writer_cannot_bypass_adopted_reservation`, `review_p1_a_queued_restore_cannot_enter_after_slot_adoption`); refuse a wrong-graph write. A graph whose page host is still retiring (saving after its window closed) owns its root too: an open of an overlapping root first waits for it outside the registry lock, up to 10 s, telling the window it waits (`graph-open-waiting`), and is refused only past that bound, naming the graph still saving (`host_retirement` `a_stuck_retirement_refuses_an_overlapping_open_naming_the_saving_graph`). The same root is adopted, never waited for. |
+| `src-tauri::state` graph binding | Two windows try to own overlapping roots, or a queued command carries an old binding generation, or a queued worker holds a binding a reopen has since adopted (`review_p1_late_old_slot_writer_cannot_bypass_adopted_reservation`, `review_p1_a_queued_restore_cannot_enter_after_slot_adoption`); refuse a wrong-graph write. A graph whose page host is still retiring (saving after its window closed) owns its root too: an open of an overlapping root first waits for it outside the registry lock, up to 12 s, telling the window it waits (`graph-open-waiting`), and is refused only past that bound, naming the graph still saving (`host_retirement` `a_stuck_retirement_refuses_an_overlapping_open_naming_the_saving_graph`). The same root is adopted, never waited for. |
 | `src::carry` destination day and capture destination (og I1e, og J1, master 7bd793bd0 family) | Sync-service delivery or a journal date-format change leaves two files for today (a duplicate day), and the second one is open path-pinned under today's name. Carry and capture (quick capture, `appendToTodayJournal`, capture into a page) load the file the name resolves to (`admitPageFile`): a second file holding the name with no unsaved input is replaced by it and the write lands in the real file; one WITH unsaved input (the in-scope harm: replacing it would discard that input) refuses before any block moves or is appended, naming both files. A refused capture keeps its text in the capture window. A source page whose replacement the working set declines stops carry the same way. The duplicate-day resolver folds the pair. |
 | `src::document::workingSet` name slot (og J1, master 7bd793bd0) | The working set is keyed by name, so a second file holding a name — a duplicate day left by sync-service delivery or a journal date-format change, or a same-named page opened by path — can occupy the slot while it has uncommitted input (an edit, a save in flight, a conflict, an active editor, a component draft). `ensurePageLoaded`, `loadRoutedPage`, `loadSingle`, `loadFeed`, `appendFeed` and `restoreTodayJournalInFeed` then return a typed `PageLoadRefusal` instead of replacing it, and nothing is published under the requested name: the journals feed keeps its previous window (on first load it shows why in place) and fills in place once the holder is replaceable (`whenPageReplaceable`), a sidebar item says why and retries, a route shows why. Replacing would discard that input; publishing would show, and save edits into, the wrong file. The PDF-notes refresh declined for an active editor, a move or a draft pin waits the same way instead of being dropped. Consumption is guarded by `src/refusedReplacement.guard.test.ts`. |
 | `src::document::host` delete input (audits L9-06, L2-04, F6) | From sending a delete until its answer, the page accepts no input through the shared `pageWritable` store boundary; the editor and sheet affordances read the same gate. A refused, waiting, pending, uncertain, superseded or thrown delete unlocks the page with its text intact. A conflicted delete does not discard first: the native boundary reads the conflicted buffer through the driver, stages its durable recovery copy outside the driver and path locks, then admits the normal revision-guarded deletion only if the buffer still equals the staged bytes and the checked disk identity still matches under the page lock. A changed buffer waits for a fresh staging attempt. Disk errors or an obstructed/unwritable recovery directory cause staging to refuse with the original conflict and input intact. A conflicted page whose file is already gone (an external editor or sync delivery deleted it) has nothing to delete: the same staging and buffer check precede Applied (`PageHost::delete` with `checked: None`); a file that reappeared refuses and keeps input (L9 review R1; proof `binding_delete_tests.rs`). Only Applied consumes the window's unsent input and retires the page; the draft remains recoverable even if an admitted deletion is pending across a crash (D-20261022-JJ6). Cost: one driver snapshot read, one recovery payload write/fsync plus directory sync outside the driver, one locked admission/identity read and the existing guarded publication. A late refusal can leave an extra copy; there is no new write path. Proof `src/document/deleteInput.test.ts`, `src/render/Block.deleteInput.test.tsx`, `binding_delete_tests.rs`. |

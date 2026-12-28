@@ -46,6 +46,7 @@ fn edit<F: HostIo>(h: &mut Host<F>) {
             bytes: bytes(INPUT),
             version,
             resolve: None,
+            typed_on: None,
         },
     );
 }

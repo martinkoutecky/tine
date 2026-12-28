@@ -133,6 +133,7 @@ fn text_typed_on_an_old_page_asks_when_the_new_page_is_gone() {
                     bytes: text(TYPED),
                     version: f.host.pages["a.md"].version,
                     resolve: Some(text(OLD)),
+                    typed_on: None,
                 },
             );
             ends(&mut f, Some(TYPED), RELINKED, other);
@@ -291,6 +292,7 @@ fn a_page_changed_while_its_rename_runs_asks_with_a_kill_or_without() {
                         bytes: held.buf.clone(),
                         version: held.version,
                         resolve: Some(text(OTHER)),
+                        typed_on: None,
                     };
                     let answer = if keep {
                         answer
@@ -364,6 +366,7 @@ fn text_on_its_way_to_an_old_page_asks_once_the_rename_is_given_up() {
                     bytes: text(TYPED),
                     version,
                     resolve: None,
+                    typed_on: None,
                 },
             );
             f.host.record_first("d.md");

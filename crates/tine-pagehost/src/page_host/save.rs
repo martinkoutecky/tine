@@ -61,6 +61,14 @@ impl<F: HostIo> Host<F> {
             self.version = page.version;
         }
         let again = self.pages[key].obs.as_ref() == Some(&bytes);
+        if !again {
+            let was = &self.pages[key];
+            let ours = was.base == Base::Known(bytes.clone()) || was.buf == bytes;
+            self.events.push(Event::Read {
+                page: key.into(),
+                other: !ours,
+            });
+        }
         self.set_page(key, Some(page));
         if again {
             self.events.push(Event::Observed {

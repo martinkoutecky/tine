@@ -8,7 +8,6 @@ import type { PageDto, PageRead } from "../types";
 import { QuickSwitcher } from "../references/view/QuickSwitcher";
 import { materializeQueryWorkspace } from "../query/QueryWorkspace";
 import { setToasts, toasts } from "../toasts";
-import { STALE_VERSION } from "../document/host/protocol";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { bindFileHost } from "./fileHost.test.support";
 
@@ -128,7 +127,7 @@ describe("creators that save outside the document engine", () => {
     // Authored on the materialized file's revision, so the Open granted its
     // version: an ordinary save, not a stale (conflicting) one.
     const last = fh.submit.mock.calls.at(-1)!;
-    expect(last[4]).not.toBe(STALE_VERSION);
+    expect(last[4]).not.toBe(null);
     expect(last[4]).toBe(opened);
     expect(last[3].blocks.map((b) => b.raw)).toEqual(["{{query (todo NOW)}}"]);
     expect(fh.files.get(path)!.rev).toBe("query-edited-rev");

@@ -441,9 +441,11 @@ fn a_duplicate_day_fold_attributes_unsaved_input_opened_through_an_alias() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// A window opens `page` and types text the host holds unsaved. Returns the
-/// host's key for it.
+/// A window opens `page` and types text the host holds unsaved: another
+/// program changes the file under it, or, for a page with merge marks, it was
+/// typed on no text the host knows. Returns the host's key for it.
 fn hold_unsaved<M: serde::Serialize>(
+    root: &Path,
     store: &Store,
     host: &PageHost,
     mail: &mpsc::Receiver<M>,
@@ -455,29 +457,37 @@ fn hold_unsaved<M: serde::Serialize>(
     let opened = host.open(session, id, page).unwrap();
     let opened = serde_json::to_value(opened).unwrap();
     let key = opened["key"].as_str().unwrap();
-    let answer = |id| loop {
+    let until = |right: &dyn Fn(&serde_json::Value) -> bool| loop {
         let mail = mail.recv_timeout(Duration::from_secs(10)).unwrap();
         let mail = serde_json::to_value(mail).unwrap();
-        if mail["answer"]["id"].as_u64() == Some(id) {
+        if right(&mail) {
             break mail;
         }
     };
-    let opened = answer(id);
-    let version = opened["page"]["version"].as_u64().unwrap();
+    let answer = |id| until(&|mail| mail["answer"]["id"].as_u64() == Some(id));
+    let version = |mail: &serde_json::Value| mail["page"]["version"].as_u64();
+    let opened = version(&answer(id));
+    host.shown(session, key, opened.unwrap());
     let mut edited = store.page(page).unwrap().doc;
     edited.pre_block = Some("Unsaved input\n".into());
-    // Input typed against an earlier version stays with the host for review.
-    host.submit(
-        session,
-        id + 1,
-        key,
-        &edited,
-        version - 1,
-        None,
-        &[tine_store::EditKind::SaveBlock],
-    )
-    .unwrap();
+    // The save waits until the other program's text has stood still, so what
+    // that program writes next meets text that is unsaved.
+    let file = root.join(page.as_str());
+    let text = fs::read_to_string(&file).unwrap();
+    let typed_on = if text == MARKED_TEXT {
+        0
+    } else {
+        fs::write(&file, text.clone() + "- outside\n").unwrap();
+        version(&until(&|mail| version(mail) > opened)).unwrap()
+    };
+    let kinds = [tine_store::EditKind::SaveBlock];
+    host.submit(session, id + 1, key, &edited, typed_on, None, &kinds)
+        .unwrap();
     assert_eq!(answer(id + 1)["answer"]["took"], true);
+    if typed_on > 0 {
+        fs::write(&file, text).unwrap();
+        until(&|mail| mail["page"]["conflict"] == true);
+    }
     key.to_owned()
 }
 
@@ -514,7 +524,7 @@ fn assert_unsaved_duplicate_day(
 
     let participant = PageId::from([keeper, stray][blocked]);
     let page = live_path(participant.as_str());
-    let key = hold_unsaved(&store, &host, &rx, &participant);
+    let key = hold_unsaved(root, &store, &host, &rx, &participant);
     if page != participant {
         host.respell_for_tests(&key, &participant, &page);
         assert_eq!(host.read(&participant).unwrap().page, page);
@@ -829,7 +839,7 @@ fn a_marker_resolution_refuses_unsaved_input() {
     .unwrap();
     let review = marker_review(&store);
     let page = PageId::from(MARKED);
-    hold_unsaved(&store, &host, &rx, &page);
+    hold_unsaved(&root, &store, &host, &rx, &page);
     let error = resolve_markers(&store, &host, &review)
         .expect_err("the resolution must refuse unsaved input");
     assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);

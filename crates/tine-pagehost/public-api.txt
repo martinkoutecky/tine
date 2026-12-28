@@ -608,6 +608,8 @@ pub fn tine_pagehost::PageHost::wait_departure(&self, u64, &[(alloc::string::Str
 pub fn tine_pagehost::PageHost::wait_published(&self, u64, &[(alloc::string::String, u64, core::option::Option<alloc::string::String>)], core::time::Duration) -> (tine_pagehost::PageOperation, alloc::vec::Vec<tine_pagehost::PublishedRevision>, alloc::vec::Vec<alloc::string::String>)
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::read(&self, &tine_names::identity::PageId) -> core::result::Result<tine_pagehost::HostRead, tine_pagehost::HostReadError>
+impl tine_pagehost::PageHost
+pub fn tine_pagehost::PageHost::shown(&self, u64, &str, u64)
 impl core::ops::drop::Drop for tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::drop(&mut self)
 pub struct tine_pagehost::PageMail

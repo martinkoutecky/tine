@@ -953,7 +953,7 @@ export type MailAnswer = {
  */
 id: number, 
 /**
- * The page version the answer leaves.
+ * The version of what the window sent, when `took`; else the page's.
  */
 version: number, 
 /**
@@ -1351,7 +1351,12 @@ answer: MailAnswer | null,
 /**
  * Save and draft status.
  */
-notice: MailNotice, };
+notice: MailNotice, 
+/**
+ * The blocks that stand in both versions since the last mail: the ids of
+ * the user's (none: the text before the first bullet) and of the other.
+ */
+twice?: Array<[string | null, string]>, };
 export type PageOpenRefusal = { stage: PageOpenStage, readSource?: "disk" | "held-bytes" | "held-absent" | "held-unindexed" | null, pathMismatch: boolean, nameMismatch: boolean, kindMismatch: boolean, };
 export type PageOpenStage = "route" | "probe";
 export type PageOperation = "applied" | "pending" | "waiting" | "refused" | "read-only" | "no-owner-lock" | "stale" | "uncertain" | "superseded";
@@ -2518,17 +2523,18 @@ export interface Commands {
   page_close: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
   page_delete: { args: { session: number; name: string; kind: PageKind; expectedPath?: string | null }; result: PageOperation };
   page_delete_file: { args: { session: number; path: string; baseRev: string }; result: PageOperation };
-  page_discard: { args: { session: number; id: number; key: string; version: number; keep?: boolean | null }; result: PageRefusal | null };
+  page_discard: { args: { session: number; id: number; key: string; version?: number | null; keep?: boolean | null }; result: PageRefusal | null };
   page_drafts_retry: { args: Record<string, never>; result: void };
   page_icons: { args: { names: Array<string> }; result: { [key in string]: string } };
   page_inventory: { args: Record<string, never>; result: Served<PageInventoryWire> };
   page_modified: { args: Record<string, never>; result: Served<Array<[string, number]>> };
-  page_move: { args: { session: number; id: number; source: [string, PageInput, number]; receiver: [string, PageInput, number]; kinds: Array<EditKind> }; result: PageRefusal | null };
+  page_move: { args: { session: number; id: number; source: [string, PageInput, number | null]; receiver: [string, PageInput, number | null]; kinds: Array<EditKind> }; result: PageRefusal | null };
   page_open: { args: { session: number; pages: Array<OpenPage> }; result: Array<OpenReply> };
   page_owed: { args: { session: number; paths?: Array<string> | null }; result: Array<OwedPage> | null };
   page_print_html: { args: { name: string; opts: PrintOpts; sheets: Array<SheetExport> }; result: string };
   page_save_now: { args: { session: number; keys: Array<string> }; result: void };
-  page_submit: { args: { session: number; id: number; key: string; dto: PageInput; version: number; resolve?: DiskToken | null; kinds: Array<EditKind> }; result: PageRefusal | null };
+  page_shown: { args: { session: number; key: string; version: number }; result: void };
+  page_submit: { args: { session: number; id: number; key: string; dto: PageInput; version?: number | null; resolve?: DiskToken | null; kinds: Array<EditKind> }; result: PageRefusal | null };
   page_unsaved: { args: { session: number }; result: Array<UnsavedPage> | null };
   page_wait: { args: { session: number; needs: Array<PublishedNeed>; boundMs: number; departure: boolean }; result: PublishedWait | null };
   page_window_reloaded: { args: Record<string, never>; result: Reloaded };
@@ -2777,7 +2783,7 @@ export abstract class NativePassThrough {
   pageAliasGroup(name: IpcPayload<"page_alias_group">["name"]) { return this.call("page_alias_group", { name }); }
   pageBacklinkCounts() { return this.call("page_backlink_counts"); }
   pageClose(session: IpcPayload<"page_close">["session"], id: IpcPayload<"page_close">["id"], key: IpcPayload<"page_close">["key"]) { return this.call("page_close", { session, id, key }); }
-  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"], version: IpcPayload<"page_discard">["version"], keep?: IpcPayload<"page_discard">["keep"]) { return this.call("page_discard", { session, id, key, version, keep }); }
+  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"], version?: IpcPayload<"page_discard">["version"], keep?: IpcPayload<"page_discard">["keep"]) { return this.call("page_discard", { session, id, key, version, keep }); }
   pageDraftsRetry() { return this.call("page_drafts_retry"); }
   pageIcons(names: IpcPayload<"page_icons">["names"]) { return this.call("page_icons", { names }); }
   pageInventory() { return this.call("page_inventory"); }
@@ -2786,6 +2792,7 @@ export abstract class NativePassThrough {
   pageOwed(session: IpcPayload<"page_owed">["session"], paths?: IpcPayload<"page_owed">["paths"]) { return this.call("page_owed", { session, paths }); }
   pagePrintHtml(name: IpcPayload<"page_print_html">["name"], opts: IpcPayload<"page_print_html">["opts"], sheets: IpcPayload<"page_print_html">["sheets"]) { return this.call("page_print_html", { name, opts, sheets }); }
   pageSaveNow(session: IpcPayload<"page_save_now">["session"], keys: IpcPayload<"page_save_now">["keys"]) { return this.call("page_save_now", { session, keys }); }
+  pageShown(session: IpcPayload<"page_shown">["session"], key: IpcPayload<"page_shown">["key"], version: IpcPayload<"page_shown">["version"]) { return this.call("page_shown", { session, key, version }); }
   pageSubmit(session: IpcPayload<"page_submit">["session"], id: IpcPayload<"page_submit">["id"], key: IpcPayload<"page_submit">["key"], dto: IpcPayload<"page_submit">["dto"], version: IpcPayload<"page_submit">["version"], resolve: IpcPayload<"page_submit">["resolve"], kinds: IpcPayload<"page_submit">["kinds"]) { return this.call("page_submit", { session, id, key, dto, version, resolve, kinds }); }
   pageUnsaved(session: IpcPayload<"page_unsaved">["session"]) { return this.call("page_unsaved", { session }); }
   pageWait(session: IpcPayload<"page_wait">["session"], needs: IpcPayload<"page_wait">["needs"], boundMs: IpcPayload<"page_wait">["boundMs"], departure: IpcPayload<"page_wait">["departure"]) { return this.call("page_wait", { session, needs, boundMs, departure }); }

@@ -67,6 +67,7 @@ pub fn tine_store::host_seam::HostStore<'_>::valid_page_spot(&self, &tine_names:
 pub fn tine_store::host_seam::HostStore<'_>::view_current(&self, &tine_store::host_seam::HostView) -> bool
 impl tine_store::host_seam::HostStore<'_>
 pub fn tine_store::host_seam::HostStore<'_>::bytes_hold_block_id(&self, &tine_names::identity::PageId, &[u8], &str) -> bool
+pub fn tine_store::host_seam::HostStore<'_>::join_page(&self, &tine_names::identity::PageId, core::option::Option<&[u8]>, &tine_text::doc::Document, &[u8]) -> core::option::Option<(alloc::string::String, tine_text::doc::Document, alloc::vec::Vec<(core::option::Option<alloc::string::String>, alloc::string::String)>)>
 pub fn tine_store::host_seam::HostStore<'_>::note_page(&self, &tine_names::identity::PageId, core::option::Option<&[u8]>)
 pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_bytes(&self, &tine_names::identity::PageId, &[u8], core::option::Option<&tine_text::doc::Document>) -> std::io::error::Result<core::option::Option<tine_index::model::PageDto>>
 pub fn tine_store::host_seam::HostStore<'_>::page_dto_for_document(&self, &tine_names::identity::PageId, tine_text::doc::Document) -> tine_index::model::PageDto

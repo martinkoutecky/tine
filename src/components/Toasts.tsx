@@ -13,7 +13,7 @@ import { bindingOwner } from "../owned";
 // Bottom-right transient notifications.
 export function Toasts(): JSX.Element {
   return (
-    <div class="toast-stack">
+    <div class="toast-stack" role="status">
       <For each={toasts()}>
         {(t) => (
           <div
@@ -34,7 +34,7 @@ export function Toasts(): JSX.Element {
                 onClick={(e) => {
                   e.stopPropagation();
                   t.action!.run();
-                  dismissToast(t.id);
+                  if (!t.action!.stays) dismissToast(t.id);
                 }}
               >
                 {render(toUiText(t.action!.label))}

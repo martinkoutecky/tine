@@ -43,6 +43,13 @@ const touch = (type: string, x: number, y: number) => {
 let saved: { page: PageDto; kinds: EditKinds }[];
 let configWrites: FavoritesChange[];
 beforeEach(async () => {
+  // The page host and the store read one disk: an Open names the revision the store's read gives.
+  const listen = backend().onPageMail.bind(backend());
+  vi.spyOn(backend(), "onPageMail").mockImplementation((cb) => listen((mail) => {
+    if (!mail.answer || !mail.page || !mail.key.startsWith("pages/Favorites")) return cb(mail);
+    void backend().getPage(mail.key.slice("pages/".length).replace(/\.\w+$/, ""), "page").then((read) =>
+      cb({ ...mail, page: { ...mail.page!, disk: read ? { kind: "file", rev: read.rev! } : { kind: "no-file" } } }));
+  }));
   await bindTestHost();
   saved = [];
   configWrites = [];

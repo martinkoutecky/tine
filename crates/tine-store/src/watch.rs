@@ -188,8 +188,9 @@ impl Observations {
 }
 
 /// How long a held page's read waits for its forwarded observation,
-/// and the page host's `OPERATION_WAIT`.
-pub const OBSERVED_WAIT: Duration = Duration::from_secs(10);
+/// and the page host's `OPERATION_WAIT`: longer than a save waits for another
+/// program that is still writing (10 s).
+pub const OBSERVED_WAIT: Duration = Duration::from_secs(12);
 
 thread_local! {
     /// Set on the thread that runs forwarded observations (the page host's

@@ -36,7 +36,7 @@ describe("§8 planned sequences", () => {
       expect(textOf(submit.dto)).toBe("a typed");
       expect(moves.map((call) => textOf(call.receiver[1]))).toEqual(["b\na typed", "b\na typed\nc"]);
       // Step 2's receiver version is the one step 1's answer left.
-      expect(moves[1].receiver[2]).toBeGreaterThan(moves[0].receiver[2]);
+      expect(moves[1].receiver[2]).toBeGreaterThan(moves[0].receiver[2]!);
       expect(doc.text("B")).toBe("b\na typed\nc");
       expect(client.isFrozen("A")).toBe(false);
     } finally {

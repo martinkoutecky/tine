@@ -69,8 +69,39 @@ pub(super) fn parse_page_unkeyed(e: &PageEntry, content: &str) -> (Document, Dis
     (doc, rev)
 }
 
+/// `block` for each of the blocks, in page order.
+pub(super) fn each_block<'a>(blocks: &'a [DocBlock], block: &mut impl FnMut(&'a DocBlock)) {
+    for one in blocks {
+        block(one);
+        each_block(&one.children, block);
+    }
+}
+
+/// The keys the blocks of a joined page have: the user's on their page, and the others theirs, once.
+pub(super) fn join_keys(
+    joined: &tine_text::join::Joined,
+    mine: &Document,
+    theirs: &Document,
+) -> Vec<Option<BlockId>> {
+    let [mine, theirs] = [mine, theirs].map(|page| {
+        let mut keys = Vec::new();
+        each_block(&page.roots, &mut |block| keys.push(block.uuid.clone()));
+        keys
+    });
+    let mut keys: Vec<_> = (joined.mine.iter())
+        .map(|at| Some(mine[(*at)?].clone()))
+        .collect();
+    let mut taken: HashSet<_> = keys.iter().flatten().cloned().collect();
+    for (key, at) in keys.iter_mut().zip(&joined.theirs) {
+        if let Some(at) = at {
+            *key = Some(theirs[*at].clone()).filter(|theirs| taken.insert(theirs.clone()));
+        }
+    }
+    keys
+}
+
 /// Give the blocks, in page order, the `ids` that are there.
-fn give(blocks: &mut [DocBlock], ids: &mut impl Iterator<Item = Option<BlockId>>) {
+pub(super) fn give(blocks: &mut [DocBlock], ids: &mut impl Iterator<Item = Option<BlockId>>) {
     for block in blocks {
         if let Some(id) = ids.next().flatten() {
             block.uuid = id;

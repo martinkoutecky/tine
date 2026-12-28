@@ -774,7 +774,7 @@ fn valid_property_input(key: &str, value: Option<&str>) -> bool {
         && value.is_none_or(|v| !v.contains(['\n', '\r']))
 }
 impl BlockRegions {
-    fn planning_removal(raw: &str, p: &Planning) -> Range {
+    pub(crate) fn planning_removal(raw: &str, p: &Planning) -> Range {
         if raw[p.timestamp.1..p.line.1].trim().is_empty() {
             p.line
         } else {

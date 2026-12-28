@@ -15,7 +15,6 @@ use tine_index::model::PageDto;
 use tine_names::{FileId, PageId};
 use tine_store::host_seam::Stamp;
 use tine_store::{EditKind, FileRev, PageRefusal, Store, TypedOn, Why};
-use tine_text::doc::Document;
 
 /// The graph binding's page host. Every command carries the window
 /// generation and a strictly increasing request id (§3.1).
@@ -228,7 +227,7 @@ pub enum AnswerOutcome {
 pub struct MailAnswer {
     /// The request id answered.
     pub id: u64,
-    /// The page version the answer leaves.
+    /// The version of what the window sent, when `took`; else the page's.
     pub version: u64,
     /// The request's input became the buffer.
     pub took: bool,
@@ -291,6 +290,11 @@ pub struct PageMail {
     pub(crate) answer: Option<MailAnswer>,
     /// Save and draft status.
     pub(crate) notice: MailNotice,
+    /// The blocks that stand in both versions since the last mail: the ids of
+    /// the user's (none: the text before the first bullet) and of the other.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Twice>>", optional))]
+    pub(crate) twice: Vec<Twice>,
 }
 
 /// A host page operation's disposition (delete, rename).
@@ -369,6 +373,8 @@ pub(super) struct MailFacts {
     pub refused: Option<Refusal>,
     /// The key's current spelling, to parse its bytes as that file.
     pub spelling: String,
+    /// The blocks that stand in both versions since the last mail.
+    pub twice: Vec<Twice>,
     /// The binding's own notices (§5, Q9).
     pub binding: BindingNotice,
     /// The window session current when the mail was collected.
@@ -569,6 +575,7 @@ impl Book {
         }
         let mut answered = BTreeMap::new();
         let mut refused = BTreeMap::new();
+        let mut twice = BTreeMap::new();
         for event in &events {
             match event {
                 Event::Answer { page, answer } => {
@@ -637,6 +644,25 @@ impl Book {
                         delivery.confirmed.push((spelling, stamp));
                     }
                 }
+                Event::Joined {
+                    page,
+                    sent,
+                    version,
+                    bytes,
+                    document,
+                    twice: blocks,
+                } => {
+                    let versions = self.versions.entry(page.clone()).or_default();
+                    let handoff = Handoff {
+                        session: versions.get(sent).and_then(|sent| sent.session),
+                        bytes: bytes.clone(),
+                        document: document.clone(),
+                        ..Handoff::default()
+                    };
+                    // The same text as was sent: the window has it.
+                    versions.entry(*version).or_insert(handoff);
+                    twice.insert(page.clone(), blocks.clone());
+                }
                 Event::Refused { page, id, reason } => {
                     refused.insert((page.clone(), *id), *reason);
                 }
@@ -683,7 +709,7 @@ impl Book {
             work(Work::Book, 1);
             *id > applied
         });
-        let pages = &host.pages;
+        let (pages, named) = (&host.pages, &host.named);
         let job = host.job.as_ref().map(|job| (&job.page, job.version));
         let keys: Vec<_> = host.outbox.keys().cloned().collect();
         work(Work::Book, keys.len());
@@ -694,6 +720,7 @@ impl Book {
             versions.retain(|version, _| {
                 work(Work::Book, 1);
                 pages.get(&page).is_some_and(|p| p.version == *version)
+                    || (named.get(&page)).is_some_and(|named| named.text(*version).is_some())
                     || job == Some((&page, *version))
             });
             if versions.is_empty() {
@@ -701,6 +728,13 @@ impl Book {
             }
         }
         for page in keys {
+            // A text the window cannot be sent yet waits here, a newer one in its place. An answer does not: the window
+            // shows no other text than the answer's then.
+            let mail = &host.outbox[&page];
+            let newest = mail.page.as_ref().filter(|_| mail.answer.is_none());
+            if newest.is_some_and(|state| !host.sends(&page, state.version)) {
+                continue;
+            }
             let Some(mail) = host.receive(&page) else {
                 continue;
             };
@@ -712,6 +746,9 @@ impl Book {
                 }
                 _ => false,
             };
+            if let Some(state) = mail.page.as_ref().filter(|_| !exact) {
+                host.sent(&page, state.version, state.buf.clone());
+            }
             // Also where the page took the file's layout at this version
             // (`Host::adopt_read`): the same outline keeps its block ids.
             let submitted = mail.page.as_ref().and_then(|s| {
@@ -723,11 +760,12 @@ impl Book {
                 .as_ref()
                 .and_then(|answer| refused.get(&(page.clone(), answer.id)).copied());
             delivery.mail.push((
-                page,
+                page.clone(),
                 mail,
                 MailFacts {
                     notice: Notice::default(),
                     content: !exact,
+                    twice: twice.remove(&page).unwrap_or_default(),
                     submitted,
                     refused,
                     spelling: String::new(),
@@ -764,6 +802,7 @@ impl Book {
                     MailFacts {
                         notice: Notice::default(),
                         content: false,
+                        twice: vec![],
                         submitted: None,
                         refused: None,
                         spelling: String::new(),
@@ -917,10 +956,6 @@ impl Stopped {
         PageHost::launch(self.launch)
     }
 }
-
-/// The version a request carries when it was typed on no version the host
-/// holds: host versions start at 1, so it is always stale.
-const STALE: u64 = 0;
 
 /// A request to a driver that ended: nothing answers (a host that panicked).
 const ENDED: &str = "page host driver ended";
@@ -1144,60 +1179,6 @@ impl PageHost {
         })
     }
 
-    /// The comparison source for a page DTO typed on `version` (§3.2, Q1),
-    /// the resolve base, and the version the request carries. An ordinary
-    /// submit on the current version compares with the host buffer at that
-    /// version. A resolve compares with exactly the bytes its token names,
-    /// which become its base: one snapshot, so the bytes checked are the
-    /// bytes the resolve installs and replaces, whatever is observed later.
-    /// What the text was typed on is the page's answer (`Page::base`): typed on
-    /// no file, it was not edited from those bytes.
-    /// A stale submit has no trustworthy source. So has a resolve whose token
-    /// no longer names the observed disk state: the host no longer holds the
-    /// bytes the user chose to overwrite, so it is admitted as stale input
-    /// (`STALE`; the model's `submitTo` makes it a conflict with an unknown
-    /// base) and the window is shown the newer disk to resolve again.
-    fn source(
-        &self,
-        key: &str,
-        version: u64,
-        resolve: Option<&DiskToken>,
-    ) -> (String, Option<Source>, Option<Text>, u64) {
-        let (key, resolve) = (key.to_owned(), resolve.cloned());
-        let unknown = (key.clone(), None, None, STALE);
-        let read = move |state: &State<ProductionIo, SystemClock>| {
-            let host = &state.progress.host;
-            let spelling = if host.keys.contains(&key) {
-                host.fs.spelling(&key)
-            } else {
-                key.clone()
-            };
-            match (resolve.as_ref(), host.pages.get(&key)) {
-                (Some(token), Some(page)) => match &page.obs {
-                    Some(obs) if DiskToken::of(obs) == *token => {
-                        let source = match page.base {
-                            Base::Known(None) => Source::Replaced(obs.clone()),
-                            _ => Source::EditedFrom(obs.clone(), None),
-                        };
-                        (spelling, Some(source), Some(obs.clone()), version)
-                    }
-                    _ => (spelling, None, None, STALE),
-                },
-                (Some(_), None) => (spelling, None, None, STALE),
-                (None, Some(page)) if page.version == version => {
-                    let sent = state.book.versions.get(&key).and_then(|v| v.get(&version));
-                    let sent = sent.filter(|h| h.bytes == page.buf);
-                    let sent = sent.map(|h| h.document.clone());
-                    let source = Source::EditedFrom(page.buf.clone(), sent);
-                    (spelling, Some(source), None, version)
-                }
-                (None, _) => (spelling, None, None, version),
-            }
-        };
-        // A host that ended admits nothing: the request is stale.
-        self.driver.shared.read(read).unwrap_or(unknown)
-    }
-
     /// The per-submit checks and serialization (§3.2), before admission.
     fn serialize(
         &self,
@@ -1254,7 +1235,12 @@ impl PageHost {
         resolve: Option<&DiskToken>,
         kinds: &[EditKind],
     ) -> Result<(), PageRefusal> {
-        let (spelling, source, base, version) = self.source(key, version, resolve);
+        let Found {
+            spelling,
+            source,
+            base,
+            text,
+        } = self.source(key, version, resolve);
         let (bytes, handoff) = self.serialize(session, &spelling, dto, source.as_ref(), kinds)?;
         // L9-04: every live resolution, including whole-page Keep mine, keeps
         // the reviewed disk bytes before any submit can publish over them.
@@ -1270,6 +1256,10 @@ impl PageHost {
                 bytes,
                 version,
                 resolve: base,
+                typed_on: Some(Typed {
+                    text,
+                    document: handoff.document.clone(),
+                }),
             },
         };
         self.admit(session, request, vec![(key.into(), handoff)])
@@ -1288,12 +1278,17 @@ impl PageHost {
     ) -> Result<(), PageRefusal> {
         let (source_key, source_dto, source_version) = source;
         let (receiver_key, receiver_dto, receiver_version) = receiver;
-        let (spelling, old, ..) = self.source(source_key, source_version, None);
+        let on = self.source(source_key, source_version, None);
         let (source_text, source_handoff) =
-            self.serialize(session, &spelling, source_dto, old.as_ref(), kinds)?;
-        let (spelling, old, ..) = self.source(receiver_key, receiver_version, None);
-        let (receiver_text, receiver_handoff) =
-            self.serialize(session, &spelling, receiver_dto, old.as_ref(), kinds)?;
+            self.serialize(session, &on.spelling, source_dto, on.source.as_ref(), kinds)?;
+        let on = self.source(receiver_key, receiver_version, None);
+        let (receiver_text, receiver_handoff) = self.serialize(
+            session,
+            &on.spelling,
+            receiver_dto,
+            on.source.as_ref(),
+            kinds,
+        )?;
         let request = Request {
             id,
             generation: 0,
@@ -1351,7 +1346,7 @@ impl PageHost {
         keep: Option<bool>,
     ) -> Result<(), PageRefusal> {
         if keep == Some(true) {
-            let file = PageId::from(self.source(key, version, None).0).file();
+            let file = PageId::from(self.source(key, version, None).spelling).file();
             tine_engine::check_admission(&self.store, &file, None, None, true)?;
         }
         let request = Request {
@@ -1451,6 +1446,9 @@ mod bridge;
 use bridge::index;
 use bridge::Bridge;
 
+#[path = "binding_source.rs"]
+mod source;
+use source::Found;
 #[path = "binding_retained.rs"]
 mod retained;
 

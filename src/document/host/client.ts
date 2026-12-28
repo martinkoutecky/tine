@@ -18,9 +18,11 @@ import type { Format, PageDto, PageKind } from "../../types";
 import { cutSourceMatches } from "../cutSource";
 import { inFileFormat, type Fold } from "../convert";
 import type { ExternalChangeUi } from "../external";
-import { STALE_VERSION, type HostPort } from "./protocol";
+import type { HostPort } from "./protocol";
 import { Unproved } from "./unproved";
 import type { MailNotice, MailPage, PageMail } from "../../interface/ipc.gen";
+
+export type Twice = NonNullable<PageMail["twice"]>[number];
 
 /** What the installed text's bytes were: a file revision, a proved absence, or unknown. */
 export type BaselineRev = { kind: "file"; rev: string } | { kind: "no-file" } | { kind: "unknown" };
@@ -69,6 +71,9 @@ export interface DocumentPort {
   published(name: string, rev: string | null): void;
   /** Retire read applicability when the host releases this window's page. */
   released(name: string): void;
+  /** The host joined two versions of the page, and these blocks stand in both: the user's (null: the text before the
+   * first bullet) and the other's. */
+  twice(name: string, blocks: readonly Twice[]): void;
 }
 
 export interface AssetWrites {
@@ -568,7 +573,7 @@ export class HostClient {
     page.sentSeq = page.editSeq;
     page.kinds = [];
     this.unproved.sent(name); // text typed from here on is not what is given up
-    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!, page.version ?? STALE_VERSION));
+    return this.request(page, "discard", (id) => this.host.discard(this.session, id, page.key!, page.version));
   }
 
   /** A two-page move (model `wOpTo`): both endpoints open, idle and clean. The
@@ -591,8 +596,8 @@ export class HostClient {
     this.sent(a, id, sourceDto, folds[0]);
     this.sent(b, id, receiverDto, folds[1]);
     const answers = Promise.all([a, b].map((page) => new Promise<Answered>((resolve) => page.answered.push(resolve))));
-    void this.host.move(this.session, id, [a.key!, sourceDto, a.version ?? STALE_VERSION],
-      [b.key!, receiverDto, b.version ?? STALE_VERSION], kinds).then((refusal) => {
+    void this.host.move(this.session, id, [a.key!, sourceDto, a.version],
+      [b.key!, receiverDto, b.version], kinds).then((refusal) => {
       if (refusal) {
         // Not admitted: nothing was sent. Put the endpoints back as they were
         // (both were clean), so no half of the move is ever sent as a submit.
@@ -691,17 +696,16 @@ export class HostClient {
     this.edited(page);
     this.doc.install(page.name, { kind: "page", dto: merged });
     return this.request(page, "submit", (id) =>
-      this.host.submit(this.session, id, page.key!, merged, ticket.version ?? STALE_VERSION, ticket.disk, ["replace-page"]), [], merged, fold);
+      this.host.submit(this.session, id, page.key!, merged, ticket.version, ticket.disk, ["replace-page"]), [], merged, fold);
   }
 
   // ------------------------------------------------------------- creation (R4)
 
   /** Create a page: open it, require the disk state the caller expects (none by
-   * default: an existing file is "exists" and nothing is written; an `expected`
-   * token that no longer holds sends the text stale, so it becomes a conflict),
+   * default: any other is "exists" and nothing is written),
    * submit due now, and return once the answered version is published. */
   async createPage(name: string, dto: PageDto,
-    options: { kinds?: EditKinds; expected?: DiskToken; refusedNow?: () => string | null; at?: { path: string; day?: number }; requireExpected?: boolean } = {}):
+    options: { kinds?: EditKinds; expected?: DiskToken; refusedNow?: () => string | null; at?: { path: string; day?: number } } = {}):
     Promise<{ kind: "created"; key: string; path: string; version: number } | { kind: "exists" } | { kind: "unpublished" }
       | { kind: "refused"; refusal: Refusal | null }> {
     if (options.at && !this.creationSlotMatches(name, options.at.path, true))
@@ -720,13 +724,13 @@ export class HostClient {
       const expected = options.expected ?? { kind: "no-file" };
       const current = sameToken(disk, expected);
       // Without a file the host can still hold the page's text, recovered after a crash.
-      if (options.expected ? !current && options.requireExpected : !current || page.observed?.held) return { kind: "exists" };
+      if (!current || (!options.expected && page.observed?.held)) return { kind: "exists" };
       // The page is held in the format of its host-supplied file path (ORG-CREATED-FORMAT).
       const held = inFileFormat(dto, page.path!);
       this.doc.install(name, { kind: "page", dto: held });
       this.edited(page);
       const answer = await this.request(page, "submit", (id) => this.host.submit(this.session, id, page.key!, held,
-        current ? page.version ?? STALE_VERSION : STALE_VERSION, null, options.kinds ?? ["create-page"]), [], held);
+        page.version, null, options.kinds ?? ["create-page"]), [], held);
       if (!answer.took || page.needed === null) return { kind: "refused", refusal: answer.refusal };
       const version = page.needed;
       await this.saveNow([page.key!]);
@@ -748,10 +752,9 @@ export class HostClient {
 
   /** Watch for Tine's own save of a version of `name` whose sent text held every
    * block in `ids`. `proved` turns true, and stays, when a publication wait
-   * reports the page's own-save version EQUAL to the newest version the host
-   * took, and the DTO it took held them: a later version proves nothing (Use
-   * disk leaves the page clean at one without them), an older one is not the
-   * text the page holds now. The window's document speaks only through the fold
+   * reports an own save of the newest version the host took, or a later one (that
+   * text joined with another writer's), and the DTO it took held them; an older
+   * one is not the text the page holds now. The window's document speaks only through the fold
    * its projection reports with the text it sends (`heldIds`). A watch keeps
    * that one version, however long a save stays blocked, and keeps the page
    * open until it is proved or released. A session change, a release or a
@@ -788,9 +791,7 @@ export class HostClient {
     if (!page) return;
     let proved = false;
     for (const watch of page.watches) {
-      if (!watch.dead && watch.held === version && !watch.proved) watch.proved = proved = true;
-      // Own-save versions only rise: an older taken version is never written now.
-      if (watch.held !== null && watch.held < version) watch.held = null;
+      if (!watch.dead && watch.held !== null && watch.held <= version && !watch.proved) watch.proved = proved = true;
     }
     // The page stayed open for this watch (`maybeClose`); it may close now.
     if (proved) queueMicrotask(() => this.maybeClose(page));
@@ -957,6 +958,7 @@ export class HostClient {
     const answer = mail.answer;
     if (answer && page.phase.kind === "inFlight" && answer.id === page.phase.id) this.answer(page, mail);
     else this.push(page, mail);
+    if (mail.twice?.length) this.doc.twice(page.name, mail.twice);
   }
 
   /** The answer to the page's outstanding request, consumed exactly once (S4). */
@@ -1065,7 +1067,7 @@ export class HostClient {
   /** A hold ended (unpin, an editor left, a block move finished, or the user took
    * the held external change when `acceptPush`): install held content if no local
    * input exists and nothing is outstanding; input typed meanwhile keeps its
-   * version, so it is sent stale and becomes a conflict. */
+   * version, and the host joins it with that content. */
   release(name: string, acceptPush = false): void {
     const page = this.pages.get(name);
     if (!page) return;
@@ -1158,7 +1160,8 @@ export class HostClient {
    * buffer is the disk's bytes, and those bytes are the ones the input's text
    * was installed from, on the same entry, kind, format and page instance.
    * Anything else (unknown revision, a held or notice-only observation, another
-   * file with the same bytes) keeps no version: the input is sent stale. */
+   * file with the same bytes) keeps no version: the host joins the input with its text
+   * as begun in two places. */
   private openGrants(page: Page, mail: MailPage): boolean {
     const base = page.baseline;
     if (!base || this.doc.facts(page.name)?.instance !== base.instance) return false;
@@ -1209,6 +1212,7 @@ export class HostClient {
   private install(page: Page, content: Content, version: number): void {
     this.doc.install(page.name, content);
     page.version = version;
+    if (page.key) void this.host.shown(this.session, page.key, version);
     page.delivery = null;
     page.pending = new PendingBases();
     const instance = this.instanceOf(page);
@@ -1245,7 +1249,7 @@ export class HostClient {
     const kinds = page.kinds.length ? page.kinds : ["replace-page" as const];
     page.kinds = [];
     void this.request(page, "submit", (id) => this.host.submit(this.session, id, page.key!, dto,
-      page.version ?? STALE_VERSION, null, [kinds[0], ...kinds.slice(1)]), kinds, dto, text.fold);
+      page.version, null, [kinds[0], ...kinds.slice(1)]), kinds, dto, text.fold);
   }
 
   /** Capture synchronously and send; resolves with the request's answer. `dto` is

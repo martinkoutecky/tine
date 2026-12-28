@@ -20,9 +20,8 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
         // The linking page conflicts, so the old page's removal waits.
         live.faults(Phase::PageTemp, 10_000);
         assert!(rename(&live.host, &live.store).is_err());
-        let (key, _) = live.open(REF);
-        let id = live.submit(&key, "- typed\n", 0, None).unwrap();
-        live.answer(&key, id);
+        let (key, page) = live.open(REF);
+        live.conflict(&key, "- typed\n", page.version, "- another program's\n");
         clear_faults(live);
         live.until_disk(NEW, "- old\n");
         until("the new page is saved", || {

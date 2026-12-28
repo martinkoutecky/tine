@@ -199,7 +199,8 @@ fn review_f7_missing_backend_refusal_guards_are_called_directly() {
             RequestKind::Submit {
                 bytes: text("unheld"),
                 version: 0,
-                resolve: None
+                resolve: None,
+                typed_on: None,
             }
         ),
         Disposition::Refused

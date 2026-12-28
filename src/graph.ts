@@ -889,7 +889,7 @@ export async function ensureJournalTemplateForDay(
       let createErr: unknown;
       try {
         await createPage(input.name, { ...prepared, name: existing.name }, {
-          baseRev: existing.rev ?? null, bindingGeneration: binding.backendGeneration, requireExpected: true, refusedNow,
+          baseRev: existing.rev ?? null, bindingGeneration: binding.backendGeneration, refusedNow,
         });
       } catch (error) { createErr = error; }
       if (createErr instanceof CreatePageRefusal) {

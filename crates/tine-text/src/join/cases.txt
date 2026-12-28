@@ -1,0 +1,670 @@
+a similar block beside the one both changed
+- call Ann today
+=
+- call Ann today please
+=
+- call Bob today
+- call Ann tonight
+=
+- call Bob today please
+- call Ann tonight
+= twice 0
+
+your child under a block the program replaced
+- call Ann today
+=
+- call Ann today
+	- her number
+=
+- call Bob today
+- call Ann tonight
+=
+- call Bob today
+	- her number
+- call Ann tonight
+= twice 0
+
+equal tasks under swapped parents, you tick Tuesday's
+- Mon
+	- TODO water
+- Tue
+	- TODO water
+=
+- Mon
+	- TODO water
+- Tue
+	- DONE water
+=
+- Tue
+	- TODO water
+- Mon
+	- TODO water
+=
+- Tue
+	- DONE water
+- Mon
+	- TODO water
+= twice 0
+
+you remove Eve, the program moved her and removed Joe
+- TODO call Eve now
+- TODO call Ann today
+- TODO call Joe now
+=
+- TODO call Ann today
+- TODO call Joe now
+=
+- TODO call Ann today
+- TODO call Eve now
+=
+- TODO call Ann today
+- TODO call Eve now
+= twice 0
+
+his number under Joe, whom the program removed
+- TODO call Eve now
+- TODO call Ann today
+- TODO call Joe now
+=
+- TODO call Eve now
+- TODO call Ann today
+- TODO call Joe now
+	- his number
+=
+- TODO call Ann today
+- TODO call Eve now
+=
+- TODO call Ann today
+- TODO call Eve now
+	- his number
+= twice 0
+
+both put one block under another parent
+- p one
+	- kid
+- q two
+=
+- p one
+- q two
+	- kid
+=
+- p one
+- new
+	- kid
+- q two
+=
+- p one
+- new
+- q two
+	- kid
+= twice 0
+
+you change a line, the program changes it too and moves its neighbour
+- Plan
+	- call Ann today
+	- pay the rent
+- Later
+=
+- Plan
+	- call Eve today
+	- pay the rent
+- Later
+=
+- Plan
+	- call Bob today
+- Later
+	- pay the rent
+=
+- Plan
+	- call Eve today
+	- call Bob today
+- Later
+	- pay the rent
+= twice 1
+
+equal parents swapped, you tick the first
+- TODO buy
+	- milk
+- TODO buy
+	- bread
+=
+- DONE buy
+	- milk
+- TODO buy
+	- bread
+=
+- TODO buy
+	- bread
+- TODO buy
+	- milk
+=
+- DONE buy
+- TODO buy
+	- bread
+- TODO buy
+	- milk
+= twice 0
+
+both fill the only blank, the program adds one
+- Ann
+	- 
+- Bob
+=
+- Ann
+	- her number
+- Bob
+=
+- Ann
+	- phone
+- Bob
+	- 
+=
+- Ann
+	- her number
+	- phone
+- Bob
+	-
+= twice 1
+
+ticked, and the same text made anew below; you type in it
+- TODO buy
+=
+- TODO buy milk
+=
+- DONE buy
+- TODO buy
+=
+- DONE buy
+- TODO buy milk
+= twice 0
+
+you tick Ann, the program removed her and wrote Bob elsewhere
+- Home
+	- TODO call Ann about the rent
+- Work
+=
+- Home
+	- DONE call Ann about the rent
+- Work
+=
+- Home
+- Work
+	- TODO call Bob about the car
+=
+- Home
+	- DONE call Ann about the rent
+- Work
+	- TODO call Bob about the car
+= twice 0
+
+you tick Ann, the program wrote Bob in her place
+- TODO call Ann about the rent
+=
+- DONE call Ann about the rent
+=
+- TODO call Bob about the rent
+=
+- DONE call Bob about the rent
+= twice 0
+
+both add a block with one id
+- a
+=
+- a
+- mine here
+  id:: 64f0
+=
+- a
+- theirs there
+  id:: 64f0
+=
+- a
+- mine here
+  id:: 64f0
+- theirs there
+= twice 0
+
+a link is one word
+- see [[Big Red Book]] today
+=
+- see [[Big]] today
+=
+- see [[My Big Red Book]] today
+=
+- see [[Big]] today
+- see [[My Big Red Book]] today
+= twice 1
+
+code: other lines, one between
+- ```
+  let a = 1;
+  let b = 2;
+  let c = 3;
+  ```
+=
+- ```
+  let a = 10;
+  let b = 2;
+  let c = 3;
+  ```
+=
+- ```
+  let a = 1;
+  let b = 2;
+  let c = 30;
+  ```
+=
+- ```
+  let a = 10;
+  let b = 2;
+  let c = 30;
+  ```
+= twice 0
+
+code: the same line
+- ```
+  let a = 1;
+  let b = 2;
+  ```
+	- note
+=
+- ```
+  let a = 10;
+  let b = 2;
+  ```
+	- note
+=
+- ```
+  let a = 7;
+  let b = 2;
+  ```
+	- note
+=
+- ```
+  let a = 10;
+  let b = 2;
+  ```
+	- note
+- ```
+  let a = 7;
+  let b = 2;
+  ```
+= twice 1
+
+Chinese: each sign is a word
+- 今天给安娜打电话
+=
+- 明天给安娜打电话
+=
+- 今天给安娜写信
+=
+- 明天给安娜写信
+= twice 0
+
+a block you moved and changed, the program changed it too
+- a
+- call Ann
+- b
+- c
+=
+- a
+- b
+- c
+- call Ann now
+=
+- a
+- call Ann at noon
+- b
+- c
+=
+- a
+- call Ann at noon
+- b
+- c
+- call Ann now
+= twice 0
+
+three equal tasks: you tick the first, the program the last
+- TODO water
+- TODO water
+- TODO water
+=
+- DONE water
+- TODO water
+- TODO water
+=
+- TODO water
+- TODO water
+- DONE water
+=
+- DONE water
+- TODO water
+- DONE water
+= twice 0
+
+the program ticks five in a row, you change one
+- TODO one a
+- TODO two b
+- TODO three c
+- TODO four d
+- TODO five e
+=
+- TODO one a
+- TODO two b
+- TODO three c x
+- TODO four d
+- TODO five e
+=
+- DONE one a
+- DONE two b
+- DONE three c
+- DONE four d
+- DONE five e
+=
+- DONE one a
+- DONE two b
+- DONE three c x
+- DONE four d
+- DONE five e
+= twice 0
+
+both write at the end of one block
+- plan
+=
+- plan mine
+=
+- plan theirs
+=
+- plan mine
+- plan theirs
+= twice 1
+
+you press Enter in the middle, the program ticks the block
+- TODO call Ann and Bob today
+	- number
+=
+- TODO call Ann
+- and Bob today
+	- number
+=
+- DONE call Ann and Bob today
+	- number
+=
+- DONE call Ann
+- and Bob today
+	- number
+= twice 0
+
+you indent a section, the program adds a child to it
+- a
+- section
+	- one
+=
+- a
+	- section
+		- one
+=
+- a
+- section
+	- one
+	- log
+=
+- a
+	- section
+		- one
+		- log
+= twice 0
+
+you add a block at the end, the program a child under the last
+- day
+	- log one
+=
+- day
+	- log one
+- mine
+=
+- day
+	- log one
+	- log two
+=
+- day
+	- log one
+	- log two
+- mine
+= twice 0
+
+you remove a section, the program ticks a line in it
+- a
+- section
+	- TODO one
+	- two
+- b
+=
+- a
+- b
+=
+- a
+- section
+	- DONE one
+	- two
+- b
+=
+- a
+- section
+	- DONE one
+- b
+= twice 0
+
+you outdent the last line, the program adds one below it
+- p
+	- c1
+	- c2
+=
+- p
+	- c1
+- c2
+=
+- p
+	- c1
+	- c2
+	- c3
+=
+- p
+	- c1
+- c2
+	- c3
+= twice 0
+
+you typed on over the text you sent (old = what you sent, not the joined page)
+- plan u1
+=
+- plan u1 u2
+=
+- plan u1
+- program log
+=
+- plan u1 u2
+- program log
+= twice 0
+
+page properties by the program, a first bullet by you
+- a
+=
+- mine
+- a
+=
+tags:: x
+- a
+=
+tags:: x
+- mine
+- a
+= twice 0
+
+both changed the text before the first bullet
+intro one
+- a
+=
+intro two
+- a
+=
+intro three
+- a
+=
+intro two
+- intro three
+- a
+= twice 1
+
+the same property, and other words of the first text
+tags:: x
+intro one two three
+- a
+=
+tags:: mine
+intro one two three four
+- a
+=
+tags:: theirs
+status:: open
+the intro one two three
+- a
+=
+status:: open
+tags:: mine
+the intro one two three four
+- a
+= twice 0
+
+you emptied the first text, the program changed it
+intro one
+- a
+=
+- a
+=
+intro three
+- a
+=
+intro three
+- a
+= twice 0
+
+a send without a version, one word differs
+=
+- monday
+	- call Ann today
+	- rent
+=
+- monday
+	- call Ann
+	- rent
+	- log
+=
+- monday
+	- call Ann today
+	- call Ann
+	- rent
+	- log
+= twice 1
+
+a page begun in two places
+=
+- mine one
+- mine two
+=
+- theirs
+=
+- mine one
+- mine two
+- theirs
+= twice 0
+
+a page begun in two places: one block differs, the program's version is named in the notice
+=
+- monday
+- rent
+=
+- monday
+- rent tomorrow
+- log
+=
+- monday
+- rent
+- rent tomorrow
+- log
+= twice 1
+
+two dates and two properties, each changed by one side
+- call Ann
+  priority:: low
+  owner:: Eve
+  SCHEDULED: <2026-01-05 Mon>
+  DEADLINE: <2026-01-09 Fri>
+=
+- call Ann
+  priority:: high
+  owner:: Eve
+  SCHEDULED: <2026-01-06 Tue>
+  DEADLINE: <2026-01-09 Fri>
+=
+- call Ann
+  priority:: low
+  owner:: Joe
+  SCHEDULED: <2026-01-05 Mon>
+  DEADLINE: <2026-01-12 Mon>
+=
+- call Ann
+  priority:: high
+  owner:: Joe
+  SCHEDULED: <2026-01-06 Tue>
+  DEADLINE: <2026-01-12 Mon>
+= twice 0
+
+both change one property: the user's stands
+- call Ann
+  owner:: Eve
+=
+- call Ann
+  owner:: Joe
+=
+- call Ann
+  owner:: Bob
+=
+- call Ann
+  owner:: Joe
+= twice 0
+
+both tick the task, each in another way
+- TODO call Ann
+=
+- DONE call Ann
+=
+- DOING call Ann
+=
+- DONE call Ann
+= twice 0
+
+a priority by one, a state by the other
+- TODO call Ann
+=
+- DONE call Ann
+=
+- TODO [#A] call Ann
+=
+- DONE [#A] call Ann
+= twice 0
+
+a page begun in two places, with properties
+=
+title:: Plans
+- monday
+=
+icon:: x
+- monday
+- tuesday
+=
+icon:: x
+title:: Plans
+- monday
+- tuesday
+= twice 0

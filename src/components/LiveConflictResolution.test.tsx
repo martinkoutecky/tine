@@ -10,7 +10,6 @@ import { initParser } from "../text/parse";
 import { conflictReason, flushAll, flushPage, isConflicted, isDirty, loadFeed, loadedPage, resetStore, setRaw } from "../document";
 import { doc } from "../document/model";
 import { bindTestHost, type TestHost } from "../document/host/wiring.test.support";
-import { STALE_VERSION } from "../document/host/protocol";
 import type { MailPage, MailText } from "../interface/ipc.gen";
 import { liveConflictForPage, liveConflictObjects, type ReviewConflict } from "../liveConflicts";
 import * as convert from "../document/convert";
@@ -77,7 +76,7 @@ beforeEach(async () => {
   submit = vi.spyOn(api, "pageSubmit").mockImplementation(async (_session, id, _key, dto, at, resolve) => {
     const reviewed = resolve?.kind === "file" && resolve.rev === disk.rev;
     const answer = () => {
-      if (reviewed || (!conflict && at === version && at !== STALE_VERSION)) {
+      if (reviewed || (!conflict && at === version && at !== null)) {
         disk = { rev: `r${nextRev++}`, dto: structuredClone(dto) };
         version += 1;
         conflict = false;

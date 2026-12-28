@@ -237,6 +237,7 @@ impl<F: ConformanceIo> Driver<F> {
                 applying: h.applying.clone(),
                 outbox: h.outbox.clone(),
                 subscriptions: h.subscriptions.clone(),
+                named: h.named.clone(),
                 events: h.events.clone(),
                 job: h.job.clone(),
                 worker: h.worker.clone(),
@@ -495,6 +496,7 @@ impl<F: ConformanceIo> Driver<F> {
                         bytes,
                         version,
                         resolve,
+                        ..
                     } => {
                         u["kind"] = json!("submit");
                         u["t"] = json!(label(bytes));
@@ -1107,6 +1109,7 @@ impl<F: ConformanceIo> Driver<F> {
                 version: self.raw(w.bv),
                 // NONE is the model's absent resolution token, not bytes.
                 resolve: resolve.and_then(|_| (w.obs != NONE).then(|| text(w.obs))),
+                typed_on: None,
             },
         );
         true

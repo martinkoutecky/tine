@@ -99,6 +99,19 @@ its scenario file takes the Uncertain one. The host's conformance driver already
 took that step for such a write (`conformance_step.rs`). s3.7-gitpull does not
 have this rule or `later` yet.
 
+**What was typed on an older text** has a model of its own,
+[`quint/always-saved.qnt`](quint/always-saved.qnt): one page, two windows, and
+programs that write its file; a send, its application and its answer are three
+steps. `./always-saved.sh` in `quint/` runs it. A window names only versions
+whose text it had (`named_`), nothing typed is gone, and what a program wrote
+stands; with the window's rule of before (`oldWindow`), without the wait
+for a program that is still writing (`noWait`) or with a half-written text taken
+(`takesAny`) it fails. The model also says what comes after: joining a file that
+another program changed under unsaved text (`remake`, `older` texts,
+`carried`). The code does not do that yet; such a file is a live conflict
+("Live conflicts" in `docs/storage-contract.md`). The join itself is a set of
+lines here; its rule is `docs/block-text-model/lean/Join.lean`.
+
 `replay/replay36.py` exports 36 semantic endpoints from actual Quint ITF tests
 (nine scenarios in four profiles). It hash-links both the model and scenarios
 to `s36-policy.json`. The new native binding tests use its base-profile

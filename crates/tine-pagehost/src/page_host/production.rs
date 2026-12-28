@@ -694,6 +694,16 @@ impl HostIo for ProductionIo {
         }
     }
 
+    fn join(&self, page: &str, typed: &super::Typed, theirs: &[u8]) -> Option<super::Joined> {
+        let page = tine_names::PageId::from(self.spellings.spelling(page));
+        // Typed where there was no file: that is no older text of the one there is now.
+        let old = typed.text.as_ref().and_then(|text| text.as_deref());
+        let store = self.store.upgrade()?;
+        let (text, document, twice) =
+            (store.host_seam()).join_page(&page, old, &typed.document, theirs)?;
+        Some((Some(text.into_bytes().into()), document.into(), twice))
+    }
+
     fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()> {
         self.before(super::io::Phase::PageTemp)?;
         self.creation_input(page, bytes);

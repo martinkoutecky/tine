@@ -15,7 +15,8 @@ export function captureReferenceChangeCount(ids: readonly string[]): ReturnType<
 /** A toast's text: a catalog message or `rawText`; a bare string is a legacy,
  *  not-yet-translated site (tine#107; scripts/i18n-literals.mjs counts them). */
 export type ToastText = UiText | string;
-type ToastAction = { label: ToastText; run: () => void };
+/** `stays`: the toast is not dismissed by it. */
+type ToastAction = { label: ToastText; run: () => void; stays?: boolean };
 
 export interface Toast {
   id: number;
@@ -37,7 +38,7 @@ export interface Toast {
   /** At the top while the mobile editing dock is up, off its buttons (app.css). */
   clearOfDock?: boolean;
   count?: number; // identical sticky errors shown so far (rendered "×N" above 1)
-  // Optional action button (e.g. "Download"). Runs, then dismisses the toast.
+  // Optional action button (e.g. "Download"). Runs, then dismisses the toast unless it `stays`.
   action?: ToastAction;
   onDismiss?: () => void;
   /** What Copy puts on the clipboard when it must carry more than the bounded

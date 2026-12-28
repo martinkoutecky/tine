@@ -189,9 +189,8 @@ fn a_held_page_with_unsaved_input_reads_a_missed_write_and_keeps_the_input() {
 }
 
 /// The page at `rel`, opened on `base`, in conflict: its first block typed to
-/// "typed" while another program wrote `disk`. `crossed`: the host saw the file
-/// change before the typed text reached it, else after it.
-fn conflict_with(rel: &str, base: &str, disk: &str, crossed: bool) -> (Live, PageKey, PageDto) {
+/// "typed", and before that is saved another program wrote `disk`.
+fn conflict_with(rel: &str, base: &str, disk: &str) -> (Live, PageKey, PageDto) {
     let live = Live::build(&[(rel, base)], false, tine_store::WatchMode::Notify);
     deaf(&live);
     let (key, page) = live.open(rel);
@@ -201,19 +200,10 @@ fn conflict_with(rel: &str, base: &str, disk: &str, crossed: bool) -> (Live, Pag
     };
     let mut draft = (**dto).clone();
     draft.blocks[0].raw = "typed".into();
-    let observe = || {
-        deliver(&live, &key, disk.as_bytes());
-        let _ = live.store.page(&PageId::from(key.as_str()));
-    };
-    if crossed {
-        observe();
-    } else {
-        live.submits_wait();
-    }
+    live.submits_wait();
     let version = send(&live, &key, &draft, page.version, None);
-    if !crossed {
-        observe();
-    }
+    deliver(&live, &key, disk.as_bytes());
+    let _ = live.store.page(&PageId::from(key.as_str()));
     assert!(version > page.version);
     (live, key, draft)
 }
@@ -245,8 +235,7 @@ fn held(live: &Live, key: &str) -> (String, bool, u64) {
 }
 
 /// GH #1090: a conflict ends by itself exactly when Keep mine would leave the
-/// file byte for byte as it is, whichever of the typed text and the file
-/// change the host saw first. Otherwise it stays, the review shows a
+/// file byte for byte as it is. Otherwise it stays, the review shows a
 /// difference, and Keep mine writes other bytes.
 #[test]
 fn gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file() {
@@ -277,32 +266,25 @@ fn gh1090_a_conflict_ends_exactly_when_keep_mine_would_leave_the_file() {
     ];
     std::thread::scope(|scope| {
         for ((rel, base), disk, ends) in cases {
-            for crossed in [false, true] {
-                scope.spawn(move || {
-                    let (live, key, draft) = conflict_with(rel, base, disk, crossed);
-                    let (_, conflict, version) = held(&live, &key);
-                    let case = format!("{disk:?} crossed={crossed}");
-                    assert_eq!(conflict, !ends, "{case}");
-                    assert_eq!(live.disk(&key), disk, "{case}: nothing was decided");
-                    if ends {
-                        return;
-                    }
-                    let review = crate::live_conflict::live_conflict_diff(
-                        &live.store,
-                        &key,
-                        &draft,
-                        None,
-                        &[],
-                    )
-                    .unwrap();
-                    assert!(!review.blocks_identical, "{case}: the review shows it");
-                    send(&live, &key, &draft, version, Some(&token(disk)));
-                    let (text, conflict, _) = held(&live, &key);
-                    assert!(!conflict, "{case}");
-                    assert_eq!(live.disk(&key), text, "{case}");
-                    assert_ne!(text, disk, "{case}: Keep mine writes other bytes");
-                });
-            }
+            scope.spawn(move || {
+                let (live, key, draft) = conflict_with(rel, base, disk);
+                let (_, conflict, version) = held(&live, &key);
+                let case = format!("{disk:?}");
+                assert_eq!(conflict, !ends, "{case}");
+                assert_eq!(live.disk(&key), disk, "{case}: nothing was decided");
+                if ends {
+                    return;
+                }
+                let review =
+                    crate::live_conflict::live_conflict_diff(&live.store, &key, &draft, None, &[])
+                        .unwrap();
+                assert!(!review.blocks_identical, "{case}: the review shows it");
+                send(&live, &key, &draft, version, Some(&token(disk)));
+                let (text, conflict, _) = held(&live, &key);
+                assert!(!conflict, "{case}");
+                assert_eq!(live.disk(&key), text, "{case}");
+                assert_ne!(text, disk, "{case}: Keep mine writes other bytes");
+            });
         }
     });
 }
@@ -321,7 +303,6 @@ fn gh1090_typing_across_the_ending_saves_in_the_files_layout() {
         "pages/a.md",
         "- base\n- parent\n\t- child\n",
         "- other\n- parent\n\t- child\n",
-        false,
     );
     let (_, conflict, version) = held(&live, &key);
     assert!(conflict);
@@ -349,7 +330,7 @@ fn gh1090_typing_across_the_ending_saves_in_the_files_layout() {
 /// overwrite the second.
 #[test]
 fn keep_mine_after_a_missed_delivery_overwrites_nothing() {
-    let (live, key, draft) = conflict_with("pages/a.md", "- base\n", "- theirs\n", false);
+    let (live, key, draft) = conflict_with("pages/a.md", "- base\n", "- theirs\n");
     let (_, conflict, version) = held(&live, &key);
     assert!(conflict);
     deliver(&live, &key, b"- newest\n");
@@ -363,7 +344,7 @@ fn keep_mine_after_a_missed_delivery_overwrites_nothing() {
 /// changes the watcher missed.
 #[test]
 fn gh1090_a_standing_conflict_keeps_the_draft() {
-    let (live, key, draft) = conflict_with("pages/a.md", "- base\n", "- theirs\n", true);
+    let (live, key, draft) = conflict_with("pages/a.md", "- base\n", "- theirs\n");
     for disk in ["- typed\n\n", "- typed \n", "- third\n"] {
         deliver(&live, &key, disk.as_bytes());
         crate::live_conflict::live_conflict_diff(&live.store, &key, &draft, None, &[]).unwrap();
@@ -1047,7 +1028,7 @@ fn no_revalidate() {
         (live, proposal)
     };
     // A file that took the day before the open is the page: the window's text,
-    // typed on no version of it, becomes a conflict with both sides.
+    // typed on no version of it, stands in it beside the other device's.
     for arrived in [own, alternate] {
         let (live, proposal) = vacant();
         deliver(&live, arrived, bytes);
@@ -1060,8 +1041,8 @@ fn no_revalidate() {
         let page = live.answer(&opened.key, request).page.unwrap();
         assert!(matches!(page.disk, Some(DiskToken::File(_))));
         let request = live.submit(&opened.key, "- my edit\n", 0, None).unwrap();
-        assert!(live.answer(&opened.key, request).page.unwrap().conflict);
-        assert_eq!(fs::read(live.root.join(arrived)).unwrap(), bytes);
+        assert!(!live.answer(&opened.key, request).page.unwrap().conflict);
+        live.until_disk(arrived, "- my edit\n- block from the other device\n");
         assert_eq!(live.root.join(own).exists(), arrived == own);
     }
     // Two files for the day are refused by name.

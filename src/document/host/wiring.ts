@@ -16,6 +16,7 @@ import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed, UnsavedPage } from "../../interface/ipc.gen";
 import { editingId } from "../editorController";
 import { pagePropertyEntries, propertyKeyIdentities } from "../../text";
+import { bothVersions } from "../../modeHooks";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { bumpPageInventoryRev } from "../../graphSession";
@@ -151,6 +152,8 @@ function hostPort(): HostPort {
     move: (session, id, source, receiver, kinds) => backend().pageMove(session, id, source, receiver, kinds).catch(failed),
     discard: (session, id, key, version, keep) => backend().pageDiscard(session, id, key, version, keep).catch(failed),
     close: (session, id, key) => backend().pageClose(session, id, key).catch(failed),
+    // A lost one only holds back the next text of the page until the window sends or shows another.
+    shown: (session, key, version) => backend().pageShown(session, key, version).catch(ignoreSaveHintFailure),
     saveNow: (session, keys) => backend().pageSaveNow(session, keys).catch(ignoreSaveHintFailure),
     // One bounded wait (F1); a failed call is a failed barrier, never success.
     waitPublished: (session, needs, departure) => backend().pageWait(session, needs, 5000, departure).catch(() => false),
@@ -192,6 +195,7 @@ const documentPort: DocumentPort = {
   took(name) { invalidatePageRead(name); },
   published: (name, rev) => { baseRev.set(name, rev); },
   released: invalidatePageRead,
+  twice: (name, blocks) => bothVersions?.(name, blocks),
 };
 
 /** The document port for one binding's client: a client the binding has
@@ -206,6 +210,7 @@ function portFor(current: () => boolean): DocumentPort {
     took: (name) => { if (current()) documentPort.took(name); },
     published: (name, rev) => { if (current()) documentPort.published(name, rev); },
     released: name => { if (current()) documentPort.released(name); },
+    twice: (name, blocks) => { if (current()) documentPort.twice(name, blocks); },
   };
 }
 
@@ -1095,7 +1100,7 @@ export class CreatePageRefusal extends Error {
  * text authored for another graph binding. */
 export async function createPage(name: string, dto: PageDto,
   options: { baseRev?: string | null; bindingGeneration?: number; at?: { path: string; day?: number };
-    refusedNow?: () => CreatePageRefusalReason | null; requireExpected?: boolean } = {}): Promise<{ key: string; rev: string | null }> {
+    refusedNow?: () => CreatePageRefusalReason | null; } = {}): Promise<{ key: string; rev: string | null }> {
   if (graphRewriteFrozen()) throw new CreatePageRefusal("graph-rewrite");
   if (dto.name !== name) throw new CreatePageRefusal("name-mismatch");
   if (isConflicted(name)) throw new CreatePageRefusal("page-conflicted");
@@ -1112,7 +1117,6 @@ export async function createPage(name: string, dto: PageDto,
   const finish = beginResultsChange();
   let created: Awaited<ReturnType<HostClient["createPage"]>>;
   try { created = await c.createPage(name, dto, { kinds: [expected ? "replace-page" : "create-page"], expected, at: options.at,
-    requireExpected: options.requireExpected,
     refusedNow: () => (localRefusal = graphRewriteFrozen() ? "graph-rewrite" : (options.refusedNow?.() ?? null)) }); }
   finally { finish(); }
   if (host() !== c) throw new CreatePageRefusal("graph-changed");

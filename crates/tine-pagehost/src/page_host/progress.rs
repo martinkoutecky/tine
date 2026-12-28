@@ -38,6 +38,9 @@ struct Timing {
     /// failure's backoff is not.
     urgent: bool,
     retry: Option<u64>,
+    /// When another program's text was first and last read in the file: it may
+    /// not have written the rest yet.
+    others: Option<(u64, u64)>,
     last_draft: Option<u64>,
     notice: Notice,
 }
@@ -75,13 +78,32 @@ impl Timing {
             last: now,
             urgent: false,
             retry: None,
+            others: None,
             last_draft: None,
             notice: Notice::default(),
         }
     }
 
+    /// A read brought another text; `other`: another program's.
+    fn read(&mut self, other: bool, now: u64) {
+        let writes = self.others.filter(|_| self.settled() > now);
+        if other || writes.is_some() {
+            self.others = Some((writes.map_or(now, |(first, _)| first), now));
+        }
+    }
+
+    /// When another program's text has stood still long enough to be saved
+    /// over: a save renames, and the rest of an unfinished write would go into
+    /// a file nobody sees.
+    fn settled(&self) -> u64 {
+        self.others.map_or(0, |(first, last)| {
+            let (first, last) = (first.checked_add(10_000), last.checked_add(2_000));
+            first.min(last).expect("clock exhausted")
+        })
+    }
+
     fn deadline(&self) -> Option<u64> {
-        self.retry.or_else(|| {
+        let due = self.retry.or_else(|| {
             self.first.map(|first| {
                 if self.urgent {
                     return first;
@@ -89,7 +111,8 @@ impl Timing {
                 (first.checked_add(1000).expect("clock exhausted"))
                     .min(self.last.checked_add(400).expect("clock exhausted"))
             })
-        })
+        });
+        due.map(|due| due.max(self.settled()))
     }
 
     /// A held page's policy update at a reconcile visit: dirty onset stamps
@@ -195,6 +218,12 @@ fn apply_events(
                 t.notice.save_error = t.notice.failures >= 3;
                 if let Some(failed) = failed.as_deref_mut() {
                     failed.insert(page.clone());
+                }
+            }
+            Event::Read { page, other } => {
+                touched.insert(page.clone());
+                if let Some(t) = times.get_mut(page) {
+                    t.read(*other, now);
                 }
             }
             Event::OperationDropped(dropped) => {
@@ -443,7 +472,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             .iter()
             .inspect(|_| work(Work::Candidates, 1))
             .filter(|key| !host.holds_up(key) && !host.order.gated(key))
-            .filter_map(|key| self.times[key].deadline());
+            .filter_map(|key| self.save_at(key, &host.pages[key]));
         let refreshes = self
             .drafted
             .iter()
@@ -478,6 +507,15 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             && !self.host.order.gated(key)
     }
 
+    /// When `key`'s save is due: in a stop at once, but never before another
+    /// program's text has stood still.
+    fn save_at(&self, key: &str, page: &Page) -> Option<u64> {
+        let t = &self.times[key];
+        let due = t.deadline();
+        let first = self.save_first(key, page).then(|| t.settled());
+        first.into_iter().chain(due).min()
+    }
+
     /// A page the stop must still try to save first: its readiness waits
     /// for that attempt even when the page already has an exact draft
     /// (V1, REVIEW-3a).
@@ -486,10 +524,18 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
         pages.iter().any(|(key, page)| self.save_first(key, page))
     }
 
-    /// A stop drafts a page only once it cannot be saved, and a restore
-    /// never writes a fallback draft (§6 step 3, §7 step 3).
+    /// A stop drafts a page only once it cannot be saved, or while its save
+    /// waits, and a restore never writes a fallback draft (§6 step 3, §7
+    /// step 3).
     fn held_back(&self, key: &str, page: &Page) -> bool {
-        self.save_first(key, page) || self.stopping.as_ref().is_some_and(|s| s.restore)
+        self.save_first(key, page) && !self.waits(key)
+            || self.stopping.as_ref().is_some_and(|s| s.restore)
+    }
+
+    /// Another program may still be writing `key`'s file: its save waits, and
+    /// its text is recorded meanwhile.
+    fn waits(&self, key: &str) -> bool {
+        self.times[key].settled() > self.clock.now_ms()
     }
 
     pub fn take_events(&mut self) -> Vec<Event> {
@@ -765,8 +811,8 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             }
             work(Work::Candidates, 1);
             let stopping = self.save_first(&key, &self.host.pages[&key]);
-            let deadline = self.times[&key].deadline();
-            let due = stopping || deadline.is_some_and(|deadline| now >= deadline);
+            let deadline = self.save_at(&key, &self.host.pages[&key]);
+            let due = deadline.is_some_and(|deadline| now >= deadline);
             // A kill during this save must not leave an older record as the
             // page's newest text on disk; and a text that waited behind a
             // slow save has waited long enough without a record. The save
@@ -774,7 +820,10 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             let record = self.host.draft_of(&key);
             let owed = match record {
                 Some(record) => due && record.bytes != self.host.pages[&key].buf,
-                None => (self.times[&key].first).is_some_and(|first| first < self.waited_until),
+                None => {
+                    let first = self.times[&key].first;
+                    self.waits(&key) || first.is_some_and(|first| first < self.waited_until)
+                }
             };
             if owed && self.recordable(&key) {
                 let result = self.record_first(&key, now);
@@ -827,12 +876,13 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
         Disposition::Disabled
     }
 
-    /// Whether `key`'s unsaved text can be recorded before its save: never
-    /// in a stop (which saves first), and not while records cannot be
-    /// written. The save does not wait for a record that cannot be made.
+    /// Whether `key`'s unsaved text can be recorded before its save: in a
+    /// stop (which saves first) only while the save waits, and not while
+    /// records cannot be written. The save does not wait for a record that
+    /// cannot be made.
     fn recordable(&self, key: &str) -> bool {
         let host = &self.host;
-        self.stopping.is_none()
+        (self.stopping.as_ref()).is_none_or(|s| !s.restore && self.waits(key))
             && host.worker.is_none()
             && self.saves.contains(key)
             && host.pages[key].buf.is_some()

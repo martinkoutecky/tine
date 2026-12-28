@@ -34,6 +34,7 @@ fn an_answer_that_did_not_take_its_request_names_why() {
         bytes: text("x"),
         version: 0,
         resolve: None,
+        typed_on: None,
     };
     assert_eq!(send(&mut h, "a.md", submit), Disposition::Refused);
     discard(&mut h, "b.md");

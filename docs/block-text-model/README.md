@@ -1,5 +1,9 @@
 # The block-text model
 
+Two models of page text live here: how a page is read and written
+(`lean/BlockText.lean`, below) and how two texts of one page are joined
+([`lean/Join.lean`](#the-join-of-a-page)).
+
 `lean/BlockText.lean` is a Lean 4 model of how Tine reads and writes the text
 of a page. The Rust crate `crates/tine-text` follows it: `splice::apply` is
 the model's `checkedWrite`, and each rule there names the Lean definition it
@@ -84,4 +88,39 @@ The model builds with the toolchain in `lean/lean-toolchain`:
 cd docs/block-text-model/lean && lake build
 ```
 
-No CI job builds it.
+No CI job builds `BlockText`. CI checks the join as below.
+
+## The join of a page
+
+`crates/tine-text/src/join.rs` joins what the user typed on an older text of a
+page with the text the page has now ("A version names one text" in
+`docs/storage-contract.md`). `lean/Join.lean` is its rule, under the same
+names: a script says what each side did to every block of the old text, `merge`
+makes both, and `begunPage` joins two texts without an old one.
+
+**Proved, for any scripts that fit the pages** (so a poor diff can make an
+ugly page, never lose text):
+
+- `mine_is_there`, `theirs_is_there`: every block a side wrote has a block of
+  its own in the result, with its text whole or joined, and with every state,
+  date and property that side changed; of one both changed, the user's.
+- `rest_as_before`: what nobody wrote stands as often as before, and what one
+  side removed is gone. `no_more_than_written`: nothing stands that nobody
+  accounts for.
+- `ids_once`: no `id::` twice, if the user's page has none twice.
+- `page_blocks`, `first_mine`, `first_theirs`, `first_state`: the same for the
+  text before the first bullet, which stays outside the list of blocks.
+- `begun_has_both`, `begun_twice`: a page begun in two places has all of both,
+  and once what both have.
+- `join_theirs`, `join_mine`, `join_same`: where one side changed nothing, the
+  page is the other side's.
+
+**Not proved:** the depth and parent of a block, that the pairing of blocks is
+the one a person would choose, and that the parser reads a block as the same
+one again. The code asks the parser; where it says no, both versions stand.
+
+`scripts/check-join.sh` checks the proofs (no `sorry`, no axiom but Lean's own
+three) and then compares the Rust join with the rule: it runs the join on all
+small pages it is asked for and on random edits of larger ones, in Markdown and
+Org, through the real parser; `lean/Check.lean` takes the scripts the Rust diff
+chose, checks that they fit, and computes every page again.

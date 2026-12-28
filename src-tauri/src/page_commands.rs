@@ -129,6 +129,9 @@ pub(crate) async fn page_open(
     .await
 }
 
+/// A request whose text was typed on none the host has: no version of a page (they start at 1).
+const NO_VERSION: u64 = 0;
+
 #[allow(clippy::too_many_arguments)]
 #[tine_interface::command]
 pub(crate) async fn page_submit(
@@ -136,7 +139,7 @@ pub(crate) async fn page_submit(
     id: u64,
     key: String,
     dto: PageInput,
-    version: u64,
+    version: Option<u64>,
     resolve: Option<DiskToken>,
     kinds: Vec<EditKind>,
     ctx: GraphContext<'_>,
@@ -144,6 +147,7 @@ pub(crate) async fn page_submit(
     hosted(ctx, move |host| {
         host.admitted(session, &key)
             .and_then(|admission| {
+                let version = version.unwrap_or(NO_VERSION);
                 host.submit_admitted(&admission, id, &dto.0, version, resolve.as_ref(), &kinds)
             })
             .err()
@@ -155,8 +159,8 @@ pub(crate) async fn page_submit(
 pub(crate) async fn page_move(
     session: u64,
     id: u64,
-    source: (String, PageInput, u64),
-    receiver: (String, PageInput, u64),
+    source: (String, PageInput, Option<u64>),
+    receiver: (String, PageInput, Option<u64>),
     kinds: Vec<EditKind>,
     ctx: GraphContext<'_>,
 ) -> Result<Option<PageRefusal>, String> {
@@ -164,8 +168,12 @@ pub(crate) async fn page_move(
         host.move_blocks(
             session,
             id,
-            (&source.0, &source.1 .0, source.2),
-            (&receiver.0, &receiver.1 .0, receiver.2),
+            (&source.0, &source.1 .0, source.2.unwrap_or(NO_VERSION)),
+            (
+                &receiver.0,
+                &receiver.1 .0,
+                receiver.2.unwrap_or(NO_VERSION),
+            ),
             &kinds,
         )
         .err()
@@ -178,14 +186,26 @@ pub(crate) async fn page_discard(
     session: u64,
     id: u64,
     key: String,
-    version: u64,
+    version: Option<u64>,
     keep: Option<bool>,
     ctx: GraphContext<'_>,
 ) -> Result<Option<PageRefusal>, String> {
     hosted(ctx, move |host| {
-        host.discard(session, id, &key, version, keep).err()
+        host.discard(session, id, &key, version.unwrap_or(NO_VERSION), keep)
+            .err()
     })
     .await
+}
+
+/// The window shows `version` of the page: it types on that text from now on, and can be sent the next.
+#[tine_interface::command]
+pub(crate) async fn page_shown(
+    session: u64,
+    key: String,
+    version: u64,
+    ctx: GraphContext<'_>,
+) -> Result<(), String> {
+    hosted(ctx, move |host| host.shown(session, &key, version)).await
 }
 
 #[tine_interface::command]

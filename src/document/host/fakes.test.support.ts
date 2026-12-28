@@ -4,7 +4,7 @@
 
 import type { Format, PageDto, PageKind } from "../../types";
 import type { Fold } from "../convert";
-import { HostClient, type AssetWrites, type BaselineRev, type Content, type DocumentPort, type PageFacts } from "./client";
+import { HostClient, type AssetWrites, type BaselineRev, type Content, type DocumentPort, type PageFacts, type Twice } from "./client";
 import type { EditKinds } from "../../editKind";
 import type { HostPort } from "./protocol";
 import type { MailAnswer, MailNotice, MailPage, MailText, PageMail } from "../../interface/ipc.gen";
@@ -24,10 +24,11 @@ export const NOTICE: MailNotice = { failures: 0, saveError: false, operation: nu
 
 export type Call =
   | { cmd: "open"; id: number; name: string; kind: PageKind; path: string | null }
-  | { cmd: "submit"; id: number; key: string; dto: PageDto; version: number; resolve: DiskToken | null; kinds: EditKinds }
-  | { cmd: "move"; id: number; source: [string, PageDto, number]; receiver: [string, PageDto, number] }
+  | { cmd: "submit"; id: number; key: string; dto: PageDto; version: number | null; resolve: DiskToken | null; kinds: EditKinds }
+  | { cmd: "move"; id: number; source: [string, PageDto, number | null]; receiver: [string, PageDto, number | null] }
   | { cmd: "discard"; id: number; key: string }
   | { cmd: "close"; id: number; key: string }
+  | { cmd: "shown"; key: string; version: number }
   | { cmd: "saveNow"; keys: string[] }
   | { cmd: "wait"; needs: PublishedNeed[]; departure: boolean }
   | { cmd: "owed"; paths: readonly string[] | null };
@@ -89,14 +90,14 @@ export class FakeHost implements HostPort {
     return admitted;
   }
 
-  submit(_session: number, id: number, key: string, dto: PageDto, version: number, resolve: DiskToken | null, kinds: EditKinds) {
+  submit(_session: number, id: number, key: string, dto: PageDto, version: number | null, resolve: DiskToken | null, kinds: EditKinds) {
     this.calls.push({ cmd: "submit", id, key, dto, version, resolve, kinds });
     const admitted = this.admit(id, this.refuse);
     this.answerLater(this.calls[this.calls.length - 1], admitted);
     return admitted;
   }
 
-  move(_session: number, id: number, source: [string, PageDto, number], receiver: [string, PageDto, number]) {
+  move(_session: number, id: number, source: [string, PageDto, number | null], receiver: [string, PageDto, number | null]) {
     this.calls.push({ cmd: "move", id, source, receiver });
     const admitted = this.admit(id, this.refuse);
     this.answerLater(this.calls[this.calls.length - 1], admitted);
@@ -116,6 +117,8 @@ export class FakeHost implements HostPort {
     this.answerLater(this.calls[this.calls.length - 1], admitted);
     return admitted;
   }
+
+  async shown(_session: number, key: string, version: number) { this.calls.push({ cmd: "shown", key, version }); }
 
   async saveNow(_session: number, keys: readonly string[]) { this.calls.push({ cmd: "saveNow", keys: [...keys] }); }
 
@@ -200,6 +203,8 @@ export class FakeDoc implements DocumentPort {
   holds(name: string): boolean { return this.held.has(name); }
   holdsPush(name: string): boolean { return this.pushHeld.has(name); }
   tombstoned(name: string): boolean { return this.tombs.has(name); }
+  readonly told: [string, readonly Twice[]][] = [];
+  twice(name: string, blocks: readonly Twice[]): void { this.told.push([name, blocks]); }
   took(_name: string): void {}
   /** Proven publications' revisions, in order. */
   readonly publishedRevs: [string, string | null][] = [];

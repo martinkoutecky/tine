@@ -398,7 +398,7 @@ impl Graph {
                 assign_doc_runtime_ids(&mut doc.roots, entry.rel_path_str());
             } else {
                 follow_ids(&mut doc, self.held_reference(key, &entry.path).as_deref());
-                self.key_blocks(&entry.path, &mut doc.roots);
+                self.key_blocks(&entry.path, &mut doc.roots, None);
             }
             prime_projections(&doc);
             (Arc::new(doc), disk)
@@ -1318,7 +1318,7 @@ impl Graph {
         // Fill runtime ids for any block that lacks one (e.g. PDF-highlight
         // writes) from this physical owner. Blocks saved from the frontend
         // already carry live ids, which the in-memory save path keeps.
-        self.key_blocks(&entry.path, &mut doc.roots);
+        self.key_blocks(&entry.path, &mut doc.roots, None);
         let path = entry.path.clone();
         let mut guard = self.derived.cache.write().unwrap();
         if let Some(pages) = guard.pages.as_mut() {

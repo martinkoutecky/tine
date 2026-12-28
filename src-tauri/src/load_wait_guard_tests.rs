@@ -568,6 +568,7 @@ fn ordered_writes_match_the_frontend_ordered_lane() {
         "page_owed",
         "page_unsaved",
         "page_save_now",
+        "page_shown",
         "page_wait",
         "page_window_reloaded",
     ];

@@ -9,12 +9,11 @@ const OTHER_TEXT: &str = "- text of the other file\n";
 /// A host in which each of `pages` was changed elsewhere while text was typed
 /// on it, so both wait for the user; then the first one's file was deleted.
 fn listed(pages: &[&str]) -> (Live, UnsavedPage) {
-    let files: Vec<_> = pages.iter().map(|page| (*page, "- old\n")).collect();
+    let files: Vec<_> = pages.iter().map(|page| (*page, "- older\n")).collect();
     let live = Live::new(&files);
     for (page, text) in pages.iter().zip([TYPED, OTHER_TEXT]) {
-        let (key, _) = live.open(page);
-        let id = live.submit(&key, text, 0, None).unwrap();
-        live.answer(&key, id);
+        let (key, opened) = live.open(page);
+        live.conflict(&key, text, opened.version, "- old\n");
     }
     fs::remove_file(live.root.join(pages[0])).unwrap();
     until("the text is listed without a file", || {

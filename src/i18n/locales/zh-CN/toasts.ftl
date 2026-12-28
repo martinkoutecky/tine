@@ -571,3 +571,12 @@ rename-uncertain = 重命名“{ $from }”时图谱发生了变化。再次尝�
 asset-landing-recording-saved-without-its-block = 录音已保存为 assets/{ $stored }，但开始录音的块已不可用，因此没有添加链接。
 asset-landing-recording-link-waits-for-its-block = 录音已保存。离开该块后会添加它的链接。
 ui-failure-kept-text = 无法保存您输入文本的副本。Tine 会继续尝试；关闭之前请先复制文本。
+
+# Blocks of a page that stand twice: once as the user typed them, once as another program or window did.
+both-versions-block = “{ $text }”的两个版本都保留在页面上。
+both-versions-blocks =
+    { $count ->
+        [one] “{ $page }”上有 { NUMBER($count, useGrouping: 0) } 个块的两个版本都已保留。
+       *[other] “{ $page }”上有 { NUMBER($count, useGrouping: 0) } 个块的两个版本都已保留。
+    }
+both-versions-show = 显示

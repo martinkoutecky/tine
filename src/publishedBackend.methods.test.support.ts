@@ -303,6 +303,7 @@ export const PUBLISHED_REFUSED_METHODS = [
   "pageDelete",
   "pageDeleteFile",
   "pageWait",
+  "pageShown",
   "pageSaveNow",
   "pageDraftsRetry",
   "mergeLiveConflict",

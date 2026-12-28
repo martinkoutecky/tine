@@ -51,6 +51,7 @@ fn saving_from(base: Option<&[u8]>) -> Host<ModelFs> {
             bytes,
             version,
             resolve: None,
+            typed_on: None,
         },
     );
     assert_eq!(h.start_save(PAGE), Disposition::Pending);

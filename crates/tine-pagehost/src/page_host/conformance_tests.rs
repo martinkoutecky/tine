@@ -144,6 +144,7 @@ fn queued_refusal_mutant_without_oracle_input_is_rejected() {
             bytes: text(3),
             version: d.host.pages[&key(0)].version,
             resolve: None,
+            typed_on: None,
         },
     );
     d.step(

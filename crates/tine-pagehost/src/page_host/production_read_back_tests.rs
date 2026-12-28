@@ -210,6 +210,7 @@ fn type_on(f: &mut Fixture, bytes: &str) {
         bytes: text(bytes),
         version,
         resolve: None,
+        typed_on: None,
     };
     f.send("a.md", kind);
 }

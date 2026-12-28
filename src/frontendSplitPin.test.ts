@@ -13,6 +13,7 @@ import { doc } from "./document/model";
 import { conflicts, isConflicted, readUnsavedReport, resolveConflict } from "./document";
 import { unpublishedPages } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
+import { openInHost } from "./components/hostConflict.test.support";
 import { installDiskHost } from "./diskHost.test.support";
 import { toasts, setToasts } from "./toasts";
 import type { BlockDto, PageDto, PageRead } from "./types";
@@ -182,6 +183,7 @@ describe("cross-page moves save as ordered host moves", () => {
     const pages = [page("Newer", [block("destination keeper")]), page("Older", [moved])];
     loadFeed(pages);
     const disk = await bindDisk(pages);
+    await openInHost("Older");
     disk.changeOnDisk("Older");
     markDirty("Older", "save-block");
     expect(await flushPage("Older")).toBe(false);
@@ -408,6 +410,7 @@ describe("small document intents retain visible and saved outcomes", () => {
     const target = page("Target", [{ ...block("target"), id: uuid }], "page");
     loadSingle(target);
     const disk = await bindDisk([target]);
+    await openInHost("Target");
     disk.changeOnDisk("Target");
     expect(await persistBlockRefTarget(uuid, "Target", "page")).toBe(false);
     expect(pageToDto("Target")!.blocks[0].raw).toContain(`id:: ${uuid}`);
@@ -462,6 +465,7 @@ describe("save conflict set as observed through flushAll", () => {
     const notes = page("Notes", [a], "page");
     loadSingle(notes);
     const disk = await bindDisk([notes]);
+    await openInHost("Notes");
     disk.changeOnDisk("Notes");
     setRaw(a.id, "edited");
     expect(await flushAll()).toBe(false);

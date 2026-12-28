@@ -126,7 +126,7 @@ fn reshape_conflict_and_reviewed_submit() {
     let mut window = *dto;
     window.blocks[0].raw = "first\n* nested".into();
     let outside = "* outside\n* last\n";
-    let external = live.external(&key, outside);
+    live.faults(super::io::Phase::PageTemp, 1000);
     let submit = |v, resolve| {
         let id = live.id();
         live.host
@@ -144,15 +144,17 @@ fn reshape_conflict_and_reviewed_submit() {
         assert!(reply.answer.unwrap().took);
         reply.page.unwrap()
     };
-    let stale = submit(page.version, None);
-    assert!(stale.conflict);
+    let typed = submit(page.version, None);
+    let external = live.external(&key, outside);
+    assert!(external.conflict);
+    (live.host.driver.shared).with_state_for_tests(|state| state.progress.host.fs.faults.clear());
     assert_eq!(live.disk(&key), outside);
-    let reviewed = submit(stale.version, external.disk.as_ref());
+    let reviewed = submit(typed.version, external.disk.as_ref());
     assert!(!reviewed.conflict);
     let merged = "* first\n* nested\n* last\n";
     live.until_disk(&key, merged);
     live.until_indexed(&key, merged);
-    for answer in [stale, reviewed] {
+    for answer in [typed, reviewed] {
         let MailText::Page { dto } = answer.text else {
             panic!("no parsed answer")
         };
@@ -194,7 +196,8 @@ fn reshape_waits_for_the_previous_save_job() {
                 kind: RequestKind::Submit {
                     bytes: reshaped.clone(),
                     version,
-                    resolve: None
+                    resolve: None,
+                    typed_on: None,
                 }
             }),
             Disposition::Applied

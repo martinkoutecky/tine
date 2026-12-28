@@ -47,6 +47,7 @@ const EXEMPT: Record<string, string> = {
   "src/document/host/wiring.ts#hostPort.move": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
   "src/document/host/wiring.ts#hostPort.discard": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
   "src/document/host/wiring.ts#hostPort.close": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
+  "src/document/host/wiring.ts#hostPort.shown": "it has no reply: the host drops one whose session is not current (binding_source.rs shown)",
   "src/document/host/wiring.ts#hostPort.saveNow": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
   "src/document/host/wiring.ts#hostPort.waitPublished": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
   "src/document/host/wiring.ts#hostPort.owed": "the page-host client owns every reply: it drops one whose session is not current (client.ts session checks); host/client.test.ts",
@@ -94,6 +95,7 @@ const EXEMPT_CALLS: Record<string, string[]> = {
   "src/document/host/wiring.ts#hostPort.move": ["pageMove"],
   "src/document/host/wiring.ts#hostPort.discard": ["pageDiscard"],
   "src/document/host/wiring.ts#hostPort.close": ["pageClose"],
+  "src/document/host/wiring.ts#hostPort.shown": ["pageShown"],
   "src/document/host/wiring.ts#hostPort.saveNow": ["pageSaveNow"],
   "src/document/host/wiring.ts#hostPort.waitPublished": ["pageWait"],
   "src/document/host/wiring.ts#hostPort.owed": ["pageOwed", "pageOwed"], // .then and .catch
@@ -160,7 +162,7 @@ const NON_DURABLE_BACKEND_METHODS = new Set([
   // The page host's reads and controls: opening a page takes custody and writes
   // nothing; the mail and graph-open events, the publication barrier and debt
   // queries, the draft I/O re-probe, the v1 drafts path, the read-only merge.
-  "pageWindowReloaded", "pageOpen", "pageWait", "pageOwed", "pageUnsaved", "onPageMail", "onGraphOpenWaiting", "onGraphOpenOwnerWaiting", "pageDraftsRetry",
+  "pageWindowReloaded", "pageOpen", "pageShown", "pageWait", "pageOwed", "pageUnsaved", "onPageMail", "onGraphOpenWaiting", "onGraphOpenOwnerWaiting", "pageDraftsRetry",
   "legacyDraftsFile", "mergeLiveConflict", "guidePages", "getBacklinks",
   "getBacklinkFilterContext", "getUnlinkedRefs", "registerUnlinkedReference", "registerQuerySubscription", "getBlockRefCounts", "getBlockReferrers",
   "pagePrintHtml", "printDocument", "cancelPrintDocument", "sheetExportInputs", "exportQuerySubtrees", "parseQuery", "printQuery", "queryOgExpressible", "queryRegistry",

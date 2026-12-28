@@ -338,20 +338,8 @@ fn an_operation_over_a_running_order_is_busy_until_the_order_ends() {
     let live = graph();
     live.faults(Phase::PageTemp, 10_000);
     assert!(rename(&live.host, &live.store).is_err());
-    let (key, _) = live.open(REF);
-    // STALE (0): input on a version the window never saw becomes a conflict.
-    let id = live.submit(&key, "- typed\n", 0, None).unwrap();
-    live.answer(&key, id);
-    until("the referrer conflicts", || {
-        live.host.driver.shared.with_state_for_tests(|state| {
-            state
-                .progress
-                .host
-                .pages
-                .get(REF)
-                .is_some_and(|p| p.conflict)
-        })
-    });
+    let (key, page) = live.open(REF);
+    live.conflict(&key, "- typed\n", page.version, "- another program's\n");
     clear_faults(&live);
     until("the destination publishes", || live.root.join(NEW).exists());
     // Witnessed: published and released (no window holds it), or clean.
