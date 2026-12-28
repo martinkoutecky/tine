@@ -57,15 +57,12 @@ fn save_with_delivery(
     }
 }
 
-/// Every way and moment this platform's test hooks reach.
+/// Every way and moment.
 pub(super) fn deliveries() -> impl Iterator<Item = (Way, When)> {
     let ways = [Way::InPlace, Way::NewFile];
-    ways.into_iter()
-        .flat_map(|way| {
-            [When::BeforeOpen, When::BeforeFirstByte, When::AfterLastByte].map(|when| (way, when))
-        })
-        // The step before the open belongs to the exchange.
-        .filter(|(_, when)| cfg!(target_os = "linux") || *when != When::BeforeOpen)
+    ways.into_iter().flat_map(|way| {
+        [When::BeforeOpen, When::BeforeFirstByte, When::AfterLastByte].map(|when| (way, when))
+    })
 }
 
 fn published_events(f: &Fixture) -> usize {

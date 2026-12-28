@@ -78,6 +78,10 @@ describe("planning lines follow the view's date chip", () => {
       expect(span.planning).toEqual({ ts, value: ts === "Deadline" ? facets.deadline : facets.scheduled });
     }
   });
+  it("makes no date chip on a first line that holds only a date (GH #1012)", () => {
+    for (const text of ["SCHEDULED: <2026-10-31 Fri>", "DEADLINE: <2026-10-31 Fri>\nbody"])
+      expect(previewItems(text, "md").spans.some(s => s.kind === "planning")).toBe(false);
+  });
   it("renders when the caret is elsewhere, including the end of the header line, and reveals only inside the line", () => {
     const spans = previewItems(raw, "md").spans;
     const at = (n: number) => concealedSpans(spans, [{ from: n, to: n }]).length;

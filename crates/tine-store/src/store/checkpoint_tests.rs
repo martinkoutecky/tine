@@ -289,6 +289,36 @@ fn format_49_rebuilds_an_id_hidden_by_a_blank() {
     }
 }
 
+/// GH #1012: a format-56 checkpoint can hold a date read from a block's first line;
+/// it is rebuilt, and the block is off the dated query without a write to its file.
+#[test]
+fn format_56_rebuilds_a_date_read_from_a_first_line() {
+    let root = graph();
+    let cache = tempfile::tempdir().unwrap();
+    let cp = cache.path().join("launch.bin");
+    let path = root.path().join("pages/dates.md");
+    let raw = "- SCHEDULED: <2026-11-21 Sat>\n- TODO open\n  SCHEDULED: <2026-11-21 Sat>\n";
+    fs::write(&path, raw).unwrap();
+    set_mtime(&path, old());
+    write_checkpoint(root.path(), &cp);
+    let mut bytes = fs::read(&cp).unwrap();
+    bytes[8..12].copy_from_slice(&56_u32.to_le_bytes());
+    fs::write(&cp, bytes).unwrap();
+    let store = open_cp(root.path(), &cp);
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
+    assert_eq!(load_outcome(&store), "format");
+    assert!(parse_passes(&store) > 0, "old derived state must rebuild");
+    let answer = graph.query("(scheduled)", crate::QueryDialect::Simple);
+    let crate::QueryResult::Simple(groups) = answer.unwrap() else {
+        panic!("simple rows")
+    };
+    let rows = groups.iter().flat_map(|group| &group.blocks);
+    let rows: Vec<_> = rows.filter_map(|block| block.raw.lines().next()).collect();
+    assert_eq!(rows, ["TODO open"]);
+    assert_eq!(fs::read(&path).unwrap(), raw.as_bytes());
+    store.close();
+}
+
 #[test]
 fn format_47_checkpoint_is_rebuilt_for_first_root_title_and_file_links() {
     let root = graph();
@@ -1800,13 +1830,13 @@ fn the_golden_body_is_pinned_to_format() {
     let digest: String = sha256(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         (FORMAT, digest.as_str()),
-        (56, GOLDEN),
+        (57, GOLDEN),
         "ADR 0070: the checkpoint body changed; bump FORMAT and re-pin GOLDEN"
     );
 }
 
 #[cfg(unix)]
-const GOLDEN: &str = "46386519fd8450cb0f87923aa49b493626b863114a92cbace624a3fce3d5723e";
+const GOLDEN: &str = "136d3fd9f7380f4789a103910c28e2c13fa276acae594fb10e435673833d8c3d";
 
 /// GH #623 (FORMAT 6): which cached pages carried a VCS anchor line travels
 /// in the checkpoint, so a warm launch answers the conflict inventory with no

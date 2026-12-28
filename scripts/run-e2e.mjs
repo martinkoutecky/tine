@@ -180,9 +180,12 @@ const suites = {
     ["rename", "scripts/e2e-rename.mjs", {}],
     ["split-history", "scripts/e2e-split-history.mjs", {}],
     ["alias", "scripts/e2e-alias.mjs", {}],
-    ["title-typed-cm6", "scripts/e2e-title-typed.mjs", { E2E_EDITOR: "cm6" }],
-    // Old editor: it stays until 0.11; the row above runs the same journey on CM6.
-    ["title-typed-textarea", "scripts/e2e-title-typed.mjs", { E2E_EDITOR: "textarea" }],
+    // The journey's cases in two halves (each types at a user's speed): one run of all is near the time limit.
+    ["title-typed-cm6", "scripts/e2e-title-typed.mjs", { E2E_EDITOR: "cm6", E2E_CASES: "noPause threePauses bodyAfterLeaving otherPagesName sidebar sidebarFromReferences" }],
+    ["title-names-cm6", "scripts/e2e-title-typed.mjs", { E2E_EDITOR: "cm6", E2E_CASES: "orgPanel leaving outsideAndRemoved back killed" }],
+    // Old editor: it stays until 0.11; the rows above run the same journey on CM6.
+    ["title-typed-textarea", "scripts/e2e-title-typed.mjs", { E2E_EDITOR: "textarea", E2E_CASES: "noPause threePauses bodyAfterLeaving otherPagesName sidebar sidebarFromReferences" }],
+    ["title-names-textarea", "scripts/e2e-title-typed.mjs", { E2E_EDITOR: "textarea", E2E_CASES: "orgPanel leaving outsideAndRemoved back killed" }],
     ["page-properties", "scripts/e2e-page-properties.mjs", {}],
     ["journal-format", "scripts/e2e-journal-format.mjs", {}],
     ["journal-future-feed", "scripts/e2e-journal-future-feed.mjs", {}],

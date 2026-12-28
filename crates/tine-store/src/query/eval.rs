@@ -137,15 +137,7 @@ pub(crate) fn compile_regex(pattern: &str) -> Option<regex::Regex> {
     tine_query::search_query::compile_regex(pattern).ok()
 }
 
-/// A SCHEDULED/DEADLINE projection text's day ordinal (`yyyymmdd`), accepting
-/// the bracketless projection text and the `<…>` form. Calendar-validated, so a
-/// malformed `<2026-13-45 …>` has presence and no day (master `date::planning_day`).
-pub(crate) fn planning_day(text: &str) -> Option<i64> {
-    let text = text.trim();
-    let text = text.strip_prefix('<').unwrap_or(text);
-    let date = &text[..text.find([' ', '>']).unwrap_or(text.len())];
-    JournalDate::from_iso(date).map(|day| day.ordinal_key())
-}
+pub(crate) use tine_text::block_regions::planning_day;
 
 /// A block's planning timestamp: lsdoc's own-line one, else a `MARKER: <…>`
 /// anywhere in the block — Martin's model since f5f514878 (`TODO SCHEDULED:
@@ -153,7 +145,8 @@ pub(crate) fn planning_day(text: &str) -> Option<i64> {
 ///
 /// The inline fallback asks the parser where it may look (I-12): a marker that
 /// sits inside a block-level literal (a fenced or `#+BEGIN_` container) or ends
-/// a longer word (`UNSCHEDULED:`) is documentation, not planning. Inline code
+/// a longer word (`UNSCHEDULED:`) is documentation, not planning, and one on a
+/// first line of dates alone is title text (`title_dates`). Inline code
 /// stays eligible — that is the recorded og deviation. The parse runs only for
 /// a block whose text contains the marker and lsdoc found no planning of its own.
 fn planning_text<'a>(
@@ -174,6 +167,7 @@ fn planning_text<'a>(
                     .next_back()
                     .is_none_or(|prev| !(prev.is_alphanumeric() || prev == '_'));
                 word_boundary
+                    && !(regions.title_dates).is_some_and(|dates| dates.contains(*at))
                     && !regions
                         .literal_blocks
                         .iter()

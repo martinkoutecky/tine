@@ -126,10 +126,10 @@ fn crash_worker() {
             live.faults(Phase::PageTemp, 2);
             type_into(&live, PAGE, MINE);
         }
-        // The first save fails and is drafted; the user types on, and the
-        // retry publishes the later text before the draft is written again.
+        // The first save fails and is drafted; the user types on, and only
+        // then can the page be saved again: no retry publishes the first text.
         "draft-older" => {
-            live.faults(Phase::PageTemp, 1);
+            live.faults(Phase::PageTemp, 10_000);
             let version = type_into(&live, PAGE, MINE);
             until("the first text is drafted", || {
                 live.host.driver.shared.with_state_for_tests(|state| {
@@ -139,6 +139,7 @@ fn crash_worker() {
             });
             let id = live.submit(PAGE, LATER, version, None).unwrap();
             live.answer(PAGE, id);
+            clear_faults(&live);
         }
         #[cfg(unix)]
         "draft-long" => {
