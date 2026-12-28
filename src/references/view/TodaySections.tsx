@@ -11,7 +11,7 @@ import { JOURNAL_SECTIONS_MARKER } from "../../graphConfigDefaults.gen";
 import { markerChangeKeys } from "../../tineKeys";
 import { bindingOwner, graphOwner, readOwned } from "../../owned";
 import { errorFamily } from "../../errorFamily";
-import { formatQueryMacro } from "../../text";
+import { formatQueryMacro, hideKeys, splitProps } from "../../text";
 import { readOr } from "../../interface";
 import { agendaQuery, agendaTql } from "../../ui";
 import { fromRow, guideNameFor } from "../../names";
@@ -47,8 +47,10 @@ type Sections = { page: string; items: SectionItem[]; ambiguous: string[] } | nu
 function reuseUnchanged(previous: Sections | undefined, next: Sections): Sections {
   if (!previous || !next) return next;
   const pool = [...previous.items];
+  // A fold is not a change of the section: folding one must not mount it again.
+  const text = (item: SectionItem) => splitProps(item.raw, hideKeys(["collapsed"]), item.format).visible;
   const items = next.items.map(item => {
-    const at = pool.findIndex(old => old.id === item.id && old.kind === item.kind && old.raw === item.raw && old.format === item.format);
+    const at = pool.findIndex(old => old.id === item.id && old.kind === item.kind && old.format === item.format && text(old) === text(item));
     return at < 0 ? item : pool.splice(at, 1)[0];
   });
   const same = previous.page === next.page && items.length === previous.items.length
@@ -149,11 +151,13 @@ export function TodaySections(props: { today: string; upcoming?: JSX.Element }):
                   <Match when={item.kind === "upcoming"}>{props.upcoming}</Match>
                   <Match when={item.kind === "query" && detectMacro(item.raw, item.format)}>
                     {(macro) => <QueryMacro body={macro().inner} currentPage={props.today} hideWhenEmpty sourceOffset={macro().sourceExtent?.start}
+                      section={{ id: item.id, page: found().page, raw: item.raw, format: item.format }}
                       // View edits happen on the sections page; result blocks remain live.
                       hostRaw={{ raw: item.raw, format: item.format }} />}
                   </Match>
                   <Match when={item.kind === "begin-query" && inspectBeginQuery(item.raw, item.format)}>
-                    {(match) => <BeginQuery match={match()} currentPage={props.today} hideWhenEmpty />}
+                    {(match) => <BeginQuery match={match()} currentPage={props.today} hideWhenEmpty
+                      section={{ id: item.id, page: found().page, raw: item.raw, format: item.format }} />}
                   </Match>
                 </Switch>
               </QueryLocationContext.Provider></div>}
