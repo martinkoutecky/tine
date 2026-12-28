@@ -43,7 +43,7 @@ function RecoveryDraft(props: { page: PageDto | null; refused?: string[] }): JSX
       setMessage("Could not copy. Select the draft below and copy it manually. Your draft remains here.");
     }
   };
-  return <div class="recovery-draft">
+  return <div>
     <pre tabIndex={0}>{draft()}</pre>
     <button class="settings-btn" type="button" onClick={() => void copy(false)}>{t("unsaved-recovery-copy-draft")}</button>
     <button class="settings-btn" type="button" onClick={() => void copy(true)}>{t("unsaved-recovery-copy-complete-recovery-data")}</button>
