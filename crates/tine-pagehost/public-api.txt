@@ -561,7 +561,6 @@ impl core::fmt::Debug for tine_pagehost::HostRead
 pub fn tine_pagehost::HostRead::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_pagehost::HostRead
 pub struct tine_pagehost::KeptDraft
-pub tine_pagehost::KeptDraft::bytes: alloc::vec::Vec<u8>
 pub tine_pagehost::KeptDraft::file: std::path::PathBuf
 pub tine_pagehost::KeptDraft::pages: core::option::Option<alloc::vec::Vec<tine_pagehost::KeptDraftPage>>
 pub struct tine_pagehost::KeptDraftPage
@@ -680,4 +679,4 @@ impl serde_core::ser::Serialize for tine_pagehost::UnsavedPage
 pub fn tine_pagehost::UnsavedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 pub fn tine_pagehost::admits_version(u64, u64) -> bool
 pub fn tine_pagehost::drafts_dir_empty(&std::path::Path) -> std::io::error::Result<bool>
-pub fn tine_pagehost::kept_drafts(&std::path::Path) -> std::io::error::Result<alloc::vec::Vec<tine_pagehost::KeptDraft>>
+pub fn tine_pagehost::kept_drafts(&std::path::Path) -> alloc::vec::Vec<tine_pagehost::KeptDraft>

@@ -5,7 +5,7 @@ import { AllGraphs } from "./AllGraphs";
 import { RootRecoveryNotice } from "./RootRecoveryNotice";
 import { backend } from "../interface/backend";
 import type { ElsewhereTexts } from "../interface/ipc.gen";
-import { rootRecoveryOffers, setGraphsElsewhere, setRootRecoveryOffers } from "../rootRecoveryState";
+import { setGraphsElsewhere, setRootRecoveryOffers } from "../rootRecoveryState";
 import type { GraphMeta } from "../types";
 import { graphTransitioning, setGraphMeta } from "../graphSession";
 import { closeUnsavedRecovery, openUnsavedRecovery } from "../unsavedRecovery";
@@ -18,8 +18,7 @@ vi.mock("../document", async (original) => ({
 
 const ORG = "* TODO typed\n:PROPERTIES:\n:END:\n";
 const gone: ElsewhereTexts = {
-  graph: { id: "a-0123456789abcdef", folder: "/drive/notes", name: "notes", missing: true },
-  files: ["t1", "t2"],
+  graph: { id: "a-0123456789abcdef", folder: "/drive/notes", name: "notes", missing: true, remind: true },
   texts: [
     { page: "pages/Fresh.org", place: null, text: ORG, unreadable: null, earlier: false },
     { page: null, place: { kind: "capture", title: "Plan" }, text: "call them", unreadable: null, earlier: false },
@@ -28,21 +27,22 @@ const gone: ElsewhereTexts = {
 };
 let kept: ElsewhereTexts[] = [];
 const api = backend();
-const before = { list: api.keptElsewhere, read: api.readKeptElsewhere, drop: api.throwAwayKeptElsewhere, recover: api.recoverOrphanDrafts };
+const before = { list: api.keptElsewhere, read: api.readKeptElsewhere, remind: api.remindOfKeptElsewhere, offers: api.orphanDrafts, recover: api.recoverOrphanDrafts };
 const read = vi.fn(async () => kept);
-const drop = vi.fn(async (_id: string, _files: string[]) => { kept = []; return true; });
+const remind = vi.fn(async (_id: string, _on: boolean) => {});
 let dispose: (() => void) | undefined;
 
 beforeEach(() => {
   kept = [gone];
   api.keptElsewhere = async () => kept.map(({ graph }) => graph);
   api.readKeptElsewhere = read;
-  api.throwAwayKeptElsewhere = drop;
+  api.remindOfKeptElsewhere = remind;
+  setGraphMeta({ root: "/work" } as GraphMeta);
 });
 afterEach(() => {
   closeUnsavedRecovery(); dispose?.(); dispose = undefined; document.body.innerHTML = "";
-  Object.assign(api, { keptElsewhere: before.list, readKeptElsewhere: before.read, throwAwayKeptElsewhere: before.drop, recoverOrphanDrafts: before.recover });
-  setGraphMeta(null); setRootRecoveryOffers([]); setGraphsElsewhere([]); vi.restoreAllMocks(); read.mockClear(); drop.mockClear();
+  Object.assign(api, { keptElsewhere: before.list, readKeptElsewhere: before.read, remindOfKeptElsewhere: before.remind, orphanDrafts: before.offers, recoverOrphanDrafts: before.recover });
+  setGraphMeta(null); setRootRecoveryOffers([]); setGraphsElsewhere([]); vi.restoreAllMocks(); read.mockClear(); remind.mockClear();
 });
 
 const mount = (view: () => ReturnType<typeof UnsavedRecovery>) => {
@@ -62,41 +62,81 @@ it("lists the texts of a graph that is not here, whole, to copy and never to ope
   await vi.waitFor(() => expect(panel()).toContain("notes — /drive/notes"));
   expect(document.querySelector(".unsaved-elsewhere pre")!.textContent).toBe(ORG);
   expect(panel()).toContain("Quick Capture “Plan”");
-  expect(panel()).toContain("Tine can't read this file: /app/drafts-v2/a/x");
+  expect(panel()).toContain("Tine can't read this file or folder: /app/drafts-v2/a/x");
   expect(panel()).not.toContain("Open page");
   expect(panel()).not.toContain("Keep as page");
   expect(panel()).not.toContain("Retry saving");
+  expect(panel()).not.toContain("Throw away");
   press("Copy draft");
   await vi.waitFor(() => expect(write).toHaveBeenCalledWith(ORG));
   await new Promise((done) => setTimeout(done, 1200));
   expect(read).toHaveBeenCalledTimes(1);
-  expect(drop).not.toHaveBeenCalled();
 });
 
-it("asks before throwing away, naming the texts, and then ends that graph's notice only", async () => {
-  const confirm = vi.spyOn(api, "confirm").mockResolvedValueOnce(false).mockResolvedValue(true);
-  setRootRecoveryOffers([{ id: gone.graph.id, old_root: "/drive/notes" }, { id: "b-0123456789abcdef", old_root: "/old/b" }]);
-  mount(() => <UnsavedRecovery />);
+const other = { id: "b-0123456789abcdef", old_root: "/old/b" };
+const offer = { id: gone.graph.id, old_root: "/drive/notes" };
+const box = () => document.querySelector<HTMLInputElement>('.unsaved-elsewhere input[type="checkbox"]');
+const notices = () => [...document.querySelectorAll(".root-recovery-notice span")].map((notice) => notice.textContent);
+
+it("ends the reminder of one graph at once, keeps its texts listed, and brings the reminder back", async () => {
+  setRootRecoveryOffers([offer, other]);
+  mount(() => <><RootRecoveryNotice /><UnsavedRecovery /></>);
   openUnsavedRecovery();
-  await vi.waitFor(() => expect(panel()).toContain("/drive/notes"));
-  press("Throw away");
-  await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-  expect(confirm.mock.calls[0][0]).toContain("pages/Fresh.org, Quick Capture “Plan”, /app/drafts-v2/a/x");
-  expect(drop).not.toHaveBeenCalled();
-  press("Throw away");
-  await vi.waitFor(() => expect(panel()).not.toContain("/drive/notes"));
-  expect(drop).toHaveBeenCalledWith(gone.graph.id, ["t1", "t2"]);
-  expect(rootRecoveryOffers()?.map((offer) => offer.id)).toEqual(["b-0123456789abcdef"]);
+  await vi.waitFor(() => expect(box()?.checked).toBe(true));
+  expect(panel()).toContain("Remind me about these texts when Tine starts");
+  box()!.click();
+  await vi.waitFor(() => expect(notices()).toHaveLength(1));
+  expect(notices()[0]).toContain("/old/b");
+  expect(remind).toHaveBeenLastCalledWith(gone.graph.id, false);
+  expect(panel()).toContain("call them");
+  await vi.waitFor(() => expect(box()!.disabled).toBe(false));
+  box()!.click();
+  await vi.waitFor(() => expect(notices()).toHaveLength(2));
+  expect(remind).toHaveBeenLastCalledWith(gone.graph.id, true);
 });
 
-it("says so when nothing was removed because the folder is back", async () => {
-  vi.spyOn(api, "confirm").mockResolvedValue(true);
-  drop.mockImplementationOnce(async () => { kept = []; throw "kept-elsewhere-back"; });
+it("keeps the reminder, and says why, when it could not be written down", async () => {
+  remind.mockRejectedValueOnce("disk full");
+  setRootRecoveryOffers([offer]);
+  mount(() => <><RootRecoveryNotice /><UnsavedRecovery /></>);
+  openUnsavedRecovery();
+  await vi.waitFor(() => expect(box()).not.toBeNull());
+  box()!.click();
+  await vi.waitFor(() => expect(panel()).toContain("disk full"));
+  expect(box()!.checked).toBe(true);
+  expect(notices()).toHaveLength(1);
+});
+
+it("shows a reminder that is off, and none where no notice offers the texts", async () => {
+  kept = [{ ...gone, graph: { ...gone.graph, remind: false } }];
   mount(() => <UnsavedRecovery />);
   openUnsavedRecovery();
-  await vi.waitFor(() => expect(panel()).toContain("/drive/notes"));
-  press("Throw away");
-  await vi.waitFor(() => expect(panel()).toContain("Nothing was removed."));
+  await vi.waitFor(() => expect(box()?.checked).toBe(false));
+  closeUnsavedRecovery();
+  kept = [{ ...gone, graph: { ...gone.graph, remind: null } }];
+  openUnsavedRecovery();
+  await vi.waitFor(() => expect(panel()).toContain("call them"));
+  expect(box()).toBeNull();
+});
+
+it("ends a notice that another window ended, and brings none back, when the user returns", async () => {
+  api.orphanDrafts = async () => [other, { id: "c-0123456789abcdef", old_root: "/put/aside" }];
+  setRootRecoveryOffers([offer, other]);
+  mount(() => <RootRecoveryNotice />);
+  expect(notices()).toHaveLength(2);
+  window.dispatchEvent(new Event("focus"));
+  await vi.waitFor(() => expect(notices()).toHaveLength(1));
+  expect(notices()[0]).toContain("/old/b");
+});
+
+it("shows no error and asks nothing while no graph is open", async () => {
+  setGraphMeta(null);
+  read.mockRejectedValueOnce("no graph is open");
+  mount(() => <UnsavedRecovery />);
+  openUnsavedRecovery();
+  await vi.waitFor(() => expect(panel()).toContain("No pending page drafts"));
+  expect(panel()).not.toContain("Could not get at");
+  read.mockReset(); read.mockImplementation(async () => kept);
 });
 
 it("leads from All graphs to the texts with one line, and shows none without them", async () => {
@@ -112,30 +152,12 @@ const line = () => document.querySelector("[data-missing-texts]");
 
 it("ends the line on All graphs when the texts were recovered into this graph", async () => {
   api.recoverOrphanDrafts = async () => { kept = []; return { error: null, reloaded: null }; };
-  setGraphMeta({ root: "/work" } as GraphMeta);
   setRootRecoveryOffers([{ id: gone.graph.id, old_root: "/drive/notes" }]);
   mount(() => <><RootRecoveryNotice /><AllGraphs /></>);
   await vi.waitFor(() => expect(line()).not.toBeNull());
   press("Recover into this graph");
   await vi.waitFor(() => expect(graphTransitioning()).toBe(false));
   await vi.waitFor(() => expect(line()).toBeNull());
-});
-
-it("ends the line and the notice when the list was closed before the removal ended", async () => {
-  vi.spyOn(api, "confirm").mockResolvedValue(true);
-  let end!: () => void;
-  drop.mockImplementationOnce(() => new Promise((done) => { end = () => { kept = []; done(true); }; }));
-  setRootRecoveryOffers([{ id: gone.graph.id, old_root: "/drive/notes" }]);
-  mount(() => <><AllGraphs /><UnsavedRecovery /></>);
-  openUnsavedRecovery();
-  await vi.waitFor(() => expect(panel()).toContain("/drive/notes"));
-  await vi.waitFor(() => expect(line()).not.toBeNull());
-  press("Throw away");
-  await vi.waitFor(() => expect(drop).toHaveBeenCalled());
-  closeUnsavedRecovery();
-  end();
-  await vi.waitFor(() => expect(line()).toBeNull());
-  expect(rootRecoveryOffers()).toEqual([]);
 });
 
 it("asks again when the user comes back to the window, and reads no text", async () => {
@@ -148,7 +170,7 @@ it("asks again when the user comes back to the window, and reads no text", async
 });
 
 it("says what to do about a graph without a known folder", async () => {
-  kept = [{ ...gone, graph: { ...gone.graph, folder: null, name: null } }];
+  kept = [{ ...gone, graph: { ...gone.graph, folder: null, name: null, remind: null } }];
   mount(() => <UnsavedRecovery />);
   openUnsavedRecovery();
   await vi.waitFor(() => expect(panel()).toContain("If you still have the folder, open it"));

@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 ## [Unreleased]
 
-- Unsaved texts of a graph Tine cannot find (folder gone or renamed, drive not connected, another graph in its place) can now be read, copied and thrown away in **Unsaved work**; All graphs says they exist, and the recovery notice can show them before you recover them into the open graph.
+- Unsaved texts of a graph Tine cannot find (folder gone or renamed, drive not connected, another graph in its place) can now be read and copied in **Unsaved work**; All graphs says they exist, the recovery notice can show them before you recover them into the open graph, and a checkbox beside them ends that reminder for good.
 
 - A block whose `id::` starts with an invisible character can now be opened from a reference or a search result.
 - Quick Capture now shows its text box only once Tine can read a block, so text typed into it right after a start, `[[` included, no longer meets a half-started window. If the block renderer cannot be loaded, Quick Capture now says so, as the main window does.

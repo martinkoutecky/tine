@@ -177,9 +177,8 @@ impl tine_owner::serve::ServeBinding for GraphSlot {
 }
 
 /// Write down where the graph `key` is for `tine serve`, before anything uses what Tine keeps
-/// for it: until then that is offered to other graphs, or listed as nobody's. A graph that is
-/// where it was needs no write. One that no settings know does not come into the user's list
-/// of graphs, and is served also when it cannot be written down.
+/// for it: until then that is offered to other graphs. A graph that is where it was, or that
+/// no settings know, needs no write.
 #[cfg(desktop)]
 pub(crate) fn settle(
     settings_path: &Path,
@@ -188,14 +187,7 @@ pub(crate) fn settle(
     key: &GraphKey,
 ) -> Result<(), String> {
     let known = GraphKey::whose(settings, &[], |known| known == key);
-    let Some((_, graph)) = known else {
-        let arrive = |json: &mut _| drop(folder.arrive(json, key));
-        if let Err(error) = crate::settings::update_settings_at(settings_path, arrive) {
-            crate::debug::diag_private("graph-place-not-recorded", &error.to_string());
-        }
-        return Ok(());
-    };
-    if graph.called() == folder.place && graph.place().is_some() {
+    if known.is_none_or(|(_, graph)| graph.called() == folder.place && graph.place().is_some()) {
         return Ok(());
     }
     let arrive = |json: &mut _| crate::settings::arrive(json, folder, folder);

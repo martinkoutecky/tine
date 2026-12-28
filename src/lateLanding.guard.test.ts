@@ -116,7 +116,7 @@ const PREF_READERS = new Map([["readFileBool", "getAppBool"], ["readFileString",
 // Durable backend operations are classified by interface verb, including names
 // such as rename and paste that a write-prefix expression cannot recognize.
 const DURABLE_BACKEND_METHODS = new Set([
-  "keepText", "dropKeptText", "throwAwayKeptElsewhere",
+  "keepText", "dropKeptText", "remindOfKeptElsewhere",
   "gitCloneGraph", "gitInitGraph", "gitSetupSignIn", "gitFinishSetup",
   "markPageSeen", "markGraphSeen", "forgetSeenState",
   "retryOwnerProtection",

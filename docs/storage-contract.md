@@ -788,7 +788,8 @@ Every namespace but the open graph's that holds something is answered for once
 (`root_identity::keepers`). Those that may be offered here (the graph's folder is
 gone, or is this one, or its place is unknown and this folder has its id) get a
 sticky per-open notice saying the graph may be moved or unavailable (for example,
-a disconnected drive): Look at the texts / Recover into this graph / Not now. Dismissal is not persisted. Explicit recovery
+a disconnected drive): Look at the texts / Recover into this graph / Not now. Dismissal is not persisted; the reminder can be ended for one namespace on
+this device (below). Explicit recovery
 stops the current host through the saved-stop barrier, holds both desktop owner
 locks, renames only into a census-empty target, and relaunches ordinary draft
 recovery. Base mismatches remain conflicts. A failed stop, uncheckable census,
@@ -799,24 +800,20 @@ another slot at the same path is not. A completed rename with a failed parent
 sync reports “moved, durability not witnessed”, rebinds the relaunched host and
 warns the user to keep it open; it is distinct from a rename that did not happen.
 
-**Texts of other graphs** (`root_identity_elsewhere.rs`). A graph is not here when
-its folder is gone, its place is unknown (another graph took it), or Tine cannot
-name it. On iOS a place in the app's documents is looked for in the container of today.
-Not knowing is kept rare: every graph that only the older list of graphs names gets its
-entry with the next opening of any graph, before it can be taken off that list, and
-`tine serve` writes down a graph that no settings know. "Unsaved work" lists what such graphs keep, and what the open graph is
-offered: page texts (the newest of a page first) and box texts, whole, and every
-file that cannot be read, by name. They are never opened or saved from there. All
-graphs says how many graphs that are not here keep texts; that and the notice read
-no text. The list reads texts when it opens and after a removal. Throw away asks
-first and removes only files whose name and bytes are the ones listed, under
-graph_load, with the graph in no window of this process and, on desktop, open in no
-other: every held owner lock of the account counts, except that of a folder known to be
-another graph's (`Namespace::reserve`), since a graph can be open where no settings say.
-What is listed and its token come from one reading of the file. A graph whose folder is back is refused, and so keeps everything.
-Nothing else removes such texts: not "Not now", not removing the graph from the
-list. A graph whose folder is there and is not the open one is not listed; its
-texts wait for it.
+**Texts of other graphs** (`root_identity_elsewhere.rs`). A graph is here when there
+is a folder where it was last called and the register says that this graph is in it
+(`Entry::is_here`, which asks `Folder::graph`); else it is not here, and neither is one
+that Tine cannot name. On iOS a graph not opened since the app got a new container
+counts as not here. "Unsaved work" lists what graphs that are not here keep, and what
+the open graph is offered: page texts (the newest of a page first) and box texts,
+whole, and every file or folder that cannot be read, by name, without hiding the
+others. They are never opened, saved or removed from there: nothing in Tine deletes
+another graph's texts, and with its folder back they are with it. All graphs says how
+many graphs that are not here keep texts; that and the notice read no text. The list
+reads the texts when it opens. A graph that is here and is not the open one is not
+listed; its texts wait for it. A group that the notice offers has a checkbox for the
+reminder: off, its namespace is in `kept_texts_not_reminded` in the device settings
+and no graph gets a notice for it; the list and All graphs do not change.
 
 Linux and macOS use the existing account owner namespace; Windows now uses
 SHGetKnownFolderPath(FOLDERID_LocalAppData)/tine-owners, independent of the

@@ -106,8 +106,27 @@ fn keepers<'a>(
     })
 }
 
+/// The device setting that names whose texts the user wants no reminder of.
+const NOT_REMINDED: &str = "kept_texts_not_reminded";
+
+/// Whether the start of a graph may remind of the texts kept under the name `id`.
+fn reminds(settings: &serde_json::Value, id: &str) -> bool {
+    let off = settings[NOT_REMINDED].as_array();
+    !off.is_some_and(|off| off.iter().any(|name| name == id))
+}
+
+fn set_reminder(settings: &mut serde_json::Value, id: &str, on: bool) {
+    let mut off = settings[NOT_REMINDED]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    off.retain(|name| name != id);
+    off.extend((!on).then(|| id.into()));
+    settings[NOT_REMINDED] = off.into();
+}
+
 /// The [`keepers`] whose texts may be offered in `folder`
-/// ([`tine_owner::register::Entry::is_offered`]).
+/// ([`tine_owner::register::Entry::is_offered`]), but those the user wants no reminder of.
 pub(crate) fn find_orphans(
     data: &Path,
     settings: &serde_json::Value,
@@ -115,7 +134,7 @@ pub(crate) fn find_orphans(
     folder: &Folder,
 ) -> Vec<Orphan> {
     let offered = keepers(data, settings, graph, folder).filter_map(|(id, owner)| {
-        let owner = owner.filter(|owner| owner.is_offered(folder))?;
+        let owner = owner.filter(|owner| owner.is_offered(folder) && reminds(settings, &id))?;
         let old_root = owner.called();
         Some(Orphan { id, old_root })
     });

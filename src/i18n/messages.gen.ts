@@ -3415,14 +3415,12 @@ export interface MessageArgs {
   "ui-ui-could-not-load-display-preference": {};
   "ui-ui-could-not-save-journal-title-format": { "value1": string | number };
   "ui-ui-pdf-export-needs-the-desktop-app-a-mobile-webview-cannot": {};
-  "unsaved-elsewhere-back": {};
-  "unsaved-elsewhere-confirmation": { "graph": string | number; "texts": string | number };
   "unsaved-elsewhere-deletion": {};
   "unsaved-elsewhere-earlier": {};
   "unsaved-elsewhere-failed": { "error": string | number };
   "unsaved-elsewhere-graph": { "folder": string | number; "name": string | number };
-  "unsaved-elsewhere-held": {};
   "unsaved-elsewhere-help": {};
+  "unsaved-elsewhere-remind": {};
   "unsaved-elsewhere-unnamed": {};
   "unsaved-elsewhere-unnamed-help": {};
   "unsaved-elsewhere-unreadable": { "file": string | number };

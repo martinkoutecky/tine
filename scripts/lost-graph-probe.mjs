@@ -1,7 +1,7 @@
-// Probe, not a test: the real app of develop, one set of unsaved texts of graph A, and
+// Probe, not a test: the real app, one set of unsaved texts of graph A, and
 // what Tine says and offers when A's folder is gone, renamed, replaced or copied.
 // Run from <tree>/scripts (it imports the repo's e2e helpers):
-//   TINE_APP=<binary> PROBE_OUT=<file.json> xvfb-run -a node scripts/lost-graph.mjs [scenario...]
+//   TINE_APP=<binary> PROBE_OUT=<file.json> xvfb-run -a node scripts/lost-graph-probe.mjs [scenario...]
 import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
@@ -82,17 +82,12 @@ async function allGraphs() {
   await click(".graph-switch-menu .ctx-item", "All graphs"); await sleep(1500);
   return browser.execute(() => [...document.querySelectorAll(".all-graphs-row")].map(r => r.innerText.replace(/\s+/g, " ")));
 }
-const rowButton = (root, label) => browser.execute((root, label) => {
-  const row = [...document.querySelectorAll(".all-graphs-row")].find(r => r.innerText.includes(root));
-  const b = [...row?.querySelectorAll("button") ?? []].find(b => label === null || b.textContent.trim() === label); b?.click(); return !!b;
-}, root, label);
 async function panel() {
   await click(".toast button, .toast-action", "Review unsaved"); await sleep(1500);
   return browser.execute(() => document.querySelector(".unsaved-recovery-panel")?.innerText ?? null);
 }
 const pages = (root) => Object.fromEntries(files(path.join(root, "pages")).map(f => [path.basename(f), fs.readFileSync(f, "utf8")]));
 const settings = () => { const s = JSON.parse(fs.readFileSync(path.join(data, "tine-settings.json"), "utf8")); return { graphs: s.graphs, known: s.known_graphs.map(g => g.path) }; };
-const setSettings = (f) => { const p = path.join(data, "tine-settings.json"); const s = JSON.parse(fs.readFileSync(p, "utf8")); f(s); fs.writeFileSync(p, JSON.stringify(s)); };
 const look = async () => ({ ...await seen(), allGraphs: await allGraphs(), stores: stores() });
 const gone = path.join(run, "gone");
 
@@ -102,26 +97,20 @@ const contents = () => files(path.join(data, "drafts-v2")).map(f => [path.relati
 const close = () => click(".unsaved-recovery-panel button", "Keep working");
 const line = () => browser.execute(() => document.querySelector("[data-missing-texts]")?.textContent ?? null);
 const lookButton = () => click('[data-testid="root-recovery-notice"] button', "Look at the texts");
-const x = (...args) => execFileSync("xdotool", args, { env: process.env }).toString().trim();
-async function answerDialog() {
-  await sleep(1500);
-  const id = x("search", "--onlyvisible", "--name", "^Unsaved work$").split("\n").pop();
-  const g = Object.fromEntries(x("getwindowgeometry", "--shell", id).split("\n").map(l => l.split("=")));
-  execFileSync("import", ["-window", "root", `${process.env.PROBE_OUT}.dialog.png`]);
-  x("mousemove", String(+g.X + Math.round(+g.WIDTH * 0.25)), String(+g.Y + +g.HEIGHT - 22), "click", "1");
-  await sleep(2500);
-}
+const reminder = () => browser.execute(() => document.querySelector('.unsaved-elsewhere input[type="checkbox"]')?.checked ?? null);
+const toggle = () => browser.execute(() => document.querySelector('.unsaved-elsewhere input[type="checkbox"]').click());
 const scenarios = {
-  async deleted_look_and_throw() {
-    fs.renameSync(A, gone); await launch(B); const r = { notice: (await seen()).notices, before: contents().length };
+  async deleted_look_and_reminder() {
+    fs.renameSync(A, gone); await launch(B); const r = { notice: (await seen()).notices };
     const untouched = JSON.stringify(contents());
-    r.look = await lookButton(); await sleep(2000); r.panel = await panelText(); await shot("panel"); r.unchanged = untouched === JSON.stringify(contents());
-    await browser.setWindowSize(420, 800); await sleep(1000); await shot("panel-narrow"); await close(); await sleep(500);
-    await allGraphs(); r.line = await line(); await shot("allgraphs-narrow"); await browser.setWindowSize(1100, 800); await sleep(1000);
-    r.clickLine = await click("button", "Unsaved texts of graphs"); await sleep(2000); r.panelFromLine = !!(await panelText());
-    r.throwAway = await click(".unsaved-elsewhere button", "Throw away"); await answerDialog();
-    r.after = { panel: await panelText(), notices: (await seen()).notices, stores: stores(), line: await line() };
-    await kill(); await launch(B); r.nextStart = { notices: (await seen()).notices, allGraphs: await allGraphs(), line: await line() };
+    r.look = await lookButton(); await sleep(2000); r.panel = await panelText(); r.checked = await reminder(); await shot("panel");
+    await browser.setWindowSize(420, 800); await sleep(1000); await shot("panel-narrow"); await browser.setWindowSize(1100, 800); await sleep(1000);
+    await toggle(); await sleep(1500); r.off = { checked: await reminder(), notices: (await seen()).notices, panel: !!(await panelText())?.includes("mine") }; await shot("off");
+    await close(); await sleep(500); await allGraphs(); r.off.line = await line();
+    await kill(); await launch(B); r.nextStart = { notices: (await seen()).notices }; await allGraphs(); r.nextStart.line = await line(); await shot("allgraphs");
+    r.clickLine = await click("button", "Unsaved texts of graphs"); await sleep(2000); r.nextStart.checked = await reminder();
+    await toggle(); await sleep(1500); r.on = { checked: await reminder(), notices: (await seen()).notices };
+    r.unchanged = untouched === JSON.stringify(contents()); await kill(); await launch(B); r.on.nextStart = (await seen()).notices;
     return r;
   },
   async replaced_line() {
@@ -129,7 +118,9 @@ const scenarios = {
     try {
       await launch(A); await kill(); await launch(C); r.notices = (await seen()).notices; await allGraphs(); r.line = await line();
       r.click = await click("button", "Unsaved texts of graphs"); await sleep(2000); r.panel = await panelText(); await shot("replaced");
-    } finally { await kill(); fs.renameSync(A, X); }
+      await kill(); fs.renameSync(A, X); fs.renameSync(gone, A); await launch(C); await allGraphs(); r.back = { line: await line(), notices: (await seen()).notices };
+      await kill(); await launch(A); await openPageByName(browser, "Notes"); await sleep(1500); r.reopened = await browser.execute(() => document.querySelector(".main-content")?.innerText.slice(0, 300)); await shot("reopened");
+    } finally { await kill(); if (!fs.existsSync(X)) fs.renameSync(A, X); }
     return r;
   },
   // All graphs is open while the notice's texts are taken into this graph.
@@ -137,28 +128,6 @@ const scenarios = {
     fs.renameSync(A, gone); await launch(B); await allGraphs(); const r = { before: await line() };
     await click('[data-testid="root-recovery-notice"] button', "Recover into this graph"); await sleep(6000);
     r.after = { line: await line(), notices: (await seen()).notices }; await shot("recovered-line"); return r;
-  },
-  // A graph that only an older Tine's list names is taken off that list, its folder still there.
-  async old_list_removed() {
-    setSettings(s => { delete s.graphs; s.known_graphs = [A, B].map(p => ({ name: path.basename(p), path: p })); });
-    await launch(B); await allGraphs(); const r = { before: await line() };
-    r.removed = await rowButton(A, "Remove from this list"); await sleep(2000);
-    r.after = { line: await line(), rows: await browser.execute(() => document.querySelectorAll(".all-graphs-row").length), known: settings().known, stores: stores() };
-    await shot("old-list"); return r;
-  },
-  // `tine serve` has a graph open that the settings of the app do not know.
-  async served_elsewhere() {
-    const id = Object.keys(stores())[0]; const r = {};
-    setSettings(s => { delete s.graphs; s.known_graphs = [B].map(p => ({ name: path.basename(p), path: p })); });
-    const env = { ...base }; delete env.TINE_GRAPH;
-    await launch(B); await allGraphs(); r.unknown = await line();
-    await click("button", "Unsaved texts of graphs"); await sleep(2000); r.panel = (await panelText())?.slice(0, 400); await shot("unnamed");
-    const saved = { files: contents().length, pages: pages(A) };
-    const serve = spawn(app, ["serve", A], { env, stdio: ["ignore", log, log] }); await sleep(4000);
-    await click(".unsaved-elsewhere button", "Throw away"); await answerDialog();
-    r.whileServed = { panel: (await panelText())?.slice(0, 700), files: contents().length, pages: pages(A), saved }; await shot("served");
-    await close(); await sleep(1000); r.lineOnceServed = await line(); r.graphs = settings().graphs.map(g => g.place); r.known = settings().known;
-    serve.kill("SIGTERM"); r.id = id; return r;
   },
   async recover_then_look() {
     fs.renameSync(A, gone); await launch(B);

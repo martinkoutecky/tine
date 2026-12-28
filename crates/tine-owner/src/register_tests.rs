@@ -16,15 +16,6 @@ pub(super) fn on_ios() -> bool {
     IOS.get()
 }
 
-thread_local! {
-    /// The app's documents of today, where a test says that this is iOS.
-    static DOCUMENTS: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
-}
-
-pub(super) fn documents() -> Option<PathBuf> {
-    DOCUMENTS.with_borrow(Clone::clone)
-}
-
 fn first(settings: &Value) -> Entry {
     written(settings).next().unwrap()
 }
@@ -338,51 +329,38 @@ fn only_ios_gives_a_graph_another_container() {
     }
 }
 
-/// The app got another container, and the graph was not opened since.
+/// A graph is here when its folder is, and not what else stands where it was.
 #[test]
-fn a_graph_in_the_container_of_today_is_not_missing() {
+fn a_graph_is_here_when_the_folder_where_it_was_holds_it() {
     let mut disk = Disk::new();
-    let at = |n: &str| {
-        let container = n.repeat(8) + "-1111-1111-1111-111111111111";
-        format!("Containers/Data/Application/{container}")
+    let here = |disk: &Disk, key: &str| {
+        let all = written(&disk.settings);
+        all.map(|entry| (entry.key == key, entry.is_here(&disk.settings)))
+            .find_map(|(it, here)| it.then_some(here))
+            .unwrap()
     };
-    let graph = |n: &str| at(n) + "/Documents/Notes";
-    disk.graph(&graph("1"), Some(ID));
-    disk.open(&graph("1"));
-    disk.graph("here", None);
-    disk.rename(&at("1"), &at("2"));
-    let here = Folder::read(&disk.at("here"));
-    let says = |disk: &Disk| {
-        let entry = first(&disk.settings);
-        (entry.is_missing(), entry.is_offered(&here))
-    };
-    assert_eq!(says(&disk), (true, true), "two folders on any other system");
-    IOS.set(true);
-    assert_eq!(says(&disk), (false, false), "the container is not known");
-    DOCUMENTS.set(Some(disk.at(&(at("2") + "/Documents"))));
-    assert_eq!(says(&disk), (false, false));
-    disk.rename(&graph("2"), "deleted");
-    assert_eq!(says(&disk), (true, true));
-}
-
-/// A Tine before the register knew a graph only by the list the user sees.
-#[test]
-fn a_graph_of_the_old_list_stays_known_when_it_is_taken_off() {
-    let mut disk = Disk::new();
-    disk.graph("old", Some(ID));
-    disk.graph("here", Some(OTHER));
-    let old = disk.at("old").display().to_string();
-    disk.settings = json!({ "known_graphs": [{ "path": old }, { "path": old }] });
-    disk.open("here");
-    disk.settings["known_graphs"] = json!([]);
-    let (_, entry) = GraphKey::whose(&disk.settings, &[], |key| key.as_str() == old).unwrap();
-    assert!(!entry.is_missing());
-    assert_eq!(written(&disk.settings).count(), 2);
-    // It is named as before, and followed from its next opening on.
-    assert_eq!(disk.open("old"), "old");
-    disk.rename("old", "moved");
-    assert_eq!(disk.open("moved"), "old");
-    assert_eq!(written(&disk.settings).count(), 2);
+    let place = disk.at("a").display().to_string();
+    disk.graph("a", Some(ID));
+    disk.open("a");
+    assert!(here(&disk, &place));
+    disk.rename("a", "away");
+    assert!(!here(&disk, &place));
+    disk.graph("a", Some(OTHER));
+    assert!(!here(&disk, &place), "another graph, not opened yet");
+    disk.open("a");
+    assert!(!here(&disk, &place));
+    let other = format!("{place}//{OTHER}");
+    assert!(here(&disk, &other));
+    // Back at its place, and not opened there: now the other one is not here.
+    disk.rename("a", "aside");
+    disk.rename("away", "a");
+    assert!(here(&disk, &place));
+    assert!(!here(&disk, &other));
+    disk.open("a");
+    disk.rename("a", "away");
+    disk.rename("aside", "a");
+    assert!(!here(&disk, &place));
+    assert!(here(&disk, &other), "its name is not its folder");
 }
 
 /// Damaged or lost settings, and a list an unknown version wrote.

@@ -705,7 +705,7 @@ tine_interface::commands! {
         root_identity::orphan_drafts => _,
         root_identity::elsewhere::kept_elsewhere => _,
         root_identity::elsewhere::read_kept_elsewhere => _,
-        root_identity::elsewhere::throw_away_kept_elsewhere => _,
+        #[ordered] root_identity::elsewhere::remind_of_kept_elsewhere => _,
         owner_protection::owner_protection_status => _,
         owner_protection::retry_owner_protection => _,
         root_identity::recover_orphan_drafts => _,

@@ -518,7 +518,6 @@ pub fn tine_owner::namespace::GraphPaths::fmt(&self, &mut core::fmt::Formatter<'
 pub struct tine_owner::namespace::Namespace
 impl tine_owner::namespace::Namespace
 pub fn tine_owner::namespace::Namespace::graph(&self, &std::path::Path) -> core::result::Result<tine_owner::namespace::GraphPaths, tine_owner::OwnerError>
-pub fn tine_owner::namespace::Namespace::reserve(&self, &serde_json::value::Value, &str, &std::path::Path) -> core::result::Result<core::option::Option<alloc::vec::Vec<tine_owner::lock::OwnerLock>>, tine_owner::OwnerError>
 pub fn tine_owner::namespace::Namespace::resolve() -> core::result::Result<Self, tine_owner::OwnerError>
 pub fn tine_owner::namespace::check_socket_path(&std::path::Path) -> core::result::Result<(), tine_owner::OwnerError>
 pub fn tine_owner::namespace::directory() -> core::result::Result<std::path::PathBuf, tine_owner::OwnerError>
@@ -554,7 +553,7 @@ pub tine_owner::register::Entry::id: core::option::Option<alloc::string::String>
 impl tine_owner::register::Entry
 pub fn tine_owner::register::Entry::called(&self) -> alloc::string::String
 pub fn tine_owner::register::Entry::is_given_up(&self, &serde_json::value::Value) -> bool
-pub fn tine_owner::register::Entry::is_missing(&self) -> bool
+pub fn tine_owner::register::Entry::is_here(&self, &serde_json::value::Value) -> bool
 pub fn tine_owner::register::Entry::is_offered(&self, &tine_owner::register::Folder) -> bool
 pub fn tine_owner::register::Entry::key(&self) -> tine_owner::register::GraphKey
 pub fn tine_owner::register::Entry::place(&self) -> core::option::Option<&std::path::Path>

@@ -1,6 +1,6 @@
 /** Optional native members grouped by the browser backends that carry them. */
 const nativeOnly = [
-  "pdfAssetSource", "readExternalPdf", "ownerProtectionStatus", "retryOwnerProtection", "orphanDrafts", "keptElsewhere", "readKeptElsewhere", "throwAwayKeptElsewhere",
+  "pdfAssetSource", "readExternalPdf", "ownerProtectionStatus", "retryOwnerProtection", "orphanDrafts", "keptElsewhere", "readKeptElsewhere", "remindOfKeptElsewhere",
   "recoverOrphanDrafts", "deleteOldBackups", "listJournalFilenameMigrations", "applyJournalFilenameMigrations",
   "tineLinks", "onOwnerFlushRequest", "onOwnerPageRenamed", "ownerFlushAnswer", "registerUnlinkedReference", "registerQuerySubscription",
 ] as const;

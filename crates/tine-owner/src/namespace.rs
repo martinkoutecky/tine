@@ -6,10 +6,6 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
-
-use crate::lock::OwnerLock;
-use crate::register::{places, Folder};
 use crate::OwnerError;
 
 /// The account's owner directory, checked for use.
@@ -55,52 +51,6 @@ impl Namespace {
             start_log: self.dir.join(format!("{key}.start.log")),
         };
         Ok(paths)
-    }
-
-    /// Keep every other Tine away from what is kept for the graph named `id`, while the
-    /// answer lives. `None`: one of them may have it open. `here` is open in this process.
-    ///
-    /// Who drives a graph's texts has the lock of the folder the graph is in, and that
-    /// folder may be written down nowhere. So a held lock counts, unless it is that of a
-    /// folder which is known to be another graph's, asked as an opening asks it.
-    /// Cost: one probe for each graph ever opened on this account.
-    pub fn reserve(
-        &self,
-        settings: &Value,
-        id: &str,
-        here: &Path,
-    ) -> Result<Option<Vec<OwnerLock>>, OwnerError> {
-        let whose = |place: &str| Folder::read(Path::new(place)).graph(settings).0.id();
-        let lock_of = |place: &str| self.graph(Path::new(place)).map(|paths| paths.lock);
-        let mut of_places = vec![];
-        for place in places(settings) {
-            of_places.push((lock_of(&place)?, place));
-        }
-        // Without an entry it is in the folder that its name was made from.
-        let named = id.rsplit('-').next().unwrap_or_default();
-        let named = self.dir.join(format!("{named}.lock"));
-        let here = self.graph(here)?.lock;
-        let failed = |e| OwnerError::Lock(format!("cannot list {}: {e}", self.dir.display()));
-        let mut locks = vec![named.clone()];
-        for entry in std::fs::read_dir(&self.dir).map_err(failed)? {
-            locks.push(entry.map_err(failed)?.path());
-        }
-        locks.retain(|lock| lock.extension().is_some_and(|kind| kind == "lock") && *lock != here);
-        locks.sort();
-        locks.dedup();
-        let mut kept = vec![];
-        for path in locks {
-            let mut at = of_places.iter().filter(|(lock, _)| *lock == path);
-            match OwnerLock::try_take(&path, "draft-removal")? {
-                Some(lock) if path == named || at.any(|(_, place)| whose(place) == id) => {
-                    kept.push(lock)
-                }
-                Some(_) => {}
-                None if at.next().is_some_and(|(_, place)| whose(place) != id) => {}
-                None => return Ok(None),
-            }
-        }
-        Ok(Some(kept))
     }
 }
 

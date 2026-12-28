@@ -58,11 +58,11 @@ pub(crate) struct KeptText {
     /// What it belongs to, in the window's own words; null when another version of
     /// Tine wrote the file.
     #[cfg_attr(test, ts(type = "unknown"))]
-    place: serde_json::Value,
-    text: String,
+    pub(crate) place: serde_json::Value,
+    pub(crate) text: String,
     /// When it was typed, in ms since 1970.
     #[cfg_attr(test, ts(type = "number"))]
-    at: i64,
+    pub(crate) at: i64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -124,39 +124,34 @@ fn read(path: &Path) -> Result<Option<KeptText>, String> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(shown(path, error)),
     };
-    parse(path, &bytes).map(Some)
-}
-
-/// The text in the file `path`, which holds `bytes`.
-fn parse(path: &Path, bytes: &[u8]) -> Result<KeptText, String> {
     let name = path.file_name().and_then(|name| name.to_str());
     let id = name
         .ok_or_else(|| shown(path, "not a Unicode name"))?
         .into();
     let value: serde_json::Value =
-        serde_json::from_slice(bytes).map_err(|error| shown(path, error))?;
+        serde_json::from_slice(&bytes).map_err(|error| shown(path, error))?;
     let text = value["text"].as_str();
     let text = text.ok_or_else(|| shown(path, "holds no text"))?.to_owned();
     let at = value["at"].as_i64().unwrap_or(0);
     if value["version"] == VERSION {
         if let Ok(Stored { rev, place, .. }) = serde_json::from_value(value) {
-            return Ok(KeptText {
+            return Ok(Some(KeptText {
                 id,
                 rev,
                 place,
                 text,
                 at,
-            });
+            }));
         }
     }
-    Ok(KeptText {
+    Ok(Some(KeptText {
         id,
         // Whatever that version calls its states, other bytes are another one.
-        rev: digest(bytes),
+        rev: digest(&bytes),
         place: serde_json::Value::Null,
         text,
         at,
-    })
+    }))
 }
 
 fn make(folder: &Path) -> Result<(), String> {
@@ -330,62 +325,28 @@ fn list_all(data: &Path, graph: Option<&GraphKey>) -> Result<KeptTexts, String> 
 /// The names of the graphs in `data` that texts wait for.
 pub(crate) fn graphs_in(data: &Path) -> Vec<String> {
     let graphs = std::fs::read_dir(data.join(FOLDER)).into_iter().flatten();
-    let waits = |graph: &std::fs::DirEntry| {
-        std::fs::read_dir(graph.path()).is_ok_and(|mut texts| texts.next().is_some())
-    };
-    let graphs = graphs.flatten().filter(waits);
+    let graphs = graphs.flatten().filter(|graph| holds(&graph.path()));
     graphs
         .filter_map(|graph| graph.file_name().into_string().ok())
         .collect()
 }
 
-/// One file that waits for a graph, read once: `text` is what `bytes` hold.
-pub(crate) struct KeptFile {
-    pub(crate) file: PathBuf,
-    pub(crate) bytes: Vec<u8>,
-    /// Its place, text and time; `None`: Tine cannot read it.
-    pub(crate) text: Option<(serde_json::Value, String, i64)>,
-}
-
 /// Every file of the graph named `id`, for a graph that is not open: nothing changes.
-pub(crate) fn files_of(data: &Path, id: &str) -> Result<Vec<KeptFile>, String> {
+/// `None`: Tine cannot read it, or it is the folder and Tine cannot list it.
+pub(crate) fn files_of(data: &Path, id: &str) -> Vec<(PathBuf, Option<KeptText>)> {
     let folder = data.join(FOLDER).join(id);
-    let entries = match std::fs::read_dir(&folder) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(vec![]),
-        Err(error) => return Err(shown(&folder, error)),
+    let files = std::fs::read_dir(&folder)
+        .and_then(|files| files.map(|file| Ok(file?.path())).collect::<Result<_, _>>());
+    let files: Vec<PathBuf> = match files {
+        Err(error) if error.kind() == ErrorKind::NotFound => vec![],
+        Err(_) => return vec![(folder, None)],
+        Ok(files) => files,
     };
-    let mut found = vec![];
-    for entry in entries {
-        let file = entry.map_err(|error| shown(&folder, error))?.path();
-        let bytes = std::fs::read(&file).unwrap_or_default();
-        let kept = parse(&file, &bytes).ok();
-        let text = kept.map(|kept| (kept.place, kept.text, kept.at));
-        found.push(KeptFile { file, bytes, text });
-    }
-    found.sort_by(|a, b| a.file.cmp(&b.file));
-    Ok(found)
-}
-
-/// Remove the files of the graph named `id` that `shown` says were shown, as they are now.
-pub(crate) fn drop_files_of(
-    data: &Path,
-    id: &str,
-    shown_file: impl Fn(&KeptFile) -> bool,
-) -> Result<(), String> {
-    let folder = data.join(FOLDER).join(id);
-    if !folder.is_dir() {
-        return Ok(());
-    }
-    in_turn(&folder, || {
-        for kept in files_of(data, id)?
-            .into_iter()
-            .filter(|kept| shown_file(kept))
-        {
-            std::fs::remove_file(&kept.file).map_err(|error| shown(&kept.file, error))?;
-        }
-        sync_private_directory(&folder).map_err(|error| shown(&folder, error))
-    })
+    let text = |file: PathBuf| match read(&file) {
+        Ok(None) => None,
+        kept => Some((file, kept.ok().flatten())),
+    };
+    files.into_iter().filter_map(text).collect()
 }
 
 /// Give the texts of the graph named `id` to `graph`. None replaces another: one that
@@ -412,14 +373,18 @@ pub(crate) fn hand_texts_to(data: &Path, id: &str, graph: &GraphKey) -> Result<(
     })
 }
 
-/// Whether the app folder `data` holds a kept text. An error says yes.
-pub(crate) fn any_in(data: &Path) -> bool {
-    let holds = |folder: PathBuf| match std::fs::read_dir(folder) {
+/// Whether a graph's `folder` holds a kept text. An error says yes.
+fn holds(folder: &Path) -> bool {
+    match std::fs::read_dir(folder) {
         Ok(mut entries) => entries.next().is_some(),
         Err(error) => error.kind() != ErrorKind::NotFound,
-    };
+    }
+}
+
+/// Whether the app folder `data` holds a kept text. An error says yes.
+pub(crate) fn any_in(data: &Path) -> bool {
     match std::fs::read_dir(data.join(FOLDER)) {
-        Ok(mut graphs) => graphs.any(|graph| graph.map_or(true, |graph| holds(graph.path()))),
+        Ok(mut graphs) => graphs.any(|graph| graph.map_or(true, |graph| holds(&graph.path()))),
         Err(error) => error.kind() != ErrorKind::NotFound,
     }
 }

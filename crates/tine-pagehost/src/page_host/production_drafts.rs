@@ -92,8 +92,7 @@ pub(super) fn listed(
 /// One file that a graph's draft directory keeps.
 pub struct KeptDraft {
     pub file: PathBuf,
-    pub bytes: Vec<u8>,
-    /// What it holds. `None`: Tine cannot read it.
+    /// What it holds. `None`: Tine cannot read it, or it is a directory Tine cannot list.
     pub pages: Option<Vec<KeptDraftPage>>,
 }
 
@@ -108,50 +107,47 @@ pub struct KeptDraftPage {
 
 /// Every file that the directory `drafts-v2/<graph-id>` keeps, read without changing
 /// anything: what [`drafts_dir_empty`] counts, for a graph that has no host.
-pub fn kept_drafts(dir: &Path) -> io::Result<Vec<KeptDraft>> {
-    let mut found = vec![];
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(found),
-        Err(e) => return Err(e),
+pub fn kept_drafts(dir: &Path) -> Vec<KeptDraft> {
+    let files = |dir: &Path| fs::read_dir(dir)?.collect::<io::Result<Vec<_>>>();
+    let kept = |file: PathBuf, custody| {
+        let bytes = fs::read(&file).ok();
+        let pages = bytes.and_then(|bytes| pages_in(&bytes, custody));
+        KeptDraft { file, pages }
     };
+    let entries = match files(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => vec![],
+        // Named as what cannot be read.
+        Err(_) => return vec![kept(dir.to_owned(), false)],
+    };
+    let mut found = vec![];
     for entry in entries {
-        let entry = entry?;
-        if !is_skeleton_dir(&entry)? {
-            found.push(kept_draft(entry.path(), false));
-            continue;
-        }
         let custody = entry.file_name() == CUSTODY;
-        for inner in fs::read_dir(entry.path())? {
-            found.push(kept_draft(inner?.path(), custody));
+        match files(&entry.path()) {
+            Ok(inner) if is_skeleton_dir(&entry).unwrap_or(false) => {
+                found.extend(inner.iter().map(|file| kept(file.path(), custody)));
+            }
+            _ => found.push(kept(entry.path(), false)),
         }
     }
     found.sort_by(|a, b| a.file.cmp(&b.file));
-    Ok(found)
+    found
 }
 
-fn kept_draft(file: PathBuf, custody: bool) -> KeptDraft {
+fn pages_in(bytes: &[u8], custody: bool) -> Option<Vec<KeptDraftPage>> {
     let page = |path: &str, wseq, text: Option<&[u8]>| KeptDraftPage {
         path: key_base(path).to_owned(),
         wseq,
         text: text.map(<[u8]>::to_vec),
     };
-    let read = fs::read(&file);
-    let pages = read.as_ref().ok().and_then(|bytes| {
-        if custody {
-            let marker = decode_marker(bytes).ok()?;
-            return Some(vec![page(&marker.page, 0, None)]);
-        }
-        let records = match decode_body(bytes).ok()? {
-            Body::Records(records) | Body::Operation { records, .. } => records,
-            Body::Decision(record) => record.into_iter().collect(),
-        };
-        let of = |r: &crate::page_host::Record| page(&r.page, r.wseq, r.bytes.as_deref());
-        Some(records.iter().map(of).collect())
-    });
-    KeptDraft {
-        file,
-        bytes: read.unwrap_or_default(),
-        pages,
+    if custody {
+        let marker = decode_marker(bytes).ok()?;
+        return Some(vec![page(&marker.page, 0, None)]);
     }
+    let records = match decode_body(bytes).ok()? {
+        Body::Records(records) | Body::Operation { records, .. } => records,
+        Body::Decision(record) => record.into_iter().collect(),
+    };
+    let of = |r: &crate::page_host::Record| page(&r.page, r.wseq, r.bytes.as_deref());
+    Some(records.iter().map(of).collect())
 }

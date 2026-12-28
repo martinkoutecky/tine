@@ -5,7 +5,7 @@ use std::fs;
 #[test]
 fn every_kept_file_is_read_with_its_text_as_typed_and_left_alone() {
     let dir = tempfile::tempdir().unwrap();
-    assert!(kept_drafts(&dir.path().join("none")).unwrap().is_empty());
+    assert!(kept_drafts(&dir.path().join("none")).is_empty());
     let record = |page: &str, text: Option<&str>| Record {
         page: page.into(),
         wseq: 3,
@@ -35,7 +35,7 @@ fn every_kept_file_is_read_with_its_text_as_typed_and_left_alone() {
     };
     put("trash-custody/m", &encode_marker(&marker));
 
-    let found = kept_drafts(dir.path()).unwrap();
+    let found = kept_drafts(dir.path());
 
     let held: Vec<_> = found
         .iter()

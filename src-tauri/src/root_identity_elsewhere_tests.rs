@@ -1,7 +1,9 @@
 use super::*;
 use crate::root_identity::tests::{graph_with_id, kept, open, ID};
-use crate::root_identity::{find_orphans, HELD};
+use crate::root_identity::{find_orphans, Orphan};
 use serde_json::{json, Value};
+use std::fs;
+use std::path::PathBuf;
 
 const TEXT: &str = "* typed :tag:\n  :PROPERTIES:\n";
 
@@ -12,8 +14,6 @@ struct Device {
     settings: Value,
     /// The graph that is open.
     here: GraphKey,
-    /// The account's owner locks.
-    owners: Namespace,
 }
 
 impl Device {
@@ -24,14 +24,12 @@ impl Device {
         fs::create_dir(base.join("here")).unwrap();
         let here = open(&mut settings, &base.join("here"));
         let data = tempfile::tempdir().unwrap();
-        let owners = Namespace::at(base.join("owners")).unwrap();
         Self {
             data,
             _dir: dir,
             base,
             settings,
             here,
-            owners,
         }
     }
 
@@ -64,26 +62,14 @@ impl Device {
         self.listed().into_iter().map(|graph| graph.id).collect()
     }
 
+    /// Whose texts the notice offers.
+    fn offers(&self) -> Vec<Orphan> {
+        find_orphans(self.data.path(), &self.settings, &self.here, &self.folder())
+    }
+
     fn read(&self, key: &GraphKey) -> ElsewhereTexts {
         let graph = self.listed().into_iter().find(|g| g.id == key.id());
-        texts(self.data.path(), graph.unwrap()).unwrap()
-    }
-
-    /// A Tine that has the graph in this folder open.
-    fn owner(&self, name: &str) -> OwnerLock {
-        let paths = self.owners.graph(&self.base.join(name)).unwrap();
-        OwnerLock::try_take(&paths.lock, "app").unwrap().unwrap()
-    }
-
-    fn throw_away(&self, key: &GraphKey, files: &[String]) -> Result<bool, String> {
-        let folder = self.folder();
-        let (data, settings) = (self.data.path(), &self.settings);
-        let claim = || {
-            let here = self.base.join("here");
-            let reserved = self.owners.reserve(settings, &key.id(), &here).unwrap();
-            reserved.ok_or_else(|| HELD.to_string())
-        };
-        throw_away(data, settings, &self.here, &folder, &key.id(), files, claim)
+        texts(self.data.path(), graph.unwrap())
     }
 
     /// Every file under the app folder, with its bytes.
@@ -158,7 +144,6 @@ fn the_texts_are_read_as_typed_and_nothing_changes() {
 
     let read = device.read(&gone);
 
-    assert_eq!(read.files.len(), 2);
     assert_eq!(read.texts.len(), 2);
     assert_eq!(read.texts[0].text.as_deref(), Some(TEXT));
     assert_eq!(read.texts[0].place["title"], "Plan");
@@ -167,146 +152,97 @@ fn the_texts_are_read_as_typed_and_nothing_changes() {
     assert_eq!(device.app_folder(), before);
 }
 
+/// The texts are listed while another graph stands in the place, opened or not, and no
+/// longer once the graph's own folder is back there, also when nobody opened it yet.
 #[test]
-fn throwing_away_removes_what_was_shown_and_nothing_else() {
+fn texts_are_listed_while_another_graph_is_in_the_place() {
+    const NEXT: &str = "11111111-2222-4333-8444-555555555555";
     let mut device = Device::new();
-    let gone = device.graph("gone");
-    let other = device.graph("other");
+    let place = device.base.join("place");
+    let away = device.base.join("away");
+    graph_with_id(&place, ID);
+    let key = open(&mut device.settings, &place);
+    device.box_text(&key, "a.json", TEXT);
+    assert_eq!(device.ids(), Vec::<String>::new());
+    fs::rename(&place, &away).unwrap();
+    graph_with_id(&place, NEXT);
+    assert_eq!(device.ids(), [key.id()]);
+    let next = open(&mut device.settings, &place);
+    assert_ne!(next, key);
+    assert_eq!(device.ids(), [key.id()]);
+    assert_eq!(
+        device.listed()[0].remind,
+        None,
+        "no notice offers them here"
+    );
+    fs::rename(&place, device.base.join("aside")).unwrap();
+    fs::rename(&away, &place).unwrap();
+    assert_eq!(device.ids(), Vec::<String>::new());
+}
+
+/// The user's word ends the notice for one graph, and brings it back. Its texts stay listed.
+#[test]
+fn a_reminder_is_ended_for_one_graph_and_can_come_back() {
+    let mut device = Device::new();
+    let (gone, other) = (device.graph("gone"), device.graph("other"));
     fs::remove_dir(device.base.join("gone")).unwrap();
     fs::remove_dir(device.base.join("other")).unwrap();
-    let shown = device.read(&gone).files;
     let before = device.app_folder();
-
-    // Open in another Tine.
-    let held = device.owner("gone");
-    assert_eq!(device.throw_away(&gone, &shown), Err(HELD.into()));
-    drop(held);
-    // The folder is back.
-    fs::create_dir(device.base.join("gone")).unwrap();
-    assert_eq!(device.throw_away(&gone, &shown), Err(BACK.into()));
+    let offered = |device: &Device| -> Vec<_> {
+        device
+            .offers()
+            .into_iter()
+            .map(|orphan| orphan.id)
+            .collect()
+    };
+    let reminds = |device: &Device| -> Vec<_> {
+        let listed = device.listed().into_iter();
+        listed
+            .map(|graph| (graph.id, graph.missing, graph.remind))
+            .collect()
+    };
+    assert_eq!(offered(&device), [gone.id(), other.id()]);
+    for _twice in 0..2 {
+        set_reminder(&mut device.settings, &gone.id(), false);
+        assert_eq!(offered(&device), [other.id()]);
+        let listed = [
+            (gone.id(), true, Some(false)),
+            (other.id(), true, Some(true)),
+        ];
+        assert_eq!(reminds(&device), listed);
+    }
+    assert_eq!(device.read(&gone).texts.len(), 2);
+    set_reminder(&mut device.settings, &gone.id(), true);
+    assert_eq!(offered(&device), [gone.id(), other.id()]);
     assert_eq!(device.app_folder(), before);
-    fs::remove_dir(device.base.join("gone")).unwrap();
-
-    // A text that came later, and one that changed since, stay.
-    device.box_text(&gone, "b.json", "later");
-    device.box_text(&gone, "a.json", "typed on");
-    assert_eq!(device.throw_away(&gone, &shown), Ok(false));
-    let left = device.read(&gone);
-    let texts: Vec<_> = left
-        .texts
-        .iter()
-        .filter_map(|t| t.text.as_deref())
-        .collect();
-    assert_eq!(texts.len(), 2);
-    assert!(texts.contains(&"later") && texts.contains(&"typed on"));
-
-    assert_eq!(device.throw_away(&gone, &left.files), Ok(true));
-    assert_eq!(device.ids(), vec![other.id()]);
-    let offered = find_orphans(
-        device.data.path(),
-        &device.settings,
-        &device.here,
-        &device.folder(),
-    );
-    assert_eq!(offered.len(), 1, "the other graph's texts are kept");
 }
 
-/// Whoever has the graph open keeps its texts, also where no settings say where that is.
+/// What cannot be listed is named, and hides neither the graph's other texts nor another's.
+#[cfg(unix)]
 #[test]
-fn nothing_is_removed_while_another_tine_may_have_the_graph() {
+fn a_folder_that_cannot_be_read_hides_no_other() {
     let mut device = Device::new();
-    device.graph("other");
-    // Never written down: its lock has the name that its texts have.
-    let unknown = crate::state::first_key(&device.base.join("served"));
-    // Its place was taken, and it is open where that could not be written down.
-    let taken = device.base.join("taken");
-    graph_with_id(&taken, ID);
-    let displaced = open(&mut device.settings, &taken);
-    fs::rename(&taken, device.base.join("unwritten")).unwrap();
-    graph_with_id(&taken, "11111111-2222-4333-8444-555555555555");
-    open(&mut device.settings, &taken);
-    // Gone from its place, and open at another that is not written down.
-    let gone = device.graph("gone");
-    for key in [&unknown, &displaced] {
-        device.box_text(key, "a.json", TEXT);
+    let (closed, other) = (device.graph("closed"), device.graph("other"));
+    for name in ["closed", "other"] {
+        fs::remove_dir(device.base.join(name)).unwrap();
     }
-    fs::remove_dir(device.base.join("gone")).unwrap();
-
-    // The open graph, and others that are known to be others, are no reason to keep them.
-    let _others = ["here", "other", "taken"].map(|name| device.owner(name));
-    for (key, open_at) in [(unknown, "served"), (displaced, "unwritten"), (gone, "x")] {
-        let shown = device.read(&key).files;
-        let before = device.app_folder();
-        let held = device.owner(open_at);
-        assert_eq!(device.throw_away(&key, &shown), Err(HELD.into()));
-        assert_eq!(device.app_folder(), before, "{open_at}");
-        drop(held);
-        assert_eq!(device.throw_away(&key, &shown), Ok(true), "{open_at}");
-    }
-}
-
-/// The folder of another graph holds this one now, and no settings say so.
-#[test]
-fn a_known_folder_that_holds_the_graph_now_counts() {
-    let mut device = Device::new();
-    let swapped = device.base.join("swapped");
-    graph_with_id(&swapped, ID);
-    let key = open(&mut device.settings, &swapped);
-    device.box_text(&key, "a.json", TEXT);
-    let place = device.base.join("place");
-    graph_with_id(&place, "11111111-2222-4333-8444-555555555555");
-    open(&mut device.settings, &place);
-    fs::rename(&place, device.base.join("away")).unwrap();
-    fs::rename(&swapped, &place).unwrap();
-    let shown = device.read(&key).files;
-    let held = device.owner("place");
-    assert_eq!(device.throw_away(&key, &shown), Err(HELD.into()));
-    drop(held);
-    assert_eq!(device.throw_away(&key, &shown), Ok(true));
-}
-
-/// An older Tine knew the graph only by the list that the user can take it off.
-#[test]
-fn a_graph_of_the_old_list_is_not_listed_once_it_is_taken_off() {
-    let mut device = Device::new();
-    let old = device.base.join("old");
-    fs::create_dir(&old).unwrap();
-    device.box_text(&crate::state::first_key(&old), "a.json", TEXT);
-    device.settings = json!({ "known_graphs": [{ "path": old.display().to_string() }] });
-    open(&mut device.settings, &device.base.join("here"));
-    device.settings["known_graphs"] = json!([]);
-    assert_eq!(device.ids(), Vec::<String>::new());
-    fs::remove_dir(&old).unwrap();
-    assert_eq!(device.listed()[0].name.as_deref(), Some("old"));
-}
-
-/// The text that is shown and the state that may be removed are of one reading.
-#[test]
-fn a_box_text_written_over_while_it_is_read_is_shown_as_it_is_removed() {
-    let device = Device::new();
-    let key = crate::state::first_key(Path::new("/nowhere/lost"));
-    device.box_text(&key, "a.json", "0");
-    let done = std::sync::atomic::AtomicBool::new(false);
-    std::thread::scope(|scope| {
-        scope.spawn(|| {
-            let file = device.data.path().join("kept-text").join(key.id());
-            let file = file.join("a.json");
-            for n in 1..3000 {
-                let stored = json!({ "version": 1, "rev": "r", "at": 1, "place": null,
-                    "text": n.to_string() });
-                let bytes = stored.to_string();
-                tine_files::atomic_file::atomic_write_private(&file, bytes.as_bytes()).unwrap();
-            }
-            done.store(true, std::sync::atomic::Ordering::Release);
-        });
-        while !done.load(std::sync::atomic::Ordering::Acquire) {
-            for kept in crate::kept_text::files_of(device.data.path(), &key.id()).unwrap() {
-                let Some((_, text, _)) = kept.text else {
-                    continue;
-                };
-                let held: Value = serde_json::from_slice(&kept.bytes).unwrap();
-                assert_eq!(held["text"], text.as_str());
-            }
-        }
-    });
+    let unreadable = |device: &Device| -> Vec<String> {
+        let texts = device.read(&closed).texts.into_iter();
+        texts.filter_map(|text| text.unreadable).collect()
+    };
+    // A link that leads nowhere to go: listing it fails, for root too.
+    let stand_in = |store: &str| {
+        let dir = device.data.path().join(store).join(closed.id());
+        fs::remove_dir_all(&dir).unwrap();
+        std::os::unix::fs::symlink(&dir, &dir).unwrap();
+        dir.display().to_string()
+    };
+    let boxes = stand_in("kept-text");
+    assert_eq!(unreadable(&device).last(), Some(&boxes));
+    assert_eq!(unreadable(&device).len(), 2);
+    assert_eq!(device.read(&other).texts[0].text.as_deref(), Some(TEXT));
+    let quarantine = device.data.path().join("drafts-v2").join(closed.id());
+    let quarantine = quarantine.join("unreadable");
+    std::os::unix::fs::symlink(&quarantine, &quarantine).unwrap();
+    assert_eq!(unreadable(&device).len(), 3);
 }
