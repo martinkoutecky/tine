@@ -92,6 +92,8 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const spellcheck = new Compartment();
   const refreshPreview = StateEffect.define<null>();
   let updating = false;
+  /** The state before the change being stored: Undo puts the caret back where it stood then. */
+  let before: EditorState | undefined;
   const edit = editorCommit({ id: props.id, binding, format: () => format, session: propertySession,
     hidden: () => parts().hidden, hide: () => hiddenProperties, visible, shown, calc: isCalc, code: codeView,
     element: () => view?.contentDOM, buffer: () => view?.state.doc.toString() ?? "",
@@ -444,7 +446,10 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
           leaveReferences();
           if (isCalc() && (update.geometryChanged || update.docChanged)) update.view.requestMeasure(calcRowMeasure);
           if (update.transactions.every(tr => tr.annotation(projection))) return;
-          if (typing.changed(update) && !typing.active()) completion.changed(update);
+          before = update.startState;
+          let typed: boolean;
+          try { typed = typing.changed(update); } finally { before = undefined; }
+          if (typed && !typing.active()) completion.changed(update);
         }),
       ] }),
     });
@@ -452,7 +457,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
     formatting.mount();
     onCleanup(registerHistoryEditorTarget({ blockId: props.id, owner: editingOwner(), surface: props.surface,
       element: () => view!.dom,
-      selection: () => { const s = view!.state.selection.main; return codeView.selection(s.from, s.to); },
+      selection: () => { const s = (before ?? view!.state).selection.main; return codeView.selection(s.from, s.to); },
       focused: () => !!view?.hasFocus, focus: () => view!.focus() }));
     // Keep application/CM commands out of native IME preedit. Ordinary history
     // belongs to the document, just like the mobile toolbar and textarea.

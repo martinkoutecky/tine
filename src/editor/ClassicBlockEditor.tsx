@@ -45,7 +45,7 @@ import { editorAssets } from "./editorAssets";
 import { EditorAutocomplete } from "./EditorAutocomplete";
 import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect, textareaDrag } from "./caretRows";
 import { revealCaret, revealCaretColumn } from "./caretReveal";
-import { commitBlockEditorExit, editorCommit } from "./commitExit";
+import { commitBlockEditorExit, editorCommit, type UndoStep } from "./commitExit";
 import { LENT_FOCUS, editorWindowFocus } from "./windowFocus";
 import { createCodeBodyEditor } from "./codeBodyEditor";
 import { codeBodyProjection, codeLanguageCaret } from "./codeFence";
@@ -144,11 +144,11 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       keepCaretThroughRewrite(ref, !calc && !codeShown() && !compositionActive(), apply);
     },
   });
-  function stage(text: string): PendingEdit {
+  function stage(text: string, step?: UndoStep): PendingEdit {
     text = codeLanguageChange(editorValue(), text, pageFmt(), isCalc() || !!codeShown())?.value ?? text;
-    return edit.stage(text);
+    return edit.stage(text, step);
   }
-  const commit = (text: string) => stage(text).write();
+  const commit = (text: string, step?: UndoStep) => stage(text, step).write();
   /** Taking `from..to` out of the editor and the block, decided but not made: the textarea's counterpart of
    *  the CodeMirror editor's `deleteSelection`. Enter over a selection and a template completion's trigger
    *  removal stage it, ask the kernel about the text it leaves and write it only once it has answered. */
@@ -263,8 +263,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   // Apply a pure text edit (format toggle / kill motion) to the textarea and
   // restore the resulting selection.
-  const applyEdit = (ed: Edit) => {
-    commit(ed.text);
+  const applyEdit = (ed: Edit, step?: UndoStep) => {
+    commit(ed.text, step);
     queueMicrotask(() => {
       syncTextareaToStore(ref, ed.text, textareaValue(), ed.start, ed.end, ed.direction);
       ref.focus();
@@ -343,7 +343,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     insert: (markdown, current) => {
       const start = ref.selectionStart, end = ref.selectionEnd;
       const newRaw = ref.value.slice(0, start) + markdown + ref.value.slice(end);
-      commit(newRaw);
+      commit(newRaw, "own");
       queueMicrotask(() => {
         if (!current()) return;
         syncTextareaToStore(ref, newRaw, textareaValue(), start + markdown.length);
@@ -357,7 +357,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const pasteLiteralText = (text: string) => {
     const start = ref.selectionStart;
     const newRaw = ref.value.slice(0, start) + text + ref.value.slice(ref.selectionEnd);
-    commit(newRaw);
+    commit(newRaw, "own");
     const pos = start + text.length;
     queueMicrotask(() => {
       syncTextareaToStore(ref, newRaw, textareaValue(), pos);
@@ -379,7 +379,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       hasFocus: documentOf(ref).activeElement === ref,
     }),
     unchanged: before => ref.value === before.text && ref.selectionStart === before.from && ref.selectionEnd === before.to,
-    apply: edit => { applyEdit(edit); queueMicrotask(updateSel); },
+    apply: edit => { applyEdit(edit, "own"); queueMicrotask(updateSel); },
     insertLiteral: pasteLiteralText,
   });
   onCleanup(clipboard.dispose);
@@ -486,7 +486,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       owner: editingOwner(),
       surface: surfaceKey,
       element: () => ref,
-      selection: () => codeView.selection(ref.selectionStart, ref.selectionEnd),
+      selection: () => codeView.selection(...(storing ?? [ref.selectionStart, ref.selectionEnd])),
       focused: () => !!ref && documentOf(ref).activeElement === ref,
       focus: () => ref.focus({ preventScroll: true }),
     });
@@ -539,12 +539,26 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     completion.pause();
     releaseCompositionHold ??= pinPageWhileDrafting(() => docNode(props.id)?.page ?? null);
   };
+  /** The selection before the browser's change, and the same while that change is stored: Undo restores it. */
+  let selectionBefore: [number, number] | undefined, storing: [number, number] | undefined;
+  const onBeforeInput = () => { selectionBefore = [ref.selectionStart, ref.selectionEnd]; };
+  // Text dragged within the block arrives as two inputs, one step.
+  let draggedOut = false;
+  const undoStep = (type: string): UndoStep => {
+    const moved = draggedOut && type === "insertFromDrop";
+    draggedOut = type === "deleteByDrag";
+    return moved ? "join" : /^(insertFrom(Paste|Drop)|deleteBy(Cut|Drag))$/.test(type) ? "own" : "typing";
+  };
   const onInput = (e: InputEvent) => {
+    storing = selectionBefore;
+    try { storeInput(e, undoStep(e.inputType)); } finally { storing = selectionBefore = undefined; }
+  };
+  const storeInput = (e: InputEvent, step: UndoStep) => {
     // Some supported IMEs omit compositionstart but mark their composing input
     // (master f1c7de6e2). Enter the same transaction.
     if (e.isComposing && !compositionActive()) beginComposition();
     if (compositionActive()) {
-      edit.commit(compositionEndValue = ref.value);
+      edit.commit(compositionEndValue = ref.value, step);
       return;
     }
     // Chromium-family engines can emit one ordinary input after compositionend.
@@ -576,7 +590,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         ref.setSelectionRange(edit.caret, edit.caret);
       }
     }
-    commit(ref.value);
+    commit(ref.value, step);
     autosize();
     refreshAutocompleteAfterInput();
   };
@@ -591,7 +605,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       ref.value = normal.value;
       ref.setSelectionRange(normal.caret, normal.caret);
     }
-    commit(compositionEndValue = ref.value);
+    commit(compositionEndValue = ref.value, "join");
   };
   const onCompositionEnd = (e: CompositionEvent) => {
     finishComposition(e.detail === 1); // editorClipboard's own end
@@ -924,6 +938,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         readOnly={!blockWritable(props.id)}
         value={redrawn(textareaValue())}
         placeholder={cap?.bulletHint?.() || PRIMARY_SELECTION_GUARD_PLACEHOLDER}
+        onBeforeInput={onBeforeInput}
         onInput={onInput}
         onCompositionStart={beginComposition}
         onCompositionEnd={onCompositionEnd}

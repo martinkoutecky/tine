@@ -15,7 +15,7 @@ import { pushToast, pushToastUnique } from "../toasts";
 import { applyOutlineChange, outlineChange } from "./kernel";
 
 // ---------------------------------------------------------------------------
-// Undo / redo (snapshot-based; typing in one block coalesces to one step)
+// Undo / redo (snapshot-based; which text changes share a step: `pushRawUndo`)
 // ---------------------------------------------------------------------------
 
 // Typing has an O(1) inverse; structural snapshots cost O(affected pages).
@@ -402,12 +402,16 @@ export function pushMoveSelectionUndo(roots: readonly string[], pages: string[])
   moveBurst = entry && undoSuppressionDepth === 0 ? { entry, roots: [...roots], startedAt: now, lastAt: now } : null;
 }
 
-/** Record an O(1) inverse patch for a single-block text edit (typing). A typing
- *  burst in one block coalesces to a single entry holding the pre-burst text. */
-export function pushRawUndo(id: string, prevRaw: string) {
+/** What a change of one block's text is to Undo. "typing" joins the typing just before it. "own" is a step by itself:
+ *  text put in or taken out as a whole (paste, cut, drop). "join" finishes the change just before it, of either kind. */
+export type UndoStep = "typing" | "own" | "join";
+
+/** Record an O(1) inverse patch for a single-block text edit, unless it joins the
+ *  step before it (`UndoStep`), which then keeps the text from before both. */
+export function pushRawUndo(id: string, prevRaw: string, step: UndoStep = "typing") {
   if (undoSuppressionDepth > 0) return;
-  const tag = `type:${id}`;
-  if (tag === lastUndoTag) return; // mid-burst: keep the first (pre-burst) raw
+  const typing = `type:${id}`, own = `own:${id}`;
+  if (step !== "own" && (lastUndoTag === typing || step === "join" && lastUndoTag === own)) return;
   const node = doc.byId[id];
   recordUndo({
     kind: "raw",
@@ -417,7 +421,7 @@ export function pushRawUndo(id: string, prevRaw: string) {
     context: captureHistoryContext(),
     instances: captureInstances([node.page]),
     ...(node.originatedFromPageHeader && node.parent === null ? { headerRoot: cloneNode(node) } : {}),
-  }, tag);
+  }, step === "own" ? own : typing);
 }
 
 /** Apply one entry and return its inverse (to push onto the opposite stack). */
