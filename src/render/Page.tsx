@@ -4,14 +4,14 @@ import { nestedLabel } from "./inline";
 import { readJournalFeedWindow, reportUnreadableJournals, responseMatches } from "./journalFeedRead";
 import { pageIcon } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
-import { AncestorCrumb, Block, BlockList, OutlineScopeContext, PagePropertyValue, PageRef, PropertyKey } from ".";
+import { AncestorCrumb, Block, BlockList, CollapseSurfaceContext, OutlineScopeContext, PagePropertyValue, PageRef, PropertyKey } from ".";
 import { ExternalChangeBar } from "./ExternalChangeBar";
 import { JournalFeedDays } from "./JournalFeedDays";
 import { PageConflictPanel } from "./ConflictResolution";
 import { fromFile, fromRow, isGuide, matches, resolveMissingTarget } from "../names";
 import { t, msg } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
-import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
+import { For, Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, useContext, type JSX } from "solid-js";
 import { admitRead, emptyPage, mainPages, pageInstanceGeneration, loadFeed, appendFeed, loadRoutedPage, setFeedExtender, pageAliasNames, readPageProperties, readPageProperty, setPageProperty, appendToTodayJournal, ensureEmptyBlock, insertEmptyChildBlock, promotePagePreamble, beginPageHeaderEdit, pageHeaderProperties, isBlockMoving, hasUnsavedText, installPageIdentityNavigation, type FeedPage, node as docNode, feedNames, isLoaded, loadedDayDestination, loadedPage, pinPageWhileDrafting, journalFeedTarget, loadedPageByPath, pageEditable, pageReadOnly, pageLoadRefusalMessage, reportPageLoadRefusal, onHostPageReady, type PageLoadRefusal, editingId, endEditForSurface, startEditing } from "../document";
 import { isFavorite, toggleFavorite, openPageContextMenu, carryDays, showCarryButtons, contextMenu, removeDeletedFileFromNavigation, pageActions } from "../ui";
 import { graphConfig, graphEpoch, graphMeta } from "../graphSession";
@@ -21,7 +21,7 @@ import { EXPORTS_MARKER, JOURNAL_SECTIONS_MARKER } from "../graphConfigDefaults.
 import { hasMarker } from "../tineKeys";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "../binding";
 import { graphOwner, latestOwner, readOwned, type Owner } from "../owned";
-import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing, shouldOpenTextContextMenu } from "../actions";
+import { ownSelectionSurface, paneSurface, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone, takeTextPress, focusPageTrailing, shouldOpenTextContextMenu, copyIn, rootOutline, setFolds } from "../actions";
 import { carryDay, carryPrevDay, carryDaysBack } from "../actions/carry";
 import { backend, isPublishedExport, readOr } from "../interface";
 import { recordFeedReason } from "../journalFeedDiagnostic";
@@ -837,7 +837,9 @@ function ZoomedView(props: { id: string }): JSX.Element {
   createEffect(() => revealCommentMarginFor(props.id));
   const pageTarget = () => pageTargetFromFeedPage(loadedPage(pageName()) ?? { name: pageName(), kind: "page" });
   const editSurface = () => paneSurface(pane.paneId);
-  const scope = { get roots() { return [props.id]; }, get forceExpandedRoot() { return props.id; } };
+  // The zoom root's fold is this zoom's own, forgotten when the zoom is left.
+  const outline = rootOutline(() => props.id), scope = outline.scope;
+  createEffect(on(() => router.route(), outline.reset, { defer: true }));
   const owner = createOutlineOwner({ surface: editSurface(), scope });
   const focusTrailing = () => {
     const root = docNode(props.id);
@@ -846,7 +848,9 @@ function ZoomedView(props: { id: string }): JSX.Element {
     // the affordance can always add a new last block even when the current last one
     // is an empty, possibly deeper-nested, bullet.
     const id = insertEmptyChildBlock(props.id, root.children.length);
-    if (id) startEditing(id, 0, null, editSurface());
+    if (!id) return;
+    setFolds([copyIn(outline.view, props.id)], false, "collapse");
+    startEditing(id, 0, null, editSurface());
   };
 
   return (
@@ -877,11 +881,13 @@ function ZoomedView(props: { id: string }): JSX.Element {
         </For>
       </div>
       <div class="zoomed-block" ref={el => registerOutlineBlankZone(el, owner)}>
-        {/* A zoom root is a viewing boundary: reveal its immediate subtree even
-            when collapsed on the parent page, without mutating collapsed::.
-            Descendants still honor their own individual collapse state. */}
+        {/* A zoom root is a viewing boundary: it opens showing its children even when
+            collapsed on the parent page, and folds in this zoom only. Descendants
+            keep their own collapse state. */}
         <OutlineScopeContext.Provider value={scope}><OutlineBlankOwner.Provider value={owner}>
-          <CommentSurface main page={loadedPage(pageName())} roots={[props.id]}><Block id={props.id} forceExpanded /></CommentSurface>
+          <CollapseSurfaceContext.Provider value={outline.view}>
+            <CommentSurface main page={loadedPage(pageName())} roots={[props.id]}><Block id={props.id} /></CommentSurface>
+          </CollapseSurfaceContext.Provider>
         </OutlineBlankOwner.Provider></OutlineScopeContext.Provider>
       </div>
       <Show when={pageEditable(pageName())}>

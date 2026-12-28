@@ -21,7 +21,7 @@ import {
   node as docNode,
   type ClipboardPayloadSlot,
 } from "../document";
-import { collapseCommandRow, commandTargetIds, writeTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
+import { collapseCommandRow, commandTargetIds, writeTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, isViewRoot, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
 import { openSwitcher } from "../ui";
 import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing, isAnnotationBlock } from "../document";
@@ -124,10 +124,13 @@ export function insertChildIntoTarget(): string | null {
   const id = writeTargetIds(true, "block")?.at(-1);
   const n = id ? docNode(id) : undefined;
   if (!id || !n) return null;
+  // A zoom or card root opens in its view; its file fold is the page's.
+  const row = collapseCommandRow(id), viewRoot = row && isViewRoot(row.surface, row.id) ? row.surface : undefined;
   const child = withUndoUnit("insert-child-block", [n.page], () => {
-    if (docNode(id)!.collapsed) setCollapsed(id, false);
+    if (!viewRoot && docNode(id)!.collapsed) setCollapsed(id, false);
     return insertEmptyChildBlock(id, docNode(id)!.children.length);
   });
+  if (child && viewRoot) setFolds([copyIn(viewRoot, id)], false, "collapse");
   if (!child) return null;
   startEditing(child, 0, null, editingSurface());
   return child;
@@ -185,7 +188,9 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
     parents = [];
   }
   const row = parents.length ? collapseCommandRow(parents[0]) : undefined;
-  const rootView = row?.surface;
+  // A zoom or card root answers for its own row only; its other rows are the file's.
+  const viewRoot = row && isViewRoot(row.surface, row.id) ? row : undefined;
+  const rootView = viewRoot ? undefined : row?.surface;
   // A selected whole-block embed host folds its visible root row (D-20261030-EMB).
   if (row) parents = parents.map((id, i) => i === 0 ? row.id : id);
   // Result rows answer to the group that shows them, and so do their descendants.
@@ -204,7 +209,7 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
   const readerFor = (v: FoldView | null) => { let r = readers.get(v); if (!r) readers.set(v, r = copiesIn(v)); return r; };
   const copyOf = (id: string): FoldCopy => {
     const src = sourceOf(id);
-    return src ? copyIn(embedView(id, src), src) : readerFor(viewOf(id) ?? null)(id);
+    return src ? copyIn(embedView(id, src), src) : readerFor((id === viewRoot?.id ? viewRoot.surface : viewOf(id)) ?? null)(id);
   };
   const foldable = (id: string) => blockHasFoldableBody(sourceOf(id) ?? id);
   pageRoots?.forEach(standAsRoot);

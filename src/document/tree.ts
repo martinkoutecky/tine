@@ -17,13 +17,13 @@ export function rootsOf(id: string): string[] {
 }
 
 /** Whether the block's children are hidden in the view `scope` describes: folded (the
- * scope's fold override, a zoom's force-expanded root, else the durable flag) or shown
+ * scope's fold override, else never for a force-expanded root, else the durable flag) or shown
  * as an opaque Sheet view (grid/table/board) instead of as rows. The one answer visible
  * traversals share. O(1); the Sheet answer is read only for an unfolded parent. */
 export function hidesChildrenInView(id: string, scope?: OutlineScope | null): boolean {
   const node = doc.byId[id];
   if (!node?.children.length) return false;
-  const folded = id !== scope?.forceExpandedRoot && (scope?.collapsed?.(id, node.collapsed) ?? fileFold.drawn(id, node.collapsed));
+  const folded = scope?.collapsed?.(id, node.collapsed) ?? (id !== scope?.forceExpandedRoot && fileFold.drawn(id, node.collapsed));
   return folded || blockIsOpaqueSheetView(id);
 }
 

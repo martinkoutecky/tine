@@ -102,7 +102,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const embedRow = useContext(EmbedNavExitContext);
   const rowHost = () => embedRow?.rowHost(props.id) ?? null;
   const position = () => rowPosition(embedRow?.rowHost, props.id, outlineScope, surfaceKey);
-  bindCollapseCommandSurface(props.id, collapseSurface, outlineScope, editing, rowHost);
+  const foldRow = bindCollapseCommandSurface(() => props.id, collapseSurface, outlineScope, editing, rowHost);
   const copy = () => sharedCopies ? sharedCopies(props.id, node()?.page) : copyIn(collapseSurface, props.id);
   const collapsed = () => folded(copy());
   const readOnly = () => sharedCopies ? sharedCopies.readOnly(props.id, node()?.page) : graphRewriteFrozen() || blockPageReadOnly(props.id);
@@ -223,7 +223,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           // GH #726: a nested result/embed row owns its menu (contextMenuPolicy).
           if (!opensRowContextMenu(e.target, mainEl)) return;
           e.preventDefault();
-          openContextMenu(e.clientX, e.clientY, position().id);
+          openContextMenu(e.clientX, e.clientY, position().id, foldRow);
         }}
       >
         <Show when={!blockEmbedHost() && !bulletless()}>

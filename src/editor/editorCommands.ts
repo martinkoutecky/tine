@@ -1,5 +1,5 @@
 import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving, captureEditIntent, startEditing, type EditorSelection } from "../document";
-import { copyIn, rowPosition, rowPositionOf, selectAtPosition, selectBlock, selectBlockSubtree, setFolds, type FoldView } from "../actions";
+import { copyIn, isViewRoot, rowPosition, rowPositionOf, selectAtPosition, selectBlock, selectBlockSubtree, setFolds, type FoldView } from "../actions";
 import { commentHost } from "./hosts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
 import { noticeMoveOutOfView } from "../moveNotice";
@@ -107,6 +107,8 @@ export function editorCommandTable(t: EditorCommandTarget): Record<string, () =>
     "editor/outdent": () => indentKeyIntent(true, t.text(), t.selection(), { ...t, surface: editSurface() }),
     "editor/new-sibling-after-subtree": () => {
       const id = insertSiblingAfterSubtree(t.id, publish, t.scope?.forceExpandedRoot === t.id);
+      // A zoom or card root takes the new block as a child: open it here to show the caret.
+      if (id && isViewRoot(t.collapse, t.id)) setFolds([copyIn(t.collapse, t.id)], false, "collapse");
       if (id) startEditing(id, 0, null, editSurface());
       return true;
     },

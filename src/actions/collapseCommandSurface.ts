@@ -3,7 +3,7 @@ import { clearOnBindingInvalidated } from "../binding";
 import { graphEpoch } from "../graphSession";
 import { hasSelection, selectionScope } from "./selection";
 import { blockHasFoldableBody, graphRewriteFrozen, node } from "../document";
-import { copiesIn, folded, restoreResultFold, resultFolds as chosenFolds, setFolds, type FoldCopy, type FoldView } from "./fold";
+import { copiesIn, folded, ownsRows, restoreResultFold, resultFolds as chosenFolds, setFolds, type FoldCopy, type FoldView } from "./fold";
 
 /** Mounted secondary block occurrences expose the same fold view to global
  * one-level commands as to their bullet arrows. Registrations die with the row. */
@@ -34,14 +34,17 @@ export function collapseCommandRow(id: string): { id: string; surface: FoldView 
 }
 
 /** A mounted row is the command target while a selection lives in its outline
- * scope, otherwise while it is being edited. */
-export function bindCollapseCommandSurface(id: string, surface: FoldView | null | undefined, scope: unknown, editing: () => boolean, host?: Target["host"]): void {
-  if (surface) onCleanup(registerCollapseCommandSurface({
-    id,
+ * scope, otherwise while it is being edited. Returns the row, for its block menu, where it has folds of its own. */
+export function bindCollapseCommandSurface(id: () => string, surface: FoldView | null | undefined, scope: unknown, editing: () => boolean, host?: Target["host"]): { readonly id: string; surface: FoldView } | undefined {
+  if (!surface || !ownsRows(surface, id())) return undefined;
+  const target = {
+    get id() { return id(); },
     active: () => hasSelection() ? !!scope && selectionScope() === scope : editing(),
     surface,
     host,
-  }));
+  };
+  onCleanup(registerCollapseCommandSurface(target));
+  return target;
 }
 
 /** A mounted query-result group, registered under the query block that owns it. A query block's
