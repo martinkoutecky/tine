@@ -3,12 +3,13 @@
 // fails. CDP wheel events and scrollBy({behavior:"smooth"}) pass on the broken code, as does WebKitGTK.
 // Usage: npm run build:mock && xvfb-run -a -s "-screen 0 1400x1600x24" node scripts/shot-gh810-wheel.mjs
 // Needs xdotool and the full Chromium (not the headless shell) with its system libraries.
-// Sampling: on every animation frame, the most common on-screen movement of the blocks seen in both frames.
+// Sampling: in every drawn frame, the most common on-screen movement of the blocks seen in both frames.
 import { chromium } from "playwright";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { installDrawnFrames } from "./lib/drawn-frames.mjs";
 
 const PORT = Number(process.env.GH810_PORT || 5288);
 const OUT = process.env.E2E_ARTIFACT_DIR || "artifacts/gh810-wheel";
@@ -41,19 +42,24 @@ try {
   await page.waitForTimeout(1500);
   const windows = await page.evaluate(() => document.querySelectorAll(".main-content [data-outline-window]").length);
   if (windows < 4) throw new Error(`the fixture did not window (${windows} outline windows)`);
+  await page.evaluate(installDrawnFrames);
   await page.evaluate(() => {
     const scroller = document.querySelector(".main-content");
     const rec = window.__gh810 = { phase: "", against: [], frames: 0, running: true };
     let previous = null;
-    const tick = () => {
-      const seen = new Map(), counts = new Map(), box = scroller.getBoundingClientRect();
-      for (const row of scroller.querySelectorAll(".ls-block > .block-main")) {
+    const frames = []; // the names of each frame's rows, taken in that frame
+    const stop = window.drawnFrames(() => {
+      const rows = [...scroller.querySelectorAll(".ls-block > .block-main")], counts = new Map();
+      frames.push(rows.map(row => {
         const id = row.parentElement.getAttribute("data-block-id") || row.textContent.slice(0, 40);
         const n = (counts.get(id) || 0) + 1;
         counts.set(id, n);
-        const r = row.getBoundingClientRect();
-        if (r.bottom >= box.top && r.top <= box.bottom) seen.set(`${id}#${n}`, r.top);
-      }
+        return `${id}#${n}`;
+      }));
+      return [scroller, ...rows];
+    }, ([box, ...rects]) => {
+      const seen = new Map(), names = frames.shift();
+      for (const [i, r] of rects.entries()) if (r && r.bottom >= box.top && r.top <= box.bottom) seen.set(names[i], r.top);
       if (previous) {
         const moves = new Map();
         for (const [k, y] of seen) if (previous.has(k)) { const d = Math.round(y - previous.get(k)); moves.set(d, (moves.get(d) || 0) + 1); }
@@ -63,9 +69,8 @@ try {
       }
       rec.frames++;
       previous = seen;
-      if (rec.running) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+      if (!rec.running) stop();
+    });
   });
   const position = () => page.evaluate(() => { const s = document.querySelector(".main-content"); return { top: s.scrollTop, height: s.scrollHeight, client: s.clientHeight }; });
   execFileSync("xdotool", ["mousemove", String(Math.round(W / 2)), String(Math.round(H / 2) + TOP)]);

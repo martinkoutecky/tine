@@ -207,7 +207,6 @@ fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
 /// The running host: another program empties the page and writes Tine's own
 /// new text into it again under the read back, and the user types on at once.
 /// Scenario: a sync client rewrites the page in place.
-#[cfg(target_os = "linux")] // the step before the read back is the exchange's
 #[test]
 fn typing_on_at_once_after_the_same_text_was_rewritten_asks_nothing() {
     for watch in [tine_store::WatchMode::Notify, tine_store::WatchMode::Poll] {
