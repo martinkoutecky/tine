@@ -322,6 +322,7 @@ const COMMANDS: CommandDef[] = [
   { id: "favorites/write-to-config", binding: "", label: msg("command-favorites-write-to-config"), scope: "global", overBoxes: false, run: () => void writeFavoritesToConfig(), available: favoritesPageShown, global: true },
   { id: "editor/select-embedding-block", binding: "", label: msg("command-editor-select-embedding-block"), scope: "global", overBoxes: false, run: () => { dispatchFocusedEditorCommand("editor/select-embedding-block"); }, global: true },
   { id: "editor/collapse-children", binding: "", label: msg("command-editor-collapse-children"), scope: "global", overBoxes: false, run: () => { runCommand("editor/collapse-children"); }, global: true },
+  { id: "editor/collapse-one-level", binding: "", label: msg("command-editor-collapse-one-level"), scope: "global", overBoxes: false, run: () => { runCommand("editor/collapse-one-level"); }, global: true },
   { id: "editor/expand-children", binding: "", label: msg("command-editor-expand-children"), scope: "global", overBoxes: false, run: () => { runCommand("editor/expand-children"); }, global: true },
   // GH #794: Set depth 0 to 9 on the block(s) in play. No default chords: Mod+digit is pane focus.
   ...Array.from({ length: 10 }, (_, depth): CommandDef => ({

@@ -176,8 +176,11 @@ interface FoldWalk {
   walkedHosts: Set<string>;
 }
 
-function foldWalk(pageFallback: boolean): FoldWalk | null {
-  let parents = writeTargetIds(true, "tree");
+/** A block menu's own targets, and the drawn row it was opened on when no selection or caret names one. */
+export interface FoldTargets { ids: readonly string[]; row?: { id: string; surface: FoldView } }
+
+function foldWalk(pageFallback: boolean, given?: FoldTargets): FoldWalk | null {
+  let parents = given ? [...given.ids] : writeTargetIds(true, "tree");
   if (!parents) return null;
   let pageRoots: string[] | null = null;
   if (!parents.length) {
@@ -187,7 +190,7 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
     if (!pageRoots) return null;
     parents = [];
   }
-  const row = parents.length ? collapseCommandRow(parents[0]) : undefined;
+  const row = parents.length ? given?.row ?? collapseCommandRow(parents[0]) : undefined;
   // A zoom or card root answers for its own row only; its other rows are the file's.
   const viewRoot = row && isViewRoot(row.surface, row.id) ? row : undefined;
   const rootView = viewRoot ? undefined : row?.surface;
@@ -277,6 +280,30 @@ export function setTargetChildrenCollapsed(collapsed: boolean): boolean {
   if (applied && levelIsChildren) for (const host of walk.lastHosts) {
     for (const list of queryResultLists(host) ?? []) list.pressed(collapsed);
   }
+  return true;
+}
+
+/** GH #1022 "Collapse (one level)": fold the deepest open level under the target blocks, the blocks themselves last,
+ *  never their siblings; with none in play the deepest open level of the page (OG editor.cljs `collapse!`). Only rows
+ *  that are drawn count, so not those under a fold; results not drawn yet follow the drawn ones. One undo step.
+ *  Returns whether anything folded. O(loaded blocks under the targets). */
+export function collapseDeepestLevel(given?: FoldTargets): boolean {
+  const walk = foldWalk(true, given);
+  if (!walk) return false;
+  const { parents, pageRoots, copyOf, foldable, children } = walk;
+  const set = new Set(parents), seen = new Set<string>();
+  let level = pageRoots ?? parents.filter((id) => !ancestorsIn(id, set));
+  let hosts: string[] = [], deepest: string[] = [], deepestHosts: string[] = [];
+  while (level.length) {
+    // A query can answer with a block above it, so a row is walked once.
+    const open = level.filter((id) => !seen.has(id) && !!docNode(id) && foldable(id) && !folded(copyOf(id)));
+    for (const id of level) seen.add(id);
+    if (open.length) { deepest = open; deepestHosts = hosts; }
+    level = children(open);
+    hosts = [...walk.lastHosts];
+  }
+  if (!deepest.length || !setFolds(deepest.map(copyOf), true, "collapse-one-level")) return false;
+  for (const host of deepestHosts) for (const list of queryResultLists(host) ?? []) list.pressed(true);
   return true;
 }
 

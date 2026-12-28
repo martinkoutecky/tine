@@ -219,7 +219,8 @@ command-editor-new-sibling-after-subtree = 在此块的子块之后新建块
 command-editor-select-embedding-block = 选择嵌入所在块
 command-editor-remove-author = 移除作者
 
-command-editor-collapse-children = 折叠（一层）
+command-editor-collapse-children = 折叠子块
+command-editor-collapse-one-level = 折叠（一层）
 
 command-editor-expand-children = 展开（一层）
 

@@ -1,4 +1,5 @@
 import { PAGE_ICON_PROPERTIES } from "../graphConfigDefaults.gen";
+import type { FoldView } from "./fold";
 import { markPageSeenNow, seenAvailable, seenIdentityOf } from "../seen/seenState";
 import { pageIconPropertyInUse, readPageIconProperty } from "../pageIconBatch";
 import { Rich } from "../i18n/Rich";
@@ -75,7 +76,7 @@ export function ContextMenu(): JSX.Element {
           >
             <Switch>
               <Match when={m().kind === "block"}>
-                <BlockMenu id={(m() as { blockId: string }).blockId} x={m().x} y={m().y} close={close} />
+                <BlockMenu id={(m() as { blockId: string }).blockId} row={(m() as { row?: FoldRow }).row} x={m().x} y={m().y} close={close} />
               </Match>
               <Match when={m().kind === "blockref"}>
                 <BlockRefMenu
@@ -248,7 +249,9 @@ function CopyAsSubmenu(props: { items: MenuAction[]; page?: boolean; close: () =
   </div>;
 }
 
-function BlockMenu(props: { id: string; x: number; y: number; close: () => void }): JSX.Element {
+type FoldRow = { id: string; surface: FoldView };
+
+function BlockMenu(props: { id: string; row?: FoldRow; x: number; y: number; close: () => void }): JSX.Element {
   // What the menu acts on and which entries it has are fixed as it opens, and each click asks whether that still
   // stands: a block that went meanwhile leaves its entries, which then say so. A new selection closes the menu.
   const opened = createMemo(on(() => props.id, id => {
@@ -266,7 +269,7 @@ function BlockMenu(props: { id: string; x: number; y: number; close: () => void 
     // opened (the menu's own focus change can clear the DOM selection later).
     const commentSelection = runCommand("comment/capture-rendered-selection", id) ?? null;
     return { target, readOnly: blockPageReadOnly(id), headings: commandTargetIds(false, id).every(blockWritable),
-      children: !!docNode(id)?.children.length, one, actions: blockActions(id, ids, props.x, props.y, { one, all, writes: writes("block"), trees: writes("tree") }, commentSelection),
+      children: !!docNode(id)?.children.length, one, actions: blockActions(id, ids, props.x, props.y, { one, all, writes: writes("block"), trees: writes("tree") }, commentSelection, props.row),
       // A heading command applies to the active selection when there is one (GH #240).
       heading: selected ? chosen : one };
   }));
@@ -897,7 +900,7 @@ function favoriteAction(id: string): MenuActionItem {
     : { label: msg("favorites-block-action"), run: () => void favoriteBlock(id) };
 }
 
-function blockActions(id: string, ids: string[], x: number, y: number, { one, all, writes, trees }: Record<"one" | "all" | "writes" | "trees", MenuGuard>, commentSelection: unknown): MenuAction[] {
+function blockActions(id: string, ids: string[], x: number, y: number, { one, all, writes, trees }: Record<"one" | "all" | "writes" | "trees", MenuGuard>, commentSelection: unknown, row?: FoldRow): MenuAction[] {
   const multi = ids.length > 1;
   const commentRoot = threadRootOf(id);
   const commentParent = commentRoot ? docNode(commentRoot)!.parent! : id;
@@ -977,6 +980,8 @@ function blockActions(id: string, ids: string[], x: number, y: number, { one, al
       label: numbered ? msg("context-menu-ui-remove-numbered-list") : msg("context-menu-ui-numbered-list"),
       run: writes(() => mutate("number-selection", toggleOwnNumberedList)),
     },
+    // The row the menu was opened on folds as its arrows do; a multi-selection names its own rows.
+    { label: msg("command-editor-collapse-one-level"), run: trees(() => { runCommand("editor/collapse-one-level", { ids, row: multi ? undefined : row }); }) },
     { label: msg("context-menu-ui-collapse-all"), run: trees(() => setCollapsedTrees(ids, true)) },
     { label: msg("context-menu-ui-expand-all"), run: trees(() => setCollapsedTrees(ids, false)) },
     ...(tmplName
