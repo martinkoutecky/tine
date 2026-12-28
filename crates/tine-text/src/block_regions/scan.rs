@@ -10,12 +10,15 @@ use std::collections::HashMap;
 
 /// A parser-recognized token used by the date chips and body renderer.
 /// `span_start` is the stored start of the token's node, as the window's tree
-/// writes it ([`crate::BlockText::json`]). `line_start` is a raw UTF-8 offset.
+/// writes it ([`crate::BlockText::json`]), `span_end` its end. `line_start` is a raw UTF-8
+/// offset. `date` is lsdoc's, for the repeat, which advances exactly these.
 #[derive(Debug, Serialize)]
 pub struct RenderPlanning {
     pub kind: &'static str,
     pub span_start: usize,
+    pub span_end: usize,
     pub line_start: usize,
+    pub date: serde_json::Value,
     pub value: Option<String>,
     pub has_trailing_body: bool,
     pub top_level: bool,
@@ -455,7 +458,9 @@ fn visit_inline(
                         render.push(RenderPlanning {
                             kind,
                             span_start: r.0,
+                            span_end: r.1,
                             line_start: run.line.0,
+                            date: date.clone(),
                             value,
                             has_trailing_body: false,
                             top_level,

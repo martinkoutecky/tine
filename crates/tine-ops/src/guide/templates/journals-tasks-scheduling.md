@@ -76,7 +76,7 @@ icon:: 📅
   - Toggled off, markers change without writing log rows.
 - ## Repeating tasks
   - Put a repeater inside the timestamp, e.g. `<2026-07-07 Tue +1w>` (or pick one in the calendar popup); the units are `d`, `w`, `m`, `y` for days, weeks, months, years.
-  - Marking a repeating task done does not close it: the date advances to the next occurrence and the marker resets to the workflow's open state (TODO, or LATER under NOW / LATER). This works from the checkbox, the marker chip, Ctrl+Enter, the slash and block menus, and a table or board.
+  - Marking a repeating task done does not close it: the date advances to the next occurrence (with several repeating dates, each does) and the marker resets to the workflow's open state (TODO, or LATER under NOW / LATER). This works from the checkbox, the marker chip, Ctrl+Enter, the slash and block menus, and a table or board.
   - A timed repeater such as `<2026-09-30 Wed 09:00 +1w>` advances to the next date while keeping `09:00`; the date picker keeps that time and repeater when you re-pick its date.
   - `+1w` advances from the stored date; `.+1w` counts from the day you complete it; `++1w` skips missed occurrences, landing past today. The repeater survives date re-picks in the calendar.
 - ## Carry-over

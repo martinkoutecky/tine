@@ -142,7 +142,9 @@ export function visibleTagsOf(blocks: Block[]): readonly VisibleTag[] {
 export interface RenderPlanning {
   kind: "Scheduled" | "Deadline";
   span_start: number;
+  span_end: number;
   line_start: number;
+  date: unknown;
   value: string | null;
   has_trailing_body: boolean;
   top_level: boolean;

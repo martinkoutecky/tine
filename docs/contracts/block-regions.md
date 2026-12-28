@@ -91,7 +91,8 @@ as body text. If the first timestamp spans a newline, the run can continue on
 its ending line. Following Logseq, native HTML, print and publication search
 text omit the planning tokens from the body. These consumers use
 `top_level_render_planning` with the existing block AST, without parsing again
-or building structural regions. Structural edits still use the first
+or building structural regions. Completing a repeating task advances the dates of
+this run too (`advanceRepeat`), each in its place. Structural edits still use the first
 line-leading timestamp's range, which also covers CLOSED.
 
 `BlockRegions::apply` sets/removes properties and planning, strips copy metadata

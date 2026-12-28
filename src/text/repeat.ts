@@ -4,7 +4,7 @@
 // occurrence and resets the marker to the workflow's open state. The dates are
 // advanced here; the marker is the title's (document/edits/title.ts).
 
-import { blockRegions } from "./parse";
+import { blockRegions, parseBlock, renderPlanningOf } from "./parse";
 import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import type { TimestampPoint } from "./ast";
 import type { Format } from "../types";
@@ -53,15 +53,15 @@ export function planningTimestamp(parts: {y:number; m:number; d:number; time?:st
   return `<${String(parts.y).padStart(4,"0")}-${String(parts.m+1).padStart(2,"0")}-${String(parts.d).padStart(2,"0")} ${WD[date.getDay()]}${parts.time ? ` ${parts.time}` : ""}${parts.repeater ? ` ${parts.repeater}` : ""}>`;
 }
 
-/** Advance the dates of a repeating task; null when no parser-owned
- * planning holds a supported repeater (literals never supply planning). Only those dates change, each in its place. Completion-time `. +` and
+/** Advance the dates of a repeating task; null when none of its dates holds a
+ * supported repeater. Its dates are the ones its chips show (`renderPlanningOf`),
+ * several on a line too; each changes in its place. Completion-time `.+` and
  * catch-up `++` policies retain the existing calendar rollover semantics.
- * One cached parse; O(planning entries + catch-up steps). */
+ * One cached parse; O(dates + catch-up steps). */
 export function advanceRepeat(raw: string, format: Format): string | null {
   const at = utf8ToUtf16Cursor(raw);
   let next = "", copied = 0, rolled = false;
-  for (const p of blockRegions(raw, format).planning) {
-    if (p.kind === "Closed") continue;
+  for (const p of renderPlanningOf(parseBlock(raw, format === "org"))) {
     const point = p.date as TimestampPoint;
     const r = repetition(point), parts = scheduleParts(point);
     if (!r || !parts) continue;
@@ -84,7 +84,7 @@ export function advanceRepeat(raw: string, format: Format): string | null {
       // Months and years step on the calendar (a month end overflows into the next month); there are few.
       do { step(); } while (r.mode === "++" && date <= today);
     }
-    const [from, to] = p.timestamp.map(at);
+    const from = at(p.span_start), to = at(p.span_end);
     next += `${raw.slice(copied, from)}${p.kind.toUpperCase()}: ${planningTimestamp({
       y:date.getFullYear(), m:date.getMonth(), d:date.getDate(), time:parts.time, repeater:parts.repeater,
     })}`;

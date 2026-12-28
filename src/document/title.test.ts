@@ -24,17 +24,19 @@ beforeAll(() => initParser());
 beforeEach(() => { clock(false); setWorkflow("todo"); });
 afterEach(() => { resetStore(); setGraphMeta(null); setWorkflow("now"); vi.useRealTimers(); });
 
-function load(raws: string[], format: Format = "md") {
+let format: Format = "md";
+function load(raws: string[], as: Format = "md") {
   resetStore();
+  format = as;
   loadSingle({ name: "P", kind: "page", title: "P", pre_block: null, format, blocks: raws.map((raw, i) => ({ id: `b${i}`, raw, collapsed: false, children: [] })) });
 }
 const raw = (id = "b1") => doc.byId[id].raw;
 
 /** The editors' own store path on b1, without an engine. */
 function editing() {
-  const session = propertyEditorSession(), parts = () => session.split(raw(), BUILTIN_HIDE, "md"), visible = () => parts().visible;
+  const session = propertyEditorSession(), parts = () => session.split(raw(), BUILTIN_HIDE, format), visible = () => parts().visible;
   const binding = { node: () => doc.byId.b1, shownNode: doc.byId.b1, current: () => true, writable: () => true } as unknown as Parameters<typeof editorCommit>[0]["binding"];
-  return { visible, ...editorCommit({ id: "b1", binding, format: () => "md", session, hidden: () => parts().hidden, hide: () => BUILTIN_HIDE,
+  return { visible, ...editorCommit({ id: "b1", binding, format: () => format, session, hidden: () => parts().hidden, hide: () => BUILTIN_HIDE,
     visible, shown: visible, calc: () => false, code: { join: () => null }, element: () => undefined, buffer: visible, write: (apply) => apply() }) };
 }
 /** An editor on b1 whose text is the block's; answers where its caret goes. */
@@ -43,7 +45,7 @@ function command(id: string, start = 0) {
   let caret = start;
   const target: EditorCommandTarget = {
     id: "b1", surface: "main", scope: null, cell: null, embedExit: null, collapse: null, capture: false,
-    format: () => "md", calc: () => false, code: () => false, ready: () => true, current: () => true,
+    format: () => format, calc: () => false, code: () => false, ready: () => true, current: () => true,
     element: () => document.createElement("div"), text: editor.visible, selection: () => ({ start, end: start, direction: "none" }),
     commit: editor.commit, retitle: editor.retitle, edit: (edit) => { editor.commit(edit.text); caret = edit.start; },
     splice() {}, softNewline() {}, closeCompletion() {}, atEdge: () => false, restoreMoved: () => () => {},
@@ -58,7 +60,7 @@ function slash(action: string, taskMarker?: string, over = false) {
   if (over) editor.commit(text);
   const store = (next: string, to: number) => { text = next; caret = to; editor.commit(next); };
   const completion = editorCompletions({
-    id: "b1", format: () => "md", current: () => true, composing: () => false, suppressTriggers: () => false,
+    id: "b1", format: () => format, current: () => true, composing: () => false, suppressTriggers: () => false,
     text: () => text, selection: () => [caret, caret], caret: () => caret, rawBeforeCommit: () => raw(), retitle: editor.retitle,
     stageDelete: () => { throw new Error("unused"); }, apply: store, replace: store,
     afterEdit: (run) => run(), languagePicker() {}, closed() {}, element: () => document.createElement("div"), openJournal() {}, assets: {} as CompletionAdapter["assets"],
@@ -255,6 +257,41 @@ it("a repeating task that moves on changes only the dates that repeat", () => {
   load(["first", `TODO Text\nSCHEDULED: <2026-07-01 Wed +1w>\n${other}\nSCHEDULED: <2026-07-03 Fri +1w>`]);
   changeTitle("b1", { marker: "DONE" });
   expect(raw()).toBe(`TODO Text\nSCHEDULED: <2026-07-08 Wed +1w>\n${other}\nSCHEDULED: <2026-07-10 Fri +1w>`);
+});
+
+describe("the dates a block shows as chips all move on, each in its place", () => {
+  const day = (first: number, week: number) => String(first + 7 * week).padStart(2, "0");
+  const S = (w: number) => `SCHEDULED: <2026-07-${day(1, w)} Wed +1w>`, D = (w: number) => `DEADLINE: <2026-07-${day(2, w)} Thu 09:00 +1w>`;
+  const third = (w: number) => `SCHEDULED: <2026-07-${day(3, w)} Fri +1w>`, once = "DEADLINE: <2026-08-01 Sat>";
+  // The text below the state after `w` completions.
+  const texts: Record<string, (w: number) => string> = {
+    "two on a line": (w) => `Text\n${S(w)} ${D(w)}\nmore`,
+    "two, the deadline first": (w) => `Text\n${D(w)} ${S(w)}\nmore`,
+    "three, spaced apart": (w) => `Text\n${S(w)}  ${D(w)}\t${third(w)}\nmore`,
+    "three, the other way round": (w) => `Text\n${third(w)} ${D(w)} ${S(w)}\nmore`,
+    "one without a repeat behind": (w) => `Text\n${S(w)} ${once}\nmore`,
+    "one without a repeat in front": (w) => `Text\n${once} ${S(w)}\nmore`,
+    "one without a repeat between": (w) => `Text\n${S(w)} ${once} ${third(w)}\nmore`,
+    "text behind them": (w) => `Text\n${S(w)} ${D(w)} call é Bob\nmore`,
+    "words between, so the second is no chip": (w) => `Text\n${S(w)} then ${D(0)}\nmore`,
+    "a date in the title": (w) => `Text ${S(0)} ${D(0)}\n${D(w)} ${S(w)}\nmore`,
+    "two lines": (w) => `é\n${S(w)} ${D(w)}\n${third(w)}\nmore`,
+  };
+  const ways: Record<string, () => unknown> = {
+    "the checkbox": () => toggleBlockCheckbox("b1"), "the slash menu": () => slash("task-marker", "DONE"), "a board column": () => writeField("b1", "state", "DONE"),
+    // TODO, DOING, done
+    "the state key": () => { command("editor/cycle-todo"); command("editor/cycle-todo"); },
+  };
+  describe.each(["md", "org"] as const)("%s", (as) => describe.each(Object.entries(ways))("%s", (_, complete) => {
+    it.each(Object.entries(texts))("%s", (_, text) => {
+      load(["first", `TODO ${text(0)}`], as);
+      for (const week of [1, 2, 3]) {
+        complete();
+        // The slash menu leaves the space its command was typed behind.
+        expect(raw().trimEnd()).toBe(`TODO ${text(week)}`);
+      }
+    });
+  }));
 });
 
 it("only an open task moves on: DONE on a block without a state is written as it is", () => {
