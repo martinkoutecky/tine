@@ -21,6 +21,7 @@ RefBlocks
 RenderSlots  # why: record of feature and editor slots the shell installs for render; batch/unit-finish-19a-render
 Rendered
 RenderedSelectionToolbar  # why: moved with RenderedSelectionToolbar.tsx to its owner, named by actions; batch/unit-finish-19a-moves
+RootBlock  # why: a zoom and a sidebar card draw one block whose fold is theirs alone; batch-folds-where-you-are
 SurfaceContext
 createQueryFold  # why: moved with macroFold.ts to its owner, named by actions; batch/unit-finish-19a-moves
 detectMacro

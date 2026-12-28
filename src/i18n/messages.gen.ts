@@ -184,6 +184,7 @@ export interface MessageArgs {
   "command-editor-collapse": {};
   "command-editor-collapse-all": {};
   "command-editor-collapse-children": {};
+  "command-editor-collapse-one-level": {};
   "command-editor-comment": {};
   "command-editor-copy-embed": {};
   "command-editor-cycle-todo": {};
