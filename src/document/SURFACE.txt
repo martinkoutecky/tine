@@ -62,6 +62,7 @@ changeTitle  # why: the one way a command changes a heading, a state, a priority
 childIds
 clearClipboardPayload  # why: OS clipboard writes clear the document-owned private payload slot; batch-unit-wactions-home
 clearFocusSurface  # why: document owns the moved clearFocusSurface entry; batch/unit-finish-20-shell
+clearUndoHistory  # why: Quick Capture starts Undo anew when a capture was filed or thrown away; batch-paste-own-step
 collapsibleDescendantIds
 commentBodyChildren  # why: rendering and navigation share the dated message body; batch-comment-ownership
 commentMessageIds  # why: dated margin replies are messages with outline bodies (MC5/MC6, #891); batch-mc-messages-1111

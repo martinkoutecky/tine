@@ -9,7 +9,7 @@ import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, loadedP
 import { withClock } from "./title";
 import { sidebar } from "../sidebar";
 import { newMarks } from "../convert";
-import { blockTakesWrite, pageTakesWrite, pushRawUndo, refuseWrite, undo, undoTopTag, withUndoUnit } from "../history";
+import { blockTakesWrite, captureRawSteps, pageTakesWrite, pushRawUndo, refuseWrite, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineAnswer, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent, shownBody } from "../../text";
@@ -93,8 +93,8 @@ export function editingAddress(id: string): string | null | undefined {
   return id === editingId() ? authoredBlockId(id) : undefined;
 }
 
-/** Store block `id`'s whole text as given. */
-export function setRaw(id: string, next: string) {
+/** Store block `id`'s whole text as given; `step` is what that is to Undo. */
+export function setRaw(id: string, next: string, step?: Parameters<typeof pushRawUndo>[2]) {
   if (!blockTakesWrite(id)) return;
   const prev = doc.byId[id].raw;
   const page = loadedPage(doc.byId[id].page);
@@ -104,9 +104,19 @@ export function setRaw(id: string, next: string) {
     noteTitleIdentityIntent(page.name);
   }
   if (next !== prev && editingId() === id) typingRevision++;
-  pushRawUndo(id, prev);
+  pushRawUndo(id, prev, step);
   setDoc("byId", id, "raw", next);
   markDirty(doc.byId[id].page, "save-block");
+}
+
+/** Begins an edit of `id` that the returned function cancels: the text of now is back, and Undo no longer knows the edit. */
+export function beginCancelableEdit(id: string): () => void {
+  const { raw } = doc.byId[id], dropSteps = captureRawSteps(id);
+  return () => {
+    if (!blockWritable(id)) return;
+    const step = dropSteps() ? "none" : "typing";
+    if (doc.byId[id].raw !== raw) setRaw(id, raw, step);
+  };
 }
 
 export function insertEmptyChildBlock(parentId: string, at: number): string | null {

@@ -177,8 +177,12 @@ async function textWithoutFile(): Promise<{ session: number; dto: PageDto; versi
   await peer.rpc({ op: "submit", session, id: 2, key: path, dto, version: 0, resolve: null, kinds: ["save-block"] });
   await peer.rpc({ op: "resume" }); await peer.mail(2);
   await peer.rpc({ op: "remove", path });
-  const [{ version }] = await peer.rpc<UnsavedPage[]>({ op: "unsaved", session });
-  return { session, dto, version };
+  // The page host learns of the deletion after the watcher: it lists the text with its page then.
+  let entry: UnsavedPage | undefined;
+  for (const until = Date.now() + 15_000; !entry?.page && Date.now() < until;)
+    [entry] = await peer.rpc<UnsavedPage[]>({ op: "unsaved", session });
+  expect(entry?.page?.blocks[0].raw).toBe("first text");
+  return { session, dto, version: entry!.version };
 }
 
 it.each([true, false])("a graph can be moved or restored once every waiting text is answered, without a page opened (keep: %s)", async (keep) => {

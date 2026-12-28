@@ -158,10 +158,8 @@ describe("Org outline paste", () => {
   });
 });
 
-it("strips list markers followed by non-breaking or full-width spaces", () => {
-  expect(pastedPlainBlocks("-\u00a0a\n  -\u00a0b", "md")).toEqual([
-    { raw: "a", children: [{ raw: "b", children: [] }] },
-  ]);
+it("opens no block at a dash before a non-breaking space, as a page does; a capture strips the marker", () => {
+  expect(pastedPlainBlocks("-\u00a0a\n  -\u00a0b", "md")).toBeNull();
   expect(parseOutline("1.\u00a0a\n2.\u00a0b", "md")).toEqual([
     { raw: "a", children: [] },
     { raw: "b", children: [] },
@@ -176,21 +174,24 @@ describe("the outline reader's marker roles and literal query", () => {
       expect(pastedPlainBlocks("#+BEGIN_SRC\n* B\n#+END_SRC", "org")).toBeNull();
       expect(pastedPlainBlocks(fence + "\n\nTail", "md")?.map((n) => n.raw)).toEqual([fence, "Tail"]);
       expect(pastedPlainBlocks(fence + "\n- Next", "md")?.map((n) => n.raw)).toEqual([fence, "Next"]);
-      const two = "`a` b\n" + fence + "\n" + fence + "\n  + Next";
-      expect(pastedPlainBlocks(two, "md")).toEqual(parseOutline(two, "md"));
+      const two = "`a` b\n" + fence + "\n" + fence;
+      expect(pastedPlainBlocks(two + "\n  - Next", "md")?.map((n) => n.raw)).toEqual([two, "Next"]);
       expect(pastedPlainBlocks("- First", "md")?.[0].raw).toBe("First");
     }
   });
 
-  it("uses one marker definition for admission and items", () => {
+  it("asks the file reader which line of a paste opens a block", () => {
     for (const [fmt, open, list] of [["md", "# Heading", "+ Item"], ["org", "** Heading", "- Item"]] as const) {
       expect(pastedPlainBlocks("Intro\n1. Item", fmt)).toBeNull();
-      expect(pastedPlainBlocks("Intro\n*", fmt)).toBeNull();
-      expect(pastedPlainBlocks("Intro\n*\n", fmt)).not.toBeNull();
       expect(pastedPlainBlocks("Intro\n" + open, fmt)).toEqual(parseOutline("Intro\n" + open, fmt));
       expect(parseOutline(list, fmt)[0].raw).toBe("Item");
     }
+    for (const bare of ["Intro\n*", "Intro\n*\n"]) {
+      expect(pastedPlainBlocks(bare, "md")).toBeNull();
+      expect(pastedPlainBlocks(bare, "org")).toEqual([{ raw: "Intro", children: [] }, { raw: "", children: [] }]);
+    }
     expect(pastedPlainBlocks("Intro\n- Item", "org")).toBeNull();
+    expect(pastedPlainBlocks("Intro\n+ Item", "md")).toBeNull();
     expect(pastedPlainBlocks("Intro\n# Heading", "md")?.[1].raw).toBe("# Heading");
     expect(pastedPlainBlocks("Intro\n** Strong", "md")).toBeNull();
     expect(pastedPlainBlocks("🍋\r\n```\r\n- Item\r\n```", "md")).toBeNull();

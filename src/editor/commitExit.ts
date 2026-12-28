@@ -1,9 +1,11 @@
-import { blockWritable, finishPageHeaderEdit, rawToWrite, retitled, setRaw, withUndoUnit, type PendingEdit, type blockNodeBinding } from "../document";
+import { blockWritable, finishPageHeaderEdit, rawToWrite, retitled, setRaw, type PendingEdit, type blockNodeBinding } from "../document";
 import { serializeCalcExitCommit, type HidePolicy, type PropFormat as Format } from "../text";
 import { editorCommitRecovery } from "./commitRecovery";
 import { leadingMarker } from "../markers";
 import { normalizePlanning } from "./planning";
 import type { propertyEditorSession } from "../document";
+
+export type UndoStep = Parameters<typeof setRaw>[2];
 
 /** Retain the accepted task state through incomplete typed markers. The end of typing
  * asks for the clock (`rawToWrite`) with the current reattached history. */
@@ -34,7 +36,7 @@ export function editorCommit(e: {
   const baseline = editorMarkerBaseline(rawBeforeCommit, format());
   const recovery = editorCommitRecovery(id, e.element, binding.current, e.buffer);
   const writable = () => binding.writable() && blockWritable(id);
-  const stage = (text: string, change?: Parameters<typeof retitled>[1]): PendingEdit => {
+  const stage = (text: string, step?: UndoStep, change?: Parameters<typeof retitled>[1]): PendingEdit => {
     const raw = binding.node().raw;
     const unchanged = (): PendingEdit => ({ raw, editorText: text, write() {} });
     if (!writable()) return unchanged();
@@ -48,7 +50,7 @@ export function editorCommit(e: {
     if (settled === raw) return unchanged();
     return { raw: settled, editorText: text, write: () => e.write(() => {
       rawBeforeCommit = binding.node().raw;
-      setRaw(id, settled);
+      setRaw(id, settled, step);
       baseline.wrote(settled);
     }, calc) };
   };
@@ -56,14 +58,14 @@ export function editorCommit(e: {
    *  which its own buffer may not hold yet. */
   const retitle = (text: string, change: Parameters<typeof retitled>[1]): string => {
     if (!writable()) return text;
-    const edit = stage(text, change);
-    withUndoUnit(`title:${id}`, [binding.node().page], edit.write);
+    stage(text, "own", change).write();
     return e.shown().replace(/\r\n?/g, "\n");
   };
-  return { stage: (text: string) => stage(text), retitle, commit: (text: string) => stage(text).write(), writable, recovery, rawBeforeCommit: () => rawBeforeCommit };
+  return { stage: (text: string, step?: UndoStep) => stage(text, step), retitle, commit: (text: string, step?: UndoStep) => stage(text, step).write(), writable, recovery, rawBeforeCommit: () => rawBeforeCommit };
 }
 
-/** Normalize only a real exit, never a literal body or an occurrence handoff.
+/** Normalize only a real exit, never a literal body or an occurrence handoff. What was typed is the user's edit; putting
+ * it in order is not, also after an Undo that brought back a text in the middle of an edit.
  * Header validation and cleanup use the same document boundary in both editors. */
 export function commitBlockEditorExit(ctx: {
   id: string;
@@ -71,8 +73,9 @@ export function commitBlockEditorExit(ctx: {
   format: Format;
   literal: boolean;
   handoff: boolean;
-  commit(text: string): void;
+  commit(text: string, step?: UndoStep): void;
 }): void {
-  ctx.commit(ctx.literal || ctx.handoff ? ctx.text : normalizePlanning(ctx.text, ctx.format));
+  ctx.commit(ctx.text);
+  if (!ctx.literal && !ctx.handoff) ctx.commit(normalizePlanning(ctx.text, ctx.format), "none");
   if (!ctx.handoff) finishPageHeaderEdit(ctx.id);
 }
