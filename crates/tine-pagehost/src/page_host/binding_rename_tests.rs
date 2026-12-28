@@ -146,7 +146,7 @@ fn rename_cost_is_independent_of_registered_keys() {
 }
 use tine_names::rename::RenameMap;
 
-fn map(from: &str, to: &str) -> RenameMap {
+pub(super) fn map(from: &str, to: &str) -> RenameMap {
     tine_names::rename::RenameMap::new([(from, to)], None)
 }
 

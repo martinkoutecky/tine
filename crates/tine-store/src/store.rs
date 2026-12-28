@@ -98,7 +98,7 @@ pub struct Store {
     #[cfg(any(test, feature = "test-faults"))]
     pub(crate) marker_copy_pause: Mutex<Option<TestPause>>,
     /// Tests: a held page's read waits this long for its owner instead of
-    /// `OPERATION_WAIT` (A-H1).
+    /// `OBSERVED_WAIT` (A-H1).
     #[cfg(any(test, feature = "test-faults"))]
     pub(crate) held_read_wait: Mutex<Option<std::time::Duration>>,
     pub(crate) graph: Arc<Graph>,
