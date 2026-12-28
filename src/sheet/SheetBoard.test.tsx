@@ -1221,6 +1221,11 @@ describe("SheetBoard", () => {
     }
 
     it.each([
+      ["a date line", "SCHEDULED: <2026-12-24 Thu>", "(none)", "work"],
+      ["a date line without a weekday", "SCHEDULED: <2026-12-24>", "(none)", "work"],
+      ["a CLOSED date line", "CLOSED: [2026-12-24 Thu]\n#old", "old", "new"],
+      ["two dates", "SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", "(none)", "work"],
+      ["a closed and a scheduled date", "CLOSED: [2026-12-24 Thu] SCHEDULED: <2026-12-24 Thu>", "(none)", "work"],
       ["a tag before what reads as an id", `#old id:: ${uuid}`, "old", "(none)"],
       ["a tag before what reads as a property", "#old owner:: Alice", "old", "new"],
       ["a tag before what reads as a task", "#old TODO call", "old", "(none)"],
@@ -1260,10 +1265,9 @@ describe("SheetBoard", () => {
     it.each([
       ["owner:: Alice", "(none)", "work", "#work\nowner:: Alice"],
       ["owner:: Alice\n#old", "old", "new", "#new\nowner:: Alice"],
-      ["SCHEDULED: <2026-12-24 Thu>", "(none)", "work", "#work\nSCHEDULED: <2026-12-24 Thu>"],
-      ["CLOSED: [2026-12-24 Thu]\n#old", "old", "new", "#new\nCLOSED: [2026-12-24 Thu]"],
-      ["SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", "(none)", "work", "#work\nSCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>"],
-      ["CLOSED: [2026-12-24 Thu] SCHEDULED: <2026-12-24 Thu>", "(none)", "work", "#work\nCLOSED: [2026-12-24 Thu] SCHEDULED: <2026-12-24 Thu>"],
+      ["\nSCHEDULED: <2026-12-24 Thu>", "(none)", "work", "#work\nSCHEDULED: <2026-12-24 Thu>"],
+      ["\nCLOSED: [2026-12-24 Thu]\n#old", "old", "new", "#new\nCLOSED: [2026-12-24 Thu]"],
+      ["\nSCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", "(none)", "work", "#work\nSCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>"],
       [":LOGBOOK:\nCLOCK: [2026-12-24 Thu 10:00:00]\n:END:", "(none)", "work", "#work\n:LOGBOOK:\nCLOCK: [2026-12-24 Thu 10:00:00]\n:END:"],
       ["\nCall Bob", "(none)", "work", "Call Bob #work"],
       ["\n#old", "old", "(none)", ""],

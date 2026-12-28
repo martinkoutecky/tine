@@ -2,6 +2,7 @@
 //!
 //! - The title is the first line with text that is no property, date or drawer; without one it is a
 //!   new empty line. A block whose first text is code has none, and is left alone.
+//! - Dates alone on the block's first line are title text (`title_dates`), so that line is the title.
 //! - What already is as asked leaves the text byte for byte.
 //! - Else the title line is taken apart and written anew, heading, state, priority and text with one
 //!   space after each mark, and stands first. What stood above it follows, blank lines go.
@@ -112,7 +113,8 @@ impl BlockRegions {
         // A line's regions hold its first date only.
         while let Some(rest) = raw.get(end..date.line.1).filter(|r| !r.trim().is_empty()) {
             let lead = crate::bound::block_content_start(rest);
-            let next = parse(rest, org).planning.into_iter().next();
+            let read = parse(rest, org);
+            let next = (read.title_date.map(|date| *date)).or(read.planning.into_iter().next());
             match next.filter(|next| next.timestamp.0 == lead) {
                 Some(next) => end += next.timestamp.1,
                 None => break,
@@ -203,9 +205,10 @@ impl BlockRegions {
             return None;
         }
         let end = raw.find(['\r', '\n']).unwrap_or(raw.len());
-        // Behind a property's value a tag would be more of that value.
-        let property = self.property_regions.iter().any(|r| r.0 < end);
-        if property && want.append.as_deref().is_some_and(|more| !more.is_empty()) {
+        // Behind a property's value a tag would be more of that value, and behind dates alone it
+        // would make them the block's.
+        let taken = self.title_dates.is_some() || self.property_regions.iter().any(|r| r.0 < end);
+        if taken && want.append.as_deref().is_some_and(|more| !more.is_empty()) {
             return None;
         }
         let has = if org { 0 } else { h.heading.unwrap_or(0) };
@@ -346,6 +349,15 @@ mod tests {
             ),
             (
                 "@\nText\nmore",
+                [
+                    "## @\nText\nmore",
+                    "TODO @\nText\nmore",
+                    "[#A] @\nText\nmore",
+                    "@\nText\nmore",
+                ],
+            ),
+            (
+                "\n@\nText\nmore",
                 [
                     "## Text\n@\nmore",
                     "TODO Text\n@\nmore",
@@ -627,10 +639,30 @@ mod tests {
                 "TODO Text\nSCHEDULED: <2026-12-20 Sun> DEADLINE: <2026-12-21 Mon>",
             ),
             (
+                "id:: u\nSCHEDULED: <2026-12-20 Sun> DEADLINE: <2026-12-21 Mon>",
+                3,
+                "#x",
+                "#x\nid:: u\nSCHEDULED: <2026-12-20 Sun> DEADLINE: <2026-12-21 Mon>",
+            ),
+            // Dates alone on the first line are the title; a tag would make them the block's.
+            (
                 "SCHEDULED: <2026-12-20 Sun> DEADLINE: <2026-12-21 Mon>",
                 3,
                 "#x",
-                "#x\nSCHEDULED: <2026-12-20 Sun> DEADLINE: <2026-12-21 Mon>",
+                "SCHEDULED: <2026-12-20 Sun> DEADLINE: <2026-12-21 Mon>",
+            ),
+            (
+                "SCHEDULED: <2026-12-20>\nText",
+                3,
+                "#x",
+                "SCHEDULED: <2026-12-20>\nText",
+            ),
+            // A date a mark kept for the block is still its date without the mark.
+            (
+                "TODO SCHEDULED: <2026-12-20 Sun>\nText",
+                1,
+                "",
+                "\nSCHEDULED: <2026-12-20 Sun>\nText",
             ),
             // What begins in the title and ends below it stays whole.
             (
@@ -640,7 +672,7 @@ mod tests {
                 "TODO Ex ``a\nb``\nid:: u\nmore",
             ),
             (
-                "SCHEDULED: <2026-12-20 Sun>\n``a\nb``",
+                "\nSCHEDULED: <2026-12-20 Sun>\n``a\nb``",
                 0,
                 "2",
                 "## ``a\nb``\nSCHEDULED: <2026-12-20 Sun>",

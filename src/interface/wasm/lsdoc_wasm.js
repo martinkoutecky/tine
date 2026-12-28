@@ -1486,6 +1486,30 @@ function __tine_raw_pdf_asset_key(filename, preview) {
 }
 
 /**
+ * The date a picker of kind `which` starts from ([`block_regions::BlockRegions::picked_over_date`]).
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @param {string} which
+ * @returns {string}
+ */
+function __tine_raw_picked_over_json(raw, is_org, which) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(which, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.picked_over_json(ptr0, len0, is_org, ptr1, len1);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Accepted single Markdown property line, using the native borrowed grammar.
  * O(line bytes), no parse or I/O; malformed input serializes as null.
  * @param {string} line
@@ -2532,6 +2556,7 @@ export const paste_ids_json = __tineGuard("paste_ids_json", __tine_raw_paste_ids
 export const paste_outline_json = __tineGuard("paste_outline_json", __tine_raw_paste_outline_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
 export const pdf_asset_key = __tineGuard("pdf_asset_key", __tine_raw_pdf_asset_key);
+export const picked_over_json = __tineGuard("picked_over_json", __tine_raw_picked_over_json);
 export const property_line_json = __tineGuard("property_line_json", __tine_raw_property_line_json);
 export const query_edn_json = __tineGuard("query_edn_json", __tine_raw_query_edn_json);
 export const query_macro_extents_json = __tineGuard("query_macro_extents_json", __tine_raw_query_macro_extents_json);

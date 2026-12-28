@@ -247,7 +247,8 @@ export function writeField(id: string, field: FieldId, value: string, refuse = (
   if (field === "scheduled" || field === "deadline") {
     const date = trimmed ? parseIsoDateLike(trimmed) : null;
     if (trimmed && !date) return refuse();
-    setSchedule(id, field, date);
+    // Clearing a cell that shows no date leaves the title alone, also one that is only a date (GH #1012).
+    if (date || readField(id, field)) setSchedule(id, field, date, undefined, date?.time ?? undefined);
     return true;
   }
 

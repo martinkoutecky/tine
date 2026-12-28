@@ -163,6 +163,8 @@ pub tine_text::block_regions::BlockRegions::properties: alloc::vec::Vec<tine_tex
 pub tine_text::block_regions::BlockRegions::property_regions: alloc::vec::Vec<tine_text::block_regions::Range>
 pub tine_text::block_regions::BlockRegions::quarantined: bool
 pub tine_text::block_regions::BlockRegions::swallowed_region: tine_text::block_regions::TransientRegion
+pub tine_text::block_regions::BlockRegions::title_date: core::option::Option<alloc::boxed::Box<tine_text::block_regions::Planning>>
+pub tine_text::block_regions::BlockRegions::title_dates: core::option::Option<tine_text::block_regions::Range>
 impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::apply(&self, &str, bool, tine_text::block_regions::Edit) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::block_regions::BlockRegions::insert_drawer(&self, &str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
@@ -183,6 +185,8 @@ pub fn tine_text::block_regions::BlockRegions::strip_primary_id(&self, &str, boo
 impl tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::page_properties(&self) -> impl core::iter::traits::iterator::Iterator<Item = &tine_text::block_regions::Property>
 pub fn tine_text::block_regions::BlockRegions::page_values(&[impl core::convert::AsRef<str>], bool, bool) -> (alloc::vec::Vec<(alloc::string::String, alloc::string::String)>, core::option::Option<(&'static str, alloc::string::String)>)
+impl tine_text::block_regions::BlockRegions
+pub fn tine_text::block_regions::BlockRegions::picked_over_date(&self, &str) -> core::option::Option<&serde_json::value::Value>
 impl core::clone::Clone for tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::BlockRegions::clone(&self) -> tine_text::block_regions::BlockRegions
 impl core::cmp::PartialEq for tine_text::block_regions::BlockRegions
@@ -390,6 +394,7 @@ pub fn tine_text::block_regions::page_header_in(&str, &tine_text::block_regions:
 pub fn tine_text::block_regions::page_header_only(&str) -> core::option::Option<tine_text::page_preamble::PageHeader>
 pub fn tine_text::block_regions::parse(&str, bool) -> tine_text::block_regions::BlockRegions
 pub fn tine_text::block_regions::parse_document(&str, bool) -> tine_text::block_regions::BlockRegions
+pub fn tine_text::block_regions::planning_day(&str) -> core::option::Option<i64>
 pub fn tine_text::block_regions::reference_target_name(&str, &str, &str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_text::block_regions::set_page_properties(&[alloc::string::String], bool, &str, core::option::Option<&str>) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, alloc::string::String>
 pub fn tine_text::block_regions::strip_swallowed_rows(&str, &mut tine_text::BlockText)

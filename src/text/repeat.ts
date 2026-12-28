@@ -42,7 +42,7 @@ export function scheduleParts(value: unknown): {y:number; m:number; d:number; ti
 /** Read a date-picker cookie using the same parser grammar as task planning.
  * Bounded synthetic timestamp, no regex/fallback grammar, no graph or I/O. */
 export function parseRepeater(raw: string | null): Repeater {
-  const p = raw ? blockRegions(`SCHEDULED: <2000-01-01 Sat ${raw}>`, "md").planning[0] : null;
+  const p = raw ? blockRegions(`\nSCHEDULED: <2000-01-01 Sat ${raw}>`, "md").planning[0] : null;
   return p && repetition(p.date as TimestampPoint) || {mode:"+", num:1, unit:""};
 }
 

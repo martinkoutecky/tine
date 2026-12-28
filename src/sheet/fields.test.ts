@@ -88,6 +88,44 @@ describe("sheet fields", () => {
     expect(readField("a", "prop:owner")).toEqual({ text: "Martin", raw: "Martin" });
   });
 
+  // GH #1012: a cell or a board column names a day, or no date at all.
+  describe.each(["md", "org"] as const)("a Scheduled or Deadline field (%s)", (format) => {
+    const written = (raw: string, field: "scheduled" | "deadline", value: string) => {
+      setDoc({ byId: { r: node("r", raw) }, pages: [page(["r"], { format })], feed: ["Sheet"], loaded: true });
+      expect(writeField("r", field, value)).toBe(true);
+      return doc.byId.r.raw;
+    };
+
+    it.each([
+      ["a date on the first line", "SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "\nSCHEDULED: <2026-12-01 Tue 09:00 .+1w>"],
+      ["a date below the title", "Call\nSCHEDULED: <2026-11-21 Sat 09:00 ++2d>", "Call\nSCHEDULED: <2026-12-01 Tue 09:00 ++2d>"],
+      ["a date with neither", "Call\nSCHEDULED: <2026-11-21 Sat>", "Call\nSCHEDULED: <2026-12-01 Tue>"],
+      ["no date", "Call", "Call\nSCHEDULED: <2026-12-01 Tue>"],
+    ])("another day keeps the time and the repeat of %s", (_name, raw, expected) => {
+      expect(written(raw, "scheduled", "2026-12-01")).toBe(expected);
+      const deadline = (text: string) => text.replace("SCHEDULED", "DEADLINE");
+      expect(written(deadline(raw), "deadline", "2026-12-01")).toBe(deadline(expected));
+    });
+
+    // It stays in the title, and the cell's day goes on the line below.
+    it.each(["SCHEDULED: <2026-11-21 09:00 .+1w>", "SCHEDULED: <2026-11-21 09:00-10:00>", "DEADLINE: <2026-11-20 Fri> SCHEDULED: <2026-11-21 Sat 09:00-10:00>"])(
+      "a day leaves a first-line date the picker did not write: %s", (raw) => {
+        expect(written(raw, "scheduled", "2026-12-01")).toBe(`${raw}\nSCHEDULED: <2026-12-01 Tue>`);
+      });
+
+    it("a time that is named takes the old one's place", () => {
+      expect(written("Call\nSCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "scheduled", "2026-12-01 14:30"))
+        .toBe("Call\nSCHEDULED: <2026-12-01 Tue 14:30 .+1w>");
+    });
+
+    it("no date clears a date the cell shows, and leaves a title that is only a date", () => {
+      expect(written("Call\nSCHEDULED: <2026-11-21 Sat 09:00 .+1w>\nmore", "scheduled", "")).toBe("Call\nmore");
+      for (const raw of ["SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "SCHEDULED: <2026-11-21>\nmore"]) {
+        expect(written(raw, "scheduled", "")).toBe(raw);
+      }
+    });
+  });
+
   it("treats formula fields as read-only derived fields", () => {
     loadRows();
 
@@ -320,8 +358,8 @@ describe("writeTagDelta", () => {
     ["<div>x</div> #old\nbody", { remove: "old" }, "<div>x</div>\nbody"],
     ["<div>x</div>", { add: "new" }, "<div>x</div> #new"],
     // Dates above the title follow it.
-    ["SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", { add: "new" }, "#new\nSCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>"],
-    ["DEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>\nbody", { add: "new" }, "body #new\nDEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>"],
+    ["\nSCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", { add: "new" }, "#new\nSCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>"],
+    ["\nDEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>\nbody", { add: "new" }, "body #new\nDEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>"],
     ["#old\nsee #old notes", { remove: "old", add: "Old" }, "\nsee #old notes"],
   ])("still writes %j, where the text only loses or gains the tag", (raw, delta, expected) => {
     loadOne(raw);
@@ -333,6 +371,9 @@ describe("writeTagDelta", () => {
     ["TODO #old\nbody", { remove: "old" }],
     ["DONE\nCall Bob", { add: "new" }],
     ["> quoted", { add: "new" }],
+    // Dates alone on the first line are the title: a tag there would make them the block's (GH #1012).
+    ["SCHEDULED: <2026-12-24 Thu> DEADLINE: <2026-12-31 Thu>", { add: "new" }],
+    ["DEADLINE: <2026-12-31 Thu> SCHEDULED: <2026-12-24 Thu>\nbody", { add: "new" }],
     ["#old\nTODO Call Bob", { remove: "old" }],
   ])("refuses %j, where a task would appear or vanish or the tag would not read as one", (raw, delta) => {
     loadOne(raw);

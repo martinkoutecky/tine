@@ -76,7 +76,8 @@ describe("every way in gives the same file", () => {
     ["id:: u\nText", "## Text\nid:: u", "TODO Text\nid:: u", "[#A] Text\nid:: u"],
     ["Text\nid:: u", "## Text\nid:: u", "TODO Text\nid:: u", "[#A] Text\nid:: u"],
     ["\nid:: u", "## \nid:: u", "TODO \nid:: u", "[#A] \nid:: u"],
-    [`${DAY}\nText\nmore`, `## Text\n${DAY}\nmore`, `TODO Text\n${DAY}\nmore`, `[#A] Text\n${DAY}\nmore`],
+    [`${DAY}\nText\nmore`, `## ${DAY}\nText\nmore`, `TODO ${DAY}\nText\nmore`, `[#A] ${DAY}\nText\nmore`],
+    [`\n${DAY}\nText\nmore`, `## Text\n${DAY}\nmore`, `TODO Text\n${DAY}\nmore`, `[#A] Text\n${DAY}\nmore`],
     ["\nText", "## Text", "TODO Text", "[#A] Text"],
     ["## Text", "## Text", "## TODO Text", "## [#A] Text"],
     ["# [#B] Text", "## [#B] Text", "# TODO [#B] Text", "# [#A] Text"],
@@ -149,7 +150,7 @@ describe("a tag goes to the end of the title", () => {
     ["Text\nid:: u", "Text #x\nid:: u"],
     ["id:: u", "#x\nid:: u"],
     ["id:: u\nText", "Text #x\nid:: u"],
-    [DAY, `#x\n${DAY}`],
+    [`\n${DAY}`, `#x\n${DAY}`],
     ["", "#x"],
     ["TODO [#A] Text", "TODO [#A] Text #x"],
   ])("a card dropped on a tag column: %j", (text, want) => {
@@ -231,7 +232,8 @@ it("the caret stays at its place in the text", () => {
   expect(at("id:: u\nEx ``a\nb|``\nmore", "TODO Ex ``a\nb``\nid:: u\nmore")).toBe("TODO Ex ``a\nb|``\nid:: u\nmore");
   expect(at("Text\nmore Text|", "TODO Text\nmore Text")).toBe("TODO Text\nmore Text|");
   expect(at("\n\nText\nsa|me\nsame", "TODO Text\nsame\nsame")).toBe("TODO Text\nsa|me\nsame");
-  expect(at(`${DAY}|\nText`, `TODO Text\n${DAY}`)).toBe(`TODO Text\n${DAY}|`);
+  expect(at(`\n${DAY}|\nText`, `TODO Text\n${DAY}`)).toBe(`TODO Text\n${DAY}|`);
+  expect(at(`${DAY}|\nText`, `TODO ${DAY}\nText`)).toBe(`TODO ${DAY}|\nText`);
 });
 
 it("a mark set on an empty block leaves its space, so that what is typed next is its title", () => {
