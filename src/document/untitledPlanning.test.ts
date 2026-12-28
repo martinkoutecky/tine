@@ -59,7 +59,8 @@ describe("a date picked on a block without title text (GH #1012)", () => {
     for (const raw of [old, `${old}\n${LB}`]) {
       load(raw, format);
       expect(facetsOf(raw, format).scheduled).toBeNull();
-      expect(readSchedule("b", "scheduled")).toBeNull();
+      // The picker starts from the date its pick replaces, so the time and repeat are kept.
+      expect(readSchedule("b", "scheduled")).toEqual({ y: 2026, m: 8, d: 26, time: "09:30", repeater: ".+1w" });
       expect(rollRepeat(raw, "todo", format)).toBeNull();
       const after = picked(raw, format);
       expect(after).toBe(`\nSCHEDULED: <2026-10-03 Sat>${raw.slice(old.length)}`);

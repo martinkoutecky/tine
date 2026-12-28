@@ -66,4 +66,19 @@ describe.each(["textarea", "cm6"] as const)("%s: typing after a date picked on a
     editor.type("x");
     expect(doc.byId.b.raw).toBe(`x${dated}`);
   });
+
+  it.each([
+    ["the date an older Tine wrote there gives its time and repeat", "SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", /^\nSCHEDULED: <2026-11-22 Sun 09:00 \.\+1w>$/],
+    ["words in angle brackets are kept", "SCHEDULED: <ask Alice about the release>", /^SCHEDULED: <ask Alice about the release>\nSCHEDULED: <\d{4}-\d\d-\d\d [A-Z][a-z]{2}>$/],
+  ] as const)("a date picked over the first line: %s", async (_name, raw, expected) => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    mount(raw, false);
+    openDatePicker("b", "scheduled", 0, 0);
+    await vi.waitFor(() => expect(document.activeElement?.closest(".date-picker")).not.toBeNull());
+    for (const key of ["ArrowRight", "Enter"]) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      await Promise.resolve();
+    }
+    expect(doc.byId.b.raw).toMatch(expected);
+  });
 });

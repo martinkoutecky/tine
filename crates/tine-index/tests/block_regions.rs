@@ -1148,10 +1148,15 @@ fn a_picked_date_replaces_the_first_line_date_of_its_kind() {
     const NEW: &str = "SCHEDULED: <2026-10-09 Fri>";
     const D: &str = "DEADLINE: <2026-10-04 Sun>";
     const LB: &str = ":LOGBOOK:\nCLOCK: [2026-10-01 Thu 10:00]\n:END:";
+    const ASK: &str = "SCHEDULED: <ask Alice about the release>";
+    const LATER: &str = "SCHEDULED: <2026-10-03 100 people>";
     const PROPS: &str = ":PROPERTIES:\n:id: 6679-abc\n:END:";
     let cases = [
         (OLD.to_string(), format!("\n{NEW}")),
         ("SCHEDULED: <2026-10-03>".into(), format!("\n{NEW}")),
+        // Only a date is replaced: words in the brackets are the user's.
+        (ASK.into(), format!("{ASK}\n{NEW}")),
+        (LATER.into(), format!("{LATER}\n{NEW}")),
         (format!("{OLD}  \n{LB}"), format!("\n{NEW}\n{LB}")),
         (format!("{OLD}\n{PROPS}"), format!("\n{NEW}\n{PROPS}")),
         (format!("{OLD}\nmore text"), format!("\n{NEW}\nmore text")),
@@ -1182,6 +1187,41 @@ fn a_picked_date_replaces_the_first_line_date_of_its_kind() {
             value: None,
         };
         assert_eq!(parse(OLD, org).apply(OLD, org, clear).unwrap(), OLD);
+    }
+}
+
+/// GH #1012: the picker starts from the date its pick replaces, with the time and repeat,
+/// also where that date is title text or has no weekday.
+#[test]
+fn the_picker_starts_from_the_date_a_pick_replaces() {
+    let week = serde_json::json!([["Dotted"], ["Week"], 1]);
+    for org in [false, true] {
+        for (raw, day, timed) in [
+            ("SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", 21, true),
+            ("SCHEDULED: <2026-11-21 09:00 .+1w>", 21, true),
+            ("SCHEDULED:<2026-11-21 Sat 09:00 .+1w>", 21, true),
+            ("SCHEDULED: <2026-11-21>", 21, false),
+            (
+                "DEADLINE: <2026-11-20 Fri> SCHEDULED: <2026-11-21>",
+                21,
+                false,
+            ),
+            // The block's own date comes before the one in its title.
+            (
+                "SCHEDULED: <2026-11-21>\nSCHEDULED: <2026-11-22 Sun>",
+                22,
+                false,
+            ),
+        ] {
+            let regions = parse(raw, org);
+            let date = regions.picked_over_date("Scheduled").unwrap();
+            assert_eq!(date["date"]["day"], day, "org={org} {raw:?}");
+            assert_eq!(date["time"]["hour"] == 9, timed, "org={org} {raw:?}");
+            assert_eq!(date["repetition"] == week, timed, "org={org} {raw:?}");
+        }
+        for raw in ["SCHEDULED: <ask Alice>", "DEADLINE: <2026-11-20 Fri>", "x"] {
+            assert_eq!(parse(raw, org).picked_over_date("Scheduled"), None, "{raw}");
+        }
     }
 }
 

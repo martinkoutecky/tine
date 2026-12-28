@@ -66,7 +66,11 @@ of a date meets them. Three callers ask the list itself: the query's own scan
 (`planning_text`), which skips them; a picked date, which takes the place of the
 first-line date of its kind and goes on the line below (a date of another kind stays);
 and a card moved between a board's tags, which gets no tag on such a line. A
-first line with a marker or other words beside its date is no such line.
+first line with a marker or other words beside its date is no such line, and neither is one
+with words in the angle brackets: whether they hold a date is the parser's answer, asked
+again with a weekday put in where none was written. `picked_over` says which dates a pick
+replaces, the block's own before its title's; the edit removes those, and the date picker
+starts from the first of them (`picked_over_date`), so its time and repeat are kept.
 `BlockRegions::apply` ends with one check (`keep_dated`): an edit that would leave a date
 line as the first line (a property, id or fold row above it removed, a visible projection)
 keeps an empty first line above it.

@@ -5,7 +5,8 @@
 // wait for the file again, and find the block in today's journal agenda.
 // Before that, today's journal holds the reporter's file: a date as a block of its own
 // below a DONE task is not on the agenda, an open task with its date below its title is.
-// At the end the date is picked again on that bare block, which brings it back.
+// At the end the date is picked again on that bare block, which brings it back with its
+// time and repeat, and on a block whose title only looks like a date: the title stays.
 // Run once per editor (E2E_EDITOR=textarea or cm6; default cm6):
 // source scripts/env.sh; npx tauri build --no-bundle
 // E2E_EDITOR=textarea xvfb-run -a node scripts/e2e-1012-picker-untitled.mjs
@@ -39,7 +40,9 @@ const now = new Date();
 const today = `<${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${now.toLocaleString("en-US", { weekday: "short" })}>`;
 const journal = path.join(graph, `journals/${now.getFullYear()}_${pad(now.getMonth() + 1)}_${pad(now.getDate())}.md`);
 const openTask = `- TODO open\n  SCHEDULED: ${today}\n`;
-fs.writeFileSync(journal, `- DONE Test task\n- SCHEDULED: ${today}\n${openTask}`);
+const timed = today.replace(">", " 09:00 .+1w>");
+const words = "SCHEDULED: <ask Alice about the release>";
+fs.writeFileSync(journal, `- DONE Test task\n- SCHEDULED: ${timed}\n${openTask}- ${words}\n`);
 const env = { ...process.env, TINE_GRAPH: graph,
   XDG_DATA_HOME: path.join(out, "data"), XDG_CONFIG_HOME: path.join(out, "config"),
   XDG_CACHE_HOME: path.join(out, "cache"), XDG_STATE_HOME: path.join(out, "state"),
@@ -121,19 +124,27 @@ try {
   }, { timeout: 30000 });
   proof.steps.push("today's agenda lists both blocks");
   stage = "pick the date again on the bare block";
-  const blocks = await browser.$$(".main-content .block-content-wrapper");
-  const texts = await browser.execute(() =>
-    [...document.querySelectorAll(".main-content .block-content-wrapper")].map(row => row.textContent ?? ""));
-  await blocks[texts.findIndex(text => text.includes("Test task")) + 1].click();
-  await editor().waitForExist({ timeout: 10000 });
-  await browser.waitUntil(async () => (await value()) === `SCHEDULED: ${today}`, { timeout: 10000 });
-  await browser.keys(["End"]);
-  await browser.keys(" ");
-  await pickToday(false);
-  await browser.keys(["Escape"]);
-  await waitForFileText(journal, text => text === `- DONE Test task\n-\n  SCHEDULED: ${today}\n${openTask}`);
-  await browser.waitUntil(async () => (await agendaRows()).length === 4, { timeout: 30000 });
-  proof.steps.push("the date picked again is on the line below an empty title, and the agenda lists the block");
+  const pickAgain = async (below, title, expected, rows) => {
+    const blocks = await browser.$$(".main-content .block-content-wrapper");
+    const texts = await browser.execute(() =>
+      [...document.querySelectorAll(".main-content .block-content-wrapper")].map(row => row.textContent ?? ""));
+    await blocks[texts.findIndex(text => text.includes(below)) + 1].click();
+    await editor().waitForExist({ timeout: 10000 });
+    await browser.waitUntil(async () => (await value()) === title, { timeout: 10000 });
+    await browser.keys(["End"]);
+    await browser.keys(" ");
+    await pickToday(false);
+    await browser.keys(["Escape"]);
+    await waitForFileText(journal, text => text === expected);
+    await browser.waitUntil(async () => (await agendaRows()).length === rows, { timeout: 30000 });
+  };
+  const back = `- DONE Test task\n-\n  SCHEDULED: ${timed}\n${openTask}`;
+  await pickAgain("Test task", `SCHEDULED: ${timed}`, `${back}- ${words}\n`, 4);
+  proof.steps.push("the date picked again is below an empty title with its time and repeat, and the agenda lists the block");
+  stage = "pick a date under a title that only looks like a date";
+  // The space typed before the slash is the title's.
+  await pickAgain("open", words, `${back}- ${words} \n  SCHEDULED: ${today}\n`, 5);
+  proof.steps.push("a title with words in the angle brackets stays, and its date is on the line below");
   proof.outcome = "PASS";
   console.log(`PASS 1012 picker on an untitled block (${kind}): ${out}`);
 } catch (error) {

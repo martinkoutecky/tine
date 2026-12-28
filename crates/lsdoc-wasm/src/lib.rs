@@ -540,17 +540,19 @@ pub fn with_own_numbered(raw: &str, is_org: bool, enabled: bool) -> Result<Strin
     editor_text::with_own_numbered(raw, is_org, enabled)
         .map_err(|_| JsValue::from_str("Structural edit refused: block cannot be parsed"))
 }
+fn get(v: &JsValue, key: &str) -> JsValue {
+    js_sys::Reflect::get(v, &JsValue::from_str(key)).unwrap_or(JsValue::UNDEFINED)
+}
+
+fn text(v: &JsValue, key: &str) -> String {
+    get(v, key).as_string().unwrap_or_default()
+}
+
 /// The window's cached regions for exactly `raw`, as the structural editors take them:
 /// everything an edit reads (`src/editor/rowDoors.test.ts`). Every field is named, so a
 /// new one is a decision here.
 fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockRegions, JsValue> {
     use block_regions::{BlockRegions, Drawer, Header, Planning, Property, Range, TransientRegion};
-    fn get(v: &JsValue, key: &str) -> JsValue {
-        js_sys::Reflect::get(v, &JsValue::from_str(key)).unwrap_or(JsValue::UNDEFINED)
-    }
-    fn text(v: &JsValue, key: &str) -> String {
-        get(v, key).as_string().unwrap_or_default()
-    }
     fn offset(raw: &str, v: &JsValue) -> Result<usize, JsValue> {
         let at = v.as_f64().map(|at| at as usize);
         at.filter(|at| raw.is_char_boundary(*at))
@@ -583,33 +585,30 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
             sheet_field: flag("sheet_field").unwrap_or(true),
         })
     }
-    let array = |key| js_sys::Array::from(&get(regions, key));
     let given = |key| Some(get(regions, key)).filter(|v| !v.is_null() && !v.is_undefined());
+    // The JSON omits an empty `opaque_regions` or `title_dates`.
+    let array = |key| given(key).map_or(Vec::new(), |v| js_sys::Array::from(&v).to_vec());
     let head = get(regions, "header");
     let property_regions = ranges(raw, regions, "property_regions")?;
     let swallowed = get(regions, "swallowed_region").as_f64();
     let swallowed = swallowed.map(|at| at as usize);
-    // Omitted from the JSON when no region is opaque.
-    let opaque = given("opaque_regions").map(|v| js_sys::Array::from(&v).to_vec());
-    let opaque = opaque.unwrap_or_default();
+    let opaque = array("opaque_regions");
     let properties = array("properties");
-    let properties = properties.iter().map(|p| property(raw, &p));
-    let dates = |items: js_sys::Array| -> Result<Vec<Planning>, JsValue> {
-        let date = |p: JsValue| {
+    let properties = properties.iter().map(|p| property(raw, p));
+    let dates = |key| {
+        let date = |p: &JsValue| {
             Ok(Planning {
-                kind: text(&p, "kind"),
-                line: range_of(raw, &get(&p, "line"))?,
-                timestamp: range_of(raw, &get(&p, "timestamp"))?,
+                kind: text(p, "kind"),
+                line: range_of(raw, &get(p, "line"))?,
+                timestamp: range_of(raw, &get(p, "timestamp"))?,
                 // No edit reads the parsed date.
                 date: serde_json::Value::Null,
             })
         };
-        items.iter().map(date).collect()
+        array(key).iter().map(date).collect::<Result<_, JsValue>>()
     };
-    // Omitted from the JSON when the first line holds more than dates.
-    let title_dates = given("title_dates").map(|v| dates(js_sys::Array::from(&v)));
     let mut drawers = Vec::new();
-    for d in array("drawers").iter() {
+    for d in array("drawers") {
         drawers.push(Drawer {
             name: text(&d, "name"),
             range: range_of(raw, &get(&d, "range"))?,
@@ -631,8 +630,8 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
         swallowed_region: TransientRegion(swallowed.filter(|at| *at < property_regions.len())),
         property_regions,
         properties: properties.collect::<Result<_, _>>()?,
-        planning: dates(array("planning"))?,
-        title_dates: title_dates.transpose()?.unwrap_or_default(),
+        planning: dates("planning")?,
+        title_dates: dates("title_dates")?,
         drawers,
         id: id.map(Box::new),
         quarantined: get(regions, "quarantined").as_bool().unwrap_or(true),
@@ -646,6 +645,12 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
     })
 }
 
+/// The date a picker of kind `which` starts from ([`block_regions::BlockRegions::picked_over_date`]).
+#[wasm_bindgen]
+pub fn picked_over_json(raw: &str, is_org: bool, which: &str) -> String {
+    json(&block_regions::parse(raw, is_org).picked_over_date(which))
+}
+
 #[wasm_bindgen]
 pub fn edit_block_regions_json(
     raw: &str,
@@ -654,12 +659,6 @@ pub fn edit_block_regions_json(
     request: &JsValue,
 ) -> Result<String, JsValue> {
     use block_regions::Edit;
-    fn get(v: &JsValue, key: &str) -> JsValue {
-        js_sys::Reflect::get(v, &JsValue::from_str(key)).unwrap_or(JsValue::UNDEFINED)
-    }
-    fn text(v: &JsValue, key: &str) -> String {
-        get(v, key).as_string().unwrap_or_default()
-    }
     fn optional(v: &JsValue, key: &str) -> Option<String> {
         get(v, key).as_string()
     }

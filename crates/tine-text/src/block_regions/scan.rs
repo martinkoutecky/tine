@@ -64,7 +64,7 @@ pub(super) fn title_dates(raw: &str, blocks: &[Block], coords: Coords) -> Vec<Pl
         let (kind, date, timestamp) = match parsed.next_if(|(_, _, r)| r.0 == at) {
             Some(token) => token,
             None => match unparsed_date(text) {
-                Some((kind, len)) => (kind, serde_json::Value::Null, Range(at, at + len)),
+                Some((kind, date, len)) => (kind, date, Range(at, at + len)),
                 None => return Vec::new(),
             },
         };
@@ -79,16 +79,29 @@ pub(super) fn title_dates(raw: &str, blocks: &[Block], coords: Coords) -> Vec<Pl
     out
 }
 
-/// The kind and length of a date at the start of `text` that lsdoc reads as text (no
-/// weekday, `SCHEDULED: <2026-12-25>`) and the query's own scan reads as a date.
-fn unparsed_date(text: &str) -> Option<(&'static str, usize)> {
+/// The kind, date and length of a date at the start of `text` that lsdoc reads as text (no
+/// weekday, `SCHEDULED: <2026-12-25 09:00>`) and the query's own scan reads as a date.
+/// lsdoc decides whether it is one: it is asked again with the missing part put in. Words
+/// it would pass over are the user's, so the line is no date alone. At most two parses of
+/// one line.
+fn unparsed_date(text: &str) -> Option<(&'static str, serde_json::Value, usize)> {
     let keys = [("Scheduled", "SCHEDULED:"), ("Deadline", "DEADLINE:")];
     let (kind, rest) =
         (keys.iter()).find_map(|(kind, key)| Some((*kind, text.strip_prefix(key)?)))?;
-    let close = rest
-        .find('>')
-        .filter(|_| rest.trim_start().starts_with('<'))?;
-    Some((kind, text.len() - rest.len() + close + 1))
+    let (body, after) = rest.trim_start().strip_prefix('<')?.split_once('>')?;
+    let (day, more) = body.split_once(' ').unwrap_or((body, ""));
+    let date = [format!("{day} {more}"), format!("{day} Day {more}")]
+        .iter()
+        .find_map(|body| {
+            let read = super::read(&format!("SCHEDULED: <{}>", body.trim_end()), false)?;
+            let [Inline::Timestamp { date, .. }] = flow_inline(read.tree().first()?)? else {
+                return None;
+            };
+            let parts = ["date", "wday", "time", "repetition"];
+            let known = parts.iter().filter(|part| date.get(part).is_some());
+            (known.count() == body.split_whitespace().count()).then(|| date.clone())
+        })?;
+    Some((kind, date, text.len() - after.len()))
 }
 
 fn flow_inline(block: &Block) -> Option<&[Inline]> {

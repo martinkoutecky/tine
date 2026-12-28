@@ -1,7 +1,7 @@
 import { fileFold } from "../../modeHooks";
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
-import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
+import { ordered_list_glyph, page_alias_spellings, picked_over_json, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
 import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf, propertyKeyIdentities } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../text/parse";
 import { doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
@@ -490,7 +490,6 @@ export function setHeading(id: string, state: HeadingState) {
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-/** Read a block's SCHEDULED/DEADLINE date as {y,m,d} (m 0-based), or null. */
 /** Normalize an org time token to zero-padded `HH:mm`. mldoc/OG accept an
  *  unpadded hour (`9:05`) and drop seconds; we canonicalize to `09:05` so a
  *  native `<input type="time">` can pre-fill it and the on-disk form matches OG's
@@ -501,16 +500,17 @@ function normalizeHHmm(t: string): string | null {
   return `${pad2(+m[1])}:${m[2]}`;
 }
 
+/** What the date picker starts from, as {y,m,d} (m 0-based) with its time and repeat: the date a pick replaces
+ *  (Rust `BlockRegions::picked_over_date`), which can stand in the block's title; null when there is none. */
 export function readSchedule(
   id: string,
   which: "scheduled" | "deadline"
 ): { y: number; m: number; d: number; time: string | null; repeater: string | null } | null {
   const node = doc.byId[id];
   if (!node) return null;
-  const kind = which === "scheduled" ? "Scheduled" : "Deadline";
-  const p = blockRegions(node.raw, formatForBlock(id)).planning.find(p => p.kind === kind);
-  if (!p) return null;
-  return scheduleParts(p.date);
+  const format = formatForBlock(id);
+  if (blockRegions(node.raw, format).quarantined) return null;
+  return scheduleParts(JSON.parse(picked_over_json(node.raw, format === "org", which === "scheduled" ? "Scheduled" : "Deadline")));
 }
 
 /** Set or clear a block's SCHEDULED/DEADLINE org-timestamp (line 2, like OG).

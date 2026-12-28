@@ -1186,8 +1186,8 @@ impl BlockRegions {
                 if !matches!(which.as_str(), "Scheduled" | "Deadline" | "Closed") {
                     return Err("Invalid planning kind".into());
                 }
-                let matches: Vec<&Planning> =
-                    self.planning.iter().filter(|p| p.kind == which).collect();
+                let (title, matches): (Vec<_>, Vec<_>) =
+                    (self.picked_over(&which)).partition(|p| self.title_dates.contains(p));
                 if let Some(value) = value {
                     if value.contains(['\n', '\r']) {
                         return Err("Invalid planning value".into());
@@ -1211,7 +1211,7 @@ impl BlockRegions {
                     } else {
                         self.dated(raw, org, &which, &text).0
                     };
-                    self.without_title_date(&which, out)
+                    self.without_title_dates(&title, out)
                 } else {
                     let edits = matches
                         .iter()
