@@ -299,7 +299,7 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 99)
+## Transaction steps (ceiling: 98)
 # finish-17a split (150 -> 100): the write engine (`transaction`, `tx_error`, `commit_retry`)
 # left `tine-store` for `crates/tine-engine`. What remains here is the store's refusal
 # vocabulary (`page_save`, `io_error`) and the write door (`write_door`, fenced to `tine-engine`
@@ -313,7 +313,6 @@ enum page_save::TypedOn
 # Write door surface for the write engine (fenced by tests/write_door_guard.rs).
 const model::TRASH_REL
 enum model::Withdrawal
-enum store::DayPath
 field store::DayProposal.day
 field store::DayProposal.path
 fn host_seam::HostView::advance
@@ -356,7 +355,7 @@ fn write_door::Door::check_root
 fn write_door::Door::claimant
 fn write_door::Door::count_case_move
 fn write_door::Door::create_folder_of
-fn write_door::Door::day_owner
+fn write_door::Door::day_occupant
 fn write_door::Door::held_claimant
 fn write_door::Door::is_closed
 fn write_door::Door::occupant_at
@@ -690,7 +689,7 @@ fn feature_refusal::FeatureRefusal::unsaved_in_app
 fn feature_refusal::FeatureRefusal::unsaved_page
 fn feature_refusal::FeatureRefusal::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 23)
+## Re-exports (ceiling: 22)
 use store::answer_changes::GraphAnswers
 # The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
@@ -713,7 +712,6 @@ use write_door::crate::model::write_rules::{atomic_copy_file_new,atomic_copy_new
 use write_door::crate::model::write_target::WriteTarget
 use write_door::crate::page_save::{config_write_failure,content_refusal,page_save_target,Guarantee,Refusal,TypedOn,Why,}
 use write_door::crate::store::apply::Landing
-use write_door::crate::store::page_read::DayPath
 use write_door::crate::store::writing::{PageLocks,Writing}
 use crate::publish::{DestinationOccupied,PublishDest,PublishFailed,PublishReceipt,SiteWriter}
 use crate::store::{query_rename_macros,Area,Budget,Cancel,Change,ChangeKind,ConfigState,CorpusScope,Depth,FacetPolicy,FileEntry,FileMeta,FileRev,GraphAccessInspection,GraphRev,IrAnswer,IrRequest,Listing,LoadError,OpenError,OpenOptions,Origin,PageRead,PageReadSource,PageRefusal,PlanView,Purpose,QueryError,SaveBase,Served,Store,StoreError,Subscription,SubscriptionEnd,TrashKind,WatchBatch,WatchMode,WholeGraph,}

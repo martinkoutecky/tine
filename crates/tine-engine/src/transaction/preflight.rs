@@ -577,15 +577,9 @@ pub fn check_creating_owner(
 ) -> Result<Option<String>, Why> {
     let door = store.write_door();
     if let Some(proposal) = proposal {
-        use crate::write_door::DayPath;
         let fail = |e: io::Error| Why::Failed(e.into());
-        return match door.day_owner(proposal.day) {
-            Ok(DayPath::Proposed(path)) if path == proposal.path && path == *page => Ok(None),
-            Ok(DayPath::File(path)) if path != *page => Ok(Some(path.to_string())),
-            Ok(_) => Err(fail(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                page.to_string(),
-            ))),
+        return match door.day_occupant(proposal, page) {
+            Ok(occupant) => Ok(occupant.map(|path| path.to_string())),
             Err(crate::StoreError::Io(error)) => Err(Why::Failed(error)),
             Err(crate::StoreError::Closed) => Err(fail(io::Error::new(
                 io::ErrorKind::BrokenPipe,

@@ -61,7 +61,7 @@ afterEach(() => {
   setRightSidebar([]);
   setRightSidebarOpen(false);
   setFavorites([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetPaneLayoutToSingle(journalsSnapshot());
   localStorage.clear();
   document.body.innerHTML = "";
@@ -409,7 +409,7 @@ describe("right-sidebar item title follows the gesture contract (GH #207)", () =
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
-    applySidebarSession({ right: true, items: [{ kind: "page", name: "Twin", pageKind: "page" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Twin", pageKind: "page" }] });
     const m = mount(() => <RightSidebar />);
     try {
       const title = await vi.waitFor(() => {

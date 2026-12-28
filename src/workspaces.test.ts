@@ -44,7 +44,7 @@ function registryFromCurrent() {
 
 beforeEach(() => {
   resetPaneLayoutToSingle(journals());
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetWorkspacesForTest();
   vi.restoreAllMocks();
 });

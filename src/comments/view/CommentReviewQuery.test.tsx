@@ -27,7 +27,7 @@ vi.mock("../../document/host/wiring", () => new Proxy({}, {
 
 beforeAll(async () => { saveFixture.actual = await vi.importActual("../../document/host/wiring"); await initParser(); });
 afterEach(() => {
-  endEdit("page-navigation"); resetNearObserverForTests(); setRightSidebar([]); applySidebarSession({ right: false, items: [] });
+  endEdit("page-navigation"); resetNearObserverForTests(); setRightSidebar([]); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetSharedQueryResultsForTests(); resetStore(); localStorage.clear(); document.body.innerHTML = ""; vi.restoreAllMocks();
 });
 
@@ -123,7 +123,7 @@ describe("open-comments review item", () => {
     load();
     const run = vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(group("open")) }));
     setRightSidebar([{ kind: "query", scope: "graph", page: "", pageKind: "page", collapsed: true }]);
-    applySidebarSession({ right: true, items: rightSidebar() });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: rightSidebar() });
     const { root, dispose } = mount();
     try {
       await settle();

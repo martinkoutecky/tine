@@ -23,8 +23,8 @@ pub use page_host::faults as host_faults;
 pub use page_host::{
     admits_version, drafts_dir_empty, kept_drafts, Admission, ApplyRefusal, DiskToken,
     DraftOwnership, DraftStatus, HostInputs, HostRead, HostReadError, KeptDraft, KeptDraftPage,
-    Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded, StopMode, StopState,
-    Stopped, UnsavedPage, OPERATION_WAIT,
+    Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded, StopState, Stopped,
+    UnsavedPage, OPERATION_WAIT,
 };
 #[cfg(not(target_arch = "wasm32"))]
 mod restore;

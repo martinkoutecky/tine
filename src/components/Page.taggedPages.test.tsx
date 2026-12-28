@@ -19,7 +19,7 @@ import { bumpGraphEpoch } from "../graphSession";
 vi.mock("../references/view/LinkedReferences", () => ({ LinkedReferences: () => <div class="linked-references">Linked References</div> }));
 vi.mock("../references/view/UnlinkedReferences", () => ({ UnlinkedReferences: () => <div>Unlinked References</div> }));
 beforeAll(initParser);
-afterEach(() => { resetReferenceSectionState(); applySidebarSession({ right: false, items: [] }); resetStore(); resetTabsToJournals(); vi.restoreAllMocks(); document.body.replaceChildren(); });
+afterEach(() => { resetReferenceSectionState(); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] }); resetStore(); resetTabsToJournals(); vi.restoreAllMocks(); document.body.replaceChildren(); });
 const result = (names: string[]): QueryResult => ({ anchor: "page", pages: names.map(name => ({ name, kind: "page", path: `pages/${name}.md`, properties: [] })), total: names.length, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] } });
 it("GH #739: a tagged-page fold survives remount and page changes, and resets with the graph", async () => {
   vi.spyOn(backend(), "taggedPages").mockResolvedValue({ rev: "0", answer: result(["Tagged page"]) });
@@ -73,7 +73,7 @@ it("sidebar page uses the same tagged-page section, folds, and omits an empty re
   loadSingle(dto);
   vi.spyOn(backend(), "getPage").mockResolvedValue(dto);
   const run = vi.spyOn(backend(), "taggedPages").mockResolvedValue({ rev: "0", answer: result(["Tagged page"]) });
-  applySidebarSession({ right: true, items: [{ kind: "page", name: "Research", pageKind: "page" }] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Research", pageKind: "page" }] });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <RightSidebar />, host);
   try {

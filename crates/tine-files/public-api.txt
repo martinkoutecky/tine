@@ -15,26 +15,18 @@ impl core::marker::Copy for tine_files::asset_watch::AssetChange
 impl core::marker::StructuralPartialEq for tine_files::asset_watch::AssetChange
 pub struct tine_files::asset_watch::AssetObserver
 impl tine_files::asset_watch::AssetObserver
-pub fn tine_files::asset_watch::AssetObserver::new(tine_files::asset_watch::AssetScope) -> Self
+pub fn tine_files::asset_watch::AssetObserver::external_root(&self, &std::path::Path) -> core::option::Option<&std::path::Path>
+pub fn tine_files::asset_watch::AssetObserver::new(std::path::PathBuf, std::path::PathBuf) -> Self
 pub fn tine_files::asset_watch::AssetObserver::note_own(&self, &std::path::Path)
 pub fn tine_files::asset_watch::AssetObserver::reconcile(&self, &std::collections::hash::set::HashSet<std::path::PathBuf>, bool) -> alloc::vec::Vec<(std::path::PathBuf, tine_files::asset_watch::AssetChange)>
-pub fn tine_files::asset_watch::AssetObserver::scope(&self) -> &tine_files::asset_watch::AssetScope
 pub struct tine_files::asset_watch::AssetPending
 impl tine_files::asset_watch::AssetPending
 pub fn tine_files::asset_watch::AssetPending::drain(&mut self) -> (std::collections::hash::set::HashSet<std::path::PathBuf>, bool)
-pub fn tine_files::asset_watch::AssetPending::note_paths(&mut self, &tine_files::asset_watch::AssetScope, &[std::path::PathBuf], bool, bool) -> bool
-pub fn tine_files::asset_watch::AssetPending::note_rescan(&mut self, &tine_files::asset_watch::AssetScope, &[std::path::PathBuf])
+pub fn tine_files::asset_watch::AssetPending::note_paths(&mut self, &tine_files::asset_watch::AssetObserver, &[std::path::PathBuf], bool, bool) -> bool
+pub fn tine_files::asset_watch::AssetPending::note_rescan(&mut self, &tine_files::asset_watch::AssetObserver, &[std::path::PathBuf])
 pub fn tine_files::asset_watch::AssetPending::scan_after_install(&mut self)
 impl core::default::Default for tine_files::asset_watch::AssetPending
 pub fn tine_files::asset_watch::AssetPending::default() -> tine_files::asset_watch::AssetPending
-pub struct tine_files::asset_watch::AssetScope
-impl tine_files::asset_watch::AssetScope
-pub fn tine_files::asset_watch::AssetScope::external_root(&self, &std::path::Path) -> core::option::Option<&std::path::Path>
-pub fn tine_files::asset_watch::AssetScope::new(std::path::PathBuf, std::path::PathBuf) -> Self
-impl core::clone::Clone for tine_files::asset_watch::AssetScope
-pub fn tine_files::asset_watch::AssetScope::clone(&self) -> tine_files::asset_watch::AssetScope
-impl core::fmt::Debug for tine_files::asset_watch::AssetScope
-pub fn tine_files::asset_watch::AssetScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const tine_files::asset_watch::ASSET_RECOVERY: &str
 pub fn tine_files::asset_watch::in_restore_recovery(&std::path::Path) -> bool
 pub mod tine_files::atomic_file

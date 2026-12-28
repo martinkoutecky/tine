@@ -25,7 +25,7 @@ import { setToasts } from "../toasts";
 import { PageView } from "../render/Page";
 
 afterEach(() => {
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   clearTransientLayersForTest();
   vi.restoreAllMocks();
   vi.useRealTimers();

@@ -44,7 +44,7 @@ beforeAll(async () => {
 afterEach(() => {
   endEdit("page-navigation");
   setRightSidebar([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   document.body.innerHTML = "";
   localStorage.clear();
@@ -56,7 +56,7 @@ function mount(items: SidebarItem[] = [
   { kind: "block" as const, uuid: "sidebar-second", page: page.name, pageKind: "page" as const },
 ], dto: PageDto = page) {
   loadSingle(dto);
-  applySidebarSession({ right: true, items });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: items });
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
   vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
@@ -405,8 +405,8 @@ describe("right sidebar collection disclosures", () => {
     };
     loadSingle(orgPage);
     applySidebarSession({
-      right: true,
-      items: [{
+      rightSidebar: true,
+      rightSidebarItems: [{
         kind: "block",
         uuid,
         page: orgPage.name,
@@ -434,8 +434,8 @@ describe("right sidebar collection disclosures", () => {
   it("replaces a same-name loaded page with the sidebar item's exact physical owner", async () => {
     loadSingle({ ...page, id: "pages/Sidebar test.md" });
     applySidebarSession({
-      right: true,
-      items: [{
+      rightSidebar: true,
+      rightSidebarItems: [{
         kind: "page",
         name: page.name,
         pageKind: "page",
@@ -471,8 +471,8 @@ describe("right sidebar collection disclosures", () => {
   it("adopts the canonical page name for a restored mixed-case sidebar item", async () => {
     const canonical = { ...page, name: "page1", title: "page1" };
     applySidebarSession({
-      right: true,
-      items: [{ kind: "page", name: "Page1", pageKind: "page" }],
+      rightSidebar: true,
+      rightSidebarItems: [{ kind: "page", name: "Page1", pageKind: "page" }],
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(canonical as PageRead);
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
@@ -624,8 +624,8 @@ describe("right sidebar collapsed-source block (GH #358)", () => {
   function mountParked() {
     loadSingle(collapsedPage);
     applySidebarSession({
-      right: true,
-      items: [{ kind: "block", uuid: "parked-parent", page: collapsedPage.name, pageKind: "page" }],
+      rightSidebar: true,
+      rightSidebarItems: [{ kind: "block", uuid: "parked-parent", page: collapsedPage.name, pageKind: "page" }],
     });
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
@@ -705,7 +705,7 @@ describe("right sidebar page with nothing to type into (GH #483)", () => {
 
   function mountOnly(dto: PageDto) {
     loadSingle(dto);
-    applySidebarSession({ right: true, items: [{ kind: "page", name: dto.name, pageKind: "page" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: dto.name, pageKind: "page" }] });
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
@@ -771,7 +771,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     const follow = vi.spyOn(backend(), "followPageIdentity").mockResolvedValue({ name: "Retitled Org", home_page: null });
     resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
     mainPaneRouter.openPageTarget(fromRow({ name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }));
-    applySidebarSession({ right: true, items: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
@@ -800,7 +800,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
       submitted.push({ key: args[2], name: args[3].name, raw: args[3].blocks[0]?.raw ?? null });
       return origSubmit(...args);
     });
-    applySidebarSession({ right: true, items: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
@@ -835,7 +835,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     };
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(canonical);
     const follow = vi.spyOn(backend(), "followPageIdentity");
-    applySidebarSession({ right: true, items: [{ kind: "page", name: "Formula1", pageKind: "page", path: "Pages/Formula1.md" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Formula1", pageKind: "page", path: "Pages/Formula1.md" }] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
@@ -862,7 +862,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(twinDisk);
     const follow = vi.spyOn(backend(), "followPageIdentity");
     const pathedTwin = { kind: "page" as const, name: "2026-06-12", pageKind: "journal" as const, path: "journals/2026_06_12.md" };
-    applySidebarSession({ right: true, items: [{ kind: "page", name: "2026-06-12", pageKind: "journal" }, pathedTwin] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "2026-06-12", pageKind: "journal" }, pathedTwin] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <RightSidebar />, root);
@@ -887,7 +887,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     };
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(retitled);
     const follow = vi.spyOn(backend(), "followPageIdentity").mockResolvedValue({ name: "Retitled Org", home_page: null });
-    applySidebarSession({ right: true, items: [{ kind: "block", uuid: "u-c10", page: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "block", uuid: "u-c10", page: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
     let root = document.createElement("div");
     document.body.appendChild(root);
     let dispose = render(() => <RightSidebar />, root);
@@ -910,7 +910,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     };
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(canonical);
     const followCase = vi.spyOn(backend(), "followPageIdentity");
-    applySidebarSession({ right: true, items: [{ kind: "block", uuid: "u-c11", page: "Formula1", pageKind: "page", path: "Pages/Formula1.md" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "block", uuid: "u-c11", page: "Formula1", pageKind: "page", path: "Pages/Formula1.md" }] });
     root = document.createElement("div");
     document.body.appendChild(root);
     dispose = render(() => <RightSidebar />, root);
@@ -939,7 +939,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     vi.spyOn(backend(), "getPageByPath").mockResolvedValue(twinDisk);
     const followKind = vi.spyOn(backend(), "followPageIdentity");
     const pathedTwin = { kind: "page" as const, name: "2026-06-12", pageKind: "journal" as const, path: "journals/2026_06_12.md" };
-    applySidebarSession({ right: true, items: [{ kind: "block", uuid: "u-c12", page: "2026-06-12", pageKind: "journal" }, pathedTwin] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "block", uuid: "u-c12", page: "2026-06-12", pageKind: "journal" }, pathedTwin] });
     root = document.createElement("div");
     document.body.appendChild(root);
     dispose = render(() => <RightSidebar />, root);
@@ -965,7 +965,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     const follow = vi.spyOn(backend(), "followPageIdentity").mockResolvedValue({ name: "Retitled Org", home_page: null });
     resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
     mainPaneRouter.openPageTarget(fromRow({ name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }));
-    applySidebarSession({ right: true, items: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <><PageView /><RightSidebar /></>, root);
@@ -1001,7 +1001,7 @@ describe("read-identity adoption in right sidebar (adoptPageRead)", () => {
     const submit = vi.spyOn(backend(), "pageSubmit");
     resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
     mainPaneRouter.openPageTarget(fromRow({ name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }));
-    applySidebarSession({ right: true, items: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "org-sink", pageKind: "page", path: "pages/org-sink.org" }] });
     const root = document.createElement("div");
     const paneHost = document.createElement("div");
     const sideHost = document.createElement("div");

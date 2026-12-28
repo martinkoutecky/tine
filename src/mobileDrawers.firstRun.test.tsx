@@ -35,7 +35,7 @@ describe("left drawer on first run", () => {
 
   it("a restored session does not reopen it on a phone", async () => {
     const ui = await freshUi(true);
-    ui.applySidebarSession({ left: true });
+    ui.applySidebarSession({ leftSidebar: true });
     expect(ui.sidebarOpen()).toBe(false);
     ui.setLeftSidebarOpen(true);
     expect(ui.sidebarOpen()).toBe(true);
@@ -58,7 +58,7 @@ describe("left drawer on first run", () => {
     const ui = await import("./ui");
     const { installMainViewportLayout } = await import("./navigation/viewportClass");
     const dispose = installMainViewportLayout();
-    ui.applySidebarSession({ left: true });
+    ui.applySidebarSession({ leftSidebar: true });
     expect(ui.sidebarOpen()).toBe(false);
     phone = false;
     listeners.forEach((f) => f());

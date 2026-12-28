@@ -27,7 +27,7 @@ const disposers: (() => void)[] = [];
 afterEach(() => {
   for (const dispose of disposers.splice(0).reverse()) dispose();
   endEdit("graph-switch");
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   resetTabsToJournals();
   resetPageIndex();
@@ -164,7 +164,7 @@ it("retains a twin with an active edit and reads by name when it becomes replace
   const sidebar = mount(() => <RightSidebar />);
   await vi.waitFor(() => expect(main.querySelector(".page-blocks")?.textContent).toContain("Twin body"));
   startEditing(loadedPage("Foo")!.roots[0], 0);
-  applySidebarSession({ right: true, items: [{ kind: "page", name: "Foo", pageKind: "page" }] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Foo", pageKind: "page" }] });
   await vi.waitFor(() => expect(sidebar.textContent).toContain("pages/x.md"));
   expect(loadedPage("Foo")?.id).toBe("pages/x.md");
   expect(sidebar.textContent).not.toContain("Twin body");
@@ -183,7 +183,7 @@ it.each(["an exact open", "a cold named read"] as const)("reads the canonical bo
   } else {
     namedRead.mockResolvedValueOnce(twin);
   }
-  applySidebarSession({ right: true, items: [{ kind: "page", name: "Foo", pageKind: "page" }] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Foo", pageKind: "page" }] });
   const sidebar = mount(() => <RightSidebar />);
   await vi.waitFor(() => expect(sidebar.querySelector(".rs-item-body")?.textContent).toContain("Twin body"));
   const readsBeforePublication = initial === "an exact open" ? 0 : 1;
@@ -212,10 +212,10 @@ it("does not repeatedly read distinct sidebar targets sharing one name slot", as
   const journal = { kind: "page", name: "notes", pageKind: "journal" } as const;
   // Hold a third read so a broken implementation cannot keep the test busy.
   pathRead.mockResolvedValueOnce(twin).mockResolvedValueOnce(twin).mockImplementation(() => new Promise(() => {}));
-  applySidebarSession({ right: true, items: [ordinary] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [ordinary] });
   const sidebar = mount(() => <RightSidebar />);
   await vi.waitFor(() => expect(sidebar.textContent).toContain("Twin body"));
-  applySidebarSession({ right: true, items: [journal, ordinary] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [journal, ordinary] });
   await vi.waitFor(() => expect(sidebar.textContent).toContain("Canonical body"));
   await Promise.resolve();
   expect(pathRead).toHaveBeenCalledOnce();

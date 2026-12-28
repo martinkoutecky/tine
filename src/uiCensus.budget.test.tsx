@@ -101,7 +101,7 @@ async function measureRightSidebar() {
   const pageDto = { name: "Census page", kind: "page" as const, title: "Census page", pre_block: null, blocks: [
     { id: "cs-one", raw: "One", collapsed: false, children: [] }, { id: "cs-two", raw: "Two", collapsed: false, children: [] }] };
   loadSingle(pageDto);
-  applySidebarSession({ right: true, items: [
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [
     { kind: "page", name: pageDto.name, pageKind: "page" },
     { kind: "block", uuid: "cs-one", page: pageDto.name, pageKind: "page" },
     { kind: "block", uuid: "cs-two", page: pageDto.name, pageKind: "page" }] });
@@ -123,7 +123,7 @@ async function measureRightSidebar() {
     // Item ⋯ menu of the first (page) item among three: every conditional row present.
     required(root.querySelector<HTMLButtonElement>("[data-right-sidebar-item-actions]"), "an item actions button").click();
     counts["menu.rsItem"] = await settled(() => document.querySelectorAll("[data-right-sidebar-item-action]").length);
-  } finally { dispose(); endEdit("page-navigation"); setRightSidebar([]); applySidebarSession({ right: false, items: [] }); resetStore(); vi.restoreAllMocks(); }
+  } finally { dispose(); endEdit("page-navigation"); setRightSidebar([]); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] }); resetStore(); vi.restoreAllMocks(); }
 }
 
 // ---- Chrome at rest (the whole app mounted) ---------------------------------

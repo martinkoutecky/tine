@@ -10,14 +10,14 @@ import { isMobilePlatform, setFocusFullscreen } from "./nativeChrome";
 import { createEffect, createRoot, createSignal } from "solid-js";
 import type { MovedDayNotes } from "./renameHelpers";
 import type { PageKind, RenameRefusal } from "./types";
-import { installSidebar, planningTarget, type ExportNode, type renamePageOnDisk, type RenameTarget } from "./document";
+import { blockPositionRef, installSidebar, planningTarget, type ExportNode, type PageFollower, type renamePageOnDisk, type RenameTarget } from "./document";
 import type { Span } from "./text/ast";
 import { backend, isTauri } from "./interface";
 import { pageIdentityKey } from "./pageIdentity";
 import { captureBinding, clearOnBindingInvalidated, graphScopedSignal } from "./binding";
 import { type Owner, bindingOwner, graphOwner, ownedWhen, readOwned, readOwnedResource } from "./owned";
 import { fromFile as file, fromRow } from "./names";
-import { scheduleSessionSave, parseBlockPos, type PageFollower, type PageLocation, type PageTarget, mobileDrawerMode } from "./navigation/leaf";
+import { scheduleSessionSave, parseBlockPos, type PageLocation, type PageTarget, mobileDrawerMode } from "./navigation/leaf";
 import { beginConflictRefresh, conflictQueue, conflictRefreshCurrent, forgetArrivalNotice, setConflictInventory, trackArrivalNotice } from "./conflictQueue";
 export { conflictQueue, settleArtifactConflict, syncConflicts, setSyncConflicts } from "./conflictQueue";
 import { favoriteOfDeleted } from "./favorites";
@@ -450,20 +450,40 @@ export function toggleSidebar(trigger?: HTMLElement | null) {
   setLeftSidebarOpen(!sidebarOpen(), trigger);
 }
 
-/** Apply sidebar open/closed + right-sidebar items restored from the persisted
- *  session (router.restoreSession). Sets the signals directly — no save trigger,
- *  so restoring can't loop back into another save. */
-export interface SidebarSessionState {
-  left?: boolean;
-  right?: boolean;
-  items?: SidebarItem[];
-  favoritesExpanded?: boolean;
-  recentExpanded?: boolean;
+/** The sidebars' part of a saved session, Recent included. */
+export interface SidebarSession {
+  leftSidebar?: boolean;
+  rightSidebar?: boolean;
+  rightSidebarItems?: SidebarItem[];
+  favoritesSectionExpanded?: boolean;
+  recentSectionExpanded?: boolean;
+  recentPages?: RecentItem[];
 }
 
-export function applySidebarSession(s: SidebarSessionState) {
-  if (typeof s.left === "boolean") setSidebarOpen((roomyLeftOpen = s.left) && !mobileDrawerMode());
-  const items = Array.isArray(s.items) ? s.items.filter(validSidebarItem) : undefined;
+/** The sidebars as a session saves them. */
+export function sidebarSession(): SidebarSession {
+  return {
+    leftSidebar: sidebarOpen(),
+    rightSidebar: rightSidebarOpen(),
+    rightSidebarItems: rightSidebar().map((item) => item.kind === "block" ? blockPositionRef(item) : persistedCard(item)),
+    favoritesSectionExpanded: favoritesSectionExpanded(),
+    recentSectionExpanded: recentSectionExpanded(),
+    recentPages: recentPages(),
+  };
+}
+
+/** A saved session's list `field` with a rename followed, if the sidebars own that field. */
+export function sidebarFieldAfterRename(field: string | undefined, value: readonly unknown[], follow: PageFollower): readonly unknown[] | undefined {
+  if (field === "recentPages") return recentAfterRename(value as RecentItem[], follow);
+  if (field === "rightSidebarItems") return cardsAfterRename(value as SidebarItem[], follow);
+}
+
+/** Apply the sidebars' part of a restored session (router.restoreSession); without a
+ *  saved Recent, the list from before sessions kept one. Sets the signals directly — no save
+ *  trigger, so restoring can't loop back into another save. */
+export function applySidebarSession(s: SidebarSession) {
+  if (typeof s.leftSidebar === "boolean") setSidebarOpen((roomyLeftOpen = s.leftSidebar) && !mobileDrawerMode());
+  const items = Array.isArray(s.rightSidebarItems) ? s.rightSidebarItems.filter(validSidebarItem) : undefined;
   // Session application can replace the mounted collection before it changes
   // the open signal. Prepare the old surfaces first, while their textarea blur
   // handlers and controller ownership are still live.
@@ -475,11 +495,12 @@ export function applySidebarSession(s: SidebarSessionState) {
   // Session restoration is also a whole-panel close path, but must not schedule
   // another session save. Keep it on the same visibility boundary as scrim,
   // Escape, Back, toolbar, and explicit close instead of writing the signal.
-  if (typeof s.right === "boolean") {
-    setRightSidebarOpenState(s.right, { saveSession: false, prepared: collectionPrepared });
+  if (typeof s.rightSidebar === "boolean") {
+    setRightSidebarOpenState(s.rightSidebar, { saveSession: false, prepared: collectionPrepared });
   }
-  setFavoritesSectionExpanded(s.favoritesExpanded ?? true);
-  setRecentSectionExpanded(s.recentExpanded ?? true);
+  setFavoritesSectionExpanded(s.favoritesSectionExpanded ?? true);
+  setRecentSectionExpanded(s.recentSectionExpanded ?? true);
+  setRecentPages(s.recentPages === undefined ? legacyRecent : sanitizeRecent(s.recentPages));
   normalizeSidebarDrawers();
 }
 
@@ -514,7 +535,7 @@ export function renamePageInNavigation(from: string, to: string): void {
 }
 
 /** Recent, shown or saved, after a rename: `rows` itself when it moved none. One row for a name (a merge makes two). */
-export function recentAfterRename(rows: readonly RecentItem[], follow: PageFollower): readonly RecentItem[] {
+function recentAfterRename(rows: readonly RecentItem[], follow: PageFollower): readonly RecentItem[] {
   let moved = false;
   const next = rows.map((item): RecentItem => {
     const to = typeof item?.name === "string" ? follow({ name: item.name, pageKind: item.kind, path: item.path }) : null;
@@ -527,7 +548,7 @@ export function recentAfterRename(rows: readonly RecentItem[], follow: PageFollo
 
 /** The sidebar, shown or saved, after a rename: `cards` itself when it moved none. A moved card takes the place of another
  * card with that name, as it may be the one being typed in. Cards the rename left alone, or this build cannot read, stay. */
-export function cardsAfterRename(cards: readonly SidebarItem[], follow: PageFollower): readonly SidebarItem[] {
+function cardsAfterRename(cards: readonly SidebarItem[], follow: PageFollower): readonly SidebarItem[] {
   const moved = new Map<string, SidebarItem>();
   const next = cards.map((item): SidebarItem => {
     if (!validSidebarItem(item) || (item.kind === "page" && item.written)) return item;
@@ -573,14 +594,10 @@ function sanitizeRecent(value: unknown): RecentItem[] {
 }
 let legacyRecent = sanitizeRecent(pref("legacyRecent"));
 export const [recentPages, setRecentPages] = createSignal<RecentItem[]>([]);
-export function legacyRecentPages(): RecentItem[] {
-  return legacyRecent.map((item) => ({ ...item }));
-}
 export function clearLegacyRecentSource() {
   legacyRecent = [];
   setPref("legacyRecent", []);
 }
-export { sanitizeRecent };
 /** Drop the recent-pages list. Called on a graph SWITCH so the previous graph's
  *  pages don't linger in quick-switch (Ctrl-K) / the sidebar "recent" list. */
 export function clearRecent() {
@@ -677,7 +694,7 @@ export type SidebarPage = PageLocation & {
   collapsed?: boolean;
 };
 /** Like pane routes, restore a proposal by spelling under the next session's settings. */
-export function persistedCard(item: SidebarItem): SidebarItem {
+function persistedCard(item: SidebarItem): SidebarItem {
   if (item.kind !== "page" || item.day === undefined) return item;
   const { day, proposed, path, ...rest } = item;
   return proposed ? { ...rest, written: true } : { ...rest, path };

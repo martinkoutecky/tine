@@ -5,4 +5,4 @@ export { listenForOutlinePrint, printingOutline, registerOutlineWindow, revealOu
 export { revealPlace } from "./readingPlace";
 export { cachedScrollContainer, scrollContainer } from "./scrollContainer";
 export { installMainViewportLayout, isPhoneScreen, mobileDrawerMode, pdfTakesOverPane, settingsPhoneLayout, tabStripFits } from "./viewportClass";
-export type { DayDestination, PageFollower, PageLocation, RenameTarget } from "../document";
+export type { DayDestination, PageLocation, RenameTarget } from "../document";

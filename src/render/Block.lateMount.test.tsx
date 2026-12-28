@@ -21,7 +21,7 @@ afterEach(() => {
   for (const dispose of cleanups.splice(0).reverse()) dispose();
   endEdit("page-navigation");
   setRightSidebar([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   document.body.replaceChildren();
   vi.restoreAllMocks();
@@ -37,7 +37,7 @@ async function setup() {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   loadSingle({ name: "Late mount", title: "Late mount", kind: "page", format: "md", pre_block: null,
     blocks: ["a", "b"].map(id => ({ id, raw: text, collapsed: false, children: [] })) });
-  applySidebarSession({ right: false, items: [{ kind: "page", name: "Late mount", pageKind: "page" }] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [{ kind: "page", name: "Late mount", pageKind: "page" }] });
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
   vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });

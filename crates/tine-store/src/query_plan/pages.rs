@@ -330,7 +330,7 @@ pub(super) fn execute_pages(
                     .pre_block
                     .as_deref()
                     .filter(|pre| text::pre_block_may_match(plan, block_expr, pre))
-                    .map(|pre| text::pre_blocks_with_config(entry, pre, &config))
+                    .map(|pre| crate::query::pre_blocks_with_config(entry, pre, &config).collect())
                     .unwrap_or_default();
                 for (is_pre, roots) in [(true, pre.as_slice()), (false, doc.roots.as_slice())] {
                     walk_blocks(roots, &mut ancestors, false, &mut |block, _, is_comment| {

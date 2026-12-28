@@ -15,7 +15,6 @@ export function registerGuideTitles(titles: readonly string[]): void {
 }
 
 export const isGuide = (name: string | undefined | null): boolean => !!name && name.startsWith(GUIDE_DISPLAY_PREFIX);
-export const guideTitleFrom = (name: string): string => (isGuide(name) ? name.slice(GUIDE_DISPLAY_PREFIX.length) : name);
 export const guideNameFor = (title: string): string => (isGuide(title) ? title : `${GUIDE_DISPLAY_PREFIX}${title}`);
 
 /** Resolve a link written inside a bundled Guide page to its Guide target when one exists. */

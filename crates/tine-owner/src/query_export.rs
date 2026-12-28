@@ -24,6 +24,18 @@ pub struct Args {
     pub asset_budget_bytes: Option<u64>,
 }
 
+impl Args {
+    /// Ask the owner of the graph at `root`, starting one if none runs, to make this export.
+    pub fn export_by_owner(&self, root: &std::path::Path) -> Result<ExportReceipt, String> {
+        let args = serde_json::to_value(self).map_err(|e| e.to_string())?;
+        let mut owner = crate::client::connect(root).map_err(|e| e.to_string())?;
+        let reply = owner
+            .call(crate::verbs::Verb::QueryExport.name(), args)
+            .map_err(|error| error.to_string())?;
+        serde_json::from_value(reply).map_err(|e| e.to_string())
+    }
+}
+
 /// One source, selected by the CLI's mutually exclusive argument group.
 #[derive(Deserialize, Serialize)]
 #[serde(untagged)]

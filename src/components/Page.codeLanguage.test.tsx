@@ -22,7 +22,7 @@ import { dispatchFocusedEditorCommand } from "../actions/editorCommandBridge";
 import { ENTRIES, FORMATS, OPENERS, REPRESENTATIVE, codeRaw, literalOf, needsSeparator } from "../editor/codeLanguageOpeners.test.support";
 
 installBlockEditorLifecycle();
-afterEach(() => { endEdit("page-navigation"); resetTabsToJournals(); resetPaneLayoutToSingle(); applySidebarSession({ right: false, items: [] }); vi.restoreAllMocks(); });
+afterEach(() => { endEdit("page-navigation"); resetTabsToJournals(); resetPaneLayoutToSingle(); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] }); vi.restoreAllMocks(); });
 describe.each<EditorKind>(["textarea", "cm6"])("code language source in %s", kind => {
   useEditorKind(kind);
   // Every opener form x format x whole/mixed is mounted once per engine; the three REPRESENTATIVE forms also take every
@@ -114,7 +114,7 @@ describe.each<EditorKind>(["textarea", "cm6"])("code language source in %s", kin
       blocks: [{ id: "code", raw, children: [], collapsed: false }] });
     const router = surface === "split" ? paneRouter(splitPane("main", "row")!) : mainPaneRouter;
     router.replaceActiveRoute({ kind: "page", name: "Code", pageKind: "page" });
-    if (surface === "sidebar") applySidebarSession({ right: true, items: [{ kind: "page", name: "Code", pageKind: "page" }] });
+    if (surface === "sidebar") applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Code", pageKind: "page" }] });
     const { root, dispose } = mount(() => surface === "sidebar" ? <RightSidebar /> :
       <PaneContext.Provider value={{ paneId: router.paneId, router }}><SurfaceContext.Provider value={`pane:${router.paneId}`}><PageView /></SurfaceContext.Provider></PaneContext.Provider>);
     try {

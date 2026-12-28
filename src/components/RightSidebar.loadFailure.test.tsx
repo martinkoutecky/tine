@@ -8,11 +8,11 @@ import { favorites, seedFavorites } from "../favorites";
 import { RightSidebar } from "../shell/RightSidebar";
 
 beforeAll(async () => { await initParser(); });
-afterEach(() => { vi.restoreAllMocks(); applySidebarSession({ right: false, items: [] }); setRightSidebar([]); resetStore(); document.body.innerHTML = ""; });
+afterEach(() => { vi.restoreAllMocks(); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] }); setRightSidebar([]); resetStore(); document.body.innerHTML = ""; });
 
 it("shows a failed sidebar page load instead of a permanent spinner", async () => {
   vi.spyOn(backend(), "getPage").mockRejectedValue(new Error("disk unreadable"));
-  applySidebarSession({ right: true, items: [{ kind: "page", name: "Missing", pageKind: "page" }] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Missing", pageKind: "page" }] });
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <RightSidebar />, root);
@@ -30,7 +30,7 @@ it("opening an alias in the sidebar follows its owner without rewriting the favo
     name: "Real Page", kind: "page", title: "Real Page", pre_block: null, id: "pages/Real Page.md", rev: null,
     blocks: [{ id: "owner-block", raw: "owner content", collapsed: false, children: [] }],
   } as never);
-  applySidebarSession({ right: true, items: [{ kind: "page", name: "Nickname", pageKind: "page" }] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Nickname", pageKind: "page" }] });
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <RightSidebar />, root);

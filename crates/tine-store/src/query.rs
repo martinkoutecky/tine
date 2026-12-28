@@ -35,7 +35,6 @@ mod reference_spelling_tests;
 #[cfg(test)]
 mod sample_seed_tests;
 pub(crate) use page_properties::page_facets;
-pub(crate) use tine_text::page_properties::page_property_raw;
 
 #[derive(Debug, Clone)]
 pub(crate) struct BoundedGroups {
@@ -849,62 +848,36 @@ pub(crate) fn reference_invalidation_names(graph: &ReadSnapshot, target: &str) -
     graph_equivalent_page_names(graph, target, false).1
 }
 
+/// The page-property header block alone, of [`pre_blocks_with_config`].
 fn page_property_block(entry: &PageEntry, pre: &str) -> Option<DocBlock> {
-    page_property_block_with_config(entry, pre, &tine_config::ParseConfig::default())
-}
-
-fn page_property_block_with_config(
-    entry: &PageEntry,
-    pre: &str,
-    config: &tine_config::ParseConfig,
-) -> Option<DocBlock> {
-    let is_org = tine_base::format::Format::from_path(&entry.path).is_org();
-    let raw = page_property_raw(pre, is_org);
-    if raw.is_empty() {
-        return None;
-    }
-    let mut block =
-        tine_text::page_properties::property_projection_with_config(&raw, is_org, config);
-    block.uuid = format!(
-        "page-property:{:?}:{}",
-        entry.kind,
-        tine_names::page_key(&entry.name)
-    )
-    .into();
-    Some(block)
+    pre_blocks_with_config(entry, pre, &tine_config::ParseConfig::default())
+        .find(|block| block.uuid.text().starts_with("page-property:"))
 }
 
 /// The pre-block's blocks a reference question reads, in page order: the
 /// page-property header block (identity `page-property:…`), then the prose
 /// before the first block (`page_properties::preamble_content_range`, CM step
 /// 2 batch 8; identity `page-preamble:…`), both from one parse of the
-/// pre-block (`page_properties::pre_block_parts`). The ordinal of both in the
+/// pre-block (`page_properties::pre_block_projections`). The ordinal of both in the
 /// reference candidate signatures is 0 (`model.rs reference_signatures`).
 pub(crate) fn pre_blocks_with_config(
     entry: &PageEntry,
     pre: &str,
     config: &tine_config::ParseConfig,
 ) -> impl Iterator<Item = DocBlock> {
+    use tine_text::page_properties::{pre_block_projections, PreBlockKind};
     let is_org = tine_base::format::Format::from_path(&entry.path).is_org();
-    let (raw, prose) = tine_text::page_properties::pre_block_parts(pre, is_org);
     let key = tine_names::page_key(&entry.name);
-    let mut out = Vec::with_capacity(2);
-    if !raw.is_empty() {
-        let mut block =
-            tine_text::page_properties::property_projection_with_config(&raw, is_org, config);
-        block.uuid = format!("page-property:{:?}:{key}", entry.kind).into();
-        out.push(block);
+    let mut out = pre_block_projections(pre, is_org);
+    for (kind, block) in &mut out {
+        block.set_property_ref_config(config);
+        let prefix = match kind {
+            PreBlockKind::Properties => "page-property",
+            PreBlockKind::Preamble => "page-preamble",
+        };
+        block.uuid = format!("{prefix}:{:?}:{key}", entry.kind).into();
     }
-    if let Some(range) = prose {
-        let mut block = tine_text::page_properties::property_projection_with_config(
-            &pre[range],
-            is_org,
-            config,
-        );
-        block.uuid = format!("page-preamble:{:?}:{key}", entry.kind).into();
-        out.push(block);
-    }
-    out.into_iter()
+    out.into_iter().map(|(_, block)| block)
 }
 
 /// A reference row for one of [`pre_blocks_with_config`]'s blocks: the

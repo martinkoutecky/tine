@@ -25,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   resetStore();
   setRightSidebar([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   document.body.innerHTML = "";
 });
 

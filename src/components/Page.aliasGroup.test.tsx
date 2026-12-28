@@ -22,7 +22,7 @@ vi.mock("../references/view/UnlinkedReferences", () => ({ UnlinkedReferences: ()
 vi.mock("../references/view/TaggedPages", () => ({ TaggedPages: () => null }));
 beforeAll(initParser);
 afterEach(() => {
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   resetTabsToJournals();
   resetPageIndex();
@@ -121,7 +121,7 @@ it("a page outside any alias group gets no alias rows", async () => {
 
 it("the right sidebar shows the same rows, and an alias edit elsewhere refreshes them", async () => {
   const group = await chainGraph();
-  applySidebarSession({ right: true, items: [{ kind: "page", name: "Gamma", pageKind: "page" }] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Gamma", pageKind: "page" }] });
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = render(() => <RightSidebar />, host);

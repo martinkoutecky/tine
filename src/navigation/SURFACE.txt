@@ -48,6 +48,7 @@ goHome  # why: navigate to configured home page or journals feed; batch/unit-wna
 graphLink  # why: copy graph links; batch-navigation
 hasRestoredSession  # why: choose the graph landing; batch-navigation
 holdReadingPlace  # why: the reader's place (K21), one hold per pane scroller; batch-unit-finish-18c
+homeRow  # why: the sidebar row that stands in place of Journals; batch/room-a-third-time
 inDirection  # why: pane selection asks which pane lies in a direction; batch/step-window
 installAndroidBackHandler  # why: listen for native Back; batch-navigation
 installMouseHistory  # why: install mouse Back and Forward handling per window; batch-crate-wnavigation
@@ -56,7 +57,6 @@ installSessionActivity  # why: track mobile activity; batch-crate-wnavigation-7b
 installWorkspacePersistence  # why: connect workspace saves to navigation; batch-navigation
 installWorkspaceWindowCloser
 installWorkspaceWindowSession  # why: wire window restoration at startup; batch-navigation
-isHomeRouteName  # why: home-route predicate read by moved shell chrome; batch/unit-finish-19a-moves
 layoutHasMultiplePanes
 layoutPaneIds
 layoutRoot

@@ -1,4 +1,3 @@
-import { persistedCard } from "../ui";
 import { isGuide } from "../names";
 import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
@@ -17,7 +16,7 @@ import {
 } from "./panes";
 import type { Route } from "./routeTypes";
 import type { WindowGeometry } from "../interface/ipc.gen";
-import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages, recentAfterRename, cardsAfterRename } from "../ui";
+import { applySidebarSession, clearLegacyRecentSource, sidebarFieldAfterRename, sidebarSession, type SidebarSession } from "../ui";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS } from "../windowRealm";
 
 export type PersistedLayoutNode =
@@ -35,16 +34,10 @@ export type PersistedLayoutNode =
 /** Saved pane and sidebar state. workspaceId names the workspace that produced
  * this session; a different registry active ID can select its parked snapshot
  * during startup recovery. Missing fields retain legacy defaults. */
-export interface PersistedSession extends PaneSnapshot {
+export interface PersistedSession extends PaneSnapshot, SidebarSession {
   workspaceId?: string;
-  leftSidebar?: boolean;
-  rightSidebar?: boolean;
-  rightSidebarItems?: SidebarItem[];
-  favoritesSectionExpanded?: boolean;
-  recentSectionExpanded?: boolean;
   layout?: PersistedLayoutNode;
   focusedPaneId?: string;
-  recentPages?: RecentItem[];
   /** OG-MULTIWINDOW P6: open workspace windows, in opening order. Absent when
    * none is open, so a one-window session is byte-identical to before. */
   windows?: PersistedWindow[];
@@ -319,18 +312,6 @@ function persistedSnapshot(snapshot: PaneSnapshot): PaneSnapshot {
   return { ...snapshot, tabs: snapshot.tabs.map((tab) => ({ ...tab, history: tab.history.map(persistedRoute) })) };
 }
 
-function persistedSidebarItem(item: SidebarItem): SidebarItem {
-  if (item.kind !== "block") return persistedCard(item);
-  const ref = blockPositionRef({
-    uuid: item.uuid, page: item.page, pageKind: item.pageKind,
-    ...(item.path ? { path: item.path } : {}),
-    ...(item.blockPos ? { blockPos: item.blockPos } : {}),
-  });
-  if (ref.uuid === item.uuid && ref.blockPos === item.blockPos) return item;
-  const { blockPos: _drop, ...rest } = item;
-  return { ...rest, uuid: ref.uuid, ...(ref.blockPos ? { blockPos: [...ref.blockPos] } : {}) };
-}
-
 function serializeLayout(node: LayoutNode): PersistedLayoutNode {
   if (node.kind === "pane") {
     return { kind: "pane", paneId: node.paneId, ...persistedSnapshot(paneRouter(node.paneId).snapshot()) };
@@ -474,19 +455,16 @@ export function buildPersistedSession(): PersistedSession {
     focusedPaneId: w.focusedPaneId,
     ...(w.geometry ? { geometry: w.geometry } : {}),
   }));
+  const { recentPages, ...sidebars } = sidebarSession();
   return {
     ...mirror,
     ...(currentWorkspaceId ? { workspaceId: currentWorkspaceId } : {}),
-    leftSidebar: sidebarOpen(),
-    rightSidebar: rightSidebarOpen(),
-    rightSidebarItems: rightSidebar().map(persistedSidebarItem),
-    favoritesSectionExpanded: favoritesSectionExpanded(),
-    recentSectionExpanded: recentSectionExpanded(),
+    ...sidebars,
     layout: keep
       ? serializeRetained(keep)
       : serializeLayout(layoutRoot(MAIN_WINDOW_ID)),
     focusedPaneId: keep ? keep.focusedPaneId : focused,
-    recentPages: recentPages(),
+    recentPages,
     ...(windows.length ? { windows } : {}),
   };
 }
@@ -495,22 +473,13 @@ export function parsePersistedSession(raw: string): {
   layout: LayoutNode;
   snapshots: Map<string, PaneSnapshot>;
   focusedPaneId: string;
-  sidebar: SidebarSessionState;
-  recent: RecentItem[];
+  sidebar: SidebarSession;
   windows: ParsedWindow[];
   /** Set by a single-pane start that presented fewer panes than were saved. */
   retained?: RetainedLayout;
 } | null {
   try {
     const s = JSON.parse(raw) as PersistedSession;
-    const sidebar = {
-      left: s.leftSidebar,
-      right: s.rightSidebar,
-      items: s.rightSidebarItems,
-      favoritesExpanded: s.favoritesSectionExpanded,
-      recentExpanded: s.recentSectionExpanded,
-    };
-    const recent = s.recentPages === undefined ? legacyRecentPages() : sanitizeRecent(s.recentPages);
     const singlePane = isSinglePaneShell();
     const seenViewIds = new Set<string>();
     if (s.layout && !singlePane) {
@@ -521,8 +490,7 @@ export function parsePersistedSession(raw: string): {
           layout,
           snapshots,
           focusedPaneId: typeof s.focusedPaneId === "string" ? s.focusedPaneId : "main",
-          sidebar,
-          recent,
+          sidebar: s,
           windows: parseWindows(s.windows, new Set(layoutPaneIds(layout)), seenViewIds),
         };
       }
@@ -540,8 +508,7 @@ export function parsePersistedSession(raw: string): {
           layout: { kind: "pane", paneId: "main" },
           snapshots: new Map([["main", snapshots.get(feedId)!]]),
           focusedPaneId: "main",
-          sidebar,
-          recent,
+          sidebar: s,
           windows: [], // the single-pane shell opens no workspace windows now
           ...(snapshots.size > 1 || savedWindows.length
             ? {
@@ -563,8 +530,7 @@ export function parsePersistedSession(raw: string): {
       layout: { kind: "pane", paneId: "main" },
       snapshots: new Map([["main", legacy]]),
       focusedPaneId: "main",
-      sidebar,
-      recent,
+      sidebar: s,
       windows: singlePane ? [] : parseWindows(s.windows, new Set(["main"]), seenViewIds),
       ...(singlePane
         ? (() => {
@@ -592,7 +558,6 @@ export function applyParsedSession(parsed: NonNullable<ReturnType<typeof parsePe
   // The open windows go first: their pane ids must not block the main tree.
   windowSession?.closeAll();
   applySidebarSession(parsed.sidebar);
-  setRecentPages(parsed.recent);
   if (parsed.layout.kind === "pane" && parsed.layout.paneId === "main") {
     resetPaneLayoutToSingle(parsed.snapshots.get("main"));
   } else {
@@ -611,8 +576,8 @@ export function followPagesInSession<T>(saved: T, follow: PageFollower): T {
       return [...next].some(([key, part]) => part !== value.get(key)) ? next : value;
     }
     if (Array.isArray(value)) {
-      if (field === "recentPages") return recentAfterRename(value, follow);
-      if (field === "rightSidebarItems") return cardsAfterRename(value, follow);
+      const sidebar = sidebarFieldAfterRename(field, value, follow);
+      if (sidebar) return sidebar;
       const next = value.map((part) => walk(part));
       return next.some((part, i) => part !== value[i]) ? next : value;
     }
@@ -724,7 +689,7 @@ export async function restoreSession(): Promise<void> {
     if (!mayApply()) { initializeRegistry = false; return; }
     if (!raw) {
       restoredSessionPresent = false;
-      setRecentPages(legacyRecentPages());
+      applySidebarSession({});
       return;
     }
     restoredSessionPresent = true;

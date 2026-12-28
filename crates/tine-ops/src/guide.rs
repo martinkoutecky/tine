@@ -132,16 +132,18 @@ fn create_if_absent(
 
 /// Copy every Guide page in template order and the bundled assets in manifest
 /// (sorted) order. Each file commits independently; an existing page or asset is skipped.
+/// The answer names the copy of `title`, a Guide's title or the name of the page that shows it.
 /// Each page is decided, and its file named, from a walked view ([`Store::plan_view`]).
 pub fn copy_guide_into_graph(
     store: &Store,
     host: &PageHost,
     title: &str,
 ) -> io::Result<GuideCopyResult> {
-    let Some(viewed) = GUIDE_TEMPLATES
-        .iter()
-        .find(|template| tine_names::refs::same_page(template.title, title))
-    else {
+    let Some(viewed) = GUIDE_TEMPLATES.iter().find(|template| {
+        [template.title, &guide_page_name(template.title)]
+            .iter()
+            .any(|name| tine_names::refs::same_page(name, title))
+    }) else {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
             "unknown bundled guide page",

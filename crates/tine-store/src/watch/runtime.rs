@@ -75,7 +75,6 @@ pub(super) fn run(
         }
         let external_assets = core
             .assets
-            .scope()
             .external_root(&core.graph.root)
             .map(Path::to_path_buf);
         let assets_polled = match (watcher.as_mut(), external_assets) {

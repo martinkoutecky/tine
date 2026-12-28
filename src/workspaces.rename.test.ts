@@ -59,7 +59,7 @@ beforeEach(() => {
   viewport.singlePane = false;
   setRecentPages([]);
   setToasts([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetPaneLayoutToSingle(snapshot("Here"));
   resetWorkspacesForTest();
   vi.restoreAllMocks();

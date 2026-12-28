@@ -13,7 +13,7 @@ import { RightSidebar } from "../shell/RightSidebar";
 import type { PageDto } from "../types";
 
 beforeAll(async () => { await initParser(); });
-afterEach(() => { endEdit("graph-switch"); vi.restoreAllMocks(); applySidebarSession({ right: false, items: [] }); setRightSidebar([]); resetStore(); document.body.innerHTML = ""; });
+afterEach(() => { endEdit("graph-switch"); vi.restoreAllMocks(); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] }); setRightSidebar([]); resetStore(); document.body.innerHTML = ""; });
 
 const file = (id: string, raw: string): PageDto & { id: string; rev: string } => ({
   id, name: "P", title: "P", kind: "page", pre_block: null, rev: `rev-${id}`,
@@ -28,7 +28,7 @@ it("says why a path-pinned item did not load, then loads it once the holder's ed
   ensurePageLoaded(file("pages/stray.md", "stray text"));
   expect(loadedPage("P")!.id).toBe("pages/stray.md");
   startEditing(loadedPage("P")!.roots[0], 0);
-  applySidebarSession({ right: true, items: [{ kind: "page", name: "P", pageKind: "page", path: "pages/P.md" }] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "P", pageKind: "page", path: "pages/P.md" }] });
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <RightSidebar />, root);

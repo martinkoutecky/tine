@@ -33,7 +33,7 @@ const gestures = [["Ctrl", { ctrlKey: true }], ["Cmd", { metaKey: true }], ["mid
 
 afterEach(() => {
   viewport.singlePane = false;
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetPaneLayoutToSingle({ tabs: [tab(feed)], activeIndex: 0 });
 });
 

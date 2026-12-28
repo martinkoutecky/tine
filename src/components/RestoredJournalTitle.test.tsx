@@ -21,7 +21,7 @@ import { PageView } from "../render/Page";
 import { RightSidebar } from "../shell/RightSidebar";
 
 afterEach(() => {
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetPaneLayoutToSingle();
   resetStore();
   setGraphMeta(null);

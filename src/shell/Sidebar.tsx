@@ -3,16 +3,16 @@ import type { PageKind } from "../types";
 import { pageIcon } from "../pageIconBatch";
 import { msg, t } from "../i18n";
 import { HomeIcon, JournalsIcon } from "../components/JournalsIcon";
-import { configuredHomePage, goHome, isHomeRouteName } from "../navigation/index";
+import { goHome, homeRow } from "../navigation/index";
 import { ReferenceDisclosure } from "../components/ReferenceDisclosure";
-import { fromFile as file, fromRow, replacementHome, resolveForPlacement, sameDestination } from "../names";
+import { fromFile as file, fromRow, resolveForPlacement } from "../names";
 import { current as currentRouter } from "../navigation/index";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../navigation/index";
-import { openJournalsFromClick, routeTitle, sameRoute } from "../navigation/index";
+import { openJournalsFromClick, routeTitle } from "../navigation/index";
 import type { PageTarget } from "../navigation/leaf";
 import { openSwitcher, recentPages, openPageContextMenu, openActionContextMenu, favoritesSectionExpanded, recentSectionExpanded, toggleFavoritesSection, toggleRecentSection } from "../ui";
 import { pendingConflictCount } from "../liveConflicts";
-import { graphConfig, graphMeta } from "../graphSession";
+import { graphMeta } from "../graphSession";
 import { pushToast } from "../toasts";
 import { switchGraph, createNewGraph, loadGraphPath, authorizeGraphAccess, type LoadGraphPathOutcome } from "../graph";
 import { reportGraphOpenFailure } from "../graphOpenFailure";
@@ -54,14 +54,6 @@ export function Sidebar(props: {
 } = {}): JSX.Element {
   const [showNs, setShowNs] = createSignal(false);
 
-  // Whether the shown page is the one a row opens; zooming into it changes nothing. A day without a file is its name,
-  // for a row that holds no path: its proposed path is no file a name could own.
-  const isActive = (target: PageTarget) => {
-    const r = currentRouter().route();
-    if (r.kind !== "page") return false;
-    const shown = r.proposed && !target.path ? { name: r.name, pageKind: r.pageKind } : { ...r, block: undefined, blockPos: undefined };
-    return sameDestination({ ...shown, kind: "page" }, { kind: "page", ...target }, sameRoute);
-  };
   // Sidebar page rows follow the shared modified-click contract (navigation/index.ts):
   // Shift → right sidebar (GH #63), Ctrl/Cmd or middle → background tab, Alt →
   // other pane. The mousedown half suppresses shift-range selection (GH #42).
@@ -90,7 +82,7 @@ export function Sidebar(props: {
 
       <div class="nav-contents">
         <Show
-          when={replacementHome(graphConfig().enable_journals, configuredHomePage())}
+          when={homeRow()}
           fallback={
             <div
               class="nav-item nav-first-level"
@@ -111,13 +103,13 @@ export function Sidebar(props: {
           {(home) => (
             <div
               class="nav-item nav-first-level home-nav"
-              classList={{ active: (() => { const r = currentRouter().route(); return r.kind === "page" && isHomeRouteName(r.name, home()); })() }}
+              classList={{ active: home().shown }}
               onClick={() => { goHome(); props.onActiveNavigationComplete?.(); }}
               onMouseDown={linkMouseDown}
               onAuxClick={(e) => linkAuxClick(e, () => goHome({ background: true }))}
             >
               <HomeIcon />
-              <span>{home()}</span>
+              <span>{home().page}</span>
             </div>
           )}
         </Show>
@@ -139,7 +131,7 @@ export function Sidebar(props: {
             <Show when={favoritesSectionExpanded()}>
               <SidebarFavorites
                 onActiveNavigationComplete={props.onActiveNavigationComplete}
-                isActive={(name) => isActive(favoriteDestination(name))}
+                isActive={(name) => currentRouter().shows(favoriteDestination(name))}
                 open={(name, kind, where, point) => {
                   if (where === "context") {
                     const target = resolveForPlacement(fromRow({ name, pageKind: kind }));
@@ -175,7 +167,7 @@ export function Sidebar(props: {
                     return (
                       <div
                         class="nav-page"
-                        classList={{ active: isActive(target()) }}
+                        classList={{ active: currentRouter().shows(target()) }}
                         onMouseDown={shiftGuard}
                         onClick={(e) => {
                           const where = whereOf(e);

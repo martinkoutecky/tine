@@ -278,14 +278,14 @@ const surfaces: Surface[] = [
     mount: async (n) => {
       const fx = outline(n, "sp");
       loadSingle(pageDto("Side", fx.blocks) as never);
-      applySidebarSession({ right: true, items: [{ kind: "page", name: "Side", pageKind: "page" }] });
+      applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Side", pageKind: "page" }] });
       vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
       vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
       vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <RightSidebar />, root);
       await vi.waitFor(() => expect(root.querySelector(".rs-item-body")).not.toBeNull());
-      return { host: root, dispose: () => { dispose(); setRightSidebar([]); applySidebarSession({ right: false, items: [] }); }, editId: fx.grand };
+      return { host: root, dispose: () => { dispose(); setRightSidebar([]); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] }); }, editId: fx.grand };
     },
   },
   {
@@ -294,14 +294,14 @@ const surfaces: Surface[] = [
     mount: async (n) => {
       const fx = outline(n, "sb");
       loadSingle(pageDto("Side", fx.blocks) as never);
-      applySidebarSession({ right: true, items: [{ kind: "block", uuid: fx.child, page: "Side", pageKind: "page" }] });
+      applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "block", uuid: fx.child, page: "Side", pageKind: "page" }] });
       vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
       vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
       vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
       const root = document.createElement("div"); document.body.append(root);
       const dispose = render(() => <RightSidebar />, root);
       await vi.waitFor(() => expect(root.querySelector(".rs-item-body .ls-block")).not.toBeNull());
-      return { host: root, dispose: () => { dispose(); setRightSidebar([]); applySidebarSession({ right: false, items: [] }); }, editId: fx.child };
+      return { host: root, dispose: () => { dispose(); setRightSidebar([]); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] }); }, editId: fx.child };
     },
   },
 ];

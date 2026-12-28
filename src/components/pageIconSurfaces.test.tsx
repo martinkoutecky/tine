@@ -39,7 +39,7 @@ afterEach(async () => {
   seedFavorites([]);
   setRecentPages([]);
   setRightSidebar([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   clearAssetBlobCache();
   document.body.innerHTML = "";
@@ -234,7 +234,7 @@ describe("right sidebar page item carries the page icon", () => {
   it("shows the icon before the page name, and nothing extra for a page without one", async () => {
     loadSingle(page("IconSide"));
     loadSingle(page("PlainSide"));
-    applySidebarSession({ right: true, items: [
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [
       { kind: "page", name: "IconSide", pageKind: "page" },
       { kind: "page", name: "PlainSide", pageKind: "page" },
     ] });

@@ -20,7 +20,7 @@ beforeEach(() => {
   });
   resetWorkspacesForTest();
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0, scrolls: [0] });
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
 });
 
 const review = (over: Partial<SidebarQuery> = {}): SidebarQuery => ({ kind: "query", scope: "graph", page: "", pageKind: "page", ...over });
@@ -88,7 +88,7 @@ describe("session restore", () => {
   });
 
   it("drops a kind this build does not know and restores the rest (a session written by a newer version)", () => {
-    applySidebarSession({ items: [{ kind: "timeline", scope: "page" }, ...items(), { kind: "query", scope: "everything", page: "", pageKind: "page" }] as SidebarItem[] });
+    applySidebarSession({ rightSidebarItems: [{ kind: "timeline", scope: "page" }, ...items(), { kind: "query", scope: "everything", page: "", pageKind: "page" }] as SidebarItem[] });
     expect(rightSidebar()).toEqual(items());
     const session = JSON.parse(JSON.stringify(buildPersistedSession())) as { rightSidebarItems?: unknown[] };
     session.rightSidebarItems = [{ kind: "timeline" }, ...items()];
@@ -103,7 +103,7 @@ describe("session restore", () => {
       { kind: "query", scope: "graph", page: "", pageKind: "page", author: "" },
       { kind: "query", scope: "graph", page: 4, pageKind: "page" },
     ]) {
-      applySidebarSession({ items: [bad] as SidebarItem[] });
+      applySidebarSession({ rightSidebarItems: [bad] as SidebarItem[] });
       expect(rightSidebar()).toEqual([]);
     }
   });

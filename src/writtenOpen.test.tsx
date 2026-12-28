@@ -41,7 +41,7 @@ import { writtenProposal } from "./document";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
 import { favoritesAfter } from "./favorites.test.support";
-import { rightSidebar, closeRightSidebarItem, persistedCard, recentPages, setRecentPages, applySidebarSession, contextMenu, favorites, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite, closeSwitcher, openSwitcher } from "./ui";
+import { rightSidebar, closeRightSidebarItem, sidebarSession, recentPages, setRecentPages, applySidebarSession, contextMenu, favorites, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite, closeSwitcher, openSwitcher } from "./ui";
 
 const journal = "journals/2026_11_04.md";
 const title = "Nov 4th, 2026";
@@ -67,7 +67,7 @@ beforeEach(() => {
 afterEach(async () => {
   while (cleanup.length) cleanup.pop()!();
   setContextMenu(null);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   setGraphMeta(null);
   await settle();
@@ -1427,7 +1427,7 @@ it("replaces a pending card in place and drops conflicting page and block owners
     expect(pending).toMatchObject({ name: "Al", written: true });
     if (pending.kind !== "page") throw new Error("Missing pending card");
     const foo = { kind: "page", pageKind: "page", name: "Foo", collapsed: true } as const;
-    applySidebarSession({ right: true, items: [
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [
       foo, pending,
       { kind: "page", name: "Owner", pageKind: "page", path: "pages/Twin.md", collapsed: true },
       { kind: "block", page: "Owner", pageKind: "page", path: "pages/Twin.md", uuid: "old", collapsed: true },
@@ -1450,7 +1450,7 @@ it("persists a sidebar proposal by spelling under crossed formats", async () => 
   await settle();
   const card = rightSidebar()[0];
   expect(card).toMatchObject({ day: 20260411, proposed: true, path: "journals/2026_04_11.md" });
-  const persisted = persistedCard(card);
+  const persisted = sidebarSession().rightSidebarItems![0];
   expect(persisted).toMatchObject({ name: "2026_11_04", written: true });
   expect(persisted).not.toHaveProperty("path");
   expect(persisted).not.toHaveProperty("day");
