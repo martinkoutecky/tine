@@ -9,7 +9,7 @@ import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, loadedP
 import { applyMarkerTransition } from "../../logbook";
 import { sidebar } from "../sidebar";
 import { newMarks } from "../convert";
-import { captureRawSteps, pushRawUndo, undo, undoTopTag, withUndoUnit, type UndoStep } from "../history";
+import { captureRawSteps, pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
 import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent, shownBody } from "../../text";
@@ -65,7 +65,7 @@ function importedOutlineChange(anchor: string, nodes: OutlineNode[], place: Outl
   return outlineChange({ verb: "insert_outline", place, blocks: nodes, live_ids, host }, [doc.byId[anchor].page], edited);
 }
 
-type SetRawOptions = { timetracking?: boolean; markerBaseline?: string; step?: UndoStep };
+type SetRawOptions = { timetracking?: boolean; markerBaseline?: string; step?: Parameters<typeof pushRawUndo>[2] };
 
 /** What `setRaw(id, raw, opts)` stores: `raw` with the marker transition (the
  *  clock) applied. Pure; one parser call when time tracking is on. A caller

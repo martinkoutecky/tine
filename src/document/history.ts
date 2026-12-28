@@ -405,7 +405,7 @@ export function pushMoveSelectionUndo(roots: readonly string[], pages: string[])
 /** What a change of one block's text is to Undo. "typing" joins the typing just before it. "own" is a step by itself:
  *  text put in or taken out as a whole (paste, cut, drop). "join" finishes the change just before it, of either kind.
  *  "none" is no edit of the user's: no step, and Redo stays. Steps hold whole texts, so those around it stay right. */
-export type UndoStep = "typing" | "own" | "join" | "none";
+type UndoStep = "typing" | "own" | "join" | "none";
 
 /** Record an O(1) inverse patch for a single-block text edit, unless it joins the
  *  step before it (`UndoStep`), which then keeps the text from before both. */
