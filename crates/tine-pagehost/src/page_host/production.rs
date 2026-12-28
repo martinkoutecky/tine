@@ -83,6 +83,12 @@ pub(super) struct ProductionIo {
     paths: BTreeMap<String, PathBuf>,
     /// `BindingIo::take_stamp`'s stamps, per page key until taken.
     stamps: BTreeMap<String, Stamp>,
+    /// Each page's file as Tine last read or saved it: its modification time
+    /// and length, or no file. Other ones are another program's write, also of
+    /// the same text. Dropped with the page (`release_admission`).
+    seen: BTreeMap<String, Look>,
+    /// Pages found written by another program (`HostIo::rewritten`).
+    rewritten: std::collections::BTreeSet<String>,
     /// Publication metadata survives watcher stamp handoff until page_finish:
     /// the file as the publication read left it (GH #811), or why that read
     /// does not vouch for the save.
@@ -176,6 +182,8 @@ impl ProductionIo {
             changes: vec![],
             paths: BTreeMap::new(),
             stamps: BTreeMap::new(),
+            seen: BTreeMap::new(),
+            rewritten: Default::default(),
             publications: BTreeMap::new(),
             spellings: Default::default(),
             quarantines: BTreeMap::new(),
@@ -300,6 +308,17 @@ impl ProductionIo {
             Some(stamp) => self.stamps.insert(page.into(), stamp),
             None => self.stamps.remove(page),
         };
+    }
+
+    /// A read found `page`'s file as `look`. A file that is gone is no text of
+    /// another program's.
+    fn look(&mut self, page: &str, look: Look) {
+        let before = self.seen.insert(page.into(), look);
+        if look.is_none() {
+            self.rewritten.remove(page);
+        } else if before.is_some_and(|before| before != look) {
+            self.rewritten.insert(page.into());
+        }
     }
 
     fn page_path(&self, key: &str) -> PathBuf {
@@ -452,11 +471,29 @@ fn failure(error: io::Error) -> IoFailure {
 /// Read `path` with the metadata of the read's own handle taken before the
 /// bytes, and their revision (GH #623; `transaction/publication.rs`). The
 /// store's bounded reader: a page over the I-22 parse cap is a read failure,
-/// never an allocation of its whole length (audit L6-02).
-fn read_observed(path: &Path) -> io::Result<(Vec<u8>, Option<Stamp>)> {
-    let (bytes, metadata) = read_parse_open_file(&mut fs::File::open(path)?)?;
+/// never an allocation of its whole length (audit L6-02). The file is read once
+/// more where its time or length moved in the read: another program wrote it, or
+/// the read itself moves times (Android, `read_back`). The look is of the bytes.
+fn read_observed(path: &Path) -> io::Result<(Vec<u8>, Option<Stamp>, Look)> {
+    let read = || {
+        let mut file = fs::File::open(path)?;
+        let (bytes, metadata) = read_parse_open_file(&mut file)?;
+        let moved = look_of(&file.metadata()?) != look_of(&metadata);
+        io::Result::Ok((bytes, metadata, moved))
+    };
+    let (mut bytes, mut metadata, moved) = read()?;
+    if moved {
+        (bytes, metadata, _) = read()?;
+    }
     let stamp = read_back::observed(&bytes, &metadata);
-    Ok((bytes, stamp))
+    Ok((bytes, stamp, look_of(&metadata)))
+}
+
+/// A page's file as Tine saw it: modification time and length; `None`: no file.
+type Look = Option<(Option<SystemTime>, u64)>;
+
+fn look_of(metadata: &fs::Metadata) -> Look {
+    Some((metadata.modified().ok(), metadata.len()))
 }
 
 #[cfg(test)]
@@ -685,13 +722,21 @@ impl HostIo for ProductionIo {
         }
         self.check_path(&self.page_path(page))?;
         match read_observed(&self.page_path(page)) {
-            Ok((bytes, stamp)) => {
+            Ok((bytes, stamp, look)) => {
                 self.stamp(page, stamp);
+                self.look(page, look);
                 Ok(Some(bytes.into()))
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.look(page, None);
+                Ok(None)
+            }
             Err(error) => Err(failure(error)),
         }
+    }
+
+    fn rewritten(&mut self, page: &str) -> bool {
+        self.rewritten.remove(page)
     }
 
     fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()> {
@@ -729,15 +774,27 @@ impl HostIo for ProductionIo {
             operation: None,
             os_error: None,
         })?;
-        // The containment check, immediately before the rename.
+        // The containment check and the look for another program's write of the
+        // same text, immediately before the rename.
         let mut refused = None;
+        let mut again = false;
         let published = prepared.publish_if(expected, || {
             if let Err(error) = self.check_target(&path) {
                 refused = Some(error);
                 return Err(io::Error::other("page path failed its check"));
             }
+            let now = fs::metadata(&path).ok().as_ref().and_then(look_of);
+            again = self.rewritten.contains(page)
+                || self.seen.get(page).is_some_and(|seen| *seen != now);
+            if again {
+                return Err(io::Error::other("another program wrote the page again"));
+            }
             Ok(())
         });
+        if again {
+            self.page_temps.insert(page.into(), (prepared, written));
+            return Ok(PagePublished::Changed);
+        }
         match published.map_err(|error| refused.unwrap_or_else(|| failure(error)))? {
             // `Kept`: the page holds the save; the version it displaced is a
             // conflict copy beside it.
@@ -757,6 +814,12 @@ impl HostIo for ProductionIo {
             (read.before, read.written)
         });
         self.stamp(page, before);
+        // Another program's text read back keeps the older look, so the next
+        // read finds its write.
+        if let Ok(written) = &after {
+            let (modified, len, ..) = written.parts();
+            self.seen.insert(page.into(), Some((modified, len)));
+        }
         self.publications.insert(page.into(), after);
         Ok(PagePublished::Done)
     }
@@ -804,6 +867,8 @@ impl HostIo for ProductionIo {
 
     fn release_admission(&mut self, page: &str) {
         self.day_proposals.remove(page);
+        self.seen.remove(page);
+        self.rewritten.remove(page);
     }
 
     fn page_twin(&mut self, page: &str) -> IoResult<Option<String>> {
@@ -889,6 +954,7 @@ impl HostIo for ProductionIo {
                     ..failure(error)
                 }
             })?;
+            self.seen.insert(page.into(), None);
             // Read the actual moved bytes, including an R1 external replacement
             // between the guard and move; never claim the guard's stale bytes.
             fs::read(target)

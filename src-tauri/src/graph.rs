@@ -569,7 +569,7 @@ fn claim_owner(
 }
 
 /// How long an open waits for an overlapping graph that is still saving.
-const RETIRING_OVERLAP_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+const RETIRING_OVERLAP_WAIT: std::time::Duration = tine_pagehost::OPERATION_WAIT;
 
 pub(crate) fn load_graph_for_label(
     path: String,

@@ -1478,7 +1478,6 @@ pub use apply::{ApplyRefusal, HostInputs};
 #[cfg(test)]
 pub(super) use retained::unsaved;
 pub(super) use retained::FlushRefusal;
-#[cfg(feature = "test-faults")]
 pub use retained::OPERATION_WAIT;
 #[cfg(test)]
 use tests::rename::RenameRefusal;
