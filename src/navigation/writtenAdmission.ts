@@ -8,7 +8,8 @@ import { refreshPageIndex } from "../pageIndex";
 import type { PageLocation, Route } from "./routeTypes";
 import type { PageRead } from "../types";
 import { followPagesInNavigation, renamePageInNavigation } from "../ui";
-import { rewritePagesAcrossPanes, rewritePageTargetAcrossPanes } from "./panes";
+import { rewritePageTargetAcrossPanes } from "./panes";
+import { rewritePagesAcrossPanes } from "./session";
 
 /** Follow a `title::` identity change into config.edn home and favorites (FAV-RETITLE).
  *  Spelling adoption of the same page identity is browsing and never writes config (D11). */
