@@ -550,7 +550,7 @@ fn check_watch_config_boundary(
             {
                 issues.insert("duplicate read");
             }
-            if !flat.contains("self.commit_config(path,||stamp(path))")
+            if !flat.contains("self.commit_config(path,stamp(path))")
                 || flat.matches("state.install(").count() != 2
             {
                 issues.insert("commit split");
@@ -577,7 +577,7 @@ fn check_watch_config_boundary(
         {
             issues.insert("css");
         }
-        if name == "watch.rs" && !flat.contains("commit_config(&path,||current)") {
+        if name == "watch.rs" && !flat.contains("commit_config(&path,current)") {
             issues.insert("own");
         }
     }
@@ -644,11 +644,15 @@ fn live_config_observation_stays_behind_watch_config() {
     let replace_mutations = [
         (
             "config.rs",
-            "self.commit_config(path, || stamp(path))",
+            "self.commit_config(path, stamp(path))",
             "state.install(self, path)",
         ),
         ("config.rs", "byte_change(", "local_delta("),
-        ("watch.rs", "|| current", "|| stamp(&path)"),
+        (
+            "watch.rs",
+            "commit_config(&path, current)",
+            "commit_config(&path, stamp(&path))",
+        ),
     ];
     for (file, old, new) in replace_mutations {
         let mut mutated = sources.clone();

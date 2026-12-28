@@ -164,7 +164,7 @@ it("a header's removal, Undo and Redo write the exact outline through the native
 }, 60_000);
 
 /** "first text" waits in the native host for the page Alpha, whose file is gone. */
-async function textWithoutFile(): Promise<{ session: number; dto: PageDto; version: number }> {
+async function textWithoutFile(): Promise<{ session: number; dto: PageDto; version: number; before: UnsavedPage[] }> {
   resetStore(); queued = []; holdCounts = false;
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const initial = await peer.rpc<NativeImage>({ op: "reset" });
@@ -176,9 +176,14 @@ async function textWithoutFile(): Promise<{ session: number; dto: PageDto; versi
   // Typed over a file that had changed: it asks. Then the file is deleted.
   await peer.rpc({ op: "submit", session, id: 2, key: path, dto, version: 0, resolve: null, kinds: ["save-block"] });
   await peer.rpc({ op: "resume" }); await peer.mail(2);
+  const before = await peer.rpc<UnsavedPage[]>({ op: "held" });
   await peer.rpc({ op: "remove", path });
-  const [{ version }] = await peer.rpc<UnsavedPage[]>({ op: "unsaved", session });
-  return { session, dto, version };
+  // The page host learns of the deletion after the watcher: it lists the text with its page then.
+  let entry: UnsavedPage | undefined;
+  for (const until = Date.now() + 15_000; !entry?.page && Date.now() < until;)
+    [entry] = await peer.rpc<UnsavedPage[]>({ op: "unsaved", session });
+  expect(entry?.page?.blocks[0].raw).toBe("first text");
+  return { session, dto, version: entry!.version, before };
 }
 
 it.each([true, false])("a graph can be moved or restored once every waiting text is answered, without a page opened (keep: %s)", async (keep) => {
@@ -219,6 +224,23 @@ it("a key pressed as early as possible never takes the place of a text without a
   await pump(1);
   const { buffers } = await peer.rpc<{ buffers: Record<string, { bytes: string }> }>({ op: "inspect" });
   expect(buffers["pages/Alpha.md"].bytes).toBe("- first text and more, and typed\n");
+  vi.useRealTimers();
+}, 60_000);
+
+it("a key pressed as early as possible never takes the place of a text whose file was deleted after the window bound", async () => {
+  const { before } = await textWithoutFile();
+  expect(before.map(({ path, page }) => [path, page])).toEqual([["pages/Alpha.md", null]]);
+  await bindHost({ held: before });
+  expect(ensurePageLoaded({ name: "Alpha", kind: "page", title: "Alpha", pre_block: null,
+    blocks: [{ id: "early", raw: "", collapsed: false, children: [] }] })).toBeNull();
+  setRaw(loadedPage("Alpha")!.roots[0], "too early", { timetracking: false });
+  await pump(1);
+  client.sendNow("Alpha");
+  await pump(1);
+  const { buffers } = await peer.rpc<{ buffers: Record<string, { bytes: string }> }>({ op: "inspect" });
+  expect(buffers["pages/Alpha.md"].bytes).toBe("- first text\n");
+  expect(pageToDto("Alpha")!.blocks[0].raw).toBe("first text");
+  expect(pageFrozen("Alpha")).toBe(false);
   vi.useRealTimers();
 }, 60_000);
 

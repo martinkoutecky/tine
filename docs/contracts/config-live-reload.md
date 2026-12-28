@@ -236,7 +236,8 @@ lists the favorite under its old name, as OG never follows title:: edits.
 - crates/tine-store/tests/config_live_reload.rs::restore_config_changes_and_identical_repeats_follow_restore_evidence
 - crates/tine-store/tests/config_live_reload.rs::live_config_observation_stays_behind_watch_config
 - crates/tine-store/src/watch/config.rs::byte_change_and_checked_stamp_rules
-- crates/tine-store/src/watch/config.rs::commit_config_reuses_own_stamp_and_restore_stamps_after_install
+- crates/tine-store/src/watch/config.rs::commit_config_reuses_own_stamp_and_restore_takes_one
+- crates/tine-store/src/watch/config.rs::a_config_written_while_a_restore_reads_it_is_not_missed
 - src/components/RestoredJournalTitle.test.tsx
 - crates/tine-store/tests/cm_day_files.rs::a_short_year_link_reopens_the_page_it_created
 - crates/tine-store/tests/config_live_reload.rs::an_undownloaded_icloud_config_opens_the_graph_read_only

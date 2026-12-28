@@ -46,15 +46,16 @@ impl Core {
         if path != self.graph.root.join(CONFIG_FILE) {
             return false;
         }
-        self.commit_config(path, || stamp(path));
+        self.commit_config(path, stamp(path));
         true
     }
 
-    // Restore stamps after installation. Own writes already checked their stamp.
-    pub(super) fn commit_config(&self, path: &Path, observed: impl FnOnce() -> Option<Stamp>) {
+    // `observed` is older than the reading it stands for, as in `check_config`: a
+    // write between the two is found by the next check, never taken as read.
+    pub(super) fn commit_config(&self, path: &Path, observed: Option<Stamp>) {
         let mut state = self.observation.lock().unwrap();
         let _ = state.install(self, path);
-        state.last = observed();
+        state.last = observed;
     }
 
     pub(super) fn check_config(&self, trigger: DiffTrigger) -> Result<Option<Change>, LoadError> {
@@ -171,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn commit_config_reuses_own_stamp_and_restore_stamps_after_install() {
+    fn commit_config_reuses_own_stamp_and_restore_takes_one() {
         let root = fs::canonicalize(temp_graph("commit")).unwrap();
         let config_path = root.join(CONFIG_FILE);
         fs::write(&config_path, "{:favorites [\"A\"]}\n").unwrap();
@@ -186,6 +187,8 @@ mod tests {
         )
         .unwrap();
         store.whole_graph().unwrap();
+        // The test writes the file in place, which the poller may read half-written.
+        store.watch.stop_background_for_test();
         let core = &store.watch.core;
 
         // Own commit with a pre-checked stamp takes zero extra hashes or path stats.
@@ -194,7 +197,7 @@ mod tests {
         let supplied = stamp(&config_path);
         let hashes_before = STAMP_HASHES.with(|c| c.get());
         let stats_before = STAMPS_BY_PATH.with(|c| c.get());
-        core.commit_config(&config_path, || supplied.clone());
+        core.commit_config(&config_path, supplied.clone());
         assert_eq!(STAMP_HASHES.with(|c| c.get()) - hashes_before, 0);
         assert_eq!(STAMPS_BY_PATH.with(|c| c.get()) - stats_before, 0);
         assert_eq!(store.config().favorites, ["B"]);
@@ -203,11 +206,11 @@ mod tests {
         // Even on layout refusal, commit_config still records the supplied stamp.
         fs::write(&config_path, "{:pages-directory \"blocker/sub\"}\n").unwrap();
         let refused_stamp = stamp(&config_path);
-        core.commit_config(&config_path, || refused_stamp.clone());
+        core.commit_config(&config_path, refused_stamp.clone());
         assert_eq!(store.config().favorites, ["B"]);
         assert_eq!(core.observation.lock().unwrap().last, refused_stamp);
 
-        // restore_config ignores non-config paths and stamps lazily after install for config.
+        // restore_config ignores non-config paths and takes one stamp for config.
         assert!(!core.restore_config(&root.join("pages/Other.md")));
         fs::write(&config_path, "{:favorites [\"C\"]}\n").unwrap();
         let hashes_before = STAMP_HASHES.with(|c| c.get());
@@ -230,6 +233,34 @@ mod tests {
         let raced = core.note_own(&[(id, Some(stale_rev))], &HashMap::new());
         assert!(raced.contains(&config_path));
 
+        store.close();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A settings file written by another program while a restore takes the
+    /// restored one in is in force after the next check.
+    #[test]
+    fn a_config_written_while_a_restore_reads_it_is_not_missed() {
+        let root = fs::canonicalize(temp_graph("restore-race")).unwrap();
+        let path = root.join(CONFIG_FILE);
+        fs::write(&path, "{:favorites [\"A\"]}\n").unwrap();
+        let (store, _, _) = Store::open(&root, OpenOptions::default()).unwrap();
+        store.whole_graph().unwrap();
+        store.watch.stop_background_for_test();
+        let core = &store.watch.core;
+        fs::write(&path, "{:favorites [\"B\"]}\n").unwrap();
+        std::thread::scope(|scope| {
+            // Holds the restore between its read of the file and its end.
+            let served = core.config.read().unwrap();
+            scope.spawn(|| core.restore_config(&path));
+            while core.graph.current_config().favorites != ["B"] {
+                std::thread::yield_now();
+            }
+            fs::write(&path, "{:favorites [\"C\"]}\n").unwrap();
+            drop(served);
+        });
+        store.refresh(crate::Depth::Stamps).unwrap();
+        assert_eq!(store.config().favorites, ["C"]);
         store.close();
         fs::remove_dir_all(root).unwrap();
     }

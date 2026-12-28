@@ -918,7 +918,7 @@ impl Core {
                 snapshot.remove(&path);
             }
             if id.as_str() == crate::model::memory_graph::CONFIG_FILE {
-                self.commit_config(&path, || current);
+                self.commit_config(&path, current);
             } else if id.as_str() == "logseq/custom.css" {
                 *self.custom_css_stamp.lock().unwrap() = current;
             }

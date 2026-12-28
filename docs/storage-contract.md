@@ -1989,9 +1989,13 @@ a window opens each page in `unsaved` as soon as that page loads, in any view, a
 the page takes no input until the host's text is shown; when the host cannot give
 it, the window asks again after 1 s. The window keeps the page open until that text is
 in its file (`HostClient.owes`), so no later view reads the old file. Without this the page showed its file, and an
-early key replaced the recovered text and its only copy. A page not in `unsaved`
-costs no call. Wire-only; unit cost: one Open per listed page (nothing persisted).
+early key replaced the recovered text and its only copy. A file can be deleted after
+the window bound, so while such a text waits a page without a file asks the host too:
+it takes input once the host answered with the text or with none. A page with a file
+not in `unsaved` costs no call. Wire-only; unit cost: one Open per listed page, and per
+page without a file loaded while a text waits (nothing persisted).
 Proof `src/document/host/wiring.heldText.test.ts`, `scripts/e2e-cut-off-work.mjs`,
+`src/document/host/nativeConformance.test.ts`,
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `s9_draft_status_names_recovered_and_unsaved_pages`,
 `src/graphDraftStatus.test.tsx`.
