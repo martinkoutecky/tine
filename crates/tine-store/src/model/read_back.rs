@@ -53,6 +53,18 @@ pub struct ReadBack {
 }
 
 impl ReadBack {
+    /// Whether the file holds what was written (`false`: another program's
+    /// version); an error when it kept changing, so neither can be said.
+    pub fn holds_written(&self) -> io::Result<bool> {
+        match self.written {
+            Ok(_) => Ok(true),
+            Err(UncertainProof::PublicationDiffers) => Ok(false),
+            Err(_) => Err(io::Error::other(
+                "the file kept changing as it was read back",
+            )),
+        }
+    }
+
     /// The bytes the deciding read found, or for a stream only their revision.
     pub fn into_bytes(self) -> Result<Vec<u8>, FileRev> {
         match self.found {

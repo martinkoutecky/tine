@@ -1239,6 +1239,8 @@ impl core::marker::StructuralPartialEq for tine_query::QueryInput
 pub enum tine_query::SourceRefusal
 pub tine_query::SourceRefusal::TooDeep
 pub tine_query::SourceRefusal::TooLarge
+impl tine_query::SourceRefusal
+pub fn tine_query::SourceRefusal::published_message(self) -> alloc::string::String
 impl core::clone::Clone for tine_query::SourceRefusal
 pub fn tine_query::SourceRefusal::clone(&self) -> tine_query::SourceRefusal
 impl core::cmp::Eq for tine_query::SourceRefusal

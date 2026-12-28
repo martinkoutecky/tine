@@ -1,6 +1,6 @@
 import { createEffect, on } from "solid-js";
 import {
-  activeSurface, caretRequest, clearFocusSurface, editingId, editingOwner, focusSurfaceFor, type CaretPos,
+  caretRequest, clearFocusSurface, editingId, focusSurfaceFor, type CaretPos,
 } from "../document";
 import { documentOf } from "../windowRealm";
 
@@ -33,8 +33,7 @@ export function focusMountedEditor(
     // The stamp covers siblings in one render flush. The active surface also
     // covers a later mount, e.g. a retained page in a newly opened sidebar.
     // Scoped clicks already name one occurrence and must focus immediately.
-    const want = focusSurfaceFor(id)
-      ?? (editingOwner() === null ? activeSurface() ?? undefined : undefined);
+    const want = focusSurfaceFor(id);
     if (want === undefined || want === surface) {
       take(again);
       // Siblings mounting in this flush must still see the stamp.

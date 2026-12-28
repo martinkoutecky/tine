@@ -197,11 +197,12 @@ pub fn tine_files::directory_durability::sync_directory_witness(&std::path::Path
 pub fn tine_files::directory_durability::sync_private_directory(&std::path::Path) -> std::io::error::Result<()>
 pub mod tine_files::file_lock
 pub struct tine_files::file_lock::FileLock(_)
+impl tine_files::file_lock::FileLock
+pub fn tine_files::file_lock::FileLock::file(&self) -> &std::fs::File
+pub fn tine_files::file_lock::FileLock::try_hold(std::fs::File) -> std::io::error::Result<core::option::Option<Self>>
 impl core::ops::drop::Drop for tine_files::file_lock::FileLock
 pub fn tine_files::file_lock::FileLock::drop(&mut self)
 pub fn tine_files::file_lock::lock_exclusive_until(&std::path::Path, std::time::Instant) -> std::io::error::Result<core::option::Option<tine_files::file_lock::FileLock>>
-pub fn tine_files::file_lock::try_lock_file(&std::fs::File) -> std::io::error::Result<bool>
-pub fn tine_files::file_lock::unlock_file(&std::fs::File)
 pub mod tine_files::file_source
 pub enum tine_files::file_source::FileSource<C>
 pub tine_files::file_source::FileSource::Disk

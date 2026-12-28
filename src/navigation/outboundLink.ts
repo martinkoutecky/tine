@@ -4,7 +4,7 @@ import { msg } from "../i18n";
 import { bindingOwner, graphOwner, ownedWhen, readOwned } from "../owned";
 import { captureShowSignal } from "../captureShow";
 import { withFileConsent } from "./fileConsent";
-import { anchorDecision, linkScheme, refusedLinkScheme, rememberableLinkScheme } from "../names";
+import { linkOpening } from "../names";
 import { loadLinkSchemeSettings, rememberedLinkSchemes, setLinkSchemeRemembered } from "../prefs/state";
 import { askLinkScheme } from "../linkSchemePrompt";
 
@@ -22,14 +22,13 @@ import { askLinkScheme } from "../linkSchemePrompt";
  *  the default) or always (a caret-followed URL, which stays meaningful across
  *  a graph switch). Resolves when handled; never rejects. */
 export async function openOutboundLink(dest: string, graphScoped = true): Promise<void> {
-  const decision = anchorDecision(dest);
-  const scheme = linkScheme(dest);
-  if (scheme === "file" && decision !== "drop") return openFileLink(dest);
+  const opening = linkOpening(dest);
+  if (opening.kind === "file") return openFileLink(dest);
   const owner = ownedWhen(...(graphScoped ? [graphOwner()] : []));
   try {
-    if (scheme && refusedLinkScheme(scheme)) throw new Error(`${scheme}: links are never opened`);
-    if (decision === "drop") throw new Error("that link does not name a valid destination");
-    if (scheme && rememberableLinkScheme(scheme)) {
+    if (opening.kind === "refused") throw new Error(opening.scheme ? `${opening.scheme}: links are never opened` : "that link does not name a valid destination");
+    if (opening.kind === "ask") {
+      const { scheme } = opening;
       // The prompt names, and the opener receives, the serialised URL the OS gets (D-20261220-QA6 IZ2);
       // the native opener refuses a confirmed link in any other spelling.
       let url = dest;
