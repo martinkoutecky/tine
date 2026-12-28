@@ -6,7 +6,10 @@ mod m4_environment_tests;
 use std::path::Path;
 use std::{fs, io};
 
-use tine_owner::register::{Folder, GraphKey};
+use tine_owner::register::{Entry, Folder, GraphKey};
+
+#[path = "root_identity_elsewhere.rs"]
+pub(crate) mod elsewhere;
 
 static CONTAINER_CHANGE: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
@@ -77,14 +80,15 @@ pub(crate) struct Orphan {
     pub(crate) old_root: String,
 }
 
-/// The unsaved texts, of pages and of boxes ([`crate::kept_text`]), that are not kept under the name of the open graph
-/// `graph` and may be offered in its `folder` ([`tine_owner::register::Entry::is_offered`]).
-pub(crate) fn find_orphans(
+/// Every graph but `open` that keeps unsaved texts, of pages or of boxes
+/// ([`crate::kept_text`]): its name in the app folder, and the graph when Tine can tell
+/// which it is. `folder` is the open graph's.
+fn keepers<'a>(
     data: &Path,
-    settings: &serde_json::Value,
-    graph: &GraphKey,
-    folder: &Folder,
-) -> Vec<Orphan> {
+    settings: &'a serde_json::Value,
+    open: &GraphKey,
+    folder: &'a Folder,
+) -> impl Iterator<Item = (String, Option<Entry>)> + 'a {
     let dirs = fs::read_dir(data.join("drafts-v2")).into_iter().flatten();
     let pages = dirs.flatten().filter(|entry| {
         entry.file_type().is_ok_and(|kind| kind.is_dir())
@@ -94,18 +98,47 @@ pub(crate) fn find_orphans(
     let mut ids: Vec<_> = pages.chain(crate::kept_text::graphs_in(data)).collect();
     ids.sort();
     ids.dedup();
-    let mut found = vec![];
-    for id in ids {
-        if id == graph.id() || !valid_graph_id(&id) {
-            continue;
-        }
+    let open = open.id();
+    ids.retain(|id| *id != open && valid_graph_id(id));
+    ids.into_iter().map(|id| {
         let owner = GraphKey::whose(settings, &[&folder.place], |key| key.id() == id);
-        if let Some((_, owner)) = owner.filter(|(_, owner)| owner.is_offered(folder)) {
-            let old_root = owner.called();
-            found.push(Orphan { id, old_root });
-        }
-    }
-    found
+        (id, owner.map(|(_, owner)| owner))
+    })
+}
+
+/// The device setting that names whose texts the user wants no reminder of.
+const NOT_REMINDED: &str = "kept_texts_not_reminded";
+
+/// Whether the start of a graph may remind of the texts kept under the name `id`.
+fn reminds(settings: &serde_json::Value, id: &str) -> bool {
+    let off = settings[NOT_REMINDED].as_array();
+    !off.is_some_and(|off| off.iter().any(|name| name == id))
+}
+
+fn set_reminder(settings: &mut serde_json::Value, id: &str, on: bool) {
+    let mut off = settings[NOT_REMINDED]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    off.retain(|name| name != id);
+    off.extend((!on).then(|| id.into()));
+    settings[NOT_REMINDED] = off.into();
+}
+
+/// The [`keepers`] whose texts may be offered in `folder`
+/// ([`tine_owner::register::Entry::is_offered`]), but those the user wants no reminder of.
+pub(crate) fn find_orphans(
+    data: &Path,
+    settings: &serde_json::Value,
+    graph: &GraphKey,
+    folder: &Folder,
+) -> Vec<Orphan> {
+    let offered = keepers(data, settings, graph, folder).filter_map(|(id, owner)| {
+        let owner = owner.filter(|owner| owner.is_offered(folder) && reminds(settings, &id))?;
+        let old_root = owner.called();
+        Some(Orphan { id, old_root })
+    });
+    offered.collect()
 }
 
 fn valid_graph_id(id: &str) -> bool {
@@ -500,25 +533,25 @@ mod tests {
     }
     /// Texts kept for the graph `key`, and the settings after a graph was opened in
     /// each of `opened`.
-    fn kept(data: &Path, key: &GraphKey) {
+    pub(super) fn kept(data: &Path, key: &GraphKey) {
         let dir = data.join("drafts-v2").join(key.id());
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("vehicle"), b"typed").unwrap();
     }
 
-    fn open(settings: &mut Value, folder: &Path) -> GraphKey {
+    pub(super) fn open(settings: &mut Value, folder: &Path) -> GraphKey {
         let folder = Folder::read(folder);
         let (key, _) = folder.graph(settings);
         crate::settings::arrive(settings, &folder, &folder);
         key
     }
 
-    fn graph_with_id(root: &Path, id: &str) {
+    pub(super) fn graph_with_id(root: &Path, id: &str) {
         fs::create_dir_all(root.join("logseq")).unwrap();
         fs::write(root.join("logseq/tine-graph-id"), format!("{id}\n")).unwrap();
     }
 
-    const ID: &str = "7b0e2c1a-5d3f-4e8a-9c41-0123456789ab";
+    pub(super) const ID: &str = "7b0e2c1a-5d3f-4e8a-9c41-0123456789ab";
 
     #[test]
     fn orphan_detection_ignores_a_present_old_graph() {

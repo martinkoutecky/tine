@@ -1038,8 +1038,7 @@ fn planning_on_a_block_without_title_text_goes_after_an_empty_first_line() {
 }
 
 /// Replacing or clearing a date on a block without title text keeps the empty
-/// first line; a date written on the first line by an older Tine is replaced
-/// where it is.
+/// first line.
 #[test]
 fn replace_and_clear_below_an_empty_first_line() {
     let lb = ":LOGBOOK:\nCLOCK: [2026-10-01 Wed 10:00]\n:END:";
@@ -1069,11 +1068,6 @@ fn replace_and_clear_below_an_empty_first_line() {
             edit(&cleared, Some("<2026-10-09 Fri>")),
             format!("\nSCHEDULED: <2026-10-09 Fri>\n{lb}"),
             "org={org}"
-        );
-        // Development's first-line shape is replaced in place.
-        assert_eq!(
-            edit("SCHEDULED: <2026-10-03 Sat>", Some("<2026-10-09 Fri>")),
-            "SCHEDULED: <2026-10-09 Fri>"
         );
     }
     // A titled block is unchanged by the rule.
@@ -1142,5 +1136,337 @@ fn opaque_regions_travel_in_json_and_in_the_binary_form() {
         let bytes = postcard::to_stdvec(regions).unwrap();
         let back: tine_text::block_regions::BlockRegions = postcard::from_bytes(&bytes).unwrap();
         assert_eq!(&back, regions);
+    }
+}
+
+/// GH #1012, the way back: a date picked on a block an older Tine dated on its first
+/// line takes that date's place below an empty first line, and is read there. A date
+/// of another kind and other words stay.
+#[test]
+fn a_picked_date_replaces_the_first_line_date_of_its_kind() {
+    const OLD: &str = "SCHEDULED: <2026-10-03 Sat 09:30 .+1w>";
+    const NEW: &str = "SCHEDULED: <2026-10-09 Fri>";
+    const D: &str = "DEADLINE: <2026-10-04 Sun>";
+    const LB: &str = ":LOGBOOK:\nCLOCK: [2026-10-01 Thu 10:00]\n:END:";
+    const ASK: &str = "SCHEDULED: <ask Alice about the release>";
+    const LATER: &str = "SCHEDULED: <2026-10-03 100 people>";
+    const BARE: &str = "SCHEDULED: <2026-10-03>";
+    const RANGE: &str = "SCHEDULED: <2026-10-03 09:00-10:00>";
+    const LONG: &str = "SCHEDULED: <2026-10-03 Sat 09:00-10:00>";
+    const OPEN: &str = "SCHEDULED: <2026-10-03 09:00";
+    const PROPS: &str = ":PROPERTIES:\n:id: 6679-abc\n:END:";
+    let cases = [
+        (OLD.to_string(), format!("\n{NEW}")),
+        // Only the date lsdoc reads at the start of the line is replaced. One without a
+        // weekday, a later one, and words in the brackets stand as they are.
+        (BARE.into(), format!("{BARE}\n{NEW}")),
+        (RANGE.into(), format!("{RANGE}\n{NEW}")),
+        (format!("{D} {OLD}"), format!("{D} {OLD}\n{NEW}")),
+        (format!("{D} {LONG}"), format!("{D} {LONG}\n{NEW}")),
+        (format!("{OLD}  {LONG} "), format!("{LONG} \n{NEW}")),
+        (format!("{BARE} {OLD}"), format!("{BARE} {OLD}\n{NEW}")),
+        (format!("{OPEN}\nmore"), format!("{OPEN}\n{NEW}\nmore")),
+        (ASK.into(), format!("{ASK}\n{NEW}")),
+        (LATER.into(), format!("{LATER}\n{NEW}")),
+        (format!("{OLD}  \n{LB}"), format!("\n{NEW}\n{LB}")),
+        (format!("{OLD}\n{PROPS}"), format!("\n{NEW}\n{PROPS}")),
+        (format!("{OLD}\nmore text"), format!("\n{NEW}\nmore text")),
+        (format!("{OLD} {D}"), format!("{D}\n{NEW}")),
+        (D.to_string(), format!("{D}\n{NEW}")),
+        (format!("{OLD}\n{OLD}"), format!("\n{NEW}")),
+        // The date is asked for in the text without the old title: here it is read.
+        (format!("{OLD}\n: meaning"), format!("\n{NEW}\n: meaning")),
+        // Words beside it: the block's date as before, and still its date after.
+        (format!("{OLD} call Bob"), format!("\n{NEW}\n call Bob")),
+    ];
+    for org in [false, true] {
+        for nl in ["\n", "\r\n"] {
+            for (raw, expected) in &cases {
+                if nl == "\r\n" && !raw.contains('\n') {
+                    continue; // a one-line block has no line ending to follow
+                }
+                let (raw, expected) = (raw.replace('\n', nl), expected.replace('\n', nl));
+                let out = parse(&raw, org)
+                    .apply(&raw, org, planning("Scheduled", "<2026-10-09 Fri>"))
+                    .unwrap();
+                assert_eq!(out, expected, "org={org} {raw:?}");
+                let mut block = tine_text::doc::DocBlock::new(&out);
+                block.set_org(org);
+                assert_eq!(block.scheduled(), Some("2026-10-09 Fri"), "{out:?}");
+            }
+        }
+    }
+}
+
+/// GH #1012: clearing a date takes away every date the picker acts on, the one the title
+/// line starts with too. Every other date on that line and other words stay.
+#[test]
+fn clearing_a_date_takes_the_first_line_date_of_its_kind_too() {
+    const OLD: &str = "SCHEDULED: <2026-10-03 Sat 09:30 .+1w>";
+    const D: &str = "DEADLINE: <2026-10-04 Sun>";
+    const LB: &str = ":LOGBOOK:\nCLOCK: [2026-10-01 Thu 10:00]\n:END:";
+    const ASK: &str = "SCHEDULED: <ask Alice about the release>";
+    const BARE: &str = "SCHEDULED: <2026-10-03 09:30 .+1w>";
+    let cases = [
+        (OLD.to_string(), String::new()),
+        (BARE.into(), BARE.into()),
+        (format!("{BARE}\n{OLD}\nmore"), format!("{BARE}\nmore")),
+        (format!("{OLD}\n{LB}"), format!("\n{LB}")),
+        (format!("{OLD}\nmore text"), "\nmore text".into()),
+        (format!("{OLD} {D}"), D.into()),
+        (format!("{D} {OLD}\nmore"), format!("{D} {OLD}\nmore")),
+        (format!("{OLD}\n{D}"), format!("\n{D}")),
+        (format!("{OLD}\n{OLD}\n{D}\nmore"), format!("\n{D}\nmore")),
+        (D.into(), D.into()),
+        (ASK.into(), ASK.into()),
+        (format!("{ASK}\n{OLD}\nmore"), format!("{ASK}\nmore")),
+    ];
+    for org in [false, true] {
+        for nl in ["\n", "\r\n"] {
+            for (raw, expected) in &cases {
+                let (raw, expected) = (raw.replace('\n', nl), expected.replace('\n', nl));
+                let clear = Edit::Planning {
+                    which: "Scheduled".into(),
+                    value: None,
+                };
+                let out = parse(&raw, org).apply(&raw, org, clear).unwrap();
+                assert_eq!(out, expected, "org={org} {raw:?}");
+                let after = parse(&out, org);
+                assert_eq!(after.picked_over_date("Scheduled"), None, "{out:?}");
+            }
+        }
+    }
+}
+
+/// GH #1012: every small block, every clear and every write of a date: the dates the
+/// picker acts on go, the new one is the block's, and all else stands in its order.
+#[test]
+fn a_date_written_or_cleared_leaves_the_rest_of_every_small_block() {
+    const ROWS: [&str; 4] = ["SCHEDULED:", "DEADLINE:", "word", ""];
+    const TITLES: [&[&str]; 18] = [
+        &[""],
+        &["title"],
+        &["SCHEDULED: <2026-10-01>"],
+        &["SCHEDULED: <2026-10-01 09:00-10:00>"],
+        &["SCHEDULED: <2026-10-01 call Bob>"],
+        &["SCHEDULED: <ask Alice about the release>"],
+        &["SCHEDULED: <2026-10-01"],
+        &["SCHEDULED: <2026-10-01 Thu"],
+        &["SCHEDULED: <2026-10-01>", "DEADLINE: <2026-10-02 Fri>"],
+        &["SCHEDULED: <2026-10-01>", "deadline: <2026-10-02>"],
+        &["SCHEDULED: <2026-10-01>", "CLOSED: [2026-11-21]"],
+        &["SCHEDULED: <2026-10-01 Thu>", "CLOSED: [2026-11-21]"],
+        &[
+            "DEADLINE: <2026-10-01 Thu>",
+            "SCHEDULED: <2026-10-02 Fri 09:00-10:00>",
+        ],
+        &["SCHEDULED: <2026-10-01 Thu 09:30 .+1w>"],
+        &["DEADLINE: <2026-10-01 Thu>"],
+        &["SCHEDULED: <2026-10-01 Thu>", "call Bob"],
+        &["SCHEDULED: <2026-10-01 Thu>", "DEADLINE: <2026-10-02 Fri>"],
+        &["DEADLINE: <2026-10-01 Thu>", "SCHEDULED: <2026-10-02 Fri>"],
+    ];
+    // Each date below the title is its own; the middle one has a time and a repeat.
+    let row = |row: usize, at: usize| match (ROWS[row], at) {
+        (key, 1) if row < 2 => format!("{key} <2026-10-11 Sun 10:00 ++2d>"),
+        (key, _) if row < 2 => format!("{key} <2026-10-1{at} {}>", ["Sat", "", "Mon"][at]),
+        (text, _) => text.to_string(),
+    };
+    let mut bodies: Vec<Vec<String>> = vec![vec![]];
+    for at in 0..3 {
+        let longest: Vec<_> = bodies.iter().filter(|b| b.len() == at).cloned().collect();
+        for body in longest {
+            bodies.extend((0..ROWS.len()).map(|r| [body.clone(), vec![row(r, at)]].concat()));
+        }
+    }
+    assert_eq!(bodies.len(), 85);
+    let bodies = &bodies;
+    let forms = (0..8).map(|n| (["\n", "\r\n"][n & 1], n & 2 > 0, n & 4 > 0));
+    let every = |(nl, end, org): (&str, bool, bool)| {
+        for (title, body) in TITLES
+            .iter()
+            .flat_map(|t| bodies.iter().map(move |b| (t, b)))
+        {
+            let mut raw = [&[title.join(" ")], &body[..]].concat().join(nl);
+            raw.push_str(if end { nl } else { "" });
+            for (which, value) in ["Scheduled", "Deadline"].into_iter().flat_map(|which| {
+                [
+                    None,
+                    Some("<2026-11-09 Mon>"),
+                    Some("<2026-11-09 Mon 08:15 .+1w>"),
+                ]
+                .map(|value| (which, value))
+            }) {
+                let label = format!("org={org} {raw:?} {which} {value:?}");
+                let edit = |raw: &str| {
+                    let edit = Edit::Planning {
+                        which: which.into(),
+                        value: value.map(Into::into),
+                    };
+                    std::panic::catch_unwind(|| parse(raw, org).apply(raw, org, edit).unwrap())
+                        .unwrap_or_else(|_| panic!("{label}"))
+                };
+                let out = edit(&raw);
+                let key = format!("{}:", which.to_uppercase());
+                let new = value.map(|value| format!("{key} {value}"));
+                let mut rest = out.clone();
+                if let Some(new) = &new {
+                    assert_eq!(out.matches(new.as_str()).count(), 1, "{label} -> {out:?}");
+                    rest = out.replacen(new.as_str(), "", 1);
+                }
+                // What stands beside the dates taken, word for word and in its order.
+                // On the title line that is the first, if lsdoc reads it: a word after the
+                // day is a weekday to it, any word.
+                let weekday = [" Thu", " call"].iter().any(|word| title[0].contains(word));
+                let first = title[0].starts_with(&key) && weekday && title[0].ends_with('>');
+                let own = body.iter().map(String::as_str);
+                let own = own.filter(|text| !text.starts_with(&key));
+                let kept = title.iter().copied().skip(usize::from(first)).chain(own);
+                let kept: Vec<_> = kept.flat_map(str::split_whitespace).collect();
+                let left: Vec<_> = rest.split_whitespace().collect();
+                assert_eq!(left, kept, "{label} -> {out:?}");
+                let bare = |text: &str| text.replace("\r\n", "").contains(['\r', '\n']);
+                assert!(!raw.contains("\r\n") || !bare(&out), "{label} -> {out:?}");
+                let mut block = tine_text::doc::DocBlock::new(&out);
+                block.set_org(org);
+                let shown = [block.scheduled(), block.deadline()][usize::from(which == "Deadline")];
+                assert_eq!(
+                    shown,
+                    value.map(|v| &v[1..v.len() - 1]),
+                    "{label} -> {out:?}"
+                );
+                let picked = parse(&out, org).picked_over_date(which).is_some();
+                assert_eq!(picked, value.is_some(), "{label} -> {out:?}");
+                if value.is_none() {
+                    assert_eq!(edit(&out), out, "again: {label}");
+                }
+            }
+        }
+    };
+    std::thread::scope(|threads| {
+        for form in forms {
+            threads.spawn(move || every(form));
+        }
+    });
+}
+
+/// GH #1012: the picker starts from the date its pick replaces, with the time and repeat,
+/// also where that date is title text; it starts from none a pick leaves standing.
+#[test]
+fn the_picker_starts_from_the_date_a_pick_replaces() {
+    let week = serde_json::json!([["Dotted"], ["Week"], 1]);
+    for org in [false, true] {
+        for (raw, day, timed) in [
+            ("SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", 21, true),
+            // The block's own date comes before the one in its title.
+            (
+                "SCHEDULED: <2026-11-21 Sat>\nSCHEDULED: <2026-11-22 Sun>",
+                22,
+                false,
+            ),
+        ] {
+            let regions = parse(raw, org);
+            let date = regions.picked_over_date("Scheduled").unwrap();
+            assert_eq!(date["date"]["day"], day, "org={org} {raw:?}");
+            assert_eq!(date["time"]["hour"] == 9, timed, "org={org} {raw:?}");
+            assert_eq!(date["repetition"] == week, timed, "org={org} {raw:?}");
+        }
+        for raw in [
+            "SCHEDULED: <ask Alice>",
+            "SCHEDULED: <2026-11-21>",
+            "SCHEDULED: <2026-11-21 09:00-10:00>",
+            "DEADLINE: <2026-11-20 Fri> SCHEDULED: <2026-11-21 Sat>",
+            "DEADLINE: <2026-11-20 Fri>",
+            "<2026-11-20 Fri>",
+            "x",
+        ] {
+            assert_eq!(parse(raw, org).picked_over_date("Scheduled"), None, "{raw}");
+        }
+    }
+}
+
+/// GH #1012: no edit turns a dated block into an undated one by leaving its date as
+/// the first line. Every edit that can empty the lines above a date, both formats.
+#[test]
+fn an_edit_never_leaves_a_blocks_date_as_its_first_line() {
+    const S: &str = "SCHEDULED: <2026-10-03 Sat>";
+    let remove = |key: &str| Edit::Property {
+        key: key.into(),
+        value: None,
+        exact: false,
+    };
+    let drawer = |rows: &str| format!(":PROPERTIES:\n{rows}\n:END:\n");
+    let mut cases = Vec::new();
+    for date in [
+        S,
+        "SCHEDULED: <2026-10-03>",
+        "SCHEDULED: <2026-10-03 09:00",
+        "\u{feff}SCHEDULED: <2026-10-03 Sat>",
+        "CLOSED: [2026-10-03 Sat]",
+    ] {
+        cases.extend([
+            (false, format!("foo:: bar\n{date}"), remove("foo")),
+            (false, format!("id:: x1\n{date}"), remove("id")),
+            (false, format!("id:: x1\n{date}"), Edit::Visible),
+            (
+                false,
+                format!("collapsed:: true\n{date}"),
+                Edit::Fold { value: None },
+            ),
+            (
+                false,
+                format!("id:: x1\n{date}"),
+                Edit::StripCopy { template: true },
+            ),
+            (
+                true,
+                format!("{}{date}", drawer(":foo: bar")),
+                remove("foo"),
+            ),
+            (true, format!("{}{date}", drawer(":id: x1")), Edit::Visible),
+            (
+                true,
+                format!("{}{date}", drawer(":id: x1")),
+                Edit::StripCopy { template: true },
+            ),
+        ]);
+    }
+    for (org, raw, edit) in cases {
+        let label = format!("org={org} {raw:?} {edit:?}");
+        let date = raw.lines().last().unwrap().to_string();
+        let out = parse(&raw, org).apply(&raw, org, edit).unwrap();
+        assert_eq!(out, format!("\n{date}"), "{label}");
+    }
+    // CRLF keeps its line ending.
+    let raw = format!("foo:: bar\r\n{S}");
+    let out = parse(&raw, false).apply(&raw, false, remove("foo"));
+    assert_eq!(out.unwrap(), format!("\r\n{S}"));
+    // A copy that loses the id it shares keeps its date.
+    let raw = format!("id:: x1\n{S}");
+    let out = parse(&raw, false).strip_primary_id(&raw, false);
+    assert_eq!(out, format!("\n{S}"));
+    // A date that was title text before the edit stays title text.
+    let raw = format!("{S}\nfoo:: bar");
+    let out = parse(&raw, false).apply(&raw, false, remove("foo"));
+    assert_eq!(out.unwrap(), S);
+}
+
+/// `title_dates` is in the window's JSON only when there are any, and always in the
+/// checkpoint's positional binary form.
+#[test]
+fn title_dates_travel_in_json_and_in_the_binary_form() {
+    for (raw, titled, date) in [
+        ("x\nSCHEDULED: <2026-10-03 Sat>", false, false),
+        ("SCHEDULED: <2026-10-03>", true, false),
+        ("SCHEDULED: <2026-10-03 Sat>", true, true),
+    ] {
+        let regions = parse(raw, false);
+        assert_eq!(regions.title_dates.is_some(), titled);
+        assert_eq!(regions.title_date.is_some(), date);
+        let json = serde_json::to_string(&regions).unwrap();
+        assert_eq!(json.contains("title_date"), titled);
+        let bytes = postcard::to_stdvec(&regions).unwrap();
+        let back: tine_text::block_regions::BlockRegions = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(back, regions);
     }
 }

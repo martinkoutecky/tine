@@ -780,13 +780,16 @@ retiring host of either draft namespace skips the entire relocation.
 Sealed zips stay
 byte-for-byte unchanged; only iOS accepts their validated pre-rebase root.
 
-After open, background orphan detection reads device draft namespaces and
-checks known old roots, without reading graph contents. Each namespace needs
-one listing plus at most two listings of its known skeleton subdirectories;
-the census is bounded by 3G+1 listings, with zero work per edit. Nonempty drafts
-whose old root is unknown or no longer canonical get a sticky per-open notice
-saying the graph may be moved or unavailable (for example, a disconnected drive):
-Recover into this graph / Not now. Dismissal is not persisted. Explicit recovery
+After open, background orphan detection reads device draft namespaces and the
+kept-text folders, and checks known old roots, without reading graph contents. Each
+draft namespace needs one listing plus at most two listings of its known skeleton
+subdirectories; the census is bounded by 3G+1 listings, with zero work per edit.
+Every namespace but the open graph's that holds something is answered for once
+(`root_identity::keepers`). Those that may be offered here (the graph's folder is
+gone, or is this one, or its place is unknown and this folder has its id) get a
+sticky per-open notice saying the graph may be moved or unavailable (for example,
+a disconnected drive): Look at the texts / Recover into this graph / Not now. Dismissal is not persisted; the reminder can be ended for one namespace on
+this device (below). Explicit recovery
 stops the current host through the saved-stop barrier, holds both desktop owner
 locks, renames only into a census-empty target, and relaunches ordinary draft
 recovery. Base mismatches remain conflicts. A failed stop, uncheckable census,
@@ -796,6 +799,21 @@ namespaces. Only the current target slot under its saved-stop barrier is exempt;
 another slot at the same path is not. A completed rename with a failed parent
 sync reports “moved, durability not witnessed”, rebinds the relaunched host and
 warns the user to keep it open; it is distinct from a rename that did not happen.
+
+**Texts of other graphs** (`root_identity_elsewhere.rs`). A graph is here when there
+is a folder where it was last called and the register says that this graph is in it
+(`Entry::is_here`, which asks `Folder::graph`); else it is not here, and neither is one
+that Tine cannot name. On iOS a graph not opened since the app got a new container
+counts as not here. "Unsaved work" lists what graphs that are not here keep, and what
+the open graph is offered: page texts (the newest of a page first) and box texts,
+whole, and every file or folder that cannot be read, by name, without hiding the
+others. They are never opened, saved or removed from there: nothing in Tine deletes
+another graph's texts, and with its folder back they are with it. All graphs says how
+many graphs that are not here keep texts; that and the notice read no text. The list
+reads the texts when it opens. A graph that is here and is not the open one is not
+listed; its texts wait for it. A group that the notice offers has a checkbox for the
+reminder: off, its namespace is in `kept_texts_not_reminded` in the device settings
+and no graph gets a notice for it; the list and All graphs do not change.
 
 Linux and macOS use the existing account owner namespace; Windows now uses
 SHGetKnownFolderPath(FOLDERID_LocalAppData)/tine-owners, independent of the

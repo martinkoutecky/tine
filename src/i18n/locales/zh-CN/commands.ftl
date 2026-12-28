@@ -219,7 +219,8 @@ command-editor-new-sibling-after-subtree = 在此块的子块之后新建块
 command-editor-select-embedding-block = 选择嵌入所在块
 command-editor-remove-author = 移除作者
 
-command-editor-collapse-children = 折叠（一层）
+command-editor-collapse-children = 折叠子块
+command-editor-collapse-one-level = 折叠（一层）
 
 command-editor-expand-children = 展开（一层）
 
@@ -318,3 +319,4 @@ command-sidebar-open-today = 在右侧边栏打开今天的日记
 command-sidebar-open-current-page = 在右侧边栏打开当前页面
 command-favorites-write-to-config = 将收藏写入 config.edn
 command-ui-unsaved-work = 未保存的内容
+all-graphs-missing-texts = 不在此处的图谱的未保存文字（{ $count }）

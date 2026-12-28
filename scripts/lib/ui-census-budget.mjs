@@ -34,11 +34,11 @@ const mobileMenu = (key, budget) => ({ env: "mobile", budget, what: `rows, menu.
 export const SURFACES = Object.freeze({
   // --- Commands: registries, no rendering ---------------------------------
   // GH #805 (0.10 lane brief): Quit Tine must be remappable in Shortcuts.
-  "commands.registry": { env: "desktop", budget: 162, // +1 Unsaved work, GH #1041; +2 beginning / end of block, GH #1110; +1 Go to today's journal, GH #1061; +2 open-comments review (this page / the graph), margin DESIGN §12 (D-20261108-MC4 family); +2 sidebar commands, GH #928; +1 Write favorites to config.edn
+  "commands.registry": { env: "desktop", budget: 163, // +1 Unsaved work, GH #1041; +2 beginning / end of block, GH #1110; +1 Go to today's journal, GH #1061; +2 open-comments review (this page / the graph), margin DESIGN §12 (D-20261108-MC4 family); +2 sidebar commands, GH #928; +1 Write favorites to config.edn; +1 Collapse (one level), GH #1022
     what: "command ids in the Shortcuts list (remappable)", source: "src/actions/keybindings.ts COMMANDS via commandDefaults()" },
   "commands.registry.editor": { env: "desktop", budget: 29, // +2 beginning / end of block, GH #1110
     what: "editor-scope command ids", source: "commandDefaults() rows with scope \"editor\"" },
-  "commands.palette": { env: "desktop", budget: 99, // +1 Unsaved work, GH #1041; +1 Go to today's journal, GH #1061; +2 open-comments review commands, margin DESIGN §12; +1 open today in sidebar, GH #928; +1 Remove author listed without a block in play, GH #918
+  "commands.palette": { env: "desktop", budget: 100, // +1 Unsaved work, GH #1041; +1 Go to today's journal, GH #1061; +2 open-comments review commands, margin DESIGN §12; +1 open today in sidebar, GH #928; +1 Remove author listed without a block in play, GH #918; +1 Collapse (one level), GH #1022
     what: "built-in rows in the command palette (plugin rows excluded)", source: "paletteCommands() minus plugin: ids; a registry command with paletteHidden stays out of it" },
   "keys.builtin": { env: "desktop", budget: 23, what: "non-remappable builtin key rows (documentation only)", source: "src/actions/keybindings.ts BUILTIN_KEYS" },
   "slash.menu": { env: "desktop", budget: 54, // +1 Markdown table, GH #1046
@@ -72,12 +72,12 @@ export const SURFACES = Object.freeze({
   "settings.about.open": settingsOpen("about", 8),
 
   // --- Context menus (top-level rows; submenu entries are counted apart) ----
-  "menu.block.plain": { env: "desktop", budget: 17, what: "text rows, block bullet menu, one writable block", source: "ContextMenu mounted on a plain block" },
+  "menu.block.plain": { env: "desktop", budget: 18, what: "text rows, block bullet menu, one writable block", source: "ContextMenu mounted on a plain block" }, // +1 Collapse (one level), GH #1022
   "menu.block.colors": { env: "desktop", budget: 8, what: "background-colour swatches in the block menu", source: "ContextMenu ctx-color buttons" },
   "menu.block.headings": { env: "desktop", budget: 8, what: "heading buttons in the block menu", source: "ContextMenu ctx-h buttons" },
-  "menu.block.full": { env: "desktop", budget: 21, what: "text rows, block bullet menu with every conditional row present", source: "ContextMenu on a block with children, a template property, a trailing pipe table and selected rendered words" },
+  "menu.block.full": { env: "desktop", budget: 22, what: "text rows, block bullet menu with every conditional row present", source: "ContextMenu on a block with children, a template property, a trailing pipe table and selected rendered words" }, // +1 Collapse (one level), GH #1022
   "menu.block.full.nested": { env: "desktop", budget: 3, what: "submenu entries inside the full block menu (Show children as)", source: "ContextMenu .ctx-submenu-menu rows of the full block" },
-  "menu.block.multi": { env: "desktop", budget: 16, what: "text rows, block menu on a two-block selection", source: "ContextMenu with two plain blocks selected" },
+  "menu.block.multi": { env: "desktop", budget: 17, what: "text rows, block menu on a two-block selection", source: "ContextMenu with two plain blocks selected" }, // +1 Collapse (one level), GH #1022
   "menu.block.readonly": { env: "desktop", budget: 6, what: "text rows, block menu on a block of a read-only page", source: "ContextMenu on a read-only page" },
   "menu.page.link": { env: "desktop", budget: 14, what: "rows, page menu from a link, sidebar row or title (no file actions)", source: "ContextMenu page kind, fileActions false, icon set so Remove page icon is present" },
   "menu.page.header.page": { env: "desktop", budget: 17, what: "rows, page header menu of an ordinary page (file actions, icon, rename, delete)", source: "ContextMenu page kind, fileActions true" },
@@ -103,10 +103,10 @@ export const SURFACES = Object.freeze({
   "mobile.keyboardToolbar": { env: "mobile", budget: 15, what: "buttons in the mobile keyboard toolbar (with Hide keyboard)", source: "MobileKeyboardToolbar mounted by the app shell on an Android build" },
   "mobile.keyboardToolbar.withNavigation": { env: "mobile", budget: 19, what: "buttons in the keyboard toolbar while the keyboard is up with Navigation buttons at the bottom on (the 15 above plus Sidebar, Search, Back, Forward; GH #598, D-20261019-N2)", source: "MobileKeyboardToolbar with the App's navigation group, keyboard simulated up" },
   "mobile.bottomBar": { env: "mobile", budget: 4, what: "buttons in the bottom navigation row (Navigation buttons at the bottom on)", source: "App .mobile-navigation-toolbar" },
-  "mobile.menu.block.plain": mobileMenu("block.plain", 17), // +1 Open in new tab, D-20261018-W1; +2 copy rows out of Copy as, GH #725
-  "mobile.menu.block.full": mobileMenu("block.full", 21), // +1 Open in new tab, D-20261018-W1; +2 copy rows out of Copy as, GH #725
+  "mobile.menu.block.plain": mobileMenu("block.plain", 18), // +1 Open in new tab, D-20261018-W1; +2 copy rows out of Copy as, GH #725; +1 Collapse (one level), GH #1022
+  "mobile.menu.block.full": mobileMenu("block.full", 22), // +1 Open in new tab, D-20261018-W1; +2 copy rows out of Copy as, GH #725; +1 Collapse (one level), GH #1022
   "mobile.menu.block.full.nested": mobileMenu("block.full.nested", 3), // Copy as left the block menu, GH #725
-  "mobile.menu.block.multi": mobileMenu("block.multi", 16), // +1 Open in new tab, D-20261018-W1; +2 copy rows out of Copy as, GH #725
+  "mobile.menu.block.multi": mobileMenu("block.multi", 17), // +1 Open in new tab, D-20261018-W1; +2 copy rows out of Copy as, GH #725; +1 Collapse (one level), GH #1022
   "mobile.menu.block.readonly": mobileMenu("block.readonly", 6), // +1 Open in new tab, D-20261018-W1
   "mobile.menu.page.link": mobileMenu("page.link", 12), // +1 Open in new tab, D-20261018-W1
   "mobile.menu.page.header.page": mobileMenu("page.header.page", 16), // +1 Show/Hide comments, D-20261107-MC3

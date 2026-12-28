@@ -329,6 +329,40 @@ fn only_ios_gives_a_graph_another_container() {
     }
 }
 
+/// A graph is here when its folder is, and not what else stands where it was.
+#[test]
+fn a_graph_is_here_when_the_folder_where_it_was_holds_it() {
+    let mut disk = Disk::new();
+    let here = |disk: &Disk, key: &str| {
+        let all = written(&disk.settings);
+        all.map(|entry| (entry.key == key, entry.is_here(&disk.settings)))
+            .find_map(|(it, here)| it.then_some(here))
+            .unwrap()
+    };
+    let place = disk.at("a").display().to_string();
+    disk.graph("a", Some(ID));
+    disk.open("a");
+    assert!(here(&disk, &place));
+    disk.rename("a", "away");
+    assert!(!here(&disk, &place));
+    disk.graph("a", Some(OTHER));
+    assert!(!here(&disk, &place), "another graph, not opened yet");
+    disk.open("a");
+    assert!(!here(&disk, &place));
+    let other = format!("{place}//{OTHER}");
+    assert!(here(&disk, &other));
+    // Back at its place, and not opened there: now the other one is not here.
+    disk.rename("a", "aside");
+    disk.rename("away", "a");
+    assert!(here(&disk, &place));
+    assert!(!here(&disk, &other));
+    disk.open("a");
+    disk.rename("a", "away");
+    disk.rename("aside", "a");
+    assert!(!here(&disk, &place));
+    assert!(here(&disk, &other), "its name is not its folder");
+}
+
 /// Damaged or lost settings, and a list an unknown version wrote.
 #[test]
 fn without_a_list_a_graph_has_the_name_of_its_path() {

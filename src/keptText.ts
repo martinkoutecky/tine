@@ -177,7 +177,7 @@ export async function flushKeptTexts(): Promise<readonly Waiting[]> {
 
 const isText = (value: unknown): value is string => typeof value === "string";
 /** The place in a file, or "other" when this Tine does not know it. */
-function placeOf(value: unknown): KeptPlace {
+export function placeOf(value: unknown): KeptPlace {
   const place = value as Record<string, unknown> | null;
   const known = !!place && (
     place.kind === "capture" ? isText(place.title)

@@ -345,3 +345,12 @@ kept-text-unreadable = { $count ->
     [one] A file with text you typed can't be read, and was left in place: { $files }
    *[other] { NUMBER($count, useGrouping: 0) } files with text you typed can't be read, and were left in place: { $files }
     }
+unsaved-elsewhere-graph = { $name } — { $folder }
+unsaved-elsewhere-unnamed = A graph Tine cannot name
+unsaved-elsewhere-unnamed-help = Tine does not know which folder this graph is in. If you still have the folder, open it as a graph instead: its texts are with it then.
+unsaved-elsewhere-help = These unsaved texts are not this graph's. Copy what you need. They stay on this device, and are with their graph when you open it again.
+unsaved-elsewhere-remind = Remind me about these texts when Tine starts
+unsaved-elsewhere-earlier = An earlier text of the same page.
+unsaved-elsewhere-deletion = A deletion that was not finished.
+unsaved-elsewhere-unreadable = Tine can't read this file or folder: { $file }
+unsaved-elsewhere-failed = Could not get at these unsaved texts: { $error }

@@ -5,9 +5,7 @@ use lsdoc::ast::{Inline, Span};
 use std::collections::HashMap;
 use tine_base::macro_names::is_query_macro_name;
 use tine_query::wire_parse::QueryTextDialect;
-use tine_query::{
-    begin_query_payload, macro_dialect, query_macro_extents, query_source_within_limit, MacroExtent,
-};
+use tine_query::{macro_dialect, query_macro_extents, query_source_within_limit, MacroExtent};
 
 pub(super) type QuerySources = Result<Vec<MacroExtent>, &'static str>;
 
@@ -19,12 +17,13 @@ pub(crate) fn query_for_export(
     org: bool,
     first: bool,
 ) -> Result<(String, QueryTextDialect, Option<String>), &'static str> {
-    let (blocks, queries) = super::body_blocks_with_queries(raw, org);
+    let (body, queries) = super::body_with_queries(raw, org);
     let queries = queries?;
-    if !query_source_within_limit(raw) && begin_query_payload(raw).is_some() {
+    let begin = super::inspect_begin_query(raw, &body);
+    if begin.is_some() && !query_source_within_limit(raw) {
         return Err("query block exceeds the query source limit");
     }
-    if let Some(begin) = super::inspect_begin_query(raw, &blocks) {
+    if let Some(begin) = begin {
         return match begin {
             super::BeginQueryInspection::Supported(begin) => {
                 let argument = if begin.keeps_block_children {

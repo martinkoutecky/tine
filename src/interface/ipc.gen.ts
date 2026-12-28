@@ -377,6 +377,41 @@ export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
 export type EditorFocusMissed = { entry: EditorFocusEntry, documentHasFocus: boolean, guard: EditorFocusGuard, targetMounted: boolean, activeTag: EditorFocusTag, activeIsBlockEditor: boolean, };
 export type EditorFocusTag = "textarea" | "input" | "button" | "select" | "iframe" | "a" | "div" | "span" | "body" | "none" | "other";
 export type Effect = { pages: Array<string>, pageCount: number, retargeted: Array<Retarget>, };
+export type Elsewhere = { id: string, 
+/**
+ * The folder it was in; `None`: Tine cannot name the graph.
+ */
+folder: string | null, name: string | null, 
+/**
+ * It is not here. Otherwise its texts are offered to the open graph.
+ */
+missing: boolean, 
+/**
+ * Whether the notice reminds of its texts; `None`: it does not offer them here.
+ */
+remind: boolean | null, };
+export type ElsewhereText = { 
+/**
+ * The page's file; `None` for a text that waited in a box.
+ */
+page: string | null, 
+/**
+ * What a box's text belongs to, in the window's words.
+ */
+place: unknown, 
+/**
+ * `None`: the record has none (a deletion that was not finished), or it cannot be read.
+ */
+text: string | null, 
+/**
+ * The file or folder that cannot be read.
+ */
+unreadable: string | null, 
+/**
+ * A newer text of the same page is listed before it.
+ */
+earlier: boolean, };
+export type ElsewhereTexts = { graph: Elsewhere, texts: Array<ElsewhereText>, };
 export type EmptyExplanation = { 
 /**
  * The conjunct, printed in TQL so the answer reads as query text.
@@ -764,6 +799,10 @@ doc_mode_enter_for_new_block: boolean,
  * `:editor/logical-outdenting?` effective value; default false.
  */
 logical_outdenting: boolean, 
+/**
+ * `:outliner/block-title-collapse-enabled?` effective value; default false.
+ */
+block_title_collapse: boolean, 
 /**
  * `:logbook/settings :with-second-support?` effective value; default true.
  */
@@ -2478,6 +2517,7 @@ export interface Commands {
   journal_day: { args: { day: number }; result: PagePathAnswer };
   journal_feed_page: { args: { limit: number; beforeDay?: number | null; waitForReferences?: boolean | null; throughDay?: number | null }; result: FeedPage<PageWire> };
   keep_text: { args: { graph?: string | null; kept: KeptText; was: Array<string> }; result: boolean };
+  kept_elsewhere: { args: Record<string, never>; result: Array<Elsewhere> };
   kept_texts: { args: { graph?: string | null }; result: KeptTexts };
   legacy_drafts_file: { args: Record<string, never>; result: string | null };
   list_backups: { args: Record<string, never>; result: Array<BackupInfo> };
@@ -2569,12 +2609,14 @@ export interface Commands {
   read_external_pdf: { args: { url: string; purpose?: FilePurpose | null }; result: ArrayBuffer };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
   read_journal_file: { args: { name: string }; result: string };
+  read_kept_elsewhere: { args: Record<string, never>; result: Array<ElsewhereTexts> };
   read_local_image: { args: { path: string }; result: ArrayBuffer };
   read_plugin_entry: { args: { id: string; version: string }; result: ArrayBuffer };
   read_text_file: { args: { path: string }; result: string };
   recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
   register_query_subscription: { args: { subscription: string; request?: QuerySubscription | null }; result: QueryRegistration };
   register_unlinked_reference: { args: { subscription: string; target?: string | null }; result: void };
+  remind_of_kept_elsewhere: { args: { id: string; on: boolean }; result: void };
   rename_affects_texts: { args: { old: string; new: string; texts: Array<RenameProbeText> }; result: Array<boolean> };
   rename_file_to_page: { args: { path: string; newName: string }; result: void };
   rename_offer: { args: { old: string; new: string; expectedPath?: string | null }; result: RenameOffer };
@@ -2751,6 +2793,7 @@ export abstract class NativePassThrough {
   journalContentDays() { return this.call("journal_content_days"); }
   journalDay(day: IpcPayload<"journal_day">["day"]) { return this.call("journal_day", { day }); }
   keepText(graph: IpcPayload<"keep_text">["graph"], kept: IpcPayload<"keep_text">["kept"], was: IpcPayload<"keep_text">["was"]) { return this.call("keep_text", { graph, kept, was }); }
+  keptElsewhere() { return this.call("kept_elsewhere"); }
   keptTexts(graph?: IpcPayload<"kept_texts">["graph"]) { return this.call("kept_texts", { graph }); }
   legacyDraftsFile() { return this.call("legacy_drafts_file"); }
   listBackups() { return this.call("list_backups"); }
@@ -2819,10 +2862,12 @@ export abstract class NativePassThrough {
   readCustomCss() { return this.call("read_custom_css"); }
   readHighlights(pdf: IpcPayload<"read_highlights">["pdf"]) { return this.call("read_highlights", { pdf }); }
   readJournalFile(name: IpcPayload<"read_journal_file">["name"]) { return this.call("read_journal_file", { name }); }
+  readKeptElsewhere() { return this.call("read_kept_elsewhere"); }
   async readLocalImage(path: IpcPayload<"read_local_image">["path"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_local_image", { path })); }
   async readPluginEntry(id: IpcPayload<"read_plugin_entry">["id"], version: IpcPayload<"read_plugin_entry">["version"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_plugin_entry", { id, version })); }
   readTextFile(path: IpcPayload<"read_text_file">["path"]) { return this.call("read_text_file", { path }); }
   recoverOrphanDrafts(id: IpcPayload<"recover_orphan_drafts">["id"], consumedLastId: IpcPayload<"recover_orphan_drafts">["consumedLastId"]) { return this.call("recover_orphan_drafts", { id, consumedLastId }); }
+  remindOfKeptElsewhere(id: IpcPayload<"remind_of_kept_elsewhere">["id"], on: IpcPayload<"remind_of_kept_elsewhere">["on"]) { return this.call("remind_of_kept_elsewhere", { id, on }); }
   renameWouldChange(old: IpcPayload<"rename_affects_texts">["old"], next: IpcPayload<"rename_affects_texts">["new"], texts: IpcPayload<"rename_affects_texts">["texts"]) { return this.call("rename_affects_texts", { old, new: next, texts }); }
   renameOffer(old: IpcPayload<"rename_offer">["old"], next: IpcPayload<"rename_offer">["new"], expectedPath?: IpcPayload<"rename_offer">["expectedPath"]) { return this.call("rename_offer", { old, new: next, expectedPath }); }
   requestGraphParent() { return this.call("request_graph_parent"); }
@@ -2928,7 +2973,7 @@ export async function invokeNativeShowKeyboard(): Promise<void> {
 }
 
 export const COMMAND_POLICY = {
-  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "change_favorites", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
+  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "change_favorites", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "remind_of_kept_elsewhere", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
   refreshRead: new Set(["block_referrers", "get_backlink_filter_context", "get_backlinks", "get_unlinked_refs", "journal_content_days", "journal_feed_page", "list_template_names", "list_templates", "page_backlink_counts", "page_icons", "page_modified", "preview_block", "query_parse", "query_registry", "query_run", "resolve_blocks", "run_graph_search"]) as ReadonlySet<string>,
   diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "diagnostic_workspace_open", "save_diagnostic_report"]) as ReadonlySet<string>,
   timed: new Set(["get_backlinks", "get_page", "get_page_by_path", "journal_feed_page", "page_inventory", "search"]) as ReadonlySet<string>,

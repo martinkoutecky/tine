@@ -10,6 +10,7 @@ export const PAGE_ICON_PROPERTIES: readonly string[] = ["tine.icon", "icon"];
 
 export const GRAPH_CONFIG_DEFAULTS: GraphConfig = {
   "block_hidden_properties": [],
+  "block_title_collapse": false,
   "default_home": null,
   "default_journal_queries": [],
   "default_journal_template": null,

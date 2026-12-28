@@ -113,8 +113,15 @@ impl Entry {
 
     /// The folder to call it by: where it is, or its first one.
     pub fn called(&self) -> String {
-        let moved = !self.place.is_empty();
-        if moved { &self.place } else { &self.key }.clone()
+        let first = self.key.split("//").next().unwrap_or_default();
+        self.place().map_or(first.into(), |_| self.place.clone())
+    }
+
+    /// Whether it is here: there is a folder where it was last called, and this graph is in it.
+    pub fn is_here(&self, settings: &Value) -> bool {
+        let called = self.called();
+        let at = Path::new(&called);
+        at.is_dir() && Folder::read(at).graph(settings).0 .0 == self.key
     }
 
     /// Whether the disk says that its folder is not at its place any more. No other

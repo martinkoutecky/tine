@@ -57,6 +57,33 @@ The placement follows the block's source format.
 The edit operates on one block using its existing regions. Generic property
 edits retain their own rules for editing the authored property inventory.
 
+A block's dates are read from the lines below its title. A first line that holds only
+planning (`SCHEDULED:`, `DEADLINE:`, `CLOSED:`; any case, active or inactive) is title
+text, as in Logseq, whatever follows below. A date there is one the parser reads, or a
+keyword whose bracket opens with a calendar day (`planning_day`, the query's own test), up
+to its closing bracket or the end of the line, whatever else it holds: no weekday, a time
+range, words. One function decides it, `title_dates` in `block_regions/scan.rs`: that part
+of the line is `BlockRegions::title_dates`, and its dates are in neither `planning` nor the
+display tokens, so no reader of a date meets them. Two callers ask it: the query's own scan
+(`planning_text`), which skips it, and a card moved between a board's tags, which gets no
+tag on such a line. A first line with a marker or other words beside its date is no such
+line, and neither is `SCHEDULED: <ask Alice>`.
+
+A write takes one date from such a line, `BlockRegions::title_date`: the first on the line,
+if the parser itself reads it and it is of the kind written. A date the picker did not
+write (a later one on the line, or one without a weekday) stays in the title as it is;
+delete it by hand. The new date goes on the line below. `picked_over` says which dates a
+write replaces or clears: the block's own and that one. The date picker starts from the
+first of them, the block's own before its title's (`picked_over_date`), so its time and
+repeat are kept. A write that names only a day keeps the time and repeat of that same date.
+The title line and the lines below it change in one edit, with every place measured in the
+text the edit starts from. A sheet field with no value writes nothing on a block whose cell
+shows no date.
+
+`BlockRegions::apply` ends with one check (`keep_dated`): an edit that would leave a date
+line as the first line (a property, id or fold row above it removed, a visible projection)
+keeps an empty first line above it.
+
 The render bundle and native date facets take their display tokens from this
 same region pass. A line-leading run can display consecutive SCHEDULED and
 DEADLINE tokens separated by whitespace, with any suffix after the run kept
