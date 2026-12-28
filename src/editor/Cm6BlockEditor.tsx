@@ -158,7 +158,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   });
   const clipboard = editorClipboard({
     id: props.id, format: () => format, current, commit, stage, literal, assets, cell,
-    sheet: !!cell && !cellHost().gridNestedBlock(props.id, cell), hide: () => hiddenProperties,
+    sheet: !!cell && !cellHost().gridNestedBlock(props.id, cell), capture: capture !== null, hide: () => hiddenProperties,
     ready: () => current() && !!view?.dom.isConnected, composing: () => typing.active(),
     snapshot: () => {
       typing.beforeKey();

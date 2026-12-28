@@ -837,10 +837,10 @@ pub fn paste_ids_json(nodes: &str, is_org: bool) -> Result<String, JsValue> {
     Ok(json(&outline::paste_ids(&nodes, is_org)))
 }
 
-/// Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
+/// The blocks of a text put `into` a "page", "capture", "outline" or "sheet" (`tine_text::paste_outline`).
 #[wasm_bindgen]
-pub fn paste_outline_json(text: &str, is_org: bool, plain: Option<bool>) -> String {
-    json(&tine_text::paste_outline(text, text_format(is_org), plain))
+pub fn paste_outline_json(text: &str, is_org: bool, into: &str) -> String {
+    json(&tine_text::paste_outline(text, text_format(is_org), into))
 }
 
 fn hide_policy(policy: &str) -> Result<editor_text::HidePolicy, JsValue> {

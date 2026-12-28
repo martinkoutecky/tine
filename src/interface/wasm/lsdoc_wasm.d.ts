@@ -366,9 +366,9 @@ export function parse_journal_format_json(text: string, pattern: string): string
 export function paste_ids_json(nodes: string, is_org: boolean): string;
 
 /**
- * Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
+ * The blocks of a text put `into` a "page", "capture", "outline" or "sheet" (`tine_text::paste_outline`).
  */
-export function paste_outline_json(text: string, is_org: boolean, plain?: boolean | null): string;
+export function paste_outline_json(text: string, is_org: boolean, into: string): string;
 
 /**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
@@ -603,7 +603,7 @@ export interface InitOutput {
     readonly parse_inline_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_journal_format_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly paste_ids_json: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly paste_outline_json: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly paste_outline_json: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];
     readonly pdf_asset_key: (a: number, b: number, c: number) => [number, number];
     readonly picked_over_json: (a: number, b: number, c: number, d: number, e: number) => [number, number];
