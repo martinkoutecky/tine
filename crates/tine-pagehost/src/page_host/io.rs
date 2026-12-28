@@ -45,7 +45,8 @@ pub(super) enum Witness {
 }
 
 /// `HostIo::page_publish`'s answer: published, or the page file no longer
-/// holds the expected bytes and nothing was renamed (the temp stays).
+/// holds the expected bytes, or another program wrote them again, and nothing
+/// was renamed (the temp stays).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PagePublished {
     Done,
@@ -144,6 +145,12 @@ pub(super) trait HostIo {
     /// Release only this save's unpublished temporary vehicle at completion.
     fn page_finish(&mut self, _page: &str) {}
     fn read_page(&mut self, page: &str) -> IoResult<Text>;
+    /// Whether a read or a save found, since the last call, that another
+    /// program wrote `page`'s file after Tine last read or saved it. The
+    /// abstract model's programs write a file in one step.
+    fn rewritten(&mut self, _page: &str) -> bool {
+        false
+    }
     /// Whether Keep mine of `draft` would leave the page's file, holding
     /// `disk`, byte for byte as it is: the save serializer's own answer for
     /// the draft over those bytes, as Keep mine asks it (`PageHost::source`).
@@ -155,7 +162,8 @@ pub(super) trait HostIo {
     /// draft vehicles that may hold an older text of it).
     fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()>;
     /// Publish the page's temp only while its file still holds `expected`
-    /// (`None`: absent, a no-replace create), comparing as the last step
+    /// (`None`: absent, a no-replace create) and no other program wrote it
+    /// since the last read or save (`rewritten`), comparing as the last step
     /// before the containment check and the rename, with nothing between.
     fn page_publish(&mut self, page: &str, expected: Option<&[u8]>) -> IoResult<PagePublished>;
     fn page_sync(&mut self, page: &str) -> IoResult<Witness>;

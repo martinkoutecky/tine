@@ -1328,6 +1328,94 @@ fn queued_requests_dequeue_apply_answer_and_then_save_on_the_clock() {
     assert!(p.host.pages["a.md"].clean());
 }
 
+/// Another program has just written B, which then gets "typed".
+fn typed_after_another_program(p: &mut Timed) {
+    p.with_host(|h| {
+        h.events.push(Event::Rewritten("b.md".into()));
+        edit(h, "b.md", "typed");
+    });
+}
+
+fn b_on_disk(p: &Timed) -> &[u8] {
+    p.host.fs.files["graph/b.md"].as_ref()
+}
+
+/// A save waits for another program only while a draft has its words. Without
+/// one they are in memory only, so it waits 1 s, as on a page nobody else writes.
+#[test]
+fn a_save_waits_for_another_program_only_while_a_draft_has_its_words() {
+    // The worker only tidies another page's record, and is in its backoff.
+    let mut p = capped_draft_backoff();
+    pump(&mut p);
+    assert!(p.host.pages["b.md"].clean());
+    typed_after_another_program(&mut p);
+    pump(&mut p);
+    assert_eq!(b_on_disk(&p), b"healthy b", "nothing is due yet");
+    assert_eq!(p.next_deadline(), Some(45_400), "1 s after it was typed");
+    time(&p, 45_400);
+    pump(&mut p);
+    assert_eq!(b_on_disk(&p), b"typed");
+
+    // With a draft it waits for the program.
+    let mut p = timed();
+    p.with_host(|h| open(h, "b.md"));
+    typed_after_another_program(&mut p);
+    pump(&mut p);
+    assert!(p.host.logical_drafts().contains_key("b.md"));
+    time(&p, 1_900);
+    pump(&mut p);
+    assert_eq!(b_on_disk(&p), b"B", "the program may still write");
+    time(&p, 2_000);
+    pump(&mut p);
+    assert_eq!(b_on_disk(&p), b"typed");
+}
+
+/// Newer words on a page that waits get a draft of their own; while that cannot
+/// be made the older draft does not count for them.
+#[test]
+fn newer_words_than_the_draft_has_do_not_wait_without_one() {
+    let mut p = timed();
+    p.with_host(|h| open(h, "b.md"));
+    typed_after_another_program(&mut p);
+    pump(&mut p);
+    time(&p, 600);
+    p.host.fs.inject(Phase::DraftTemp, [Fault::Before; 100]);
+    p.with_host(|h| edit(h, "b.md", "typed more"));
+    for now in (600..=1_500).step_by(100) {
+        time(&p, now);
+        pump(&mut p);
+    }
+    assert_eq!(b_on_disk(&p), b"B");
+    for now in [1_600, 1_700, 1_800] {
+        time(&p, now);
+        pump(&mut p);
+    }
+    assert_eq!(b_on_disk(&p), b"typed more", "it waited past its second");
+}
+
+/// A stop saves a page at once, but gives one that waits its draft first: also
+/// when the worker is at work for another page at that moment.
+#[test]
+fn a_stop_does_not_save_over_a_program_because_the_worker_is_occupied_for_a_moment() {
+    let mut p = timed();
+    p.with_host(|h| {
+        open(h, "a.md");
+        open(h, "b.md");
+        h.events.push(Event::Rewritten("a.md".into()));
+        edit(h, "a.md", "typed a");
+    });
+    typed_after_another_program(&mut p);
+    begin_stop(&mut p, false);
+    pump(&mut p);
+    let drafts = p.host.logical_drafts();
+    assert!(drafts.contains_key("a.md") && drafts.contains_key("b.md"));
+    assert_eq!(b_on_disk(&p), b"B");
+    time(&p, 2_000);
+    pump(&mut p);
+    assert_eq!(b_on_disk(&p), b"typed");
+    assert_eq!(state(&p), StopState::Ready);
+}
+
 /// Polls every 100 ms of clock time for `ms`.
 fn run_for(p: &mut Timed, ms: u64) {
     let end = p.clock.now_ms() + ms;

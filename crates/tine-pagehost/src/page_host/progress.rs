@@ -38,6 +38,11 @@ struct Timing {
     /// failure's backoff is not.
     urgent: bool,
     retry: Option<u64>,
+    /// When another program's write of the file was first and last seen; `None`
+    /// also once the file is gone.
+    others: Option<(u64, u64)>,
+    /// Since when the page has words that no draft has.
+    bare: Option<u64>,
     last_draft: Option<u64>,
     notice: Notice,
 }
@@ -62,6 +67,15 @@ pub(super) struct Stopping {
 /// recorded before the next save.
 const SLOW_STEP_MS: u64 = 1000;
 
+/// Another program has finished writing a file that stood still this long.
+const STILL_MS: u64 = 2_000;
+/// A save waits no longer than this for another program. Whoever waits for a
+/// save waits longer (`OPERATION_WAIT`).
+pub(super) const LONGEST_MS: u64 = 10_000;
+/// Words that no draft has are in memory only: their save waits for another
+/// program no longer than this.
+const BARE_MS: u64 = 1_000;
+
 pub(super) fn backoff(failures: u32) -> u64 {
     let delays = [100, 300, 1000, 3000, 10000, 30000];
     delays[(failures as usize - 1).min(delays.len() - 1)]
@@ -75,13 +89,43 @@ impl Timing {
             last: now,
             urgent: false,
             retry: None,
+            others: None,
+            bare: None,
             last_draft: None,
             notice: Notice::default(),
         }
     }
 
+    /// Another program wrote the file. Looks up to two pauses apart see one write.
+    fn written(&mut self, now: u64) {
+        let going = self
+            .others
+            .filter(|(_, last)| now < last.saturating_add(2 * STILL_MS));
+        self.others = Some((going.map_or(now, |(first, _)| first), now));
+    }
+
+    /// When another program has finished writing the file: the one answer to
+    /// that question. A save before it renames over the file, and what the
+    /// program writes later goes into a file nobody sees.
+    fn settled(&self) -> u64 {
+        self.others.map_or(0, |(first, last)| {
+            (first.saturating_add(LONGEST_MS)).min(last.saturating_add(STILL_MS))
+        })
+    }
+
+    /// Until when a save waits for another program: until that has finished,
+    /// but only while a draft has the page's words.
+    fn held_until(&self) -> u64 {
+        let settled = self.settled();
+        self.others
+            .zip(self.bare)
+            .map_or(settled, |((seen, _), since)| {
+                settled.min(since.max(seen).saturating_add(BARE_MS))
+            })
+    }
+
     fn deadline(&self) -> Option<u64> {
-        self.retry.or_else(|| {
+        let due = self.retry.or_else(|| {
             self.first.map(|first| {
                 if self.urgent {
                     return first;
@@ -89,7 +133,8 @@ impl Timing {
                 (first.checked_add(1000).expect("clock exhausted"))
                     .min(self.last.checked_add(400).expect("clock exhausted"))
             })
-        })
+        });
+        due.map(|due| due.max(self.held_until()))
     }
 
     /// A held page's policy update at a reconcile visit: dirty onset stamps
@@ -118,15 +163,19 @@ impl Timing {
         }
     }
 
-    /// The draft error notice and conflict progress, after events; whether
-    /// the page is stuck (in conflict, or past its third failed save).
+    /// The words without a draft, the draft error notice and conflict
+    /// progress, after events; whether the page is stuck (in conflict, or
+    /// past its third failed save).
     fn conclude(
         &mut self,
         key: &str,
         page: &Page,
         draft_errors: &BTreeMap<String, DraftFailure>,
         draft: Option<&Record>,
+        now: u64,
     ) -> bool {
+        let kept = page.clean() || page.buf.is_none() || draft.is_some_and(|r| r.bytes == page.buf);
+        self.bare = (!kept).then(|| self.bare.unwrap_or(now));
         self.notice.draft_error = names(draft_errors, key);
         // The core's model-mandated conflict mailbox push stays immediate.
         // This separate persistent progress indicator waits for a draft
@@ -173,6 +222,7 @@ fn apply_events(
                 let t = times.get_mut(page).unwrap();
                 t.notice = Notice::default();
                 t.retry = None;
+                t.others = None;
                 t.first = (!pages[page].clean()).then_some(now);
                 t.last = now;
             }
@@ -195,6 +245,19 @@ fn apply_events(
                 t.notice.save_error = t.notice.failures >= 3;
                 if let Some(failed) = failed.as_deref_mut() {
                     failed.insert(page.clone());
+                }
+            }
+            Event::Rewritten(page) => {
+                touched.insert(page.clone());
+                if let Some(t) = times.get_mut(page) {
+                    t.written(now);
+                }
+            }
+            // The file is gone: there is no text to wait for.
+            Event::Observed { page, bytes: None } => {
+                touched.insert(page.clone());
+                if let Some(t) = times.get_mut(page) {
+                    t.others = None;
                 }
             }
             Event::OperationDropped(dropped) => {
@@ -443,7 +506,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             .iter()
             .inspect(|_| work(Work::Candidates, 1))
             .filter(|key| !host.holds_up(key) && !host.order.gated(key))
-            .filter_map(|key| self.times[key].deadline());
+            .filter_map(|key| self.save_at(key));
         let refreshes = self
             .drafted
             .iter()
@@ -478,6 +541,21 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             && !self.host.order.gated(key)
     }
 
+    /// When `key`'s save is due: in a stop at once, but not while it waits for
+    /// another program (`Timing::held_until`).
+    fn save_at(&self, key: &str) -> Option<u64> {
+        let t = &self.times[key];
+        if self.save_first(key, &self.host.pages[key]) {
+            return Some(t.held_until());
+        }
+        t.deadline()
+    }
+
+    /// Another program may still write `key`'s file, so its text needs a draft.
+    fn waits(&self, key: &str) -> bool {
+        self.saves.contains(key) && self.times[key].settled() > self.clock.now_ms()
+    }
+
     /// A page the stop must still try to save first: its readiness waits
     /// for that attempt even when the page already has an exact draft
     /// (V1, REVIEW-3a).
@@ -487,9 +565,11 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
     }
 
     /// A stop drafts a page only once it cannot be saved, and a restore
-    /// never writes a fallback draft (§6 step 3, §7 step 3).
+    /// never writes a fallback draft (§6 step 3, §7 step 3). While the save
+    /// waits for another program, both do; the save then retires that draft.
     fn held_back(&self, key: &str, page: &Page) -> bool {
-        self.save_first(key, page) || self.stopping.as_ref().is_some_and(|s| s.restore)
+        !self.waits(key)
+            && (self.save_first(key, page) || self.stopping.as_ref().is_some_and(|s| s.restore))
     }
 
     pub fn take_events(&mut self) -> Vec<Event> {
@@ -601,7 +681,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
                     .get_or_insert_with(|| self.host.logical_drafts())
                     .get(key)
             };
-            if t.conclude(key, page, &self.draft_errors, draft) {
+            if t.conclude(key, page, &self.draft_errors, draft, now) {
                 self.stuck.insert(key.clone());
             } else {
                 self.stuck.remove(key);
@@ -764,17 +844,19 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
                 break;
             }
             work(Work::Candidates, 1);
-            let stopping = self.save_first(&key, &self.host.pages[&key]);
-            let deadline = self.times[&key].deadline();
-            let due = stopping || deadline.is_some_and(|deadline| now >= deadline);
+            let due = self.save_at(&key).is_some_and(|at| now >= at);
             // A kill during this save must not leave an older record as the
             // page's newest text on disk; and a text that waited behind a
-            // slow save has waited long enough without a record. The save
+            // slow save has waited long enough without a record, as has one
+            // whose save waits for another program. The save
             // waits until that record is durable or given up, no longer.
             let record = self.host.draft_of(&key);
             let owed = match record {
                 Some(record) => due && record.bytes != self.host.pages[&key].buf,
-                None => (self.times[&key].first).is_some_and(|first| first < self.waited_until),
+                None => {
+                    let first = self.times[&key].first;
+                    self.waits(&key) || first.is_some_and(|first| first < self.waited_until)
+                }
             };
             if owed && self.recordable(&key) {
                 let result = self.record_first(&key, now);
@@ -785,7 +867,7 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
             #[cfg(feature = "test-faults")]
             let t = &self.times[&key];
             #[cfg(feature = "test-faults")]
-            let debounced = !stopping && !t.urgent && t.retry.is_none();
+            let debounced = self.stopping.is_none() && !t.urgent && t.retry.is_none();
             if due && self.host.start_save(&key) == Disposition::Pending {
                 #[cfg(feature = "test-faults")]
                 if debounced {
@@ -827,12 +909,13 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
         Disposition::Disabled
     }
 
-    /// Whether `key`'s unsaved text can be recorded before its save: never
-    /// in a stop (which saves first), and not while records cannot be
-    /// written. The save does not wait for a record that cannot be made.
+    /// Whether `key`'s unsaved text can be recorded before its save: in a
+    /// stop (which saves first) only while that save waits for another
+    /// program, and not while records cannot be written. The save does not
+    /// wait for a record that cannot be made (`Timing::held_until`).
     fn recordable(&self, key: &str) -> bool {
         let host = &self.host;
-        self.stopping.is_none()
+        (self.stopping.is_none() || self.waits(key))
             && host.worker.is_none()
             && self.saves.contains(key)
             && host.pages[key].buf.is_some()
@@ -946,6 +1029,7 @@ impl Reference {
                 &self.pages[key],
                 &self.draft_errors,
                 self.logical.get(key),
+                now,
             ) {
                 self.stuck.insert(key.clone());
             }
