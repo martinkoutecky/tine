@@ -40,7 +40,8 @@ export const wasmArtifacts = [
   // Effective block properties, nested reference ranges, and refused URL scheme exports measured 1,715,898 parser bytes on the merge.
   // Rust paste_outline and lsdoc::parse_outline moved into lite wasm (text unit 3): 1,730,480 parser bytes on the merge.
   // The export's colour rule (html_sanitize) and the pages moved since: 1,734,108 parser bytes on the merge (WSM: measured + 2,000).
-  { dir: "src/interface/wasm", feature: null, maxBytes: 1_743_044 },
+  // A pasted plain text is read by the file reader; capture and HTML keep their own reading: 1,744,142 parser bytes (WSM: measured + 2,000).
+  { dir: "src/interface/wasm", feature: null, maxBytes: 1_746_142 },
   // 2026-12-05: The journal selector and feed measured 4,912,842 bytes. Ceiling 4,913,842.
   // Advanced query scopes measured 1,694,994 parser and 4,938,063 core bytes.
   // Served graph reads and the optional execution day measured 4,942,743 core bytes on the merge.
