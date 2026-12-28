@@ -187,8 +187,7 @@ impl Observations {
     }
 }
 
-/// How long a held page's read waits for its forwarded observation,
-/// and the page host's `OPERATION_WAIT`.
+/// How long a held page's read waits for its forwarded observation.
 pub const OBSERVED_WAIT: Duration = Duration::from_secs(10);
 
 thread_local! {
