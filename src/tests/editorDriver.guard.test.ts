@@ -31,6 +31,7 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/textareaPrimarySelection.test.tsx", "Standalone PRIMARY-selection fixtures; the block-editor placeholder assertion is textarea-kind guarded."],
   ["src/render/RefBlocks.orgBody.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/components/CssEditor.test.tsx", "Standalone custom CSS settings editor (CssEditor.tsx)."],
+  ["src/unsavedWork.test.tsx", "Standalone custom CSS settings editor (CssEditor.tsx)."],
   ["src/components/DiagnosticsTab.test.tsx", "Readonly diagnostics report preview (DiagnosticsTab.tsx)."],
   ["src/references/view/ExportModal.memory.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/references/view/ExportModal.comments.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],

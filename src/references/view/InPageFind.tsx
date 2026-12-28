@@ -118,7 +118,7 @@ export function InPageFind(): JSX.Element {
     <Show when={inPageFindOpen()}>
       <div ref={root} class="inpage-find-bar" role="search">
         <div class="inpage-find-row">
-          <input
+          <input data-typed="none"
             ref={inputEl}
             class="inpage-find-input"
             placeholder={t("in-page-find-find-in-page")}
@@ -208,7 +208,7 @@ export function InPageFind(): JSX.Element {
         </Show>
         <Show when={inPageReplaceOpen()}>
           <div class="inpage-find-row inpage-replace-row">
-            <input
+            <input data-typed="none"
               ref={replaceEl}
               class="inpage-replace-input"
               placeholder={t("in-page-find-replace-with")}

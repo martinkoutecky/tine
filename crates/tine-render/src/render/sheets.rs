@@ -430,9 +430,7 @@ fn query_rows(
     published: &dyn Fn(&str) -> bool,
 ) -> Option<QueryRowsInput> {
     let (name, argument) = found;
-    if !tine_query::query_source_within_limit(argument)
-        || !tine_query::query_nesting_within_limit(argument)
-    {
+    if tine_query::admit_source(argument).is_err() {
         return None;
     }
     let dialect = tine_query::macro_dialect(name).into();

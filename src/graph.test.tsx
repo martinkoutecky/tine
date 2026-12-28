@@ -60,6 +60,7 @@ async function loadHarness(
   let meta: GraphMeta | null = null;
   const api = {
     graphBindingGeneration: () => 1,
+    keptTexts: vi.fn(async () => ({ texts: [], unreadable: [] })),
     inspectGraphAccess: vi.fn(async (path: string, previous?: string) => ({ ...access, same_graph: previous === path })),
     approveExternalAssets: vi.fn(async () => {}),
     confirm: vi.fn(async () => confirm),
@@ -205,7 +206,7 @@ async function loadHarness(
     flushSession: vi.fn(async () => {}),
   }));
   const focused = { activeId: () => "tab", routeIntentRevision: () => 0, route: () => ({ kind: "journals" }), openPageTarget };
-  vi.doMock("./navigation/panes", () => ({ resetPaneLayoutToSingle: vi.fn(), removePageTargetAcrossPanes: vi.fn(), rewritePagesAcrossPanes: vi.fn(), focusedRouter: () => focused }));
+  vi.doMock("./navigation/panes", () => ({ resetPaneLayoutToSingle: vi.fn(), removePageTargetAcrossPanes: vi.fn(), focusedRouter: () => focused }));
   vi.doMock("./journal", () => ({
     journalTitle: journal?.journalTitle ?? (() => "Jul 10th, 2026"),
     journalClock: { now: () => new Date(), title: journal?.journalTitle ?? (() => "Jul 10th, 2026") },
@@ -219,8 +220,8 @@ async function loadHarness(
   vi.doMock("./prefs/themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
   vi.doMock("./platform", () => ({ platformKind: vi.fn(async () => platform) }));
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
-  vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
-  vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
+  vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn(), followPagesInWorkspaces: vi.fn() }));
+  vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false), rewritePagesAcrossPanes: vi.fn() }));
   vi.doMock("./actions/followLink", () => ({ followLinkUnderCaret: vi.fn(), openLinkUnderCaretInSidebar: vi.fn() }));
   const closeAllWorkspaceWindows = vi.fn((_reason: string) => { events.push("close-windows"); });
   vi.doMock("./workspaceWindows", () => ({ closeAllWorkspaceWindows }));

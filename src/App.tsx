@@ -40,7 +40,7 @@ import { installPageIndex } from "./pageIndex";
 import { installNameIndex } from "./nameIndex";
 import { t, msg } from "./i18n";
 import { reloadTine, scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
-import { flushCssEditor } from "./prefs/cssEditor";
+import { flushKeptTexts, keptPlaceName } from "./keptText";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
 import {
@@ -67,7 +67,7 @@ import { GitSyncNotice } from "./components/GitSyncNotice";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
 import { dismissTopTransient, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, topTransientLayer } from "./actions";
 import { shortcutKey } from "./base/shortcutKey";
-import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
+import { installQuickCaptureReceiver, unsavedCaptures } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 import { backend, isTauri, subscribeAndroidSafeBack, isPublishedExport } from "./interface";
 import { openPublishedPermalink, publishedPermalinkForWorkspace, replacePublishedPermalink } from "./publishedPermalink";
@@ -99,6 +99,8 @@ import { MAIN_WINDOW_ID, isElementNode, isHTMLElementNode, isNodeValue, mainWind
 
 
 let lastDiscardPages = 0;
+/** The typed texts that the last flush could not keep, in this window and in Quick Capture. */
+let lostTexts: readonly Parameters<typeof keptPlaceName>[0][] = [];
 
 /** The single persistence transaction used by both desktop close and Android
  * root Back.  Callers choose only the final platform action. */
@@ -115,9 +117,10 @@ export const safeClose = createSafeCloseCoordinator({
   },
   flushPdfWork: drainPdfWork,
   flushAll: async () => {
-    const cssSaved = await flushCssEditor();
-    const pagesSaved = await flushAll();
-    return cssSaved && pagesSaved;
+    // The texts at once, and again what was typed while the pages were saved.
+    const [pagesSaved, captures] = await Promise.all([flushAll(), unsavedCaptures(), flushKeptTexts()]);
+    lostTexts = [...await flushKeptTexts(), ...captures.map((title) => ({ place: { kind: "capture" as const, title } }))];
+    return pagesSaved && !lostTexts.length;
   },
   // GH #540: name the pages at risk; "Go back" opens the recovery panel (D-20261018-UI2c).
   // Single host-authoritative ask (`readUnsavedReport`): cached count feeds `recordDiscard`
@@ -125,12 +128,12 @@ export const safeClose = createSafeCloseCoordinator({
   confirmDiscard: async (reason) => {
     const report = await readUnsavedReport();
     lastDiscardPages = report.complete ? report.entries.length : -1;
-    const list = report.entries.map((p) => `• ${p.name} — ${t("unsaved-recovery-state", { state: p.state })}`).join("\n");
+    const list = report.entries.map((p) => `• ${p.name} — ${t("unsaved-recovery-state", { state: p.state })}`).concat(lostTexts.map((text) => `• ${keptPlaceName(text)} — ${t("unsaved-recovery-state", { state: "Not saved" })}`)).join("\n");
     const inventory = report.complete ? (list || "empty")
       : [t("app-quit-host-unreachable"), list].filter(Boolean).join("\n");
     return backend().confirm(
       t("app-quit-without-saving-body", { reason, inventory }),
-      { title: t("app-quit-without-saving-title", { count: report.complete ? report.entries.length : 0 }), okLabel: t("confirm-discard-and-quit"), cancelLabel: t("confirm-go-back") },
+      { title: t("app-quit-without-saving-title", { count: report.complete && !lostTexts.length ? report.entries.length : 0 }), okLabel: t("confirm-discard-and-quit"), cancelLabel: t("confirm-go-back") },
     );
   },
   onDiscardDeclined: () => openUnsavedRecovery(),
@@ -578,8 +581,8 @@ export function App(): JSX.Element {
   // Every graph window mounts App and owns its own page-host client. Split panes
   // share it; the capture mini-window owns only an unsaved scratch page.
   const flushEverything = async () => {
-    const [pagesSaved, cssSaved] = await Promise.all([flushAll(), flushCssEditor()]);
-    return pagesSaved && cssSaved;
+    const [pagesSaved, lost] = await Promise.all([flushAll(), flushKeptTexts()]);
+    return pagesSaved && !lost.length;
   };
   onMount(() => onCleanup(installBackgroundFlush({
     endEdit: () => endEdit("graph-switch"),

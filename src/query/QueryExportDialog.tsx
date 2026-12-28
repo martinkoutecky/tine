@@ -82,7 +82,7 @@ function Dialog(props: { request: QueryPublicationRequest }): JSX.Element {
         <div class="export-head">{t("query-export-dialog-export-query-results")}</div>
         <div class="export-opts">
           <label class="export-opt-row"><span class="export-opt-label">{t("query-export-dialog-name")}</span>
-            <input value={name()} onInput={(event) => setName(event.currentTarget.value)}
+            <input data-typed="leave" value={name()} onInput={(event) => setName(event.currentTarget.value)}
               onBlur={changeName}
               onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Enter") changeName(); }} />
           </label>

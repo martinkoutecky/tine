@@ -1,4 +1,5 @@
-import { backend } from "./interface";
+import { backend, isTauri } from "./interface";
+import { dbg } from "./debug";
 import { appendToTodayJournal, captureToPage, flushPage, node, loadedPage, watchCapture } from "./document";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";
@@ -12,6 +13,28 @@ import {
   captureDestination, shouldRedirect, templateOutline,
 } from "./quickCaptureConfig";
 import type { WindowEvents } from "./interface/ipc.gen";
+
+/** The titles of the captures that the Quick Capture window has and could not keep, also when it is hidden. It
+ *  writes what it can first. A window that does not answer in three seconds counts as one that could not. */
+export async function unsavedCaptures(): Promise<readonly string[]> {
+  if (!isTauri()) return [];
+  try {
+    if (!await backend().captureAnswers()) return [];
+    const { emitTo, listen }: WindowEvents = await import("@tauri-apps/api/event");
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    let answer!: (titles: string[]) => void;
+    const answered = new Promise<string[]>((done) => { answer = done; });
+    const stop = await listen("capture-unsaved", (e) => answer(e.payload.titles));
+    const late = setTimeout(() => answer([""]), 3000);
+    try {
+      await emitTo("capture", "capture-request-unsaved", { target: getCurrentWindow().label });
+      return await answered;
+    } finally { clearTimeout(late); stop(); }
+  } catch (error) {
+    dbg(`the capture window was not asked: ${String(error)}`);
+    return [""];
+  }
+}
 
 /** Install the graph window's capture receiver. Each request is deduplicated
  * by id (100 completed ids retained); writes use the document capture door.

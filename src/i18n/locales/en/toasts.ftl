@@ -384,6 +384,7 @@ tray-the-tray-setting-was-saved-but-could-not = The tray setting was saved but c
 workspace-windows-at-most-extra-windows-can-be-open-at = At most { $windowLimit } extra windows can be open at once.
 
 workspace-windows-couldn-t-open-a-new-window = Couldn't open a new window.
+workspaces-rename-not-saved = A renamed page keeps its old name in the workspaces that are not open: they could not be saved ({ $error }).
 
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = Workspace changes are visible, but directory sync failed; they may not survive a power loss.
 
@@ -391,7 +392,6 @@ zoom-could-not-apply-interface-zoom = Could not apply interface zoom.
 
 ui-failure-custom-css = Couldn't read custom.css. No custom CSS was applied; if you just edited it, the previous version is still in effect. Fix the file and save it again.
 
-ui-failure-css-draft = Couldn't keep a recovery copy of the CSS you are editing. The file was not saved; copy your changes before closing the editor.
 
 ui-failure-asset-read = Couldn't read a file from this graph's assets. It may be unreadable.
 
@@ -603,3 +603,4 @@ rename-unchanged-unused = Nothing renamed: no page file or reference uses “{ $
 rename-uncertain = The graph changed while renaming “{ $from }”. Check whether “{ $to }” exists before trying again.
 asset-landing-recording-saved-without-its-block = The recording is saved as assets/{ $stored }, but the block it was started in is no longer available, so no link was added.
 asset-landing-recording-link-waits-for-its-block = The recording is saved. Its link will be added when you leave the block.
+ui-failure-kept-text = Couldn't keep a copy of the text you typed. Tine keeps trying; copy the text before you close it.

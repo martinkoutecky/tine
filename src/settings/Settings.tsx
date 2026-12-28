@@ -292,7 +292,7 @@ export function Settings(): JSX.Element {
             <div class="settings-pane-head">
               <Show when={phone() && (paneOpen() || searching())}><button type="button" class="icon-btn settings-back" aria-label={t("settings-back-to-list")} onClick={backToCategories}>‹</button></Show>
               <span class="settings-pane-title">{phone() && !paneOpen() ? t("settings-ui-settings") : render(availableTabs().find((t) => t.id === tab())!.label)}</span>
-              <input
+              <input data-typed="none"
                 ref={(input) => {
                   searchInput = input;
                   // Typing searches at once (GH #1007); a touch screen would raise its keyboard.
@@ -775,7 +775,7 @@ function EditorTab(props: { search: string }): JSX.Element {
           <Toggle on={previewsEnabled()} onClick={() => changePreviewsEnabled(!previewsEnabled())} />
         </Field>
         <Field setting={settings["settings-hover-preview-delay"]}>
-          <input
+          <input data-typed="leave"
             type="number" min="0" step="any"
             aria-label={t("settings-hover-preview-delay-seconds")}
             value={hoverPreviewDelaySeconds()}
@@ -955,7 +955,7 @@ function JournalsTab(props: { search: string; desktop: boolean }): JSX.Element {
         setting={settings["settings-ui-carry-last-n-days"]}
 
       >
-        <input
+        <input data-typed="leave"
           type="number"
           min="1"
           max="3650"
@@ -1011,7 +1011,7 @@ function JournalsTab(props: { search: string; desktop: boolean }): JSX.Element {
           </>
         }
       >
-        <input
+        <input data-typed="leave"
           type="number"
           min="0"
           max="3650"
@@ -1020,7 +1020,7 @@ function JournalsTab(props: { search: string; desktop: boolean }): JSX.Element {
           onChange={(e) => setAgendaDaysBack(Number(e.currentTarget.value))}
         />
         <span class="settings-hint">{t("settings-ui-days-back")}</span>
-        <input
+        <input data-typed="leave"
           type="number"
           min="0"
           max="3650"
@@ -1132,7 +1132,7 @@ function BackupsTab(): JSX.Element {
       <div class="settings-hint settings-block">{settingDescription(settings["settings-available-snapshots"])}</div>
 
       <Field setting={settings["settings-ui-snapshots-to-keep"]}>
-        <input
+        <input data-typed="leave"
           type="number"
           min="1"
           max="1000"
@@ -1326,7 +1326,7 @@ function FilesTab(props: { search: string }): JSX.Element {
           <><Rich message={settingHint(settings["settings-ui-new-asset-filename"])} /></>
         }
       >
-        <input
+        <input data-typed="leave"
           type="text"
           class="settings-input mono"
           value={assetNameFormat()}
@@ -1407,7 +1407,7 @@ function MediaEditorsSection(): JSX.Element {
         {(ed) => (
           <Field setting={mediaEditorSetting(ed)}>
             <div class="media-editor-row">
-              <input
+              <input data-typed="leave"
                 type="text"
                 class="settings-input mono"
                 placeholder={t("settings-ui-system-default-opener")}

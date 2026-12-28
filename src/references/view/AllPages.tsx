@@ -104,7 +104,7 @@ export function AllPages(props: { router: PaneRouter }): JSX.Element {
     <div class="all-pages">
       <h1 class="page-title">{t("pages-all-title")}</h1>
       <div class="all-pages-controls">
-        <input
+        <input data-typed="none"
           class="all-pages-filter"
           type="search"
           placeholder={t("pages-all-filter")}

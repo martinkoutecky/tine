@@ -349,6 +349,7 @@ tray-the-tray-setting-was-saved-but-could-not = 托盘设置已保存，但目�
 workspace-windows-at-most-extra-windows-can-be-open-at = 最多可同时打开 { $windowLimit } 个额外窗口。
 
 workspace-windows-couldn-t-open-a-new-window = 无法打开新窗口。
+workspaces-rename-not-saved = 重命名的页面在未打开的工作区中仍为旧名称：无法保存这些工作区（{ $error }）。
 
 workspaces-workspace-changes-are-visible-but-directory-sync-failed = 工作区更改已显示，但目录同步失败，断电后可能无法保留。
 
@@ -356,7 +357,6 @@ zoom-could-not-apply-interface-zoom = 无法应用界面缩放。
 
 ui-failure-custom-css = 无法读取 custom.css。未应用新的自定义 CSS；如果刚编辑过，旧版仍然生效。请修复文件并再次保存。
 
-ui-failure-css-draft = 无法为正在编辑的 CSS 保留恢复副本。文件未保存，请在关闭编辑器前复制更改。
 
 ui-failure-asset-read = 无法读取此图谱的附件文件，它可能不可读。
 
@@ -570,3 +570,4 @@ rename-unchanged-unused = 未重命名：尚无页面文件或引用使用“{ $
 rename-uncertain = 重命名“{ $from }”时图谱发生了变化。再次尝试前，请检查“{ $to }”是否存在。
 asset-landing-recording-saved-without-its-block = 录音已保存为 assets/{ $stored }，但开始录音的块已不可用，因此没有添加链接。
 asset-landing-recording-link-waits-for-its-block = 录音已保存。离开该块后会添加它的链接。
+ui-failure-kept-text = 无法保存您输入文本的副本。Tine 会继续尝试；关闭之前请先复制文本。

@@ -160,3 +160,4 @@ graph-move-refused = { $reason ->
     [not-opened] 图谱未移动：Tine 无法切换到副本，副本保留在 { $detail }。
    *[failed] 图谱未移动。（{ $detail }）
     }
+graph-switch-refused-texts = 您输入的文本无法保存到 Tine 的应用文件夹，因此未切换图谱：{ $places }。请复制文本，或释放一些磁盘空间。

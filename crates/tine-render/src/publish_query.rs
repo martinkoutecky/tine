@@ -126,16 +126,12 @@ fn ir_registry(graph: &WholeGraph) -> io::Result<std::sync::Arc<tine_query::regi
     }
 }
 
-fn query_within_limit(source: &str) -> bool {
-    tine_query::query_source_within_limit(source) && tine_query::query_nesting_within_limit(source)
-}
-
 fn parse_and_run(
     graph: &WholeGraph,
     request: &QueryExportRequest,
 ) -> io::Result<(QueryResult, bool)> {
     let argument = &request.argument;
-    if !query_within_limit(argument) {
+    if tine_query::admit_source(argument).is_err() {
         return Err(refusal("query exceeds the export parser limit"));
     }
     let registry = ir_registry(graph)?;
@@ -149,7 +145,7 @@ fn parse_and_run(
         .filter(|_| !parsed.current_page_tokens.is_empty())
     {
         let execution = bind_current_page(argument, page);
-        if !query_within_limit(&execution) {
+        if tine_query::admit_source(&execution).is_err() {
             return Err(refusal("query exceeds the export parser limit"));
         }
         parsed = parse(&execution);

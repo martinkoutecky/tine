@@ -22,6 +22,15 @@ Each question has one owner in the code; details are in each file's header.
   (`page_drafts_retry`, from `src/graph.ts` through `src/interface/backend.ts`), and `client.ts` keeps no base revisions,
   retries, drafts or conflict detection of its own.
 
+## Typed text that is in no page yet
+
+- **Which typed text waits for a button and is kept** (a capture, custom CSS) is
+  `src/keptText.ts`; a box holds none of its own, only which one it was opened with.
+  Its files are `src-tauri/src/kept_text.rs`.
+- **A capture's outline as text and back** is `src/captureSeed.ts`.
+- **What becomes of the text of a text box** is said by the box itself, in
+  `data-typed`, and checked by `src/typedBoxes.guard.test.ts`.
+
 ## Durable publication
 
 - **Writing bytes to disk** is `PreparedWrite` in

@@ -5,11 +5,10 @@ import { InlineText } from "./inline";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
 import { setToasts, toasts } from "../toasts";
-import { linkScheme } from "../names";
+import { linkOpening, linkScheme } from "../names";
 import { LinkSchemePrompt } from "../components/LinkSchemePrompt";
 import { initLinkSchemeSettings } from "../prefs/linkSchemeSettings";
 import schemes from "../../src-tauri/external-link-schemes.json";
-import { refusedLinkScheme } from "../names";
 
 // GH #503 (UI-CUSTOM-SCHEME-LINK-503): a link to another app's scheme
 // (`shortcuts://`, `zotero://`, `obsidian://` …) opens in that app after the
@@ -129,6 +128,6 @@ describe("custom URL schemes open in their app after a confirm (GH #503)", () =>
     expect(rs).not.toContain("external_link_schemes.rs");
     expect(rs).toContain("tine_names::link::browser_handoff(");
     expect(schemes.refused.length).toBeGreaterThan(0);
-    expect(schemes.refused.every(refusedLinkScheme)).toBe(true);
+    for (const scheme of schemes.refused) expect(linkOpening(`${scheme}:x`)).toEqual({ kind: "refused", scheme });
   });
 });
