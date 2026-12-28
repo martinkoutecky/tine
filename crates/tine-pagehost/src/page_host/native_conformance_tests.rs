@@ -281,6 +281,10 @@ impl ConformanceIo for NativeFs {
                 }
             }
         }
+        // The abstract program writes in one step, and the clock that would wait
+        // for it (`Timing::settled`) is not in the model: it has finished.
+        self.native.read_page(page).unwrap();
+        self.native.rewritten(page);
         self.ledger.external(page, bytes, durable);
         self.check_readable();
     }
