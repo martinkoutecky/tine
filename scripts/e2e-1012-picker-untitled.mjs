@@ -3,6 +3,10 @@
 // On a routed page: create an empty block, pick Scheduled (slash menu by
 // keyboard, then by mouse), wait for the file, type a task title, leave the editor,
 // wait for the file again, and find the block in today's journal agenda.
+// Before that, today's journal holds the reporter's file: a date as a block of its own
+// below a DONE task is not on the agenda, an open task with its date below its title is.
+// At the end the date is picked again on that bare block, which brings it back with its
+// time and repeat, and on a block whose title only looks like a date: the title stays.
 // Run once per editor (E2E_EDITOR=textarea or cm6; default cm6):
 // source scripts/env.sh; npx tauri build --no-bundle
 // E2E_EDITOR=textarea xvfb-run -a node scripts/e2e-1012-picker-untitled.mjs
@@ -34,6 +38,11 @@ fs.writeFileSync(file, "- seed\n");
 const pad = n => String(n).padStart(2, "0");
 const now = new Date();
 const today = `<${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${now.toLocaleString("en-US", { weekday: "short" })}>`;
+const journal = path.join(graph, `journals/${now.getFullYear()}_${pad(now.getMonth() + 1)}_${pad(now.getDate())}.md`);
+const openTask = `- TODO open\n  SCHEDULED: ${today}\n`;
+const timed = today.replace(">", " 09:00 .+1w>");
+const words = "SCHEDULED: <ask Alice about the release>";
+fs.writeFileSync(journal, `- DONE Test task\n- SCHEDULED: ${timed}\n${openTask}- ${words}\n`);
 const env = { ...process.env, TINE_GRAPH: graph,
   XDG_DATA_HOME: path.join(out, "data"), XDG_CONFIG_HOME: path.join(out, "config"),
   XDG_CACHE_HOME: path.join(out, "cache"), XDG_STATE_HOME: path.join(out, "state"),
@@ -76,11 +85,20 @@ async function pickToday(byMouse) {
   await browser.$(".date-picker").waitForExist({ reverse: true, timeout: 10000 });
 }
 
+const agendaRows = () => browser.execute(() =>
+  [...document.querySelectorAll(".agenda-block .ls-block")].map(row => row.textContent ?? ""));
+
 try {
   browser = await remote({ hostname: "127.0.0.1", port, path: "/", logLevel: "error", connectionRetryCount: 2,
     connectionRetryTimeout: 30000, capabilities: tauriCapabilities(app, `1012-picker-untitled-${kind}`) });
   await ensureMainWindow(browser);
   await browser.$(".app-container").waitForExist({ timeout: 30000 });
+  stage = "agenda of the reporter's file";
+  await openJournals(browser);
+  await browser.waitUntil(async () => (await agendaRows()).some(row => row.includes("open")), { timeout: 30000 });
+  const listed = await agendaRows();
+  if (listed.length !== 1) throw new Error(`the agenda lists ${JSON.stringify(listed)}`);
+  proof.steps.push("the agenda lists the open task alone, not the date that is a block of its own");
   let expected = "- seed\n";
   // The agenda lists open items, so each title is a task.
   for (const [title, byMouse] of [["TODO x", false], ["TODO y", true]]) {
@@ -100,17 +118,39 @@ try {
   }
   stage = "agenda";
   await openJournals(browser);
-  await browser.waitUntil(() => browser.execute(() => {
-    const rows = [...document.querySelectorAll(".agenda-block .ls-block")].map(row => row.textContent ?? "");
-    return ["x", "y"].every(t => rows.some(r => r.includes(t)));
-  }), { timeout: 30000 });
+  await browser.waitUntil(async () => {
+    const rows = await agendaRows();
+    return rows.length === 3 && ["x", "y"].every(t => rows.some(r => r.includes(t)));
+  }, { timeout: 30000 });
   proof.steps.push("today's agenda lists both blocks");
+  stage = "pick the date again on the bare block";
+  const pickAgain = async (below, title, expected, rows) => {
+    const blocks = await browser.$$(".main-content .block-content-wrapper");
+    const texts = await browser.execute(() =>
+      [...document.querySelectorAll(".main-content .block-content-wrapper")].map(row => row.textContent ?? ""));
+    await blocks[texts.findIndex(text => text.includes(below)) + 1].click();
+    await editor().waitForExist({ timeout: 10000 });
+    await browser.waitUntil(async () => (await value()) === title, { timeout: 10000 });
+    await browser.keys(["End"]);
+    await browser.keys(" ");
+    await pickToday(false);
+    await browser.keys(["Escape"]);
+    await waitForFileText(journal, text => text === expected);
+    await browser.waitUntil(async () => (await agendaRows()).length === rows, { timeout: 30000 });
+  };
+  const back = `- DONE Test task\n-\n  SCHEDULED: ${timed}\n${openTask}`;
+  await pickAgain("Test task", `SCHEDULED: ${timed}`, `${back}- ${words}\n`, 4);
+  proof.steps.push("the date picked again is below an empty title with its time and repeat, and the agenda lists the block");
+  stage = "pick a date under a title that only looks like a date";
+  // The space typed before the slash is the title's.
+  await pickAgain("open", words, `${back}- ${words} \n  SCHEDULED: ${today}\n`, 5);
+  proof.steps.push("a title with words in the angle brackets stays, and its date is on the line below");
   proof.outcome = "PASS";
   console.log(`PASS 1012 picker on an untitled block (${kind}): ${out}`);
 } catch (error) {
   proof.outcome = "FAIL";
   proof.failure = { stage, observed: String(error.stack), classification: "ambiguous; inspect driver log and DOM",
-    file: fs.readFileSync(file, "utf8") };
+    file: fs.readFileSync(file, "utf8"), journal: fs.readFileSync(journal, "utf8") };
   if (browser) {
     try { await browser.saveScreenshot(path.join(out, "failure.png")); } catch {}
     try { fs.writeFileSync(path.join(out, "failure-dom.html"), await browser.getPageSource()); } catch {}

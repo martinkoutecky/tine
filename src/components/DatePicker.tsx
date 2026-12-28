@@ -253,8 +253,8 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
                 if (!bound()) return;
                 const bid = props.resolveWriteTarget?.();
                 if (!bid) return;
-                if (isScheduleTarget(props.which) && !writeFieldVisibly(bid, props.which, "")) return;
-                else if (typeof props.which === "object" && "field" in props.which && !writeFieldVisibly(bid, props.which.field, "")) return;
+                if (isScheduleTarget(props.which)) setSchedule(bid, props.which, null);
+                else if ("field" in props.which && !writeFieldVisibly(bid, props.which.field, "")) return;
                 close();
               }}
             >

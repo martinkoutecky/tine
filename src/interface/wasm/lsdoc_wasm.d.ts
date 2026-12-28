@@ -381,6 +381,11 @@ export function pdf_asset_file(path: string): string;
 export function pdf_asset_key(filename: string, preview: boolean): string;
 
 /**
+ * The date a picker of kind `which` starts from ([`block_regions::BlockRegions::picked_over_date`]).
+ */
+export function picked_over_json(raw: string, is_org: boolean, which: string): string;
+
+/**
  * Accepted single Markdown property line, using the native borrowed grammar.
  * O(line bytes), no parse or I/O; malformed input serializes as null.
  */
@@ -601,6 +606,7 @@ export interface InitOutput {
     readonly paste_outline_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];
     readonly pdf_asset_key: (a: number, b: number, c: number) => [number, number];
+    readonly picked_over_json: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly property_line_json: (a: number, b: number) => [number, number];
     readonly query_edn_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_macro_extents_json: (a: number, b: number) => [number, number];

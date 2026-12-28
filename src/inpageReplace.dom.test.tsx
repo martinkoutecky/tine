@@ -1407,8 +1407,8 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     ["a deadline", "md", w => `DEADLINE: <2026-12-22 ${w}>`],
     ["a logbook", "org", w => `:LOGBOOK:\n${w}\n:END:`],
     ["another drawer", "org", w => `:NOTES:\n${w}\n:END:`],
-    ["a scheduled date", "org", w => `SCHEDULED: <2026-12-22 ${w}>`],
-    ["a deadline", "org", w => `DEADLINE: <2026-12-22 ${w}>`],
+    ["a scheduled date", "org", w => `\nSCHEDULED: <2026-12-22 ${w}>`],
+    ["a deadline", "org", w => `\nDEADLINE: <2026-12-22 ${w}>`],
   ])("an annotation below %s (%s) changes in its drawn line alone", async (_, format, hidden) => {
     const { replaceAllInPageFindMatches } = await import("./inpageReplace");
     const props = format === "md" ? "ls-type:: annotation\nhl-page:: 3" : ":PROPERTIES:\n:ls-type: annotation\n:hl-page: 3\n:END:";
