@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { HTML_PASTE_LIMITS, htmlAsMarkdown } from "./htmlPaste";
-import { pastedPlainBlocks } from "../text";
+import { labelText, parseBody, pastedPlainBlocks } from "../text";
 
 /** The blocks an HTML paste makes; text that goes in at the caret is one block here. */
 const structuredHtmlOutline = (html: string, plain: string, format: "md" | "org" = "md") => {
-  const markdown = htmlAsMarkdown(html, plain, format);
-  return markdown === null ? null : pastedPlainBlocks(markdown, "md") ?? [{ raw: markdown, children: [] }];
+  const pasted = htmlAsMarkdown(html, plain, format);
+  return pasted && (pastedPlainBlocks(pasted.markdown, "md") ?? [{ raw: pasted.markdown, children: [] }]);
 };
 
 describe("structuredHtmlOutline", () => {
@@ -81,6 +81,22 @@ describe("structuredHtmlOutline", () => {
     expect(outline![0].raw).toContain("| Alpha | 1 |");
   });
 
+  it.each(["md", "org"] as const)("reads a pipe in a cell back as text of that cell in %s", (format) => {
+    const [{ raw }] = structuredHtmlOutline("<table><tr><td>N|M</td><td><b>A | B</b></td></tr><tr><td><a href='https://e.x/a|b'>T|S</a></td><td><code>x|y</code></td></tr><tr><td><b><i>c|d</i></b></td><td><b><a href='https://e.x/'>U|V</a></b></td></tr></table>", "", format)!;
+    const table = parseBody(raw, format).find(block => block.kind === "table")!;
+    const rows = [table.header!, ...table.rows].map(row => row.map(cell => labelText(cell, "bare")));
+    expect(rows[0]).toEqual(["N|M", "A | B"]);
+    expect(rows[1]).toEqual(["T|S", "x|y"]);
+    expect(rows[2]).toEqual(["c|d", "U|V"]);
+  });
+
+  it("leaves a table to the plain text when its merged cells would fill too many places", () => {
+    const row = `<tr>${"<td colspan=1000>x</td>".repeat(30)}</tr>`;
+    expect(structuredHtmlOutline(`<table>${row}</table>`, "x")).toBeNull();
+    const stairs = "<tr><td colspan=40 rowspan=0>x</td></tr>".repeat(60);
+    expect(structuredHtmlOutline(`<table>${stairs}</table>`, "x")).toBeNull();
+  });
+
   it("sanitizes active content and unsafe attributes before conversion", () => {
     const outline = structuredHtmlOutline(
       "<p onclick='steal()' style='color:red'>Safe <a href='javascript:steal()'>link</a><script>bad()</script></p>",
@@ -136,4 +152,7 @@ describe("structuredHtmlOutline", () => {
 
 it("HTML paste keeps blank code lines", () => {
   expect(structuredHtmlOutline("<pre><code>a\n\n\nb</code></pre>", "a\n\n\nb")).toEqual([{ raw: "```\na\n\n\nb\n```", children: [] }]);
+  const code = "  a  \n\n\n\tb | c ";
+  expect(structuredHtmlOutline(`<br><p>x<br></p><pre><code>${code}</code></pre>`, "")).toEqual([
+    { raw: "x", children: [] }, { raw: `\`\`\`\n${code}\n\`\`\``, children: [] }]);
 });

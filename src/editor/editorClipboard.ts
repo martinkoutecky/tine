@@ -160,10 +160,11 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     if (slot && text !== "" && normalizeClipboardText(text) !== normalizeClipboardText(slot.text)) clearClipboardPayload();
     const grid = cellHost().structuralSheetPasteNode(text);
     if (grid) { insertOutline([grid], "sheet-outline-paste", true); return true; }
-    const markdown = syntaxSensitive ? null : htmlAsMarkdown(html, text, fmt), pasted = markdown ?? text;
-    if (markdown !== null || text.includes("\n")) {
+    const rich = syntaxSensitive ? null : htmlAsMarkdown(html, text, fmt), pasted = rich?.markdown ?? text;
+    if (rich || text.includes("\n")) {
       if (pasted.length > OUTLINE_MAX_SOURCE_CHARS) { pushToast(msg("editor-block-pasted-text-is-too-large"), "error"); return true; }
-      const nodes = syntaxSensitive ? null : pastedPlainBlocks(pasted, markdown === null ? fmt : "md");
+      const nodes = syntaxSensitive ? null : pastedPlainBlocks(pasted, rich ? "md" : fmt)
+        ?? (rich?.ownLines ? [{ raw: pasted, children: [] }] : null);
       if (nodes === null) ctx.insertLiteral(pasted);
       else if (nodes.length) insertOutline(nodes, "outline-paste");
       return true;

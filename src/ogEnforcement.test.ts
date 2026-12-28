@@ -96,7 +96,7 @@ it("I-4/I-12: edit only addressed content; imitate queryBuilder.ts edit and remo
   const query = source("query/queryBuilder.ts") + source("query/queryTree.ts");
   expect(query, "Query edits must retain untouched groups; queryBuilder.ts edit is the answerer (I-4/I-12)").not.toContain("normalize(");
   expect(query, "Query edits must not globally prune; imitate queryBuilder.ts removeAt (I-4)").not.toContain("children.map(prune)");
-  expect(source("editor/htmlPaste.ts"), "Preserve Turndown code bytes; imitate htmlPaste.ts (I-4)").toContain("service.turndown(doc.body).trim()");
+  expect(source("editor/htmlPaste.ts"), "Preserve Turndown code bytes; imitate htmlPaste.ts (I-4)").toContain("markdown = lines(service.turndown(doc.body));");
   expect(source("favorites.ts"), "Preserve disk preambles; imitate favorites.ts writeArrangementPage (I-4)").toContain("read.value?.pre_block ?? markerFor(format)");
   expect(source("sheet/restructure.ts"), "Keep group content unless represented; imitate restructure.ts flatten (I-4)").toContain("if (!group.retain) deleteBlock(group.id)");
 });

@@ -226,6 +226,24 @@ const rows: Row[] = [
   { row: "33: plain paragraphs into Org", format: "org", text: "First\n\nSecond", blocks: [li("First"), li("Second")] },
   { row: "a browser's list into Org", format: "org", text: "Apple\nBanana", html: "<ul><li><b>Apple</b></li><li><a href='https://example.com'>Banana</a></li></ul>",
     blocks: [li("*Apple*"), li("[[https://example.com][Banana]]")] },
+  { row: "two line breaks part two paragraphs", text: "First\n\nSecond\nthird", html: "<span><b>First<br><br>Second</b><br>third</span>", blocks: [li("**First**"), li("**Second**\nthird")] },
+  { row: "line breaks at a paragraph's edge", text: "First\n\nSecond", html: "<h2>First<br></h2><p>Second<br></p>", blocks: [li("## First\n\nSecond")] },
+  { row: "line breaks in a list item, a heading and a quote", text: "A\n\nB\nH\n\nI\nQ\n\nR", html: "<ul><li>A<br><br>B<br></li></ul><h2>H<br><br>I</h2><blockquote>Q<br><br>R</blockquote>",
+    blocks: [li("A\n\nB"), li("## H\n\nI\n\n> Q\n> \n> R")] },
+  { row: "line breaks in a code block", text: "a\n\nb", html: "<pre><code>a<br><br>b</code></pre>", blocks: [li("```\na\n\nb\n```")] },
+  { row: "a merged cell over rows", text: "Fruit\t1\n\t2\nNut\t3", html: `<table><tr><td rowspan=2>Fruit</td><td>1</td></tr>${cells("td", "2")}${cells("td", "Nut", "3")}</table>`,
+    blocks: [li("| Fruit | 1 |\n| --- | --- |\n|  | 2 |\n| Nut | 3 |")] },
+  { row: "merged cells over rows and columns, a covered row and a short first row", text: "T\na\tb\tc\nd\ne",
+    html: `<table><tr><td>T</td></tr><tr><td>a</td><td rowspan=3 colspan=2>b</td><td>c</td></tr><tr><td rowspan=2>d</td><td>e</td></tr><tr></tr></table>`,
+    blocks: [li("| T |  |  |  |\n| --- | --- | --- | --- |\n| a | b |  | c |\n| d |  |  | e |\n|  |  |  |  |")] },
+  { row: "a merged cell ends with its part of the table", text: "H\tI\na\tb", html: `<table><thead><tr><th rowspan=5>H</th><th>I</th></tr></thead><tbody>${cells("td", "a", "b")}</tbody></table>`,
+    blocks: [li("| H | I |\n| --- | --- |\n| a | b |")] },
+  { row: "pipes in cells", text: "N|M\tV\nA | B\t42\nx || y\tT|S\nP|Q\tz",
+    html: `<table>${cells("td", "N|M", "V")}${cells("td", "A | B", "42")}${cells("td", "<code>x || y</code>", "<a href='https://e.x/a|b'>T|S</a>")}${cells("td", "<img src='https://e.x/p|q' alt='P|Q'>", "<pre><code>z</code></pre>")}</table>`,
+    blocks: [li("| N\\vert{}M | V |\n| --- | --- |\n| A \\vert{} B | 42 |\n| `x` \\vert{}\\vert{} `y` | [T](https://e.x/a%7Cb)\\vert{}[S](https://e.x/a%7Cb) |\n| ![P\\vert{}Q](https://e.x/p%7Cq) | `z` |")] },
+  { row: "a table inside a cell", text: "a\tb\tc", html: `<table><tr><td><table>${cells("td", "a", "b")}</table></td><td>c</td></tr></table>`, blocks: [li("| a b | c |\n| --- | --- |")] },
+  { row: "a Google Docs selection from a sub-item on", text: "a\na2\nb", html: "<b style='font-weight:normal'><ul><ul><li>a</li><li>a2</li></ul><li>b</li></ul></b>", blocks: [li("a"), li("a2"), li("b")] },
+  { row: "a list from a third level on", text: "a\nb\nb2\nc", html: "<ul><ul><ul><li>a</li></ul><li>b</li><li>b2</li></ul><li>c</li></ul>", blocks: [li("a"), li("b"), li("b2"), li("c")] },
   // The 3 December attempt was held on these two. The first is how Tine reads the same page file.
   { row: "F2: a heading under a bullet", text: "- Parent\n  ## Heading\n- Next", blocks: [li("Parent", li("  ## Heading")), li("Next")] },
   { row: "F9: a flush-left fence under a bullet", text: "- Example\n\n```python\nif ready:\n  run()\n```\n- Next", blocks: [li("Example\n\n```python\nif ready:\nrun()\n```"), li("Next")] },
@@ -235,10 +253,26 @@ it.each(rows.flatMap(row => ["\n", "\r\n"].map(eol => ({ ...row, eol: JSON.strin
   "a paste is these blocks after a save and reopen, row $row ($eol)", async ({ format = "md", text, html, blocks }) => {
     const { reopened } = await pasteIntoEmptyBlock(format, text, html);
     expect(reopened().blocks).toEqual(blocks);
-    // Nothing of the clipboard's text is lost: list and heading markers, table rules and an Org link's address aside.
-    const words = (value: string) => value.replace(/\[\[[^\]]*\]\[([^\]]*)\]\]/g, "$1").replace(/[\s|·•◦▪‣*#-]/g, "");
+    // Nothing of the clipboard's text is lost: list and heading markers, quote and code marks, table rules and a link's address aside.
+    const words = (value: string) => value.replace(/\[\[[^\]]*\]\[([^\]]*)\]\]/g, "$1")
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\\vert\{\}|[\s|·•◦▪‣*#>`-]/g, "");
     expect(words(reopened().text)).toBe(words(text));
   });
+
+// Text of its own lines never joins the line at the caret: it is a block after the one that was typed in.
+it.each([
+  ["a table", `<table>${cells("td", "a", "b")}</table>`, "a\tb", "| a | b |\n| --- | --- |"],
+  ["a code block", "<pre><code>- literal\n- another</code></pre>", "- literal\n- another", "```\n- literal\n- another\n```"],
+  ["a quote", "<blockquote>said</blockquote>", "said", "> said"],
+  ["a rule", "<hr>", "\n", "---"],
+])("pastes %s into a line of text as its own block", async (_kind, html, text, raw) => {
+  for (const [draft, typed] of [["See:^", "See:"], ["See ^ below", "See  below"]]) {
+    const { reopened } = await pasteIntoEmptyBlock("md", text, html, { draft });
+    expect(reopened().blocks).toEqual([li(typed), li(raw)]);
+    resetStore();
+    vi.restoreAllMocks();
+  }
+});
 
 it.each([
   ["row 34: Ctrl+Shift+V", "^", true, "- Apple\n- Banana"],
