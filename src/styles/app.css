@@ -6269,13 +6269,24 @@ body.file-drop-active::after {
 }
 
 /* ------------------------------------------------------------- toasts */
-.toast-stack {
+/* How large a notice may be is decided here, for every notice: what the window leaves free, in percentages of it, since
+   those hold under interface zoom and above the editing dock, where vw and vh do not. The notice at the top while the
+   dock is up is placed by itself, so it asks the same. */
+.toast-stack,
+:root[data-mobile-editing-dock] .toast.clear-of-dock {
+  --notice-room: calc(100% - var(--overlay-inset-left) - var(--overlay-inset-right) - 2 * min(18px, 5%));
   position: fixed;
+  inset-inline-end: calc(var(--overlay-inset-inline-end) + min(18px, 5%));
+  min-width: min(180px, var(--notice-room));
+  max-width: min(360px, var(--notice-room));
+}
+.toast-stack {
+  top: calc(var(--overlay-inset-top) + 8px);
   bottom: calc(var(--overlay-inset-bottom) + 18px);
-  inset-inline-end: calc(var(--overlay-inset-inline-end) + 18px);
   z-index: var(--layer-toast);
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   gap: 8px;
   pointer-events: none;
 }
@@ -6286,14 +6297,12 @@ body.file-drop-active::after {
 }
 /* Stays while the block is edited, so off the dock and the formatting row above it. */
 :root[data-mobile-editing-dock] .toast.clear-of-dock {
-  position: fixed;
   top: calc(var(--overlay-inset-top) + var(--ls-headbar-height) + 8px);
-  inset-inline-end: calc(var(--overlay-inset-inline-end) + 18px);
 }
 .toast {
   pointer-events: auto;
-  min-width: 180px;
-  max-width: 360px;
+  /* Half of the height, so that two long ones fit; all of it in a low window (Quick Capture, a phone on its side). */
+  max-height: max(calc(50% - 4px), min(100%, 160px));
   padding: 9px 14px;
   border-radius: 8px;
   font-size: 13px;
@@ -6306,8 +6315,23 @@ body.file-drop-active::after {
   align-items: flex-start;
   gap: 10px;
 }
-.toast-msg {
+/* All but the ×: what is too long scrolls here, and buttons with no room beside the text go below it. */
+.toast-body {
   flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+.toast-msg {
+  flex: 1 1 12em;
+  min-width: 0;
+  max-width: max-content; /* a short text asks for no more than it needs before the buttons wrap */
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
 }
 .toast-close {
   flex: none;
@@ -6326,8 +6350,8 @@ body.file-drop-active::after {
 }
 /* Optional action button (e.g. "Download" on the update toast). */
 .toast-action {
-  flex: none;
-  align-self: center;
+  flex: 0 1 auto;
+  min-width: 0;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.35);
   color: inherit;
@@ -6336,7 +6360,7 @@ body.file-drop-active::after {
   border-radius: 6px;
   padding: 3px 9px;
   cursor: pointer;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .toast-action:hover {
   background: rgba(255, 255, 255, 0.28);

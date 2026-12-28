@@ -25,7 +25,7 @@ import { Block, CaptureCtx, type CaptureApi } from "./render";
 import { cm6EditorEnabled, initCm6EditorSetting, installTextareaPrimarySelectionGuard, preloadChosenEditor } from "./editor";
 import { DatePicker } from "./components/DatePicker";
 import { applyTaskWorkflow, datePicker } from "./ui";
-import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, forgetPage, setRaw, node as docNode, endEdit, startEditing } from "./document";
+import { ensurePageLoaded, loadedPage, blockSubtreeMarkdown, deleteBlock, forgetPage, clearUndoHistory, setRaw, node as docNode, endEdit, startEditing } from "./document";
 import { installKeybindings } from "./actions/keybindings";
 import { imeOwnsKey } from "./base/shortcutKey";
 import { commandFor, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner,
@@ -113,6 +113,7 @@ function Capture() {
 
   /** Load the scratch page, empty or with the outline of `text`. That is no edit: Undo does not go behind it. */
   const seed = (text?: string) => {
+    clearUndoHistory();
     // The scratch page has no file, so nothing refuses it; if it were refused, no editor
     // would open on another page's block.
     forgetPage(SCRATCH);
@@ -122,16 +123,13 @@ function Capture() {
     setReady(true);
   };
 
-  // Reset to a single empty block (the page stays loaded; we just clear it).
-  const clearScratch = () => {
-    const page = loadedPage(SCRATCH);
-    const rid = page?.roots[0];
-    if (!page || !rid) return;
-    for (const r of page.roots.slice(1)) deleteBlock(r);
-    const first = docNode(rid);
-    if (first) for (const c of [...first.children]) deleteBlock(c);
-    setRaw(rid, "");
-    startEditing(rid, 0, null);
+  /** Show the capture `text`, or for none an empty one, in place of what is here. */
+  const show = (text?: Waiting) => {
+    endEdit("blur");
+    batch(() => {
+      setTitle(text?.place.kind === "capture" ? text.place.title : "");
+      seed(text?.text);
+    });
   };
 
   // What is typed here waits in src/keptText.ts until it is filed or thrown away; the outline shows it. The box is
@@ -157,11 +155,7 @@ function Capture() {
     // What is typed here is in the box at once, so only what another window did, or an earlier start, differs.
     if (shows(text)) return;
     endAttempt();
-    endEdit("blur");
-    batch(() => {
-      setTitle(text?.place.kind === "capture" ? text.place.title : "");
-      seed(text?.text);
-    });
+    show(text);
   };
 
   const refit = () => {
@@ -425,6 +419,7 @@ function Capture() {
       if (!remainder && !node.children.length && (node.parent || roots().length > 1)) deleteBlock(prior.id);
       else setRaw(prior.id, remainder, { timetracking: false });
     }
+    clearUndoHistory(); // its steps hold the filed text
     resumeScratchEditor();
   };
   // An unacknowledged insertion owns its snapshot across manual retries too.
@@ -484,8 +479,7 @@ function Capture() {
         }
         setCaptureStatus("idle");
         setCaptureMessage("");
-        clearScratch();
-        setTitle("");
+        show();
         await hideWindow();
         return;
       }
@@ -529,8 +523,7 @@ function Capture() {
             scheduleFit();
             return;
           }
-          clearScratch();
-          setTitle("");
+          show();
           await hideWindow();
         } else {
           setCaptureStatus("error");
@@ -643,8 +636,7 @@ function Capture() {
   const throwAway = () => {
     if (pendingCapture) return;
     endAttempt();
-    clearScratch();
-    setTitle("");
+    show();
   };
 
   const captureApi: CaptureApi = {

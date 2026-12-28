@@ -1956,6 +1956,8 @@ fn v5_a_restore_waits_for_a_collected_publication_in_flight() {
 
 #[path = "binding_stop_tests.rs"]
 mod stop_saved;
+#[path = "binding_writer_tests.rs"]
+mod writer;
 
 #[path = "binding_departure_tests.rs"]
 mod departure;

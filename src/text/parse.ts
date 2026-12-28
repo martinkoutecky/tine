@@ -358,11 +358,13 @@ export function pasteIds(nodes: readonly OutlineNode[], format: "md" | "org"): s
 export function pasteOutline(text: string, format: "sheet"): OutlineNode[] | null;
 export function pasteOutline(text: string, format?: "md" | "org"): OutlineNode[];
 export function pasteOutline(text: string, format: "md" | "org" | "sheet" = "md"): OutlineNode[] | null {
-  return (format === "sheet" || text.length <= 64 * 1024 * 1024) && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", format === "sheet" ? undefined : false)) : [];
+  return (format === "sheet" || text.length <= 64 * 1024 * 1024) && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", format === "sheet" ? "sheet" : "outline")) : [];
 }
-/** Plain-text clipboard admission + parse (`tine_text::paste_outline`). */
-export function pastedPlainBlocks(text: string, format: "md" | "org"): OutlineNode[] | null {
-  return text.length <= 64 * 1024 * 1024 && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", true)) : null;
+/** The blocks of a pasted plain text, or null to insert it at the caret: those of a page with this text
+ *  (`tine_text::paste_outline`). The Quick Capture window (`capture`) reads it as its submit does. */
+export function pastedPlainBlocks(text: string, format: "md" | "org", capture = false): OutlineNode[] | null {
+  if (text.length > 64 * 1024 * 1024 || !parserReady()) return null;
+  return JSON.parse(paste_outline_json(text, format === "org", capture ? "capture" : "page"));
 }
 
 /** Sole visible macro from the native AST policy (standalone_macro::sole_macro).

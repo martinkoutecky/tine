@@ -101,7 +101,7 @@ it("a tap on another block during a composition keeps the text", async () => {
 });
 
 it.each([["plain text", "pasted"], ["several lines", "one\ntwo\nthree"]])(
-  "a paste of %s during a composition is inserted at the caret, stays after the end, and Undo takes it back", async (_name, text) => {
+  "a paste of %s during a composition is inserted at the caret, stays after the end, and Undo takes it back by itself", async (_name, text) => {
     const editor = composing("first hello");
     expect(editor.paste({ text }).defaultPrevented).toBe(true);
     await settle();
@@ -112,9 +112,11 @@ it.each([["plain text", "pasted"], ["several lines", "one\ntwo\nthree"]])(
     expect(raws()).toEqual([`first hello${text} more`, "second"]);
     await end(editor);
     expect(raws()).toEqual([`first hello${text} more`, "second"]);
-    undo();
-    await settle();
-    expect(raws()).toEqual(["first ", "second"]);
+    for (const before of [`first hello${text}`, "first hello", "first "]) {
+      undo();
+      await settle();
+      expect(raws()).toEqual([before, "second"]);
+    }
   });
 
 it("Enter after a paste during a composition splits the block, though the browser never reported the composition's end", async () => {
@@ -141,9 +143,11 @@ it("an image pasted during a composition is linked at the caret and stays after 
   compose(editor, `${linked} more`);
   await end(editor);
   expect(raws()).toEqual([`${linked} more`, "second"]);
-  undo();
-  await settle();
-  expect(raws()).toEqual(["first ", "second"]);
+  for (const before of [linked, "first hello", "first "]) {
+    undo();
+    await settle();
+    expect(raws()).toEqual([before, "second"]);
+  }
 });
 
 it("a paste into a block that takes no edits says so and offers the text", () => {
@@ -226,9 +230,11 @@ it.each([["one line", "pasted"], ["several lines", "- one\n- two"]])(
     expect(ended.mock.results.map(result => result.value)).toEqual([`first hello${text}`]);
     expect(raws()).toEqual([`first hello${text}`, "second"]);
     expect(editor.value()).toBe(`first hello${text}`);
-    undo();
-    await settle();
-    expect(raws()).toEqual(["first ", "second"]);
+    for (const before of ["first hello", "first "]) {
+      undo();
+      await settle();
+      expect(raws()).toEqual([before, "second"]);
+    }
   });
 
 it.each([["with its text", "pasted"], ["whose text is withheld", ""]])(

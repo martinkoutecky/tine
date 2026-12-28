@@ -426,7 +426,17 @@ mod inventory_adapter_tests {
     fn one_unreadable_name_is_listed_and_never_blocks_the_graph() {
         let root = temp_root("partial");
         let store = open(&root, &[("pages/Good.md", "- good\n")]);
-        std::fs::write(root.join("pages/Bad.md"), b"title:: unknown \xff\n").unwrap();
+        store.whole_graph().unwrap();
+        let bad = root.join("pages/Bad.md");
+        std::fs::write(&bad, b"title:: unknown \xff\n").unwrap();
+        // A file written in the last two seconds may still be on its way and is
+        // not called unreadable yet; this one was written an hour ago.
+        std::fs::File::options()
+            .write(true)
+            .open(&bad)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3600))
+            .unwrap();
         store.refresh(tine_store::Depth::Stamps).unwrap();
         let wire = page_inventory_wire(&store.whole_graph().unwrap()).into_answer();
         assert!(wire.entries.iter().any(|entry| entry.name == "Good"));
@@ -441,7 +451,7 @@ mod inventory_adapter_tests {
             resolve_name(&store.whole_graph().unwrap(), "Unknown", false),
             ResolvedWire::Absent { .. }
         ));
-        std::fs::write(root.join("pages/Bad.md"), "- repaired\n").unwrap();
+        std::fs::write(&bad, "- repaired\n").unwrap();
         store.refresh(tine_store::Depth::Stamps).unwrap();
         assert!(page_inventory_wire(&store.whole_graph().unwrap())
             .into_answer()

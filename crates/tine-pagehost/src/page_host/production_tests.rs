@@ -266,6 +266,14 @@ fn a_return_to_the_old_bytes_before_directory_sync_leaves_the_edit_unsaved() {
     assert_eq!(page.obs, Some(text("A")));
     assert_eq!(page.buf, text("P"));
     assert!(!page.clean(), "seeing the rename did not complete the save");
+    // The program that put the old bytes back may still be writing: the next
+    // save ends without an outcome and touches nothing, the one after it lands.
+    assert_eq!(f.host.start_save("a.md"), Disposition::Pending);
+    while f.host.job.is_some() {
+        f.host.advance_save();
+    }
+    assert_eq!(f.host.events.last(), Some(&Event::Rewritten("a.md".into())));
+    assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"A");
     assert_eq!(f.save("a.md"), Outcome::Published);
     assert_eq!(fs::read(f.graph.join("a.md")).unwrap(), b"P");
 }

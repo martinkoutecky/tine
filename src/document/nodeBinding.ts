@@ -1,4 +1,5 @@
 import { node as docNode } from "./model";
+import { beginCancelableEdit } from "./edits/blocks";
 
 /** The node a block row renders and its editor writes (GH #745, #906). Render
  * facts read the live slot, falling back to the node captured at mount while
@@ -24,5 +25,6 @@ export function blockNodeBinding(id: () => string, mounted: () => boolean = () =
       const n = live();
       return !!n && (mounted() || n === shownNode);
     },
+    beginCancelableEdit: () => beginCancelableEdit(id()),
   };
 }
