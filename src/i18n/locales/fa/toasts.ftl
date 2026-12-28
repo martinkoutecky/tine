@@ -273,3 +273,12 @@ block-link-copy-copied =
     }
 asset-landing-recording-saved-without-its-block = ضبط در assets/{ $stored } ذخیره شد، اما بلوکی که ضبط از آن آغاز شده بود دیگر در دسترس نیست و پیوندی افزوده نشد.
 asset-landing-recording-link-waits-for-its-block = ضبط ذخیره شد. پیوند آن پس از ترک بلوک افزوده می‌شود.
+
+# Another program changed a block of the open page that the user changed too. $text is the block's text.
+both-versions-block = برنامهٔ دیگری هم «{ $text }» را تغییر داد.
+both-versions-blocks =
+    { $count ->
+        [one] برنامهٔ دیگری هم بلوکی را که شما تغییر داده بودید تغییر داد.
+       *[other] برنامهٔ دیگری هم { NUMBER($count, useGrouping: 0) } بلوکی را که شما تغییر داده بودید تغییر داد.
+    }
+both-versions-show = نمایش

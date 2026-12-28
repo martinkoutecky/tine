@@ -1,9 +1,11 @@
 // Test-only: a page host over a test's fake disk, for tests whose property is
 // what reaches a file (or that nothing does). It answers the `page_*` commands
 // as the native host's model does for one window: an Open reads the file (disk =
-// buffer), a submit on the version the page was opened at writes it, a submit or move on
-// any other version (or after the file changed since the Open) is a stale
-// conflict that writes nothing, a discard rereads the file, a barrier on a conflicted
+// buffer), a submit writes it, or after the file changed since the Open is a
+// conflict that writes nothing; one that names no version is joined with the file
+// as begun in two places, block by block (one on an older version is an error: the
+// host joins it, which this stand-in cannot), a move on any but the current
+// versions is refused, a discard rereads the file, a barrier on a conflicted
 // or failed page (or whose file lacks the barrier's witness) fails, and such a
 // page stays owed; a barrier that holds reports, as the host does, the version of
 // the page's last own write (none for a page this host never wrote); with `retryFailed`, a failed write is retried first, as the
@@ -41,6 +43,14 @@ export interface DiskHostOptions {
   outside?: (changed: (key: string) => void) => void;
 }
 
+/** Both texts of a page without an older one: the blocks of `mine`, then what only the file has. */
+function begunTwice(mine: PageDto, file: PageDto): PageDto {
+  const said = (blocks: PageDto["blocks"]): unknown => blocks.map(b => [b.raw, said(b.children)]);
+  const mines = mine.blocks.map(b => JSON.stringify(said([b])));
+  const more = file.blocks.filter(b => !mines.includes(JSON.stringify(said([b]))));
+  return more.length ? { ...file, pre_block: mine.pre_block ?? file.pre_block, blocks: [...mine.blocks, ...more] } : mine;
+}
+
 export function installDiskHost(host: TestHost, disk: FakeDisk, options: DiskHostOptions = {}) {
   const b = backend();
   const held = new Map<string, Held>();
@@ -54,8 +64,9 @@ export function installDiskHost(host: TestHost, disk: FakeDisk, options: DiskHos
     text: text === "unchanged" ? { kind: "unchanged" as const, rev: page.rev ?? undefined }
       : dto ? { kind: "page" as const, dto } : { kind: "no-file" as const },
   });
-  const took = (id: number, key: string, state: Held) => later(() => host.deliver({ key, page: view(key, state, null, "unchanged"),
-    answer: { id, version: state.version, took: true, outcome: { kind: "applied" } },
+  const took = (id: number, key: string, state: Held, sent = state.version, joined: PageDto | null = null) =>
+    later(() => host.deliver({ key, page: view(key, state, joined, joined ? undefined : "unchanged"),
+    answer: { id, version: sent, took: true, outcome: { kind: "applied" } },
     notice: { conflictReported: state.conflict, saveError: state.failed, failures: state.failed ? 3 : 0 } }));
   // The host's retry of a failed write: as a submit would, a file changed
   // since the page's version conflicts instead of being written over.
@@ -97,21 +108,25 @@ export function installDiskHost(host: TestHost, disk: FakeDisk, options: DiskHos
       const state = held.get(key);
       if (!state) return { reason: "not-admitted" as const };
       const current = rev(key, state.name);
+      if (!resolve && at !== null && at !== state.version) throw new Error(`${key}: typed on version ${at}, the page is at ${state.version}`);
       // A resolving submit (keep mine) writes over exactly the disk state the
-      // conflict showed; anything else must be on the current version and file.
-      const stale = resolve
+      // conflict showed; anything else must be on the file as last seen.
+      const changed = resolve
         ? (resolve.kind === "no-file" ? current !== null : resolve.rev !== current)
-        : at !== state.version || current !== state.rev;
-      state.version = ++version;
-      if (stale) state.conflict = true;
+        : current !== state.rev;
+      const sent = state.version = ++version;
+      const file = !resolve && at === null && !changed ? disk.read(key, state.name) : null;
+      const both = file ? begunTwice(dto, file) : dto;
+      if (both !== dto) state.version = ++version;
+      if (changed) state.conflict = true;
       else {
         // A newer text that reached the file supersedes what a failed write still owed.
         try {
-          state.rev = disk.write(key, dto, kinds);
+          state.rev = disk.write(key, both, kinds);
           Object.assign(state, { conflict: false, failed: false, owed: undefined, saved: { version: state.version, rev: state.rev } });
-        } catch { state.failed = true; state.owed = { dto, kinds, version: state.version }; }
+        } catch { state.failed = true; state.owed = { dto: both, kinds, version: state.version }; }
       }
-      took(id, key, state);
+      took(id, key, state, sent, both === dto ? null : { ...both, rev: state.rev });
       return null;
     }),
     // A move on any but the current versions is refused whole (`Refusal::Stale`):

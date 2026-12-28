@@ -23,7 +23,6 @@ import { graphEpoch, setGraphMeta } from "../graphSession";
 import { installKeybindings } from "../actions/keybindings";
 import { setToasts, toasts } from "../toasts";
 import { acceptPageMoves, bindTestHost, mailPage, submittedPages } from "../document/host/wiring.test.support";
-import { STALE_VERSION } from "../document/host/protocol";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => {
@@ -154,12 +153,12 @@ describe("batch 11e page identity and journal continuity", () => {
       expect(await flushPage("Effective")).toBe(true);
       expect(save).toHaveBeenCalledTimes(2);
       // The later edit goes to the same file on the version the title save
-      // produced (not stale): the host key is the file, the version is the answer's.
+      // produced: the host key is the file, the version is the answer's.
       const [first, second] = save.mock.calls;
       expect(second[2]).toBe(id);
       expect(submittedPages(save)[1]).toMatchObject({ name: "Effective" });
-      expect(second[4]).toBeGreaterThan(first[4]);
-      expect(second[4]).not.toBe(STALE_VERSION);
+      expect(first[4]).toBeNull();
+      expect(second[4]).toEqual(expect.any(Number));
     } finally { mounted.dispose(); clearRecent(); }
   });
 

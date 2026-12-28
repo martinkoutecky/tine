@@ -102,8 +102,14 @@ impl Graph {
     /// Give each block of `roots`, a text of the page file at `path` that Tine
     /// did not write, with the keys it is proven to keep, a key where it has
     /// none, and a new one where its key is a block's that an own write took to
-    /// another page or removed. O(page blocks).
-    pub(in crate::model) fn key_blocks(&self, path: &Path, roots: &mut [DocBlock]) {
+    /// another page or removed. A block of `held`, the page as its window has it,
+    /// keeps a removed one's: it is that block. O(page blocks).
+    pub(in crate::model) fn key_blocks(
+        &self,
+        path: &Path,
+        roots: &mut [DocBlock],
+        held: Option<&Document>,
+    ) {
         fn forget(blocks: &mut [DocBlock], went: &impl Fn(&BlockId) -> bool) -> bool {
             blocks.iter_mut().fold(false, |any, block| {
                 let gone = went(&block.uuid);
@@ -115,11 +121,16 @@ impl Graph {
         }
         let mut owner = self.rel_path(path);
         assign_doc_runtime_ids(roots, &owner);
+        let mut held_keys = HashSet::new();
+        if let Some(held) = held {
+            each_block(&held.roots, &mut |block| _ = held_keys.insert(&block.uuid));
+        }
         let homes = self.derived.homes.lock().unwrap();
         let went = |key: &BlockId| {
-            homes
-                .get(key)
-                .is_some_and(|home| home.as_deref() != Some(path))
+            homes.get(key).is_some_and(|home| match home {
+                Some(home) => **home != *path,
+                None => !held_keys.contains(key),
+            })
         };
         while !homes.is_empty() && forget(roots, &went) {
             owner.push('\0');
@@ -297,7 +308,7 @@ impl Graph {
                     forget_keys(&mut doc.roots);
                     follow_ids(doc, Some(reference));
                 }
-                self.key_blocks(&entry.path, &mut doc.roots);
+                self.key_blocks(&entry.path, &mut doc.roots, None);
                 prime_projections(doc);
             }
         }

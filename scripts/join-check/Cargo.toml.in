@@ -1,0 +1,10 @@
+[package]
+name = "join-check"
+version = "0.0.0"
+edition = "2021"
+[workspace]
+[dependencies]
+tine-text = { path = "@TREE@/crates/tine-text", features = ["trace"] }
+[profile.release]
+debug-assertions = false
+opt-level = 2

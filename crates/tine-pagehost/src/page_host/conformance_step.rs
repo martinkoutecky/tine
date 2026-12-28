@@ -567,7 +567,7 @@ impl<F: ConformanceIo> Driver<F> {
                     assert_eq!(self.host.dequeue(), Disposition::Pending);
                 }
                 self.compare("dequeue");
-                self.host.apply_request();
+                self.host.apply_request(true);
                 if self.host.worker.is_none() {
                     // rok belongs to this delivery; a held open or a stale
                     // move performs no read/install and consumes no fault.

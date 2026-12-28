@@ -1829,6 +1829,74 @@ collected under, and the window drops mail of any other. A driver that ended
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `e101_every_host_instance_and_reload_draws_a_fresh_session`.
 
+**A version names one text.** A page can get another text while the user types:
+a rename changes a link in it, Quick Capture or `tine` writes it, another
+program's text is read. What was typed on the text before is joined with the one
+the page has, and nobody is asked. (A file another program changed under text
+that is still *unsaved* is a live conflict, below.)
+
+1. **Only the host joins.** A window sends its text and the version it was typed
+   on (`page_submit`). Threat: a rename or a second writer, and an answer that
+   comes late; with two places that join, each can join onto the other's half and
+   lose words.
+2. **A window names a version only if it had the text of that version**: what it
+   sent, or what it shows. Threat: an answer that comes while the user types on.
+   A window that took the page's newer version with its own older text would tell
+   the host that the user had removed what the other writer added.
+3. **What was sent has a version of its own**, and the joined page, if it is
+   another text, the next one. The answer names the first and brings the second
+   (`MailAnswer::version`, `MailPage::version`). Threat: as 2.
+4. **The window shows the joined page only when nothing newer is typed**, no word
+   is being composed and no block is held; else it types on its own text and
+   version. Threat: a push that takes a key away or breaks a word of an input
+   method.
+5. **The host keeps two texts of an open page**: the one the window types on, and
+   the one on its way to it (`Named`). The next is sent only after the window says
+   that it shows that one, or cannot (`page_shown`; a file in another encoding), or
+   after a request that names it. Both go when the window closes the page or is
+   loaded anew. Threat: a second change between the mail and the next key; without
+   the text a version names, both texts would stand whole.
+6. **Half a text is no side of a join.** While another program is still writing the
+   file (`Timing::settled`, below), and the page's text is what was read of it, what
+   the window sends is the page's text, a draft has it, and the changed file is asked
+   about like any other. Threat: a program empties the file, or writes it in pieces;
+   joined with the first piece, the rest of the page would count as removed.
+7. **A page without a text, or with another program's merge marks, is no side of a
+   join.** Deleted or renamed away (by a person or a sync service), it is asked
+   about; with marks (a version control program's merge) it keeps its review.
+
+A text that names no version (typed, captured or set before the page's first
+answer, also where the host holds a text recovered after a crash), or one the host
+has no text of, is a page *begun in two places*: what stands in both stands once,
+everything else of both stays, the user's first. An open answered with the very
+bytes the text was typed on gives it that version (`openGrants`). A block moved
+between two pages needs the current version of both; else the move is refused and
+both pages stay as they were.
+
+*Condition:* a host has one window. With two, one can be shown a text the other's
+half-read file is not joined with, and lines are missing from the page until the
+program has finished (`twoWindows` in the model).
+
+The join is `crates/tine-text/src/join.rs`; its only caller in the host is
+`HostIo::join`. Where one side changed a stretch of blocks, its change is taken;
+where both changed one block, their words are joined if a word nobody touched
+stands between; else the block stands in both versions, the user's first. A block
+that one side removed stays if the other changed it or wrote below it. An `id::`
+stands once. Of these, and of text that ends under another bullet, the mail names
+the blocks (`PageMail::look`), and the window tells it with one notice a page
+(`src/shell/bothVersions.ts`) that changes no text and takes no focus. The user's
+blocks keep the keys they have in the window, so its caret, folds, zoom and sidebar
+cards stay with them, and no key is there twice (`page_parse::join_keys`). The rule
+and its proofs are in `docs/block-text-model/lean/Join.lean`, the messages in
+`docs/storage-model/quint/plain-join.qnt`; `scripts/check-join.sh` compares the code
+with the rule. Cost: a submit on the page's current version is not joined and reads,
+writes and flushes what it did; a join reads no file. On a 1 MB page where one side
+changed little the join itself takes under 100 ms (`a_large_page_is_joined_in_time`);
+both texts are read for it and the joined one is made as for a save, which on such a
+page takes longer than the join. Proof:
+`crates/tine-pagehost/src/page_host/binding_join_tests.rs`,
+`crates/tine-text/tests/join_cases.rs`, `src/document/host/client.test.ts`.
+
 **A file another program is still writing.** No save goes over a file until the
 program that writes it has finished: until the file has stood still for 2 s, at
 most 10 s after its first piece was seen. `Timing::settled` (`progress.rs`) is
@@ -2041,11 +2109,11 @@ Tine is saving them") and any other held page with why, as an error when one
 needs the user; long lists give three names and a count. `page` holds the text of
 a page that has no file, `left` the old pages a cut-off rename left standing.
 **Recovered text is on screen first** (`src/document/host/wiring.ts`, `unshown`):
-a window opens each page in `unsaved` as soon as that page loads, in any view, and
-the page takes no input until the host's text is shown; when the host cannot give
-it, the window asks again after 1 s. The window keeps the page open until that text is
-in its file (`HostClient.owes`), so no later view reads the old file. Without this the page showed its file, and an
-early key replaced the recovered text and its only copy. A page not in `unsaved`
+a window opens each page in `unsaved` as soon as that page loads, in any view; when
+the host cannot give its text, the window asks again after 1 s. What is written into the page before
+that (a key, a capture, a property's type) names no version, so the host joins it with the
+recovered text ("A version names one text"). The window keeps the page open until that text is
+in its file (`HostClient.owes`), so no later view reads the old file. Without this the page would go on showing its file. A page not in `unsaved`
 costs no call. Wire-only; unit cost: one Open per listed page (nothing persisted).
 Proof `src/document/host/wiring.heldText.test.ts`, `scripts/e2e-cut-off-work.mjs`,
 `crates/tine-pagehost/src/page_host/binding_tests.rs`

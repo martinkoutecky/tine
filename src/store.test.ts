@@ -25,7 +25,6 @@ import { setCopyStripCollapsed } from "./prefs/copySettings";
 import { backend } from "./interface/backend";
 import { isConflicted, installAliasDraftRouteHandler, readUnsavedReport } from "./document";
 import { baseRevFor, resolveConflict, unpublishedPages } from "./document/host/wiring";
-import { STALE_VERSION } from "./document/host/protocol";
 import { bindTestHost, submittedPages } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
 import { favorites, recentPages, setFavorites, setRecentPages, rightSidebar, setRightSidebar, seedFavorites, renamePageInNavigation, setWorkflow } from "./ui";
@@ -2373,20 +2372,19 @@ describe("save engine (persistence)", () => {
     expect(isConflicted("Today")).toBe(false);
   });
 
-  it("a pathless save whose name now exists on disk is a conflict and keeps the content", async () => {
+  it("a pathless save whose name now exists on disk keeps the content and the file's", async () => {
     const resolveSpy = vi.spyOn(backend(), "resolvePage")
       .mockResolvedValue({ kind: "existing", id: "pages/Test.md", others: [] });
     disk.files.set("pages/Test.md", { id: "pages/Test.md", rev: "theirs", name: "Test", kind: "page", title: "Test", pre_block: null, blocks: [blk("theirs")] });
     const [b] = [blk("mine")];
     load([b]);
     markDirty("Test", "save-block");
-    expect(await flushPage("Test")).toBe(false);
-    // Input typed with no file under it, sent onto the existing file: stale, so a conflict.
+    expect(await flushPage("Test")).toBe(true);
+    // Input typed with no file under it, sent onto the existing file: begun in two places.
     expect(disk.spies.submit.mock.calls[0][2]).toBe("pages/Test.md");
-    expect(disk.spies.submit.mock.calls[0][4]).toBe(STALE_VERSION);
-    expect(disk.writes).toEqual([]);
-    expect(isConflicted("Test")).toBe(true);
-    // The admitted page names the file it conflicts with (its resolution target).
+    expect(disk.spies.submit.mock.calls[0][4]).toBe(null);
+    expect(disk.files.get("pages/Test.md")!.blocks.map(b => b.raw)).toEqual(["mine", "theirs"]);
+    expect(isConflicted("Test")).toBe(false);
     expect(loadedPage("Test")!.id).toBe("pages/Test.md");
     expect(doc.byId[b.id].raw).toBe("mine");
     resolveSpy.mockRestore();

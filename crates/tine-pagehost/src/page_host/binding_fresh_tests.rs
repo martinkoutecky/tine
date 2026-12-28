@@ -192,7 +192,7 @@ fn files(root: &Path) -> Vec<String> {
     out
 }
 
-fn copy_graph(from: &Path, to: &Path) {
+pub(super) fn copy_graph(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
     for entry in fs::read_dir(from).unwrap().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();

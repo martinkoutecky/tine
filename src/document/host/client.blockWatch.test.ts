@@ -39,7 +39,7 @@ it("proves when the host's own save wrote the version it took from a text holdin
   expect(watch.proved).toBe(true);
 });
 
-it("a later or an earlier own-save version proves nothing; the exact one still does", async () => {
+it("an own save of the taken text or of a later one it was joined into proves it, an earlier one does not", async () => {
   const ctx = await setup();
   await opened(ctx, "P", 3);
   const watch = ctx.client.watchBlocks("P", ["P-1"])!;
@@ -51,12 +51,10 @@ it("a later or an earlier own-save version proves nothing; the exact one still d
 
   const other = await setup();
   await opened(other, "P", 3);
-  const lost = other.client.watchBlocks("P", ["P-1"])!;
+  const joined = other.client.watchBlocks("P", ["P-1"])!;
   await sendAndTake(other, "ab", 4);
-  await ownSave(other, 5); // a later version (the page moved on without a save of 4)
-  expect(lost.proved).toBe(false);
-  await ownSave(other, 4); // a watermark never goes back; if it did, 4 was pruned
-  expect(lost.proved).toBe(false);
+  await ownSave(other, 5); // the host joined it with another writer's text
+  expect(joined.proved).toBe(true);
 });
 
 it("a taken text that omits a watched block is not a holding version", async () => {

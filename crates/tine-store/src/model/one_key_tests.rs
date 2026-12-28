@@ -630,3 +630,44 @@ fn two_pages_swapped_outside_share_no_key() {
     world.outside("pages/Q.md", Some("- c\n- d\n"));
     assert_eq!(faults(&world), Vec::<String>::new());
 }
+
+/// An ordinary change of another writer in a 1 MB page, while the user typed in another block of it: the join itself. What
+/// comes with it is printed: the two texts are read, and the text to save is made as for every save.
+#[test]
+#[ignore = "a time of the released build: cargo test --release"]
+fn a_large_page_is_joined_in_time() {
+    assert!(!cfg!(debug_assertions), "run with --release");
+    let block = |i: usize| {
+        let words = "a few words with a [[Link]] and a #tag, ".repeat(2);
+        format!("{}- block {i} {words}\n", "\t".repeat(i % 4))
+    };
+    let old: String = (0..10_800).map(block).collect();
+    assert!(old.len() > 1_000_000, "{}", old.len());
+    let mine = old.replacen("- block 5000 a few", "- block 5000 only a few", 1);
+    let theirs = old.replacen("- block 9000 a", "- block 9000 or a", 1) + "- appended\n";
+    let world = World::new(&[("pages/a.md", &theirs)]);
+    let page = PageId::from("pages/a.md");
+    let read = |text: &str| parse_page(Format::Md, text, false).0;
+    let typed = read(&mine);
+    let median = |run: &dyn Fn()| {
+        let mut times = [(); 11].map(|()| {
+            let start = tine_base::clock::Instant::now();
+            run();
+            start.elapsed()
+        });
+        times.sort();
+        times[5]
+    };
+    let whole = median(&|| {
+        let (text, _, look) = (world.store.host_seam())
+            .join_page(&page, Some(old.as_bytes()), &typed, theirs.as_bytes())
+            .unwrap();
+        assert!(text.contains("- block 5000 only a few"));
+        assert!(text.ends_with("- appended\n") && look.is_empty());
+    });
+    let reading = median(&|| drop((read(&old), read(&theirs))));
+    let texts = (read(&old), read(&theirs));
+    let join = median(&|| drop(tine_text::join::join_page(Some(&texts.0), &typed, &texts.1)));
+    println!("{join:?} the join, {reading:?} both texts read, {whole:?} with the text to save");
+    assert!(join < std::time::Duration::from_millis(100));
+}

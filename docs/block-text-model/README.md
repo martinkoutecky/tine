@@ -1,5 +1,9 @@
 # The block-text model
 
+Two models of page text live here: how a page is read and written
+(`lean/BlockText.lean`, below) and how two texts of one page are joined
+([`lean/Join.lean`](#the-join-of-a-page)).
+
 `lean/BlockText.lean` is a Lean 4 model of how Tine reads and writes the text
 of a page. The Rust crate `crates/tine-text` follows it: `splice::apply` is
 the model's `checkedWrite`, and each rule there names the Lean definition it
@@ -84,4 +88,31 @@ The model builds with the toolchain in `lean/lean-toolchain`:
 cd docs/block-text-model/lean && lake build
 ```
 
-No CI job builds it.
+No CI job builds `BlockText`. CI checks the join as below.
+
+## The join of a page
+
+`crates/tine-text/src/join.rs` joins what the user typed on an older text of a
+page with the text the page has now ("A version names one text" in
+`docs/storage-contract.md`). `lean/Join.lean` is its rule.
+
+**Proved, for any pairing of the blocks** (so a poor diff can make an ugly page,
+never lose text):
+
+- `no_text_goes`, `words_keep`: a text that only one side wrote stands whole, or
+  joined with the other side's change of the same block, with every word.
+- `replacing_all`: where no more blocks stand than there were, none counts as new.
+- `counted`, `counted_most`, `untouched`: what neither side touched stands as
+  often as before, and no text stands more often than the sides account for.
+- `one_id`, `uniq_same`: no `id::` twice.
+
+**Not proved:** the parent of a block, that the pairing is the one a person would
+choose, and that the parser reads a block as the same one again. The code asks the
+parser; where it says no, both versions stand.
+
+`scripts/check-join.sh` checks the proofs (no `sorry`, no axiom but Lean's own
+three) and compares the Rust join with the rule on all small pages and on random
+edits of larger ones, through the real parser: `lean/Check.lean` takes the pairs
+the Rust diff chose, checks that they fit, and computes every page again. Then it
+breaks each rule of the join in turn and wants to see it noticed. The trace and the
+switches for this are in `scripts/join-check/`, not in the crate.

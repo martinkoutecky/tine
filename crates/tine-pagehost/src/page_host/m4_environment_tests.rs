@@ -44,7 +44,7 @@ fn send<F: HostIo>(h: &mut Host<F>, page: &str, kind: RequestKind) {
         Disposition::Applied
     );
     assert_eq!(h.dequeue(), Disposition::Pending);
-    assert_eq!(h.apply_request(), Disposition::Applied);
+    assert_eq!(h.apply_request(true), Disposition::Applied);
 }
 
 fn edit<F: HostIo>(h: &mut Host<F>, key: &str) {
@@ -57,6 +57,7 @@ fn edit<F: HostIo>(h: &mut Host<F>, key: &str) {
             bytes: bytes(INPUT),
             version,
             resolve: None,
+            typed_on: None,
         },
     );
 }

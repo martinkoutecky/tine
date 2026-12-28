@@ -158,6 +158,11 @@ pub(super) trait HostIo {
     fn keeps_file(&self, _page: &str, _draft: &[u8], _disk: &[u8]) -> bool {
         false
     }
+    /// What was typed on an older text of `page`, and `theirs`, the text the page has now, as one text with both
+    /// changes. None: they cannot be joined. The abstract model's texts have no parts to join.
+    fn join(&self, _page: &str, _typed: &super::Typed, _theirs: &[u8]) -> Option<super::Joined> {
+        None
+    }
     /// Write and flush the page's temp, dated after each of `records` (the
     /// draft vehicles that may hold an older text of it).
     fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()>;

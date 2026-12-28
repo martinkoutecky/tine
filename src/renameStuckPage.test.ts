@@ -12,8 +12,9 @@ import { renameOrMergePage, renameOutcomeMessage } from "./graph";
 import { render, renderEnglish, setActiveLocale } from "./i18n";
 import { renameRefusalMessage } from "./renameRefusal";
 import { doc, setDoc } from "./document/model";
-import { conflicts, isDirty, resetStore } from "./document";
+import { resetStore } from "./document";
 import { activatePageInstance } from "./document/instance";
+import { hostBlocksReload } from "./document/host/wiring";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
 import { setRaw } from "./document/edits/blocks";
@@ -131,7 +132,7 @@ it.each(cases)("a stuck page blocks a rename only when the rename would touch it
   // The stuck page's file is handed to the backend, which refuses to rewrite it.
   expect(rename).toHaveBeenCalledWith("Old", "New", "rename-page", "pages/Old.md", undefined, ["pages/Other.md"], undefined, ["pages/Other.md"]);
   // Still stuck, and its unsaved text and undo survive the rename's refresh.
-  expect(isDirty("Other") || conflicts().includes("Other")).toBe(true);
+  expect(hostBlocksReload("Other")).toBe(true);
   expect(doc.byId.other.raw).toBe("Other draft");
   // The moved page leaves under its old name; the rewritten one is reloaded.
   expect(doc.pages.some((loaded) => loaded.name === "Old")).toBe(false);

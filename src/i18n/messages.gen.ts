@@ -115,6 +115,9 @@ export interface MessageArgs {
   "blocks-outline-is-too-deep-to-insert-a-child": {};
   "blocks-outline-is-too-deep-to-merge": {};
   "blocks-outline-is-too-deep-to-move": {};
+  "both-versions-block": { "text": string | number };
+  "both-versions-blocks": { "count": number };
+  "both-versions-show": {};
   "calendar-jump-empty": {};
   "calendar-jump-go-to-date": {};
   "calendar-jump-has-an-entry": {};

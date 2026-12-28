@@ -882,6 +882,7 @@ tine_interface::commands! {
         page_commands::page_delete,
         page_commands::page_delete_file,
         page_commands::page_wait => _,
+        page_commands::page_shown => _,
         page_commands::page_save_now => _,
         page_commands::page_owed => _,
         page_commands::page_unsaved => _,

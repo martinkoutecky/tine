@@ -694,6 +694,14 @@ pub fn tine_text::editor_text::visible_to_raw(&str, bool, &tine_text::editor_tex
 pub fn tine_text::editor_text::visible_to_raw_with(&str, bool, &tine_text::block_regions::BlockRegions, &tine_text::editor_text::HidePolicy, usize) -> usize
 pub fn tine_text::editor_text::with_list_type(&str, bool, core::option::Option<&str>) -> core::result::Result<alloc::string::String, tine_text::editor_text::Refusal>
 pub fn tine_text::editor_text::with_own_numbered(&str, bool, bool) -> core::result::Result<alloc::string::String, tine_text::editor_text::Refusal>
+pub mod tine_text::join
+pub struct tine_text::join::Joined
+pub tine_text::join::Joined::document: tine_text::doc::Document
+pub tine_text::join::Joined::look: alloc::vec::Vec<usize>
+pub tine_text::join::Joined::mine: alloc::vec::Vec<core::option::Option<usize>>
+impl core::default::Default for tine_text::join::Joined
+pub fn tine_text::join::Joined::default() -> tine_text::join::Joined
+pub fn tine_text::join::join_page(core::option::Option<&tine_text::doc::Document>, &tine_text::doc::Document, &tine_text::doc::Document) -> tine_text::join::Joined
 pub mod tine_text::layout_retention
 pub enum tine_text::layout_retention::SaveError
 pub tine_text::layout_retention::SaveError::OrgReadOnly

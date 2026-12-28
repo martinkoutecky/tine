@@ -551,9 +551,14 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
         t.deadline()
     }
 
+    /// No other program is still writing `key`'s file.
+    fn whole(&self, key: &str) -> bool {
+        (self.times.get(key)).is_none_or(|t| t.settled() <= self.clock.now_ms())
+    }
+
     /// Another program may still write `key`'s file, so its text needs a draft.
     fn waits(&self, key: &str) -> bool {
-        self.saves.contains(key) && self.times[key].settled() > self.clock.now_ms()
+        self.saves.contains(key) && !self.whole(key)
     }
 
     /// A page the stop must still try to save first: its readiness waits
@@ -898,8 +903,9 @@ impl<F: HostIo, C: Clock> Progress<F, C> {
         // A stream of admitted requests must not postpone an overdue save.
         // Starting it preserves any already-dequeued request's custody; that
         // request resumes after the job and its draft effects reach terminal.
-        if self.host.applying.is_some() {
-            let result = self.host.apply_request();
+        if let Some(request) = &self.host.applying {
+            let whole = self.whole(&request.page);
+            let result = self.host.apply_request(whole);
             self.reconcile();
             return result;
         }

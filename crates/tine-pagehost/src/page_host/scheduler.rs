@@ -243,7 +243,7 @@ impl Driver {
             match name {
                 "deliverUp" => {
                     if self.host.applying.is_some() {
-                        assert_eq!(self.host.apply_request(), Disposition::Waiting);
+                        assert_eq!(self.host.apply_request(true), Disposition::Waiting);
                     } else {
                         assert_eq!(self.host.dequeue(), Disposition::Waiting);
                     }

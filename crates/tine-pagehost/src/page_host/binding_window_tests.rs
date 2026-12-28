@@ -76,7 +76,9 @@ fn paused_submit(live: &Live, arg: &Value) -> Value {
     let resolve: Option<DiskToken> = serde_json::from_value(arg["resolve"].clone()).unwrap();
     live.pause(true);
     // Independently capture the exact comparison source/serialized request before admit.
-    let (spelling, source, _, _) = live.host.source(key, version, resolve.as_ref());
+    let Found {
+        spelling, source, ..
+    } = live.host.source(key, version, resolve.as_ref());
     let serialized = live
         .host
         .serialize(session, &spelling, &dto, source.as_ref(), &kinds);
@@ -119,7 +121,7 @@ fn paused_submit(live: &Live, arg: &Value) -> Value {
             if host.applying.is_none() {
                 assert_eq!(host.dequeue(), Disposition::Pending);
             }
-            assert_eq!(host.apply_request(), Disposition::Applied);
+            assert_eq!(host.apply_request(true), Disposition::Applied);
             assert_eq!(host.start_save(key), Disposition::Pending);
             for _ in 0..20 {
                 if host.job.is_none() {

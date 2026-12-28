@@ -967,7 +967,8 @@ fn at_risk_refreshes_coalesce_for_500_ms_and_capture_the_latest_edit() {
                 RequestKind::Submit {
                     bytes: text("resolved"),
                     version: h.pages["a.md"].version,
-                    resolve: Some(text("theirs"))
+                    resolve: Some(text("theirs")),
+                    typed_on: None,
                 }
             ),
             Disposition::Applied
@@ -1151,6 +1152,7 @@ fn a_refused_move_is_answered_once_and_drops_no_later_input() {
                             bytes: text(&format!("typed {typed}")),
                             version: h.pages["a.md"].version,
                             resolve: None,
+                            typed_on: None,
                         },
                     };
                     assert_eq!(h.admit(request), Disposition::Applied);
@@ -1311,7 +1313,8 @@ fn queued_requests_dequeue_apply_answer_and_then_save_on_the_clock() {
                 kind: RequestKind::Submit {
                     bytes: text("queued"),
                     version: h.pages["a.md"].version,
-                    resolve: None
+                    resolve: None,
+                    typed_on: None,
                 }
             }),
             Disposition::Applied

@@ -26,7 +26,7 @@ fn send(h: &mut Host<ModelFs>, kind: RequestKind) {
     };
     assert_eq!(h.admit(request), Disposition::Applied);
     assert_eq!(h.dequeue(), Disposition::Pending);
-    assert_eq!(h.apply_request(), Disposition::Applied);
+    assert_eq!(h.apply_request(true), Disposition::Applied);
 }
 
 /// A page on disk at `BASE`, opened, typed into and with its save started.
@@ -51,6 +51,7 @@ fn saving_from(base: Option<&[u8]>) -> Host<ModelFs> {
             bytes,
             version,
             resolve: None,
+            typed_on: None,
         },
     );
     assert_eq!(h.start_save(PAGE), Disposition::Pending);

@@ -143,7 +143,7 @@ pub(super) fn send(host: &mut Host<ModelFs>, key: &str, kind: RequestKind) -> Di
     };
     assert_eq!(host.admit(request), Disposition::Applied);
     assert_eq!(host.dequeue(), Disposition::Pending);
-    host.apply_request()
+    host.apply_request(true)
 }
 
 /// "Use disk" for the text `key` holds now.
@@ -170,7 +170,8 @@ pub(super) fn edit(host: &mut Host<ModelFs>, key: &str, bytes: &str) {
             RequestKind::Submit {
                 bytes: text(bytes),
                 version,
-                resolve: None
+                resolve: None,
+                typed_on: None,
             }
         ),
         Disposition::Applied
@@ -239,6 +240,7 @@ fn custody_survives_dequeue_and_window_generation_change() {
             bytes: text("unsaved"),
             version,
             resolve: None,
+            typed_on: None,
         },
     };
     h.admit(request.clone());
@@ -246,7 +248,7 @@ fn custody_survives_dequeue_and_window_generation_change() {
     h.dequeue();
     assert_eq!(h.abstract_queue(), vec![request]);
     h.window_crash();
-    assert_eq!(h.apply_request(), Disposition::Applied);
+    assert_eq!(h.apply_request(true), Disposition::Applied);
     assert_eq!(h.pages["a.md"].buf, text("unsaved"));
     assert!(h.outbox.is_empty());
 }
@@ -267,7 +269,7 @@ fn outbox_coalesces_newest_push_with_unread_answer() {
 }
 
 #[test]
-fn stale_submit_keeps_unknown_base_and_equal_byte_read_keeps_risk() {
+fn a_submit_that_cannot_be_joined_keeps_unknown_base_and_equal_byte_read_keeps_risk() {
     let mut h = host();
     open(&mut h, "a.md");
     let old = h.pages["a.md"].version;
@@ -280,6 +282,7 @@ fn stale_submit_keeps_unknown_base_and_equal_byte_read_keeps_risk() {
             bytes: text("mine"),
             version: old,
             resolve: None,
+            typed_on: None,
         },
     );
     assert_eq!(h.pages["a.md"].base, Base::Unknown);
@@ -550,6 +553,7 @@ fn save_guard_mismatch_and_uncertain_never_report_clean() {
             bytes: text("mine"),
             version,
             resolve: Some(text("external")),
+            typed_on: None,
         },
     );
     h.start_save("a.md");
@@ -748,6 +752,7 @@ fn switch_waits_for_final_answer_and_durable_draft_removal() {
             bytes: text("mine"),
             version,
             resolve: None,
+            typed_on: None,
         },
     );
     assert_eq!(h.switch_ready(h.last_applied), Disposition::Waiting);
@@ -1012,7 +1017,7 @@ fn barrier_queries_read_the_logical_state() {
             "a delivery's ownership, handoff and mail bookkeeping",
         ),
         (
-            "binding.rs",
+            "binding_source.rs",
             "source",
             "a submit's source text: admission reads the applied page",
         ),
@@ -1033,7 +1038,7 @@ fn barrier_queries_read_the_logical_state() {
         ),
     ];
     // (file, source, its door functions; None: every function)
-    let files: [(&str, &str, Option<&[&str]>); 7] = [
+    let files: [(&str, &str, Option<&[&str]>); 8] = [
         ("binding.rs", include_str!("binding.rs"), None),
         ("binding_delete.rs", include_str!("binding_delete.rs"), None),
         ("binding_launch.rs", include_str!("binding_launch.rs"), None),
@@ -1047,6 +1052,7 @@ fn barrier_queries_read_the_logical_state() {
             include_str!("binding_retained.rs"),
             None,
         ),
+        ("binding_source.rs", include_str!("binding_source.rs"), None),
         (
             "mod.rs",
             include_str!("mod.rs"),
@@ -1312,6 +1318,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
         ("binding.rs", include_str!("binding.rs")),
         ("binding_delete.rs", include_str!("binding_delete.rs")),
         ("binding_bridge.rs", include_str!("binding_bridge.rs")),
+        ("binding_source.rs", include_str!("binding_source.rs")),
         ("binding_retained.rs", include_str!("binding_retained.rs")),
         (
             "binding_publication.rs",
@@ -1333,6 +1340,7 @@ fn host_and_oracle_stay_private_one_path_starts_a_host_and_runtime_has_no_filesy
         ("holding.rs", include_str!("holding.rs")),
         ("io.rs", include_str!("io.rs")),
         ("logical.rs", include_str!("logical.rs")),
+        ("mailbox.rs", include_str!("mailbox.rs")),
         ("operations.rs", include_str!("operations.rs")),
         ("order.rs", include_str!("order.rs")),
         ("progress.rs", include_str!("progress.rs")),

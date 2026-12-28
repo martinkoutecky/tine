@@ -16,6 +16,7 @@ import type { EditKinds } from "../../editKind";
 import type { DiskToken, EditKind, PageOperation, PageRefusal, PublishedNeed, UnsavedPage } from "../../interface/ipc.gen";
 import { editingId } from "../editorController";
 import { pagePropertyEntries, propertyKeyIdentities } from "../../text";
+import { bothVersions } from "../../modeHooks";
 import { errorFamily } from "../../errorFamily";
 import { bindingOwner, ownedWhen, readOwned, readOwnedResource, writeOwned } from "../../owned";
 import { bumpPageInventoryRev } from "../../graphSession";
@@ -72,8 +73,8 @@ const landing = new Set<string>();
 let inventoryPending = false;
 /** Files whose text the host held beside them when this window bound: found
  * after a crash, or kept from a closed window. Each stands under its path, and
- * one without a file under its page's name too. A page takes no input until it
- * shows that text (`showHeld`), so a key can never take its place. */
+ * one without a file under its page's name too, until its page shows it
+ * (`showHeld`). What is typed there before that, the host joins with it. */
 const [unshown, setUnshown] = createSignal<ReadonlyMap<string, string> | null>(null);
 const nameEntry = (name: string) => `name:${pageIdentityKey(name)}`;
 
@@ -151,6 +152,8 @@ function hostPort(): HostPort {
     move: (session, id, source, receiver, kinds) => backend().pageMove(session, id, source, receiver, kinds).catch(failed),
     discard: (session, id, key, version, keep) => backend().pageDiscard(session, id, key, version, keep).catch(failed),
     close: (session, id, key) => backend().pageClose(session, id, key).catch(failed),
+    // A lost one only holds back the next text of the page until the window sends or shows another.
+    shown: (session, key, version, shown) => backend().pageShown(session, key, version, shown).catch(ignoreSaveHintFailure),
     saveNow: (session, keys) => backend().pageSaveNow(session, keys).catch(ignoreSaveHintFailure),
     // One bounded wait (F1); a failed call is a failed barrier, never success.
     waitPublished: (session, needs, departure) => backend().pageWait(session, needs, 5000, departure).catch(() => false),
@@ -192,6 +195,7 @@ const documentPort: DocumentPort = {
   took(name) { invalidatePageRead(name); },
   published: (name, rev) => { baseRev.set(name, rev); },
   released: invalidatePageRead,
+  look: (name, blocks) => bothVersions?.(name, blocks),
 };
 
 /** The document port for one binding's client: a client the binding has
@@ -206,6 +210,7 @@ function portFor(current: () => boolean): DocumentPort {
     took: (name) => { if (current()) documentPort.took(name); },
     published: (name, rev) => { if (current()) documentPort.published(name, rev); },
     released: name => { if (current()) documentPort.released(name); },
+    look: (name, blocks) => { if (current()) documentPort.look(name, blocks); },
   };
 }
 
@@ -352,8 +357,8 @@ function watch(): void {
 
 const showing = new Set<string>();
 /** Open loaded page `name`, whose file `path` the host holds a text beside: the
- * answer puts that text in the page, which takes input from then on. One the
- * host cannot give now is asked for again. */
+ * answer puts that text in the page. One the host cannot give now is asked for
+ * again. */
 async function showHeld(name: string, path: string): Promise<void> {
   const c = host();
   if (!c || showing.has(path)) return;
@@ -875,14 +880,13 @@ export function transferInProgress(): boolean {
 }
 
 const frozenPageReads = new WeakMap<object, { name: string; value: () => boolean }>();
-/** A page whose input is frozen for a transition (a delete, transfer or
- * freeze), or until it shows the text the host holds for it.
+/** A page whose input is frozen for a transition (a delete, transfer or freeze).
  * Loaded pages share one boolean derivation: save-status changes cannot wake
  * every row's write gate. O(1); the page's removal/replacement disposes it. */
 export function pageFrozen(name: string): boolean {
   const read = () => {
     hostRevision();
-    return deletedPages.has(name) || transferPages.has(name) || !!client?.isFrozen(name) || unshownFile(name) !== undefined;
+    return deletedPages.has(name) || transferPages.has(name) || !!client?.isFrozen(name);
   };
   const page = loadedPage(name);
   if (!page) return read();
@@ -1095,7 +1099,7 @@ export class CreatePageRefusal extends Error {
  * text authored for another graph binding. */
 export async function createPage(name: string, dto: PageDto,
   options: { baseRev?: string | null; bindingGeneration?: number; at?: { path: string; day?: number };
-    refusedNow?: () => CreatePageRefusalReason | null; requireExpected?: boolean } = {}): Promise<{ key: string; rev: string | null }> {
+    refusedNow?: () => CreatePageRefusalReason | null; } = {}): Promise<{ key: string; rev: string | null }> {
   if (graphRewriteFrozen()) throw new CreatePageRefusal("graph-rewrite");
   if (dto.name !== name) throw new CreatePageRefusal("name-mismatch");
   if (isConflicted(name)) throw new CreatePageRefusal("page-conflicted");
@@ -1112,7 +1116,6 @@ export async function createPage(name: string, dto: PageDto,
   const finish = beginResultsChange();
   let created: Awaited<ReturnType<HostClient["createPage"]>>;
   try { created = await c.createPage(name, dto, { kinds: [expected ? "replace-page" : "create-page"], expected, at: options.at,
-    requireExpected: options.requireExpected,
     refusedNow: () => (localRefusal = graphRewriteFrozen() ? "graph-rewrite" : (options.refusedNow?.() ?? null)) }); }
   finally { finish(); }
   if (host() !== c) throw new CreatePageRefusal("graph-changed");

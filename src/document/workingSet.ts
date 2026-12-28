@@ -16,7 +16,7 @@ import { backend } from "../interface";
 import { sidebar } from "./sidebar";
 import { bumpPageInventoryRev } from "../graphSession";
 import { captureHistoryEditorContext, editingId, endEdit, restoreHistoryEditorContext, startEditing } from "./editorController";
-import { clearSeededFacets } from "../text";
+import { BUILTIN_HIDE, clearSeededFacets, editorHidePolicy, offsetThroughRewrite, splitProps } from "../text";
 import { clearParseCache } from "../text/parse";
 import { isBlockMoving } from "./edits/moves";
 import { ensureEmptyBlock } from "./edits/blocks";
@@ -142,7 +142,8 @@ function upsertPage(dto: WorkingPage, by: "outside" | "window" | "save" = "outsi
   const matrixRows = matrixRowsForPage(dto.name);
   let after: string[] = [];
   const sameFile = existing && existing.id === dto.id && existing.kind === dto.kind;
-  const id = editingId(), was = id ? doc.byId[id] : undefined, editor = { id: id!, first: existing?.roots[0] === id, context: captureHistoryEditorContext() };
+  const id = editingId(), was = id ? doc.byId[id] : undefined, raw = was?.raw ?? "",
+    editor = { id: id!, raw, first: existing?.roots[0] === id, context: captureHistoryEditorContext() };
   // Record the load baseline (the on-disk rev) so saves conflict against it.
   setBaseRev(dto.name, dto.rev ?? null);
   batch(() => {
@@ -207,13 +208,20 @@ function hostPageText(name: string, dto: PageDto | null, path?: string | null): 
     day: page?.day, proposalPath: page?.proposalPath };
 }
 
-/** Reopen the editor on its own block in replaced page `dto`; the first block of
- *  a page with no file any more goes to its seeded bullet. Gone: say so. */
-function reopenEditor(dto: PageDto, { id, first, context }: { id: string; first: boolean; context: ReturnType<typeof captureHistoryEditorContext> }): void {
+/** Reopen the editor on its own block in replaced page `dto`, whose text was `raw`, with the caret or selection between
+ *  the same letters; the first block of a page with no file any more goes to its seeded bullet. Gone: say so. */
+function reopenEditor(dto: PageDto, { id, raw, first, context }: { id: string; raw: string; first: boolean; context: ReturnType<typeof captureHistoryEditorContext> }): void {
   const seeded = first && !loadedPage(dto.name)!.roots.length && dto.rev == null, block = seeded ? ensureEmptyBlock(dto.name) : id;
   if (!block || doc.byId[block]?.page !== dto.name) pushToastUnique(msg("document-block-changed"), "error");
   // Null without a mounted editor surface (no caret to keep): open at the start.
-  else if (context) restoreHistoryEditorContext({ ...context, blockId: block }, doc.byId[block].raw.length);
+  else if (context) {
+    // An editor's offsets count in the text it shows.
+    const format = dto.format ?? "md", [was, now] = [raw, doc.byId[block].raw].map(text => splitProps(text, editorHidePolicy(BUILTIN_HIDE), format).visible);
+    const at = (offset: number) => offsetThroughRewrite(was, now, offset);
+    const { selectionStart, selectionEnd, codeBodyStart } = context;
+    restoreHistoryEditorContext({ ...context, blockId: block, selectionStart: at(selectionStart), selectionEnd: at(selectionEnd),
+      ...codeBodyStart === undefined ? {} : { codeBodyStart: at(codeBodyStart) } }, now.length);
+  }
   else startEditing(block, 0);
 }
 

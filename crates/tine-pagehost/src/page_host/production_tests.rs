@@ -79,7 +79,7 @@ impl Fixture {
         };
         assert_eq!(self.host.admit(request), Disposition::Applied);
         assert_eq!(self.host.dequeue(), Disposition::Pending);
-        let disposition = self.host.apply_request();
+        let disposition = self.host.apply_request(true);
         assert!(matches!(
             disposition,
             Disposition::Applied | Disposition::Pending
@@ -95,6 +95,7 @@ impl Fixture {
                 bytes: Some(Arc::from(bytes.as_bytes())),
                 version,
                 resolve: None,
+                typed_on: None,
             },
         );
     }
@@ -1403,6 +1404,7 @@ fn every_deletion_producer_takes_the_one_delete_phase() {
                         bytes: None,
                         version,
                         resolve: None,
+                        typed_on: None,
                     },
                 );
             }
@@ -1985,6 +1987,7 @@ fn second_deletion_with_owed_custody_keeps_both_payloads() {
                 bytes: None,
                 version,
                 resolve: Some(Some(Arc::from(b"second".as_slice()))),
+                typed_on: None,
             },
         );
         assert_eq!(f.host.observe("a.md"), Disposition::Applied);

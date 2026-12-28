@@ -99,6 +99,21 @@ its scenario file takes the Uncertain one. The host's conformance driver already
 took that step for such a write (`conformance_step.rs`). s3.7-gitpull does not
 have this rule or `later` yet.
 
+**What was typed on an older text** has a model of its own,
+[`quint/plain-join.qnt`](quint/plain-join.qnt): one page of the host, its window,
+and programs that write its file, also in two pieces; a send, its application and
+its answer are three steps. `./plain-join.sh` in `quint/` runs it. A window names
+only versions whose text it had (`named_`), nothing typed is gone, what a program
+wrote stands, and half a text takes nothing off the page (`halfIsNoSide`). With the
+window's rule of before (`oldWindow`), half a text as a side of the join
+(`takesHalf`), no wait for a program that is still writing (`noWait`) and each other
+part taken out it fails, and so it does for a host with two windows (`twoWindows`),
+which Tine does not have. The model also says what could come after: joining a file
+that another program changed under unsaved text (`source`, `again`, `carried`). The
+code does not do that; such a file is a live conflict ("Live conflicts" in
+`docs/storage-contract.md`). The join itself is a set of lines here; its rule is
+`docs/block-text-model/lean/Join.lean`.
+
 `replay/replay36.py` exports 36 semantic endpoints from actual Quint ITF tests
 (nine scenarios in four profiles). It hash-links both the model and scenarios
 to `s36-policy.json`. The new native binding tests use its base-profile

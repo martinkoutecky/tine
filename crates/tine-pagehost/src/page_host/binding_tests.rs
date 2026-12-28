@@ -90,6 +90,7 @@ impl Unit {
             bytes: text(bytes),
             version,
             resolve,
+            typed_on: None,
         };
         self.progress.with_host(|h| send(h, &key, kind));
         self.collect()
@@ -112,8 +113,8 @@ fn own(delivery: &Delivery) -> Vec<&Publication> {
 #[test]
 fn q8_a_conflict_loop_retains_only_live_handoffs_and_a_late_publication_gets_its_document() {
     let mut u = Unit::new();
-    // Stale input: a conflict with an unknown base, so no save runs.
-    u.submit("stale", STALE, None, "stale");
+    // A text of no known origin that the model cannot join: a conflict, so no save runs.
+    u.submit("stale", 0, None, "stale");
     assert!(u.progress.host.pages["a.md"].conflict);
     for i in 0..200 {
         let version = u.version();
@@ -181,11 +182,12 @@ fn r3_an_answer_carries_text_only_when_the_page_moved_past_the_submit() {
                 bytes: text("T"),
                 version,
                 resolve: None,
+                typed_on: None,
             },
         };
         assert_eq!(h.admit(request), Disposition::Applied);
         assert_eq!(h.dequeue(), Disposition::Pending);
-        h.apply_request();
+        h.apply_request(true);
         saved(h, "a.md");
         h.fs.external("a.md", text("Y"), true);
         assert_eq!(h.observe("a.md"), Disposition::Applied);
@@ -206,6 +208,7 @@ fn a_refused_answer_is_typed_in_its_mail() {
         bytes: text("x"),
         version: 1,
         resolve: None,
+        typed_on: None,
     };
     u.progress.with_host(|h| {
         h.subscriptions.insert("b.md".into());
@@ -389,6 +392,17 @@ impl Live {
     }
 
     fn wait(&self, key: &str, what: &str, test: impl Fn(&PageMail) -> bool) -> PageMail {
+        self.next(true, key, what, test)
+    }
+
+    /// The mail of `key` that passes `test`; the window `shows` each text it is sent until then, or types on.
+    fn next(
+        &self,
+        shows: bool,
+        key: &str,
+        what: &str,
+        test: impl Fn(&PageMail) -> bool,
+    ) -> PageMail {
         let deadline = Instant::now() + Duration::from_secs(20);
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
@@ -406,8 +420,20 @@ impl Live {
                 self.host.session(),
                 "mail of the current host instance"
             );
+            if shows {
+                self.show(&mail);
+            }
             if mail.key == key && test(&mail) {
                 return mail;
+            }
+        }
+    }
+
+    /// The window shows the text a mail brought, and says so.
+    fn show(&self, mail: &PageMail) {
+        if let Some(page) = &mail.page {
+            if !matches!(page.text, MailText::Unchanged { .. }) {
+                self.host.shown(mail.session, &mail.key, page.version, true);
             }
         }
     }
@@ -486,6 +512,41 @@ impl Live {
         })
         .page
         .unwrap()
+    }
+
+    /// Another program writes `theirs` while `typed`, typed on `version`, cannot be saved: a conflict. The
+    /// submit's answer, and the page then.
+    fn conflict(
+        &self,
+        key: &str,
+        typed: &str,
+        version: u64,
+        theirs: &str,
+    ) -> (MailAnswer, MailPage) {
+        let faults = |new: Option<_>| {
+            (self.host.driver.shared).with_state_for_tests(|state| {
+                let faults = &mut state.progress.host.fs.faults;
+                let kept = faults.clone();
+                match new {
+                    Some(new) => *faults = new,
+                    None => drop(faults.insert(
+                        Phase::PageTemp,
+                        vec![std::io::ErrorKind::Other; 1000].into(),
+                    )),
+                }
+                kept
+            })
+        };
+        let kept = faults(None);
+        let id = self.submit(key, typed, version, None).unwrap();
+        let answer = self.answer(key, id).answer.unwrap();
+        assert!(answer.took);
+        fs::write(self.root.join(key), theirs).unwrap();
+        let page = self.wait(key, "the file changed under the typed text", |mail| {
+            (mail.page.as_ref()).is_some_and(|p| p.conflict && p.disk == Some(token(theirs)))
+        });
+        faults(Some(kept));
+        (answer, page.page.unwrap())
     }
 
     /// Pause or resume request application and the draft worker (Q-P2b-4).
@@ -569,7 +630,11 @@ impl Live {
     fn until_disk(&self, key: &str, body: &str) {
         let deadline = Instant::now() + Duration::from_secs(20);
         while fs::read_to_string(self.root.join(key)).ok().as_deref() != Some(body) {
-            assert!(Instant::now() < deadline, "{key} never saved {body:?}");
+            let now = fs::read_to_string(self.root.join(key));
+            assert!(
+                Instant::now() < deadline,
+                "{key} never saved {body:?}: {now:?}"
+            );
             std::thread::sleep(Duration::from_millis(20));
         }
     }
@@ -964,13 +1029,7 @@ fn q1_trace(
 ) {
     let live = Live::new(&[(rel, start)]);
     let (key, opened) = live.open(rel);
-    let shown = live.external(&key, a);
-    assert!(!shown.conflict);
-    // Input typed before A arrived: a conflict over disk A.
-    let id = live.submit(&key, mine, opened.version, None).unwrap();
-    let page = live.answer(&key, id).page.unwrap();
-    assert!(page.conflict);
-    assert_eq!(page.disk, Some(token(a)));
+    live.conflict(&key, mine, opened.version, a);
     // The firewall's verdicts the trace depends on: against A it refuses,
     // against C it passes.
     let dto = live.dto(&key, corrupt);
@@ -995,7 +1054,7 @@ fn q1_trace(
     let held = lock.lock().unwrap();
     let id = live
         .submit(&key, corrupt, current.version, Some(&token(a)))
-        .expect("an old token is admitted as stale input, not refused");
+        .expect("an old token is an ordinary submit, not refused");
     fs::write(live.root.join(&key), a).unwrap();
     let deadline = Instant::now() + Duration::from_secs(20);
     let owed = || {
@@ -1062,12 +1121,11 @@ fn q1_keep_mine_over_a_changed_disk_compares_only_with_its_token_org_roundtrip()
 /// Q1, the conflict-cleared case: the window was shown disk X, then disk
 /// went back to the page's base and the conflict cleared before its Keep
 /// mine arrived. The token names bytes the host no longer holds, so the
-/// request is stale input: a conflict with an unknown base, never an
-/// ordinary save serialized against nothing (that would bypass the GH #163
-/// firewall over the header page now on disk).
+/// request is an ordinary save of its own version, serialized against that:
+/// the GH #163 firewall over the header page now on disk refuses it.
 #[cfg(unix)]
 #[test]
-fn q1_an_old_token_after_the_conflict_cleared_is_stale_input() {
+fn q1_an_old_token_after_the_conflict_cleared_is_an_ordinary_save() {
     use std::os::unix::fs::PermissionsExt;
     let header = "A:: XX\nB:: XX\n";
     let live = Live::new(&[("pages/h.md", header)]);
@@ -1089,12 +1147,12 @@ fn q1_an_old_token_after_the_conflict_cleared_is_stale_input() {
         "disk back at the base clears the conflict"
     );
     let corrupt = "A:: XX\n\n- B:: XX\n- typed\n";
-    let id = live
-        .submit(&key, corrupt, current.version, Some(&token("- other\n")))
-        .unwrap();
-    let page = live.answer(&key, id).page.unwrap();
+    let refused = live.submit(&key, corrupt, current.version, Some(&token("- other\n")));
     mode(0o755);
-    assert!(page.conflict, "Q1: an old token is stale input");
+    assert!(
+        matches!(&refused, Err(PageRefusal::Failed { message }) if message.contains("page-header property")),
+        "{refused:?}"
+    );
     settle();
     assert_eq!(
         live.disk(&key),
@@ -1968,6 +2026,9 @@ pub(super) mod rename;
 #[path = "binding_apply_tests.rs"]
 mod apply_tests;
 
+#[path = "binding_join_tests.rs"]
+mod join_tests;
+
 #[path = "binding_root_tests.rs"]
 mod root_tests;
 
@@ -2415,16 +2476,8 @@ fn wait_published_reports_a_conflicted_text_only_when_keep_mine_wrote_it() {
     let trace = |keep: bool| {
         let live = Live::new(&[("pages/a.md", "- one\n")]);
         let (key, opened) = live.open("pages/a.md");
-        let theirs = "- theirs\n";
-        assert!(!live.external(&key, theirs).conflict);
-        let mine = "- one\n- captured\n";
-        let id = live.submit(&key, mine, opened.version, None).unwrap();
-        let mail = live.answer(&key, id);
-        let (answer, page) = (mail.answer.unwrap(), mail.page.unwrap());
-        assert!(
-            answer.took && page.conflict,
-            "the host took the text, in conflict"
-        );
+        let (theirs, mine) = ("- theirs\n", "- one\n- captured\n");
+        let (answer, page) = live.conflict(&key, mine, opened.version, theirs);
         let taken = answer.version;
         let resolved = if keep {
             let id = live.submit(&key, mine, page.version, Some(&token(theirs)));
@@ -3111,7 +3164,7 @@ fn m4_b2_a_failed_open_is_evicted() {
     );
     u.progress.with_host(|h| {
         assert_eq!(h.dequeue(), Disposition::Pending);
-        h.apply_request();
+        h.apply_request(true);
     });
     assert!(!u.progress.host.pages.contains_key("b.md"));
     assert_eq!(evicted(&u.collect()), ["b.md"]);
@@ -3137,7 +3190,7 @@ fn m4_b2_an_open_overtaken_by_a_reload_is_evicted_after_release() {
     u.progress.with_host(|h| {
         h.window_crash();
         assert_eq!(h.dequeue(), Disposition::Pending);
-        h.apply_request();
+        h.apply_request(true);
     });
     assert!(u.progress.host.pages.contains_key("b.md"));
     assert!(

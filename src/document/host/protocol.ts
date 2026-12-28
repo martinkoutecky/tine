@@ -2,16 +2,12 @@
 import type { Backend } from "../../interface";
 import type { OwedPage, PublishedNeed, PublishedWait, UnsavedPage } from "../../interface/ipc.gen";
 
-/** The host's "this request carries no current version" (`binding.rs` `STALE`):
- * input sent on it is admitted as stale and becomes a conflict, never a write
- * over text it did not see. Host versions start at 1. */
-export const STALE_VERSION = 0;
-
 /** The commands the client issues (P1 supplies them as Tauri commands). Every
  * mutating command carries the session and a request id above the host's
  * admitted watermark; a resolved `PageRefusal` means "not admitted". A rejected
  * `page_*` promise also means not admitted (no slot, no host), or the host
- * panicked; a request id is never reused. */
+ * panicked; a request id is never reused. A request names the version its text
+ * was typed on, or null when that text is none the host has. */
 export interface HostPort {
   windowReloaded: Backend["pageWindowReloaded"];
   open: Backend["pageOpen"];
@@ -19,6 +15,9 @@ export interface HostPort {
   move: Backend["pageMove"];
   discard: Backend["pageDiscard"];
   close: Backend["pageClose"];
+  /** The window shows this version of the page and types on it from now on, or (false) cannot show it; either way it
+   * can be sent the next. */
+  shown: Backend["pageShown"];
   // The publication queries are the session's (REVIEW-3b-P1 F1): a result never
   // vouches for another session's pages.
   /** Make these keys' saves due now (a scheduling hint; no answer). */

@@ -126,6 +126,16 @@ jobs:
       - name: Rust core tests
         run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-index -p tine-pagehost -p tine-store -p tine-engine -p tine-testhost -p tine-interface -p tine-interface-macros -p tine-graph-features -p tine-ops -p tine-owner -p tine-render
 
+      # The join of a page is the rule proved in docs/block-text-model/lean: Lean
+      # checks the proofs, and the Rust join is compared with the rule.
+      - name: The join of a page follows its proof
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/elan.tgz" https://github.com/leanprover/elan/releases/download/v4.1.2/elan-x86_64-unknown-linux-gnu.tar.gz
+          echo "f81c2e48c1588d4612cd2c8851947898a45ac8d72748a07dff3a5694f1cf589b  $RUNNER_TEMP/elan.tgz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/elan.tgz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --no-modify-path --default-toolchain none
+          PATH="$HOME/.elan/bin:$PATH" scripts/check-join.sh
+
       # Real TS HostClient against a real native PageHost (builds the tine-pagehost
       # lib-test peer, reusing this job's target). Mandatory: it must not skip.
       - name: Storage conformance (client vs native host)
@@ -250,6 +260,24 @@ jobs:
           TINE_STORAGE_ACCEPT_ROOT="$base" TINE_HOST_FS_ROOT="$base" cargo test -p tine-pagehost --lib m3_c6_ -- --nocapture --test-threads=1
           TINE_STORAGE_ACCEPT_ROOT="$base" cargo test -p tine-pagehost --lib storage_acceptance_tests -- --ignored --nocapture --test-threads=1
 
+      # The join of a page is the rule proved in docs/block-text-model/lean: Lean
+      # checks the proofs, and the Rust join is compared with the rule.
+      - name: The join of a page follows its proof
+        if: ${{ !cancelled() }}
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/elan.tgz" https://github.com/leanprover/elan/releases/download/v4.1.2/elan-x86_64-unknown-linux-gnu.tar.gz
+          echo "f81c2e48c1588d4612cd2c8851947898a45ac8d72748a07dff3a5694f1cf589b  $RUNNER_TEMP/elan.tgz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/elan.tgz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --no-modify-path --default-toolchain none
+          PATH="$HOME/.elan/bin:$PATH" scripts/check-join.sh
+
+      - name: The messages between window and page host keep every text (Quint)
+        if: ${{ !cancelled() }}
+        run: |
+          cd docs/storage-model/quint
+          npm ci --ignore-scripts
+          ./plain-join.sh
+
       # Real TS HostClient against a real native PageHost (builds the tine-pagehost
       # lib-test peer, reusing this job's target). Mandatory: it must not skip.
       - name: Storage conformance (client vs native host)
@@ -371,6 +399,7 @@ jobs:
           cargo test --release -p tine-pagehost --lib probe_deletion_step_timing -- --ignored --nocapture
           cargo test --release -p tine-files --lib root_binding::tests::l9_measure_per_save_root_checks -- --ignored --exact --nocapture --test-threads=1
           cargo test --release -p tine-ops --test integration rename_cost::probe_rename_wall_time -- --ignored --exact --nocapture
+          cargo test --release -p tine-store --lib a_large_page_is_joined_in_time -- --ignored --nocapture
       - name: Windows Tauri shell compiles
         if: ${{ !cancelled() }}
         timeout-minutes: 45

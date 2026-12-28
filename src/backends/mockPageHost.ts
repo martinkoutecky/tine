@@ -123,6 +123,7 @@ export function mockPageHost(graph: PageHostGraph, refusal: () => string) {
         return published;
       });
     },
+    async pageShown() {},
     async pageSaveNow() {},
     async pageOwed() { return []; },
     async pageUnsaved() { return []; },

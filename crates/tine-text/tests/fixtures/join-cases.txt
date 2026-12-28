@@ -1,0 +1,1207 @@
+both type at the end of one line
+- call Ann
+=
+- call Ann today
+=
+- call Ann tomorrow
+=
+ y - call Ann today
+!p - call Ann tomorrow
+
+
+a word apart
+- call Ann today please
+=
+- ring Ann today please
+=
+- call Ann today, please
+=
+ y - ring Ann today, please
+
+
+you type, the program adds a property
+- call Ann
+=
+- call Ann today
+=
+- call Ann
+  status:: x
+=
+ y - call Ann today
+     status:: x
+
+
+you add an id, the program a property
+- call Ann
+=
+- call Ann
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+=
+- call Ann
+  status:: x
+=
+ y - call Ann
+     id:: 64f0a1b2-0000-4000-8000-000000000001
+     status:: x
+
+
+both add the same property (the hole in rule 2)
+- call Ann
+=
+- call Ann
+  prio:: 1
+=
+- call Ann
+  prio:: 2
+=
+ y - call Ann
+     prio:: 1
+!p - call Ann
+     prio:: 2
+
+
+both add a date of one kind
+- call Ann
+=
+- call Ann
+  SCHEDULED: <2026-12-28 Mon>
+=
+- call Ann
+  SCHEDULED: <2026-12-29 Tue>
+=
+ y - call Ann
+     SCHEDULED: <2026-12-28 Mon>
+!p - call Ann
+     SCHEDULED: <2026-12-29 Tue>
+
+
+both add an id: the second version keeps its own
+- call Ann
+	- her number
+=
+- call Ann
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+	- her number
+=
+- call Ann
+  id:: 64f0a1b2-0000-4000-8000-000000000002
+	- her number
+=
+ y - call Ann
+     id:: 64f0a1b2-0000-4000-8000-000000000001
+ y   - her number
+!p - call Ann
+     id:: 64f0a1b2-0000-4000-8000-000000000002
+
+
+two versions of a block with an id and children
+- call Ann
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+	- her number
+- other
+=
+- call Bob
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+	- her number
+- other
+=
+- call Eve
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+	- her number
+- other
+=
+ y - call Bob
+     id:: 64f0a1b2-0000-4000-8000-000000000001
+ y   - her number
+!p - call Eve
+ y - other
+
+
+DOING against DONE
+- TODO call Ann
+=
+- DOING call Ann
+=
+- DONE call Ann
+=
+ y - DOING call Ann
+!p - DONE call Ann
+
+
+a state and a word further on
+- TODO call Ann soon
+=
+- TODO call Ann soon today
+=
+- DONE call Ann soon
+=
+ y - DONE call Ann soon today
+
+
+one link, renamed while you type behind it
+- see [[Old]] about it
+=
+- see [[Old]] about it tomorrow
+=
+- see [[New name]] about it
+=
+ y - see [[New name]] about it tomorrow
+
+
+both change one link
+- see [[Old page]] about it
+=
+- see [[Old side]] about it
+=
+- see [[New page]] about it
+=
+ y - see [[Old side]] about it
+!p - see [[New page]] about it
+
+
+only a word (F19)
+- Monday
+=
+- Wednesday
+=
+- Tuesday
+=
+ y - Wednesday
+!p - Tuesday
+
+
+Chinese
+- 今天给安娜打电话
+=
+- 明天给安娜打电话
+=
+- 今天给安娜打电话吧
+=
+ y - 明天给安娜打电话
+!p - 今天给安娜打电话吧
+
+
+a code block, two lines apart, and one line
+- run
+  ```
+  let a = 1;
+  let b = 2;
+  let c = 3;
+  ```
+=
+- run
+  ```
+  let a = 10;
+  let b = 2;
+  let c = 3;
+  ```
+=
+- run
+  ```
+  let a = 1;
+  let b = 2;
+  let c = 30;
+  ```
+=
+ y - run
+     ```
+     let a = 10;
+     let b = 2;
+     let c = 30;
+     ```
+
+
+one line of a code block by both
+- run
+  ```
+  let a = 1 + 2;
+  ```
+=
+- run
+  ```
+  let a = 10 + 2;
+  ```
+=
+- run
+  ```
+  let a = 1 + 20;
+  ```
+=
+ y - run
+     ```
+     let a = 10 + 2;
+     ```
+!p - run
+     ```
+     let a = 1 + 20;
+     ```
+
+
+you open a code block over what the program changes
+- run
+  one two
+  three
+=
+- run
+  ```
+  one two
+  three
+  ```
+=
+- run
+  one two
+  three four
+=
+ y - run
+     ```
+     one two
+     three
+     ```
+!p - run
+     one two
+     three four
+
+
+a bullet under which you wrote is removed (rule 4)
+- Shop
+- Bank A
+=
+- Shop
+- Bank A
+	- call by Friday
+=
+- Shop
+=
+ y - Shop
+!y - Bank A
+ y   - call by Friday
+
+
+you removed it, the program wrote under it
+- Shop
+- Bank A
+	- open 9-17
+=
+- Shop
+=
+- Shop
+- Bank A
+	- open 9-17
+	- call by Friday
+=
+ y - Shop
+!p - Bank A
+ p   - call by Friday
+
+
+you removed it, the program changed it
+- Shop
+- Bank A
+=
+- Shop
+=
+- Shop
+- Bank A in Brno
+=
+ y - Shop
+!p - Bank A in Brno
+
+
+the program put another bullet in its place (rule 5)
+- Shop
+- Bank A
+=
+- Shop
+- Bank A
+	- call by Friday
+=
+- Shop
+- Post
+=
+ y - Shop
+ y - Post
+!y   - call by Friday
+
+
+a bullet between, the other indents (F10)
+- A
+- B
+=
+- A
+- X
+- B
+=
+- A
+	- B
+=
+ y - A
+ y - X
+!y   - B
+
+
+you a bullet beside, the program a child, at one place
+- A
+- B
+=
+- A
+- mine
+- B
+=
+- A
+	- theirs
+- B
+=
+ y - A
+ y - mine
+!p   - theirs
+ y - B
+
+
+you type on into a new bullet, the program changes the first
+- call Ann
+- other
+=
+- call Ann today
+- and Bob
+- other
+=
+- call Ann
+  status:: x
+- other
+=
+ y - call Ann today
+     status:: x
+ y - and Bob
+ y - other
+
+
+an empty bullet that both fill
+- a
+-
+=
+- a
+- mine
+=
+- a
+- theirs
+=
+ y - a
+ y - mine
+!p - theirs
+
+
+an empty bullet filled by you, cleaned away by a formatter
+- a
+-
+=
+- a
+- mine
+=
+- a
+=
+ y - a
+!y - mine
+
+
+the text before the first bullet: two properties (F1)
+title:: X
+id:: 64f0a1b2-0000-4000-8000-000000000001
+a:: 1
+b:: 2
+
+- x
+=
+title:: X
+id:: 64f0a1b2-0000-4000-8000-000000000001
+a:: 10
+b:: 2
+
+- x
+=
+title:: X
+id:: 64f0a1b2-0000-4000-8000-000000000001
+a:: 1
+b:: 20
+
+- x
+=
+ y title:: X
+   id:: 64f0a1b2-0000-4000-8000-000000000001
+   a:: 10
+   b:: 20
+ y - x
+
+
+the text before the first bullet: one property by both
+title:: X
+id:: 64f0a1b2-0000-4000-8000-000000000001
+
+- x
+	- y
+=
+title:: Y
+id:: 64f0a1b2-0000-4000-8000-000000000001
+
+- x
+	- y
+=
+title:: Z
+id:: 64f0a1b2-0000-4000-8000-000000000001
+
+- x
+	- y
+=
+ y title:: Y
+   id:: 64f0a1b2-0000-4000-8000-000000000001
+ y - x
+ y   - y
+!p - title:: Z
+
+
+begun in two places
+none
+=
+title:: X
+
+- same
+- mine
+- end
+=
+title:: X
+
+- same
+- theirs
+- end
+=
+ y title:: X
+ y - same
+ y - mine
+!p - theirs
+ y - end
+
+
+begun in two places, one child under two parents (F13)
+none
+=
+- Project mine
+	- Budget
+=
+- Project theirs
+	- Budget
+=
+ y - Project mine
+ y   - Budget
+!p - Project theirs
+!p   - Budget
+
+
+begun in two places, two headers
+none
+=
+title:: X
+
+- a
+=
+tags:: b
+
+- a
+=
+ y title:: X
+ y - a
+!p - tags:: b
+
+
+you moved a block with an id, the program changed it
+- a
+- b
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+- c
+- d
+=
+- a
+- c
+- d
+- b
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+=
+- a
+- b more
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+- c
+- d
+=
+ y - a
+!p - b more
+ y - c
+ y - d
+ y - b
+     id:: 64f0a1b2-0000-4000-8000-000000000001
+
+
+merge marks (what the join would make of them; the host does not ask it)
+- a
+- b
+=
+- a
+- b mine
+=
+- a
+<<<<<<< ours
+- b
+=======
+- c
+>>>>>>> theirs
+=
+ y - a
+     <<<<<<< ours
+ y - b mine
+     =======
+ p - c
+     >>>>>>> theirs
+
+
+Org: a property each, one drawer
+org
+* call Ann
+:PROPERTIES:
+:a: 1
+:END:
+=
+* call Ann today
+:PROPERTIES:
+:a: 1
+:b: 2
+:END:
+=
+* call Ann
+:PROPERTIES:
+:a: 1
+:c: 3
+:END:
+=
+ y - call Ann today
+     :PROPERTIES:
+     :a: 1
+     :b: 2
+     :c: 3
+     :END:
+
+
+Org: each begins a drawer
+org
+* call Ann
+=
+* call Ann
+:PROPERTIES:
+:a: 1
+:END:
+=
+* call Ann
+:PROPERTIES:
+:b: 2
+:END:
+=
+ y - call Ann
+     :PROPERTIES:
+     :a: 1
+     :END:
+!p - call Ann
+     :PROPERTIES:
+     :b: 2
+     :END:
+
+
+Org: a date and a clock
+org
+* TODO call Ann
+=
+* TODO call Ann
+SCHEDULED: <2026-12-28 Mon>
+=
+* TODO call Ann
+:LOGBOOK:
+CLOCK: [2026-12-28 Mon 10:00:00]
+:END:
+=
+ y - TODO call Ann
+     SCHEDULED: <2026-12-28 Mon>
+     :LOGBOOK:
+     CLOCK: [2026-12-28 Mon 10:00:00]
+     :END:
+
+
+Org: both clock in
+org
+* TODO call Ann
+=
+* TODO call Ann
+:LOGBOOK:
+CLOCK: [2026-12-28 Mon 10:00:00]
+:END:
+=
+* TODO call Ann
+:LOGBOOK:
+CLOCK: [2026-12-28 Mon 11:00:00]
+:END:
+=
+ y - TODO call Ann
+     :LOGBOOK:
+     CLOCK: [2026-12-28 Mon 10:00:00]
+     :END:
+!p - TODO call Ann
+     :LOGBOOK:
+     CLOCK: [2026-12-28 Mon 11:00:00]
+     :END:
+
+
+Org: one date changed by both
+org
+* call Ann
+SCHEDULED: <2026-12-28 Mon>
+=
+* call Ann
+SCHEDULED: <2026-12-29 Tue>
+=
+* call Ann
+SCHEDULED: <2026-12-30 Wed>
+=
+ y - call Ann
+     SCHEDULED: <2026-12-29 Tue>
+!p - call Ann
+     SCHEDULED: <2026-12-30 Wed>
+
+
+the same template on two devices, then what each fills in
+- Monday
+=
+- Monday
+- Morning
+	- coffee with Eve
+- Noon
+	- soup
+- Evening
+=
+- Monday
+- Morning
+	- a run
+- Noon
+	- salad
+- Evening
+=
+ y - Monday
+ y - Morning
+ y   - coffee with Eve
+ p   - a run
+ y - Noon
+ y   - soup
+ p   - salad
+ y - Evening
+
+
+the same, on a page begun in two places
+none
+=
+- Morning
+	- coffee with Eve
+- Noon
+- Evening
+=
+- Morning
+	- a run
+- Noon
+- Evening
+=
+ y - Morning
+ y   - coffee with Eve
+!p   - a run
+ y - Noon
+ y - Evening
+
+
+an equal child under two new parents
+- Work
+=
+- Work
+- Project mine
+	- Budget
+=
+- Work
+- Project theirs
+	- Budget
+=
+ y - Work
+ y - Project mine
+ y   - Budget
+ p - Project theirs
+ p   - Budget
+
+
+both begin a project in the one empty bullet
+- Work
+-
+=
+- Work
+- Project mine
+	- Budget
+=
+- Work
+- Project theirs
+	- Budget
+=
+ y - Work
+ y - Project mine
+ y   - Budget
+!p - Project theirs
+
+
+you write under a task, the program put another task in its place (J1)
+- TODO buy milk
+- Notes
+=
+- TODO buy milk
+	- the oat one, two litres
+- Notes
+=
+- TODO phone the bank
+- Notes
+=
+ y - TODO phone the bank
+!y   - the oat one, two litres
+ y - Notes
+
+
+the same with a priority, a heading, a property and an id
+- ## [#A] buy milk
+  collapsed:: true
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+- Notes
+=
+- ## [#A] buy milk
+  collapsed:: true
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+	- the oat one, two litres
+- Notes
+=
+- ## [#A] phone the bank
+  collapsed:: true
+  id:: 64f0a1b2-0000-4000-8000-000000000002
+- Notes
+=
+ y - ## [#A] phone the bank
+     collapsed:: true
+     id:: 64f0a1b2-0000-4000-8000-000000000002
+!y   - the oat one, two litres
+ y - Notes
+
+
+one common word still keeps it silent
+- call the plumber
+=
+- call the plumber
+	- his number is 123
+=
+- pay the rent
+=
+ y - pay the rent
+ y   - his number is 123
+
+
+the program only adds a blank at the end while you type
+- call Ann to
+=
+- call Ann tomorrow
+=
+- call Ann to  
+=
+ y - call Ann tomorrow
+
+
+both change blanks, and you a word
+- call  Ann today
+=
+- call Ann tomorrow
+=
+- call   Ann today
+=
+ y - call Ann tomorrow
+
+
+you finish a word, the program sets a property
+- call Ann to
+=
+- call Ann tomorrow
+=
+- call Ann to
+  seen:: 1
+=
+ y - call Ann tomorrow
+     seen:: 1
+
+
+you set a property, the program rewrites the line
+- call Ann today
+=
+- call Ann today
+  prio:: 1
+=
+- ring Ann tomorrow at noon
+=
+ y - ring Ann tomorrow at noon
+     prio:: 1
+
+
+you set a property, the program put another block in its place
+- buy milk
+=
+- buy milk
+  prio:: 1
+=
+- phone the bank
+=
+ y - buy milk
+     prio:: 1
+!p - phone the bank
+
+
+you tick a task, the program put another in its place
+- TODO [#A] buy milk
+=
+- DONE [#A] buy milk
+=
+- TODO [#A] phone the bank
+=
+ y - DONE [#A] buy milk
+!p - TODO [#A] phone the bank
+
+
+a block with two ids, one of them yours
+- a
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+- b
+=
+- a mine
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+- b
+  id:: 64f0a1b2-0000-4000-8000-000000000002
+=
+- a theirs
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+  id:: 64f0a1b2-0000-4000-8000-000000000002
+- b
+=
+ y - a mine
+     id:: 64f0a1b2-0000-4000-8000-000000000001
+!p - a theirs
+ y - b
+     id:: 64f0a1b2-0000-4000-8000-000000000002
+
+
+a program copies a block with two ids
+- a
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+  id:: 64f0a1b2-0000-4000-8000-000000000002
+- b
+=
+- a
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+  id:: 64f0a1b2-0000-4000-8000-000000000002
+- b typed
+=
+- a
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+  id:: 64f0a1b2-0000-4000-8000-000000000002
+- b
+- a
+  id:: 64f0a1b2-0000-4000-8000-000000000001
+  id:: 64f0a1b2-0000-4000-8000-000000000002
+=
+ y - a
+     id:: 64f0a1b2-0000-4000-8000-000000000001
+     id:: 64f0a1b2-0000-4000-8000-000000000002
+ y - b typed
+ p - a
+     id:: 64f0a1b2-0000-4000-8000-000000000002
+
+
+Org: you write under a task, the program put another task in its place
+org
+* TODO buy milk
+:PROPERTIES:
+:a: 1
+:END:
+* Notes
+=
+* TODO buy milk
+:PROPERTIES:
+:a: 1
+:END:
+** the oat one, two litres
+* Notes
+=
+* TODO phone the bank
+:PROPERTIES:
+:a: 1
+:END:
+* Notes
+=
+ y - TODO phone the bank
+     :PROPERTIES:
+     :a: 1
+     :END:
+!y   - the oat one, two litres
+ y - Notes
+
+
+Org: the same template on two devices
+org
+* Monday
+=
+* Monday
+* Morning
+** coffee with Eve
+* Evening
+=
+* Monday
+* Morning
+** a run
+* Evening
+=
+ y - Monday
+ y - Morning
+ y   - coffee with Eve
+ p   - a run
+ y - Evening
+
+
+Org: the page header, a line by each
+org
+#+TITLE: X
+#+tags: a
+
+* x
+=
+#+TITLE: Y
+#+tags: a
+
+* x
+=
+#+TITLE: X
+#+tags: b
+
+* x
+=
+ y #+TITLE: Y
+   #+tags: b
+
+ y - x
+
+
+both wrote the same heading, and one of them replaced the line before it
+- old line
+=
+- Monday
+=
+- news from Eve
+- Monday
+=
+ y - Monday
+!p - news from Eve
+ p - Monday
+
+
+you removed a bullet, the program wrote far below it
+- call Ann
+	- her number
+		- at work
+- other
+=
+- other
+=
+- call Ann
+	- her number
+		- at work
+			- until five
+- other
+=
+!p - call Ann
+!p   - her number
+!p     - at work
+ p       - until five
+ y - other
+
+
+two words side by side
+- call Ann
+=
+- ring Ann
+=
+- call Eve
+=
+ y - ring Ann
+!p - call Eve
+
+
+both tick the line above, and you edit the next one (H1)
+- TODO milk
+- pay rent today
+=
+- DONE milk
+- pay the rent today
+=
+- DONE milk
+- pay rent today
+=
+ y - DONE milk
+ y - pay the rent today
+
+
+the same, and both write under the next one
+- TODO milk
+- pay rent today
+	- to the new account
+=
+- DONE milk
+- pay the rent today
+	- to the new account
+	- ask for the receipt
+=
+- DONE milk
+- pay rent today
+	- to the new account
+	- its number is 123
+=
+ y - DONE milk
+ y - pay the rent today
+ y   - to the new account
+ y   - ask for the receipt
+ p   - its number is 123
+
+
+both tick a line, and you write a bullet after it
+- TODO milk
+=
+- DONE milk
+- bread
+=
+- DONE milk
+=
+ y - DONE milk
+ y - bread
+
+
+the same, and the program writes the bullet
+- TODO milk
+=
+- DONE milk
+=
+- DONE milk
+- bread
+=
+ y - DONE milk
+ p - bread
+
+
+both tick a line, and you write a bullet between it and the next
+- TODO milk
+- rent
+=
+- DONE milk
+- bread
+- rent
+=
+- DONE milk
+- rent
+=
+ y - DONE milk
+ y - bread
+ y - rent
+
+
+the same, and the program writes the bullet between
+- TODO milk
+- rent
+=
+- DONE milk
+- rent
+=
+- DONE milk
+- bread
+- rent
+=
+ y - DONE milk
+ p - bread
+ y - rent
+
+
+both tick a line, and you write a bullet under it
+- TODO milk
+- rent
+=
+- DONE milk
+	- two litres
+- rent
+=
+- DONE milk
+- rent
+=
+ y - DONE milk
+ y   - two litres
+ y - rent
+
+
+the same, and the program writes the bullet under it
+- TODO milk
+- rent
+=
+- DONE milk
+- rent
+=
+- DONE milk
+	- two litres
+- rent
+=
+ y - DONE milk
+ p   - two litres
+ y - rent
+
+
+OPEN, the ticked line should stand once and without a notice: both tick a line, and you write a bullet before it
+- TODO milk
+=
+- bread
+- DONE milk
+=
+- DONE milk
+=
+ y - bread
+!p - DONE milk
+ y - DONE milk
+
+
+OPEN, the same, and the program writes the bullet before it
+- TODO milk
+=
+- DONE milk
+=
+- bread
+- DONE milk
+=
+ y - DONE milk
+!p - bread
+ p - DONE milk
+
+
+OPEN, stands twice without a notice: the same template on two devices, one of them wrote it over the empty bullet
+-
+=
+- Monday
+- Morning
+=
+-
+- Monday
+- Morning
+=
+ y - Monday
+ y - Morning
+ p - Monday
+ p - Morning

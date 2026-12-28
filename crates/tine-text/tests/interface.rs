@@ -7,6 +7,7 @@
 
 mod cell_property_spelling;
 mod drawer_delimiters;
+mod join_cases;
 mod property_hiding;
 mod property_rows;
 mod property_values;

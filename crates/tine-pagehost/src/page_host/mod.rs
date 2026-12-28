@@ -28,6 +28,7 @@ mod io;
 mod logical;
 #[cfg(test)]
 mod m4_environment_tests;
+mod mailbox;
 #[cfg(test)]
 mod model_entries;
 #[cfg(test)]
@@ -59,12 +60,15 @@ use drafts::{Record, Stage, Vehicle};
 use holding::Logical;
 use io::{ErrorKind, HostIo, IoFailure, Witness};
 use logical::LiveOp;
+use mailbox::{Joined, Named, Typed};
 use order::{Gates, OperationReply, Reply, ReplyId};
 use save::SaveJob;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use tine_files::storage_diag::StorageCounters;
+
+use tine_text::Document;
 
 type Text = Option<Arc<[u8]>>;
 type PageKey = String;
@@ -274,6 +278,7 @@ enum RequestKind {
         bytes: Text,
         version: u64,
         resolve: Option<Text>,
+        typed_on: Option<Typed>,
     },
     /// The version of the text it gives up, or keeps as a page without a file.
     Discard(u64, Option<bool>),
@@ -418,6 +423,17 @@ enum Event {
     /// An operation whose caller stopped waiting (Uncertain) ended with its
     /// draft durably absent: it did not happen (PLAN-P2b-AB v2 Q2).
     OperationDropped(BTreeSet<PageKey>),
+    /// What the window sent, joined with the text its page had got meanwhile (`HostIo::join`).
+    Joined {
+        page: PageKey,
+        /// The version of what the window sent.
+        sent: u64,
+        version: u64,
+        bytes: Text,
+        document: Arc<Document>,
+        /// The keys of the blocks the notice leads to.
+        look: Vec<String>,
+    },
     /// Why request `id` was answered without taking it (STEP3 §3.3).
     Refused {
         page: PageKey,
@@ -564,6 +580,8 @@ struct Host<F: HostIo> {
     applying: Option<Request>,
     outbox: BTreeMap<PageKey, Mail>,
     subscriptions: BTreeSet<PageKey>,
+    /// The subscribed pages' texts the window can name.
+    named: BTreeMap<PageKey, Named>,
     events: Vec<Event>,
     job: Option<SaveJob>,
     worker: Option<DraftWorker>,
@@ -613,6 +631,7 @@ impl<F: HostIo> Host<F> {
             applying: None,
             outbox: BTreeMap::new(),
             subscriptions: BTreeSet::new(),
+            named: BTreeMap::new(),
             events: vec![],
             job: None,
             worker: None,
@@ -949,72 +968,15 @@ impl<F: HostIo> Host<F> {
         }
         if matches!(request.kind, RequestKind::Close) {
             self.subscriptions.remove(&request.page);
+            self.named.remove(&request.page);
         }
         self.queue.push_back(request);
         Disposition::Applied
     }
 
-    fn answer(&mut self, request: &Request, key: &str, took: bool) {
-        if request.generation != self.generation {
-            return;
-        }
-        let version = self.pages.get(key).map_or(0, |p| p.version);
-        let answer = Answer {
-            id: request.id,
-            generation: request.generation,
-            version,
-            took,
-        };
-        self.events.push(Event::Answer {
-            page: key.into(),
-            answer: answer.clone(),
-        });
-        self.outbox.insert(
-            key.into(),
-            Mail {
-                page: self.pages.get(key).cloned(),
-                answer: Some(answer),
-                generation: self.generation,
-            },
-        );
-    }
-
-    /// An answer that did not take `request`, with its typed reason.
-    fn refused(&mut self, request: &Request, key: &str, reason: Refusal) {
-        if request.generation == self.generation {
-            self.events.push(Event::Refused {
-                page: key.into(),
-                id: request.id,
-                reason,
-            });
-        }
-        self.answer(request, key, false);
-    }
-
     fn finish_request(&mut self, request: &Request) {
         self.last_applied = request.id;
         self.applying = None;
-    }
-
-    fn window_crash(&mut self) {
-        self.generation = self
-            .generation
-            .checked_add(1)
-            .expect("generation exhausted");
-        self.outbox.clear();
-        self.subscriptions.clear();
-        self.switch_abort();
-        // Admitted requests, including the applying worker, retain custody.
-    }
-
-    fn receive(&mut self, page: &str) -> Option<Mail> {
-        let mail = self.outbox.remove(page)?;
-        // Until the failed-open answer is consumed the window is still sent,
-        // so intervening page applications must coalesce into that answer.
-        if mail.page.is_none() && mail.answer.is_some() {
-            self.subscriptions.remove(page);
-        }
-        Some(mail)
     }
 
     fn initial_page(bytes: Text, version: u64) -> Page {
@@ -1065,7 +1027,8 @@ impl<F: HostIo> Host<F> {
         Disposition::Pending
     }
 
-    fn apply_request(&mut self) -> Disposition {
+    /// `whole`: no other program is still writing the page's file (`Timing::settled`).
+    fn apply_request(&mut self, whole: bool) -> Disposition {
         let Some(request) = self.applying.clone() else {
             return Disposition::Disabled;
         };
@@ -1106,11 +1069,12 @@ impl<F: HostIo> Host<F> {
         if self.lacks_locks(&keys) {
             return Disposition::Waiting;
         }
-        self.with_locks(&keys, |host| host.apply_locked_request(&request))
+        self.with_locks(&keys, |host| host.apply_locked_request(&request, whole))
     }
 
-    fn apply_locked_request(&mut self, request: &Request) -> Disposition {
+    fn apply_locked_request(&mut self, request: &Request, whole: bool) -> Disposition {
         let key = &request.page;
+        self.names(request);
         match &request.kind {
             RequestKind::Open => {
                 if !self.pages.contains_key(key) {
@@ -1128,6 +1092,7 @@ impl<F: HostIo> Host<F> {
                 bytes,
                 version,
                 resolve,
+                typed_on,
             } => {
                 let Some(mut page) = self.pages.get(key).cloned() else {
                     self.refused(request, key, Refusal::NotHeld);
@@ -1135,8 +1100,27 @@ impl<F: HostIo> Host<F> {
                     return Disposition::Refused;
                 };
                 let next = self.next_version();
+                let joined = (typed_on.as_ref())
+                    .filter(|_| resolve.is_none() && page.version != *version)
+                    // Half a text is no side of a join: the page is the user's then, and the file is asked about.
+                    .filter(|_| whole || page.base != Base::Known(page.buf.clone()))
+                    .and_then(|typed_on| self.fs.join(key, typed_on, page.buf.as_deref()?));
+                let mut events = vec![];
                 if let Some(base) = resolve {
                     page.resolve(bytes.clone(), base.clone(), next);
+                } else if let Some((text, document, look)) = joined {
+                    // What was sent has a version of its own; another page than that has the next.
+                    page.buf = text;
+                    page.typed = true;
+                    page.version = next + u64::from(page.buf != *bytes);
+                    events.push(Event::Joined {
+                        page: key.clone(),
+                        sent: next,
+                        version: page.version,
+                        bytes: page.buf.clone(),
+                        document,
+                        look,
+                    });
                 } else {
                     let carried = self.order.carrier(key).is_some();
                     page.submit(bytes.clone(), *version, next, carried);
@@ -1144,9 +1128,10 @@ impl<F: HostIo> Host<F> {
                 if page.buf.is_some() && self.pages[key].buf.is_none() {
                     self.order.discarded(key, true);
                 }
-                self.version = next;
+                self.version = page.version;
                 self.set_submitted(key, page);
-                self.answer(request, key, true);
+                self.answer_text(request, key, true, next, bytes.clone());
+                self.events.extend(events);
             }
             RequestKind::Discard(version, keep) => self.discard(request, *version, *keep),
             RequestKind::Move {

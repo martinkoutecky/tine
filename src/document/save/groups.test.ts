@@ -80,13 +80,13 @@ function hostRequests(host: TestHost, initial: Loaded[] = []) {
   });
   const submit = vi.spyOn(api, "pageSubmit").mockImplementation(async (_session, id, key, dto, version, _resolve, kinds) => {
     if (await record({ request: "submit", pages: [dto], kinds })) return refusedMove();
-    write(key, dto, version, id);
+    write(key, dto, version!, id);
     return null;
   });
   const move = vi.spyOn(api, "pageMove").mockImplementation(async (_session, id, source, receiver, kinds) => {
     if (await record({ request: "move", pages: [source[1], receiver[1]], kinds })) return refusedMove();
-    write(source[0], source[1], source[2], id);
-    write(receiver[0], receiver[1], receiver[2], id);
+    write(source[0], source[1], source[2]!, id);
+    write(receiver[0], receiver[1], receiver[2]!, id);
     return null;
   });
   const disk = (count = Infinity) => {

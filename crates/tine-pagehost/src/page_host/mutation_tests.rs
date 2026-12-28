@@ -199,7 +199,8 @@ fn review_f7_missing_backend_refusal_guards_are_called_directly() {
             RequestKind::Submit {
                 bytes: text("unheld"),
                 version: 0,
-                resolve: None
+                resolve: None,
+                typed_on: None,
             }
         ),
         Disposition::Refused
@@ -729,7 +730,7 @@ fn dequeue_cannot_overwrite_custody_and_apply_waits_for_later_save() {
     assert_eq!(h.dequeue(), Disposition::Disabled);
     assert_eq!(h.abstract_queue(), custody);
     assert_eq!(h.start_save("a.md"), Disposition::Pending);
-    assert_eq!(h.apply_request(), Disposition::Waiting);
+    assert_eq!(h.apply_request(true), Disposition::Waiting);
     assert_eq!(h.abstract_queue(), custody);
 }
 
@@ -761,7 +762,7 @@ fn dequeued_move_waits_for_receiver_job_or_unrelated_draft_worker() {
         } else {
             assert_eq!(h.start_save("b.md"), Disposition::Pending);
         }
-        assert_eq!(h.apply_request(), Disposition::Waiting);
+        assert_eq!(h.apply_request(true), Disposition::Waiting);
         assert!(h.outbox.is_empty());
         assert_eq!(h.abstract_queue().len(), 1);
     }
@@ -943,7 +944,7 @@ fn switch_confirmation_checks_both_admitted_and_applied_watermarks() {
     assert_eq!(h.switch_ready(old + 1), Disposition::Waiting);
     assert!(h.admission_open);
     assert_eq!(h.dequeue(), Disposition::Pending);
-    assert_eq!(h.apply_request(), Disposition::Applied);
+    assert_eq!(h.apply_request(true), Disposition::Applied);
     assert_eq!(h.switch_ready(old + 1), Disposition::Applied);
 }
 

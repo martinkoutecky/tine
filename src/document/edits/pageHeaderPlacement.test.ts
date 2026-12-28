@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { loadBrowserCore } from "../../interface/browserCore";
 import { installDiskHost } from "../../diskHost.test.support";
+import { openInHost } from "../../components/hostConflict.test.support";
 import { endEdit, startEditing } from "../editorController";
 import { focusPane, focusedPaneId, resetPaneLayoutToSingle, splitPane } from "../../navigation/panes";
 import type { PageRead } from "../../types";
@@ -156,9 +157,12 @@ it.each(samples)("%s keeps its roots and exact file bytes through page-header ed
       } else {
         setPageProperty(name, "status", "first");
         await record("first edit");
+        // The page is open, so its text was typed on the one the file had.
+        await openInHost(name);
         file = path.endsWith(".org") ? "* External text\n" : "- External text\n";
         expect(graph.replace_files([path], [encode(file)])).toBeTruthy();
         setPageProperty(name, "status", "second");
+        endEdit("blur");
         await record("second edit after external write");
         await record("use disk", await resolveConflict(name, "disk"));
         await replay();

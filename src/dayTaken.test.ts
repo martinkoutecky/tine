@@ -7,7 +7,7 @@ import { backend } from "./interface/backend";
 import { bindTestHost } from "./document/host/wiring.test.support";
 import { installDiskHost } from "./diskHost.test.support";
 import { applyGraphChange, installExternalChangeUiHandler } from "./document/external";
-import { flushAll, isConflicted, loadedPage, node, resetStore, resolveConflict, setBlockProperty, setRaw } from "./document";
+import { flushAll, isConflicted, loadedPage, node, resetStore, setBlockProperty, setRaw } from "./document";
 import { readUnsavedReport } from "./document/host/wiring";
 import { endEdit, startEditing } from "./document/editorController";
 import { journalWorkingPage, loadFeed } from "./document/workingSet";
@@ -22,7 +22,7 @@ async function setup(path = "journals/2026_12_22.md", alternate = "pages/2026-12
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(11);
   const files = new Map<string, PageRead>();
   let rev = 0;
-  const put = (at: string, raws: string[]) => void files.set(at, { id: at, name, title: name, kind: "journal", day, pre_block: null, rev: `r${++rev}`,
+  const put = (at: string, raws: string[]) => void files.set(at, { id: at, name, title: name, kind: "journal", day, format: at.endsWith(".org") ? "org" : "md", pre_block: null, rev: `r${++rev}`,
     blocks: raws.map((raw, i) => ({ id: `d${rev}-${i}`, raw, collapsed: false, children: [] })) } as PageRead);
   const owner = () => files.get(path) ?? files.get(alternate) ?? null;
   const answer = (): JournalDayAnswer => ({ source: null, journal: { day, proposed: !owner(), unreadable: null },
@@ -53,23 +53,21 @@ const errors = () => toasts().filter(t => t.kind === "error").map(t => t.message
 const shown = () => loadedPage(name)!.roots.map(id => node(id).raw);
 const type = (raw: string) => setRaw(loadedPage(name)!.roots[0], raw);
 
-it.each([path, alternate])("text typed on an empty day that %s took is a conflict with both sides, and keeping mine writes that file", async at => {
+it.each([path, alternate])("text typed on an empty day that %s took stands in that file with what it has", async at => {
   const s = await setup();
   s.put(at, ["from the phone"]);
   const release = click();
   type("typed here");
-  expect(await flushAll()).toBe(false);
+  expect(await flushAll()).toBe(true);
   await s.settle();
   await s.watcher(at);
   await s.settle();
   release();
-  expect(await flushAll()).toBe(false);
-  expect({ conflict: isConflicted(name), shown: shown(), disk: s.disk(at), unsaved: (await readUnsavedReport()).entries.map(e => [e.name, e.state]) })
-    .toEqual({ conflict: true, shown: ["typed here"], disk: ["from the phone"], unsaved: [[name, "Conflict"]] });
-  expect(await resolveConflict(name, "mine")).toBe(true);
   expect(await flushAll()).toBe(true);
+  const both = ["typed here", "from the phone"];
+  expect({ conflict: isConflicted(name), shown: shown(), disk: s.disk(at), unsaved: (await readUnsavedReport()).entries })
+    .toEqual({ conflict: false, shown: both, disk: both, unsaved: [] });
   expect([...s.files.keys()]).toEqual([at]);
-  expect(s.disk(at)).toEqual(["typed here"]);
 });
 
 it.each([path, alternate])("nothing typed: the day shows %s, and an edit goes into it", async at => {
@@ -100,9 +98,9 @@ it("two files for the day are refused by name, and the text goes on once one is 
   expect([s.disk(path), s.disk(alternate), shown()]).toEqual([["one"], ["two"], ["typed here"]]);
   s.files.delete(alternate);
   type("typed here, and on");
-  await flushAll();
+  expect(await flushAll()).toBe(true);
   await s.settle();
-  expect(isConflicted(name)).toBe(true);
+  expect([isConflicted(name), s.disk(path)]).toEqual([false, ["typed here, and on", "one"]]);
 });
 
 it("control: the click came before the file", async () => {
@@ -122,7 +120,7 @@ it.each([
   ["Markdown", "Org", "journals/2026_12_22.md", "journals/2026_12_22.org", "typed here\n:PROPERTIES:\n:owner: ann\n:END:"],
   ["Markdown", "Org", "journals/2026_12_22.md", "pages/2026-12-22.org", "typed here\n:PROPERTIES:\n:owner: ann\n:END:"],
   ["Org", "Markdown", "journals/2026_12_22.org", "journals/2026_12_22.md", "typed here\nowner:: ann"],
-])("a proposed %s day that an %s file took is written in that file's format after keeping mine (%s, %s)", async (_, __, proposal, at, written) => {
+])("a proposed %s day that an %s file took is written in that file's format (%s, %s)", async (_, __, proposal, at, written) => {
   const s = await setup(proposal, at);
   s.put(at, ["from the phone"]);
   const release = click();
@@ -130,9 +128,7 @@ it.each([
   await flushAll();
   await s.settle();
   release();
-  expect(isConflicted(name)).toBe(true);
-  expect(await resolveConflict(name, "mine")).toBe(true);
   setBlockProperty(loadedPage(name)!.roots[0], "owner", "ann");
   expect(await flushAll()).toBe(true);
-  expect([[...s.files.keys()], s.disk(at)]).toEqual([[at], [written]]);
+  expect([[...s.files.keys()], s.disk(at)]).toEqual([[at], [written, "from the phone"]]);
 });

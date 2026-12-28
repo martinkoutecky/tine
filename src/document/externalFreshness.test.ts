@@ -15,7 +15,6 @@ import type { GraphAnswersChange } from "../graphAnswers";
 import { setToasts, toasts } from "../toasts";
 import { applyHeldExternalChange, dismissHeldExternalChange, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import type { BlockDto, PageDto } from "../types";
-import { STALE_VERSION } from "./host/protocol";
 import { answerOpensFromDocument } from "./host/documentHost.test.support";
 import { bindTestHost, mailPage, submittedPages, type TestHost } from "./host/wiring.test.support";
 
@@ -187,7 +186,7 @@ it("this window's save publication leaves its result ticket valid and its reader
     const answers = { ...queryAnswers("2", ["search-tab"], "edited"), writerSession };
     const epoch = ResultsTicket.epoch();
     await applyGraphChangesBulk({ changes: [], answers });
-    host.deliver({ key, page: null, answer: { id, version: version + 1, took: true, outcome: { kind: "applied" } } });
+    host.deliver({ key, page: null, answer: { id, version: version! + 1, took: true, outcome: { kind: "applied" } } });
     expect(await saving).toBe(true);
     expect(changedKey("query:search-tab")).toBe(before);
     expect(ResultsTicket.epoch()).toBe(epoch);
@@ -257,18 +256,18 @@ describe("Concord winner hydration (master ba80a151e9a2)", () => {
     setRaw(loadedPage("Winner")!.roots[0], "an ordinary edit");
     expect(await flushPage("Winner")).toBe(true);
     expect(submittedPages(save, "Winner").map((dto) => dto.blocks.map((b) => b.raw))).toEqual([["an ordinary edit"]]);
-    // The Open granted the host's version from the hydrated baseline: the edit is not sent stale.
-    expect(save.mock.calls[0][4]).not.toBe(STALE_VERSION);
+    // The Open granted the host's version from the hydrated baseline: the edit is typed on that text.
+    expect(save.mock.calls[0][4]).not.toBe(null);
     expect(isConflicted("Winner")).toBe(false);
   });
 
-  it("without the hydration the same edit is sent stale (the property above is not vacuous)", async () => {
+  it("without the hydration the same edit names no version (the property above is not vacuous)", async () => {
     loadFeed([page("Jan 1st, 2026", ["j"])]);
     ensurePageLoaded(page("Winner", ["winner content"]));
     diskHolds({ ...page("Winner", ["winner content"]), rev: "resolved-winner-rev" });
     const save = vi.spyOn(backend(), "pageSubmit");
     setRaw(loadedPage("Winner")!.roots[0], "an ordinary edit");
     await flushPage("Winner");
-    expect(save.mock.calls[0][4]).toBe(STALE_VERSION);
+    expect(save.mock.calls[0][4]).toBe(null);
   });
 });

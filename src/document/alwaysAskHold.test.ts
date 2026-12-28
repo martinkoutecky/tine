@@ -20,7 +20,6 @@ import { pageToDto, queryBlockRaw } from "./convert";
 import { endEdit, startEditing } from "./editorController";
 import { applyHeldExternalChange, dismissHeldExternalChange, heldExternalChangeFor, setConflictPolicyAlwaysAsk } from "../conflictPolicy";
 import type { BlockDto, PageDto } from "../types";
-import { STALE_VERSION } from "./host/protocol";
 import { bindTestHost, mailPage, type TestHost } from "./host/wiring.test.support";
 
 /** The top-level blocks of the demo graph's first Markdown page with two or more. */
@@ -95,7 +94,7 @@ async function openEditor(name: string): Promise<void> {
 }
 /** The version each submit was sent at, named against the versions a case knows. */
 function sentAt(save: { mock: { calls: unknown[][] } }, named: Record<string, number | null>): string {
-  return save.mock.calls.map((call) => call[4] === STALE_VERSION ? "stale"
+  return save.mock.calls.map((call) => call[4] === null ? "stale"
     : Object.keys(named).find((key) => named[key] === call[4]) ?? `version ${call[4]}`).join(",") || "none";
 }
 async function typeAndSave(name: string, raw: string, at = 1): Promise<void> {

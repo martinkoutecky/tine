@@ -136,6 +136,7 @@ fn gh875_a_conflicted_submit_rechecks_exact_current_disk_bytes() {
                 bytes: text(submitted),
                 version,
                 resolve: None,
+                typed_on: None,
             },
         );
         answered(&receive, id);
@@ -414,6 +415,7 @@ fn a_lock_retry_that_passes_while_the_driver_plans_its_sleep_still_wakes_it() {
             bytes: text("mine"),
             version,
             resolve: None,
+            typed_on: None,
         },
     );
     let applied = Instant::now() + Duration::from_secs(5);

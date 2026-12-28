@@ -23,7 +23,7 @@ fn send(host: &mut Host<ProductionIo>, page: &str, kind: RequestKind) {
     };
     assert_eq!(host.admit(request), Disposition::Applied);
     assert_eq!(host.dequeue(), Disposition::Pending);
-    assert_eq!(host.apply_request(), Disposition::Applied);
+    assert_eq!(host.apply_request(true), Disposition::Applied);
 }
 
 fn pump(progress: &mut Progress<ProductionIo, ManualClock>, drafts: &Path, peak: &mut usize) {
@@ -146,6 +146,7 @@ fn measure_anonymized_draft_unit_cost() {
                 bytes: Some(bytes.clone().into()),
                 version,
                 resolve: None,
+                typed_on: None,
             },
         );
         host.fs
@@ -214,6 +215,7 @@ fn measure_anonymized_draft_unit_cost() {
                 bytes: Some(bytes.clone().into()),
                 version,
                 resolve: None,
+                typed_on: None,
             },
         );
         assert_eq!(host.begin_draft(page), Disposition::Pending);
@@ -246,6 +248,7 @@ fn measure_anonymized_draft_unit_cost() {
                         bytes: Some(bytes.clone().into()),
                         version,
                         resolve: None,
+                        typed_on: None,
                     },
                 );
             });

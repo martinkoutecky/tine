@@ -604,3 +604,12 @@ rename-uncertain = The graph changed while renaming “{ $from }”. Check wheth
 asset-landing-recording-saved-without-its-block = The recording is saved as assets/{ $stored }, but the block it was started in is no longer available, so no link was added.
 asset-landing-recording-link-waits-for-its-block = The recording is saved. Its link will be added when you leave the block.
 ui-failure-kept-text = Couldn't keep a copy of the text you typed. Tine keeps trying; copy the text before you close it.
+
+# Another program changed a block of the open page that the user changed too. $text is the block's text.
+both-versions-block = Another program changed “{ $text }” too.
+both-versions-blocks =
+    { $count ->
+        [one] Another program changed a block that you changed too.
+       *[other] Another program changed { NUMBER($count, useGrouping: 0) } blocks that you changed too.
+    }
+both-versions-show = Show

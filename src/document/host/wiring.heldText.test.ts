@@ -4,14 +4,14 @@ import { initParser } from "../../text/parse";
 import { loadRoutedPage } from "../workingSet";
 import * as toasts from "../../toasts";
 import { unsettledPages } from "./wiring";
-import { bindHost, conflicts, decideWithoutFile, isConflicted, loadedPage, node, pageEditable, readUnsavedReport, resetStore, resolveConflict, setRaw } from "../index";
+import { bindHost, captureToPage, conflicts, decideWithoutFile, isConflicted, loadedPage, node, ensurePagePropertyOnKeyPage, moveDayBlocks, pageEditable, readUnsavedReport, resetStore, resolveConflict, setRaw, withBlockMoving } from "../index";
 import { bindTestHost, mailPage, submittedPages } from "./wiring.test.support";
 import type { MailPage, PageDto as HostPageDto, PublishedWait, UnsavedPage } from "../../interface/ipc.gen";
 import type { PageDto } from "../../types";
 
 // The page host holds a text beside the file after a crash (or from a closed
-// window). The window shows it as soon as the page loads and takes no key
-// before that, so typing never takes the recovered text's place.
+// window). The window shows it as soon as the page loads. What is typed before
+// that goes to the host as typed on no text it has, and the host joins the two.
 
 const dto = (name: string, raw: string) => ({ name, kind: "page", title: name, id: `pages/${name}.md`, rev: raw,
   pre_block: null, blocks: [{ id: `block-${name}`, raw, collapsed: false, children: [] }] }) as unknown as PageDto & HostPageDto & { id: string };
@@ -19,15 +19,19 @@ const held = (name: string, extra: Partial<UnsavedPage> = {}): UnsavedPage =>
   ({ key: `pages/${name}.md`, path: `pages/${name}.md`, version: 1, recovered: true, conflict: false, failing: false, page: null, ...extra });
 const text = (name: string) => loadedPage(name)?.roots.map((id) => node(id)?.raw);
 
-/** The host's answer to every Open: `text` at `version`, now or when `answer()` is called. */
+/** Another page than the held one: what its file has, which the window shows. */
+const loadedDto = (name: string) => dto(name, "notes");
+
+/** The host's answer to every Open of its page: `text` at `version`, now or when `answer()` is called. */
 async function hostHolding(page: Partial<MailPage> & { dto: PageDto; version: number }, late = false) {
   const delivery = await bindTestHost();
   const waiting: (() => void)[] = [];
   const { dto: body, version, ...extra } = page;
   const open = vi.spyOn(backend(), "pageOpen").mockImplementation(async (session, id, target) => {
     const path = target.path ?? `pages/${target.name}.md`;
+    const own = target.name === body.name;
     const send = () => delivery.deliver({ session, key: path, answer: { id, version, took: false, outcome: { kind: "applied" } },
-      page: mailPage(version, body, { risk: true, ...extra }) });
+      page: own ? mailPage(version, body, { risk: true, ...extra }) : mailPage(version, loadedDto(target.name)) });
     if (late) waiting.push(send); else setTimeout(send, 0);
     return { key: path, path, baselineEntry: false };
   });
@@ -39,25 +43,40 @@ beforeEach(() => { resetStore(); });
 afterEach(() => { resetStore(); vi.restoreAllMocks(); });
 
 describe("text the host holds beside a file when the window opens", () => {
-  it("is in the page as soon as it loads, and a key pressed before that changes nothing", async () => {
-    const host = await hostHolding({ dto: dto("P", "recovered"), version: 7 }, true);
+  it("is in the page as soon as it loads, and the next key goes into it", async () => {
+    const host = await hostHolding({ dto: dto("P", "recovered"), version: 7 });
     const submit = vi.spyOn(backend(), "pageSubmit");
     await bindHost({ held: [held("P")] });
     loadRoutedPage(dto("P", "on disk"));
-    expect(pageEditable("P")).toBe(false);
-    const block = loadedPage("P")!.roots[0];
-    setRaw(block, "typed too early");
-    expect(text("P")).toEqual(["on disk"]);
+    await vi.waitFor(() => expect(text("P")).toEqual(["recovered"]));
+    expect(host.open).toHaveBeenCalledOnce();
+    setRaw(loadedPage("P")!.roots[0], "recovered and typed");
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    expect(submittedPages(submit, "P")[0].blocks[0].raw).toBe("recovered and typed");
+    expect(submit.mock.calls[0][4]).toBe(7);
+  });
+
+  it("is joined by the host with a key pressed before it was shown: the key names no version", async () => {
+    const host = await hostHolding({ dto: dto("P", "recovered"), version: 7 }, true);
+    const both = { ...dto("P", "on disk, typed early") };
+    both.blocks = [...both.blocks, ...dto("Other", "recovered").blocks];
+    const submit = vi.spyOn(backend(), "pageSubmit").mockImplementation(async (session, id, key) => {
+      setTimeout(() => host.delivery.deliver({ session, key, answer: { id, version: 8, took: true, outcome: { kind: "applied" } },
+        page: mailPage(9, both, { risk: true }) }), 0);
+      return null;
+    });
+    await bindHost({ held: [held("P")] });
+    loadRoutedPage(dto("P", "on disk"));
+    expect(pageEditable("P")).toBe(true);
+    setRaw(loadedPage("P")!.roots[0], "on disk, typed early");
     await vi.waitFor(() => expect(host.open).toHaveBeenCalledOnce());
     await Promise.resolve();
     host.answer();
-    await vi.waitFor(() => expect(pageEditable("P")).toBe(true));
-    expect(text("P")).toEqual(["recovered"]);
-    // The next key goes into the recovered text, on the version that holds it.
-    setRaw(loadedPage("P")!.roots[0], "recovered and typed");
-    await vi.waitFor(() => { host.answer(); expect(submit).toHaveBeenCalledOnce(); });
-    expect(submittedPages(submit, "P")[0].blocks[0].raw).toBe("recovered and typed");
-    expect(submit.mock.calls[0][4]).toBe(7);
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    // The typed word stays on screen, and the recovered text is not lost behind it.
+    expect(submit.mock.calls[0][4]).toBeNull();
+    expect(submittedPages(submit, "P")[0].blocks[0].raw).toBe("on disk, typed early");
+    await vi.waitFor(() => expect(text("P")).toEqual(["on disk, typed early", "recovered"]));
   });
 
   it("stays in the page while its file still has the old text, however often the page is opened", async () => {
@@ -79,7 +98,7 @@ describe("text the host holds beside a file when the window opens", () => {
     expect(host.open).toHaveBeenCalledOnce();
   });
 
-  it("is asked for again when the host could not give it, and the page waits", async () => {
+  it("is asked for again when the host could not give it", async () => {
     vi.useFakeTimers();
     try {
       const host = await hostHolding({ dto: dto("P", "recovered"), version: 7 });
@@ -88,10 +107,9 @@ describe("text the host holds beside a file when the window opens", () => {
       await bindHost({ held: [held("P")] });
       loadRoutedPage(dto("P", "on disk"));
       await vi.advanceTimersByTimeAsync(500);
-      expect(pageEditable("P")).toBe(false);
+      expect(text("P")).toEqual(["on disk"]);
       host.open.mockImplementation(answered);
       await vi.advanceTimersByTimeAsync(1500);
-      expect(pageEditable("P")).toBe(true);
       expect(text("P")).toEqual(["recovered"]);
     } finally { vi.useRealTimers(); }
   });
@@ -109,10 +127,66 @@ describe("text the host holds beside a file when the window opens", () => {
     const host = await hostHolding({ dto: dto("New", "first text"), version: 3, conflict: true, disk: { kind: "no-file" } });
     await bindHost({ held: [held("New", { conflict: true, page: dto("New", "first text") })] });
     loadRoutedPage({ name: "New", kind: "page", title: "New", pre_block: null, blocks: [] });
-    expect(pageEditable("New")).toBe(false);
     await vi.waitFor(() => expect(text("New")).toEqual(["first text"]));
     expect(host.open.mock.calls[0][2].path).toBe("pages/New.md");
     expect(isConflicted("New")).toBe(true);
+  });
+});
+
+describe("what Tine writes into a page before the host's text is shown", () => {
+  // The host joins what names no version with the text it holds.
+  const early = async () => {
+    const host = await hostHolding({ dto: dto("P", "recovered"), version: 7 }, true);
+    vi.spyOn(backend(), "getPage").mockResolvedValue(dto("P", "on disk") as never);
+    const submit = vi.spyOn(backend(), "pageSubmit").mockImplementation(async (session, id, key, sent) => {
+      const both = { ...sent, blocks: [...sent.blocks, ...dto("Other", "recovered").blocks] } as PageDto & HostPageDto;
+      setTimeout(() => host.delivery.deliver({ session, key, answer: { id, version: 8, took: true, outcome: { kind: "applied" } },
+        page: mailPage(9, both, { risk: true }) }), 0);
+      return null;
+    });
+    await bindHost({ held: [held("P")] });
+    loadRoutedPage(dto("P", "on disk"));
+    await vi.waitFor(() => expect(host.open).toHaveBeenCalledOnce());
+    return { ...host, submit };
+  };
+
+  it("a capture is joined with it, also when a block move holds the text back", async () => {
+    const { answer, submit } = await early();
+    const moved = Promise.withResolvers<void>();
+    const moving = withBlockMoving("Other", () => moved.promise);
+    answer();
+    const captured = captureToPage("P", "- captured");
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    moved.resolve();
+    await moving;
+    await captured;
+    expect(submit.mock.calls[0][4]).toBeNull();
+    await vi.waitFor(() => expect(text("P")).toEqual(["on disk", "captured", "recovered"]));
+  });
+
+  it("a property's type is joined with it", async () => {
+    const { answer, submit } = await early();
+    await ensurePagePropertyOnKeyPage("P", "tine.type", "date");
+    answer();
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    expect(submit.mock.calls[0][4]).toBeNull();
+    expect(submittedPages(submit, "P")[0].pre_block).toContain("tine.type:: date");
+    await vi.waitFor(() => expect(text("P")).toEqual(["on disk", "recovered"]));
+  });
+
+  it("a day's notes stay on the day: the page shows its recovered text, and nothing is sent", async () => {
+    const { answer, submit, open } = await early();
+    const move = vi.spyOn(backend(), "pageMove");
+    loadRoutedPage(dto("Day", "notes"));
+    const { moved, persisted } = moveDayBlocks("Day", "P", "Moved to [[P]]");
+    expect(moved).toBe(1);
+    await vi.waitFor(() => { answer(); expect(open).toHaveBeenCalledTimes(2); });
+    answer();
+    expect(await persisted).toBe(false);
+    expect(move).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(text("P")).toEqual(["recovered"]);
+    expect(text("Day")).toEqual(["notes"]);
   });
 });
 

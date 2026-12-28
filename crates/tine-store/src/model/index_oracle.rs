@@ -113,7 +113,7 @@ pub(crate) fn by_place(snapshot: &ReadSnapshot, mut out: String) -> String {
             name(image, &block.children, &path);
         }
     }
-    for (_, (entry, doc)) in snapshot.pages.slots() {
+    for (_, (entry, doc)) in snapshot.physical_pages.slots() {
         name(&mut out, &doc.roots, entry.rel_path_str());
     }
     // The owner lines come in the order of the keys.

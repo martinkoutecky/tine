@@ -72,8 +72,8 @@ pub(crate) use page_identity::{
     graph_text_watch_relevant, journal_listing_covers,
 };
 use page_parse::{
-    follow_ids, forget_keys, isolate_page_parse, keep_ids, keep_written_ids, page_dto,
-    parse_page_content, parse_page_unkeyed, prime_projections,
+    each_block, follow_ids, forget_keys, isolate_page_parse, join_keys, keep_ids, keep_written_ids,
+    page_dto, parse_page_content, parse_page_unkeyed, prime_projections,
 };
 
 use crate::reference_occurrences::{BlockSignature, ReferenceFilter};
@@ -539,7 +539,7 @@ impl crate::host_seam::HostStore<'_> {
         let keyed = |text: &str, keep: &dyn Fn(&mut Document)| {
             let mut doc = parse_page_unkeyed(&entry, text).0;
             keep(&mut doc);
-            graph.key_blocks(&path, &mut doc.roots);
+            graph.key_blocks(&path, &mut doc.roots, None);
             doc
         };
         let made = || {
@@ -550,6 +550,64 @@ impl crate::host_seam::HostStore<'_> {
             keyed(new, &|doc| _ = follow_ids(doc, Some(&was)))
         };
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(made)).ok()
+    }
+
+    /// `mine`, which the user typed on `page`'s text `old` (None: on none that is known), and `theirs`, the
+    /// text the page has now, as one text with both changes (`tine_text::join`). The user's blocks keep their
+    /// keys, and the page's own the ones it has, unless that key is taken. None when one of the texts is not
+    /// one Tine would write a change into: not UTF-8, unreadable, with a version control program's conflict
+    /// marks, or an Org page that does not come back as it is. Three parses, no I/O.
+    ///
+    /// The text to save, its blocks with their keys, and the keys of the blocks the notice leads to.
+    pub fn join_page(
+        &self,
+        page: &tine_names::PageId,
+        old: Option<&[u8]>,
+        mine: &Document,
+        theirs: &[u8],
+    ) -> Option<(String, Document, Vec<String>)> {
+        let graph = &self.0.graph;
+        let path = graph.root.join(page.as_str());
+        let format = Format::from_path(&path);
+        let old = old.map(std::str::from_utf8).transpose().ok()?;
+        let theirs = std::str::from_utf8(theirs).ok()?;
+        let marked = |text| !tine_text::vcs_markers::vcs_conflict_markers(text, format).is_empty();
+        if marked(theirs) || old.is_some_and(marked) {
+            return None;
+        }
+        let join = || {
+            let old = old.map(|old| parse_page(format, old, false).0);
+            let (mut now, layout) = parse_page(format, theirs, true);
+            // An Org page has none of its own: its save checks that it reads back all the same.
+            let layout = layout.unwrap_or_default();
+            let row = graph.cached_observation(&path);
+            match row.filter(|(_, _, disk)| disk.rev == content_rev(theirs)) {
+                Some((_, row, _)) => _ = keep_ids(&mut now, Some(&row)),
+                None => _ = graph.kept_row(&path, &mut now),
+            }
+            let mut joined = tine_text::join::join_page(old.as_ref(), mine, &now);
+            join_keys(&mut joined, mine, &now);
+            graph.key_blocks(&path, &mut joined.document.roots, Some(mine));
+            let mut keys = Vec::new();
+            each_block(&joined.document.roots, &mut |block| {
+                keys.push(block.uuid.to_string())
+            });
+            // Number 0, the text before the first bullet, is seen at the first one.
+            let look = (joined.look.iter()).filter_map(|at| keys.get(at.saturating_sub(1)));
+            let look = look.cloned().collect();
+            let (text, mut document) = tine_text::layout_retention::save_page(
+                &mut joined.document,
+                format == Format::Org,
+                Some((theirs, &now, &layout)),
+            )
+            .ok()?;
+            if !keep_ids(&mut document, Some(&joined.document)) {
+                keep_written_ids(&mut document, &joined.document);
+                graph.key_blocks(&path, &mut document.roots, Some(mine));
+            }
+            Some((text, document, look))
+        };
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(join)).ok()?
     }
 
     /// Project `doc`, a document already assembled in memory, for `page`: a
@@ -3478,7 +3536,7 @@ impl Graph {
             assign_doc_runtime_ids(&mut doc.roots, e.rel_path_str());
         } else {
             self.kept_row(&e.path, &mut doc);
-            self.key_blocks(&e.path, &mut doc.roots);
+            self.key_blocks(&e.path, &mut doc.roots, None);
         }
         prime_projections(&doc);
         let mut dto = page_dto(e, &doc);

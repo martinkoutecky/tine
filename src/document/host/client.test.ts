@@ -43,6 +43,35 @@ describe("§4.2 send and answer (model wSend/wRecv)", () => {
     expect(versionOf(client, "P")).toBe(4);
   });
 
+  it("types on the version the host took until it shows the text joined with it, and then says so", async () => {
+    const ctx = await setup();
+    const { host, doc, client } = ctx;
+    await opened(ctx, "P", 3);
+    const shown = () => host.calls.flatMap((call) => call.cmd === "shown" ? [call.version] : []);
+    expect(shown()).toEqual([3]);
+    const send = async (text: string) => {
+      doc.type("P", text);
+      client.noteEdit("P", "save-block");
+      client.sendNow("P");
+      await tick();
+      return host.last("submit");
+    };
+    const joined = (id: number, taken: number, text: string) => client.receive(
+      { ...mail(7, KEY, mailPage(taken + 1, { kind: "page", dto: page("P", text) }), took(id, taken)), look: ["other"] });
+    const first = await send("ab");
+    doc.type("P", "abc"); // while the host answers
+    client.noteEdit("P", "save-block");
+    joined(first.id, 4, "ab\ntheirs");
+    // The window goes on typing: it shows none of the joined text, and names what it does have.
+    expect([doc.text("P"), versionOf(client, "P"), shown()]).toEqual(["abc", 4, [3]]);
+    client.sendNow("P");
+    await tick();
+    expect(host.last("submit").version).toBe(4);
+    joined(host.last("submit").id, 6, "abc\ntheirs");
+    expect([doc.text("P"), versionOf(client, "P"), shown()]).toEqual(["abc\ntheirs", 7, [3, 7]]);
+    expect(doc.told).toEqual([["P", ["other"]], ["P", ["other"]]]);
+  });
+
   it("keeps the text and the dirty state when the host does not admit a command", async () => {
     const ctx = await setup();
     const { host, doc, client } = ctx;
@@ -270,7 +299,7 @@ describe("S5 edit-intent acquisition and baseline provenance", () => {
       applied(open.id, 3)));
     client.sendNow("P");
     await tick();
-    expect(host.last("submit").version).toBe(0);
+    expect(host.last("submit").version).toBeNull();
   });
 
   it("a clean Open whose disk is the installed bytes grants its version", async () => {
@@ -279,13 +308,13 @@ describe("S5 edit-intent acquisition and baseline provenance", () => {
     expect(await reopenWithInput(ctx, [9, { kind: "page", dto: page("P", "a", "r3") }, { disk: { kind: "file", rev: "r3" } }])).toBe(9);
   });
 
-  it("a held push never advances the baseline: the first-dirty Open after it sends stale", async () => {
+  it("a held push never advances the baseline: the first-dirty Open after it names no version", async () => {
     const ctx = await setup();
     await closed(ctx, () => {
       ctx.doc.pushHeld.add("P");
       ctx.client.receive(mail(7, KEY, mailPage(5, { kind: "page", dto: page("P", "external", "r5") }, { disk: { kind: "file", rev: "r5" } })));
     });
-    expect(await reopenWithInput(ctx, [5, { kind: "page", dto: page("P", "external", "r5") }, { disk: { kind: "file", rev: "r5" } }])).toBe(0);
+    expect(await reopenWithInput(ctx, [5, { kind: "page", dto: page("P", "external", "r5") }, { disk: { kind: "file", rev: "r5" } }])).toBeNull();
     expect(ctx.doc.text("P")).toBe("typed early");
   });
 
@@ -300,7 +329,7 @@ describe("S5 edit-intent acquisition and baseline provenance", () => {
       ctx.doc.load(page("P", "a", "r3"));
       ctx.host.baselineEntry = entry;
       ctx.client.acquire("P");
-      expect(await reopenWithInput(ctx, [9, { kind: "page", dto }, { disk: { kind: "file", rev: "r3" }, ...extra }])).toBe(0);
+      expect(await reopenWithInput(ctx, [9, { kind: "page", dto }, { disk: { kind: "file", rev: "r3" }, ...extra }])).toBeNull();
     }
   });
 
@@ -316,7 +345,7 @@ describe("S5 edit-intent acquisition and baseline provenance", () => {
     const unknown = await setup();
     unknown.doc.load(page("P", "a"), null, { kind: "unknown" });
     unknown.client.acquire("P");
-    expect(await reopenWithInput(unknown, [9, { kind: "no-file" }, { disk: { kind: "no-file" } }])).toBe(0);
+    expect(await reopenWithInput(unknown, [9, { kind: "no-file" }, { disk: { kind: "no-file" } }])).toBeNull();
     const absent = await setup();
     absent.doc.load(page("P", "a", null), null, { kind: "no-file" });
     absent.client.acquire("P");
@@ -504,7 +533,7 @@ describe("R4 createPage", () => {
     expect(doc.text("P")).toBe("recovered");
   });
 
-  it("an existing file is 'exists' with nothing written; a changed expected file is sent stale", async () => {
+  it("an existing file is 'exists' with nothing written; a changed expected file too", async () => {
     const ctx = await setup();
     const { host, client } = ctx;
     const exists = client.createPage("Old", page("Old", "x"));
@@ -518,10 +547,8 @@ describe("R4 createPage", () => {
     await tick();
     client.receive(mail(7, "pages/Fav.md", mailPage(4, { kind: "page", dto: page("Fav", "disk", "r1") }, { disk: { kind: "file", rev: "r1" } }),
       applied(host.last("open").id, 4)));
-    await tick();
-    expect(host.last("submit").version).toBe(0);
-    client.receive(mail(7, "pages/Fav.md", mailPage(5, { kind: "unchanged" }, { conflict: true }), took(host.last("submit").id, 5)));
-    expect(await favorites).toEqual({ kind: "created", key: "pages/Fav.md", path: "pages/Fav.md", version: 5 });
+    expect(await favorites).toEqual({ kind: "exists" });
+    expect(host.count("submit")).toBe(0);
   });
 
   it("uses host-supplied path for creation slots, format, and case-respell mail under opaque keys", async () => {

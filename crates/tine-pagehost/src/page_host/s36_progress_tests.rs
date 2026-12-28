@@ -67,6 +67,7 @@ fn submit(d: &Test, receive: &mpsc::Receiver<Delivered>, p: usize, bytes: &str) 
             bytes: text(bytes),
             version,
             resolve: None,
+            typed_on: None,
         },
     );
     answered(receive, id);
