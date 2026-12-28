@@ -39,6 +39,9 @@ impl<F: HostIo> Host<F> {
     /// bytes even when they equal the last observation: an own save may
     /// have moved the index past them since (V3, REVIEW-3a).
     pub(super) fn adopt_read(&mut self, key: &str, bytes: Text) -> bool {
+        if self.fs.rewritten(key) {
+            self.events.push(Event::Rewritten(key.into()));
+        }
         let mut page = self.pages[key].clone();
         if let (Some(draft), Some(disk)) = (&page.buf, &bytes) {
             // GH #1090: Keep mine would leave this file as it is, so there is
@@ -242,7 +245,11 @@ impl<F: HostIo> Host<F> {
                 for _ in 0..2 {
                     if read {
                         match self.fs.read_page(&key) {
-                            Ok(bytes) if job.base == Base::Known(bytes.clone()) => {}
+                            Ok(bytes) if job.base == Base::Known(bytes.clone()) => {
+                                if self.fs.rewritten(&key) {
+                                    return self.unfinished(&key);
+                                }
+                            }
                             Ok(bytes) => return self.base_changed(job, bytes),
                             Err(e) => {
                                 cause = Some(e);
@@ -296,6 +303,7 @@ impl<F: HostIo> Host<F> {
                 Ok((bytes, _)) if job.base != Base::Known(bytes.clone()) => {
                     return self.base_changed(job, bytes)
                 }
+                Ok((_, true)) if self.fs.rewritten(&key) => return self.unfinished(&key),
                 Ok((_, true)) => {
                     let removes = job.bytes.is_none();
                     job.phase = [SavePhase::Temp, SavePhase::Marker][removes as usize];
@@ -513,6 +521,15 @@ impl<F: HostIo> Host<F> {
             .failed
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.fs.page_finish(&key);
+        Disposition::Applied
+    }
+
+    /// Another program wrote `key`'s file again, with the text it had: the save
+    /// ends without a publication and is due once that program has finished
+    /// (`Timing::settled`).
+    fn unfinished(&mut self, key: &str) -> Disposition {
+        self.events.push(Event::Rewritten(key.into()));
+        self.fs.page_finish(key);
         Disposition::Applied
     }
 
