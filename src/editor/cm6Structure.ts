@@ -3,6 +3,7 @@ import type { EditorView } from "@codemirror/view";
 import type { OutlineScope, PendingEdit } from "../document";
 import { editingId, type EditorSelection as CaretSelection } from "../document";
 import { rowPosition, selectAtPosition, type EditorNavigationKey, type FoldView, type RowHost, type SheetCellCtx } from "../actions";
+import type { editorCommit } from "./commitExit";
 import { editorCommandTable } from "./editorCommands";
 import { BUILTIN_HIDE, SHEET_CELL_HIDE, type Edit } from "../text";
 import { cellHost } from "./hosts";
@@ -24,6 +25,7 @@ interface StructureContext {
   edit(edit: Edit): void;
   closeCompletion(): void;
   commit(text: string): void;
+  retitle: ReturnType<typeof editorCommit>["retitle"];
   /** The write `commit(text)` would make, decided but not made. */
   stage(text: string): PendingEdit;
   /** Taking `from..to` out of the editor and the block, decided but not made. */
@@ -81,7 +83,7 @@ export function cm6Structure(ctx: StructureContext) {
     ...keyMode, ...keyRow, cell: ctx.cell, surface: ctx.surface, embedExit: ctx.embedExit, collapse: ctx.collapse, capture: ctx.capture,
     current: ctx.current, ready: () => ctx.current() && !!ctx.view()?.dom.isConnected && !ctx.composing(),
     element: () => view().dom, text: () => view().state.doc.toString(), selection: () => selection(view()),
-    commit: ctx.commit, edit: ctx.edit, closeCompletion: ctx.closeCompletion,
+    commit: ctx.commit, retitle: ctx.retitle, edit: ctx.edit, closeCompletion: ctx.closeCompletion,
     splice: edit => spliceKey(view(), edit, "input"), softNewline: () => softNewline(view()),
     atEdge: dir => onEdgeLine(view(), dir > 0),
     restoreMoved: s => { const v = view(); return settled => {

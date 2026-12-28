@@ -4,7 +4,7 @@ import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
 import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, asWritten, writtenForm, TYPED, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
-import { answerRead, node, formatForBlock, insertEditorOutline, changeTitle, withUndoUnit, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
+import { answerRead, node, formatForBlock, insertEditorOutline, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
 import { pinyinMatchingEnabled } from "../prefs/state";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, latestOwner, ownedWhen, readOwned } from "../owned";
@@ -13,6 +13,7 @@ import { clock } from "./templateVars";
 import { isMobilePlatform } from "../nativeChrome";
 import { slashCommands } from "./hosts";
 import { linkAutocompletePolicy, spaceAfterRefCompletion } from "../prefs/state";
+import type { editorCommit } from "./commitExit";
 import { caretThroughTitle } from "./caretThroughRewrite";
 import { codeFences, insertLink, EMPTY_QUERY_MACRO, nameFolds } from "../text";
 import { runJournalSlash } from "../journalSlash";
@@ -42,7 +43,8 @@ export interface CompletionAdapter {
   selection(): readonly [number, number];
   caret(): number;
   rawBeforeCommit(): string;
-  visible(): string;
+  /** Stores the text with the block's title changed; answers the text to show. */
+  retitle: ReturnType<typeof editorCommit>["retitle"];
   /** Taking `from..to` out of the editor and the block, decided but not made: a gesture that removes its
    *  trigger text and changes the outline asks the kernel about the text this leaves and writes it only
    *  on an answer (og-enter-family-1109). */
@@ -315,12 +317,12 @@ export function editorCompletions(props: CompletionAdapter) {
     const rect = props.element().getBoundingClientRect();
     openDatePicker(props.id, kind, rect.left, rect.bottom + 4);
   };
-  /** Take the typed command out, store the text and change the block's title, as one undo step. */
-  const setTitle = (trigger: Trigger, change: Parameters<typeof changeTitle>[1], end = false) => {
+  /** Take the typed command out and change the block's title, as one write. */
+  const setTitle = (trigger: Trigger, change: Parameters<typeof props.retitle>[1], end = false) => {
     const { raw, caret } = applyCompletion(text(), trigger.start, trigger.end, "");
     closeAc();
-    withUndoUnit(`title:${props.id}`, [node(props.id).page], () => { apply(raw, caret); changeTitle(props.id, change); });
-    props.afterEdit(() => { const now = props.visible(); apply(now, end ? now.length : caretThroughTitle(raw, now, caret)); });
+    const now = props.retitle(raw, change);
+    apply(now, end ? now.length : caretThroughTitle(raw, now, caret, props.format()));
   };
   const selectAc = (item: AcItem) => {
     const t = ac(); if (!t || !current() || props.composing()) return;

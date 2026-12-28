@@ -285,20 +285,20 @@ export function writeTagDelta(id: string, delta: { add?: string; remove?: string
 
   // Worked out before anything is written, so that a refused move changes nothing on the screen.
   const first = retitled(id, { tag: "" });
-  if (first === false) return false;
+  if (typeof first !== "string") return false;
   // The first line may carry the same tag more than once: cut until gone (a single cut would return true while
   // the block still carries the tag; Phase-6 review finding, validated).
   const cut = (raw: string) => remove ? removeTagFromRaw(raw, remove) : null;
   let kept = first, cuts = 0;
   for (let less = cut(first); less !== null; less = cut(less)) { kept = less; cuts++; }
   if (remove && !cuts) return false;
-  let next: string | false = kept;
+  let next: string | null | false = kept;
   if (add && !tagSetHas(facetsOf(kept, "md"), add)) {
     // Added before the old one is cut: the line with the old tag is the title, also when it holds nothing else.
     next = retitled(id, { tag: tagRef(add) }, first);
-    for (; next !== false && cuts; cuts--) next = cut(next)!;
+    for (; next && cuts; cuts--) next = cut(next)!;
   }
-  if (next === false || !keepsText(first, next, add, remove)) return false;
+  if (typeof next !== "string" || !keepsText(first, next, add, remove)) return false;
   const text = next;
   return text === n.raw || withUndoUnit("sheet:tag-move", [n.page], () => { setRaw(id, text); return true; }) === true;
 }

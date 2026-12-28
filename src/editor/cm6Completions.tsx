@@ -14,6 +14,7 @@ import { type EditorNavigationKey } from "../actions";
 import { msg } from "../i18n";
 import { pushToast } from "../toasts";
 import type { PendingEdit } from "../document";
+import type { editorCommit } from "./commitExit";
 
 /** CM transactions own the buffer and selection; completion never writes files.
  * Reads retain the same ranking, baseline leases and durable ref publication as
@@ -22,7 +23,7 @@ import type { PendingEdit } from "../document";
 export function cm6Completions(props: {
   id: string; surface: string; format: "md" | "org"; sheet: boolean;
   current: () => boolean; composing: () => boolean; view: () => EditorView | undefined;
-  visible: () => string; rawBeforeCommit: () => string;
+  retitle: ReturnType<typeof editorCommit>["retitle"]; rawBeforeCommit: () => string;
   literal(): boolean; annotation(): boolean; languagePicker(active: boolean): void;
   completeRegion(text: string, caret: number): void;
   /** Taking `from..to` out of the editor and the block, decided but not made (the editor's `deleteSelection`). */
@@ -53,7 +54,7 @@ export function cm6Completions(props: {
     suppressTriggers: () => props.literal() || props.sheet || props.annotation() || calcSource(text()) !== null,
     keepEmptyLanguagePicker: true,
     selection: () => { const s = view().state.selection.main; return [s.anchor, s.head]; },
-    rawBeforeCommit: props.rawBeforeCommit, visible: props.visible,
+    rawBeforeCommit: props.rawBeforeCommit, retitle: props.retitle,
     stageDelete: props.stageDelete,
     apply, afterEdit: callback => { callback(); reanchor(); },
     replace: (raw, position, close) => {

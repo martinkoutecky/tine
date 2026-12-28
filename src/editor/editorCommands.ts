@@ -1,4 +1,4 @@
-import { blockHasFoldableBody, changeTitle, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving, captureEditIntent, startEditing, type EditorSelection } from "../document";
+import { blockHasFoldableBody, insertSiblingAfterSubtree, moveBlockFeed, moveItem, node, withBlockMoving, captureEditIntent, startEditing, type EditorSelection } from "../document";
 import { copyIn, rowPosition, rowPositionOf, selectAtPosition, selectBlock, selectBlockSubtree, setFolds, type FoldView } from "../actions";
 import { commentHost } from "./hosts";
 import { copyBlockLink } from "../actions/blockLinkCopy";
@@ -6,6 +6,7 @@ import { noticeMoveOutOfView } from "../moveNotice";
 import { insertLink, nextMarker, toggleInlineFormat, type Edit, type InlineFormat } from "../text";
 import { workflow } from "../ui";
 import { caretThroughTitle } from "./caretThroughRewrite";
+import type { editorCommit } from "./commitExit";
 import { indentKeyIntent } from "./keyIntent";
 
 const inlineFormats: Readonly<Record<string, InlineFormat>> = {
@@ -28,6 +29,8 @@ export type EditorCommandTarget = Omit<Parameters<typeof indentKeyIntent>[3], "s
   selection(): EditorSelection;
   /** A whole-text replacement through the engine's formatting path. */
   edit(edit: Edit): void;
+  /** Stores the text with the block's title changed; answers the text to show. */
+  retitle: ReturnType<typeof editorCommit>["retitle"];
   softNewline(): void;
   closeCompletion(): void;
   /** The selection's active end is on the text's first (-1) or last (1) visual row. */
@@ -69,9 +72,8 @@ export function editorCommandTable(t: EditorCommandTarget): Record<string, () =>
     "editor/insert-link": () => format((text, s) => insertLink(text, s.start, s.end, t.format())),
     "editor/cycle-todo": () => {
       const before = t.text(), { start } = t.selection();
-      publish();
-      changeTitle(t.id, ({ marker }) => ({ marker: nextMarker(marker, workflow()) }));
-      const text = t.text(), caret = caretThroughTitle(before, text, start);
+      const text = t.retitle(before, ({ marker }) => ({ marker: nextMarker(marker, workflow()) }));
+      const caret = caretThroughTitle(before, text, start, t.format());
       t.edit({ text, start: caret, end: caret });
       return true;
     },

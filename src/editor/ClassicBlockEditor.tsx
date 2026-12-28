@@ -178,7 +178,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     suppressTriggers: () => isCalc() || isAnnot() || !!sheetCell || codeShown() !== null,
     text: () => ref.value, caret: () => ref.selectionStart,
     selection: () => [ref.selectionStart, ref.selectionEnd],
-    rawBeforeCommit: edit.rawBeforeCommit, visible: editorValue,
+    rawBeforeCommit: edit.rawBeforeCommit, retitle: edit.retitle,
     stageDelete: deleteRange,
     apply: (raw, start, end = start, focus = true, restoreGuard) => {
       commit(raw);
@@ -619,7 +619,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       ...keyMode, ...keyRow, cell: sheetCell, surface: surfaceKey, embedExit: embedNavExit, collapse: collapseSurface, capture: !!cap,
       ready: () => !compositionActive(), current: () => binding.current() && edit.writable(), element: () => ref, text: () => ref.value,
       selection: () => ({ start: ref.selectionStart, end: ref.selectionEnd, direction: ref.selectionDirection, codeBodyStart: codeShown()?.open.length }),
-      commit, edit: applyEdit, splice: spliceKey, softNewline: softNewlineCmd, closeCompletion: closeAc,
+      commit, retitle: edit.retitle, edit: applyEdit, splice: spliceKey, softNewline: softNewlineCmd, closeCompletion: closeAc,
       // Shift+Up/Down select the block only from its first/last VISUAL row (source-`\n` pre-filter +
       // visual-row check), testing the selection's active end; elsewhere the textarea extends it natively.
       atEdge: dir => {

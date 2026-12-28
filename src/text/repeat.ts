@@ -4,7 +4,8 @@
 // occurrence and resets the marker to the workflow's open state. The dates are
 // advanced here; the marker is the title's (document/edits/title.ts).
 
-import { blockRegions, editBlock } from "./parse";
+import { blockRegions } from "./parse";
+import { utf8ToUtf16Cursor } from "./utf16Cursor";
 import type { TimestampPoint } from "./ast";
 import type { Format } from "../types";
 
@@ -53,11 +54,12 @@ export function planningTimestamp(parts: {y:number; m:number; d:number; time?:st
 }
 
 /** Advance the dates of a repeating task; null when no parser-owned
- * planning holds a supported repeater (literals never supply planning). Completion-time `. +` and
+ * planning holds a supported repeater (literals never supply planning). Only those dates change, each in its place. Completion-time `. +` and
  * catch-up `++` policies retain the existing calendar rollover semantics.
  * One cached parse; O(planning entries + catch-up steps). */
 export function advanceRepeat(raw: string, format: Format): string | null {
-  let next = raw, rolled = false;
+  const at = utf8ToUtf16Cursor(raw);
+  let next = "", copied = 0, rolled = false;
   for (const p of blockRegions(raw, format).planning) {
     if (p.kind === "Closed") continue;
     const point = p.date as TimestampPoint;
@@ -82,10 +84,12 @@ export function advanceRepeat(raw: string, format: Format): string | null {
       // Months and years step on the calendar (a month end overflows into the next month); there are few.
       do { step(); } while (r.mode === "++" && date <= today);
     }
-    next = editBlock(next, format, {kind:"planning", which:p.kind, value:planningTimestamp({
+    const [from, to] = p.timestamp.map(at);
+    next += `${raw.slice(copied, from)}${p.kind.toUpperCase()}: ${planningTimestamp({
       y:date.getFullYear(), m:date.getMonth(), d:date.getDate(), time:parts.time, repeater:parts.repeater,
-    })});
+    })}`;
+    copied = to;
     rolled = true;
   }
-  return rolled ? next : null;
+  return rolled ? next + raw.slice(copied) : null;
 }

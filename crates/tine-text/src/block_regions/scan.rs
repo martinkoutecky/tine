@@ -34,7 +34,7 @@ pub fn top_level_render_planning(raw: &str, text: &BlockText) -> Vec<RenderPlann
     planning.into_render()
 }
 
-fn flow_inline(block: &Block) -> Option<&[Inline]> {
+pub(super) fn flow_inline(block: &Block) -> Option<&[Inline]> {
     match block {
         Block::Paragraph { inline, .. }
         | Block::Bullet { inline, .. }

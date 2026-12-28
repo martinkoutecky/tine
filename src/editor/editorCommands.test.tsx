@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { clearSelection, selectedIds } from "../actions";
-import { node, resetStore, setRaw } from "../document";
+import { node, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { initParser } from "../text/parse";
 import { editorCommandTable, type EditorCommandTarget } from "./editorCommands";
@@ -15,7 +15,7 @@ function fake(text: string, start: number, end = start, over: Partial<EditorComm
     format: () => "md", calc: () => false, code: () => false,
     ready: () => true, current: () => true, element: () => document.createElement("div"),
     text: () => text, selection: () => ({ start, end, direction: start === end ? "none" : "forward" }),
-    commit: raw => calls.push(["commit", raw]), edit: edit => calls.push(["edit", edit]),
+    commit: raw => calls.push(["commit", raw]), retitle: value => { calls.push(["retitle", value]); return "LATER alpha beta"; }, edit: edit => calls.push(["edit", edit]),
     splice: edit => calls.push(["splice", edit]), softNewline: () => calls.push(["softNewline"]),
     closeCompletion: () => calls.push(["closeCompletion"]), atEdge: () => false, restoreMoved: () => () => {},
     ...over,
@@ -45,12 +45,10 @@ describe("editorCommandTable", () => {
     ]);
   });
 
-  it("cycles the task marker of the stored text, keeping the caret at its place", () => {
-    load("alpha");
-    const { table, calls } = fake("", 7, 7, { text: () => node("b")!.raw, commit: raw => setRaw("b", raw) });
-    setRaw("b", "alpha beta");
+  it("cycles the task marker of the editor's text and shows what was stored, keeping the caret at its place", () => {
+    const { table, calls } = fake("alpha beta", 7);
     expect(table["editor/cycle-todo"]()).toBe(true);
-    expect(calls).toEqual([["edit", { text: "LATER alpha beta", start: 13, end: 13 }]]);
+    expect(calls).toEqual([["retitle", "alpha beta"], ["edit", { text: "LATER alpha beta", start: 13, end: 13 }]]);
   });
 
   it("leaves the key to the engine where a command declines", () => {

@@ -165,6 +165,23 @@ function setup(): { root: HTMLDivElement; dispose: () => void } {
 
 describe.each(["textarea", "cm6"] as const)("grid Enter in %s", kind => {
   useEditorKind(kind);
+  it("Ctrl+Enter changes the cell's state once and shows it", async () => {
+    loadSheetDoc();
+    setGraphMeta({ enable_timetracking: true, logbook_with_second_support: true } as Parameters<typeof setGraphMeta>[0]);
+    setDoc("byId", "c1", "raw", "TODO Buy milk");
+    disposeKeys = installKeybindings();
+    const { root } = mount(() => <Block id="grid" />);
+    setCellSel({ gridId: "grid", surfaceId: "main", row: 0, col: 0 });
+    keydown(window, "Enter");
+    await tick();
+    const editor = activeEditor(root);
+    editor.select(13);
+    keydown(editor, "Enter", { ctrlKey: true });
+    await tick();
+    expect(doc.byId.c1.raw).toMatch(/^DOING Buy milk\n:LOGBOOK:\nCLOCK: \[[^\]]*\]\n:END:$/);
+    expect(activeEditor(root).value()).toBe("DOING Buy milk");
+    expect(activeEditor(root).selection()).toEqual([14, 14]);
+  });
   it.each([
     ["literal line", "Title\n$$\n1+1\n$$", 11, "Title\n$$\n1+\n1\n$$", null],
     ["at a line boundary", "First\nSecond", 5, "First", "Second"],

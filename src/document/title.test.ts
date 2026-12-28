@@ -10,9 +10,10 @@ import { graphMeta, setGraphMeta } from "../graphSession";
 import { toggleBlockCheckbox, toggleBlockMarkerLabel } from "../render/blockParts";
 import { cycleField, writeField, writeTagDelta } from "../sheet/fields";
 import { setWorkflow } from "../taskWorkflow";
+import { BUILTIN_HIDE } from "../text";
 import { initParser } from "../text/parse";
 import type { Format, GraphMeta } from "../types";
-import { changeTitle, resetStore, setRaw, undo } from "./index";
+import { changeTitle, propertyEditorSession, resetStore, setRaw, undo } from "./index";
 import { doc } from "./model";
 import { loadSingle } from "./workingSet";
 
@@ -29,33 +30,42 @@ function load(raws: string[], format: Format = "md") {
 }
 const raw = (id = "b1") => doc.byId[id].raw;
 
-/** An editor on b1 whose text is the block's. */
+/** The editors' own store path on b1, without an engine. */
+function editing() {
+  const session = propertyEditorSession(), parts = () => session.split(raw(), BUILTIN_HIDE, "md"), visible = () => parts().visible;
+  const binding = { node: () => doc.byId.b1, shownNode: doc.byId.b1, current: () => true, writable: () => true } as unknown as Parameters<typeof editorCommit>[0]["binding"];
+  return { visible, ...editorCommit({ id: "b1", binding, format: () => "md", session, hidden: () => parts().hidden, hide: () => BUILTIN_HIDE,
+    visible, shown: visible, calc: () => false, code: { join: () => null }, element: () => undefined, buffer: visible, write: (apply) => apply() }) };
+}
+/** An editor on b1 whose text is the block's; answers where its caret goes. */
 function command(id: string, start = 0) {
+  const editor = editing();
+  let caret = start;
   const target: EditorCommandTarget = {
     id: "b1", surface: "main", scope: null, cell: null, embedExit: null, collapse: null, capture: false,
     format: () => "md", calc: () => false, code: () => false, ready: () => true, current: () => true,
-    element: () => document.createElement("div"), text: () => raw(), selection: () => ({ start, end: start, direction: "none" }),
-    commit: (text) => { if (text !== raw()) setRaw("b1", text); }, edit: (edit) => { if (edit.text !== raw()) setRaw("b1", edit.text); },
+    element: () => document.createElement("div"), text: editor.visible, selection: () => ({ start, end: start, direction: "none" }),
+    commit: editor.commit, retitle: editor.retitle, edit: (edit) => { editor.commit(edit.text); caret = edit.start; },
     splice() {}, softNewline() {}, closeCompletion() {}, atEdge: () => false, restoreMoved: () => () => {},
   };
   editorCommandTable(target)[id]();
+  return caret;
 }
-/** A command of the slash menu, typed at the end of b1's title line or, without one, of its text. */
-function slash(action: string, taskMarker?: string) {
-  const at = raw().length;
-  let text = `${raw()}${raw() && !raw().endsWith("\n") ? " " : ""}/`, caret = text.length;
-  const typed = caret - 1 - at;
-  const store = (next: string, to: number) => { text = next; caret = to; if (next !== raw()) setRaw("b1", next); };
-  const done: number[] = [];
+/** A command of the slash menu, typed at the end of b1's text, or over its first word (then the trigger is stored first). */
+function slash(action: string, taskMarker?: string, over = false) {
+  const editor = editing(), shown = editor.visible();
+  let text = over ? shown.replace(/^\S+/, "/done") : `${shown}${shown && !shown.endsWith("\n") ? " " : ""}/`, caret = over ? 5 : text.length;
+  if (over) editor.commit(text);
+  const store = (next: string, to: number) => { text = next; caret = to; editor.commit(next); };
   const completion = editorCompletions({
     id: "b1", format: () => "md", current: () => true, composing: () => false, suppressTriggers: () => false,
-    text: () => text, selection: () => [caret, caret], caret: () => caret, rawBeforeCommit: () => raw(), visible: () => raw(),
-    stageDelete: () => { throw new Error("unused"); }, apply: (next, to) => { store(next, to); done.push(to); }, replace: store,
+    text: () => text, selection: () => [caret, caret], caret: () => caret, rawBeforeCommit: () => raw(), retitle: editor.retitle,
+    stageDelete: () => { throw new Error("unused"); }, apply: store, replace: store,
     afterEdit: (run) => run(), languagePicker() {}, closed() {}, element: () => document.createElement("div"), openJournal() {}, assets: {} as CompletionAdapter["assets"],
   });
   completion.refresh();
   completion.selectAc({ label: action, action, taskMarker } as unknown as Parameters<typeof completion.selectAc>[0]);
-  return { caret, text: raw(), typed };
+  return { caret, text: raw() };
 }
 
 describe("every way in gives the same file", () => {
@@ -202,13 +212,7 @@ it("a state typed again after a command took it away starts the clock", () => {
   clock(true);
   load(["first", "TODO Text"]);
   changeTitle("b1", { marker: "DOING" });
-  const text = () => raw().split("\n:LOGBOOK:")[0], history = () => raw().slice(text().length + 1);
-  const editor = editorCommit({
-    id: "b1", binding: { node: () => doc.byId.b1, shownNode: doc.byId.b1, current: () => true, writable: () => true } as unknown as Parameters<typeof editorCommit>[0]["binding"],
-    format: () => "md", session: { join: (body: string, rows: string) => rows ? `${body}\n${rows}` : body } as unknown as Parameters<typeof editorCommit>[0]["session"],
-    hidden: history, hide: () => ({}) as ReturnType<Parameters<typeof editorCommit>[0]["hide"]>, visible: text, shown: text, calc: () => false,
-    code: { join: () => null }, element: () => undefined, buffer: text, write: (apply) => apply(),
-  });
+  const editor = editing();
   changeTitle("b1", { marker: "DONE" });
   changeTitle("b1", { marker: null });
   editor.commit("DOIN Text");
@@ -217,11 +221,63 @@ it("a state typed again after a command took it away starts the clock", () => {
 });
 
 it("the caret stays at its place in the text", () => {
-  const at = (before: string, after: string) => { const c = before.indexOf("|"); const n = caretThroughTitle(before.replace("|", ""), after, c); return `${after.slice(0, n)}|${after.slice(n)}`; };
+  const at = (before: string, after: string) => { const c = before.indexOf("|"); const n = caretThroughTitle(before.replace("|", ""), after, c, "md"); return `${after.slice(0, n)}|${after.slice(n)}`; };
   expect(at("Te|xt\nmore", "TODO Text\nmore")).toBe("TODO Te|xt\nmore");
   expect(at("a:: b\nTe|xt", "TODO Text\na:: b")).toBe("TODO Te|xt\na:: b");
   expect(at("Text\nmo|re", "TODO Text\nmore")).toBe("TODO Text\nmo|re");
   expect(at("a:: |b\nText", "TODO Text\na:: b")).toBe("TODO Text\na:: |b");
   expect(at("|", "TODO ")).toBe("TODO |");
   expect(at("DONE Text|", "Text")).toBe("Text|");
+  expect(at("id:: u\nEx ``a\nb|``\nmore", "TODO Ex ``a\nb``\nid:: u\nmore")).toBe("TODO Ex ``a\nb|``\nid:: u\nmore");
+  expect(at("Text\nmore Text|", "TODO Text\nmore Text")).toBe("TODO Text\nmore Text|");
+  expect(at("\n\nText\nsa|me\nsame", "TODO Text\nsame\nsame")).toBe("TODO Text\nsa|me\nsame");
+  expect(at(`${DAY}|\nText`, `TODO Text\n${DAY}`)).toBe(`TODO Text\n${DAY}|`);
+});
+
+it("a mark set on an empty block leaves its space, so that what is typed next is its title", () => {
+  for (const [run, want] of [[() => command("editor/cycle-todo"), "TODO "], [() => slash("priority-a").caret, "[#A] "], [() => slash("task-marker", "DOING").caret, "DOING "]] as const) {
+    load(["first", ""]);
+    expect([run(), raw()]).toEqual([want.length, want]);
+  }
+});
+
+it("a caret at the end of a date stays there when the task moves on", () => {
+  const line = "SCHEDULED: <2026-07-01 Wed +1w>", deadline = "DEADLINE: <2026-07-02 Thu +1w>";
+  load(["first", `DOING Text\n${line}\n${deadline}`]);
+  const at = command("editor/cycle-todo", `DOING Text\n${line}`.length);
+  expect(raw().slice(0, at)).toBe("TODO Text\nSCHEDULED: <2026-07-08 Wed +1w>");
+});
+
+it("a repeating task that moves on changes only the dates that repeat", () => {
+  const other = "SCHEDULED: <2026-08-01 Sat>";
+  load(["first", `TODO Text\nSCHEDULED: <2026-07-01 Wed +1w>\n${other}\nSCHEDULED: <2026-07-03 Fri +1w>`]);
+  changeTitle("b1", { marker: "DONE" });
+  expect(raw()).toBe(`TODO Text\nSCHEDULED: <2026-07-08 Wed +1w>\n${other}\nSCHEDULED: <2026-07-10 Fri +1w>`);
+});
+
+it("only an open task moves on: DONE on a block without a state is written as it is", () => {
+  const text = "Text\nSCHEDULED: <2026-07-01 Wed +1w>";
+  load(["first", text]);
+  changeTitle("b1", { marker: "DONE" });
+  expect(raw()).toBe(`DONE ${text}`);
+});
+
+it("a state chosen in the slash menu over the word DOING closes its clock, in one step", () => {
+  clock(true);
+  load(["first", "TODO Text"]);
+  changeTitle("b1", { marker: "DOING" });
+  slash("task-marker", "DONE", true);
+  expect(raw()).toMatch(/^DONE +Text\n/);
+  expect(raw()).toMatch(/CLOCK: \[[^\]]*\]--\[/);
+  undo();
+  expect(raw()).toMatch(/^\/done Text\n/);
+});
+
+it("a block that cannot take a state says so, and the others in a selection do", () => {
+  load(["alias:: p", CODE]);
+  expect([changeTitle("b1", { marker: "TODO" }), changeTitle("b1", { priority: "A" }), changeTitle("b1", { marker: null })]).toEqual([false, false, true]);
+  expect(changeTitle(["b0", "b1"], { marker: "TODO" })).toBe(false);
+  load(["first", CODE, "Text"]);
+  expect(changeTitle(["b1", "b2"], { marker: "TODO" })).toBe(true);
+  expect(raw("b2")).toBe("TODO Text");
 });

@@ -5,8 +5,10 @@
 //! - What already is as asked leaves the text byte for byte.
 //! - Else the title line is taken apart and written anew, heading, state, priority and text with one
 //!   space after each mark, and stands first. What stood above it follows, blank lines go.
-use super::{newline, parse, BlockRegions, Edit, Range};
-use lsdoc::ast::Block;
+//! - Markup or code among the title's words that ends below its line moves as one with it.
+use super::{newline, parse, raw_range, scan::flow_inline, BlockRegions, Edit, Range};
+use crate::block_text::Coords;
+use lsdoc::ast::{Block, Inline, Span};
 
 /// What a command wants of the title. An absent part stays, an empty one is taken away.
 pub(super) struct Title {
@@ -77,7 +79,8 @@ impl BlockRegions {
                 crate::bound::block_content_start(text) + line.0,
                 raw,
                 line.1,
-            ) {
+            ) && !Self::opens_with_words(&raw[line.0..], org)
+            {
                 return None;
             } else if above && !Self::opens_with_words(&raw[line.0..], org) {
                 break;
@@ -144,14 +147,35 @@ impl BlockRegions {
         one || !inline.is_empty()
     }
 
+    /// Where the lines end that move with the title's `line`: markup and code among its words stay whole. One parse.
+    fn run_on(raw: &str, org: bool, line: Range) -> usize {
+        let Some(text) = super::read(raw, org) else {
+            return line.1;
+        };
+        let coords = Coords::Block(text.positions());
+        let inline = text.tree().iter().filter_map(flow_inline).flatten();
+        let inline = inline.filter_map(|i| raw_range(raw, markup(i)?, coords));
+        let mut end = line.1;
+        for r in inline {
+            if r.0 >= line.0 && r.0 < end && r.1 > end {
+                end = r.1 + raw[r.1..].find(['\r', '\n']).unwrap_or(raw.len() - r.1);
+            }
+        }
+        end
+    }
+
     /// `raw` with its title line first, then what stood above it and its dates, without blank lines.
     fn title_first(&self, raw: &str, org: bool, line: Range, marks: bool) -> String {
         let date = self.dates_at(raw, org, line.0).map(|(dates, _)| dates);
         let date = date.filter(|date| marks && date.1 < line.1);
         let words = date.map_or(line.0, |date| date.1);
-        let mut out = raw[words..line.1]
-            .trim_start_matches([' ', '\t'])
-            .to_string();
+        let moves = date.is_some() || !raw[..line.0].trim().is_empty();
+        let end = if moves {
+            Self::run_on(raw, org, line)
+        } else {
+            line.1
+        };
+        let mut out = raw[words..end].trim_start_matches([' ', '\t']).to_string();
         for above in raw[..line.0]
             .lines()
             .chain(date.iter().map(|d| d.slice(raw)))
@@ -161,7 +185,7 @@ impl BlockRegions {
                 out.push_str(above);
             }
         }
-        let below = &raw[line.1..];
+        let below = &raw[end..];
         if !below.is_empty() && !below.starts_with(['\r', '\n']) {
             out.push_str(newline(raw));
         }
@@ -215,9 +239,8 @@ impl BlockRegions {
                 text = range.1;
             }
         }
-        // A mark is one only with a space behind it, but for a state or priority that is the whole block.
-        let bare = text == raw.len() && !out.starts_with('#');
-        if !out.is_empty() && !bare {
+        // A mark is one only with a space behind it, also where the title's words are still to be typed.
+        if !out.is_empty() {
             out.push(' ');
         }
         out.push_str(raw[text..end].trim_start_matches([' ', '\t']));
@@ -235,6 +258,32 @@ impl BlockRegions {
             out.push(' ');
         }
     }
+}
+
+/// Where an inline node that is more than plain words stands.
+fn markup(inline: &Inline) -> Option<&Option<Span>> {
+    Some(match inline {
+        Inline::Plain { .. } | Inline::Break { .. } | Inline::HardBreak { .. } => return None,
+        Inline::Code { span, .. }
+        | Inline::Verbatim { span, .. }
+        | Inline::Emphasis { span, .. }
+        | Inline::Subscript { span, .. }
+        | Inline::Superscript { span, .. }
+        | Inline::Link { span, .. }
+        | Inline::NestedLink { span, .. }
+        | Inline::Target { span, .. }
+        | Inline::Tag { span, .. }
+        | Inline::Macro { span, .. }
+        | Inline::ExportSnippet { span, .. }
+        | Inline::Latex { span, .. }
+        | Inline::Timestamp { span, .. }
+        | Inline::Cookie { span, .. }
+        | Inline::Fnref { span, .. }
+        | Inline::InlineHtml { span, .. }
+        | Inline::Email { span, .. }
+        | Inline::Entity { span, .. }
+        | Inline::Hiccup { span, .. } => span,
+    })
 }
 
 #[cfg(test)]
@@ -257,7 +306,7 @@ mod tests {
     fn a_title_command_changes_the_title_wherever_it_stands() {
         const DAY: &str = "SCHEDULED: <2026-07-10 Fri>";
         for (raw, want) in [
-            ("", ["## ", "TODO", "[#A]", "#x"]),
+            ("", ["## ", "TODO ", "[#A] ", "#x"]),
             ("Text", ["## Text", "TODO Text", "[#A] Text", "Text #x"]),
             (
                 "id:: u",
@@ -313,7 +362,7 @@ mod tests {
                     "DOING Text #x",
                 ],
             ),
-            ("TODO", ["## TODO ", "TODO", "TODO [#A]", "TODO #x"]),
+            ("TODO", ["## TODO ", "TODO", "TODO [#A] ", "TODO #x"]),
             (
                 "\u{feff}DOING x",
                 ["## DOING x", "TODO x", "DOING [#A] x", "DOING x #x"],
@@ -582,6 +631,37 @@ mod tests {
                 3,
                 "#x",
                 "#x\nSCHEDULED: <2026-12-20 Sun> DEADLINE: <2026-12-21 Mon>",
+            ),
+            // What begins in the title and ends below it stays whole.
+            (
+                "id:: u\nEx ``a\nb``\nmore",
+                1,
+                "TODO",
+                "TODO Ex ``a\nb``\nid:: u\nmore",
+            ),
+            (
+                "SCHEDULED: <2026-12-20 Sun>\n``a\nb``",
+                0,
+                "2",
+                "## ``a\nb``\nSCHEDULED: <2026-12-20 Sun>",
+            ),
+            (
+                "id:: u\nSCHEDULED: <2026-12-20 Sun> Ex **a\nb** c\nmore",
+                2,
+                "A",
+                "[#A] Ex **a\nb** c\nid:: u\nSCHEDULED: <2026-12-20 Sun>\nmore",
+            ),
+            (
+                "id:: u\nEx **[l](x)\nc** ``d\ne``\nmore",
+                1,
+                "TODO",
+                "TODO Ex **[l](x)\nc** ``d\ne``\nid:: u\nmore",
+            ),
+            (
+                "id:: u\nEx <b>a\nb</b> c\nmore",
+                1,
+                "TODO",
+                "TODO Ex <b>a\nb</b> c\nid:: u\nmore",
             ),
             ("$$x$$\n\ntail", 1, "TODO", "TODO $$x$$\n\ntail"),
             ("<!-- c -->\n\ntail", 2, "A", "[#A] <!-- c -->\n\ntail"),

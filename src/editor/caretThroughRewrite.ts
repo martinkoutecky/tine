@@ -1,3 +1,6 @@
+import { editBlock } from "../text/parse";
+import type { PropFormat as Format } from "../text";
+
 /** Where a text offset lands after `before` was rewritten into `after` by a
  *  programmatic canonicalisation (a time-tracking clock-in appended to the
  *  block, GH #741) rather than by the user typing.
@@ -22,11 +25,18 @@ export function offsetThroughRewrite(before: string, after: string, offset: numb
 }
 
 /** Where a caret of `before` stands after a title change: at the same place of the title's text, whose line may have
- *  moved to the top, or of the text below it. O(length). */
-export function caretThroughTitle(before: string, after: string, caret: number): number {
-  const rest = before.slice(caret), tail = rest.split("\n", 1)[0], lines = after.split("\n"), title = lines[0];
-  const head = before.slice(0, caret).split("\n").at(-1)!, below = lines.indexOf(head + tail, 1);
-  if (below < 0 && title.endsWith(tail)) return title.length - tail.length;
-  if (after.endsWith(rest)) return after.length - rest.length;
-  return below < 0 ? offsetThroughRewrite(before, after, caret) : lines.slice(0, below).join("\n").length + 1 + head.length;
+ *  moved to the top, or of its own line, which may hold another date. Which line is the title is the parser's answer
+ *  (an empty `append` only puts it first). O(length), one parse. */
+export function caretThroughTitle(before: string, after: string, caret: number, format: Format): number {
+  if (before === after) return caret;
+  const from = before.split("\n"), [title, ...rows] = after.split("\n");
+  const words = editBlock(before, format, { kind: "title", append: "" }).split("\n", 1)[0].trim();
+  const own = from.findIndex((line) => line.trim() === words), at = before.slice(0, caret).split("\n").length - 1;
+  const line = from[at], col = caret - (before.lastIndexOf("\n", caret - 1) + 1), tail = line.slice(col);
+  // Blank lines above the title go, and a caret on one goes to the title.
+  if (own < 0 || at === own || at < own && !line.trim()) return title.endsWith(tail) ? title.length - tail.length : offsetThroughRewrite(line, title, col);
+  const kept = from.filter((text, i) => i !== own && (i > own || text.trim()));
+  const index = at - (at > own ? 1 : 0) - from.slice(0, Math.min(at, own)).filter((text) => !text.trim()).length;
+  const row = [index, index + rows.length - kept.length, rows.indexOf(line)].find((i) => rows[i] === line) ?? index;
+  return [title, ...rows.slice(0, row)].join("\n").length + 1 + offsetThroughRewrite(line, rows[row] ?? "", col);
 }

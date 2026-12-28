@@ -1,4 +1,4 @@
-import { blockWritable, finishPageHeaderEdit, rawToWrite, setRaw, type PendingEdit, type blockNodeBinding } from "../document";
+import { blockWritable, finishPageHeaderEdit, rawToWrite, retitled, setRaw, withUndoUnit, type PendingEdit, type blockNodeBinding } from "../document";
 import { serializeCalcExitCommit, type HidePolicy, type PropFormat as Format } from "../text";
 import { editorCommitRecovery } from "./commitRecovery";
 import { leadingMarker } from "../markers";
@@ -32,23 +32,33 @@ export function editorCommit(e: {
   const baseline = editorMarkerBaseline(rawBeforeCommit, format());
   const recovery = editorCommitRecovery(id, e.element, binding.current, e.buffer);
   const writable = () => binding.writable() && blockWritable(id);
-  const stage = (text: string): PendingEdit => {
+  const stage = (text: string, change?: Parameters<typeof retitled>[1]): PendingEdit => {
     const raw = binding.node().raw;
     const unchanged = (): PendingEdit => ({ raw, editorText: text, write() {} });
     if (!writable()) return unchanged();
-    if (text === e.shown()) { recovery.applied(); return unchanged(); }
-    const calc = e.calc();
-    const next = recovery.join(() => (calc ? null : e.code.join(text))
+    const same = text === e.shown(), calc = e.calc();
+    if (same) recovery.applied();
+    const next = same ? raw : recovery.join(() => (calc ? null : e.code.join(text))
       ?? e.session.join(calc ? serializeCalcExitCommit(text, e.visible()) : text, e.hidden(), raw, e.hide(), format()), text);
-    if (next === raw) return unchanged();
-    const settled = rawToWrite(id, next, baseline.before(raw));
+    if (next === raw && !change) return unchanged();
+    const before = baseline.before(raw), titled = change && retitled(id, change, next, before);
+    const settled = typeof titled === "string" ? titled : rawToWrite(id, next, before);
+    if (settled === raw) return unchanged();
     return { raw: settled, editorText: text, write: () => e.write(() => {
       rawBeforeCommit = binding.node().raw;
       setRaw(id, settled);
       baseline.wrote(settled);
     }, calc) };
   };
-  return { stage, commit: (text: string) => stage(text).write(), writable, recovery, rawBeforeCommit: () => rawBeforeCommit };
+  /** Store `text` with the block's title changed, in one write and as one undo step. The text the editor shows then,
+   *  which its own buffer may not hold yet. */
+  const retitle = (text: string, change: Parameters<typeof retitled>[1]): string => {
+    if (!writable()) return text;
+    const edit = stage(text, change);
+    withUndoUnit(`title:${id}`, [binding.node().page], edit.write);
+    return e.shown().replace(/\r\n?/g, "\n");
+  };
+  return { stage: (text: string) => stage(text), retitle, commit: (text: string) => stage(text).write(), writable, recovery, rawBeforeCommit: () => rawBeforeCommit };
 }
 
 /** Normalize only a real exit, never a literal body or an occurrence handoff.

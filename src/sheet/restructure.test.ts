@@ -163,3 +163,23 @@ it.each([" TODO ", "Arbitrary label", "TODO\n", "TODO\ncollapsed:: true"])(
     expect(pageToDto("Sheet")!.blocks[0].children[0].raw).toBe(projected);
   },
 );
+
+describe("flatten carries a group's state to its rows as a value", () => {
+  const load = (label: string, raw: string) => setDoc({ byId: {
+    table: node("table", "Table\ntine.view:: table\ntine.group-by:: state", null, ["g"]), g: node("g", label, "table", ["r"]), r: node("r", raw, "g"),
+  }, pages: [page(["table"])], feed: ["Sheet"], loaded: true });
+  it("DONE on a row whose date repeats does not move the date", () => {
+    load("DONE", "row\nSCHEDULED: <2026-12-24 Thu +1w>");
+    expect(flatten("table")).toBe(true);
+    expect(doc.byId.r.raw).toBe("DONE row\nSCHEDULED: <2026-12-24 Thu +1w>");
+  });
+  it.each(["state TODO", "priority A"])("a row that is code cannot take it, so the group stays and the user is told: %s", (field) => {
+    const [name, label] = field.split(" ");
+    setToasts([]);
+    load(label, "```js\nx\n```");
+    setDoc("byId", "table", "raw", `Table\ntine.view:: table\ntine.group-by:: ${name}`);
+    expect(flatten("table")).toBe(false);
+    expect([doc.byId.g.raw, doc.byId.r.raw, doc.byId.r.parent]).toEqual([label, "```js\nx\n```", "g"]);
+    expect(toasts()).toHaveLength(1);
+  });
+});

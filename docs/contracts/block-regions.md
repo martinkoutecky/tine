@@ -112,11 +112,14 @@ without one, a new empty first line. A block that opens with code and a page's p
 block have no title. `Edit::Title` takes the title apart (heading, state, priority, the
 rest) and is the one writer of those marks and of a tag at its end. When every part it is
 asked for already stands so, the text stays byte for byte; otherwise the title is written
-anew with single spaces and stands first, and what stood above it follows. A line that
+anew with single spaces and stands first, and what stood above it follows. Markup or code
+among its words that ends on a lower line moves with it as one. A set state or priority always
+has a space behind it. A line that
 opens with a mark is the title also when a property follows on it, and takes no tag then; dates
 before words on one line go below the title when a mark is set, which would hide them. A command in
-the window reaches it through `changeTitle` (`src/document/edits/title.ts`), which also
-decides the clock and the repeat.
+the window reaches it through `src/document/edits/title.ts` (`changeTitle`, and an open editor
+through its one commit, `editorCommit`), which also decides the clock and the repeat: only an
+open task moves on, and only its dates that repeat change.
 
 The window makes these edits with the regions it has cached. `regions_from_js` hands
 over every field an edit reads, the title's marks and the id among them, so an edit in

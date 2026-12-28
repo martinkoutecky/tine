@@ -134,7 +134,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
   const embedExit = useContext(EmbedNavExitContext);
   const gridCell = !!cell && cellHost().editsLikeOutline(cell);
   const scope = gridCell ? cellHost().gridOutlineScope(cell!) : props.scope;
-  const structure = cm6Structure({ ...props, scope, cell, format, current, composing: () => typing.active(), commit, stage, deleteSelection, embedExit, code: () => code()?.open.length ?? null, calc: isCalc,
+  const structure = cm6Structure({ ...props, scope, cell, format, current, composing: () => typing.active(), commit, stage, retitle: edit.retitle, deleteSelection, embedExit, code: () => code()?.open.length ?? null, calc: isCalc,
     view: () => view, capture: !!capture, edit: edit => formatting.apply(edit), closeCompletion: () => completion.close(),
     writers: structuralWriters({ records: !!cell && !gridCell }),
     annotation: () => annotationInfo(propertySession.facets(source(), format).properties) !== null,
@@ -171,7 +171,7 @@ export function Cm6BlockEditor(props: { id: string; surface: string; scope: Outl
       selection: { anchor: edit.start, head: edit.end }, userEvent: "input.paste", scrollIntoView: true }),
     insertLiteral: insertAtCaret,
   });
-  const completion = cm6Completions({ ...props, format, current, composing: () => typing.active(), literal, sheet: !!cell, view: () => view, visible, rawBeforeCommit: edit.rawBeforeCommit,
+  const completion = cm6Completions({ ...props, format, current, composing: () => typing.active(), literal, sheet: !!cell, view: () => view, retitle: edit.retitle, rawBeforeCommit: edit.rawBeforeCommit,
     stageDelete: (from, to) => deleteSelection(view!, from, to),
     annotation: () => annotationInfo(propertySession.facets(source(), format).properties) !== null,
     assets,

@@ -112,7 +112,7 @@ describe("task-state slash commands (GH #225)", () => {
       expect(filterCommands("TODO").map((command) => command.matchTieOrder)).toEqual(ranking);
       expect(filterCommands("待办")[0].matchLabel).toBe("TODO");
       choose(labels.find((label) => label.startsWith("TODO ("))!);
-      await vi.waitFor(() => expect(doc.byId["task-slash-host"].raw).toBe("TODO"));
+      await vi.waitFor(() => expect(doc.byId["task-slash-host"].raw).toBe("TODO "));
     } finally { dispose(); }
   });
   it("replaces an existing marker from anywhere in a multiline block and moves the caret to the end", async () => {
