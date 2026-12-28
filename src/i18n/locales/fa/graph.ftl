@@ -109,3 +109,4 @@ graph-move-refused = { $reason ->
     [not-opened] گراف جابه‌جا نشد: Tine نتوانست به نسخهٔ تازه برود؛ آن نسخه در { $detail } می‌ماند.
    *[failed] گراف جابه‌جا نشد. ({ $detail })
     }
+root-recovery-look = دیدن متن‌ها

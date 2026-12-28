@@ -3,6 +3,7 @@ import { type JSX } from "solid-js";
 import { QueryMacro } from "./QueryMacro";
 import type { QueryListOptions } from "../render/queryListOptions";
 import type { BeginQueryMatch } from "../render/beginQuery";
+import type { createQueryFold } from "../render";
 
 /** Forward authored presentation alongside the engine's child-row option.
  * Tine intentionally retains its existing table default; explicit false allows
@@ -20,7 +21,7 @@ function beginQueryOptions(match: { keeps_block_children?: boolean; listOptions?
 /** Read-only BEGIN_QUERY presentation. OG presents the authored title and query
  * result table in its normal custom-query shell (og/src/main/frontend/components/query.cljs:184-247).
  * Tine reuses QueryMacro so execution retains the existing native result bounds. */
-export function BeginQuery(props: { match: BeginQueryMatch; currentPage?: string; hideWhenEmpty?: boolean; findHost?: string }): JSX.Element {
+export function BeginQuery(props: { match: BeginQueryMatch; currentPage?: string; hideWhenEmpty?: boolean; findHost?: string; section?: Parameters<typeof createQueryFold>[4] }): JSX.Element {
   if (props.match.kind === "unsupported") {
     return (
       <div class="query-unsupported begin-query-unsupported" role="alert">{t("begin-query-unsupported", { reason: props.match.reason })}
@@ -33,6 +34,9 @@ export function BeginQuery(props: { match: BeginQueryMatch; currentPage?: string
       title={props.match.title}
       currentPage={props.currentPage}
       findHost={props.findHost}
+      // The block that authored this BEGIN_QUERY holds its fold.
+      foldBlock={props.findHost}
+      section={props.section}
       hideWhenEmpty={props.hideWhenEmpty}
       strictAdvanced
       unsupportedLabel="Unsupported BEGIN_QUERY"

@@ -141,7 +141,7 @@ function nestedGridRoot(id: string, index: ReadonlyMap<string, number>, scope: O
   if (!blockIsGridView(id)) return false;
   for (let p = node(id)?.parent; p; p = node(p)?.parent) {
     if (!index.has(p)) continue;
-    const folded = p !== scope?.forceExpandedRoot && (scope?.collapsed?.(p, !!node(p)?.collapsed) ?? copyFolded(copyIn(null, p)));
+    const folded = scope?.collapsed?.(p, !!node(p)?.collapsed) ?? (p !== scope?.forceExpandedRoot && copyFolded(copyIn(null, p)));
     return !folded && blockIsOpaqueSheetView(p);
   }
   return false;

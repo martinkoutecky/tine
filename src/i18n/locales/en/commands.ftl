@@ -120,7 +120,8 @@ command-editor-merge-selected-blocks = Merge selected blocks
 command-editor-new-sibling-after-subtree = New block after this block’s children
 command-editor-select-embedding-block = Select embedding block
 command-editor-remove-author = Remove author
-command-editor-collapse-children = Collapse (one level)
+command-editor-collapse-children = Collapse children
+command-editor-collapse-one-level = Collapse (one level)
 command-editor-expand-children = Expand (one level)
 # $depth (number): how many levels stay open, 0 to 9.
 command-editor-set-depth-n = Set depth { $depth }
@@ -184,3 +185,4 @@ command-sidebar-open-today = Open today's journal in right sidebar
 command-sidebar-open-current-page = Open current page in right sidebar
 command-favorites-write-to-config = Write favorites to config.edn
 command-ui-unsaved-work = Unsaved work
+all-graphs-missing-texts = Unsaved texts of graphs that are not here ({ $count })

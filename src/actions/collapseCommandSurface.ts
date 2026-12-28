@@ -3,7 +3,7 @@ import { clearOnBindingInvalidated } from "../binding";
 import { graphEpoch } from "../graphSession";
 import { hasSelection, selectionScope } from "./selection";
 import { blockHasFoldableBody, graphRewriteFrozen, node } from "../document";
-import { copiesIn, folded, restoreResultFold, resultFolds as chosenFolds, setFolds, type FoldCopy, type FoldView } from "./fold";
+import { copiesIn, folded, restoreResultFold, resultFolds as chosenFolds, setFolds, viewRoot, type FoldCopy, type FoldView } from "./fold";
 
 /** Mounted secondary block occurrences expose the same fold view to global
  * one-level commands as to their bullet arrows. Registrations die with the row. */
@@ -11,6 +11,8 @@ interface Target {
   id: string;
   active: () => boolean;
   surface: FoldView;
+  /** The top block of a zoom or a sidebar card: `surface` folds this row alone, the rows under it are the file's. */
+  root?: boolean;
   /** The host this row stands for (a whole-block embed's root, D-20261030-EMB). */
   host?: () => { id: string; scope: unknown } | null;
 }
@@ -22,9 +24,12 @@ export function registerCollapseCommandSurface(target: Target): () => void {
   return () => { targets.delete(target); };
 }
 
+/** A mounted row as a fold command sees it. */
+export type CommandRow = Readonly<Pick<Target, "id" | "surface" | "root">>;
+
 /** The mounted row a fold command on `id` acts through. A selected whole-block
  * embed host folds through its one visible row, the embed root. */
-export function collapseCommandRow(id: string): { id: string; surface: FoldView } | undefined {
+export function collapseCommandRow(id: string): CommandRow | undefined {
   for (const target of targets) {
     if (target.id === id && target.active()) return target;
     const host = target.host?.();
@@ -34,14 +39,19 @@ export function collapseCommandRow(id: string): { id: string; surface: FoldView 
 }
 
 /** A mounted row is the command target while a selection lives in its outline
- * scope, otherwise while it is being edited. */
-export function bindCollapseCommandSurface(id: string, surface: FoldView | null | undefined, scope: unknown, editing: () => boolean, host?: Target["host"]): void {
-  if (surface) onCleanup(registerCollapseCommandSurface({
-    id,
+ * scope, otherwise while it is being edited. Returns the row, for its block menu, where it has folds of its own. */
+export function bindCollapseCommandSurface(id: () => string, surface: FoldView | null | undefined, scope: unknown, editing: () => boolean, host?: Target["host"]): CommandRow | undefined {
+  const root = surface ? viewRoot(surface) : undefined;
+  if (!surface || (root !== undefined && root !== id())) return undefined;
+  const target = {
+    get id() { return id(); },
     active: () => hasSelection() ? !!scope && selectionScope() === scope : editing(),
     surface,
+    root: root !== undefined,
     host,
-  }));
+  };
+  onCleanup(registerCollapseCommandSurface(target));
+  return target;
 }
 
 /** A mounted query-result group, registered under the query block that owns it. A query block's
