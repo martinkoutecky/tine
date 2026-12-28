@@ -1639,9 +1639,12 @@ fn a_same_size_same_mtime_rewrite_is_caught_by_ctime() {
     write_checkpoint(root.path(), &cp);
     let path = root.path().join("pages/A.md");
     let before = fs::metadata(&path).unwrap().modified().unwrap();
-    std::thread::sleep(Duration::from_millis(20));
-    fs::write(&path, "- links [[Two]]\n").unwrap();
-    set_mtime(&path, before);
+    let seen = crate::watch::Stamp::of_path(&path).unwrap();
+    // Two writes within one step of the system's clock get one change time.
+    while crate::watch::Stamp::of_path(&path).is_some_and(|now| now.same_metadata(&seen)) {
+        fs::write(&path, "- links [[Two]]\n").unwrap();
+        set_mtime(&path, before);
+    }
     let store = open_cp(root.path(), &cp);
     assert_eq!(backlink_pages(&store, "Two"), vec!["A".to_owned()]);
 }
