@@ -28,6 +28,8 @@ export interface EditorClipboardAdapter {
   format(): "md" | "org";
   cell?: SheetCellCtx | null;
   sheet: boolean;
+  /** The Quick Capture window: its submit reads the outline from text again, so a paste is read that way too. */
+  capture: boolean;
   hide(): HidePolicy;
   assets: ReturnType<typeof editorAssets>;
   current(): boolean;
@@ -168,7 +170,7 @@ export function editorClipboard(ctx: EditorClipboardAdapter) {
     }
     if (text.includes("\n")) {
       if (text.length > OUTLINE_MAX_SOURCE_CHARS) { pushToast(msg("editor-block-pasted-text-is-too-large"), "error"); return true; }
-      const nodes = syntaxSensitive ? null : pastedPlainBlocks(text, fmt);
+      const nodes = syntaxSensitive ? null : pastedPlainBlocks(text, fmt, ctx.capture);
       if (nodes === null) ctx.insertLiteral(text);
       else if (nodes.length) insertOutline(nodes, "outline-paste");
       return true;

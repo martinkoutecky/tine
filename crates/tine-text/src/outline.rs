@@ -155,22 +155,23 @@ fn lead_ws(s: &str) -> usize {
     s.bytes().take_while(|&b| b == b' ' || b == b'\t').count()
 }
 
-/// The list marker that starts `rest`: its length with the whitespace after it,
-/// and an Org headline's stars.
-fn marker_len(rest: &str, org: bool) -> Option<(usize, usize)> {
+fn marker_len(rest: &str, org: bool, opening: bool) -> Option<(usize, usize)> {
     let b = rest.as_bytes();
     let (tok, stars) = match *b.first()? {
         b'*' if org => (b.iter().take_while(|&&x| x == b'*').count(), 1),
-        b'-' | b'+' | b'*' => (1, 0),
-        c if c.is_ascii_digit() => {
+        b'-' | b'+' if !opening || !org => (1, 0),
+        b'*' if !org => (1, 0),
+        b'#' if opening && !org => (b.iter().take_while(|&&x| x == b'#').count(), 0),
+        c if !opening && c.is_ascii_digit() => {
             let d = b.iter().take_while(|&&x| x.is_ascii_digit()).count();
             matches!(b.get(d), Some(b'.' | b')')).then_some((d + 1, 0))?
         }
         _ => return None,
     };
     let tail = &rest[tok..];
-    let ws = tail.len() - tail.trim_start().len();
-    (ws > 0 || tail.is_empty()).then_some((tok + ws, stars * tok))
+    let ws = tail.len() - tail.trim_start_matches(char::is_whitespace).len();
+    let ok = ws > 0 || (!opening && tail.is_empty());
+    ok.then_some((tok + usize::from(!opening) * ws, stars * tok))
 }
 
 fn node(raw: impl Into<String>) -> PasteNode {
@@ -216,7 +217,7 @@ fn read_bullets(lf: &str) -> Option<Vec<PasteNode>> {
         let marker = match rest.chars().next() {
             None => continue,
             Some(c @ ('•' | '◦' | '▪' | '‣')) => c.len_utf8(),
-            Some('*' | '+') => marker_len(rest, false)?.0,
+            Some('*' | '+') => marker_len(rest, false, false)?.0,
             Some(_) => return None,
         };
         let indent = (line.len() - rest.len()) as u32;
@@ -225,15 +226,9 @@ fn read_bullets(lf: &str) -> Option<Vec<PasteNode>> {
     (!flat.is_empty()).then(|| paste_tree(flat))
 }
 
-/// What a pasted plain text becomes: the blocks the file reader finds in it;
-/// else the items of a list whose lines all start with a bullet; else one block
-/// per paragraph (`paste.cljs:34-47`). `None`, a text of one paragraph, goes in
-/// at the caret. At most two parses of `lf`.
-fn read_paste(lf: &str, format: Format) -> Option<Vec<PasteNode>> {
-    if let Some(blocks) = read_blocks(lf, format).or_else(|| read_bullets(lf)) {
-        return Some(blocks);
-    }
-    let lits = crate::block_regions::parse_document(lf, format == Format::Org).literals;
+/// One block per paragraph of `lf` (`paste.cljs:34-47`), a literal block whole.
+/// `None`: a text of one paragraph.
+fn paragraphs(lf: &str, lits: &[crate::block_regions::Range]) -> Option<Vec<PasteNode>> {
     let in_lit = |at| {
         lits.iter()
             .any(|r| r.0 <= at && at < r.0 + lf[r.0..r.1].trim_end().len())
@@ -259,8 +254,26 @@ fn read_paste(lf: &str, format: Format) -> Option<Vec<PasteNode>> {
     (start > 0 && !nodes.is_empty()).then_some(nodes)
 }
 
-/// Captured, HTML or grid text: one block per line, list items without their
-/// marker, literals and tables whole.
+/// What a plain text pasted into a page becomes: the blocks the file reader
+/// finds in it; else the items of a list whose lines all start with a bullet;
+/// else one block per paragraph. `None`, a text of one paragraph, goes in at the
+/// caret. At most two parses of `text`.
+pub fn paste_blocks(text: &str, format: Format) -> Option<Vec<PasteNode>> {
+    if text.len() > 64 * 1024 * 1024 {
+        return None;
+    }
+    let lf = crate::lf_form(text);
+    read_blocks(&lf, format)
+        .or_else(|| read_bullets(&lf))
+        .or_else(|| {
+            let org = format == Format::Org;
+            paragraphs(
+                &lf,
+                &crate::block_regions::parse_document(&lf, org).literals,
+            )
+        })
+}
+
 fn parse_flat_paste(lf: &str, org: bool, lits: &[crate::block_regions::Range]) -> Vec<PasteNode> {
     let lit = |at: usize| lits.iter().find(|r| r.0 <= at && at < r.1).copied();
     let trow = |l: &str| l.contains('|') && l.trim().len() > 1;
@@ -307,7 +320,7 @@ fn parse_flat_paste(lf: &str, org: bool, lits: &[crate::block_regions::Range]) -
             }
             let rows: Vec<_> = lines[i..next].iter().map(|l| l.trim()).collect();
             flat.push((indent as u32, node(rows.join("\n"))));
-        } else if let Some((mlen, stars)) = marker_len(&line[indent..], org) {
+        } else if let Some((mlen, stars)) = marker_len(&line[indent..], org, false) {
             flat.push((
                 (indent + stars.saturating_sub(1)) as u32,
                 node(&line[indent + mlen..]),
@@ -324,12 +337,13 @@ fn parse_flat_paste(lf: &str, org: bool, lits: &[crate::block_regions::Range]) -
     paste_tree(flat)
 }
 
-/// What a pasted or captured text becomes. `admission`: `Some(true)` is a paste
-/// of plain text (`read_paste`); `Some(false)`, a capture or HTML, always reads
-/// an outline (Org `* ` headlines via lsdoc's parser so drawers/planning/body
-/// stay attached); `None` is a sheet cell, which takes an outline only from
-/// tabless lines at different space indents. A refused text returns `None`, to
-/// insert as inline text.
+/// What captured, HTML or grid text becomes ([`paste_blocks`] is a page's paste):
+/// an outline (Org `* ` headlines via lsdoc's parser so drawers/planning/body stay
+/// attached). `admission`: `Some(false)` always reads an outline; `Some(true)`, a
+/// plain paste in the Quick Capture window, applies OG's plain-text admission
+/// (`paste.cljs:101-107,34-47`); `None` is a sheet cell, which takes an outline
+/// only from tabless lines at different space indents. A refused text returns
+/// `None`, to insert as inline text.
 pub fn paste_outline(
     text: &str,
     format: Format,
@@ -350,11 +364,24 @@ pub fn paste_outline(
     if text.len() > 64 * 1024 * 1024 {
         return (!plain).then(Vec::new);
     }
-    if plain {
-        return read_paste(&lf, format);
-    }
     let org = matches!(format, Format::Org);
     let lits = crate::block_regions::parse_document(&lf, org).literals;
+    if plain {
+        let in_lit = |at| {
+            lits.iter()
+                .any(|r| r.0 <= at && at < r.0 + lf[r.0..r.1].trim_end().len())
+        };
+        let mut at = 0;
+        let opens = lf.split_inclusive('\n').any(|line| {
+            let hit = !in_lit(at + lead_ws(line))
+                && marker_len(&line[lead_ws(line)..], org, true).is_some();
+            at += line.len();
+            hit
+        });
+        if !opens {
+            return paragraphs(&lf, &lits);
+        }
+    }
     if org {
         let mut heads = crate::bound::parse_outline_bounded(&lf, true).unwrap_or_default();
         heads.retain(|h| {
@@ -494,11 +521,7 @@ mod paste_tests {
                 }
                 outlines += 1;
                 let mut got = Vec::new();
-                rows(
-                    &paste_outline(&text, format, Some(true)).unwrap(),
-                    0,
-                    &mut got,
-                );
+                rows(&paste_blocks(&text, format).unwrap(), 0, &mut got);
                 assert_eq!(got, page_rows(&text, format), "{text:?} {format:?}");
             }
         }
@@ -507,7 +530,7 @@ mod paste_tests {
 
     #[test]
     fn lines_that_all_start_with_a_bullet_are_items() {
-        let paste = |text, format| paste_outline(text, format, Some(true));
+        let paste = paste_blocks;
         let tree = Some(vec![
             node("Apple"),
             PasteNode {
@@ -550,19 +573,20 @@ mod paste_tests {
     fn a_paste_reads_the_outline_once() {
         for text in ["- a\n- b", "a\n\nb", "• a\n• b", "a\nb"] {
             let before = READS.with(|n| n.get());
-            paste_outline(text, Format::Markdown, Some(true));
+            paste_blocks(text, Format::Markdown);
             assert_eq!(READS.with(|n| n.get()) - before, 1, "{text:?}");
         }
     }
 
-    /// Captured, HTML and grid text keep the reading they had before a paste
-    /// asked the file reader: the digest is of that reading.
+    /// Captured, HTML and grid text, and a paste in the Quick Capture window, keep
+    /// the reading they had before a page's paste asked the file reader: the
+    /// digest is of that reading.
     #[test]
     fn captured_html_and_grid_text_keep_their_own_reading() {
         let mut digest = 0xcbf2_9ce4_8422_2325_u64;
         for (_, text) in generated_texts() {
             for format in [Format::Markdown, Format::Org] {
-                for admission in [Some(false), None] {
+                for admission in [Some(false), Some(true), None] {
                     let got = format!("{:?}", paste_outline(&text, format, admission));
                     for byte in got.bytes() {
                         digest = (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
@@ -570,7 +594,7 @@ mod paste_tests {
                 }
             }
         }
-        assert_eq!(digest, 0x765c_162f_3164_faa4, "{digest:#x}");
+        assert_eq!(digest, 0x57d9_9d26_cc3b_7d6f, "{digest:#x}");
     }
 
     #[test]
@@ -610,10 +634,14 @@ mod paste_tests {
             ("* a\n  \n* b", vec!["a", "b"]),
             ("* a\n\nbody\n\n* b", vec!["a\n\nbody", "b"]),
         ] {
-            for plain in [false, true] {
-                let out = paste_outline(src, Format::Org, Some(plain)).unwrap();
+            for out in [
+                paste_outline(src, Format::Org, Some(false)),
+                paste_outline(src, Format::Org, Some(true)),
+                paste_blocks(src, Format::Org),
+            ] {
+                let out = out.unwrap();
                 let got: Vec<&str> = out.iter().map(|n| n.raw.as_str()).collect();
-                assert_eq!(got, want, "{src:?} plain={plain}");
+                assert_eq!(got, want, "{src:?}");
             }
         }
         let with_drawer = paste_outline(
@@ -632,19 +660,29 @@ mod paste_tests {
     }
 
     #[test]
-    fn a_no_break_space_after_a_dash_opens_a_block_only_in_a_capture() {
-        let nested = PasteNode {
-            raw: "a".into(),
-            children: vec![node("b")],
-        };
-        for (text, captured) in [
-            ("-\u{a0}a\n  -\u{a0}b", vec![nested]),
-            ("-\u{3000}a\n-\u{3000}b", vec![node("a"), node("b")]),
-        ] {
+    fn a_no_break_space_after_a_dash_opens_no_block_in_a_page() {
+        for text in ["-\u{a0}a\n  -\u{a0}b", "-\u{3000}a\n-\u{3000}b"] {
             assert_eq!(first_header_start(text, Format::Markdown), None);
-            assert_eq!(paste_outline(text, Format::Markdown, Some(true)), None);
-            let capture = paste_outline(text, Format::Markdown, Some(false));
-            assert_eq!(capture, Some(captured), "{text:?}");
+            assert_eq!(paste_blocks(text, Format::Markdown), None);
+        }
+    }
+
+    #[test]
+    fn unicode_whitespace_after_list_marker_strips_marker_consistently() {
+        for plain in [false, true] {
+            let nested =
+                paste_outline("-\u{a0}a\n  -\u{a0}b", Format::Markdown, Some(plain)).unwrap();
+            assert_eq!(
+                nested,
+                vec![PasteNode {
+                    raw: "a".into(),
+                    children: vec![node("b")],
+                }],
+                "plain={plain}"
+            );
+            let wide =
+                paste_outline("-\u{3000}a\n-\u{3000}b", Format::Markdown, Some(plain)).unwrap();
+            assert_eq!(wide, vec![node("a"), node("b")], "plain={plain}");
         }
         let numbered =
             paste_outline("1.\u{a0}a\n2.\u{a0}b", Format::Markdown, Some(false)).unwrap();

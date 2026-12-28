@@ -369,7 +369,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const clipboard = editorClipboard({
     id: props.id, format: pageFmt, cell: sheetCell,
     sheet: !!sheetCell && !cellHost().gridNestedBlock(props.id, sheetCell),
-    hide: hideFn, assets,
+    capture: cap !== null, hide: hideFn, assets,
     current: () => editorMounted,
     ready: () => editorMounted && !!ref?.isConnected && blockWritable(props.id), composing: () => compositionActive(),
     literal: () => isCalc() || codeShown() !== null,

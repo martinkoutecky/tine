@@ -297,7 +297,7 @@ reads cache nothing. Intentional difference from OG `6e7afa8eb`
 name. Org drawers retain OG's absence of a value trigger.
 Retained outside this door, pending native doors: the Org drawer extents used when a page-property
 removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the bullet grammar of
-captured, HTML-pasted and copied outlines (`parse_flat_paste`, `clipboard.ts` `outlineToHtml` cannot see a fence that
+captured (typed or pasted in Quick Capture), HTML-pasted and copied outlines (`parse_flat_paste`, `clipboard.ts` `outlineToHtml` cannot see a fence that
 follows a bullet marker), and the leading-ATX/list-marker grammar of a bare list-prefix line
 (`format.ts` `trimBlockTrailingSpace`). The empty-card separator fix is included. Copy projection
 preserves a final raw newline, including the seven manager-approved corpus exceptions.

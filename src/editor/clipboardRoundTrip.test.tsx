@@ -2,8 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { loadBrowserCore } from "../interface/browserCore";
-import { Block } from "../render/BlockView";
-import { appendToTodayJournal, captureToPage, flushPage, loadFeed, loadedPage, node, resetStore } from "../document";
+import { Block, CaptureCtx, type CaptureApi } from "../render/BlockView";
+import { appendToTodayJournal, blockSubtreeMarkdown, captureToPage, flushPage, loadFeed, loadedPage, node, resetStore } from "../document";
 import { appendToSelectedJournalDay } from "../document/edits/capture";
 import { admitJournalDay } from "../document/workingSet";
 import { bindTestHost } from "../document/host/wiring.test.support";
@@ -135,7 +135,7 @@ it.each([
 });
 
 /** One paste through the mounted editor into an empty block (or at the `^` in `draft`), saved by the page's own writer. */
-async function pasteIntoEmptyBlock(format: "md" | "org", text: string, html = "", { draft = "^", plain = false } = {}) {
+async function pasteIntoEmptyBlock(format: "md" | "org", text: string, html = "", { draft = "^", plain = false, capture = null as CaptureApi | null } = {}) {
   const { graph, page, expectReload, reopened } = await openDiskPage(`pages/Clipboard.${format}`, format === "md" ? "- Placeholder\n" : "* Placeholder\n");
   const root = document.createElement("div");
   document.body.append(root);
@@ -143,14 +143,16 @@ async function pasteIntoEmptyBlock(format: "md" | "org", text: string, html = ""
   try {
     const id = page.blocks[0].id;
     startEditing(id, 0);
-    dispose = render(() => <Block id={id} />, root);
+    dispose = render(() => <CaptureCtx.Provider value={capture}><Block id={id} /></CaptureCtx.Provider>, root);
     const editor = editorIn(root);
     editor.input(draft.replace("^", ""), draft.indexOf("^"));
     if (plain) editor.keydown({ key: "v", code: "KeyV", ctrlKey: true, shiftKey: true });
     if (!editor.paste({ text, html }).defaultPrevented) editor.input(text, text.length, { inputType: "insertFromPaste" });
     const shown = shownBlocks(page.name);
+    /** What Quick Capture files (`scratchMarkdown`). */
+    const submitted = loadedPage(page.name)!.roots.map(id => blockSubtreeMarkdown(id)).join("\n");
     expect(await flushPage(page.name)).toBe(true);
-    return { expectReload, reopened, shown };
+    return { expectReload, reopened, shown, submitted };
   } finally {
     dispose?.();
     root.remove();
@@ -244,6 +246,28 @@ it.each([
   const { text, blocks } = reopened();
   expect(text).toBe(`- ${raw.replace(/\n/g, "\n  ")}\n`);
   if (!plain) expect(blocks).toEqual([[raw, []]]);
+});
+
+const captureWindow: CaptureApi = { submit() {}, cancel() {}, enterFiles: () => false, quickSwitch: async () => [] };
+
+// The submit reads the window's outline from text again, so a paste there makes the blocks that reading makes.
+it.each([
+  ["Intro:\n\n* a\n* b", [li("Intro:"), li("a"), li("b")]],
+  ["- A\n\nB", [li("A"), li("B")]],
+  ["Para1\n\nPara2\n- a", [li("Para1"), li("Para2"), li("a")]],
+  ["# Title\n\nBody text", [li("# Title"), li("Body text")]],
+  ["# H\n1. one", [li("# H"), li("one")]],
+  ["• Apple\n• Banana", [li("• Apple\n• Banana")]],
+] as [string, unknown[]][])("Quick Capture files the blocks its window shows for the paste %j", async (text, blocks) => {
+  const { shown, submitted } = await pasteIntoEmptyBlock("md", text, "", { capture: captureWindow });
+  expect(shown).toEqual(blocks);
+  resetStore();
+  vi.restoreAllMocks();
+  const { graph, page, reopened } = await openDiskPage("pages/Inbox.md", "- Earlier\n");
+  try {
+    expect(await captureToPage(page.name, submitted)).toBe(true);
+    expect(reopened().blocks).toEqual([li("Earlier"), ...blocks]);
+  } finally { graph.free(); }
 });
 
 const captureStarCases = [

@@ -2480,6 +2480,27 @@ function __tine_raw_parse_journal_format_json(text, pattern) {
 }
 
 /**
+ * The blocks of a plain text pasted into a page (`tine_text::paste_blocks`).
+ * @param {string} text
+ * @param {boolean} is_org
+ * @returns {string}
+ */
+function __tine_raw_paste_blocks_json(text, is_org) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.paste_blocks_json(ptr0, len0, is_org);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * IDs the nodes may claim, in their source formats. Returns null if quarantined.
  * @param {string} nodes
  * @param {boolean} is_org
@@ -2507,7 +2528,7 @@ function __tine_raw_paste_ids_json(nodes, is_org) {
 }
 
 /**
- * Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
+ * Parse captured, HTML or grid text (`plain` false: outline; true: a plain paste in Quick Capture; absent: sheet-cell admission).
  * @param {string} text
  * @param {boolean} is_org
  * @param {boolean | null} [plain]
@@ -3704,6 +3725,7 @@ export const parse_block_bundle_json = __tineGuard("parse_block_bundle_json", __
 export const parse_block_json = __tineGuard("parse_block_json", __tine_raw_parse_block_json);
 export const parse_inline_json = __tineGuard("parse_inline_json", __tine_raw_parse_inline_json);
 export const parse_journal_format_json = __tineGuard("parse_journal_format_json", __tine_raw_parse_journal_format_json);
+export const paste_blocks_json = __tineGuard("paste_blocks_json", __tine_raw_paste_blocks_json);
 export const paste_ids_json = __tineGuard("paste_ids_json", __tine_raw_paste_ids_json);
 export const paste_outline_json = __tineGuard("paste_outline_json", __tine_raw_paste_outline_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);

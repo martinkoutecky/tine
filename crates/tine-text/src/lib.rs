@@ -28,7 +28,7 @@ pub mod logbook;
 pub mod org;
 mod outline;
 pub mod property_value_code;
-pub use outline::{paste_outline, PasteNode};
+pub use outline::{paste_blocks, paste_outline, PasteNode};
 pub mod page_filename;
 pub mod page_header;
 pub mod page_preamble;

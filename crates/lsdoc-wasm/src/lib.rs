@@ -837,7 +837,13 @@ pub fn paste_ids_json(nodes: &str, is_org: bool) -> Result<String, JsValue> {
     Ok(json(&outline::paste_ids(&nodes, is_org)))
 }
 
-/// Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
+/// The blocks of a plain text pasted into a page (`tine_text::paste_blocks`).
+#[wasm_bindgen]
+pub fn paste_blocks_json(text: &str, is_org: bool) -> String {
+    json(&tine_text::paste_blocks(text, text_format(is_org)))
+}
+
+/// Parse captured, HTML or grid text (`plain` false: outline; true: a plain paste in Quick Capture; absent: sheet-cell admission).
 #[wasm_bindgen]
 pub fn paste_outline_json(text: &str, is_org: bool, plain: Option<bool>) -> String {
     json(&tine_text::paste_outline(text, text_format(is_org), plain))
