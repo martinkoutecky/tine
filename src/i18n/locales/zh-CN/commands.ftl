@@ -318,3 +318,4 @@ command-sidebar-open-today = 在右侧边栏打开今天的日记
 command-sidebar-open-current-page = 在右侧边栏打开当前页面
 command-favorites-write-to-config = 将收藏写入 config.edn
 command-ui-unsaved-work = 未保存的内容
+all-graphs-missing-texts = 不在此处的图谱的未保存文字（{ $count }）
