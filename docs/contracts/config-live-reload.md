@@ -61,9 +61,13 @@ config observation (`crates/tine-store/src/watch/config.rs`); poll mode
 (every 3 s) always includes it. The file is re-read only
 when its bytes differ from the ones served (a `FileRev` byte-identity gate), so
 Logseq rewriting identical bytes, or Syncthing redelivering them, costs one
-read and publishes nothing. A config seen
-mid-removal (metadata read, bytes already gone) is looked at again, so the
-removal is published as a removal, not a modification that hides it. A removal
+read and publishes nothing. One reading of the file (`read_config_file`) gives the
+settings taken in, the revision remembered and the revision announced, at graph
+open too: a program that writes, or deletes and rewrites, the file while Tine looks
+cannot leave settings in force that the file no longer holds. When Tine's own write
+or a restore finds other bytes than it announces, it takes nothing in, and the next
+check announces the other program's version. Where nothing can be read although there
+was a file, the check looks once more. A removal
 keeps the configuration read from the file, as Logseq's watcher does (it
 ignores the unlink: `watcher_handler.cljs` `handle-changed!`): an iCloud
 offload or a sync tool's delete-and-replace must not switch the graph to the
@@ -236,7 +240,11 @@ lists the favorite under its old name, as OG never follows title:: edits.
 - crates/tine-store/tests/config_live_reload.rs::restore_config_changes_and_identical_repeats_follow_restore_evidence
 - crates/tine-store/tests/config_live_reload.rs::live_config_observation_stays_behind_watch_config
 - crates/tine-store/src/watch/config.rs::byte_change_and_checked_stamp_rules
-- crates/tine-store/src/watch/config.rs::commit_config_reuses_own_stamp_and_restore_stamps_after_install
+- crates/tine-store/src/watch/config.rs::commit_config_and_restore_remember_what_they_read
+- crates/tine-store/src/watch/config.rs::a_config_written_while_a_check_reads_it_is_announced_as_read
+- crates/tine-store/src/watch/config.rs::a_config_written_while_a_save_reads_it_back_does_not_stay_in_force
+- crates/tine-store/src/watch/config.rs::a_config_written_while_the_graph_opens_is_not_missed
+- crates/tine-store/src/watch/config.rs::a_config_written_while_a_restore_reads_it_is_not_missed
 - src/components/RestoredJournalTitle.test.tsx
 - crates/tine-store/tests/cm_day_files.rs::a_short_year_link_reopens_the_page_it_created
 - crates/tine-store/tests/config_live_reload.rs::an_undownloaded_icloud_config_opens_the_graph_read_only

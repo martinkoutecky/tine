@@ -519,7 +519,13 @@ mod tests {
         let store = open(&root);
         assert_eq!(cached_first_block(&store, "A"), "old one");
         store.watch.stop_background_for_test();
-        rewrite_keeping_stamp(&root.join("pages/A.md"), "- new one\n");
+        // The system moves a change time in steps (4 ms on Linux), and a rewrite
+        // within one step leaves nothing to see (ADR 0070): write until it moved.
+        let path = root.join("pages/A.md");
+        let seen = crate::watch::Stamp::of_path(&path).unwrap();
+        while crate::watch::Stamp::of_path(&path).is_some_and(|now| now.same_metadata(&seen)) {
+            rewrite_keeping_stamp(&path, "- new one\n");
+        }
         let hashes = || crate::watch::racy::HASH_ATTEMPTS.with(|count| count.get());
         let before = hashes();
         store.refresh(crate::Depth::Stamps).unwrap();
