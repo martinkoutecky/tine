@@ -131,7 +131,7 @@ describe("guide copy inventory", () => {
     });
     const before = pageInventoryRev();
     await copyGuideIntoGraph("Tine-guide/Tine Guide");
-    expect(copy).toHaveBeenCalledWith("Tine Guide", "replace-page");
+    expect(copy).toHaveBeenCalledWith("Tine-guide/Tine Guide", "replace-page");
     expect(pageInventoryRev()).toBeGreaterThan(before);
   });
 

@@ -168,7 +168,7 @@ it.each(Object.keys(outcomes))("%s",async event=>{
     paneRouter(pane).replaceActiveRoute(route("Other"));
     setFocusedPaneId("main");
   }
-  if(card)applySidebarSession({right:true,items:[{kind:"page",name:cardName,pageKind:"page"},{kind:"page",name:"Other",pageKind:"page"}]});
+  if(card)applySidebarSession({rightSidebar:true,rightSidebarItems:[{kind:"page",name:cardName,pageKind:"page"},{kind:"page",name:"Other",pageKind:"page"}]});
   const host=document.createElement("div"); document.body.append(host);
   const stop=render(()=><><PaneTree node={layoutRoot()} path={[]}/><RightSidebar/></>,host);
   const cell=()=>host.querySelector<HTMLElement>('.sheet-cell[data-block-id="c11"]');
@@ -280,7 +280,7 @@ it.each(Object.keys(outcomes))("%s",async event=>{
     await tick();
     expect({live,highlight,handled,value:grid(),end:position(),editor:!!editingId(),route:(main.route() as any).name}).toEqual(outcomes[event]);
   }finally{
-    stop();off();host.remove();setRightSidebar([]);applySidebarSession({right:false,items:[]});
+    stop();off();host.remove();setRightSidebar([]);applySidebarSession({rightSidebar:false,rightSidebarItems:[]});
     setGraphMeta(null);exitPaneSelect();endEdit("blur");setCellSel(null);clearSelection();resetStore();resetPaneLayoutToSingle();main.resetTabsToJournals();resetSharedQueryResultsForTests();vi.restoreAllMocks();vi.unstubAllGlobals();
   }
 });

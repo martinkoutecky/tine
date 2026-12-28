@@ -35,7 +35,7 @@ beforeEach(() => {
 afterEach(async () => {
   dispose?.(); dispose = undefined;
   endEdit("page-navigation");
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   setCm6EditorEnabled(true);
   await flush();
@@ -49,7 +49,7 @@ async function mount(kind: EditorKind, targetRaw = "abcdefghij") {
   expect(cm6EditorEnabled()).toBe(kind === "cm6");
   loadSingle({ name: "Caret twins", title: "Caret twins", kind: "page", format: "md", pre_block: null,
     blocks: ["a", "b"].map(id => ({ id, raw: id === "b" ? targetRaw : "abcdefghij", collapsed: false, children: [] })) });
-  applySidebarSession({ right: true, items: [{ kind: "page", name: "Caret twins", pageKind: "page" }] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Caret twins", pageKind: "page" }] });
   const host = document.createElement("div"); document.body.append(host);
   // Main mounts first, matching an already open page subsequently mirrored in the sidebar.
   dispose = render(() => <>

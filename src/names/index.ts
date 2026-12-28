@@ -17,7 +17,7 @@ export { webFileName } from "./webFileName";
 export { writtenLink, type WrittenLink } from "./writtenLink";
 export {
   GUIDE_DISPLAY_PREFIX, canonicalDisplay, canonicalLink, describeWritten, guideNameFor,
-  guideTitleFrom, iconOwnerPath, isGuide, namespaceEntryRow, namespaceEntryTarget,
+  iconOwnerPath, isGuide, namespaceEntryRow, namespaceEntryTarget,
   ownerFileOf, ownerFilePath, presentPageRead, registerGuideTitles,
   replacementHome, resolveGuideLinkName, writtenDestination,
 } from "./inventory";

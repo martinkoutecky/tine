@@ -18,7 +18,7 @@ export {
   installWorkspacePersistence, installWorkspaceWindowSession, parsePersistedSession, prepareWorkspaceRecovery, rewritePagesAcrossPanes, setSessionWorkspaceId,
   type ParsedWindow, type PersistedSession, type WorkspaceWindowSession,
 } from "./session";
-export { configuredHomePage, goHome, openConfiguredHomePage } from "./homePage";
+export { configuredHomePage, goHome, homeRow, openConfiguredHomePage } from "./homePage";
 export { appBackAvailable, dispatchAppBack } from "./appBack";
 export { createAndroidRootCloseCoordinator, exitAndroidActivity, installAndroidBackHandler } from "./androidBack";
 export { blockLink, graphLink, pageLink } from "./deepLinks";
@@ -30,7 +30,6 @@ export { type LayoutNode, adjustPaneSize, allPaneIds, canCloseTab, closePane, cr
 export { holdReadingPlace } from "./readingPlace";
 export { focusedSurfaceOwner } from "./focusedSurface";
 export { pdfNavigationIntent } from "./pdfNavigation";
-export { isHomeRouteName } from "./homePage";
 export { parseExternalLink } from "./deepLinks";
 export { withFileConsent } from "./fileConsent";
 export { openOutboundLink, reportLinkOpenFailure } from "./outboundLink";

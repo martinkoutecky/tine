@@ -13,23 +13,23 @@ import { RightSidebar } from "../shell/RightSidebar";
 
 const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 
-afterEach(() => { applySidebarSession({ right: false, items: [] }); document.body.innerHTML = ""; });
+afterEach(() => { applySidebarSession({ rightSidebar: false, rightSidebarItems: [] }); document.body.innerHTML = ""; });
 
 it("holds the reader's place in the sidebar each time it opens, also when it was closed at startup", async () => {
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = render(() => <RightSidebar />, host);
   await settle();
   expect(holds.installed).toHaveLength(0);
-  applySidebarSession({ right: true, items: [] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [] });
   await settle();
   expect(holds.installed).toHaveLength(1);
   expect(holds.installed[0]!.classList.contains("right-sidebar")).toBe(true);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   await settle();
   expect(holds.released).toBe(1);
-  applySidebarSession({ right: true, items: [] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [] });
   await settle();
   expect(holds.installed).toHaveLength(2);
   expect(holds.installed[1]).not.toBe(holds.installed[0]);

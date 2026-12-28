@@ -161,7 +161,7 @@ it("GH #335: All pages opens the full view directly", () => {
 });
 
 afterEach(() => {
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetTabsToJournals();
   setFavorites([]);
   setRecentPages([]);

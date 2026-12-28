@@ -19,7 +19,7 @@ afterEach(() => {
   dispose = () => {};
   saveToolbarChoice(null);
   setLeftSidebarOpen(true);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "journals" }], pos: 0, pinned: false }], activeIndex: 0 });
   resetTabsToJournals();
   vi.restoreAllMocks();

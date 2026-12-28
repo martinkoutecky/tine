@@ -94,6 +94,9 @@ export interface PaneRouter {
   activeTab(): Tab;
   tabRoute(t: Tab): Route;
   route(): Route;
+  /** Whether the shown page is the one `target` opens; zooming into it changes nothing. A day without a file is its
+   *  name, for a target that holds no path: its proposed path is no file a name could own. */
+  shows(target: PageTarget): boolean;
   restoreScrollFor(r: Route): void;
   /** Record the currently displayed route as a real foreground activation.
    *  Session restore/preload deliberately do not call this boundary. */
@@ -775,6 +778,13 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
 
   /** Point every history entry (open and closed tabs) that shows a page `follow` moved at its new place.
    *  It is the same entry: it keeps its scroll place. */
+  function shows(target: PageTarget): boolean {
+    const r = route();
+    if (r.kind !== "page") return false;
+    const shown = r.proposed && !target.path ? { name: r.name, pageKind: r.pageKind } : { ...r, block: undefined, blockPos: undefined };
+    return sameDestination<Route>({ ...shown, kind: "page" }, { kind: "page", ...target }, sameRoute);
+  }
+
   function rewritePages(follow: PageFollower) {
     const ownedScroll = scrollOwner === routeVisit();
     const rewrite = (r: Route): Route => {
@@ -1104,6 +1114,7 @@ export function createPaneRouter(paneId = "main"): PaneRouter {
     activeTab,
     tabRoute,
     route,
+    shows,
     restoreScrollFor,
     activateCurrentRoute,
     openWrittenPage(r, admitted, where) {

@@ -7,7 +7,7 @@ it("the sidebar's resize line follows a finger and a pen, and the width is saved
   const { applySidebarSession } = await import("../ui");
   const { RightSidebar } = await import("../shell/RightSidebar");
   const { rightSidebarWidth } = await import("../sidebarSizing");
-  applySidebarSession({ right: true, items: [] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [] });
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = render(() => <RightSidebar />, host);
@@ -42,11 +42,11 @@ it("a sidebar closed with items in it starts closed, and an open one open, befor
 
 it("what a restored session shows is what the next start shows first (GH #1123)", async () => {
   const first = await import("../ui");
-  first.applySidebarSession({ right: true, items: [] });
+  first.applySidebarSession({ rightSidebar: true, rightSidebarItems: [] });
   vi.resetModules();
   const second = await import("../ui");
   expect(second.rightSidebarOpen()).toBe(true);
-  second.applySidebarSession({ right: false });
+  second.applySidebarSession({ rightSidebar: false });
   vi.resetModules();
   expect((await import("../ui")).rightSidebarOpen()).toBe(false);
 });

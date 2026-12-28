@@ -542,6 +542,8 @@ pub tine_owner::query_export::Args::force: bool
 pub tine_owner::query_export::Args::name: core::option::Option<alloc::string::String>
 pub tine_owner::query_export::Args::no_comments: bool
 pub tine_owner::query_export::Args::source: tine_owner::query_export::Source
+impl tine_owner::query_export::Args
+pub fn tine_owner::query_export::Args::export_by_owner(&self, &std::path::Path) -> core::result::Result<tine_render::publication_options::ExportReceipt, alloc::string::String>
 impl serde_core::ser::Serialize for tine_owner::query_export::Args
 pub fn tine_owner::query_export::Args::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for tine_owner::query_export::Args

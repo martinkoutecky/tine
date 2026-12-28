@@ -488,18 +488,6 @@ impl core::marker::Copy for tine_pagehost::PageOperation
 impl core::marker::StructuralPartialEq for tine_pagehost::PageOperation
 impl serde_core::ser::Serialize for tine_pagehost::PageOperation
 pub fn tine_pagehost::PageOperation::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-pub enum tine_pagehost::StopMode
-pub tine_pagehost::StopMode::Restore
-pub tine_pagehost::StopMode::Switch
-impl core::clone::Clone for tine_pagehost::StopMode
-pub fn tine_pagehost::StopMode::clone(&self) -> tine_pagehost::StopMode
-impl core::cmp::Eq for tine_pagehost::StopMode
-impl core::cmp::PartialEq for tine_pagehost::StopMode
-pub fn tine_pagehost::StopMode::eq(&self, &tine_pagehost::StopMode) -> bool
-impl core::fmt::Debug for tine_pagehost::StopMode
-pub fn tine_pagehost::StopMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for tine_pagehost::StopMode
-impl core::marker::StructuralPartialEq for tine_pagehost::StopMode
 pub enum tine_pagehost::StopState
 pub tine_pagehost::StopState::Aborted(alloc::collections::btree::set::BTreeSet<alloc::string::String>)
 pub tine_pagehost::StopState::Ended
@@ -607,7 +595,7 @@ pub fn tine_pagehost::PageHost::orphan_stop(&self) -> tine_pagehost::StopState
 pub fn tine_pagehost::PageHost::retarget(&self, impl core::ops::function::FnMut(tine_pagehost::PageMail) + core::marker::Send + 'static)
 pub fn tine_pagehost::PageHost::stop_abort(&self)
 pub fn tine_pagehost::PageHost::stop_finish(self) -> core::result::Result<tine_pagehost::Stopped, Self>
-pub fn tine_pagehost::PageHost::stop_saved(self, u64, tine_pagehost::StopMode) -> core::result::Result<tine_pagehost::Stopped, (alloc::boxed::Box<Self>, alloc::collections::btree::set::BTreeSet<tine_names::identity::PageId>)>
+pub fn tine_pagehost::PageHost::stop_retired(self, u64) -> core::result::Result<tine_pagehost::Stopped, (alloc::boxed::Box<Self>, alloc::collections::btree::set::BTreeSet<tine_names::identity::PageId>)>
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::owed(&self, u64, core::option::Option<&[tine_names::identity::PageId]>) -> core::option::Option<alloc::vec::Vec<(alloc::string::String, u64)>>
 pub fn tine_pagehost::PageHost::save_now(&self, u64, &[alloc::string::String])
@@ -652,6 +640,8 @@ pub tine_pagehost::RestoreFailed::cause: tine_base::io_error::IoError
 pub tine_pagehost::RestoreFailed::done: tine_pagehost::RestoreReport
 pub tine_pagehost::RestoreFailed::phase: alloc::string::String
 impl core::fmt::Debug for tine_pagehost::RestoreFailed
+pub fn tine_pagehost::RestoreFailed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for tine_pagehost::RestoreFailed
 pub fn tine_pagehost::RestoreFailed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct tine_pagehost::RestoreFile
 pub tine_pagehost::RestoreFile::area: tine_store::store::Area

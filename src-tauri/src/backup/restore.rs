@@ -142,7 +142,7 @@ pub(crate) fn stop_saved(
     impl FnOnce() -> Result<tine_pagehost::PageHost, String>,
     (Box<tine_pagehost::PageHost>, Vec<String>),
 > {
-    host.stop_saved(consumed_last_id, tine_pagehost::StopMode::Restore)
+    host.stop_retired(consumed_last_id)
         .map(|stopped| move || stopped.relaunch())
         .map_err(|(host, pages)| {
             let pages = pages.iter().map(|page| page.as_str().to_owned()).collect();
@@ -218,7 +218,7 @@ fn restore_from_backup_source(
         .as_ref()
         .map(|(hidden, failed_closed)| (hidden.as_slice(), *failed_closed));
     tine_pagehost::PageHost::restore(tine_store::EditKind::ReplacePage, store, files, scope_ref)
-        .map_err(|error| format_restore_failure(&error))?;
+        .map_err(|error| error.to_string())?;
     Ok(())
 }
 
@@ -394,27 +394,6 @@ fn require_safety_snapshot(snapshot: BackupOutcome, live_n: usize) -> Result<(),
     }
     proceed_on_safety_snapshot(&snapshot);
     Ok(())
-}
-
-fn format_restore_failure(error: &tine_pagehost::RestoreFailed) -> String {
-    let recovery = error
-        .done
-        .recovery
-        .iter()
-        .map(|path| path.display().to_string())
-        .collect::<Vec<_>>()
-        .join(", ");
-    let kept = error
-        .done
-        .kept_external
-        .iter()
-        .map(|file| file.as_str())
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!(
-        "restore-failed:{:?}: {}: {}; recovery: {}; kept live: {}",
-        error.cause.kind, error.phase, error.cause.message, recovery, kept
-    )
 }
 
 /// A legacy snapshot's restorable files, each read whole (bounded by the
@@ -863,7 +842,7 @@ mod tests {
                 graph_rev: store.whole_graph().unwrap().rev(),
             },
         };
-        let wire = format_restore_failure(&error);
+        let wire = error.to_string();
         assert!(
             wire.starts_with("restore-failed:PermissionDenied:"),
             "I-9: restore wire keeps family; exemplar backup.rs restore_from_backup_source: {wire}"

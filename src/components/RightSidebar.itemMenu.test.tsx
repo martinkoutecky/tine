@@ -27,7 +27,7 @@ beforeAll(async () => { await initParser(); });
 afterEach(() => {
   endEdit("page-navigation");
   setRightSidebar([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   document.body.innerHTML = "";
   localStorage.clear();
@@ -37,8 +37,8 @@ afterEach(() => {
 function mount() {
   loadSingle(page);
   applySidebarSession({
-    right: true,
-    items: [
+    rightSidebar: true,
+    rightSidebarItems: [
       { kind: "page", name: page.name, pageKind: "page" },
       { kind: "block", uuid: "im-one", page: page.name, pageKind: "page" },
       { kind: "block", uuid: "im-two", page: page.name, pageKind: "page" },

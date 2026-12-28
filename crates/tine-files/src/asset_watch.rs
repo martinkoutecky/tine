@@ -32,23 +32,12 @@ pub enum AssetChange {
 
 /// Where the asset capability lives, and the lexical spelling under the graph
 /// root that a recursive watch may report for it (notify follows links).
-#[derive(Clone, Debug)]
-pub struct AssetScope {
+struct AssetScope {
     root: PathBuf,
     lexical: PathBuf,
 }
 
 impl AssetScope {
-    pub fn new(root: PathBuf, lexical: PathBuf) -> Self {
-        Self { root, lexical }
-    }
-
-    /// The approved assets directory when it lies outside the graph root and
-    /// therefore needs a watch of its own.
-    pub fn external_root(&self, graph_root: &Path) -> Option<&Path> {
-        (!self.root.starts_with(graph_root)).then_some(self.root.as_path())
-    }
-
     /// `path` spelled under the assets capability (either spelling), mapped to
     /// the canonical root. Never canonicalizes: a deleted file must still map.
     fn owned(&self, path: &Path) -> Option<PathBuf> {
@@ -117,8 +106,8 @@ pub struct AssetPending {
 impl AssetPending {
     /// Queue a rescan when the watcher reports an error (`paths` empty) or a
     /// kernel rescan flag (`need_rescan`).
-    pub fn note_rescan(&mut self, scope: &AssetScope, paths: &[PathBuf]) {
-        self.full |= paths.is_empty() || paths.iter().any(|path| scope.touches(path, true));
+    pub fn note_rescan(&mut self, assets: &AssetObserver, paths: &[PathBuf]) {
+        self.full |= paths.is_empty() || paths.iter().any(|path| assets.scope.touches(path, true));
     }
 
     /// Queue what a filesystem event's `paths` mean for the asset lane. True
@@ -127,11 +116,12 @@ impl AssetPending {
     /// asset write used to cost a full graph-text stat diff).
     pub fn note_paths(
         &mut self,
-        scope: &AssetScope,
+        assets: &AssetObserver,
         paths: &[PathBuf],
         exact_kind: bool,
         ancestor_matters: bool,
     ) -> bool {
+        let scope = &assets.scope;
         if !paths
             .iter()
             .any(|path| scope.touches(path, ancestor_matters))
@@ -235,16 +225,20 @@ pub struct AssetObserver {
 }
 
 impl AssetObserver {
-    pub fn new(scope: AssetScope) -> Self {
-        let snapshot = collect(&scope.root).0;
+    /// Take the baseline of the assets directory `root`, spelled `lexical` under the graph.
+    pub fn new(root: PathBuf, lexical: PathBuf) -> Self {
+        let snapshot = collect(&root).0;
         Self {
-            scope,
+            scope: AssetScope { root, lexical },
             snapshot: Mutex::new(snapshot),
         }
     }
 
-    pub fn scope(&self) -> &AssetScope {
-        &self.scope
+    /// The approved assets directory when it lies outside the graph root and
+    /// therefore needs a watch of its own.
+    pub fn external_root(&self, graph_root: &Path) -> Option<&Path> {
+        let root = self.scope.root.as_path();
+        (!root.starts_with(graph_root)).then_some(root)
     }
 
     /// One of this store's own writes is now the baseline: no external echo.
@@ -336,9 +330,8 @@ mod tests {
         // A folder with a temp-shaped name is the user's folder: the temp rule
         // is for files (model check of c897398d8).
         fs::create_dir_all(assets.join(".a.png.4242.21.capture.tmp")).unwrap();
-        let scope = || AssetScope::new(assets.clone(), assets.clone());
-        let exact_observer = AssetObserver::new(scope());
-        let full_observer = AssetObserver::new(scope());
+        let observer = || AssetObserver::new(assets.clone(), assets.clone());
+        let (exact_observer, full_observer) = (observer(), observer());
 
         let mut tine: Vec<PathBuf> = crate::atomic_file::tine_temp_names("pic.png")
             .iter()

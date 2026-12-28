@@ -61,9 +61,9 @@ function mountRightSidebar(mobile = false) {
   forceMobileMode(mobile);
   loadSingle(page());
   applySidebarSession({
-    left: false,
-    right: true,
-    items: [{ kind: "block", uuid: BLOCK_ID, page: PAGE_NAME, pageKind: "page" }],
+    leftSidebar: false,
+    rightSidebar: true,
+    rightSidebarItems: [{ kind: "block", uuid: BLOCK_ID, page: PAGE_NAME, pageKind: "page" }],
   });
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
@@ -125,7 +125,7 @@ afterEach(() => {
   endEdit("page-navigation");
   clearTransientLayersForTest();
   setRightSidebar([]);
-  applySidebarSession({ left: false, right: false, items: [] });
+  applySidebarSession({ leftSidebar: false, rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   document.body.innerHTML = "";
   localStorage.clear();
@@ -181,7 +181,7 @@ const closeCases: CloseCase[] = [
   },
   {
     name: "session application",
-    close: () => applySidebarSession({ right: false, items: [] }),
+    close: () => applySidebarSession({ rightSidebar: false, rightSidebarItems: [] }),
   },
   {
     name: "graph-transition collection clear",

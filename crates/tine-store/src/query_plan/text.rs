@@ -1,33 +1,6 @@
 //! The same search text supplies membership, ranking, snippets and evidence.
 use super::*;
 use std::borrow::Cow;
-use tine_base::format::Format;
-
-pub(super) fn pre_blocks_with_config(
-    entry: &PageEntry,
-    pre: &str,
-    config: &tine_config::ParseConfig,
-) -> Vec<DocBlock> {
-    use tine_text::page_properties::{pre_block_projections, PreBlockKind};
-    let org = Format::from_path(&entry.path) == Format::Org;
-    pre_block_projections(pre, org)
-        .into_iter()
-        .map(|(kind, mut block)| {
-            block.set_property_ref_config(config);
-            let prefix = match kind {
-                PreBlockKind::Properties => "page-property",
-                PreBlockKind::Preamble => "page-preamble",
-            };
-            block.uuid = format!(
-                "{prefix}:{:?}:{}",
-                entry.kind,
-                tine_names::page_key(&entry.name)
-            )
-            .into();
-            block
-        })
-        .collect()
-}
 
 pub(super) struct SearchText<'a> {
     pub original: Cow<'a, str>,

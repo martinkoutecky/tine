@@ -70,7 +70,7 @@ const changed = (name: string) => applyGraphChange({ path: `pages/${name}.md`, n
 const releases: (() => void)[] = [];
 afterEach(() => {
   releases.splice(0).forEach(release => release());
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   setGraphMeta(null);
   endEdit("blur"); setCellSel(null); clearSelection(); resetStore();
   resetPaneLayoutToSingle(); main.resetTabsToJournals();
@@ -84,7 +84,7 @@ function open(page: (name: string) => ReturnType<typeof pageOf>, card: boolean):
   setGraphMeta({ macros: { mycold: alpha, mybeta: beta, middle: "{{embed [[Middle]]}}" } } as never);
   releases.push(installKeybindings());
   main.replaceActiveRoute({ kind: "page", name: card ? "Other" : "Host", pageKind: "page" });
-  if (card) applySidebarSession({ right: true, items: [{ kind: "page", name: "Host", pageKind: "page" }] });
+  if (card) applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Host", pageKind: "page" }] });
   const root = document.createElement("div");
   document.body.append(root);
   releases.push(render(() => <><PaneTree node={layoutRoot()} path={[]} /><RightSidebar /></>, root), () => root.remove());

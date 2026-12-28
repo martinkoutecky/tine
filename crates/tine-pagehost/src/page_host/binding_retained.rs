@@ -508,6 +508,16 @@ impl PageHost {
         }
     }
 
+    /// Stop a host whose graph folder is about to be replaced or left: every drained edit
+    /// saved and published, no fallback draft. Otherwise the host comes back, with the
+    /// pages it could not save.
+    pub fn stop_retired(
+        self,
+        consumed_last_id: u64,
+    ) -> Result<Stopped, (Box<Self>, BTreeSet<PageId>)> {
+        self.stop_saved(consumed_last_id, crate::page_host::StopMode::Restore)
+    }
+
     /// A whole stop for a backup restore or a switch (§6 steps 3–5, §7
     /// steps 3–4): begin it once the window consumed every answer up to
     /// `consumed_last_id`, wait for its barrier, then stop. When it cannot
@@ -516,7 +526,7 @@ impl PageHost {
     /// drain, trash custody cannot be listed, or the driver ended), named by
     /// their current spellings; today's restore likewise stops when its
     /// flush fails.
-    pub fn stop_saved(
+    pub(crate) fn stop_saved(
         self,
         consumed_last_id: u64,
         mode: StopMode,

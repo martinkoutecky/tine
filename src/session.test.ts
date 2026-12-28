@@ -364,8 +364,8 @@ describe("persisted split session", () => {
     const parsed = parsePersistedSession(JSON.stringify(persisted))!;
     setFavoritesSectionExpanded(true);
     setRecentSectionExpanded(false);
+    setRecentPages([]);
     applySidebarSession(parsed.sidebar);
-    setRecentPages(parsed.recent);
     expect(favoritesSectionExpanded()).toBe(false);
     expect(recentSectionExpanded()).toBe(true);
     expect(recentPages()).toEqual([{ name: "Twin", kind: "page", path: "pages/client-b/Twin.md" }]);
@@ -388,12 +388,12 @@ describe("persisted split session", () => {
     applySidebarSession(parsed.sidebar);
     expect(rightSidebar()).toEqual(persisted.rightSidebarItems);
 
-    applySidebarSession({ items: [{ kind: "page", name: "Legacy", pageKind: "page" }] });
+    applySidebarSession({ rightSidebarItems: [{ kind: "page", name: "Legacy", pageKind: "page" }] });
     expect(rightSidebar()[0].collapsed).toBeUndefined();
   });
 
   it("accepts legacy pathless items and round-trips new exact paths", () => {
-    applySidebarSession({ items: [
+    applySidebarSession({ rightSidebarItems: [
       { kind: "page", name: "Legacy", pageKind: "page" },
       { kind: "block", uuid: "legacy-id", page: "Legacy", pageKind: "page" },
     ] });
@@ -406,7 +406,7 @@ describe("persisted split session", () => {
       { kind: "page" as const, name: "Twin", pageKind: "page" as const, path: "pages/noncanonical/Twin.md" },
       { kind: "block" as const, uuid: "twin-id", page: "Twin", pageKind: "page" as const, path: "pages/noncanonical/Twin.md" },
     ];
-    applySidebarSession({ items: pathful });
+    applySidebarSession({ rightSidebarItems: pathful });
     expect(rightSidebar()).toEqual(pathful);
   });
 

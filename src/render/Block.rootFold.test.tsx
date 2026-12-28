@@ -19,7 +19,7 @@ beforeAll(async () => { await initParser(); });
 afterEach(() => {
   endEdit("page-navigation");
   setRightSidebar([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   document.body.innerHTML = "";
   localStorage.clear();
@@ -51,7 +51,7 @@ const tick = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); 
 async function sidebar(dto: PageDto, cards = 1) {
   loadSingle(dto);
   mocks(dto);
-  applySidebarSession({ right: true, items: Array.from({ length: cards }, () => ({ kind: "block" as const, uuid: "r", page: dto.name, pageKind: "page" as const })) });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: Array.from({ length: cards }, () => ({ kind: "block" as const, uuid: "r", page: dto.name, pageKind: "page" as const })) });
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(() => <RightSidebar />, root);

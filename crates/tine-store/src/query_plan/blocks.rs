@@ -35,7 +35,9 @@ pub(super) fn execute_blocks(
                     doc.pre_block
                         .as_deref()
                         .filter(|pre| text::pre_block_may_match(plan, &branch.predicate, pre))
-                        .map(|pre| text::pre_blocks_with_config(entry, pre, &config))
+                        .map(|pre| {
+                            crate::query::pre_blocks_with_config(entry, pre, &config).collect()
+                        })
                         .unwrap_or_default()
                 })
                 .collect()

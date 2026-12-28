@@ -635,14 +635,7 @@ fn export_query(args: QueryExportArgs) -> Result<ExportReceipt, String> {
         .graph
         .canonicalize()
         .map_err(|e| format!("cannot open {}: {e}", args.graph.display()))?;
-    let mut conn = tine_owner::client::connect(&root).map_err(|e| e.to_string())?;
-    let reply = conn
-        .call(
-            tine_owner::verbs::Verb::QueryExport.name(),
-            serde_json::to_value(request).map_err(|e| e.to_string())?,
-        )
-        .map_err(|error| error.to_string())?;
-    serde_json::from_value(reply).map_err(|e| e.to_string())
+    request.export_by_owner(&root)
 }
 
 fn query_export_args(args: &QueryExportArgs) -> Result<tine_owner::query_export::Args, String> {

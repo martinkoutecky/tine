@@ -26,7 +26,7 @@ afterEach(() => {
   dispose?.();
   dispose = undefined;
   resetTabsToJournals();
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   vi.restoreAllMocks();
   document.body.innerHTML = "";

@@ -80,6 +80,26 @@ pub struct RestoreFailed {
     pub done: RestoreReport,
 }
 
+/// The failure as the window reads it: its kind first, then what was kept where.
+impl std::fmt::Display for RestoreFailed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (kind, cause) = (&self.cause.kind, &self.cause.message);
+        let recovery: Vec<_> = (self.done.recovery.iter())
+            .map(|path| path.display().to_string())
+            .collect();
+        let kept: Vec<_> = (self.done.kept_external.iter())
+            .map(|file| file.as_str())
+            .collect();
+        write!(
+            f,
+            "restore-failed:{kind:?}: {}: {cause}; recovery: {}; kept live: {}",
+            self.phase,
+            recovery.join(", "),
+            kept.join(", ")
+        )
+    }
+}
+
 struct Recovery<'a> {
     bound: &'a BoundDirectory,
     root_target: WriteTarget,

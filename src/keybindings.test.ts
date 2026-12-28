@@ -1594,7 +1594,7 @@ describe("webview reload chords (GH #797)", () => {
 // GH #928: two remappable commands that park a page in the right sidebar, unbound by default.
 describe("open in right sidebar commands (GH #928)", () => {
   const ids = ["sidebar/open-current-page", "sidebar/open-today"];
-  const reset = () => applySidebarSession({ right: false, items: [] });
+  const reset = () => applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   afterEach(reset);
 
   it("are listed with English labels, global scope and no default binding", () => {

@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 9, 12));
 });
 afterEach(() => {
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   setGraphMeta(null);
   resetStore();
   resetTabsToJournals();

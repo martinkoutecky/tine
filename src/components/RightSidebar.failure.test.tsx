@@ -20,7 +20,7 @@ vi.mock("../debug", () => ({ dbg: () => {}, recordDiagnostic: async () => {} }))
 
 afterEach(() => {
   setRightSidebar([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   resetStore();
   vi.clearAllMocks();
 });
@@ -33,7 +33,7 @@ describe("right sidebar item failure ownership", () => {
     });
     for (const id of ["broken", "healthy"]) loadSingle({ name: id, kind: "page", title: id, pre_block: null,
       blocks: [{ id, raw: id, collapsed: false, children: [] }] });
-    applySidebarSession({ right: true, items: ["broken", "healthy"].map(name => ({ kind: "page", name, pageKind: "page" })) });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: ["broken", "healthy"].map(name => ({ kind: "page", name, pageKind: "page" })) });
     const host = document.createElement("div");
     document.body.appendChild(host);
     // Control containment belongs to the test harness: without the item seam,

@@ -32,7 +32,6 @@ use crate::{GraphRev, Store};
 
 // The write section and what it starts.
 pub use crate::store::apply::Landing;
-pub use crate::store::page_read::DayPath;
 pub use crate::store::writing::{PageLocks, Writing};
 // What a guarded write answers when it does not write, and the one page serializer.
 pub use crate::page_save::{
@@ -106,10 +105,19 @@ fn rel_below_root(rel: &str) -> bool {
 }
 
 impl<'a> Door<'a> {
-    /// The file that is the journal page of `day`, or where it would be made.
-    pub fn day_owner(self, day: tine_names::Day) -> Result<DayPath, crate::StoreError> {
-        self.0
-            .journal_day_path(day, crate::store::page_read::DayDepth::Read)
+    /// The other file that is already the journal page of `proposal`'s day. `None`: there is
+    /// none, and the day's page would be made at `page`; anywhere else is `InvalidTarget`.
+    pub fn day_occupant(
+        self,
+        proposal: &crate::host_seam::DayProposal,
+        page: &PageId,
+    ) -> Result<Option<PageId>, crate::StoreError> {
+        use crate::store::page_read::{DayDepth, DayPath};
+        match self.0.journal_day_path(proposal.day, DayDepth::Read)? {
+            DayPath::Proposed(path) if path == proposal.path && path == *page => Ok(None),
+            DayPath::File(path) if path != *page => Ok(Some(path)),
+            _ => Err(crate::StoreError::InvalidTarget(page.to_string())),
+        }
     }
 
     /// Wait for the write section. Panics when a writer panicked holding it.

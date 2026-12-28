@@ -81,8 +81,8 @@ pub enum DaySelection {
     Unavailable,
 }
 
-/// Who has a journal day (`write_door::Door::day_owner`).
-pub enum DayPath {
+/// Who has a journal day (`write_door::Door::day_occupant`).
+pub(crate) enum DayPath {
     /// A file on disk is the day's page.
     File(PageId),
     /// No file is: the day's page would be created here.

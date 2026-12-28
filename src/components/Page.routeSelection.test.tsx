@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const dispose of disposers.splice(0).reverse()) dispose();
   closeSwitcher(); setRecentPages([]);
-  setRightSidebar([]); applySidebarSession({ right: false, items: [] });
+  setRightSidebar([]); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   endEdit("blur"); resetStore(); resetPaneLayoutToSingle(); resetTabsToJournals();
   vi.restoreAllMocks(); document.body.replaceChildren();
   vi.unstubAllGlobals();
@@ -134,7 +134,7 @@ it("unmounting the selected surface retires selection", async () => {
 
 it("a sidebar selection survives main-pane navigation and retires when its own card closes", async () => {
   const { } = await mounted();
-  applySidebarSession({ right: true, items: [{ kind: "page", name: "Cold", pageKind: "page" }] });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Cold", pageKind: "page" }] });
   const sidebar = document.createElement("div"); document.body.append(sidebar);
   disposers.push(render(() => <RightSidebar />, sidebar));
   await vi.waitFor(() => expect(sidebar.textContent).toContain("Cold visible content"));
@@ -157,7 +157,7 @@ async function selectedInCard(where: "body" | "reference") {
   vi.spyOn(backend(), "getBacklinks").mockImplementation(async name => ({ rev: "0", answer: name === "Cold"
     ? [{ page: "Source", kind: "page", path: source.id, blocks: [source.blocks[0]], ...readNow() } as RefGroup] : [] }));
   mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Other", pageKind: "page" });
-  applySidebarSession({ right: true, items: ["Cold", "Other"].map(name => ({ kind: "page", name, pageKind: "page" })) });
+  applySidebarSession({ rightSidebar: true, rightSidebarItems: ["Cold", "Other"].map(name => ({ kind: "page", name, pageKind: "page" })) });
   const sidebar = document.createElement("div"); document.body.append(sidebar);
   disposers.push(render(() => <RightSidebar />, sidebar));
   const owner = where === "body" ? "Cold" : "Source", id = `${owner}-root`;

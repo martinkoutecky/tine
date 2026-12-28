@@ -44,7 +44,7 @@ use crate::store::{
     WatchBatch, WatchMode,
 };
 use tine_base::latency::micros;
-use tine_files::asset_watch::{AssetChange, AssetObserver, AssetPending, AssetScope};
+use tine_files::asset_watch::{AssetChange, AssetObserver, AssetPending};
 use tine_names::FileId;
 #[cfg(test)]
 use tine_names::PageId;
@@ -509,15 +509,15 @@ fn is_logseq_file_event_path(root: &Path, path: &Path, name: &str) -> bool {
 pub(crate) fn note_asset_event(
     pending: &mut AssetPending,
     event: &notify::Result<notify::Event>,
-    scope: &AssetScope,
+    assets: &AssetObserver,
 ) -> bool {
     use notify::event::{CreateKind, EventKind, ModifyKind, RemoveKind, RenameMode};
     let Ok(event) = event else {
-        pending.note_rescan(scope, &[]);
+        pending.note_rescan(assets, &[]);
         return false;
     };
     if event.need_rescan() {
-        pending.note_rescan(scope, &event.paths);
+        pending.note_rescan(assets, &event.paths);
         return false;
     }
     let ancestor = matches!(
@@ -535,7 +535,7 @@ pub(crate) fn note_asset_event(
             )
             | EventKind::Remove(RemoveKind::File)
     );
-    pending.note_paths(scope, &event.paths, exact, ancestor)
+    pending.note_paths(assets, &event.paths, exact, ancestor)
 }
 
 impl Pending {
@@ -547,7 +547,7 @@ impl Pending {
         event: notify::Result<notify::Event>,
         root: &Path,
         config: &tine_config::Config,
-        assets: &AssetScope,
+        assets: &AssetObserver,
     ) -> bool {
         if matches!(&event, Ok(event) if event_changes_nothing(event, root)) {
             return false;
@@ -625,7 +625,7 @@ pub(crate) struct Core {
     changes: Arc<ChangeFeed>,
     journal_ids: Arc<Mutex<tine_names::DayIndex>>,
     config: Arc<RwLock<ConfigState>>,
-    assets: AssetObserver,
+    assets: Arc<AssetObserver>,
     snapshot: Mutex<HashMap<PathBuf, Stamp>>,
     // Page files another index writer owns are `graph.held` (STEP3 §5, R13):
     // a reconcile forwards their changes to `forward` and leaves their index
@@ -1003,7 +1003,7 @@ impl WatchHandle {
         baseline: Baseline,
     ) -> Self {
         // The asset baseline is captured before any OS watch exists.
-        let asset_scope = AssetScope::new(graph.assets_path(), graph.root.join("assets"));
+        let assets = AssetObserver::new(graph.assets_path(), graph.root.join("assets"));
         // A store opened by `Store::open` takes its graph-text baseline from
         // the load pass (`Core::install_launch_baseline`), which stamps every
         // file before reading it; nothing changes it before Ready because no
@@ -1028,7 +1028,7 @@ impl WatchHandle {
             changes,
             journal_ids,
             config,
-            assets: AssetObserver::new(asset_scope),
+            assets: Arc::new(assets),
             snapshot: Mutex::new(snapshot),
             forward: Mutex::new(None),
             racy: Mutex::new(HashSet::new()),
@@ -1399,7 +1399,7 @@ fn install_watch(
     let pending = Arc::clone(pending);
     let wake = wake.clone();
     let callback_graph = Arc::clone(&core.graph);
-    let callback_assets = core.assets.scope().clone();
+    let callback_assets = Arc::clone(&core.assets);
     #[cfg(feature = "test-faults")]
     let barrier = Arc::clone(&core.barrier);
     let mut created = notify::recommended_watcher(move |event| {
@@ -1552,7 +1552,7 @@ mod tests {
         fs::create_dir_all(root.join("assets/sub")).unwrap();
         fs::write(root.join("assets/sub/pic.png"), b"x").unwrap();
         let graph = crate::model::Graph::open(&root);
-        let scope = AssetScope::new(graph.assets_path(), graph.root.join("assets"));
+        let scope = AssetObserver::new(graph.assets_path(), graph.root.join("assets"));
         let config = tine_config::Config::default();
 
         let mut pending = Pending::default();
@@ -1608,7 +1608,7 @@ mod tests {
         fs::write(root.join("assets/pic.png"), b"x").unwrap();
         let config = tine_config::Config::default();
         let graph = crate::model::Graph::open(&root);
-        let scope = AssetScope::new(graph.assets_path(), graph.root.join("assets"));
+        let scope = AssetObserver::new(graph.assets_path(), graph.root.join("assets"));
         let (tx, rx) = mpsc::channel();
         let mut watcher = notify::recommended_watcher(move |event| {
             let _ = tx.send(event);

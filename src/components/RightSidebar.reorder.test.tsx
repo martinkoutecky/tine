@@ -38,7 +38,7 @@ afterEach(async () => {
   // but these tests dispatch clicks explicitly without a browser interlock.
   await new Promise((r) => setTimeout(r, 5));
   setRightSidebar([]);
-  applySidebarSession({ right: false, items: [] });
+  applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
   current().openRoute({ kind: "journals" });
   resetStore();
   document.body.innerHTML = "";
@@ -70,8 +70,8 @@ function mountThreePages() {
   loadSingle(pageDto("Beta"));
   loadSingle(pageDto("Gamma"));
   applySidebarSession({
-    right: true,
-    items: [
+    rightSidebar: true,
+    rightSidebarItems: [
       { kind: "page" as const, name: "Alpha", pageKind: "page" as const },
       { kind: "page" as const, name: "Beta", pageKind: "page" as const },
       { kind: "page" as const, name: "Gamma", pageKind: "page" as const },
@@ -93,7 +93,7 @@ describe("right-sidebar drag reorder (GH #211)", () => {
     loadSingle({ ...pageDto("Source"), id: "pages/Source.md" });
     if (state === "empty file") loadSingle({ ...pageDto("Empty"), id: "pages/Empty.md", blocks: [] });
     else vi.spyOn(backend(), "getPage").mockResolvedValue(null);
-    applySidebarSession({ right: true, items: [{ kind: "page", name: "Empty", pageKind: "page" }] });
+    applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Empty", pageKind: "page" }] });
     vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: [] });
     vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
     const root = document.createElement("div"); document.body.append(root);

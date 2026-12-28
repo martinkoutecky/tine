@@ -20,7 +20,7 @@ import { fileUrlTitle } from "./ExternalLink";
 beforeAll(initParser);
 afterEach(() => {
   vi.restoreAllMocks(); document.body.replaceChildren(); resetStore();
-  setToasts([]); setGraphMeta(null); applySidebarSession({ right: false, items: [] });
+  setToasts([]); setGraphMeta(null); applySidebarSession({ rightSidebar: false, rightSidebarItems: [] });
 });
 // tine#985: the file: call carries its purpose and the click's generation.
 const fileCall = () => ({ purpose: "link", bindingGeneration: backend().graphBindingGeneration(), show: undefined });
@@ -161,7 +161,7 @@ describe("file links resolve from the graph folder (GH #457)", () => {
       vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [] });
       vi.spyOn(backend(), "getBlockRefCounts").mockResolvedValue({ rev: "0", answer: {} });
       panes.resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Plan", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
-      applySidebarSession({ right: true, items: [{ kind: "page", name: "Plan", pageKind: "page" }] });
+      applySidebarSession({ rightSidebar: true, rightSidebarItems: [{ kind: "page", name: "Plan", pageKind: "page" }] });
       const host = document.createElement("div"); document.body.append(host);
       const dispose = render(() => surface === "page" ? <PageView /> : surface === "sidebar" ? <RightSidebar /> : <AstBody raw="{{embed [[Plan]]}}" />, host);
       try {

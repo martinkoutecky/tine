@@ -469,7 +469,9 @@ fn recopy_guide_skips_existing_pages_without_clobbering_user_edits() {
             (name, fs::read_to_string(path).unwrap())
         })
         .collect();
-    let existing = guide::copy_guide_into_graph(&store, &host, "Features/Sheets").unwrap();
+    // The Guide page the reader is on names it as well as its title does.
+    let shown = "Tine-guide/Features/Sheets";
+    let existing = guide::copy_guide_into_graph(&store, &host, shown).unwrap();
     assert_eq!(existing.name, edited);
     assert!(!existing.created);
     assert!(existing.created_pages.is_empty());

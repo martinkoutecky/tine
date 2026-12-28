@@ -5,7 +5,7 @@ import { msg } from "../i18n";
 // :home route then redirects there, else shows the Journals feed. `g h` and
 // graph open without a saved session both land here. Nothing is ever created
 // for a missing page.
-import { fromFile as file } from "../names";
+import { fromFile as file, replacementHome } from "../names";
 import { backend } from "../interface";
 import { graphConfig } from "../graphSession";
 import { pageIdentityKey } from "../pageIdentity";
@@ -22,9 +22,13 @@ export function configuredHomePage(): string | null {
   return graphConfig().default_home?.trim() || null;
 }
 
-/** True when `routeName` names the home page shown in place of Journals. */
-export function isHomeRouteName(routeName: string, home: string): boolean {
-  return pageIdentityKey(routeName) === pageIdentityKey(home);
+/** The home page the sidebar shows in place of Journals, and whether the focused
+ *  pane shows it; null while Journals keeps its row. */
+export function homeRow(): { page: string; shown: boolean } | null {
+  const page = replacementHome(graphConfig().enable_journals, configuredHomePage());
+  if (!page) return null;
+  const route = current().route();
+  return { page, shown: route.kind === "page" && pageIdentityKey(route.name) === pageIdentityKey(page) };
 }
 
 /** What a home navigation did: `opened` the configured page; `unresolved` —
