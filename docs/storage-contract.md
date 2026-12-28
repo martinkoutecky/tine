@@ -1099,7 +1099,7 @@ published, even when their disk stamps are unchanged. The host acknowledges
 only after delivering the observation's index publication (or confirming unchanged bytes), so a
 subsequent view includes those observations, including rename drafts recovered
 on launch. The wait uses the existing held-read observation mechanism, outside
-the store writer, with its shared 10 s bound; an observation I/O error or an
+the store writer, with its shared 10 s bound (`OBSERVED_WAIT`); an observation I/O error or an
 unfinished observation returns `LoadError::Failed`, and a closed store returns
 `LoadError::Closed`. The host driver itself cannot wait for its own observation.
 This adds no scan at open or refresh: `Store::open` still starts background
@@ -1267,7 +1267,7 @@ retry stamp never matches; `watch::reconcile::unchanged`). On a match it
 answers the bytes the owner last published; no file on both sides answers
 `NotFound`, which is then a fresh absence. On a mismatch it hands the key to
 the owner as a watcher notification does, due now even past a failed
-observation's backoff, releases the writer, and waits at most `OPERATION_WAIT`
+observation's backoff, releases the writer, and waits at most `OBSERVED_WAIT`
 for that observation to be indexed, found unchanged, or fail. It then answers
 the owner's published bytes. An observation that finds the bytes the owner
 holds makes its read's stamp the owner's observation (`Event::Confirmed`,
@@ -1747,7 +1747,7 @@ order itself lives in memory only.
   `DraftFailed`. Page saves are unchanged (their custody marker included).
 - No chaining: an operation over any page of a running order waits until that
   order ends. A deletion answers `Waiting`. A rename waits up to
-  `OPERATION_WAIT` (10 s) and is then refused `Busy`, changing nothing.
+  `OPERATION_WAIT` (12 s) and is then refused `Busy`, changing nothing.
   Feature writers run as host operations too. Admission holds no caller-side
   reservation: it compares the planned bytes and context under the path locks.
   Admission is bounded by `OPERATION_WAIT`; the caller waits on a reply channel.
@@ -1761,7 +1761,7 @@ order itself lives in memory only.
   ask in flight at its deadline has not finished within `ASK_GRACE`; the
   operation still completes once it can. The bound is on a stall, not on
   the operation: a rename that keeps publishing its referrers is waited for
-  however many it has (a thousand on hosted Windows outlast 10 s; Beta had
+  however many it has (a thousand on hosted Windows outlast it; Beta had
   no bound). Proof `binding_rename_tests.rs`
   `a_long_rename_that_keeps_publishing_is_waited_for`.
   Every caller exit removes its reply slot.
@@ -1828,6 +1828,44 @@ collected under, and the window drops mail of any other. A driver that ended
 (`a_submit_after_the_driver_ended_is_a_failure`) and
 `crates/tine-pagehost/src/page_host/binding_tests.rs`
 `e101_every_host_instance_and_reload_draws_a_fresh_session`.
+
+**A file another program is still writing.** No save goes over a file until the
+program that writes it has finished: until the file has stood still for 2 s, at
+most 10 s after its first piece was seen. `Timing::settled` (`progress.rs`) is
+the one place that says so, and every save asks it, a deletion and a rename's
+saves too. Threat: a script, an editor or a sync service empties the page's file, or
+appends to it, and writes it in several pieces. A save renames a new file into
+place, so what the program writes afterwards goes into a file nobody sees.
+
+- *What counts as another program's write:* the file's modification time or
+  length is not the one Tine left at its own save or found at its last read
+  (`HostIo::rewritten`). So a first piece equal to a text Tine knows counts too. The
+  look is taken at each read and once more right before a save's rename: one more
+  file metadata call per save, no read, write, flush or hash. A page nobody else
+  writes never waits. A program that only sets a file's time makes one save wait 2 s.
+- *A file that is gone is no text:* its removal starts no wait and ends one that runs;
+  a program that writes the file anew starts one with its first piece, also an empty one.
+- *While it waits,* the page has a draft from the first moment, also in a stop. If
+  the file gets another text meanwhile, the page is a live conflict, below.
+- *Only while a draft has its words.* Words that no draft has are in memory only, so
+  their save waits for the program at most 1 s, about as long as typed text waits on any
+  page (`Timing::held_until`). That is so when no draft can be made: the draft worker is
+  occupied with another page's record, the page's draft fails, or the recovery folder
+  is unavailable.
+- *What waits for a save* outlasts it. The bound comes from the longest wait
+  (`LONGEST_MS`): `OPERATION_WAIT` (12 s) is 2 s longer. It bounds a host operation (deletion, rename,
+  merge), the window's flush for `tine` (`FLUSH_WAIT`) and an open of an overlapping
+  graph. Quick Capture asks for 15 s, closing for 30 s; a switch and a restore have no
+  bound of their own.
+- *Assumed:* a program does not pause for more than 2 s inside a write, does not
+  write for more than 10 s, and is not half way when the page is first opened; and a
+  draft can be made within 1 s.
+  Otherwise the rest of what it writes is lost.
+- *Not seen:* a first piece of the same length as Tine's own save, written within the same
+  step of the file system's clock (4 ms on Linux, up to 2 s on a FAT volume): neither the
+  text nor the metadata tells it from that save.
+
+Proof `crates/tine-pagehost/src/page_host/binding_writer_tests.rs`.
 
 **Live conflicts (GH #875).** Every successful disk observation uses the host's
 exact-byte read table: disk equal to the saved base clears the conflict while
@@ -2041,10 +2079,10 @@ files do, and hold when the recovery folder takes no more writes:
 So no save and no input waits for a record to be removed, or for one that cannot
 be made. While the newest record of a page holds another text than the page, or
 the text was typed before a slow save ended (a step over 1 s; input
-admitted up to 0.5 s after it counts), a due save first writes the page's record
+admitted up to 0.5 s after it counts), or the save waits for another program, a due save first writes the page's record
 (model `recordFirst`) and waits until it is durable or given up. It runs at once when
-draft I/O is down or failing for that page, during a stop, and for a page held
-back by a rename. What is left of a draft write after its outcome is certain
+draft I/O is down or failing for that page, during a stop (unless it waits for
+another program), and for a page held back by a rename. What is left of a draft write after its outcome is certain
 (removing vehicles, retrying their sync, copying a retired operation's other
 records) holds up only other draft writes, never a save or input. What needs a
 record of its own fails or waits instead: a block moved between pages is refused
@@ -2648,7 +2686,7 @@ by I-9's typed failure paths.
 | `src-tauri::backup::restore_hosted` restore stop (STEP3 §7, R7) | Only with a running page host. A drained edit whose save fails (disk error) or conflicts (external-editor race), an unretired draft, or a known draft copy whose census could not be synced (power loss, M2), at the restore stop: restore nothing, keep the host, and name the pages (today's restore aborts when its flush fails). The binding's host lock is held throughout (S8), so a writer, a retirement or another restore waits for this outcome. A fresh host that cannot start after the restore (an app-data disk error) is reported, and page writers then refuse until the graph is reopened (row above). Proof `src-tauri/src/backup/restore.rs` `a_restore_holds_the_host_gate_until_one_fresh_host_runs`. |
 | `src-tauri::portable` portable Windows app data (GH #719) | A disk error or a filesystem the user cannot write (a write-protected stick, a read-only share): a portable `tine-data` folder that cannot take a file stops the launch in `portable::preflight()` (first in `main` and `run`), before the debug log, CLI, settings or Tauri write anything, with a native error naming the folder and saying to move Tine somewhere writable. Refusal, not recovery: a fallback to the installed profile would split app state across two homes, and the next launch from a writable folder would silently leave the newer half behind. The graph is never touched. Portable identity (manual updates) holds either way. Portable mode never reads, moves or deletes existing `%APPDATA%` / `%LOCALAPPDATA%` state. |
 | `src-tauri::data_home::ensure_usable` app-data home (og I1a, master 8e1ea0bfd) | A disk error or a filesystem the user cannot write (a root-owned `~/.local/share`, a read-only mount): the app-data home is relocated for this launch to the first writable fallback (`~/.tine-data`, `$XDG_RUNTIME_DIR/tine-data`, `$TMPDIR/tine-data-<uid>`) and the frontend says where, once, stickily. Only when none is writable does the launch refuse: one sentence naming the `ErrorKind`, exit 1, instead of Tauri's setup panic. |
-| `src-tauri::state` graph binding | Two windows try to own overlapping roots, or a queued command carries an old binding generation, or a queued worker holds a binding a reopen has since adopted (`review_p1_late_old_slot_writer_cannot_bypass_adopted_reservation`, `review_p1_a_queued_restore_cannot_enter_after_slot_adoption`); refuse a wrong-graph write. A graph whose page host is still retiring (saving after its window closed) owns its root too: an open of an overlapping root first waits for it outside the registry lock, up to 10 s, telling the window it waits (`graph-open-waiting`), and is refused only past that bound, naming the graph still saving (`host_retirement` `a_stuck_retirement_refuses_an_overlapping_open_naming_the_saving_graph`). The same root is adopted, never waited for. |
+| `src-tauri::state` graph binding | Two windows try to own overlapping roots, or a queued command carries an old binding generation, or a queued worker holds a binding a reopen has since adopted (`review_p1_late_old_slot_writer_cannot_bypass_adopted_reservation`, `review_p1_a_queued_restore_cannot_enter_after_slot_adoption`); refuse a wrong-graph write. A graph whose page host is still retiring (saving after its window closed) owns its root too: an open of an overlapping root first waits for it outside the registry lock, up to 12 s (`OPERATION_WAIT`), telling the window it waits (`graph-open-waiting`), and is refused only past that bound, naming the graph still saving (`host_retirement` `a_stuck_retirement_refuses_an_overlapping_open_naming_the_saving_graph`). The same root is adopted, never waited for. |
 | `src::carry` destination day and capture destination (og I1e, og J1, master 7bd793bd0 family) | Sync-service delivery or a journal date-format change leaves two files for today (a duplicate day), and the second one is open path-pinned under today's name. Carry and capture (quick capture, `appendToTodayJournal`, capture into a page) load the file the name resolves to (`admitPageFile`): a second file holding the name with no unsaved input is replaced by it and the write lands in the real file; one WITH unsaved input (the in-scope harm: replacing it would discard that input) refuses before any block moves or is appended, naming both files. A refused capture keeps its text in the capture window. A source page whose replacement the working set declines stops carry the same way. The duplicate-day resolver folds the pair. |
 | `src::document::workingSet` name slot (og J1, master 7bd793bd0) | The working set is keyed by name, so a second file holding a name — a duplicate day left by sync-service delivery or a journal date-format change, or a same-named page opened by path — can occupy the slot while it has uncommitted input (an edit, a save in flight, a conflict, an active editor, a component draft). `ensurePageLoaded`, `loadRoutedPage`, `loadSingle`, `loadFeed`, `appendFeed` and `restoreTodayJournalInFeed` then return a typed `PageLoadRefusal` instead of replacing it, and nothing is published under the requested name: the journals feed keeps its previous window (on first load it shows why in place) and fills in place once the holder is replaceable (`whenPageReplaceable`), a sidebar item says why and retries, a route shows why. Replacing would discard that input; publishing would show, and save edits into, the wrong file. The PDF-notes refresh declined for an active editor, a move or a draft pin waits the same way instead of being dropped. Consumption is guarded by `src/refusedReplacement.guard.test.ts`. |
 | `src::document::host` delete input (audits L9-06, L2-04, F6) | From sending a delete until its answer, the page accepts no input through the shared `pageWritable` store boundary; the editor and sheet affordances read the same gate. A refused, waiting, pending, uncertain, superseded or thrown delete unlocks the page with its text intact. A conflicted delete does not discard first: the native boundary reads the conflicted buffer through the driver, stages its durable recovery copy outside the driver and path locks, then admits the normal revision-guarded deletion only if the buffer still equals the staged bytes and the checked disk identity still matches under the page lock. A changed buffer waits for a fresh staging attempt. Disk errors or an obstructed/unwritable recovery directory cause staging to refuse with the original conflict and input intact. A conflicted page whose file is already gone (an external editor or sync delivery deleted it) has nothing to delete: the same staging and buffer check precede Applied (`PageHost::delete` with `checked: None`); a file that reappeared refuses and keeps input (L9 review R1; proof `binding_delete_tests.rs`). Only Applied consumes the window's unsent input and retires the page; the draft remains recoverable even if an admitted deletion is pending across a crash (D-20261022-JJ6). Cost: one driver snapshot read, one recovery payload write/fsync plus directory sync outside the driver, one locked admission/identity read and the existing guarded publication. A late refusal can leave an extra copy; there is no new write path. Proof `src/document/deleteInput.test.ts`, `src/render/Block.deleteInput.test.tsx`, `binding_delete_tests.rs`. |

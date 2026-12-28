@@ -8,7 +8,7 @@ mod binding;
 pub use binding::{
     admits_version, Admission, ApplyRefusal, DiskToken, DraftOwnership, HostInputs, HostRead,
     HostReadError, Opened, PageHost, PageMail, PageOperation, PublishedRevision, Reloaded,
-    StopMode, StopState, Stopped, UnsavedPage,
+    StopMode, StopState, Stopped, UnsavedPage, OPERATION_WAIT,
 };
 pub use io::DraftStatus;
 pub use production::{drafts_dir_empty, kept_drafts, KeptDraft, KeptDraftPage};
@@ -414,6 +414,7 @@ enum Event {
     /// index, but that read is the owner's latest observation, so the
     /// publication consumer aligns the watcher's stamp with it (A-H1).
     Confirmed(PageKey),
+    Rewritten(PageKey), // Another program wrote its file, if only the same text.
     /// An operation whose caller stopped waiting (Uncertain) ended with its
     /// draft durably absent: it did not happen (PLAN-P2b-AB v2 Q2).
     OperationDropped(BTreeSet<PageKey>),
