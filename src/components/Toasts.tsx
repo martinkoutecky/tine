@@ -22,40 +22,42 @@ export function Toasts(): JSX.Element {
             // Transient toasts dismiss on any click; sticky ones only via the ✕.
             onClick={() => !t.sticky && dismissToast(t.id)}
           >
-            <span class="toast-msg">{render(t.text)}</span>
-            <Show when={(t.count ?? 1) > 1}>
-              <span class="toast-count" aria-label={tr("toast-repeat-count", { count: t.count ?? 1 })}>×{t.count}</span>
-            </Show>
-            <Show when={t.action}>
-              <button
-                class="toast-action"
-                // Stop keeps the editor's focus, as the dock's buttons do: the link goes in at its caret (GH #1127).
-                onMouseDown={(e) => { if (t.pinned) e.preventDefault(); }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  t.action!.run();
-                  if (!t.action!.stays) dismissToast(t.id);
-                }}
-              >
-                {render(toUiText(t.action!.label))}
-              </button>
-            </Show>
-            <Show when={t.kind === "error"}>
-              <button
-                class="toast-action toast-copy"
-                title={tr("toast-copy-title")}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  // The error toast stays open; the copy result is a separate note.
-                  void writeClipboardText(t.copyText ?? t.message).then(
-                    () => pushToast(msg("toast-copied"), "success"),
-                    () => pushToast(msg("toast-copy-failed"), "warn"),
-                  );
-                }}
-              >
-                {tr("toast-copy")}
-              </button>
-            </Show>
+            <div class="toast-body">
+              <span class="toast-msg">{render(t.text)}</span>
+              <Show when={(t.count ?? 1) > 1}>
+                <span class="toast-count" aria-label={tr("toast-repeat-count", { count: t.count ?? 1 })}>×{t.count}</span>
+              </Show>
+              <Show when={t.action}>
+                <button
+                  class="toast-action"
+                  // Stop keeps the editor's focus, as the dock's buttons do: the link goes in at its caret (GH #1127).
+                  onMouseDown={(e) => { if (t.pinned) e.preventDefault(); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    t.action!.run();
+                    if (!t.action!.stays) dismissToast(t.id);
+                  }}
+                >
+                  {render(toUiText(t.action!.label))}
+                </button>
+              </Show>
+              <Show when={t.kind === "error"}>
+                <button
+                  class="toast-action toast-copy"
+                  title={tr("toast-copy-title")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    // The error toast stays open; the copy result is a separate note.
+                    void writeClipboardText(t.copyText ?? t.message).then(
+                      () => pushToast(msg("toast-copied"), "success"),
+                      () => pushToast(msg("toast-copy-failed"), "warn"),
+                    );
+                  }}
+                >
+                  {tr("toast-copy")}
+                </button>
+              </Show>
+            </div>
             <Show when={!t.pinned}>
               <button
                 class="toast-close"

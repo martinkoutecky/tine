@@ -128,9 +128,10 @@ function clipboardData(clip: EditorPaste) {
 
 function textareaDriver(ta: HTMLTextAreaElement): EditorDriver {
   const input = (value: string, caret = value.length, init: EditorInput = {}) => {
+    const inputType = init.inputType ?? "insertText";
+    ta.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType }));
     ta.value = value;
     ta.setSelectionRange(caret, caret);
-    const inputType = init.inputType ?? "insertText";
     const data = init.data !== undefined ? init.data : inputType.startsWith("insert") ? value[caret - 1] ?? null : null;
     const event = init.eventKind === "plain" ? new Event("input", { bubbles: true })
       : new InputEvent("input", { bubbles: true, inputType, data });

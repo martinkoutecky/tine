@@ -57,7 +57,14 @@ pub(super) fn type_new_behind_a_slow_save(live: &Live) {
     type_into(live, NEW_PAGE, MINE);
 }
 
-/// The worker's part (`crash_worker`): type, one failed save and its record,
+/// The page can be saved again.
+fn saves_work(live: &Live) {
+    live.host.driver.shared.with_state_for_tests(|state| {
+        state.progress.host.fs.faults.remove(&Phase::PageTemp);
+    });
+}
+
+/// The worker's part (`crash_worker`): type, a failed save and its record,
 /// then `after`, and the process ends without any cleanup.
 pub(super) fn worker(live: &Live, action: &str, fault: &str) {
     let version = match action {
@@ -115,7 +122,9 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
             std::process::abort();
         }
         _ => {
-            live.faults(Phase::PageTemp, 1);
+            // A failed save is tried again by itself: no try gets through
+            // before `saves_work`.
+            live.faults(Phase::PageTemp, 10_000);
             type_into(live, PAGE, MINE)
         }
     };
@@ -136,6 +145,7 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
                 }
             }
             break_records(live, fault);
+            saves_work(live);
             live.until_disk(PAGE, MINE);
             live.submit(PAGE, BASE, version, None).unwrap();
         }
@@ -143,6 +153,7 @@ pub(super) fn worker(live: &Live, action: &str, fault: &str) {
         "older-unsaved" => {
             break_records(live, fault);
             live.submit(PAGE, BASE, version, None).unwrap();
+            saves_work(live);
         }
         _ => {}
     }

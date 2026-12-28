@@ -1420,5 +1420,5 @@ pub fn tine_text::Slot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::
 impl core::marker::Copy for tine_text::Slot
 impl core::marker::StructuralPartialEq for tine_text::Slot
 pub fn tine_text::lf_form(&str) -> alloc::borrow::Cow<'_, str>
-pub fn tine_text::paste_outline(&str, tine_text::Format, core::option::Option<bool>) -> core::option::Option<alloc::vec::Vec<tine_text::PasteNode>>
+pub fn tine_text::paste_outline(&str, tine_text::Format, &str) -> core::option::Option<alloc::vec::Vec<tine_text::PasteNode>>
 pub fn tine_text::removed_indent(&[u8], usize) -> usize

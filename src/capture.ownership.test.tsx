@@ -21,7 +21,7 @@ vi.mock("./render", () => ({
 vi.mock("./components/DatePicker", () => ({ DatePicker: () => null }));
 vi.mock("./document", () => ({
   startEditing: () => {},
-  ensurePageLoaded: () => {}, forgetPage: () => {}, loadedPage: () => ({ roots: [] }), blockSubtreeMarkdown: () => "",
+  ensurePageLoaded: () => {}, forgetPage: () => {}, clearUndoHistory: () => {}, endEdit: () => {}, loadedPage: () => ({ roots: [] }), blockSubtreeMarkdown: () => "",
   deleteBlock: () => {}, setRaw: () => {}, node: () => null,
 }));
 vi.mock("./actions/keybindings", () => ({ installKeybindings: () => () => {}, eventToBindingString: () => "" }));
