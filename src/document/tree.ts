@@ -20,7 +20,7 @@ export function rootsOf(id: string): string[] {
  * scope's fold override, else never for a force-expanded root, else the durable flag) or shown
  * as an opaque Sheet view (grid/table/board) instead of as rows. The one answer visible
  * traversals share. O(1); the Sheet answer is read only for an unfolded parent. */
-export function hidesChildrenInView(id: string, scope?: OutlineScope | null): boolean {
+function hidesChildrenInView(id: string, scope?: OutlineScope | null): boolean {
   const node = doc.byId[id];
   if (!node?.children.length) return false;
   const folded = scope?.collapsed?.(id, node.collapsed) ?? (id !== scope?.forceExpandedRoot && fileFold.drawn(id, node.collapsed));

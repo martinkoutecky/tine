@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 
 - The top block of a zoom or of a right-sidebar card now folds there: its arrow, Mod+Up and Mod+Down, Set depth and the fold commands act in that view only and write nothing to your files (it used to fold the block on its page, unseen) (#1089).
 - With `:outliner/block-title-collapse-enabled? true` in `config.edn`, a folded block shows its first line only, as in Logseq (#1135).
+- A paste into a block is now an Undo step of its own, and so is text you cut or drop there: Undo takes back the paste and leaves what you typed before it, and what you type after it is another step. Undo also puts the caret back where it stood before the change.
 - Folding a section under today's journal now folds its block on the Journal sections page, so it stays folded tomorrow and after a restart, and `config.edn` default queries no longer forget their fold each day (#957).
 - A `#+BEGIN_QUERY` block stays a query when the block has rows of its own: a fold, an `id::` or another property, a date or a task word, before or after the query. It used to show the query's source, here and in the published site. Its bullet has a fold arrow, as a `{{query}}` block's has (#957).
 - A new **Collapse (one level)** command folds the deepest open level under the block you are in; the command of that name before is now **Collapse children** and keeps its keys (#1022).
@@ -621,6 +622,8 @@ The first Tine 0.10 Beta, with every fix in stable 0.9.0. CodeMirror becomes the
 
 ### Fixed
 
+- Undo in Quick Capture no longer brings a capture of several blocks that you filed or threw away back into the next one.
+- Leaving a block after Undo no longer empties Redo when Tine puts a SCHEDULED or DEADLINE line in its place or takes off empty lines at the end. That tidying is no longer an Undo step.
 - On Android, Search and Commands opened while editing accept typing straight away; before, the search field stayed empty (UI-CM6-PALETTE-FOCUS-HANDOFF-1116).
 - While you type in the CodeMirror editor, the caret stays visible below the sticky notice and pinned parent blocks, as it does in the classic editor (UI-CM6-CARET-REVEAL-SCROLL-HANDLER-1116).
 - A page link with a label, Org `[[Page][label]]` or Markdown `[label](Page)`, now renders as a page reference with the Show brackets setting, and opens the page, like a plain `[[Page]]` link (#966).

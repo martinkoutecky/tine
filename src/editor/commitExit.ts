@@ -5,6 +5,8 @@ import { leadingMarker } from "../markers";
 import { normalizePlanning } from "./planning";
 import type { propertyEditorSession } from "../document";
 
+export type UndoStep = NonNullable<Parameters<typeof setRaw>[2]>["step"];
+
 /** Retain the accepted task state through incomplete typed markers. setRaw
  * owns the clock transition and always receives the current reattached history. */
 function editorMarkerBaseline(initial: string, format: Format): (raw: string) => string {
@@ -28,7 +30,7 @@ export function editorCommit(e: {
   const baseline = editorMarkerBaseline(rawBeforeCommit, format());
   const recovery = editorCommitRecovery(id, e.element, binding.current, e.buffer);
   const writable = () => binding.writable() && blockWritable(id);
-  const stage = (text: string): PendingEdit => {
+  const stage = (text: string, step?: UndoStep): PendingEdit => {
     const raw = binding.node().raw;
     const unchanged = (): PendingEdit => ({ raw, editorText: text, write() {} });
     if (!writable()) return unchanged();
@@ -40,13 +42,14 @@ export function editorCommit(e: {
     const settled = rawToWrite(id, next, { markerBaseline: baseline(raw) });
     return { raw: settled, editorText: text, write: () => e.write(() => {
       rawBeforeCommit = binding.node().raw;
-      setRaw(id, settled, { timetracking: false });
+      setRaw(id, settled, { timetracking: false, step });
     }, calc) };
   };
-  return { stage, commit: (text: string) => stage(text).write(), writable, recovery, rawBeforeCommit: () => rawBeforeCommit };
+  return { stage, commit: (text: string, step?: UndoStep) => stage(text, step).write(), writable, recovery, rawBeforeCommit: () => rawBeforeCommit };
 }
 
-/** Normalize only a real exit, never a literal body or an occurrence handoff.
+/** Normalize only a real exit, never a literal body or an occurrence handoff. What was typed is the user's edit; putting
+ * it in order is not, also after an Undo that brought back a text in the middle of an edit.
  * Header validation and cleanup use the same document boundary in both editors. */
 export function commitBlockEditorExit(ctx: {
   id: string;
@@ -54,8 +57,9 @@ export function commitBlockEditorExit(ctx: {
   format: Format;
   literal: boolean;
   handoff: boolean;
-  commit(text: string): void;
+  commit(text: string, step?: UndoStep): void;
 }): void {
-  ctx.commit(ctx.literal || ctx.handoff ? ctx.text : normalizePlanning(ctx.text, ctx.format));
+  ctx.commit(ctx.text);
+  if (!ctx.literal && !ctx.handoff) ctx.commit(normalizePlanning(ctx.text, ctx.format), "none");
   if (!ctx.handoff) finishPageHeaderEdit(ctx.id);
 }

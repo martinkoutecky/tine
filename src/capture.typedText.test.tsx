@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { mountCapture } from "./tests/captureApp";
 import { maybeEditorIn } from "./tests/editorDriver";
-import { ensurePageLoaded, forgetPage, loadedPage, node, undo } from "./document";
+import { ensurePageLoaded, forgetPage, loadedPage, node, redo, undo } from "./document";
 import { CAPTURE_SCRATCH_NAME, createCaptureScratchPage, type CaptureBlock } from "./captureSeed";
 import { generatedOutline, OUTLINES } from "./tests/captureOutlines";
 import type { BlockDto } from "./types";
@@ -263,4 +263,42 @@ it.each([
   ways["a click elsewhere"]();
   await vi.waitFor(() => expect(h.hide).toHaveBeenCalledOnce());
   expect(await files()).toEqual([{ title: "", text: "- slow disk, and more" }]);
+});
+
+/** What the browser reports for a paste, which is a step of its own. */
+const pasteText = async (whole: string) => { const editor = await vi.waitFor(() => { const it = maybeEditorIn(document.body); expect(it).toBeTruthy(); return it!; }); editor.focus(); editor.input(whole, undefined, { inputType: "insertFromPaste" }); };
+const empty = async () => { throwAway()?.click(); await vi.waitFor(async () => expect(await files()).toEqual([])); expect(raws()).toEqual([[""]]); };
+const acknowledge = (sent: { id: string }) => h.listeners.get("quick-capture-ack")!({ payload: { id: sent.id, ok: true } });
+const sendNow = () => sentNow(h.emitted.filter(({ event }) => event === "quick-capture").length);
+
+it("Undo in the next capture does not bring back a pasted one that was filed", async () => {
+  await empty();
+  await pasteText("filed line");
+  acknowledge(await sendNow());
+  await vi.waitFor(() => expect(raws()).toEqual([[""]]));
+  show();
+  await typeText("next line");
+  for (let n = 0; n < 5; n++) { undo(); expect(raws()).toEqual([[""]]); }
+  redo();
+  expect(raws()).toEqual([["next line"]]);
+});
+
+it("nor one that was thrown away", async () => {
+  await empty();
+  await pasteText("thrown line");
+  await empty();
+  await typeText("next line");
+  for (let n = 0; n < 5; n++) { undo(); expect(raws()).toEqual([[""]]); }
+});
+
+it("nor what was filed while more was typed", async () => {
+  await empty();
+  await pasteText("filed line");
+  const sent = await sendNow();
+  await pasteText("filed line, and more");
+  acknowledge(sent);
+  await vi.waitFor(() => expect(raws()).toEqual([[", and more"]]));
+  await typeText(", and more yet");
+  for (let n = 0; n < 5; n++) { undo(); expect(raws()).toEqual([[", and more"]]); }
+  await empty();
 });
