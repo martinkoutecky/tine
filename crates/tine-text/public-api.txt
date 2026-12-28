@@ -678,6 +678,7 @@ pub fn tine_text::editor_text::join_session(&str, &str, bool, &str, &tine_text::
 pub fn tine_text::editor_text::join_with(&str, &str, bool, &tine_text::block_regions::BlockRegions) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn tine_text::editor_text::js_blank(&str) -> bool
 pub fn tine_text::editor_text::js_trim(&str) -> &str
+pub fn tine_text::editor_text::org_openings(&str) -> core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub fn tine_text::editor_text::raw_to_visible_with(&str, bool, &tine_text::block_regions::BlockRegions, &tine_text::editor_text::HidePolicy, usize) -> usize
 pub fn tine_text::editor_text::reusable_host(&str, bool) -> core::option::Option<alloc::string::String>
 pub fn tine_text::editor_text::set_text(&str, bool, &str) -> core::result::Result<alloc::string::String, alloc::string::String>

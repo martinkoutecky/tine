@@ -1307,6 +1307,19 @@ impl<'a> Pasted<'a> {
     }
 }
 
+/// The blocks an Org page holds once `raw` is one of its blocks: `raw`'s own text, then the text of each line
+/// of its body that opens a block there, without the stars. `None` when no line does. O(block bytes) when a
+/// body line begins with a star.
+pub fn org_openings(raw: &str) -> Option<Vec<String>> {
+    if !raw.contains("\n*") && !raw.contains("\r*") {
+        return None;
+    }
+    let text = ["* ", raw].concat();
+    let page = crate::outline::page(&text, crate::Format::Org).ok()?;
+    let blocks = 0..page.slots().len();
+    (blocks.len() > 1).then(|| blocks.map(|n| page.content(&text, page.block(n))).collect())
+}
+
 /// Set or clear the block's own list type using parser-owned metadata placement.
 /// O(block bytes). OG writes the property at `outliner/core.cljs:420-433` (6e7afa8eb).
 pub fn with_list_type(raw: &str, is_org: bool, value: Option<&str>) -> Result<String, Refusal> {

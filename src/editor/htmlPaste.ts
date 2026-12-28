@@ -1,6 +1,5 @@
 import DOMPurify from "dompurify";
 import TurndownService from "turndown";
-import { highlightedCodeBlock } from "turndown-plugin-gfm";
 import type { Format } from "../types";
 
 export const HTML_PASTE_LIMITS = {
@@ -19,6 +18,7 @@ const TAGS = [
 const ATTRS = ["href", "title", "colspan", "rowspan", "src", "alt", "style"];
 const STRUCTURAL = "p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,table,img";
 const OWN_LINES = "blockquote,pre,table,hr";
+const NOT_CODE = "img,p,div,h1,h2,h3,h4,h5,h6,li," + OWN_LINES;
 
 function withinDomBounds(root: ParentNode): boolean {
   let count = 0;
@@ -32,60 +32,14 @@ function withinDomBounds(root: ParentNode): boolean {
   return true;
 }
 
-/** A `<br>`, and a line end of a `<pre>`, in the text being converted: Turndown merges the newlines it meets. */
-const BREAK = "\0", PRE_LINE = "\x01";
+/** A `<br>` in the text being converted, a character no HTML parser delivers: Turndown merges the newlines it meets. */
+const BREAK = "\0";
 /** Between two texts stands one line end or one blank line, however many breaks and block edges lie there. Blank lines
  * around the text go; the first line keeps its indentation, which is a list item's depth. */
-const lines = (content: string) => content.replace(/\0 /g, BREAK).replace(/[\s\0]+/g, run =>
+const lines = (content: string) => content.replace(/[\s\0]+/g, run =>
   !run.includes(BREAK) ? run : (/\n[^]*\n|\0[^]*\0/.test(run) ? "\n\n" : "\n") + /[^\n\0]*$/.exec(run)![0])
-  .replaceAll(PRE_LINE, "\n").replace(/^(?:[^\S\n]*\n)+/, "").trimEnd();
-const oneLine = (content: string) => content.replace(/\s*[\n\0][\s\0]*/g, " ").trim();
+  .replace(/^(?:[^\S\n]*\n)+/, "").trimEnd();
 const indented = (content: string) => content.replace(/\n/g, "\n  ");
-/** A `|` in a table cell would end the cell; Logseq and Tine show this as `|`, but not after a backslash. */
-const spellPipes = (content: string) => content.replace(/(\\?)\|/g, (_, slash) => `${slash && "\\ "}\\vert{}`);
-const inCell = (node: Node) => !!node.parentElement?.closest("th,td");
-
-/** Lays the table out as the browser does and gives every place a cell: an empty one where a merged cell reaches or a
- * short row ends. A column in which no cell begins is not there. Throws at more places than a paste may have nodes. */
-function layOutTable(table: HTMLTableElement): void {
-  const rows = [...table.rows], begins = new Set<number>();
-  let reaching: { from: number; to: number; rows: number }[] = []; // the merged cells above that reach into this row, by column
-  const placed = rows.map((row, i) => {
-    if (row.parentElement !== rows[i - 1]?.parentElement) reaching = []; // no cell reaches out of its `<tbody>`
-    const cells = new Map<number, Element>(), begun: typeof reaching = [];
-    let column = 0, next = 0;
-    for (const cell of row.cells) {
-      for (; next < reaching.length && reaching[next].from <= column; next++) column = Math.max(column, reaching[next].to);
-      cells.set(column, cell);
-      begins.add(column);
-      begun.push({ from: column, to: column += cell.colSpan, rows: cell.rowSpan || Infinity });
-    }
-    if (begins.size * rows.length > HTML_PASTE_LIMITS.nodes) throw new RangeError("table too large");
-    reaching = [...reaching, ...begun].filter(cell => --cell.rows > 0).sort((a, b) => a.from - b.from);
-    return cells;
-  });
-  const columns = [...begins].sort((a, b) => a - b);
-  rows.forEach((row, i) => row.replaceChildren(...columns.map(column => placed[i].get(column) ?? table.ownerDocument.createElement("td"))));
-  table.replaceChildren(...table.caption ? [table.caption] : [], ...rows); // as drawn: a `<tfoot>` is last wherever it is written
-  rows[0]?.after(rows[0].cloneNode(true)); // the first row is the header, and a rule follows it
-  for (const cell of table.rows[1]?.cells ?? []) cell.textContent = "---";
-}
-
-/** Readies a cell for its one line: its code, `<code>` and `<pre>` alike, becomes pieces that hold their exact text in
- * `title`, parted by pipes and links, and a table inside it becomes text. */
-function readyCell(cell: Element): void {
-  for (const inner of cell.querySelectorAll("tr, th, td")) inner.replaceWith(BREAK, ...inner.childNodes, BREAK);
-  for (const code of cell.querySelectorAll("pre, code")) {
-    for (const inner of code.querySelectorAll(":not(a, img)")) inner.replaceWith(...inner.childNodes);
-    code.normalize();
-    for (const holder of [code, ...code.querySelectorAll("a")]) for (const text of [...holder.childNodes]) if (text.nodeType === Node.TEXT_NODE)
-      text.replaceWith(...text.textContent!.split(/(\|)/).map(part => part === "|" || !part.trim() ? part
-        : Object.assign(cell.ownerDocument.createElement("code"), { title: part.replace(/\n/g, " "), textContent: "x" })));
-    code.replaceWith(...code.nodeName === "PRE" ? [BREAK, ...code.childNodes, BREAK] : code.childNodes);
-  }
-  for (const name of ["href", "src", "alt"]) for (const node of cell.querySelectorAll(`[${name}*="|"]`))
-    node.setAttribute(name, name === "alt" ? spellPipes(node.getAttribute(name)!) : node.getAttribute(name)!.replaceAll("|", "%7C"));
-}
 
 /** Clipboard HTML written as Markdown, with links and emphasis in the page's
  * format; what it becomes is the paste reader's answer (`pastedPlainBlocks`, as
@@ -112,17 +66,23 @@ export function htmlAsMarkdown(html: string, plain: string, format: Format = "md
     headingStyle: "atx",
     hr: "---",
   });
-  service.use(highlightedCodeBlock);
-  // The file reader's own bullet: `- ` for every item, two spaces per depth. A list may also stand directly in a
-  // list (Google Docs), where only its place gives the depth.
-  service.addRule("listItem", { filter: "li", replacement: content => `- ${indented(lines(content).trimStart())}\n` });
-  service.addRule("listInList", {
-    filter: node => node.matches("ul > ul, ul > ol, ol > ul, ol > ol"),
-    replacement: content => `\n  ${indented(lines(content))}\n`,
-  });
+  service.addRule("break", { filter: "br", replacement: (_, node) => node.closest("pre") ? "\n" : node.closest("code") ? " " : BREAK });
+  // The file reader's own bullet: `- ` for every item, two spaces per depth. A list may also stand directly in a list
+  // (Google Docs), where only its place gives the depth. In a quote or a cell a marker opens no block: Turndown's stays.
+  const inOutline = (selector: string) => (node: Node) => (node as Element).matches(selector) && !node.parentElement!.closest("blockquote,th,td");
+  service.addRule("listItem", { filter: inOutline("li"), replacement: content => `- ${indented(lines(content).trimStart())}\n` });
+  service.addRule("listInList", { filter: inOutline("ul > ul, ul > ol, ol > ul, ol > ol"), replacement: content => `\n  ${indented(lines(content))}\n` });
   service.addRule("quote", { filter: "blockquote", replacement: content => `\n\n${lines(content).replace(/^/gm, "> ")}\n\n` });
-  service.addRule("tableCell", { filter: ["th", "td"], replacement: content => ` ${spellPipes(oneLine(content))} |` });
-  service.addRule("tableRow", { filter: "tr", replacement: content => `\n|${content}` });
+  // A table is Markdown when it is plain: no merged cell, and every cell one line without a pipe. Any other stays
+  // HTML, which Logseq and Tine show as it is.
+  const cells = new Map<Node, string>();
+  service.addRule("tableCell", { filter: ["th", "td"], replacement: (content, node) => { cells.set(node, lines(content).trim()); return ""; } });
+  service.addRule("table", { filter: "table", replacement: (caption, node) => {
+    const all = [...(node as HTMLTableElement).rows].map(row => [...row.cells]), width = Math.max(0, ...all.map(row => row.length));
+    if (all.flat().some(cell => cell.colSpan !== 1 || cell.rowSpan !== 1 || /[\n|]/.test(cells.get(cell)!))) return `\n\n${node.title}\n\n`;
+    const [first = "", ...rest] = all.map((row, i) => `| ${Array.from({ length: i ? row.length : width }, (_, x) => cells.get(row[x]) ?? "").join(" | ")} |`);
+    return `\n\n${caption}\n\n${[first, `|${" --- |".repeat(width)}`, ...rest].join("\n")}\n\n`;
+  } });
   // OG 0.10.9 html_parser.cljs:138-148 emits format-aware labelled links,
   // including URL-equals-label, and ignores the optional HTML title.
   service.addRule("formattedLink", {
@@ -130,30 +90,19 @@ export function htmlAsMarkdown(html: string, plain: string, format: Format = "md
     replacement: (content, node) => {
       const href = node.getAttribute("href");
       if (!href) return content;
-      const link = (text?: string) => format === "org" ? `[[${href}]${text === undefined ? "" : `[${text}]`}]` : `[${text ?? href}](${href})`;
-      const [, before, inner, after] = /^([\s\0]*)([^]*?)([\s\0]*)$/.exec(content)!, label = oneLine(inner);
-      // A label cannot hold a pipe: it stands as the cell's text, and the address follows it.
-      return before + (inCell(node) && /\||\\vert\{\}/.test(label) ? `${label} ${link()}` : link(label)) + after;
+      const [, before, inner, after] = /^([\s\0]*)([^]*?)([\s\0]*)$/.exec(content)!, label = inner.replace(/\s*[\n\0][\s\0]*/g, " ");
+      return before + (format === "org" ? `[[${href}][${label}]]` : `[${label}](${href})`) + after;
     },
   });
-  // Emphasis does not reach over a line end, nor in a cell over a pipe, and a backslash would undo its closing mark.
+  // Emphasis does not reach over a line end, and a backslash would undo its closing mark.
   for (const [tags, md, org] of [["strong,b", "**", "*"], ["em,i", "_", "/"], ["del,s,strike", "~", "+"]])
-    service.addRule(tags, {
-      filter: node => node.matches(tags),
-      replacement: (content, node) => {
-        const mark = node.parentElement?.closest(tags) ? "" : format === "org" ? org : md;
-        return content.split(inCell(node) ? /(\\*(?:\s*[\0|]\s*|$))/ : /(\\*(?:\s*[\0\x01]\s*|$))/)
-          .map((part, i) => i % 2 || !part.trim() ? part : mark + part + mark).join("");
-      },
-    });
-  service.addRule("inlineCode", {
-    filter: node => node.nodeName === "CODE" && node.parentNode?.nodeName !== "PRE" && (format === "org" || inCell(node)),
-    replacement: (_content, node) => {
-      const text = inCell(node) ? node.title : node.textContent!.trim();
-      if (format === "org") return `~${text}~`;
-      const ticks = "`".repeat(1 + text.split(/[^`]+/).reduce((most, run) => Math.max(most, run.length), 0));
-      return /^`|`$/.test(text) ? `${ticks} ${text} ${ticks}` : ticks + text + ticks;
-    },
+    service.addRule(tags, { filter: node => node.matches(tags), replacement: (content, node) => {
+      const mark = node.parentElement?.closest(tags) ? "" : format === "org" ? org : md;
+      return content.split(/(\\*(?:\s*[\0\n]\s*|$))/).map((part, i) => i % 2 || !part.trim() ? part : mark + part + mark).join("");
+    } });
+  if (format === "org") service.addRule("orgInlineCode", {
+    filter: node => node.nodeName === "CODE" && node.parentNode?.nodeName !== "PRE",
+    replacement: content => content.replace(/^(\s*)([^]*\S)(\s*)$/, "$1~$2~$3"),
   });
   service.addRule("safeImage", {
     filter: "img",
@@ -176,18 +125,22 @@ export function htmlAsMarkdown(html: string, plain: string, format: Format = "md
   service.escape = (value: string) => value;
   let markdown: string;
   try {
-    // Google Docs wraps every copy in a `<b>` that is not bold.
-    for (const bold of doc.querySelectorAll("b")) if (bold.style.fontWeight === "normal") bold.replaceWith(...bold.childNodes);
-    for (const br of doc.querySelectorAll("br")) br.replaceWith(br.closest("pre") ? "\n" : br.closest("code") ? " " : BREAK);
+    // Google Docs wraps every copy in a `<b>` that is not bold. No other style is written.
+    for (const node of doc.querySelectorAll<HTMLElement>("[style]"))
+      if (node.nodeName === "B" && node.style.fontWeight === "normal") node.replaceWith(...node.childNodes);
+      else node.removeAttribute("style");
+    // One line of the file, so no line of it opens a block; from the first `<pre>` to the last a line end is spelled out.
+    for (const table of doc.querySelectorAll("table")) if (!table.parentElement!.closest("table"))
+      table.title = table.outerHTML.replace(/<pre[^]*<\/pre>/, pre => pre.replace(/\r\n?|\n/g, "&#10;")).replace(/[\r\n]+/g, " ");
     // Code beside code is one piece: the closing and the opening mark would read as another mark.
     for (const code of doc.querySelectorAll("code")) if (code.previousSibling?.nodeName === "CODE") code.prepend(...code.previousSibling.childNodes);
-    for (const table of doc.querySelectorAll("table")) if (!inCell(table)) layOutTable(table);
-    for (const cell of doc.querySelectorAll("th, td")) if (!inCell(cell)) readyCell(cell);
-    for (const pre of doc.querySelectorAll("pre")) {
-      const first = [...pre.childNodes].find(node => node.textContent!.trim());
-      if (first?.nodeName === "CODE") { first.textContent = pre.textContent; pre.replaceChildren(first); }
-      else pre.innerHTML = pre.innerHTML.replaceAll("\n", PRE_LINE);
-    }
+    // Turndown makes a code block of a `<pre>` that starts with `<code>`: of one that holds only text, and of no other.
+    for (const pre of doc.querySelectorAll("pre"))
+      if (pre.querySelector(pre.firstChild?.nodeName === "CODE" ? NOT_CODE : ":not(span):not(code):not(br)")) pre.prepend("");
+      else {
+        for (const br of pre.querySelectorAll("br")) br.replaceWith("\n");
+        pre.replaceChildren(Object.assign(doc.createElement("code"), { textContent: pre.textContent }));
+      }
     markdown = lines(service.turndown(doc.body));
   } catch {
     return null;

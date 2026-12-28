@@ -1,5 +1,5 @@
 import { msg, t } from "../i18n";
-import { blockIsGridView, blockPageReadOnly, blockProperty, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, heldBlocks, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
+import { blockIsGridView, blockPageReadOnly, blockProperty, commitClipboardWrite, deleteBlock, deleteRoots, formatForBlock, heldBlocks, insertEditorOutline, insertEmptyChildBlock, insertOutlineChildren, depthOf, replaceChildOrders, setRaw, blockWritable, setBlockProperty, undo, withUndoUnit, node as docNode } from "../document";
 import { copyRich, type SheetPoint } from "../actions";
 import { SHEET_CELL_HIDE, FORM_MANAGED, fitsUnderDepthCap, hideKeys, joinProps, splitProps, splitLogbook, parseOutline, type OutlineNode } from "../text";
 import { authoredBlockExcerpt } from "../render/block";
@@ -112,6 +112,22 @@ function rawForCellTransfer(id: string): string {
   // Transport keeps authored metadata even when the textarea hides it.
   const parts = splitProps(raw, FORM_MANAGED, formatForBlock(id));
   return joinProps(parts.visible, splitLogbook(parts.hidden, "md").drawers, formatForBlock(id));
+}
+
+/** Puts a copied cell in the place of a childless one, which keeps its own hidden properties. The outline insert
+ *  writes it, so its text and children are what the page reads back; it reads the whole page, so a cell of one line,
+ *  which can hold no other block, is written as it is. False, after a toast, when the insert refuses. */
+function placeCell(id: string, cell: OutlineNode): boolean {
+  if (!cell.children.length && !cell.raw.includes("\n")) { writeCellVisible(id, cell.raw); return true; }
+  const fmt = formatForBlock(id), hidden = splitProps(docNode(id)?.raw ?? "", SHEET_CELL_HIDE, fmt).hidden;
+  const write = (raw: string) => setRaw(id, raw, { timetracking: false });
+  write("");
+  writeCellVisible(id, cell.raw);
+  const placed = insertEditorOutline(id, [{ raw: docNode(id)!.raw, children: cell.children }], { raw: "", write: () => write("") }, "sheet:paste-cell",
+    { tooDeep: msg("sheet-pasted-outline-is-too-deep"), refused: msg("editor-block-pasted-outline-was-refused") });
+  if (placed !== id) return false;
+  if (hidden) write(joinProps(docNode(id)!.raw, hidden, fmt));
+  return true;
 }
 
 function escapeHtml(s: string): string {
@@ -762,8 +778,7 @@ export function splatStructuralSheetSelection(
           const srcCell = row.children[c];
           const target = materializeCell(sel.gridId, anchor.row + r, anchor.col + c);
           if (!target) return false;
-          writeCellVisible(target, srcCell.raw);
-          if (srcCell.children.length && !insertOutlineChildren(target, srcCell.children)) return false;
+          if (!placeCell(target, srcCell)) return false;
         }
       }
       return { overwroteNonEmpty };

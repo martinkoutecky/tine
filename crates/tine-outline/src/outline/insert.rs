@@ -58,6 +58,29 @@ pub fn fits(nodes: &[OutlineNode], first: usize) -> bool {
     paste_nodes(nodes, first, false).all(|(_, depth, _)| depth < OUTLINE_MAX_DEPTH)
 }
 
+/// `nodes` as an Org page reads them: a body line that opens a block there is a
+/// child of the block it stood in, before that block's own children, so saving
+/// and reading the page again changes no block. O(pasted bytes).
+fn org_nodes(nodes: &[OutlineNode]) -> Vec<OutlineNode> {
+    let read = |node: &OutlineNode| {
+        let block = |raw, children| OutlineNode {
+            format: node.format,
+            ..OutlineNode::new(raw, children)
+        };
+        let mut texts = editor_text::org_openings(&node.raw)
+            .unwrap_or_else(|| vec![node.raw.clone()])
+            .into_iter();
+        let own = texts.next().unwrap_or_default();
+        let mut children: Vec<_> = texts.map(|raw| block(raw, vec![])).collect();
+        children.extend(org_nodes(&node.children));
+        OutlineNode {
+            key: node.key.clone(),
+            ..block(own, children)
+        }
+    };
+    nodes.iter().map(read).collect()
+}
+
 /// Distinct ID claims to look up before insertion, including non-primary rows.
 /// O(pasted bytes). A quarantined node refuses the whole lookup.
 pub fn paste_ids(nodes: &[OutlineNode], org: bool) -> Option<Vec<String>> {
@@ -157,6 +180,89 @@ mod tests {
     }
 
     #[test]
+    fn an_insert_gives_the_blocks_a_reopened_org_page_has() {
+        const LINES: [&str; 12] = [
+            "* a",
+            "** b",
+            "*",
+            "***\tc",
+            "  * d",
+            "- e",
+            "# F",
+            "text",
+            "",
+            "#+BEGIN_SRC",
+            "#+END_SRC",
+            "* \u{17e} g",
+        ];
+        fn dto(p: &OutlinePage, keys: &[String]) -> Vec<tine_text::DocBlock> {
+            let block = |key: &String| {
+                let mut b = tine_text::DocBlock::new(p.blocks[key].raw.clone());
+                b.children = dto(p, &p.blocks[key].children);
+                b
+            };
+            keys.iter().map(block).collect()
+        }
+        fn rows(blocks: &[tine_text::DocBlock], depth: usize, out: &mut Vec<(usize, String)>) {
+            for b in blocks {
+                out.push((depth, b.raw().trim_end_matches('\n').to_string()));
+                rows(&b.children, depth + 1, out);
+            }
+        }
+        let (mut seed, mut opened) = (7usize, 0);
+        let mut pick = |n: usize| {
+            seed = (seed * 1_103_515_245 + 12_345) % (1 << 31);
+            (seed >> 8) % n
+        };
+        for _ in 0..3000 {
+            let mut text = |title: &str| {
+                let mut lines = vec![title];
+                (0..pick(6)).for_each(|_| lines.push(LINES[pick(LINES.len())]));
+                lines.join("\n")
+            };
+            // An unclosed literal reaches over the blocks after it, however they came to be.
+            let blocks = [text("one"), text("two"), text("")];
+            if blocks
+                .iter()
+                .any(|b| b.contains("#+") && !b.ends_with("#+END_SRC"))
+            {
+                continue;
+            }
+            let [one, two, three] = blocks;
+            let child = OutlineNode::new(two, vec![]);
+            let nodes = vec![
+                OutlineNode::new(one.clone(), vec![child]),
+                OutlineNode::new(three, vec![]),
+            ];
+            let mut p = page();
+            p.format = Format::Org;
+            let verb = Verb::InsertOutline {
+                place: Place::After { key: "a".into() },
+                blocks: nodes,
+                live_ids: vec![],
+                source: Source::Imported,
+                host: HostRule::Keep,
+                host_referenced: false,
+            };
+            apply(&[p.clone()], &verb, &Default::default())
+                .unwrap()
+                .apply_to(&mut p);
+            opened += usize::from(p.blocks.len() > 4);
+            let doc = tine_text::Document {
+                pre_block: None,
+                roots: dto(&p, &p.roots),
+                org: true,
+            };
+            let (mut before, mut after) = (vec![], vec![]);
+            rows(&doc.roots, 0, &mut before);
+            let saved = tine_text::org::serialize_org(&doc);
+            rows(&tine_text::org::parse_org(&saved).roots, 0, &mut after);
+            assert_eq!(before, after, "{one:?}\n{saved}");
+        }
+        assert!(opened > 100, "{opened}");
+    }
+
+    #[test]
     fn moved_keys_distinct() {
         let id = "6512bd43-d9ca-0e3b-7f7a-1a2b3c4d5e6f";
         let mut first = OutlineNode::new("One".into(), vec![]);
@@ -208,11 +314,18 @@ pub(super) fn insert_outline(
     };
     cx.writable(t)?;
     let first = parent.as_deref().map_or(0, |p| cx.txs[t].depth_of(p) + 1);
+    let org = cx.txs[t].base.format.is_org();
+    let read;
+    let nodes = if org && fits(nodes, first) {
+        read = org_nodes(nodes);
+        &read
+    } else {
+        nodes
+    };
     if !fits(nodes, first) {
         return Err(Reason::DepthCap);
     }
     let imported = source == Source::Imported;
-    let org = cx.txs[t].base.format.is_org();
     let mut live: HashSet<_> = live_ids.iter().map(|id| id.to_lowercase()).collect();
     let mut moved = HashSet::new();
     let mut incoming = Vec::new();

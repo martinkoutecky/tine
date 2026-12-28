@@ -3,7 +3,8 @@ import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
 import { loadBrowserCore } from "../interface/browserCore";
 import { Block } from "../render/BlockView";
-import { appendToTodayJournal, captureToPage, flushPage, loadFeed, resetStore } from "../document";
+import { appendToTodayJournal, captureToPage, flushPage, loadFeed, loadedPage, node, resetStore, setRaw } from "../document";
+import { copySheetSelection, sheetSelectionText, splatStructuralSheetSelection } from "../sheet/mutations";
 import { appendToSelectedJournalDay } from "../document/edits/capture";
 import { admitJournalDay } from "../document/workingSet";
 import { bindTestHost } from "../document/host/wiring.test.support";
@@ -17,6 +18,8 @@ import type { EditorOriginalKey } from "../actions";
 import type { BlockDto, PageRead } from "../types";
 
 const shape = (blocks: BlockDto[]): unknown[] => blocks.map(b => [b.raw, shape(b.children)]);
+/** The page as it stands in the window. */
+const shownBlocks = (name: string) => loadedPage(name)!.roots.map(function block(id): unknown[] { return [node(id).raw, node(id).children.map(block)]; });
 const bytes = (value: string) => new TextEncoder().encode(value);
 
 async function openDiskPage(path: string, initial: string) {
@@ -146,8 +149,9 @@ async function pasteIntoEmptyBlock(format: "md" | "org", text: string, html = ""
     editor.input(draft.replace("^", ""), draft.indexOf("^"));
     if (plain) editor.keydown({ key: "v", code: "KeyV", ctrlKey: true, shiftKey: true });
     if (!editor.paste({ text, html }).defaultPrevented) editor.input(text, text.length, { inputType: "insertFromPaste" });
+    const shown = shownBlocks(page.name);
     expect(await flushPage(page.name)).toBe(true);
-    return { expectReload, reopened };
+    return { expectReload, reopened, shown };
   } finally {
     dispose?.();
     root.remove();
@@ -199,9 +203,26 @@ const rows: Row[] = [
     html: `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><style>td{mso-number-format:General}</style></head><body><table border=0 width=128 style='border-collapse:collapse'><!--StartFragment--><col width=64 span=2>${cells("td", "Month", "Savings")}${savingsRows}<!--EndFragment--></table></body></html>`, blocks: [li(savingsTable)] },
   { row: "16: a Google Sheets range", text: savingsTsv,
     html: `<google-sheets-html-origin><style type="text/css"><!--td {border: 1px solid #cccccc;}--></style><table dir="ltr" data-sheets-root="1"><colgroup><col width="100"/><col width="100"/></colgroup><tbody>${cells("td", "Month", "Savings")}${savingsRows}</tbody></table>`, blocks: [li(savingsTable)] },
-  { row: "16b: a merged title, a cell of two lines and an empty cell", text: "Savings\nJanuary first\t$250\n\t$80",
-    html: `<table><tr><td colspan=2>Savings</td></tr>${cells("td", "January<br>first", "$250")}${cells("td", "", "$80")}</table>`,
-    blocks: [li("| Savings |  |\n| --- | --- |\n| January first | $250 |\n|  | $80 |")] },
+  // A table that is not plain stays the HTML it was, in one line of the file.
+  ...([
+    ["a merged title, a cell of two lines and an empty cell", `<tr><td colspan="2">Savings</td></tr>${cells("td", "January<br>first", "$250")}${cells("td", "", "$80")}`],
+    ["a cell merged over rows", `<tr><td rowspan="2">Fruit</td><td>1</td></tr>${cells("td", "2")}`],
+    ["pipes", `${cells("th", "N|M", "V")}${cells("td", "A | B", '<a href="https://e.x/a|b">T</a>')}`],
+    ["a list", cells("td", "<ul><li>a</li><li>b</li></ul>", "c")],
+    ["a table", cells("td", `<table><tbody>${cells("td", "a", "b")}</tbody></table>`, "c")],
+    ["code of several lines", cells("td", "<pre>cd dir\n- make\n\n  x</pre>", "<pre><div>cd dir</div><div>make</div></pre>")],
+    ["code with pipes", cells("td", "<pre>a|  |b</pre>", "<pre>a|\t\t|b</pre>")],
+  ] as const).flatMap(([kind, html]) => (["md", "org"] as const).map((format): Row => ({
+    row: `a table kept as HTML: ${kind}, ${format}`, format, text: html.replace(/<[^>]*>/g, "\n"), html: `<table>\n<tbody>${html}</tbody></table>`,
+    blocks: [li(`<table> <tbody>${html.replace(/\n/g, "&#10;")}</tbody></table>`)],
+  }))),
+  { row: "a table with a short first row and a marker in a cell", text: "T\na\t1.  b", html: `<table>${cells("td", "T")}${cells("td", "a", "<ol><li>b</li></ol>")}</table>`,
+    blocks: [li("| T |  |\n| --- | --- |\n| a | 1.  b |")] },
+  { row: "a numbered list in a quote", text: "1.  first\n2.  second", html: "<blockquote><ol><li>first</li><li>second</li></ol></blockquote>", blocks: [li("> 1.  first\n> 2.  second")] },
+  { row: "an image before code in a preformatted text", text: "Status Ready\nset", html: "<pre><img src='https://e.x/s.png' alt='Status'> <code>Ready</code>\nset</pre>",
+    blocks: [li("![Status](https://e.x/s.png) `Ready`\nset")] },
+  { row: "a control character", text: "a\u0001b\nc\u0001d", html: "<p><b>a\u0001b</b></p><pre>c\u0001d</pre>", blocks: [li("**a\u0001b**"), li("```\nc\u0001d\n```")] },
+  { row: "a star line after a list into Org", format: "org", text: "x\nfootnote\nmore", html: "<ul><li>x</li></ul><p>* footnote<br>more</p>", blocks: [li("x\n", li("footnote\nmore"))] },
   { row: "17: tab-separated text alone", text: savingsTsv, blocks: [li(savingsTsv)] },
   { row: "18: a Word list", text: "•\tApple\r\no\tSmall\r\n•\tCherry\r\n", html: `<html><body>${word(1, "·", "Apple")}${word(2, "o", "Small")}${word(1, "·", "Cherry")}</body></html>`,
     blocks: ["·\u00a0\u00a0\u00a0 Apple", "o\u00a0\u00a0\u00a0 Small", "·\u00a0\u00a0\u00a0 Cherry"].map(raw => li(raw)) },
@@ -231,29 +252,10 @@ const rows: Row[] = [
   { row: "line breaks in a list item, a heading and a quote", text: "A\n\nB\nH\n\nI\nQ\n\nR", html: "<ul><li>A<br><br>B<br></li></ul><h2>H<br><br>I</h2><blockquote>Q<br><br>R</blockquote>",
     blocks: [li("A\n\nB"), li("## H\n\nI\n\n> Q\n> \n> R")] },
   { row: "line breaks in a code block", text: "a\n\nb", html: "<pre><code>a<br><br>b</code></pre>", blocks: [li("```\na\n\nb\n```")] },
-  { row: "a merged cell over rows", text: "Fruit\t1\n\t2\nNut\t3", html: `<table><tr><td rowspan=2>Fruit</td><td>1</td></tr>${cells("td", "2")}${cells("td", "Nut", "3")}</table>`,
-    blocks: [li("| Fruit | 1 |\n| --- | --- |\n|  | 2 |\n| Nut | 3 |")] },
-  { row: "merged cells over rows and columns, a covered row and a short first row", text: "T\na\tb\tc\nd\ne",
-    html: `<table><tr><td>T</td></tr><tr><td>a</td><td rowspan=3 colspan=2>b</td><td>c</td></tr><tr><td rowspan=2>d</td><td>e</td></tr><tr></tr></table>`,
-    blocks: [li("| T |  |  |\n| --- | --- | --- |\n| a | b | c |\n| d |  | e |\n|  |  |  |")] },
-  { row: "a merged cell ends with its part of the table", text: "H\tI\na\tb", html: `<table><thead><tr><th rowspan=5>H</th><th>I</th></tr></thead><tbody>${cells("td", "a", "b")}</tbody></table>`,
-    blocks: [li("| H | I |\n| --- | --- |\n| a | b |")] },
-  { row: "pipes in cells", text: "N|M\tV\nA | B\t42\nx || y\tT|S https://e.x/a%7Cb\nP|Q\tz",
-    html: `<table>${cells("td", "N|M", "V")}${cells("td", "A | B", "42")}${cells("td", "<code>x || y</code>", "<a href='https://e.x/a|b'>T|S</a>")}${cells("td", "<img src='https://e.x/p|q' alt='P|Q'>", "<pre><code>z</code></pre>")}</table>`,
-    blocks: [li("| N\\vert{}M | V |\n| --- | --- |\n| A \\vert{} B | 42 |\n| `x `\\vert{}\\vert{}` y` | T\\vert{}S [https://e.x/a%7Cb](https://e.x/a%7Cb) |\n| ![P\\vert{}Q](https://e.x/p%7Cq) | `z` |")] },
   { row: "an empty line between paragraphs under a heading and in a list", text: "H\na\n\nb\nc\n\nd\ne",
     html: "<h2>H</h2><br><div>a</div><div><br></div><div>b</div><ul><li>c<br><br><p></p><br><p>d</p></li><li>e</li></ul>", blocks: [li("## H\n\na\n\nb"), li("c\n\nd"), li("e")] },
-  { row: "line breaks in inline code", text: "a b\nk x - y", html: "<p><code>a<br><br>b</code></p><ul><li>k <code>x<br>- y</code></li></ul>", blocks: [li("`a b`"), li("k `x - y`")] },
-  { row: "a footer wider than the table, written before the rows", text: "a\tb\nc\td\nend",
-    html: `<table><tfoot><tr><td colspan="100">end</td></tr></tfoot><tbody>${cells("td", "a", "b")}${cells("td", "c", "d")}</tbody></table>`, blocks: [li("| a | b |\n| --- | --- |\n| c | d |\n| end |  |")] },
-  { row: "a backslash before a pipe in a cell", text: "foo\\|bar\tx\\|y\na\\|b\tz", html: `<table>${cells("td", "foo\\|bar", "<b>x\\|y</b>")}${cells("td", "<code>a\\|b</code>", "z")}</table>`,
-    blocks: [li("| foo\\ \\vert{}bar | **x**\\ \\vert{}**y** |\n| --- | --- |\n| `a\\`\\vert{}`b` | z |")] },
-  { row: "links whose label holds a pipe", text: "Logo | Site https://e.x/u\t| https://e.x/d", html: `<table>${cells("td", "<a href='https://e.x/u'><img src='https://e.x/s' alt='Logo | Site'></a>", "<a href='https://e.x/d'>|</a>")}</table>`,
-    blocks: [li("| ![Logo \\vert{} Site](https://e.x/s) [https://e.x/u](https://e.x/u) | \\vert{} [https://e.x/d](https://e.x/d) |\n| --- | --- |")] },
-  { row: "code in cells", text: 'printf("a  b") x\ty\na  b c\t``d` e', html: `<table>${cells("td", '<pre><code>printf("a  b")\nx</code></pre>', "<pre>\ty</pre>")}${cells("td", "<code>a  b</code><code> c</code>", "<code>``d` e</code>")}</table>`,
-    blocks: [li('| `printf("a  b") x` | `\ty` |\n| --- | --- |\n| `a  b c` | ``` ``d` e ``` |')] },
-  { row: "code of several parts", text: "a\n\n\n\nb\nc\nd", html: "<pre>a<span>\n\n\n\n</span>b</pre><pre><code>c</code>\n<code>d</code></pre>", blocks: [li("a"), li("b"), li("```\nc\nd\n```")] },
-  { row: "a table inside a cell", text: "a\tb\tc", html: `<table><tr><td><table>${cells("td", "a", "b")}</table></td><td>c</td></tr></table>`, blocks: [li("| a b | c |\n| --- | --- |")] },
+  { row: "line breaks in inline code", text: "a b\nk x - y", html: "<p><code>a<br><br>b</code></p><ul><li>k <code>x<br>- y</code></li></ul>", blocks: [li("`a  b`"), li("k `x - y`")] },
+  { row: "code of several parts", text: "a\n\n\n\nb\nc\nd", html: "<pre>a<span>\n\n\n\n</span>b</pre><pre><code>c</code>\n<code>d</code></pre>", blocks: [li("```\na\n\n\n\nb\n```\n\n```\nc\nd\n```")] },
   { row: "a Google Docs selection from a sub-item on", text: "a\na2\nb", html: "<b style='font-weight:normal'><ul><ul><li>a</li><li>a2</li></ul><li>b</li></ul></b>", blocks: [li("a"), li("a2"), li("b")] },
   { row: "a list from a third level on", text: "a\nb\nb2\nc", html: "<ul><ul><ul><li>a</li></ul><li>b</li><li>b2</li></ul><li>c</li></ul>", blocks: [li("a"), li("b"), li("b2"), li("c")] },
   // The 3 December attempt was held on these two. The first is how Tine reads the same page file.
@@ -267,7 +269,7 @@ it.each(rows.flatMap(row => ["\n", "\r\n"].map(eol => ({ ...row, eol: JSON.strin
     expect(reopened().blocks).toEqual(blocks);
     // Nothing of the clipboard's text is lost: list and heading markers, quote and code marks, table rules and a link's address aside.
     const words = (value: string) => value.replace(/\[\[[^\]]*\]\[([^\]]*)\]\]/g, "$1")
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\\vert\{\}|[\s|·•◦▪‣*#>`-]/g, "");
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<[^>]*>|&#10;|[\s|·•◦▪‣*#>`-]/g, "");
     expect(words(reopened().text)).toBe(words(text));
   });
 
@@ -337,13 +339,69 @@ it("keeps indented stars and literal source in the Org capture's original groupi
 });
 
 // Under a bullet a line is the bullet's text, in a capture as in a paste, and Org reads such a line as a headline.
-it("reads a captured star line under a bullet as an Org headline after a reopen", async () => {
+it("makes a captured star line under a bullet a child in Org", async () => {
   const { graph, page, expectReload } = await openDiskPage("pages/Inbox.org", "* Earlier\n");
   try {
     expect(await captureToPage(page.name, "- Parent\n** literal stars\n  - Child")).toBe(true);
     expectReload("* Earlier\n* Parent\n** literal stars\n** Child\n",
       [["Earlier", []], ["Parent", [["literal stars", []], ["Child", []]]]]);
   } finally { graph.free(); }
+});
+
+const BODY = ["* a", "** b", "*", "***\tc", "  * d", "- e", "  - f", "# g", "text", "", "#+BEGIN_SRC\n* h\n#+END_SRC"];
+/** Made-up texts: a title and up to six body lines, star lines, bullets and headings among them. Without a `> ` line:
+ * in an Org file the parser reads the next headline as part of such a quote, however the text came there. */
+function bodies(count: number): string[] {
+  let seed = 5;
+  const pick = (n: number) => { seed = (seed * 1664525 + 1013904223) >>> 0; return Math.floor(seed / 2 ** 32 * n); };
+  return Array.from({ length: count }, (_, i) => [`title ${i}`, ...Array.from({ length: 1 + pick(6) }, () => BODY[pick(BODY.length)])].join("\n"));
+}
+// Blank lines at a block's end are the file's layout.
+const trimmed = (blocks: unknown[]): unknown[] => (blocks as [string, unknown[]][]).map(([raw, children]) => [raw.trimEnd(), trimmed(children)]);
+const paragraphs = (text: string) => text.split("\n").map((line, i) => i % 3 ? `<p>${line}</p>` : `<ul><li>${line}</li></ul>`).join("");
+
+it.each(["md", "org"] as const)("a paste gives the blocks a reopened page has, in %s", async (format) => {
+  for (const text of bodies(60)) for (const html of ["", paragraphs(text)]) {
+    const { reopened, shown } = await pasteIntoEmptyBlock(format, text, html);
+    if (html || text.includes("\n- ")) expect(trimmed(shown), text).toEqual(trimmed(reopened().blocks));
+    resetStore();
+    vi.restoreAllMocks();
+  }
+});
+
+it("a capture into Org gives the blocks a reopened page has", async () => {
+  for (const text of bodies(60)) for (const markdown of [text, `- ${text}`]) {
+    const { graph, page, reopened } = await openDiskPage("pages/Inbox.org", "* Earlier\n");
+    expect(await captureToPage(page.name, markdown)).toBe(true);
+    expect(trimmed(shownBlocks(page.name)), markdown).toEqual(trimmed(reopened().blocks));
+    graph.free();
+    resetStore();
+    vi.restoreAllMocks();
+  }
+});
+
+it("cells copied into an Org grid give the blocks a reopened page has", async () => {
+  const drawer = ":PROPERTIES:\n:tine.view: grid\n:END:";
+  for (const text of bodies(60)) {
+    const { graph, page, reopened } = await openDiskPage("pages/Grids.org", `* From\n${drawer}\n**\n*** x\n*** y\n* To\n${drawer}\n**\n*** old\n:PROPERTIES:\n:tine.format: money\n:END:\n*** z\n`);
+    const [from, to] = page.blocks, source = from.children[0].children[0].id;
+    const copied = { kind: "range", gridId: from.id, anchor: { row: 0, col: 0 }, focus: { row: 0, col: 1 } } as const;
+    setRaw(source, text);
+    const copy = sheetSelectionText(copied).text;
+    await copySheetSelection(copied);
+    setRaw(source, "x");
+    expect(splatStructuralSheetSelection({ kind: "cell", gridId: to.id, row: 0, col: 0 }, copy)).not.toBeNull();
+    const [cell, next] = node(node(to.id).children[0]).children;
+    expect(cell).toBe(to.children[0].children[0].id);
+    expect(node(cell).raw).toContain(":tine.format: money");
+    expect(node(next).raw).toBe("y");
+    const shown = trimmed(shownBlocks(page.name));
+    expect(await flushPage(page.name)).toBe(true);
+    expect(shown, text).toEqual(trimmed(reopened().blocks));
+    graph.free();
+    resetStore();
+    vi.restoreAllMocks();
+  }
 });
 
 it("takes a clipboard snapshot only for copy", () => {

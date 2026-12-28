@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HTML_PASTE_LIMITS, htmlAsMarkdown } from "./htmlPaste";
-import { type OutlineNode, labelText, parseBody, pastedPlainBlocks } from "../text";
-import type { Block, Inline } from "../text/ast";
+import { type OutlineNode, parseBody, pastedPlainBlocks } from "../text";
+import type { Block, Inline, ListItem } from "../text/ast";
 
 /** The blocks an HTML paste makes; text that goes in at the caret is one block here. */
 const structuredHtmlOutline = (html: string, plain: string, format: "md" | "org" = "md") => {
@@ -82,21 +82,9 @@ describe("structuredHtmlOutline", () => {
     expect(outline![0].raw).toContain("| Alpha | 1 |");
   });
 
-  it.each(["md", "org"] as const)("reads a pipe in a cell back as text of that cell in %s", (format) => {
-    const [{ raw }] = structuredHtmlOutline("<table><tr><td>N|M</td><td><b>A | B</b></td></tr><tr><td><a href='https://e.x/a|b'>T|S</a></td><td><code>x|y</code></td></tr><tr><td><b><i>c|d</i></b></td><td><b><a href='https://e.x/'>U|V</a></b></td></tr></table>", "", format)!;
-    const table = parseBody(raw, format).find(block => block.kind === "table")!;
-    const rows = [table.header!, ...table.rows].map(row => row.map(cell => labelText(cell, "bare")));
-    expect(rows[0]).toEqual(["N|M", "A | B"]);
-    expect(rows[1]).toEqual(["T|S https://e.x/a%7Cb", "x|y"]);
-    expect(rows[2]).toEqual(["c|d", "U|V https://e.x/"]);
-  });
-
-  it("leaves a table to the plain text when its merged cells would fill too many places", () => {
-    const stairs = (rows: number) => `<table>${"<tr><td colspan=40 rowspan=0>x</td></tr>".repeat(rows)}</table>`;
-    expect(structuredHtmlOutline(stairs(200), "x")).toBeNull();
-    expect(structuredHtmlOutline(stairs(20), "x")).toHaveLength(1);
-    // Only the places that are there count: 30 columns, not 30,000.
-    expect(structuredHtmlOutline(`<table><tr>${"<td colspan=1000>x</td>".repeat(30)}</tr></table>`, "x")).toHaveLength(1);
+  it("writes a table of one long row and many short ones in the size of its text", () => {
+    const html = `<table><tr>${"<td>x</td>".repeat(3000)}</tr>${"<tr><td>x</td></tr>".repeat(3000)}</table>`;
+    expect(htmlAsMarkdown(html, "x")!.markdown.length).toBeLessThan(html.length);
   });
 
   it("sanitizes active content and unsafe attributes before conversion", () => {
@@ -161,37 +149,36 @@ it("HTML paste keeps blank code lines", () => {
 
 // What Tine reads from the Markdown says what the HTML says. The HTML side is worked out here from the DOM.
 const BLOCK = "p,div,h2,ul,ol,li,pre,blockquote,table";
-/** Text as compared: a space for any whitespace between words, while a space or tab in a cell's code is visible. Left out
- * are marks, and backslashes, which the parser drops before some letters; the file's own are counted in `compare`. */
-const tidy = (text: string) => text.replace(/\\ (?=\|)/g, "").replace(/##? |[*_~!\\]/g, "").replace(/\s+/g, " ").trim();
-const visible = (code: string) => code.split("|").map(part => part.trim() ? part.replace(/ |\n/g, "␣").replace(/\t/g, "⇥") : part).join("|");
+/** Text as compared: a space for any whitespace between words. Left out are marks, and backslashes, which the parser
+ * drops before some letters; the file's own are counted in `compare`. */
+const tidy = (text: string) => text.replace(/##? |[*_~!`\\]/g, "").replace(/\s+/g, " ").trim();
 
-function htmlSays(root: Node, cell = false) {
-  const addresses: string[] = [], written = (address: string) => cell ? address.replace(/\|/g, "%7C") : address;
-  const text = (node: Node, code = false): string => {
-    if (node.nodeType === 3) return code && cell ? visible(node.textContent!) : node.textContent!;
+function htmlSays(root: Node) {
+  const addresses: string[] = [];
+  const text = (node: Node): string => {
+    if (node.nodeType === 3) return node.textContent!;
     const element = node as Element, address = element.getAttribute?.(element.nodeName === "IMG" ? "src" : "href");
-    if (element.nodeName === "BR") return code && cell ? "␣" : " ";
-    if (element.nodeName === "IMG") { addresses.push(written(address!)); return element.getAttribute("alt")!; }
-    const inside = [...node.childNodes].map(child => text(child, code || /^(CODE|PRE)$/.test(node.nodeName))).join("");
-    if (address) addresses.push(written(address));
-    if (address && cell && inside.includes("|")) return `${inside} ${addresses.at(-1)}`;
+    if (element.nodeName === "BR") return " ";
+    if (element.nodeName === "IMG") { addresses.push(address!); return element.getAttribute("alt")!; }
+    const items = element.closest?.("blockquote,td,th") && element.nodeName === "OL";
+    const inside = [...node.childNodes].map((child, i) => items ? ` ${i + 1}. ${text(child)}` : text(child)).join("");
+    if (address) addresses.push(address);
     return element.matches?.(BLOCK) ? ` ${inside} ` : inside;
   };
   return { text: tidy(text(root)), addresses };
 }
 
-function tineSays(parts: readonly (Block | Inline)[], cell = false) {
+function tineSays(parts: readonly (Block | Inline)[]) {
   const addresses: string[] = [];
   const read = (part: Block | Inline): string => {
     if ("k" in part) switch (part.k) {
       case "break": case "hardbreak": return " ";
-      case "code": return cell ? visible(part.text) : part.text;
+      case "code": return part.text;
       case "entity": return part.unicode;
       case "link": {
-        let label = part.label!.map(read).join("").replace(/\\vert\{\}/g, "|"); // the parser leaves an image's text as it is written
+        let label = part.label!.map(read).join("");
         if (/!\[|\[\[/.test(label)) { // the parser leaves an image in a label to the renderer
-          const image = tineSays(parseBody(label, label.includes("![") ? "md" : "org"), cell);
+          const image = tineSays(parseBody(label, label.includes("![") ? "md" : "org"));
           label = image.text;
           addresses.push(...image.addresses);
         }
@@ -200,29 +187,38 @@ function tineSays(parts: readonly (Block | Inline)[], cell = false) {
       }
       default: return "text" in part ? part.text as string : "children" in part ? part.children.map(read).join("") : "";
     }
-    if (part.kind === "table") return ` ${[part.header ?? [], ...part.rows].flat().map(content => content.map(read).join("")).join(" ")} `;
+    const item = (one: ListItem): string => ` ${one.number === undefined ? "" : `${one.number}. `}${one.content.map(read).join("")} ${one.items.map(item).join("")}`;
+    if (part.kind === "list") return part.items.map(item).join("");
     return ` ${"code" in part ? part.code : "inline" in part ? (part.inline as Inline[]).map(read).join("")
       : "children" in part ? (part.children as Block[]).map(read).join("") : ""} `;
   };
   return { text: tidy(parts.map(read).join("")), addresses };
 }
 
-/** The table's rows as a browser draws them, without the columns in which no cell begins. */
-function drawnRows(table: HTMLTableElement) {
-  const grid: (Element | "covered" | undefined)[][] = [...table.rows].map(() => []);
-  let above = 0;
-  for (const part of ["thead", "tbody", "tfoot"]) for (const section of table.querySelectorAll<HTMLTableSectionElement>(part)) {
-    [...section.rows].forEach((row, y) => [...row.cells].forEach(cell => {
-      let x = 0;
-      while (grid[above + y][x]) x++;
-      for (let down = y; down < section.rows.length && down < y + (cell.rowSpan || Infinity); down++)
-        for (let right = x; right < x + cell.colSpan; right++) grid[above + down][right] ??= "covered";
-      grid[above + y][x] = cell;
-    }));
-    above += section.rows.length;
-  }
-  const columns = Array.from({ length: 1000 }, (_, x) => x).filter(x => grid.some(row => row[x] && row[x] !== "covered"));
-  return grid.map(row => columns.map(x => row[x] && row[x] !== "covered" ? htmlSays(row[x] as Element, true) : { text: "", addresses: [] }));
+/** A table's HTML with a space for a line end that shows as one. */
+function shownTable(table: Element) {
+  const copy = table.cloneNode(true) as Element, texts = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) if (!texts.currentNode.parentElement!.closest("pre")) texts.currentNode.textContent = texts.currentNode.textContent!.replace(/\n/g, " ");
+  return copy.outerHTML;
+}
+const kinds = { table: 0, raw_html: 0 };
+
+/** Either the same cells in the same columns with the same text, or the same table as HTML in one line. */
+function compareTable(table: HTMLTableElement, block: Block, raws: string[]) {
+  if (block.kind === "raw_html") {
+    expect(block.text).not.toContain("\n");
+    expect(shownTable(new DOMParser().parseFromString(block.text, "text/html").querySelector("table")!)).toBe(shownTable(table));
+  } else if (block.kind === "table") {
+    expect(table.querySelector('[colspan]:not([colspan="1"]), [rowspan]:not([rowspan="1"])')).toBeNull();
+    const width = Math.max(...[...table.rows].map(row => row.cells.length)), blank = { text: "", addresses: [] };
+    const full = <T,>(row: T[]) => [...row, ...Array(width - row.length).fill(blank)];
+    // The parser reads the rule under a table's only row as a row.
+    const rows = table.rows.length > 1 ? block.rows : block.rows.filter(row => !row.every(cell => tineSays(cell).text === "---"));
+    expect([block.header!, ...rows].map(row => full(row.map(cell => tineSays(cell))))).toEqual([...table.rows].map(row => full([...row.cells].map(htmlSays))));
+    const texts = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) if (texts.currentNode.parentElement!.closest("pre")) expect(raws.join("\n")).toContain(texts.currentNode.textContent!.trim());
+  } else throw new Error(`a table is read as ${block.kind}`);
+  kinds[block.kind] += 1;
 }
 
 function compare(html: string, format: "md" | "org") {
@@ -232,30 +228,32 @@ function compare(html: string, format: "md" | "org") {
   const raws = flat(pastedPlainBlocks(markdown, "md") ?? [{ raw: markdown, children: [] }]);
   const parsed = raws.flatMap(raw => parseBody(raw, format));
 
-  const tables = parsed.filter(block => block.kind === "table");
-  expect(tables.map(table => [table.header!, ...table.rows].filter(row => labelText(row[0], "bare") !== "---").map(row => row.map(content => tineSays(content, true)))))
-    .toEqual([...body.querySelectorAll("table")].map(drawnRows));
+  const isTable = (block: Block) => block.kind === "table" || block.kind === "raw_html";
+  const tables = [...body.querySelectorAll("table")].filter(table => !table.parentElement!.closest("table")), read = parsed.filter(isTable);
+  expect(read.length, "tables").toBe(tables.length);
+  tables.forEach((table, i) => compareTable(table, read[i], raws));
 
-  const slashes = (text: string) => text.replace(/\\vert/g, "").split("\\").length;
+  const slashes = (text: string) => text.split("\\").length;
   expect(slashes(markdown)).toBe(slashes(body.textContent! + [...body.querySelectorAll("img")].map(image => image.alt).join("")));
 
   // The rest of the page, without its tables.
+  for (const table of tables) table.remove();
   let rest = markdown;
-  for (const pre of body.querySelectorAll("pre")) if (!pre.closest("td,th")) {
+  for (const pre of body.querySelectorAll("pre")) if (!pre.querySelector("img,div,p")) {
     for (const br of pre.querySelectorAll("br")) br.replaceWith("\n");
-    const code = pre.innerHTML.startsWith("<code>") ? pre.textContent!.replace(/\n$/, "") : pre.textContent!.replace(/^\n+|\s+$/g, "");
-    expect([markdown, ...raws].some(text => text.includes(code)), `the lines of ${JSON.stringify(code)}`).toBe(true);
+    const code = pre.textContent!.replace(/\n$/, "");
+    expect([markdown, ...raws].some(text => text.includes(`\`\`\`\n${code}\n`)), `the lines of ${JSON.stringify(code)}`).toBe(true);
     for (const depth of ["", "  ", "    ", "      "]) rest = rest.replace(code.replace(/\n/g, `\n${depth}`), "code");
   }
   expect(rest).not.toMatch(/\n[ >]*\n[ >]*\n/);
-  for (const table of body.querySelectorAll("table")) table.remove();
-  expect(tineSays(parsed.filter(block => block.kind !== "table"))).toEqual(htmlSays(body));
+  expect(tineSays(parsed.filter(block => !isTable(block)))).toEqual(htmlSays(body));
 
   // A paragraph or list item is in one block; two breaks part a paragraph unless a list or heading holds the text together.
   const words = (text: string) => [...text.matchAll(/w\d+/g)].map(String);
   const blockOf = (word: string) => raws.findIndex(raw => words(raw).includes(word));
-  const openers = body.querySelector("li,h2") !== null;
-  const items = [...body.querySelectorAll("li")].map(item => {
+  const opening = [...body.querySelectorAll("li")].filter(item => !item.closest("blockquote"));
+  const openers = opening.length > 0 || body.querySelector("h2") !== null;
+  const items = opening.map(item => {
     const own = item.cloneNode(true) as Element;
     own.querySelectorAll("ul,ol").forEach(list => list.remove());
     return words(own.textContent!);
@@ -274,44 +272,58 @@ function randomHtml(seed: number, format: "md" | "org"): string {
   const some = (most: number, make: () => string, join = "") => Array.from({ length: 1 + Math.floor(random() * most) }, make).join(join);
   let count = 0;
   const word = () => `w${++count}`;
-  const text = (cell: boolean) => some(3, () => one(word, word, () => `${word()}\\${word()}`, () => `${word()}  ${word()}`,
-    () => `${word()}|${word()}`, () => cell ? one("|", "| |", `${word()}\\|${word()}`, `${word()} || ${word()}`) : word())(), " ");
-  const address = () => `https://e.x/${word()}${one("", "", "|b")}`;
-  const image = (cell: boolean) => `<img src="${address()}" alt="${text(cell)}">`;
-  const code = (cell: boolean) => some(3, () => cell ? one(word(), `${word()}  ${word()}`, `\t${word()}`, `${word()}|${word()}`, "<br>") : one(word(), "<br>", "<br><br>")) + word();
-  const inline = (cell: boolean, depth = 0): string => some(4, () => one(
-    () => text(cell), () => text(cell), () => " ", () => one("<br>", "<br><br>", "<br> <br>\n<br>"), () => image(cell),
-    () => depth && format === "org" ? word() : ` <code>${code(cell)}</code> `, // in Org the parser reads no code in bold
-    () => cell && !depth ? ` <code>${word()} <a href="${address()}">${word()}</a>  ${word()}</code> ` : word(),
-    () => depth > 1 ? word() : ` <b>${word()}${inline(cell, depth + 1)}</b> `,
-    () => depth > 0 ? word() : `<a href="${address()}">${one(() => text(cell), () => image(cell), () => `${word()}<br>`, () => cell ? "|" : word(), () => `<b>${text(cell)}</b>`)()}</a>`,
+  /** `plain`: for a cell of a plain table, without what cannot stand in one line between pipes. */
+  const text = (plain: boolean) => some(3, () => one(word, word, () => `${word()}\\${word()}`, () => `${word()}  ${word()}`,
+    () => `${word()}\u0001${word()}`, () => plain ? word() : `${word()}|${word()}`)(), " ");
+  const address = (plain: boolean) => `https://e.x/${word()}${plain ? "" : one("", "", "|b")}`;
+  const image = (plain: boolean) => `<img src="${address(plain)}" alt="${text(plain)}">`;
+  const code = (plain: boolean) => some(3, () => one(word(), `${word()}  ${word()}`, plain ? word() : one("<br>", "<br><br>", `${word()}|${word()}`))) + word();
+  const inline = (plain: boolean, depth = 0): string => some(4, () => one(
+    () => text(plain), () => text(plain), () => " ", () => plain ? " " : one("<br>", "<br><br>", "<br> <br>\n<br>"), () => image(plain),
+    () => depth && format === "org" ? word() : ` <code>${code(plain)}</code> `, // in Org the parser reads no code in bold
+    () => depth > 1 ? word() : ` <b>${word()}${inline(plain, depth + 1)}</b> `,
+    () => depth > 0 ? word() : `<a href="${address(plain)}">${one(() => text(plain), () => image(plain), () => plain ? word() : `${word()}<br>`, () => `<b>${text(plain)}</b>`)()}</a>`,
   )());
   const pre = () => {
-    const lines = () => some(4, () => one(word(), `  ${word()}`, `<span>\n\n\n</span>`, "\n", "\n\n\n", "<br>", `<span>${word()}\n</span>`));
-    return one(`<pre><code>${word()}${lines()}</code></pre>`, `<pre>${word()}${lines()}${word()}</pre>`, `<pre><code>${word()}</code>\n<code>${word()}</code></pre>`);
+    const more = () => some(4, () => one(word(), `  ${word()}`, `<span>\n\n\n</span>`, "\n", "\n\n\n", "<br>", `<span>${word()}\n</span>`, `\u0001\t${word()}`));
+    return one(() => `<pre><code>${word()}${more()}</code></pre>`, () => `<pre>${word()}${more()}${word()}</pre>`, () => `<pre><code>${word()}</code>\n<code>${word()}</code></pre>`,
+      () => `<pre>${some(3, () => `<div>${word()} ${word()}</div>`)}</pre>`, () => `<pre><code>${some(3, () => `<div>${word()}</div>`)}</code></pre>`,
+      () => `<pre>${image(true)} <code>${word()}</code>\n${word()}</pre>`, () => `<pre><code>${word()}</code> ${image(true)}</pre>`)();
   };
   const list = (depth = 0): string => {
     const tag = one("ul", "ol");
     return `<${tag}>${some(3, () => `<li>${word()} ${one(() => inline(false), () => `<p>${inline(false)}</p><p>${inline(false)}</p>`, () => `<pre><code>${word()}\n\n\n  ${word()}</code></pre>`)()}${depth < 2 && random() < 0.3 ? list(depth + 1) : ""}</li>`)}</${tag}>`;
   };
-  const table = () => {
-    const tag = one("td", "th");
-    const row = () => `<tr><${tag}${one("", ' colspan="2"', ' rowspan="2"')}>${word()}</${tag}>${some(3, () => `<${tag}${one("", "", ' colspan="2"', ' rowspan="2"', ' rowspan="0"', ' colspan="3" rowspan="3"')}>${one(
-      () => inline(true), () => inline(true), () => "", () => `<pre>${code(true)}\n  ${word()}</pre>`, () => `<pre><code>${code(true)}</code></pre>`,
-      () => `<p>${inline(true)}</p><br><p>${word()}</p>`)()}</${tag}>`)}</tr>`;
-    const foot = one("", `<tfoot><tr><td colspan="100">${word()}</td></tr></tfoot>`);
-    return `<table>${one("", `<thead>${row()}</thead>`)}${one("", foot)}<tbody>${some(4, row)}</tbody>${foot}</table>`;
+  const numbered = () => `<ol>${some(3, () => `<li>${word()}</li>`)}</ol>`;
+  const table = (nested = false): string => {
+    const tag = one("td", "th"), plain = random() < 0.5;
+    const span = () => plain ? "" : one("", "", ' colspan="2"', ' rowspan="2"', ' rowspan="0"', ' colspan="3" rowspan="3"');
+    const cell = () => one(() => inline(plain), () => inline(plain), () => "", () => `<ol><li>${word()}</li></ol>`, () => plain ? word() : one(
+      () => `<pre>${code(false)}\n  ${word()}</pre>`, () => `<pre>${word()}|${one("  ", "\t\t")}|${word()}</pre>`, pre, numbered, () => nested ? word() : table(true),
+      () => `<p>${inline(false)}</p><br><p>${word()}</p>`)())();
+    const row = () => `<tr><${tag}${span()}>${word()}</${tag}>${some(3, () => `<${tag}${span()}>${cell()}</${tag}>`)}</tr>`;
+    const foot = () => `<tfoot><tr><td${plain ? "" : ' colspan="100"'}>${word()}</td></tr></tfoot>`;
+    return `<table>${one("", `<thead>${row()}</thead>`)}<tbody>\n${some(4, row)}</tbody>${one("", foot())}</table>`;
   };
   return some(5, () => one(
     () => `<p>${inline(false)}</p>`, () => `<p>${inline(false)}</p>`, () => `<div>${inline(false)}</div>`, () => one("<p></p>", "<p><br></p>", "<div><br></div>", "<p>&nbsp;</p>", "<br>"),
-    () => `<h2>${word()}</h2>`, () => list(), pre, table, () => `<blockquote><p>${inline(false)}</p><br><p>${word()}</p></blockquote>`,
+    () => `<h2>${word()}</h2>`, () => list(), pre, table, () => `<blockquote><p>${inline(false)}</p>${one("<br>", numbered())}<p>${word()}</p></blockquote>`,
   )());
 }
 
 it.each(["md", "org"] as const)("says in Markdown what random HTML says, in %s", (format) => {
   for (let seed = 0; seed < 250; seed++) {
     const html = randomHtml(seed, format);
-    if (!new DOMParser().parseFromString(html, "text/html").body.textContent!.trim()) continue;
+    if (!/w\d/.test(html)) continue;
     try { compare(html, format); } catch (error) { (error as Error).message = `seed ${seed}: ${html}\n${(error as Error).message}`; throw error; }
   }
+  expect(Math.min(kinds.table, kinds.raw_html)).toBeGreaterThan(20);
 });
+
+it.each([
+  ["a numbered list in a quote", "<blockquote><ol><li>w1</li><li>w2</li></ol></blockquote>"],
+  ["lines of a cell's code", "<table><tr><td><pre><div>w1</div><div>w2</div></pre></td></tr></table>"],
+  ["spaces between pipes in a cell's code", "<table><tr><td><pre>w1|  |w2</pre></td></tr></table>"],
+  ["an image before code", '<pre><img src="https://e.x/w1" alt="w2"><code>w3</code></pre>'],
+  ["a control character", "<p>w1\u0001w2</p><pre>w3\u0001w4</pre>"],
+])("says in Markdown what the page says: %s", (_kind, html) => { for (const format of ["md", "org"] as const) compare(html, format); });
