@@ -1,3 +1,4 @@
+import { blockNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { copyBlockOutline } from "./actions/clipboard";
@@ -387,8 +388,8 @@ describe("clipboard payload insertion and identity validation", () => {
 
   it("strips all ids for duplicate-within-payload, malformed, and cross-graph grants", async () => {
     const cases: Array<{ raw: string; child?: ClipboardBlock; graph?: string }> = [
-      { raw: `root\nid:: ${ID1}`, child: { raw: `child\nid:: ${ID1}`, sourceFormat: "md", children: [] } },
-      { raw: `root\nid:: ${ID1}`, child: { raw: `child\nid:: ${ID1.toUpperCase()}`, sourceFormat: "md", children: [] } },
+      { raw: `root\nid:: ${ID1}`, child: { raw: `child\nid:: ${ID1}`, sourceFormat: "md", children: [], marks: blockNow() } },
+      { raw: `root\nid:: ${ID1}`, child: { raw: `child\nid:: ${ID1.toUpperCase()}`, sourceFormat: "md", children: [], marks: blockNow() } },
       { raw: "root\nid:: definitely-not-a-uuid" },
       { raw: `root\nid:: ${ID1}`, graph: "/another-graph" },
     ];
@@ -397,7 +398,7 @@ describe("clipboard payload insertion and identity validation", () => {
       clearClipboardPayload();
       await seed([page("Source", [block(ID1, `old\nid:: ${ID1}`)]), page("Target", [block(HOST, "")])]);
       const payload = buildClipboardPayload([ID1])!;
-      payload.blocks = [{ raw: sample.raw, sourceFormat: "md", children: sample.child ? [sample.child] : [] }];
+      payload.blocks = [{ raw: sample.raw, sourceFormat: "md", children: sample.child ? [sample.child] : [], marks: blockNow() }];
       await record("cut", `- root ${index}`, payload);
       if (sample.graph) (peekClipboardPayload() as any).graph = sample.graph;
       deleteBlock(ID1);
@@ -544,7 +545,7 @@ describe("clipboard payload insertion and identity validation", () => {
       blocks: [{
         raw: `root line\nsecond line\ncollapsed:: true\nid:: ${ID1}`,
         sourceFormat: "md",
-        children: [{ raw: `child\ncustom:: value\nid:: ${ID2}`, sourceFormat: "md", children: [] }],
+        children: [{ raw: `child\ncustom:: value\nid:: ${ID2}`, sourceFormat: "md", children: [], marks: blockNow() }], marks: blockNow(),
       }],
       sourcePages: [],
     });
@@ -563,8 +564,8 @@ describe("clipboard payload insertion and identity validation", () => {
   it.each(["md", "org"] as const)("pastes a %s TRUE property verbatim with the same open state as outline import", async (format) => {
     await seed([page("Target", [block(HOST, "Host")], { format })]);
     const raw = format === "md" ? "Parent\ncollapsed:: TRUE" : "Parent\n:PROPERTIES:\n:collapsed: TRUE\n:END:";
-    const children = [{ raw: "Visible child", sourceFormat: format, children: [] }];
-    await record("copy", "Parent", { blocks: [{ raw, sourceFormat: format, children }], sourcePages: [] });
+    const children = [{ raw: "Visible child", sourceFormat: format, children: [], marks: blockNow() }];
+    await record("copy", "Parent", { blocks: [{ raw, sourceFormat: format, children, marks: blockNow() }], sourcePages: [] });
     const pasted = await paste();
     const imported = insertOutlineAfter(HOST, [{ raw, children }]);
 
@@ -594,7 +595,7 @@ describe("clipboard payload insertion and identity validation", () => {
       block(ID2, ""),
     ])]);
     await record("copy", "- payload", {
-      blocks: [{ raw: "payload", sourceFormat: "md", children: [] }],
+      blocks: [{ raw: "payload", sourceFormat: "md", children: [], marks: blockNow() }],
       sourcePages: [],
     });
     await paste(HOST);
@@ -707,7 +708,7 @@ describe("clipboard payload insertion and identity validation", () => {
       collapsed: false,
       parent: null,
       page: "Target",
-      children: [],
+      children: [], ...blockNow(),
     });
     setDoc("pages", (candidate) => candidate.name === "Target", "roots", (ids) => [...ids, ID1]);
     release([null]);
@@ -744,7 +745,7 @@ describe("identity-tagged redo", () => {
       collapsed: false,
       parent: null,
       page: "Target",
-      children: [],
+      children: [], ...blockNow(),
     });
     setDoc("pages", (page) => page.name === "Target", "roots", (ids) => [...ids, id]);
   }
@@ -845,7 +846,7 @@ describe("OG-P11B literal outline insertion", () => {
       page("Target", [block(HOST, hostRaw), block(ID2, `see ((${HOST}))`)], { format }),
     ]);
     await record("copy", "- copied", {
-      blocks: [{ raw: "copied", sourceFormat: "md", children: [] }],
+      blocks: [{ raw: "copied", sourceFormat: "md", children: [], marks: blockNow() }],
       sourcePages: [],
     });
     await paste(HOST);

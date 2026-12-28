@@ -39,6 +39,11 @@ it("the parser resolves the same publication as browser core, through deltas and
       }
     };
     compare();
+    // The quick switcher asks as a page: a day written as a date is that day's journal, not a name to create.
+    expect(JSON.parse(index.resolve("2026-11-03", false))).toMatchObject({
+      kind: "existing", day: 20261103,
+      destination: { path: "journals/2026_11_03.md", title: "Nov 3rd, 2026", kind: "journal" },
+    });
     expect(JSON.parse(index.resolve("2026-11-03", true))).toMatchObject({
       kind: "existing", day: 20261103,
       destination: { path: "journals/2026_11_03.md", title: "Nov 3rd, 2026", kind: "journal", day: 20261103 },
@@ -389,7 +394,8 @@ it("the browser core refuses what the desktop open refuses", () => {
   unreadable.free();
   expect(() => open([["pages/a.md", "- a\n"], ["pages/a.md", "- b\n"]])).toThrow(/given twice/);
   expect(() => open([["pages/a.md", "- a\n"], ["pages//a.md", "- b\n"]])).toThrow(/graph-relative/);
-  expect(() => open([["x", "x"], ["logseq/config.edn", '{:pages-directory "x/."}']])).toThrow(/not a directory/);
+  // A file where the pages folder should be opens as a graph without pages, however the setting spells it.
+  for (const dir of ["x", "x/."]) open([["x", "x"], ["logseq/config.edn", `{:pages-directory "${dir}"}`]]).free();
   expect(() => open([["pages/a.md", "x"], ["x/pages/b.md", "x"], ["logseq/config.edn", '{:pages-directory "pages/a.md/p"}']])).toThrow(/under a file/);
   const icloud = open([["logseq/.config.edn.icloud", "x"], ["pages/a.md", "- a\n"]]);
   expect(JSON.parse(icloud.config_problem_json())).toMatchObject({ kind: "config-read" });

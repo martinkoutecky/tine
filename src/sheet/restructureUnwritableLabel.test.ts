@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { beforeAll, beforeEach, expect, it } from "vitest";
 import { initParser } from "../text/parse";
 import { resetStore } from "../document";
@@ -8,8 +9,8 @@ import { flatten } from "./restructure";
 beforeAll(() => initParser());
 beforeEach(() => resetStore());
 
-const page = (format: "md" | "org"): FeedPage => ({ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["table"], format, readOnly: false, guide: false });
-const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Sheet", children });
+const page = (format: "md" | "org"): FeedPage => ({ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["table"], format, readOnly: false, guide: false, ...pageNow() });
+const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() });
 
 for (const key of ["Due Date", "bad:key"]) for (const format of ["md", "org"] as const) {
   it(`flatten transfers a writable group label and keeps a refused one (${format}, ${key})`, () => {

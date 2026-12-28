@@ -16,8 +16,9 @@ import { bindingOwner, graphOwner, latestOwner, readOwned, writeOwned, type Owne
 import { setGraphMeta, bumpGraphEpoch, bumpPageInventoryRev, graphConfig, graphMeta, graphEpoch, graphTransitioning, setGraphTransitioning, setGraphStopped } from "./graphSession";
 import { applyTaskWorkflow, setRightSidebar, seedFavorites, pruneSidebarBlocks, refreshJournalConflicts, refreshSyncConflicts, clearRecent, followPagesInNavigation, resetLeftSidebarSections, closePageProps, setAudioPlayer } from "./ui";
 import { dismissToast, pushToast } from "./toasts";
+import { openUnsavedRecovery } from "./unsavedRecovery";
 import { restartTine } from "./update";
-import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, installDayTemplate, type PageFollower, type PageLocation, type RenameTarget, endEdit } from "./document";
+import { bindHost, consumedAnswer, resetStore, flushAllUnsettled, createPage, CreatePageRefusal, flushPage, insertOutlineAfter, isConflicted, journalDraft, loadedPage, loadedPageByPath, mainPages, node as docNode, journalTemplatePage, installRenameRefreshHandler, renamePageOnDisk, favoritesArrangementPage, favoritesArrangementBlocks, tryFreezeGraphRewrite, ensurePageLoaded, journalWorkingPage, selectedJournalDay, installDayTemplate, type PageFollower, type RenameTarget, endEdit } from "./document";
 import { favoritesPublished, installFavoritesPageDoor } from "./favorites";
 import { clearAssetBlobCache } from "./assetCache";
 import {
@@ -33,14 +34,15 @@ import { setFileNameFormat } from "./text";
 import { applyTemplateVars, prepareTemplateVars } from "./editor";
 import { resetPageIndex } from "./pageIndex";
 import { setChangeSummaryBaseline } from "./changeSummary";
-import { injectCustomCss, flushCssEditor, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./prefs/cssEditor";
+import { announceKeptTexts, flushKeptTexts, keptPlaceName } from "./keptText";
+import { injectCustomCss, loadGlobalCss, checkCssEditorDisk, retireGraphCssEditor } from "./prefs/cssEditor";
 import { platformKind } from "./platform";
 import type { BlockDto, GraphMeta } from "./types";
 import type { DraftStatus, MoveRefusal, RenameOffer, TagUnion } from "./interface/ipc.gen";
 import { maybeShowGuideAnnouncement } from "./guide";
 import { journalHasContent } from "./journalContent";
 import { activatePdfOwnership, drainPdfWork, retirePdfOwnership } from "./pdf/pdfOwnership";
-import { clearWorkspaces } from "./workspaces";
+import { clearWorkspaces, followPagesInWorkspaces } from "./workspaces";
 import { reportGraphOpenFailure } from "./graphOpenFailure";
 import { activeElement, isHTMLElementNode } from "./windowRealm";
 import { askGraphName, type NewGraphPlace } from "./graphNamePrompt";
@@ -191,7 +193,7 @@ export async function authorizeGraphAccess(path: string, previous?: string): Pro
  * a notice and the graph as it was, and returns aborted. */
 export async function loadGraphPath(
   requestedPath: string,
-  options: { forceRefresh?: boolean; transitionHeld?: boolean; moveInto?: string } = {}
+  options: { forceRefresh?: boolean; transitionHeld?: boolean; moveInto?: { parent: string; to: string } } = {}
 ): Promise<LoadGraphPathOutcome> {
   const { moveInto } = options;
   const forceRefresh = options.forceRefresh === true || moveInto !== undefined;
@@ -229,10 +231,10 @@ export async function loadGraphPath(
   // answer, read below after the iOS rebase; until then any open may leave, and a
   // refresh of the same graph meets the full publication barrier at the late flush.
   const unflushed = await flushAllUnsettled(hadGraph);
-  const cssFlushed = await flushCssEditor();
+  const textsKept = await keptForSwitch();
   if (!bindingCurrent(startingBinding)) return { kind: "aborted" };
-  if (hadGraph && (unflushed || !cssFlushed)) {
-    refuseUnsaved(unflushed);
+  if (hadGraph && (unflushed || !textsKept)) {
+    if (unflushed) refuseUnsaved(unflushed);
     return { kind: "aborted" };
   }
   if (hadGraph) {
@@ -324,7 +326,7 @@ export async function loadGraphPath(
     refuseUnsaved(lateUnflushed);
     return { kind: "aborted" };
   }
-  if (hadGraph && !(await flushCssEditor())) {
+  if (hadGraph && !(await keptForSwitch())) {
     if (rebindsPdfOwner && prev) activatePdfOwnership(prev);
     return { kind: "aborted" };
   }
@@ -347,12 +349,10 @@ export async function loadGraphPath(
     waitingToast = pushToast(msg("toast-graph-open-owner-waiting", { progress }), "info", { sticky: true });
   }).catch(() => () => {});
   try {
-    const loadArgs: [string, { relocatedFrom: string }?] = path !== requestedPath
-      ? [path, { relocatedFrom: requestedPath }] : [path];
-    if (moveInto === undefined) result = await backend().loadGraph(...loadArgs);
+    if (moveInto === undefined) result = await backend().loadGraph(path);
     else {
-      waitingToast = pushToast(msg("graph-move-running", { path: movedPath(path, moveInto) }), "info", { sticky: true });
-      const moved = await backend().moveGraph(moveInto, consumedAnswer());
+      waitingToast = pushToast(msg("graph-move-running", { path: moveInto.to }), "info", { sticky: true });
+      const moved = await backend().moveGraph(moveInto.parent, consumedAnswer());
       if (moved.kind === "refused" && moved.refusal.reason === "halted") {
         // No page host runs, so nothing typed could be kept: input stays frozen.
         unfreeze = null;
@@ -374,6 +374,8 @@ export async function loadGraphPath(
     // local generation for the still-bound old graph; the retired viewer stays
     // closed, so no callback can regain its former authority.
     if (rebindsPdfOwner && prev) activatePdfOwnership(prev);
+    // Its page host may have been held for the open; binding to it again lets it go on.
+    if (hadGraph) await bindHost();
     throw error;
   } finally {
     stopWaiting();
@@ -393,7 +395,7 @@ export async function loadGraphPath(
   retireGraphCssEditor();
   unfreeze?.();
   unfreeze = null;
-  await bindHost();
+  await bindHost({ held: result.draft_status?.unsaved });
   reportDraftStatus(result.draft_status ?? null);
   void reportLegacyDrafts();
   // restoreSession below reads the registry of the graph it opens; a refresh of
@@ -417,6 +419,7 @@ export async function loadGraphPath(
   // In the epoch just set, before any reader of this binding fetches.
   setChangeSummaryBaseline(result.published_rev);
   void refreshRootRecovery();
+  void announceKeptTexts();
   void refreshGraphHome();
   const configProblem = ("config_problem" in result ? result.config_problem : null) ?? null;
   setGraphConfigProblem(configProblem);
@@ -469,8 +472,20 @@ function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): v
     pushToast(msg("graph-some-pages-couldn-t-be-saved-resolve"), "error");
     return;
   }
-  const shown = reason.files.slice(0, 3);
-  pushToast(msg("graph-switch-refused-pages", { pages: shown.join(", "), more: reason.files.length - shown.length }), "error");
+  pushToast(msg("graph-switch-refused-pages", firstOf(reason.files)), "error");
+}
+
+/** Whether every typed text that waits for a button is in its file. One that is not
+ * holds the switch, by name. */
+async function keptForSwitch(): Promise<boolean> {
+  const lost = await flushKeptTexts();
+  if (lost.length) pushToast(msg("graph-switch-refused-texts", { places: lost.map(keptPlaceName).join(", ") }), "error");
+  return !lost.length;
+}
+
+/** The first three of `names`, and how many more there are. */
+function firstOf(names: readonly string[]): { pages: string; more: number } {
+  return { pages: names.slice(0, 3).join(", "), more: Math.max(names.length - 3, 0) };
 }
 
 /** Crash-draft storage the new host could not use (STEP3 §4): saves keep
@@ -478,17 +493,24 @@ function switchRefused(reason: Awaited<ReturnType<typeof flushAllUnsettled>>): v
  * recovered at the next launch (M1, Q-P1-2), so the desktop offers Restart.
  * The pages whose text is not on disk yet are named at every open (SPEC-s2
  * §4.11): what launch recovered (STEP3 §9), and what a host kept from a
- * closed window still holds, with why (B-QA). */
+ * closed window still holds, with why (B-QA). Text whose page has no file waits
+ * for the user, and the old pages a cut-off rename left are named. */
 function reportDraftStatus(status: DraftStatus | null): void {
   const unsaved = status?.unsaved ?? [];
   // A recovered page in conflict is saved only once the user chooses.
   const saving = (page: (typeof unsaved)[number]) => page.recovered && !page.conflict;
   const recovered = unsaved.filter(saving);
   if (recovered.length) {
-    pushToast(msg("graph-recovered-unsaved-edits-on-page-s-tine", { count: recovered.length, pages: recovered.map((page) => page.path).join(", ") }),
+    pushToast(msg("graph-recovered-unsaved-edits-on-page-s-tine", { count: recovered.length, ...firstOf(recovered.map((page) => page.path)) }),
       "info", { sticky: true });
   }
-  const held = unsaved.filter((page) => !saving(page));
+  const waiting = unsaved.filter((page) => page.conflict && page.page);
+  if (waiting.length) {
+    pushToast(msg("graph-text-without-page", { count: waiting.length, ...firstOf(waiting.map((page) => page.page!.name)) }), "error",
+      { sticky: true, action: { label: msg("document-review-unsaved"), run: () => openUnsavedRecovery() } });
+  }
+  if (status?.left.length) pushToast(msg("graph-rename-left-pages", { count: status.left.length, ...firstOf(status.left) }), "info", { sticky: true });
+  const held = unsaved.filter((page) => !saving(page) && !waiting.includes(page));
   if (held.length) {
     const why = (page: (typeof held)[number]) => page.conflict ? " (changed on disk; open it to choose)"
       : page.failing ? " (saving fails)" : "";
@@ -537,15 +559,16 @@ async function reportLegacyDrafts(): Promise<void> {
  *  app's navigation and graph-derived views. `follow` is the rename's one map
  *  (`followRename`: the renamed page, file-backed descendants and rewritten
  *  reference-only members): every pane (main, split,
- *  sidebar) history, closed tabs included, Recent and sidebar entry showing a
+ *  sidebar) history, closed tabs included, saved workspace, Recent and sidebar entry showing a
  *  moved page follows it, once, whoever started the rename (OG
  *  `rename-page-aux` re-keys Recent for each moved child; its sidebar holds the
  *  page entity, which survives the move). `reopened`: the page the initiating
  *  dialog reopens under its new name itself, so its routes leave the panes. */
-export function refreshAfterRename(follow: PageFollower, reopened?: PageLocation): void {
+export function refreshAfterRename(follow: PageFollower, reopened?: ReturnType<PageFollower>): void {
   if (reopened) removePageTargetAcrossPanes(reopened);
   rewritePagesAcrossPanes(follow);
   followPagesInNavigation(follow);
+  followPagesInWorkspaces(follow);
   // Refetch the page index (`pageIndex.ts`). Every other reader follows the
   // rename's precise publication summary (its old and new names, the moved
   // page's blocks, the rewritten referrers), so no display-epoch bump: that
@@ -938,11 +961,6 @@ export function installDailyJournalTemplate(): () => void {
   });
 }
 
-/** Where the graph at `root` goes in the folder `parent`: its name stays. */
-function movedPath(root: string, parent: string): string {
-  return `${parent.replace(/\/+$/, "")}/${root.slice(root.lastIndexOf("/") + 1)}`;
-}
-
 function moveRefused(refusal: MoveRefusal): void {
   const [reason, detail] = refusal.reason === "unsaved"
       ? refusal.pages.length ? [refusal.reason, refusal.pages.join(", ")] : ["unsaved-unknown", ""]
@@ -964,12 +982,13 @@ export async function moveGraph(): Promise<void> {
   try {
     const chosen = await chooseNewGraphParent("move");
     if (chosen.kind === "aborted" || !owner()) return;
-    const path = movedPath(from, chosen.dir);
-    const confirmed = await readOwned(owner, backend().confirm(t("graph-move-confirm", { path }),
+    const to = await readOwned(owner, backend().moveDestination(chosen.dir));
+    if (to.kind === "stale") return;
+    const confirmed = await readOwned(owner, backend().confirm(t("graph-move-confirm", { path: to.value }),
       { okLabel: t("graph-home-move"), cancelLabel: t("confirm-cancel") }));
     if (confirmed.kind === "stale" || !confirmed.value) return;
-    if ((await loadGraphPath(from, { moveInto: chosen.dir })).kind === "aborted") return;
-    pushToast(msg("graph-move-done", { path: graphMeta()?.root ?? path }), "success", {
+    if ((await loadGraphPath(from, { moveInto: { parent: chosen.dir, to: to.value } })).kind === "aborted") return;
+    pushToast(msg("graph-move-done", { path: graphMeta()?.display_root ?? to.value }), "success", {
       sticky: true, action: { label: msg("graph-home-delete-old"), run: () => void deleteOldGraphCopy(from) },
     });
   } catch (error) {

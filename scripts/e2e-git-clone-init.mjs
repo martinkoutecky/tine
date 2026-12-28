@@ -108,13 +108,13 @@ try {
   }, copies);
   await browser.$(".graph-switch-btn").click();
   await browser.execute(() => [...document.querySelectorAll(".graph-switch-menu .ctx-item")].find(node => node.textContent?.trim() === "Clone a graph from a git URL")?.click());
-  await browser.$('form[aria-label="Clone a graph from a git URL"]').waitForExist({ timeout: 10_000 });
+  await browser.$('[role=dialog][aria-label="Clone a graph from a git URL"] form').waitForExist({ timeout: 10_000 });
   await browser.$('input[type="url"]').setValue(url);
-  await browser.$('form[aria-label="Clone a graph from a git URL"] button[type="submit"]').click();
+  await browser.$('[role=dialog][aria-label="Clone a graph from a git URL"] form button[type="submit"]').click();
   await browser.$('input[type="password"]').waitForExist({ timeout: 20_000 });
   await browser.$('input[autocomplete="username"]').setValue("token-user");
   await browser.$('input[type="password"]').setValue("fixture-token");
-  await browser.$('form[aria-label="Clone a graph from a git URL"] button[type="submit"]').click();
+  await browser.$('[role=dialog][aria-label="Clone a graph from a git URL"] form button[type="submit"]').click();
   const cloned = path.join(copies, "remote");
   await browser.waitUntil(() => browser.execute(root => document.querySelector(".graph-switch-btn")?.getAttribute("title") === root, cloned), { timeout: 30_000, timeoutMsg: "Clone did not open the graph" });
   if (!fs.readFileSync(path.join(cloned, "pages/Alpha.md")).equals(original)) throw new Error("Clone changed page bytes");

@@ -59,7 +59,8 @@ export interface ConfirmOptions {
 export type FacetScope = { keys: true } | { key: string };
 
 /** A window target before the facade resolves its path and batches the open. */
-export type OpenTarget = Pick<OpenPage, "name"> & {
+export type OpenTarget = {
+  name: string;
   kind: PageKind;
   path: OpenPage["path"] | null;
   proposalDay?: NonNullable<OpenPage["proposal_day"]>;
@@ -243,8 +244,8 @@ class TauriBackend extends NativePassThrough {
     return this.dispatch(cmd, args, bindingGeneration);
   }
 
-  async loadGraph(path: string, options?: { relocatedFrom: string }) {
-    const result = await this.call("load_graph", { path, relocatedFrom: options?.relocatedFrom }).catch(graphOpenFailure);
+  async loadGraph(path: string) {
+    const result = await this.call("load_graph", { path }).catch(graphOpenFailure);
     if (result.kind !== "focused_existing") this.bindingGeneration = result.binding_generation;
     return result;
   }
@@ -279,7 +280,7 @@ class TauriBackend extends NativePassThrough {
       }));
       const sent = items.flatMap<OpenPage>(({ id, page }, i) => {
         const path = paths[i];
-        return typeof path === "string" ? [{ id, path, name: page.name, proposal_day: page.proposalDay }] : [];
+        return typeof path === "string" ? [{ id, path, proposal_day: page.proposalDay }] : [];
       });
       const answers = sent.length ? await this.issue("page_open", { session, pages: sent }, generation) : [];
       let next = 0;
@@ -325,9 +326,6 @@ class TauriBackend extends NativePassThrough {
     return this.call("query_print", { query, view, dialect, preserveForm }).catch((error: unknown) => {
       throw queryPrintRefusal(error) ?? error;
     });
-  }
-  setFavorites(names: string[], page: string | null = null) {
-    return this.call("set_favorites", { names, page });
   }
   setJournalTitleFormat(format: string, _kinds: EditKinds) {
     return this.call("set_journal_title_format", { format });
@@ -457,6 +455,10 @@ class TauriBackend extends NativePassThrough {
     const res = await open({ multiple: false, title: t("backend-backend-choose-a-file") });
     return typeof res === "string" ? res : null;
   }
+  async fileName(path: string): Promise<string> {
+    const { basename } = await import("@tauri-apps/api/path");
+    return basename(path);
+  }
   async writeText(text: string): Promise<void> {
     try {
       const { writeText } = await import("@tauri-apps/plugin-clipboard-manager");
@@ -552,7 +554,7 @@ type Submit = Commands["page_submit"]["args"];
  *  adds write-intent witnesses, or declares browser-only capabilities. */
 interface BackendAdaptations {
   inspectGraphAccess(path: string, previous?: string): Promise<BrowserGraphAccess>;
-  loadGraph(path: string, options?: { relocatedFrom: string }): Promise<LoadGraphResult>;
+  loadGraph(path: string): Promise<LoadGraphResult>;
   bindCaptureGraph(): Promise<Commands["capture_graph_binding"]["result"]["meta"] | GraphMeta>;
   createGraph(dir: string, name: string): Promise<string | Commands["create_graph"]["result"]>;
   publishedPage?(title: string): Promise<NativePageEntry | null>;

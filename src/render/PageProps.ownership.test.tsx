@@ -1,3 +1,4 @@
+import { pageNow } from "../tests/shownNow.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { blockProperty, deletePage, readPageProperty, resetStore, setBlockProperty, setPageProperty } from "../document";
@@ -14,7 +15,7 @@ import { PageProps } from "./PageProps";
 function load() {
   setDoc({
     loaded: true, feed: ["P"], byId: {},
-    pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: [], format: "md", readOnly: false, guide: false }],
+    pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() }],
   });
 }
 

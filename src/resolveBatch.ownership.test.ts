@@ -2,12 +2,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { bumpGraphEpoch } from "./graphSession";
 import { resolveBlockBatched, resolvedBlockRefSync } from "./resolveBatch";
-import type { RefGroup } from "./types";
+import type { WireGroup } from "./types";
 
 afterEach(() => vi.restoreAllMocks());
 
 it("does not deliver a block resolution from a retired graph to its caller", async () => {
-  let complete!: (groups: (RefGroup | null)[]) => void;
+  let complete!: (groups: (WireGroup | null)[]) => void;
   const read = vi.spyOn(backend(), "resolveBlocks").mockImplementationOnce(() =>
     new Promise((resolve) => { complete = resolve; })
   );

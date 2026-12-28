@@ -639,7 +639,6 @@ fn a_held_absent_day_keeps_an_unobserved_masked_delivery_absent() {
         live.host.session(),
         id,
         &PageId::from("journals/2026_10_23.md"),
-        "2026_10_23",
     );
     assert!(
         format!("{:?}", opened.err()).contains("pages/2026_10_23.md"),
@@ -814,7 +813,7 @@ fn an_absent_day_held_before_its_first_publication_opens_its_delivered_file() {
     let id = PageId::from(rel);
     let busy = live.host.pause_for_tests(std::slice::from_ref(&id));
     let generation = live.host.session();
-    live.host.open(generation, 1, &id, "2026-11-10").unwrap();
+    live.host.open(generation, 1, &id).unwrap();
     assert!(matches!(
         tine_store::test_host_probes::held_source(&live.store, &live.root.join(rel)),
         tine_store::PageReadSource::HeldUnindexed

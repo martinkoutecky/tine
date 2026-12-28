@@ -16,6 +16,10 @@ import { noteSeenAnswer, resetSeenForTests } from "../seen/seenState";
 import { resetNearObserverForTests } from "../lazyObserve";
 import { maybeEditorIn } from "../tests/editorDriver";
 import { PageView } from "../render/Page";
+import { layoutPaneIds, resetPaneLayoutToSingle, restorePaneLayout } from "../navigation/panes";
+import { PaneContext } from "../navigation/paneContext";
+import { paneRouter } from "../navigation";
+import type { PaneSnapshot } from "../navigation/router";
 
 // The windowing tests' observer: nothing is "near", so windows beyond the first stay unmounted shells.
 class WindowObserver {
@@ -154,11 +158,49 @@ it("opens a collapsed parent in memory only and never enters edit mode", async (
     expect(host.querySelector('[data-block-id="seen-0a"]')).toBeNull();
     button(host, "next").click();
     await vi.waitFor(() => expect(host.querySelector('[data-block-id="seen-0a"]')).not.toBeNull());
-    expect(node("seen-0")?.collapsed).toBe(false);
+    expect(node("seen-0")?.collapsed).toBe(true); // shown open, not changed
     expect(node("seen-0")?.raw).toBe("Alpha"); // no collapsed:: edit, so nothing to save
     expect(editingId()).toBeNull();
     expect(maybeEditorIn(host)).toBeNull();
   } finally { dispose(); }
+});
+
+it("folds again what a step opened when the page is left, except above the last stop", async () => {
+  vi.spyOn(backend(), "getPageChanges").mockResolvedValue(threeChanges());
+  for (const [steps, open] of [[1, true], [2, false]] as const) {
+    const { host, dispose } = openPage();
+    host0 = host;
+    await settle();
+    for (let i = 0; i < steps; i++) button(host, "next").click();
+    await vi.waitFor(() => expect(position(host)).toBe(`${steps} of 3`));
+    expect(host.querySelector('[data-block-id="seen-0a"]')).not.toBeNull();
+    dispose(); host.remove();
+    const again = openPage();
+    host0 = again.host;
+    await settle();
+    expect(!!again.host.querySelector('[data-block-id="seen-0a"]')).toBe(open);
+    again.dispose(); again.host.remove();
+    resetStore();
+  }
+});
+
+it("keeps what a step opened when a page in the other pane is closed", async () => {
+  vi.spyOn(backend(), "getPageChanges").mockResolvedValue(threeChanges());
+  const snapshot = (name: string): PaneSnapshot => ({ tabs: [{ history: [{ kind: "page", name, pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
+  restorePaneLayout({ kind: "split", dir: "row", ratio: 0.5, children: [{ kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pane-2" }] },
+    new Map([["main", snapshot("Seen")], ["pane-2", snapshot("Seen")]]), "main");
+  const { host, dispose } = openPage();
+  host0 = host;
+  const second = document.createElement("div"); second.className = "main-content"; document.body.append(second);
+  const disposeSecond = render(() => <PaneContext.Provider value={{ paneId: layoutPaneIds()[1], router: paneRouter(layoutPaneIds()[1]) }}><PageView /></PaneContext.Provider>, second);
+  try {
+    await settle();
+    await vi.waitFor(() => expect(second.querySelector('[data-block-id="seen-1"]')).not.toBeNull());
+    button(host, "next").click();
+    await vi.waitFor(() => expect(flashed(host)?.getAttribute("data-block-id")).toBe("seen-0a"));
+    disposeSecond(); second.remove();
+    expect(host.querySelector('[data-block-id="seen-0a"]')).not.toBeNull();
+  } finally { dispose(); resetPaneLayoutToSingle(); }
 });
 
 it("the palette's Next / Previous change work while the notice is shown, and are offered only then", async () => {

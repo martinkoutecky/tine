@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { backend } from "../interface/backend";
 import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -55,7 +56,7 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
         leaf("one", "TODO One", ["A"]),
         leaf("other", "TODO Elsewhere", ["B"]),
         leaf("two", "TODO Two", ["A"]),
-      ],
+      ], ...readNow(),
     } as RefGroup;
     const { root, dispose } = mount(() => <QueryGroups groups={() => new Map([["Tasks", group]])} />);
     try {
@@ -87,7 +88,7 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
         { ...one, breadcrumb: ["A"] },
         leaf("other", "TODO Elsewhere", ["B"]),
         { ...two, breadcrumb: ["A"] },
-      ],
+      ], ...readNow(),
     } as RefGroup;
     const { root, dispose } = mount(() => <QueryGroups groups={() => new Map([["Tasks", group]])} />);
     try {
@@ -105,7 +106,7 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
   it("renders a parent's markup in the trail, not the raw source", async () => {
     const rawParent = "**Queue** for [[Work]]";
     const before = mount(() => <QueryGroups groups={() => new Map([["Tasks", {
-      page: "Tasks", kind: "page", format: "md", blocks: [leaf("q1", "TODO One", [rawParent])],
+      page: "Tasks", kind: "page", format: "md", blocks: [leaf("q1", "TODO One", [rawParent])], ...readNow(),
     } as RefGroup]])} />);
     try {
       await expect.poll(() => before.root.querySelector(".ref-breadcrumb strong")?.textContent).toBe("Queue");
@@ -119,7 +120,7 @@ describe("query results group matches by parent (GH #619 item 1)", () => {
     }, pages: [{ id: "pages/Tasks.md", name: "Tasks", kind: "page", title: "Tasks", preBlock: null, roots: ["queue"], format: "md", readOnly: false, guide: false }], feed: ["Tasks"], loaded: true } as never);
     const rows = [{ ...one, breadcrumb: [rawParent] }];
     ResultsTicket.capture().adopt(rows);
-    const after = mount(() => <LiveRefGroup page="Tasks" kind="page" path="pages/Tasks.md" blocks={rows} surface="query" showBreadcrumb eager />);
+    const after = mount(() => <LiveRefGroup readAt={readNow().readAt} page="Tasks" kind="page" path="pages/Tasks.md" blocks={rows} surface="query" showBreadcrumb eager />);
     try {
       await expect.poll(() => after.root.querySelector('[role="button"].ref-crumb strong')?.textContent).toBe("Queue");
       const crumb = after.root.querySelector(".ref-breadcrumb")!;

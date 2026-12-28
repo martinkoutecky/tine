@@ -1,3 +1,4 @@
+import { pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ensurePagePropertyOnKeyPage, flushPage, loadedPage, readPageProperty, resetStore } from "..";
 import { setDoc } from "../model";
@@ -10,7 +11,7 @@ afterEach(() => { vi.restoreAllMocks(); resetStore(); });
 describe("property declaration write door", () => {
   it("uses the loaded normalized key page and its ordinary page edit path", async () => {
     setDoc({ byId: {}, pages: [{ name: "due-date", kind: "page", title: "due-date", preBlock: null,
-      roots: [], format: "md", readOnly: false, guide: false }], feed: [], loaded: true });
+      roots: [], format: "md", readOnly: false, guide: false, ...pageNow() }], feed: [], loaded: true });
     await ensurePagePropertyOnKeyPage("due-date", "tine.type", "date");
     expect(readPageProperty("due-date", "tine.type")).toBe("date");
   });

@@ -1,5 +1,5 @@
 export {
-  authored, bindLivePage, exactAuthoredId, exactClaims,
+  authored, bindLivePage, exactAuthoredId, exactClaims, sameBlockId,
   type AuthoredIds, type BoundPage, type ExactAuthoredId, type LiveClaims, type LivePagePostings,
 } from "./authored";
 export { highlight, highlightAssetOrName } from "./highlight";
@@ -7,13 +7,14 @@ export { namespaceAncestors, namespaceTree, type NamespaceNode } from "./namespa
 export { hasTagMember, tagMemberKey, tags, type TagMembers } from "./tags";
 export {
   DEFERRED_HREF, anchorDecision, anchorKeepsHref, assetDestination, filePathUrl, iconName,
-  isExternalPdf, isSchemeLess, linkDestination, linkScheme, localTarget, mediaHttpUrl, mediaSource,
-  previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath, refusedLinkScheme,
+  isExternalPdf, isSchemeLess, linkDestination, linkOpening, linkScheme, localTarget, mediaHttpUrl, mediaSource,
+  previewResourceDecision, publishedAssetUrl, rawHtmlLocalImagePath,
   rememberableLinkScheme, resolveFileTarget, verifyBrowserHandoff, webUrlPrefix,
   type AnchorDecision, type AssetName, type LocalDestination, type LocalFileRoute,
   type LocalPdf, type LocalRoute, type LocalTarget, type LocalTargetOrigin, type MediaSource,
 } from "./link";
 export { webFileName } from "./webFileName";
+export { writtenLink, type WrittenLink } from "./writtenLink";
 export {
   GUIDE_DISPLAY_PREFIX, canonicalDisplay, canonicalLink, describeWritten, guideNameFor,
   guideTitleFrom, iconOwnerPath, isGuide, namespaceEntryRow, namespaceEntryTarget,

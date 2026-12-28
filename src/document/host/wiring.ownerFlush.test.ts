@@ -1,3 +1,4 @@
+import { pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { backend } from "../../interface/backend";
@@ -57,7 +58,7 @@ describe("owner flush requests", () => {
 
   it("refuses a graph-wide rename flush when a loaded page holds component input", async () => {
     const { setDoc } = await import("../model");
-    setDoc("pages", [{ name:"Composing", kind:"page", title:"Composing", preBlock:null, roots:[], format:"md", readOnly:false, guide:false }]);
+    setDoc("pages", [{ name:"Composing", kind:"page", title:"Composing", preBlock:null, roots:[], format:"md", readOnly:false, guide:false, ...pageNow() }]);
     const release = pinPageWhileDrafting(() => "Composing");
     const { emit, answer, stop } = await subscribe();
     emit({ id:9, page:"", all:true, binding_generation:generation() });

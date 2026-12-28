@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { expect,it,vi,afterEach } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -32,7 +33,7 @@ async function mount(long=false){
 it.each(["table","board"])("a query %s may redraw, its route ends the selection",async face=>{
   const host=await mount();
   const view=document.createElement("div");document.body.append(view);
-  const groups=[{page:"Cold",kind:"page" as const,blocks:[block("z","Zulu"),block("a","Alpha")]}];
+  const groups=[{page:"Cold",kind:"page" as const,blocks:[block("z","Zulu"),block("a","Alpha")], ...readNow()}];
   ResultsTicket.capture().adopt(groups);
   const off=render(()=>face==="table"?<SheetTable ownerId="host" rowSource="query" groups={groups}/>:<SheetBoard ownerId="host" rowSource="query" groupBy="state" groups={groups}/>,view);
   stops.push(off);

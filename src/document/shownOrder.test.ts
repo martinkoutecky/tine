@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
 import { mergeWithNext, resetStore } from ".";
@@ -7,9 +8,9 @@ import { nextVisible, prevVisible, selectionOrder, visibleData, visibleOrder } f
 afterEach(resetStore);
 function install() {
   const block = (id: string, parent: string | null = null, children: string[] = [], raw = id): Node =>
-    ({ id, parent, children, raw, collapsed: id === "p", page: "A" });
+    ({ id, parent, children, raw, collapsed: id === "p", page: "A", ...blockNow() });
   setDoc({ loaded: true, feed: ["A"], pages: [{ name: "A", title: "A", kind: "page", preBlock: null,
-    roots: ["a", "p", "b"], format: "md", guide: false, readOnly: false }], byId: {
+    roots: ["a", "p", "b"], format: "md", guide: false, readOnly: false, ...pageNow() }], byId: {
     a: block("a"), p: block("p", null, ["h", "j"]), h: block("h", "p"), j: block("j", "p"),
     b: block("b", null, ["m", "k"]), k: block("k", "b"),
     m: block("m", "b", ["i", "ii"], "remark\ntine.quote:: b\ntine.date:: 2026-11-07T13:37Z"),

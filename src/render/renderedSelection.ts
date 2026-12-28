@@ -1,7 +1,7 @@
 import { blockWritable, formatForBlock, node as docNode } from "../document";
 import { calcSource, BUILTIN_HIDE } from "../text";
 import {
-  clickBeyondRenderedEnd, editorProjection,
+  selectionProjection,
   hasForeignSourceWithin, renderedRangeEndIsOwned,
 } from "./spans";
 
@@ -79,7 +79,7 @@ export function locateRenderedSelection(
   const direction = selection.anchorNode === startContainer && selection.anchorOffset === startOffset ? "forward" : "backward";
   const endPoint = { startContainer: endContainer, startOffset: endOffset };
   const answer = { root, blockId, raw, format, direction } as const;
-  const view = editorProjection(root, raw, BUILTIN_HIDE, format);
+  const view = selectionProjection(root, raw, BUILTIN_HIDE, format);
   if (instanceOwner === undefined) {
     const start = view.at(range, "start");
     const end = view.at(endPoint, "end");
@@ -108,32 +108,4 @@ function codeCardOf(contentRef: Element, node: Node): { card: Element; own: bool
   if (!card || !contentRef.contains(card)) return null;
   const parent = card.parentElement;
   return { card, own: !parent || !hasForeignSourceWithin(contentRef, parent) };
-}
-
-/** Click on rendered block content -> raw caret offset for the editor, placing
- *  the caret WHERE you clicked when lsdoc span data can map the rendered leaf
- *  back through source bytes and hidden props. Anything without trustworthy
- *  span data (chips, macro hosts, parser fallback) returns null and the caller
- *  keeps the old end-of-block behaviour. */
-export function renderedClickOffset(contentRef: HTMLElement, raw: string, fmt: "md" | "org", e: MouseEvent): number | null {
-  const d = document as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
-  // GH #489/#510: highlight.js has no inline spans. Find the clicked card's
-  // parser-owned fence, then map its rendered body to visible-raw coordinates.
-  const view = editorProjection(contentRef, raw, BUILTIN_HIDE, fmt);
-  const visible = view.buffer();
-  const range = d.caretRangeFromPoint?.(e.clientX, e.clientY);
-  const hit = codeCardOf(contentRef, e.target as Node);
-  const card = hit?.own && view.card(hit.card);
-  if (card) return card.bodyStart + card.offset(range ?? null);
-  // Another source's code card names none of this block's text: the click opens the block at its end, in source.
-  if (hit?.own === false) return visible.length;
-  // An outside edge can resolve to a nearby code glyph; it still chooses source.
-  if (range && codeCardOf(contentRef, range.startContainer)?.card.querySelector(":scope > code")?.contains(range.startContainer)) return visible.length;
-  // GH #465: a click in the empty run-out past the last glyph means "the end",
-  // whatever the block ends with. Asked before the span map, because a trailing
-  // construct with an invisible closing delimiter (`*italic*`) maps that click
-  // to a legitimate-looking interior offset just before the delimiter.
-  if (clickBeyondRenderedEnd(contentRef, e.clientX, e.clientY)) return visible.length;
-  if (!range) return null;
-  return view.at(range, "click");
 }

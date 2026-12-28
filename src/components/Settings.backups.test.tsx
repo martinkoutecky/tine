@@ -43,9 +43,22 @@ afterEach(() => {
 });
 
 describe("Backups settings", () => {
+  it("offers no Delete for the backups of a graph that is still in the list of graphs", async () => {
+    backupBackend.getBackupKeep.mockResolvedValue(12);
+    backupBackend.listBackups.mockResolvedValue([{ id:"old:notes-key:zip:2026-07-22_12-00-00", stamp:"2026-07-22_12-00-00",files:1,status:"ok",old_root:"/old/notes",deletable:false }]);
+    const root = document.createElement("div"); document.body.append(root);
+    const dispose = render(() => <Settings />,root);
+    openSettings("backups");
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Made when the graph was at /old/notes"));
+    const buttons = [...document.querySelectorAll("button")].map(b => b.textContent);
+    expect(buttons).toContain("Restore");
+    expect(buttons).not.toContain("Delete backups from this location");
+    dispose();
+  });
+
   it("names the old graph location before restore or deletion and requires confirmation", async () => {
     backupBackend.getBackupKeep.mockResolvedValue(12);
-    backupBackend.listBackups.mockResolvedValue([{ id:"old:notes-key:zip:2026-07-22_12-00-00", stamp:"2026-07-22_12-00-00",files:1,status:"ok",old_root:"/old/notes" }]);
+    backupBackend.listBackups.mockResolvedValue([{ id:"old:notes-key:zip:2026-07-22_12-00-00", stamp:"2026-07-22_12-00-00",files:1,status:"ok",old_root:"/old/notes",deletable:true }]);
     const root = document.createElement("div"); document.body.append(root);
     const dispose = render(() => <Settings />,root);
     openSettings("backups");

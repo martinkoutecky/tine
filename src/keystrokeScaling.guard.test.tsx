@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "./tests/shownNow.test.support";
 import { maybeEditorIn } from "./tests/editorDriver";
 // Keystroke-scaling guard (sweep after GH #248). See keystrokeProbe.test.support.ts
 // for what is measured. For each editing surface this mounts the surface on a
@@ -340,7 +341,7 @@ const refRow = (i: number, extra = "") => blk(`rr-${i}`, `TODO result ${i} [[Tar
 const refGroups = (n: number, perGroup = 10): RefGroup[] =>
   Array.from({ length: Math.ceil(n / perGroup) }, (_, g) => ({
     page: `Source ${g}`, kind: "page" as const,
-    blocks: Array.from({ length: Math.min(perGroup, n - g * perGroup) }, (_, i) => refRow(g * perGroup + i)),
+    blocks: Array.from({ length: Math.min(perGroup, n - g * perGroup) }, (_, i) => refRow(g * perGroup + i)), ...readNow(),
   }));
 
 surfaces.push(
@@ -355,7 +356,7 @@ surfaces.push(
       const host = pageDto("Window", [embedHost, ...fx.blocks]);
       serve(host, src);
       vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids: string[]) =>
-        ids.map(id => id === uuid ? { page: "Source", kind: "page", blocks: [src.blocks[0]] } as RefGroup : null));
+        ids.map(id => id === uuid ? { page: "Source", kind: "page", blocks: [src.blocks[0]], ...readNow() } as RefGroup : null));
       mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Window", pageKind: "page" });
       const m = mountInto(() => <PageView />);
       await titleShown(m.host, "Window");
@@ -375,7 +376,7 @@ surfaces.push(
       const host = pageDto("Window", [embedHost, ...fx.blocks]);
       serve(host, src);
       vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids: string[]) =>
-        ids.map(id => id === uuid ? { page: "Source", kind: "page", blocks: [src.blocks[0]] } as RefGroup : null));
+        ids.map(id => id === uuid ? { page: "Source", kind: "page", blocks: [src.blocks[0]], ...readNow() } as RefGroup : null));
       mainPaneRouter.replaceActiveRoute({ kind: "page", name: "Window", pageKind: "page" });
       const m = mountInto(() => <PageView />);
       await titleShown(m.host, "Window");
@@ -574,12 +575,12 @@ for (const view of ["table", "board", "grid"] as const) {
       const group = view === "board" ? "\ntine.group-by:: prop:owner" : "";
       const rows = Array.from({ length: n }, (_, i) => blk(`sh-${i}`, `**Row ${i}** task\nowner:: ${["Martin", "Jan", "Eva"][i % 3]}\nqty:: ${i}`));
       const owner = blk("sh-owner", `Sheet\ntine.view:: ${view}\ntine.fields:: owner=text;qty=number${group}`, rows);
-      const nd = (id: string, raw: string, parent: string | null, children: string[] = []) => ({ id, raw, collapsed: false, parent, page: "Sheet", children });
+      const nd = (id: string, raw: string, parent: string | null, children: string[] = []) => ({ id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() });
       const byId: Record<string, ReturnType<typeof nd>> = { "sh-owner": nd("sh-owner", owner.raw, null, rows.map(r => r.id)) };
       for (const r of rows) byId[r.id] = nd(r.id, view === "grid" ? `Row` : r.raw, "sh-owner", view === "grid" ? [0, 1, 2].map(c => `${r.id}.${c}`) : []);
       // Grid rows are children of the owner and its cells are the rows' children.
       if (view === "grid") for (const r of rows) for (const c of [0, 1, 2]) byId[`${r.id}.${c}`] = nd(`${r.id}.${c}`, `cell ${r.id} ${c}`, r.id);
-      setDoc({ byId, pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["sh-owner"], format: "md", readOnly: false, guide: false }], feed: ["Sheet"], loaded: true } as never);
+      setDoc({ byId, pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["sh-owner"], format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Sheet"], loaded: true } as never);
       const m = mountInto(() => <Block id="sh-owner" />);
       await vi.waitFor(() => expect(m.host.querySelector("[class*='sheet']")).not.toBeNull(), { timeout: 5000 });
       return { ...m, editId: view === "grid" ? "sh-3.1" : `sh-${Math.floor(n / 2)}` };

@@ -77,9 +77,10 @@ mock-conflicts-this-device = این دستگاه
 conflict-bar-live-notice = <strong>«{ $name }» هنگام ویرایش شما روی دیسک تغییر کرد.</strong> ویرایش‌ها نگه داشته شده‌اند؛ در صفحه آن‌ها را با نسخهٔ دیسک مقایسه کنید.
 conflict-bar-unsaved-notice =
     { $deleted ->
-        [1] <strong>«{ $name }» روی دیسک حذف شد</strong>. تغییرات ذخیره‌نشدهٔ شما نوشته نشد.
+        [1] <strong>«{ $name }» روی دیسک فایلی ندارد</strong>. تغییرات ذخیره‌نشدهٔ شما نوشته نشد.
        *[other] <strong>«{ $name }» روی دیسک تغییر کرد</strong>. تغییرات ذخیره‌نشدهٔ شما نوشته نشد.
     }
+conflict-bar-not-removed-notice = <strong>صفحهٔ حذف‌شدهٔ «{ $name }» به زباله‌دان منتقل نشد.</strong> آنچه پس از آن در آن نوشتید ذخیره نشده است. «نگه داشتن نسخهٔ من» آن را ذخیره می‌کند و متن حذف‌شده را به زباله‌دان می‌برد؛ «استفاده از نسخهٔ دیسک» صفحهٔ حذف‌شده را بدون آن برمی‌گرداند.
 conflict-overview-orphan-source = رونوشت همگام‌سازی · { $tag } · صفحه‌اش دیگر وجود ندارد
 conflict-overview-discard-confirmation = رونوشت تعارض «{ $name }» دور انداخته شود؟{ "\u000A\u000A" }به logseq/.recycle می‌رود (قابل بازیابی). «{ $page }» کنونی همان‌طور می‌ماند.
 conflict-resolution-trash-confirmation = فایل روزنوشت «{ $name }» به زباله‌دان برود؟{ "\u000A\u000A" }تکرار فایل دیگری برای همان روز است. به logseq/.recycle می‌رود (قابل بازیابی).
@@ -113,21 +114,6 @@ conflicts-prose-block-count = { NUMBER($count, useGrouping: 0) } بلوک
 conflicts-prose-copy-fallback = رونوشت تعارض
 conflicts-prose-local-fallback = محلی
 conflicts-prose-incoming-fallback = ادغام‌شده
-conflicts-prose-copy-month = { $month ->
-        [1] ژانویه
-        [2] فوریه
-        [3] مارس
-        [4] آوریل
-        [5] مه
-        [6] ژوئن
-        [7] ژوئیه
-        [8] اوت
-        [9] سپتامبر
-        [10] اکتبر
-        [11] نوامبر
-        [12] دسامبر
-       *[other] { $month }
-    }
 conflicts-prose-dated-copy = رونوشت همگام‌سازی · { $day } { $month }{ $year ->
         [current] { "" }
        *[other] { " " }{ $year }

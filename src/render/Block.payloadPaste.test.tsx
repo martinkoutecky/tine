@@ -1,3 +1,4 @@
+import { blockNow } from "../tests/shownNow.test.support";
 import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
@@ -63,7 +64,7 @@ describe("private block payload paste necessity", () => {
     setGraphMeta({ root: "/graph" } as any);
     vi.spyOn(backend(), "writeRich").mockResolvedValue();
     await copyBlockOutline("copy", "- payload", {
-      blocks: [{ raw: "payload", sourceFormat: "md", children: [] }],
+      blocks: [{ raw: "payload", sourceFormat: "md", children: [], marks: blockNow() }],
       sourcePages: [],
     });
     vi.spyOn(documentApi, "pasteClipboardPayload").mockRejectedValueOnce(new Error("private graph path"));
@@ -143,7 +144,7 @@ describe("private block payload paste necessity", () => {
       blocks: [{
         raw: "folded\ncollapsed:: true",
         sourceFormat: "md",
-        children: [{ raw: "child", sourceFormat: "md", children: [] }],
+        children: [{ raw: "child", sourceFormat: "md", children: [], marks: blockNow() }], marks: blockNow(),
       }],
       sourcePages: [],
     });
@@ -172,7 +173,7 @@ describe("private block payload paste necessity", () => {
       blocks: [{
         raw: "parent\ncollapsed:: true",
         sourceFormat: "md",
-        children: [{ raw: "private child", sourceFormat: "md", children: [] }],
+        children: [{ raw: "private child", sourceFormat: "md", children: [], marks: blockNow() }], marks: blockNow(),
       }],
       sourcePages: [],
     });
@@ -197,7 +198,7 @@ describe("private block payload paste necessity", () => {
     setGraphMeta({ root: "/graph" } as any);
     vi.spyOn(backend(), "writeRich").mockResolvedValue();
     await copyBlockOutline("cut", "- payload", {
-      blocks: [{ raw: `payload\nid:: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb`, sourceFormat: "md", children: [] }],
+      blocks: [{ raw: `payload\nid:: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb`, sourceFormat: "md", children: [], marks: blockNow() }],
       sourcePages: [],
     });
     const { root, dispose } = mount(() => (
@@ -223,7 +224,7 @@ describe("private block payload paste necessity", () => {
     setGraphMeta({ root: "/graph" } as any);
     vi.spyOn(backend(), "writeRich").mockResolvedValue();
     await copyBlockOutline("copy", "- payload", {
-      blocks: [{ raw: "payload", sourceFormat: "md", children: [] }],
+      blocks: [{ raw: "payload", sourceFormat: "md", children: [], marks: blockNow() }],
       sourcePages: [],
     });
     const { root, dispose } = mount(() => (
@@ -245,7 +246,7 @@ describe("private block payload paste necessity", () => {
     setGraphMeta({ root: "/graph" } as any);
     vi.spyOn(backend(), "writeRich").mockResolvedValue();
     await copyBlockOutline("cut", "- payload", {
-      blocks: [{ raw: `payload\nid:: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb`, sourceFormat: "md", children: [] }],
+      blocks: [{ raw: `payload\nid:: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb`, sourceFormat: "md", children: [], marks: blockNow() }],
       sourcePages: [],
     });
     const { root, dispose } = mount(() => (
@@ -270,7 +271,7 @@ describe("private block payload paste necessity", () => {
     setGraphMeta({ root: "/graph" } as any);
     vi.spyOn(backend(), "writeRich").mockResolvedValue();
     await copyBlockOutline("cut", "- payload", {
-      blocks: [{ raw: `payload\nid:: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb`, sourceFormat: "md", children: [] }],
+      blocks: [{ raw: `payload\nid:: bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb`, sourceFormat: "md", children: [], marks: blockNow() }],
       sourcePages: [],
     });
     const { root, dispose } = mount(() => (

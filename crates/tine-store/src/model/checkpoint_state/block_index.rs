@@ -150,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn binary_and_authored_rows_merge_with_exact_spelling_and_all_owners() {
+    fn binary_and_authored_rows_merge_whatever_their_case_with_all_owners() {
         let id = "aaaaaaaa-0000-8000-8000-000000000001";
         let runtime = uuid::Uuid::parse_str(id).unwrap();
         let bytes = postcard::to_stdvec(&vec![
@@ -171,9 +171,10 @@ mod tests {
             Some(1)
         );
         assert_eq!(index.first_owner("A"), Some(1));
+        assert_eq!(index.first_owner("a"), Some(1));
         assert_eq!(index.first_owner("z"), Some(2));
         assert_eq!(index.uuids.len(), 1);
-        assert_eq!(index.base.len(), 3);
+        assert_eq!(index.base.len(), 2);
         assert_eq!(index.first_owner("aaaaaaaa000080008000000000000001"), None);
         assert_eq!(
             index.first_owner("urn:uuid:aaaaaaaa-0000-8000-8000-000000000001"),
@@ -182,14 +183,17 @@ mod tests {
     }
 
     #[test]
-    fn uuid_spellings_and_overlay_tombstones_remain_distinct() {
+    fn other_uuid_spellings_and_overlay_tombstones_remain_distinct() {
         let lower = "aaaaaaaa-0000-4000-8000-000000000001";
-        let upper = "AAAAAAAA-0000-4000-8000-000000000001";
+        let upper = "AAAAAAAA-0000-4000-8000-000000000009";
         let simple = "aaaaaaaa000040008000000000000001";
         let urn = "urn:uuid:aaaaaaaa-0000-4000-8000-000000000001";
         let mut index = SnapshotBlockIndex::from_rows(
-            vec![(SnapshotBlockIndex::compact_uuid(lower).unwrap(), 2)],
-            vec![(upper, 1), (simple, 3), (urn, 4), ("custom", 5)],
+            vec![
+                (SnapshotBlockIndex::compact_uuid(lower).unwrap(), 2),
+                (SnapshotBlockIndex::compact_uuid(upper).unwrap(), 1),
+            ],
+            vec![(simple, 3), (urn, 4), ("custom", 5)],
         );
         let held = index.clone();
         index.edit(BlockKey::of(lower), |owners| owners.insert(0, 0));
@@ -202,7 +206,7 @@ mod tests {
         assert!(!rows.contains_key("custom"));
         for (id, slot) in [(upper, 1), (simple, 3), (urn, 4)] {
             assert_eq!(index.first_owner(id), Some(slot));
-            assert_eq!(rows[id].slots(), &[slot]);
+            assert_eq!(rows[&*id.to_ascii_lowercase()].slots(), &[slot]);
         }
     }
 }

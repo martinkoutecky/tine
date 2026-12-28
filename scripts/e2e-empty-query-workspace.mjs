@@ -4,10 +4,10 @@
 import { spawn } from "node:child_process";
 import { remote } from "webdriverio";
 import { setTimeout as sleep } from "node:timers/promises";
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertGraphUnchanged, graphBytes } from "./lib/e2e-graph-bytes.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = process.env.TINE_APP || path.join(ROOT, "target/release/tine");
@@ -36,25 +36,6 @@ const env = {
   LIBGL_ALWAYS_SOFTWARE: "1",
   GDK_BACKEND: "x11",
 };
-
-function graphDigest() {
-  const entries = [];
-  const walk = (dir) => {
-    for (const name of fs.readdirSync(dir).sort()) {
-      const file = path.join(dir, name);
-      const stat = fs.statSync(file);
-      if (stat.isDirectory()) walk(file);
-      else entries.push([path.relative(GRAPH, file), crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")]);
-    }
-  };
-  walk(GRAPH);
-  return entries;
-}
-
-function sameDigest(before, label) {
-  const after = graphDigest();
-  if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error(`${label} mutated the disposable graph: ${JSON.stringify({ before, after })}`);
-}
 
 async function withApp(index, fn) {
   const driverPort = DRIVER_BASE + index * 2;
@@ -242,7 +223,7 @@ let postInitializationGraph;
 await withApp(0, async (browser) => {
   // (1) App/graph readiness precedes the full-recursive no-write baseline.
   await browser.$(".ls-block").waitForExist({ timeout: 15_000 });
-  const graphAfterInitialization = graphDigest();
+  const graphAfterInitialization = graphBytes(GRAPH);
   postInitializationGraph = graphAfterInitialization;
   origin = await splitAndFocusOther(browser);
 
@@ -261,7 +242,7 @@ await withApp(0, async (browser) => {
   await emptyTitle.setValue("Empty query must remain virtual");
   await browser.$(`${paneSelector(origin)} .query-workspace-save button[type="submit"]`).click();
   await browser.$(`${paneSelector(origin)} .query-workspace-save-error`).waitForExist({ timeout: 5_000 });
-  sameDigest(graphAfterInitialization, "empty query Save");
+  assertGraphUnchanged(graphAfterInitialization, GRAPH, "empty query Save");
 
   // (4) Keyboard promotion creates a second identity, and real tab controls
   // prove that only the selected tab receives the distinct source update.
@@ -306,7 +287,7 @@ await withApp(0, async (browser) => {
       || !activeOrigin.sourceFocused || activeMain.sourceFocused) {
     throw new Error(`pre-restart split ownership is wrong: ${JSON.stringify(beforeRestart)}`);
   }
-  sameDigest(graphAfterInitialization, "virtual query workspace session work");
+  assertGraphUnchanged(graphAfterInitialization, GRAPH, "virtual query workspace session work");
 });
 
 await withApp(1, async (browser) => {
@@ -380,11 +361,11 @@ await withApp(1, async (browser) => {
   await browser.saveScreenshot(path.join(ARTIFACTS, "invalid-regex-diagnostic.png"));
 
   // (9) Invalid naming rejection is visible and graph-complete no-write proof.
-  const beforeInvalidSave = graphDigest();
+  const beforeInvalidSave = graphBytes(GRAPH);
   await (await browser.$(`${paneSelector("main")} .query-workspace-save input`)).setValue("Invalid search must remain virtual");
   await (await browser.$(`${paneSelector("main")} .query-workspace-save button[type="submit"]`)).click();
   await browser.$(`${paneSelector("main")} .query-workspace-save-error`).waitForExist({ timeout: 5_000 });
-  sameDigest(beforeInvalidSave, "Rust-invalid query Save");
+  assertGraphUnchanged(beforeInvalidSave, GRAPH, "Rust-invalid query Save");
 
   // (10) A valid workspace still executes under the existing bounded result path.
   await setSource(browser, origin, "fixture");
@@ -392,7 +373,7 @@ await withApp(1, async (browser) => {
     const state = await paneState(browser, origin);
     return state.status !== "Enter a search to begin." && /result/.test(state.status ?? "");
   }, { timeout: 10_000, timeoutMsg: "valid source did not reach the bounded live query path" });
-  sameDigest(postInitializationGraph, "valid virtual query execution");
+  assertGraphUnchanged(postInitializationGraph, GRAPH, "valid virtual query execution");
 });
 
 console.log("PASS: GH #172 literal Linux WebKit split pointer/keyboard/restart/focus/materialization contract");

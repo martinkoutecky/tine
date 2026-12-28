@@ -283,27 +283,10 @@ pub fn authored_body_json(
     priority_start: usize,
     priority_end: usize,
 ) -> String {
-    use block_regions::Range;
-    use tine_text::render::authored::{body_lines, crumb_label};
-    let mut ranges: Vec<_> = metadata
-        .chunks_exact(2)
-        .map(|p| Range(p[0] as usize, p[1] as usize))
-        .collect();
-    ranges.sort_by_key(|range| range.0);
-    let byte = |at| editor_text::utf16_to_byte(raw, at);
-    let lines: Vec<_> = body_lines(
-        raw,
-        is_org,
-        byte(marker_end),
-        Range(byte(priority_start), byte(priority_end)),
-        ranges.into_iter(),
-    )
-    .collect();
-    let label = crumb_label(std::borrow::Cow::Borrowed(&lines[0]));
-    // Where the first line stands in `raw`; none when it was put together from two parts.
-    let at = (lines[0].as_ptr() as usize).wrapping_sub(raw.as_ptr() as usize);
-    let at = (at < raw.len()).then_some(at);
-    json(&(&lines, (label != lines[0]).then_some(label), at))
+    let priority = (priority_start, priority_end);
+    json(&tine_text::render::authored::authored_body(
+        raw, is_org, marker_end, priority, metadata,
+    ))
 }
 
 /// Markdown page header (the parser's page properties, whether they are the
@@ -336,6 +319,13 @@ pub fn reference_target_name(
     )
 }
 
+/// What a Favorites bullet stands for (`links::favorite_row`): `[[` and the page's
+/// name, `((` and the block's id, or nothing for a label. One parse of the row.
+#[wasm_bindgen]
+pub fn favorite_row(raw: &str, org: bool) -> String {
+    tine_text::links::favorite_row(raw, org).marked()
+}
+
 /// The names a nested link accepts, `[[start byte, end byte, name], ...]` in the
 /// block (`block_regions::nested_targets`). O(content and emitted names).
 #[wasm_bindgen]
@@ -353,9 +343,7 @@ pub fn mime_from_path(path: &str) -> String {
 /// Read one block's stored text into lsdoc's render tree, serialized to JSON with
 /// stored positions ([`BlockText::json`]).
 ///
-/// Mirrors `tine_text::render::parse_block` exactly: both call the same read,
-/// OG-compatible parsing plus Tine's deliberate correction for line-leading
-/// Markdown inline code containing `::`.
+/// Mirrors `tine_text::render::parse_block` exactly: both call the same read.
 #[wasm_bindgen]
 pub fn parse_block_json(raw: &str, is_org: bool) -> String {
     BlockText::titled(raw, text_format(is_org)).json()
@@ -485,19 +473,7 @@ pub fn parse_block_bundle_json(raw: &str, is_org: bool, untitled: bool) -> Strin
     }
     let blocks = text.tree();
     // The sole macro as its place in the tree: [top-level block, inline].
-    let sole_macro = tine_text::standalone_macro::sole_macro(blocks).and_then(|node| {
-        blocks
-            .iter()
-            .enumerate()
-            .find_map(|(b, block)| match block {
-                lsdoc::ast::Block::Paragraph { inline, .. }
-                | lsdoc::ast::Block::Bullet { inline, .. } => inline
-                    .iter()
-                    .position(|n| std::ptr::eq(n, node))
-                    .map(|i| (b, i)),
-                _ => None,
-            })
-    });
+    let sole_macro = text.sole_macro_at();
     let mut bundle = format!(
         "{{\"blocks\":{},\"regions\":{},\"fold\":{},\"render_planning\":{},\"sole_macro\":{}",
         text.json(),
@@ -564,17 +540,19 @@ pub fn with_own_numbered(raw: &str, is_org: bool, enabled: bool) -> Result<Strin
     editor_text::with_own_numbered(raw, is_org, enabled)
         .map_err(|_| JsValue::from_str("Structural edit refused: block cannot be parsed"))
 }
+fn get(v: &JsValue, key: &str) -> JsValue {
+    js_sys::Reflect::get(v, &JsValue::from_str(key)).unwrap_or(JsValue::UNDEFINED)
+}
+
+fn text(v: &JsValue, key: &str) -> String {
+    get(v, key).as_string().unwrap_or_default()
+}
+
 /// The window's cached regions for exactly `raw`, as the structural editors take them:
 /// everything an edit reads (`src/editor/rowDoors.test.ts`). Every field is named, so a
 /// new one is a decision here.
 fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockRegions, JsValue> {
     use block_regions::{BlockRegions, Drawer, Header, Planning, Property, Range, TransientRegion};
-    fn get(v: &JsValue, key: &str) -> JsValue {
-        js_sys::Reflect::get(v, &JsValue::from_str(key)).unwrap_or(JsValue::UNDEFINED)
-    }
-    fn text(v: &JsValue, key: &str) -> String {
-        get(v, key).as_string().unwrap_or_default()
-    }
     fn offset(raw: &str, v: &JsValue) -> Result<usize, JsValue> {
         let at = v.as_f64().map(|at| at as usize);
         at.filter(|at| raw.is_char_boundary(*at))
@@ -607,29 +585,28 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
             sheet_field: flag("sheet_field").unwrap_or(true),
         })
     }
-    let array = |key| js_sys::Array::from(&get(regions, key));
     let given = |key| Some(get(regions, key)).filter(|v| !v.is_null() && !v.is_undefined());
+    // The JSON omits an empty `opaque_regions`.
+    let array = |key| given(key).map_or(Vec::new(), |v| js_sys::Array::from(&v).to_vec());
     let head = get(regions, "header");
     let property_regions = ranges(raw, regions, "property_regions")?;
     let swallowed = get(regions, "swallowed_region").as_f64();
     let swallowed = swallowed.map(|at| at as usize);
-    // Omitted from the JSON when no region is opaque.
-    let opaque = given("opaque_regions").map(|v| js_sys::Array::from(&v).to_vec());
-    let opaque = opaque.unwrap_or_default();
+    let opaque = array("opaque_regions");
     let properties = array("properties");
-    let properties = properties.iter().map(|p| property(raw, &p));
-    let mut planning = Vec::new();
-    for p in array("planning").iter() {
-        planning.push(Planning {
-            kind: text(&p, "kind"),
-            line: range_of(raw, &get(&p, "line"))?,
-            timestamp: range_of(raw, &get(&p, "timestamp"))?,
+    let properties = properties.iter().map(|p| property(raw, p));
+    let date = |p: &JsValue| {
+        Ok::<_, JsValue>(Planning {
+            kind: text(p, "kind"),
+            line: range_of(raw, &get(p, "line"))?,
+            timestamp: range_of(raw, &get(p, "timestamp"))?,
             // No edit reads the parsed date.
             date: serde_json::Value::Null,
-        });
-    }
+        })
+    };
+    let title_date = given("title_date").map(|p| date(&p)).transpose()?;
     let mut drawers = Vec::new();
-    for d in array("drawers").iter() {
+    for d in array("drawers") {
         drawers.push(Drawer {
             name: text(&d, "name"),
             range: range_of(raw, &get(&d, "range"))?,
@@ -651,7 +628,9 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
         swallowed_region: TransientRegion(swallowed.filter(|at| *at < property_regions.len())),
         property_regions,
         properties: properties.collect::<Result<_, _>>()?,
-        planning,
+        planning: (array("planning").iter().map(date)).collect::<Result<_, _>>()?,
+        title_dates: (given("title_dates").map(|r| range_of(raw, &r))).transpose()?,
+        title_date: title_date.map(Box::new),
         drawers,
         id: id.map(Box::new),
         quarantined: get(regions, "quarantined").as_bool().unwrap_or(true),
@@ -665,6 +644,12 @@ fn regions_from_js(raw: &str, regions: &JsValue) -> Result<block_regions::BlockR
     })
 }
 
+/// The date a picker of kind `which` starts from ([`block_regions::BlockRegions::picked_over_date`]).
+#[wasm_bindgen]
+pub fn picked_over_json(raw: &str, is_org: bool, which: &str) -> String {
+    json(&block_regions::parse(raw, is_org).picked_over_date(which))
+}
+
 #[wasm_bindgen]
 pub fn edit_block_regions_json(
     raw: &str,
@@ -673,12 +658,6 @@ pub fn edit_block_regions_json(
     request: &JsValue,
 ) -> Result<String, JsValue> {
     use block_regions::Edit;
-    fn get(v: &JsValue, key: &str) -> JsValue {
-        js_sys::Reflect::get(v, &JsValue::from_str(key)).unwrap_or(JsValue::UNDEFINED)
-    }
-    fn text(v: &JsValue, key: &str) -> String {
-        get(v, key).as_string().unwrap_or_default()
-    }
     fn optional(v: &JsValue, key: &str) -> Option<String> {
         get(v, key).as_string()
     }
@@ -858,10 +837,10 @@ pub fn paste_ids_json(nodes: &str, is_org: bool) -> Result<String, JsValue> {
     Ok(json(&outline::paste_ids(&nodes, is_org)))
 }
 
-/// Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
+/// The blocks of a text put `into` a "page", "capture", "outline" or "sheet" (`tine_text::paste_outline`).
 #[wasm_bindgen]
-pub fn paste_outline_json(text: &str, is_org: bool, plain: Option<bool>) -> String {
-    json(&tine_text::paste_outline(text, text_format(is_org), plain))
+pub fn paste_outline_json(text: &str, is_org: bool, into: &str) -> String {
+    json(&tine_text::paste_outline(text, text_format(is_org), into))
 }
 
 fn hide_policy(policy: &str) -> Result<editor_text::HidePolicy, JsValue> {
@@ -1095,6 +1074,12 @@ pub fn is_query_macro_name(name: &str) -> bool {
 #[wasm_bindgen]
 pub fn builtin_macro(name: &str) -> String {
     String::from(tine_text::render::builtin_macro(name, false).unwrap_or(""))
+}
+
+/// The picture, width, height and class of an `{{img}}` macro's arguments.
+#[wasm_bindgen]
+pub fn img_args(args: Vec<String>) -> Vec<String> {
+    tine_text::render::img_args(&args)
 }
 
 /// The raw reader's literal grammar for a macro name; O(name bytes), no I/O.
@@ -1428,7 +1413,7 @@ pub fn tag_member_key(trimmed: &str) -> String {
 /// First trimmed non-empty authored `id` property from flat `[k0, v0, ...]` DTO properties.
 #[wasm_bindgen]
 pub fn dto_authored_id(entries: Vec<String>) -> Option<String> {
-    tine_text::authored::AuthoredId::of_flat_properties(&entries).map(|id| id.as_str().to_owned())
+    tine_text::authored::AuthoredId::of_flat_properties(&entries).map(|id| id.folded_key())
 }
 
 /// Compose a PDF highlight annotation page name (`hls__<asset-key>`) via `tine_names::HighlightName`.

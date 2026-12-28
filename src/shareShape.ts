@@ -6,7 +6,7 @@
  * - `frontend/quick_capture.cljs` `quick-capture` (the link shape: video
  *   embed, tweet embed, raw URL or a titled link);
  * - `frontend/util/text.cljs` (the video URL patterns).
- * Pure: the caller supplies time, date, format, templates and asset links.
+ * The caller supplies the moment, date, format, templates and asset links.
  *
  * Each item keeps the path its platform takes in OG (`ShareSource`):
  * - android: OG's legacy `SendIntent` result (`handle-result`): text goes
@@ -137,8 +137,10 @@ export interface SharedContent {
   assets: string[];
 }
 
-/** The block content for one shared item, or null when it carries nothing. */
-export function shapeShare(item: SharedContent, context: ShapeContext): string | null {
+/** One shared item as one block of outline Markdown, the form
+ * `appendToTodayJournal` takes, or null when it carries nothing. `at`: when it was shared. */
+export function shapeShare(item: SharedContent, at: Date, given: Omit<ShapeContext, "time">): string | null {
+  const context = { ...given, time: captureTime(at) };
   const text = item.text?.trim() ? item.text : null;
   const url = item.url?.trim() ? item.url : null;
   let content: string | null;
@@ -157,7 +159,8 @@ export function shapeShare(item: SharedContent, context: ShapeContext): string |
     content = payloadContent(text ?? "", [...(url ? [url] : []), ...item.assets], context);
   }
   const trimmed = content?.replace(/\s+$/, "") ?? "";
-  return trimmed.trim() ? trimmed : null;
+  // Continuation lines are indented under the bullet.
+  return trimmed.trim() ? `- ${trimmed.split("\n").join("\n  ")}` : null;
 }
 
 /** `date/get-current-time`: the locale's two-digit 24-hour time. A system
@@ -179,10 +182,4 @@ export function captureTime(date: Date, locale?: string): string {
     const pad = (n: number) => String(n).padStart(2, "0");
     return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
-}
-
-/** One block of outline Markdown holding `content` (continuation lines
- * indented under its bullet), the form `appendToTodayJournal` takes. */
-export function asOutlineBlock(content: string): string {
-  return `- ${content.split("\n").join("\n  ")}`;
 }

@@ -218,7 +218,8 @@ try {
   await browser.switchToWindow(peer);
   await settleKind(".main-content", "peer one", "cm6", "second window after the first window switched CodeMirror on");
   // 5. A slow read. The second window's reply to the stored-choice read is held back (the backend is busy
-  //    on a big graph); the first block opened meanwhile must still get the engine the setting names.
+  //    on a big graph); a block opened meanwhile has its editor at once, with the choice the window has,
+  //    and one opened after the read gets the stored choice.
   const hook = await browser.execute(() => {
     // The internals object is frozen, so hold back the IPC request itself.
     window.__slowHits = 0;
@@ -237,7 +238,8 @@ try {
   await browser.switchToWindow(peer);
   const slow = await kindAfterClick(".main-content", "peer one");
   proof.steps.push(`second window first edit while the read is still in flight: ${slow} (delayed reads: ${await browser.execute(() => window.__slowHits)})`);
-  if (slow !== "textarea") throw new Error(`a block opened while the stored choice was still being read got ${slow}, wanted textarea`);
+  if (slow !== "cm6") throw new Error(`a block opened while the stored choice was being read again got ${slow}, wanted the choice the window had (cm6)`);
+  await settleKind(".main-content", "peer one", "textarea", "second window once the held read landed");
   if (routed !== "cm6" || sidebar !== "cm6" || !proof.capture?.cm6) throw new Error(`stored CodeMirror choice ignored after restart: routed=${routed} sidebar=${sidebar} capture=${JSON.stringify(proof.capture)}`);
   if (!proof.capture.focusedInEditor) throw new Error(`Quick Capture opened with CodeMirror but the caret is not in it: ${JSON.stringify(proof.capture)}`);
   await waitForFileText(settingsFile, text => JSON.parse(text).experimental_cm6_editor === false);

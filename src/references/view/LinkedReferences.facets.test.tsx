@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import type { BacklinkFilterContext, BlockDto, RefGroup } from "../../types";
+import type { BacklinkFilterContext, BlockDto, WireGroup } from "../../types";
 import { LinkedReferences } from "./LinkedReferences";
 import { resetReferenceSectionState } from "../referenceSectionState";
 
@@ -43,7 +43,7 @@ afterEach(() => {
 // and their counts never moved while he typed. OG's equivalent field
 // ("Search in linked pages") narrows exactly that list.
 describe("Linked References facet chips follow the text query (GH #173)", () => {
-  const twoFacetedRoots = (): RefGroup[] => [
+  const twoFacetedRoots = (): WireGroup[] => [
     {
       page: "Journal",
       kind: "journal",

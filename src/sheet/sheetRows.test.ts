@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resetStore } from "../document";
@@ -12,8 +13,8 @@ describe("sheet source rows", () => {
     setDoc({ byId: { o: node("o", ["c1", "c2"]), c1: node("c1", []), c2: node("c2", []) }, pages: [], feed: [], loaded: true });
     expect(sheetSourceRows("children", "o", undefined)).toEqual([{ id: "c1", page: "P" }, { id: "c2", page: "P" }]);
     const block = { id: "b", raw: "b", collapsed: false, children: [] };
-    expect(sheetSourceRows("query", "o", [{ page: "Q", kind: "journal", blocks: [block] }]))
-      .toEqual([{ id: "b", page: "Q", kind: "journal", dto: block }]);
+    expect(sheetSourceRows("query", "o", [{ page: "Q", kind: "journal", blocks: [block], ...readNow() }]))
+      .toEqual([{ id: "b", page: "Q", kind: "journal", dto: block, ...readNow() }]);
     expect(sheetSourceRows("query", "o", undefined)).toEqual([]);
   });
 

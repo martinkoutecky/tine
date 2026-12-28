@@ -15,7 +15,7 @@ vi.mock("./interface/wasm/lsdoc_wasm.js", async (importOriginal) => {
   };
 });
 
-import { headerSpliceable, headerTokens } from "./markers";
+import { headerTokens } from "./markers";
 import { cycleMarker, setMarker } from "./text/marker";
 import { setPriority } from "./text/format";
 
@@ -25,7 +25,6 @@ describe("an accepted header token with no position", () => {
   it("is reported, and no writer splices at it", () => {
     const raw = "TODO [#B] buy milk";
     expect(headerTokens(raw)).toMatchObject({ marker: null, priority: null, unplaced: true });
-    expect(headerSpliceable(raw)).toBe(false);
     expect(setPriority(raw, "A")).toBe(raw);
     expect(setPriority(raw, null)).toBe(raw);
     expect(setMarker(raw, "DONE")).toBe(raw);
@@ -33,7 +32,7 @@ describe("an accepted header token with no position", () => {
   });
 
   it("does not stop a writer on a block without a header token", () => {
-    expect(headerSpliceable("buy milk")).toBe(true);
+    expect(headerTokens("buy milk").unplaced).toBe(false);
     expect(setMarker("buy milk", "TODO")).toBe("TODO buy milk");
     expect(setPriority("buy milk", "A")).toBe("[#A] buy milk");
   });

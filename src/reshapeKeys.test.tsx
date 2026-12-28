@@ -15,11 +15,11 @@ import { deleteSelection, selectionMarkdown, topSelected } from "./actions/selec
 import { beginDrag } from "./actions/blockGestures";
 import { copyBlockOutline } from "./actions/clipboard";
 import { resolveRouteBlock } from "./navigation/router";
-import { beginPageHeaderEdit, readPageProperty, resetStore, undo, buildClipboardPayload, deleteBlock, pasteClipboardPayload, peekClipboardPayload, resolveBlockRef } from "./document";
+import { answerRead, beginPageHeaderEdit, readPageProperty, resetStore, undo, buildClipboardPayload, deleteBlock, pasteClipboardPayload, peekClipboardPayload, resolveBlockRef } from "./document";
 import { closePageProps, openBlockProps, openPageProps } from "./ui";
 import { setToasts, toasts } from "./toasts";
 import { PageProps } from "./render/PageProps";
-import type { PageRead } from "./types";
+import type { PageRead, WireGroup } from "./types";
 
 installBlockEditorLifecycle();
 afterEach(() => { endEdit("blur"); vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -91,7 +91,7 @@ it("a published block reference or embed pick stamps its own block, before and a
   const { graph, files, read, close } = await split(false);
   try {
     expect(texts()).toEqual(["gamma", "beta\n- nested", "alpha"]);
-    const items = blockPickItems(JSON.parse(graph.search_json("gamma", 5)), roots()[1]);
+    const items = blockPickItems(await answerRead(async () => JSON.parse(graph.search_json("gamma", 5)) as WireGroup[]), roots()[1]);
     const pick = items.find(item => item.label === "gamma")!.blockRef!;
     const insert = vi.fn();
     const choose = () => acceptBlockRefPick(pick, { intended: () => true, current: () => true,

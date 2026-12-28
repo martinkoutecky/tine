@@ -100,9 +100,9 @@ try {
   await browser.$(".embed-block pre.code-block code").waitForExist({timeout:15000});
   await browser.$(".block-ref pre.code-block code").waitForExist({timeout:15000});
   // The box gives the vertical position and its text the horizontal one. The old
-  // editor's text box is both; CM6 draws the box around its content element.
+  // editor's text box is both; CM6 draws the card (.cm-editor) around its content element.
   const measure = () => browser.execute(() => {
-    const box = document.querySelector(".embed-block :is(pre.code-block, textarea.code-edit, .code-editor-region)");
+    const box = document.querySelector(".embed-block :is(pre.code-block, textarea.code-edit, .code-editor-region .cm-editor)");
     const el = document.querySelector(".embed-block :is(pre.code-block, textarea.code-edit, .cm-content)");
     const r=el.getBoundingClientRect(), outer=box.getBoundingClientRect(), s=getComputedStyle(el);
     return {left:r.left+parseFloat(s.paddingLeft)+parseFloat(s.borderLeftWidth),top:outer.top,height:outer.height,text:el.closest(".ls-block").textContent};

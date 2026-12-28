@@ -31,7 +31,7 @@ describe("sheetConfig", () => {
       ["tine.col-aggregates", "0=sum;2=average"],
     ]);
 
-    expect(cfg.view).toBe("grid");
+    expect(cfg.viewProperty).toBe("grid");
     expect(cfg.header).toBe(true);
     expect(cfg.fields).toEqual([]);
     expect(Array.from(cfg.colWidths.entries())).toEqual([
@@ -50,13 +50,13 @@ describe("sheetConfig", () => {
       ["TINE.HEADER", "TRUE"],
     ]);
 
-    expect(cfg.view).toBe("board");
+    expect(cfg.viewProperty).toBe("board");
     expect(cfg.header).toBe(true);
   });
 
   it("degrades unknown view values to plain outline", () => {
-    expect(sheetConfig([["tine.view", "calendar"]]).view).toBe(null);
-    expect(sheetConfig([["tine.view", "list"]]).view).toBe(null);
+    expect(sheetConfig([["tine.view", "calendar"]]).viewProperty).toBe(null);
+    expect(sheetConfig([["tine.view", "list"]]).viewProperty).toBe(null);
   });
 
   it("skips malformed width entries without throwing", () => {
@@ -94,7 +94,7 @@ describe("sheetConfig", () => {
       ["query-table", "true"],
     ]);
 
-    expect(cfg.view).toBe(null);
+    expect(cfg.viewProperty).toBe(null);
     expect(cfg.header).toBe(false);
     expect(cfg.colWidths.size).toBe(0);
     expect(cfg.colAggregates.size).toBe(0);
@@ -102,11 +102,11 @@ describe("sheetConfig", () => {
   });
 
   it("reads sheet config directly from md properties and org drawers", () => {
-    expect(sheetConfigFromRaw("Grid\ntine.view:: grid", "md").view).toBe("grid");
+    expect(sheetConfigFromRaw("Grid\ntine.view:: grid", "md").viewProperty).toBe("grid");
     expect(sheetConfigFromRaw("Grid\ntine.col-aggregates:: prop:qty=sum", "md").colAggregates.get("prop:qty")).toBe("sum");
     expect(
       sheetConfigFromRaw("Grid\n:PROPERTIES:\n:tine.view: grid\n:tine.header: true\n:END:", "org")
-    ).toMatchObject({ view: "grid", header: true });
+    ).toMatchObject({ viewProperty: "grid", header: true });
   });
 
   it("parses valid field schemas including builtin and enum entries", () => {

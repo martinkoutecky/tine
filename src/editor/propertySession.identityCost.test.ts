@@ -19,8 +19,8 @@ it.each([
   const raw = "one\n" + rows;
   const session = propertyEditorSession();
   const { hidden } = session.split(raw, HIDE_ALL, format);
-  expect(session.identity(raw, format).value).toBe("U");
-  expect(authored({ id: "local", properties: [["id", ""], ["ID", "U"]] }).external).toBe("U");
+  expect(session.identity(raw, format).value).toBe("u"); // the case of an id does not count
+  expect(authored({ id: "local", properties: [["id", ""], ["ID", "U"]] }).external).toBe("u");
   expect(() => session.join("two\n" + replacement, hidden, raw, HIDE_ALL, format)).toThrow();
   expect(session.join("two\n" + rows, hidden, raw, HIDE_ALL, format)).toBe("two\n" + rows);
 });
@@ -121,6 +121,6 @@ it("routes editor and badge identity through the shared answerer", () => {
   const editor = readFileSync(new URL("../document/propertySession.ts", import.meta.url), "utf8");
   const badges = readFileSync(new URL("../references/blockRefCounts.ts", import.meta.url), "utf8");
   expect(editor, "I-12: ordinary editor identity uses existingBlockId; exemplar document/edits/identity.ts").toContain("value: existingBlockId(raw, format)");
-  expect(editor).not.toContain("knownIdentityAbsent");
+  expect(editor).not.toContain("authoredIdOf");
   expect(badges, "I-12: badges use blockExternalId, which delegates to existingBlockId").toContain("blockExternalId(id)");
 });

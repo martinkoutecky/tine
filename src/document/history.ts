@@ -15,7 +15,7 @@ import { pushToast, pushToastUnique } from "../toasts";
 import { applyOutlineChange, outlineChange } from "./kernel";
 
 // ---------------------------------------------------------------------------
-// Undo / redo (snapshot-based; typing in one block coalesces to one step)
+// Undo / redo (snapshot-based; which text changes share a step: `pushRawUndo`)
 // ---------------------------------------------------------------------------
 
 // Typing has an O(1) inverse; structural snapshots cost O(affected pages).
@@ -402,12 +402,17 @@ export function pushMoveSelectionUndo(roots: readonly string[], pages: string[])
   moveBurst = entry && undoSuppressionDepth === 0 ? { entry, roots: [...roots], startedAt: now, lastAt: now } : null;
 }
 
-/** Record an O(1) inverse patch for a single-block text edit (typing). A typing
- *  burst in one block coalesces to a single entry holding the pre-burst text. */
-export function pushRawUndo(id: string, prevRaw: string) {
-  if (undoSuppressionDepth > 0) return;
-  const tag = `type:${id}`;
-  if (tag === lastUndoTag) return; // mid-burst: keep the first (pre-burst) raw
+/** What a change of one block's text is to Undo. "typing" joins the typing just before it. "own" is a step by itself:
+ *  text put in or taken out as a whole (paste, cut, drop). "join" finishes the change just before it, of either kind.
+ *  "none" is no edit of the user's: no step, and Redo stays. Steps hold whole texts, so those around it stay right. */
+type UndoStep = "typing" | "own" | "join" | "none";
+
+/** Record an O(1) inverse patch for a single-block text edit, unless it joins the
+ *  step before it (`UndoStep`), which then keeps the text from before both. */
+export function pushRawUndo(id: string, prevRaw: string, step: UndoStep = "typing") {
+  if (undoSuppressionDepth > 0 || step === "none") return;
+  const typing = `type:${id}`, own = `own:${id}`;
+  if (step !== "own" && (lastUndoTag === typing || step === "join" && lastUndoTag === own)) return;
   const node = doc.byId[id];
   recordUndo({
     kind: "raw",
@@ -417,7 +422,22 @@ export function pushRawUndo(id: string, prevRaw: string) {
     context: captureHistoryContext(),
     instances: captureInstances([node.page]),
     ...(node.originatedFromPageHeader && node.parent === null ? { headerRoot: cloneNode(node) } : {}),
-  }, tag);
+  }, step === "own" ? own : typing);
+}
+
+/** From here on, the steps of the edit of `id` that begins now can be dropped as if it never was: false, and nothing is
+ *  dropped, when another kind of step was made meanwhile, or the step before the edit left the history or was replaced:
+ *  which steps are the edit's is then unknown. O(steps of that edit), O(steps) when the step before it left. */
+export function captureRawSteps(id: string): () => boolean {
+  const last = undoStack[undoStack.length - 1];
+  return () => {
+    const from = undoStack.lastIndexOf(last) + 1;
+    if (last && !from) return false;
+    const steps = undoStack.slice(from);
+    if (!steps.every((e) => e.kind === "raw" && e.id === id)) return false;
+    if (steps.length) { undoStack.length = from; lastUndoTag = null; bumpHistory(); }
+    return true;
+  };
 }
 
 /** Apply one entry and return its inverse (to push onto the opposite stack). */
@@ -444,10 +464,10 @@ function applyEntry(e: UndoEntry): UndoEntry {
       }
       addDirty(e.page, "save-block");
     } else if (e.headerRoot) {
-      const { headerOpening, collapsed, loadedRaw } = e.headerRoot;
+      const { headerOpening, collapsed, loadedRaw, givenAt, underAt } = e.headerRoot;
       const change = outlineChange({ verb: "insert_page_start", page: e.page, key: e.id, raw: e.raw, header: true }, [e.page]);
       if ("refused" in change) return inverse;
-      applyOutlineChange(change, (s) => Object.assign(s.byId[e.id], { headerOpening, collapsed, loadedRaw }));
+      applyOutlineChange(change, (s) => Object.assign(s.byId[e.id], { headerOpening, collapsed, loadedRaw, givenAt, underAt }));
       inverse.reexposeHeader = change.pages[0].header?.[0] ?? null;
       addDirty(e.page, "save-block");
     }

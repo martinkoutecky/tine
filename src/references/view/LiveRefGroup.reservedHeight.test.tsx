@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
@@ -56,7 +57,7 @@ function stubObserver() {
 }
 
 function mount(root: HTMLElement, blockId: string, host: string) {
-  return render(() => <LiveRefGroup page="Embed source" kind="page" blocks={[source(blockId)]} embedId={blockId}
+  return render(() => <LiveRefGroup readAt={readNow().readAt} page="Embed source" kind="page" blocks={[source(blockId)]} embedId={blockId}
     hostBlockId={host} surface="embed" />, root);
 }
 
@@ -123,7 +124,7 @@ describe("a live ref group reserves the height it had when it last unmounted (GH
     const io = stubObserver();
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const query = () => render(() => <LiveRefGroup page="Tasks" kind="page" blocks={[source("gh810-query-row")]}
+    const query = () => render(() => <LiveRefGroup readAt={readNow().readAt} page="Tasks" kind="page" blocks={[source("gh810-query-row")]}
       surface={surface} heightKey="gh810-result-owner" />, root);
     let dispose = query();
     io.near(root.querySelector<HTMLElement>(".live-ref-group")!);

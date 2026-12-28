@@ -35,6 +35,25 @@ pub fn tine_ops::assets::save_asset(&tine_store::store::Store, &str, &[u8]) -> s
 pub fn tine_ops::assets::trash_asset(&tine_store::store::Store, &str) -> std::io::error::Result<tine_ops::assets::TrashOutcome>
 pub fn tine_ops::assets::validate_stream_asset(&tine_store::store::Store, &str) -> core::result::Result<(), tine_ops::assets::AssetAccessError>
 pub mod tine_ops::config
+pub enum tine_ops::config::FavoritesChange
+pub tine_ops::config::FavoritesChange::Add
+pub tine_ops::config::FavoritesChange::Add::name: alloc::string::String
+pub tine_ops::config::FavoritesChange::CopyPage
+pub tine_ops::config::FavoritesChange::Move
+pub tine_ops::config::FavoritesChange::Move::before: core::option::Option<alloc::string::String>
+pub tine_ops::config::FavoritesChange::Move::name: alloc::string::String
+pub tine_ops::config::FavoritesChange::Remove
+pub tine_ops::config::FavoritesChange::Remove::names: alloc::vec::Vec<alloc::string::String>
+pub tine_ops::config::FavoritesChange::StartPage
+pub tine_ops::config::FavoritesChange::StartPage::page: alloc::string::String
+impl tine_ops::config::FavoritesChange
+pub fn tine_ops::config::FavoritesChange::apply(&self, &tine_store::store::Store) -> std::io::error::Result<alloc::vec::Vec<alloc::string::String>>
+impl core::clone::Clone for tine_ops::config::FavoritesChange
+pub fn tine_ops::config::FavoritesChange::clone(&self) -> tine_ops::config::FavoritesChange
+impl core::fmt::Debug for tine_ops::config::FavoritesChange
+pub fn tine_ops::config::FavoritesChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'de> serde_core::de::Deserialize<'de> for tine_ops::config::FavoritesChange
+pub fn tine_ops::config::FavoritesChange::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 pub struct tine_ops::config::FavoritesAfter
 pub tine_ops::config::FavoritesAfter::names: alloc::vec::Vec<alloc::string::String>
 pub tine_ops::config::FavoritesAfter::page: core::option::Option<alloc::string::String>
@@ -55,7 +74,6 @@ pub fn tine_ops::config::set_default_home_page(&tine_store::store::Store, core::
 pub fn tine_ops::config::set_default_journal_template(&tine_store::store::Store, core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_doc_mode_enter_for_new_block(&tine_store::store::Store, bool) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_enable_tooltip(&tine_store::store::Store, bool) -> std::io::error::Result<()>
-pub fn tine_ops::config::set_favorites(&tine_store::store::Store, &[alloc::string::String], core::option::Option<&str>) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_guide_announced(&tine_store::store::Store, bool) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_journal_page_title_format(&tine_store::store::Store, &str) -> std::io::error::Result<()>
 pub fn tine_ops::config::set_logical_outdenting(&tine_store::store::Store, bool) -> std::io::error::Result<()>

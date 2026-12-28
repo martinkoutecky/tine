@@ -2,11 +2,11 @@ import { admitWrittenRoute, adoptPageRead, holdReadingPlace } from "../navigatio
 import { t } from "../i18n";
 import { graphOwner } from "../owned";
 import { beginRowReorderDrag, ownSelectionSurface, rowReorderClickSuppressed, sidebarControlAt, type RowDropTarget } from "../actions";
-import { AncestorCrumb, Block, BlockList, OutlineScopeContext, SurfaceContext } from "../render";
+import { AncestorCrumb, BlockList, RootBlock, SurfaceContext } from "../render";
 import { fromRow, isObsoletePlaceholder, matches as matchesSlot, resolveMissingTarget } from "../names";
 import { CommentSurface, openThreadsMacroBody, setCommentReviewAuthor } from "../comments";
 import { dragSidebarEdge, setLeftSidebarReserve } from "../sidebarSizing";
-import { For, Match, Show, Switch, batch, createEffect, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from "solid-js";
+import { For, Match, Show, Switch, batch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { claimSidebarSlot, placeSidebarCard, rightSidebar, rightSidebarFocusRequest, rightSidebarOpen, toggleRightSidebar, closeRightSidebarItem, closeOtherRightSidebarItems, collapseOtherRightSidebarItems, moveRightSidebarItem, closeAllRightSidebarItems, setRightSidebarItemCollapsed, setAllRightSidebarItemsCollapsed, rightSidebarWidth, sidebarOpen, sidebarWidth, sidebarSurface, registerRightSidebarClosePreparation, removeDeletedFileFromNavigation, replaceSidebarBlock, type SidebarBlock, type SidebarItem, type SidebarPage, type SidebarQuery } from "../ui";
 import { replaceSidebarItem } from "./sidebarReplace";
 import "../styles/rightSidebarReorder.css";
@@ -152,14 +152,17 @@ export function RightSidebar(): JSX.Element {
               <div class="rs-empty">{t("right-sidebar-nothing-open-shift-click-a-page-or-block")}</div>
             }
           >
-            <For each={rightSidebar()}>
-              {(item, i) => {
-                const key = sidebarSurface(item);
-                ownSelectionSurface(key);
+            <For each={rightSidebar().map(sidebarSurface)}>
+              {(key, i) => {
+                // A row is its card; a rename of its page changes the item, not the row.
+                const item = createMemo<SidebarItem>((shown) => rightSidebar().find((it) => sidebarSurface(it) === key) ?? shown!);
+                // Folding or opening a card makes it another place: selected blocks end, selected cells come back with the sheet.
+                const folded = createMemo(() => !!item().collapsed);
+                ownSelectionSurface(key, folded, undefined, { equals: () => true });
                 const collapse = (control: HTMLButtonElement) => {
                   const doc = documentOf(control);
                   const keepFocus = doc.activeElement === control;
-                  const next = !item.collapsed;
+                  const next = !item().collapsed;
                   if (next) prepareSurfaceForUnmount(key);
                   setRightSidebarItemCollapsed(i(), next);
                   if (keepFocus) queueMicrotask(() => focusDisclosure(key, doc));
@@ -172,7 +175,7 @@ export function RightSidebar(): JSX.Element {
                 // Each sidebar item is its own editing surface, so a block that
                 // also shows in the main pane doesn't fight it for the caret.
                 <SurfaceContext.Provider value={key}>
-                  <FailureBoundary region="This sidebar item"><SidebarItemView item={item} surfaceKey={key} collapsed={!!item.collapsed} onToggle={collapse} onClose={close} row={rowAttrs(i())} /></FailureBoundary>
+                  <FailureBoundary region="This sidebar item"><SidebarItemView item={item()} surfaceKey={key} collapsed={!!item().collapsed} onToggle={collapse} onClose={close} row={rowAttrs(i())} /></FailureBoundary>
                 </SurfaceContext.Provider>
                 );
               }}
@@ -516,13 +519,7 @@ function BlockItem(props: {
         >
           {(n) => (
             <div id={bodyId} class="rs-item-body">
-              {/* GH #358: a block parked here is the root of this view, like a
-                  zoom root: its children render regardless of the source
-                  outline's collapsed flag (collapsed:: is not mutated), while
-                  descendants keep their own collapse state. */}
-              <OutlineScopeContext.Provider value={{ roots: [n().id], forceExpandedRoot: n().id }}>
-                <CommentSurface page={loadedPage(n().page)} roots={[n().id]}><Block id={n().id} forceExpanded /></CommentSurface>
-              </OutlineScopeContext.Provider>
+              <RootBlock id={n().id} />
             </div>
           )}
         </Show>
@@ -561,7 +558,7 @@ function QueryItem(props: {
         <div id={bodyId} class="rs-item-body">
           <label class="rs-review-author">
             <span>{t("comment-review-author-label")}</span>
-            <input type="text" value={props.item.author ?? ""} placeholder={t("comment-review-author-placeholder")}
+            <input data-typed="leave" type="text" value={props.item.author ?? ""} placeholder={t("comment-review-author-placeholder")}
               data-comment-review-author
               onChange={(event) => commit(event.currentTarget)}
               onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit(event.currentTarget); } }} />

@@ -80,7 +80,6 @@ pub(crate) fn preview(store: &Store, file: &FileId) -> io::Result<String> {
                 .find(|line| !line.trim().is_empty())
                 .unwrap_or("")
                 .trim()
-                .trim_start_matches(['-', '*', ' ', '\t'])
                 .chars()
                 .take(80)
                 .collect()
@@ -1263,3 +1262,7 @@ fn marker_resolution(
         },
     ))
 }
+
+#[cfg(test)]
+#[path = "conflicts_preview_tests.rs"]
+mod preview_tests;

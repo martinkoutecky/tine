@@ -1,7 +1,8 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
-import { createMemo, createSignal, untrack, type ComponentProps, type JSX } from "solid-js";
+import { createMemo, createSignal, Show, untrack, type ComponentProps, type JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { ContextMenu } from "../actions/ContextMenu";
 import { __sheetBoardTestHooks, SheetBoard as ActualSheetBoard } from "./SheetBoard";
@@ -11,11 +12,10 @@ import { blockProperty, resetStore, setRaw, undo } from "../document";
 import { hasSelection, cellSel, cellOwner, topSelected } from "../actions";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
-import { closeContextMenu, openSheetContextMenu, setWorkflow } from "../ui";
+import { closeContextMenu, closeFormulaEditor, contextMenu as openedMenu, formulaEditor, openSheetContextMenu, setWorkflow } from "../ui";
 import { setToasts, toasts } from "../toasts";
 import { msg } from "../i18n";
 import { cellForBlockId, handleCellSelectionKey, resetCellSelectionForTests, setCellSel, startCellEditing } from "./selection";
-import { installBlockSelectionDrag } from "../actions/blockDrag";
 import type { BlockDto, RefGroup } from "../types";
 import { loadSingle } from "../document/workingSet";
 import { facetsOf } from "../text";
@@ -26,6 +26,7 @@ import { clearTransientLayersForTest, registerTransientLayer } from "../actions/
 import { ResultsTicket } from "../document/queryResultsEpoch";
 import { editingId, endEdit, startEditing } from "../document/editorController";
 import { DRAG_SELECTION_CLASS } from "../actions/dragSelectionGuard";
+import { writeTagDelta } from "./fields";
 
 const saveFixture = vi.hoisted(() => ({ actual: null as Record<string, unknown> | null, markDirty: vi.fn(), persistTransfer: vi.fn(async () => true) }));
 vi.mock("../document/host/wiring", () => new Proxy({}, {
@@ -104,12 +105,12 @@ function page(roots: string[]): FeedPage {
     roots,
     format: "md",
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 function loadBoardDoc(todoRaw = "TODO Write tests\nowner:: Codex") {
@@ -189,7 +190,7 @@ function queryGroups(ids: string[]): RefGroup[] {
       raw: doc.byId[id].raw,
       collapsed: false,
       children: [],
-    })),
+    })), ...readNow(),
   }];
   return ResultsTicket.capture().adopt(groups) ?? groups;
 }
@@ -214,8 +215,8 @@ describe("SheetBoard", () => {
       feed: ["Sheet"], loaded: true,
     });
     const groups: RefGroup[] = [
-      { page: "Twin", kind: "page", blocks: [{ id: shared, raw: "TODO Page DTO", collapsed: false, children: [] }] },
-      { page: "Twin", kind: "journal", format: "md", blocks: [{ id: shared, raw: "DOING Journal DTO", marker: "DOING", collapsed: false, children: [] }] },
+      { page: "Twin", kind: "page", blocks: [{ id: shared, raw: "TODO Page DTO", collapsed: false, children: [] }], ...readNow() },
+      { page: "Twin", kind: "journal", format: "md", blocks: [{ id: shared, raw: "DOING Journal DTO", marker: "DOING", collapsed: false, children: [] }], ...readNow() },
     ];
     ResultsTicket.capture().adopt(groups);
     const { root, dispose } = mount(() => (
@@ -262,12 +263,12 @@ describe("SheetBoard", () => {
       {
         page: "Twin",
         kind: "page",
-        blocks: [{ id: shared, raw: "TODO Page DTO", collapsed: false, children: [] }, ...filler],
+        blocks: [{ id: shared, raw: "TODO Page DTO", collapsed: false, children: [] }, ...filler], ...readNow(),
       },
       {
         page: "Twin",
         kind: "journal",
-        blocks: [{ id: shared, raw: "DOING Journal DTO", marker: "DOING", collapsed: false, children: [] }],
+        blocks: [{ id: shared, raw: "DOING Journal DTO", marker: "DOING", collapsed: false, children: [] }], ...readNow(),
       },
     ];
     const { root, dispose } = mount(() => (
@@ -390,11 +391,11 @@ describe("SheetBoard", () => {
     loadBoardDoc();
     const { root, dispose } = mount(() => <ContextMenu />);
 
-    openSheetContextMenu(20, 30, "board", "grid", "children");
+    openSheetContextMenu(20, 30, "board", "grid", () => ({ rowSource: "children" }));
     await tick();
     expect(document.body.textContent).not.toContain("Group by");
 
-    openSheetContextMenu(20, 30, "board", "table", "children");
+    openSheetContextMenu(20, 30, "board", "table", () => ({ rowSource: "children" }));
     await tick();
     expect(document.body.textContent).not.toContain("Group by");
     expect(root.querySelector(".sheet-board-groupby")).toBeNull();
@@ -405,13 +406,66 @@ describe("SheetBoard", () => {
   it("the menu does not restructure by a property that is gone since it opened", async () => {
     loadBoardDoc();
     const { dispose } = mount(() => <ContextMenu />);
-    openSheetContextMenu(20, 30, "board", "board", "children", "state");
+    openSheetContextMenu(20, 30, "board", "board", () => ({ rowSource: "children", groupBy: "state" }));
     await tick();
     const choice = [...document.querySelectorAll<HTMLElement>(".ctx-submenu-menu > .ctx-item")].find((el) => el.textContent?.trim() === "owner")!;
     setRaw("todo", "TODO Write tests");
     choice.click();
     expect(doc.byId.board.children).toEqual(["todo", "doing", "plain"]);
     expect(toasts().map((toast) => toast.text)).toEqual([msg("document-block-changed")]);
+    setToasts([]);
+    dispose();
+  });
+
+  const pressRow = (label: string) => [...document.querySelectorAll<HTMLElement>(".ctx-menu .ctx-item")]
+    .find((el) => el.textContent?.trim() === label)!.click();
+  const openBoardMenu = () => {
+    loadBoardDoc();
+    const mounted = mount(() => <><Block id="board" /><ContextMenu /></>);
+    contextMenu(mounted.root.querySelector(".sheet-board-header")!);
+    return mounted;
+  };
+
+  it("a row of the sheet's menu acts on the sheet as it is at the click", async () => {
+    const { dispose } = openBoardMenu();
+    await tick();
+    setRaw("board", "Board\ntine.view:: board\ntine.group-by:: state\ntine.filter:: owner = \"Codex\"");
+    await tick();
+    pressRow("Edit filter…");
+    expect(formulaEditor()?.expr).toBe('owner = "Codex"');
+    closeFormulaEditor();
+    dispose();
+  });
+
+  it.each([["board", ".sheet-board-header"], ["table", ".sheet-title-header"]])(
+    "the menu of a %s works after the sheet is drawn anew, as when a query's answer arrives", async (view, spot) => {
+      loadBoardDoc();
+      setRaw("board", `Board\ntine.view:: ${view}\ntine.group-by:: state`);
+      const [drawing, setDrawing] = createSignal(1);
+      const { root, dispose } = mount(() => <><Show when={drawing()} keyed>{(_drawing) => <Block id="board" />}</Show><ContextMenu /></>);
+      await tick();
+      const before = root.querySelector(spot)!;
+      contextMenu(before);
+      await tick();
+      setDrawing(2);
+      await tick();
+      expect(before.isConnected).toBe(false);
+      pressRow("Add formula…");
+      expect(toasts()).toEqual([]);
+      expect(formulaEditor()?.ownerId).toBe("board");
+      closeFormulaEditor();
+      dispose();
+    });
+
+  it("a row of the sheet's menu does nothing and says so when the sheet is no longer that view", async () => {
+    const { dispose } = openBoardMenu();
+    await tick();
+    setRaw("board", "Board\ntine.view:: table");
+    await tick();
+    pressRow("Add formula…");
+    expect(formulaEditor()).toBeFalsy();
+    expect(toasts().map((toast) => toast.text)).toEqual([msg("document-block-changed")]);
+    expect(openedMenu()).toBeNull();
     setToasts([]);
     dispose();
   });
@@ -534,7 +588,7 @@ describe("SheetBoard", () => {
     let indexed = 0;
     __sheetBoardTestHooks.onPointIndexRow = () => indexed++;
     const { root, dispose } = mount(() => (
-      <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={[{ page: "Remote", kind: "page", blocks }]} />
+      <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={[{ page: "Remote", kind: "page", blocks, ...readNow() }]} />
     ));
     (root.querySelector('[data-block-id="q0"]') as HTMLElement).click();
     expect(indexed).toBe(5_000);
@@ -551,7 +605,7 @@ describe("SheetBoard", () => {
     const live = { id: target, raw: "TODO Target", marker: "TODO", collapsed: false, children: [] };
     const remote: FeedPage = {
       name: "Remote", kind: "page", title: "Remote", preBlock: null, roots: [target],
-      format: "md", readOnly: false, guide: false,
+      format: "md", readOnly: false, guide: false, ...pageNow(),
     };
     setDoc({
       byId: {
@@ -560,7 +614,7 @@ describe("SheetBoard", () => {
       },
       pages: [page(["board"]), remote], feed: ["Sheet"], loaded: true,
     });
-    const group = (blocks: typeof filler): RefGroup[] => [{ page: remote.name, kind: "page", blocks }];
+    const group = (blocks: typeof filler): RefGroup[] => [{ page: remote.name, kind: "page", blocks, ...readNow() }];
     const [groups, setGroups] = createSignal(group([live, ...filler]));
     const { root, dispose } = mount(() => (
       <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={groups()} />
@@ -586,7 +640,7 @@ describe("SheetBoard", () => {
     const live = { id: target, raw: "TODO Hidden target", marker: "TODO", collapsed: false, children: [] };
     const remote: FeedPage = {
       name: "Remote", kind: "page", title: "Remote", preBlock: null, roots: [target],
-      format: "md", readOnly: false, guide: false,
+      format: "md", readOnly: false, guide: false, ...pageNow(),
     };
     setDoc({
       byId: {
@@ -595,7 +649,7 @@ describe("SheetBoard", () => {
       },
       pages: [page(["board"]), remote], feed: ["Sheet"], loaded: true,
     });
-    const makeGroups = (): RefGroup[] => [{ page: remote.name, kind: "page", blocks: [...filler.slice(0, 260), live, ...filler.slice(260)] }];
+    const makeGroups = (): RefGroup[] => [{ page: remote.name, kind: "page", blocks: [...filler.slice(0, 260), live, ...filler.slice(260)], ...readNow() }];
     const [groups, setGroups] = createSignal(makeGroups());
     const { root, dispose } = mount(() => (
       <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={groups()} />
@@ -626,7 +680,7 @@ describe("SheetBoard", () => {
     }));
     const remote: FeedPage = {
       name: "Remote", kind: "page", title: "Remote", preBlock: null, roots: [target],
-      format: "md", readOnly: false, guide: false,
+      format: "md", readOnly: false, guide: false, ...pageNow(),
     };
     setDoc({
       byId: {
@@ -638,7 +692,7 @@ describe("SheetBoard", () => {
     let indexed = 0;
     __sheetBoardTestHooks.onPointIndexRow = () => indexed++;
     const { dispose } = mount(() => (
-      <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={[{ page: remote.name, kind: "page", blocks }]} />
+      <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={[{ page: remote.name, kind: "page", blocks, ...readNow() }]} />
     ));
     expect(indexed).toBe(100_000);
     for (let i = 0; i < 50; i++) {
@@ -1004,7 +1058,7 @@ describe("SheetBoard", () => {
     const targetDto = { id: targetId, raw: "TODO Target", marker: "TODO", collapsed: false, children: [] };
     const remote: FeedPage = {
       name: "Remote", kind: "page", title: "Remote", preBlock: null, roots: [targetId],
-      format: "md", readOnly: false, guide: false,
+      format: "md", readOnly: false, guide: false, ...pageNow(),
     };
     setDoc({
       byId: {
@@ -1013,7 +1067,7 @@ describe("SheetBoard", () => {
       },
       pages: [page(["board"]), remote], feed: ["Sheet"], loaded: true,
     });
-    const group = (blocks: typeof filler): RefGroup[] => [{ page: remote.name, kind: "page", blocks }];
+    const group = (blocks: typeof filler): RefGroup[] => [{ page: remote.name, kind: "page", blocks, ...readNow() }];
     const [groups, setGroups] = createSignal(group([targetDto, ...filler]));
     const { root, dispose } = mount(() => (
       <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={groups()} />
@@ -1072,7 +1126,6 @@ describe("SheetBoard", () => {
   it("does not start outline multi-block selection from a board card drag origin", () => {
     loadBoardDoc();
     const { root, dispose } = mount(() => <Block id="board" />);
-    const uninstall = installBlockSelectionDrag();
     const card = root.querySelector('[data-block-id="todo"]') as HTMLElement;
     const over = document.createElement("div");
     over.className = "ls-block";
@@ -1089,7 +1142,6 @@ describe("SheetBoard", () => {
       expect(hasSelection()).toBe(false);
     } finally {
       document.elementFromPoint = prevElementFromPoint;
-      uninstall();
       dispose();
     }
   });
@@ -1214,13 +1266,18 @@ describe("SheetBoard", () => {
       dispose();
     });
 
-    it("moves between two columns that differ in capitals under the same rule", () => {
-      move("Call #old", "old", "Old").dispose();
+    // No board has two columns for one tag, so only the write itself can be asked to respell it.
+    it("has one column for two capitalisations, and a respelling follows the same rule", () => {
+      loadSavedTagBoard({ move: "Call #old", peer: "Peer #Old" });
+      const { root, dispose } = mount(() => <Block id="board" />);
+      expect(root.querySelectorAll(".sheet-board-column:not(.sheet-board-add-tag-column)")).toHaveLength(1);
+      expect(writeTagDelta("move", { remove: "old", add: "Old" })).toBe(true);
       expect(doc.byId.move.raw).toBe("Call #Old");
+      dispose();
       document.body.innerHTML = "";
-      move("owner:: Alice\n#old\nBody", "old", "Old").dispose();
+      loadSavedTagBoard({ move: "owner:: Alice\n#old\nBody", peer: "Peer" });
+      expect(writeTagDelta("move", { remove: "old", add: "Old" })).toBe(false);
       expect(doc.byId.move.raw).toBe("owner:: Alice\n#old\nBody");
-      expect(toasts()).toHaveLength(1);
     });
 
     it("says so and writes nothing when the tag is only below the title", () => {
@@ -1397,11 +1454,11 @@ describe("SheetBoard", () => {
       }
       expect(doc.byId.todo.raw).toBe(raw);
       expect(saveFixture.markDirty).not.toHaveBeenCalled();
-      expect(toasts().map((toast) => toast.message)).toEqual(["Properties drawer has no parser-owned closer"]);
+      expect(toasts().map((toast) => toast.message)).toEqual(["This block has text after :END:. Put :END: on its own line, then try again."]);
       refresh();
       await tick();
       expect(toasts().map((toast) => [toast.message, toast.kind, toast.count ?? 1]))
-        .toEqual([["Properties drawer has no parser-owned closer", "error", 1]]);
+        .toEqual([["This block has text after :END:. Put :END: on its own line, then try again.", "error", 1]]);
     } finally { dispose(); }
   });
 
@@ -1792,19 +1849,19 @@ describe("SheetBoard", () => {
       const fillerBlocks = Array.from({ length: 230 }, (_, i) => {
         const id = `f${i}`;
         const raw = `TODO Filler ${i}`;
-        fillerNodes[id] = { id, raw, collapsed: false, parent: null, page: "Remote", children: [] };
+        fillerNodes[id] = { id, raw, collapsed: false, parent: null, page: "Remote", children: [], ...blockNow() };
         return { id, raw, marker: "TODO", collapsed: false, children: [] };
       });
       const doingBlocks = Array.from({ length: 3 }, (_, i) => {
         const id = `g${i}`;
         const raw = `DOING G ${i}`;
-        fillerNodes[id] = { id, raw, collapsed: false, parent: null, page: "Remote", children: [] };
+        fillerNodes[id] = { id, raw, collapsed: false, parent: null, page: "Remote", children: [], ...blockNow() };
         return { id, raw, marker: "DOING", collapsed: false, children: [] };
       });
       const remote: FeedPage = {
         name: "Remote", kind: "page", title: "Remote", preBlock: null,
         roots: [...fillerBlocks.map((b) => b.id), ...doingBlocks.map((b) => b.id)],
-        format: "md", readOnly: false, guide: false,
+        format: "md", readOnly: false, guide: false, ...pageNow(),
       };
       setDoc({
         byId: {
@@ -1817,7 +1874,7 @@ describe("SheetBoard", () => {
         feed: ["Sheet"],
         loaded: true,
       });
-      const groups: RefGroup[] = [{ page: "Remote", kind: "page", blocks: [...fillerBlocks, ...doingBlocks] }];
+      const groups: RefGroup[] = [{ page: "Remote", kind: "page", blocks: [...fillerBlocks, ...doingBlocks], ...readNow() }];
       const { root, dispose } = mount(() => <SheetBoard ownerId="board" rowSource="query" groupBy="state" groups={groups} />);
       try {
         expect([...root.querySelectorAll(".sheet-board-header")].map((el) => el.textContent))

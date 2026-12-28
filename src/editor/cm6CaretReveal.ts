@@ -2,6 +2,7 @@ import { EditorView, type Rect } from "@codemirror/view";
 import { nearestScrollableY } from "./scrollAnchor";
 import { registerCaretRowSource, revealCaretRect } from "./caretReveal";
 import { requestFrame } from "../windowRealm";
+import { pressIsDown } from "./cm6Press";
 
 /** CM focus already uses preventScroll. Route its scroll requests through the same pane/notice/pin policy as the
  * textarea; layout changes above the caret are the reader's place's (navigation/readingPlace). */
@@ -12,7 +13,7 @@ export function cm6CaretReveal(view: EditorView) {
   let settling = view.hasFocus && pane !== null;
   const caret = () => view.hasFocus && editor.isConnected ? view.coordsAtPos(view.state.selection.main.head) : null;
   const show = (rect: Rect | null) => {
-    if (!rect || rect.bottom <= rect.top) return;
+    if (!rect || rect.bottom <= rect.top || pressIsDown(view.state)) return;
     revealCaretRect(editor, pane, rect);
     const scroll = view.scrollDOM;
     if (scroll.scrollWidth > scroll.clientWidth) {
@@ -29,7 +30,8 @@ export function cm6CaretReveal(view: EditorView) {
     return view.coordsAtPos(view.state.selection.main.head);
   });
   const gestures = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-  const userInput = () => { settling = false; };
+  // A second press in the editor's first frame has said where the reader looks.
+  const userInput = (event: Event) => { settling = false; if (event.type === "pointerdown") stopWatch(); };
   for (const type of gestures) pane?.addEventListener(type, userInput, { passive: true, capture: true });
   const cancel = () => {
     stopWatch();

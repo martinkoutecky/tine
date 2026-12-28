@@ -13,6 +13,9 @@
 #   `test-faults` gate (rule 4);
 # - no public name, signature or doc promises cache, load or readiness state,
 #   and nothing answers `Option<bool>` (rule 5).
+# read_back/Written: the one answer to "does the file hold what Tine wrote", asked by the
+# transaction and the page host. read_parse_bytes_observed cannot give it with a parameter: it
+# takes no written bytes, reads a page whole and once, and a copied stream must not be held in memory.
 # Totals (operations, WholeGraph questions, types) are derived from these
 # sections and printed with TINE_SHALLOW_PRINT=1; they are not targets.
 # History: honest baseline 50 ops / 26 questions / 56 types (og-surface step 1,
@@ -22,8 +25,8 @@
 # read-only question about the user-picked parent, approved 2026-10-08.
 # Page host: the concept (STEP3 §7, commit 835713dcf, option (a)) was approved
 # by Martin 2026-10-10; A-R1 then cut PageHost::release (13 -> 12).
-# GH #181: read_link_identity_at takes a LinkProbe so a cold link can rule out a closed graph without opening
-# it (rule 3: parameter on the existing link question, not a sibling)
+# GH #181: link_target_possible_at rules out a closed graph for a cold link without opening it; read_link_identity_at
+# answers only which graph a folder is, for the callers that look for no target
 # L9-02: canonical_root can resolve a path, but cannot compare it with a retiring
 # Store's held physical witness. check_graph_root supplies that lifecycle check
 # before adoption; it exposes no path, inode, cache or new persisted identity.
@@ -36,7 +39,7 @@
 # parameter: it needs a directory and starts the watcher, writer and checkpoint that a page list
 # has no use for; the view's questions are the existing WholeGraph ones. Used by exports (no
 # temporary build graph and no re-read config).
-## Lifecycle (ceiling: 35)
+## Lifecycle (ceiling: 33)
 struct root_binding::BoundDirectory
 fn root_binding::BoundDirectory::new
 fn root_binding::BoundDirectory::root
@@ -82,11 +85,9 @@ struct store::OpenOptions
 # public so the engine shares the one identity file name and decoder with the store.
 const link_identity::NAME
 fn link_identity::decode
+fn link_identity::Store::link_target_possible_at
 fn link_identity::Store::read_link_identity_at
 enum link_identity::LinkProbe
-struct link_identity::LinkInspection
-field link_identity::LinkInspection.identity
-field link_identity::LinkInspection.target_possible
 
 ## Freshness (ceiling: 40)
 # The event envelope adds native-only fields around this same bounded
@@ -302,7 +303,7 @@ fn store::ConfigState::source
 enum store::SaveBase
 enum store::StoreError
 
-## Transaction steps (ceiling: 97)
+## Transaction steps (ceiling: 99)
 # finish-17a split (150 -> 100): the write engine (`transaction`, `tx_error`, `commit_retry`)
 # left `tine-store` for `crates/tine-engine`. What remains here is the store's refusal
 # vocabulary (`page_save`, `io_error`) and the write door (`write_door`, fenced to `tine-engine`
@@ -310,6 +311,9 @@ enum store::StoreError
 enum page_save::Refusal
 enum page_save::Why
 enum page_save::Guarantee
+# Ceiling +1: what a save's document was typed on, a parameter of the one page serializer
+# (`Door::serialize_page`); no existing type says it.
+enum page_save::TypedOn
 # Write door surface for the write engine (fenced by tests/write_door_guard.rs).
 const model::TRASH_REL
 enum model::Withdrawal
@@ -333,6 +337,8 @@ fn model::remove_graph_file
 fn model::replace_if
 fn model::trash_file
 fn model::trash_stamp
+enum model::Written
+fn model::read_back
 fn model::unchanged_save
 fn model::validate_parse_bytes_for_path
 fn page_save::config_write_failure
@@ -352,7 +358,6 @@ fn store::Writing::landing
 fn store::Writing::pages
 fn write_door::Door::check_root
 fn write_door::Door::claimant
-fn write_door::Door::claimed_entry
 fn write_door::Door::count_case_move
 fn write_door::Door::create_folder_of
 fn write_door::Door::day_owner
@@ -599,7 +604,10 @@ fn store::WholeGraph::export_query_subtrees
 fn store::WholeGraph::query_ir
 struct store::Cancel
 
-## WholeGraph: View meta (ceiling: 5)
+## WholeGraph: View meta (ceiling: 6)
+# favorite_rows (5 -> 6): config.edn's list and a published site must name the same
+# favorites as the app, and only the Favorites page's own rows say which those are.
+fn store::WholeGraph::favorite_rows
 # AB template picker brief explicitly requires template_names alongside templates;
 # templates returns insertion trees needed by existing callers, not names alone.
 fn store::WholeGraph::template_names
@@ -613,7 +621,7 @@ fn store::WholeGraph::page_icons
 fn store::WholeGraph::property_facets
 fn store::WholeGraph::templates
 
-## Page host (ceiling: 62)
+## Page host (ceiling: 63)
 # PageHost, page_state and host_write moved to crates/tine-pagehost (step-pagehost-move,
 # D-20261219-HMU); HostOp and the engine's host-check/case-move verbs moved to crates/tine-engine
 # (finish-17a split, 92 -> 65). This section budgets the narrow store-to-host seam
@@ -647,6 +655,9 @@ struct store::NoSection
 fn store::NoSection::panic_if_poisoned
 fn store::Writing::contain
 fn store::Writing::land_held
+# A text an operation makes gets its block keys once, from the text it was made from, before any save; only the
+# index has the keys of that earlier text (62 -> 63).
+fn model::HostStore::rewritten_document
 fn store::Writing::publish_retired
 fn store::Writing::rev
 fn model::Writing::hold_current
@@ -683,7 +694,7 @@ fn feature_refusal::FeatureRefusal::unsaved_in_app
 fn feature_refusal::FeatureRefusal::unsaved_page
 fn feature_refusal::FeatureRefusal::draft_failed
 # SB1-ACCEPT2 merge with SB2-DIAG: both branches added one re-export (13 -> 14).
-## Re-exports (ceiling: 22)
+## Re-exports (ceiling: 23)
 use store::answer_changes::GraphAnswers
 # The page and file identity types moved to tine-names (18 -> 17).
 # SB1's existing app-facing directory identity/containment witness, above.
@@ -692,18 +703,19 @@ use crate::storage_diag::DraftAdoptionReason
 use crate::store::change_summary::{QueryRegistration,QuerySubscription}
 use crate::tine_outline::edit_kind
 use host_seam::crate::store::restore::RestoreSession
-use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings},model::read_parse_open_file,model::write_target::WriteTarget,store::page_read::DayProposal,store::writing::{NoSection,Writing},watch::{directory_identity,mark_observer_thread,Stamp,OBSERVED_WAIT},}
+use host_seam::crate::{model::entry_identity::{IdentityasEntryIdentity,Spellings},model::read_back::{read_back,Written},model::read_parse_open_file,model::write_target::WriteTarget,store::page_read::DayProposal,store::writing::{NoSection,Writing},watch::{directory_identity,mark_observer_thread,Stamp,OBSERVED_WAIT},}
 use crate::edit_kind::EditKind
 use crate::model::PARSE_INPUT_MAX_BYTES
 # The regular-file opener above, for the app's device and external-PDF reads (17 -> 18).
 # finish-17a split (28 -> 24): transaction re-exports moved to `tine-engine`; `Guarantee`,
 # `Refusal`, `Why` stay re-exported from `page_save`.
-use crate::page_save::{Guarantee,Refusal,Why}
+use crate::page_save::{Guarantee,Refusal,TypedOn,Why}
 use write_door::crate::launch_diag::SaveTiming
+use write_door::crate::model::read_back::{read_back,Written}
 use write_door::crate::model::unchanged_save::unchanged_save
 use write_door::crate::model::write_rules::{atomic_copy_file_new,atomic_copy_new,atomic_write,atomic_write_new,is_trash_rel,move_file_noreplace,read_parse_bytes_observed,remove_graph_dir,remove_graph_file,replace_if,trash_file,trash_stamp,validate_parse_bytes_for_path,Withdrawal,TRASH_REL,}
 use write_door::crate::model::write_target::WriteTarget
-use write_door::crate::page_save::{config_write_failure,content_refusal,page_save_target,Guarantee,Refusal,Why,}
+use write_door::crate::page_save::{config_write_failure,content_refusal,page_save_target,Guarantee,Refusal,TypedOn,Why,}
 use write_door::crate::store::apply::Landing
 use write_door::crate::store::page_read::DayPath
 use write_door::crate::store::writing::{PageLocks,Writing}

@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { maybeEditorIn } from "../../tests/editorDriver";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -16,7 +17,7 @@ afterEach(() => { endEdit("blur"); resetStore(); vi.restoreAllMocks(); document.
 const child: BlockDto = { id: "child", raw: "Child of the row", collapsed: false, children: [] };
 const body: BlockDto = { id: "body", raw: "Ordinary [[Target]] tail", collapsed: false, children: [child] };
 const source = (blocks = [body], more: Partial<PageRead> = {}): PageRead => ({ id: "pages/Source.md", name: "Source", title: "Source",
-  kind: "page", format: "md", pre_block: null, blocks, rev: "s0", stamp: "s0", ...more }) as PageRead;
+  kind: "page", format: "md", pre_block: null, blocks, rev: "s0", ...more }) as PageRead;
 const press = (el: Element, init: MouseEventInit = {}) => {
   const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...init });
   el.dispatchEvent(event);
@@ -31,7 +32,7 @@ function mount(surface: "query" | "ref" | "embed" | "preview", rows = [body]) {
   const read = vi.spyOn(backend(), "getPage").mockImplementation(() => new Promise((resolve, reject) => { answer = resolve; fail = reject; }));
   if (surface === "query") ResultsTicket.capture().adopt(rows);
   const root = document.body.appendChild(document.createElement("div"));
-  const dispose = render(() => <LiveRefGroup page="Source" kind="page" format="md" blocks={rows} stamp="s0" surface={surface} eager />, root);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" format="md" blocks={rows} surface={surface} eager />, root);
   const row = (id: string) => root.querySelector<HTMLElement>(`.ls-block[data-block-id="${id}"]`)!;
   return { root, dispose, read, row, content: (id: string) => row(id).querySelector<HTMLElement>(".block-content")!,
     async answer(page: PageRead | null = source()) { await vi.waitFor(() => expect(read).toHaveBeenCalled()); answer(page); await settle(); },
@@ -113,7 +114,7 @@ it("a press never opens another block that took the row's place", async () => {
   const group = mount("ref");
   try {
     press(group.content("body"));
-    await group.answer(source([{ ...body, raw: "A stranger" }], { stamp: "s1", rev: "s1" }));
+    await group.answer(source([{ ...body, id: "stranger", raw: "A stranger" }], { rev: "s1" }));
     expect(editingId()).toBeNull();
   } finally { group.dispose(); }
 });
@@ -135,7 +136,7 @@ it.each(["the page arrives", "the page cannot be read"])("a press ends the editi
   const other: BlockDto = { id: "other", raw: "Other", collapsed: false, children: [] };
   ensurePageLoaded(source([other], { id: "pages/Other.md", name: "Other", title: "Other" }));
   const root = document.body.appendChild(document.createElement("div"));
-  const dispose = render(() => <LiveRefGroup page="Other" kind="page" format="md" blocks={[other]} stamp="s0" surface="ref" eager />, root);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page="Other" kind="page" format="md" blocks={[other]} surface="ref" eager />, root);
   const group = mount("query");
   const type = () => { // as a browser: a key goes to the element that has the focus
     const target = document.activeElement ?? document.body;

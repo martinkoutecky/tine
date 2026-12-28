@@ -70,11 +70,21 @@ fn k1_disabled_rejection_survives_an_unrelated_edit_byte_exactly() {
         let Filter::Off { inner } = &items[0] else {
             panic!("off lost: {printed:?}")
         };
+        // The refused condition may stand inside another one.
+        let (refused, inner) = match inner.as_ref() {
+            Filter::Leaf {
+                leaf: Leaf::Rel { pred, .. },
+            } => {
+                assert!(printed.contains(&format!("off({operand})")), "{printed}");
+                ("content > '猫'", pred)
+            }
+            _ => (operand, inner),
+        };
         let Filter::Raw { text, .. } = inner.as_ref() else {
             panic!("rejected authored operand lost: {printed:?}")
         };
         assert_eq!(
-            text, operand,
+            text, refused,
             "I-4: rejected disabled text is authored content"
         );
         assert_eq!(items[1], tql("task = 'DONE'").filter);
@@ -206,7 +216,10 @@ fn repeated_off_collapses_without_flattening_its_authored_group() {
     let query = tql("off(off(#a and (#b and #c)))");
     let expected = tql("off(#a and (#b and #c))");
     assert_eq!(tql(&print_tql(&query)).filter, expected.filter);
-    assert_eq!(tql(&print_tql_macro(&query)).filter, expected.filter);
+    assert_eq!(
+        tql(&print_tql_macro(&query, &|_| true)).filter,
+        expected.filter
+    );
 }
 
 #[test]
@@ -816,6 +829,8 @@ fn collapse_repeated_off(filter: &Filter) -> Filter {
         Filter::Leaf {
             leaf: Leaf::Rel { rel, quant, pred },
         } => Filter::rel(*rel, *quant, collapse_repeated_off(pred)),
+        // Where a refused condition stood is no part of the query.
+        Filter::Raw { text, kind, .. } => Filter::raw(text, *kind),
         other => other.clone(),
     }
 }
@@ -835,7 +850,7 @@ fn generated_tql_round_trips_exactly_through_both_printers() {
         let expected = collapse_repeated_off(&query.filter);
         let pane = print_tql(&query);
         let again = tql(&pane);
-        if again.filter != expected {
+        if collapse_repeated_off(&again.filter) != expected {
             failures.push(format!("pane: {source:?} → {pane:?}"));
         }
         match query_print(
@@ -845,7 +860,7 @@ fn generated_tql_round_trips_exactly_through_both_printers() {
             false,
         ) {
             Ok(persisted) => {
-                if tql(&persisted).filter != expected {
+                if collapse_repeated_off(&tql(&persisted).filter) != expected {
                     failures.push(format!("macro: {source:?} → {persisted:?}"));
                 }
             }
@@ -1447,4 +1462,96 @@ fn a_refused_directive_leaves_the_view_as_it_was() {
     ] {
         assert_eq!(view(&format!("{kept} {refused}")), view(kept), "{refused}");
     }
+}
+
+/// Whatever a page or a string is called, the printed query is read back as
+/// the same query, from the text pane and from a saved macro.
+#[test]
+fn any_name_and_any_string_read_back_as_the_same_query() {
+    const PARTS: [&str; 24] = [
+        "a",
+        "Martin's",
+        "\"q\"",
+        "@John",
+        "@",
+        "-7d",
+        " +3m",
+        " -- ",
+        "--",
+        "[",
+        "]",
+        "[[",
+        "]]",
+        "(",
+        ")",
+        "{",
+        ",",
+        "#",
+        "/*",
+        "\\",
+        " ",
+        "\u{e9}\u{4e2d}",
+        ".",
+        "'",
+    ];
+    let mut seed = 0x2545_F491_u64;
+    let mut pick = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
+    let mut saved = 0;
+    for round in 0..4000 {
+        let mut word = |breaks: bool| {
+            let mut word: String = (0..1 + pick(4)).map(|_| PARTS[pick(PARTS.len())]).collect();
+            if breaks && pick(12) == 0 {
+                word.push_str("\n-- x");
+            }
+            word + "z"
+        };
+        let filter = Filter::or(vec![
+            Filter::page_ref(word(false)),
+            Filter::off(Filter::attr(
+                Attr::Content,
+                CmpOp::Eq,
+                Value::text(word(true)),
+            )),
+            Filter::rel(Rel::Children, Quant::Any, Filter::page_ref(word(false))),
+            Filter::off(Filter::page_ref(word(false))),
+            Filter::attr(Attr::Content, CmpOp::Eq, Value::text(word(true))),
+        ]);
+        let query = Query {
+            anchor: Anchor::Block,
+            filter,
+            diagnostics: Vec::new(),
+            source: Source::Builder,
+        };
+        let pane = print_tql(&query);
+        let again = tql(&pane);
+        assert!(
+            again.diagnostics.is_empty(),
+            "{pane}: {:?}",
+            again.diagnostics
+        );
+        assert_eq!(again.filter, query.filter, "{pane}");
+        // Some text cannot stand in a macro; that is refused, never misread.
+        let view = ViewSettings::default();
+        let Ok(argument) = query_print(&query, &view, PrintDialect::TqlMacro, false) else {
+            continue;
+        };
+        saved += 1;
+        let raw = format!("x {{{{tine-query {argument} {{:limit 5}}}}}} it's");
+        let extent = crate::query_macro_extent(&raw).unwrap_or_else(|| panic!("{raw}"));
+        assert_eq!(extent.end, raw.len() - 5, "{raw}");
+        let (again, _) = crate::parse_query_input(
+            &extent.argument,
+            crate::QueryInput::MacroTql,
+            JournalDate::from_ordinal(20260904),
+            &(),
+        );
+        assert_eq!(again.filter, query.filter, "round {round}: {raw}");
+        assert_eq!(again.source.og_options(), "{:limit 5}", "{raw}");
+    }
+    assert!(saved > 400, "only {saved} queries could be saved");
 }

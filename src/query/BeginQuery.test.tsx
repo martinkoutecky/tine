@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -61,7 +62,7 @@ function mount(node: () => JSX.Element): { root: HTMLDivElement; dispose: () => 
 }
 
 function node(id: string, raw: string): StoreNode {
-  return { id, raw, collapsed: false, parent: null, page: "Source", children: [] };
+  return { id, raw, collapsed: false, parent: null, page: "Source", children: [], ...blockNow() };
 }
 
 function page(roots: string[]): FeedPage {
@@ -73,7 +74,7 @@ function page(roots: string[]): FeedPage {
     roots,
     format: "md",
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
@@ -94,7 +95,7 @@ function seedQuery(): BlockDto {
   const groups: RefGroup[] = [{
     page: "Source",
     kind: "page",
-    blocks: [dto("result", "A matching class page")],
+    blocks: [dto("result", "A matching class page")], ...readNow(),
   }];
   stubAdvancedEngine(groups, { ran: ["page-property"], ignored: [], supported: true });
   return dto("query", BEGIN_QUERY);
@@ -172,7 +173,7 @@ describe("terminated whole-block BEGIN_QUERY", () => {
   it("renders through a hydrated Linked References group", async () => {
     const query = seedQuery();
     const { root, dispose } = mount(() => (
-      <LiveRefGroup page="Source" kind="page" blocks={[query]} surface="ref" />
+      <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[query]} surface="ref" />
     ));
     try {
       await expectRenderedQuery(root);
@@ -183,7 +184,7 @@ describe("terminated whole-block BEGIN_QUERY", () => {
 
   it("renders through the RefBlocks fallback", async () => {
     const query = seedQuery();
-    const { root, dispose } = mount(() => <RefBlocks blocks={[query]} page="Source" pageKind="page" />);
+    const { root, dispose } = mount(() => <RefBlocks readAt={readNow().readAt} blocks={[query]} page="Source" pageKind="page" />);
     try {
       await expectRenderedQuery(root);
     } finally {
@@ -194,7 +195,7 @@ describe("terminated whole-block BEGIN_QUERY", () => {
   it("fails visibly for a malformed payload without exposing raw delimiters", async () => {
     const malformed = dto("bad-query", "#+BEGIN_QUERY\n{:title \"Broken\" :query nope}\n#+END_QUERY");
     const runAdvanced = vi.spyOn(backend(), "queryRun");
-    const { root, dispose } = mount(() => <RefBlocks blocks={[malformed]} page="Source" pageKind="page" />);
+    const { root, dispose } = mount(() => <RefBlocks readAt={readNow().readAt} blocks={[malformed]} page="Source" pageKind="page" />);
     try {
       await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("Unsupported BEGIN_QUERY"));
       expect(root.textContent).not.toContain("#+BEGIN_QUERY");
@@ -211,10 +212,10 @@ describe("terminated whole-block BEGIN_QUERY", () => {
       .replace(":class)", ":partial-class)");
     const query = dto("partial-query", partialSource);
     stubAdvancedEngine(
-      [{ page: "Source", kind: "page", blocks: [dto("result", "A matching class page")] }],
+      [{ page: "Source", kind: "page", blocks: [dto("result", "A matching class page")], ...readNow() }],
       { ran: ["page-property"], ignored: ["pattern"], supported: true },
     );
-    const { root, dispose } = mount(() => <RefBlocks blocks={[query]} page="Source" pageKind="page" />);
+    const { root, dispose } = mount(() => <RefBlocks readAt={readNow().readAt} blocks={[query]} page="Source" pageKind="page" />);
     try {
       await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("Unsupported BEGIN_QUERY"));
       expect(root.textContent).not.toContain("A matching class page");
@@ -227,7 +228,7 @@ describe("terminated whole-block BEGIN_QUERY", () => {
   it("leaves non-query custom blocks on the generic renderer", () => {
     const ordinary = dto("ordinary", "#+BEGIN_WIDGET\nwidget body\n#+END_WIDGET");
     const runAdvanced = vi.spyOn(backend(), "queryRun");
-    const { root, dispose } = mount(() => <RefBlocks blocks={[ordinary]} page="Source" pageKind="page" />);
+    const { root, dispose } = mount(() => <RefBlocks readAt={readNow().readAt} blocks={[ordinary]} page="Source" pageKind="page" />);
     try {
       // M-19: the generic renderer is AstBody, just as on the source page.
       // Its custom-block delimiters are syntax; the body must remain visible
@@ -245,7 +246,7 @@ describe("terminated whole-block BEGIN_QUERY", () => {
     const run = stubAdvancedEngine([], { ran: [], ignored: ["result-transform"], supported: false });
     run.mockResolvedValue({ rev: "0", answer: { anchor: "block", groups: [], report: { ran: [], ignored: ["result-transform"], supported: false }, total: 0, exceeded: false,
       diagnostics: [{ kind: "syntax", message: "This query returns no results. To query the underlying rows without :result-transform, use TQL: task = 'TODO'" }] } });
-    const { root, dispose } = mount(() => <RefBlocks blocks={[dto("suggestion-query", refusedSource)]} page="Source" pageKind="page" />);
+    const { root, dispose } = mount(() => <RefBlocks readAt={readNow().readAt} blocks={[dto("suggestion-query", refusedSource)]} page="Source" pageKind="page" />);
     try {
       await vi.waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toContain("use TQL: task = 'TODO'"));
       expect(root.textContent).toContain("Unsupported BEGIN_QUERY");
@@ -266,6 +267,19 @@ it("shares decoded titles, discards and input refusals with native export", () =
 });
 
 describe("I-12 BEGIN_QUERY container", () => {
+  const own = "#+BEGIN_QUERY\n{:query (task TODO)}\n#+END_QUERY", id = "66666666-6666-6666-6666-666666666666";
+  it.each([
+    ["md", `${own}\ncollapsed:: true`], ["md", `id:: ${id}\ncollapsed:: true\n${own}`], ["md", `${own}\né:: any property\nid:: ${id}`],
+    ["org", `${own}\n:PROPERTIES:\n:collapsed: true\n:END:`], ["org", `:PROPERTIES:\n:id: ${id}\n:END:\n${own}`],
+    ["md", `${own}\n:LOGBOOK:\n:END:`], ["org", `${own}\nSCHEDULED: <2026-01-01 Thu>`], ["md", `TODO ${own}`],
+  ] as const)("is the query whatever rows of its own the block has (%s: %j)", (format, raw) => {
+    expect(inspectBeginQuery(raw, format)).toEqual({ kind: "supported", query: "(task TODO)" });
+  });
+
+  it.each([`title\n${own}`, `${own}\nmore text`, `${own}\n${own}`])("is not the query beside other text (%j)", (raw) => {
+    expect(inspectBeginQuery(raw, "md")?.kind).not.toBe("supported");
+  });
+
   it("leaves consecutive markers without a payload line to ordinary rendering", () => {
     expect(inspectBeginQuery("#+BEGIN_QUERY\r\n#+END_QUERY", "md")).toBeNull();
   });

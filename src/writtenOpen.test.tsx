@@ -18,6 +18,7 @@ import { describe, afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createRoot } from "solid-js";
 import { render } from "solid-js/web";
 import { AllPages } from "./references/view/AllPages";
+import { QuickSwitcher } from "./references/view/QuickSwitcher";
 import { PaneTree } from "./App";
 import { backend } from "./interface/backend";
 import { invalidateBinding } from "./binding";
@@ -39,7 +40,8 @@ import { NameIndex, __tineReinstantiate, parse_block_json } from "./interface/wa
 import { writtenProposal } from "./document";
 import { editorIn, maybeEditorIn } from "./tests/editorDriver";
 import { pointerClick } from "./tests/openingClickCases";
-import { rightSidebar, closeRightSidebarItem, persistedCard, recentPages, setRecentPages, applySidebarSession, contextMenu, favorites, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite } from "./ui";
+import { favoritesAfter } from "./favorites.test.support";
+import { rightSidebar, closeRightSidebarItem, persistedCard, recentPages, setRecentPages, applySidebarSession, contextMenu, favorites, isFavorite, resetLeftSidebarSections, seedFavorites, setContextMenu, toggleFavorite, closeSwitcher, openSwitcher } from "./ui";
 
 const journal = "journals/2026_11_04.md";
 const title = "Nov 4th, 2026";
@@ -73,6 +75,9 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+/** config.edn's list after each change the window sent. */
+const listsAfter = (saved: { mock: { results: { value: unknown }[] } }) => Promise.all(saved.mock.results.map(({ value }) => value as Promise<string[]>));
+
 async function fixture(text: string, options: { absent?: boolean; crossed?: boolean; cold?: boolean; noApril?: boolean; extra?: [string, string][] } = {}) {
   const api = backend();
   const names = [text, "Keep Spelling"];
@@ -100,7 +105,8 @@ async function fixture(text: string, options: { absent?: boolean; crossed?: bool
   vi.spyOn(api, "graphBindingGeneration").mockReturnValue(1);
   vi.spyOn(api, "saveSession").mockResolvedValue();
   vi.spyOn(api, "setAppString").mockResolvedValue();
-  const saved = vi.spyOn(api, "setFavorites").mockResolvedValue();
+  let listed = names;
+  const saved = vi.spyOn(api, "changeFavorites").mockImplementation(async (change) => (listed = favoritesAfter(listed, change)));
   const follow = vi.spyOn(api, "followPageIdentity");
   const { meta } = await graphIdentity(disk.read);
   applyConfigDerivedState({ ...meta, root: "/test" }, null);
@@ -182,7 +188,7 @@ it.each(["star", "menu"])("a favorite's %s pressed right after the parser restar
   await press(__tineReinstantiate);
   expect(saved).not.toHaveBeenCalled();
   await press();
-  expect(saved.mock.calls.map(([names]) => names)).toEqual([["Keep Spelling"]]);
+  expect(await listsAfter(saved)).toEqual([["Keep Spelling"]]);
 });
 
 it("Find on a page with a block the parser refuses finds the others, and the star and the names still answer", async () => {
@@ -322,10 +328,10 @@ it.each([["Journal Alias", false], ["2026_11_04", false], ["2026-11-04", false],
     expect(isFavorite(menu.name)).toBe(true);
     document.querySelector<HTMLElement>('[data-page-action-id="favorite-toggle"]')!.click();
     await settle();
-    expect(saved.mock.calls.map(([names]) => names)).toEqual([["Keep Spelling"]]);
+    expect(await listsAfter(saved)).toEqual([["Keep Spelling"]]);
     toggleFavorite(text);
     await settle();
-    expect(saved.mock.calls[1][0]).toEqual(["Keep Spelling", text]);
+    expect((await listsAfter(saved))[1]).toEqual(["Keep Spelling", text]);
   });
 
 it.each([["Journal Alias", title], ["2026-11-04", title], ["Al", "Owner"], ["2026-11-07", "Owner"]] as const)(
@@ -336,7 +342,7 @@ it.each([["Journal Alias", title], ["2026-11-04", title], ["Al", "Owner"], ["202
     toggleFavorite(page);
     await settle();
     expect(isFavorite(page)).toBe(false);
-    expect(saved.mock.calls.at(-1)![0]).toEqual(["Keep Spelling", "Foo"]);
+    expect((await listsAfter(saved)).at(-1)).toEqual(["Keep Spelling", "Foo"]);
   });
 
 it.each([["2026_11_04", title], ["2026-11-04", title], ["2026-11-08", "Nov 8th, 2026"], ["foo", "Foo"]] as const)(
@@ -345,7 +351,7 @@ it.each([["2026_11_04", title], ["2026-11-04", title], ["2026-11-08", "Nov 8th, 
     expect(isFavorite(page)).toBe(true);
     toggleFavorite(page);
     await settle();
-    expect(saved.mock.calls.at(-1)![0]).toEqual(["Keep Spelling"]);
+    expect((await listsAfter(saved)).at(-1)).toEqual(["Keep Spelling"]);
   });
 
 it("the star and the menu take no click until the names tell that the page is a favorite under its alias", async () => {
@@ -1856,4 +1862,28 @@ it("namespace macro for colliding journal title lists its Child descendant", asy
   await settle();
   expect(host.querySelector(".ns-macro-head .page-ref")?.textContent).toBe("Nov 9th, 2026");
   expect([...host.querySelectorAll(".ns-macro-tree .page-ref")].map(a => a.textContent)).toEqual(["Child"]);
+});
+
+// The search lists a referenced date that no file is named after; the names' owner knows it is the day.
+it("lists a day once when its date is both typed and referenced", async () => {
+  const { api } = await fixture("Foo");
+  vi.spyOn(api, "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
+    hits: [{ entity: "page", page: { name: "2026-11-04", kind: "page", path: "", date_key: null }, score: 0,
+      match_class: "exact", is_comment: false, display_text: "2026-11-04", evidence: [] }],
+    diagnostics: [], explanation: { branches: [] }, has_more: { pages: false, blocks: false }, cancelled: false,
+  } });
+  const root = document.createElement("div");
+  document.body.append(root);
+  const dispose = render(() => <QuickSwitcher />, root);
+  cleanup.push(() => { closeSwitcher(); dispose(); root.remove(); });
+  openSwitcher({ mode: "pages" });
+  const input = root.querySelector<HTMLInputElement>(".switcher-input") ?? document.querySelector<HTMLInputElement>(".switcher-input")!;
+  input.value = "2026-11-04";
+  input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  const rows = () => [...document.querySelectorAll<HTMLElement>('.switcher-row[role="option"]')].map(row => row.textContent);
+  await vi.waitFor(() => expect(rows().join()).toContain(title));
+  await new Promise(resolve => setTimeout(resolve, 300));
+  expect(rows()).toHaveLength(1);
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  expect(current().route()).toMatchObject({ kind: "page", name: title, path: journal });
 });

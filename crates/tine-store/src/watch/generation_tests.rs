@@ -155,8 +155,7 @@ fn a_closed_watch_cannot_publish_into_a_reopened_store() {
     let paused = pause();
     *core.full_walk_pause.lock().unwrap() = Some(Arc::clone(&paused));
     let observer = Arc::clone(&core);
-    let poll =
-        std::thread::spawn(move || observer.reconcile(None, false, false, DiffTrigger::Test));
+    let poll = std::thread::spawn(move || observer.reconcile(None, false, DiffTrigger::Test));
     wait(&paused);
     let paths = HashSet::from([dir.path().join("pages/A.md")]);
     store.close();
@@ -169,7 +168,7 @@ fn a_closed_watch_cannot_publish_into_a_reopened_store() {
     assert!(matches!(poll.join().unwrap(), Err(LoadError::Closed)));
     for paths in [Some(&paths), None] {
         assert!(matches!(
-            core.reconcile(paths, true, false, DiffTrigger::Test),
+            core.reconcile(paths, true, DiffTrigger::Test),
             Err(LoadError::Closed)
         ));
     }
@@ -247,8 +246,7 @@ fn a_config_and_page_batch_publishes_one_current_view() {
     let graph = store.whole_graph().unwrap();
     assert!((graph.resolve(&tine_names::persisted("B", PageKind::Page))).is_absent());
     assert_eq!(graph.explicit_referrers(&["Target".into()]).len(), 1);
-    core.reconcile(None, true, false, DiffTrigger::Test)
-        .unwrap();
+    core.reconcile(None, true, DiffTrigger::Test).unwrap();
     assert!(
         changes.try_recv().unwrap().is_none(),
         "next poll had to repair the batch"

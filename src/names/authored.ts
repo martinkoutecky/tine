@@ -34,7 +34,12 @@ export interface AuthoredIds {
   readonly external: string;
 }
 
-export const exactAuthoredId = (raw: string): ExactAuthoredId => raw as ExactAuthoredId;
+/** The one spelling an authored id is compared under: `ID::` and `id::`, upper and lower case, name one block (as in the core). */
+export const exactAuthoredId = (raw: string): ExactAuthoredId => raw.trim().toLowerCase() as ExactAuthoredId;
+
+/** Whether two `id::` values name the same block: their case does not count, as everywhere in the core. */
+export const sameBlockId = (one: string | null, other: string | null): boolean =>
+  one !== null && other !== null && exactAuthoredId(one) === exactAuthoredId(other);
 export const bindLivePage = (descriptor: Omit<BoundPage, typeof boundPageBrand>): BoundPage => descriptor as BoundPage;
 export const exactClaims = (page: BoundPage, id: ExactAuthoredId): Accessor<LiveClaims> =>
   () => page.postings.read(id) ?? ZERO_CLAIMS;

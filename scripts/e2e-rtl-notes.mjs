@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installAccountHome, assertAppLease } from "./lib/e2e-account-home.mjs";
+import { selectEditor } from "./lib/e2e-block-editor.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const APP = process.env.TINE_APP || path.join(ROOT, "target/release/tine");
@@ -70,16 +71,12 @@ try {
   await browser.$(`[data-block-id="${view.id}"] > .block-main textarea, [data-block-id="${view.id}"] > .block-main .cm-content`).waitForExist({ timeout: 5_000 });
   const edit = await facts();
   if (edit.direction !== "rtl") throw new Error(`the editor is ${edit.direction}, the view was rtl`);
-  await browser.execute(() => {
-    const ta = document.querySelector("textarea");
-    if (!ta) throw new Error("this journey exercises the default textarea editor");
-    ta.focus(); ta.setSelectionRange(0, 0);
-  });
+  await selectEditor(browser, 0);
   await browser.keys(["ArrowRight"]);
   if ((await facts()).active !== view.id) throw new Error("ArrowRight left a mixed task while text remained on that side");
-  // Textareas expose no bidi affinity. Up remains a way out of a mixed marker
-  // boundary where the conservative horizontal rule defers to native movement.
-  await browser.execute(() => { const ta = document.querySelector("textarea"); ta.setSelectionRange(0, 0); });
+  // Up leaves from the only drawn line, although the marker at source offset
+  // zero is not drawn where the line begins.
+  await selectEditor(browser, 0);
   await browser.keys(["ArrowUp"]);
   const before = view.ids[view.ids.indexOf(view.id) - 1];
   const after = await facts();

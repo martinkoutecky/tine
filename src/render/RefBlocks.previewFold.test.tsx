@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -16,7 +17,7 @@ const source = (format: "md" | "org" = "md", readOnly = false): PageRead => ({
 function mount(dto: PageRead, outline = false) {
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => <>
-    <div data-preview><RefBlocks blocks={dto.blocks} page={dto.name} pageKind={dto.kind} path={dto.id} readOnly pageBody /></div>
+    <div data-preview><RefBlocks readAt={readNow().readAt} blocks={dto.blocks} page={dto.name} pageKind={dto.kind} path={dto.id} readOnly pageBody /></div>
     {outline && <div data-outline><Block id="parent" /></div>}
   </>, host);
   const preview = () => host.querySelector<HTMLElement>("[data-preview]")!;

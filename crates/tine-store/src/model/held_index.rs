@@ -85,7 +85,7 @@ impl Graph {
         &self,
         key: &str,
         bytes: &[u8],
-        doc: Option<&Document>,
+        doc: Option<(&Document, bool)>,
         claim: Option<Row>,
     ) -> Option<Row> {
         let rev = std::str::from_utf8(bytes).ok().map(content_rev);

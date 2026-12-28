@@ -14,6 +14,22 @@ impl<'a> From<Option<&'a str>> for CorpusScope<'a> {
 }
 
 impl WholeGraph {
+    /// The pages the rows of the Favorites page `name` stand for, in order, or
+    /// `None` when that page does not exist. Labels and block rows are left out.
+    /// O(that page).
+    pub fn favorite_rows(&self, name: &str) -> Option<Vec<String>> {
+        let name = self.names().link_destination(name).name;
+        let pages = self.corpus(Some(name.as_str()), true).pages;
+        let page = (pages.into_iter()).find(|page| page.kind == PageKind::Page)?;
+        let mut names = Vec::new();
+        let mut rows: Vec<_> = page.document.roots.iter().rev().collect();
+        while let Some(row) = rows.pop() {
+            names.extend(row.favorite_page());
+            rows.extend(row.children.iter().rev());
+        }
+        Some(names)
+    }
+
     /// The day this path claims in the captured graph. No document projection.
     pub fn file_day(&self, id: &PageId) -> Option<i64> {
         let (_, (entry, _)) = self.graph.parsed_page(id.as_str())?;

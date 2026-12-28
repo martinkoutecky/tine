@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -39,10 +40,10 @@ it.each(["block", "live-block", "reference-block", "reference", "query-list", "q
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => surface === "block" ? <PropertyRows entries={[["owner", "Ada"]]} format="md" />
     : surface === "live-block" ? <Block id="body" />
-    : surface === "reference-block" ? <RefBlocks blocks={dto.blocks} />
-    : surface === "reference" ? <RefBlocks blocks={[{ id: "props", raw: "owner:: Ada", page_property: true, collapsed: false, children: [] }]} onEditPageProperties={edit} />
+    : surface === "reference-block" ? <RefBlocks readAt={readNow().readAt} blocks={dto.blocks} />
+    : surface === "reference" ? <RefBlocks readAt={readNow().readAt} blocks={[{ id: "props", raw: "owner:: Ada", page_property: true, collapsed: false, children: [] }]} onEditPageProperties={edit} />
     : surface === "query-dsl" ? <QueryPageRows rows={[hit.row!]} view="list" />
-    : surface === "preview" ? <PeekPopup anchor={() => root} blocks={() => []} properties={[["owner", "Ada"]]}
+    : surface === "preview" ? <PeekPopup readAt={readNow().readAt} anchor={() => root} blocks={() => []} properties={[["owner", "Ada"]]}
         onPointerEnter={() => {}} onPointerLeave={() => {}} onDismiss={() => {}} />
     : surface === "page" ? <PageView />
     : <QueryPageResults hits={[hit]} showProperties presentation={surface === "query-list" ? "list" : "search"} surfaceId={() => "source"} onOpen={edit} />, root);

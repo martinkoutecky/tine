@@ -1,7 +1,7 @@
 import { matches } from "../names";
 import { readJournalTarget } from "../navigation";
 import { For, Show, createEffect, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
-import { admitRead, feedNames, mainPages, loadedPage, retireFeedPages, ensurePageLoaded, journalFeedTarget, reportPageLoadRefusal, isDirty, isSaving, isConflicted, type FeedPage, editingId } from "../document";
+import { admitRead, feedNames, mainPages, loadedPage, retireFeedPages, ensurePageLoaded, journalFeedTarget, reportPageLoadRefusal, hasUnsavedText, type FeedPage, editingId } from "../document";
 import { topSelected } from "../actions";
 import { graphOwner } from "../owned";
 import { newIntersectionObserver, newResizeObserver, requestFrame, useOwnerWindow } from "../windowRealm";
@@ -95,7 +95,7 @@ export function JournalFeedDays(props: { children: (page: FeedPage) => JSX.Eleme
   // Reconsider formerly protected pages after their edit/save/selection ends.
   createEffect(() => {
     editingId(); topSelected();
-    for (const page of mainPages()) { isDirty(page.name); isSaving(page.name); isConflicted(page.name); }
+    for (const page of mainPages()) hasUnsavedText(page.name);
     schedule();
   });
   return <For each={feedNames()}>{name => <JournalDay name={name} observe={observe} schedule={schedule}>

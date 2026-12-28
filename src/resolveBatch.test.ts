@@ -3,7 +3,7 @@ import { createComputed, createRoot } from "solid-js";
 import { backend } from "./interface/backend";
 import * as changeKeys from "./changeKeys";
 import { bumpGraphEpoch } from "./graphSession";
-import { resolveBlockBatched, resolutionCacheStats } from "./resolveBatch";
+import { resolveBlockBatched, resolutionCacheStats, resolvedBlockRefSync } from "./resolveBatch";
 
 const disposers: (() => void)[] = [];
 const settle = async () => { for (let i = 0; i < 15; i++) await Promise.resolve(); };
@@ -74,4 +74,14 @@ it("GH #886: an answer whose key an imperative reader kept still becomes evictab
   read.mockClear();
   await resolveBlockBatched("kept");
   expect(read).toHaveBeenCalledExactlyOnceWith(["kept"]);
+});
+
+it("keeps one answer for an id in every spelling", async () => {
+  const read = vi.spyOn(backend(), "resolveBlocks").mockImplementation(async ids => ids.map(() => ({ page: "P", kind: "page", blocks: [] })));
+  bumpGraphEpoch();
+  const lower = "bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb", upper = lower.toUpperCase();
+  const answers = await Promise.all([resolveBlockBatched(upper), resolveBlockBatched(lower)]);
+  expect(answers[0]).toBe(answers[1]);
+  expect(read.mock.calls).toEqual([[[lower]]]);
+  expect(resolvedBlockRefSync(upper)).toBe(answers[0]);
 });

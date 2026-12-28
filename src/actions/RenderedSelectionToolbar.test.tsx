@@ -513,7 +513,10 @@ describe("rendered-selection toolbar (GH #375)", () => {
       expect(getComputedStyle(bar).position).toBe("fixed");
       expect(getComputedStyle(bar).top).toBe("auto");
       expect(getComputedStyle(bar).bottom).toContain("--mobile-navigation-height");
-      expect(getComputedStyle(bar).bottom).toContain("--mobile-kb-toolbar-lift");
+      // With the dock up the page ends at it (app.css), so the bar stands on the page's edge.
+      document.documentElement.setAttribute("data-mobile-editing-dock", "");
+      expect(getComputedStyle(bar).bottom).toBe("0px");
+      document.documentElement.removeAttribute("data-mobile-editing-dock");
       style.remove();
     } finally { page.dispose(); }
   });

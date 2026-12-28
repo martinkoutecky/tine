@@ -6,7 +6,6 @@ import { resetStore } from "../document";
 import { selectedIds } from "../actions";
 import { loadSingle } from "../document/workingSet";
 import { loadedPage } from "../document/model";
-import { installBlockSelectionDrag } from "../actions/blockDrag";
 import type { BlockDto, PageDto } from "../types";
 import { Block } from "./BlockView";
 
@@ -28,7 +27,6 @@ beforeAll(async () => {
 let scrollerEl: HTMLDivElement;
 let scrollTop = 0;
 let queue: Map<number, FrameRequestCallback>;
-let uninstall: () => void;
 let dispose: () => void;
 
 const block = (id: string): BlockDto => ({ id, raw: `row ${id}`, collapsed: false, children: [] });
@@ -100,7 +98,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  uninstall?.();
   dispose?.();
   vi.restoreAllMocks();
   resetStore();
@@ -115,7 +112,6 @@ const up = () => document.dispatchEvent(new MouseEvent("mouseup", { bubbles: tru
 
 describe("edge autoscroll while selecting or moving blocks (GH #731)", () => {
   it("drag-select from outside the rendered text scrolls the pane and extends the selection past the first screen", () => {
-    uninstall = installBlockSelectionDrag();
     mount();
     el("b1").dispatchEvent(new MouseEvent("mousedown", { button: 0, buttons: 1, bubbles: true, clientX: 200, clientY: 60 }));
     move(200, 140); // crosses into b3: block selection starts
@@ -138,7 +134,6 @@ describe("edge autoscroll while selecting or moving blocks (GH #731)", () => {
   });
 
   it("drag-select upwards scrolls back toward the start of the page", () => {
-    uninstall = installBlockSelectionDrag();
     mount();
     scrollTop = 600;
     el("b20").dispatchEvent(new MouseEvent("mousedown", { button: 0, buttons: 1, bubbles: true, clientX: 200, clientY: 20 * ROW - 600 + 5 }));
@@ -154,7 +149,6 @@ describe("edge autoscroll while selecting or moving blocks (GH #731)", () => {
   });
 
   it("a pointer held beyond the bottom of the window keeps scrolling the pane under it", () => {
-    uninstall = installBlockSelectionDrag();
     mount();
     el("b1").dispatchEvent(new MouseEvent("mousedown", { button: 0, buttons: 1, bubbles: true, clientX: 200, clientY: 60 }));
     move(200, 140);
@@ -166,7 +160,6 @@ describe("edge autoscroll while selecting or moving blocks (GH #731)", () => {
   });
 
   it("does not scroll while the pointer is away from the edges, nor after Escape", () => {
-    uninstall = installBlockSelectionDrag();
     mount();
     el("b1").dispatchEvent(new MouseEvent("mousedown", { button: 0, buttons: 1, bubbles: true, clientX: 200, clientY: 60 }));
     move(200, 140);
@@ -183,8 +176,8 @@ describe("edge autoscroll while selecting or moving blocks (GH #731)", () => {
     up();
   });
 
-  it("a press on rendered text that crosses blocks scrolls too (the edit gesture, not the document drag)", () => {
-    mount(); // no installBlockSelectionDrag: the press itself owns the gesture
+  it("a press on rendered text that crosses blocks scrolls too", () => {
+    mount();
     const text = (id: string) => el(id).querySelector<HTMLElement>(".block-content")!;
     text("b1").dispatchEvent(new MouseEvent("mousedown", { button: 0, buttons: 1, bubbles: true, cancelable: true, clientX: 50, clientY: 60 }));
     move(50, 140);

@@ -1,4 +1,5 @@
 // Browser component fixture: production math, swipe listeners and movable cards.
+import { blockNow, pageNow } from "../../src/tests/shownNow.test.support";
 import { render } from "solid-js/web";
 import { MathView } from "../../src/render/inline";
 import { SheetBoard } from "../../src/sheet/SheetBoard";
@@ -14,13 +15,13 @@ const tex = String.raw`\mathrm{K_2Cr_2O_7 + 6FeSO_4 + 7H_2SO_4 \rightarrow K_2SO
 const ids = ["inline", "display"];
 setDoc({
   byId: {
-    board: { id: "board", raw: "Board", parent: null, page: "Math", children: ids, collapsed: false },
+    board: { id: "board", raw: "Board", parent: null, page: "Math", children: ids, collapsed: false, ...blockNow() },
     ...Object.fromEntries(ids.map((id, i) => [id, {
       id, raw: `TODO Formula ${i ? "$$" : "$"}${tex}${i ? "$$" : "$"}`,
-      parent: "board", page: "Math", children: [], collapsed: false,
+      parent: "board", page: "Math", children: [], collapsed: false, ...blockNow(),
     }])),
   },
-  pages: [{ name: "Math", title: "Math", kind: "page", preBlock: null, roots: ["board"], format: "md", readOnly: false, guide: false }],
+  pages: [{ name: "Math", title: "Math", kind: "page", preBlock: null, roots: ["board"], format: "md", readOnly: false, guide: false, ...pageNow() }],
   feed: ["Math"], loaded: true,
 });
 render(() => <>

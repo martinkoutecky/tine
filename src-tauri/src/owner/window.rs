@@ -30,9 +30,13 @@ use tine_owner::wire::NoCurrentPage;
 use tine_owner::write::Flushed;
 
 /// How long a write waits for the window to save the typed text. The barrier
-/// sends the input and waits for its publication (one guarded save); a
-/// window that does not answer in this time refuses the write, never guesses.
-const FLUSH_WAIT: Duration = Duration::from_secs(5);
+/// sends the input and waits for its publication (one guarded save, which may
+/// wait for another program that is still writing the file); a window that does
+/// not answer in this time refuses the write, never guesses.
+const FLUSH_WAIT: Duration = tine_pagehost::OPERATION_WAIT;
+
+/// How long the question which page is shown waits: it saves nothing.
+const PAGE_WAIT: Duration = Duration::from_secs(5);
 
 /// Request ids are unique in the process, not per link: a late answer from a
 /// window's previous binding can never match a newer link's request.
@@ -47,19 +51,18 @@ struct CurrentPageRequests(Mutex<HashMap<u64, mpsc::SyncSender<CurrentPage>>>);
 impl CurrentPageRequests {
     fn ask_current_page(
         &self,
-        store: &tine_store::Store,
+        graph_id: Result<String, String>,
         send: impl FnOnce(u64, String) -> Result<(), tauri::Error>,
     ) -> Result<Value, tine_owner::wire::ErrorBody> {
-        let graph_id =
-            tine_engine::link_identity::ensure_link_identity(&store).map_err(|cause| {
-                tine_owner::verbs::internal(super::debug_log, Diag::WriteFailed, cause)
-            })?;
+        let graph_id = graph_id.map_err(|cause| {
+            tine_owner::verbs::internal(super::debug_log, Diag::WriteFailed, cause)
+        })?;
         let id = NEXT_REQUEST.fetch_add(1, Ordering::Relaxed);
         let (answer, answered) = mpsc::sync_channel(1);
         self.0.lock().unwrap().insert(id, answer);
         let result = send(id, graph_id)
             .ok()
-            .and_then(|()| answered.recv_timeout(FLUSH_WAIT).ok());
+            .and_then(|()| answered.recv_timeout(PAGE_WAIT).ok());
         self.0.lock().unwrap().remove(&id);
         result.map(CurrentPage::payload).ok_or_else(|| {
             tine_owner::wire::ErrorBody::new(
@@ -81,23 +84,16 @@ pub(crate) struct WindowLink {
     app: tauri::AppHandle,
     label: String,
     binding_generation: u64,
-    store: std::sync::Weak<tine_store::Store>,
     waiting: Mutex<HashMap<u64, mpsc::SyncSender<bool>>>,
     current: CurrentPageRequests,
 }
 
 impl WindowLink {
-    pub(crate) fn new(
-        app: tauri::AppHandle,
-        label: String,
-        binding_generation: u64,
-        store: std::sync::Weak<tine_store::Store>,
-    ) -> Self {
+    pub(crate) fn new(app: tauri::AppHandle, label: String, binding_generation: u64) -> Self {
         Self {
             app,
             label,
             binding_generation,
-            store,
             waiting: Mutex::new(HashMap::new()),
             current: CurrentPageRequests::default(),
         }
@@ -154,11 +150,11 @@ impl WindowLink {
     /// The frontend owns workspace-window and pane focus. O(answer bytes), plus
     /// one bounded identity read, plus a guarded create on first use.
     /// Unresponsive or retired bindings answer busy within 5 s.
-    pub(crate) fn current_page(&self) -> Result<Value, tine_owner::wire::ErrorBody> {
-        let store = self.store.upgrade().ok_or_else(|| {
-            tine_owner::verbs::internal(super::debug_log, Diag::GraphLoad, "the Store closed")
-        })?;
-        self.current.ask_current_page(&store, |id, graph_id| {
+    pub(crate) fn current_page(
+        &self,
+        graph_id: Result<String, String>,
+    ) -> Result<Value, tine_owner::wire::ErrorBody> {
+        self.current.ask_current_page(graph_id, |id, graph_id| {
             self.app.emit_to(
                 self.label.as_str(),
                 OWNER_CURRENT_PAGE_REQUEST,

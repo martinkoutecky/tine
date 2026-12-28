@@ -44,6 +44,8 @@ pub fn create_demo_graph(
             "quick-capture.png".to_string(),
             QUICK_CAPTURE_PNG.to_vec(),
         ),
+        // A graph made in a folder that another graph used is told from it at once.
+        tine_engine::link_identity::new_link_identity(),
     ];
     let format = config.journal_format();
     for template in GUIDE_TEMPLATES {
@@ -68,6 +70,7 @@ fn create_asset_if_absent(tx: tine_engine::OneChange<'_>) -> io::Result<bool> {
     let outcome = tx.commit();
     match &outcome {
         TxOutcome::Committed { .. } => Ok(true),
+        TxOutcome::Overtaken { disk: Some(_), .. } => Ok(false),
         TxOutcome::NotCommitted {
             why: Why::Conflict { .. } | Why::Refused(tine_store::Refusal::Twin { .. }),
             ..

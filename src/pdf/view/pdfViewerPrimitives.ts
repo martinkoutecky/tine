@@ -26,7 +26,6 @@ export function isPdfPageRef(value: unknown): value is { num: number; gen: numbe
 // allocations can take down the whole application.
 export { renderPdfPage } from "./pdfRenderTask";
 export const MAX_PDF_BYTES = 256 * 1024 * 1024;
-export const MAX_PDF_PAGES = 5000;
 export const MAX_PAGE_DIMENSION = 14_400; // PDF points: 200 inches at 72 dpi.
 export const MAX_CANVAS_DIMENSION = 16_384;
 export const MAX_CANVAS_PIXELS = isMobilePlatform ? 8_388_608 : 16_777_216;

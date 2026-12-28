@@ -87,16 +87,27 @@ fn path_is_tool_noise(root: &Path, path: &Path) -> bool {
     })
 }
 
-/// True only when EVERY path of the event is tool noise. Never for a
-/// rescan-required or pathless event, and never for a rename with one
-/// ordinary side (a file moved out of `.git` must still be seen).
-fn event_is_tool_noise(event: &notify::Event, root: &Path) -> bool {
-    !event.need_rescan()
-        && !event.paths.is_empty()
-        && event
-            .paths
-            .iter()
-            .all(|path| path_is_tool_noise(root, path))
+/// True when the event cannot mean a change: opening or reading a file or
+/// folder (inotify reports each, Tine's own walks included; a closed write is
+/// the one access that does), or every path of it is tool noise. Never for a
+/// rescan-required event, and tool noise never for a pathless event or for a
+/// rename with one ordinary side (a file moved out of `.git` must still be
+/// seen).
+fn event_changes_nothing(event: &notify::Event, root: &Path) -> bool {
+    use notify::event::{AccessKind, AccessMode, EventKind};
+    if event.need_rescan() {
+        return false;
+    }
+    let only_read = matches!(
+        event.kind,
+        EventKind::Access(kind) if kind != AccessKind::Close(AccessMode::Write)
+    );
+    only_read
+        || (!event.paths.is_empty()
+            && event
+                .paths
+                .iter()
+                .all(|path| path_is_tool_noise(root, path)))
 }
 
 /// Observed OS metadata and optional byte revision for one file.
@@ -176,8 +187,7 @@ impl Observations {
     }
 }
 
-/// How long a held page's read waits for its forwarded observation,
-/// and the page host's `OPERATION_WAIT`.
+/// How long a held page's read waits for its forwarded observation.
 pub const OBSERVED_WAIT: Duration = Duration::from_secs(10);
 
 thread_local! {
@@ -431,8 +441,6 @@ fn incremental_paths(event: &notify::Event) -> Option<Vec<PathBuf>> {
             | ModifyKind::Name(RenameMode::From | RenameMode::To | RenameMode::Both),
         )
         | EventKind::Remove(RemoveKind::File | RemoveKind::Any) => {}
-        // Opening or reading a file changes nothing.
-        EventKind::Access(_) => return Some(Vec::new()),
         _ => return None,
     }
     if event.paths.is_empty() {
@@ -541,7 +549,7 @@ impl Pending {
         config: &tine_config::Config,
         assets: &AssetScope,
     ) -> bool {
-        if matches!(&event, Ok(event) if event_is_tool_noise(event, root)) {
+        if matches!(&event, Ok(event) if event_changes_nothing(event, root)) {
             return false;
         }
         if note_asset_event(&mut self.assets, &event, assets) {
@@ -559,7 +567,7 @@ impl Pending {
         root: &Path,
         config: &tine_config::Config,
     ) -> bool {
-        if matches!(&event, Ok(event) if event_is_tool_noise(event, root)) {
+        if matches!(&event, Ok(event) if event_changes_nothing(event, root)) {
             return false;
         }
         self.first_event_at.get_or_insert_with(Instant::now);
@@ -686,7 +694,7 @@ impl Core {
             let tracked = paths.iter().filter(|path| self.tracks_in_snapshot(path));
             self.racy.lock().unwrap().extend(tracked.cloned());
         } else {
-            let _ = self.reconcile_locked(Some(paths), true, false, DiffTrigger::WatchEvent);
+            let _ = self.reconcile_locked(Some(paths), true, DiffTrigger::WatchEvent);
         }
         let mut snapshot = self.snapshot.lock().unwrap();
         for path in paths {
@@ -790,7 +798,7 @@ impl Core {
             }
             *due = None;
         }
-        let _ = self.reconcile(None, true, false, DiffTrigger::RacyFollowUp);
+        let _ = self.reconcile(None, true, DiffTrigger::RacyFollowUp);
     }
 
     /// One asset-lane cycle: metadata-only, publishes `Origin::External`
@@ -909,7 +917,9 @@ impl Core {
                 snapshot.remove(&path);
             }
             if id.as_str() == crate::model::memory_graph::CONFIG_FILE {
-                self.commit_config(&path, || current);
+                if !self.commit_config(&path, expected.as_ref()) {
+                    raced.insert(path);
+                }
             } else if id.as_str() == "logseq/custom.css" {
                 *self.custom_css_stamp.lock().unwrap() = current;
             }
@@ -1010,6 +1020,7 @@ impl WatchHandle {
             Baseline::FromLoad => HashMap::new(),
         };
         let graph_root = graph.root.clone();
+        let config_seen = graph.config_seen.clone();
         let core = Arc::new(Core {
             graph,
             writer,
@@ -1022,7 +1033,7 @@ impl WatchHandle {
             forward: Mutex::new(None),
             racy: Mutex::new(HashSet::new()),
             follow_up: Mutex::new(None),
-            observation: config::Observation::start(&graph_root),
+            observation: config::Observation::start(config_seen),
             custom_css_stamp: Mutex::new(stamp(&graph_root.join("logseq/custom.css"))),
             #[cfg(test)]
             full_walk_locked_files: std::sync::atomic::AtomicUsize::new(0),
@@ -1119,7 +1130,6 @@ impl WatchHandle {
                 let result = self.core.reconcile_timed(
                     None,
                     true,
-                    true,
                     None,
                     DiffTrigger::Recovery,
                     None,
@@ -1182,7 +1192,7 @@ impl WatchHandle {
     fn reconcile_refresh(&self, trigger: DiffTrigger) -> Result<(), LoadError> {
         let mut observed = Observations::new();
         self.core
-            .reconcile_full(true, true, None, trigger, Some(&mut observed))?;
+            .reconcile_full(true, None, trigger, Some(&mut observed))?;
         self.await_observations(observed)
     }
 
@@ -1253,7 +1263,7 @@ impl WatchHandle {
             (None, None) => true,
             (Some(old), Some(new)) => {
                 let racy = self.core.racy.lock().unwrap().contains(path);
-                reconcile::unchanged(old, new, racy, false)
+                reconcile::unchanged(old, new, racy)
             }
             _ => false,
         }
@@ -1264,10 +1274,17 @@ impl WatchHandle {
     /// platform with coarse change times (GH #863 D2 tests).
     #[cfg(any(test, feature = "test-faults"))]
     pub(crate) fn forge_unchanged_observation_for_tests(&self, path: &Path, racy: bool) {
+        // The store holds real paths; a temp folder may be reached through a
+        // link (macOS), so the caller's spelling is not the key.
+        let folder = fs::canonicalize(path.parent().unwrap()).unwrap();
+        let path = &folder.join(path.file_name().unwrap());
         let metadata = fs::symlink_metadata(path).unwrap();
         let mut stamp = Stamp::from_metadata(&metadata).unwrap();
         let mut snapshot = self.core.snapshot.lock().unwrap();
-        stamp.rev = snapshot.get(path).and_then(|old| old.rev.clone());
+        let old = snapshot
+            .get(path)
+            .expect("the store observed this file under this path");
+        stamp.rev = old.rev.clone();
         snapshot.insert(path.to_path_buf(), stamp);
         let mut set = self.core.racy.lock().unwrap();
         if racy {
@@ -1393,6 +1410,10 @@ fn install_watch(
         // land in a measured save depends on the host's scheduling.
         #[cfg(feature = "test-faults")]
         tine_base::cost_counters::mark_watcher_thread();
+        // No notification at all: nothing below counts or answers it.
+        if matches!(&event, Ok(event) if event_changes_nothing(event, &callback_graph.root)) {
+            return;
+        }
         #[cfg(feature = "test-faults")]
         barrier.pass_gate(&event);
         #[cfg(feature = "test-faults")]
@@ -1569,6 +1590,54 @@ mod tests {
         let mut pending = Pending::default();
         assert!(pending.add_event(Err(notify::Error::generic("boom")), &root, &config, &scope));
         assert!(pending.full && pending.assets.drain().1);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Reading is no change: the OS notifications for opening files and
+    /// listing folders (notify 8 reports them on Linux) wake nothing and
+    /// queue no scan. Tine's own reads and asset walks raise them. Linux only:
+    /// no other backend reports a read, and what they do deliver here (late
+    /// reports of the writes made just above) is taken as a change.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reading_the_graph_admits_no_event() {
+        use notify::Watcher;
+        let root = fs::canonicalize(temp_root("read-only-events")).unwrap();
+        fs::create_dir_all(root.join("assets")).unwrap();
+        fs::write(root.join("pages/A.md"), "- a\n").unwrap();
+        fs::write(root.join("assets/pic.png"), b"x").unwrap();
+        let config = tine_config::Config::default();
+        let graph = crate::model::Graph::open(&root);
+        let scope = AssetScope::new(graph.assets_path(), graph.root.join("assets"));
+        let (tx, rx) = mpsc::channel();
+        let mut watcher = notify::recommended_watcher(move |event| {
+            let _ = tx.send(event);
+        })
+        .unwrap();
+        watcher
+            .watch(&root, notify::RecursiveMode::Recursive)
+            .unwrap();
+        for _ in 0..3 {
+            for file in ["pages/A.md", "assets/pic.png"] {
+                fs::read(root.join(file)).unwrap();
+            }
+            for folder in ["", "pages", "assets"] {
+                fs::read_dir(root.join(folder)).unwrap().count();
+            }
+        }
+        let mut pending = Pending::default();
+        let admitted: Vec<_> =
+            std::iter::from_fn(|| rx.recv_timeout(Duration::from_millis(500)).ok())
+                .filter(|event| {
+                    let copy = event.as_ref().unwrap().clone();
+                    pending.add_event(Ok(copy), &root, &config, &scope)
+                })
+                .collect();
+        assert!(
+            admitted.is_empty(),
+            "reading was taken as a change: {admitted:?}"
+        );
+        drop(watcher);
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -2191,7 +2260,7 @@ mod tests {
 
     /// GH #623: the events Tine's own atomic save produces (temp write, then
     /// rename onto the page) name exactly the page; none forces the full stat
-    /// diff. Sequences per notify 6.1.1's inotify and ReadDirectoryChangesW
+    /// diff. Sequences per notify's inotify and ReadDirectoryChangesW
     /// backends; the temp file is gone by the time the callback runs.
     #[test]
     fn an_own_atomic_save_event_sequence_stays_incremental() {
@@ -2356,7 +2425,7 @@ mod tests {
             .graph
             .fail_sync_read_once
             .store(true, Ordering::Release);
-        core.reconcile_locked(None, true, true, DiffTrigger::Test)
+        core.reconcile_locked(None, true, DiffTrigger::Test)
             .unwrap();
         assert!(store
             .whole_graph()
@@ -2370,7 +2439,7 @@ mod tests {
             .unreadable_pages()
             .iter()
             .any(|(id, _)| id.as_str() == "pages/A.md"));
-        core.reconcile_locked(None, true, true, DiffTrigger::Test)
+        core.reconcile_locked(None, true, DiffTrigger::Test)
             .unwrap();
         assert!(store
             .whole_graph()
@@ -2390,7 +2459,7 @@ mod tests {
         fs::write(&path, "- changed again\n").unwrap();
         core.force_mismatched_rev_once
             .store(true, Ordering::Release);
-        core.reconcile_locked(None, true, true, DiffTrigger::Test)
+        core.reconcile_locked(None, true, DiffTrigger::Test)
             .unwrap();
         assert!(subscription.try_recv().unwrap().is_none());
         assert!(store
@@ -2402,7 +2471,7 @@ mod tests {
             .any(|page| {
                 page.name == "A" && page.document.roots[0].raw().contains("new content")
             }));
-        core.reconcile_locked(None, true, true, DiffTrigger::Test)
+        core.reconcile_locked(None, true, DiffTrigger::Test)
             .unwrap();
         let change = subscription
             .try_recv()

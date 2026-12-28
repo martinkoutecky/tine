@@ -13,6 +13,7 @@ it.each([
   ["file:///tmp/paper.pdf", "/tmp/paper.pdf"],
   ["file:///home/a/文%20件.PDF", "/home/a/文 件.PDF"],
   ["file:///C:/My%20papers/文.pdf", "C:/My papers/文.pdf"],
+  ["file:///C:///dir/notes.pdf", "C:///dir/notes.pdf"],
   ["file:///C:\\My%20papers\\paper.pdf", "C:/My papers/paper.pdf"],
   ["file://server/share/paper.pdf", "//server/share/paper.pdf"],
   ["file:///tmp/a%2520b%23c%3Fd.pdf", "/tmp/a%20b#c?d.pdf"],
@@ -36,6 +37,15 @@ const rel = (dest: string, root = "/home/user/graph") => {
   if (target.route.kind === "file_url") return null;
   return target.pdf?.kind === "outside_reader" && target.pdf.path ? filePathUrl(target.pdf.path) : null;
 };
+
+// GH #732: a full path without `file://` names the same file, graph folder or none.
+it.each([
+  ["/tmp/paper.pdf", "file:///tmp/paper.pdf"],
+  ["C:\\papers\\paper.pdf", "file:///C:/papers/paper.pdf"],
+])("reads the full path %s as its file: URL", (dest, url) => {
+  expect(rel(dest)).toBe(url);
+  expect(rel(dest, "")).toBe(url);
+});
 
 it.each([
   ["file:../papers/a%20b.pdf", "file:///home/user/papers/a%20b.pdf"],
@@ -61,7 +71,7 @@ it.each([
   expect(extPdf(url!).kind).toBe("pdf");
 });
 
-it.each(["paper.pdf", "/tmp/paper.pdf", "file:assets/a.pdf", "file:docs/../Assets/a.pdf", "file:../graph/assets/sub/a.pdf", "C:\\papers\\paper.pdf", "../notes.txt", "file:../notes.pdf.txt",
+it.each(["paper.pdf", "file:assets/a.pdf", "file:docs/../Assets/a.pdf", "file:../graph/assets/sub/a.pdf", "../notes.txt", "file:../notes.pdf.txt",
   "../paper.pdf#page=2", "../paper.pdf?x=1", "https://example.org/paper.pdf", "file:///tmp/paper.pdf", "Some Page.pdf", "C:docs/paper.pdf"])(
   "leaves %s with its existing opener", (dest) => {
     expect(rel(dest)).toBeNull();

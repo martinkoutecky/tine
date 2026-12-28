@@ -56,8 +56,10 @@ pub struct RestoreReport {
     pub restored: u64,
     /// Same-filesystem recovery directories holding retired files.
     pub recovery: Vec<PathBuf>,
-    /// Live targets left in place when no-replace copying found a concurrent
-    /// target. Its bytes need not differ from the restore baseline.
+    /// Files another program wrote during the restore, left in place: a target
+    /// it created before the no-replace copy (its bytes need not differ from
+    /// the restore baseline), or a restored file that, read back, does not hold
+    /// the restore's bytes.
     pub kept_external: Vec<FileId>,
     /// Revision published for a changed disk state, or the current revision
     /// if restore made no change. During a failed initial load this is the
@@ -117,10 +119,12 @@ fn fail(phase: &str, cause: io::Error, done: RestoreReport) -> RestoreFailed {
 /// copies sidecar bytes and supplies no EDN parser or sidecar schema.
 /// Other asset files are left in place. The method then copies new files
 /// with a no-replace publish. If another writer creates a target after it
-/// was retired, that live file is kept, its id is the only entry in
-/// `kept_external`, and restore stops with `RestoreFailed`: later inputs are
-/// not copied and later extras are not retired. `kept_external` is non-empty
-/// only on failure. An empty or text-free input is accepted and retires all
+/// was retired, that live file is kept, its id is in `kept_external`, and
+/// restore stops with `RestoreFailed`: later inputs are not copied and later
+/// extras are not retired. If another writer changes a file after it was
+/// restored, theirs is kept too; restore finishes every other file and then
+/// returns `RestoreFailed` naming it. `kept_external` is non-empty only on
+/// failure. An empty or text-free input is accepted and retires all
 /// live pages and journals; the safety snapshot and recovery roots retain
 /// their prior bytes. It blocks saves and transactions
 /// for the full operation. Cost includes all input bytes, all live page,
@@ -266,7 +270,7 @@ pub(crate) fn restore(
             } else {
                 &graph
             };
-            let mut restored = HashSet::new();
+            let (mut names, mut written) = (HashSet::new(), HashSet::new());
             for file in files.iter_mut().filter(|file| file.area == area) {
                 let live_rel = if live_prefix.is_empty() {
                     PathBuf::from(&file.rel)
@@ -278,27 +282,29 @@ pub(crate) fn restore(
                 } else {
                     Path::new(recovery_prefix).join(&file.rel)
                 };
+                let id = match area {
+                    Area::Graph => FileId::from(file.rel.clone()),
+                    _ => (store.file_id(area, &file.rel))
+                        .map_err(|error| (phase, io::Error::other(format!("{error:?}"))))?,
+                };
                 let mut copying = false;
                 let result: io::Result<()> = (|| {
                     if move_if_present(bound, &live_rel, &recover_rel)? {
                         changed = true;
                     }
                     copying = true;
-                    copy_new(&session, bound, &live_rel, &file.bytes)?;
+                    copy_new(&session, &id, bound, &live_rel, &file.bytes)?;
                     changed = true;
                     Ok(())
                 })();
                 if let Err(error) = result {
                     if copying && error.kind() == io::ErrorKind::AlreadyExists {
-                        if area == Area::Graph {
-                            done.kept_external.push(FileId::from(file.rel.clone()));
-                        } else if let Ok(id) = store.file_id(area, &file.rel) {
-                            done.kept_external.push(id);
-                        }
+                        done.kept_external.push(id);
                     }
                     return Err((phase, error));
                 }
-                restored.insert(PathBuf::from(&file.rel));
+                names.insert(PathBuf::from(&file.rel));
+                written.extend(file_of(&bound.root_target.join(&live_rel)));
                 #[cfg(any(test, feature = "test-faults"))]
                 {
                     done.restored += 1;
@@ -308,6 +314,13 @@ pub(crate) fn restore(
                 Path::new("")
             } else {
                 Path::new(live_prefix)
+            };
+            // A listing may spell a folder otherwise than the backup did: the
+            // disk, not the spelling, says whether it shows a file just written.
+            let restored = |child: &Path| {
+                names.contains(child)
+                    || file_of(&bound.root_target.join(live_dir).join(child))
+                        .is_some_and(|file| written.contains(&file))
             };
             retire_extras(
                 &session,
@@ -329,11 +342,10 @@ pub(crate) fn restore(
             {
                 changed = true;
             }
-            if let Err(error) = copy_new(&session, &graph, live, &file.bytes) {
+            let id = FileId::from("logseq/config.edn".to_string());
+            if let Err(error) = copy_new(&session, &id, &graph, live, &file.bytes) {
                 if error.kind() == io::ErrorKind::AlreadyExists {
-                    if let Ok(id) = store.file_id(Area::Meta, "config.edn") {
-                        done.kept_external.push(id);
-                    }
+                    done.kept_external.push(id);
                 }
                 return Err(("restore config failed", error));
             }
@@ -345,9 +357,20 @@ pub(crate) fn restore(
         }
         Ok(())
     })();
-    done.graph_rev = session.finish(changed, outcome.is_ok());
+    let (graph_rev, overtaken) = session.finish(changed, outcome.is_ok());
+    done.graph_rev = graph_rev;
+    let complete = overtaken.is_empty();
+    done.kept_external.extend(overtaken);
     match outcome {
-        Ok(()) => Ok(done),
+        Ok(()) if complete => Ok(done),
+        Ok(()) => Err(fail(
+            "every other file was restored",
+            io::Error::new(
+                io::ErrorKind::WouldBlock,
+                "another program wrote the files kept live at the same moment, so the backup's version is not in them",
+            ),
+            done,
+        )),
         Err((phase, error)) => Err(fail(phase, error, done)),
     }
 }
@@ -509,6 +532,7 @@ fn move_if_present(recovery: &Recovery<'_>, live: &Path, recover: &Path) -> io::
 
 fn copy_new(
     session: &RestoreSession<'_>,
+    id: &FileId,
     recovery: &Recovery<'_>,
     live: &Path,
     bytes: &[u8],
@@ -527,10 +551,28 @@ fn copy_new(
     }
     let rel = live.to_str().expect("restore inputs name files as strings");
     // The shared no-replace create: an occupied target is `AlreadyExists`.
-    session.write_new(&recovery.root_target, rel, bytes)?;
+    session.write_new(id, &recovery.root_target, rel, bytes)?;
     #[cfg(feature = "test-faults")]
     restore_abort_boundary();
     Ok(())
+}
+
+/// Which file `path` names, as the system tells it (two spellings of one name
+/// give one answer): volume and inode, on Windows the name the disk has. `None`
+/// for a symlink and where the system does not say.
+fn file_of(path: &Path) -> Option<impl Eq + std::hash::Hash> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if meta.is_symlink() {
+        return None;
+    }
+    #[cfg(unix)]
+    let file = {
+        use std::os::unix::fs::MetadataExt;
+        Some((meta.dev(), meta.ino()))
+    };
+    #[cfg(not(unix))]
+    let file = std::fs::canonicalize(path).ok();
+    file
 }
 
 /// Retire every live text file (or asset sidecar) under `live_dir` that the
@@ -543,7 +585,7 @@ fn retire_extras(
     recovery: &Recovery<'_>,
     live_dir: &Path,
     recovery_prefix: &Path,
-    restored: &HashSet<PathBuf>,
+    restored: &dyn Fn(&Path) -> bool,
     area: Area,
     changed: &mut bool,
 ) -> io::Result<()> {
@@ -587,7 +629,7 @@ fn retire_extras(
                     && (kind.is_file() || kind.is_symlink())
                     && tine_names::file_kind::is_graph_text_path(&child)
                     && (area != Area::Graph || in_scope(&child, false))))
-                && !restored.contains(&child)
+                && !restored(&child)
             {
                 let live = live_dir.join(&child);
                 let recover = recovery_prefix.join(&child);
@@ -933,12 +975,99 @@ mod destination_tests {
         store.close();
     }
 
+    /// The live folder is `Folder/`, the backup spells it `folder/` (renamed in
+    /// case since), for pages and PDF highlights. On a disk that folds case
+    /// every file of the backup must stay in the graph and nothing the restore
+    /// wrote may land in its recovery folder; a live file the backup lacks
+    /// still goes there. Where the disk tells case apart (Linux) the two
+    /// spellings stay two folders.
+    #[test]
+    fn a_folder_renamed_in_case_keeps_the_restored_pages() {
+        use tine_files::destination_alias::NamePolicy;
+        let (_dir, root) = graph();
+        let store = open(&root);
+        fs::create_dir_all(root.join("pages/Folder")).unwrap();
+        fs::write(root.join("pages/Folder/b.md"), b"- live b\n").unwrap();
+        fs::write(root.join("pages/Folder/c.md"), b"- live c\n").unwrap();
+        fs::create_dir_all(root.join("assets/Folder")).unwrap();
+        fs::write(root.join("assets/Folder/h.edn"), b"live h").unwrap();
+        let file = |rel: &str, bytes: &str| RestoreFile {
+            area: Area::Pages,
+            rel: rel.into(),
+            bytes: bytes.as_bytes().to_vec(),
+        };
+        let folds = NamePolicy::probe(&root.join("pages")) == NamePolicy::FoldCaseAndUnicode;
+        let result = restore(
+            EditKind::ReplacePage,
+            &store,
+            vec![
+                file("A.md", "- backup a\n"),
+                file("folder/b.md", "- backup b\n"),
+                file("folder/d.md", "- backup d\n"),
+                RestoreFile {
+                    area: Area::Assets,
+                    rel: "folder/i.edn".into(),
+                    bytes: b"backup i".to_vec(),
+                },
+            ],
+            None,
+        );
+        let report = result.expect("the restore succeeds");
+        assert_eq!(
+            fs::read(root.join("assets/folder/i.edn")).unwrap(),
+            b"backup i"
+        );
+        let asset_recovery = report.recovery[1].join(if folds { "Folder" } else { "folder" });
+        assert!(!asset_recovery.join("i.edn").exists());
+        let mut recovered = Vec::new();
+        let mut stack = vec![report.recovery[0].clone()];
+        while let Some(dir) = stack.pop() {
+            for entry in fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    recovered.push(fs::read_to_string(&path).unwrap());
+                }
+            }
+        }
+        recovered.sort();
+        if folds {
+            assert_eq!(
+                fs::read(root.join("pages/folder/b.md")).unwrap(),
+                b"- backup b\n"
+            );
+            assert_eq!(
+                fs::read(root.join("pages/folder/d.md")).unwrap(),
+                b"- backup d\n"
+            );
+            assert!(!root.join("pages/folder/c.md").exists());
+            assert_eq!(recovered, ["- keep me\n", "- live b\n", "- live c\n"]);
+        } else {
+            // NTFS and APFS fold case by default, as do the hosted runners.
+            assert!(
+                !cfg!(any(windows, target_os = "macos")),
+                "this test expects a case-insensitive temp volume on Windows and macOS"
+            );
+            eprintln!("this volume tells case apart; only the control runs");
+            assert_eq!(
+                fs::read(root.join("pages/folder/b.md")).unwrap(),
+                b"- backup b\n"
+            );
+            assert_eq!(
+                fs::read(root.join("pages/folder/d.md")).unwrap(),
+                b"- backup d\n"
+            );
+            assert!(!root.join("pages/Folder/b.md").exists());
+            assert_eq!(recovered, ["- keep me\n", "- live b\n", "- live c\n"]);
+        }
+        store.close();
+    }
+
     /// Drive the real mechanisms behind dir-prefix (`Folder/a.md` +
     /// `folder/b.md`) and file-vs-dir (`Folder.md` + `folder.md/b.md`)
     /// refusals:
-    /// - On a folding volume, both files land in `pages/Folder/` while
-    ///   `restored` holds the snapshot spellings, so `retire_extras` retires
-    ///   the mismatched-case sibling out of the live graph into recovery.
+    /// - `retire_extras` retires every listed file its caller did not write.
     /// - `check_destinations` refuses both dir-prefix twins and file-vs-dir
     ///   collisions (folding and exact) before reserving any recovery area.
     #[test]
@@ -968,7 +1097,7 @@ mod destination_tests {
             &recovery,
             Path::new("pages"),
             Path::new("pages"),
-            &restored,
+            &|child: &Path| restored.contains(child),
             Area::Pages,
             &mut changed,
         )

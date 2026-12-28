@@ -200,7 +200,7 @@ fn a_second_tine_starts_during_a_save(page: &str) {
         (files(&live.root).iter()).any(|(path, _)| path.ends_with(".tmp"))
     });
     let other = tempfile::tempdir().unwrap();
-    std::os::unix::fs::symlink(&live.root, other.path().join("graph")).unwrap();
+    crate::page_host::conformance::symlink(&live.root, &other.path().join("graph"));
     let second = start(other);
     live.host
         .driver
@@ -217,13 +217,11 @@ fn a_second_tine_starts_during_a_save(page: &str) {
     assert!(copies.is_empty(), "{copies:?}");
 }
 
-#[cfg(unix)]
 #[test]
 fn a_running_tines_save_of_a_page_is_left_alone() {
     a_second_tine_starts_during_a_save(PAGE);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_running_tines_save_of_a_new_page_is_left_alone() {
     a_second_tine_starts_during_a_save(NEW_PAGE);

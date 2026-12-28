@@ -41,10 +41,10 @@ const P = "Held Page";
 const PATH = `pages/${P}.md`;
 const mine = demoBlocks();
 const theirs = [mine[0] + " (changed by another program)", ...mine.slice(1)];
-let serial = 0;
-const block = (raw: string): BlockDto => ({ id: `aa-${++serial}`, raw, collapsed: false, children: [] });
+// The core keeps the key of a block rewritten in its place.
+const block = (id: string) => (raw: string, at: number): BlockDto => ({ id: `${id} ${at}`, raw, collapsed: false, children: [] });
 const dtoOf = (name: string, raws: string[], rev: string, id = `pages/${name}.md`): PageDto & { id: string; rev: string } =>
-  ({ id, name, title: name, kind: "page", pre_block: null, rev, blocks: raws.map(block) });
+  ({ id, name, title: name, kind: "page", pre_block: null, rev, blocks: raws.map(block(id)) });
 const raws = (name: string) => loadedPage(name)?.roots.map((id) => doc.byId[id].raw) ?? [];
 const changed = (name: string): GraphChange => ({ name, kind: "page", created: false, removed: false, path: `pages/${name}.md` });
 const settle = async () => { for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
@@ -55,7 +55,7 @@ let version = 7000;
 let openNoFile = false;
 beforeAll(() => initParser());
 beforeEach(async () => {
-  serial = 0; resetStore(); disk = {}; openNoFile = false;
+  resetStore(); disk = {}; openNoFile = false;
   host = await bindTestHost();
   vi.spyOn(backend(), "getPage").mockImplementation(async (name) => (disk[name] ?? null) as never);
   vi.spyOn(backend(), "getPageByPath").mockImplementation(async (path) => (Object.values(disk).find((d) => d.id === path) ?? null) as never);

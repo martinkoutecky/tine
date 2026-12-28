@@ -13,7 +13,7 @@ import { installDiskHost } from "../diskHost.test.support";
 import { bindTestHost } from "../document/host/wiring.test.support";
 import { initParser } from "../text/parse";
 import { ensurePageLoaded, resetStore } from "../document";
-import { favoritesLayout, isFavoriteBlock, seedFavorites } from "../favorites";
+import { favorites, favoritesLayout, isFavoriteBlock, seedFavorites } from "../favorites";
 import { layoutToMarkdown } from "../favoritesLayout";
 import { setGraphMeta } from "../graphSession";
 import { closeContextMenu, openContextMenu } from "../ui";
@@ -47,7 +47,7 @@ beforeEach(async () => {
   });
   vi.spyOn(api, "resolvePage").mockImplementation(async (name: string) =>
     disk.has(name) ? { kind: "existing", id: `pages/${name}.md`, others: [] } : { kind: "absent", id: `pages/${name}.md` });
-  vi.spyOn(api, "setFavorites").mockResolvedValue(undefined as never);
+  vi.spyOn(api, "changeFavorites").mockImplementation(async () => favorites().map((f) => f.name));
   vi.spyOn(api, "resolveBlocks").mockImplementation(async (ids) => ids.map(() => null));
   vi.spyOn(api, "writeText").mockResolvedValue();
   installDiskHost(await bindTestHost(), {

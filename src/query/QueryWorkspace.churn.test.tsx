@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -34,7 +35,7 @@ it.each(["search", "list", "table", "board"] as const)("GH #907: external write 
     entity: "block" as const, page: "Needle results", kind: "page" as const, path: "pages/Needle results.md",
     block: { id: `block-${i}`, raw: `needle result ${i}`, children: [], collapsed: false,
       properties: i % 2 === 0 ? [["id", `authored-${i}`] as [string, string]] : [] },
-    display_text: `needle result ${i}`, evidence: [],
+    display_text: `needle result ${i}`, evidence: [], ...readNow(),
   })), diagnostics: [], explanation: { branches: [] }, cancelled: false };
   for (const path of ["pages/Needle.md", "pages/twin/Needle.md"]) answer.hits.push({
     entity: "page", page: { name: "Needle", kind: "page", path, date_key: null },

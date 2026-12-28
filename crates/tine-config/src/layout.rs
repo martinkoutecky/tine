@@ -38,18 +38,26 @@ pub fn validate_directories<const N: usize>(
     Ok(())
 }
 
-fn graph_id_prefix(dir: &str) -> &str {
-    dir.strip_suffix('/')
-        .filter(|prefix| !prefix.ends_with('/'))
-        .unwrap_or(dir)
+/// A folder setting as every reader of the config sees it: `pages/`,
+/// `./pages` and `pages//` are `pages`, as Logseq's `path-join` reads them. A
+/// spelling that names no folder below the graph (empty, `.`, absolute) stays
+/// as written, for [`validate_directories`] to refuse by its own text.
+pub(crate) fn folder(raw: String) -> String {
+    let parts = raw.split('/').filter(|part| !matches!(*part, "" | "."));
+    let clean = parts.collect::<Vec<_>>().join("/");
+    if clean.is_empty() || raw.starts_with('/') {
+        raw
+    } else {
+        clean
+    }
 }
 
 /// Inclusive membership for slash-separated graph IDs, without allocating.
+/// `dir` is a configured folder, already clean ([`folder`]).
 pub fn contains(dir: &str, id: &str) -> bool {
-    let prefix = graph_id_prefix(dir);
-    !prefix.is_empty()
+    !dir.is_empty()
         && id
-            .strip_prefix(prefix)
+            .strip_prefix(dir)
             .is_some_and(|tail| tail.is_empty() || tail.starts_with('/'))
 }
 
@@ -60,14 +68,12 @@ pub fn contains_at(dir: &str, root: &Path, path: &Path) -> bool {
 }
 
 /// Split a strict descendant into (is journal, builder input), pages first.
-/// The returned input rebuilds the ID using the authored directory spelling.
 pub fn file_id_parts<'id>(pages: &str, journals: &str, id: &'id str) -> Option<(bool, &'id str)> {
     [(false, pages), (true, journals)]
         .into_iter()
         .find_map(|(journal, dir)| {
             let relative = id.strip_prefix(dir)?.strip_prefix('/')?;
-            (!dir.is_empty() && graph_id_prefix(dir).len() == dir.len() && !relative.is_empty())
-                .then_some((journal, relative))
+            (!dir.is_empty() && !relative.is_empty()).then_some((journal, relative))
         })
 }
 
@@ -140,30 +146,25 @@ mod tests {
 
     #[test]
     fn configured_directory_membership_is_inclusive_and_component_wide() {
-        for (raw, canonical) in [
-            ("pages", Some("pages")),
-            ("journals", Some("journals")),
-            ("notes", Some("notes")),
-            ("daily", Some("daily")),
-            ("x/", Some("x")),
-            ("x//", None),
-            ("x/.", None),
-            ("./x", None),
-            ("a/b", Some("a/b")),
-            ("a//b", None),
-            ("a/./b", None),
-            ("journal", Some("journal")),
-            ("pages2", Some("pages2")),
-            ("Notes", Some("Notes")),
-            ("笔记", Some("笔记")),
-            ("", None),
+        for (raw, dir) in [
+            ("pages", "pages"),
+            ("notes", "notes"),
+            ("x/", "x"),
+            ("x//", "x"),
+            ("x/.", "x"),
+            ("./x", "x"),
+            ("./x/", "x"),
+            ("a/b", "a/b"),
+            ("a//b", "a/b"),
+            ("a/./b/", "a/b"),
+            ("pages2", "pages2"),
+            ("Notes", "Notes"),
+            ("笔记/", "笔记"),
         ] {
-            let config = crate::Config::parse(&format!("{{:pages-directory {raw:?}}}"));
-            assert_eq!(config.pages_dir, raw);
-            let dir = canonical.unwrap_or(match raw {
-                "a//b" | "a/./b" => "a/b",
-                _ => "x",
-            });
+            let source = format!("{{:pages-directory {raw:?} :journals-directory {raw:?}}}");
+            let config = crate::Config::parse(&source);
+            assert_eq!(config.pages_dir, dir, "{raw:?}");
+            assert_eq!(config.journals_dir, dir, "{raw:?}");
             let spelling = format!("{dir}/File.md");
             for (path, member) in [
                 (spelling.clone(), true),
@@ -177,12 +178,20 @@ mod tests {
             ] {
                 assert_eq!(
                     contains(&config.pages_dir, &path),
-                    member && canonical.is_some(),
+                    member,
                     "{raw:?}, {path}"
                 );
             }
+            let relative = Some((false, "File.md"));
+            assert_eq!(file_id_parts(dir, "journals", &spelling), relative);
             let windows = spelling.replace('/', "\\");
             assert!(!contains(&config.pages_dir, &windows));
+        }
+        // A setting that names no folder below the graph keeps its text, for
+        // the refusal to quote.
+        for raw in ["", ".", "/", "/x/", "..", "x/../y", "x\\y"] {
+            let config = crate::Config::parse(&format!("{{:pages-directory {raw:?}}}"));
+            assert_eq!(config.pages_dir, raw);
         }
 
         for raw in ["x/", "x//", "x/."] {

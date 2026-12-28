@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { openCalmQuery } from "../tests/calmQueryActions";
 // Ported from master src/components/Page.queryUndoLifecycle.test.tsx (7fcd4c98d,
 // 93ff682a3). The routed DTO is a `PageRead` carrying a file ID.
@@ -56,7 +57,7 @@ const secondMoveFilter: Filter = {
 };
 
 function node(id: string, raw: string): StoreNode {
-  return { id, raw, collapsed: false, parent: null, page: PAGE, children: [] };
+  return { id, raw, collapsed: false, parent: null, page: PAGE, children: [], ...blockNow() };
 }
 
 function feedPage(): FeedPage {
@@ -68,7 +69,7 @@ function feedPage(): FeedPage {
     roots: ["query", "unrelated"],
     format: "md",
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 

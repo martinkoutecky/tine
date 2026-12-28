@@ -12,8 +12,7 @@ import type { ConflictObject, JournalConflict, SyncConflictDiff } from "../inter
 const doc = vi.hoisted(() => ({ applyGraphChange: vi.fn(async () => {}) }));
 vi.mock("../document", async (importOriginal) => ({
   ...await importOriginal<typeof import("../document")>(),
-  isDirty: () => false,
-  isSaving: () => false,
+  hasUnsavedText: () => false,
   isConflicted: () => false,
   applyGraphChange: doc.applyGraphChange,
 }));

@@ -169,8 +169,10 @@ fn generate_file_preferences() {
     let mut generated =
         String::from("#[allow(dead_code)]\npub(crate) mod file_prefs {\nuse super::FilePref;\n");
     for (key, value) in entries {
+        // A graph's own setting is written `{ "graph": … }`.
+        let value = value.get("graph").unwrap_or(&value);
         let name = key.to_ascii_uppercase().replace(['-', '.'], "_");
-        let declaration = if let serde_json::Value::Array(parts) = &value {
+        let declaration = if let serde_json::Value::Array(parts) = value {
             let [prefix, suffix, _] = parts.as_slice() else {
                 panic!("invalid settings-file family for {key}");
             };

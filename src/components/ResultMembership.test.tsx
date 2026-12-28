@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -21,7 +22,7 @@ vi.mock("../references/view/LiveRefGroup", () => ({
 }));
 beforeAll(initParser);
 afterEach(() => { endEdit("blur"); resetStore(); vi.restoreAllMocks(); resetSharedQueryResultsForTests(); resetReferenceSectionState(); document.body.innerHTML = ""; });
-const groups = [{ page: "Source", kind: "page" as const, blocks: [{ id: "task", raw: "TODO my task [[Target]]", children: [], collapsed: false }] }];
+const groups = [{ page: "Source", kind: "page" as const, blocks: [{ id: "task", raw: "TODO my task [[Target]]", children: [], collapsed: false }], ...readNow() }];
 
 it("GH #659 intentional difference from OG: retain the query result until editing ends", async () => {
   const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups) });
@@ -94,10 +95,10 @@ it("embed shares retention and refreshes after the editing session ends", async 
 // live source blocks. Editing one of those is editing the result, so it holds the answer like editing the hit.
 it("GH #851: editing a live block shown under a result holds the answer until editing ends", async () => {
   setDoc({ byId: {
-    task: { id: "task", raw: "TODO my task [[Target]]", collapsed: false, parent: null, page: "Source", children: ["kid"] },
-    kid: { id: "kid", raw: "Kid", collapsed: false, parent: "task", page: "Source", children: ["grand"] },
-    grand: { id: "grand", raw: "Grand", collapsed: false, parent: "kid", page: "Source", children: [] },
-  }, pages: [{ id: "pages/Source.md", name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["task"], format: "md", readOnly: false, guide: false }],
+    task: { id: "task", raw: "TODO my task [[Target]]", collapsed: false, parent: null, page: "Source", children: ["kid"], ...blockNow() },
+    kid: { id: "kid", raw: "Kid", collapsed: false, parent: "task", page: "Source", children: ["grand"], ...blockNow() },
+    grand: { id: "grand", raw: "Grand", collapsed: false, parent: "kid", page: "Source", children: [], ...blockNow() },
+  }, pages: [{ id: "pages/Source.md", name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["task"], format: "md", readOnly: false, guide: false, ...pageNow() }],
   feed: ["Source"], loaded: true });
   const run = vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups) });
   const root = document.createElement("div"); document.body.append(root);

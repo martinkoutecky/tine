@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -42,7 +43,7 @@ describe("live inline block references (GH #166)", () => {
     let dispose = mount();
     try {
       await vi.waitFor(() => check("TODO TODO firstsecond", false));
-      expect(resolvedBlockRefSync(id)).toEqual(dto);
+      expect(resolvedBlockRefSync(id)).toEqual({ ...dto, ...readNow() });
       expect(batches.mock.calls).toEqual([[[id]]]);
       dispose();
       dispose = mount();

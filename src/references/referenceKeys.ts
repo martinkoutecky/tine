@@ -1,12 +1,12 @@
 /** Shared reference dependencies. Registration precedes the initial unlinked
  * read; disposal is ordered after registration and pinned to the old binding. */
-import { createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
+import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
 import { backend } from "../interface";
 import { captureBinding } from "../binding";
 import { bindingOwner, readOwned, type Owned, type Owner } from "../owned";
 import type { Backend } from "../interface";
 import { graphEpoch } from "../graphSession";
-import { changedAny, due, floor, observeReleases } from "../changeKeys";
+import { changedAny, due, floor } from "../changeKeys";
 import { pageIdentityKey } from "../pageIdentity";
 import type { RefGroup, BlockDto } from "../types";
 
@@ -43,10 +43,7 @@ async function releaseUnlinkedReader(host: Backend, id: string, generation: numb
  * membership installs dependencies even if no link/mention membership changed. */
 export function referenceRevision(key: Accessor<string>) {
   const [shown, setShown] = createSignal<string[]>([]);
-  let pagesShown: string[] = [];
-  onCleanup(observeReleases({ outside: pages => pagesShown.some(page => pages.has(page)) ? [untrack(key)] : [] }));
   const remember = (groups: RefGroup[]) => {
-    pagesShown = groups.map(group => pageIdentityKey(group.page));
     const dependencies = new Set<string>();
     const visit = (blocks: BlockDto[], page: string) => {
       for (const block of blocks) {

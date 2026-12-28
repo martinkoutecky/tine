@@ -3,6 +3,7 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { backend } from "./interface/backend";
 import { applyChangeSummary } from "./changeSummary";
 import { bumpGraphEpoch } from "./graphSession";
+import { readNow } from "./tests/shownNow.test.support";
 import { resolveBlockBatched } from "./resolveBatch";
 import { pageIcon } from "./pageIconBatch";
 import type { ChangeSummary } from "./changeSummary";
@@ -40,9 +41,9 @@ it("a partially invalidated batch rejects only its stale block and preserves the
   const group = { page: "B", kind: "page" as const, blocks: [] };
   finish([group, group]);
   await expect(a).resolves.toBeNull();
-  await expect(b).resolves.toEqual(group);
+  await expect(b).resolves.toEqual({ ...group, ...readNow() });
   expect(read).toHaveBeenCalledTimes(2);
-  await expect(resolveBlockBatched("b")).resolves.toEqual(group);
+  await expect(resolveBlockBatched("b")).resolves.toEqual({ ...group, ...readNow() });
   expect(read).toHaveBeenCalledTimes(2);
 });
 

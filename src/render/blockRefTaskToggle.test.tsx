@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -106,7 +107,7 @@ describe("ticking a task inside a block reference (GH #518)", () => {
     loadSingle(sourcePage("TODO buy milk"));
     vi.spyOn(backend(), "resolveBlocks").mockResolvedValue([{ page: "Task source", kind: "page", blocks: [sourceBlock("TODO buy milk")] }]);
     // A reference row drawn from an older snapshot still shows the task open.
-    const { host, dispose } = mount(() => <RefBlocks blocks={[sourceBlock("TODO buy milk")]} page="Task source" pageKind="page" />);
+    const { host, dispose } = mount(() => <RefBlocks readAt={readNow().readAt} blocks={[sourceBlock("TODO buy milk")]} page="Task source" pageKind="page" />);
     try {
       setRaw(ID, `DONE buy milk\nid:: ${ID}`);
       const before = docNode(ID).raw;
@@ -120,7 +121,7 @@ describe("ticking a task inside a block reference (GH #518)", () => {
 
   it("toggles from a reference row (unhydrated linked reference / peek)", async () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(sourcePage("TODO buy milk"));
-    const { host, dispose } = mount(() => <RefBlocks blocks={[sourceBlock("TODO buy milk")]} page="Task source" pageKind="page" />);
+    const { host, dispose } = mount(() => <RefBlocks readAt={readNow().readAt} blocks={[sourceBlock("TODO buy milk")]} page="Task source" pageKind="page" />);
     try {
       const box = host.querySelector(".block-task-checkbox")!;
       expect(box.getAttribute("aria-checked")).toBe("false");

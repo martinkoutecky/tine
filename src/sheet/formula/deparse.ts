@@ -1,20 +1,4 @@
-import type { Ast, BinaryOp } from "./parser";
-
-const BINARY_PRECEDENCE: Record<BinaryOp, number> = {
-  "||": 1,
-  "&&": 2,
-  "==": 3,
-  "!=": 3,
-  "<": 4,
-  "<=": 4,
-  ">": 4,
-  ">=": 4,
-  "+": 5,
-  "-": 5,
-  "*": 6,
-  "/": 6,
-  "%": 6,
-};
+import { BINARY_PRECEDENCE, type Ast } from "./parser";
 
 const PREC_MEMBER = 8;
 const PREC_UNARY = 7;

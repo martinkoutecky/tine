@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../../src/tests/shownNow.test.support";
 import { fromRow } from "../../src/names";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";
@@ -27,9 +28,9 @@ const nested: Filter = { kind: "or", items: [
 const started = performance.now();
 const blocks = Array.from({ length: rowCount }, (_, index) => ["Plan the trip", "Book the train", "Pack the bag"][index] ?? `Travel task ${index}`).map((text, index) => ({ id: `task-${index}`, raw: `TODO ${text}\nowner:: Martin`, marker: "TODO", collapsed: false, children: [], breadcrumb: [], properties: [["owner", "Martin"]] as [string, string][] }));
 setDoc({ byId: Object.fromEntries([
-  ...queryIds.map(id => [id, { id, raw: '{{query (task TODO) {:title "Travel tasks"}}}', page: "Travel", parent: null, children: [], collapsed: false }]),
-  ...blocks.map(block => [block.id, { ...block, page: "Travel", parent: null }]),
-]), pages: [{ name: "Travel", kind: "page", title: "Travel", preBlock: null, roots: [...queryIds, ...blocks.map(block => block.id)], format: "md", readOnly: false, guide: false }], feed: ["Travel"], loaded: true });
+  ...queryIds.map(id => [id, { id, raw: '{{query (task TODO) {:title "Travel tasks"}}}', page: "Travel", parent: null, children: [], collapsed: false, ...blockNow() }]),
+  ...blocks.map(block => [block.id, { ...block, page: "Travel", parent: null, ...blockNow() }]),
+]), pages: [{ name: "Travel", kind: "page", title: "Travel", preBlock: null, roots: [...queryIds, ...blocks.map(block => block.id)], format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Travel"], loaded: true });
 current().openPageTarget(fromRow({ name: "Travel", pageKind: "page" }));
 const b = backend();
 b.parseQuery = async (_text, _dialect, properties = []): Promise<ParsedQuery> => ({

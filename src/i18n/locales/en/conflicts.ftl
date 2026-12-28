@@ -154,9 +154,10 @@ mock-conflicts-this-device = This device
 conflict-bar-live-notice = <strong>“{ $name }” changed on disk while you were editing it.</strong> Your edits are kept; review them against the disk version on the page.
 conflict-bar-unsaved-notice =
     { $deleted ->
-        [1] <strong>“{ $name }” was deleted on disk</strong>. Your unsaved changes weren't written.
+        [1] <strong>“{ $name }” has no file on disk</strong>. Your unsaved changes weren't written.
        *[other] <strong>“{ $name }” changed on disk</strong>. Your unsaved changes weren't written.
     }
+conflict-bar-not-removed-notice = <strong>The deleted page “{ $name }” couldn't be moved to the trash.</strong> What you typed there since isn't saved. Keep mine saves it and puts the deleted text in the trash; Use disk version brings the deleted page back without it.
 conflict-overview-orphan-source = sync copy · { $tag } · its page no longer exists
 conflict-overview-discard-confirmation = Discard the conflict copy “{ $name }”?{ "\u000A\u000A" }It moves to logseq/.recycle (recoverable). The current “{ $page }” is left as-is.
 conflict-resolution-trash-confirmation = Move the journal file “{ $name }” to the trash?{ "\u000A\u000A" }It's a duplicate of another file for the same day. It moves to logseq/.recycle (recoverable).
@@ -206,21 +207,6 @@ conflicts-prose-block-count = { NUMBER($count, useGrouping: 0) } { $count ->
 conflicts-prose-copy-fallback = conflict copy
 conflicts-prose-local-fallback = local
 conflicts-prose-incoming-fallback = merged-in
-conflicts-prose-copy-month = { $month ->
-        [1] Jan
-        [2] Feb
-        [3] Mar
-        [4] Apr
-        [5] May
-        [6] Jun
-        [7] Jul
-        [8] Aug
-        [9] Sep
-        [10] Oct
-        [11] Nov
-        [12] Dec
-       *[other] { $month }
-    }
 conflicts-prose-dated-copy = Sync copy · { $month } { $day }{ $year ->
         [current] { "" }
        *[other] { " " }{ $year }

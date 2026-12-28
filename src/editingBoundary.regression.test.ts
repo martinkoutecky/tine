@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "./text/parse";
 import { blockSubtreeMarkdown, deleteBlock, flushPage, isDirty, resetStore, setBlockProperty, setCollapsed, splitBlock, storedFold } from "./document";
@@ -16,7 +17,7 @@ beforeEach(() => {
 });
 
 function page(name: string, roots: string[], format: "md" | "org" = "md", readOnly = false): FeedPage {
-  return { name, kind: "page", title: name, preBlock: null, roots, format, readOnly, guide: false };
+  return { name, kind: "page", title: name, preBlock: null, roots, format, readOnly, guide: false, ...pageNow() };
 }
 
 function node(
@@ -27,7 +28,7 @@ function node(
   children: string[] = [],
   collapsed = false,
 ): Node {
-  return { id, raw, page: pageName, parent, children, collapsed };
+  return { id, raw, page: pageName, parent, children, collapsed, ...blockNow() };
 }
 
 describe("editing/collapse boundary regressions", () => {

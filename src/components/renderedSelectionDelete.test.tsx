@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -29,7 +30,7 @@ function page(roots: string[]): FeedPage {
     roots,
     format: "md",
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
@@ -39,7 +40,7 @@ function node(
   parent: string | null,
   children: string[] = [],
 ): StoreNode {
-  return { id, raw, collapsed: false, parent, page: PAGE_NAME, children };
+  return { id, raw, collapsed: false, parent, page: PAGE_NAME, children, ...blockNow() };
 }
 
 function mount(ids: string[], extra: Record<string, StoreNode> = {}) {
@@ -231,7 +232,7 @@ describe("rendered-text selection delete (OG parity)", () => {
     document.body.appendChild(host);
     const dispose = render(
       () => (
-        <RefBlocks
+        <RefBlocks readAt={readNow().readAt}
           blocks={[{ id: "a", raw: "hello world sample text", collapsed: false, children: [] }]}
           page={PAGE_NAME}
           pageKind="page"

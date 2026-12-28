@@ -27,7 +27,6 @@ import { backend } from "../interface";
 import { readOwned, revisionOwner } from "../owned";
 import { preferenceReadCurrent, preferenceRevision, seedPreference, writePreference } from "./preferenceWrites";
 import { ensureThemeStyle } from "./themeGallery";
-import { COLOR_RE } from "./themes/manifest";
 import { pushToast } from "../toasts";
 
 export const STYLE_KNOBS_STYLE_ID = "tine-knobs";
@@ -148,7 +147,7 @@ export function validKnobValue(knob: StyleKnob, value: unknown): KnobValue | nul
     case "variable-number-slider":
       return typeof value === "number" && Number.isFinite(value) && value >= knob.min && value <= knob.max ? value : null;
     case "variable-color":
-      return typeof value === "string" && value.length <= 100 && (knob.opacity ? HEX_ALPHA_RE : HEX_RE).test(value) && COLOR_RE.test(value) ? value.toLowerCase() : null;
+      return typeof value === "string" && value.length <= 100 && (knob.opacity ? HEX_ALPHA_RE : HEX_RE).test(value) ? value.toLowerCase() : null;
   }
 }
 
@@ -284,6 +283,11 @@ export function setKnob(knob: StyleKnob, value: KnobValue | undefined): void {
   else delete next[knob.id];
   writePreference(values, applyKnobValues, next,
     (written) => backend().setAppString(KNOB_PREF.key, JSON.stringify(written)), msg("toast-save-style-failed"));
+}
+
+/** Turn one on/off knob of the table the other way. */
+export function toggleKnob(id: string): void {
+  setKnob(KNOBS.find(knob => knob.id === id)!, values()[id] !== true);
 }
 
 /** Load the stored values at startup and paint. A read failure toasts and

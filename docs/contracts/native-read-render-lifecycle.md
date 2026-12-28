@@ -40,8 +40,11 @@ the capture entry point with native-equivalent refusals for general reads.
 CodeMirror is the default editor on every channel and platform. An absent
 device-local `experimental_cm6_editor` preference means enabled; explicit true
 or false choices are preserved. **Settings → Editor → Advanced → Use classic
-editor** selects the alternative. The editor gate waits up to five seconds for
-a pending stored choice read; Quick Capture's show activation awaits that read.
+editor** selects the alternative. An edit has its editor in
+the step that starts it, with the choice the window then has. A window's first
+read of the stored choice comes before the engine asset is fetched, so an edit
+during that read uses the classic editor; Quick Capture's show activation awaits
+the read.
 The engine asset remains lazy and a cold activation can use classic while it loads.
 
 CM6 input transactions own completion refresh. The matching platform input

@@ -1,12 +1,13 @@
 import { t as translate } from "../i18n";
 import { stickyParents } from "../stickyParents";
 import { StickyAncestor } from "./StickyAncestor";
-import { splitProps, BUILTIN_HIDE, childrenSheetConfig, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
+import { shownBody, splitProps, BUILTIN_HIDE, childrenSheetConfig, effectiveHeadingLevel, EMPTY_FACETS, type Facets } from "../text";
 import { Show, Switch, Match, For, createMemo, createSignal, createContext, useContext, createUniqueId, createEffect, type JSX } from "solid-js";
-import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, node as docNode, blockNodeBinding, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
-import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, opensRowContextMenu } from "../actions";
+import { formatForBlock, blockPageReadOnly, graphRewriteFrozen, orderedListMarker, depthOf, blockExternalId, blockHasPageEmbed, blockHasQueryBody, type OutlineScope, blockNodeBinding, loadedPage, node as docNode, isEditingId, editingOwner, editingSurface, propertyEditorSession } from "../document";
+import { isSelected, registerOutlineBlankZone, takeTextPress, copiesIn, copyIn, folded, setFolds, type FoldView, followBlockSwipe, bindRowHost, bindRowPosition, rowPosition, type RowHost, beginEditGesture, dragId, dropInd, bindCollapseCommandSurface, createOutlineOwner, opensRowContextMenu } from "../actions";
 import { BlockBullet } from "./BlockBullet";
 import { Rendered, detectMacro } from "./Rendered";
+import { drawingOf } from "./pressedPlace";
 import { SeenRemoved, useSeenRow, useSeenThread } from "../seen/SeenHeader";
 import { CollapseAllBorder, NO_THREAD_LINES, rowDecorationClasses, rowDecorationStyle, threadLineSettings, type ThreadLineDecoration } from "./block/rowChrome";
 import { openContextMenu, blockReferencesRequest } from "../ui";
@@ -101,7 +102,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const embedRow = useContext(EmbedNavExitContext);
   const rowHost = () => embedRow?.rowHost(props.id) ?? null;
   const position = () => rowPosition(embedRow?.rowHost, props.id, outlineScope, surfaceKey);
-  bindCollapseCommandSurface(props.id, collapseSurface, outlineScope, editing, rowHost);
+  const foldRow = bindCollapseCommandSurface(() => props.id, collapseSurface, outlineScope, editing, rowHost);
   const copy = () => sharedCopies ? sharedCopies(props.id, node()?.page) : copyIn(collapseSurface, props.id);
   const collapsed = () => folded(copy());
   const readOnly = () => sharedCopies ? sharedCopies.readOnly(props.id, node()?.page) : graphRewriteFrozen() || blockPageReadOnly(props.id);
@@ -113,7 +114,13 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const { outlineChildren, marginComments, commentChildren, commentIndex, quoteCoverage } = marginOutline(node, surfaceKey, fmt);
   const groupedQuote = quoteInGroup(props.id);
   const hasChildren = () => outlineChildren().length > 0;
-  const hasFoldableBody = () => hasChildren() || blockHasPageEmbed(props.id) || blockHasQueryBody(props.id); // a query host folds its results (OG; GH #619)
+  const hasFoldableBody = () => hasChildren() || blockHasPageEmbed(props.id) || blockHasQueryBody(props.id) || shownBody(node().raw, fmt()).title !== null; // a query host folds its results (OG; GH #619), a title its body (#1135)
+  // The part of the source this row draws: a folded block with a title only that (GH #1135). The title is asked first, so
+  // only a block that has one follows whether the row is folded.
+  const drawn = () => {
+    const { raw } = node(), { title } = shownBody(raw, fmt());
+    return title !== null && collapsed() ? title : raw;
+  };
   // The children-source sheet this block owns (a query block's table/board is the macro's).
   const sheet = createMemo(() => childrenSheetConfig(blockFacets().properties, node().raw));
   // Bulletless comments keep their own presentation instead of outline threading.
@@ -188,6 +195,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
       data-block-id={props.id} data-author={storedAuthor() ?? undefined}
       ref={(el) => { registerOutlineBlankZone(el); if (embedRow) bindRowHost(el, rowHost); bindRowPosition(el, position); }}
       data-sticky-parent={stickyParent() ? "" : undefined}
+      data-find-folded={collapsed() && !props.forceExpanded && hasFoldableBody() ? "" : undefined}
       data-block-ref={parserReady() ? blockExternalId(props.id, propertySession.identity(node().raw, fmt())) ?? props.id : undefined}
     >
       <Show when={stickyParent() ? macro()?.kind ?? "outline" : false} keyed><StickyAncestor id={props.id} raw={macro()?.kind === "embed" ? macro()!.inner.slice("embed ".length) : node().raw} /></Show>
@@ -221,7 +229,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           // GH #726: a nested result/embed row owns its menu (contextMenuPolicy).
           if (!opensRowContextMenu(e.target, mainEl)) return;
           e.preventDefault();
-          openContextMenu(e.clientX, e.clientY, position().id);
+          openContextMenu(e.clientX, e.clientY, position().id, foldRow);
         }}
       >
         <Show when={!blockEmbedHost() && !bulletless()}>
@@ -249,10 +257,9 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
           title={authorTinted() && !editing() ? translate("comment-written-by", { author: author()! }) : undefined}
           onMouseDown={(e) => {
             // Mousedown anywhere in the row (not on a link/chip) arms the same
-            // click-or-drag gesture as block content, with an end-of-block caret
-            // (the row padding has no text to map). Read-only org pages don't edit.
+            // click-or-drag gesture as block content. Read-only org pages don't edit.
             if (!editing() && !readOnly() && takeTextPress(e, "row-padding"))
-              beginEditGesture(e, props.id, docNode(props.id).raw.length, instanceId, outlineScope);
+              beginEditGesture(e, props.id, macro() ? null : drawingOf(e.currentTarget.querySelector(".block-content")!, node().raw, fmt(), undefined, 0, drawn().length).press(e), instanceId, !macro());
           }}
         >
           <Show
@@ -266,8 +273,8 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
                   facets={blockFacets}
                   headingLevel={headingLevel}
                   macro={macro}
+                  drawn={drawn}
                   owner={instanceId}
-                  outlineScope={outlineScope}
                   refCountBadge={[
                     authorChip(),
                     <BlockRefCountBadge id={props.id} hidden={props.hideRefCount} open={showRefs()} toggle={() => setShowRefs((v) => !v)} />,
@@ -319,5 +326,17 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
       {commentPresentation()?.composer}
       <SeenRemoved after={props.id} />
     </div>
+  );
+}
+
+/** The one block a zoom or a sidebar card shows. It opens showing its children whatever its page says, and folds in this
+ *  view only (GH #358, #1089); the blocks under it keep the page's folds. `outline`: the caller's, where it needs it too. */
+export function RootBlock(props: { id: string; main?: boolean; outline?: { view: FoldView; scope: OutlineScope } }): JSX.Element {
+  const { CommentSurface } = slots();
+  const outline = props.outline ?? createOutlineOwner({ surface: useContext(SurfaceContext), root: () => props.id });
+  return (
+    <CollapseSurfaceContext.Provider value={outline.view}><OutlineScopeContext.Provider value={outline.scope}>
+      <CommentSurface main={props.main} page={loadedPage(docNode(props.id)?.page ?? "")} roots={[props.id]}><Block id={props.id} /></CommentSurface>
+    </OutlineScopeContext.Provider></CollapseSurfaceContext.Provider>
   );
 }

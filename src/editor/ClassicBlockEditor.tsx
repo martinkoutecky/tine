@@ -5,7 +5,7 @@ import { codeWrapping } from "../codeDisplay";
 import { touchPrimary } from "../inputCapability";
 import { openJournalDatePicker } from "../journalSlash";
 import { autoPairing, typographyMode, inPageFindPreservesEditorBlur } from "../ui";
-import { annotationInfo, loadedPage, blockWritable, setRaw, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
+import { annotationInfo, loadedPage, blockWritable, makeOwnNumberedList, finishPageHeaderEdit, isBlockMoving, depthOf, pinPageWhileDrafting, prevVisible, nextVisible, propertyEditorSession, node as docNode, blockNodeBinding, type PendingEdit } from "../document";
 import { historyReplaying } from "../document";
 import { captureBinding, bindingCurrent } from "../binding";
 import { documentHasFocus, documentOf, isElementTag, listen, newResizeObserver, requestFrame } from "../windowRealm";
@@ -21,10 +21,10 @@ import {
   takeHistoryEditorSelectionFor,
 } from "../document";
 import { arrowLeave, blockDirAttr, codeFences, commentEditorHide, type Edit, SHEET_CELL_HIDE, HIDE_ALL, calcSource, evalCalc, codeSourceCaret, effectiveHeadingLevel, facetsOf, headingPropertyFacets } from "../text";
-import { editorKey, registerFocusedEditorCommandBridge, takeTextPress, isPermittedTabGesture, isTabLikeEvent, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
+import { editorKey, registerFocusedEditorCommandBridge, takeTextPress, rowPosition, selectAtPosition, type MobileEditorCommandId } from "../actions";
 import { imeOwnsKey, shortcutKey } from "../base/shortcutKey";
 import { EditorCellContext, cellHost, commentHost } from "./hosts";
-import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, renderedClickOffset } from "../render";
+import { AstBody, CaptureCtx, CollapseSurfaceContext, CopyButton, EmbedNavExitContext, OutlineScopeContext, SurfaceContext, drawingOf } from "../render";
 import { CodeLanguage, blurToOwnCodeLanguage } from "../render/CodeLanguage";
 import { BlockRenderBoundary } from "../render/BlockRenderBoundary";
 import { codeGutterStyle, LineGutter } from "../render/LineGutter";
@@ -43,9 +43,9 @@ import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { PRIMARY_SELECTION_GUARD_PLACEHOLDER } from "./textareaPrimarySelection";
 import { editorAssets } from "./editorAssets";
 import { EditorAutocomplete } from "./EditorAutocomplete";
-import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect } from "./caretRows";
+import { caretAtFirstRow, caretAtLastRow, caretColumnOnVisualRow, caretOffsetOnLastRow, textareaCaretLineRect, textareaDrag } from "./caretRows";
 import { revealCaret, revealCaretColumn } from "./caretReveal";
-import { commitBlockEditorExit, editorCommit } from "./commitExit";
+import { commitBlockEditorExit, editorCommit, type UndoStep } from "./commitExit";
 import { LENT_FOCUS, editorWindowFocus } from "./windowFocus";
 import { createCodeBodyEditor } from "./codeBodyEditor";
 import { codeBodyProjection, codeLanguageCaret } from "./codeFence";
@@ -97,7 +97,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const binding = blockNodeBinding(() => props.id, () => editorMounted);
   const { node, shownNode, live: liveNode } = binding;
   const replacedUnderEditor = () => !binding.writable();
-  const sheetInitialRaw = sheetCell ? node()?.raw ?? "" : null;
+  const cancelSheetEdit = sheetCell ? binding.beginCancelableEdit() : undefined;
   // Page format drives in-block list markers (`-` is an org bullet, not md).
   const pageFmt = (): "md" | "org" => (loadedPage(node().page)?.format === "org" ? "org" : "md");
   const commentHide = commentEditorHide(node(), propertySession.facets(node().raw, pageFmt()).properties, pageFmt(), docNode);
@@ -144,11 +144,11 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       keepCaretThroughRewrite(ref, !calc && !codeShown() && !compositionActive(), apply);
     },
   });
-  function stage(text: string): PendingEdit {
+  function stage(text: string, step?: UndoStep): PendingEdit {
     text = codeLanguageChange(editorValue(), text, pageFmt(), isCalc() || !!codeShown())?.value ?? text;
-    return edit.stage(text);
+    return edit.stage(text, step);
   }
-  const commit = (text: string) => stage(text).write();
+  const commit = (text: string, step?: UndoStep) => stage(text, step).write();
   /** Taking `from..to` out of the editor and the block, decided but not made: the textarea's counterpart of
    *  the CodeMirror editor's `deleteSelection`. Enter over a selection and a template completion's trigger
    *  removal stage it, ask the kernel about the text it leaves and write it only once it has answered. */
@@ -263,8 +263,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
 
   // Apply a pure text edit (format toggle / kill motion) to the textarea and
   // restore the resulting selection.
-  const applyEdit = (ed: Edit) => {
-    commit(ed.text);
+  const applyEdit = (ed: Edit, step?: UndoStep) => {
+    commit(ed.text, step);
     queueMicrotask(() => {
       syncTextareaToStore(ref, ed.text, textareaValue(), ed.start, ed.end, ed.direction);
       ref.focus();
@@ -343,7 +343,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     insert: (markdown, current) => {
       const start = ref.selectionStart, end = ref.selectionEnd;
       const newRaw = ref.value.slice(0, start) + markdown + ref.value.slice(end);
-      commit(newRaw);
+      commit(newRaw, "own");
       queueMicrotask(() => {
         if (!current()) return;
         syncTextareaToStore(ref, newRaw, textareaValue(), start + markdown.length);
@@ -357,7 +357,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const pasteLiteralText = (text: string) => {
     const start = ref.selectionStart;
     const newRaw = ref.value.slice(0, start) + text + ref.value.slice(ref.selectionEnd);
-    commit(newRaw);
+    commit(newRaw, "own");
     const pos = start + text.length;
     queueMicrotask(() => {
       syncTextareaToStore(ref, newRaw, textareaValue(), pos);
@@ -369,7 +369,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
   const clipboard = editorClipboard({
     id: props.id, format: pageFmt, cell: sheetCell,
     sheet: !!sheetCell && !cellHost().gridNestedBlock(props.id, sheetCell),
-    hide: hideFn, assets,
+    capture: cap !== null, hide: hideFn, assets,
     current: () => editorMounted,
     ready: () => editorMounted && !!ref?.isConnected && blockWritable(props.id), composing: () => compositionActive(),
     literal: () => isCalc() || codeShown() !== null,
@@ -379,7 +379,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       hasFocus: documentOf(ref).activeElement === ref,
     }),
     unchanged: before => ref.value === before.text && ref.selectionStart === before.from && ref.selectionEnd === before.to,
-    apply: edit => { applyEdit(edit); queueMicrotask(updateSel); },
+    apply: edit => { applyEdit(edit, "own"); queueMicrotask(updateSel); },
     insertLiteral: pasteLiteralText,
   });
   onCleanup(clipboard.dispose);
@@ -403,8 +403,8 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const context = mixedCodeContext();
     if (!context || !takeTextPress(event, "mixed-code")) return;
     const raw = context[side];
-    const offset = (side === "after" ? editorValue().length - raw.length : 0)
-      + (renderedClickOffset(event.currentTarget as HTMLElement, raw, pageFmt(), event) ?? raw.length);
+    const place = drawingOf(event.currentTarget as HTMLElement, raw, pageFmt()).pressed(event);
+    const offset = place === null ? editorValue().length : place + (side === "after" ? editorValue().length - raw.length : 0);
     // Parser-owned entry selects another code body or the surrounding source.
     codeView.enter(offset);
     ref.value = textareaValue();
@@ -425,7 +425,11 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     // mode, as a fresh mount would.
     if (!editingCalc() && calcSource(editorValue()) !== null) setEditingCalc(true);
     const historySelection = again ? null : takeHistoryEditorSelectionFor(props.id, surfaceKey);
-    const want = again ? again.offset : takeCaretFor(props.id);
+    const request = again ? again.offset : takeCaretFor(props.id);
+    const pressed = request && typeof request === "object" && "press" in request ? request : null;
+    const want = pressed ? pressed.offset ?? Infinity : request as Exclude<typeof request, { press: unknown }>;
+    if (pressed) queueMicrotask(() => { if (ref.isConnected) textareaDrag(ref, pressed.press); });
+    pressed?.settle();
     const rawCaret = historySelection ? historySelection.codeBodyStart ?? null
       : want !== null && typeof want === "object" && "start" in want ? want.codeBodyStart ?? null
       : typeof want === "number" ? want : null;
@@ -454,7 +458,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       // maps them through the wrapper: an opener hit snaps to the body start, a
       // closer/trailing hit to the body end.
       const p = codeShown();
-      offset = p ? Math.max(0, Math.min(want - p.open.length, p.body.length)) : want;
+      offset = p ? Math.max(0, Math.min(want - p.open.length, p.body.length)) : isCalc() ? Math.max(0, want - editorValue().indexOf("\n") - 1) : want;
     } else {
       // Cross-block navigation: Down targets the first source line; Up targets
       // the bottom visual row. The latter uses the mounted textarea's wrapping;
@@ -481,11 +485,16 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       blockId: props.id,
       owner: editingOwner(),
       surface: surfaceKey,
-      selection: () => codeView.selection(ref.selectionStart, ref.selectionEnd),
+      element: () => ref,
+      selection: () => codeView.selection(...(storing ?? [ref.selectionStart, ref.selectionEnd])),
       focused: () => !!ref && documentOf(ref).activeElement === ref,
+      focus: () => ref.focus({ preventScroll: true }),
     });
     onCleanup(unregisterHistoryTarget);
-    focusMountedEditor(props.id, surfaceKey, () => ref, focusNow);
+    focusMountedEditor(props.id, surfaceKey, () => ref, focusNow, text => {
+      ref.setRangeText(text, 0, ref.value.length, "end");
+      ref.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+    });
     resizeNow();
     onCleanup(requestFrame(ref, () => revealCaret(ref, nearestScrollableY(ref))));
     // A split can change the editor's wrapping width after this mount-time
@@ -530,12 +539,26 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     completion.pause();
     releaseCompositionHold ??= pinPageWhileDrafting(() => docNode(props.id)?.page ?? null);
   };
+  /** The selection before the browser's change, and the same while that change is stored: Undo restores it. */
+  let selectionBefore: [number, number] | undefined, storing: [number, number] | undefined;
+  const onBeforeInput = () => { selectionBefore = [ref.selectionStart, ref.selectionEnd]; };
+  // Text dragged within the block arrives as two inputs, one step.
+  let draggedOut = false;
+  const undoStep = (type: string): UndoStep => {
+    const moved = draggedOut && type === "insertFromDrop";
+    draggedOut = type === "deleteByDrag";
+    return moved ? "join" : /^(insertFrom(Paste|Drop)|deleteBy(Cut|Drag))$/.test(type) ? "own" : "typing";
+  };
   const onInput = (e: InputEvent) => {
+    storing = selectionBefore;
+    try { storeInput(e, undoStep(e.inputType)); } finally { storing = selectionBefore = undefined; }
+  };
+  const storeInput = (e: InputEvent, step: UndoStep) => {
     // Some supported IMEs omit compositionstart but mark their composing input
     // (master f1c7de6e2). Enter the same transaction.
     if (e.isComposing && !compositionActive()) beginComposition();
     if (compositionActive()) {
-      edit.commit(compositionEndValue = ref.value);
+      edit.commit(compositionEndValue = ref.value, step);
       return;
     }
     // Chromium-family engines can emit one ordinary input after compositionend.
@@ -567,7 +590,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         ref.setSelectionRange(edit.caret, edit.caret);
       }
     }
-    commit(ref.value);
+    commit(ref.value, step);
     autosize();
     refreshAutocompleteAfterInput();
   };
@@ -582,7 +605,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       ref.value = normal.value;
       ref.setSelectionRange(normal.caret, normal.caret);
     }
-    commit(compositionEndValue = ref.value);
+    commit(compositionEndValue = ref.value, "join");
   };
   const onCompositionEnd = (e: CompositionEvent) => {
     finishComposition(e.detail === 1); // editorClipboard's own end
@@ -666,7 +689,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
       id: props.id, cell: sheetCell, grid, command, read, start, end, commit, softNewline: softNewlineCmd, ...keyMode, hide: hideFn, deleteSelection: deleteRange,
       cancel() {
         sheetCanceling = true;
-        if (sheetInitialRaw !== null && node().raw !== sheetInitialRaw) setRaw(props.id, sheetInitialRaw, { timetracking: false });
+        cancelSheetEdit?.();
       },
       edge() {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return null;
@@ -707,7 +730,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     handleOutlineKey(key);
     ctrlArrowCaret(ref, key);
   });
-  const handleOutlineKey = ({ original, navigation: e, command: cmd }: ReturnType<typeof editorKey>) => {
+  const handleOutlineKey = ({ original, navigation: e, command: cmd, tab }: ReturnType<typeof editorKey>) => {
     if (codeView.leaveOnKey(e, ref)) { autosize(); return; }
     const start = ref.selectionStart;
     const end = ref.selectionEnd;
@@ -715,14 +738,14 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     const read = () => cached ??= ref.value;
     if (!sheetCell && deleteEmptyCodeKey(e, read, emptyCodeKeys)) return;
 
-    if (completion.keydown(e)) { e.preventDefault(); return; }
+    if (completion.keydown(e, tab === "bare")) { e.preventDefault(); return; }
 
     if (commentKey(original, props.id, softNewlineCmd, () => { commit(ref.value); endEdit("page-navigation"); })) return;
     if (handleSheetCellKey(e, cmd, start, end, read)) return;
 
     // Raw Control is not represented by `mod` on macOS. Decline every
     // modified Tab before command lookup so it cannot become indent/outdent.
-    if (isTabLikeEvent(e) && !isPermittedTabGesture(e)) return;
+    if (tab === "modified") return;
 
     const wrap = selectionWrapOnKey(original, cmd, start, end, read);
     if (wrap) {
@@ -811,7 +834,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
     if (sheetCanceling) return;
     // The engine's blur on a textarea removed by a page replacement: not the
     // user leaving the block. The carried editor (if any) owns editing now.
-    if (replacedUnderEditor()) return;
+    if (replacedUnderEditor() || historyReplaying()) return;
     // A block-move reorder blurs us momentarily — stay in edit mode (the move
     // handler refocuses and restores the caret). Commit as-is, don't normalize.
     if (isBlockMoving()) {
@@ -904,7 +927,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         <LineGutter lines={codeLines()} code />
       </Show>
       <Show when={isCalc()}><LineGutter lines={calcRows().map(row => row.input)} /></Show>
-      <textarea
+      <textarea data-typed="leave"
         ref={ref}
         class="block-editor"
         classList={{ [`h${editorHeadingLevel()}`]: editorHeadingLevel() != null, "code-edit": codeEditing() }}
@@ -915,6 +938,7 @@ function EditorEngine(props: { id: string; propertySession?: ReturnType<typeof p
         readOnly={!blockWritable(props.id)}
         value={redrawn(textareaValue())}
         placeholder={cap?.bulletHint?.() || PRIMARY_SELECTION_GUARD_PLACEHOLDER}
+        onBeforeInput={onBeforeInput}
         onInput={onInput}
         onCompositionStart={beginComposition}
         onCompositionEnd={onCompositionEnd}

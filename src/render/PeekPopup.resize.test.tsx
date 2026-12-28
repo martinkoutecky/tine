@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PeekPopup } from "./PeekPopup";
@@ -16,7 +17,7 @@ describe.each([["bottom sheet", true, 0], ["popup beside its words", false, 1]] 
   it.each(Object.keys(events))("%s", async (name) => {
     vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { width: 390, height: 400, offsetTop: 0, offsetLeft: 0, scale: 1 }));
     const anchor = document.body.appendChild(document.createElement("span")), dismiss = vi.fn();
-    dispose = render(() => <PeekPopup anchor={() => anchor} blocks={() => []} bottomSheet={bottomSheet} content={<p>thread</p>}
+    dispose = render(() => <PeekPopup readAt={readNow().readAt} anchor={() => anchor} blocks={() => []} bottomSheet={bottomSheet} content={<p>thread</p>}
       onPointerEnter={() => {}} onPointerLeave={() => {}} onDismiss={dismiss} />, document.body);
     await frame(); await frame();
     events[name]();

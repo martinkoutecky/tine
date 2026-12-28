@@ -1,7 +1,15 @@
 export { decodeFormulaExpr } from "../../text";
+import { parseFormula } from "./parser";
 
+/** The spelling of a formula's property key. Stored formulas are read by this alone. */
 export function formulaNameValid(name: string): boolean {
   return /^[a-z0-9-]+$/.test(name);
+}
+
+/** A name a new formula may take: the key spelling, and `formula.<name>` must read as that formula. */
+export function newFormulaNameValid(name: string): boolean {
+  const parsed = parseFormula(`formula.${name}`);
+  return formulaNameValid(name) && parsed.ok && parsed.ast.kind === "formulaRef" && parsed.ast.name === name;
 }
 
 function encodeParenArmor(src: string): string {

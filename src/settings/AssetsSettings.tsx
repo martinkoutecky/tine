@@ -2,7 +2,7 @@ import { settingLabel, settingAttributes, settingHint } from "../prefs/settingsF
 import { settings } from "../prefs/settingsForm";
 import { For, Show, createSignal, onCleanup, type JSX } from "solid-js";
 import { Rich } from "../i18n/Rich";
-import { msg, t } from "../i18n";
+import { formatWhen, msg, t } from "../i18n";
 import { backend } from "../interface";
 import { flushAll } from "../document";
 import { captureBinding, graphScopedSignal, refuseStaleWrite } from "../binding";
@@ -22,7 +22,7 @@ export function AssetsTab(): JSX.Element {
   const [trashInfo, setTrashInfo] = createSignal<TrashStats>({ count: 0, bytes: 0, pages: 0, journals: 0, conflicts: 0, other: 0 });
 
   const fmtSize = (n: number) => t("settings-prose-file-size", n >= 1 << 20 ? { value: (n / (1 << 20)).toFixed(1), unit: "MB" } : n >= 1024 ? { value: String(Math.round(n / 1024)), unit: "KB" } : { value: String(n), unit: "B" });
-  const fmtDate = (secs: number | null) => secs == null ? "" : new Date(secs * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  const fmtDate = (secs: number | null) => secs == null ? "" : formatWhen(secs * 1000, "date", { year: "numeric", month: "short", day: "numeric" });
   const total = () => list().reduce((s, a) => s + a.size, 0);
   const protectedTrashCount = () =>
     trashInfo().pages + trashInfo().journals + trashInfo().conflicts + trashInfo().other;

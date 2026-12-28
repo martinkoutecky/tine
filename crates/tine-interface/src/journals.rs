@@ -158,7 +158,6 @@ pub(crate) fn select_day(
             kind: tine_names::PageKind::Journal,
             pre_block: None,
             blocks: Vec::new(),
-            stamp: None,
             rev: None,
             format: Format::from_path(id.as_str().as_ref()),
             read_only: false,

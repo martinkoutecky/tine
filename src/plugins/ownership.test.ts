@@ -9,6 +9,7 @@ function meta(root: string): GraphMeta {
   return {
     ...GRAPH_CONFIG_DEFAULTS, display_root: root,
     root,
+    key: root as never,
     session_id: root,
     preferred_workflow: "now",
     shortcuts: {},

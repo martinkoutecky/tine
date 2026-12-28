@@ -202,13 +202,13 @@ describe("a voice memo started in the mobile editor", () => {
     expect(doc.byId[b].raw).toBe("stays");
   });
 
-  it("follows the block through an outside reload that renumbers it", async () => {
+  it("follows the block when another program puts a line above it", async () => {
     const [a] = memoBlocks("target");
     const editor = app("Memo");
     nativeRecorder();
     await tapMic(editor.root, a);
     endEdit("blur");
-    reloadPage(page("Memo", [blk("new-0", "added by sync"), blk("new-1", "target")]));
+    reloadPage(page("Memo", [blk("new-0", "added by sync"), blk(a, "target")]));
     stopVoiceMemo();
     await settle();
     expect(loadedPage("Memo")!.roots.map((id) => doc.byId[id].raw)).toEqual(["added by sync", `target\n${LINK}`]);
@@ -414,15 +414,15 @@ describe("where the link goes when the block is not simply the one still open", 
     expect(doc.byId[a].raw.split(LINK)).toHaveLength(2);
   });
 
-  it("never writes into a block that was deleted, also when a reload gives its key out again", async () => {
+  it("never writes into a block that was deleted, also when another block comes into its place", async () => {
     const [a] = memoBlocks("gone", "stays");
     const blocks = app("Memo");
     nativeRecorder();
     await tapMic(blocks.root, a);
     endEdit("blur");
     deleteBlock(a);
-    reloadPage(page("Memo", [blk(a, "unrelated"), blk("x", "stays")]));
-    reloadPage(page("Memo", [blk(a, "unrelated"), blk("x", "stays"), blk("y", "more")]));
+    reloadPage(page("Memo", [blk("n", "unrelated"), blk("x", "stays")]));
+    reloadPage(page("Memo", [blk("n", "unrelated"), blk("x", "stays"), blk("y", "more")]));
     stopVoiceMemo();
     await settle();
     expect(loadedPage("Memo")!.roots.map((id) => doc.byId[id].raw)).toEqual(["unrelated", "stays", "more"]);
@@ -511,10 +511,10 @@ describe("where the link goes when the block is not simply the one still open", 
     allow({ status: "recording" });
     await settle();
     endEdit("blur");
-    reloadPage(page("Memo", [blk("new-0", "added by sync"), blk("new-1", "target")]));
+    reloadPage(page("Memo", [blk("new-0", "added by sync"), blk(a, "target")]));
     stopVoiceMemo();
     await settle();
-    expect(doc.byId["new-1"].raw).toBe(`target\n${LINK}`);
+    expect(doc.byId[a].raw).toBe(`target\n${LINK}`);
   });
 
   it("writes nothing into a Quick Capture draft cleared while the audio was being saved", async () => {

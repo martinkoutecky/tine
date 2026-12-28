@@ -80,11 +80,12 @@ fn has_real_user_data(dir: &Path) -> bool {
         Ok(None) => false,
         Err(_) => true,
     };
-    // Drafts count like backups: parked aside, launch recovery would not see
+    // Drafts and kept texts count like backups: parked aside, launch recovery would not see
     // them (audit L9-16). Every host start leaves an empty `drafts-v2/<graph
     // id>/` skeleton, even `tine serve` before a first launch, so only what lies
     // inside one counts.
     backups
+        || crate::kept_text::any_in(dir)
         || match listed(&dir.join("drafts-v2")) {
             Ok(Some(mut graphs)) => graphs.any(|graph| {
                 graph
@@ -253,18 +254,20 @@ mod tests {
 
     #[test]
     fn a_current_directory_holding_only_drafts_is_not_parked_for_a_legacy_one() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path();
-        let old = root.join(LEGACY_IDENTIFIERS[0]);
-        let new = root.join(crate::app_identity::RELEASE_IDENTIFIER);
-        write(&old.join("backups"), "old.zip", "old");
-        write(&new.join("drafts-v2").join("root"), "draft", "unsaved text");
-        assert!(!migrate_app_data_dir(&new));
-        assert_eq!(
-            std::fs::read_to_string(new.join("drafts-v2/root/draft")).unwrap(),
-            "unsaved text"
-        );
-        assert!(old.exists());
+        for store in ["drafts-v2/root", "kept-text/device"] {
+            let temp = tempfile::tempdir().unwrap();
+            let root = temp.path();
+            let old = root.join(LEGACY_IDENTIFIERS[0]);
+            let new = root.join(crate::app_identity::RELEASE_IDENTIFIER);
+            write(&old.join("backups"), "old.zip", "old");
+            write(&new.join(store), "draft", "unsaved text");
+            assert!(!migrate_app_data_dir(&new));
+            assert_eq!(
+                std::fs::read_to_string(new.join(store).join("draft")).unwrap(),
+                "unsaved text"
+            );
+            assert!(old.exists());
+        }
     }
 
     // Audit L9-16 review: every host start leaves `drafts-v2/<graph id>/`, so a
@@ -364,7 +367,7 @@ mod tests {
     }
 
     fn tmp(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("tine-migrate-{}-{}", std::process::id(), tag))
+        crate::test_support::fresh_dir(&format!("tine-migrate-{tag}-"))
     }
 
     fn write(p: &Path, name: &str, body: &str) {

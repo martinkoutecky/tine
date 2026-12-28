@@ -13,6 +13,8 @@ export interface ClipboardBlock {
   raw: string;
   children: ClipboardBlock[];
   sourceFormat: Format;
+  /** With `key`: the block's marks, which its paste keeps. */
+  marks: { givenAt: number; underAt: number };
 }
 
 export interface ClipboardSourcePage {
@@ -77,13 +79,14 @@ export function clearClipboardPayload(): void {
   writeRevision++;
 }
 
-/** Publish a fresh generation for a block copy/cut and return its generation id. */
+/** Publish a fresh generation for a block copy/cut. Returns its rollback, for a failed external OS clipboard
+ * write: it clears only this generation, never a newer one. */
 export function publishClipboardPayload(
   op: "copy" | "cut",
   graph: string,
   text: string,
   payload: ClipboardPayloadData,
-): number {
+): () => void {
   const generation = ++nextGeneration;
   slot = {
     op,
@@ -93,12 +96,7 @@ export function publishClipboardPayload(
     blocks: payload.blocks,
     sourcePages: op === "cut" ? payload.sourcePages : [],
   };
-  return generation;
-}
-
-/** Clear only a matching generation when its external OS clipboard write fails. */
-export function rollbackClipboardPayload(generation: number): void {
-  if (slot?.generation === generation) clearClipboardPayload();
+  return () => { if (slot?.generation === generation) clearClipboardPayload(); };
 }
 
 /**

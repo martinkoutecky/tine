@@ -15,13 +15,26 @@ use lsdoc::ast::{Block, Inline, ListItem, Span, Url};
 
 pub mod authored;
 
-/// Read one block's stored text the way OG feeds mldoc ([`BlockText::titled`]):
-/// a line-leading Markdown inline-code span containing `::` is code, not block
-/// metadata. The tree's first node is the bullet/heading carrying the block
+/// Read one block's stored text the way OG feeds mldoc ([`BlockText::titled`]).
+/// The tree's first node is the bullet/heading carrying the block
 /// header (marker / priority / heading size); any continuation constructs
 /// follow as sibling nodes. [`BlockText::positions`] places them in `raw`.
 pub fn parse_block(raw: &str, is_org: bool) -> BlockText {
     BlockText::titled(raw, text_format(is_org))
+}
+
+/// The body of one block without what the block draws apart from it: its
+/// properties, metadata rows a final Markdown quote swallowed (GH #721) and
+/// planning lines. O(block bytes), one parse.
+pub fn parse_body(raw: &str, is_org: bool) -> BlockText {
+    let mut text = parse_block(raw, is_org);
+    if !is_org {
+        crate::block_regions::strip_swallowed_rows(raw, &mut text);
+    }
+    crate::doc::strip_planning_lines(&mut text, raw);
+    text.tree_mut()
+        .retain(|b| !matches!(b, Block::Properties { .. }));
+    text
 }
 
 /// One block body → its read and its references in a SINGLE parse
@@ -327,33 +340,28 @@ pub fn builtin_macro(name: &str, static_site: bool) -> Option<&'static str> {
     if tine_base::macro_names::is_query_macro_name(name.trim_end_matches('}')) {
         return Some("query");
     }
-    for (prefix, kind) in [
-        ("embed", "embed"),
-        ("youtube-timestamp", "youtube-timestamp"),
-        ("video", "video"),
-        ("youtube", "video"),
-        ("vimeo", "video"),
-        ("bilibili", "video"),
-        ("tweet", "tweet"),
-        ("twitter", "tweet"),
-        ("img", "img"),
-        ("cloze", "cloze"),
-        ("zotero-imported-file", "zotero"),
-        ("zotero-linked-file", "zotero"),
-        ("namespace", "namespace"),
-    ] {
-        if name
-            .get(..prefix.len())
-            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
-            && !name
-                .as_bytes()
-                .get(prefix.len())
-                .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
-        {
-            return (!static_site || kind != "video" || name == "video").then_some(kind);
-        }
+    // Exact names, as Logseq compares them.
+    Some(match name {
+        "embed" => "embed",
+        "youtube-timestamp" => "youtube-timestamp",
+        "video" => "video",
+        "youtube" | "vimeo" | "bilibili" if !static_site => "video",
+        "tweet" | "twitter" => "tweet",
+        "img" => "img",
+        "cloze" => "cloze",
+        "zotero-imported-file" | "zotero-linked-file" => "zotero",
+        "namespace" => "namespace",
+        _ => return None,
+    })
+}
+
+/// The picture, width, height and class of an `{{img}}` macro: the parser's
+/// comma arguments; a single one is split at spaces (Tine's form). O(bytes).
+pub fn img_args(args: &[String]) -> Vec<String> {
+    match args {
+        [one] => one.split_whitespace().map(String::from).collect(),
+        _ => args.to_vec(),
     }
-    None
 }
 
 const YT: &str = "youtube.com";
@@ -401,6 +409,27 @@ pub fn window_vocabulary() -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use lsdoc::ast::{Block, Inline, Projection, Url};
+
+    #[test]
+    fn a_macro_is_built_in_by_its_exact_name() {
+        assert_eq!(super::builtin_macro("embed", false), Some("embed"));
+        for name in ["Embed", "embed-x", "embed((x))", "IMG"] {
+            assert_eq!(super::builtin_macro(name, false), None, "{name}");
+        }
+        assert_eq!(super::builtin_macro("youtube", true), None);
+        assert_eq!(super::builtin_macro("video", true), Some("video"));
+    }
+
+    #[test]
+    fn an_image_macro_reads_its_comma_arguments() {
+        let parts = |args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+            super::img_args(&args).join("|")
+        };
+        assert_eq!(parts(&["a b.png", "200"]), "a b.png|200");
+        assert_eq!(parts(&["a.png 100 80"]), "a.png|100|80");
+        assert_eq!(parts(&[]), "");
+    }
 
     /// The read's tree; these tests look at nodes, not positions.
     fn parse_block(raw: &str, is_org: bool) -> Vec<Block> {
@@ -546,17 +575,25 @@ mod tests {
             _ => false,
         }));
 
-        let multiline = parse_projection("`a:: b\ncontinued` tail", false);
-        let Block::Bullet { inline, .. } = &multiline.blocks[0] else {
-            panic!("expected a bullet: {:?}", multiline.blocks)
-        };
-        assert!(inline
-            .iter()
-            .any(|node| matches!(node, Inline::Code { text, .. } if text == "a:: b\ncontinued"),));
-        assert!(multiline
+        assert_text_not_code("`a:: b\ncontinued` tail");
+    }
+
+    /// Over a line end, a span holding `::` is text with its backticks, like
+    /// every other such span; no line of it is a property.
+    fn assert_text_not_code(raw: &str) {
+        let projection = parse_projection(raw, false);
+        assert!(projection
             .blocks
             .iter()
             .all(|block| !matches!(block, Block::Properties { .. })));
+        assert!(
+            !format!("{:?}", projection.blocks).contains("Code {"),
+            "{:?}",
+            projection.blocks
+        );
+        assert!(crate::block_regions::parse(raw, false)
+            .property_regions
+            .is_empty());
     }
 
     #[test]
@@ -575,22 +612,13 @@ mod tests {
 
     #[test]
     fn multiline_guard_handles_other_tick_runs_and_does_not_leak_fence_state() {
-        let double = parse_projection("``a:: b\ncontinued`` tail", false);
-        let Block::Bullet { inline, .. } = &double.blocks[0] else {
-            panic!("expected a bullet: {:?}", double.blocks)
-        };
-        assert!(inline
-            .iter()
-            .any(|node| matches!(node, Inline::Code { text, .. } if text == "a:: b\ncontinued"),));
-
-        let nested_ticks = parse_projection("`a:: b\n``inside``\ncontinued` tail", false);
-        let Block::Bullet { inline, .. } = &nested_ticks.blocks[0] else {
-            panic!("expected a bullet: {:?}", nested_ticks.blocks)
-        };
-        assert!(inline.iter().any(|node| matches!(
-            node,
-            Inline::Code { text, .. } if text == "a:: b\n``inside``\ncontinued"
-        )));
+        assert_text_not_code("``a:: b\ncontinued`` tail");
+        // The inner pair is its own span; nothing around it is a property.
+        assert!(
+            crate::block_regions::parse("`a:: b\n``inside``\ncontinued` tail", false)
+                .property_regions
+                .is_empty()
+        );
 
         let fence_like = parse_projection("`a:: b\n```inside\ncontinued` tail\n`x:: y`", false);
         assert!(fence_like.blocks.iter().all(

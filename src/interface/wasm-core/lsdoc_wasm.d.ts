@@ -262,6 +262,12 @@ export function editor_text_join_session(visible: string, hidden: string, is_org
 export function editor_text_json(raw: string, is_org: boolean, regions: any, policy: string): string;
 
 /**
+ * What a Favorites bullet stands for (`links::favorite_row`): `[[` and the page's
+ * name, `((` and the block's id, or nothing for a label. One parse of the row.
+ */
+export function favorite_row(raw: string, org: boolean): string;
+
+/**
  * Comparison identities, then an ASCII mask string in input order. Each
  * character is `b'0'` plus the literal format bits and the fallback bits at 2–3.
  */
@@ -299,6 +305,11 @@ export function highlight_page_asset(page_name: string): string | undefined;
  * Compose a PDF highlight annotation page name (`hls__<asset-key>`) via `tine_names::HighlightName`.
  */
 export function highlight_page_name(asset_key: string): string;
+
+/**
+ * The picture, width, height and class of an `{{img}}` macro's arguments.
+ */
+export function img_args(args: string[]): string[];
 
 export function install_panic_hook(): void;
 
@@ -497,9 +508,7 @@ export function parse_block_bundle_json(raw: string, is_org: boolean, untitled: 
  * Read one block's stored text into lsdoc's render tree, serialized to JSON with
  * stored positions ([`BlockText::json`]).
  *
- * Mirrors `tine_text::render::parse_block` exactly: both call the same read,
- * OG-compatible parsing plus Tine's deliberate correction for line-leading
- * Markdown inline code containing `::`.
+ * Mirrors `tine_text::render::parse_block` exactly: both call the same read.
  */
 export function parse_block_json(raw: string, is_org: boolean): string;
 
@@ -521,9 +530,9 @@ export function parse_journal_format_json(text: string, pattern: string): string
 export function paste_ids_json(nodes: string, is_org: boolean): string;
 
 /**
- * Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
+ * The blocks of a text put `into` a "page", "capture", "outline" or "sheet" (`tine_text::paste_outline`).
  */
-export function paste_outline_json(text: string, is_org: boolean, plain?: boolean | null): string;
+export function paste_outline_json(text: string, is_org: boolean, into: string): string;
 
 /**
  * PDF reader/writer asset identity. O(path bytes), no parse or filesystem I/O.
@@ -534,6 +543,11 @@ export function pdf_asset_file(path: string): string;
  * PDF identity with the existing preview/native suffix policy. O(filename bytes).
  */
 export function pdf_asset_key(filename: string, preview: boolean): string;
+
+/**
+ * The date a picker of kind `which` starts from ([`block_regions::BlockRegions::picked_over_date`]).
+ */
+export function picked_over_json(raw: string, is_org: boolean, which: string): string;
 
 /**
  * Accepted single Markdown property line, using the native borrowed grammar.
@@ -739,6 +753,7 @@ export interface InitOutput {
     readonly editor_text_join: (a: number, b: number, c: number, d: number, e: number, f: any, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly editor_text_join_session: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
     readonly editor_text_json: (a: number, b: number, c: number, d: any, e: number, f: number) => [number, number, number, number];
+    readonly favorite_row: (a: number, b: number, c: number) => [number, number];
     readonly fold_property_keys: (a: number, b: number) => [number, number];
     readonly format_journal_date: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly header_tokens_json: (a: number, b: number, c: number) => [number, number];
@@ -746,6 +761,7 @@ export interface InitOutput {
     readonly hide_policy_hides: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly highlight_page_asset: (a: number, b: number) => [number, number];
     readonly highlight_page_name: (a: number, b: number) => [number, number];
+    readonly img_args: (a: number, b: number) => [number, number];
     readonly install_panic_hook: () => void;
     readonly is_block_id: (a: number, b: number) => number;
     readonly is_og_built_in_property: (a: number, b: number) => number;
@@ -794,9 +810,10 @@ export interface InitOutput {
     readonly parse_inline_json: (a: number, b: number, c: number) => [number, number];
     readonly parse_journal_format_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly paste_ids_json: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly paste_outline_json: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly paste_outline_json: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly pdf_asset_file: (a: number, b: number) => [number, number];
     readonly pdf_asset_key: (a: number, b: number, c: number) => [number, number];
+    readonly picked_over_json: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly property_line_json: (a: number, b: number) => [number, number];
     readonly query_edn_json: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_macro_extents_json: (a: number, b: number) => [number, number];

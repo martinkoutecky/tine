@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use tine_engine::WriteEngine;
 
 use crate::git_autocommit::{open_checked, prefix_of, GitEnvironment};
+use crate::register::GraphKey;
 
 /// The `.gitignore` lines autocommit adds once per device and graph: the
 /// device-local notice key that remembers the attempt, the line, and the
@@ -50,6 +51,7 @@ pub(crate) type IgnoreSetup = Result<Vec<&'static str>, (Vec<&'static str>, Stri
 pub fn prepare_git_ignore(
     store: &tine_store::Store,
     root: &Path,
+    graph: &GraphKey,
     app_data: Option<&Path>,
     git: &'static GitEnvironment,
 ) -> IgnoreSetup {
@@ -63,7 +65,7 @@ pub fn prepare_git_ignore(
     let _setup = IGNORE_SETUP_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let due: Vec<_> = IGNORE_LINES
         .iter()
-        .filter(|(key, _, _)| !(git.notice_dismissed)(app_data, root, key))
+        .filter(|(key, _, _)| !(git.notice_dismissed)(app_data, graph, key))
         .collect();
     let lines: Vec<&'static str> = due.iter().map(|(_, line, _)| *line).collect();
     if due.is_empty() {
@@ -86,7 +88,7 @@ pub fn prepare_git_ignore(
         }
     }
     for (key, _, _) in &due {
-        (git.set_notice)(app_data, root, key, true).map_err(fail)?;
+        (git.set_notice)(app_data, graph, key, true).map_err(fail)?;
     }
     if !missing.is_empty() {
         append_git_ignore(store, &missing, git).map_err(|e| (missing.clone(), e))?;

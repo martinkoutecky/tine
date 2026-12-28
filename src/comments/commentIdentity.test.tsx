@@ -1,6 +1,7 @@
 // "Your name" (D-20261017-LD1): comments and replies the user writes carry
 // `tine.author:: <name>` when a name is set; unset keeps today's behaviour (no author
 // written, rendered "you"); an author equal to the name renders as "you".
+import { readNow } from "../tests/shownNow.test.support";
 import { openCommentThread, showThread } from "../tests/commentEntry";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { For, type JSX } from "solid-js";
@@ -148,7 +149,7 @@ describe("what is shown", () => {
   // hover preview, reference and query rows) is styled by the same custom.css hook.
   it("exposes the stored author on reference and embed rows too", () => {
     const host = document.createElement("div");
-    const stop = render(() => <RefBlocks page={PAGE} blocks={[
+    const stop = render(() => <RefBlocks readAt={readNow().readAt} page={PAGE} blocks={[
       block("ra", "Agent note\ntine.author:: claude"), block("rp", "Unsigned"),
     ]} />, host);
     try {

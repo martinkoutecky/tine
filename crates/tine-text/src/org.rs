@@ -430,7 +430,7 @@ mod tests {
             let b = &doc.roots[0];
             assert_eq!(
                 b.property("id").as_deref(),
-                Some(*id),
+                Some(&*id.to_lowercase()), // the case of an id does not count
                 "id read back: {src:?}"
             );
             assert!(

@@ -113,6 +113,9 @@ impl Phone {
             "{:file/name-format :triple-lowbar}\n",
         )
         .unwrap();
+        // Synced before: a graph with no id gets one, and a commit, at its first sync.
+        let id = "11111111-1111-4111-8111-111111111111\n";
+        fs::write(graph.join("logseq/tine-graph-id"), id).unwrap();
         fs::write(graph.join("pages/a.md"), "- one\n- two\n").unwrap();
         fs::write(graph.join("pages/b.md"), "- see [[a]]\n").unwrap();
         fs::write(graph.join("pages/c.md"), "- lower case\n").unwrap();

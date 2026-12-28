@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -41,8 +42,8 @@ beforeEach(() => {
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const settle = async () => { await tick(); await tick(); await tick(); };
-const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Tasks", children });
-const page = (roots: string[]): FeedPage => ({ name: "Tasks", kind: "page", title: "Tasks", preBlock: null, roots, format: "md", readOnly: false, guide: false });
+const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Tasks", children, ...blockNow() });
+const page = (roots: string[]): FeedPage => ({ name: "Tasks", kind: "page", title: "Tasks", preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() });
 
 /** A query host (`query`) and its one result `todo`, which has a child `kid` that has a child `grand`. In a
  *  query's results the rows below the hit start folded (OG). */
@@ -61,7 +62,7 @@ function load(queryRaw: string) {
   const groups: RefGroup[] = [{ page: "Tasks", kind: "page", blocks: [{
     id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
     children: [],
-  }] }];
+  }], ...readNow() }];
   vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(structuredClone(groups)) }));
 }
 function mount() {
@@ -98,7 +99,7 @@ describe("GH #944: a rerun that replaces an answer holds the reader", () => {
       expect(runs()).toBeGreaterThan(0);
       await vi.waitFor(() => expect(root.querySelector('[data-block-id="todo"]')).not.toBeNull());
       expect(reader.y()).toBe(top);
-      vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [] }]) }));
+      vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [], ...readNow() }]) }));
       flushChangeKeys(true);
       await vi.waitFor(() => expect(root.querySelector('[data-block-id="todo"]')).toBeNull());
       await settle();
@@ -122,7 +123,7 @@ describe("GH #944: a rerun that replaces an answer holds the reader", () => {
       await vi.waitFor(() => expect(root.querySelector(".query-block")).toBeNull(), { timeout: 4000 });
       expect(reader.y()).toBe(top);
       vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [{
-        id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false, children: [] }] }]) }));
+        id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false, children: [] }], ...readNow() }]) }));
       flushChangeKeys(true);
       await vi.waitFor(() => expect(root.querySelector(".query-slot .query-block")).not.toBeNull(), { timeout: 4000 });
       await settle();

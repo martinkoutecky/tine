@@ -14,8 +14,11 @@ import { initParser } from "../text/parse";
 import { focusPane, focusedPaneId, installPaneFocusTracking, splitPane } from "../navigation/panes";
 import { MAIN_WINDOW_ID, registerWindow, setActiveWindowId } from "../windowRealm";
 import { FloatingBox } from "../actions/FloatingBox";
-import { closeContextMenu, closePageProps, contextMenu, openBlockProps, openContextMenu, openPageContextMenu, pagePropsPanel, theme, toggleTheme } from "../ui";
+import { closeContextMenu, closePageProps, contextMenu, openBlockProps, openContextMenu, openPageContextMenu, pagePropsPanel, theme, toggleTheme, wideMode, documentMode, dimInactiveBlocks } from "../ui";
+import { authorMarksHidden } from "../prefs/state";
+import { codeWrapping } from "../codeDisplay";
 import { closeUnsavedRecovery, openUnsavedRecovery } from "../unsavedRecovery";
+import { registerCommands } from "../actions";
 import { UnsavedRecovery } from "./UnsavedRecovery";
 
 const quit = vi.hoisted(() => vi.fn());
@@ -230,6 +233,93 @@ it("the second press of a double-click on what opened a box leaves the box open"
   expect(shown()).toBe(false);
 });
 
+it("a press counts again once the box the first press opened is gone", () => {
+  const opener = document.getElementById("opener")!;
+  opener.addEventListener("click", () => openBlockProps("a", 700, 700));
+  press(opener);
+  key(document.activeElement!, { key: "Escape" });
+  expect(shown()).toBe(false);
+  press(opener);
+  expect(shown()).toBe(true);
+});
+
+const typed = (type: "keydown" | "keypress" | "keyup", target: Element, name: string, repeat = false) => {
+  const event = new KeyboardEvent(type, { key: name, repeat, bubbles: true, cancelable: true });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+/** What is left of a key after its box closed, as it reaches the control that has the focus then. */
+const rest = (name: string) => [typed("keydown", document.activeElement!, name, true), typed("keypress", document.activeElement!, name),
+  typed("keyup", document.activeElement!, name)];
+
+it.each(["Enter", " "])("a box that closes while %j is down takes the rest of that key with it", async (name) => {
+  const opener = document.getElementById("opener")!;
+  opener.focus();
+  open.panel();
+  typed("keydown", document.activeElement!, name);
+  await settle(); // as after a field that saved first
+  closePageProps();
+  await settle();
+  expect(document.activeElement).toBe(opener);
+  expect(rest(name)).toEqual([true, true, true]);
+  expect(typed("keydown", opener, name)).toBe(false); // pressed anew
+  expect(typed("keypress", opener, name)).toBe(false);
+});
+
+/** Another key, pressed and released while the first one stays down. */
+const tapShift = () => { typed("keydown", document.activeElement!, "Shift"); typed("keyup", document.activeElement!, "Shift"); };
+
+it("Shift tapped while Enter stays down does not bring Enter back to life", async () => {
+  const opener = document.getElementById("opener")!;
+  opener.focus();
+  open.panel();
+  typed("keydown", document.activeElement!, "Enter");
+  tapShift();
+  closePageProps();
+  await settle();
+  expect(rest("Enter")).toEqual([true, true, true]);
+});
+
+it("a selection handed to the editor on a repeat, after another key, takes the rest of that Delete", () => {
+  const hand = vi.fn((hold: () => void) => { hold(); return true; });
+  registerCommands("render", { "render/open-selection": hand });
+  const body = document.body;
+  key(body, { key: "Delete", ctrlKey: true }); // nothing takes it
+  tapShift();
+  key(body, { key: "Delete", repeat: true }); // Ctrl is up: the selection opens in its editor
+  expect(hand).toHaveBeenCalledTimes(1);
+  const editor = body.appendChild(document.createElement("textarea")), reached = vi.fn();
+  editor.addEventListener("keydown", reached);
+  tapShift();
+  expect(typed("keydown", editor, "Delete", true)).toBe(true);
+  expect(reached.mock.calls.filter(([event]) => event.key === "Delete")).toEqual([]);
+  typed("keyup", editor, "Delete");
+  expect(typed("keydown", editor, "Delete")).toBe(false); // pressed anew
+});
+
+it("a key released before its box closes, and a key of another kind, are left alone", async () => {
+  open.panel();
+  typed("keydown", document.activeElement!, "Enter");
+  typed("keyup", document.activeElement!, "Enter");
+  closePageProps();
+  await settle();
+  expect(typed("keydown", document.body, "Enter")).toBe(false); // pressed anew
+  expect(typed("keypress", document.body, "Enter")).toBe(false);
+  open.panel();
+  typed("keydown", document.activeElement!, "x");
+  closePageProps();
+  await settle();
+  expect(typed("keydown", document.body, "x", true)).toBe(false);
+});
+
+it("Enter in a field that closes its panel is spent on that", () => {
+  open.panel();
+  const field = document.querySelector<HTMLInputElement>(".pp-input")!;
+  field.focus();
+  expect(typed("keydown", field, "Enter")).toBe(true);
+  expect(shown()).toBe(false);
+});
+
 it("a right press beside an open editor leaves the caret in it", () => {
   const editor = document.body.appendChild(document.createElement("textarea"));
   editor.className = "block-editor";
@@ -273,6 +363,38 @@ it.each(["menu", "panel"] as const)("Ctrl+Q quits while a %s is open", (what) =>
   open[what]();
   expect(key(document.activeElement!, { key: "q", ctrlKey: true }).defaultPrevented).toBe(true);
   expect(quit).toHaveBeenCalledOnce();
+});
+
+it.each(["menu", "panel"] as const)("a two-key command of the window works while a %s is open", (what) => {
+  open[what]();
+  const before = theme(), at = () => what === "menu" ? document.activeElement! : removeButton("one");
+  at() instanceof HTMLElement && (at() as HTMLElement).focus();
+  key(at(), { key: "t" });
+  expect(key(at(), { key: "t" }).defaultPrevented).toBe(true);
+  expect(theme()).not.toBe(before);
+  expect(shown()).toBe(true);
+  toggleTheme();
+});
+
+it.each([
+  ["ui/toggle-wide-mode", wideMode], ["ui/toggle-document-mode", documentMode], ["ui/toggle-author-marks", authorMarksHidden],
+  ["ui/toggle-dim-blocks", dimInactiveBlocks], ["ui/toggle-code-block-wrap", codeWrapping],
+] as const)("%s only changes how the window shows, so it works over a box", (id, read) => {
+  stop.pop()!();
+  stop.push(installKeybindings({ [id]: "mod+shift+9" }));
+  open.menu();
+  const before = read();
+  expect(key(document.activeElement!, { key: "9", ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true);
+  expect(read()).toBe(!before);
+  key(document.activeElement!, { key: "9", ctrlKey: true, shiftKey: true });
+});
+
+it("a command of the notes behind an open box stays quiet", () => {
+  open.menu();
+  const before = node("a")!.collapsed;
+  key(document.activeElement!, { key: "t" });
+  expect(key(document.activeElement!, { key: "o" }).defaultPrevented).toBe(false);
+  expect(node("a")!.collapsed).toBe(before);
 });
 
 it("a letter that is a command of the window is only a letter in a field of a box", () => {
@@ -331,4 +453,42 @@ it("a box that moved in one window takes no press from a box in a window opened 
   button.dispatchEvent(new later.PointerEvent("pointerdown", { bubbles: true, clientX: 90, clientY: 90 }));
   button.dispatchEvent(new later.MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
   expect(clicks).toBe(1);
+});
+
+/** The editing dock as app.css and the dock's owner leave it: the page, which fixed boxes are placed in, ends at
+ *  `end`, and the keyboard leaves `seen` of the window in sight. */
+function dockUp(seen: number) {
+  const page = { end: innerHeight };
+  document.documentElement.setAttribute("data-mobile-editing-dock", "");
+  document.body.getBoundingClientRect = () => new DOMRect(0, 0, 390, page.end);
+  vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { width: 390, height: seen, offsetTop: 0, offsetLeft: 0, scale: 1 }));
+  stop.push(() => {
+    document.documentElement.removeAttribute("data-mobile-editing-dock");
+    document.documentElement.removeAttribute("style");
+    delete (document.body as { getBoundingClientRect?: unknown }).getBoundingClientRect;
+    vi.unstubAllGlobals();
+  });
+  return page;
+}
+const sheet = () => {
+  stop.push(render(() => <FloatingBox id="sheet" keys={false} at="bottom" class="bottom-sheet" dismiss={() => {}}><button /></FloatingBox>,
+    document.body.appendChild(document.createElement("div"))));
+  return document.querySelector<HTMLElement>(".bottom-sheet")!;
+};
+
+it("a box is placed again from the page's new end, which moves after the window's own events", () => {
+  const resized: (() => void)[] = [];
+  const page = dockUp(448);
+  vi.stubGlobal("ResizeObserver", class { constructor(callback: () => void) { resized.push(callback); } observe() {} disconnect() {} });
+  const box = sheet();
+  page.end = 440; // published a frame after the keyboard's resize; no window event follows
+  resized.forEach((each) => each());
+  expect(box.style.bottom).toBe("0px");
+});
+
+it("the gutter under the keyboard is not kept free a second time above the editing bar", () => {
+  dockUp(448).end = 440;
+  document.documentElement.style.setProperty("--system-inset-bottom", "34px");
+  document.documentElement.style.setProperty("--overlay-inset-bottom", "0px"); // as app.css has it while the dock is up
+  expect(sheet().style.bottom).toBe("0px");
 });

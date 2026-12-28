@@ -16,7 +16,7 @@ const toastLabel = (text: string | UiText) => typeof text === "string" ? text : 
 const META: GraphMeta = {
   ...GRAPH_CONFIG_DEFAULTS, journal_title_format_refusal: undefined, display_root: "/tmp/template-graph",
   root: "/tmp/template-graph",
-  session_id: "template-graph-test",
+  key: "/tmp/template-graph" as never, session_id: "template-graph-test",
   preferred_workflow: "now",
   shortcuts: {},
   start_of_week: 6,
@@ -60,6 +60,7 @@ async function loadHarness(
   let meta: GraphMeta | null = null;
   const api = {
     graphBindingGeneration: () => 1,
+    keptTexts: vi.fn(async () => ({ texts: [], unreadable: [] })),
     inspectGraphAccess: vi.fn(async (path: string, previous?: string) => ({ ...access, same_graph: previous === path })),
     approveExternalAssets: vi.fn(async () => {}),
     confirm: vi.fn(async () => confirm),
@@ -70,6 +71,7 @@ async function loadHarness(
     requestGraphParent: vi.fn(async () => ({ path: "/tmp", in_app_storage: false })),
     graphHome: vi.fn(async (): ReturnType<Backend["graphHome"]> => ({ in_app_storage: false, removed_with_app: false, old_copy: null })),
     moveGraph: vi.fn<Backend["moveGraph"]>(async () => { throw new Error("not moved in this test"); }),
+    moveDestination: vi.fn(async (_parent: string) => "/storage/emulated/0/Documents/notes"),
     deleteOldGraphCopy: vi.fn<Backend["deleteOldGraphCopy"]>(async () => true),
     suggestGraphName: vi.fn(async (_dir: string) => "notes"),
     createGraph: vi.fn<Backend["createGraph"]>(async () => META.root),
@@ -204,7 +206,7 @@ async function loadHarness(
     flushSession: vi.fn(async () => {}),
   }));
   const focused = { activeId: () => "tab", routeIntentRevision: () => 0, route: () => ({ kind: "journals" }), openPageTarget };
-  vi.doMock("./navigation/panes", () => ({ resetPaneLayoutToSingle: vi.fn(), removePageTargetAcrossPanes: vi.fn(), rewritePagesAcrossPanes: vi.fn(), focusedRouter: () => focused }));
+  vi.doMock("./navigation/panes", () => ({ resetPaneLayoutToSingle: vi.fn(), removePageTargetAcrossPanes: vi.fn(), focusedRouter: () => focused }));
   vi.doMock("./journal", () => ({
     journalTitle: journal?.journalTitle ?? (() => "Jul 10th, 2026"),
     journalClock: { now: () => new Date(), title: journal?.journalTitle ?? (() => "Jul 10th, 2026") },
@@ -218,8 +220,8 @@ async function loadHarness(
   vi.doMock("./prefs/themeGallery", () => ({ ensureThemeStyle: vi.fn() }));
   vi.doMock("./platform", () => ({ platformKind: vi.fn(async () => platform) }));
   vi.doMock("./guide", () => ({ maybeShowGuideAnnouncement: vi.fn() }));
-  vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn() }));
-  vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false) }));
+  vi.doMock("./workspaces", () => ({ clearWorkspaces: vi.fn(), followPagesInWorkspaces: vi.fn() }));
+  vi.doMock("./navigation/session", () => ({ hasRestoredSession: vi.fn(() => false), rewritePagesAcrossPanes: vi.fn() }));
   vi.doMock("./actions/followLink", () => ({ followLinkUnderCaret: vi.fn(), openLinkUnderCaretInSidebar: vi.fn() }));
   const closeAllWorkspaceWindows = vi.fn((_reason: string) => { events.push("close-windows"); });
   vi.doMock("./workspaceWindows", () => ({ closeAllWorkspaceWindows }));
@@ -333,7 +335,7 @@ describe("mobile graph folder picker", () => {
     await expect(harness.loadGraphPath(stale)).resolves.toEqual({ kind: "loaded", root: META.root });
     expect(harness.api.prepareGraphFolder).toHaveBeenCalledWith(stale);
     expect(harness.api.inspectGraphAccess).toHaveBeenCalledWith(META.root, undefined);
-    expect(harness.api.loadGraph).toHaveBeenCalledWith(META.root, { relocatedFrom: stale });
+    expect(harness.api.loadGraph).toHaveBeenCalledWith(META.root);
     expect(localStorage.getItem("tine.graphPath")).toBe(META.root);
   });
 
@@ -667,7 +669,7 @@ describe("a graph inside the app on Android", () => {
   const OLD = "/data/user/0/page.tine.app/notes";
   const DOCUMENTS = "/storage/emulated/0/Documents";
   const NEW = `${DOCUMENTS}/notes`;
-  const at = (root: string): LoadGraphResult => ({ kind: "loaded", meta: { ...META, root }, binding_generation: 1 });
+  const at = (root: string): LoadGraphResult => ({ kind: "loaded", meta: { ...META, root, display_root: root }, binding_generation: 1 });
   const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
   async function opened(home: { in_app_storage?: boolean; removed_with_app?: boolean } = { in_app_storage: true }) {
     const h = await loadHarness(null, undefined, true, false, undefined, undefined,
@@ -746,6 +748,20 @@ describe("a graph inside the app on Android", () => {
     expect(h.api.confirm).toHaveBeenLastCalledWith(expect.stringContaining(OLD), expect.anything());
     expect(h.api.deleteOldGraphCopy).toHaveBeenCalledExactlyOnceWith(OLD);
     expect(h.setting.textContent).toBe("");
+  });
+
+  it("names the folder the core says the graph goes to, before and after the move", async () => {
+    const h = await opened();
+    h.api.loadGraph.mockResolvedValue(at("C:\\Graphs\\notes"));
+    await h.loadGraphPath("C:\\Graphs\\notes");
+    h.api.pickGraphFolder.mockResolvedValue({ status: "picked", path: "D:\\Backup" });
+    const shown = "D:\\Backup\\notes", verbatim = `\\\\?\\${shown}`;
+    h.api.moveDestination.mockResolvedValue(shown);
+    h.api.moveGraph.mockResolvedValue({ kind: "moved", graph: { ...at(verbatim), meta: { ...META, root: verbatim, display_root: shown } } } as MoveGraphReply);
+    await h.moveGraph();
+    expect(h.api.moveDestination).toHaveBeenCalledExactlyOnceWith("D:\\Backup");
+    expect(h.api.confirm).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`Move this graph to ${shown}?`), expect.anything());
+    expect(h.toasts().map(toast => toast.message)).toEqual([expect.stringContaining(`The graph is now in ${shown}.`)]);
   });
 
   it("the notice of a move deletes nothing once another graph is open", async () => {
@@ -1104,6 +1120,19 @@ describe("default journal template graph bind", () => {
     expect(harness.tryFreezeGraphRewrite).toHaveBeenCalledTimes(1);
     expect(harness.isFrozen()).toBe(false);
     expect(harness.resetStore).toHaveBeenCalledTimes(1); // only the first open's
+  });
+  it("binds again to the graph it still has when another one does not open", async () => {
+    const harness = await loadHarness(null);
+    await harness.loadGraphPath(META.root);
+    harness.bindHost.mockClear();
+    const frozenAt: boolean[] = [];
+    harness.bindHost.mockImplementationOnce(async () => { frozenAt.push(harness.isFrozen()); });
+    harness.api.loadGraph.mockRejectedValueOnce(new Error("unsafe graph layout"));
+    await expect(harness.loadGraphPath("/tmp/graph/inside")).rejects.toThrow("unsafe graph layout");
+    expect(frozenAt).toEqual([true]); // its page host was held: bound before typing goes on
+    expect(harness.isFrozen()).toBe(false);
+    const { graphMeta } = await import("./graphSession");
+    expect(graphMeta()?.root).toBe(META.root);
   });
   it("MX: does not switch while a rename holds the input freeze", async () => {
     const harness = await loadHarness(null);

@@ -31,6 +31,7 @@ on:
           - multiwindow
           - macos-print
           - window-size
+          - press
           - macos
           - linux
       purpose:
@@ -306,8 +307,13 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: UNC prefix normalization controls (vendored cap-primitives, GH #533)
+        timeout-minutes: 20
         run: cargo test --locked --manifest-path vendor/cap-primitives-4.0.2/Cargo.toml --lib removing_extended_prefix_keeps_unc_paths_absolute -- --nocapture
+      # Each test step has a limit: a hung test ends its step, not the job after
+      # GitHub's six hours. Later steps still report, and libtest's "has been
+      # running for over 60 seconds" lines name the test.
       - name: Windows core and graph-feature tests (including junction filesystem behavior)
+        timeout-minutes: 90
         run: cargo test --no-fail-fast -p tine-base -p tine-files -p tine-config -p tine-text -p tine-names -p tine-query -p tine-index -p tine-pagehost -p tine-store -p tine-engine -p tine-testhost -p tine-interface -p tine-interface-macros -p tine-graph-features -p tine-ops -p tine-owner -p tine-render
       # The storage ledger records each tested volume's filesystem from this output.
       - name: Windows tested volumes (filesystem types for the storage ledger)
@@ -319,6 +325,7 @@ jobs:
           }
       # F-M3S-1: ordinary saves, finite metadata interference and cold draft recovery on NTFS.
       - name: Windows storage volume acceptance (F-M3S-1)
+        timeout-minutes: 30
         if: ${{ !cancelled() }}
         env:
           TINE_STORAGE_ACCEPT_ROOT: ${{ runner.temp }}
@@ -326,6 +333,7 @@ jobs:
       # F-M3S-1 / F-DC-1: the same witnesses through a UNC path (the runner's
       # loopback administrative share), so a UNC graph root is exercised on SMB.
       - name: Windows UNC loopback storage acceptance (F-M3S-1, F-DC-1)
+        timeout-minutes: 30
         if: ${{ !cancelled() }}
         run: |
           $t = $env:RUNNER_TEMP
@@ -337,6 +345,7 @@ jobs:
       # Match app_identity::app_data_dir_of / Tauri's app_data_dir, rather
       # than runner.temp. Every witness owns and removes a fresh sandbox.
       - name: Windows resolved app-data storage acceptance
+        timeout-minutes: 30
         if: ${{ !cancelled() }}
         run: |
           $identifier = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).identifier
@@ -352,14 +361,19 @@ jobs:
       # M4 availability measurement (REVIEW-3b-P2b-2 G1): the release rename of 250 and of
       # 1000 referrers must reach its caller inside OPERATION_WAIT; the timings print here.
       - name: Windows release rename availability (250 and 1000 referrers)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 60
         run: cargo test --release -p tine-ops --test integration -- --ignored --exact --nocapture rename_cost::a_250_referrer_rename_completes_inside_the_caller_bound rename_cost::a_thousand_referrer_rename_completes_inside_the_caller_bound
       - name: Windows storage timing probes (informational, G1)
+        timeout-minutes: 60
         if: ${{ !cancelled() }}
         run: |
           cargo test --release -p tine-pagehost --lib probe_deletion_step_timing -- --ignored --nocapture
           cargo test --release -p tine-files --lib root_binding::tests::l9_measure_per_save_root_checks -- --ignored --exact --nocapture --test-threads=1
           cargo test --release -p tine-ops --test integration rename_cost::probe_rename_wall_time -- --ignored --exact --nocapture
       - name: Windows Tauri shell compiles
+        if: ${{ !cancelled() }}
+        timeout-minutes: 45
         run: cargo check -p tine --features custom-protocol
       # Independent of the core step: a core-test failure still reports these.
       # tauri links its Common Controls v6 manifest into bins only, so the lib
@@ -369,6 +383,7 @@ jobs:
       # Include app C5 census/adoption, current-lease refusal, registry/retirement
       # exclusion, owner fallback, app-data classification and private diagnostics.
       - name: Windows backup, file-lock and owner tests (Expand-Archive opens a backup)
+        timeout-minutes: 45
         if: ${{ !cancelled() }}
         run: |
           $exe = cargo test -p tine --lib --no-run --message-format=json |
@@ -388,7 +403,7 @@ jobs:
           </assembly>
           '@
           Push-Location src-tauri
-          & $exe backup:: file_lock:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private
+          & $exe backup:: file_lock:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private shell_handoff::
           $code = $LASTEXITCODE
           Pop-Location
           exit $code
@@ -443,7 +458,7 @@ jobs:
       # embeds Info.plist on macOS and the lib test fails to link
       # (`_EMBED_INFO_PLIST` already defined).
       - name: macOS backup, file-lock and owner tests (A-ONE-HOST, A-DRAFT-DURABLE)
-        run: "cargo test --no-fail-fast -p tine --lib --features custom-protocol -- backup:: file_lock_tests:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private --nocapture"
+        run: "cargo test --no-fail-fast -p tine --lib --features custom-protocol -- backup:: file_lock_tests:: owner:: owner_protection:: data_home:: root_identity:: host_retirement:: flight::tests::storage_report_is_copyable_and_private shell_handoff:: --nocapture"
       - name: macOS tine-files and tine-owner tests (page replace exchange, file lock, owner protocol)
         if: ${{ !cancelled() }}
         run: cargo test --no-fail-fast -p tine-files -p tine-owner
@@ -969,3 +984,30 @@ jobs:
             test-results/hosted-window-size
             !test-results/hosted-window-size/**/*.exe
           if-no-files-found: warn
+
+  # Focused proof (not part of `full`): the press and drag cases of
+  # scripts/check-press.mjs on the two desktops a Linux run cannot stand for,
+  # WebKit on a Mac and Chromium on Windows. Browser build over the mock.
+  press:
+    name: Focused / press and drag
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'press'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, engine: webkit }
+          - { os: windows-latest, engine: chromium }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install ${{ matrix.engine }}
+      - run: node scripts/check-press.mjs
+        env:
+          TINE_PRESS_ENGINES: ${{ matrix.engine }}
+          TINE_PRESS_PAGES: "2"

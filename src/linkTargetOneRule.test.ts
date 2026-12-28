@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseBlock } from "./text/parse";
-import { anchorDecision, linkScheme, localTarget, previewResourceDecision, rememberableLinkScheme } from "./names";
+import { anchorDecision, linkOpening, linkScheme, localTarget, previewResourceDecision, rememberableLinkScheme } from "./names";
 import { mediaMime } from "./media";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,7 +28,7 @@ describe("one local asset owner", () => {
       expect(source(file), file).not.toMatch(pathRule);
     }
     const inline = source("src/render/inline.tsx");
-    const drawing = inline.match(/function \w+\(body: string, source: MediaSource,[\s\S]*?\n\}/)?.[0];
+    const drawing = inline.match(/function \w+\(parts: string\[\], source: MediaSource,[\s\S]*?\n\}/)?.[0];
     expect(drawing).toMatch(/const \[\s*,/);
     expect(drawing).not.toMatch(/\blocalTarget\b|\[0\]|\.shift\(|new URL\(/);
   });
@@ -78,6 +78,17 @@ describe("one scheme-route rule", () => {
     expect(previewResourceDecision("tel:1")).toBe("drop");
     expect(["zotero", "http", "mailto", "file", "tine", "javascript"].map(rememberableLinkScheme))
       .toEqual([true, false, false, false, false, false]);
+  });
+
+  it("answers how a link opens in one place", () => {
+    expect(linkOpening("https://x")).toEqual({ kind: "open" });
+    expect(linkOpening("mailto:a@b")).toEqual({ kind: "open" });
+    expect(linkOpening("tine://x")).toEqual({ kind: "open" });
+    expect(linkOpening("docs/a.png")).toEqual({ kind: "open" });
+    expect(linkOpening(" file:/x")).toEqual({ kind: "file" });
+    expect(linkOpening("Zotero://x")).toEqual({ kind: "ask", scheme: "zotero" });
+    expect(linkOpening("javascript:alert(1)")).toEqual({ kind: "refused", scheme: "javascript" });
+    expect(linkOpening("j ava script:x")).toEqual({ kind: "refused", scheme: null });
   });
 
   it("reads only the bounded prefix: long inputs keep their answer", () => {

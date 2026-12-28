@@ -8,7 +8,7 @@ export { DATE_PRESETS } from "./dateExpr";
 export { ADVANCED_PHRASE, BETWEEN_FIELDS, type BetweenField, type BuilderLeafKind, MARKERS, MAX_QUERY_BUILDER_DEPTH, PRIORITIES, type PhraseSegment, type PropertyLeafTest, type PropertyOperatorId, anyTaskFilter, betweenFilter, betweenRowField, builderLeafKind, contentFilter, encodePropertyLeaf, filterLabel, filterPhrase, filterValueLabel, journalFilter, namespaceFilter, onPageFilter, pageRefFilter, pageTagsFilter, planningFilter, priorityFilter, propertyFilter, propertyLeafTest, propertyOperatorArity, propertyOperatorLabel, propertyOperators, querySentence, searchFilter, taskFilter } from "./queryBuilder";
 export { normalizeFriendlyPageMatchScope, normalizeQueryDisplayDraft, queryDisplaySettings } from "./queryDisplayDraft";
 export { displayPropertyPatch, isLegacyBareColumnList, mergeQueryAggregateValue, queryScopedDisplayPropertyPatch } from "./queryViewProperties";
-export { SEARCH_SYNTAX, friendlySearchToDsl, friendlySearchToSavedDsl, matcherMatches, parseSearchQuery, savedDslToFriendlySearch, searchSubstringSpans } from "./searchQuery";
+export { SEARCH_SYNTAX, friendlySearchToDsl, friendlySearchToSavedDsl, matcherMatches, parseSearchQuery, savedDslToFriendlySearch, searchSubstringSpans, nameFilter } from "./searchQuery";
 export { type BothFamilies, resultTruncated, withoutHostBlock } from "./queryMacroSupport";
 export { queryWorkspaceDsl } from "./queryWorkspaceDsl";
 export { nextResultIndex } from "./resultNavigation";

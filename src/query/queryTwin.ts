@@ -11,6 +11,7 @@
  *  reports the pre-sample count as `matched_total`. A family is "cut off" when that count exceeds the
  *  rows it returned, compared BEFORE the host block is taken out of the shown rows. */
 import { backend } from "../interface";
+import { answerRead } from "../document";
 import { readOwned, type Owner } from "../owned";
 import { sharedQueryResult } from "./queryResultCache";
 import { withoutHostBlock, resultTruncated, type BothFamilies } from "./queryMacroSupport";
@@ -32,7 +33,7 @@ export async function bothFamilies(owner: Owner, args: {
   query: Query;
   view: ViewSettings;
   context?: ExecutionContext;
-  own: Served<QueryResult>;
+  own: Awaited<ReturnType<typeof answerRead<Served<QueryResult>>>>;
   hostBlockId?: string;
   hostProperties?: [string, string][];
 }): Promise<{ both: BothFamilies; blockGroups: RefGroup[]; rev: string } | undefined> {
@@ -45,7 +46,7 @@ export async function bothFamilies(owner: Owner, args: {
   if (reread.kind === "stale") return undefined;
   const { query: twinQuery, view: twinView } = reread.value.answer;
   const twin = await readOwned(owner, sharedQueryResult(scope, `ir-twin\0${key}`, floor, () =>
-    backend().queryRun(twinQuery, twinView, context), JSON.stringify([twinQuery, twinView, context])));
+    answerRead(() => backend().queryRun(twinQuery, twinView, context)), JSON.stringify([twinQuery, twinView, context])));
   if (twin.kind === "stale") return undefined;
   const pagesResult = own.anchor === "page" ? own : twin.value.answer;
   const blocksResult = own.anchor === "block" ? own : twin.value.answer;

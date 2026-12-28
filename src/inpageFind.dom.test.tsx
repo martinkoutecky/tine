@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { InPageFind } from "./references/view/InPageFind";
@@ -50,8 +51,8 @@ describe("in-page find DOM scoping", () => {
   it("finds displayed query-table and embed blocks outside the page tree once", () => {
     Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });
     setDoc({ loaded: true, feed: [], pages: [{ name: "Host", kind: "page", title: "Host", preBlock: null,
-      roots: ["host"], format: "md", readOnly: false, guide: false }], byId: {
-      host: { id: "host", raw: "{{embed [[Source]]}}", collapsed: false, parent: null, page: "Host", children: [] },
+      roots: ["host"], format: "md", readOnly: false, guide: false, ...pageNow() }], byId: {
+      host: { id: "host", raw: "{{embed [[Source]]}}", collapsed: false, parent: null, page: "Host", children: [], ...blockNow() },
     } });
     restorePaneLayout({ kind: "pane", paneId: "main" }, new Map([["main", pageSnapshot("Host")]]), "main");
     document.body.innerHTML = `<div data-pane-id="main"><div class="ls-block" data-block-id="host"><div class="block-content macro-host">
@@ -66,8 +67,8 @@ describe("in-page find DOM scoping", () => {
 
   it.each(["sheet-grid", "sheet-table"])("GH #876: paints and reveals a %s cell", async (kind) => {
     setDoc({ loaded: true, feed: [], pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-      roots: ["cell"], format: "md", readOnly: false, guide: false }], byId: {
-      cell: { id: "cell", raw: "needle", collapsed: false, parent: null, page: "Sheet", children: [] },
+      roots: ["cell"], format: "md", readOnly: false, guide: false, ...pageNow() }], byId: {
+      cell: { id: "cell", raw: "needle", collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() },
     } });
     restorePaneLayout({ kind: "pane", paneId: "main" }, new Map([["main", pageSnapshot("Sheet")]]), "main");
     document.body.innerHTML = `<div data-pane-id="main"><div class="${kind}"><div class="sheet-cell ${kind === "sheet-table" ? "sheet-title-cell" : ""}" data-block-id="cell"><div class="sheet-cell-body">${kind === "sheet-grid" ? '<div class="block-content">needle</div>' : "needle"}</div></div></div></div>`;
@@ -109,9 +110,9 @@ describe("in-page find DOM scoping", () => {
 
   it("GH #559: searches main, split and sidebar in stable order, revealing the right duplicate", async () => {
     const pages = ["Main", "Split", "Side"].map((name) => ({ name, kind: "page" as const, title: name,
-      preBlock: null, roots: [name], format: "md" as const, readOnly: false, guide: false }));
+      preBlock: null, roots: [name], format: "md" as const, readOnly: false, guide: false, ...pageNow() }));
     setDoc({ loaded: true, feed: [], pages, byId: Object.fromEntries(pages.map((p) => [p.name,
-      { id: p.name, raw: "needle", collapsed: false, parent: null, page: p.name, children: [] }])) });
+      { id: p.name, raw: "needle", collapsed: false, parent: null, page: p.name, children: [], ...blockNow() }])) });
     restorePaneLayout({ kind: "split", dir: "row", ratio: 0.5, children: [
       { kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pane-2" } ] },
       new Map([["main", pageSnapshot("Main")], ["pane-2", pageSnapshot("Split")]]), "pane-2");
@@ -150,8 +151,8 @@ describe("in-page find DOM scoping", () => {
   it("GH #559: repeated blocks in two panes have separate matches and only one active highlight", () => {
     Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });
     setDoc({ loaded: true, feed: [], pages: [{ name: "Shared", kind: "page", title: "Shared", preBlock: null,
-      roots: ["shared"], format: "md", readOnly: false, guide: false }],
-      byId: { shared: { id: "shared", raw: "needle", collapsed: false, parent: null, page: "Shared", children: [] } } });
+      roots: ["shared"], format: "md", readOnly: false, guide: false, ...pageNow() }],
+      byId: { shared: { id: "shared", raw: "needle", collapsed: false, parent: null, page: "Shared", children: [], ...blockNow() } } });
     restorePaneLayout({ kind: "split", dir: "row", ratio: 0.5, children: [
       { kind: "pane", paneId: "main" }, { kind: "pane", paneId: "pane-2" } ] },
       new Map([["main", pageSnapshot("Shared")], ["pane-2", pageSnapshot("Shared")]]), "main");
@@ -171,11 +172,11 @@ describe("in-page find DOM scoping", () => {
 
   it("GH #559: a sidebar block searches its subtree without unrelated page siblings", () => {
     const page = { name: "Side", kind: "page" as const, title: "Side", preBlock: null, roots: ["root", "sibling"],
-      format: "md" as const, readOnly: false, guide: false };
+      format: "md" as const, readOnly: false, guide: false, ...pageNow() };
     setDoc({ loaded: true, feed: [], pages: [page], byId: {
-      root: { id: "root", raw: "needle", collapsed: false, parent: null, page: "Side", children: ["child"] },
-      child: { id: "child", raw: "needle child", collapsed: false, parent: "root", page: "Side", children: [] },
-      sibling: { id: "sibling", raw: "needle elsewhere", collapsed: false, parent: null, page: "Side", children: [] },
+      root: { id: "root", raw: "needle", collapsed: false, parent: null, page: "Side", children: ["child"], ...blockNow() },
+      child: { id: "child", raw: "needle child", collapsed: false, parent: "root", page: "Side", children: [], ...blockNow() },
+      sibling: { id: "sibling", raw: "needle elsewhere", collapsed: false, parent: null, page: "Side", children: [], ...blockNow() },
     } });
     openBlockInSidebar({ uuid: "root", page: "Side", pageKind: "page" });
     const scope = sidebarSurface(rightSidebar()[0]);
@@ -189,7 +190,7 @@ describe("in-page find DOM scoping", () => {
     const byId = Object.fromEntries(
       Array.from({ length: 64 }, (_, i) => [
         `block-${i}`,
-        { id: `block-${i}`, raw: `needle target ${i}`, collapsed: false, parent: null, page: "Pane", children: [] },
+        { id: `block-${i}`, raw: `needle target ${i}`, collapsed: false, parent: null, page: "Pane", children: [], ...blockNow() },
       ])
     );
     setDoc({
@@ -204,7 +205,7 @@ describe("in-page find DOM scoping", () => {
           roots: Object.keys(byId),
           format: "md",
           readOnly: false,
-          guide: false,
+          guide: false, ...pageNow(),
         },
       ],
       byId,
@@ -238,8 +239,8 @@ describe("in-page find DOM scoping", () => {
 
   it.each([[3000, 0, 3000, 0], [4097, 0, 4097, 0], [8192, 0, 8192, 0]])("a longer word reads only the blocks that matched, in %i blocks", (n, longer, first, shorter) => {
     const roots = Array.from({ length: n }, (_, i) => `k${i}`);
-    setDoc({ loaded: true, feed: [], pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots, format: "md", readOnly: false, guide: false }],
-      byId: Object.fromEntries(roots.map((id, i) => [id, { id, raw: i % 10 ? `alpha beta gamma ${i}` : `needle ${i} nut`, collapsed: false, parent: null, page: "P", children: [] }])) });
+    setDoc({ loaded: true, feed: [], pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() }],
+      byId: Object.fromEntries(roots.map((id, i) => [id, { id, raw: i % 10 ? `alpha beta gamma ${i}` : `needle ${i} nut`, collapsed: false, parent: null, page: "P", children: [], ...blockNow() }])) });
     resetPaneLayoutToSingle(pageSnapshot("P"));
     openInPageFind();
     const built = (q: string) => {

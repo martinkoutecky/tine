@@ -10,7 +10,8 @@ import { touchPrimary } from "../../inputCapability";
 import { pdfTakesOverPane } from "../../navigation/leaf";
 import type { PdfOutlineItem } from "./pdfOutline";
 import { PdfOutlineTree } from "./PdfOutlineTree";
-import { COLORS, COLOR_RGBA, PDF_THEMES, type PdfTheme } from "./pdfViewerPalette";
+import { HL_COLOR_BG } from "../pdf";
+import { COLORS, PDF_THEMES, type PdfTheme } from "./pdfViewerPalette";
 
 /** Presentation-only reader view. All document, graph, and persistence work is
  * owned by PdfViewer; these signals and actions only render controls and relay
@@ -124,7 +125,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
             <button class="icon-btn" title={t("pdf-previous-page")} onClick={() => scrollToPage(curPage() - 1)}>
               ‹
             </button>
-            <input
+            <input data-typed="leave"
               class="pdf-page-input"
               title={t("pdf-page-type-a-number-and-press-enter-to-jump")}
               value={pageField()}
@@ -307,7 +308,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
       </Show>
       <Show when={findOpen()}>
         <div ref={setFindRootEl} class="pdf-find-bar">
-          <input
+          <input data-typed="none"
             ref={setFindInputEl}
             class="pdf-find-input"
             placeholder={t("pdf-find-in-document")}
@@ -358,7 +359,7 @@ export function PdfViewerView(view: PdfViewerViewModel): JSX.Element {
             {(c) => (
               <button
                 class="pdf-color-swatch"
-                style={{ background: COLOR_RGBA[c] }}
+                style={{ background: HL_COLOR_BG[c] }}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   const m = menu()!;

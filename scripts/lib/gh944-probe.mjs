@@ -1,20 +1,22 @@
-// Self-contained for WebDriver.execute; all geometry is in CSS pixels.
-export function installAgendaProbe() {
+// Self-contained for WebDriver.execute, after `installDrawnFrames`; all geometry is in CSS pixels.
+export function installAgendaProbe(blockEditor) {
   const findContainer = () => document.querySelector('.agenda-block');
   const find = () => findContainer()?.querySelector('.query-block');
   const rows = () => [...(find()?.querySelectorAll('.ls-block') ?? [])];
   const scroller = document.querySelector('.main-content');
-  const p = window.__gh944 = { keys: [], frames: [], allMutations: [], current: null, stopped: false };
+  const p = window.__gh944 = { keys: [], frames: [], allMutations: [], current: null };
   let known = new Set(rows());
   let observedAgenda = findContainer();
+  const editing = () => document.activeElement?.matches(blockEditor) ? document.activeElement : null;
+  const measured = () => { const editor = editing(); return [find(), editor?.closest('.ls-block'), editor]; };
+  let drawn = measured().map(el => el?.getBoundingClientRect());
   const sample = source => {
-    const box = find()?.getBoundingClientRect();
-    const editor = document.activeElement?.matches('textarea.block-editor') ? document.activeElement : null;
+    const [box, row, text] = drawn, editor = editing();
     return { t: performance.now(), source, top: box?.top ?? null, height: box?.height ?? null,
       rowIds: rows().map(row => row.dataset.blockId),
-      editorHeight: editor?.closest('.ls-block')?.getBoundingClientRect().height ?? null,
+      editorHeight: row?.height ?? null,
       editorBlockId: editor?.closest('.ls-block')?.dataset.blockId ?? null,
-      textareaHeight: editor?.getBoundingClientRect().height ?? null, scrollTop: scroller?.scrollTop ?? null };
+      textareaHeight: text?.height ?? null, scrollTop: scroller?.scrollTop ?? null };
   };
   const observer = new MutationObserver(records => {
     records = records.filter(r => observedAgenda.contains(r.target) || [...r.addedNodes, ...r.removedNodes]
@@ -42,26 +44,23 @@ export function installAgendaProbe() {
     }
   };
   document.addEventListener('keydown', onKey, true);
-  const tick = () => {
-    if (p.stopped) return;
-    const frame = sample('raf');
-    p.frames.push(frame);
-    p.current?.frames.push(frame);
-    p.raf = requestAnimationFrame(tick);
-  };
   p.begin = key => {
     p.current = { key, frames: [sample('before')], events: [], mutations: [] };
     p.keys.push(p.current);
   };
   p.finish = () => { p.current.frames.push(sample('after')); p.current = null; };
   p.stop = () => {
-    p.stopped = true;
-    cancelAnimationFrame(p.raf);
+    stopFrames();
     observer.disconnect();
     document.removeEventListener('keydown', onKey, true);
     return p.keys;
   };
-  p.raf = requestAnimationFrame(tick);
+  const stopFrames = window.drawnFrames(measured, rects => {
+    drawn = rects;
+    const frame = sample('drawn');
+    p.frames.push(frame);
+    p.current?.frames.push(frame);
+  });
   return { rows: known.size, initial: sample('initial') };
 }
 
@@ -71,12 +70,12 @@ export function summarizeKeys(keys) {
     const tops = key.frames.map(f => f.top).filter(top => top !== null);
     const firstTop = before.top ?? tops[0], lastTop = after.top ?? tops.at(-1);
     const low = Math.min(firstTop, lastTop), high = Math.max(firstTop, lastTop);
-    const raf = key.frames.filter(f => f.source === 'raf');
-    return { key: key.key, frames: raf.length, events: key.events.length,
+    const drawn = key.frames.filter(f => f.source === 'drawn');
+    return { key: key.key, frames: drawn.length, events: key.events.length,
       maxTopExcursion: tops.length ? Math.max(0, ...tops.map(top => Math.abs(top - firstTop))) : null,
       topRange: tops.length ? Math.max(...tops) - Math.min(...tops) : null,
-      missingListFrames: raf.filter(f => f.top === null).length,
-      framesOverHalfPixel: raf.filter(f => f.top !== null && Math.abs(f.top - firstTop) > 0.5).length,
+      missingListFrames: drawn.filter(f => f.top === null).length,
+      framesOverHalfPixel: drawn.filter(f => f.top !== null && Math.abs(f.top - firstTop) > 0.5).length,
       maxTransientOvershoot: Math.max(0, ...tops.map(top => Math.max(low - top, top - high))),
       persistentTopDelta: before.top !== null && after.top !== null ? after.top - before.top : null,
       oneFrameEditorDips: key.frames.filter((f, i, all) => i > 0 && i < all.length - 1

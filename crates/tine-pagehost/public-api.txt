@@ -560,6 +560,13 @@ pub fn tine_pagehost::HostRead::eq(&self, &tine_pagehost::HostRead) -> bool
 impl core::fmt::Debug for tine_pagehost::HostRead
 pub fn tine_pagehost::HostRead::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for tine_pagehost::HostRead
+pub struct tine_pagehost::KeptDraft
+pub tine_pagehost::KeptDraft::file: std::path::PathBuf
+pub tine_pagehost::KeptDraft::pages: core::option::Option<alloc::vec::Vec<tine_pagehost::KeptDraftPage>>
+pub struct tine_pagehost::KeptDraftPage
+pub tine_pagehost::KeptDraftPage::path: alloc::string::String
+pub tine_pagehost::KeptDraftPage::text: core::option::Option<alloc::vec::Vec<u8>>
+pub tine_pagehost::KeptDraftPage::wseq: u64
 pub struct tine_pagehost::Opened
 impl core::clone::Clone for tine_pagehost::Opened
 pub fn tine_pagehost::Opened::clone(&self) -> tine_pagehost::Opened
@@ -575,9 +582,9 @@ pub struct tine_pagehost::PageHost
 impl tine_pagehost::PageHost
 pub fn tine_pagehost::PageHost::admitted(&self, u64, &str) -> core::result::Result<tine_pagehost::Admission, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::close(&self, u64, u64, &str) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
-pub fn tine_pagehost::PageHost::discard(&self, u64, u64, &str) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::discard(&self, u64, u64, &str, u64, core::option::Option<bool>) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::move_blocks(&self, u64, u64, (&str, &tine_index::model::PageDto, u64), (&str, &tine_index::model::PageDto, u64), &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
-pub fn tine_pagehost::PageHost::open(&self, u64, u64, &tine_names::identity::PageId, &str) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
+pub fn tine_pagehost::PageHost::open(&self, u64, u64, &tine_names::identity::PageId) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::open_journal_proposal(&self, u64, u64, &tine_names::identity::PageId, tine_names::identity::Day) -> core::result::Result<tine_pagehost::Opened, tine_store::store::page_refusal::PageRefusal>
 pub fn tine_pagehost::PageHost::restore(tine_outline::edit_kind::EditKind, &tine_store::store::Store, alloc::vec::Vec<tine_pagehost::RestoreFile>, core::option::Option<(&[alloc::string::String], bool)>) -> core::result::Result<tine_pagehost::RestoreReport, tine_pagehost::RestoreFailed>
 pub fn tine_pagehost::PageHost::submit_admitted(&self, &tine_pagehost::Admission, u64, &tine_index::model::PageDto, u64, core::option::Option<&tine_pagehost::DiskToken>, &[tine_outline::edit_kind::EditKind]) -> core::result::Result<(), tine_store::store::page_refusal::PageRefusal>
@@ -670,5 +677,7 @@ pub fn tine_pagehost::UnsavedPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::StructuralPartialEq for tine_pagehost::UnsavedPage
 impl serde_core::ser::Serialize for tine_pagehost::UnsavedPage
 pub fn tine_pagehost::UnsavedPage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+pub const tine_pagehost::OPERATION_WAIT: core::time::Duration
 pub fn tine_pagehost::admits_version(u64, u64) -> bool
 pub fn tine_pagehost::drafts_dir_empty(&std::path::Path) -> std::io::error::Result<bool>
+pub fn tine_pagehost::kept_drafts(&std::path::Path) -> alloc::vec::Vec<tine_pagehost::KeptDraft>

@@ -83,6 +83,11 @@ export function installPseudoRtlLocale(tag: string, sources: readonly string[]):
 /** Reactive: the active UI locale's tag (`"en"`, `"zh-CN"`). */
 export const activeLocale = locale;
 
+const WHEN = { dateTime: "toLocaleString", date: "toLocaleDateString", time: "toLocaleTimeString" } as const;
+/** A date and time, a date or a time as the interface language writes it. `at` is epoch ms or a Date. */
+export const formatWhen = (at: number | Date, part: keyof typeof WHEN = "dateTime", options?: Intl.DateTimeFormatOptions): string =>
+  new Date(at)[WHEN[part]](activeLocale(), options);
+
 const loading = new Map<string, Promise<void>>();
 /** Load `tag`'s catalog once (English is always loaded). Concurrent calls share
  * one load; a failed load is forgotten, so a later call retries it. */

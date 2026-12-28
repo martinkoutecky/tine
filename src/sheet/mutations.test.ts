@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { blockProperty, blockIsGridView, blockSubtreeMarkdown, editingId, endEdit, isDirty, noteSurfaceFocused, redo, registerEditEntryGuard, registerEditExitGuard, resetStore, setRaw, splitBlock, startEditing, undo, undoTopTag } from "../document";
@@ -78,27 +79,27 @@ function cellId(gridId: string, row: number, col: number): string | null {
 function loadStructuralPasteDoc() {
   setDoc({
     byId: {
-      src: { id: "src", raw: "Source\ntine.view:: grid", collapsed: false, parent: null, page: "Sheet", children: ["sr1", "sr2"] },
-      sr1: { id: "sr1", raw: "", collapsed: false, parent: "src", page: "Sheet", children: ["s11", "s12"] },
-      s11: { id: "s11", raw: "A\nprop:: one", collapsed: false, parent: "sr1", page: "Sheet", children: ["s11c"] },
-      s11c: { id: "s11c", raw: "A child", collapsed: false, parent: "s11", page: "Sheet", children: [] },
-      s12: { id: "s12", raw: "B", collapsed: false, parent: "sr1", page: "Sheet", children: [] },
-      sr2: { id: "sr2", raw: "", collapsed: false, parent: "src", page: "Sheet", children: ["s21"] },
-      s21: { id: "s21", raw: "C", collapsed: false, parent: "sr2", page: "Sheet", children: [] },
-      dst: { id: "dst", raw: "Target grid\ntine.view:: grid", collapsed: false, parent: null, page: "Sheet", children: ["dr1"] },
-      dr1: { id: "dr1", raw: "", collapsed: false, parent: "dst", page: "Sheet", children: ["target"] },
+      src: { id: "src", raw: "Source\ntine.view:: grid", collapsed: false, parent: null, page: "Sheet", children: ["sr1", "sr2"], ...blockNow() },
+      sr1: { id: "sr1", raw: "", collapsed: false, parent: "src", page: "Sheet", children: ["s11", "s12"], ...blockNow() },
+      s11: { id: "s11", raw: "A\nprop:: one", collapsed: false, parent: "sr1", page: "Sheet", children: ["s11c"], ...blockNow() },
+      s11c: { id: "s11c", raw: "A child", collapsed: false, parent: "s11", page: "Sheet", children: [], ...blockNow() },
+      s12: { id: "s12", raw: "B", collapsed: false, parent: "sr1", page: "Sheet", children: [], ...blockNow() },
+      sr2: { id: "sr2", raw: "", collapsed: false, parent: "src", page: "Sheet", children: ["s21"], ...blockNow() },
+      s21: { id: "s21", raw: "C", collapsed: false, parent: "sr2", page: "Sheet", children: [], ...blockNow() },
+      dst: { id: "dst", raw: "Target grid\ntine.view:: grid", collapsed: false, parent: null, page: "Sheet", children: ["dr1"], ...blockNow() },
+      dr1: { id: "dr1", raw: "", collapsed: false, parent: "dst", page: "Sheet", children: ["target"], ...blockNow() },
       target: {
         id: "target",
         raw: "Target\ntine.view:: grid\ntine.header:: true\ntine.col-widths:: 0=100\ntine.col-aggregates:: 0=sum",
         collapsed: false,
         parent: "dr1",
         page: "Sheet",
-        children: ["er1"],
+        children: ["er1"], ...blockNow(),
       },
-      er1: { id: "er1", raw: "", collapsed: false, parent: "target", page: "Sheet", children: ["ec1"] },
-      ec1: { id: "ec1", raw: "Existing", collapsed: false, parent: "er1", page: "Sheet", children: [] },
+      er1: { id: "er1", raw: "", collapsed: false, parent: "target", page: "Sheet", children: ["ec1"], ...blockNow() },
+      ec1: { id: "ec1", raw: "Existing", collapsed: false, parent: "er1", page: "Sheet", children: [], ...blockNow() },
     },
-    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["src", "dst"], format: "md", readOnly: false, guide: false }],
+    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["src", "dst"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Sheet"],
     loaded: true,
   });
@@ -373,7 +374,7 @@ describe("sheet structural mutations", () => {
     for (let i = 0; i < outlineMaxDepth() - 5; i++) {
       const id = `deep-${i}`;
       byId[parent] = { ...byId[parent], children: [id] };
-      byId[id] = { id, raw: `level ${i}`, collapsed: false, parent, page: "Sheet", children: [] };
+      byId[id] = { id, raw: `level ${i}`, collapsed: false, parent, page: "Sheet", children: [], ...blockNow() };
       parent = id;
     }
     setDoc({ ...doc, byId });
@@ -578,7 +579,7 @@ describe("sheet structural mutations", () => {
             collapsed: false,
             parent: null,
             page: "Sheet",
-            children: ["row"],
+            children: ["row"], ...blockNow(),
           },
           row: {
             id: "row",
@@ -586,7 +587,7 @@ describe("sheet structural mutations", () => {
             collapsed: false,
             parent: "owner",
             page: "Sheet",
-            children: ["nested"],
+            children: ["nested"], ...blockNow(),
           },
           nested: {
             id: "nested",
@@ -594,7 +595,7 @@ describe("sheet structural mutations", () => {
             collapsed: false,
             parent: "row",
             page: "Sheet",
-            children: [],
+            children: [], ...blockNow(),
           },
         },
         pages: [{
@@ -605,7 +606,7 @@ describe("sheet structural mutations", () => {
           roots: ["owner"],
           format: "md",
           readOnly: false,
-          guide: false,
+          guide: false, ...pageNow(),
         }],
         feed: ["Sheet"],
         loaded: true,
@@ -711,13 +712,13 @@ describe("sheet structural mutations", () => {
 
 describe("org-format sheet writes", () => {
   function orgNode(id: string, raw: string, parent: string | null, children: string[]) {
-    return { id, raw, collapsed: false, parent, page: "Org", children };
+    return { id, raw, collapsed: false, parent, page: "Org", children, ...blockNow() };
   }
 
   function loadOrgDoc(byId: Record<string, ReturnType<typeof orgNode>>, roots: string[]) {
     setDoc({
       byId,
-      pages: [{ name: "Org", kind: "page", title: "Org", preBlock: null, roots, format: "org", readOnly: false, guide: false }],
+      pages: [{ name: "Org", kind: "page", title: "Org", preBlock: null, roots, format: "org", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Org"],
       loaded: true,
     });
@@ -781,12 +782,12 @@ describe("fill preserves target hidden properties", () => {
   it("fill-right merges the source into the target's visible text, keeping the target id::", () => {
     setDoc({
       byId: {
-        grid: { id: "grid", raw: "Grid\ntine.view:: grid", collapsed: false, parent: null, page: "Sheet", children: ["r1"] },
-        r1: { id: "r1", raw: "", collapsed: false, parent: "grid", page: "Sheet", children: ["a", "b"] },
-        a: { id: "a", raw: "A\ncollapsed:: true\ntine.view:: grid\ntine.plugin-config:: source\nuser:: kept", collapsed: false, parent: "r1", page: "Sheet", children: [] },
-        b: { id: "b", raw: "B\nid:: keep\ncollapsed:: false\ntine.plugin-config:: target", collapsed: false, parent: "r1", page: "Sheet", children: [] },
+        grid: { id: "grid", raw: "Grid\ntine.view:: grid", collapsed: false, parent: null, page: "Sheet", children: ["r1"], ...blockNow() },
+        r1: { id: "r1", raw: "", collapsed: false, parent: "grid", page: "Sheet", children: ["a", "b"], ...blockNow() },
+        a: { id: "a", raw: "A\ncollapsed:: true\ntine.view:: grid\ntine.plugin-config:: source\nuser:: kept", collapsed: false, parent: "r1", page: "Sheet", children: [], ...blockNow() },
+        b: { id: "b", raw: "B\nid:: keep\ncollapsed:: false\ntine.plugin-config:: target", collapsed: false, parent: "r1", page: "Sheet", children: [], ...blockNow() },
       },
-      pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["grid"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["grid"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Sheet"],
       loaded: true,
     });

@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { focusedSurfaceOwner } from "./focusedSurface";
 import "../query";
 import { fromRow } from "../names";
@@ -203,8 +204,8 @@ describe("reuse already-open tabs on user navigation", () => {
 
   it("zoom navigation never retargets to another tab", async () => {
     setDoc({
-      byId: { "block-zoom": { id: "block-zoom", raw: "Zoom target\nid:: block-zoom", collapsed: false, parent: null, page: "Target", children: [] } },
-      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: ["block-zoom"], format: "md", readOnly: false, guide: false, id: "pages/Target.md" }],
+      byId: { "block-zoom": { id: "block-zoom", raw: "Zoom target\nid:: block-zoom", collapsed: false, parent: null, page: "Target", children: [], ...blockNow() } },
+      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: ["block-zoom"], format: "md", readOnly: false, guide: false, id: "pages/Target.md", ...pageNow() }],
       feed: ["Target"], loaded: true,
     });
     const zoomed = { kind: "page" as const, name: "Target", pageKind: "page" as const, path: "pages/Target.md", block: "block-zoom" };
@@ -234,13 +235,13 @@ describe("reuse already-open tabs on user navigation", () => {
           collapsed: false,
           parent: null,
           page: "Target",
-          children: [],
+          children: [], ...blockNow(),
         },
       },
       pages: [{
         name: "Target", kind: "page", title: "Target", preBlock: null,
         roots: ["bfresh-route"], format: "md", readOnly: false, guide: false,
-        id: "pages/Target.md",
+        id: "pages/Target.md", ...pageNow(),
       }],
       feed: ["Target"],
       loaded: true,
@@ -378,11 +379,11 @@ describe("path-pinned routes (#21 — reach a duplicate-day stray)", () => {
     const random = vi.spyOn(crypto, "randomUUID").mockReturnValue(external);
     setDoc({
       byId: {
-        [id]: { id, raw: "Client B", collapsed: false, parent: null, page: "Twin", children: [] },
+        [id]: { id, raw: "Client B", collapsed: false, parent: null, page: "Twin", children: [], ...blockNow() },
       },
       pages: [{
         name: "Twin", kind: "page", title: "Twin", preBlock: null, roots: [id],
-      format: "md", readOnly: false, guide: false, id: path,
+      format: "md", readOnly: false, guide: false, id: path, ...pageNow(),
       }],
       feed: ["Twin"],
       loaded: true,

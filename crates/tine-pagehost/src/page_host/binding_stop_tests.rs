@@ -187,7 +187,7 @@ fn retargeted_mail_reaches_the_adopting_window() {
     let session = live.host.window_reloaded().session;
     let key = live
         .host
-        .open(session, live.id(), &PageId::from("pages/a.md"), "a")
+        .open(session, live.id(), &PageId::from("pages/a.md"))
         .unwrap()
         .key;
     let mail = adopted.recv_timeout(Duration::from_secs(20)).unwrap();

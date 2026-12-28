@@ -21,12 +21,15 @@ use tine_base::format::Format;
 ///   `>>>>>>> `) is present — a lone `=======` (e.g. a setext-style divider)
 ///   never quarantines a page.
 pub fn vcs_conflict_markers(content: &str, format: Format) -> Vec<&'static str> {
+    if !has_vcs_anchor(content.as_bytes()) {
+        return Vec::new();
+    }
     let scan = scan_vcs_conflict_markers(content, format);
     if !scan
         .iter()
         .any(|(_, kind)| matches!(kind, ConflictMarkerKind::Ours | ConflictMarkerKind::Theirs))
     {
-        // No anchor line → not a conflicted file (a lone `=======` is a divider).
+        // The anchor lines are all literal.
         return Vec::new();
     }
     let mut seen: Vec<&'static str> = Vec::new();

@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ExportModal } from "./ExportModal";
@@ -14,8 +15,8 @@ afterEach(() => {
 
 it.each(["self", "mutual", "benign"])("exports %s embeds without runaway callback recursion (OG-B-FRONT)", async kind => {
   const raw = "Start {{embed [[A]]}} End";
-  setDoc({byId: {root: {id: "root", raw, parent: null, page: "P", collapsed: false, children: []}},
-    pages: [{name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false}],
+  setDoc({byId: {root: {id: "root", raw, parent: null, page: "P", collapsed: false, children: [], ...blockNow()}},
+    pages: [{name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false, ...pageNow()}],
     feed: ["P"], loaded: true});
   vi.spyOn(backend(), "getPage").mockResolvedValue({id: "pages/A.md", name: "A", kind: "page", title: "A", pre_block: null,
     blocks: [{id: "a", raw: kind === "self" ? "A {{embed [[A]]}}" : kind === "mutual" ? "A {{embed [[B]]}}" : "A " + "content ".repeat(2000), collapsed: false, children: []}]});

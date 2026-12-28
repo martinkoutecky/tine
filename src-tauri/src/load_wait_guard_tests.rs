@@ -267,8 +267,8 @@ fn runs_child_process(body: &str) -> bool {
         "Command::new(",
         "opener_command(",
         "opener_command_env(",
-        "open_page_source(",
-        "reveal_page_source(",
+        "shell_open(",
+        "shell_reveal(",
         "discover_dictionaries",
         "linux_copy_image(",
         "open_asset_with_os(",
@@ -329,6 +329,7 @@ const WRITER_OR_FSYNC: &[&str] = &[
     // store writer (`hosted(` admits to the page host, which saves)
     "hosted(",
     "tine_ops::config::set_",
+    "tine_ops::config::FavoritesChange::apply(",
     "tine_ops::assets::save_asset(",
     "import_asset_file(",
     "import_asset_from_path(",

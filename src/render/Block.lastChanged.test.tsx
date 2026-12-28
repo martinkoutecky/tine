@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -26,7 +27,7 @@ function mountBullet(row: "block" | "reference", changed?: BlockLastChanged) {
     blocks: [{ id: "a", raw: "A note", collapsed: false, children: [] }] });
   const host = document.createElement("div"); document.body.append(host);
   const dispose = render(() => row === "block" ? <Block id="a" />
-    : <RefBlocks blocks={[{ id: "a", raw: "DTO excerpt", collapsed: false, children: [] }]}
+    : <RefBlocks readAt={readNow().readAt} blocks={[{ id: "a", raw: "DTO excerpt", collapsed: false, children: [] }]}
       page="History" pageKind="page" path="pages/History.md" />, host);
   const help = row === "block"
     ? t("editor-block-click-to-zoom-shift-click-sidebar-ctrl-cmd-click-or-middle-click-new-tab-alt-click-other-pane-drag-to-move")
@@ -133,7 +134,7 @@ it.each([false, true])("fallback reference bullets date a current source only (l
   if (loaded) loadSingle({ name: "History", title: "History", kind: "page", id: "pages/History.md", format: "md", pre_block: null,
     blocks: [{ id: "a", raw: "Current source", collapsed: false, children: [] }] });
   const host = document.createElement("div"); document.body.append(host);
-  const dispose = render(() => <RefBlocks blocks={[{ id: "a", raw: "DTO excerpt", collapsed: false, children: [] }]}
+  const dispose = render(() => <RefBlocks readAt={readNow().readAt} blocks={[{ id: "a", raw: "DTO excerpt", collapsed: false, children: [] }]}
     page="History" pageKind="page" path="pages/History.md" />, host);
   try {
     expect(read).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
@@ -117,7 +118,7 @@ describe("automatic heading effective-level invariant", () => {
     const main = mountMain();
     const refRoot = document.createElement("div");
     document.body.appendChild(refRoot);
-    const disposeRef = render(() => <RefBlocks blocks={[nested]} page="Headings" pageKind="page" />, refRoot);
+    const disposeRef = render(() => <RefBlocks readAt={readNow().readAt} blocks={[nested]} page="Headings" pageKind="page" />, refRoot);
     try {
       expect(headingClass(main.root, "same").split(/\s+/)).toContain("h2");
       expect(headingClass(refRoot, "same").split(/\s+/)).toContain("h2");

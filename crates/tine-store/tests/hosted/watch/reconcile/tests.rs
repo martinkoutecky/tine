@@ -57,7 +57,7 @@ fn restore_retires_read_uncertainty_and_terminal_refusals() {
         if terminal {
             age(&path);
         }
-        probes::reconcile_all(&store, false).unwrap();
+        probes::reconcile_all(&store).unwrap();
         assert!(store.referenced_assets().is_err());
         if terminal {
             assert!(probes::read_refusal_paths(&store).contains(&path));
@@ -81,7 +81,7 @@ fn restore_retires_read_uncertainty_and_terminal_refusals() {
         );
         assert!(probes::unsettled_read_paths(&store).is_empty());
         assert!(probes::read_refusal_paths(&store).is_empty());
-        probes::reconcile_all(&store, true).unwrap();
+        probes::reconcile_all(&store).unwrap();
         assert!(store.whole_graph().unwrap().unreadable_files().is_empty());
         store.close();
     }
@@ -109,7 +109,7 @@ fn an_identical_restore_revalidates_content_before_retiring_uncertainty() {
         } else {
             fs::write(&path, b"\xff").unwrap();
         }
-        probes::reconcile_all(&store, false).unwrap();
+        probes::reconcile_all(&store).unwrap();
         assert!(store.referenced_assets().is_err());
         let files = (0..20)
             .map(|n| tine_pagehost::RestoreFile {

@@ -8,7 +8,7 @@ import { blockProperty, loadedPage, resetStore, setCollapsed, undo } from "../do
 import { hasSelection } from "../actions";
 import { ensurePageLoaded, loadSingle } from "../document/workingSet";
 import { doc } from "../document/model";
-import type { BlockDto, PageDto, RefGroup } from "../types";
+import type { BlockDto, PageDto, WireGroup } from "../types";
 import { Block, SurfaceContext } from "./BlockView";
 import { endEdit } from "../document/editorController";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
@@ -61,7 +61,7 @@ function page(name: string, blocks: BlockDto[]): PageDto {
 }
 
 function mockBlocks(pageDto: PageDto, targets: BlockDto[]): void {
-  const groups = new Map<string, RefGroup>(targets.map((block) => [block.id, {
+  const groups = new Map<string, WireGroup>(targets.map((block) => [block.id, {
     page: pageDto.name,
     kind: pageDto.kind,
     blocks: [{ ...block, children: [] }],

@@ -12,12 +12,14 @@ const h = vi.hoisted(() => ({
   emitted: [] as Array<{ target: string; event: string; payload: unknown }>,
   setRaw: [] as unknown[],
   deleted: [] as unknown[],
+  /** The scratch page loaded anew: the window is emptied. */
+  seeded: [] as unknown[],
   markdown: "- captured thought",
   hide: vi.fn(),
 }));
 
-vi.mock("./text/parse", () => ({ initParser: async () => {} }));
-vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}) }));
+vi.mock("./text/parse", () => ({ initParser: async () => {}, parserFailed: () => false }));
+vi.mock("./captureSeed", () => ({ CAPTURE_SCRATCH_NAME: "___Capture Scratch___", createCaptureScratchPage: () => ({}), captureText: () => h.markdown }));
 vi.mock("./shell/installRenderSlots", () => ({}));
 vi.mock("./render", () => ({
   Block: () => null,
@@ -29,7 +31,7 @@ vi.mock("./render", () => ({
 vi.mock("./components/DatePicker", () => ({ DatePicker: () => null }));
 vi.mock("./document", () => ({
   startEditing: () => {},
-  ensurePageLoaded: () => null, loadedPage: () => ({ roots: ["scratch-root"] }),
+  ensurePageLoaded: () => { h.seeded.push("scratch"); return null; }, forgetPage: () => {}, clearUndoHistory: () => {}, endEdit: () => {}, loadedPage: () => ({ roots: ["scratch-root"] }),
   blockSubtreeMarkdown: () => h.markdown,
   deleteBlock: (id: unknown) => { h.deleted.push(id); }, setRaw: (id: unknown) => { h.setRaw.push(id); }, node: () => null,
 }));
@@ -61,6 +63,7 @@ it("keeps the captured text in the capture window when the main window could not
   vi.spyOn(backend(), "graphBindingGeneration").mockReturnValue(17);
   await mountCapture();
   await vi.waitFor(() => expect(h.captureApi).not.toBeNull());
+  h.seeded.length = 0; // the mount loads it once
   h.captureApi!.submit();
   await vi.waitFor(() => expect(h.emitted.some((e) => e.event === "quick-capture")).toBe(true));
   const request = h.emitted.find((e) => e.event === "quick-capture")!.payload as { id: string; text: string };
@@ -70,6 +73,7 @@ it("keeps the captured text in the capture window when the main window could not
   await new Promise((resolve) => setTimeout(resolve, 20));
   // The scratch editor was neither cleared nor emptied, so the text is still there to resubmit.
   expect(h.setRaw).toEqual([]);
+  expect(h.seeded).toEqual([]);
   expect(h.deleted).toEqual([]);
   expect(document.body.textContent ?? "").toContain("text kept");
   h.captureApi!.submit();
@@ -82,7 +86,7 @@ it("keeps the captured text in the capture window when the main window could not
 
 it.each(["text", "title", "IME"])("acknowledges only the submitted snapshot, retaining later %s edits", async (change) => {
   h.setRaw.length = 0;
-  h.deleted.length = 0;
+  h.deleted.length = h.seeded.length = 0;
   h.hide.mockClear();
   h.markdown = "- capture A";
   const title = document.querySelector<HTMLInputElement>(".capture-title")!;
@@ -101,6 +105,7 @@ it.each(["text", "title", "IME"])("acknowledges only the submitted snapshot, ret
   h.listeners.get("quick-capture-ack")!({ payload: { id: request.id, ok: true } });
   await Promise.resolve();
   expect(h.setRaw).toEqual([]);
+  expect(h.seeded).toEqual([]);
   expect(h.deleted).toEqual([]);
   expect(title.value).toBe(change === "title" ? "Later title" : "Destination");
   expect(h.hide).not.toHaveBeenCalled();
@@ -111,21 +116,21 @@ it.each(["text", "title", "IME"])("acknowledges only the submitted snapshot, ret
 });
 
 it("clears and hides after a successful acknowledgement when the snapshot is unchanged", async () => {
-  h.setRaw.length = 0; h.hide.mockClear(); h.markdown = "- final capture";
+  h.seeded.length = 0; h.hide.mockClear(); h.markdown = "- final capture";
   const emittedBefore = h.emitted.length;
   h.captureApi!.submit();
   await vi.waitFor(() => expect(h.emitted.length).toBeGreaterThan(emittedBefore));
   const request = h.emitted.filter((e) => e.event === "quick-capture").at(-1)!.payload as { id: string };
   h.listeners.get("quick-capture-ack")!({ payload: { id: request.id, ok: true } });
   await vi.waitFor(() => expect(h.hide).toHaveBeenCalledOnce());
-  expect(h.setRaw).toEqual(["scratch-root"]);
+  expect(h.seeded).toEqual(["scratch"]);
   expect(document.querySelector<HTMLInputElement>(".capture-title")!.value).toBe("");
 });
 
 
 it("L9-08: a timeout retry retains the original payload while later edits stay in the scratch", async () => {
   h.markdown = "- timed out capture";
-  h.setRaw.length = 0;
+  h.setRaw.length = h.seeded.length = 0;
   h.hide.mockClear();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
@@ -142,6 +147,7 @@ it("L9-08: a timeout retry retains the original payload while later edits stay i
     h.listeners.get("quick-capture-ack")!({ payload: { id: request.id, ok: true } });
     await Promise.resolve();
     expect(h.setRaw).toEqual([]);
+    expect(h.seeded).toEqual([]);
     expect(h.hide).not.toHaveBeenCalled();
   } finally { vi.useRealTimers(); }
 });

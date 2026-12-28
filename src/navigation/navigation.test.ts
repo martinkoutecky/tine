@@ -1,6 +1,7 @@
 // The door's contract over generated inputs: every target kind × every destination × the pane options. Each case
 // starts from one pane (or two, main focused) showing "Start", runs `open` once, and checks the opened route's
 // name and fields, where it landed (pane, tab, active or not, sidebar item) and which pane is focused afterwards.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { installPageIndex } from "../pageIndex";
@@ -107,12 +108,12 @@ beforeEach(() => {
   resetStore();
   setDoc({
     byId: {
-      [LOADED]: { id: LOADED, raw: "b1", collapsed: false, parent: null, page: "Notes", children: [] },
-      [DRAFT]: { id: DRAFT, raw: "Draft text", collapsed: false, parent: null, page: "Draft", children: [] },
+      [LOADED]: { id: LOADED, raw: "b1", collapsed: false, parent: null, page: "Notes", children: [], ...blockNow() },
+      [DRAFT]: { id: DRAFT, raw: "Draft text", collapsed: false, parent: null, page: "Draft", children: [], ...blockNow() },
     },
     pages: [
-      { name: "Notes", kind: "page", title: "Notes", preBlock: null, roots: [LOADED], format: "md", readOnly: false, guide: false, id: "pages/Notes.md" },
-      { name: "Draft", kind: "page", title: "Draft", preBlock: null, roots: [DRAFT], format: "md", readOnly: false, guide: false },
+      { name: "Notes", kind: "page", title: "Notes", preBlock: null, roots: [LOADED], format: "md", readOnly: false, guide: false, id: "pages/Notes.md", ...pageNow() },
+      { name: "Draft", kind: "page", title: "Draft", preBlock: null, roots: [DRAFT], format: "md", readOnly: false, guide: false, ...pageNow() },
     ],
     feed: [],
     loaded: true,

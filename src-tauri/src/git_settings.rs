@@ -20,16 +20,16 @@ fn tokens(app: &tauri::AppHandle) -> Option<Tokens> {
     crate::graph::checkpoint_app_data(app).map(Tokens::new)
 }
 
-fn read(app: &tauri::AppHandle, root: &Path) -> GitSettings {
+fn read(app: &tauri::AppHandle, slot: &GraphSlot) -> GitSettings {
     crate::settings::settings_path(app)
         .and_then(|p| crate::settings::read_settings_value_at(&p))
-        .map(|json| autocommit::settings_from_json(&json, root))
+        .map(|json| autocommit::settings_from_json(&json, &slot.key))
         .unwrap_or_default()
 }
 
 /// At bind: start the graph's autocommit worker with its settings.
 pub(crate) fn bound(app: &tauri::AppHandle, slot: &Arc<GraphSlot>) {
-    let settings = read(app, &slot.root_key);
+    let settings = read(app, slot);
     let credentials: Arc<dyn Credentials> = match tokens(app) {
         Some(tokens) => Arc::new(tokens),
         None => Arc::new(NoCredentials),
@@ -38,20 +38,11 @@ pub(crate) fn bound(app: &tauri::AppHandle, slot: &Arc<GraphSlot>) {
     prepare_ignore(app, slot, settings);
 }
 
-/// A moved graph keeps its choice; its old folder is left with the default.
-pub(crate) fn follow(json: &mut serde_json::Value, old: &Path, new: &Path) {
-    let settings = autocommit::settings_from_json(json, old);
-    if settings != GitSettings::default() {
-        autocommit::settings_into_json(json, new, settings);
-        autocommit::settings_into_json(json, old, GitSettings::default());
-    }
-}
-
 /// Stop the background commits and sync of a folder whose graph is leaving
 /// it, or give them back (`json`: the device settings).
-pub(crate) fn set_leaving(root: &Path, json: Option<&serde_json::Value>) {
-    let settings = json.map(|json| autocommit::settings_from_json(json, root));
-    autocommit::set_settings(root, settings.unwrap_or_default());
+pub(crate) fn set_leaving(slot: &GraphSlot, json: Option<&serde_json::Value>) {
+    let settings = json.map(|json| autocommit::settings_from_json(json, &slot.key));
+    autocommit::set_settings(&slot.root_key, settings.unwrap_or_default());
 }
 
 fn prepare_ignore(app: &tauri::AppHandle, slot: &GraphSlot, settings: GitSettings) {
@@ -59,7 +50,8 @@ fn prepare_ignore(app: &tauri::AppHandle, slot: &GraphSlot, settings: GitSetting
         return;
     }
     let app_data = crate::graph::checkpoint_app_data(app);
-    let result = prepare_git_ignore(&slot.store, &slot.root_key, app_data.as_deref(), &GIT);
+    let (store, root) = (&slot.store, &slot.root_key);
+    let result = prepare_git_ignore(store, root, &slot.key, app_data.as_deref(), &GIT);
     autocommit::report_ignore_setup(&slot.root_key, result, &GIT);
 }
 
@@ -68,19 +60,19 @@ fn status(app: &tauri::AppHandle, root: &Path, settings: GitSettings) -> GitStat
 }
 
 pub(crate) fn autocommit_status(app: &tauri::AppHandle, slot: &GraphSlot) -> GitStatus {
-    status(app, &slot.root_key, read(app, &slot.root_key))
+    status(app, &slot.root_key, read(app, slot))
 }
 
 /// The sync problem the app shows outside Settings
 /// ([`tine_owner::git_status::notice_for`] the device's policy).
 pub(crate) fn sync_notice(app: &tauri::AppHandle, slot: &GraphSlot) -> Option<SyncStatus> {
-    tine_owner::git_status::notice_for(read(app, &slot.root_key).policy, &slot.root_key)
+    tine_owner::git_status::notice_for(read(app, slot).policy, &slot.root_key)
 }
 
 /// "Sync now": commit pending changes, then one sync cycle, on the graph's
 /// git thread. Answers at once; the status shows the cycle running.
 pub(crate) fn sync_now(app: &tauri::AppHandle, slot: &GraphSlot) -> Result<GitStatus, String> {
-    let settings = read(app, &slot.root_key);
+    let settings = read(app, slot);
     if !settings.policy.syncs() {
         return Err("Choose a sync option first.".into());
     }
@@ -98,7 +90,7 @@ pub(crate) fn disable_line_endings(
         .check_graph_root()
         .map_err(|e| format!("{e:?}"))?;
     git_sync::line_endings::disable(&slot.root_key, &GIT)?;
-    let settings = read(app, &slot.root_key);
+    let settings = read(app, slot);
     if settings.policy.syncs() {
         autocommit::request_sync(&slot.root_key);
     }
@@ -117,7 +109,7 @@ pub(crate) fn remove_stale_lock(
         .check_graph_root()
         .map_err(|e| format!("{e:?}"))?;
     tine_owner::git_stale_lock::remove(&slot.root_key, token, &GIT).map_err(|why| why.message())?;
-    let settings = read(app, &slot.root_key);
+    let settings = read(app, slot);
     autocommit::lock_removed(&slot.root_key, settings.policy.syncs());
     Ok(status(app, &slot.root_key, settings))
 }
@@ -135,7 +127,7 @@ pub(crate) fn sign_in(
         token,
     )?;
     // A sync that waited for the sign-in runs now rather than after its back-off.
-    if read(app, &slot.root_key).policy.syncs() {
+    if read(app, slot).policy.syncs() {
         autocommit::request_sync(&slot.root_key);
     }
     Ok(autocommit_status(app, slot))
@@ -171,7 +163,7 @@ pub(crate) fn set_autocommit(
         }
     }
     crate::settings::update_settings(app, |json| {
-        autocommit::settings_into_json(json, &slot.root_key, settings)
+        autocommit::settings_into_json(json, &slot.key, settings)
     })?;
     autocommit::set_settings(&slot.root_key, settings);
     prepare_ignore(app, slot, settings);

@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { openCalmQuery } from "../tests/calmQueryActions";
 // Ported from master src/query/QueryCrossingNotice.test.tsx.
 // **The user half of the persisted-form crossing (SPEC §4.3 "Notice", §7.5; T3).**
@@ -75,19 +76,19 @@ async function settle(): Promise<void> {
 function page(roots: string[]): FeedPage {
   return {
     name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-    roots, format: "md", readOnly: false, guide: false,
+    roots, format: "md", readOnly: false, guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string): StoreNode {
-  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [] };
+  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() };
 }
 
 function groups(): RefGroup[] {
   return [{
     page: "Sheet",
     kind: "page",
-    blocks: [{ id: "todo", raw: "TODO A tracked row", collapsed: false, children: [] }],
+    blocks: [{ id: "todo", raw: "TODO A tracked row", collapsed: false, children: [] }], ...readNow(),
   }];
 }
 

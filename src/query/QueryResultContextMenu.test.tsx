@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { maybeEditorIn } from "../tests/editorDriver";
 // GH #726: right-clicking a block inside a query's results opened the block
 // menu of the QUERY HOST (the nested row's handler ran, then the host row's
@@ -82,21 +83,21 @@ describe("query results (GH #726)", () => {
     vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Src", kind: "page", blocks: [
       { id: "hit", raw: "WAITING result block", collapsed: false, marker: "WAITING",
         children: [{ id: "hit-kid", raw: "result child", collapsed: false, children: [] }] },
-    ] }]) }));
+    ], ...readNow() }]) }));
   });
 
   function loadGraph(macro: string) {
     setDoc({
       byId: {
-        query: { id: "query", raw: macro, parent: null, children: [], page: "Host", collapsed: false },
-        after: { id: "after", raw: "after the query", parent: null, children: [], page: "Host", collapsed: false },
-        before: { id: "before", raw: "sibling before", parent: null, children: [], page: "Src", collapsed: false },
-        hit: { id: "hit", raw: "WAITING result block", parent: null, children: ["hit-kid"], page: "Src", collapsed: false },
-        "hit-kid": { id: "hit-kid", raw: "result child", parent: "hit", children: [], page: "Src", collapsed: false },
+        query: { id: "query", raw: macro, parent: null, children: [], page: "Host", collapsed: false, ...blockNow() },
+        after: { id: "after", raw: "after the query", parent: null, children: [], page: "Host", collapsed: false, ...blockNow() },
+        before: { id: "before", raw: "sibling before", parent: null, children: [], page: "Src", collapsed: false, ...blockNow() },
+        hit: { id: "hit", raw: "WAITING result block", parent: null, children: ["hit-kid"], page: "Src", collapsed: false, ...blockNow() },
+        "hit-kid": { id: "hit-kid", raw: "result child", parent: "hit", children: [], page: "Src", collapsed: false, ...blockNow() },
       },
       pages: [
-        { name: "Host", title: "Host", kind: "page", roots: ["query", "after"], preBlock: null, format: "md", readOnly: false, guide: false },
-        { name: "Src", title: "Src", kind: "page", roots: ["before", "hit"], preBlock: null, format: "md", readOnly: false, guide: false },
+        { name: "Host", title: "Host", kind: "page", roots: ["query", "after"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() },
+        { name: "Src", title: "Src", kind: "page", roots: ["before", "hit"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() },
       ],
       feed: ["Host"], loaded: true,
     });
@@ -146,8 +147,8 @@ describe("query results (GH #726)", () => {
     vi.spyOn(backend(), "getPage").mockImplementation(() => new Promise(() => {}));
     vi.spyOn(backend(), "getPageByPath").mockImplementation(() => new Promise(() => {}));
     setDoc({
-      byId: { query: { id: "query", raw: "{{tine-query @block}}", parent: null, children: [], page: "Host", collapsed: false } },
-      pages: [{ name: "Host", title: "Host", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }],
+      byId: { query: { id: "query", raw: "{{tine-query @block}}", parent: null, children: [], page: "Host", collapsed: false, ...blockNow() } },
+      pages: [{ name: "Host", title: "Host", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Host"], loaded: true,
     });
     const { root, dispose } = mountHost();
@@ -180,8 +181,8 @@ describe("query results (GH #726)", () => {
     vi.spyOn(backend(), "getPage").mockImplementation(() => new Promise(() => {}));
     vi.spyOn(backend(), "getPageByPath").mockImplementation(() => new Promise(() => {}));
     setDoc({
-      byId: { query: { id: "query", raw: "{{tine-query @block}}\ntine.view:: table", parent: null, children: [], page: "Host", collapsed: false } },
-      pages: [{ name: "Host", title: "Host", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }],
+      byId: { query: { id: "query", raw: "{{tine-query @block}}\ntine.view:: table", parent: null, children: [], page: "Host", collapsed: false, ...blockNow() } },
+      pages: [{ name: "Host", title: "Host", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Host"], loaded: true,
     });
     const { root, dispose } = mountHost();
@@ -278,7 +279,7 @@ describe("block embeds (GH #726 sweep)", () => {
   beforeEach(() => {
     vi.stubGlobal("IntersectionObserver", AllNearObserver);
     const target = leaf("target", "embedded root", [leaf("kid", "embedded child")]);
-    const group: RefGroup = { page: "HostPage", kind: "page", blocks: [{ ...target, children: [] }] };
+    const group: RefGroup = { page: "HostPage", kind: "page", blocks: [{ ...target, children: [] }], ...readNow() };
     vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map((id) => (id === "target" ? group : null)));
     loadSingle({ name: "HostPage", kind: "page", title: "HostPage", pre_block: null, blocks: [leaf("host", "{{embed ((target))}}"), target] });
   });

@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
@@ -43,8 +44,8 @@ async function mount(view: () => any) {
   disposers.push(render(view, host));
   return host;
 }
-function fixture(format: Format) {
-  const properties: [string, string][] = [["id", id], ["ls-type", "annotation"], ["hl-page", "2"], ["hl-type", "area"], ["hl-stamp", "1730000000000"]];
+function fixture(format: Format, written = id) {
+  const properties: [string, string][] = [["id", written], ["ls-type", "annotation"], ["hl-page", "2"], ["hl-type", "area"], ["hl-stamp", "1730000000000"]];
   const raw = format === "md" ? "\n" + properties.map(([k, v]) => `${k}:: ${v}`).join("\n")
     : `\n:PROPERTIES:\n${properties.map(([k, v]) => `:${k}: ${v}`).join("\n")}\n:END:`;
   const block: BlockDto = { id, raw, properties, collapsed: false, children: [] };
@@ -63,7 +64,7 @@ describe("PDF area images wherever their block renders (GH #869)", () => {
         if (surface === "source") { setDoc("pages", []); ensurePageLoaded(source); }
         const host = await mount(() => surface === "reference" ? <AstBody raw={`((${id}))`} format={format} />
           : surface === "embed" ? <EmbedMacro body={`embed ((${id}))`} />
-          : surface === "preview" ? <RefBlocks blocks={[block]} page={page} /> : <Block id={id} />);
+          : surface === "preview" ? <RefBlocks readAt={readNow().readAt} blocks={[block]} page={page} /> : <Block id={id} />);
         await vi.waitFor(() => expect(host.querySelector("img")?.getAttribute("src")).toBe("blob:crop"));
         expect(host.textContent).not.toMatch(/:PROPERTIES:|:END:|hl-stamp|hl-type/);
         expect(acquireAssetBlob).toHaveBeenCalledWith(`nested_book/2_${id}_1730000000000.png`);
@@ -75,6 +76,20 @@ describe("PDF area images wherever their block renders (GH #869)", () => {
         });
       });
     }
+  }
+  for (const surface of ["reference", "embed", "preview", "source"] as const) {
+    it(`${surface}: the picture is asked for under the id as the block spells it, the highlight under the one spelling`, async () => {
+      const letters = "86900000-0000-4000-8000-00000000abcd", upper = letters.toUpperCase();
+      const { block, source } = fixture("md", upper);
+      block.id = letters;
+      setDoc("pages", [{ name: page, kind: "page", format: "md", preBlock: source.pre_block, roots: [], readOnly: false, guide: false } as any]);
+      if (surface === "source") { setDoc("pages", []); ensurePageLoaded(source); }
+      const host = await mount(() => surface === "reference" ? <AstBody raw={`((${letters}))`} />
+        : surface === "embed" ? <EmbedMacro body={`embed ((${letters}))`} />
+        : surface === "preview" ? <RefBlocks readAt={readNow().readAt} blocks={[block]} page={page} /> : <Block id={letters} />);
+      await vi.waitFor(() => expect(acquireAssetBlob).toHaveBeenCalledWith(`nested_book/2_${upper}_1730000000000.png`));
+      if (surface !== "reference") expect(host.querySelector<HTMLElement>("[data-highlight-id]")!.dataset.highlightId).toBe(letters);
+    });
   }
   it("keeps an explicit reference alias as its authored label", async () => {
     fixture("md");

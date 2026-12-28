@@ -23,7 +23,7 @@ describe("PDF pinch state", () => {
     expect(finish).toHaveBeenCalledTimes(1);
     expect(finish.mock.calls[0][0].scale).toBe(2.25);
   });
-  it.each([[1000, 4], [1, 0.4]])("clamps a %spx separation to %s", (distance, scale) => {
+  it.each([[1000, 4], [1, 0.2]])("clamps a %spx separation to %s", (distance, scale) => {
     const { pinch, preview } = setup();
     pinch.update(points(100), "start");
     pinch.update(points(distance), "move");

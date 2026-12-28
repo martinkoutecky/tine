@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../../text/parse";
@@ -24,14 +25,14 @@ describe("today task summary", () => {
       roots: ["todo", "done", "plain"],
       format: "md",
       readOnly: false,
-      guide: false,
+      guide: false, ...pageNow(),
     };
     setDoc({
       byId: {
-        todo: { id: "todo", raw: "TODO Parent", collapsed: false, parent: null, page: page.name, children: ["doing"] },
-        doing: { id: "doing", raw: "DOING Child", collapsed: false, parent: "todo", page: page.name, children: [] },
-        done: { id: "done", raw: "DONE Finished", collapsed: false, parent: null, page: page.name, children: [] },
-        plain: { id: "plain", raw: "Notes", collapsed: false, parent: null, page: page.name, children: [] },
+        todo: { id: "todo", raw: "TODO Parent", collapsed: false, parent: null, page: page.name, children: ["doing"], ...blockNow() },
+        doing: { id: "doing", raw: "DOING Child", collapsed: false, parent: "todo", page: page.name, children: [], ...blockNow() },
+        done: { id: "done", raw: "DONE Finished", collapsed: false, parent: null, page: page.name, children: [], ...blockNow() },
+        plain: { id: "plain", raw: "Notes", collapsed: false, parent: null, page: page.name, children: [], ...blockNow() },
       },
       pages: [page],
       feed: [page.name],

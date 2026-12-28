@@ -1,6 +1,7 @@
 // og 15a K17a: an open sheet prop-cell draft pins its row's page in the working
 // set, so loading many other pages cannot evict the row and silently discard
 // the typed draft. Eviction runs through the real ensurePageLoaded path.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("../interface/backend", async (importOriginal) => ({ ...(await importOriginal<typeof import("../interface/backend")>()), isTauri: () => true }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
@@ -22,9 +23,9 @@ beforeAll(async () => { await initParser(); });
 afterEach(() => { resetStore(); document.body.innerHTML = ""; });
 
 const page = (name: string, roots: string[]): FeedPage =>
-  ({ name, kind: "page", title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false });
+  ({ name, kind: "page", title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() });
 const node = (id: string, raw: string, pageName: string): StoreNode =>
-  ({ id, raw, collapsed: false, parent: null, page: pageName, children: [] });
+  ({ id, raw, collapsed: false, parent: null, page: pageName, children: [], ...blockNow() });
 const filler = (name: string): PageDto =>
   ({ name, kind: "page", title: name, pre_block: null, blocks: [{ id: `${name}-b`, raw: `${name} body`, collapsed: false, children: [] }] } as PageDto);
 
@@ -33,7 +34,7 @@ describe("sheet prop-cell draft and working-set eviction (K17a)", () => {
     setDoc({ byId: { table: node("table", "Table\ntine.view:: table", "Sheet"), r1: node("r1", "Row one\nowner:: old", "Remote") },
       pages: [page("Sheet", ["table"]), page("Remote", ["r1"])], feed: ["Sheet"], loaded: true });
     // Query rows carry the provenance of the settled answer that produced them.
-    const groups = ResultsTicket.capture().adopt<RefGroup[]>([{ page: "Remote", kind: "page", blocks: [{ id: "r1", raw: "Row one\nowner:: old", collapsed: false, children: [] }] }])!;
+    const groups = ResultsTicket.capture().adopt<RefGroup[]>([{ page: "Remote", kind: "page", blocks: [{ id: "r1", raw: "Row one\nowner:: old", collapsed: false, children: [] }], ...readNow() }])!;
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <SheetTable ownerId="table" rowSource="query" groups={groups} />, root);

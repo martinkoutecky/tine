@@ -1,3 +1,6 @@
+import { graphConfig } from "../graphSession";
+import { isLinkablePropertyKey, propertyValueFace } from "../render/block";
+import type { Format } from "../text/ast";
 import type { FieldType } from "./config";
 import { isFormulaField, type FieldId, type FieldValue } from "./fields";
 import { formulaValueText } from "./formulaEval";
@@ -31,7 +34,7 @@ function formulaCellView(value: FormulaValue | null): CellView {
   }
 }
 
-function propCellView(type: FieldType | undefined, value: FieldValue): CellView {
+function propCellView(key: string, type: FieldType | undefined, value: FieldValue, format: Format | null): CellView {
   const raw = (value.raw ?? value.text).trim();
   if (type === "checkbox") {
     const lower = raw.toLowerCase();
@@ -40,15 +43,19 @@ function propCellView(type: FieldType | undefined, value: FieldValue): CellView 
   if ((type === "date" || type === "datetime") && parseIsoDateLike(raw) !== null) return { k: "date", cls: "scheduled", text: raw };
   if (isEnumFieldType(type) && type.enum.includes(raw)) return { k: "chips", values: [raw] };
   if (type === "list") {
-    const values = raw.split(",").map((v) => v.trim()).filter(Boolean);
+    // How the value reads is the property row's answer; a key only the sheet calls a list is split at commas.
+    const linkable = graphConfig().linkable_property_keys;
+    const face = propertyValueFace(key, raw, format ?? "md", linkable);
+    const values = typeof face !== "string" ? face
+      : face === "literal" || isLinkablePropertyKey(key, linkable) ? [] : raw.split(",").map((v) => v.trim()).filter(Boolean);
     if (values.length > 0) return { k: "chips", values };
   }
   if (type === "ref" && /^\[\[[^\]\n\r]+\]\]$/.test(raw)) return { k: "inline", text: raw };
   return { k: "inline", text: value.text };
 }
 
-/** Presentation of one cell; O(value length), pure. */
-export function cellView(field: FieldId, type: FieldType | undefined, value: FieldValue | null, formulaValue?: FormulaValue | null): CellView {
+/** Presentation of one cell; O(value length + configured keys), no I/O. */
+export function cellView(field: FieldId, type: FieldType | undefined, value: FieldValue | null, format: Format | null, formulaValue?: FormulaValue | null): CellView {
   if (isFormulaField(field)) return formulaCellView(formulaValue ?? null);
   if (!value) return { k: "none" };
   const text = value.text ?? "";
@@ -59,6 +66,6 @@ export function cellView(field: FieldId, type: FieldType | undefined, value: Fie
     case "deadline": return { k: "date", cls: "deadline", text };
     case "tags": return { k: "chips", values: (value.items ?? (value.raw ?? "").split(/\s+/)).filter(Boolean).map((t) => `#${t}`) };
     case "page": return { k: "inline", text };
-    default: return field.startsWith("prop:") ? propCellView(type, value) : { k: "none" };
+    default: return field.startsWith("prop:") ? propCellView(field.slice(5), type, value, format) : { k: "none" };
   }
 }

@@ -35,7 +35,7 @@ impl<F: ConformanceIo> Driver<F> {
             &page,
             job.bytes.as_deref(),
             None,
-            None,
+            false,
             source.as_ref(),
         ) {
             Ok(occupant) => occupant,

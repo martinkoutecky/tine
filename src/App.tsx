@@ -40,7 +40,7 @@ import { installPageIndex } from "./pageIndex";
 import { installNameIndex } from "./nameIndex";
 import { t, msg } from "./i18n";
 import { reloadTine, scheduleAutomaticUpdateCheck, setUpdateExitGuard } from "./update";
-import { flushCssEditor } from "./prefs/cssEditor";
+import { flushKeptTexts, keptPlaceName } from "./keptText";
 import { WelcomeLayer } from "./components/Welcome";
 import { FailureBoundary } from "./components/FailureBoundary";
 import {
@@ -55,7 +55,7 @@ import { mobileDrawerMode, pdfTakesOverPane, tabStripFits, type InvalidRoute, ty
 import { theme, toggleTheme, sidebarOpen, toggleSidebar, rightSidebarOpen, toggleRightSidebar, openSwitcher, sidebarWidth, openSettings, settingsOpen, welcomeOpen, closeWelcome, shortcutOverrides, wideMode, documentMode, focusMode, dimInactiveBlocks, exitFocusMode, installBackupFailureFeedback, refreshSyncConflicts, activeDrawer, completeActiveLeftNavigation, dismissMobileDrawer, setLeftSidebarOpen, restoreDrawerFocus } from "./ui";
 import { setGraphTransitioning, graphConfig, graphMeta, firstLoadDone, setFirstLoadDone, graphEpoch, setStartupOpenFailure } from "./graphSession";
 import { openShareDialog } from "./shareState";
-import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, loadedPage, endEdit } from "./document";
+import { applyGraphChange, installAliasDraftRouteHandler, installExternalChangeUiHandler, flushAll, readUnsavedReport, subscribeOwnerFlush, endEdit } from "./document";
 
 installAliasDraftRouteHandler((name, kind) => open(fromRow({ name, pageKind: kind })));
 import { pushToast } from "./toasts";
@@ -65,9 +65,9 @@ import { GraphTransitionShield } from "./components/GraphTransitionShield";
 import { OwnerProtectionNotice } from "./components/OwnerProtectionNotice";
 import { GitSyncNotice } from "./components/GitSyncNotice";
 import { dragOpeningMobileDrawer, settleMobileDrawer } from "./mobileDrawerMotion";
-import { dismissTopTransient, installBlockSelectionDrag, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, topTransientLayer } from "./actions";
+import { dismissTopTransient, paneSurface, installEdgeSwipe, paneSel, samePaneTarget, topTransientLayer } from "./actions";
 import { shortcutKey } from "./base/shortcutKey";
-import { installQuickCaptureReceiver } from "./quickCaptureReceiver";
+import { installQuickCaptureReceiver, unsavedCaptures } from "./quickCaptureReceiver";
 export { installQuickCaptureReceiver } from "./quickCaptureReceiver";
 import { backend, isTauri, subscribeAndroidSafeBack, isPublishedExport } from "./interface";
 import { openPublishedPermalink, publishedPermalinkForWorkspace, replacePublishedPermalink } from "./publishedPermalink";
@@ -75,10 +75,10 @@ import { maybeShowDefenderHint } from "./defenderHint";
 import { maybeShowGitIgnoreNotice } from "./gitIgnoreNotice";
 import { bindingOwner, graphOwner, latestOwner, ownedWhen, readOwned, readOwnedResource, writeOwned, type Owned, type Owner } from "./owned";
 import { focusedSurfaceOwner, holdReadingPlace } from "./navigation";
-import { anchorDecision } from "./names";
-import { parserFailed } from "./text/parse";
+import { anchorDecision, isGuide } from "./names";
+import { ParserFailedNotice } from "./components/ParserFailedNotice";
 import { warnIfSoftwareRendering } from "./gpu";
-import { initSmoothScroll } from "./prefs/smoothScroll";
+import { initSmoothScroll, smoothScroller } from "./prefs/smoothScroll";
 import { captureRenderedCommentSelection, initCommentIdentity, initCommentNamePrompt, openSelectedComment, probeGraphGit } from "./comments";
 import { MobileKeyboardToolbar, initCm6EditorSetting, preloadChosenEditor } from "./editor";
 import { dbg, recordDiagnostic, recordSessionActive } from "./debug";
@@ -99,6 +99,8 @@ import { MAIN_WINDOW_ID, isElementNode, isHTMLElementNode, isNodeValue, mainWind
 
 
 let lastDiscardPages = 0;
+/** The typed texts that the last flush could not keep, in this window and in Quick Capture. */
+let lostTexts: readonly Parameters<typeof keptPlaceName>[0][] = [];
 
 /** The single persistence transaction used by both desktop close and Android
  * root Back.  Callers choose only the final platform action. */
@@ -115,9 +117,10 @@ export const safeClose = createSafeCloseCoordinator({
   },
   flushPdfWork: drainPdfWork,
   flushAll: async () => {
-    const cssSaved = await flushCssEditor();
-    const pagesSaved = await flushAll();
-    return cssSaved && pagesSaved;
+    // The texts at once, and again what was typed while the pages were saved.
+    const [pagesSaved, captures] = await Promise.all([flushAll(), unsavedCaptures(), flushKeptTexts()]);
+    lostTexts = [...await flushKeptTexts(), ...captures.map((title) => ({ place: { kind: "capture" as const, title } }))];
+    return pagesSaved && !lostTexts.length;
   },
   // GH #540: name the pages at risk; "Go back" opens the recovery panel (D-20261018-UI2c).
   // Single host-authoritative ask (`readUnsavedReport`): cached count feeds `recordDiscard`
@@ -125,12 +128,12 @@ export const safeClose = createSafeCloseCoordinator({
   confirmDiscard: async (reason) => {
     const report = await readUnsavedReport();
     lastDiscardPages = report.complete ? report.entries.length : -1;
-    const list = report.entries.map((p) => `• ${p.name} — ${t("unsaved-recovery-state", { state: p.state })}`).join("\n");
+    const list = report.entries.map((p) => `• ${p.name} — ${t("unsaved-recovery-state", { state: p.state })}`).concat(lostTexts.map((text) => `• ${keptPlaceName(text)} — ${t("unsaved-recovery-state", { state: "Not saved" })}`)).join("\n");
     const inventory = report.complete ? (list || "empty")
       : [t("app-quit-host-unreachable"), list].filter(Boolean).join("\n");
     return backend().confirm(
       t("app-quit-without-saving-body", { reason, inventory }),
-      { title: t("app-quit-without-saving-title", { count: report.complete ? report.entries.length : 0 }), okLabel: t("confirm-discard-and-quit"), cancelLabel: t("confirm-go-back") },
+      { title: t("app-quit-without-saving-title", { count: report.complete && !lostTexts.length ? report.entries.length : 0 }), okLabel: t("confirm-discard-and-quit"), cancelLabel: t("confirm-go-back") },
     );
   },
   onDiscardDeclined: () => openUnsavedRecovery(),
@@ -352,6 +355,7 @@ function PaneScroller(props: {
   };
   onMount(() => {
     onCleanup(holdReadingPlace(scroller));
+    onCleanup(smoothScroller(scroller));
     measure();
     const cancelFrame = requestFrame(scroller, measure);
     const observer = newResizeObserver(scroller, measure);
@@ -577,8 +581,8 @@ export function App(): JSX.Element {
   // Every graph window mounts App and owns its own page-host client. Split panes
   // share it; the capture mini-window owns only an unsaved scratch page.
   const flushEverything = async () => {
-    const [pagesSaved, cssSaved] = await Promise.all([flushAll(), flushCssEditor()]);
-    return pagesSaved && cssSaved;
+    const [pagesSaved, lost] = await Promise.all([flushAll(), flushKeptTexts()]);
+    return pagesSaved && !lost.length;
   };
   onMount(() => onCleanup(installBackgroundFlush({
     endEdit: () => endEdit("graph-switch"),
@@ -608,7 +612,7 @@ export function App(): JSX.Element {
   // The page the focused pane shows, when it is one the user can share (not the bundled Guide).
   const sharePage = (): string | null => {
     const page = routedPage();
-    return page && !loadedPage(page.name)?.guide ? page.name : null;
+    return page && !isGuide(page.name) ? page.name : null;
   };
   const topbarActions = {
     calendar: () => openCalendarJump(),
@@ -1079,10 +1083,6 @@ export function App(): JSX.Element {
     onCleanup(() => unlisten());
   });
 
-  // Mouse-drag block selection: a drag that crosses a block boundary switches
-  // from in-textarea text selection to whole-block selection (OG behavior).
-  onMount(() => onCleanup(installBlockSelectionDrag()));
-
   // Interface zoom (Ctrl +/-/0): restore the saved level, track which pane is
   // focused, and own the zoom keys when the notes pane is active (the PDF pane
   // keeps them for its own zoom).
@@ -1114,7 +1114,6 @@ export function App(): JSX.Element {
         title={t("navigation-search-title")}
         aria-label={t("navigation-search")}
         data-search-trigger
-        data-pane-focus-neutral
         onClick={() => openSwitcher()}
       >
         <svg viewBox="0 0 24 24" class="nav-icon">
@@ -1125,7 +1124,6 @@ export function App(): JSX.Element {
       <button
         class="icon-btn topbar-navigation-action"
         title={t("command-go-backward")}
-        data-pane-focus-neutral
         disabled={!currentRouter().canGoBack()}
         onClick={topbarActions.back}
       >
@@ -1136,7 +1134,6 @@ export function App(): JSX.Element {
       <button
         class="icon-btn topbar-navigation-action"
         title={t("command-go-forward")}
-        data-pane-focus-neutral
         disabled={!currentRouter().canGoForward()}
         onClick={topbarActions.forward}
       >
@@ -1166,7 +1163,7 @@ export function App(): JSX.Element {
       <FailureBoundary region="The calendar"><CalendarJump triggerClass="topbar-optional-action" triggerStyle={toolbar.style("calendar")} onOpenReady={(open) => { openCalendarJump = open; }} /></FailureBoundary>
     ),
     "journals": () => (
-      <button class="icon-btn topbar-optional-action" data-toolbar-action="journals" style={toolbar.style("journals")} title={t("app-journals")} data-pane-focus-neutral onClick={topbarActions.journals}
+      <button class="icon-btn topbar-optional-action" data-toolbar-action="journals" style={toolbar.style("journals")} title={t("app-journals")} onClick={topbarActions.journals}
         onMouseDown={(e) => linkMouseDown(e, false)} onAuxClick={(e) => linkAuxClick(e, () => topbarActions.journals(e))}>
         <JournalsIcon />
       </button>
@@ -1174,7 +1171,7 @@ export function App(): JSX.Element {
     "share": () => (
       <Show when={!isPublishedExport()}>
         <button class="icon-btn topbar-optional-action topbar-share" data-toolbar-action="share" style={toolbar.style("share")} title={sharePage() ? t("share-topbar-title") : t("share-dialog-no-page")}
-          aria-label={t("share-topbar-title")} data-pane-focus-neutral disabled={!sharePage()} onClick={topbarActions.share}>
+          aria-label={t("share-topbar-title")} disabled={!sharePage()} onClick={topbarActions.share}>
           <ShareIcon />
         </button>
       </Show>
@@ -1228,9 +1225,7 @@ export function App(): JSX.Element {
         "dim-mode": dimInactiveBlocks(),
       }}
     >
-      <Show when={parserFailed()}>
-        <DrawerBackground class="parser-error-banner" blockedBy="any" role="alert">{t("app-the-block-renderer-failed-to-load")}</DrawerBackground>
-      </Show>
+      <FailureBoundary region="The renderer notice"><ParserFailedNotice /></FailureBoundary>
       <FailureBoundary region="The graph operation notice"><GraphTransitionShield /></FailureBoundary>
         <MobileDrawerPanel
           open={sidebarOpen()}

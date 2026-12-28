@@ -183,7 +183,7 @@ fn static_site(root: &Path, files: &[(&str, &str)]) -> BTreeMap<String, String> 
 }
 
 #[test]
-fn a_static_site_reads_macro_names_in_any_case_and_embeds_only_literal_video() {
+fn a_static_site_reads_macro_names_exactly_and_embeds_only_literal_video() {
     let _integration_guard = crate::integration_lock();
     let scratch = tempfile::tempdir().unwrap();
     let site = static_site(
@@ -195,7 +195,7 @@ fn a_static_site_reads_macro_names_in_any_case_and_embeds_only_literal_video() {
             ("logseq/config.edn", CONFIG),
             (
                 "pages/Host.md",
-                "public:: true\n\n- {{EMBED [[Target]]}}\n- {{Embed [[Secret]]}}\n- {{Namespace Target}}\n- {{Video https://youtu.be/dQw4w9WgXcQ}}\n- {{video-x https://youtu.be/dQw4w9WgXcQ}}\n",
+                "public:: true\n\n- {{embed [[Target]]}}\n- {{embed [[Secret]]}}\n- {{Embed [[Target]]}}\n- {{namespace Target}}\n- {{Video https://youtu.be/dQw4w9WgXcQ}}\n- {{video-x https://youtu.be/dQw4w9WgXcQ}}\n",
             ),
         ],
     );
@@ -203,8 +203,12 @@ fn a_static_site_reads_macro_names_in_any_case_and_embeds_only_literal_video() {
     assert!(html.contains("EMBEDDED BODY"), "{html}");
     assert!(html.contains("href=\"target-child.html\""), "{html}");
     assert!(!html.contains("PRIVATE BODY"), "{html}");
-    for raw in ["Video", "video-x"] {
-        let raw = format!("{{{{{raw} https://youtu.be/dQw4w9WgXcQ}}}}");
+    for raw in [
+        "Embed [[Target]]",
+        "Video https://youtu.be/dQw4w9WgXcQ",
+        "video-x https://youtu.be/dQw4w9WgXcQ",
+    ] {
+        let raw = format!("{{{{{raw}}}}}");
         assert!(html.contains(&raw), "{raw}: {html}");
     }
     assert!(!html.contains("<iframe"), "{html}");
@@ -235,6 +239,12 @@ fn a_static_site_marks_the_exported_pages_its_favorites_open() {
             assert!(!text.contains(private), "{file} holds {private}");
         }
     }
+    let marked = marked_favorites(&site);
+    assert_eq!(marked, ["Nov 4th, 2026", "Owner", "Plain"]);
+}
+
+/// The titles a site marks as favorites, in the order it lists its pages.
+fn marked_favorites(site: &BTreeMap<String, String>) -> Vec<String> {
     let index = &site["search-index.js"];
     let pages = index.split("window.__tinePages=").nth(1).unwrap();
     let pages: Vec<Value> = serde_json::Deserializer::from_str(pages)
@@ -242,11 +252,40 @@ fn a_static_site_marks_the_exported_pages_its_favorites_open() {
         .next()
         .unwrap()
         .unwrap();
-    let marked: Vec<&str> = (pages.iter())
+    (pages.iter())
         .filter(|page| page["favorite"] == true)
-        .map(|page| page["title"].as_str().unwrap())
-        .collect();
-    assert_eq!(marked, ["Nov 4th, 2026", "Owner", "Plain"], "{pages:?}");
+        .map(|page| page["title"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// The app shows the Favorites page's rows while that page exists, and
+/// `:favorites` otherwise; a site marks the same pages. Nested rows count;
+/// block rows, labels, tasks and links with text do not.
+#[test]
+fn a_static_site_marks_the_favorites_the_app_shows() {
+    let _integration_guard = crate::integration_lock();
+    let rows = "- Label\n\t- [[Nested]]\n- [[Row]]\n- ((5cfb2cc4-2f18-4b6e-b4c0-dcf657179204))\n- TODO [[Task]]\n- [text]([[Labelled]])\n";
+    let config = "{:favorites [\"Listed\" \"Row\"] :tine/favorites-page \"Favorites\"}\n";
+    let page = |name: &'static str| (name, "public:: true\n\n- x\n");
+    let base = [
+        ("logseq/config.edn", config),
+        page("pages/Listed.md"),
+        page("pages/Row.md"),
+        page("pages/Nested.md"),
+        page("pages/Task.md"),
+        page("pages/Labelled.md"),
+    ];
+    for (favorites, expected) in [
+        (Some(rows), vec!["Nested", "Row"]),
+        (Some("- Label only\n"), vec![]),
+        (None, vec!["Listed", "Row"]),
+    ] {
+        let scratch = tempfile::tempdir().unwrap();
+        let mut files = base.to_vec();
+        files.extend(favorites.map(|rows| ("pages/Favorites.md", rows)));
+        let site = static_site(scratch.path(), &files);
+        assert_eq!(marked_favorites(&site), expected, "{favorites:?}");
+    }
 }
 
 const CONFIG: &str = "{:file/name-format :triple-lowbar}\n";

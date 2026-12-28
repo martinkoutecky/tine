@@ -15,6 +15,7 @@ import { pushToast } from "./toasts";
 export interface AssetEditorToken {
   readonly binding: Binding;
   readonly graphRoot: string | undefined;
+  readonly graphKey: string | undefined;
   readonly editor: HTMLElement;
   readonly editingBlockId: string | null;
   readonly current: () => boolean;
@@ -24,6 +25,7 @@ export function captureAssetEditor(editor: HTMLElement): AssetEditorToken {
   return {
     binding: captureBinding(),
     graphRoot: graphMeta()?.root,
+    graphKey: graphMeta()?.key,
     editor,
     editingBlockId: editingId(),
     current: captureEditInstance(),
@@ -62,7 +64,7 @@ const nextBindingGeneration = async (used: number): Promise<number> => {
  * the capture's graph is still open here; otherwise tells the user where the
  * file went and returns null. */
 export async function importCaptureToOrigin(token: AssetEditorToken, path: string, candidate: string): Promise<string | null> {
-  const origin = token.graphRoot;
+  const origin = token.graphKey;
   // Without a named graph, only the intent-time binding may receive it.
   let generation = origin === undefined ? token.binding.backendGeneration : backend().graphBindingGeneration?.() ?? 0;
   let stored: string;
@@ -78,7 +80,7 @@ export async function importCaptureToOrigin(token: AssetEditorToken, path: strin
       generation = await nextBindingGeneration(generation);
     }
   }
-  if (origin === undefined || origin === graphMeta()?.root) return stored;
+  if (origin === undefined || origin === graphMeta()?.key) return stored;
   pushToast(msg("asset-landing-saved-to-the-assets-of-graph-it-was", { stored: String(stored), graphName: String(graphName(origin)) }), "info");
   return null;
 }

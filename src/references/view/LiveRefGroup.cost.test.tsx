@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSignal, For } from "solid-js";
 import { render } from "solid-js/web";
@@ -58,7 +59,7 @@ describe("I-25 result groups defer membership work until visible", () => {
     const read = vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     const root = document.createElement("div");
     document.body.appendChild(root);
-    const dispose = render(() => <LiveRefGroup page="Source" kind="page" blocks={blocks()} surface={surface}
+    const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={blocks()} surface={surface}
       heightKey="result-owner" hostBlockId="host" />, root);
     try {
       expect(viewport.observed.size).toBe(1);
@@ -83,7 +84,7 @@ describe("I-25 result groups defer membership work until visible", () => {
     const indices = Array.from({ length: 8 }, (_, i) => i);
     const dispose = render(() => <For each={indices}>{i => {
       const group = { page: `Source ${i}`, kind: "page" as const,
-        blocks: [{ id: `hit-${i}`, raw: `Result ${i}`, children: [], collapsed: false }] };
+        blocks: [{ id: `hit-${i}`, raw: `Result ${i}`, children: [], collapsed: false }], ...readNow() };
       return surface === "query" ? <QueryGroup group={() => group} />
         : <LiveRefGroup {...group} surface={surface} />;
     }}</For>, host);
@@ -104,7 +105,7 @@ describe("I-25 result groups defer membership work until visible", () => {
     const read = vi.spyOn(backend(), "getPage").mockImplementation(() => new Promise(resolve => complete.push(() => resolve(null))));
     const host = document.createElement("div");
     document.body.append(host);
-    const dispose = render(() => <LiveRefGroup surface="query" page="Source" kind="page"
+    const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} surface="query" page="Source" kind="page"
       blocks={[{ id: "hit", raw: "Result", children: [], collapsed: false }]} />, host);
     try {
       visibility();
@@ -125,7 +126,7 @@ describe("I-25 result groups defer membership work until visible", () => {
     const read = vi.spyOn(backend(), "getPage").mockImplementation(() => new Promise(resolve => complete.push(() => resolve(null))));
     const host = document.createElement("div");
     document.body.append(host);
-    const dispose = render(() => <LiveRefGroup surface="query" page="Source" kind="page"
+    const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} surface="query" page="Source" kind="page"
       blocks={[{ id: "hit", raw: "Result", children: [], collapsed: false }]} />, host);
     try {
       visibility();
@@ -149,7 +150,7 @@ describe("I-25 result groups defer membership work until visible", () => {
     const read = vi.spyOn(backend(), "getPage").mockImplementation(() => new Promise(resolve => complete.push(() => resolve(null))));
     const host = document.createElement("div");
     document.body.append(host);
-    const group = { page: "Source", kind: "page" as const, blocks: [{ id: "hit", raw: "Result", children: [], collapsed: false }] };
+    const group = { page: "Source", kind: "page" as const, blocks: [{ id: "hit", raw: "Result", children: [], collapsed: false }], ...readNow() };
     const dispose = render(() => surface === "query" ? <LiveRefGroup {...group} surface="query" eager /> : <LiveRefGroup {...group} surface="embed" />, host);
     try {
       viewport.visibility();
@@ -173,7 +174,7 @@ it.each(["query", "block embed", "page embed"] as const)("reads and renders a vi
   const { intersect } = observeViewportForTest();
   const host = document.createElement("div");
   document.body.append(host);
-  const groups = Array.from({ length: 13 }, (_, i) => ({ page: source(i).name, kind: "page" as const, blocks: [result(i)] }));
+  const groups = Array.from({ length: 13 }, (_, i) => ({ page: source(i).name, kind: "page" as const, blocks: [result(i)], ...readNow() }));
   if (surface === "query") ResultsTicket.capture().adopt(groups.flatMap(group => group.blocks));
   const pending = new Map<string, (dto: PageRead | null) => void>();
   const read = vi.spyOn(backend(), "getPage").mockImplementation(name => new Promise(resolve => pending.set(name, resolve)));
@@ -232,7 +233,7 @@ it("uses the source already installed while an occurrence waits for a read slot"
   const host = document.createElement("div");
   document.body.append(host);
   const read = vi.spyOn(backend(), "getPage").mockResolvedValue(source(0));
-  const dispose = render(() => <LiveRefGroup page="Source 0" kind="page" blocks={[result(0)]} surface="embed" />, host);
+  const dispose = render(() => <LiveRefGroup readAt={readNow().readAt} page="Source 0" kind="page" blocks={[result(0)]} surface="embed" />, host);
   try {
     const group = host.querySelector(".live-ref-group")!;
     intersect("1200px 0px", [group]);

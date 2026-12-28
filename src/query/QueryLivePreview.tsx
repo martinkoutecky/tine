@@ -18,7 +18,7 @@ import { sharedQueryResult } from "./queryResultCache";
 import { readLatestOr } from "../interface";
 import { createAnswerDay } from "../journal";
 import { authoredPreviewExcerpt } from "../render/block";
-import { sourceFormatForPage, ResultsTicket } from "../document";
+import { answerRead, sourceFormatForPage, ResultsTicket } from "../document";
 import { bothFamilies } from "./queryTwin";
 import { SearchResultRow } from "../references";
 import type { BothFamilies, ExecutionContext, PageRow, Query, ViewSettings } from "./index";
@@ -120,7 +120,7 @@ function QueryLivePreviewContent(props: Parameters<typeof QueryLivePreview>[0]):
     const landed = await readOwned(owner, sharedQueryResult(
       scope,
       `ir-preview\0${req.question}`, floor,
-      () => backend().queryRun(req.query, req.view, req.context),
+      () => answerRead(() => backend().queryRun(req.query, req.view, req.context)),
     ));
     if (landed.kind === "stale" || !req.ticket.current()) return undefined;
     const result = landed.value.answer;

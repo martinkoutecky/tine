@@ -36,7 +36,14 @@ fn ignore_lines_are_appended_once_and_removal_survives_reopen() {
         );
         // Both lines in one write, one notice (D-20261029-GT).
         assert_eq!(
-            prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT).unwrap(),
+            prepare_git_ignore(
+                &store,
+                &f.work,
+                &crate::state::first_key(&f.work),
+                Some(&app_data),
+                &GIT
+            )
+            .unwrap(),
             BOTH
         );
         let newline = if original.is_some_and(|s| s.contains("\r\n")) {
@@ -68,9 +75,15 @@ fn ignore_lines_are_appended_once_and_removal_survives_reopen() {
             at_head(&f.repo, "pages/a.sync-conflict-20261026-device.md").as_deref(),
             Some("- conflict\n")
         );
-        assert!(prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT)
-            .unwrap()
-            .is_empty());
+        assert!(prepare_git_ignore(
+            &store,
+            &f.work,
+            &crate::state::first_key(&f.work),
+            Some(&app_data),
+            &GIT
+        )
+        .unwrap()
+        .is_empty());
         assert_eq!(
             fs::read_to_string(f.work.join(".gitignore")).unwrap(),
             expected
@@ -82,11 +95,15 @@ fn ignore_lines_are_appended_once_and_removal_survives_reopen() {
         let reopened = tine_store::Store::open(&f.work, Default::default())
             .unwrap()
             .0;
-        assert!(
-            prepare_git_ignore(&reopened, &f.work, Some(&app_data), &GIT)
-                .unwrap()
-                .is_empty()
-        );
+        assert!(prepare_git_ignore(
+            &reopened,
+            &f.work,
+            &crate::state::first_key(&f.work),
+            Some(&app_data),
+            &GIT
+        )
+        .unwrap()
+        .is_empty());
         assert_eq!(
             fs::read_to_string(f.work.join(".gitignore")).unwrap(),
             "# user removed the rules\n"
@@ -112,22 +129,40 @@ fn a_device_that_had_the_syncthing_line_gets_only_the_tine_line_once() {
             "# mine\n"
         };
         write(&f.work, ".gitignore", gitignore);
-        crate::settings::set_notice_at(&app_data, &f.work, "git-syncthing-ignore-checked", true)
-            .unwrap();
+        crate::settings::set_notice_at(
+            &app_data,
+            &crate::state::first_key(&f.work),
+            "git-syncthing-ignore-checked",
+            true,
+        )
+        .unwrap();
         let store = tine_store::Store::open(&f.work, Default::default())
             .unwrap()
             .0;
         assert_eq!(
-            prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT).unwrap(),
+            prepare_git_ignore(
+                &store,
+                &f.work,
+                &crate::state::first_key(&f.work),
+                Some(&app_data),
+                &GIT
+            )
+            .unwrap(),
             ["logseq/.tine-*", "logseq/.recycle"]
         );
         assert_eq!(
             fs::read_to_string(f.work.join(".gitignore")).unwrap(),
             format!("{gitignore}logseq/.tine-*\nlogseq/.recycle\n")
         );
-        assert!(prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT)
-            .unwrap()
-            .is_empty());
+        assert!(prepare_git_ignore(
+            &store,
+            &f.work,
+            &crate::state::first_key(&f.work),
+            Some(&app_data),
+            &GIT
+        )
+        .unwrap()
+        .is_empty());
     }
 }
 
@@ -161,7 +196,14 @@ fn ignore_lines_use_git_rules_and_only_write_the_nested_graph() {
             .0;
         let app_data = f._dir.path().join("device");
         assert_eq!(
-            prepare_git_ignore(&store, &root, Some(&app_data), &GIT).unwrap(),
+            prepare_git_ignore(
+                &store,
+                &root,
+                &crate::state::first_key(&root),
+                Some(&app_data),
+                &GIT
+            )
+            .unwrap(),
             added
         );
         assert_eq!(
@@ -187,9 +229,15 @@ fn ignore_lines_use_git_rules_and_only_write_the_nested_graph() {
                 .unwrap());
         }
         write(&f.work, ".gitignore", "# removed broader user rule\n");
-        assert!(prepare_git_ignore(&store, &root, Some(&app_data), &GIT)
-            .unwrap()
-            .is_empty());
+        assert!(prepare_git_ignore(
+            &store,
+            &root,
+            &crate::state::first_key(&root),
+            Some(&app_data),
+            &GIT
+        )
+        .unwrap()
+        .is_empty());
     }
 }
 
@@ -211,7 +259,14 @@ fn a_negated_trash_rule_still_gets_the_tine_line() {
         .0;
     let app_data = f._dir.path().join("device");
     assert_eq!(
-        prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT).unwrap(),
+        prepare_git_ignore(
+            &store,
+            &f.work,
+            &crate::state::first_key(&f.work),
+            Some(&app_data),
+            &GIT
+        )
+        .unwrap(),
         vec!["logseq/.tine-*"]
     );
     assert_eq!(
@@ -250,7 +305,14 @@ fn ignore_failure_never_allows_a_temp_or_own_commit_or_retries_the_write() {
         .0;
     let app_data = f._dir.path().join("device");
     fs::create_dir(f.work.join(".gitignore")).unwrap();
-    let (lines, _) = prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT).unwrap_err();
+    let (lines, _) = prepare_git_ignore(
+        &store,
+        &f.work,
+        &crate::state::first_key(&f.work),
+        Some(&app_data),
+        &GIT,
+    )
+    .unwrap_err();
     assert_eq!(lines, BOTH);
     write(&f.work, "pages/.syncthing.a.md.tmp", "partial");
     write(&f.work, "logseq/.tine-trash/pages/x__a.md", "- trashed\n");
@@ -267,9 +329,15 @@ fn ignore_failure_never_allows_a_temp_or_own_commit_or_retries_the_write() {
         Some("- conflict\n")
     );
     fs::remove_dir(f.work.join(".gitignore")).unwrap();
-    assert!(prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT)
-        .unwrap()
-        .is_empty());
+    assert!(prepare_git_ignore(
+        &store,
+        &f.work,
+        &crate::state::first_key(&f.work),
+        Some(&app_data),
+        &GIT
+    )
+    .unwrap()
+    .is_empty());
     assert!(!f.work.join(".gitignore").exists());
 }
 
@@ -281,9 +349,23 @@ fn ignore_setup_does_not_write_without_durable_attempt_memory() {
         .0;
     let app_data = f._dir.path().join("not-a-directory");
     fs::write(&app_data, "occupied").unwrap();
-    assert!(prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT).is_err());
+    assert!(prepare_git_ignore(
+        &store,
+        &f.work,
+        &crate::state::first_key(&f.work),
+        Some(&app_data),
+        &GIT
+    )
+    .is_err());
     assert!(!f.work.join(".gitignore").exists());
-    let (lines, _) = prepare_git_ignore(&store, &f.work, None, &GIT).unwrap_err();
+    let (lines, _) = prepare_git_ignore(
+        &store,
+        &f.work,
+        &crate::state::first_key(&f.work),
+        None,
+        &GIT,
+    )
+    .unwrap_err();
     assert_eq!(lines, BOTH, "without app data every line is named");
     assert!(!f.work.join(".gitignore").exists());
 }
@@ -343,9 +425,14 @@ fn ignore_setup_refuses_a_root_symlink_to_an_outside_file() {
     let store = tine_store::Store::open(&f.work, Default::default())
         .unwrap()
         .0;
-    assert!(
-        prepare_git_ignore(&store, &f.work, Some(&f._dir.path().join("device")), &GIT).is_err()
-    );
+    assert!(prepare_git_ignore(
+        &store,
+        &f.work,
+        &crate::state::first_key(&f.work),
+        Some(&f._dir.path().join("device")),
+        &GIT
+    )
+    .is_err());
     assert_eq!(fs::read_to_string(outside).unwrap(), "# outside\n");
 }
 
@@ -423,13 +510,32 @@ fn upgraded_autocommit_graph_gets_only_the_recycle_ignore_line() {
     let f = fixture(&[("pages/a.md", "- a\n")]);
     write(&f.work, ".gitignore", ".syncthing.*\nlogseq/.tine-*\n");
     let app_data = f._dir.path().join("device");
-    (GIT.set_notice)(&app_data, &f.work, "git-syncthing-ignore-checked", true).unwrap();
-    (GIT.set_notice)(&app_data, &f.work, "git-tine-own-ignore-checked", true).unwrap();
+    (GIT.set_notice)(
+        &app_data,
+        &crate::state::first_key(&f.work),
+        "git-syncthing-ignore-checked",
+        true,
+    )
+    .unwrap();
+    (GIT.set_notice)(
+        &app_data,
+        &crate::state::first_key(&f.work),
+        "git-tine-own-ignore-checked",
+        true,
+    )
+    .unwrap();
     let store = tine_store::Store::open(&f.work, Default::default())
         .unwrap()
         .0;
     assert_eq!(
-        prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT).unwrap(),
+        prepare_git_ignore(
+            &store,
+            &f.work,
+            &crate::state::first_key(&f.work),
+            Some(&app_data),
+            &GIT
+        )
+        .unwrap(),
         vec!["logseq/.recycle"]
     );
     assert_eq!(
@@ -440,7 +546,13 @@ fn upgraded_autocommit_graph_gets_only_the_recycle_ignore_line() {
         .repo
         .status_should_ignore(Path::new("logseq/.recycle/123__pages_a.md"))
         .unwrap());
-    assert!(prepare_git_ignore(&store, &f.work, Some(&app_data), &GIT)
-        .unwrap()
-        .is_empty());
+    assert!(prepare_git_ignore(
+        &store,
+        &f.work,
+        &crate::state::first_key(&f.work),
+        Some(&app_data),
+        &GIT
+    )
+    .unwrap()
+    .is_empty());
 }

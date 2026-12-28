@@ -1,3 +1,4 @@
+import { builtin_macro } from "../interface/wasm/lsdoc_wasm.js";
 import { msg } from "../i18n";
 import {
   blockHasFoldableBody,
@@ -20,7 +21,7 @@ import {
   node as docNode,
   type ClipboardPayloadSlot,
 } from "../document";
-import { collapseCommandRow, commandTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
+import { collapseCommandRow, commandTargetIds, writeTargetIds, copiesIn, copyIn, embedView, folded, hasSelection, mergeSelection, queryResultFolds, queryResultLists, selectedIds, setFolds, type FoldCopy, type FoldView } from "../actions";
 import { openSwitcher } from "../ui";
 import { current } from "../navigation";
 import { editingId, editingSurface, endEdit, startEditing, isAnnotationBlock } from "../document";
@@ -43,7 +44,8 @@ import { embedHostSource, selectionText } from "../render";
  *  block refs": ids are saved first, several refs are Markdown bullets in
  *  visible order. */
 export function copyTargetBlockRefs(): boolean {
-  const ids = commandTargetIds();
+  const ids = writeTargetIds(false, "tree");
+  if (!ids) return false;
   if (!ids.length) {
     pushToast(msg("block-ref-actions-select-blocks-or-edit-one-to-copy-their"), "warn");
     return false;
@@ -67,7 +69,8 @@ export function removeAuthorTarget(ids?: readonly string[]): string | null {
  * batch (one undo, one guarded save per changed page). With no such target
  * (the palette lists the command always, GH #918) it only says so: no write,
  * and the editor stays as it was. O(target/page bytes). */
-export function removeAuthor(ids: readonly string[] = commandTargetIds()): void {
+export function removeAuthor(ids: readonly string[] | null = writeTargetIds(false, "tree")): void {
+  if (!ids) return;
   const targets = ids.filter(hasWritableAuthor);
   if (!targets.length) {
     pushToast(msg("block-ref-actions-select-an-authored-block-to-remove"), "warn");
@@ -89,8 +92,8 @@ function ancestorsIn(id: string, set: ReadonlySet<string>): boolean {
  *  The caret follows the copy when a single block is being edited, so repeated
  *  presses stack duplicates. Returns the first inserted root above, or the last below. */
 export async function duplicateTargetBlocks(side: "below" | "above" = "below"): Promise<string | null> {
-  const roots = commandTargetIds(true);
-  if (!roots.length) return null;
+  const roots = writeTargetIds(true, "block");
+  if (!roots?.length) return null;
   const last = side === "above" ? roots[0] : roots[roots.length - 1];
   const wasEditing = !hasSelection() && editingId() === last;
   const payload = buildClipboardPayload(roots);
@@ -118,14 +121,16 @@ export async function duplicateTargetBlocks(side: "below" | "above" = "below"): 
  *  places Enter+Tab cannot (an embedded block with no children: Enter makes a
  *  sibling outside the embed). A collapsed target opens so the child shows. */
 export function insertChildIntoTarget(): string | null {
-  const ids = commandTargetIds(true);
-  const id = ids[ids.length - 1];
+  const id = writeTargetIds(true, "block")?.at(-1);
   const n = id ? docNode(id) : undefined;
   if (!id || !n) return null;
+  // A zoom or card root opens in its view; its file fold is the page's.
+  const row = collapseCommandRow(id), viewRoot = row?.root ? row.surface : undefined;
   const child = withUndoUnit("insert-child-block", [n.page], () => {
-    if (docNode(id)!.collapsed) setCollapsed(id, false);
+    if (!viewRoot && docNode(id)!.collapsed) setCollapsed(id, false);
     return insertEmptyChildBlock(id, docNode(id)!.children.length);
   });
+  if (child && viewRoot) setFolds([copyIn(viewRoot, id)], false, "collapse");
   if (!child) return null;
   startEditing(child, 0, null, editingSurface());
   return child;
@@ -143,7 +148,7 @@ export function mergeSelectedBlocks(): boolean {
     if (!n) continue;
     const format = formatForBlock(id);
     if (blockHasQueryBody(id) || blockHasPageEmbed(id) || blockIsGridView(id)
-      || soleBlockMacro(n.raw, format)?.name === "embed" || isAnnotationBlock(n.raw, format)) {
+      || builtin_macro(soleBlockMacro(n.raw, format)?.name ?? "") === "embed" || isAnnotationBlock(n.raw, format)) {
       pushToast(msg("selection-merge-special-blocks"), "warn");
       return false;
     }
@@ -171,8 +176,12 @@ interface FoldWalk {
   walkedHosts: Set<string>;
 }
 
-function foldWalk(pageFallback: boolean): FoldWalk | null {
-  let parents: string[] = commandTargetIds(true);
+/** A block menu's own targets, and the drawn row it was opened on when no selection or caret names one. */
+export interface FoldTargets { ids: readonly string[]; row?: ReturnType<typeof collapseCommandRow> }
+
+function foldWalk(pageFallback: boolean, given?: FoldTargets): FoldWalk | null {
+  let parents = given ? [...given.ids] : writeTargetIds(true, "tree");
+  if (!parents) return null;
   let pageRoots: string[] | null = null;
   if (!parents.length) {
     if (!pageFallback) return null;
@@ -181,8 +190,10 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
     if (!pageRoots) return null;
     parents = [];
   }
-  const row = parents.length ? collapseCommandRow(parents[0]) : undefined;
-  const rootView = row?.surface;
+  const row = parents.length ? given?.row ?? collapseCommandRow(parents[0]) : undefined;
+  // A zoom or card root answers for its own row only; its other rows are the file's.
+  const viewRoot = row?.root ? row : undefined;
+  const rootView = viewRoot ? undefined : row?.surface;
   // A selected whole-block embed host folds its visible root row (D-20261030-EMB).
   if (row) parents = parents.map((id, i) => i === 0 ? row.id : id);
   // Result rows answer to the group that shows them, and so do their descendants.
@@ -201,7 +212,7 @@ function foldWalk(pageFallback: boolean): FoldWalk | null {
   const readerFor = (v: FoldView | null) => { let r = readers.get(v); if (!r) readers.set(v, r = copiesIn(v)); return r; };
   const copyOf = (id: string): FoldCopy => {
     const src = sourceOf(id);
-    return src ? copyIn(embedView(id, src), src) : readerFor(viewOf(id) ?? null)(id);
+    return src ? copyIn(embedView(id, src), src) : readerFor((id === viewRoot?.id ? viewRoot.surface : viewOf(id)) ?? null)(id);
   };
   const foldable = (id: string) => blockHasFoldableBody(sourceOf(id) ?? id);
   pageRoots?.forEach(standAsRoot);
@@ -265,13 +276,34 @@ export function setTargetChildrenCollapsed(collapsed: boolean): boolean {
   const tag = collapsed ? "collapse-children" : "expand-children";
   const copies = (opened.length ? opened : level).filter((id) => foldable(id) && folded(copyOf(id)) !== target).map(copyOf);
   const applied = copies.length ? setFolds(copies, target, tag) : !graphRewriteFrozen();
-  if (applied) {
-    const resultLevel = levelIsChildren ? collapsed : undefined;
-    for (const host of walk.walkedHosts) {
-      const value = resultLevel !== undefined && walk.lastHosts.has(host) ? resultLevel : undefined;
-      for (const list of queryResultLists(host) ?? []) list.resultFold = value;
-    }
+  // A press on another level (the query itself, or below its results) leaves the results as they are, drawn or not.
+  if (applied && levelIsChildren) for (const host of walk.lastHosts) {
+    for (const list of queryResultLists(host) ?? []) list.pressed(collapsed);
   }
+  return true;
+}
+
+/** GH #1022 "Collapse (one level)": fold the deepest open level under the target blocks, the blocks themselves last,
+ *  never their siblings; with none in play the deepest open level of the page (OG editor.cljs `collapse!`). Only rows
+ *  that are drawn count, so not those under a fold; results not drawn yet follow the drawn ones. One undo step.
+ *  Returns whether anything folded. O(loaded blocks under the targets). */
+export function collapseDeepestLevel(given?: FoldTargets): boolean {
+  const walk = foldWalk(true, given);
+  if (!walk) return false;
+  const { parents, pageRoots, copyOf, foldable, children } = walk;
+  const set = new Set(parents), seen = new Set<string>();
+  let level = pageRoots ?? parents.filter((id) => !ancestorsIn(id, set));
+  let hosts: string[] = [], deepest: string[] = [], deepestHosts: string[] = [];
+  while (level.length) {
+    // A query can answer with a block above it, so a row is walked once.
+    const open = level.filter((id) => !seen.has(id) && !!docNode(id) && foldable(id) && !folded(copyOf(id)));
+    for (const id of level) seen.add(id);
+    if (open.length) { deepest = open; deepestHosts = hosts; }
+    level = children(open);
+    hosts = [...walk.lastHosts];
+  }
+  if (!deepest.length || !setFolds(deepest.map(copyOf), true, "collapse-one-level")) return false;
+  for (const host of deepestHosts) for (const list of queryResultLists(host) ?? []) list.pressed(true);
   return true;
 }
 
@@ -308,7 +340,7 @@ export function setTargetDepth(depth: number): boolean {
     [...openIds.map((id): [FoldCopy, boolean] => [copyOf(id), false]), ...closeIds.map((id): [FoldCopy, boolean] => [copyOf(id), true])],
     "set-depth",
   );
-  if (applied) for (const host of walk.walkedHosts) for (const list of queryResultLists(host) ?? []) list.resultFold = undefined;
+  if (applied) for (const host of walk.walkedHosts) for (const list of queryResultLists(host) ?? []) list.pressed(undefined);
   return true;
 }
 

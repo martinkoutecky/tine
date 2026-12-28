@@ -15,7 +15,7 @@ fn deliver_in_the_next_read_back(live: &Live, page: &str, theirs: &'static str) 
         fs::write(path, theirs).unwrap();
     };
     (live.host.driver.shared)
-        .call(move |_| crate::page_host::production::PUBLICATION_READ_HOOK.set(Some(Box::new(act))))
+        .call(move |_| tine_store::test_host_probes::PUBLICATION_READ_HOOK.set(Some(Box::new(act))))
         .unwrap();
 }
 
@@ -43,7 +43,7 @@ fn answer_conflict(live: &Live, page: &str, keep_mine: bool, theirs: &str) {
             .unwrap()
     } else {
         let id = live.id();
-        live.host.discard(live.host.session(), id, &key).unwrap();
+        live.discard(id, &key);
         id
     };
     live.answer(&key, id);
@@ -144,7 +144,7 @@ fn restarted(live: Live) -> Live {
 
 /// A rename whose new page, or a page linking to it, is replaced by another
 /// program before Tine read it back: the old page stays until that conflict
-/// is answered, and then the rename ends, also after a restart.
+/// is answered, and then the rename ends, a restart in between or not.
 #[test]
 fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
     for (page, theirs) in [(NEW, THEIRS), (REF, "- see [[Old]]\n- theirs\n")] {
@@ -177,9 +177,13 @@ fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
             assert_eq!(live.disk(page), theirs, "{case}");
             if restart {
                 live = restarted(live);
-                until_conflict(&live, page);
             }
-            answer_conflict(&live, page, keep_mine, theirs);
+            // With the new page's place taken the start stops the rename.
+            if !(restart && page == NEW) {
+                until_conflict(&live, page);
+                assert_eq!(live.disk(OLD), "- old\n", "{case}: the old page waits");
+                answer_conflict(&live, page, keep_mine, theirs);
+            }
             until(&format!("{case}: nothing is owed"), || {
                 live.host.driver.shared.with_state_for_tests(|state| {
                     let host = &state.progress.host;
@@ -203,7 +207,6 @@ fn a_rename_with_a_replaced_page_ends_once_its_conflict_is_answered() {
 /// The running host: another program empties the page and writes Tine's own
 /// new text into it again under the read back, and the user types on at once.
 /// Scenario: a sync client rewrites the page in place.
-#[cfg(target_os = "linux")] // the step before the read back is the exchange's
 #[test]
 fn typing_on_at_once_after_the_same_text_was_rewritten_asks_nothing() {
     for watch in [tine_store::WatchMode::Notify, tine_store::WatchMode::Poll] {
@@ -218,7 +221,7 @@ fn typing_on_at_once_after_the_same_text_was_rewritten_asks_nothing() {
                     fs::write(&emptied, "")
                 });
                 let rewrite = move || fs::write(path, "- typed\n").unwrap();
-                crate::page_host::production::PUBLICATION_READ_HOOK.set(Some(Box::new(rewrite)));
+                tine_store::test_host_probes::PUBLICATION_READ_HOOK.set(Some(Box::new(rewrite)));
             })
             .unwrap();
         let id = live.submit(&key, "- typed\n", page.version, None).unwrap();

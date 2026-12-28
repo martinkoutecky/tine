@@ -1,9 +1,9 @@
 import { reportUiFailure } from "./uiFailure";
 import { backend } from "./interface";
-import { blockRef, resolveBlockRef, resolveGuideBlockRef } from "./document";
+import { answerRead, blockRef, resolveBlockRef, resolveGuideBlockRef } from "./document";
+import { exactAuthoredId } from "./names";
 import { graphEpoch } from "./graphSession";
 import { changeKeyHasConsumers, onChangeKeyAcquired, onChangeKeyReleased, observeReleases } from "./changeKeys";
-import { pageIdentityKey } from "./pageIdentity";
 import { clearOnBindingInvalidated } from "./binding";
 import { isQuickCaptureWindow } from "./windowRole";
 import { createComputed, createRoot } from "solid-js";
@@ -107,9 +107,7 @@ onChangeKeyReleased(keys => {
   }
   trim();
 });
-observeReleases({ outside: pages => [...cache.values()]
-  .filter(entry => entry.group && pages.has(pageIdentityKey(entry.group.page))).map(entry => `block:${entry.id}`),
-flushed(affected) {
+observeReleases({ flushed(affected) {
   const superseded: [string, Request][] = [];
   const ids = affected ? [...affected].filter(key => key.startsWith("block:")).map(key => key.slice(6)) : cache.keys();
   for (const id of ids) {
@@ -143,7 +141,7 @@ function flush() {
   const batchRev = cacheRev;
   pending = new Map();
   const owner = graphOwner(() => graphEpoch() === batchRev);
-  void readOwned(owner, backend().resolveBlocks(batch))
+  void readOwned(owner, answerRead(() => backend().resolveBlocks(batch)))
     .then((result) => {
       if (result.kind === "stale") {
         batch.forEach((id) => resolvers.get(id)?.resolve(null));
@@ -181,8 +179,10 @@ function flush() {
  *  again, so a save of the target never reads as absent. `undefined` means a
  *  failed read, reported through uiFailure and evicted so a later request can
  *  retry; a window granted no graph read (Quick Capture) answers it at once,
- *  without asking or reporting. */
-export function resolveBlockBatched(id: string): Promise<RefGroup | null | undefined> {
+ *  without asking or reporting. `written`: an id in any case; the answers are kept under the one spelling, as the host's
+ *  change keys name it. */
+export function resolveBlockBatched(written: string): Promise<RefGroup | null | undefined> {
+  const id = exactAuthoredId(written);
   if (isQuickCaptureWindow()) return Promise.resolve(undefined);
   ensureCacheRev();
   const hit = cache.get(id);
@@ -207,7 +207,7 @@ export function resolveBlockBatched(id: string): Promise<RefGroup | null | undef
  *  async batched path in this graph epoch. */
 export function resolvedBlockRefSync(id: string): RefGroup | null {
   ensureCacheRev();
-  return cache.get(id)?.group ?? null;
+  return cache.get(exactAuthoredId(id))?.group ?? null;
 }
 
 /** Where navigation to block `uuid` should go, given its resolved group `g`.

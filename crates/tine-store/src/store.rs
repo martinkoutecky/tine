@@ -98,7 +98,7 @@ pub struct Store {
     #[cfg(any(test, feature = "test-faults"))]
     pub(crate) marker_copy_pause: Mutex<Option<TestPause>>,
     /// Tests: a held page's read waits this long for its owner instead of
-    /// `OPERATION_WAIT` (A-H1).
+    /// `OBSERVED_WAIT` (A-H1).
     #[cfg(any(test, feature = "test-faults"))]
     pub(crate) held_read_wait: Mutex<Option<std::time::Duration>>,
     pub(crate) graph: Arc<Graph>,
@@ -1030,6 +1030,7 @@ impl Store {
         let config = crate::model::checked_write_target(&root, &config, "new graph root", None)
             .map_err(|error| failed(&config, error))?;
         crate::model::atomic_write_new(&config, config_bytes)
+            .and_then(|()| crate::model::read_back::check_written(&config, config_bytes))
             .map_err(|error| failed(&config, error))?;
         let mut used_config_seed = false;
         for (area, rel, bytes) in seed {
@@ -1066,7 +1067,9 @@ impl Store {
                 crate::model::create_graph_dir_all(&parent)
                     .map_err(|error| failed(&parent, error))?;
             }
-            crate::model::atomic_write_new(&path, bytes).map_err(|error| failed(&path, error))?;
+            crate::model::atomic_write_new(&path, bytes)
+                .and_then(|()| crate::model::read_back::check_written(&path, bytes))
+                .map_err(|error| failed(&path, error))?;
         }
         Ok(root)
     }
@@ -2263,16 +2266,22 @@ impl FileRev {
         if tine_names::file_kind::is_graph_text_path(path) {
             tine_base::cost_counters::hash_read();
         }
+        Ok(Self::from_reader(&mut file)?.0)
+    }
+
+    /// The revision and count of the bytes left in `input`, never all in memory.
+    pub(crate) fn from_reader(input: &mut impl Read) -> std::io::Result<(Self, u64)> {
         let mut hash = tine_base::hash::fnv1a64(&[]);
+        let mut len = 0;
         let mut buf = [0u8; 64 * 1024];
         loop {
-            let count = file.read(&mut buf)?;
+            let count = input.read(&mut buf)?;
             if count == 0 {
-                break;
+                return Ok((Self(format!("{hash:016x}")), len));
             }
+            len += count as u64;
             hash = tine_base::hash::fnv1a64_extend(hash, &buf[..count]);
         }
-        Ok(Self(format!("{hash:016x}")))
     }
 }
 
@@ -2581,7 +2590,6 @@ mod bridge_matching_blocks_tests {
             format: None,
             page: "Budget".into(),
             kind: PageKind::Page,
-            stamp: None,
             blocks,
             evidence: Vec::new(),
         }

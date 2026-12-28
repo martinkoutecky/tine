@@ -71,14 +71,14 @@ async function openAndChoose(raw: string, label: string, format: "md" | "org" = 
 }
 
 describe("task-state slash commands (GH #225)", () => {
-  it("finds Table from committed Chinese slash input and inserts its literal syntax (GH #107)", async () => {
+  it("finds Tine table from committed Chinese slash input and inserts its literal syntax (GH #107)", async () => {
     await setActiveLocale("zh-CN");
     loadSingle(taskPage("/表"));
     startEditing("task-slash-host", 2);
     const { root, dispose } = mount(() => <Block id="task-slash-host" />);
     try {
       inputAt(editorIn(root), "/表", 2);
-      const table = COMMANDS.find(command => command.matchLabel === "Table")!;
+      const table = COMMANDS.find(command => command.matchLabel === "Tine table")!;
       await vi.waitFor(() => expect([...document.querySelectorAll(".autocomplete .ac-label")]
         .map(el => el.textContent)).toContain(table.label));
       choose(table.label);
@@ -87,8 +87,8 @@ describe("task-state slash commands (GH #225)", () => {
   });
   it("finds a command from Persian slash input, and shows a marker without a gloss of itself (GH #823)", async () => {
     await setActiveLocale("fa");
-    const table = COMMANDS.find(command => command.matchLabel === "Table")!;
-    expect(table.label).toBe(`Table (${t("editor-completion-table")})`);
+    const table = COMMANDS.find(command => command.matchLabel === "Tine table")!;
+    expect(table.label).toBe(`Tine table (${t("editor-completion-table")})`);
     expect(filterCommands(t("editor-completion-table"))).toContain(table);
     expect(COMMANDS.find(command => command.matchLabel === "TODO")!.label).toBe("TODO");
     await setActiveLocale("en");

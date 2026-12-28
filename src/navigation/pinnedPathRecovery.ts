@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, untrack, type Accessor } from "solid-js";
-import { changed, pageChangeKey } from "../changeKeys";
+import { pageRevision } from "../changeKeys";
 import { graphOwner, readOwned, type Owner } from "../owned";
 import { backend } from "../interface";
 import { adoptsPathRead } from "../names";
@@ -47,7 +47,7 @@ export type PinnedPathRefusal = "missing" | "unreadable" | "mismatch";
 export function createPinnedPathRecovery(route: Accessor<Route>, retry: () => void) {
   const publication = createMemo(() => {
     const r = route();
-    return r.kind === "page" && r.path ? changed(pageChangeKey(r.name)) : null;
+    return r.kind === "page" && r.path ? pageRevision(r.name) : null;
   });
   const [refusedAt, setRefusedAt] = createSignal<string | null>(null);
   createEffect(() => {

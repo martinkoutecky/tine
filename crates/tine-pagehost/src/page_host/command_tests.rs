@@ -1,7 +1,7 @@
 //! STEP3 §3: typed outcomes and the save's twin checks (Q9).
 use super::io::Phase;
 use super::model_fs::Fault;
-use super::tests::{draft, drain, edit, host, open, restart, send, text};
+use super::tests::{discard, draft, drain, edit, host, open, restart, send, text};
 use super::*;
 
 fn refusals(h: &Host<model_fs::ModelFs>) -> Vec<(PageKey, Refusal)> {
@@ -23,7 +23,7 @@ fn an_answer_that_did_not_take_its_request_names_why() {
     open(&mut h, "a.md");
     edit(&mut h, "a.md", "mine");
     h.fs.inject(Phase::Read, [Fault::Before]);
-    send(&mut h, "a.md", RequestKind::Discard);
+    discard(&mut h, "a.md");
     assert!(!h.outbox["a.md"].answer.as_ref().unwrap().took);
     assert_eq!(refusals(&h), vec![("a.md".into(), Refusal::ReadFailed)]);
     assert_eq!(h.pages["a.md"].buf, text("mine"));
@@ -36,7 +36,7 @@ fn an_answer_that_did_not_take_its_request_names_why() {
         resolve: None,
     };
     assert_eq!(send(&mut h, "a.md", submit), Disposition::Refused);
-    send(&mut h, "b.md", RequestKind::Discard);
+    discard(&mut h, "b.md");
     assert_eq!(
         refusals(&h),
         vec![
@@ -273,7 +273,7 @@ fn a_discard_whose_partner_source_read_fails_changes_nothing() {
     assert_eq!(h.order.partner("c.md").map(String::as_str), Some("a.md"));
     let before = (h.pages["a.md"].clone(), h.pages["c.md"].clone());
     h.fs.inject(Phase::Read, [Fault::Before]);
-    send(&mut h, "c.md", RequestKind::Discard);
+    discard(&mut h, "c.md");
     assert_eq!(refusals(&h), vec![("c.md".into(), Refusal::ReadFailed)]);
     assert_eq!((h.pages["a.md"].clone(), h.pages["c.md"].clone()), before);
     assert_eq!(h.order.partner("c.md").map(String::as_str), Some("a.md"));

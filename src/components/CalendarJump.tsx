@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { stepMonth } from "./primitives";
+import { monthTitle, stepMonth, weekdayNames } from "./primitives";
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { journalClock, localDayKey } from "../journal";
 import { graphEpoch } from "../graphSession";
@@ -12,12 +12,6 @@ import { readOr } from "../interface";
 import { openJournalDay, whereOf, type Where } from "../navigation";
 import { createGraphResource } from "../graphResource";
 import { ToolbarActionIcon } from "./ToolbarActionIcon";
-
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-const DOW_BASE = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 // Topbar calendar button → a month-grid popup to jump to any date's journal.
 // Custom popup (not a native date input) so it closes on outside-click and
@@ -43,7 +37,6 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
     if (open()) setOpen(false);
     else openCalendar();
   };
-  const dow = () => DOW_BASE.slice(sow()).concat(DOW_BASE.slice(0, sow()));
 
   const grid = createMemo(() => {
     const { y, m } = view();
@@ -102,11 +95,11 @@ export function CalendarJump(props: { onOpenReady?: (open: () => void) => void; 
             label={t("calendar-jump-go-to-date")} dismiss={() => setOpen(false)}>
             <div class="dp-head">
               <button class="dp-nav" onClick={() => step(-1)} title={t("calendar-jump-previous-month")}>‹</button>
-              <span class="dp-title">{MONTHS[view().m]} {view().y}</span>
+              <span class="dp-title">{monthTitle(view())}</span>
               <button class="dp-nav" onClick={() => step(1)} title={t("calendar-jump-next-month")}>›</button>
             </div>
             <div class="dp-grid dp-dow">
-              <For each={dow()}>{(d) => <span class="dp-dowcell">{d}</span>}</For>
+              <For each={weekdayNames(sow())}>{(d) => <span class="dp-dowcell">{d}</span>}</For>
             </div>
             <div class="dp-grid">
               <For each={grid()}>

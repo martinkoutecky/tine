@@ -281,7 +281,7 @@ await session(1, async browser => {
   await markQuery(browser, "Calm tasks");
   await closeEditor(browser);
   await browser.waitUntil(() => fs.readFileSync(queries, "utf8").includes("priority"), { timeout: 15_000 });
-  phase = "copy result hierarchy and ordinary collapse save";
+  phase = "copy result hierarchy and fold the results in the view";
   await action(browser, "Copy results");
   await browser.$(".export-preview").waitForExist({ timeout: 15_000 });
   const copy = await browser.$(".export-preview").getValue();
@@ -290,9 +290,11 @@ await session(1, async browser => {
   fs.writeFileSync(`${out}/copy-preview.txt`, copy);
   await browser.execute(() => [...document.querySelectorAll(".dialog-actions button")].find(button => button.textContent === "Close")?.click());
   await action(browser, "Collapse all");
-  await browser.waitUntil(() => fs.readFileSync(`${graph}/pages/Tasks.md`, "utf8").includes("collapsed:: true"), { timeout: 15_000 });
+  const detailShown = () => browser.execute(selector => !!document.querySelector(selector)?.textContent?.includes("Child detail kept in copy"), active);
+  await browser.waitUntil(async () => !await detailShown(), { timeout: 15_000 });
   await action(browser, "Expand all");
-  await browser.waitUntil(() => !fs.readFileSync(`${graph}/pages/Tasks.md`, "utf8").includes("collapsed:: true"), { timeout: 15_000 });
+  await browser.waitUntil(detailShown, { timeout: 15_000 });
+  assert.ok(!fs.readFileSync(`${graph}/pages/Tasks.md`, "utf8").includes("collapsed::"), "folding a query's results writes no page");
   phase = "table task save and source navigation";
   await markQuery(browser, "Task table");
   await browser.$(`${active} [role="checkbox"]`).waitForExist({ timeout: 20_000 });
@@ -358,50 +360,55 @@ await session(1, async browser => {
   await browser.$(".export-preview").waitForExist({ timeout: 15_000 });
   assert.ok((await browser.$(".export-preview").getValue()).includes("Upcoming journey task"));
   await browser.execute(() => [...document.querySelectorAll(".dialog-actions button")].find(button => button.textContent === "Close")?.click());
-  phase = "frozen Search selection skips a changed positional source";
-  await browser.execute(() => [...document.querySelectorAll(".query-results-selection button")].find(button => button.textContent === "Select results")?.click());
+  phase = "frozen Search selection keeps its block after an insertion above it";
+  const selectionButton = text => browser.execute(wanted => [...document.querySelectorAll(".query-results-selection button")].find(button => button.textContent === wanted)?.click(), text);
+  await selectionButton("Select results");
   // Open in Search now carries the block's own view (List by default, GH #619 Q2), so the result surface is
   // whichever view-owned element carries the locator (a List button, a Search row, a table row or a board card).
-  const surface = ".query-workspace [data-inpage-find-surface]";
-  const selectedLocator = await browser.$(surface).getAttribute("data-inpage-find-surface");
+  const surface = text => browser.execute(wanted => {
+    const row = [...document.querySelectorAll(".query-workspace [data-inpage-find-surface]")].find(row => row.textContent.includes(wanted));
+    return row?.getAttribute("data-inpage-find-surface") ?? null;
+  }, text);
+  const selectedLocator = await surface("Upcoming journey task");
+  assert.ok(selectedLocator);
   const planningPath = `${graph}/pages/Planning.md`;
-  fs.writeFileSync(planningPath, "- Unselected insertion\n" + fs.readFileSync(planningPath, "utf8"));
-  const openMovedResult = async () => {
-    const locator = await browser.$(surface).getAttribute("data-inpage-find-surface");
-    await browser.saveScreenshot(`${out}/search-after-insertion.png`);
-    await browser.$(surface).click();
-    await browser.waitUntil(() => browser.execute(() =>
-      document.querySelector(".main-content .zoom-breadcrumb .crumb-page")?.textContent.trim() === "Planning"
-        && !!document.querySelector(".main-content .zoomed-block")), { timeout: 20_000 });
-    const opened = await browser.$(".main-content .zoomed-block").getText();
-    fs.writeFileSync(`${out}/moved-result-navigation.json`, JSON.stringify({ testedCommit, selectedLocator, locator, opened }, null, 2));
-    execFileSync("import", ["-window", "root", `${out}/opened-moved-result.png`], { env });
-    assert.ok(opened.includes("Upcoming journey task"), `moved result opened ${opened}`);
-  };
-  try {
-    await browser.waitUntil(() => browser.execute(previous => {
-      const row = document.querySelector(".query-workspace [data-inpage-find-surface]");
-      return row?.textContent?.includes("Upcoming journey task") && row.getAttribute("data-inpage-find-surface") !== previous;
-    }, selectedLocator), { timeout: 20_000 });
-  } catch (error) {
-    // Preserve the original locator oracle while proving what the stale row
-    // actually opens through the ordinary user path.
-    await openMovedResult();
-    throw error;
-  }
-  await browser.execute(() => [...document.querySelectorAll(".query-results-selection button")].find(button => button.textContent === "Copy results")?.click());
+  // The inserted block answers the query too: its row shows that the answer was read again after the insertion.
+  fs.writeFileSync(planningPath, `- Inserted journey task\n  SCHEDULED: <${tomorrow.iso} ${tomorrow.weekday}>\n` + fs.readFileSync(planningPath, "utf8"));
+  await browser.waitUntil(() => surface("Inserted journey task"), { timeout: 20_000, timeoutMsg: "the inserted block never reached the results" });
+  assert.equal(await surface("Upcoming journey task"), selectedLocator, "a block keeps its name when a line arrives above it");
+  assert.notEqual(await surface("Inserted journey task"), selectedLocator);
+  await browser.saveScreenshot(`${out}/search-after-insertion.png`);
+  await selectionButton("Copy results");
+  await browser.$(".export-preview").waitForExist({ timeout: 20_000 });
+  const keptCopy = await browser.$(".export-preview").getValue();
+  assert.ok(keptCopy.includes("Upcoming journey task") && !keptCopy.includes("Inserted journey task"), `the frozen selection copied ${keptCopy}`);
+  await browser.execute(() => [...document.querySelectorAll(".dialog-actions button")].find(button => button.textContent === "Close")?.click());
+  await browser.$(".export-preview").waitForExist({ reverse: true, timeout: 15_000 });
+  phase = "frozen Search selection refuses a source rewritten since";
+  await selectionButton("Select results");
+  fs.writeFileSync(planningPath, fs.readFileSync(planningPath, "utf8").replace("Upcoming journey task", "Upcoming journey task rewritten elsewhere"));
+  await browser.waitUntil(() => surface("rewritten elsewhere"), { timeout: 20_000, timeoutMsg: "the rewritten block never reached the results" });
+  await selectionButton("Copy results");
   try {
     await browser.waitUntil(() => browser.execute(() => document.body.innerText.includes("1 results changed since the query ran; run it again")), { timeout: 20_000 });
   } catch (error) {
     await browser.saveScreenshot(`${out}/frozen-copy-failure.png`);
-    fs.writeFileSync(`${out}/frozen-copy-failure.txt`, await browser.$(".export-preview").getValue());
-    await browser.execute(() => [...document.querySelectorAll(".dialog-actions button")].find(button => button.textContent === "Close")?.click());
-    await openMovedResult();
+    const preview = await browser.$(".export-preview");
+    fs.writeFileSync(`${out}/frozen-copy-failure.txt`, await preview.isExisting() ? await preview.getValue() : "no preview");
     throw error;
   }
   assert.equal(await browser.$(".export-preview").isExisting(), false);
   await browser.saveScreenshot(`${out}/frozen-copy-refused.png`);
-  await openMovedResult();
+  phase = "a moved Search result opens its own block";
+  const locator = await surface("Upcoming journey task");
+  await browser.$(`.query-workspace [data-inpage-find-surface="${locator}"]`).click();
+  await browser.waitUntil(() => browser.execute(() =>
+    document.querySelector(".main-content .zoom-breadcrumb .crumb-page")?.textContent.trim() === "Planning"
+      && !!document.querySelector(".main-content .zoomed-block")), { timeout: 20_000 });
+  const opened = await browser.$(".main-content .zoomed-block").getText();
+  fs.writeFileSync(`${out}/moved-result-navigation.json`, JSON.stringify({ testedCommit, selectedLocator, locator, opened }, null, 2));
+  execFileSync("import", ["-window", "root", `${out}/opened-moved-result.png`], { env });
+  assert.ok(opened.includes("Upcoming journey task"), `moved result opened ${opened}`);
   phase = "All pages backend counts and sort";
   if (!await browser.$(".nav-all-pages-open").isExisting()) {
     await browser.execute(() => [...document.querySelectorAll(".nav-section-header")].find(header => header.textContent?.includes("ALL PAGES"))?.click());

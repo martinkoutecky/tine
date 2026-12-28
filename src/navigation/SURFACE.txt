@@ -33,7 +33,6 @@ createWindowLayout
 current  # why: the focused pane's router, the one answer to which pane is current; batch-crate-wnavigation-2
 currentLayoutWindowId
 decodeNavIntent  # why: decode sheet and keyboard gestures; batch-crate-wnavigation-7b
-discardWorkspaceRestoreEvidence  # why: reset graph recovery; batch-navigation
 dispatchAppBack  # why: dispatch the iOS swipe; batch-navigation
 dropWindowLayout
 exitAndroidActivity  # why: finish the Android activity; batch-navigation
@@ -43,6 +42,8 @@ focusPane
 focusedPaneId
 focusedSurfaceOwner  # why: moved with focusedSurface.ts to its owner, named by App.tsx, guide.ts, references; batch-unit-finish-18b
 followChangedIdentity  # why: move config.edn home and favorites when a file's title:: changes its page identity; batch-unit-wnavigation
+followFileInViews  # why: every view of a file follows its new page name in one answer, asked by the page view; batch-title-loses-letters
+followPagesInSession  # why: a rename reaches a saved workspace; batch/renamed-page
 goHome  # why: navigate to configured home page or journals feed; batch/unit-wnavigation-home
 graphLink  # why: copy graph links; batch-navigation
 hasRestoredSession  # why: choose the graph landing; batch-navigation
@@ -74,6 +75,7 @@ openJournalsFromClick  # why: handle sidebar and toolbar gestures; batch-crate-w
 openOutboundLink  # why: moved to its owner; batch/unit-finish-19a-moves
 openPdf
 openPdfNotes
+openWrittenLink  # why: a click and the follow-link key open the file or address a written link names; batch/which-file
 pageLink  # why: copy and report page links; batch-navigation
 pageTargetFromFeedPage
 pageTargetFromRoute

@@ -18,7 +18,12 @@ export type EditorSelection = {
   /** Visible-source body start, retaining code mode across a structural remount. */
   codeBodyStart?: number;
 };
-export type CaretPos = number | { col: number; edge: "first" | "last" } | EditorSelection;
+/** The mouse press that opens the editor. The editor takes it over as its own press; `offset` names the text to open
+ *  (a code block's own body or the source around it), and the caret where the editor has no layout; null when the press
+ *  names no character. `side`: of that place, the one the pressed character is on. `settle` puts the row back under the pointer once the editor that was open is gone; `top` tells
+ *  where the new editor draws the pressed character. `moved`: far enough from the press to be a drag. */
+type OpeningPress = { press: MouseEvent; offset: number | null; side: 1 | -1; settle: (top?: () => number | undefined) => void; over: () => boolean; moved: (to: MouseEvent) => boolean; /** How far what was pressed is scrolled sideways. */ across: number };
+export type CaretPos = number | { col: number; edge: "first" | "last" } | EditorSelection | OpeningPress;
 
 type EndEditReason =
   | "blur"
@@ -64,7 +69,7 @@ const [editingOwner, setEditingOwner] = createSignal<string | null>(null);
 // `editingOwner` cannot name that future instance, so the caller can instead
 // bind the editor to the current stable SurfaceContext key.
 const [editingSurface, setEditingSurface] = createSignal<string | null>(null);
-const [caretTarget, setCaretTarget] = createSignal<{ id: string; offset: CaretPos } | null>(null);
+const [caretTarget, setCaretTarget] = createSignal<{ id: string; offset: CaretPos; typed: string | null } | null>(null);
 let editIntentRevision = 0;
 
 /** Async navigation may complete only until the next edit intent, even when
@@ -137,8 +142,10 @@ interface HistoryEditorTarget {
   blockId: string;
   owner: string | null;
   surface: string;
+  element: () => Element;
   selection: () => { start: number; end: number; codeBodyStart?: number };
   focused?: () => boolean;
+  focus: () => void; // with the editor's own caret, without scrolling
 }
 
 const historyEditorTargets = new Set<HistoryEditorTarget>();
@@ -148,9 +155,39 @@ const [pendingHistoryEditorRestore, setPendingHistoryEditorRestore] =
 export { pendingHistoryEditorRestore };
 
 
+let lastHeld: HistoryEditorTarget | undefined; // the editor that had the keyboard last
+
 export function registerHistoryEditorTarget(target: HistoryEditorTarget): () => void {
   historyEditorTargets.add(target);
-  return () => historyEditorTargets.delete(target);
+  const element = target.element(), held = () => { lastHeld = target; };
+  element.addEventListener("focusin", held);
+  return () => {
+    element.removeEventListener("focusin", held);
+    historyEditorTargets.delete(target);
+    if (lastHeld === target) lastHeld = undefined;
+  };
+}
+
+/** The block editors that are open now, each with the block it edits and where it is drawn. */
+export const openEditors = (): readonly { blockId: string; element: () => Element }[] => [...historyEditorTargets];
+
+/** Of the open editors of the edited block: the one that has the keyboard or had it last, else the one where the edit
+ *  was asked. */
+function currentEditor(): HistoryEditorTarget | undefined {
+  const blockId = editingId(), owner = editingOwner(), surface = activeSurface();
+  const candidates = [...historyEditorTargets].filter((target) => target.blockId === blockId);
+  const here = (target: HistoryEditorTarget) => !surface || target.surface === surface;
+  return candidates.find((target) => target.focused?.()) ?? candidates.find((target) => target === lastHeld)
+    ?? candidates.find((target) => target.owner === owner && here(target)) ?? candidates.find(here) ?? candidates[0];
+}
+
+/** Gives the keyboard to the edited block's editor, which keeps its own caret, or to `otherwise` when no block is edited.
+ *  Opens none; returns the editor's element when an editor took it. */
+export function returnKeyboard(otherwise?: HTMLElement | null): Element | undefined {
+  const target = currentEditor();
+  if (target) target.focus();
+  else if (otherwise?.isConnected) otherwise.focus({ preventScroll: true });
+  return target?.element();
 }
 
 /** Capture the active textarea's exact selection when available. The controller
@@ -160,16 +197,7 @@ export function captureHistoryEditorContext(): HistoryEditorContext | null {
   if (!blockId) return null;
   const owner = editingOwner();
   const surface = activeSurface();
-  const candidates = [...historyEditorTargets].filter((target) => target.blockId === blockId);
-  const target = candidates.find((candidate) => {
-    try {
-      return candidate.focused?.() ?? false;
-    } catch {
-      return false;
-    }
-  }) ?? candidates.find((candidate) =>
-    candidate.owner === owner && (!surface || candidate.surface === surface)
-  ) ?? candidates.find((candidate) => !surface || candidate.surface === surface) ?? candidates[0];
+  const target = currentEditor();
   let start = 0;
   let end = 0;
   let codeBodyStart: number | undefined;
@@ -246,10 +274,10 @@ export function takeCaretFor(id: string): CaretPos | null {
   return null;
 }
 
-/** The surface that should take the caret for `id`, or undefined for "no
- *  constraint" (single-surface edit -> focus normally). */
+/** The surface that should take the caret for `id`: the stamped one, else for an
+ *  unscoped edit the active one. Undefined: no constraint, focus normally. */
 export function focusSurfaceFor(id: string): string | undefined {
-  return pendingFocusSurface.get(id);
+  return pendingFocusSurface.get(id) ?? (editingOwner() === null ? activeSurface() ?? undefined : undefined);
 }
 
 export function clearFocusSurface(id: string) {
@@ -269,7 +297,11 @@ export function installEditEffects(check: FocusCheck, started: NonNullable<typeo
   editingStarted = started;
 }
 
-export function startEditing(id: string, offset: CaretPos = 0, owner: string | null = null, surface: string | null = null,
+/** An edit begun by typing over a block: the editor that takes the request replaces its text with this. */
+type TypedText = { typed: string };
+
+/** `offset` null, from a press that names no character of the block: at its end. */
+export function startEditing(id: string, offset: CaretPos | TypedText | null = 0, owner: string | null = null, surface: string | null = null,
   preserve = false, entry: EditorFocusMissed["entry"] = "other") {
   requestEditing(id, offset, owner, surface, preserve, entry)?.();
 }
@@ -281,7 +313,7 @@ export function admitEditing(id: string, offset: CaretPos, surface: string | nul
 
 function requestEditing(
   id: string,
-  offset: CaretPos = 0,
+  offset: CaretPos | TypedText | null = 0,
   owner: string | null = null,
   surface: string | null = null,
   preserveHistoryRestore = false,
@@ -313,8 +345,9 @@ function requestEditing(
     // In WebKitGTK that intermediate chip-bearing state drops focus, so ArrowDown/Up into
     // a scheduled block lost the caret. batch() collapses the setters into one flush so
     // the target goes Rendered->Editor directly, matching the working direct-click path.
+    const typed = typeof offset === "object" && offset && "typed" in offset ? offset.typed : null;
     batch(() => {
-      setCaretTarget({ id, offset });
+      setCaretTarget({ id, offset: typed !== null ? 0 : (offset as CaretPos | null) ?? Infinity, typed });
       if (owner === null) {
         // Unscoped: pin the caret to the surface that currently has it, so the new
         // block doesn't get its focus stolen by another surface rendering the same id.

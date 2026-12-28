@@ -13,7 +13,7 @@
 //! calls through wasm as the batched `color_only_styles`), so an export shows
 //! the colours the app shows and nothing that positions, hides or fetches.
 //! Its schemes are `link_scheme`'s shared partition, and every kept `href`
-//! obeys `link_scheme::ExportUrl`, the rule export applies to Markdown links.
+//! obeys `link::browser_href`, the rule for every address a browser reads itself.
 
 use ammonia::Builder;
 use serde::Deserialize;
@@ -318,10 +318,10 @@ pub fn sanitize(html: &str, snippet: bool) -> String {
             if attribute == "href" && element != "image"
                 || matches!(attribute, "background" | "cite")
             {
-                return crate::link::ExportUrl::read(value).map(|_| value.into());
+                return crate::link::browser_href(value).map(|_| value.into());
             }
             // DOMPurify permits data: only in media-tag data-URI attributes
-            // (src); `href` already returned through `ExportUrl::read` above, so
+            // (src); `href` already returned through `browser_href` above, so
             // mirror the `poster` exclusion here. A frame would run its document.
             let deny =
                 element == "iframe" || export.deny_data_attributes.iter().any(|a| a == attribute);

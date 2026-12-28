@@ -18,6 +18,7 @@ use std::sync::Arc;
 use tine_index::{Corpus, CorpusPage};
 use tine_names::PageKind;
 use tine_store::WholeGraph;
+use tine_text::authored::AuthoredId;
 use tine_text::doc::{DocBlock, Document};
 
 #[cfg(test)]
@@ -63,7 +64,9 @@ fn keyed_block(whole: &WholeGraph, uuid: &str) -> Result<Option<BlockHit>, ()> {
     fn find(blocks: &[DocBlock], uuid: &str, path: &mut Vec<usize>) -> bool {
         for (index, block) in blocks.iter().enumerate() {
             path.push(index);
-            if block.uuid == uuid || block.property("id").as_deref() == Some(uuid) {
+            if block.uuid == uuid
+                || block.property("id").as_deref() == Some(&*AuthoredId::folded(uuid))
+            {
                 return true;
             }
             if find(&block.children, uuid, path) {
@@ -151,7 +154,9 @@ impl Lookups {
             }
             map
         });
-        let (page, path) = blocks.get(uuid)?;
+        let (page, path) = blocks
+            .get(uuid)
+            .or_else(|| blocks.get(&AuthoredId::folded(uuid)))?;
         if path.is_empty() {
             return None;
         }

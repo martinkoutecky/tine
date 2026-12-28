@@ -46,8 +46,7 @@ fn r2_late_publication_after_retry_snapshot_keeps_window_undo() {
             let session = serde_json::to_value(host.window_reloaded()).unwrap();
             let generation = session["session"].as_u64().unwrap();
             let id = session["nextId"].as_u64().unwrap();
-            let opened =
-                serde_json::to_value(host.open(generation, id, &page, "window").unwrap()).unwrap();
+            let opened = serde_json::to_value(host.open(generation, id, &page).unwrap()).unwrap();
             let version = host.read(&page).unwrap().revision.unwrap().1;
             host.submit(
                 generation,
@@ -323,6 +322,31 @@ fn trashed(graph: &Graph, _kind: &str, name: &str) -> bool {
 }
 
 #[test]
+fn a_pulled_file_another_program_overtook_is_named_and_the_rest_lands() {
+    test_hook::clear();
+    let graph = Graph::new();
+    let repo = repo(&graph);
+    let slot = graph.slot();
+    let png = Edit::Write("assets/one.png", b"theirs one");
+    let up = upstream(&repo, &[png, Edit::Write("assets/two.png", b"theirs two")]);
+    let first = graph.root.join("assets/one.png");
+    tine_store::test_host_probes::PUBLICATION_READ_HOOK.set(Some(Box::new(move || {
+        std::fs::write(first, b"by another program").unwrap();
+    })));
+    match pull(&slot, &GIT) {
+        PullOutcome::Landed { overtaken, .. } => assert_eq!(overtaken, ["assets/one.png"]),
+        other => panic!("expected the pull to land, got {other:?}"),
+    }
+    assert_eq!(head(&repo), up);
+    assert_eq!(
+        disk(&graph, "assets/one.png").unwrap(),
+        b"by another program"
+    );
+    assert_eq!(disk(&graph, "assets/two.png").unwrap(), b"theirs two");
+    assert_eq!(dirty(&repo), ["assets/one.png"]);
+}
+
+#[test]
 fn q_git_pull_lands_a_fast_forward() {
     test_hook::clear();
     let graph = Graph::new();
@@ -347,7 +371,8 @@ fn q_git_pull_lands_a_fast_forward() {
         PullOutcome::Landed {
             from: h,
             to: up,
-            written: 5
+            written: 5,
+            overtaken: vec![],
         }
     );
     assert_eq!(head(&repo), up);
@@ -887,7 +912,8 @@ fn q_git_pull_skips_tine_own_paths_without_refusing() {
         PullOutcome::Landed {
             from: h,
             to: u1,
-            written: 1
+            written: 1,
+            overtaken: vec![],
         }
     );
     nothing_staged(u1, "add");
@@ -912,7 +938,8 @@ fn q_git_pull_skips_tine_own_paths_without_refusing() {
         PullOutcome::Landed {
             from: u1,
             to: u2,
-            written: 1
+            written: 1,
+            overtaken: vec![],
         }
     );
     nothing_staged(u2, "change and delete");
@@ -1011,8 +1038,7 @@ fn q_git_publication_is_remembered_before_host_returns() {
             let session = serde_json::to_value(host.window_reloaded()).unwrap();
             let generation = session["session"].as_u64().unwrap();
             let id = session["nextId"].as_u64().unwrap();
-            let opened =
-                serde_json::to_value(host.open(generation, id, &page, "window").unwrap()).unwrap();
+            let opened = serde_json::to_value(host.open(generation, id, &page).unwrap()).unwrap();
             let version = host.read(&page).unwrap().revision.unwrap().1;
             host.submit(
                 generation,
@@ -1475,4 +1501,20 @@ fn the_resume_test_counts_a_pulled_temp_deletion_as_progress() {
             assert!(tree_of(&repo, head(&repo)) != tree_of(&repo, h));
         }
     }
+}
+
+/// A pulled file whose `title::` another page holds still lands: only a page
+/// the user makes is refused a taken title.
+#[test]
+fn a_pulled_file_with_a_taken_title_lands() {
+    test_hook::clear();
+    let graph = Graph::new();
+    std::fs::write(graph.root.join("pages/Owner.md"), "title:: Taken\n\n- x\n").unwrap();
+    graph.store.whole_graph().unwrap();
+    let repo = repo(&graph);
+    let slot = graph.slot();
+    let body = b"title:: Taken\n\n- theirs\n";
+    upstream(&repo, &[Edit::Write("pages/Arrived.md", body)]);
+    landed(&pull(&slot, &GIT));
+    assert_eq!(disk(&graph, "pages/Arrived.md").unwrap(), body);
 }

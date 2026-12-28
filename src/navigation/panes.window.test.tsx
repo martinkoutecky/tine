@@ -98,24 +98,34 @@ describe("per-window pane layouts", () => {
     focusMain.mockRestore();
   });
 
-  it("a click outside every pane in a workspace window keeps that window's own pane", () => {
-    const stop = installPaneFocusTracking();
-    cleanups.push(stop);
+  it("a press outside every pane stays in the pressed window and its pane", () => {
+    cleanups.push(installPaneFocusTracking());
+    const mainSecond = splitPane("main", "row")!;
     const ws = openWorkspace("ws-3-1");
     const second = splitPane(ws.paneId, "row")!;
     focusPane(second);
-    const chrome = ws.doc.createElement("div");
-    ws.doc.body.append(chrome);
-    chrome.dispatchEvent(new ws.win.MouseEvent("pointerdown", { bubbles: true }));
-    expect(windowOfPane(focusedPaneId("ws-3-1"))).toBe("ws-3-1");
-    expect(focusedPaneId("ws-3-1")).toBe(ws.paneId);
+    const bar = ws.doc.createElement("div");
+    ws.doc.body.append(bar);
+    const pressBar = () => bar.dispatchEvent(new ws.win.MouseEvent("pointerdown", { bubbles: true }));
+    pressBar();
+    expect(focusedPaneId("ws-3-1")).toBe(second);
+    expect(focusedPaneId(MAIN_WINDOW_ID)).toBe(mainSecond);
+    // A press in main's own bar goes back to main and the pane it was in; no window focus event is needed.
+    const focusMain = vi.spyOn(mainWindow, "focus").mockImplementation(() => {});
+    document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    expect(activeWindowId()).toBe(MAIN_WINDOW_ID);
+    expect(current().paneId).toBe(mainSecond);
+    pressBar();
+    expect(activeWindowId()).toBe("ws-3-1");
+    expect(current().paneId).toBe(second);
+    expect(focusedPaneId(MAIN_WINDOW_ID)).toBe(mainSecond);
+    focusMain.mockRestore();
     // A click on a pane in the popup focuses that pane.
     const paneEl = ws.doc.createElement("div");
-    paneEl.setAttribute("data-pane-id", second);
+    paneEl.setAttribute("data-pane-id", ws.paneId);
     ws.doc.body.append(paneEl);
     paneEl.dispatchEvent(new ws.win.MouseEvent("pointerdown", { bubbles: true }));
-    expect(focusedPaneId("ws-3-1")).toBe(second);
-    expect(focusedPaneId(MAIN_WINDOW_ID)).toBe("main");
+    expect(focusedPaneId("ws-3-1")).toBe(ws.paneId);
   });
 
   it("closing a workspace window's last pane asks its closer; main's last pane stays", () => {

@@ -306,8 +306,7 @@ fn issue232_runtime_ids_distinguish_structure_and_physical_owner() {
 /// GH #232: the merged page's block ids are the ones a reload of the
 /// destination gives. The merge is a host operation (host-only-writer S1),
 /// which publishes the written bytes parsed as the file, so the moved
-/// blocks take file-backed ids, not the source's runtime ids (which the
-/// deleted no-host transaction carried into the cache).
+/// blocks take file-backed ids, not the source's runtime ids.
 #[test]
 fn issue232_merge_output_matches_destination_reload_identity() {
     let _integration = crate::integration_lock();
@@ -331,8 +330,8 @@ fn issue232_merge_output_matches_destination_reload_identity() {
     assert_eq!(merged_ids.len(), 3);
     assert_eq!(merged_ids[0], kept_id);
 
-    let reopened = Store::open(&fixture.root, Default::default()).unwrap().0;
-    let reloaded_ids = reopened
+    store.refresh(tine_store::Depth::Rebuild).unwrap();
+    let reloaded_ids = store
         .page(&destination)
         .unwrap()
         .doc

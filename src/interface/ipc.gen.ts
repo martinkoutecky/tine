@@ -76,7 +76,11 @@ kind: PageKind,
  */
 block_id: string, };
 export type BackupFailed = { bindingGeneration: number, failure: string, };
-export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, };
+export type BackupInfo = { id: string, stamp: string, files: number, status: "ok" | "damaged" | "unsupported", old_root?: string, 
+/**
+ * Of another graph, which the user took off the list of graphs.
+ */
+deletable: boolean, };
 export type BareHead = "task" | "priority";
 export type BlockChanged = { block_path: Array<number>, changed: Changed, };
 export type BlockDto = { 
@@ -195,6 +199,7 @@ export type BoardCardExport = { ix: number, title: string, bg: string | null, ch
 export type CaptureGraphBindingResult = { binding_generation: number, meta: GraphMeta, };
 export type CaptureReceiptAction = "claim" | "saved" | "release" | "forget" | "status";
 export type CaptureTheme = { theme: string, };
+export type CaptureUnsaved = { titles: Array<string>, };
 export type CaptureWindowTarget = { target: string, };
 export type Cardinality = "one" | "many";
 export type CellView = { "k": "none" } | { "k": "marker", raw: string, text: string, } | { "k": "priority", raw: string, text: string, } | { "k": "date", cls: string, text: string, } | { "k": "chips", values: Array<string>, } | { "k": "check", checked: boolean, } | { "k": "inline", text: string, } | { "k": "error", message: string, } | { "k": "plain", text: string, };
@@ -359,13 +364,54 @@ export type DisplayDraft = { sort?: Array<[Field, SortDir]>,
 group_by?: Field, columns?: Array<Field>, aggregates?: Array<[Field, AggFn]>, sample?: number, };
 export type DisplayKnownGraph = { path: string, name: string, display_path: string, };
 export type Disposition = "unspellable" | "normalizedKey";
-export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, };
+export type DraftStatus = { unavailable: string | null, unreadable: Array<string>, unsaved: Array<UnsavedPage>, 
+/**
+ * Files a cut-off rename or merge was to remove, which this launch found
+ * and left standing: a new page's place was taken, or the old page had
+ * changed.
+ */
+left: Array<string>, };
 export type EditKind = "insert-blocks" | "save-block" | "move-blocks" | "delete-blocks" | "create-page" | "delete-page" | "rename-page" | "replace-page";
 export type EditorFocusEntry = "enter-split" | "other";
 export type EditorFocusGuard = "exit-guard" | "entry-guard" | "none";
 export type EditorFocusMissed = { entry: EditorFocusEntry, documentHasFocus: boolean, guard: EditorFocusGuard, targetMounted: boolean, activeTag: EditorFocusTag, activeIsBlockEditor: boolean, };
 export type EditorFocusTag = "textarea" | "input" | "button" | "select" | "iframe" | "a" | "div" | "span" | "body" | "none" | "other";
 export type Effect = { pages: Array<string>, pageCount: number, retargeted: Array<Retarget>, };
+export type Elsewhere = { id: string, 
+/**
+ * The folder it was in; `None`: Tine cannot name the graph.
+ */
+folder: string | null, name: string | null, 
+/**
+ * It is not here. Otherwise its texts are offered to the open graph.
+ */
+missing: boolean, 
+/**
+ * Whether the notice reminds of its texts; `None`: it does not offer them here.
+ */
+remind: boolean | null, };
+export type ElsewhereText = { 
+/**
+ * The page's file; `None` for a text that waited in a box.
+ */
+page: string | null, 
+/**
+ * What a box's text belongs to, in the window's words.
+ */
+place: unknown, 
+/**
+ * `None`: the record has none (a deletion that was not finished), or it cannot be read.
+ */
+text: string | null, 
+/**
+ * The file or folder that cannot be read.
+ */
+unreadable: string | null, 
+/**
+ * A newer text of the same page is listed before it.
+ */
+earlier: boolean, };
+export type ElsewhereTexts = { graph: Elsewhere, texts: Array<ElsewhereText>, };
 export type EmptyExplanation = { 
 /**
  * The conjunct, printed in TQL so the answer reads as query text.
@@ -411,6 +457,7 @@ names: Array<string>,
  * `:tine/favorites-page`, when the graph has one.
  */
 page: string | null, };
+export type FavoritesChange = { "kind": "add", name: string, } | { "kind": "remove", names: Array<string>, } | { "kind": "move", name: string, before: string | null, } | { "kind": "start_page", page: string, } | { "kind": "copy_page" };
 export type FeedPage<T> = { pages: Array<T>, 
 /**
  * Today's physical read or editable proposal when outside the feed window.
@@ -594,8 +641,14 @@ root: string,
  */
 display_root: string, 
 /**
- * Stable per-graph session key (`tine_owner::session_id` on desktop) for
- * device-local graph-scoped preferences such as launcher ranking.
+ * The graph's key on this device (`tine_owner::register`): it stays when
+ * the graph moves, and names it in settings and records outside the graph.
+ * Its type in the window is one that a path does not have.
+ */
+key: string & { readonly ofGraph: never }, 
+/**
+ * The key's session name, without a path, for device-local graph-scoped
+ * preferences such as launcher ranking.
  */
 session_id: string, 
 /**
@@ -747,6 +800,10 @@ doc_mode_enter_for_new_block: boolean,
  */
 logical_outdenting: boolean, 
 /**
+ * `:outliner/block-title-collapse-enabled?` effective value; default false.
+ */
+block_title_collapse: boolean, 
+/**
  * `:logbook/settings :with-second-support?` effective value; default true.
  */
 logbook_with_second_support: boolean, 
@@ -839,6 +896,29 @@ error: string | null,
 seed: string | null, };
 export type JournalTitleFormatRefusal = "missing-year" | "short-year" | "missing-month-or-day" | "ambiguous-day";
 export type JournalTitleSetting = { journal_page_title_format: string, journal_title_format_refusal: JournalTitleFormatRefusal | null, journal_config_diagnostics: Array<string>, };
+export type KeptText = { 
+/**
+ * The name of its file.
+ */
+id: string, 
+/**
+ * This state of it: another one after every change of `text` or `place`.
+ */
+rev: string, 
+/**
+ * What it belongs to, in the window's own words; null when another version of
+ * Tine wrote the file.
+ */
+place: unknown, text: string, 
+/**
+ * When it was typed, in ms since 1970.
+ */
+at: number, };
+export type KeptTexts = { texts: Array<KeptText>, 
+/**
+ * The files that are there and whose text cannot be read.
+ */
+unreadable: Array<string>, };
 export type LastAttempt = { 
 /**
  * One `.gitignore` setup event, retained for this worker's lifetime so
@@ -983,6 +1063,11 @@ version: number,
  */
 conflict: boolean, 
 /**
+ * The conflict is over a deleted page whose file could not be moved to
+ * the trash, typed on since.
+ */
+unremoved?: boolean, 
+/**
  * The buffer is not known durable on disk.
  */
 risk: boolean, 
@@ -998,11 +1083,7 @@ export type MailText = { "kind": "unchanged",
 /**
  * The buffer's revision.
  */
-rev?: FileRev | null, 
-/**
- * The outline stamp of a text the host took: the index's own.
- */
-stamp?: string, } | { "kind": "no-file" } | { "kind": "page", 
+rev?: FileRev | null, } | { "kind": "no-file" } | { "kind": "page", 
 /**
  * The parsed page.
  */
@@ -1128,7 +1209,7 @@ no_conditions: boolean, date_windows?: boolean,
  */
 rewrites: Array<OgHintRewrite>, };
 export type OgRewrite = "convert" | "open_tasks" | "any_task" | "priorities";
-export type OpenPage = { id: number, path: string, name: string, proposal_day?: number | null, };
+export type OpenPage = { id: number, path: string, proposal_day?: number | null, };
 export type OpenReply = Opened | PageRefusal;
 export type Opened = { 
 /**
@@ -1146,7 +1227,11 @@ path: string,
  * window then sends its text as stale input, D-b, S5).
  */
 baselineEntry: boolean, };
-export type Orphan = { id: string, old_root: string | null, };
+export type Orphan = { id: string, 
+/**
+ * The folder that is gone; or the open graph's own, for texts kept under its name.
+ */
+old_root: string, };
 export type OwedPage = { key: string, version: number, };
 export type OwnChoice = { edits: Array<AliasEdit>, effect: Effect, };
 export type OwnRefusal = { "kind": "plan", reason: RenameBlocked, } | { "kind": "aliasLine", page: string, path: string, } | { "kind": "other" };
@@ -1179,11 +1264,6 @@ pre_block: string | null,
  * Ordered root blocks.
  */
 blocks: Array<BlockDto>, 
-/**
- * Outline stamp of these blocks ([`PageDto::outline_stamp`]);
- * none on a page the window made. Ignored by saves.
- */
-stamp?: string, 
 /**
  * Raw-byte `FileRev` string of the on-disk content when loaded. The store's
  * guarded save uses the separate `SaveBase` argument, not this field;
@@ -1372,11 +1452,6 @@ pre_block: string | null,
  * Ordered root blocks.
  */
 blocks: Array<BlockDto>, 
-/**
- * Outline stamp of these blocks ([`PageDto::outline_stamp`]);
- * none on a page the window made. Ignored by saves.
- */
-stamp?: string, 
 /**
  * Raw-byte `FileRev` string of the on-disk content when loaded. The store's
  * guarded save uses the separate `SaveBase` argument, not this field;
@@ -1628,10 +1703,6 @@ kind: PageKind,
  */
 path: string, 
 /**
- * The source page's outline stamp, as on a result group.
- */
-stamp?: string, 
-/**
  * Matched block.
  */
 block: BlockDto, 
@@ -1809,11 +1880,6 @@ kind: PageKind,
  */
 format?: Format, 
 /**
- * The source page's outline stamp ([`PageDto::outline_stamp`]);
- * none for groups the store did not build.
- */
-stamp?: string, 
-/**
  * Matching blocks or projected subtrees.
  */
 blocks: Array<BlockDto>, 
@@ -1989,8 +2055,8 @@ export type ShareIntakeItem = { id: string, ordinal: number | null, state: Share
 export type ShareIntakeState = "fresh" | "pending" | "written";
 export type ShareRecovery = { 
 /**
- * The bound graph (its root) the item is ingested into; another graph
- * never receives or acknowledges it.
+ * The key of the graph the item is ingested into; another graph never
+ * receives or acknowledges it. A listing states the key an open graph has now.
  */
 graph: string, 
 /**
@@ -2232,6 +2298,10 @@ key: string,
  */
 path: string, 
 /**
+ * The version of its text, which an answer for that text names.
+ */
+version: number, 
+/**
  * Launch recovered it from a crash-recovery copy, and nothing changed
  * it since: Tine is saving it.
  */
@@ -2243,7 +2313,12 @@ conflict: boolean,
 /**
  * Its saves keep failing (the save-error notice).
  */
-failing: boolean, };
+failing: boolean, 
+/**
+ * Its text, when the page has no file. In conflict it waits until the
+ * user keeps it as a page or throws it away.
+ */
+page: PageDto | null, };
 export type UpdaterFailureCause = "network" | "invalid_manifest" | "unsupported_target" | "invalid_signature" | "install_failed" | "relaunch_failed" | "unknown";
 export type UpdaterFailureStage = "manifest_fetch" | "manifest_parse" | "target_selection" | "download" | "signature_verification" | "install" | "relaunch";
 export type Value = { "kind": "text", text: string, } | { "kind": "number", number: number, } | { "kind": "date", literal: string, } | { "kind": "bool", bool: boolean, } | { "kind": "list", items: Array<Value>, } | { "kind": "none" };
@@ -2310,7 +2385,9 @@ export interface Events {
   "capture-apply-theme": CaptureTheme;
   "capture-request-shortcuts": CaptureWindowTarget;
   "capture-request-theme": CaptureWindowTarget;
+  "capture-request-unsaved": CaptureWindowTarget;
   "capture-shown": number;
+  "capture-unsaved": CaptureUnsaved;
   "cm6-editor-setting-changed": PreferenceOrigin;
   "conflicts-changed": null;
   "editor-paste-plain": null;
@@ -2356,6 +2433,7 @@ export interface Commands {
   cancel_graph_verification: { args: { operationId: string }; result: void };
   cancel_print_document: { args: Record<string, never>; result: void };
   cancel_recording: { args: Record<string, never>; result: MediaCaptureResult };
+  capture_answers: { args: Record<string, never>; result: boolean };
   capture_frontend_ready: { args: { generation?: number | null }; result: number | null };
   capture_graph_binding: { args: Record<string, never>; result: CaptureGraphBindingResult };
   capture_import_asset: { args: { path: string; name?: string | null; bindingGeneration?: number | null }; result: string };
@@ -2364,6 +2442,7 @@ export interface Commands {
   capture_receipt: { args: { id: string; action: CaptureReceiptAction; receiptGeneration: number }; result: string };
   capture_save_asset: { args: { name: string; bytesB64: string; bindingGeneration?: number | null }; result: string };
   capture_target: { args: Record<string, never>; result: string };
+  change_favorites: { args: { change: FavoritesChange }; result: Array<string> };
   clear_diagnostics: { args: Record<string, never>; result: void };
   clipboard_files: { args: Record<string, never>; result: ClipboardFileList };
   close_graph_window: { args: Record<string, never>; result: void };
@@ -2388,6 +2467,7 @@ export interface Commands {
   diagnostic_timing_event: { args: { name: string; elapsedMs: number }; result: void };
   diagnostic_workspace_open: { args: { sequence: number; stage: WorkspaceFrontendStage; openElapsedMs: number }; result: void };
   dismiss_defender_hint: { args: Record<string, never>; result: void };
+  drop_kept_text: { args: { graph?: string | null; id: string; seen: Array<string> }; result: boolean };
   duplicate_journal_diff: { args: { canonical: string; stray: string }; result: SyncConflictDiff | null };
   edit_asset_external: { args: { name: string; command: string }; result: void };
   edit_custom_css: { args: Record<string, never>; result: void };
@@ -2436,6 +2516,9 @@ export interface Commands {
   journal_content_days: { args: Record<string, never>; result: Array<number> };
   journal_day: { args: { day: number }; result: PagePathAnswer };
   journal_feed_page: { args: { limit: number; beforeDay?: number | null; waitForReferences?: boolean | null; throughDay?: number | null }; result: FeedPage<PageWire> };
+  keep_text: { args: { graph?: string | null; kept: KeptText; was: Array<string> }; result: boolean };
+  kept_elsewhere: { args: Record<string, never>; result: Array<Elsewhere> };
+  kept_texts: { args: { graph?: string | null }; result: KeptTexts };
   legacy_drafts_file: { args: Record<string, never>; result: string | null };
   list_backups: { args: Record<string, never>; result: Array<BackupInfo> };
   list_installed_plugins: { args: Record<string, never>; result: Array<InstalledPluginRecord> };
@@ -2447,7 +2530,7 @@ export interface Commands {
   list_template_names: { args: Record<string, never>; result: Array<string> };
   list_templates: { args: { name?: string | null }; result: Array<TemplateDto> };
   live_conflict_diff: { args: { path: string; page: PageInput; baseRev?: string | null }; result: SyncConflictDiff };
-  load_graph: { args: { path: string; relocatedFrom?: string | null }; result: LoadGraphResult };
+  load_graph: { args: { path: string }; result: LoadGraphResult };
   load_plugin_registry_cache: { args: Record<string, never>; result: PluginRegistryCacheLoad };
   load_session: { args: Record<string, never>; result: string | null };
   load_workspaces: { args: Record<string, never>; result: string };
@@ -2457,6 +2540,7 @@ export interface Commands {
   merge_duplicate_journal_day: { args: { canonical: string; stray: string; saveFirst?: string | null }; result: void };
   merge_live_conflict: { args: { path: string; page: PageInput; conflictRev: string; mergeBaseRev?: string | null; decisions: { [key in string]: string }; preChoice?: string | null }; result: PageDto };
   merge_pages: { args: { src: string; dst: string; saveFirst?: string | null }; result: void };
+  move_destination: { args: { parent: string }; result: string };
   move_graph: { args: { parent: string; consumedLastId: number }; result: MoveGraphReply };
   name_snapshot: { args: Record<string, never>; result: string };
   open_asset: { args: { name: string }; result: void };
@@ -2474,7 +2558,7 @@ export interface Commands {
   page_close: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
   page_delete: { args: { session: number; name: string; kind: PageKind; expectedPath?: string | null }; result: PageOperation };
   page_delete_file: { args: { session: number; path: string; baseRev: string }; result: PageOperation };
-  page_discard: { args: { session: number; id: number; key: string }; result: PageRefusal | null };
+  page_discard: { args: { session: number; id: number; key: string; version: number; keep?: boolean | null }; result: PageRefusal | null };
   page_drafts_retry: { args: Record<string, never>; result: void };
   page_icons: { args: { names: Array<string> }; result: { [key in string]: string } };
   page_inventory: { args: Record<string, never>; result: Served<PageInventoryWire> };
@@ -2525,12 +2609,14 @@ export interface Commands {
   read_external_pdf: { args: { url: string; purpose?: FilePurpose | null }; result: ArrayBuffer };
   read_highlights: { args: { pdf: string }; result: Array<Highlight> };
   read_journal_file: { args: { name: string }; result: string };
+  read_kept_elsewhere: { args: Record<string, never>; result: Array<ElsewhereTexts> };
   read_local_image: { args: { path: string }; result: ArrayBuffer };
   read_plugin_entry: { args: { id: string; version: string }; result: ArrayBuffer };
   read_text_file: { args: { path: string }; result: string };
   recover_orphan_drafts: { args: { id: string; consumedLastId: number }; result: RestoreReply };
   register_query_subscription: { args: { subscription: string; request?: QuerySubscription | null }; result: QueryRegistration };
   register_unlinked_reference: { args: { subscription: string; target?: string | null }; result: void };
+  remind_of_kept_elsewhere: { args: { id: string; on: boolean }; result: void };
   rename_affects_texts: { args: { old: string; new: string; texts: Array<RenameProbeText> }; result: Array<boolean> };
   rename_file_to_page: { args: { path: string; newName: string }; result: void };
   rename_offer: { args: { old: string; new: string; expectedPath?: string | null }; result: RenameOffer };
@@ -2567,7 +2653,6 @@ export interface Commands {
   set_default_journal_template: { args: { name?: string | null }; result: void };
   set_doc_mode_enter_for_new_block: { args: { enabled: boolean }; result: void };
   set_enable_tooltip: { args: { enabled: boolean }; result: void };
-  set_favorites: { args: { names: Array<string>; page?: string | null }; result: void };
   set_git_autocommit: { args: { policy: Policy; intervalMinutes: number }; result: GitStatus };
   set_guide_announced: { args: { announced: boolean }; result: void };
   set_journal_title_format: { args: { format: string }; result: JournalTitleSetting };
@@ -2649,9 +2734,11 @@ export abstract class NativePassThrough {
   cancelGraphVerification(operationId: IpcPayload<"cancel_graph_verification">["operationId"]) { return this.call("cancel_graph_verification", { operationId }); }
   cancelPrintDocument() { return this.call("cancel_print_document"); }
   cancelRecording() { return this.call("cancel_recording"); }
+  captureAnswers() { return this.call("capture_answers"); }
   capturePhoto() { return this.call("capture_photo"); }
   captureReceipt(id: IpcPayload<"capture_receipt">["id"], action: IpcPayload<"capture_receipt">["action"], receiptGeneration: IpcPayload<"capture_receipt">["receiptGeneration"]) { return this.call("capture_receipt", { id, action, receiptGeneration }); }
   captureTarget() { return this.call("capture_target"); }
+  changeFavorites(change: IpcPayload<"change_favorites">["change"]) { return this.call("change_favorites", { change }); }
   clipboardFiles() { return this.call("clipboard_files"); }
   closeGraphWindow() { return this.call("close_graph_window"); }
   conflictInventory() { return this.call("conflict_inventory"); }
@@ -2666,6 +2753,7 @@ export abstract class NativePassThrough {
   detectMediaEditor(id: IpcPayload<"detect_media_editor">["id"]) { return this.call("detect_media_editor", { id }); }
   diagnosticSessionActive(active: IpcPayload<"diagnostic_session_active">["active"]) { return this.call("diagnostic_session_active", { active }); }
   dismissDefenderHint() { return this.call("dismiss_defender_hint"); }
+  dropKeptText(graph: IpcPayload<"drop_kept_text">["graph"], id: IpcPayload<"drop_kept_text">["id"], seen: IpcPayload<"drop_kept_text">["seen"]) { return this.call("drop_kept_text", { graph, id, seen }); }
   duplicateJournalDiff(canonical: IpcPayload<"duplicate_journal_diff">["canonical"], stray: IpcPayload<"duplicate_journal_diff">["stray"]) { return this.call("duplicate_journal_diff", { canonical, stray }); }
   editCustomCss() { return this.call("edit_custom_css"); }
   editGlobalCss() { return this.call("edit_global_css"); }
@@ -2704,6 +2792,9 @@ export abstract class NativePassThrough {
   inspectGraphAccess(path: IpcPayload<"inspect_graph_access">["path"], previous?: IpcPayload<"inspect_graph_access">["previous"]) { return this.call("inspect_graph_access", { path, previous }); }
   journalContentDays() { return this.call("journal_content_days"); }
   journalDay(day: IpcPayload<"journal_day">["day"]) { return this.call("journal_day", { day }); }
+  keepText(graph: IpcPayload<"keep_text">["graph"], kept: IpcPayload<"keep_text">["kept"], was: IpcPayload<"keep_text">["was"]) { return this.call("keep_text", { graph, kept, was }); }
+  keptElsewhere() { return this.call("kept_elsewhere"); }
+  keptTexts(graph?: IpcPayload<"kept_texts">["graph"]) { return this.call("kept_texts", { graph }); }
   legacyDraftsFile() { return this.call("legacy_drafts_file"); }
   listBackups() { return this.call("list_backups"); }
   listInstalledPlugins() { return this.call("list_installed_plugins"); }
@@ -2721,6 +2812,7 @@ export abstract class NativePassThrough {
   markGraphSeen() { return this.call("mark_graph_seen"); }
   markPageSeen(pageKey: IpcPayload<"mark_page_seen">["pageKey"], path: IpcPayload<"mark_page_seen">["path"]) { return this.call("mark_page_seen", { pageKey, path }); }
   mergeLiveConflict(path: IpcPayload<"merge_live_conflict">["path"], page: IpcPayload<"merge_live_conflict">["page"], conflictRev: IpcPayload<"merge_live_conflict">["conflictRev"], mergeBaseRev: IpcPayload<"merge_live_conflict">["mergeBaseRev"], decisions: IpcPayload<"merge_live_conflict">["decisions"], preChoice?: IpcPayload<"merge_live_conflict">["preChoice"]) { return this.call("merge_live_conflict", { path, page, conflictRev, mergeBaseRev, decisions, preChoice }); }
+  moveDestination(parent: IpcPayload<"move_destination">["parent"]) { return this.call("move_destination", { parent }); }
   nameSnapshot() { return this.call("name_snapshot"); }
   orphanDrafts() { return this.call("orphan_drafts"); }
   ownerFlushAnswer(id: IpcPayload<"owner_flush_answer">["id"], saved: IpcPayload<"owner_flush_answer">["saved"], bindingGeneration: IpcPayload<"owner_flush_answer">["bindingGeneration"]) { return this.call("owner_flush_answer", { id, saved, bindingGeneration }); }
@@ -2728,7 +2820,7 @@ export abstract class NativePassThrough {
   pageAliasGroup(name: IpcPayload<"page_alias_group">["name"]) { return this.call("page_alias_group", { name }); }
   pageBacklinkCounts() { return this.call("page_backlink_counts"); }
   pageClose(session: IpcPayload<"page_close">["session"], id: IpcPayload<"page_close">["id"], key: IpcPayload<"page_close">["key"]) { return this.call("page_close", { session, id, key }); }
-  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"]) { return this.call("page_discard", { session, id, key }); }
+  pageDiscard(session: IpcPayload<"page_discard">["session"], id: IpcPayload<"page_discard">["id"], key: IpcPayload<"page_discard">["key"], version: IpcPayload<"page_discard">["version"], keep?: IpcPayload<"page_discard">["keep"]) { return this.call("page_discard", { session, id, key, version, keep }); }
   pageDraftsRetry() { return this.call("page_drafts_retry"); }
   pageIcons(names: IpcPayload<"page_icons">["names"]) { return this.call("page_icons", { names }); }
   pageInventory() { return this.call("page_inventory"); }
@@ -2770,10 +2862,12 @@ export abstract class NativePassThrough {
   readCustomCss() { return this.call("read_custom_css"); }
   readHighlights(pdf: IpcPayload<"read_highlights">["pdf"]) { return this.call("read_highlights", { pdf }); }
   readJournalFile(name: IpcPayload<"read_journal_file">["name"]) { return this.call("read_journal_file", { name }); }
+  readKeptElsewhere() { return this.call("read_kept_elsewhere"); }
   async readLocalImage(path: IpcPayload<"read_local_image">["path"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_local_image", { path })); }
   async readPluginEntry(id: IpcPayload<"read_plugin_entry">["id"], version: IpcPayload<"read_plugin_entry">["version"]): Promise<Uint8Array> { return new Uint8Array(await this.call("read_plugin_entry", { id, version })); }
   readTextFile(path: IpcPayload<"read_text_file">["path"]) { return this.call("read_text_file", { path }); }
   recoverOrphanDrafts(id: IpcPayload<"recover_orphan_drafts">["id"], consumedLastId: IpcPayload<"recover_orphan_drafts">["consumedLastId"]) { return this.call("recover_orphan_drafts", { id, consumedLastId }); }
+  remindOfKeptElsewhere(id: IpcPayload<"remind_of_kept_elsewhere">["id"], on: IpcPayload<"remind_of_kept_elsewhere">["on"]) { return this.call("remind_of_kept_elsewhere", { id, on }); }
   renameWouldChange(old: IpcPayload<"rename_affects_texts">["old"], next: IpcPayload<"rename_affects_texts">["new"], texts: IpcPayload<"rename_affects_texts">["texts"]) { return this.call("rename_affects_texts", { old, new: next, texts }); }
   renameOffer(old: IpcPayload<"rename_offer">["old"], next: IpcPayload<"rename_offer">["new"], expectedPath?: IpcPayload<"rename_offer">["expectedPath"]) { return this.call("rename_offer", { old, new: next, expectedPath }); }
   requestGraphParent() { return this.call("request_graph_parent"); }
@@ -2879,9 +2973,9 @@ export async function invokeNativeShowKeyboard(): Promise<void> {
 }
 
 export const COMMAND_POLICY = {
-  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_favorites", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
+  ordered: new Set(["approve_external_assets", "capture_import_asset", "capture_save_asset", "change_favorites", "clear_diagnostics", "create_graph", "create_written_page", "diagnostic_session_active", "dismiss_defender_hint", "empty_asset_trash", "forget_known_graph", "import_asset", "import_native_capture", "install_plugin", "page_close", "page_discard", "page_move", "page_open", "page_submit", "remind_of_kept_elsewhere", "resolve_sync_conflict", "rollback_pdf_area_image", "save_asset", "save_pdf_area_image", "save_workspaces", "set_app_bool", "set_app_string", "set_backup_keep", "set_capture_enter_files", "set_default_home", "set_default_journal_template", "set_doc_mode_enter_for_new_block", "set_enable_tooltip", "set_guide_announced", "set_journal_title_format", "set_logical_outdenting", "set_plugin_enabled", "set_preferred_format", "set_preferred_workflow", "set_show_brackets", "set_smooth_scroll", "set_start_of_week", "set_timetracking_enabled", "set_ui_locale", "set_watch_mode", "store_plugin_registry_cache", "trash_journal_file", "trash_sync_conflict", "uninstall_plugin"]) as ReadonlySet<string>,
   refreshRead: new Set(["block_referrers", "get_backlink_filter_context", "get_backlinks", "get_unlinked_refs", "journal_content_days", "journal_feed_page", "list_template_names", "list_templates", "page_backlink_counts", "page_icons", "page_modified", "preview_block", "query_parse", "query_registry", "query_run", "resolve_blocks", "run_graph_search"]) as ReadonlySet<string>,
   diagnostic: new Set(["clear_diagnostics", "debug_info", "debug_log", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_report", "diagnostic_session_active", "diagnostic_timing_event", "diagnostic_workspace_open", "save_diagnostic_report"]) as ReadonlySet<string>,
   timed: new Set(["get_backlinks", "get_page", "get_page_by_path", "journal_feed_page", "page_inventory", "search"]) as ReadonlySet<string>,
-  sync: new Set(["app_architecture", "app_platform", "apply_spellcheck", "bench_event", "cancel_graph_verification", "cancel_print_document", "capture_frontend_ready", "capture_graph_binding", "capture_receipt", "capture_target", "close_graph_window", "close_search_workspace", "debug_info", "debug_log", "detect_media_editor", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_timing_event", "get_app_bool", "get_app_string", "get_backup_keep", "get_capture_enter_files", "get_link_first_match", "get_smooth_scroll", "get_watch_mode", "gpu_env", "guide_pages", "handoff_tine_link", "inspect_graph_access", "legacy_drafts_file", "list_installed_plugins", "list_known_graphs", "load_plugin_registry_cache", "load_session", "load_workspaces", "local_clock", "owner_current_page_answer", "owner_flush_answer", "quick_share_connect_cancel", "quick_share_connect_status", "quick_share_copy_link", "quick_share_discard", "read_plugin_entry", "request_app_quit", "startup_graph_path", "stream_asset_path", "take_data_home_fallback_notice", "take_identifier_migration_notice", "take_tine_links", "tine_open_devtools", "verify_plugin_registry", "watcher_latency_recent", "workspace_window_destroy", "workspace_window_prepare"]) as ReadonlySet<string>,
+  sync: new Set(["app_architecture", "app_platform", "apply_spellcheck", "bench_event", "cancel_graph_verification", "cancel_print_document", "capture_answers", "capture_frontend_ready", "capture_graph_binding", "capture_receipt", "capture_target", "close_graph_window", "close_search_workspace", "debug_info", "debug_log", "detect_media_editor", "diagnostic_frontend_event", "diagnostic_ipc_event", "diagnostic_timing_event", "get_app_bool", "get_app_string", "get_backup_keep", "get_capture_enter_files", "get_link_first_match", "get_smooth_scroll", "get_watch_mode", "gpu_env", "guide_pages", "handoff_tine_link", "inspect_graph_access", "legacy_drafts_file", "list_installed_plugins", "list_known_graphs", "load_plugin_registry_cache", "load_session", "load_workspaces", "local_clock", "owner_current_page_answer", "owner_flush_answer", "quick_share_connect_cancel", "quick_share_connect_status", "quick_share_copy_link", "quick_share_discard", "read_plugin_entry", "request_app_quit", "startup_graph_path", "stream_asset_path", "take_data_home_fallback_notice", "take_identifier_migration_notice", "take_tine_links", "tine_open_devtools", "verify_plugin_registry", "watcher_latency_recent", "workspace_window_destroy", "workspace_window_prepare"]) as ReadonlySet<string>,
 } as const;

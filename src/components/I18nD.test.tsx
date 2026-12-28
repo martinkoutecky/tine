@@ -1,3 +1,4 @@
+import { pageNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -58,7 +59,7 @@ it("an open Settings dialog updates tab labels, controls and inline prose", asyn
 
 it("an open page menu resolves stored labels after a language switch and retains the page name", () => {
   const name = "Authored 中文";
-  setDoc({ byId: {}, pages: [{ name, kind: "page", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false }], feed: [name], loaded: true });
+  setDoc({ byId: {}, pages: [{ name, kind: "page", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() }], feed: [name], loaded: true });
   const root = document.createElement("div");
   document.body.append(root);
   const dispose = render(() => <ContextMenu />, root);
@@ -78,7 +79,7 @@ it("mounted journal carry controls update without translating the journal title"
   const name = journalTitle(new Date());
   const day = localDayKey();
   setCurrentDayKeyForTest(day);
-  const page: FeedPage = { name, day, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false };
+  const page: FeedPage = { name, day, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() };
   const root = document.createElement("div");
   const dispose = render(() => <CarryActions page={page} />, root);
   try {

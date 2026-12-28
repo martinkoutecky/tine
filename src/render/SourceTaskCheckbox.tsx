@@ -38,11 +38,11 @@ export async function toggleTaskAtSource(ref: LoadedBlockRef, expectChecked: boo
   const owner = bindingOwner();
   if (!(await loadSourcePage(ref, "The task was not changed."))) return "refused";
   if (!owner()) return "stale";
-  let source = result ? resolveResultRow(result) : null;
+  let source = result ? resolveResultRow(result, "block") : null;
   if (result && !source) {
     // The row can show this window's own save before the host's reply says so.
     await flushPage(ref.page);
-    source = owner() ? resolveResultRow(result) : null;
+    source = owner() ? resolveResultRow(result, "block") : null;
   }
   if (result && !source) { noticeChangedResults(1); return "stale"; }
   const id = source?.id ?? resolveBlockRef(ref);

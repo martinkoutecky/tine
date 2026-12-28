@@ -137,7 +137,6 @@ pub(super) fn execute_blocks(
                         page: winner.page.0.name.clone(),
                         kind: winner.page.0.kind,
                         path: winner.page.0.rel_path.clone().unwrap(),
-                        stamp: Some(crate::model::outline::stamp(&winner.page.1)),
                         block: dto,
                         is_comment: winner.is_comment,
                         display_text: text.original.into_owned(),

@@ -11,7 +11,7 @@ import { resetStore, setCollapsed, undo } from "../document";
 import { pageToDto } from "../document/convert";
 import { loadSingle, loadFeed } from "../document/workingSet";
 import { doc, loadedPage } from "../document/model";
-import type { BlockDto, PageDto, RefGroup } from "../types";
+import type { BlockDto, PageDto, WireGroup } from "../types";
 import { Block } from "./BlockView";
 
 // GH #477: a structural edit made INSIDE a block embed must leave the caret in
@@ -264,7 +264,7 @@ function loadFixture() {
     pre_block: null,
     blocks: [host, target],
   };
-  const group: RefGroup = { page: page.name, kind: page.kind, blocks: [{ ...target, children: [] }] };
+  const group: WireGroup = { page: page.name, kind: page.kind, blocks: [{ ...target, children: [] }] };
   vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) =>
     ids.map((id) => (id === "target" ? group : null))
   );

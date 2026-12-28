@@ -1,6 +1,7 @@
 // GH #619 item 7 (Martin 2026-10-03, MUST): while the query sheet is open, the query's results show
 // INSIDE it and follow the conditions as they change. The sheet covers the block's own results, so before
 // this the user edited blind. Pinned here at the user's view: the sheet's own markup.
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -26,7 +27,7 @@ function groupOf(...texts: string[]): QueryResult {
   return blockRunResult([{
     page: "Alpha",
     kind: "page",
-    blocks: texts.map((text, index) => ({ id: `b-${text}-${index}`, raw: text, collapsed: false, children: [] })),
+    blocks: texts.map((text, index) => ({ id: `b-${text}-${index}`, raw: text, collapsed: false, children: [] })), ...readNow(),
   }]);
 }
 
@@ -90,7 +91,7 @@ describe("live results in the sheet", () => {
       rev: "0",
       answer: blockRunResult([{
         page: "Alpha", kind: "page", format,
-        blocks: inputs.map((input, index) => ({ id: `hit-${index}`, collapsed: false, children: [], ...input })),
+        blocks: inputs.map((input, index) => ({ id: `hit-${index}`, collapsed: false, children: [], ...input })), ...readNow(),
       }]),
     });
     const view = mountBuilder(NARROW);
@@ -301,6 +302,10 @@ describe("preview projection counts, identity and edge cases", () => {
     } as unknown as QueryResult;
   }
 
+  /** These groups themselves are the read answer: `answerRead` copies a group, and the counts are of the preview's reads. */
+  const answered = (groups: readonly unknown[], total: number) =>
+    vi.spyOn(doc, "answerRead").mockResolvedValue({ rev: "0", answer: rawBlockResult(groups, total) } as never);
+
   function mountPreview(opts: { hostBlockId?: string; both?: boolean; anchor?: "block" | "page" } = {}) {
     const host = document.createElement("div");
     document.body.append(host);
@@ -322,7 +327,7 @@ describe("preview projection counts, identity and edge cases", () => {
     const groupReads: Record<string, number> = {};
     const group = countGets({ ...groupFields, blocks: Object.freeze(rawBlocks.map((b) => Object.freeze(b))) }, groupReads);
     const formatSpy = vi.spyOn(doc, "sourceFormatForPage");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: rawBlockResult([group], rawBlocks.length) });
+    answered([group], rawBlocks.length);
     const mounted = mountPreview({ hostBlockId: "h" });
     try {
       await vi.waitFor(() => expect(mounted.host.querySelector(".qs-live-empty")).not.toBeNull());
@@ -335,7 +340,7 @@ describe("preview projection counts, identity and edge cases", () => {
     const groupReads: Record<string, number> = {};
     const group = countGets({ page: "EmptyPage", kind: "page", format: "md", blocks: Object.freeze([]) }, groupReads);
     const formatSpy = vi.spyOn(doc, "sourceFormatForPage");
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: rawBlockResult([group], 0) });
+    answered([group], 0);
     const mounted = mountPreview();
     try {
       await vi.waitFor(() => expect(mounted.host.querySelector(".qs-live-empty")).not.toBeNull());
@@ -367,7 +372,7 @@ describe("preview projection counts, identity and edge cases", () => {
       page: "Unknown", kind: "page" as const,
       blocks: Object.freeze([unknownBlock]),
     });
-    vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: rawBlockResult([mdGroup, unknownGroup], 4) });
+    answered([mdGroup, unknownGroup], 4);
     const mounted = mountPreview({ hostBlockId: "h" });
     try {
       await vi.waitFor(() => expect(mounted.host.querySelectorAll(".search-result-excerpt")).toHaveLength(2));
@@ -405,11 +410,11 @@ describe("preview projection counts, identity and edge cases", () => {
   it("respects explicit format over path, path-only format, and the 25-row display cap", async () => {
     const orgPayload = "TODO write\n:PROPERTIES:\n:ID: 1\n:END:\nbody";
     const groups: RefGroup[] = [
-      { page: "Conflict", kind: "page", path: "pages/Conflict.md", format: "org", blocks: [{ id: "c1", raw: orgPayload, marker: "TODO", collapsed: false, children: [] }] },
-      { page: "PathOnly", kind: "page", path: "pages/PathOnly.org", blocks: [{ id: "p1", raw: orgPayload, marker: "TODO", collapsed: false, children: [] }] },
+      { page: "Conflict", kind: "page", path: "pages/Conflict.md", format: "org", blocks: [{ id: "c1", raw: orgPayload, marker: "TODO", collapsed: false, children: [] }], ...readNow() },
+      { page: "PathOnly", kind: "page", path: "pages/PathOnly.org", blocks: [{ id: "p1", raw: orgPayload, marker: "TODO", collapsed: false, children: [] }], ...readNow() },
       {
         page: "Many", kind: "page", format: "md",
-        blocks: Array.from({ length: PREVIEW_ROWS }, (_, i) => ({ id: `m-${i}`, raw: `item ${i}`, collapsed: false, children: [] })),
+        blocks: Array.from({ length: PREVIEW_ROWS }, (_, i) => ({ id: `m-${i}`, raw: `item ${i}`, collapsed: false, children: [] })), ...readNow(),
       },
     ];
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult(groups) });

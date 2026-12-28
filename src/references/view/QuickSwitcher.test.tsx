@@ -20,9 +20,12 @@ import { setActiveLocale } from "../../i18n";
 import * as keybindings from "../../actions/keybindings";
 import { changeCodeWrapping, codeWrapping } from "../../codeDisplay";
 import { current as currentRouter } from "../../navigation";
+import * as nameIndex from "../../nameIndex";
 import { installPageIndex, refreshPageIndex, resetPageIndex } from "../../pageIndex";
 
+let owner: { mockRestore(): void } | undefined;
 afterEach(() => {
+  owner?.mockRestore();
   closeSwitcher();
   setPinyinMatchingEnabled(false);
   setRecentPages([]);
@@ -35,6 +38,14 @@ afterEach(() => {
 
 /** Each press at a place of its own: a second one where a box has just opened belongs to the first. */
 let pressedAt = 0;
+/** The names' owner's answer to "has a page this name". The mock backend publishes no names, so it would stay
+ *  unknown, and the Create row stays while it does; a test about a name that exists says so here. */
+const ownerSays = (kind: "existing" | "alias") => {
+  owner = vi.spyOn(nameIndex, "createNamedResolution").mockReturnValue(() => kind === "alias"
+    ? { kind, owners: ["pages/research-hub.md"], destination: null, day: null }
+    : { kind, id: "pages/found.md", others: [], destination: null, day: null });
+};
+
 describe("QuickSwitcher search syntax help", () => {
   it("carries comment membership into root, reply and body palette rows", async () => {
     await bindTestHost();
@@ -450,6 +461,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
 
   it("shows alias context on an alias-matched page and navigates to the canonical owner (GH #353)", async () => {
+    ownerSays("alias");
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
@@ -497,6 +509,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
 
   it("opens a selected page in the right sidebar on Shift-only Enter", async () => {
+    ownerSays("existing");
     const search = vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
@@ -540,6 +553,7 @@ describe("QuickSwitcher search syntax help", () => {
     ["Ctrl", { ctrlKey: true }],
     ["Command", { metaKey: true }],
   ] as const)("opens the sidebar on %s-Shift-Enter", async (_label, modifier) => {
+    ownerSays("existing");
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
@@ -574,6 +588,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
 
   it("Shift+Alt+Enter opens the sidebar without opening another pane", async () => {
+    ownerSays("existing");
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",
@@ -702,6 +717,7 @@ describe("QuickSwitcher search syntax help", () => {
   });
 
   it("retains one noncanonical path through current alternate and background page/block activation", async () => {
+    ownerSays("existing");
     const path = "pages/duplicates/Twin.md";
     loadSingle({ id: "pages/Current.md", name: "Current", kind: "page", title: "Current", pre_block: null, blocks: [] });
     const getPageByPath = vi.spyOn(backend(), "getPageByPath").mockResolvedValue({
@@ -969,7 +985,8 @@ describe("QuickSwitcher search syntax help", () => {
     dispose();
   });
 
-  it("suppresses Create when the backend classifies a canonical-equivalent page as exact", async () => {
+  it("suppresses Create when the names' owner has the page under a canonical-equivalent name", async () => {
+    ownerSays("existing");
     vi.spyOn(backend(), "runGraphSearch").mockResolvedValue({ rev: "0", answer: {
       hits: [{
         entity: "page",

@@ -34,7 +34,7 @@ const sign = (root: HTMLElement) => root.querySelector(".unsaved-sign")!;
 
 it("names a recovered page nobody has opened, in the main window and a separate one", async () => {
   await bindTestHost();
-  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: true, failing: false }]);
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, version: 1, recovered: true, conflict: true, failing: false, page: null }]);
   vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 3 }]);
   vi.spyOn(backend(), "pageWait").mockResolvedValue({ refused: [KEY] });
   vi.useFakeTimers();
@@ -78,7 +78,7 @@ it("names a recovered page nobody has opened, in the main window and a separate 
 
 it("sits above the editing dock while it is up", async () => {
   await bindTestHost();
-  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: true, failing: false }]);
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, version: 1, recovered: true, conflict: true, failing: false, page: null }]);
   vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 3 }]);
   vi.spyOn(backend(), "pageWait").mockResolvedValue({ refused: [KEY] });
   vi.useFakeTimers();
@@ -86,14 +86,18 @@ it("sits above the editing dock while it is up", async () => {
   await vi.advanceTimersByTimeAsync(75_000);
   const style = document.head.appendChild(document.createElement("style"));
   style.textContent = readFileSync("src/styles/unsavedSign.css", "utf8");
-  // The dock is fixed over the bottom of the window and publishes how much it covers.
-  expect(getComputedStyle(sign(main)).marginBottom).toContain("--mobile-kb-toolbar-lift");
+  // The sign is a row of the window's column and knows nothing of the dock: the page ends above it (app.css), which
+  // scripts/check-mobile-bottom.mjs measures in a real layout.
+  expect(getComputedStyle(sign(main)).position).not.toBe("fixed");
   style.remove();
+  const shell = readFileSync("src/styles/app.css", "utf8").match(/html\[data-mobile-editing-dock\] body \{([^}]*)\}/)?.[1];
+  expect(shell).toContain("height: calc(100% - var(--editing-dock-height, 0px));");
+  expect(shell).toContain("contain: layout;");
 });
 
 it("does not name a recovered page whose text the host saves", async () => {
   await bindTestHost();
-  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, recovered: true, conflict: false, failing: false }]);
+  vi.spyOn(backend(), "pageUnsaved").mockResolvedValue([{ key: KEY, path: KEY, version: 1, recovered: true, conflict: false, failing: false, page: null }]);
   vi.spyOn(backend(), "pageOwed").mockResolvedValue([{ key: KEY, version: 3 }]);
   vi.spyOn(backend(), "pageWait").mockResolvedValue([{ key: KEY, path: KEY, version: 3, rev: "r" }]);
   vi.useFakeTimers();

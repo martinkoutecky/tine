@@ -1,3 +1,4 @@
+import { pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -23,7 +24,7 @@ afterEach(() => {
 function load() {
   setDoc({
     loaded: true, feed: [],
-    pages: [{ name: "Tag", kind: "page", title: "Tag", preBlock: null, roots: [], format: "md", readOnly: false, guide: false }],
+    pages: [{ name: "Tag", kind: "page", title: "Tag", preBlock: null, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() }],
     byId: {},
   });
 }

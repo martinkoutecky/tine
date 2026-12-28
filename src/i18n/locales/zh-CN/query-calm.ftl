@@ -61,8 +61,6 @@ query-calm-select = 选择结果
 
 query-calm-select-result = 选择结果
 
-query-calm-fold-failed = 结果未折叠。
-
 query-calm-results-changed = 查询运行后有 { $count } 项结果发生了更改，请重新运行
 
 query-calm-title-column = 标题（始终显示）

@@ -1,6 +1,7 @@
 // Regression locks for the Phase-6 adversarial review findings (Jul 2026):
 // read-only gating at the insertOutlineAfter choke point and the aggregate
 // footer, and one-undo atomicity for the empty-journal append path.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { initParser } from "../text/parse";
@@ -21,10 +22,10 @@ beforeEach(() => {
 });
 
 function page(name: string, kind: "page" | "journal", roots: string[], readOnly = false): FeedPage {
-  return { name, kind, title: name, preBlock: null, roots, format: "md", readOnly, guide: false };
+  return { name, kind, title: name, preBlock: null, roots, format: "md", readOnly, guide: false, ...pageNow() };
 }
 function node(id: string, raw: string, pageName: string, parent: string | null = null, children: string[] = []): Node {
-  return { id, raw, collapsed: false, parent, page: pageName, children };
+  return { id, raw, collapsed: false, parent, page: pageName, children, ...blockNow() };
 }
 
 it("insertOutlineAfter refuses read-only pages (file-drop choke point)", () => {

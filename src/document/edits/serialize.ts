@@ -97,7 +97,7 @@ export function buildClipboardPayload(ids: string[]): ClipboardPayloadData | nul
       if (!built) return null;
       children.push(built);
     }
-    return { key: id, raw: node.raw, children, sourceFormat: page.format };
+    return { key: id, raw: node.raw, children, sourceFormat: page.format, marks: { givenAt: node.givenAt, underAt: node.underAt } };
   };
 
   const blocks: ClipboardBlock[] = [];

@@ -23,6 +23,7 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/comments/view/MarginTiers.test.tsx", "Standalone comment-reply-draft in the live preview; block-editor access uses editorIn."],
   ["src/comments/commentNamePrompt.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx) of the reply composer; no block editor is mounted or driven."],
   ["src/comments/commentMargin.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx); no block editor is touched."],
+  ["src/comments/view/CommentReplyKept.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx) for the kept-draft checks; no block editor is mounted or driven."],
   ["src/comments/view/CommentMessages.test.tsx", "Standalone comment-reply-draft (CommentParts.tsx) for the fold/draft checks; message body editing uses editorIn in both editors."],
   ["src/assetLanding.test.ts", "Inert AssetEditorToken identity fixture; no mounted editor or textarea state is accessed."],
   ["src/query/QueryCrossingNotice.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
@@ -30,6 +31,7 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/textareaPrimarySelection.test.tsx", "Standalone PRIMARY-selection fixtures; the block-editor placeholder assertion is textarea-kind guarded."],
   ["src/render/RefBlocks.orgBody.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/components/CssEditor.test.tsx", "Standalone custom CSS settings editor (CssEditor.tsx)."],
+  ["src/unsavedWork.test.tsx", "Standalone custom CSS settings editor (CssEditor.tsx)."],
   ["src/components/DiagnosticsTab.test.tsx", "Readonly diagnostics report preview (DiagnosticsTab.tsx)."],
   ["src/references/view/ExportModal.memory.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/references/view/ExportModal.comments.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
@@ -40,6 +42,7 @@ const OTHER_TEXTAREAS = new Map<string, string>([
   ["src/references/view/LinkedReferences.copy.test.tsx", "Readonly export-preview payload (ExportModal.tsx)."],
   ["src/components/GraphVerification.test.tsx", "Graph report comparison input (GraphVerification.tsx)."],
   ["src/query/QueryTextPane.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
+  ["src/query/refusedQuery.test.tsx", "The query text pane (QueryBuilderView.tsx)."],
   ["src/components/graphResourceEpoch.test.tsx", "Standalone query-text-pane-input (QueryBuilderView.tsx)."],
 ]);
 

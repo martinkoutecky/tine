@@ -46,7 +46,6 @@ fn rn_c_rename_keeps_org_inline_literals_and_updates_file_links() {
                     window["session"].as_u64().unwrap(),
                     window["nextId"].as_u64().unwrap(),
                     &tine_names::PageId::from(rel.as_str()),
-                    "Notes",
                 )
                 .unwrap();
             }
@@ -170,7 +169,6 @@ fn a_link_in_prose_before_the_first_bullet_is_rewritten_on_every_page() {
             window["session"].as_u64().unwrap(),
             window["nextId"].as_u64().unwrap(),
             &tine_names::PageId::from("pages/Held.md"),
-            "Held",
         )
         .unwrap();
         pages::rename_or_merge_page(&store, host, "Target", "Renamed", None, None, &[], None)

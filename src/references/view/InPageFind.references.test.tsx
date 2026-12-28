@@ -1,9 +1,10 @@
 // GH #935: Find does not count reference panels, whose groups mount as the reader scrolls.
+import { blockNow, pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { For, createSignal } from "solid-js";
 import { backend } from "../../interface/backend";
-import type { BlockDto, RefGroup } from "../../types";
+import type { BlockDto, WireGroup } from "../../types";
 import { InPageFind } from "./InPageFind";
 import { LinkedReferences, ReferenceSection } from "./LinkedReferences";
 import { initParser } from "../../text/parse";
@@ -27,7 +28,7 @@ vi.mock("./LiveRefGroup", () => ({
 
 const tick = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 const block = (id: string, raw: string): BlockDto => ({ id, raw, collapsed: false, children: [] });
-const groups: RefGroup[] = ["Alpha", "Beta", "Gamma", "Delta"].map(page => ({
+const groups: WireGroup[] = ["Alpha", "Beta", "Gamma", "Delta"].map(page => ({
   page, kind: "page", blocks: [block("r", page === "Delta" ? "[[Target]] nothing here" : `[[Target]] needle in ${page}`)] }));
 
 beforeAll(async () => { await initParser(); Range.prototype.getClientRects = vi.fn(() => [] as unknown as DOMRectList); });
@@ -41,11 +42,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function setup(unlinked = false, opts: { open?: boolean; groups?: RefGroup[] } = {}) {
+async function setup(unlinked = false, opts: { open?: boolean; groups?: WireGroup[] } = {}) {
   setDoc({
     loaded: true, feed: ["Target"],
-    pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: ["body"], format: "md", readOnly: false, guide: false }],
-    byId: { body: { id: "body", raw: "needle on the page itself", collapsed: false, parent: null, page: "Target", children: [] } },
+    pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: ["body"], format: "md", readOnly: false, guide: false, ...pageNow() }],
+    byId: { body: { id: "body", raw: "needle on the page itself", collapsed: false, parent: null, page: "Target", children: [], ...blockNow() } },
   });
   resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Target", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: opts.groups ?? groups });
@@ -149,7 +150,7 @@ describe("Find and reference panels (GH #935)", () => {
   });
 
   it("hands over Find's text literally; the panel grammar returns when the box is edited", async () => {
-    const literal: RefGroup[] = [
+    const literal: WireGroup[] = [
       { page: "Alpha", kind: "page", blocks: [block("a", "[[Target]] foo -draft kept")] },
       { page: "Beta", kind: "page", blocks: [block("b", "[[Target]] foo draft other")] },
       { page: "Gamma", kind: "page", blocks: [block("c", "[[Target]] foo ready")] },
@@ -191,8 +192,8 @@ describe("Find and block reference panels (GH #935)", () => {
   it("never counts a panel's rows and names it without an action", async () => {
     setDoc({
       loaded: true, feed: ["Target"],
-      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: ["body"], format: "md", readOnly: false, guide: false }],
-      byId: { body: { id: "body", raw: "needle", collapsed: false, parent: null, page: "Target", children: [] } },
+      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: ["body"], format: "md", readOnly: false, guide: false, ...pageNow() }],
+      byId: { body: { id: "body", raw: "needle", collapsed: false, parent: null, page: "Target", children: [], ...blockNow() } },
     });
     resetPaneLayoutToSingle({ tabs: [{ history: [{ kind: "page", name: "Target", pageKind: "page" }], pos: 0, pinned: false }], activeIndex: 0 });
     const host = document.createElement("div"); document.body.append(host);

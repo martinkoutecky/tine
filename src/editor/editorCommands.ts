@@ -107,6 +107,8 @@ export function editorCommandTable(t: EditorCommandTarget): Record<string, () =>
     "editor/outdent": () => indentKeyIntent(true, t.text(), t.selection(), { ...t, surface: editSurface() }),
     "editor/new-sibling-after-subtree": () => {
       const id = insertSiblingAfterSubtree(t.id, publish, t.scope?.forceExpandedRoot === t.id);
+      // A zoom or card root takes the new block as a child: open it here to show the caret.
+      if (id) t.scope?.showChildOf?.(t.id);
       if (id) startEditing(id, 0, null, editSurface());
       return true;
     },

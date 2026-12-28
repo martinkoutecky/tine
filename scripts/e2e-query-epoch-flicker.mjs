@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { remote } from "webdriverio";
 import { openJournals } from "./lib/e2e-navigation.mjs";
+import { withEditor } from "./lib/e2e-block-editor.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const artifacts = path.join(root, "artifacts/query-epoch-flicker");
@@ -49,7 +50,7 @@ try {
   stage = "edit today's journal";
   const entry = await browser.$("//div[contains(@class,'ls-block')][not(ancestor::*[contains(@class,'agenda-block')])]//*[contains(text(),'journal-entry')]");
   await entry.click();
-  await browser.waitUntil(() => browser.execute(() => document.activeElement?.tagName === "TEXTAREA"), { timeout: 10_000, timeoutMsg: "journal block did not enter editing" });
+  await browser.waitUntil(() => withEditor(browser, "", editor => !!editor?.focused), { timeout: 10_000, timeoutMsg: "journal block did not enter editing" });
   await browser.keys("End");
   await browser.execute(() => {
     const samples = [];

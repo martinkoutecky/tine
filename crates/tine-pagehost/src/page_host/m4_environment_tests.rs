@@ -108,6 +108,10 @@ fn recovered<F: HostIo>(h: &mut Host<F>) {
         if key == KEYS[2] {
             assert!(h.pages[key].conflict);
             assert_eq!(h.fs.read_page(key).unwrap(), bytes(EXTERNAL));
+        } else if key == KEYS[1] {
+            // No file: never written, or deleted elsewhere. The user decides.
+            assert!(h.pages[key].conflict);
+            assert_eq!(h.fs.read_page(key).unwrap(), None);
         } else {
             assert!(h.pages[key].clean());
             assert_eq!(h.fs.read_page(key).unwrap(), bytes(INPUT));
@@ -550,7 +554,7 @@ fn sb1_c8_native_unicode_admission_and_noreplace_follow_volume() {
         let store = std::sync::Arc::new(store);
         store.view(tine_store::Purpose::Lookup).unwrap();
         let id = tine_names::FileId::from(to.clone());
-        let admission = tine_engine::test_host_probes::page_create_checks(&store, &id, proposed);
+        let admission = tine_engine::test_host_probes::page_create_checks(&store, &id, "");
         if aliases {
             assert!(
                 matches!(
@@ -743,7 +747,7 @@ fn m4_c8_native_case_insensitive_volume_admission_refuses_collision() {
     let result = tine_engine::test_host_probes::page_create_checks(
         &store,
         &tine_names::FileId::from("pages/Foo.md".to_owned()),
-        "Foo",
+        "",
     );
     assert!(
         matches!(

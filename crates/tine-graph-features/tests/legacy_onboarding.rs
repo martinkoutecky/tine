@@ -189,6 +189,9 @@ fn guide_explains_following_the_link_at_the_caret() {
     assert!(tips.markdown.contains("**Ctrl+O** opens that page"));
     assert!(tips
         .markdown
+        .contains("**Ctrl+O** opens what a click on it opens"));
+    assert!(tips
+        .markdown
         .contains("**Ctrl+Shift+O** opens it in the right sidebar"));
     // GH #262: the Ctrl+A ladder from text to subtree to the whole page.
     assert!(tips
@@ -320,6 +323,7 @@ fn pdf_guide_explains_conflict_discard_and_crop_cleanup_retry() {
         .expect("PDF guide is bundled");
     assert!(pdf.markdown.contains("Discard my changes"));
     assert!(pdf.markdown.contains("Retry cleanup"));
+    assert!(pdf.markdown.contains("A bare full path works the same way"));
 }
 
 fn extract_page_links(markdown: &str) -> Vec<String> {

@@ -5,11 +5,13 @@
 //! matches start a full Store. Errors and ambiguous candidates are presented
 //! by the frontend.
 use crate::event_surface::TINE_LINK_PENDING;
+use crate::settings::identify;
 use crate::state::{slot_for_context, AppState, GraphContext};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 use tine_names::PageKind;
+use tine_owner::register::Folder;
 use tine_store::link_identity::LinkProbe;
 use tine_store::{Purpose, Store};
 
@@ -121,29 +123,30 @@ pub(crate) async fn graph_link_identity(
             if let Some(slot) =
                 owner.and_then(|label| crate::state::slot_for_window(&state, &label).ok())
             {
-                return tine_engine::link_identity::ensure_link_identity(&slot.store);
+                return identify(&slot.store, &slot.root_key, &slot.key, false);
             }
+            let settings = crate::settings::read_settings_value(&app).unwrap_or_default();
+            let (key, _) = Folder::read(&root).graph(&settings);
             let (store, _, _) = Store::open(
                 &root,
                 tine_store::OpenOptions {
-                    approved_external_assets: crate::settings::approved_external_assets(
-                        &app, &root,
+                    approved_external_assets: crate::settings::approved_external_assets_in(
+                        &settings, &key,
                     ),
                     ..Default::default()
                 },
             )
             .map_err(|e| e.to_string())?;
-            tine_engine::link_identity::ensure_link_identity(&store)
+            identify(&store, &root, &key, false)
         })
         .await
         .map_err(|e| e.to_string())?;
     }
     let slot = slot_for_context(&context)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        tine_engine::link_identity::ensure_link_identity(&slot.store)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    let id = move || identify(&slot.store, &slot.root_key, &slot.key, false);
+    tauri::async_runtime::spawn_blocking(id)
+        .await
+        .map_err(|e| e.to_string())?
 }
 fn validate(request: &LinkRequest) -> Result<(), String> {
     if request
@@ -229,17 +232,17 @@ fn target_in_closed_graph(
     open: impl FnOnce() -> Result<Store, String>,
 ) -> Result<ClosedLookup, String> {
     let probe = match (&request.block, &request.page) {
-        (Some(id), _) => LinkProbe::Block {
+        (Some(id), _) => Some(LinkProbe::Block {
             id,
             approved_external_assets,
-        },
-        (_, Some(name)) => LinkProbe::Page {
+        }),
+        (_, Some(name)) => Some(LinkProbe::Page {
             name,
             approved_external_assets,
-        },
-        _ => LinkProbe::Identity,
+        }),
+        _ => None,
     };
-    if use_probe && !Store::read_link_identity_at(root, probe).target_possible {
+    if use_probe && probe.is_some_and(|probe| !Store::link_target_possible_at(root, probe)) {
         return Ok(ClosedLookup::RuledOut);
     }
     let store = open()?;
@@ -398,7 +401,7 @@ pub(crate) async fn scan_known_graphs_for_link(
             if !roots.insert(root.clone()) {
                 continue;
             }
-            let identity = Store::read_link_identity_at(&root, LinkProbe::Identity).identity;
+            let identity = Store::read_link_identity_at(&root);
             known.push(KnownRoot { root, identity });
         }
         resolve_link_candidates(&request, known, |root, use_probe| {
@@ -632,7 +635,7 @@ mod tests {
                 .iter()
                 .map(|root| KnownRoot {
                     root: root.clone(),
-                    identity: Store::read_link_identity_at(root, LinkProbe::Identity).identity,
+                    identity: Store::read_link_identity_at(root),
                 })
                 .collect();
             let found = resolve_link_candidates(&request, known, |root, use_probe| {
@@ -757,7 +760,7 @@ mod tests {
             .unwrap()
             .unwrap();
         let runtime = page.doc.blocks[0].id.clone();
-        assert_eq!(runtime, "fdfc8779-86de-8fcd-9a9e-6e878f60e594");
+        assert_eq!(runtime, "1a9ee188-62f7-8138-8722-0d5a94e793ed");
         let request = LinkRequest {
             graph: None,
             page: None,
@@ -1038,16 +1041,14 @@ mod tests {
             .unwrap();
         assert_eq!(target.path.as_deref(), Some("pages/foo.md"));
         assert_eq!(target.block.as_deref(), Some(id));
-        // The upper-case spelling of an authored id is a different block id:
-        // lookup is exact, so it must not be silently folded.
+        // The case of an authored id does not count.
         let upper = LinkRequest {
             graph: None,
             page: None,
             block: Some(id.to_uppercase()),
         };
-        assert!(target_in_store(&store, "fixture", &upper)
-            .unwrap()
-            .is_none());
+        let found = target_in_store(&store, "fixture", &upper).unwrap().unwrap();
+        assert_eq!(found.path, target.path);
         // Incremental edits update physical navigation; promotion admits
         // the same block to graph meaning without moving its link target.
         let replacement = "bbbbbbbb-1111-4111-8111-111111111111";

@@ -8,8 +8,8 @@
 //! [`ROUTE_PREFIX_BYTES`] bytes are read, so a caller may pass just that
 //! prefix; a destination still undecided after them is refused. Pure, O(1)
 //! per call (at most that many bytes), no allocation for the wasm entries,
-//! no I/O. The static export's link rule ([`ExportUrl`]) is stricter and
-//! reads the whole string instead.
+//! no I/O. What a browser may be given unread ([`browser_href`]) is
+//! stricter and reads the whole string instead.
 
 use tine_text::editor_text::js_trim;
 
@@ -410,45 +410,30 @@ pub fn html_schemes() -> std::collections::HashSet<&'static str> {
     WEB.iter().chain(CONTACT).chain(RAW_ONLY).copied().collect()
 }
 
-/// A destination the static export may link to (Markdown and decorated
-/// anchors, every `href` the raw-HTML sanitizer keeps): a relative path or
-/// fragment, or a web or contact scheme spelled exactly, in any ASCII case.
-/// Unlike the interactive route above it reads the whole trimmed string, not
-/// a [`ROUTE_PREFIX_BYTES`] prefix, and ignores no control byte or space: a
-/// network path, a backslash or any ASCII control refuses it. O(bytes), no
-/// allocation, no decoding.
-pub struct ExportUrl<'a> {
-    url: &'a str,
-    contact: bool,
-}
-
-impl<'a> ExportUrl<'a> {
-    /// The answer for `url` (trimmed as Rust's `str::trim`), or `None` when
-    /// the export must not link to it.
-    pub fn read(url: &'a str) -> Option<Self> {
-        let url = url.trim();
-        if url.is_empty()
-            || url.starts_with("//")
-            || url.bytes().any(|b| b == b'\\' || b.is_ascii_control())
-            || is_ambiguous_drive(url)
-        {
-            return None;
-        }
-        // The scheme is the text before the first colon, if one comes before
-        // the first `/`, `?` or `#`.
-        let contact = match url.split(['/', '?', '#']).next()?.split_once(':') {
-            None => false,
-            Some((name, _)) if WEB.iter().any(|s| name.eq_ignore_ascii_case(s)) => false,
-            Some((name, _)) if CONTACT.iter().any(|s| name.eq_ignore_ascii_case(s)) => true,
-            Some(_) => return None,
-        };
-        Some(Self { url, contact })
+/// The `href` a browser may be given unread: a relative path or fragment, or a
+/// web or contact scheme spelled exactly, in any ASCII case, trimmed as Rust's
+/// `str::trim`. The raw-HTML sanitizer asks it for every attribute that links;
+/// the static export asks it for what the link owner leaves to the browser.
+/// Unlike the interactive route above it reads the whole string, not a
+/// [`ROUTE_PREFIX_BYTES`] prefix, and ignores no control byte or space: a
+/// network path, a backslash or any ASCII control refuses it. It decides no
+/// file. O(bytes), no allocation, no decoding.
+pub(crate) fn browser_href(url: &str) -> Option<&str> {
+    let url = url.trim();
+    if url.is_empty()
+        || url.starts_with("//")
+        || url.bytes().any(|b| b == b'\\' || b.is_ascii_control())
+        || is_ambiguous_drive(url)
+    {
+        return None;
     }
-
-    /// The trimmed destination as a media source (image, audio, video): a
-    /// contact scheme is never one.
-    pub fn media(self) -> Option<&'a str> {
-        (!self.contact).then_some(self.url)
+    // The scheme is the text before the first colon, if one comes before
+    // the first `/`, `?` or `#`.
+    match url.split(['/', '?', '#']).next()?.split_once(':') {
+        Some((name, _)) => (WEB.iter().chain(CONTACT))
+            .any(|s| name.eq_ignore_ascii_case(s))
+            .then_some(url),
+        None => Some(url),
     }
 }
 

@@ -27,10 +27,8 @@ function listenForChanges(): Promise<void> {
 const [enabled, setEnabled] = createSignal(SETTING.defaultValue);
 const [loading, setLoading] = createSignal(false);
 let loadsInFlight = 0;
-/** True while a read of the stored choice is in flight. An editor chooses its
- * engine once, when it mounts, so one that would mount during a read waits for
- * it (Block `Editor`); otherwise a slow reply (a big graph keeping the backend
- * busy at launch) leaves the first editor on the default until the next one. */
+/** True while a read of the stored choice is in flight. The engine's code is
+ * fetched only after the read (windowEngine). */
 export const cm6EditorLoading = loading;
 export const cm6EditorEnabled = enabled;
 
@@ -48,7 +46,7 @@ export function setCm6EditorEnabled(on: boolean): void {
 }
 
 /** The promise settles once the stored choice has landed (or failed to load): an
- * editor mounted earlier keeps the default, so a window that mounts one before
+ * editor mounted earlier keeps the engine it chose, so a window that mounts one before
  * its first user edit (Quick Capture) waits for this. */
 export function initCm6EditorSetting(): Promise<void> {
   void listenForChanges();

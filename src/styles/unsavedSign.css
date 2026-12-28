@@ -11,9 +11,6 @@
   border-top: 1px solid var(--marker-todo, #e5484d);
   background: var(--bg-primary);
   font-size: 0.85em;
-  /* The editing dock and the keyboard are fixed over the bottom of the window;
-     the sign sits above what they cover (the var is set only while the dock is up). */
-  margin-bottom: var(--mobile-kb-toolbar-lift, 0px);
 }
 
 .unsaved-sign-pages {

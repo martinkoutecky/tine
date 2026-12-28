@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const backendMock = vi.hoisted(() => ({ getPage: vi.fn(), getPageByPath: vi.fn(), graphBindingGeneration: () => 1 }));
@@ -18,7 +19,7 @@ function group(page: string, kind: PageKind, id: string): RefGroup {
   return {
     page,
     kind,
-    blocks: [{ id, raw: `${kind} row`, collapsed: false, children: [] }],
+    blocks: [{ id, raw: `${kind} row`, collapsed: false, children: [] }], ...readNow(),
   };
 }
 

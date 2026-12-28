@@ -55,7 +55,7 @@ import { CommentNameSetting } from "../comments/settingsViews";
 import { LinkSchemeSettings } from "./LinkSchemeSettings";
 import { AssetsTab } from "./AssetsSettings";
 import { GraphFolderSetting } from "./GraphFolderSetting";
-import { msg, render, t, type Msg } from "../i18n";
+import { formatWhen, msg, render, t, type Msg } from "../i18n";
 import { rankedSettingMatches, settingHighlight, advancedMatch, matchedDescription } from "./settingsSearch";
 import { settingEntries } from "./settingsRegistry";
 import { mediaEditorSetting, type SettingDescriptor } from "../prefs/settingsForm";
@@ -292,7 +292,7 @@ export function Settings(): JSX.Element {
             <div class="settings-pane-head">
               <Show when={phone() && (paneOpen() || searching())}><button type="button" class="icon-btn settings-back" aria-label={t("settings-back-to-list")} onClick={backToCategories}>‹</button></Show>
               <span class="settings-pane-title">{phone() && !paneOpen() ? t("settings-ui-settings") : render(availableTabs().find((t) => t.id === tab())!.label)}</span>
-              <input
+              <input data-typed="none"
                 ref={(input) => {
                   searchInput = input;
                   // Typing searches at once (GH #1007); a touch screen would raise its keyboard.
@@ -775,7 +775,7 @@ function EditorTab(props: { search: string }): JSX.Element {
           <Toggle on={previewsEnabled()} onClick={() => changePreviewsEnabled(!previewsEnabled())} />
         </Field>
         <Field setting={settings["settings-hover-preview-delay"]}>
-          <input
+          <input data-typed="leave"
             type="number" min="0" step="any"
             aria-label={t("settings-hover-preview-delay-seconds")}
             value={hoverPreviewDelaySeconds()}
@@ -842,7 +842,7 @@ function EditorTab(props: { search: string }): JSX.Element {
               type="button"
               class="og-revert"
               onClick={() => {
-                resetLauncherRanking(graphMeta()?.session_id ?? "");
+                resetLauncherRanking(graphMeta());
                 pushToast(msg("settings-ui-ctrl-k-ranking-reset-for-this-graph"));
               }}
             >{t("settings-ui-reset-ranking")}</button>
@@ -955,7 +955,7 @@ function JournalsTab(props: { search: string; desktop: boolean }): JSX.Element {
         setting={settings["settings-ui-carry-last-n-days"]}
 
       >
-        <input
+        <input data-typed="leave"
           type="number"
           min="1"
           max="3650"
@@ -1011,7 +1011,7 @@ function JournalsTab(props: { search: string; desktop: boolean }): JSX.Element {
           </>
         }
       >
-        <input
+        <input data-typed="leave"
           type="number"
           min="0"
           max="3650"
@@ -1020,7 +1020,7 @@ function JournalsTab(props: { search: string; desktop: boolean }): JSX.Element {
           onChange={(e) => setAgendaDaysBack(Number(e.currentTarget.value))}
         />
         <span class="settings-hint">{t("settings-ui-days-back")}</span>
-        <input
+        <input data-typed="leave"
           type="number"
           min="0"
           max="3650"
@@ -1113,7 +1113,7 @@ function BackupsTab(): JSX.Element {
 
   const deleteOld = async (b: BackupInfo) => {
     const remove = backend().deleteOldBackups;
-    if (!remove || !b.old_root || !ready() || busy()) return;
+    if (!remove || !b.old_root || !b.deletable || !ready() || busy()) return;
     const owner = bindingOwner(() => alive);
     setBusy(true);
     try {
@@ -1132,7 +1132,7 @@ function BackupsTab(): JSX.Element {
       <div class="settings-hint settings-block">{settingDescription(settings["settings-available-snapshots"])}</div>
 
       <Field setting={settings["settings-ui-snapshots-to-keep"]}>
-        <input
+        <input data-typed="leave"
           type="number"
           min="1"
           max="1000"
@@ -1186,7 +1186,7 @@ function BackupsTab(): JSX.Element {
                 </span>
                 <div class="settings-backup-actions">
                   <button class="settings-btn" disabled={!ready() || busy() || b.status !== "ok"} onClick={() => void restore(b)}>{t("settings-ui-restore")}</button>
-                  <Show when={b.old_root && backend().deleteOldBackups}><button class="settings-btn" disabled={!ready() || busy()} onClick={() => void deleteOld(b)}>{t("backup-delete-old")}</button></Show>
+                  <Show when={b.deletable && backend().deleteOldBackups}><button class="settings-btn" disabled={!ready() || busy()} onClick={() => void deleteOld(b)}>{t("backup-delete-old")}</button></Show>
                 </div>
               </div>
             )}
@@ -1326,7 +1326,7 @@ function FilesTab(props: { search: string }): JSX.Element {
           <><Rich message={settingHint(settings["settings-ui-new-asset-filename"])} /></>
         }
       >
-        <input
+        <input data-typed="leave"
           type="text"
           class="settings-input mono"
           value={assetNameFormat()}
@@ -1407,7 +1407,7 @@ function MediaEditorsSection(): JSX.Element {
         {(ed) => (
           <Field setting={mediaEditorSetting(ed)}>
             <div class="media-editor-row">
-              <input
+              <input data-typed="leave"
                 type="text"
                 class="settings-input mono"
                 placeholder={t("settings-ui-system-default-opener")}
@@ -1437,7 +1437,7 @@ function MediaEditorsSection(): JSX.Element {
 // running binary is the latest, not a stale Syncthing copy.
 function buildStamp(): string {
   try {
-    return new Date(__BUILD_TIME__).toLocaleString();
+    return formatWhen(new Date(__BUILD_TIME__));
   } catch {
     return __BUILD_TIME__;
   }
@@ -1454,5 +1454,5 @@ function fmtStamp(s: string): string {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})$/);
   if (!m) return s;
   const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`);
-  return isNaN(d.getTime()) ? s : d.toLocaleString();
+  return isNaN(d.getTime()) ? s : formatWhen(d);
 }

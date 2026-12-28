@@ -15,7 +15,7 @@ import { labelText, evalCalc, isCalcLang, parseBody, renderedProperties, stripPl
 import { EmojiText } from "./emoji";
 import type { Block as AstBlock, Inline as AstInline, ListItem as AstListItem, Format } from "../text/ast";
 import { hiccupToHtml } from "./hiccup";
-import { coarseSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
+import { coarseSpanAttrs, plainSpanAttrs, utf8ByteToUtf16Offset, type SpanDomAttrs } from "./spans";
 import { toggleListItemAtIndex, formatForBlock, node as docNode } from "../document";
 import { PropertyRows } from "./PropertyRows";
 import { isPropertyLine } from "./block";
@@ -23,7 +23,7 @@ import { TableV2, tableV2Options, type TableV2Options } from "./tableV2";
 import { isQuarantined, parsedPropertiesOf, parserReady } from "../text/parse";
 import { createNearBlockMount } from "../actions";
 import { slots } from "./slots";
-import { inspectBeginQuery } from "./beginQuery";
+import { inspectBeginQuery, type BeginQueryMatch } from "./beginQuery";
 import { readOr } from "../interface";
 import "./codeBlock.css";
 import { hasQueryMacroCandidate, queryItems } from "./queryItems";
@@ -236,7 +236,7 @@ function renderQuote(b: Extract<AstBlock, { kind: "quote" }>, blockId?: string, 
     return (
       <div class={`callout callout-${type}`} {...(coarseSpanAttrs(b.span) ?? {})}>
         <div class="callout-title">
-          {head.text}{renderInlines(markup, blockId, true, macroExpansion, format)}
+          {head.span ? <span class="callout-label" {...plainSpanAttrs(head.span, head.span_map)}>{head.text}</span> : head.text}{renderInlines(markup, blockId, true, macroExpansion, format)}
         </div>
         <div class="callout-body">{renderBlocks(body, blockId, undefined, macroExpansion, format, tableOptions)}</div>
       </div>
@@ -375,18 +375,22 @@ function bodyBlocks(parsed: AstBlock[], raw: string): AstBlock[] {
   );
 }
 
-function renderBody(raw: string, format: Format, blockId?: string, headingLevel?: number | null, macroExpansion = false, inPeek = false, codeEditAction?: CodeEditAction, untitled = false): JSX.Element {
+function renderBody(raw: string, format: Format, blockId?: string, headingLevel?: number | null, macroExpansion = false, codeEditAction?: CodeEditAction, untitled = false): JSX.Element {
   // One parse supplies both the visible body and its property-dependent table
   // presentation. This stays on AstBody's path, so SheetGrid cells inherit it.
   const parsed = parseBody(raw, format, untitled);
   const properties = parsedPropertiesOf(parsed);
   const blocks = bodyBlocks(parsed, raw);
-  // A hover preview never mounts a live query (GH #735; same rule as inline query macros).
-  const beginQuery = inPeek ? null : inspectBeginQuery(raw, format, blocks);
-  if (beginQuery) { const { BeginQuery } = slots(); return <BeginQuery match={beginQuery} currentPage={blockId ? docNode(blockId)?.page : undefined} findHost={blockId} />; }
   return <BodySourceContext.Provider value={{ raw, source: sourceText(raw), codeEditAction }}>
         {renderBlocks(blocks, blockId, headingLevel, macroExpansion, format, tableV2Options(properties))}
       </BodySourceContext.Provider>;
+}
+
+/** One parsed construct as the view draws it, where the editor shows it; `codeEditAction` edits a code card there. */
+export function renderPreviewBlock(block: AstBlock, blockId: string, format: Format, codeEditAction: CodeEditAction): JSX.Element {
+  return <BodySourceContext.Provider value={{ codeEditAction }}>
+    {renderBlocks([block], blockId, block.kind === "bullet" ? block.size : undefined, false, format)}
+  </BodySourceContext.Provider>;
 }
 
 /** Render a block's body. Parses the WHOLE block's `raw` (re-bulleted like OG, via
@@ -410,6 +414,14 @@ function PlaceholderText(props: { raw: string }): JSX.Element {
   return <>{placeholderLines(props.raw).join("\n")}</>;
 }
 
+/** One line-flow of a body with inline query macros: its pieces, each query with its place in the text. */
+interface QueryRun {
+  source: ReturnType<typeof sourceText>;
+  entries: { inline: AstInline; extent?: ReturnType<ReturnType<typeof queryItems>>[number]["extent"] }[];
+  span: Extract<AstBlock, { kind: "paragraph" }>["span"];
+  heading?: number | null;
+}
+
 /** `untitled`: `raw` is no block (a page's opening text): nothing on its first
  *  line is lifted as a block header (`parseBlock`). */
 export function AstBody(props: { raw: string; blockId?: string; format?: Format; headingLevel?: number | null; macroExpansion?: boolean; codeEditAction?: CodeEditAction; untitled?: boolean }): JSX.Element {
@@ -424,9 +436,14 @@ export function AstBody(props: { raw: string; blockId?: string; format?: Format;
   // parser-owned spans as reactive props instead of rebuilding those hosts.
   // Admission stays near-viewport and parser-confirmed; other AST shapes and
   // previews retain their existing renderer.
-  const queryRuns = createMemo(() => {
-    if (!observe.near() || !parserReady() || insidePeek || props.macroExpansion || !props.raw.includes("{{")) return undefined;
+  // A BEGIN_QUERY host stays while its query is the same: a fold of the block is a change of its text. A hover preview
+  // never mounts a live query (GH #735). One memo finds both kinds, so an ordinary row pays for one.
+  const queryHost = createMemo((before: { begin: BeginQueryMatch } | { runs: QueryRun[] } | undefined): typeof before => {
+    if (!observe.near() || !parserReady() || insidePeek) return undefined;
     const format = props.format ?? "md";
+    const begin = inspectBeginQuery(props.raw, format);
+    if (begin) return before && "begin" in before && JSON.stringify(before.begin) === JSON.stringify(begin) ? before : { begin };
+    if (props.macroExpansion || !props.raw.includes("{{")) return undefined;
     const parsed = parseBody(props.raw, format, props.untitled);
     if (isQuarantined(parsed)) return undefined;
     const blocks = bodyBlocks(parsed, props.raw);
@@ -442,8 +459,10 @@ export function AstBody(props: { raw: string; blockId?: string; format?: Format;
         heading: flow.kind === "heading" ? flow.size && flow.size >= 1 && flow.size <= 6 ? flow.size : undefined
           : index === 0 ? props.headingLevel : undefined };
     });
-    return runs.some(run => run.entries.some(entry => entry.extent)) ? runs : undefined;
-  });
+    return runs.some(run => run.entries.some(entry => entry.extent)) ? { runs } : undefined;
+  }, undefined);
+  const beginQuery = () => { const host = queryHost(); return host && "begin" in host ? host.begin : undefined; };
+  const queryRuns = () => { const host = queryHost(); return host && "runs" in host ? host.runs : undefined; };
   return (
     <Show
       when={observe.near()}
@@ -458,7 +477,8 @@ export function AstBody(props: { raw: string; blockId?: string; format?: Format;
       }
     >
       <Show when={parserReady()} fallback={<span class="ast-fallback"><PlaceholderText raw={props.raw} /></span>}>
-        <Show when={queryRuns()} fallback={renderBody(props.raw, props.format ?? "md", props.blockId, props.headingLevel, props.macroExpansion ?? false, insidePeek, props.codeEditAction, props.untitled)}>
+        <Show when={queryHost()} fallback={renderBody(props.raw, props.format ?? "md", props.blockId, props.headingLevel, props.macroExpansion ?? false, props.codeEditAction, props.untitled)}>
+          <Show when={beginQuery()} keyed fallback={
           <Index each={queryRuns()}>{(run, blockIndex) => {
             const { QueryMacro } = slots();
             const content = <Index each={run().entries}>{entry => <Show when={!!entry().extent}
@@ -472,7 +492,9 @@ export function AstBody(props: { raw: string; blockId?: string; format?: Format;
                 <span class={`heading-text h${run().heading}`} {...(coarseSpanAttrs(run().span) ?? {})}>{content}</span>
               </Show>
             </>;
-          }}</Index>
+          }}</Index>}>
+            {match => { const { BeginQuery } = slots(); return <BeginQuery match={match} currentPage={props.blockId ? docNode(props.blockId)?.page : undefined} findHost={props.blockId} />; }}
+          </Show>
         </Show>
       </Show>
     </Show>

@@ -648,8 +648,7 @@ fn open_window(slot: &GraphSlot, page: &str, text: &str) {
         let session = serde_json::to_value(host.window_reloaded()).unwrap();
         let generation = session["session"].as_u64().unwrap();
         let id = session["nextId"].as_u64().unwrap();
-        let opened =
-            serde_json::to_value(host.open(generation, id, &page, "window").unwrap()).unwrap();
+        let opened = serde_json::to_value(host.open(generation, id, &page).unwrap()).unwrap();
         let read = host.read(&page).unwrap();
         let version = read.revision.unwrap().1;
         let doc = slot.store.page_of(&page, text.as_bytes()).unwrap().doc;

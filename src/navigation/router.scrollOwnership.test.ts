@@ -41,3 +41,25 @@ it("does not apply an old route's scroll restoration after navigation", () => {
   frames.shift()!(0);
   expect(scroller.scrollTop).toBe(37);
 });
+
+it("keeps a page's scroll place when the page is renamed while on screen", () => {
+  const router = createPaneRouter("scroll-rename-test");
+  const scroller = document.createElement("div");
+  Object.defineProperties(scroller, { scrollHeight: { value: 1000 }, clientHeight: { value: 100 } });
+  document.body.appendChild(scroller);
+  router.setScrollerElement(scroller);
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
+  router.openPageTarget(fromRow({ name: "Old", pageKind: "page" }));
+  router.restoreScrollFor(router.route());
+  frames.splice(0).forEach((frame) => frame(0));
+  router.rewritePageTarget({ name: "Old", pageKind: "page" }, { name: "New", pageKind: "page" });
+  scroller.scrollTop = 120;
+  router.openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
+  scroller.scrollTop = 0;
+  router.goBack();
+  router.restoreScrollFor(router.route());
+  frames.splice(0).forEach((frame) => frame(0));
+  expect(scroller.scrollTop).toBe(120);
+  scroller.remove();
+});

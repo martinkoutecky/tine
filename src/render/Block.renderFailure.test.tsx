@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { For, createMemo, createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -59,7 +60,7 @@ it.each([false, true])("isolates a DTO reference throw and keeps sibling and nes
   const [raw, setRawText] = createSignal(reactive ? "initial" : "broken render");
   const open = vi.fn();
   const root = document.createElement("div"); document.body.append(root);
-  const dispose = render(() => <FailureBoundary region="This page"><RefBlocks blocks={[
+  const dispose = render(() => <FailureBoundary region="This page"><RefBlocks readAt={readNow().readAt} blocks={[
     { id: "bad", raw: raw(), collapsed: false, children: [{ id: "child", raw: "healthy child", collapsed: false, children: [] }] },
     { id: "good", raw: "healthy sibling", collapsed: false, children: [] },
   ]} page="Isolation" onOpenBlock={open} /></FailureBoundary>, root);
@@ -75,14 +76,14 @@ it.each([false, true])("isolates a DTO reference throw and keeps sibling and nes
 });
 
 it("isolates a query table title throw and leaves the other result live", () => {
-  setDoc({ byId: { query: { id: "query", raw: "{{query [[tag]]}}", children: [], parent: null, page: "Sheet", collapsed: false } },
-    pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }], feed: ["Sheet"], loaded: true });
+  setDoc({ byId: { query: { id: "query", raw: "{{query [[tag]]}}", children: [], parent: null, page: "Sheet", collapsed: false, ...blockNow() } },
+    pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Sheet"], loaded: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <FailureBoundary region="This page"><SheetTable ownerId="query" rowSource="query" groups={[{
     page: "Isolation", kind: "page", format: "md", blocks: [
       { id: "bad", raw: "broken render", collapsed: false, children: [] },
       { id: "good", raw: "healthy result", collapsed: false, children: [] },
-    ],
+    ], ...readNow(),
   }]} /></FailureBoundary>, root);
   try {
     expect(root.textContent).toContain("healthy result");

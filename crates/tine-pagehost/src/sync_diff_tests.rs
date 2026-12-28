@@ -1724,7 +1724,8 @@ fn precomputed_anchors_are_exactly_anchor_eq() {
     let anchors = Anchor::all(&roots);
     // The trimmed diff's anchors read ids and fingerprints through the memo.
     let mut memo_ids = PersistedIds::new();
-    let memo = Anchor::memo(&roots, &mut memo_ids);
+    let prints: Vec<u64> = roots.iter().map(|b| memo_ids.fingerprint(b)).collect();
+    let memo = Anchor::memo(&roots, &prints, &mut memo_ids);
     for (i, a) in roots.iter().enumerate() {
         for (j, b) in roots.iter().enumerate() {
             assert_eq!(anchors[i].eq(&anchors[j]), anchor_eq(a, b), "{i} vs {j}");
@@ -1735,7 +1736,8 @@ fn precomputed_anchors_are_exactly_anchor_eq() {
     let mut ids = PersistedIds::new();
     for _ in 0..2 {
         for block in &roots {
-            assert_eq!(ids.fingerprint(block), anchor_fingerprint(block));
+            let read = anchor_fingerprint(block, &mut |b| b.property("id"));
+            assert_eq!(ids.fingerprint(block), read);
         }
     }
 }

@@ -26,7 +26,7 @@ def compare(case):
         errors = dict(re.findall(r'\n\s+\d+\) (\w+):\n\s+Error \[(QNT\d+)\]', output))
         assert set(errors) == set(failed), (model, case, failed, errors)
         outcomes = {**dict.fromkeys(passed, 'pass'), **errors}
-        assert len(outcomes) == 206, (model, case, len(outcomes))
+        assert len(outcomes) == 264, (model, case, len(outcomes))
         results.append(outcomes)
     old, new = results
     diffs = {name: (old[name], new[name]) for name in old if old[name] != new[name]}
@@ -38,7 +38,7 @@ def compare(case):
     # A mutant that already fails a named scenario in s3.5 leaves nothing to refuse there.
     expected = {name: pair for name, pair in expected.items() if old[name] == pair[0]}
     assert diffs == expected, (case, diffs, expected)
-    return f'{profile}/{mutant}: 206 outcomes, {len(diffs)} intended refusals, 0 other differences', len(diffs)
+    return f'{profile}/{mutant}: 264 outcomes, {len(diffs)} intended refusals, 0 other differences', len(diffs)
 
 
 if __name__ == '__main__':
@@ -47,12 +47,12 @@ if __name__ == '__main__':
     singleton = (run.ROOT / 'scenarios-s35.inc').read_text()
     selected = [m for m in mutants if re.search(rf'\brun m{m}\b', singleton)]
     cases = [(profile, mutant) for mutant in ['none', *selected] for profile in run.PROFILES]
-    assert len(cases) == 204
+    assert len(cases) == 220
     with ProcessPoolExecutor(max_workers=4) as pool:
         total = 0
         for message, differences in pool.map(compare, cases):
             total += differences
             print(message, flush=True)
-    assert total == 808
-    print(f'PASS: {len(cases)} cases x 206 scenarios = {len(cases)*206} comparisons; '
+    assert total == 872
+    print(f'PASS: {len(cases)} cases x 264 scenarios = {len(cases)*264} comparisons; '
           f'{total} intended new refusals; 0 unexpected differences')

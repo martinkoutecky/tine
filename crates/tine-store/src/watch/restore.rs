@@ -42,7 +42,11 @@ impl WatchHandle {
         collect_restore(&self.core)
     }
 
-    pub(crate) fn publish_restore(&self, before: &RestoreBaseline) -> crate::store::GraphRev {
+    /// Publish what changed since `before`; also gives what it observed.
+    pub(crate) fn publish_restore(
+        &self,
+        before: &RestoreBaseline,
+    ) -> (crate::store::GraphRev, RestoreBaseline) {
         let now = collect_restore(&self.core);
         let mut paths: Vec<_> = before.keys().chain(now.keys()).cloned().collect();
         paths.sort();
@@ -53,7 +57,7 @@ impl WatchHandle {
             let Some((kind, rev)) = byte_change(before.get(&path), now.get(&path)) else {
                 continue;
             };
-            config_changed |= self.core.restore_config(&path);
+            config_changed |= self.core.restore_config(&path, rev.as_ref());
             if let Some(id) = self.core.file_id(&path) {
                 if id.as_str().starts_with("assets/") {
                     self.core.assets.note_own(&path);
@@ -105,7 +109,7 @@ impl WatchHandle {
             .map(|(path, _)| path.clone())
             .collect();
         *self.core.snapshot.lock().unwrap() = baseline;
-        if files.is_empty() && !config_changed && !read_state_changed {
+        let rev = if files.is_empty() && !config_changed && !read_state_changed {
             self.core.changes.rev()
         } else if matches!(
             *self.core.load.status.lock().unwrap(),
@@ -121,6 +125,7 @@ impl WatchHandle {
             self.core
                 .changes
                 .publish_rebuilt(Origin::Own, files, config_changed)
-        }
+        };
+        (rev, now)
     }
 }

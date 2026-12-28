@@ -60,13 +60,17 @@ export function assetKey(filename: string): string {
   return readAssetKey(filename);
 }
 
-export const HL_COLOR_BG: Record<string, string> = {
-  yellow: "rgba(255, 226, 86, 0.45)",
-  green: "rgba(116, 226, 130, 0.45)",
-  blue: "rgba(110, 176, 246, 0.45)",
-  red: "rgba(246, 130, 130, 0.45)",
-  purple: "rgba(190, 140, 246, 0.45)",
+// The five highlight colours, at one strength over the page and in the note under it.
+export const HL_COLOR_RGB: Record<string, string> = {
+  yellow: "255, 226, 86",
+  green: "116, 226, 130",
+  blue: "110, 176, 246",
+  red: "246, 130, 130",
+  purple: "190, 140, 246",
 };
+export const HL_COLOR_BG: Record<string, string> = Object.fromEntries(
+  Object.entries(HL_COLOR_RGB).map(([name, rgb]) => [name, `rgba(${rgb}, 0.4)`]),
+);
 
 // Solid swatch colors for the highlight dot in the note bullet (matches OG's
 // colored-dot prefix on annotation blocks).

@@ -138,7 +138,7 @@ fn uuid_query_resolution_visits_only_candidate_blocks_at_graph_scale() {
         assert_eq!(request.current_page.as_deref(), Some("Query"));
         let count = tine_base::cost_counters::take_query_uuid_blocks(uuid);
         eprintln!(
-            "unrelated_pages={unrelated} (uuid_blocks,index_keys)={count:?} lookup_us={}",
+            "unrelated_pages={unrelated} uuid_blocks={count:?} lookup_us={}",
             started.elapsed().as_micros()
         );
         visits.push(count);
@@ -154,7 +154,7 @@ fn uuid_query_resolution_visits_only_candidate_blocks_at_graph_scale() {
         ));
         store.close();
     }
-    assert_eq!(visits, [(1, 1), (1, 1)]);
+    assert_eq!(visits, [1, 1]);
     // The lookup's walk lists one stamp per page file and, with nothing moved, reads none.
     assert_eq!(io_work, [(0, 0, 0, 0, 0, 201, 0), (0, 0, 0, 0, 0, 2001, 0)]);
 }
@@ -586,6 +586,73 @@ fn static_fallback_renders_tql_page_rows_from_the_ir_answerer() {
     let html = fs::read_to_string(output.join("page-query/public.html")).unwrap();
     assert!(html.contains("query-count\">1</span>"), "{html}");
     assert!(!html.contains("secret.html"));
+    store.close();
+}
+
+#[test]
+fn a_refused_condition_gives_no_rows_no_export_and_none_of_its_own_text_away() {
+    let _integration_guard = crate::integration_lock();
+    let (graph, output, store) = fixture();
+    let hex = |text: &str| -> String { text.bytes().map(|b| format!("{b:02x}")).collect() };
+    let queries = [
+        ("@block and #private-5.", "A condition does not parse"),
+        (
+            "frob = 'private-1' and content = 'x'",
+            "A condition is not part of the query language",
+        ),
+        ("content not like 5 or true", "A condition does not parse"),
+        ("#private-4. is null or true", "A condition does not parse"),
+        ("#work[plan](private-6)", "A condition does not parse"),
+        ("#private-7's", "A condition does not parse"),
+        ("stat = -7d and private-8", "A condition"),
+        ("#a and", "A condition does not parse"),
+        ("#a private-9", "A condition does not parse"),
+        (
+            &format!("raw_hex('syntax', '{}') or true", hex("stat = 'private-2")),
+            "A condition does not parse",
+        ),
+        (
+            &format!(
+                "raw_hex('not_applicable', '{}') or true",
+                hex("task = 'private-3'")
+            ),
+            "A condition does not apply to this row",
+        ),
+    ];
+    for (at, (query, says)) in queries.into_iter().enumerate() {
+        fs::write(
+            graph.join("pages/Public.md"),
+            format!("public:: true\n- a block x\n- {{{{tine-query {query}}}}}\n"),
+        )
+        .unwrap();
+        store.refresh(tine_store::Depth::Stamps).unwrap();
+        let name = format!("Refused {at}");
+        publish_live(&store, &output, &name, false, true, &bundle()).unwrap();
+        let page = output.join(format!("refused-{at}/public.html"));
+        let html = fs::read_to_string(page).unwrap();
+        assert!(html.contains("Query could not run"), "{query}: {html}");
+        assert!(html.contains(says), "{query}: {html}");
+        assert!(!html.contains("private-"), "{query}: {html}");
+        assert!(!html.contains("query-results"), "{query}: {html}");
+        let request = QueryExportRequest {
+            argument: query.into(),
+            dialect: QueryTextDialect::Tql,
+            properties: vec![],
+            current_page: None,
+            textual_current_page: None,
+            name: "Refused".into(),
+            host_block_id: None,
+            folder: None,
+            replace: false,
+            asset_budget_bytes: None,
+            include_query_text: false,
+            include_comments: None,
+        };
+        assert!(
+            plan_query(&store, &store.plan_view().unwrap(), &request).is_err(),
+            "{query}"
+        );
+    }
     store.close();
 }
 

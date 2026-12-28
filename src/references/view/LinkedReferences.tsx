@@ -8,7 +8,7 @@ import { filters as filtersForPage, fromRow } from "../../names";
 import { linkAuxClick, linkMouseDown, open, whereOf } from "../../navigation";
 import { openPageContextMenu, searchRemoveAccents } from "../../ui";
 import { comparePageListNames } from "../../pages";
-import { graphConfig } from "../../graphSession";
+import { graphConfig, graphMeta } from "../../graphSession";
 import { LiveRefGroup } from "./LiveRefGroup";
 import type { BacklinkFilterEntry, BacklinkFilterTarget, BlockDto, RefGroup } from "../../types";
 import { createLongPress, shouldOpenTextContextMenu, bindOutlineSelection, createCollapsedRevision, createOutlineOwner, registerOutlineBlankZone, bulkCollapseTarget } from "../../actions";
@@ -21,7 +21,7 @@ import { referenceSearchRequest, sectionOverride, setSectionOverride } from "../
 import { FIND_REFERENCES_ATTR, FIND_REFERENCES_EMPTY_ATTR, FIND_REFERENCES_PAGE_ATTR } from "../../inpageFind";
 import { ReferenceDisclosure } from "../../components/ReferenceDisclosure";
 import { createMembershipResource, groupsContainEdit } from "../../query/resultMembership";
-import { activeSurface } from "../../document";
+import { activeSurface, answerRead } from "../../document";
 import { readPageProperty, setPageProperty } from "../../document";
 import { parseReferenceFilters, writeReferenceFilters } from "../referenceFilters";
 import { referenceKey, referenceRevision, registerUnlinkedReader } from "../referenceKeys";
@@ -42,13 +42,13 @@ type BoundedEvidence = NonNullable<RefGroup["evidence"]>[number] & {
 // Persist the per-page include/exclude reference filter so it survives reload.
 type FilterMap = Record<string, "in" | "out">;
 function loadFilters(page: string): FilterMap {
-  return (pref("refFilters") as Record<string, FilterMap>)[page] ?? {};
+  return (pref("refFilters", graphMeta()) as Record<string, FilterMap>)[page] ?? {};
 }
 function saveFilters(page: string, f: FilterMap) {
   updatePref("refFilters", (stored) => {
     const { [page]: _, ...m } = stored as Record<string, FilterMap>;
     return Object.keys(f).length ? { ...m, [page]: f } : m;
-  });
+  }, graphMeta());
 }
 const filterKey = (page: string, kind: string, blockId: string) => `${kind}\0${norm(page)}\0${blockId}`;
 
@@ -147,7 +147,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
       try {
         if (props.unlinked) await registration();
         if (!owner()) return undefined;
-        const result = await readOwned(owner, props.unlinked ? backend().getUnlinkedRefs(n) : backend().getBacklinks(n));
+        const result = await readOwned(owner, answerRead(() => props.unlinked ? backend().getUnlinkedRefs(n) : backend().getBacklinks(n)));
         return result.kind === "current" ? result.value : undefined;
       } catch (error) {
         if (owner()) setLoadError(classifyReferenceLoadError(error));
@@ -467,7 +467,7 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
           <Show when={filterOpen()}>
             <div class="reference-filter-panel">
               <div class="reference-filter-search-row">
-                <input
+                <input data-typed="none"
                   ref={searchInput}
                   class="reference-filter-search"
                   type="search"
@@ -589,10 +589,10 @@ export function ReferenceSection(input: { name: string; unlinked?: boolean; jour
                       page={group().page}
                       kind={group().kind}
                       blocks={group().blocks}
+                      readAt={group().readAt}
                       evidence={group().evidence}
                       path={group().path}
                       format={group().format}
-                      stamp={group().stamp}
                       surface="ref"
                       showBreadcrumb
                       excerpt={props.unlinked}

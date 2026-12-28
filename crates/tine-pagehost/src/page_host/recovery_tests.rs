@@ -396,13 +396,8 @@ fn refresh_publishes_an_external_edit_to_a_held_page_before_returning() {
         },
     )
     .unwrap();
-    host.open(
-        host.session(),
-        1,
-        &tine_names::PageId::from("pages/Old.md"),
-        "Old",
-    )
-    .unwrap();
+    host.open(host.session(), 1, &tine_names::PageId::from("pages/Old.md"))
+        .unwrap();
     while !mail
         .recv()
         .unwrap()

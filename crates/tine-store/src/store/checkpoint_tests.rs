@@ -289,6 +289,36 @@ fn format_49_rebuilds_an_id_hidden_by_a_blank() {
     }
 }
 
+/// GH #1012: a format-56 checkpoint can hold a date read from a block's first line;
+/// it is rebuilt, and the block is off the dated query without a write to its file.
+#[test]
+fn format_56_rebuilds_a_date_read_from_a_first_line() {
+    let root = graph();
+    let cache = tempfile::tempdir().unwrap();
+    let cp = cache.path().join("launch.bin");
+    let path = root.path().join("pages/dates.md");
+    let raw = "- SCHEDULED: <2026-11-21 Sat>\n- TODO open\n  SCHEDULED: <2026-11-21 Sat>\n";
+    fs::write(&path, raw).unwrap();
+    set_mtime(&path, old());
+    write_checkpoint(root.path(), &cp);
+    let mut bytes = fs::read(&cp).unwrap();
+    bytes[8..12].copy_from_slice(&56_u32.to_le_bytes());
+    fs::write(&cp, bytes).unwrap();
+    let store = open_cp(root.path(), &cp);
+    let graph = store.view(crate::Purpose::Lookup).unwrap();
+    assert_eq!(load_outcome(&store), "format");
+    assert!(parse_passes(&store) > 0, "old derived state must rebuild");
+    let answer = graph.query("(scheduled)", crate::QueryDialect::Simple);
+    let crate::QueryResult::Simple(groups) = answer.unwrap() else {
+        panic!("simple rows")
+    };
+    let rows = groups.iter().flat_map(|group| &group.blocks);
+    let rows: Vec<_> = rows.filter_map(|block| block.raw.lines().next()).collect();
+    assert_eq!(rows, ["TODO open"]);
+    assert_eq!(fs::read(&path).unwrap(), raw.as_bytes());
+    store.close();
+}
+
 #[test]
 fn format_47_checkpoint_is_rebuilt_for_first_root_title_and_file_links() {
     let root = graph();
@@ -1181,6 +1211,79 @@ fn a_warm_checkpoint_loads_warm_and_answers_as_a_fresh_build() {
     assert_eq!(edited, answers(&fresh));
 }
 
+/// A page changed while Tine ran holds keys a next launch does not give. The
+/// kept answers cross the restart, and name the blocks by the keys it gives.
+#[test]
+fn kept_answers_name_the_blocks_of_an_edited_page_by_their_keys_after_a_restart() {
+    let root = graph();
+    let dir = tempfile::tempdir().unwrap();
+    let cp = dir.path().join("graph.bin");
+    // What each answer names, and whether that block is in its page now.
+    let named = |store: &Store| {
+        let view = store.view(crate::Purpose::Lookup).unwrap();
+        let known = uuids(store);
+        let groups = [
+            view.graph.backlinks_bounded("A", 100, 1 << 20).groups,
+            view.graph
+                .run_query_bounded("(task TODO)", 100, 1 << 20)
+                .groups,
+        ];
+        let named = (groups.iter().flat_map(|groups| groups.iter()))
+            .flat_map(|group| &group.blocks)
+            .map(|block| {
+                (
+                    block.raw.clone(),
+                    known
+                        .iter()
+                        .any(|(_, ids)| ids.contains(&format!("{} {}", block.id, block.raw))),
+                )
+            })
+            .collect::<Vec<_>>();
+        (named, view.graph.warm_parts())
+    };
+    let store = open_cp(root.path(), &cp);
+    warm(&store);
+    fs::write(
+        root.path().join("pages/B.md"),
+        "alias:: Bee\ntags:: t0\n\n- above\n- TODO [#A] see [[A]] #t1\n  - child ((x))\n",
+    )
+    .unwrap();
+    let start = Instant::now();
+    while !uuids(&store)
+        .iter()
+        .any(|(_, blocks)| blocks.iter().any(|b| b.ends_with(" above")))
+    {
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "the change was not taken"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let (before, _) = named(&store);
+    assert!(before.iter().all(|(_, known)| *known), "{before:?}");
+    assert!(
+        before.iter().any(|(raw, _)| raw.starts_with("TODO")),
+        "{before:?}"
+    );
+    assert!(matches!(
+        store.write_checkpoint_now(),
+        Some(CheckpointWrite::Written { .. })
+    ));
+    store.close();
+
+    let again = open_cp(root.path(), &cp);
+    let kept = again
+        .view(crate::Purpose::Lookup)
+        .unwrap()
+        .graph
+        .warm_parts();
+    assert!(kept.3 > 0 && kept.4 > 0, "the answers were kept: {kept:?}");
+    let (after, _) = named(&again);
+    assert_eq!(load_outcome(&again), "loaded");
+    assert_eq!(after, before);
+    again.close();
+}
+
 #[test]
 fn a_served_checkpoint_is_readable_before_ready_and_destructive_reads_wait() {
     let root = graph();
@@ -1372,10 +1475,21 @@ fn offline_block_moves_deletions_and_duplicates_match_the_whole_fresh_index() {
     let fresh = Store::open(root.path(), Default::default()).unwrap().0;
     let warm_view = warm.view(crate::Purpose::Lookup).unwrap();
     let fresh_view = fresh.view(crate::Purpose::Lookup).unwrap();
-    let actual = warm_view.graph.block_index_image();
+    // A block without an `id::` keeps its key where a fresh open keys it anew.
+    let image = |view: &crate::WholeGraph| {
+        let mut rows = view.graph.block_index_image();
+        for (id, _) in &mut rows {
+            if ![moved, deleted, duplicate].contains(&id.as_str()) {
+                id.clear();
+            }
+        }
+        rows.sort();
+        rows
+    };
+    let actual = image(&warm_view);
     assert_eq!(load_outcome(&warm), "loaded");
     assert_eq!(warm_view.graph.block_index_full_builds(), 0);
-    assert_eq!(actual, fresh_view.graph.block_index_image());
+    assert_eq!(actual, image(&fresh_view));
     assert!(!actual.iter().any(|(id, _)| id == deleted));
     assert_eq!(
         actual.iter().find(|(id, _)| id == moved).unwrap().1,
@@ -1405,8 +1519,15 @@ fn edits_made_while_closed_are_reconciled_before_ready() {
     fs::remove_file(root.path().join("pages/C.org")).unwrap();
     let store = open_cp(root.path(), &cp);
     let fresh = Store::open(root.path(), Default::default()).unwrap().0;
-    // Slot numbering legitimately differs after deltas; compare content.
-    assert_eq!(uuids(&store), uuids(&fresh));
+    // Slot numbering legitimately differs after deltas; compare content. The block
+    // rewritten in its place is the one it was; a fresh open knows no earlier one.
+    let (mut warm, mut cold) = (uuids(&store), uuids(&fresh));
+    for (page, blocks) in warm.iter_mut().chain(&mut cold) {
+        if page == "pages/A.md" {
+            *blocks = vec![blocks[0].split_once(' ').unwrap().1.to_owned()];
+        }
+    }
+    assert_eq!(warm, cold);
     assert_eq!(load_outcome(&store), "loaded");
     for name in ["A", "One", "Two", "B", "Bee", "New"] {
         assert_eq!(
@@ -1518,9 +1639,12 @@ fn a_same_size_same_mtime_rewrite_is_caught_by_ctime() {
     write_checkpoint(root.path(), &cp);
     let path = root.path().join("pages/A.md");
     let before = fs::metadata(&path).unwrap().modified().unwrap();
-    std::thread::sleep(Duration::from_millis(20));
-    fs::write(&path, "- links [[Two]]\n").unwrap();
-    set_mtime(&path, before);
+    let seen = crate::watch::Stamp::of_path(&path).unwrap();
+    // Two writes within one step of the system's clock get one change time.
+    while crate::watch::Stamp::of_path(&path).is_some_and(|now| now.same_metadata(&seen)) {
+        fs::write(&path, "- links [[Two]]\n").unwrap();
+        set_mtime(&path, before);
+    }
     let store = open_cp(root.path(), &cp);
     assert_eq!(backlink_pages(&store, "Two"), vec!["A".to_owned()]);
 }
@@ -1709,13 +1833,13 @@ fn the_golden_body_is_pinned_to_format() {
     let digest: String = sha256(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(
         (FORMAT, digest.as_str()),
-        (55, GOLDEN),
+        (57, GOLDEN),
         "ADR 0070: the checkpoint body changed; bump FORMAT and re-pin GOLDEN"
     );
 }
 
 #[cfg(unix)]
-const GOLDEN: &str = "58780b4648f9ebfd579f78917f8f5c6cc6492b682f6cceb9e8d5dc7a0e1c97c9";
+const GOLDEN: &str = "136d3fd9f7380f4789a103910c28e2c13fa276acae594fb10e435673833d8c3d";
 
 /// GH #623 (FORMAT 6): which cached pages carried a VCS anchor line travels
 /// in the checkpoint, so a warm launch answers the conflict inventory with no
@@ -2298,6 +2422,14 @@ fn a_checkpoint_is_declined_whole_while_a_page_is_held() {
         Some(Fallback::PageHeld),
         "R2: installed while a held page is indexed"
     );
+    // A page only read before the install has the keys its file's text gives: no reason to build.
+    let graph = crate::model::Graph::open(&header.root);
+    let read = graph.load_by_validated_path(&graph.root.join("pages/A.md"));
+    assert!(read.unwrap().is_some());
+    let body = decode(&bytes, &header.root, &header.config_key, &|| None).unwrap();
+    let config = (*graph.current_config()).clone();
+    let installed = graph.checkpoint_install(body.graph, config);
+    assert_eq!(installed.err(), None, "declined for a page that was read");
 }
 
 /// Card hB0p3s: a race that arrives while the body decodes (a page held at

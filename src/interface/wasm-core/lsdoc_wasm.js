@@ -1517,6 +1517,28 @@ function __tine_raw_editor_text_json(raw, is_org, regions, policy) {
 }
 
 /**
+ * What a Favorites bullet stands for (`links::favorite_row`): `[[` and the page's
+ * name, `((` and the block's id, or nothing for a label. One parse of the row.
+ * @param {string} raw
+ * @param {boolean} org
+ * @returns {string}
+ */
+function __tine_raw_favorite_row(raw, org) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.favorite_row(ptr0, len0, org);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Comparison identities, then an ASCII mask string in input order. Each
  * character is `b'0'` plus the literal format bits and the fallback bits at 2–3.
  * @param {string[]} keys
@@ -1646,6 +1668,20 @@ function __tine_raw_highlight_page_name(asset_key) {
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
     }
+}
+
+/**
+ * The picture, width, height and class of an `{{img}}` macro's arguments.
+ * @param {string[]} args
+ * @returns {string[]}
+ */
+function __tine_raw_img_args(args) {
+    const ptr0 = passArrayJsValueToWasm0(args, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.img_args(ptr0, len0);
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
 }
 
 function __tine_raw_install_panic_hook() {
@@ -2377,9 +2413,7 @@ function __tine_raw_parse_block_bundle_json(raw, is_org, untitled) {
  * Read one block's stored text into lsdoc's render tree, serialized to JSON with
  * stored positions ([`BlockText::json`]).
  *
- * Mirrors `tine_text::render::parse_block` exactly: both call the same read,
- * OG-compatible parsing plus Tine's deliberate correction for line-leading
- * Markdown inline code containing `::`.
+ * Mirrors `tine_text::render::parse_block` exactly: both call the same read.
  * @param {string} raw
  * @param {boolean} is_org
  * @returns {string}
@@ -2473,24 +2507,26 @@ function __tine_raw_paste_ids_json(nodes, is_org) {
 }
 
 /**
- * Parse clipboard text (`plain` false: outline; true: plain-text admission; absent: sheet-cell admission).
+ * The blocks of a text put `into` a "page", "capture", "outline" or "sheet" (`tine_text::paste_outline`).
  * @param {string} text
  * @param {boolean} is_org
- * @param {boolean | null} [plain]
+ * @param {string} into
  * @returns {string}
  */
-function __tine_raw_paste_outline_json(text, is_org, plain) {
-    let deferred2_0;
-    let deferred2_1;
+function __tine_raw_paste_outline_json(text, is_org, into) {
+    let deferred3_0;
+    let deferred3_1;
     try {
         const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.paste_outline_json(ptr0, len0, is_org, isLikeNone(plain) ? 0xFFFFFF : plain ? 1 : 0);
-        deferred2_0 = ret[0];
-        deferred2_1 = ret[1];
+        const ptr1 = passStringToWasm0(into, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.paste_outline_json(ptr0, len0, is_org, ptr1, len1);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
-        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -2532,6 +2568,30 @@ function __tine_raw_pdf_asset_key(filename, preview) {
         return getStringFromWasm0(ret[0], ret[1]);
     } finally {
         wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * The date a picker of kind `which` starts from ([`block_regions::BlockRegions::picked_over_date`]).
+ * @param {string} raw
+ * @param {boolean} is_org
+ * @param {string} which
+ * @returns {string}
+ */
+function __tine_raw_picked_over_json(raw, is_org, which) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(raw, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(which, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.picked_over_json(ptr0, len0, is_org, ptr1, len1);
+        deferred3_0 = ret[0];
+        deferred3_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -3595,6 +3655,7 @@ export const editor_offset_of_raw = __tineGuard("editor_offset_of_raw", __tine_r
 export const editor_text_join = __tineGuard("editor_text_join", __tine_raw_editor_text_join);
 export const editor_text_join_session = __tineGuard("editor_text_join_session", __tine_raw_editor_text_join_session);
 export const editor_text_json = __tineGuard("editor_text_json", __tine_raw_editor_text_json);
+export const favorite_row = __tineGuard("favorite_row", __tine_raw_favorite_row);
 export const fold_property_keys = __tineGuard("fold_property_keys", __tine_raw_fold_property_keys);
 export const format_journal_date = __tineGuard("format_journal_date", __tine_raw_format_journal_date);
 export const header_tokens_json = __tineGuard("header_tokens_json", __tine_raw_header_tokens_json);
@@ -3602,6 +3663,7 @@ export const hidden_from_all_pages = __tineGuard("hidden_from_all_pages", __tine
 export const hide_policy_hides = __tineGuard("hide_policy_hides", __tine_raw_hide_policy_hides);
 export const highlight_page_asset = __tineGuard("highlight_page_asset", __tine_raw_highlight_page_asset);
 export const highlight_page_name = __tineGuard("highlight_page_name", __tine_raw_highlight_page_name);
+export const img_args = __tineGuard("img_args", __tine_raw_img_args);
 export const install_panic_hook = __tineGuard("install_panic_hook", __tine_raw_install_panic_hook);
 export const is_block_id = __tineGuard("is_block_id", __tine_raw_is_block_id);
 export const is_og_built_in_property = __tineGuard("is_og_built_in_property", __tine_raw_is_og_built_in_property);
@@ -3648,6 +3710,7 @@ export const paste_ids_json = __tineGuard("paste_ids_json", __tine_raw_paste_ids
 export const paste_outline_json = __tineGuard("paste_outline_json", __tine_raw_paste_outline_json);
 export const pdf_asset_file = __tineGuard("pdf_asset_file", __tine_raw_pdf_asset_file);
 export const pdf_asset_key = __tineGuard("pdf_asset_key", __tine_raw_pdf_asset_key);
+export const picked_over_json = __tineGuard("picked_over_json", __tine_raw_picked_over_json);
 export const property_line_json = __tineGuard("property_line_json", __tine_raw_property_line_json);
 export const query_edn_json = __tineGuard("query_edn_json", __tine_raw_query_edn_json);
 export const query_macro_extents_json = __tineGuard("query_macro_extents_json", __tine_raw_query_macro_extents_json);

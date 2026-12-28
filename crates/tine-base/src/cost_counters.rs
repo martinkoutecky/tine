@@ -32,31 +32,21 @@ pub fn source_store_open(root: &std::path::Path) {
 }
 
 static UUID_BLOCK_VISITS: std::sync::LazyLock<
-    std::sync::Mutex<std::collections::BTreeMap<String, (u64, u64)>>,
+    std::sync::Mutex<std::collections::BTreeMap<String, u64>>,
 > = std::sync::LazyLock::new(Default::default);
 
 /// Count an actual block visit, keyed by the requested UUID for test isolation.
 pub fn query_uuid_block(uuid: &str) {
-    UUID_BLOCK_VISITS
+    *UUID_BLOCK_VISITS
         .lock()
         .unwrap()
         .entry(uuid.to_owned())
-        .or_default()
-        .0 += 1;
+        .or_default() += 1;
 }
 
-pub fn query_uuid_index_key(uuid: &str) {
-    UUID_BLOCK_VISITS
-        .lock()
-        .unwrap()
-        .entry(uuid.to_owned())
-        .or_default()
-        .1 += 1;
-}
-
-/// Take and reset (block visits, matching string-index keys) for this selector,
-/// including work on owner threads.
-pub fn take_query_uuid_blocks(uuid: &str) -> (u64, u64) {
+/// Take and reset the block visits for this selector, including work on owner
+/// threads.
+pub fn take_query_uuid_blocks(uuid: &str) -> u64 {
     UUID_BLOCK_VISITS
         .lock()
         .unwrap()

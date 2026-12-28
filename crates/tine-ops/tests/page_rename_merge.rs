@@ -114,6 +114,53 @@ fn rename_collision_merges_content_and_rewrites_graph_refs() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// The merge rewrites links in the page that stays, appends to it, and may turn its text before the first bullet into a
+/// block, or its first bullet into page properties: a block it had keeps its key or has none, and no other block gets it.
+#[test]
+fn a_merge_gives_no_block_the_key_of_its_neighbour() {
+    let _integration_guard = crate::integration_lock();
+    // The page that stays, and which of its blocks (by their first word) keep their key.
+    for (there, kept) in [
+        ("- a\n- b\n", "a b"),
+        ("intro\n\n- a\n- b\n", "a b"),
+        ("- alias:: x\n- a\n- b\n", "a b"),
+        ("- a [[Old]]\n- b\n- c [[Old]]\n- d\n", "a b c d"),
+        ("intro [[Old]]\n\n- a [[Old]]\n- b [[Old]]\n", ""),
+        ("- alias:: x\n- a [[Old]]\n- b [[Old]]\n", ""),
+        // Nothing says that the last line is `b` rewritten and not the line that came.
+        ("- a\n- b [[Old]]\n", "a"),
+    ] {
+        let files = [("pages/Old.md", "- old [[Old]]\n"), ("pages/New.md", there)];
+        let (root, store) = fixture("keys", &files);
+        let keys = || -> Vec<(String, String)> {
+            let page = store.page(&tine_names::PageId::from("pages/New.md"));
+            let word = |raw: &str| raw.split([' ', '\n']).next().unwrap().to_owned();
+            let blocks = page.unwrap().doc.blocks.into_iter();
+            blocks.map(|b| (word(&b.raw), b.id)).collect()
+        };
+        store.whole_graph().unwrap();
+        let was = keys();
+        hosted(&store, |host| {
+            let into = Some("pages/New.md");
+            pages::rename_or_merge_page(&store, host, "Old", "New", None, into, &[], None)
+        })
+        .unwrap();
+        let now = keys();
+        assert_eq!(now.last().unwrap().0, "old", "{there:?}");
+        for (word, key) in &was {
+            let holder = now.iter().find(|(_, now)| now == key).map(|(word, _)| word);
+            assert!(
+                holder.is_none_or(|holder| holder == word),
+                "{there:?}: {word} is {holder:?}"
+            );
+            let keeps = kept.split(' ').any(|kept| kept == word);
+            assert!(!keeps || holder.is_some(), "{there:?}: {word} lost its key");
+        }
+        drop(store);
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
 /// OG `merge-pages!` moves the source's property block with its blocks; the
 /// source's identity (`title::`) never renames the survivor, and aliases join.
 #[test]

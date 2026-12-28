@@ -1,6 +1,7 @@
 // The open-threads review as a right-sidebar query item (DESIGN §12): it asks the existing
 // query engine the printed question, shows the answer as the ordinary live result blocks, and a
 // result edits in place. No comments panel, no second comment index.
+import { blockNow, pageNow, readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { RightSidebar } from "../../shell/RightSidebar";
@@ -35,9 +36,9 @@ const readQuery = (text: string): ParsedQuery => ({
   view: {}, legacy_table: false,
 } as ParsedQuery);
 
-const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Notes", children });
-const feedPage = (roots: string[]): FeedPage => ({ name: "Notes", kind: "page", title: "Notes", preBlock: null, roots, format: "md", readOnly: false, guide: false });
-const group = (...ids: string[]): RefGroup[] => [{ page: "Notes", kind: "page", blocks: ids.map((id) => ({ id, raw: doc.byId[id].raw, collapsed: false, children: [], properties: [] })) }];
+const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Notes", children, ...blockNow() });
+const feedPage = (roots: string[]): FeedPage => ({ name: "Notes", kind: "page", title: "Notes", preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() });
+const group = (...ids: string[]): RefGroup[] => [{ page: "Notes", kind: "page", blocks: ids.map((id) => ({ id, raw: doc.byId[id].raw, collapsed: false, children: [], properties: [] })), ...readNow() }];
 
 function load() {
   setDoc({

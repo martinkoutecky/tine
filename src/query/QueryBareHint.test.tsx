@@ -9,6 +9,7 @@
 // under test is the host: the hint shows beside the results without replacing
 // them, each button saves exactly the engine's rewrite of THAT query, the save
 // is one ordinary undo unit, and a host that cannot write offers no buttons.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -50,9 +51,9 @@ async function settle(): Promise<void> {
 function load(raw: string, readOnly = false): void {
   const page: FeedPage = {
     name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-    roots: ["query"], format: "md", readOnly, guide: false,
+    roots: ["query"], format: "md", readOnly, guide: false, ...pageNow(),
   };
-  const node: StoreNode = { id: "query", raw, collapsed: false, parent: null, page: "Sheet", children: [] };
+  const node: StoreNode = { id: "query", raw, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() };
   setDoc({ byId: { query: node }, pages: [page], feed: ["Sheet"], loaded: true });
 }
 

@@ -218,22 +218,24 @@ function heldTemplates(reads: Awaited<ReturnType<typeof graph>>["reads"]) {
 /** The text under the caret, or null: a block's key can change under it. */
 const shownEdit = () => { const id = editingId(); return id === null ? null : doc.byId[id]?.raw ?? null; };
 
-const elsewhere = () => {
+/** Another page, with the keys of its file; answers its first block. */
+const elsewhere = async () => {
   current().openPageTarget(fromRow({ name: "Elsewhere", pageKind: "page" }));
-  loadSingle({ name: "Elsewhere", kind: "page", title: "Elsewhere", id: "pages/Elsewhere.md", pre_block: null,
-    blocks: [{ id: "else", raw: "mine", collapsed: false, children: [] }] });
+  const page = (await backend().getPage("Elsewhere", "page"))!;
+  loadSingle(page);
+  return page.blocks[0].id!;
 };
 
 it.each([
   ["opened another page", () => elsewhere()],
-  ["started typing in another block", () => { elsewhere(); startEditing("else", 4); }],
+  ["started typing in another block", async () => startEditing(await elsewhere(), 4)],
   ["moved to a text field", () => { const field = document.body.appendChild(document.createElement("input")); field.focus(); }],
 ])("tine://capture does not pull back a user who has %s while the template is read", async (_label, act) => {
   const { reads, texts } = await graph(templated());
   const held = heldTemplates(reads);
   const opening = openTineLink({ kind: "url", url: "tine://capture" });
   await held.asked();
-  act();
+  await act();
   const editing = shownEdit(), route = current().route();
   held.release();
   await opening;
@@ -285,7 +287,7 @@ it.each([
 
 it.each([
   ["stayed", () => {}, "#Tag"],
-  ["typed elsewhere", () => { elsewhere(); startEditing("else", 4); }, "mine"],
+  ["typed elsewhere", async () => startEditing(await elsewhere(), 4), "mine"],
 ])("the tag table's new row gets the caret only if the user has %s", async (_label, act, caret) => {
   const { reads, texts } = await graph(templated());
   vi.spyOn(backend(), "tagTableAvailable").mockResolvedValue(true);
@@ -308,7 +310,7 @@ it.each([
     });
     add.click();
     await held.asked();
-    act();
+    await act();
     held.release();
     await vi.waitFor(() => expect(texts(TODAY)).toHaveLength(3));
     for (let i = 0; i < 20; i++) await Promise.resolve();

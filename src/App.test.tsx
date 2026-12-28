@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { fromRow } from "./names";
 import type { PageDto, PageRead } from "./types";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -7,7 +8,7 @@ import * as deepLinkNavigation from "./shell/deepLinkNavigation";
 import { installMobileExternalLinkHandler } from "./App";
 import { App } from "./App";
 import { render } from "solid-js/web";
-import { paneRouter, resetPaneLayoutToSingle, restorePaneLayout, splitPane } from "./navigation/panes";
+import { focusPane, focusedPaneId, paneRouter, resetPaneLayoutToSingle, restorePaneLayout, splitPane } from "./navigation/panes";
 import { node as docNode, resetStore, setRaw } from "./document";
 import { markDirty } from "./document/host/wiring";
 import { clearSelection, selectedIds } from "./actions";
@@ -21,7 +22,8 @@ import { bumpGraphEpoch } from "./graphSession";
 import { applyGraphChange as handleGraphChange } from "./document";
 import { bindTestHost, type TestHost } from "./document/host/wiring.test.support";
 import { journalTitle, localDayKey } from "./journal";
-import { openSidebarTarget, setRightSidebar, setRightSidebarOpen } from "./ui";
+import { activeDrawer, openSidebarTarget, setLeftSidebarOpen, setRightSidebar, setRightSidebarOpen } from "./ui";
+import { makePdfRoute } from "./navigation/router";
 
 function addAnchor(href: string): HTMLAnchorElement {
   const a = document.createElement("a");
@@ -179,6 +181,46 @@ it.each([false, true])("selects the routed page or zoom from scroller whitespace
   } finally { dispose(); }
 });
 
+const drawerExits = {
+  "a page picked in it": ".nav-all-pages-open",
+  "a press on the scrim": "[data-mobile-drawer-scrim]",
+  "its close button": ".left-sidebar .sidebar-close",
+};
+
+it.each(Object.entries(drawerExits).flatMap(([exit, selector]) =>
+  ["page", "PDF"].map(shows => ({ exit, selector, shows }))
+))("narrow split window: the sidebar drawer closed by $exit leaves you in your pane (showing a $shows)", async ({ selector, shows }) => {
+  const media = Object.getOwnPropertyDescriptor(globalThis, "matchMedia");
+  Object.defineProperty(globalThis, "matchMedia", { configurable: true, value: (query: string) => (
+    { matches: query === "(max-width: 639px)", addEventListener() {}, removeEventListener() {} }) });
+  setFirstLoadDone(false);
+  const host = document.createElement("div"); document.body.append(host);
+  const dispose = render(() => <App />, host);
+  try {
+    await vi.waitFor(() => expect(firstLoadDone()).toBe(true));
+    const user = splitPane("main", "row")!;
+    if (shows === "PDF") paneRouter(user).openRoute(makePdfRoute("paper.pdf", "paper", {}));
+    focusPane(user);
+    setLeftSidebarOpen(true);
+    const target = await vi.waitFor(() => {
+      const el = host.querySelector<HTMLElement>(selector);
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    target.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }));
+    click(target);
+    await vi.waitFor(() => expect(activeDrawer()).toBeNull());
+    expect(focusedPaneId()).toBe(user);
+    const own = host.querySelector(`[data-pane-id="${user}"] .main-content`);
+    if (shows === "page") expect(document.activeElement).toBe(own);
+  } finally {
+    dispose();
+    setLeftSidebarOpen(false);
+    if (media) Object.defineProperty(globalThis, "matchMedia", media);
+    else delete (globalThis as { matchMedia?: typeof matchMedia }).matchMedia;
+  }
+});
+
 it("keeps Journals day scopes after a routed page leaves the scroller", async () => {
   const today = new Date();
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
@@ -270,7 +312,7 @@ it.each(["zoom", "Journals day"].flatMap(surface =>
 });
 
 function page(name: string, kind: "page" | "journal", roots: string[]): FeedPage {
-  return { name, kind, title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false };
+  return { name, kind, title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() };
 }
 
 /** Mark `name` dirty on a bound host: the noted edit opens the page there, so
@@ -286,7 +328,7 @@ async function heldDirty(name: string): Promise<{ host: TestHost; key: string }>
 }
 
 function node(id: string, pageName: string): StoreNode {
-  return { id, raw: "loaded elsewhere", collapsed: false, parent: null, page: pageName, children: [] };
+  return { id, raw: "loaded elsewhere", collapsed: false, parent: null, page: pageName, children: [], ...blockNow() };
 }
 
 describe("mobile external link delegation", () => {

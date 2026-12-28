@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -56,8 +57,8 @@ beforeEach(() => {
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const settle = async () => { await tick(); await tick(); await tick(); };
 const run = (id: string) => paletteCommands().find((c) => c.id === id)!.run();
-const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Tasks", children });
-const page = (roots: string[]): FeedPage => ({ name: "Tasks", kind: "page", title: "Tasks", preBlock: null, roots, format: "md", readOnly: false, guide: false });
+const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Tasks", children, ...blockNow() });
+const page = (roots: string[]): FeedPage => ({ name: "Tasks", kind: "page", title: "Tasks", preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() });
 
 /** A query host (`query`) and its one result `todo`, which has a child `kid` that has a child `grand`. In a
  *  query's results the rows below the hit start folded (OG). */
@@ -76,7 +77,7 @@ function load(queryRaw: string) {
   const groups: RefGroup[] = [{ page: "Tasks", kind: "page", blocks: [{
     id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
     children: [],
-  }] }];
+  }], ...readNow() }];
   vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(structuredClone(groups)) }));
 }
 function mount() {

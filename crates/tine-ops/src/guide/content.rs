@@ -533,7 +533,7 @@ mod journal_guide_tests {
         assert!(research.contains("**Copy / export as…** offers Markdown and rendered copies"));
         assert!(!research.contains("Copy page as Markdown"));
         let queries = include_str!("templates/queries.md");
-        assert!(queries.contains("**⋯ → Collapse all / Expand all** is one toggle"));
+        assert!(queries.contains("the blocks stay as they are on their own pages"));
         let calendar = include_str!("templates/journals-tasks-scheduling.md");
         for behavior in [
             "keyboard focus",
@@ -672,6 +672,7 @@ mod journal_guide_tests {
         // og-B (ADR 0062): snapshots cover text outside pages/ and journals/.
         assert!(files.contains("pages kept in other folders or at the graph root"));
         assert!(files.contains("moved into the restore's recovery folder"));
+        assert!(files.contains("once you have removed that graph from the recent graph list"));
         // og-backup-zip (ADR 0074): a snapshot is one zip a user can open
         // without Tine, found per platform; unrestorable ones are labelled.
         for control in [
@@ -1996,7 +1997,8 @@ mod query_guide_tests {
             "the real results below it",
             "**Select all** and **Select none**",
             "today±N days",
-            "**⋯ → Collapse all / Expand all**",
+            "**⋯ → Collapse all**",
+            "**⋯ → Expand all**",
             "journals use their date titles",
             "A result stays usable while you edit its page in Tine",
             "a block found by its unique `id::` with the same text still works",
@@ -3068,11 +3070,11 @@ mod asset_manifest_tests {
         assert!(guide.contains("says it can't confirm the capture and keeps the text"));
         assert!(guide.contains("**Add text** reminder"));
         assert!(guide.contains("never reached a graph"));
-        assert!(guide.contains("After a refused filing, **Esc** keeps the text too"));
-        assert!(guide.contains("reopen the capture box to file it into the current graph"));
+        assert!(guide.contains("Only filing the capture or **Throw away** in the box ends them"));
+        assert!(guide.contains("reopen the capture box to see it again"));
         assert!(guide.contains("previous graph"));
         assert!(guide.contains("without clearing its text or retry identity"));
-        assert!(guide.contains("does not survive quitting"));
+        assert!(guide.contains("After you quit Tine the text is still there, as a new capture"));
     }
 
     /// GH #807: a reader pressed the filing key (Ctrl+Shift+Enter) in another app and
@@ -3087,7 +3089,7 @@ mod asset_manifest_tests {
             .markdown;
         assert!(guide.contains("Tine does not register a system-wide hotkey itself"));
         assert!(guide.contains("Keep Quick Capture ready"));
-        assert!(guide.contains("hides the box and keeps the draft"));
+        assert!(guide.contains("hide the box and keep them too"));
         assert!(guide.contains("first time you open"));
         assert!(guide.contains("does nothing"));
         assert!(guide.contains("works *inside* the capture box"));

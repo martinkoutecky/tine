@@ -85,7 +85,7 @@ it("transfers one snapshot, pairs overlapping reads with their answers and drain
 it("runs unrecorded queries over the shared pages", async () => {
   const api = testPublishedBackend(files, "Example");
   expect(api.graphBindingGeneration()).toBe(1);
-  expect(await api.loadGraph("")).toMatchObject({ kind: "loaded", meta: { root: "Example", default_home: "Public" } });
+  expect(await api.loadGraph("")).toMatchObject({ kind: "loaded", meta: { root: "Example", key: "Example", default_home: "Public" } });
   expect((await api.pageInventory()).answer.entries.map((entry) => entry.name)).toEqual(["Alias", "Public", "TODO"]);
   expect(await api.getPage("Alias", "page")).toMatchObject({ id: "pages/Public.md", read_only: true });
   for (const [task, total] of [["TODO", 1], ["DONE", 0]] as const) {

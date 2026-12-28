@@ -2,6 +2,7 @@
 // end of the cell's own text remove that child when it is empty (whitespace-only text, no
 // children), in both editors and both formats. Nothing else is removed or merged: every other
 // first child is refused, the page unchanged and nothing queued for saving.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { maybeEditorIn, type EditorDriver } from "../tests/editorDriver";
 import { useEditorKind } from "../tests/editorKind";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -35,7 +36,7 @@ afterEach(() => {
 type Format = "md" | "org";
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 const prop = (format: Format, key: string, value: string) =>
@@ -43,7 +44,7 @@ const prop = (format: Format, key: string, value: string) =>
 
 /** A grid whose top-left cell `c1` holds `cellRaw`; its first child `k` holds `kRaw`, then `later`. */
 function load(format: Format, cellRaw: string, kRaw: string, opts: { kChildren?: boolean; later?: boolean } = {}) {
-  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["grid"], format, readOnly: false, guide: false };
+  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["grid"], format, readOnly: false, guide: false, ...pageNow() };
   const byId: Record<string, StoreNode> = {
     grid: node("grid", `Grid\n${prop(format, "tine.view", "grid")}`, null, ["r1"]),
     r1: node("r1", "", "grid", ["c1", "c2"]),

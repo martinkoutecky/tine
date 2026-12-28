@@ -126,16 +126,12 @@ fn ir_registry(graph: &WholeGraph) -> io::Result<std::sync::Arc<tine_query::regi
     }
 }
 
-fn query_within_limit(source: &str) -> bool {
-    tine_query::query_source_within_limit(source) && tine_query::query_nesting_within_limit(source)
-}
-
 fn parse_and_run(
     graph: &WholeGraph,
     request: &QueryExportRequest,
 ) -> io::Result<(QueryResult, bool)> {
     let argument = &request.argument;
-    if !query_within_limit(argument) {
+    if tine_query::admit_source(argument).is_err() {
         return Err(refusal("query exceeds the export parser limit"));
     }
     let registry = ir_registry(graph)?;
@@ -149,7 +145,7 @@ fn parse_and_run(
         .filter(|_| !parsed.current_page_tokens.is_empty())
     {
         let execution = bind_current_page(argument, page);
-        if !query_within_limit(&execution) {
+        if tine_query::admit_source(&execution).is_err() {
             return Err(refusal("query exceeds the export parser limit"));
         }
         parsed = parse(&execution);
@@ -400,8 +396,12 @@ fn previous_membership(bytes: Option<Vec<u8>>) -> Option<Vec<String>> {
     }
 }
 
+/// `favorites` come from the whole graph's view: the Favorites page itself
+/// is rarely among the exported pages, so the build graph cannot answer them.
+#[allow(clippy::too_many_arguments)]
 fn collect_static(
     store: &Store,
+    favorites: Vec<String>,
     graph: &WholeGraph,
     corpus: &tine_index::Corpus,
     sheets: &SheetIndex,
@@ -411,6 +411,7 @@ fn collect_static(
 ) -> io::Result<(Vec<(String, Vec<u8>)>, Attachments)> {
     let mut render_graph = RenderGraph::new(corpus, graph, store, Some(sheets));
     render_graph.query_export = query_export;
+    render_graph.favorites = favorites;
     let mut files = Vec::new();
     let mut used = 0usize;
     render::publish_graph(
@@ -751,6 +752,7 @@ fn publish_at(
         |build, corpus, sources| {
             let files = collect_static(
                 store,
+                HomePage::favorites(&graph),
                 build,
                 &corpus,
                 &SheetIndex::new(sheets),
@@ -916,6 +918,7 @@ fn live(
         |build, corpus, sources| {
             let files = collect_static(
                 store,
+                HomePage::favorites(&graph),
                 build,
                 &corpus,
                 &SheetIndex::new(sheets.unwrap_or_default()),
@@ -979,6 +982,7 @@ pub fn publish_static(
         |build, _meta, corpus| {
             collect_static(
                 store,
+                HomePage::favorites(&graph),
                 build,
                 &corpus,
                 &SheetIndex::default(),

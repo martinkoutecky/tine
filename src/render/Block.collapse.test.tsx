@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -22,7 +23,7 @@ function node(
   children: string[] = [],
   collapsed = false
 ): StoreNode {
-  return { id, raw, collapsed, parent, page: "Jul 9th, 2026", children };
+  return { id, raw, collapsed, parent, page: "Jul 9th, 2026", children, ...blockNow() };
 }
 
 describe("collapsed heading blocks", () => {
@@ -37,7 +38,7 @@ describe("collapsed heading blocks", () => {
       roots: [parent],
       format: "md",
       readOnly: false,
-      guide: false,
+      guide: false, ...pageNow(),
     };
     setDoc({
       byId: {
@@ -81,7 +82,7 @@ describe("outline guide descendant collapse", () => {
       roots: ["root"],
       format: "md",
       readOnly: false,
-      guide: false,
+      guide: false, ...pageNow(),
     };
     setDoc({
       byId: {

@@ -187,7 +187,7 @@ fn retry(app: &tauri::AppHandle, slot: &Arc<GraphSlot>, repair: bool) {
             &slot.root_key,
             tine_owner::wire::Drafts {
                 app_data: data.display().to_string(),
-                graph_id: crate::settings::host_graph_id(&slot.root_key),
+                graph_id: slot.key.id(),
             },
             std::time::Duration::from_secs(60),
             |_| {},

@@ -1,21 +1,52 @@
 import { runWithOwner, type Owner } from "solid-js";
 import { render } from "solid-js/web";
 import { EditorView, WidgetType } from "@codemirror/view";
-import { BodySourceContext, PageRef, renderBlocks, renderInlines, renderedClickOffset } from "../render";
+import { PageRef, renderInlines, renderPreviewBlock, drawingOf } from "../render";
 import { CalGlyph } from "../render/blockParts";
 import { taskCheckboxState } from "../markers";
 import type { PreviewSpan } from "./cm6Preview";
 import { codeSourceCaret } from "../text";
 
-/** Source reveal owns the preview's primary press before a nested gesture can start. */
+const ownControl = (e: Event) => !!(e.target as Element | null)?.closest?.("button.code-language");
+
+/** A finger or pen shows the source at once; the mouse's press is the editor's own (cm6Press.ts). */
 function takePreviewPress(e: MouseEvent): boolean {
-  if ((e.target as Element | null)?.closest?.("button.code-language")) return false;
-  if (e.type !== "click" && e.button !== 0) return false;
+  if (ownControl(e) || e.type !== "click" && e.button !== 0) return false;
   e.stopPropagation();
   if (e.type === "pointerdown" && (e as PointerEvent).pointerType === "mouse") return false;
   e.preventDefault();
   return e.type !== "click";
 }
+
+/** What a drawn construct answers about the places of its source. */
+interface Drawn {
+  press(at: Pick<MouseEvent, "clientX" | "clientY" | "target">): { pos: number; assoc: 1 | -1 };
+  point(pos: number, edge: "start" | "end"): { node: Node; offset: number } | null;
+  /** The character at that side of the place is drawn here. */
+  holds(pos: number, side: 1 | -1): boolean;
+  top(pos: number, side: 1 | -1): number | undefined;
+  caret(pos: number, side: 1 | -1): { left: number; top: number; height: number } | undefined;
+}
+/** By the element itself: a custom block of the text can have the class of one. */
+const constructs = new WeakMap<Element, Drawn>();
+const constructOf = (target: Element) => { let el: Element | null = target; while (el && !constructs.has(el)) el = el.parentElement; return el && constructs.get(el)!; };
+const constructsIn = (view: EditorView) => [...view.contentDOM.querySelectorAll("[data-cm6-construct]")].flatMap(el => constructs.get(el) ?? []);
+
+/** Whether a construct draws `target`, which is a picture of its source: a press on it is the editor's, whatever is drawn
+ *  there (another block's text, its checkbox). Only the language button of code keeps its own. */
+export const isDrawn = (target: Element) => !target.closest("button.code-language") && !!constructOf(target);
+/** The character of the source that a drawn construct shows at a point, and the side of it that the point is on. */
+export const pressedInPreview = (target: Element, clientX: number, clientY: number) => constructOf(target)?.press({ clientX, clientY, target });
+/** Where the block draws a place of its source, also inside a drawn construct. */
+export function drawnAt(view: EditorView, pos: number, edge: "start" | "end") {
+  for (const drawn of constructsIn(view)) { const at = drawn.point(pos, edge); if (at) return at; }
+  return view.domAtPos(pos, edge === "start" ? 1 : -1);
+}
+const holder = (view: EditorView, pos: number, side: 1 | -1) => constructsIn(view).find(drawn => drawn.holds(pos, side));
+/** The top of the character at that side of a place, wherever it is drawn. */
+export const drawnTop = (view: EditorView, pos: number, side: 1 | -1) => { const drawn = holder(view, pos, side); return drawn ? drawn.top(pos, side) : view.coordsAtPos(pos, side)?.top; };
+/** Where the caret of a place stands inside a drawn construct; elsewhere the browser draws it. */
+export const drawnCaret = (view: EditorView, pos: number, side: 1 | -1) => holder(view, pos, side)?.caret(pos, side);
 
 /** The marker as the view draws it (Rendered.tsx): the task checkbox and the marker chip are SIBLINGS joined by a space
  * (the checkbox colour is `.block-task-checkbox:has(+ .marker-x)`, and the chip must not wrap the box), and CANCELED has no box.
@@ -60,14 +91,12 @@ export class PreviewWidget extends WidgetType {
         return <>
           {header?.marker && <TaskMarker label={header.marker} />}
           {header?.priority && <PriorityChip label={header.priority} />}
-          <BodySourceContext.Provider value={{ codeEditAction: () => view.state.readOnly ? undefined : byte => {
+          {renderPreviewBlock(span.block, blockId, format, () => view.state.readOnly ? undefined : byte => {
             const caret = codeSourceCaret(view.state.doc.toString(), format, byte);
             if (caret === null) return;
             view.dispatch({ selection: { anchor: caret }, scrollIntoView: true });
             view.focus();
-          } }}>
-            {renderBlocks([span.block], blockId, span.block.kind === "bullet" ? span.block.size : undefined, false, format)}
-          </BodySourceContext.Provider>
+          })}
           {header?.htags?.map(name => <PageRef origin="written" name={name} blockId={blockId} tag />)}
         </>;
       }
@@ -76,18 +105,26 @@ export class PreviewWidget extends WidgetType {
       return <PriorityChip label={span.label!} />;
     }, el));
     if (dispose) roots.set(el, dispose);
-    const press = (event: MouseEvent) => {
+    // Read once for each event: a move of the mouse asks for the place under it and for both ends of the highlight.
+    let read: ReturnType<typeof drawingOf> | undefined;
+    const drawing = () => { if (!read) { read = drawingOf(el, this.raw, format, undefined, span.from); queueMicrotask(() => { read = undefined; }); } return read; };
+    const here = (pos: number) => pos - view.posAtDOM(el) + span.from; // the widget outlives edits before it
+    constructs.set(el, {
+      press: at => {
+        // Where another block is drawn: before its macro, and after a construct that holds the macro, as in a finished block.
+        const lo = span.revealFrom ?? span.from, place = drawing().press(at) ?? (span.block ? { at: span.to, side: -1 as const } : { at: lo, side: 1 as const });
+        return { pos: Math.max(lo, Math.min(span.to, place.at)) + view.posAtDOM(el) - span.from, assoc: place.side };
+      },
+      point: (pos, edge) => here(pos) > span.from && here(pos) < span.to ? drawing().point(here(pos), edge) : null,
+      holds: (pos, side) => side > 0 ? span.from <= here(pos) && here(pos) < span.to : span.from < here(pos) && here(pos) <= span.to,
+      top: (pos, side) => drawing().top({ at: here(pos), side }), caret: (pos, side) => drawing().caret({ at: here(pos), side }),
+    });
+    el.addEventListener("pointerdown", event => {
       if (!takePreviewPress(event)) return;
-      const lo = span.revealFrom ?? span.from;
-      const offset = renderedClickOffset(el, this.raw, format, event) ?? lo;
-      const head = Math.max(lo, Math.min(span.to, offset));
+      const { pos: head } = constructs.get(el)!.press(event);
       view.dispatch({ selection: { anchor: event.shiftKey ? view.state.selection.main.anchor : head, head }, scrollIntoView: true });
       view.focus();
-    };
-    // Touch/pen do not necessarily emit mousedown. Mouse uses mousedown so
-    // the source is exposed before the browser attempts a DOM selection.
-    el.addEventListener("pointerdown", press, true);
-    el.addEventListener("mousedown", press, true);
+    }, true);
     el.addEventListener("click", takePreviewPress, true);
     return el;
   }

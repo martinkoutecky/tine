@@ -239,7 +239,7 @@ fn patch<'a>(
                 let index = item
                     .get("id")
                     .and_then(highlight_id)
-                    .and_then(|id| by_id.get(id).copied())
+                    .and_then(|id| by_id.get(id.as_str()).copied())
                     .or_else(|| {
                         unmodelled
                             .get_mut(&edn::to_string(item))

@@ -185,12 +185,7 @@ fn body(text: &str) -> String {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "tine-concord-ledger-{name}-{}-{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_support::fresh_dir(&format!("tine-concord-ledger-{name}-"));
     std::fs::create_dir_all(dir.join("graph/pages")).unwrap();
     std::fs::create_dir_all(dir.join("graph/journals")).unwrap();
     dir
@@ -906,7 +901,7 @@ fn a_master_layout_ledger_tree_is_byte_identical_after_og_opens_saves_and_prunes
     let dir = scratch("master-tree");
     std::fs::write(dir.join("graph/pages/Desk.md"), body("base")).unwrap();
     let app_data = dir.join("appdata");
-    let root_id = crate::backup::root_backup_id(&dir.join("graph"));
+    let root_id = crate::state::first_key(&dir.join("graph")).backups();
     let master = app_data.join("concord-ledger").join(&root_id);
     let master_page = master.join("pages").join(sha(b"pages/Desk.md"));
     std::fs::create_dir_all(&master_page).unwrap();

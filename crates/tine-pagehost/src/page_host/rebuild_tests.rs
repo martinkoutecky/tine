@@ -173,7 +173,7 @@ fn run(case: &str, ext: &str, link: bool, toggle: bool) -> bool {
         let id = live.id();
         let held = live
             .host
-            .open(live.host.session(), id, &PageId::from(rel.as_str()), "Note")
+            .open(live.host.session(), id, &PageId::from(rel.as_str()))
             .unwrap();
         assert_eq!(held.key, key);
         assert!(live.held(&key));
@@ -726,12 +726,7 @@ fn held_unpublished_store_page_after_intervening_rebuild_keeps_shifted_ids() {
         let req = live.id();
         let held = live
             .host
-            .open(
-                live.host.session(),
-                req,
-                &PageId::from(rel.as_str()),
-                "Note",
-            )
+            .open(live.host.session(), req, &PageId::from(rel.as_str()))
             .unwrap();
         assert_eq!(held.key, key);
         assert!(live.held(&key));

@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -14,9 +15,9 @@ beforeAll(() => initParser());
 afterEach(() => { resetStore(); setContextMenu(null); document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
 function mount(view: ViewSettings) {
-  setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}", children: [], parent: null, page: "Sheet", collapsed: false } },
-    pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }], feed: ["Sheet"], loaded: true });
-  const groups: RefGroup[] = [{ page: "Results", kind: "page", blocks: [{ id: "r1", raw: "Visible row", properties: [["cost", "2"]], children: [], collapsed: false }] }];
+  setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}", children: [], parent: null, page: "Sheet", collapsed: false, ...blockNow() } },
+    pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Sheet"], loaded: true });
+  const groups: RefGroup[] = [{ page: "Results", kind: "page", blocks: [{ id: "r1", raw: "Visible row", properties: [["cost", "2"]], children: [], collapsed: false }], ...readNow() }];
   let current!: () => ViewSettings;
   let setCurrent!: (next: ViewSettings) => ViewSettings;
   const apply = vi.fn((next: ViewSettings) => setCurrent(next));

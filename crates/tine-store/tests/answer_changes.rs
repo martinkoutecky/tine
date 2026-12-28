@@ -6,10 +6,13 @@ use tine_names::PageId;
 use tine_store::{Area, EditKind, SaveBase, Store};
 const ONE: &str = "00000000-0000-4000-8000-000000000001";
 const TWO: &str = "00000000-0000-4000-8000-000000000002";
+/// The edited block's own.
+const OWN: &str = "00000000-0000-4000-8000-000000000003";
 fn fixture() -> (tempfile::TempDir, std::sync::Arc<Store>) {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir_all(dir.path().join("pages")).unwrap();
-    fs::write(dir.path().join("pages/A.md"), "- before\n").unwrap();
+    let text = format!("- before\n  id:: {OWN}\n");
+    fs::write(dir.path().join("pages/A.md"), text).unwrap();
     let store = Store::open(dir.path(), Default::default()).unwrap().0;
     store.whole_graph().unwrap();
     (dir, std::sync::Arc::new(store))
@@ -41,7 +44,7 @@ fn apply_published(store: &std::sync::Arc<Store>, tx: tine_engine::PagePlan<'_>)
 fn save(store: &std::sync::Arc<Store>, raw: &str) -> Value {
     let id = PageId::from("pages/A.md");
     let mut read = store.page(&id).unwrap();
-    read.doc.blocks[0].raw = raw.into();
+    read.doc.blocks[0].raw = format!("{raw}\nid:: {OWN}");
     let mut tx = store.page_plan(Some(EditKind::ReplacePage));
     tx.save_page(
         &[EditKind::ReplacePage],
@@ -77,7 +80,9 @@ fn save_signals_are_bounded_and_match_the_publication() {
     let text = save(&store, "after");
     assert_eq!(text["summary"]["full"], false);
     assert_eq!(text["summary"]["pages"], json!(["a"]));
-    assert_eq!(text["summary"]["blocks"].as_array().unwrap().len(), 1);
+    // The one block, by its key and by its `id::`.
+    assert_eq!(text["summary"]["blocks"].as_array().unwrap().len(), 2);
+    assert!(text["summary"]["blocks"].to_string().contains(OWN));
     assert_eq!(text["summary"]["rev"], text["rev"]);
     assert_eq!(text["inventoryChanged"], false);
     counts(&text, json!({}));

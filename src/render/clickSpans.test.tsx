@@ -3,9 +3,12 @@ import { render } from "solid-js/web";
 import { BUILTIN_HIDE } from "../text/properties";
 import { AstBody } from "./body";
 import { initParser } from "../text/parse";
-import { clickBeyondRenderedEnd, editorProjection } from "./spans";
+import { beyondFinalGlyph, editorProjection } from "./spans";
+import { drawnLeaves } from "./pressedPlace";
 import { focusPane, paneRouter, resetPaneLayoutToSingle, splitPane } from "../navigation/panes";
 import { PaneContext } from "../navigation/paneContext";
+
+const pastEnd = (root: Element, x: number, y: number) => beyondFinalGlyph(drawnLeaves(root).flatMap(leaf => leaf.rects), x, y);
 
 beforeAll(async () => {
   await initParser();
@@ -151,7 +154,7 @@ describe("click-to-caret span mapping", () => {
   it("declines instead of throwing where the environment has no layout", () => {
     const { root, dispose } = mountedBody("*some text in italics.*");
     try {
-      expect(clickBeyondRenderedEnd(root, 10_000, 10)).toBe(false);
+      expect(pastEnd(root, 10_000, 10)).toBe(false);
     } finally {
       dispose();
     }
@@ -175,7 +178,7 @@ describe("click-to-caret span mapping", () => {
     document.body.appendChild(root);
 
     const rects = new Map<Node, DOMRect>([
-      [badge, new DOMRect(585.8, 10, 22.2, 26)],
+      [badge.firstChild!, new DOMRect(585.8, 10, 22.2, 26)],
       [root.lastChild!, new DOMRect(8, 13, 156.6, 19)],
     ]);
     const original = Range.prototype.getClientRects;
@@ -188,13 +191,13 @@ describe("click-to-caret span mapping", () => {
     };
     try {
       // A click in the run-out after "italics." on the block's only line.
-      expect(clickBeyondRenderedEnd(root, 300, 22)).toBe(true);
+      expect(pastEnd(root, 300, 22)).toBe(true);
       // ...but a click still over the glyphs is not past the end.
-      expect(clickBeyondRenderedEnd(root, 100, 22)).toBe(false);
+      expect(pastEnd(root, 100, 22)).toBe(false);
       // Without the filter the float owns the bottom band and the same click is
       // not past the end — the pre-fix behaviour, and the necessity control.
       badge.style.float = "";
-      expect(clickBeyondRenderedEnd(root, 300, 22)).toBe(false);
+      expect(pastEnd(root, 300, 22)).toBe(false);
     } finally {
       Range.prototype.getClientRects = original;
       root.remove();

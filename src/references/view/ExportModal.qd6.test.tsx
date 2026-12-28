@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ExportModal } from "./ExportModal";
@@ -22,10 +23,10 @@ it("GH #407 copies resolved Markdown, HTML and OPML through the shared modal", a
   const dispose = render(() => <ExportModal />, root);
   const nodes = [{raw:`See ((${uuid}))\nid:: ${uuid}\nx:: xx`,children:[{raw:"{{embed [[Embed]]}}",children:[]}]}];
   setDoc({byId:{
-    root:{id:"root",raw:nodes[0].raw,collapsed:false,parent:null,page:"P",children:["embed"]},
-    embed:{id:"embed",raw:nodes[0].children[0].raw,collapsed:false,parent:"root",page:"P",children:[]},
-    pre:{id:"pre",raw:"page-prop:: omitted",collapsed:false,parent:null,page:"P",children:[]},
-  },pages:[{name:"P",kind:"page",title:"P",preBlock:"pre",roots:["root"],format:"md",readOnly:false,guide:false}],feed:["P"],loaded:true});
+    root:{id:"root",raw:nodes[0].raw,collapsed:false,parent:null,page:"P",children:["embed"], ...blockNow()},
+    embed:{id:"embed",raw:nodes[0].children[0].raw,collapsed:false,parent:"root",page:"P",children:[], ...blockNow()},
+    pre:{id:"pre",raw:"page-prop:: omitted",collapsed:false,parent:null,page:"P",children:[], ...blockNow()},
+  },pages:[{name:"P",kind:"page",title:"P",preBlock:"pre",roots:["root"],format:"md",readOnly:false,guide:false, ...pageNow()}],feed:["P"],loaded:true});
   const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find(b => b.textContent?.trim() === label)!;
   const preview = () => document.querySelector<HTMLTextAreaElement>(".export-preview")!.value;
   for (const format of ["Markdown", "HTML", "OPML"]) {

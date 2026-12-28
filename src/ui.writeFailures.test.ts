@@ -68,11 +68,10 @@ it("does not prune a newly pinned sidebar item with the old block's UUID", async
 
 it("restores confirmed favorites after two queued failures", async () => {
   setFavorites([]);
-  vi.spyOn(backend(), "setFavorites").mockRejectedValue(new Error("disk full"));
+  vi.spyOn(backend(), "changeFavorites").mockRejectedValue(new Error("disk full"));
   toggleFavorite("A");
   toggleFavorite("B");
-  await flush();
-  await flush();
+  for (let turn = 0; turn < 4; turn++) await flush();
   expect(favorites()).toEqual([]);
   // Each failure is announced: identical sticky errors share one toast whose
   // count is the number of failures (OG-TOAST).

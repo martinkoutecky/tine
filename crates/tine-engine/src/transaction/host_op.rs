@@ -48,10 +48,10 @@ pub struct HostOp {
     /// set under the same driver state that records publication, so a stale
     /// retry must replan rather than publish that path again.
     pub publications: Option<Arc<Mutex<BTreeSet<PageId>>>>,
-    /// Transaction creation preconditions: page, optional DTO name, optional
-    /// move source. In-memory admission metadata; no persisted format changes.
+    /// Transaction creation preconditions: page, whether it is raw (its text was
+    /// not made in Tine), optional move source. In-memory admission metadata; no persisted format changes.
     /// Hand-built operations use an empty vector and the raw-create checks.
-    pub(crate) creation_checks: Vec<(PageId, Option<String>, Option<tine_names::FileId>)>,
+    pub(crate) creation_checks: Vec<(PageId, bool, Option<tine_names::FileId>)>,
     /// The new file and selected ordinal, guarded by the calendar's creation check.
     pub journal_create: Option<(PageId, tine_names::Day)>,
     /// The planner's view (`Transaction::expect_view`, B2): admitted only
@@ -79,14 +79,11 @@ impl HostOp {
     }
 
     /// Planned creation preconditions for `page`, if any.
-    pub fn creation_check(
-        &self,
-        page: &PageId,
-    ) -> Option<(Option<&str>, Option<&tine_names::FileId>)> {
+    pub fn creation_check(&self, page: &PageId) -> Option<(bool, Option<&tine_names::FileId>)> {
         self.creation_checks
             .iter()
             .find(|(id, ..)| id == page)
-            .map(|(_, name, source)| (name.as_deref(), source.as_ref()))
+            .map(|(_, raw, source)| (*raw, source.as_ref()))
     }
 
     /// Drop creation preconditions for pages that moved out of the plan.

@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { maybeEditorIn, type EditorDriver } from "./tests/editorDriver";
 // GH #208 / #338: the find panel's replace row, its keyboard-free door (the page
 // header's "⋯" menu), and replace-all over a block that is open in an editor.
@@ -1406,8 +1407,8 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     ["a deadline", "md", w => `DEADLINE: <2026-12-22 ${w}>`],
     ["a logbook", "org", w => `:LOGBOOK:\n${w}\n:END:`],
     ["another drawer", "org", w => `:NOTES:\n${w}\n:END:`],
-    ["a scheduled date", "org", w => `SCHEDULED: <2026-12-22 ${w}>`],
-    ["a deadline", "org", w => `DEADLINE: <2026-12-22 ${w}>`],
+    ["a scheduled date", "org", w => `\nSCHEDULED: <2026-12-22 ${w}>`],
+    ["a deadline", "org", w => `\nDEADLINE: <2026-12-22 ${w}>`],
   ])("an annotation below %s (%s) changes in its drawn line alone", async (_, format, hidden) => {
     const { replaceAllInPageFindMatches } = await import("./inpageReplace");
     const props = format === "md" ? "ls-type:: annotation\nhl-page:: 3" : ":PROPERTIES:\n:ls-type: annotation\n:hl-page: 3\n:END:";
@@ -1444,11 +1445,11 @@ describe("inline math, legacy property rows, and span-backed fenced code single 
     const raw = "cat one\ncat two\nls-type:: annotation\nhl-page:: 3";
     const note = { ...blk("a", raw), properties: facetsOf(raw, "md").properties };
     if (place === "reference") setDoc({ loaded: true, feed: [], pages: [
-      { name: NAME, kind: "page", title: NAME, preBlock: null, roots: ["host"], format: "md", readOnly: false, guide: false },
-      { name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["a"], format: "md", readOnly: false, guide: false },
+      { name: NAME, kind: "page", title: NAME, preBlock: null, roots: ["host"], format: "md", readOnly: false, guide: false, ...pageNow() },
+      { name: "Source", kind: "page", title: "Source", preBlock: null, roots: ["a"], format: "md", readOnly: false, guide: false, ...pageNow() },
     ], byId: {
-      host: { id: "host", raw: "{{embed [[Source]]}}", collapsed: false, parent: null, page: NAME, children: [] },
-      a: { id: "a", raw, collapsed: false, parent: null, page: "Source", children: [] },
+      host: { id: "host", raw: "{{embed [[Source]]}}", collapsed: false, parent: null, page: NAME, children: [], ...blockNow() },
+      a: { id: "a", raw, collapsed: false, parent: null, page: "Source", children: [], ...blockNow() },
     } });
     else if (place === "outline") loadSingle(page(NAME, [note]));
     else loadSingle(page(NAME, [{ ...blk("t", "rows\ntine.view:: table"), properties: [["tine.view", "table"]], children: [note] }]));

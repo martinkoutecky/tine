@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { clearParseCache, initParser } from "./text/parse";
 import {
@@ -196,12 +197,12 @@ describe("in-page find model", () => {
       loaded: true,
       feed: ["Feed"],
       pages: [
-        { name: "Feed", kind: "journal", title: "Feed", preBlock: null, roots: ["feed-block"], format: "md", readOnly: false, guide: false },
-        { name: "Pane", kind: "page", title: "Pane", preBlock: null, roots: ["pane-block"], format: "md", readOnly: false, guide: false },
+        { name: "Feed", kind: "journal", title: "Feed", preBlock: null, roots: ["feed-block"], format: "md", readOnly: false, guide: false, ...pageNow() },
+        { name: "Pane", kind: "page", title: "Pane", preBlock: null, roots: ["pane-block"], format: "md", readOnly: false, guide: false, ...pageNow() },
       ],
       byId: {
-        "feed-block": { id: "feed-block", raw: "needle in feed", collapsed: false, parent: null, page: "Feed", children: [] },
-        "pane-block": { id: "pane-block", raw: "needle in pane", collapsed: false, parent: null, page: "Pane", children: [] },
+        "feed-block": { id: "feed-block", raw: "needle in feed", collapsed: false, parent: null, page: "Feed", children: [], ...blockNow() },
+        "pane-block": { id: "pane-block", raw: "needle in pane", collapsed: false, parent: null, page: "Pane", children: [], ...blockNow() },
       },
     });
     restorePaneLayout(
@@ -240,8 +241,8 @@ describe("in-page find model", () => {
     setDoc({
       loaded: true,
       feed: ["Target"],
-      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: ["body"], format: "md", readOnly: false, guide: false }],
-      byId: { body: { id: "body", raw: "needle in body", collapsed: false, parent: null, page: "Target", children: [] } },
+      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: ["body"], format: "md", readOnly: false, guide: false, ...pageNow() }],
+      byId: { body: { id: "body", raw: "needle in body", collapsed: false, parent: null, page: "Target", children: [], ...blockNow() } },
     });
     resetPaneLayoutToSingle(pageSnapshot("Target"));
     document.body.innerHTML = `
@@ -262,7 +263,7 @@ describe("in-page find model", () => {
     setDoc({
       loaded: true,
       feed: ["Target"],
-      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: [], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() }],
       byId: {},
     });
     resetPaneLayoutToSingle(pageSnapshot("Target"));
@@ -287,7 +288,7 @@ describe("in-page find model", () => {
     setDoc({
       loaded: true,
       feed: ["Target"],
-      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: [], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "Target", kind: "page", title: "Target", preBlock: null, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() }],
       byId: {},
     });
     resetPaneLayoutToSingle(pageSnapshot("Target"));
@@ -307,8 +308,8 @@ describe("in-page find model", () => {
     setDoc({
       loaded: true,
       feed: ["Long"],
-      pages: [{ name: "Long", kind: "page", title: "Long", preBlock: null, roots: ["b1"], format: "md", readOnly: false, guide: false }],
-      byId: { b1: { id: "b1", raw: "needle top … needle bottom", collapsed: false, parent: null, page: "Long", children: [] } },
+      pages: [{ name: "Long", kind: "page", title: "Long", preBlock: null, roots: ["b1"], format: "md", readOnly: false, guide: false, ...pageNow() }],
+      byId: { b1: { id: "b1", raw: "needle top … needle bottom", collapsed: false, parent: null, page: "Long", children: [], ...blockNow() } },
     });
     resetPaneLayoutToSingle(pageSnapshot("Long"));
     document.body.innerHTML = `

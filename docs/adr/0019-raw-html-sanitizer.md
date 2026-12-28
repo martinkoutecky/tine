@@ -108,9 +108,10 @@ lsdoc is untouched.
   rule over generated declarations. Everything else in `style`
   (positioning, sizing, `url()`, `var()`, `!important`) is dropped, so a note
   cannot overlay or hide a published page.
-- **One link rule in export.** `link_scheme::ExportUrl` decides which
-  destinations a note-authored link may navigate to: Markdown links in
-  `StaticHooks::external_link_open`, and every `href` that `sanitize` keeps on a
+- **One link rule in export.** A written Markdown or Org link asks the link
+  owner (`link::target`, `Link::exported`), which gives an attachment its
+  exported URL and shows a file outside the export as its label. What is left
+  to the browser passes `link::scheme::browser_href`, as does every `href` that `sanitize` keeps on a
   raw-HTML, Hiccup or HTML export-snippet anchor. Its schemes are one partition
   in the policy file
   (`native.webSchemes`, `contactSchemes`, `rawOnlySchemes`): web and contact
@@ -140,7 +141,7 @@ lsdoc is untouched.
   and `schemes.rawOnly` from the same table.
 - **Engine differences.** Export-only settings live under `export` in the one
   table (`linkRel`, `denyDataAttributes`; `a[href]` already returns through
-  `ExportUrl::read`). Browser-only behaviours (sandboxed HTTP(S) `<iframe>`
+  `browser_href`). Browser-only behaviours (sandboxed HTTP(S) `<iframe>`
   fast-path, opt-in local-file `<img>` IPC swap, pre-extracted `colorOnlyStyles`
   reattachment around `IN_PLACE` DOMPurify, and `data-tine-href` consent
   deferral) stay documented directly in `src/render/htmlSanitize.ts`.
@@ -157,7 +158,7 @@ lsdoc is untouched.
   (DOMPurify's defaults plus `iframe`) is as wide. `html_sanitize::sanitize` with `snippet`
   applies it to published pages, print, PDF and sheet cells.
 - **The wider list is data in the one policy file** (`export.snippet`), with the
-  same reader, link rule (`ExportUrl`) and `data:` rule as the typed list. It is
+  same reader, link rule (`browser_href`) and `data:` rule as the typed list. It is
   DOMPurify 3.4.18's default tags and attributes plus `iframe` and its attributes
   and `target`, and the SVG elements `use`, `foreignObject`, `animate` and `set`,
   which drawing tools write. It differs from those defaults where the parsers or the page need it:

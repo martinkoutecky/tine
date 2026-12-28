@@ -41,7 +41,7 @@ export interface ExportEnv {
   workflow: "todo" | "now";
 }
 
-const detach = (page: string, dto: BlockDto, ix: number): FormulaEvalRow => ({ id: String(ix), page, stamp: undefined, dto, detached: true });
+const detach = (page: string, dto: BlockDto, ix: number): FormulaEvalRow => ({ id: String(ix), page, dto, detached: true });
 const bgOf = (dto: BlockDto): string | null => blockBackgroundColor(facetsFromDto(dto).properties) ?? null;
 
 function tableBody(input: SheetInput, cfg: ReturnType<typeof sheetConfig>, rows: FormulaEvalRow[], env: ExportEnv): SheetBody {
@@ -72,7 +72,7 @@ function tableBody(input: SheetInput, cfg: ReturnType<typeof sheetConfig>, rows:
       bg: bgOf(row.dto!),
       cells: columns.map(([identity, f]) => {
         const type = types.get(identity)?.type;
-        return cellView(f, type, displayFieldValue(f, type, fieldValue(row, f, identity)), formulaValue(row, f));
+        return cellView(f, type, displayFieldValue(f, type, fieldValue(row, f, identity)), formatForPage(row.page), formulaValue(row, f));
       }),
     })),
     footer: cfg.colAggregates.size === 0
@@ -140,10 +140,8 @@ function gridBody(input: SheetInput, cfg: ReturnType<typeof sheetConfig>): Sheet
 export function computeSheetExport(input: SheetInput, env: ExportEnv): SheetExport | null {
   try {
     const query = input.query;
-    const cfg = query
-      ? sheetConfig(facetsFromDto(input.owner).properties)
-      : childrenSheetConfig(facetsFromDto(input.owner).properties, input.owner.raw);
-    const view = query ? queryBlockFace(query.presentation, cfg.view) : cfg.view;
+    const cfg = childrenSheetConfig(facetsFromDto(input.owner).properties, input.owner.raw);
+    const view = query ? queryBlockFace(query.presentation, cfg.viewProperty) : cfg.view;
     if (!view || (query && !isQuerySheetFace(view))) return null;
     const rows = query
       ? query.rows.map((dto, ix) => detach(query.pages[ix] ?? input.page, dto, ix))

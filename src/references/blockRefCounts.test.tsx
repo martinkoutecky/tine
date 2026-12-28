@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
@@ -143,7 +144,7 @@ describe("block reference count refresh (GH #154)", () => {
           collapsed: false,
           parent: null,
           page: "Target page",
-          children: [],
+          children: [], ...blockNow(),
         },
       },
       pages: [{
@@ -155,7 +156,7 @@ describe("block reference count refresh (GH #154)", () => {
         format: "md",
         readOnly: false,
         guide: false,
-        id: "pages/Target page.md",
+        id: "pages/Target page.md", ...pageNow(),
       }],
       feed: ["Target page"],
       loaded: true,

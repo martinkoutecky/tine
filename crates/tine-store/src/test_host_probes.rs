@@ -341,7 +341,13 @@ pub fn view_slot_rel_paths(view: &WholeGraph) -> Vec<Option<PageId>> {
 }
 
 pub fn view_snapshot_image(view: &WholeGraph, probes: &[&str]) -> String {
-    crate::model::index_oracle::snapshot_image(&view.graph, probes)
+    let image = crate::model::index_oracle::snapshot_image(&view.graph, probes);
+    view_by_place(view, image)
+}
+
+/// `answers` of `view` with each block's key as its place, to compare two stores.
+pub fn view_by_place(view: &WholeGraph, answers: String) -> String {
+    crate::model::index_oracle::by_place(&view.graph, answers)
 }
 
 pub fn view_referenced_assets(view: &WholeGraph) -> Arc<HashSet<String>> {
@@ -428,6 +434,9 @@ pub fn add_identity_fault(path: PathBuf) {
 pub fn clear_identity_faults() {
     crate::watch::IDENTITY_FAULTS.with(|f| f.borrow_mut().clear());
 }
+
+pub use crate::model::read_back::PUBLICATION_READ_HOOK;
+pub use crate::store::restore::RESTORED_FILE_HOOK;
 
 pub fn set_read_parse_bytes_hook(hook: Option<Box<dyn FnOnce()>>) {
     crate::model::READ_PARSE_BYTES_HOOK.with(|slot| *slot.borrow_mut() = hook);
@@ -946,7 +955,8 @@ pub fn fresh_capture_image(store: &Store, view: &WholeGraph, probes: &[&str]) ->
         None,
         &[],
     );
-    crate::model::index_oracle::snapshot_image(&fresh, probes)
+    let image = crate::model::index_oracle::snapshot_image(&fresh, probes);
+    crate::model::index_oracle::by_place(&fresh, image)
 }
 
 pub fn pick_pages(view: &WholeGraph) -> (String, String) {
@@ -1525,14 +1535,12 @@ pub fn view_memory_page_bytes(view: &WholeGraph, id: &PageId) -> Option<Vec<u8>>
 }
 
 /// The watcher's full reconcile of the graph (no config), as its own cycle
-/// runs it; `scan_semantics` as the watcher passes it.
-pub fn reconcile_all(store: &Store, scan_semantics: bool) -> Result<(), crate::LoadError> {
-    store.watch.core_for_load().reconcile(
-        None,
-        false,
-        scan_semantics,
-        crate::launch_diag::DiffTrigger::Test,
-    )
+/// runs it.
+pub fn reconcile_all(store: &Store) -> Result<(), crate::LoadError> {
+    store
+        .watch
+        .core_for_load()
+        .reconcile(None, false, crate::launch_diag::DiffTrigger::Test)
 }
 
 /// The paths the watcher holds a read refusal for.

@@ -1,5 +1,6 @@
 // GH #891 / #110, DESIGN §1: OG reads the same child bullets; Tine's body
 // operations deliberately treat a whole comment thread as an annotation.
+import { blockNow } from "../tests/shownNow.test.support";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   canIndentBlock, deleteBlock, indentBlock, insertOutlineAfter, insertOutlineBefore,
@@ -220,7 +221,7 @@ describe.each(["md", "org"] as const)("body structure around %s threads", fmt =>
     load();
     const slot = {
       op: "copy" as const, generation: 1, graph: "", text: "Pasted", sourcePages: [],
-      blocks: [{ raw: "Pasted", sourceFormat: fmt, children: [] }],
+      blocks: [{ raw: "Pasted", sourceFormat: fmt, children: [], marks: blockNow() }],
     };
     for (const target of ["comment", "reply", "deep"]) {
       expect(await pasteClipboardPayload(target, slot)).toBeNull();

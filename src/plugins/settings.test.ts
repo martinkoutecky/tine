@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { PLUGIN_COLOR_PATTERN } from "./color.mjs";
+import { PLUGIN_COLOR_PATTERN } from "../base/color.mjs";
 import {
   defaultPluginSettings,
   parsePluginSettingDefinitions,

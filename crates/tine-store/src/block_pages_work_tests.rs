@@ -279,3 +279,28 @@ fn realistic_graph_costs() {
         store.close();
     }
 }
+
+#[test]
+fn references_and_blocks_are_found_whatever_the_case_of_the_id() {
+    let root = tempfile::tempdir().unwrap();
+    let pages = root.path().join("pages");
+    std::fs::create_dir_all(&pages).unwrap();
+    let up = MIXED.to_ascii_uppercase();
+    std::fs::write(pages.join("Target.md"), format!("- target\n  id:: {up}\n")).unwrap();
+    std::fs::write(
+        pages.join("Refs.md"),
+        format!("- low (({MIXED}))\n- up (({up}))\n- both (({MIXED})) (({up}))\n"),
+    )
+    .unwrap();
+    let store = open(root.path());
+    let view = store.whole_graph().unwrap();
+    for id in [MIXED.to_owned(), up] {
+        let found = view.blocks(std::slice::from_ref(&id), true).unwrap();
+        let group = found[0].as_ref().expect("the block of the id");
+        assert!(group.blocks[0].raw.starts_with("target"), "{id}");
+        let groups = view.block_referrers(&id).unwrap();
+        let rows: usize = groups.iter().map(|group| group.blocks.len()).sum();
+        assert_eq!(rows, 3, "{id}");
+    }
+    assert_eq!(view.block_ref_counts().get(MIXED), Some(&3));
+}

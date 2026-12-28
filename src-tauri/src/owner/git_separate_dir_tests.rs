@@ -342,7 +342,14 @@ fn separate_git_dir_commits_and_syncs(layout: Layout) {
     // The .gitignore step writes the graph root's .gitignore (never the git
     // directory's info/exclude).
     assert_eq!(
-        prepare_git_ignore(&g.store, &g.root, Some(&g.app_data), &GIT).unwrap(),
+        prepare_git_ignore(
+            &g.store,
+            &g.root,
+            &crate::state::first_key(&g.root),
+            Some(&g.app_data),
+            &GIT
+        )
+        .unwrap(),
         BOTH,
         "{layout:?}"
     );
@@ -511,7 +518,14 @@ fn gh872_a_broken_separate_git_dir_refuses_by_name_and_writes_nothing() {
             .message()
             .contains(says));
         let store = Store::open(&root, Default::default()).unwrap().0;
-        assert!(prepare_git_ignore(&store, &root, Some(&dir.path().join("app")), &GIT).is_err());
+        assert!(prepare_git_ignore(
+            &store,
+            &root,
+            &crate::state::first_key(&root),
+            Some(&dir.path().join("app")),
+            &GIT
+        )
+        .is_err());
         assert_eq!(fs::read_to_string(root.join(".git")).unwrap(), gitfile);
         assert!(!root.join(".gitignore").exists());
         assert!(!dir.path().join("gone").exists());

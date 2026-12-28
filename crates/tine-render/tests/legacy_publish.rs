@@ -371,6 +371,37 @@ fn publish_uses_welcome_home_and_public_reverse_block_refs() {
 }
 
 #[test]
+fn a_published_reference_finds_its_block_whatever_the_case_of_the_id() {
+    let _integration_guard = crate::integration_lock();
+    let dir = crate::test_support::fresh_dir("tine-publish-id-case-");
+    for sub in ["journals", "pages", "logseq"] {
+        fs::create_dir_all(dir.join(sub)).unwrap();
+    }
+    let id = "6a3b0c1e-aaaa-4bbb-8ccc-111111111111";
+    let up = id.to_uppercase();
+    fs::write(
+        dir.join("pages/Target.md"),
+        format!("public:: true\n- the target\n  id:: {up}\n"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("pages/Other.md"),
+        format!("public:: true\n- low (({id}))\n- up (({up}))\n- {{{{embed (({id}))}}}}\n"),
+    )
+    .unwrap();
+    let graph = Store::open(&dir, Default::default()).unwrap().0;
+    let (out, _) = publish_graph(&graph).unwrap();
+    let out = std::path::Path::new(&out);
+    let other = fs::read_to_string(out.join("other.html")).unwrap();
+    assert_eq!(other.matches("the target").count(), 3, "{other}");
+    let target = fs::read_to_string(out.join("target.html")).unwrap();
+    for line in ["other.html#b0", "other.html#b1"] {
+        assert!(target.contains(line), "{line}: {target}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn publish_gives_distinct_nonempty_files_on_slug_collision() {
     let _integration_guard = crate::integration_lock();
     // DS#4: two titles that collapse to the same ASCII slug ("foo"), plus a
@@ -841,6 +872,46 @@ fn publish_malformed_begin_query_is_inert_and_hides_its_payload() {
     assert!(!dashboard.contains("#+BEGIN_QUERY"), "{dashboard}");
     assert!(!dashboard.contains("#+END_QUERY"), "{dashboard}");
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn publish_begin_query_stays_a_query_with_the_blocks_own_rows() {
+    let _integration_guard = crate::integration_lock();
+    let query = "#+BEGIN_QUERY\n  {:title \"Folded tasks\" :query (task TODO)}\n  #+END_QUERY";
+    for (file, page) in [
+        (
+            "Dashboard.md",
+            format!("public:: true\n- {query}\n  collapsed:: true\n"),
+        ),
+        (
+            "Dashboard.md",
+            format!("public:: true\n- id:: 66666666-6666-6666-6666-666666666666\n  {query}\n"),
+        ),
+        (
+            "Dashboard.org",
+            format!("#+PUBLIC: true\n* {query}\n  :PROPERTIES:\n  :collapsed: true\n  :END:\n"),
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("pages")).unwrap();
+        fs::write(dir.path().join("pages").join(file), &page).unwrap();
+        fs::write(
+            dir.path().join("pages/Tasks.md"),
+            "public:: true\n- TODO FOLDED_BEGIN_QUERY_TARGET\n",
+        )
+        .unwrap();
+        let graph = Store::open(dir.path(), Default::default()).unwrap().0;
+        let (outdir, _) = publish_graph(&graph).unwrap();
+        let dashboard =
+            fs::read_to_string(std::path::Path::new(&outdir).join("dashboard.html")).unwrap();
+        assert!(dashboard.contains("Folded tasks"), "{page}{dashboard}");
+        assert!(
+            dashboard.contains("FOLDED_BEGIN_QUERY_TARGET"),
+            "{page}{dashboard}"
+        );
+        assert!(!dashboard.contains(":query (task"), "{page}{dashboard}");
+        graph.close();
+    }
 }
 
 #[test]

@@ -49,13 +49,17 @@ describe("completion list (GH #1065)", () => {
   it("stays between the top bar and the editing toolbar, scrolling inside", () => {
     view(390, 480);
     add("topbar", rect(0, 0, 390, 48));
-    add("mobile-keyboard-toolbar", rect(0, 422, 390, 58));
+    // The editing dock is up, at 422: the page, which fixed boxes are placed in, ends 8 px above it.
+    document.documentElement.setAttribute("data-mobile-editing-dock", "");
+    document.body.getBoundingClientRect = () => rect(0, 0, 390, 414);
     const dispose = render(() => <EditorAutocomplete items={[{ label: "one" }]} index={0} id="list" dismiss={() => {}} select={() => {}}
       blockState={null} retry={() => {}} at={() => ({ left: 34, top: 240, bottom: 270 })} />, add("host", rect(0, 0, 390, 480)));
     const { left, bottom, maxHeight } = document.querySelector<HTMLElement>(".autocomplete")!.style;
     // Over the caret's line: 240 - 48 = 192 px of room, less the gaps.
-    expect({ left, bottom, maxHeight }).toEqual({ left: "34px", bottom: "244px", maxHeight: "182px" });
+    expect({ left, bottom, maxHeight }).toEqual({ left: "34px", bottom: "178px", maxHeight: "182px" });
     dispose();
+    document.documentElement.removeAttribute("data-mobile-editing-dock");
+    delete (document.body as { getBoundingClientRect?: unknown }).getBoundingClientRect;
   });
 });
 

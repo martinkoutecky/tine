@@ -95,13 +95,13 @@ fn claimed_uses_configured_journal_membership_for_the_winner() {
     for (directory, path, winner) in [
         ("x", "x/2026_11_02.md", "x/2026_11_02.md"),
         ("x/", "x/2026_11_02.md", "x/2026_11_02.md"),
-        ("x//", "x/2026_11_02.md", other),
-        ("x//", "x///2026_11_02.md", "x///2026_11_02.md"),
-        ("x/.", "x/2026_11_02.md", other),
+        ("x//", "x/2026_11_02.md", "x/2026_11_02.md"),
+        ("x/.", "x/2026_11_02.md", "x/2026_11_02.md"),
+        ("y", "x/2026_11_02.md", other),
         ("x.md", "x.md", "x.md"),
     ] {
-        let mut config = Config::default();
-        config.journals_dir = directory.to_owned();
+        // As a graph's config arrives: the setting is cleaned when it is read.
+        let config = Config::parse(&format!("{{:journals-directory {directory:?}}}"));
         let entries = [
             entry("Nov 2nd, 2026", Some(path), ordinal),
             entry("Nov 2nd, 2026", Some(other), ordinal),

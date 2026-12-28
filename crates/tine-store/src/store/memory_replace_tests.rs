@@ -56,6 +56,11 @@ pub(super) fn apply(
         .collect()
 }
 
+fn block_ids(block: &tine_index::model::BlockDto) -> Vec<String> {
+    let under = block.children.iter().flat_map(block_ids);
+    std::iter::once(block.id.clone()).chain(under).collect()
+}
+
 /// The view answers as a fresh open of `files` answers.
 pub(super) fn assert_opens_alike(view: &WholeGraph, files: &Files) {
     let fresh = open(files);
@@ -70,12 +75,26 @@ pub(super) fn assert_opens_alike(view: &WholeGraph, files: &Files) {
     let meta = |view: &WholeGraph| format!("{:?}", view.config().config);
     assert_eq!(meta(view), meta(&fresh));
     for rel in files.keys().filter(|rel| rel.ends_with(".md")) {
-        let page = |view: &WholeGraph| view.page(&PageId::from(rel.as_str())).map(|dto| dto.blocks);
-        assert_eq!(
-            format!("{:?}", page(view)),
-            format!("{:?}", page(&fresh)),
-            "{rel}"
-        );
+        // By place: a block keeps its key through an edit, and a page that came
+        // back gets none it had, where an open keys every page anew.
+        let page = |view: &WholeGraph| {
+            let page = view.page(&PageId::from(rel.as_str()));
+            let ids = page
+                .iter()
+                .flat_map(|dto| dto.blocks.iter().flat_map(block_ids));
+            let ids: Vec<_> = ids.collect();
+            let mut out = format!("{:?}", page.map(|dto| dto.blocks));
+            for (i, id) in ids.iter().enumerate() {
+                assert_eq!(
+                    out.matches(id.as_str()).count(),
+                    1,
+                    "{rel}: one block, one key"
+                );
+                out = out.replace(id, &format!("<block {i}>"));
+            }
+            out
+        };
+        assert_eq!(page(view), page(&fresh), "{rel}");
     }
 }
 

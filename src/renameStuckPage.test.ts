@@ -3,6 +3,7 @@
 // graph saved before it reset the whole working set. It now blocks only a
 // rename that would change that page, and every page the rename did not touch
 // keeps its state, unsaved edits included.
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { fromRow } from "./names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { initParser } from "./text/parse";
@@ -28,9 +29,9 @@ afterEach(async () => {
 });
 
 const node = (id: string, raw: string, page: string) =>
-  ({ id, raw, collapsed: false, parent: null, page, children: [] as string[] });
+  ({ id, raw, collapsed: false, parent: null, page, children: [] as string[], ...blockNow() });
 const page = (name: string, root: string) =>
-  ({ name, id: `pages/${name}.md`, kind: "page" as const, title: name, preBlock: null, roots: [root], format: "md" as const, readOnly: false, guide: false });
+  ({ name, id: `pages/${name}.md`, kind: "page" as const, title: name, preBlock: null, roots: [root], format: "md" as const, readOnly: false, guide: false, ...pageNow() });
 
 it.each([
   [{ kind: "pageWriteBusy", scope: "graph" }, "Tine هنوز در حال تکمیل تغییر دیگری در گراف است، بنابراین تغییر نام آغاز نشد. کمی بعد دوباره امتحان کنید."],

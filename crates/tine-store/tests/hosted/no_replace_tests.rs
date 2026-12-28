@@ -83,7 +83,6 @@ fn gh538_host_creates_and_renames_pages_where_the_flag_is_refused() {
         )
         .unwrap();
     let doc = PageDto {
-        stamp: None,
         name: new_name.clone(),
         kind: tine_names::PageKind::Page,
         title: new_name.clone(),

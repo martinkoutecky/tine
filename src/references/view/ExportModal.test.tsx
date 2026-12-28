@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { ExportModal } from "./ExportModal";
@@ -18,7 +19,7 @@ beforeAll(async () => {
 
 describe("ExportModal content choice (GH #352)", () => {
   const node = (id: string, raw: string, parent: string | null, page = "P", children: string[] = []): StoreNode => ({
-    id, raw, collapsed: false, parent, page, children,
+    id, raw, collapsed: false, parent, page, children, ...blockNow(),
   });
 
   beforeEach(() => {
@@ -30,8 +31,8 @@ describe("ExportModal content choice (GH #352)", () => {
         org: node("org", "*bold* /it/ text", null, "O"),
       },
       pages: [
-        { name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false },
-        { name: "O", kind: "page", title: "O", preBlock: null, roots: ["org"], format: "org", readOnly: false, guide: false },
+        { name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false, ...pageNow() },
+        { name: "O", kind: "page", title: "O", preBlock: null, roots: ["org"], format: "org", readOnly: false, guide: false, ...pageNow() },
       ],
       feed: ["P", "O"],
       loaded: true,
@@ -60,23 +61,41 @@ describe("ExportModal content choice (GH #352)", () => {
   });
 
   it("classifies built-in macros and literal fallbacks through builtin_macro", async () => {
-    setGraphMeta({ macros: { Video: "X-$1", "zotero-imported-file": "X-$1", zotero: "X-$1", custom: "X-$1" } } as never);
+    setGraphMeta({ macros: { video: "X-$1", Video: "Y-$1", "zotero-imported-file": "X-$1", zotero: "X-$1", custom: "X-$1" } } as never);
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <ExportModal />, root);
     try {
       openExportNodesModal([
         {
-          raw: "{{Video [[u]]}} | {{img [[x]]}} | {{cloze a \\\\ b}} | {{zotero-imported-file a}} | {{zotero f}} | {{custom c}}",
+          raw: "{{video [[u]]}} | {{Video v}} | {{img [[x]]}} | {{cloze a \\\\ b}} | {{zotero-imported-file a}} | {{zotero f}} | {{custom c}}",
           format: "md",
           children: [],
         },
       ], 1);
       await vi.waitFor(() =>
         expect(document.querySelector<HTMLTextAreaElement>(".export-preview")?.value.trim())
-          .toBe("- u | x | a | a | X-f | X-c"),
+          .toBe("- u | Y-v | x | a | a | X-f | X-c"),
       );
     } finally { dispose(); }
+  });
+
+  it("keeps an embed and the same words with a capital apart", async () => {
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const dispose = render(() => <ExportModal />, root);
+    const read = vi.spyOn(backend(), "getPage").mockResolvedValue({
+      name: "Source", kind: "page", blocks: [{ raw: "inside", children: [] }],
+    } as never);
+    try {
+      openExportNodesModal([{ raw: "{{embed [[Source]]}}\n{{Embed [[Source]]}}", format: "md", children: [] }], 1);
+      await vi.waitFor(() => {
+        const out = document.querySelector<HTMLTextAreaElement>(".export-preview")?.value;
+        expect(out).toContain("inside");
+        expect(out).toContain("{{Embed [[Source]]}}");
+        expect(out).not.toContain("{{embed [[Source]]}}");
+      });
+    } finally { read.mockRestore(); dispose(); }
   });
 
   it("refuses a cumulative macro expansion before allocating its last substitution (L7s8-02)", async () => {
@@ -157,7 +176,7 @@ describe("ExportModal content choice (GH #352)", () => {
 
 describe("ExportModal formats", () => {
   const node = (id: string, raw: string, parent: string | null, children: string[]): StoreNode => ({
-    id, raw, collapsed: false, parent, page: "P", children,
+    id, raw, collapsed: false, parent, page: "P", children, ...blockNow(),
   });
 
   beforeEach(() => {
@@ -167,7 +186,7 @@ describe("ExportModal formats", () => {
         root: node("root", "Root [[Page]] **bold**\nproperty:: hidden", null, ["child"]),
         child: node("child", "Child", "root", []),
       },
-      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["root"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["P"],
       loaded: true,
     });

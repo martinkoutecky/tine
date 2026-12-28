@@ -27,7 +27,7 @@ serde = { workspace = true }
 [dev-dependencies]
 tine-testhost = { path = "../tine-testhost", features = ["host"] }
 tine-config = { path = "../tine-config" }
-lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.18" }
+lsdoc = { git = "https://github.com/martinkoutecky/lsdoc", tag = "v0.5.19" }
 tine-index = { path = "../tine-index", features = ["test-counters", "test-faults"] }
 tine-render = { path = "../tine-render", features = ["test-faults"] }
 tine-store = { path = "../tine-store", features = ["test-faults"] }

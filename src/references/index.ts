@@ -1,4 +1,4 @@
-export { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
+export { collapseDeepestLevel, copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
 export { blockRefCount } from "./blockRefCounts";
 export { OccurrenceHostContext, createShownOccurrence, editOccurrence, occurrenceEditable, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText, useOccurrenceOwner } from "./refOccurrence";
 export { queueReferenceCommit } from "./referenceAdmission";
@@ -28,7 +28,7 @@ export { BlockRefCountBadge } from "./BlockRefCountBadge";
 export { BlockReferences } from "./BlockReferences";
 import { registerCommands, registerMenuSection } from "../actions";
 import { msg } from "../i18n";
-import { copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
+import { type FoldTargets, collapseDeepestLevel, copyTargetBlockRefs, duplicateTargetBlocks, insertChildIntoTarget, mergeSelectedBlocks, removeAuthor, removeAuthorTarget, runSetDepth, searchSelectedText, setTargetChildrenCollapsed } from "./blockRefActions";
 import { editOccurrence, removeOccurrence, replaceOccurrenceWithEmbed, replaceOccurrenceWithTargetText } from "./refOccurrence";
 import type { OwnedOccurrence } from "../ui";
 
@@ -41,6 +41,7 @@ registerCommands("references", {
   "editor/merge-selected-blocks": () => { mergeSelectedBlocks(); },
   "editor/remove-author": () => removeAuthor(),
   "editor/collapse-children": () => { setTargetChildrenCollapsed(true); },
+  "editor/collapse-one-level": (given?: FoldTargets) => { collapseDeepestLevel(given); },
   "editor/expand-children": () => { setTargetChildrenCollapsed(false); },
   "editor/set-depth": (depth: number) => { runSetDepth(depth); },
 });

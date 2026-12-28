@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { expect, it, vi } from "vitest";
 import { fold_property_keys, is_render_hidden_property_identity } from "../interface/wasm/lsdoc_wasm.js";
 import { propertyKeyCanCreate, propertyKeyIdentities } from "../text";
@@ -27,7 +28,7 @@ it.each([
 });
 
 function record(id: string, properties: [string, string][]): FormulaEvalRow {
-  return { id, page: "Sheet", stamp: undefined, dto: { id, raw: "row", collapsed: false, children: [], properties } };
+  return { id, page: "Sheet", dto: { id, raw: "row", collapsed: false, children: [], properties }, ...readNow() };
 }
 
 it("declared labels win, observed fields use first document order and a repeated field reads its last line", () => {

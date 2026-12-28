@@ -1,9 +1,10 @@
+import { fileFold } from "../../modeHooks";
 import { msg, rawText } from "../../i18n";
 import type { PageDto } from "../../types";
-import { ordered_list_glyph, page_alias_spellings, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
+import { ordered_list_glyph, page_alias_spellings, picked_over_json, with_own_numbered } from "../../interface/wasm/lsdoc_wasm.js";
 import { scheduleParts, planningTimestamp, headerForFold, withoutLeadingBlankLines, isPropertiesOnly, splitPagePreamble, isPageHeaderPropertiesOnly, splitProps, joinProps, BUILTIN_HIDE, pageIconEntry, pagePropertyEntries, readPropertyValue, pagePartsWithProperty, isEditorEmpty, facetsOf, propertyKeyIdentities } from "../../text";
 import { blockRegions, editBlock, parserReady } from "../../text/parse";
-import { bumpCollapseEpochs, doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
+import { doc, editPages, formatForBlock, loadedPage, pageReadOnly, setDoc, freshId, writeRaw, type DocState, type Node, type ReadonlyFeedPage, type SlotName } from "../model";
 import { orgRawWithProperty } from "./identity";
 import { noteTitleIdentityIntent, pageFrozen } from "../host/wiring";
 import { batch, untrack } from "solid-js";
@@ -489,7 +490,6 @@ export function setHeading(id: string, state: HeadingState) {
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-/** Read a block's SCHEDULED/DEADLINE date as {y,m,d} (m 0-based), or null. */
 /** Normalize an org time token to zero-padded `HH:mm`. mldoc/OG accept an
  *  unpadded hour (`9:05`) and drop seconds; we canonicalize to `09:05` so a
  *  native `<input type="time">` can pre-fill it and the on-disk form matches OG's
@@ -500,21 +500,23 @@ function normalizeHHmm(t: string): string | null {
   return `${pad2(+m[1])}:${m[2]}`;
 }
 
+/** What the date picker starts from, as {y,m,d} (m 0-based) with its time and repeat: the date a pick replaces
+ *  (Rust `BlockRegions::picked_over_date`), which can stand in the block's title; null when there is none. */
 export function readSchedule(
   id: string,
   which: "scheduled" | "deadline"
 ): { y: number; m: number; d: number; time: string | null; repeater: string | null } | null {
   const node = doc.byId[id];
   if (!node) return null;
-  const kind = which === "scheduled" ? "Scheduled" : "Deadline";
-  const p = blockRegions(node.raw, formatForBlock(id)).planning.find(p => p.kind === kind);
-  if (!p) return null;
-  return scheduleParts(p.date);
+  const format = formatForBlock(id);
+  if (blockRegions(node.raw, format).quarantined) return null;
+  return scheduleParts(JSON.parse(picked_over_json(node.raw, format === "org", which === "scheduled" ? "Scheduled" : "Deadline")));
 }
 
 /** Set or clear a block's SCHEDULED/DEADLINE org-timestamp (line 2, like OG).
  *  `repeater` is an org recurrence cookie (`+1w`, `.+1w`, `++1w`) or null; `time`
- *  is a `HH:mm` clock time or null. Both are written inside the `<…>` in OG's fixed
+ *  is a `HH:mm` clock time or null. One left out stays as it is on the date this replaces.
+ *  Both are written inside the `<…>` in OG's fixed
  *  order — `<yyyy-MM-dd EEE[ HH:mm][ repeater]>` — the repeater is consumed by
  *  repeat.ts on completion. */
 export function setSchedule(
@@ -529,8 +531,10 @@ export function setSchedule(
   const whichKind = which === "scheduled" ? "Scheduled" : "Deadline";
   let value: string | null = null;
   if (date) {
+    const old = repeater === undefined || time === undefined ? readSchedule(id, which) : null;
+    if (time === undefined) time = old?.time;
     const hhmm = time ? normalizeHHmm(time) : null;
-    value = planningTimestamp({...date, time:hhmm, repeater});
+    value = planningTimestamp({...date, time:hhmm, repeater: repeater === undefined ? old?.repeater : repeater});
   }
   let raw: string;
   try { raw = editBlock(node.raw, formatForBlock(id), {kind:"planning",which:whichKind,value}); }
@@ -553,10 +557,10 @@ export function rawWithCollapsed(raw: string, collapsed: boolean, format: Format
 export function writeCollapsed(id: string, collapsed: boolean, explicit = false) {
   const n = doc.byId[id];
   if (!n || !blockWritable(id)) return;
+  fileFold.chosen([id]);
   const nextRaw = rawWithCollapsed(n.raw, collapsed, formatForBlock(id), explicit);
   setDoc("byId", id, "collapsed", collapsed);
   if (nextRaw !== n.raw) setDoc("byId", id, "raw", nextRaw);
-  bumpCollapseEpochs([id]);
 }
 
 /** Expand every collapsed ancestor of `id` so the block itself renders, as one
@@ -582,15 +586,11 @@ export function expandAncestors(id: string): boolean {
   return true;
 }
 
-/** Collapse or expand a block and its entire descendant subtree. */
-export function setCollapsedDeep(id: string, collapsed: boolean) {
-  setCollapsedTrees([id], collapsed);
-}
-
 /** Bulk page/subtree fold: one snapshot, one reactive transaction and one dirty
  * notification per affected page, irrespective of block count (GH #785).
  * An omitted value follows OG toggle-open!: any fold => expand all. */
 export function writeFoldBatch(ids: readonly string[], value: boolean, tag: string): boolean {
+  fileFold.chosen(ids);
   const seen = new Set<string>();
   const changes: { id: string; raw: string; page: string }[] = [];
   for (const id of ids) {
@@ -611,7 +611,6 @@ export function writeFoldBatch(ids: readonly string[], value: boolean, tag: stri
         if (change.raw !== doc.byId[change.id]?.raw) setDoc("byId", change.id, "raw", change.raw);
       }
     });
-    bumpCollapseEpochs(changes.map(change => change.id));
   });
   return true;
 }

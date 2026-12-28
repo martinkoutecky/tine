@@ -33,7 +33,7 @@ export const HELP_ITEMS: HelpItem[] = [
   {
     label: msg("help-features-documentation"),
     detail: msg("help-open-docs-features-md-on-github"),
-    href: `${REPO}/blob/main/docs/FEATURES.md`,
+    href: `${REPO}/blob/HEAD/docs/FEATURES.md`,
   },
   {
     label: msg("help-report-a-bug-request-a-feature"),

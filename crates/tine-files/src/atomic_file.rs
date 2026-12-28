@@ -69,6 +69,11 @@ impl TempTag {
         }
     }
 
+    /// Whether `name` is a temp of this tag, whatever file it was for. O(name length), no I/O.
+    pub fn is_temp(self, name: &str) -> bool {
+        parse_temp_name(name).is_some_and(|(_, tag)| tag == self.suffix())
+    }
+
     /// Whether `name` is a temp of this tag that a run of Tine, this or an
     /// earlier one, can have made for `path` ([`temp_path`]). Two long names can
     /// share a shortened one. O(name length), no I/O.
@@ -671,6 +676,7 @@ impl PreparedWrite {
                     return Err(at("rename temporary file over target")(error));
                 }
                 self.published = true;
+                let _ = step(&self.target, "inspect");
                 Ok(Published::Done)
             }
         }
@@ -1122,9 +1128,11 @@ static STEP_HOOKS: std::sync::Mutex<Vec<(PathBuf, &str, StepHook)>> =
 
 /// Run `hook` once, on the publishing thread, at `step` of the next guarded
 /// replace of `target`, any thread's: `"exchange"` between the move to the
-/// displaced name and the exchange (an error is the exchange's own), or
-/// `"inspect"` between the exchange and the displaced file's inspection (an
-/// error is the inspection's).
+/// displaced name and the exchange (an error is the exchange's own; never
+/// reached where there is no exchange), or `"inspect"` right after the
+/// replace: before the displaced file's inspection (an error is the
+/// inspection's), or after the rename where there is no exchange (nothing is
+/// inspected, so an error does nothing).
 #[cfg(any(test, feature = "test-faults"))]
 pub fn on_step(
     target: &Path,
@@ -1642,6 +1650,9 @@ mod tests {
                 assert!(!is(Path::new("/g/pages/B.md"), TempTag::New), "{temp}");
             }
         }
+        assert!(TempTag::New.is_temp(".A.md.7.1.new.tmp"));
+        assert!(!TempTag::New.is_temp(".A.md.7.1.private.tmp"));
+        assert!(!TempTag::New.is_temp("A.md"));
         let theirs = OsStr::new(".A.md.new.tmp");
         assert!(!TempTag::New.is_temp_of(theirs, Path::new("A.md")));
     }

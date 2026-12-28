@@ -1,3 +1,4 @@
+import { blockNow, readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createSignal, type JSX } from "solid-js";
 import { render } from "solid-js/web";
@@ -52,7 +53,7 @@ describe("LiveRefGroup collapse-state pruning bound (GH #185)", () => {
 
     const [membership, setMembership] = createSignal<BlockDto[]>([result]);
     const { host, dispose } = mount(() => (
-      <LiveRefGroup page={page.name} kind={page.kind} blocks={membership()} surface="ref" />
+      <LiveRefGroup readAt={readNow().readAt} page={page.name} kind={page.kind} blocks={membership()} surface="ref" />
     ));
 
     try {
@@ -71,7 +72,7 @@ describe("LiveRefGroup collapse-state pruning bound (GH #185)", () => {
         collapsed: false,
         parent: "r",
         page: page.name,
-        children: [],
+        children: [], ...blockNow(),
       });
       setDoc("byId", "r", "children", ["c", "c2"]);
       await expect.poll(() => host.textContent).toContain("Second child body");

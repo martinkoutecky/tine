@@ -1,7 +1,7 @@
 import { settings } from "../prefs/settingsForm";
 import { settingDescription } from "../prefs/settingsForm";
 import { For, Show, createRenderEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { t } from "../i18n";
+import { formatWhen, t } from "../i18n";
 import { backend, type GitAutocommitStatus } from "../interface";
 import type { Policy } from "../interface/ipc.gen";
 import { graphMeta } from "../graphSession";
@@ -121,7 +121,7 @@ export function GitAutocommitSetting(): JSX.Element {
   };
   const signOut = () => void write(() => backend().gitSignOut(), (e) => t("git-settings-sign-out-failed", { error: e }));
 
-  const at = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString();
+  const at = (seconds: number) => formatWhen(seconds * 1000, "time");
   const syncing = () => SYNCS.includes(status()?.policy ?? "off");
   const problem = () => syncing() || status()?.setup_pending ? gitSyncProblem(status()?.last?.sync, graphMeta()?.root) : null;
   const conversionProblem = () => gitLineEndingsProblem(status()?.line_endings);
@@ -137,7 +137,7 @@ export function GitAutocommitSetting(): JSX.Element {
         <Show when={!s().repository}><div>{t("git-settings-not-a-repository")}</div></Show>
         <Show when={s().setup_pending}><div>{t("git-init-pending")}</div></Show>
         <div>{t("git-setup-off")}</div>
-        <label>{t("git-init-remote")}<input type="url" class="settings-input" data-git-initial-remote ref={setupUrl.ref} disabled={initializing()}
+        <label>{t("git-init-remote")}<input data-typed="none" type="url" class="settings-input" data-git-initial-remote ref={setupUrl.ref} disabled={initializing()}
           onInput={setupUrl.onInput} /></label>
         <button class="settings-btn" data-git-init disabled={initializing()} onClick={() => void initGraph()}>{initializing() ? t("git-setup-working") : s().setup_pending ? t("git-init-finish") : t("git-init-label")}</button>
       </Show>
@@ -188,8 +188,8 @@ export function GitAutocommitSetting(): JSX.Element {
         <Show when={signingIn() && origin()} keyed>{(_origin) =>
           <form data-git-sign-in-form onSubmit={(e) => { e.preventDefault(); signIn(); }}>
             <div>{t("git-settings-sign-in-hint")}</div>
-            <input class="settings-input" ref={username.ref} onInput={username.onInput} autocomplete="username" aria-label={t("git-settings-username")} placeholder={t("git-settings-username")} data-git-username />
-            <input class="settings-input" ref={token} type="password" autocomplete="off" aria-label={t("git-settings-token")} placeholder={t("git-settings-token")} data-git-token />
+            <input data-typed="none" class="settings-input" ref={username.ref} onInput={username.onInput} autocomplete="username" aria-label={t("git-settings-username")} placeholder={t("git-settings-username")} data-git-username />
+            <input data-typed="none" class="settings-input" ref={token} type="password" autocomplete="off" aria-label={t("git-settings-token")} placeholder={t("git-settings-token")} data-git-token />
             <DialogActions
               cancel={<button class="settings-btn" type="button" onClick={() => { token.value = ""; setSigningIn(false); }}>{t("git-settings-sign-in-cancel")}</button>}
               primary={<button class="settings-btn" type="submit">{t("git-settings-sign-in-save")}</button>} />
@@ -221,7 +221,7 @@ export function GitAutocommitSetting(): JSX.Element {
       </select>
       <Show when={current().policy && current().policy !== "off"}>
         {t("git-settings-interval")}
-        <input class="settings-input" type="number" min="1" max="1440" data-git-interval
+        <input data-typed="leave" class="settings-input" type="number" min="1" max="1440" data-git-interval
           aria-label={t("git-settings-interval-aria")} ref={interval.ref} onInput={interval.onInput} onBlur={interval.onBlur}
           onChange={(e) => {
             const minutes = Number(e.currentTarget.value);

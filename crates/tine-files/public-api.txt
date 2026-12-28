@@ -100,6 +100,7 @@ pub tine_files::atomic_file::TempTag::Private
 pub tine_files::atomic_file::TempTag::Replace
 pub tine_files::atomic_file::TempTag::Restore
 impl tine_files::atomic_file::TempTag
+pub fn tine_files::atomic_file::TempTag::is_temp(self, &str) -> bool
 pub fn tine_files::atomic_file::TempTag::is_temp_of(self, &std::ffi::os_str::OsStr, &std::path::Path) -> bool
 impl core::clone::Clone for tine_files::atomic_file::TempTag
 pub fn tine_files::atomic_file::TempTag::clone(&self) -> tine_files::atomic_file::TempTag
@@ -197,11 +198,12 @@ pub fn tine_files::directory_durability::sync_directory_witness(&std::path::Path
 pub fn tine_files::directory_durability::sync_private_directory(&std::path::Path) -> std::io::error::Result<()>
 pub mod tine_files::file_lock
 pub struct tine_files::file_lock::FileLock(_)
+impl tine_files::file_lock::FileLock
+pub fn tine_files::file_lock::FileLock::file(&self) -> &std::fs::File
+pub fn tine_files::file_lock::FileLock::try_hold(std::fs::File) -> std::io::error::Result<core::option::Option<Self>>
 impl core::ops::drop::Drop for tine_files::file_lock::FileLock
 pub fn tine_files::file_lock::FileLock::drop(&mut self)
 pub fn tine_files::file_lock::lock_exclusive_until(&std::path::Path, std::time::Instant) -> std::io::error::Result<core::option::Option<tine_files::file_lock::FileLock>>
-pub fn tine_files::file_lock::try_lock_file(&std::fs::File) -> std::io::error::Result<bool>
-pub fn tine_files::file_lock::unlock_file(&std::fs::File)
 pub mod tine_files::file_source
 pub enum tine_files::file_source::FileSource<C>
 pub tine_files::file_source::FileSource::Disk
@@ -283,6 +285,7 @@ impl tine_files::root_binding::RootBinding
 pub fn tine_files::root_binding::RootBinding::check(&self) -> std::io::error::Result<()>
 pub fn tine_files::root_binding::RootBinding::new(&std::path::Path) -> Self
 pub fn tine_files::root_binding::RootBinding::unbound(&std::path::Path) -> Self
+pub fn tine_files::root_binding::folder_number(&std::path::Path) -> core::option::Option<(u64, alloc::string::String)>
 pub mod tine_files::stamp
 pub struct tine_files::stamp::FileStamp
 impl tine_files::stamp::FileStamp
@@ -343,7 +346,6 @@ pub tine_files::storage_diag::StorageCounters::uncertain: core::sync::atomic::At
 impl tine_files::storage_diag::StorageCounters
 pub fn tine_files::storage_diag::StorageCounters::adopted(&self, tine_files::storage_diag::DraftAdoptionReason)
 pub fn tine_files::storage_diag::StorageCounters::snapshot(&self) -> serde_json::value::Value
-pub fn tine_files::storage_diag::StorageCounters::source_witness_failed(&self, usize)
 pub fn tine_files::storage_diag::StorageCounters::uncertain_proof(&self, tine_files::storage_diag::UncertainProof)
 impl core::default::Default for tine_files::storage_diag::StorageCounters
 pub fn tine_files::storage_diag::StorageCounters::default() -> tine_files::storage_diag::StorageCounters

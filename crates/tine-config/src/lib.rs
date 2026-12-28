@@ -202,6 +202,9 @@ pub struct Config {
     /// `:editor/logical-outdenting?` — leave following siblings under the old
     /// parent when a block is outdented. Absent defaults to OG's false.
     pub logical_outdenting: bool,
+    /// `:outliner/block-title-collapse-enabled?` — a folded block also hides its
+    /// text after the first line. Absent defaults to OG's false.
+    pub block_title_collapse: bool,
     /// `:logbook/settings` — OG logbook write/display settings.
     pub logbook: LogbookSettings,
     /// Tine-owned graph-local flag for the one-time bundled Guide announcement.
@@ -325,6 +328,7 @@ impl Default for Config {
             enable_journals: true,
             doc_mode_enter_for_new_block: false,
             logical_outdenting: false,
+            block_title_collapse: false,
             logbook: LogbookSettings::default(),
             guide_announced: false,
         }
@@ -342,15 +346,6 @@ impl Default for LogbookSettings {
 }
 
 impl Config {
-    /// The favorites `key` finds among a static site's exported pages. No other
-    /// favorite's name reaches the site. One lookup per favorite.
-    pub fn publication_marks<'a>(
-        &self,
-        key: impl Fn(&str) -> Option<&'a str>,
-    ) -> std::collections::HashSet<&'a str> {
-        self.favorites.iter().filter_map(|f| key(f)).collect()
-    }
-
     /// Effective reading settings for a source publication, excluding defaults.
     /// O(retained settings and their values), with no access to authored text.
     pub fn publication_reading_values(&self) -> Vec<(&'static str, tine_base::edn::Edn)> {
@@ -402,6 +397,7 @@ impl Config {
             enable_journals: _,
             doc_mode_enter_for_new_block: _,
             logical_outdenting: _,
+            block_title_collapse: _,
             logbook: _,
             guide_announced: _,
         } = self;
@@ -525,10 +521,10 @@ impl Config {
         cfg.scheduled_future_days = journal.future_days;
         cfg.journal_config_diagnostics = journal.diagnostics;
         if let Some(v) = settings.string(":journals-directory") {
-            cfg.journals_dir = v;
+            cfg.journals_dir = layout::folder(v);
         }
         if let Some(v) = settings.string(":pages-directory") {
-            cfg.pages_dir = v;
+            cfg.pages_dir = layout::folder(v);
         }
         match entries.and_then(edn::config_exclusions) {
             Ok(hidden) => cfg.hidden = hidden,
@@ -658,6 +654,9 @@ impl Config {
         cfg.logical_outdenting = settings
             .boolean(":editor/logical-outdenting?")
             .unwrap_or(cfg.logical_outdenting);
+        cfg.block_title_collapse = settings
+            .boolean(":outliner/block-title-collapse-enabled?")
+            .unwrap_or(cfg.block_title_collapse);
         let default = cfg.logbook;
         cfg.logbook = LogbookSettings {
             with_second_support: settings

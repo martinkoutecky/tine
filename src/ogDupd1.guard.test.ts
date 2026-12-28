@@ -29,7 +29,8 @@ describe("OG-DUPD1 parser ownership", () => {
     expect(callsImported("src/document/edits/paste.ts", "loadedHolders", "src/document/model"), "I-12: paste asks the same loaded holder index").toBe(true);
     const blocks = read("src/document/edits/blocks.ts");
     expect(blocks).not.toMatch(/const idPresent|const idLine/);
-    expect(callsImported("src/blockIdentity.ts", "blockRegions", "src/text/parse"), "I-12: accepted ids come from the parser's blockRegions").toBe(true);
+    expect(callsImported("src/blockIdentity.ts", "authoredIdOf", "src/text"), "I-12: accepted ids come from the text reader's authoredIdOf").toBe(true);
+    expect(callsImported("src/text/facets.ts", "blockRegions", "src/text/parse"), "I-12: authoredIdOf reads the parser's blockRegions").toBe(true);
   });
   it("I-12: caret link recognition belongs to parseBlock AST spans; imitate actions/nearestLink.ts", () => {
     const source = read("src/actions/nearestLink.ts");

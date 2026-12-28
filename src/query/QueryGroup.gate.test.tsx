@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -39,7 +40,7 @@ describe("a query group header never renders without its rows", () => {
     const root = document.createElement("div");
     document.body.append(root);
     const [showPage, setShowPage] = createSignal(true);
-    const group: RefGroup = { page: "Tasks", kind: "page", blocks: [{ id: "alpha", raw: "TODO alpha", collapsed: false, children: [] }] };
+    const group: RefGroup = { page: "Tasks", kind: "page", blocks: [{ id: "alpha", raw: "TODO alpha", collapsed: false, children: [] }], ...readNow() };
     const dispose = render(() => <QueryGroup group={() => group} flat={flat} showPage={showPage()} showBreadcrumb={showPage()} />, root);
     try {
       const shell = root.querySelector(".query-group")!;
@@ -58,7 +59,7 @@ describe("a query group header never renders without its rows", () => {
     vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     const root = document.createElement("div");
     document.body.append(root);
-    const group: RefGroup = { page: "Tasks", kind: "page", blocks: [{ id: "alpha", raw: "TODO alpha", collapsed: false, children: [] }] };
+    const group: RefGroup = { page: "Tasks", kind: "page", blocks: [{ id: "alpha", raw: "TODO alpha", collapsed: false, children: [] }], ...readNow() };
     for (const showBreadcrumb of [true, undefined]) {
       const dispose = render(() => <QueryGroup group={() => group} flat showPage={false} showBreadcrumb={showBreadcrumb} />, root);
       try {
@@ -79,7 +80,7 @@ describe("a query group header never renders without its rows", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ height: 340 } as DOMRect);
     const root = document.createElement("div");
     document.body.append(root);
-    const group: RefGroup = { page: "Tasks", kind: "page", blocks: [{ id: "alpha", raw: "TODO alpha", collapsed: false, children: [] }] };
+    const group: RefGroup = { page: "Tasks", kind: "page", blocks: [{ id: "alpha", raw: "TODO alpha", collapsed: false, children: [] }], ...readNow() };
     const mount = () => render(() => <QueryGroup hostBlockId="query-owner" group={() => group} />, root);
     let dispose = mount();
     const outer = root.querySelector(".query-group")!;
@@ -103,7 +104,7 @@ describe("a query group header never renders without its rows", () => {
     });
     vi.spyOn(backend(), "getPage").mockResolvedValue(null);
     const block: BlockDto = { id: "alpha", raw: "TODO alpha task", collapsed: false, children: [], breadcrumb: [] };
-    const group = { page: "Tasks", kind: "page", blocks: [block] } as RefGroup;
+    const group = { page: "Tasks", kind: "page", blocks: [block], ...readNow() } as RefGroup;
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <QueryGroups groups={() => new Map([["Tasks", group]])} />, root);

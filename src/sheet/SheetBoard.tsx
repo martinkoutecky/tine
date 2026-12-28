@@ -33,6 +33,7 @@ import {
   writeFieldVisibly,
   type FieldId,
 } from "./fields";
+import { hasTagMember } from "../names";
 import { fieldIdentity, parseFields, schemaByIdentity, sheetConfig, type FieldSpec } from "./config";
 import { formulasOf, mergeFormulas } from "./formulaFields";
 import { formulaReferenceNames, boardCardChips, boardGroupField, buildBoardColumns, type BoardColumn as BoardColumnOf } from "./boardColumns";
@@ -40,7 +41,8 @@ import { createRecordFieldsMemo, sameItems, recordFacets, rowRaw, tableFieldOrde
 import { createFormulaFilterMemo, formulaRowKey, liveFormulaClock, liveFormulaRowNode, type FormulaEvalRow } from "./formulaEval";
 import { setBoardGroupBy } from "./mutations";
 import { graphEpoch } from "../graphSession";
-import { openDatePicker, openSheetContextMenu, workflow } from "../ui";
+import { openDatePicker, workflow } from "../ui";
+import { sheetMenuOpener } from "./SheetMenu";
 import { pushToast } from "../toasts";
 import { blockBackgroundColor } from "../blockColors";
 import type { RefGroup } from "../types";
@@ -51,7 +53,7 @@ import { isBareTagName } from "../tags";
 import { hydrateVisibleQueryPages, SHEET_RENDER_PAGE } from "./queryHydration";
 
 import { elementFromPointIn, windowOf } from "../windowRealm";
-interface RowRecord extends FormulaEvalRow {}
+type RowRecord = FormulaEvalRow;
 
 type BoardColumn = BoardColumnOf<RowRecord>;
 
@@ -87,7 +89,7 @@ export function SheetBoard(props: {
    *  one column holding every result. An ordinary board has no such state. */
   const ungrouped = () => props.rowSource === "query" && props.groupBy === "";
   const childRows = createMemo(() => (docNode(props.ownerId)?.children ?? [])
-    .map(id => ({ id, page: docNode(props.ownerId)?.page ?? "", stamp: undefined })));
+    .map(id => ({ id, page: docNode(props.ownerId)?.page ?? "" })));
   const childFields = createRecordFieldsMemo(childRows, () => false);
   const [drag, setDrag] = createSignal<{ id: string; col: number; row: number; overCol: number | null } | null>(null);
   let boardElement: HTMLDivElement | undefined;
@@ -184,12 +186,11 @@ export function SheetBoard(props: {
       })(),
     });
   });
+  const tagsOf = (cols: readonly BoardColumn[]) => cols.flatMap((col) => col.key ?? []);
   const columns = createMemo<BoardColumn[]>(() => {
     const cols = baseColumns();
     if (groupBy() !== "tags") return cols;
-    const existing = new Set(cols.map((col) => col.key));
-    const empty = emptyTagColumnsForBoard(props.ownerId)
-      .filter((tag) => !existing.has(tag))
+    const empty = emptyTagColumnsForBoard(props.ownerId, tagsOf(cols))
       .map((tag): BoardColumn => ({ key: tag, label: tag, rows: [] }));
     return [...cols, ...empty];
   });
@@ -277,10 +278,7 @@ export function SheetBoard(props: {
   });
   createEffect(() => {
     if (groupBy() !== "tags") return;
-    pruneEmptyTagColumns(
-      props.ownerId,
-      new Set(baseColumns().map((col) => col.key).filter((key): key is string => key !== null))
-    );
+    pruneEmptyTagColumns(props.ownerId, tagsOf(baseColumns()));
   });
   createEffect(() => {
     graphEpoch();
@@ -392,28 +390,34 @@ export function SheetBoard(props: {
     if (moveRowToColumn(currentRow, source.key, target.key, groupBy())) noteQueryMove(currentRow);
   };
 
-  const openSheetMenu = (e: MouseEvent) => {
-    if (!docNode(props.ownerId)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    openSheetContextMenu(e.clientX, e.clientY, props.ownerId, "board", props.rowSource, ungrouped() ? "" : groupBy(), {
-      schemaPage: props.schemaPage,
-      groupFields: [...groupByOptions().values()],
-      fields: formulaHintFields(),
-      formulas: formulaEntries(),
-      filter: config().filter,
-    });
+  const openSheetMenu = sheetMenuOpener(() => props.ownerId, "board", () => ({
+    rowSource: props.rowSource,
+    groupBy: ungrouped() ? "" : groupBy(),
+    schemaPage: props.schemaPage,
+    groupFields: [...groupByOptions().values()],
+    fields: formulaHintFields(),
+    formulas: formulaEntries(),
+    filter: config().filter,
+  }));
+
+  /** Bring a standing column into view and select its first card, if it has one. */
+  const showColumn = (col: number) => {
+    const column = columns()[col];
+    boardElement?.querySelector(`[data-board-col="${col}"]`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    if (column.rows[0]) setCellSel({ gridId: props.ownerId, surfaceId, rowId: formulaRowKey(column.rows[0]),
+      columnId: boardColumnId(column.key), col, row: 0 });
   };
 
   const commitNewTagColumn = (value: string): boolean => {
     const tag = value.trim();
-    const exists = columns().some((col) => col.key === tag);
-    if (!isBareTagName(tag) || exists) {
+    const col = columns().findIndex((column) => column.key !== null && hasTagMember([column.key], tag));
+    if (col >= 0) showColumn(col);
+    else if (isBareTagName(tag)) addEmptyTagColumn(props.ownerId, tag);
+    else {
       setTagInputInvalid(true);
-      if (tag && !exists) pushToast(msg("sheet-sheet-board-invalid-tag-name"), "warn");
+      if (tag) pushToast(msg("sheet-sheet-board-invalid-tag-name"), "warn");
       return false;
     }
-    addEmptyTagColumn(props.ownerId, tag);
     setAddingTag(false);
     setTagInputInvalid(false);
     return true;
@@ -516,7 +520,7 @@ export function SheetBoard(props: {
                   </button>
                 }
               >
-                <input
+                <input data-typed="none"
                   class="sheet-board-add-tag-input"
                   classList={{ "sheet-input-invalid": tagInputInvalid() }}
                   ref={(input) => focusOnMount(input)}
@@ -806,7 +810,7 @@ function BoardCard(props: {
     if (field === "priority") cycleField(props.row.id, "priority");
     else if (field === "scheduled" || field === "deadline") {
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      openDatePicker(props.row.id, field, rect.left, rect.bottom + 4, liveWriteTarget(props.row));
+      openDatePicker(props.row.id, field, rect.left, rect.bottom + 4, liveWriteTarget(props.row, "block"));
     }
   };
   const openCellMenu = (e: MouseEvent) => {

@@ -1,3 +1,4 @@
+import { builtin_macro } from "./interface/wasm/lsdoc_wasm.js";
 import { createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { formatForBlock, node, onPageRawChanged } from "./document";
 import { parseBody } from "./text";
@@ -22,7 +23,7 @@ export function countFindHosts(raw: string, format: Format): number {
     const accepted = hasQueryMacroCandidate(values)
       ? (items ??= queryItems(raw, format))(values).map(entry => entry.inline) : values;
     for (const value of accepted) {
-      if (value.k === "macro" && (value.name.toLowerCase() === "embed" || isQueryMacroName(value.name))) count++;
+      if (value.k === "macro" && (builtin_macro(value.name) === "embed" || isQueryMacroName(value.name))) count++;
       else if ("children" in value) inlines(value.children);
       else if (value.k === "link" && value.label) inlines(value.label);
     }
@@ -48,7 +49,7 @@ export function countFindHosts(raw: string, format: Format): number {
 }
 
 const HOST = "[data-find-host]";
-const UNSEARCHED = '[data-find-answered="false"],[data-find-source-mounted="false"],.ast-deferred,.sheet-cell-defer,.sheet-load-more,.query-pending-groups';
+const UNSEARCHED = '[data-find-answered="false"],[data-find-source-mounted="false"],.ast-deferred,.sheet-cell-defer,.sheet-load-more,.query-pending-groups,[data-find-folded]';
 type Scope = { roots: readonly string[]; format: Format; element: HTMLElement | null };
 
 /** Pending in-outline macro hosts, independent of the search query. Inventory
@@ -88,7 +89,9 @@ export function createPendingFindHosts(scopes: Accessor<Scope[]>): { count: Acce
         if (element !== host && host.contains(element) && element.matches(UNSEARCHED)) blockers.add(element);
         else blockers.delete(element);
       }
-      const searched = host.getAttribute("data-find-answered") === "true" && blockers.size === 0;
+      // What is folded inside is not searched, unless the outline holds that block itself.
+      const searched = host.getAttribute("data-find-answered") === "true"
+        && [...blockers].every(el => el.hasAttribute("data-find-folded") && members.has(el.getAttribute("data-block-id") ?? ""));
       mounted.set(host, { searched, blockers });
       changeSearched(host, Number(searched) - Number(previous?.searched ?? false));
     };

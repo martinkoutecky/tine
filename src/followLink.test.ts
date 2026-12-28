@@ -21,9 +21,9 @@ describe("follow the link at the caret", () => {
       for (const [codec, target] of [["legacy", "Ten___Child"], ["triple-lowbar", "Ten/Child"], ["legacy", "Ten___Child"]] as const) {
         setFileNameFormat(codec);
         expect(followLinkUnderCaret(deps)).toBe(true);
-        expect(go).toHaveBeenLastCalledWith({ name: target, pageKind: "page" }, "here");
+        expect(go).toHaveBeenLastCalledWith({ name: target, pageKind: "page" }, "here", { written: target });
         expect(openLinkUnderCaretInSidebar(deps)).toBe(true);
-        expect(go).toHaveBeenLastCalledWith({ name: target, pageKind: "page" }, "sidebar");
+        expect(go).toHaveBeenLastCalledWith({ name: target, pageKind: "page" }, "sidebar", { written: target });
       }
     } finally {
       setFileNameFormat("legacy");

@@ -69,11 +69,14 @@ pub enum PullOutcome {
     /// `HEAD` already is, or descends from, the upstream tip.
     UpToDate,
     /// The branch moved from `from` to `to`; `written` paths were written
-    /// this cycle (the others were already at `to`).
+    /// this cycle (the others were already at `to`). `overtaken` paths hold
+    /// what another program put there as they were written: theirs stays, a
+    /// change of this device against `to`.
     Landed {
         from: Oid,
         to: Oid,
         written: usize,
+        overtaken: Vec<String>,
     },
     /// The upstream tip is not a descendant of `HEAD` (or became not one):
     /// phase 1 stops. A race can leave earlier file publications in place.
@@ -1036,7 +1039,7 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
     let sink = publication_sink(&key, head, up, &repo.branch);
     // A way out's copies are written, and durable, before anything they are
     // copies of is replaced: if the rest never happens, both versions exist.
-    if let Err(outcome) = commit_others(copies, &sink) {
+    if let Err(outcome) = commit_others(copies, &sink, true) {
         return outcome;
     }
     #[cfg(any(test, feature = "test-hooks"))]
@@ -1056,10 +1059,12 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
         return PullOutcome::Incomplete("test: crash after the pages".into());
     }
 
-    // Step 3: other files, each in its own guarded transaction.
-    if let Err(outcome) = commit_others(others, &sink) {
-        return outcome;
-    }
+    // Step 3: other files, each in its own guarded transaction. One that
+    // another program wrote at the same moment is named when the rest landed.
+    let overtaken = match commit_others(others, &sink, false) {
+        Ok(overtaken) => overtaken,
+        Err(outcome) => return outcome,
+    };
     if git_autocommit::exiting() {
         return PullOutcome::Incomplete("Tine is quitting".into());
     }
@@ -1143,6 +1148,7 @@ fn apply_pull(slot: &dyn WorkerBinding, repo: &Repo, head: Oid, up: Oid) -> Pull
                 from: head,
                 to: up,
                 written,
+                overtaken,
             }
         }
         // The index stays at `U`, which matches the working tree.
@@ -1417,10 +1423,14 @@ fn plan_other<'a>(
 }
 
 /// Publish planned non-page changes one by one, each recorded in `sink`.
+/// Answers those another program overtook: its file stands, which for a
+/// conflict copy means that the copy is not there, so nothing may be replaced.
 fn commit_others(
     others: Vec<(Change, tine_engine::OneChange<'_>)>,
     sink: &Mutex<BTreeSet<PageId>>,
-) -> Result<(), PullOutcome> {
+    copies: bool,
+) -> Result<Vec<String>, PullOutcome> {
+    let mut overtaken = Vec::new();
     for (change, tx) in others {
         let published = || {
             let mut paths = sink.lock().unwrap_or_else(|p| p.into_inner());
@@ -1428,6 +1438,11 @@ fn commit_others(
         };
         match tx.commit() {
             TxOutcome::Committed { .. } => published(),
+            TxOutcome::Overtaken { file, .. } if copies => return Err(changed(file.as_str())),
+            TxOutcome::Overtaken { file, .. } => {
+                published();
+                overtaken.push(file.as_str().to_string());
+            }
             TxOutcome::NotCommitted { why, .. } => return Err(planned(why, change.paths()[0])),
             TxOutcome::PublicationIncomplete { .. } => {
                 // This outcome means commit published its steps, but the
@@ -1440,7 +1455,7 @@ fn commit_others(
             }
         }
     }
-    Ok(())
+    Ok(overtaken)
 }
 
 /// Step 4 (P2): every changed path and its folder synced, those already at

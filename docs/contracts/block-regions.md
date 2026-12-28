@@ -57,6 +57,33 @@ The placement follows the block's source format.
 The edit operates on one block using its existing regions. Generic property
 edits retain their own rules for editing the authored property inventory.
 
+A block's dates are read from the lines below its title. A first line that holds only
+planning (`SCHEDULED:`, `DEADLINE:`, `CLOSED:`; any case, active or inactive) is title
+text, as in Logseq, whatever follows below. A date there is one the parser reads, or a
+keyword whose bracket opens with a calendar day (`planning_day`, the query's own test), up
+to its closing bracket or the end of the line, whatever else it holds: no weekday, a time
+range, words. One function decides it, `title_dates` in `block_regions/scan.rs`: that part
+of the line is `BlockRegions::title_dates`, and its dates are in neither `planning` nor the
+display tokens, so no reader of a date meets them. Two callers ask it: the query's own scan
+(`planning_text`), which skips it, and a card moved between a board's tags, which gets no
+tag on such a line. A first line with a marker or other words beside its date is no such
+line, and neither is `SCHEDULED: <ask Alice>`.
+
+A write takes one date from such a line, `BlockRegions::title_date`: the first on the line,
+if the parser itself reads it and it is of the kind written. A date the picker did not
+write (a later one on the line, or one without a weekday) stays in the title as it is;
+delete it by hand. The new date goes on the line below. `picked_over` says which dates a
+write replaces or clears: the block's own and that one. The date picker starts from the
+first of them, the block's own before its title's (`picked_over_date`), so its time and
+repeat are kept. A write that names only a day keeps the time and repeat of that same date.
+The title line and the lines below it change in one edit, with every place measured in the
+text the edit starts from. A sheet field with no value writes nothing on a block whose cell
+shows no date.
+
+`BlockRegions::apply` ends with one check (`keep_dated`): an edit that would leave a date
+line as the first line (a property, id or fold row above it removed, a visible projection)
+keeps an empty first line above it.
+
 The render bundle and native date facets take their display tokens from this
 same region pass. A line-leading run can display consecutive SCHEDULED and
 DEADLINE tokens separated by whitespace, with any suffix after the run kept
@@ -110,6 +137,12 @@ definition under the title and a quote at the end), at most eight for a clock.
 The window makes these edits with the regions it has cached. `regions_from_js` hands
 over every field an edit reads, the title's marks and the id among them, so an edit in
 the window writes the text the core writes (`src/editor/rowDoors.test.ts`).
+
+A property region is whole lines. An Org drawer whose `:END:` shares its line with
+other text is kept: a value in it changes in place, removing the last property leaves
+the frame, and no row is added to it (the refusal says to put `:END:` on its own line).
+In a page header with properties the text behind that `:END:` is not shown until it
+stands on its own line.
 
 A field of a block is every top-level property line with the same core
 property-key identity, and its value is the last of those lines
@@ -205,8 +238,8 @@ content (I-12). Typography adds no parse to ordinary input handling: a parse (`i
 cached per text) runs only once a replacement trigger such as `->` has completed, to ask whether the
 range is literal, and counts a span still being typed (an unclosed backtick or Org `~`/`=`) as literal
 by asking lsdoc about the text with the closer spliced in. The same answer gates list continuation
-(`blockParts.listLineAt` via `literalBlockOfLine`), the checkbox toggle, pasted-text block
-classification (`pastedPlainBlocks`) and live reference counting at paste; `$$` display-math state
+(`blockParts.listLineAt` via `literalBlockOfLine`), the checkbox toggle, pasted-text
+paragraphs (`pastedPlainBlocks`) and live reference counting at paste; `$$` display-math state
 (`fences.ts`) skips literal `$$`, and the block-reference and tab labels read property lines and
 inline markup through `splitProps` and the inline AST. One memoized property split supplies editor
 value and commit. The pre-existing facet renderer still makes one cold parse per changed raw: with
@@ -263,8 +296,8 @@ reads cache nothing. Intentional difference from OG `6e7afa8eb`
 `handler/editor.cljs:2211-2226`: OG starts values only after choosing a property
 name. Org drawers retain OG's absence of a value trigger.
 Retained outside this door, pending native doors: the Org drawer extents used when a page-property
-removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the outline/bullet grammar of
-pasted and copied outlines (`outline.ts`, `clipboard.ts` `outlineToHtml` cannot see a fence that
+removal empties a drawer (`text/properties.ts` `pagePartsWithProperty`), the bullet grammar of
+captured (typed or pasted in Quick Capture), HTML-pasted and copied outlines (`parse_flat_paste`, `clipboard.ts` `outlineToHtml` cannot see a fence that
 follows a bullet marker), and the leading-ATX/list-marker grammar of a bare list-prefix line
 (`format.ts` `trimBlockTrailingSpace`). The empty-card separator fix is included. Copy projection
 preserves a final raw newline, including the seven manager-approved corpus exceptions.

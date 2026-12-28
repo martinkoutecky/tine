@@ -1,4 +1,5 @@
 import type { NamespaceNode } from "../names";
+import { nameFilter } from "../query";
 
 // The full Namespaces view's list logic (GH #335): which rows, in what order, with
 // what counts. Pure functions over the sidebar's namespace tree
@@ -7,8 +8,8 @@ import type { NamespaceNode } from "../names";
 //
 // The tree is flattened ONCE per page-set change into a preorder `NsEntry[]`, each
 // entry knowing where its subtree ends. Expand/collapse then walks only the visible
-// rows (a collapsed subtree is skipped in one step), and the filter is one lowercase
-// substring test per entry, the same shape as the All pages filter.
+// rows (a collapsed subtree is skipped in one step), and the filter is one
+// `nameFilter` test per entry, the same as the All pages filter.
 
 export interface NsEntry {
   node: NamespaceNode;
@@ -20,8 +21,6 @@ export interface NsEntry {
   /** Pages strictly below this entry (every node is a listed name, namespace
    *  parents included): its size. Zero for a leaf. */
   count: number;
-  /** `node.full` lowercased, for the filter. */
-  lower: string;
 }
 
 /** Preorder entries of `tree` without recursion, so an imported name with thousands of
@@ -39,7 +38,7 @@ export function indexNamespaces(tree: readonly NamespaceNode[]): NsEntry[] {
       const closed = open.pop()!;
       entries[closed].end = index;
     }
-    entries.push({ node, depth, parent, end: index + 1, count: 0, lower: node.full.toLowerCase() });
+    entries.push({ node, depth, parent, end: index + 1, count: 0 });
     open.push(index);
     for (let i = node.children.length - 1; i >= 0; i--) pending.push({ node: node.children[i], depth: depth + 1, parent: index });
   }
@@ -83,14 +82,14 @@ export function visibleEntries(entries: readonly NsEntry[], expanded: ReadonlySe
   return rows;
 }
 
-/** Indices of the entries whose full path contains `filter` (case-insensitive), in tree
- *  order, so a parent precedes its children. A blank filter matches nothing here: the
+/** Indices of the entries whose full path `filter` finds (`find`, the list's own `nameFilter`), in
+ *  tree order, so a parent precedes its children. A blank filter matches nothing here: the
  *  caller shows the tree instead. O(entries). */
-export function matchingEntries(entries: readonly NsEntry[], filter: string): number[] {
-  const needle = filter.trim().toLowerCase();
-  if (!needle) return [];
+export function matchingEntries(entries: readonly NsEntry[], filter: string, find: ReturnType<typeof nameFilter> = nameFilter()): number[] {
+  if (!filter.trim()) return [];
+  const matches = find(filter);
   const rows: number[] = [];
-  for (let i = 0; i < entries.length; i++) if (entries[i].lower.includes(needle)) rows.push(i);
+  for (let i = 0; i < entries.length; i++) if (matches(entries[i].node.full)) rows.push(i);
   return rows;
 }
 

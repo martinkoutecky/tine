@@ -80,7 +80,10 @@ it.each([
   ["![paper](file:a.pdf)", "md", "file:///home/user/graph/a.pdf"],
   ["[[file:../papers/a%20b.pdf][paper]]", "org", "file:///home/user/papers/a%20b.pdf"],
   ["[[file:docs/a.pdf][paper]]", "org", "file:///home/user/graph/docs/a.pdf"],
-] as const)("opens the relative PDF link %s in the reader, reading the resolved file", async (source, format, url) => {
+  // A full path without `file://` is the same file (GH #732).
+  ["![paper](/home/me/a%20b.pdf)", "md", "file:///home/me/a%20b.pdf"],
+  ["[[/home/me/a.pdf][paper]]", "org", "file:///home/me/a.pdf"],
+] as const)("opens the PDF link %s in the reader, reading the resolved file", async (source, format, url) => {
   setGraphMeta({ ...graphMeta()!, root });
   const open = vi.spyOn(panes, "openPdf").mockReturnValue(null);
   const external = vi.spyOn(backend(), "openExternal").mockResolvedValue();
@@ -120,7 +123,6 @@ it.each([
   ["[notes](../papers/a.txt)", "md", "external", "file:///home/user/papers/a.txt"],
   ["[notes](docs/a.txt)", "md", "graph", "docs/a.txt"],
   ["[[file:../papers/a.txt][notes]]", "org", "external", "file:///home/user/papers/a.txt"],
-  ["![paper](/home/me/a.pdf)", "md", "external", "file:///home/me/a.pdf"],
   // Resolving into the graph's assets/ keeps whatever the spelling did before: the file: forms bypass the asset route.
   ["![paper](file:assets/a.pdf)", "md", "graph", "assets/a.pdf"],
   ["![paper](file:docs/../Assets/a.pdf)", "md", "graph", "Assets/a.pdf"],

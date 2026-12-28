@@ -865,7 +865,7 @@ try {
   const queryFilterSelector = `[data-block-id="${queryFilterBlockId}"] .query-block`;
   const openQueryView = async () => {
     await browser.$(`${queryFilterSelector} .qc-actions > summary`).click();
-    await browser.$("//*[@class='qc-menu']//button[normalize-space()='View']").click();
+    await browser.$("//*[contains(concat(' ',@class,' '),' qc-menu ')]//button[normalize-space()='View']").click();
     await browser.$(`${queryFilterSelector} .qc-panel [aria-label="Query view"]`).waitForExist({ timeout: 5_000 });
   };
   await openQueryView();

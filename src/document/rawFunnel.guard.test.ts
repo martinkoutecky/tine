@@ -1,3 +1,4 @@
+import { blockNow } from "../tests/shownNow.test.support";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -101,7 +102,7 @@ describe("block raw writes go through the raw-change funnel (BIGLOAD-090b)", () 
 // forms that cannot change structure leave the revision alone.
 describe("structureRevision follows every structural write (BIGLOAD-090b)", () => {
   afterEach(resetStore);
-  const row = (id: string, children: string[] = []): Node => ({ id, raw: id, children, collapsed: false, parent: null, page: "P" });
+  const row = (id: string, children: string[] = []): Node => ({ id, raw: id, children, collapsed: false, parent: null, page: "P", ...blockNow() });
   it("moves on producer, merge and children/parent writes, not on raw or fold fields", () => {
     setDoc("byId", { a: row("a", ["b"]), b: row("b") });
     const moved = (write: () => void) => { const before = structureRevision(); write(); return structureRevision() !== before; };

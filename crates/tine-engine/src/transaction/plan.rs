@@ -91,7 +91,7 @@ impl PagePlan<'_> {
                     ))
                 })?;
                 op.creation_checks
-                    .push((destination.clone(), None, Some(prepared.src)));
+                    .push((destination.clone(), true, Some(prepared.src)));
                 op.pages.push((
                     destination.clone(),
                     HostEffect::Write(bytes.into()),
@@ -109,11 +109,8 @@ impl PagePlan<'_> {
                     )));
                 }
                 if old.is_none() && new.is_some() {
-                    let name = match step {
-                        Step::Save { doc, .. } => Some(doc.name.clone()),
-                        _ => None,
-                    };
-                    op.creation_checks.push((page.clone(), name, None));
+                    let raw = !matches!(step, Step::Save { .. });
+                    op.creation_checks.push((page.clone(), raw, None));
                 }
                 if prepared.opaque_rev.is_some() {
                     return Err(Why::Refused(Refusal::InvalidTarget(

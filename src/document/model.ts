@@ -5,7 +5,7 @@ import { ChangeKeyRegistry } from "../changeKeyRegistry";
 import { existingBlockId } from "../blockIdentity";
 import { graphConfig } from "../graphSession";
 import { graphConfigUnreadable } from "../graphConfig";
-import { bindLivePage, ownerFilePath, type BoundPage, type LivePagePostings } from "../names";
+import { bindLivePage, exactAuthoredId, ownerFilePath, type BoundPage, type LivePagePostings } from "../names";
 import { page_file_format } from "../interface/wasm/lsdoc_wasm.js";
 import { childrenSheetConfig, facetsOf, flushFacetOwners } from "../text";
 import { beginResultsChange } from "./queryResultsEpoch";
@@ -22,6 +22,11 @@ export interface Node {
   raw: string;
   /** Raw bytes from the loaded DTO; unchanged blocks keep their trailing space on save. */
   loadedRaw?: string;
+  /** The page clock when another program's text last gave this block another text, or left open whether it is the block
+   * that was shown (`givenAt`), and when it last changed what stands below it (`underAt`). `marksOf` decides both; whoever
+   * waited compares them with the clock at its start (`stands`). What the user does moves neither. */
+  givenAt: number;
+  underAt: number;
   collapsed: boolean;
   parent: string | null; // null = a root of its page
   page: string; // owning page name
@@ -52,6 +57,8 @@ export interface FeedPage {
   id?: string;
   day?: number;
   proposalPath?: string;
+  /** The page clock when the page came into memory. */
+  loadedAt: number;
 }
 
 export interface DocState {
@@ -211,19 +218,6 @@ function writeDocument(pages: readonly string[] | null, wholePages: boolean, arg
   });
 }
 
-// Monotonic per-block count of SOURCE collapse writes (writeCollapsed and the
-// descendants batch). Query bulk-fold requests capture these generations so a
-// delayed result cannot apply an old fold over a newer source change (GH #792).
-// Never persisted; cleared with the working set. Embeds follow source folds.
-const [collapseEpochState, setCollapseEpochState] = createStore<{ byId: Record<string, number> }>({ byId: {} });
-export const collapseEpochOf = (id: string): number => collapseEpochState.byId[id] ?? 0;
-export function bumpCollapseEpochs(ids: readonly string[]): void {
-  setCollapseEpochState("byId", produce((epochs) => {
-    for (const id of ids) epochs[id] = (epochs[id] ?? 0) + 1;
-  }));
-}
-export const clearCollapseEpochs = (): void => setCollapseEpochState("byId", {});
-
 export type ReadonlyNode = Readonly<Omit<Node, "children">> & { readonly children: readonly string[] };
 export type ReadonlyFeedPage = Readonly<Omit<FeedPage, "roots">> & { readonly roots: readonly string[] };
 
@@ -297,12 +291,17 @@ export function someBlockInTrees(roots: readonly string[], test: (n: ReadonlyNod
   });
 }
 
+function nodeAuthoredId(raw: string, id: string): string | null {
+  const authored = existingBlockId(raw, formatForBlock(id));
+  return authored === null ? null : exactAuthoredId(authored);
+}
+
 function updateAuthoredIdentity(id: string): void {
   const node = doc.byId[id];
   const index = node && authoredIdentityPages.get(node.page);
   if (!index || !index.byNode.has(id)) return;
   const before = index.byNode.get(id)!;
-  const after = existingBlockId(node.raw, formatForBlock(id));
+  const after = nodeAuthoredId(node.raw, id);
   if (before === after) return;
   if (before !== null) {
     const claims = index.claims.get(before)!;
@@ -360,7 +359,7 @@ export function bindPageClaims(
             if (next.byNode.has(id)) continue;
             const node = doc.byId[id];
             if (!node || node.page !== page) continue;
-            const authored = existingBlockId(node.raw, formatForBlock(id));
+            const authored = nodeAuthoredId(node.raw, id);
             next.byNode.set(id, authored);
             if (authored !== null) {
               const claims = next.claims.get(authored) ?? new Set<string>();

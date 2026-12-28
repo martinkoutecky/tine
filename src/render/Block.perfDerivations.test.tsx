@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
@@ -58,11 +59,11 @@ const N = 12;
 const ids = Array.from({ length: N }, (_, i) => `b${i}`);
 
 function node(id: string, raw: string): StoreNode {
-  return { id, raw, collapsed: false, parent: null, page: "Perf", children: [] };
+  return { id, raw, collapsed: false, parent: null, page: "Perf", children: [], ...blockNow() };
 }
 
 function page(roots: string[]): FeedPage {
-  return { name: "Perf", kind: "page", title: "Perf", preBlock: null, roots, format: "md", readOnly: false, guide: false };
+  return { name: "Perf", kind: "page", title: "Perf", preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() };
 }
 
 function mountPage(raws: string[]) {

@@ -13,7 +13,10 @@ graph-tineoutline-can-only-open-folders-inside-on = TineOutline فقط می‌ت
 graph-pdf-changes-couldn-t-be-saved-the = تغییرات PDF ذخیره نشد؛ گراف کنونی همچنان باز است.
 graph-a-rename-is-still-running-switch = تغییر نامی هنوز در جریان است؛ پس از پایان آن گراف را عوض کنید.
 graph-waiting-for-tine-to-finish-saving = منتظر پایان ذخیرهٔ «{ $saving }» پیش از باز کردن این گراف…
-graph-recovered-unsaved-edits-on-page-s-tine = ویرایش‌های ذخیره‌نشدهٔ { $count } صفحه بازیابی شد و Tine در حال ذخیرهٔ آن‌هاست: { $pages }.
+graph-recovered-unsaved-edits-on-page-s-tine = { $more ->
+    [0] ویرایش‌های ذخیره‌نشدهٔ { $count } صفحه بازیابی شد و Tine در حال ذخیرهٔ آن‌هاست: { $pages }.
+   *[other] ویرایش‌های ذخیره‌نشدهٔ { $count } صفحه بازیابی شد و Tine در حال ذخیرهٔ آن‌هاست: { $pages }، و { $more } صفحهٔ دیگر.
+    }
 graph-page-s-still-have-edits-that-are = { $count } صفحه هنوز ویرایش‌هایی دارد که روی دیسک نیست؛ Tine به ذخیرهٔ آن‌ها ادامه می‌دهد: { $pages }.
 graph-tine-left-unreadable-crash-recovery-file-s-in-place = Tine { $count } فایل بازیابی خرابی ناخوانا را سر جایش گذاشت: { $files }.
 graph-crash-recovery-is-off-for-this-graph = بازیابی پس از خرابی برای این گراف خاموش است: { $unavailable }. ویرایش‌ها همچنان ذخیره می‌شوند.
@@ -45,7 +48,6 @@ graph-created-the-graph-at-and-focused-its = گراف در { $root } ساخته 
 graph-created-the-graph-at-it-is = گراف در { $root } ساخته شد. از قبل باز است.
 graph-created-and-opened-the-graph-at = گراف در { $root } ساخته و باز شد.
 root-recovery-notice = ویرایش‌های ذخیره‌نشده از { $location } هنوز روی این دستگاه هستند. گراف شاید جابه‌جا شده یا در دسترس نباشد (مثلاً درایو جداشده). فقط اگر این ویرایش‌ها متعلق به این گراف‌اند بازیابی کنید.
-root-recovery-earlier-location = مکان ناشناخته‌ای از گراف
 owner-protection-title = محافظت تک‌نویسنده و خط فرمان در دسترس نیستند
 owner-protection-editable = می‌توانید به ویرایش ادامه دهید. فرایند دیگری از Tine هم ممکن است در این گراف بنویسد. Tine هر چند ثانیه محافظت را دوباره امتحان می‌کند.
 owner-protection-reason-namespace = Tine نمی‌تواند از پوشهٔ هماهنگی خصوصی این حساب استفاده کند.
@@ -107,3 +109,4 @@ graph-move-refused = { $reason ->
     [not-opened] گراف جابه‌جا نشد: Tine نتوانست به نسخهٔ تازه برود؛ آن نسخه در { $detail } می‌ماند.
    *[failed] گراف جابه‌جا نشد. ({ $detail })
     }
+root-recovery-look = دیدن متن‌ها

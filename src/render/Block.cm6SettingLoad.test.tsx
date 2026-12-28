@@ -1,12 +1,17 @@
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { preloadCm6Editor } from "../editor/EditorGate";
-beforeAll(preloadCm6Editor);
-import { For } from "solid-js";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { For, onMount } from "solid-js";
 import { render } from "solid-js/web";
 
-// Own the real preference even in the opt-in CM6 census.
+// Whether the CM6 code was ever asked for: it starts absent, as in a window that has just opened.
+const engine = vi.hoisted(() => ({ requested: vi.fn() }));
+vi.mock("../editor/Cm6BlockEditor", async original => { engine.requested(); return original(); });
 vi.mock("../appIdentity", () => ({ APP_UPDATE_CHANNEL: "beta", APP_PRODUCT_NAME: "Tine" }));
-vi.unmock("../editor/cm6Setting");
+// Own the real preference. Off at import keeps the setup hooks from loading the CM6 code.
+vi.mock("../editor/cm6Setting", async original => {
+  const setting = await original<typeof import("../editor/cm6Setting")>();
+  setting.setCm6EditorEnabled(false);
+  return setting;
+});
 
 import { Block, SurfaceContext } from "./BlockView";
 import { backend } from "../interface/backend";
@@ -14,14 +19,13 @@ import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { endEdit, startEditing } from "../document/editorController";
 import { maybeEditorIn } from "../tests/editorDriver";
+import { preloadChosenEditor } from "../editor";
+import { preloadCm6Editor } from "../editor/EditorGate";
 import { cm6EditorEnabled, initCm6EditorSetting, setCm6EditorEnabled } from "../editor/cm6Setting";
 
 let dispose: (() => void) | undefined;
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
-const kinds = (host: HTMLElement) => {
-  const kind = maybeEditorIn(host)?.kind;
-  return { cm6: kind === "cm6", textarea: kind === "textarea" };
-};
+const kind = (host: HTMLElement) => maybeEditorIn(host)?.kind ?? "none";
 
 beforeEach(() => {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
@@ -43,46 +47,59 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-it.each([false, true])("the first editor waits for the stored CM6 choice %s", async stored => {
-  setCm6EditorEnabled(true);
+function show(start?: () => void): HTMLElement {
+  loadSingle({ name: "Slow load", title: "Slow load", kind: "page", format: "md", pre_block: null,
+    blocks: [{ id: "only", raw: "hello", collapsed: false, children: [] }] });
+  const host = document.createElement("div"); document.body.append(host);
+  dispose = render(() => {
+    start?.();
+    return <SurfaceContext.Provider value="main">
+      <For each={loadedPage("Slow load")?.roots}>{id => <Block id={id} />}</For>
+    </SurfaceContext.Provider>;
+  }, host);
+  return host;
+}
+
+// Off runs first: the CM6 code, once asked for, stays for the rest of the file.
+it.each([false, true])("an edit during the window's first read of the choice %s has the text box at once", async stored => {
+  setCm6EditorEnabled(true); // the value before anything is read
   await flush();
   // A big graph keeps the backend busy at launch: the reply to the startup read lands after the first click.
   let reply!: (value: boolean) => void;
   vi.spyOn(backend(), "getAppBool").mockReturnValue(new Promise<boolean>(resolve => { reply = resolve; }));
-  const loading = initCm6EditorSetting();
-  expect(cm6EditorEnabled()).toBe(true);
-
-  loadSingle({ name: "Slow load", title: "Slow load", kind: "page", format: "md", pre_block: null,
-    blocks: [{ id: "only", raw: "hello", collapsed: false, children: [] }] });
-  const host = document.createElement("div"); document.body.append(host);
-  dispose = render(() => <SurfaceContext.Provider value="main">
-    <For each={loadedPage("Slow load")?.roots}>{id => <Block id={id} />}</For>
-  </SurfaceContext.Provider>, host);
+  let loading!: Promise<void>;
+  let loaded!: () => Promise<void> | undefined;
+  // App.tsx's start order.
+  const host = show(() => {
+    onMount(() => { loading = initCm6EditorSetting(); });
+    loaded = preloadChosenEditor();
+  });
   await flush();
   startEditing("only", 0, null);
-  await flush();
-  // Not the default engine: the editor waits for the reply instead of mounting on the default.
-  expect(kinds(host)).toEqual({ cm6: false, textarea: false });
+  expect.soft(kind(host)).toBe("textarea");
 
   reply(stored);
   await loading;
+  await loaded();
   await flush();
   expect(cm6EditorEnabled()).toBe(stored);
-  expect(kinds(host)).toEqual({ cm6: stored, textarea: !stored });
+  expect(kind(host)).toBe("textarea"); // this edit keeps its editor
   expect(maybeEditorIn(host)!.value()).toBe("hello");
   expect(maybeEditorIn(host)!.selection()).toEqual([0, 0]);
+  expect(engine.requested).toHaveBeenCalledTimes(stored ? 1 : 0);
+
+  endEdit("page-navigation");
+  startEditing("only", 0, null);
+  expect(kind(host)).toBe(stored ? "cm6" : "textarea");
 });
 
-it("opens at once with the current engine when nothing is being read", async () => {
-  vi.spyOn(backend(), "getAppBool").mockResolvedValue(false);
+it.each([false, true])("an edit during a read again, after another window's change, has the choice %s it has, at once", async known => {
+  await preloadCm6Editor();
+  vi.spyOn(backend(), "getAppBool").mockResolvedValue(known);
   await initCm6EditorSetting();
-  loadSingle({ name: "Quiet", title: "Quiet", kind: "page", format: "md", pre_block: null,
-    blocks: [{ id: "q", raw: "hello", collapsed: false, children: [] }] });
-  const host = document.createElement("div"); document.body.append(host);
-  dispose = render(() => <SurfaceContext.Provider value="main">
-    <For each={loadedPage("Quiet")?.roots}>{id => <Block id={id} />}</For>
-  </SurfaceContext.Provider>, host);
-  startEditing("q", 0, null);
-  await flush();
-  expect(kinds(host)).toEqual({ cm6: false, textarea: true });
+  vi.spyOn(backend(), "getAppBool").mockReturnValue(new Promise<boolean>(() => {}));
+  void initCm6EditorSetting();
+  const host = show();
+  startEditing("only", 0, null);
+  expect(kind(host)).toBe(known ? "cm6" : "textarea");
 });

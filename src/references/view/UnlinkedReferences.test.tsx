@@ -1,8 +1,9 @@
+import { blockNow, pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { createSignal } from "solid-js";
 import { backend } from "../../interface/backend";
-import type { RefGroup } from "../../types";
+import type { WireGroup } from "../../types";
 import { resetStore } from "../../document";
 import { setDoc } from "../../document/model";
 import { editingId, endEdit } from "../../document/editorController";
@@ -54,7 +55,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
           collapsed: false,
           parent: null,
           page: "Source",
-          children: [],
+          children: [], ...blockNow(),
         },
       },
       pages: [{
@@ -66,7 +67,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
         id: path,
         format: "md",
         readOnly: false,
-        guide: false,
+        guide: false, ...pageNow(),
       }],
       feed: ["Source"],
       loaded: true,
@@ -111,9 +112,9 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
     // D-10: the unlinked answer is an O(blocks) scan plus up to 32 MiB of rows.
     // Like OG's foldable (reference.cljs:280-292), a collapsed section neither
     // reads it nor registers a live matcher; expansion shows a loading state.
-    let resolve!: (groups: RefGroup[]) => void;
+    let resolve!: (groups: WireGroup[]) => void;
     const request = vi.spyOn(backend(), "getUnlinkedRefs").mockImplementation(
-      () => new Promise<RefGroup[]>((done) => { resolve = done; }).then(answer => ({ rev: "0", answer }))
+      () => new Promise<WireGroup[]>((done) => { resolve = done; }).then(answer => ({ rev: "0", answer }))
     );
     const host = backend();
     const register = host.registerUnlinkedReference
@@ -162,7 +163,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
   it("shows bounded highlighted evidence and unmounts collapsed page groups", async () => {
     const text = `${"before ".repeat(50)}Target${" after".repeat(50)}`;
     const start = text.indexOf("Target");
-    const groups: RefGroup[] = ["One", "Two"].map((page, index) => ({
+    const groups: WireGroup[] = ["One", "Two"].map((page, index) => ({
       page,
       kind: "page",
       blocks: [{ id: `b${index}`, raw: text, collapsed: false, children: [] }],
@@ -239,7 +240,7 @@ describe("Unlinked References evidence and disclosure (GH #144/#145)", () => {
         total: 70,
         truncated: true,
       }],
-    } as unknown as RefGroup] });
+    } as unknown as WireGroup] });
     const root = document.createElement("div");
     document.body.appendChild(root);
     const dispose = render(() => <UnlinkedReferences name="Target" />, root);

@@ -69,6 +69,7 @@ pub mod statistics;
 pub mod text;
 #[allow(missing_docs)]
 pub mod tql;
+mod tql_scan;
 #[allow(missing_docs)]
 pub mod view;
 #[allow(missing_docs)]
@@ -123,6 +124,19 @@ pub enum SourceRefusal {
     TooLarge,
     /// Boolean parentheses exceed the parser depth limit.
     TooDeep,
+}
+
+impl SourceRefusal {
+    /// What a published page says in the query's place.
+    pub fn published_message(self) -> String {
+        match self {
+            SourceRefusal::TooLarge => format!(
+                "Query source exceeds the {} KiB publication limit.",
+                QUERY_SOURCE_MAX_BYTES / 1024
+            ),
+            SourceRefusal::TooDeep => "Query nesting is too deep to publish safely.".into(),
+        }
+    }
 }
 
 /// Admit a query before parsing or storing its source in a cache key.

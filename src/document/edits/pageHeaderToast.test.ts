@@ -2,6 +2,7 @@
 // valid key:: value lines" toasted (x2) on a journal with no page properties.
 // Two ways a block that is not the page header reached that toast, one test
 // each, driven through the real save path (pageToDto -> host -> admission).
+import { blockNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initParser } from "../../text/parse";
 import { clearSeededFacets } from "../../text/facets";
@@ -42,7 +43,7 @@ const block = (id: string, raw: string) => ({ id, raw, collapsed: false, childre
  * above it. No edit produces it since GH #210 F1, so it is built directly. */
 function pushBelowAnEmptyBlock(id: string) {
   const page = doc.byId[id].page;
-  setDoc("byId", "pushed-e0", { id: "pushed-e0", raw: "", collapsed: false, parent: null, page, children: [] });
+  setDoc("byId", "pushed-e0", { id: "pushed-e0", raw: "", collapsed: false, parent: null, page, children: [], ...blockNow() });
   setDoc("pages", (p) => p.name === page, "roots", (roots) => ["pushed-e0", ...roots]);
 }
 const headerToasts = () => toasts().filter((t) => /page propert|Page-header/i.test(t.message));

@@ -3,8 +3,8 @@ import { isGuide } from "../names";
 import { msg, t, renderEnglish } from "../i18n";
 import { reportUiFailure } from "../uiFailure";
 import { backend } from "../interface";
-import { parseBlockPos, routeStateHandler } from "./routeTypes";
-import { blockPositionRef } from "../document";
+import { PDF_VIEW, parseBlockPos, routeStateHandler } from "./routeTypes";
+import { blockPositionRef, type PageFollower } from "../document";
 import { bindingOwner, readOwned, writeOwned, type WriteOwner } from "../owned";
 import { dismissToast, pushToastUnique } from "../toasts";
 import { isSinglePaneShell } from "./viewportClass";
@@ -12,12 +12,12 @@ import { installSessionPersistence } from "./sessionPersistence";
 import { mintPdfViewId, sameRoute, type PaneSnapshot, type SerializedTab } from "./router";
 import {
   allPaneIds,
-  feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter,
+  feedPaneId, focusedPaneId, layoutPaneIds, layoutRoot, layoutWindowIds, mainLayoutEpoch, mainRouter, paneRouter, paneRouters,
   resetPaneLayoutToSingle, restorePaneLayout, type LayoutNode,
 } from "./panes";
 import type { Route } from "./routeTypes";
 import type { WindowGeometry } from "../interface/ipc.gen";
-import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages } from "../ui";
+import { applySidebarSession, favoritesSectionExpanded, clearLegacyRecentSource, legacyRecentPages, recentSectionExpanded, recentPages, rightSidebar, rightSidebarOpen, sidebarOpen, type SidebarItem, type RecentItem, type SidebarSessionState, sanitizeRecent, setRecentPages, recentAfterRename, cardsAfterRename } from "../ui";
 import { MAIN_WINDOW_ID, MAX_WORKSPACE_WINDOWS } from "../windowRealm";
 
 export type PersistedLayoutNode =
@@ -110,8 +110,12 @@ function sessionSnapshotToken(): string {
     key === "scrolls" ? value.map((offset: number | null) => offset ?? 0) : value);
 }
 
-export function setSessionWorkspaceId(id: string | null): void { currentWorkspaceId = id; }
-export function discardWorkspaceRestoreEvidence(): void { restoreEvidence = null; restoredWorkspaceId = null; restoredSessionPresent = null; }
+/** Null: no workspace is active, and the evidence for restoring one is gone too. */
+export function setSessionWorkspaceId(id: string | null): void {
+  currentWorkspaceId = id;
+  if (id === null) discardWorkspaceRestoreEvidence();
+}
+function discardWorkspaceRestoreEvidence(): void { restoreEvidence = null; restoredWorkspaceId = null; restoredSessionPresent = null; }
 
 /** Capture one startup recovery decision before the registry read and clear the
  * session's workspace ID until a registry is installed. On landing,
@@ -121,7 +125,6 @@ export function discardWorkspaceRestoreEvidence(): void { restoreEvidence = null
  * malformed parked sessions reject. */
 export function prepareWorkspaceRecovery(): (activeId: string, parked: PersistedSession) => PersistedSession {
   const evidence = restoreEvidence;
-  restoreEvidence = null;
   const beforeClear = sessionSnapshotToken();
   const beforeClearIntent = intentToken();
   const intervened = !!evidence && (!evidence.owner() || evidence.snapshot !== beforeClear || evidence.intent !== beforeClearIntent);
@@ -167,17 +170,13 @@ function validRoute(r: unknown, seenViewIds: Set<string>): Route | null {
   if (o.kind === "pdf") {
     const malformed = !(typeof o.viewId === "string" && o.viewId.length > 0 && o.viewId.length <= 128
       && typeof o.filename === "string" && o.filename.length > 0 && o.filename.length <= 4096
-      && typeof o.label === "string" && o.label.length <= 4096
-      && (o.page === undefined || (Number.isSafeInteger(o.page) && Number(o.page) > 0 && Number(o.page) <= 5000))
-      && (o.scale === undefined || (typeof o.scale === "number" && Number.isFinite(o.scale)
-        && o.scale >= 0.05 && o.scale <= 20)));
+      && typeof o.label === "string" && o.label.length <= 4096);
     if (malformed) return { kind: "invalid", get title() { return t("session-unavailable-pdf"); },
       message: "This saved PDF tab is malformed and was not opened." };
     const viewId = seenViewIds.has(o.viewId as string) ? mintPdfViewId(seenViewIds) : o.viewId as string;
     seenViewIds.add(viewId);
     return { kind: "pdf", viewId, filename: o.filename as string, label: o.label as string,
-      ...(o.page !== undefined ? { page: Number(o.page) } : {}),
-      ...(o.scale !== undefined ? { scale: Number(o.scale) } : {}) };
+      ...PDF_VIEW.place(o) };
   }
   if (o.kind === "written") {
     if (typeof o.text !== "string" || !o.text.trim() || o.text.length > 4096 || isGuide(o.text)
@@ -256,45 +255,6 @@ function currentRoute(t: SerializedTab): Route {
   return t.history[Math.min(Math.max(0, t.pos | 0), t.history.length - 1)];
 }
 
-function previousPageRoute(t: SerializedTab): Route | null {
-  for (let i = t.pos - 1; i >= 0; i--) {
-    const r = t.history[i];
-    if (r?.kind === "page") return r;
-  }
-  for (const r of t.history) {
-    if (r?.kind === "page") return r;
-  }
-  return null;
-}
-
-function sanitizeJournals(snapshot: PaneSnapshot, journalsSeen: { value: boolean }): PaneSnapshot | null {
-  const kept: (SerializedTab | null)[] = [];
-  const scrolls: (number | null)[] = [];
-  let activeIndex = 0;
-  snapshot.tabs.forEach((tab, i) => {
-    kept.push(null);
-    const active = currentRoute(tab);
-    let next = tab;
-    if (active.kind === "journals") {
-      if (journalsSeen.value) {
-        const repl = previousPageRoute(tab);
-        if (!repl) return;
-        const history = [...tab.history];
-        history[tab.pos] = repl;
-        next = { ...tab, history };
-      } else {
-        journalsSeen.value = true;
-      }
-    }
-    if (i === snapshot.activeIndex) activeIndex = scrolls.length;
-    kept[i] = next;
-    scrolls.push(snapshot.scrolls?.[i] ?? null);
-  });
-  const tabs = compactTabs(snapshot.tabs, kept);
-  if (!tabs.length) return null;
-  return { tabs, activeIndex: Math.min(activeIndex, tabs.length - 1), scrolls };
-}
-
 /** Restore bounds for a persisted pane layout (og C, I-22). A session or
  * workspace blob is device input that another build or a sync tool may have
  * written; a split nested past the depth bound, or any node past the node budget
@@ -307,7 +267,6 @@ const MAX_LAYOUT_NODES = 2 * 64 - 1;
 function parseLayoutNode(
   raw: unknown,
   snapshots: Map<string, PaneSnapshot>,
-  journalsSeen: { value: boolean },
   seenViewIds: Set<string>,
   depth = 0,
   visited = { nodes: 0 },
@@ -320,16 +279,14 @@ function parseLayoutNode(
     if (!paneId) return null;
     const snap = parseSnapshotValue(o, seenViewIds);
     if (!snap) return null;
-    const sanitized = sanitizeJournals(snap, journalsSeen);
-    if (!sanitized) return null;
-    snapshots.set(paneId, sanitized);
+    snapshots.set(paneId, snap);
     return { kind: "pane", paneId };
   }
   if (o.kind === "split") {
     if (o.dir !== "row" && o.dir !== "col") return null;
     const children = Array.isArray(o.children) ? o.children : [];
-    const a = parseLayoutNode(children[0], snapshots, journalsSeen, seenViewIds, depth + 1, visited);
-    const b = parseLayoutNode(children[1], snapshots, journalsSeen, seenViewIds, depth + 1, visited);
+    const a = parseLayoutNode(children[0], snapshots, seenViewIds, depth + 1, visited);
+    const b = parseLayoutNode(children[1], snapshots, seenViewIds, depth + 1, visited);
     if (a && b) {
       const ratio = typeof o.ratio === "number" ? Math.min(0.85, Math.max(0.15, o.ratio)) : 0.5;
       return { kind: "split", dir: o.dir, ratio, children: [a, b] };
@@ -423,7 +380,7 @@ function parseWindows(raw: unknown, claimed: Set<string>, seenViewIds: Set<strin
     const o = entry as Record<string, unknown>;
     const snapshots = new Map<string, PaneSnapshot>();
     const views = new Set(seenViewIds);
-    const layout = parseLayoutNode(o.layout, snapshots, { value: false }, views);
+    const layout = parseLayoutNode(o.layout, snapshots, views);
     if (!layout || !snapshots.size) continue;
     const ids = layoutPaneIds(layout);
     if (ids.includes("main") || ids.some((id) => claimed.has(id))) continue;
@@ -558,7 +515,7 @@ export function parsePersistedSession(raw: string): {
     const seenViewIds = new Set<string>();
     if (s.layout && !singlePane) {
       const snapshots = new Map<string, PaneSnapshot>();
-      const layout = parseLayoutNode(s.layout, snapshots, { value: false }, seenViewIds);
+      const layout = parseLayoutNode(s.layout, snapshots, seenViewIds);
       if (layout && snapshots.size) {
         return {
           layout,
@@ -572,7 +529,7 @@ export function parsePersistedSession(raw: string): {
     }
     if (s.layout && singlePane) {
       const snapshots = new Map<string, PaneSnapshot>();
-      const parsed = parseLayoutNode(s.layout, snapshots, { value: false }, seenViewIds);
+      const parsed = parseLayoutNode(s.layout, snapshots, seenViewIds);
       if (parsed && snapshots.size) {
         const feedId =
           [...snapshots].find(([, snap]) =>
@@ -643,6 +600,43 @@ export function applyParsedSession(parsed: NonNullable<ReturnType<typeof parsePe
   }
   windowSession?.open(parsed.windows);
   retained = parsed.retained ? { ...parsed.retained, epoch: mainLayoutEpoch() } : null;
+}
+
+/** `saved` (a session, or a part of one) with every page it names followed by a rename's map, or the same object when
+ * it names none. Recent and the sidebar follow as the shown ones do; everywhere else a page is a route. O(saved). */
+export function followPagesInSession<T>(saved: T, follow: PageFollower): T {
+  const walk = (value: unknown, field?: string): unknown => {
+    if (value instanceof Map) {
+      const next = new Map([...value].map(([key, part]) => [key, walk(part)]));
+      return [...next].some(([key, part]) => part !== value.get(key)) ? next : value;
+    }
+    if (Array.isArray(value)) {
+      if (field === "recentPages") return recentAfterRename(value, follow);
+      if (field === "rightSidebarItems") return cardsAfterRename(value, follow);
+      const next = value.map((part) => walk(part));
+      return next.some((part, i) => part !== value[i]) ? next : value;
+    }
+    if (!value || typeof value !== "object") return value;
+    const was = value as Record<string, unknown>;
+    if (was.kind === "page" && typeof was.name === "string" && (was.pageKind === "page" || was.pageKind === "journal")) {
+      const to = follow({ name: was.name, pageKind: was.pageKind, path: was.path as string | undefined });
+      if (!to) return value;
+      const { path: _moved, ...route } = was;
+      return { ...route, ...to };
+    }
+    const next = Object.fromEntries(Object.entries(was).map(([key, part]) => [key, walk(part, key)]));
+    return Object.keys(was).some((key) => next[key] !== was[key]) ? next : value;
+  };
+  return walk(saved) as T;
+}
+
+/** Every pane follows: the shown ones, and the panes and windows a single-pane start keeps without showing them. */
+export function rewritePagesAcrossPanes(follow: PageFollower): void {
+  for (const router of paneRouters()) router.rewritePages(follow);
+  const next = followPagesInSession(retained, follow);
+  if (next === retained) return;
+  retained = next;
+  scheduleSessionSave();
 }
 
 let sessionSaveFailure: { id: number; message: string } | null = null;

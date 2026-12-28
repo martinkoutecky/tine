@@ -112,3 +112,14 @@ it("catches each form it claims", () => {
   expect(uses([["src/journalsNavigation.ts", 'openRouteInOtherPane({ kind: "journals" });\nopenInNewTab({ kind: "journals" });']]))
     .toEqual(["src/journalsNavigation.ts:1: openRouteInOtherPane", "src/journalsNavigation.ts:2: openInNewTab"]);
 });
+
+// The one-feed rule lives in the router's `commit`; a second writer of the pane's tabs would bypass it.
+it("writes a pane's tabs and selection only in commit", () => {
+  const router = readFileSync("src/navigation/router.ts", "utf8");
+  const start = router.indexOf("  function commit(");
+  const body = router.slice(start, router.indexOf("\n  }\n", start));
+  for (const writer of ["setTabs(", "setActiveId("]) {
+    expect(router.split(writer).length).toBe(2);
+    expect(body).toContain(writer);
+  }
+});

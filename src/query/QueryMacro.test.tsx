@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { flushChangeKeys } from "../changeKeys";
 import { maybeEditorIn } from "../tests/editorDriver";
@@ -9,7 +10,7 @@ import { clearResultFolds, copyIn, folded, resultView } from "../actions";
 import { ContextMenu } from "../actions/ContextMenu";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { blockProperty, loadedPage, resetStore, setRaw, undo } from "../document";
+import { blockProperty, loadedPage, resetStore, setRaw, undo, undoTopTag } from "../document";
 import { type FeedPage, type Node as StoreNode } from "../document/model";
 import { doc, setDoc } from "../document/model";
 import { current as currentRouter } from "../navigation";
@@ -100,12 +101,12 @@ function page(roots: string[]): FeedPage {
     roots,
     format: "md",
     readOnly: false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string, parent: string | null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 function queryGroups(ids: string[]): RefGroup[] {
@@ -120,7 +121,7 @@ function queryGroups(ids: string[]): RefGroup[] {
         children: [],
         marker: doc.byId[id].raw.startsWith("TODO") ? "TODO" : undefined,
         properties: [["owner", "Martin"]],
-      })),
+      })), ...readNow(),
     },
   ];
 }
@@ -207,13 +208,13 @@ describe("QueryMacro sheet integration", () => {
     vi.mocked(backend().queryRun).mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Cold source", kind: "page", ...org,
       blocks: [{ id: "cold-org", raw: "/Org title/\n:PROPERTIES:\n:CUSTOM: value\n:END:",
-        children: [], collapsed: false }],
+        children: [], collapsed: false }], ...readNow(),
     }, {
       page: "Cold Markdown source", kind: "page", ...markdown,
-      blocks: [{ id: "cold-md", raw: "_Markdown title_", children: [], collapsed: false }],
+      blocks: [{ id: "cold-md", raw: "_Markdown title_", children: [], collapsed: false }], ...readNow(),
     }, {
       page: "Unknown source", kind: "page",
-      blocks: [{ id: "pathless", raw: "_Literal title_", children: [], collapsed: false }],
+      blocks: [{ id: "pathless", raw: "_Literal title_", children: [], collapsed: false }], ...readNow(),
     }]) });
     const { root, dispose } = mount(() => <QueryMacro body={body} blockId="query" />);
     try {
@@ -666,37 +667,28 @@ describe("QueryMacro sheet integration", () => {
       expect(root.querySelector(".query-title-input")).not.toBeNull();
     } finally { dispose(); }
   });
-  it("collapses and expands all List result trees through saved collapsed properties", async () => {
+  it("the menu's Collapse all and Expand all fold the List rows in the view and write nothing", async () => {
     loadQueryDoc("{{query (task TODO)}}");
     setDoc("byId", "todo", "children", ["child"]);
     setDoc("byId", "child", node("child", "Child of result", "todo"));
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       await settleQuery();
+      const raw = doc.byId.todo.raw, step = undoTopTag();
+      const child = () => root.querySelector('.query-group [data-block-id="child"]');
       const click = async (label: string) => {
         const details = root.querySelector<HTMLDetailsElement>(".qc-actions")!;
         details.open = true; details.dispatchEvent(new Event("toggle")); await tick();
         const id = details.querySelector("summary")!.getAttribute("aria-controls")!;
         const folds = [...document.getElementById(id)!.querySelectorAll<HTMLButtonElement>("button")].filter(button => ["Collapse all", "Expand all"].includes(button.textContent ?? ""));
-        expect(folds).toHaveLength(1);
-        const button = [...document.getElementById(id)!.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === label);
-        expect(button).toBeDefined(); button!.click();
+        expect(folds.filter(button => !button.disabled).map(button => button.textContent)).toEqual([label]);
+        folds.find(button => button.textContent === label)!.click();
       };
       await click("Collapse all");
-      await vi.waitFor(() => expect(blockProperty("todo", "collapsed")).toBe("true"));
-      expect(root.querySelector('.query-group [data-block-id="child"]')).toBeNull();
-      undo();
-      // The undo's save publishes; its summary names this query (the result's
-      // page changed). Local document changes alone no longer rerun a mounted
-      // query (D-20261102-PERF row 3); this test host has no publication feed.
-      flushChangeKeys();
-      await vi.waitFor(() => expect(root.querySelector('.query-group [data-block-id="child"]')).not.toBeNull());
-      await click("Collapse all");
-      await vi.waitFor(() => expect(blockProperty("todo", "collapsed")).toBe("true"));
+      await vi.waitFor(() => expect(child()).toBeNull());
       await click("Expand all");
-      await vi.waitFor(() => expect(doc.byId.todo.collapsed).toBe(false));
-      expect(blockProperty("todo", "collapsed")).toBeNull();
-      await vi.waitFor(() => expect(root.querySelector('.query-group [data-block-id="child"]')).not.toBeNull());
+      await vi.waitFor(() => expect(child()).not.toBeNull());
+      expect([doc.byId.todo.raw, doc.byId.todo.collapsed, undoTopTag()]).toEqual([raw, false, step]);
     } finally { dispose(); }
   });
   it("marks its results busy while a graph change has not yet re-run them", async () => {
@@ -847,7 +839,7 @@ describe("QueryMacro sheet integration", () => {
     loadQueryDoc("{{query (task TODO)}}");
     renderedBlocks.add("query");
     mockRun(Array.from({ length: 100 }, (_, index) => ({
-      page: `Result ${index}`, kind: "page", blocks: [{ id: `result-${index}`, raw: "TODO found", children: [], collapsed: false }],
+      page: `Result ${index}`, kind: "page", blocks: [{ id: `result-${index}`, raw: "TODO found", children: [], collapsed: false }], ...readNow(),
     })));
     const frames = new Map<number, FrameRequestCallback>();
     let serial = 0;
@@ -886,7 +878,7 @@ describe("QueryMacro sheet integration", () => {
     loadQueryDoc("{{query (task TODO)}}");
     renderedBlocks.add("query");
     let results: RefGroup[] = Array.from({ length: 100 }, (_, index) => ({
-      page: `Result ${index}`, kind: "page", blocks: [{ id: `result-${index}`, raw: "TODO found", children: [], collapsed: false }],
+      page: `Result ${index}`, kind: "page", blocks: [{ id: `result-${index}`, raw: "TODO found", children: [], collapsed: false }], ...readNow(),
     }));
     mockRun(() => results);
     const frames = new Map<number, FrameRequestCallback>();
@@ -1023,7 +1015,7 @@ describe("QueryMacro sheet integration", () => {
           raw: doc.byId.todo.raw,
           collapsed: false,
           children: [],
-        }],
+        }], ...readNow(),
       },
     ]);
 
@@ -1052,7 +1044,7 @@ describe("QueryMacro sheet integration", () => {
     const freshResult = (): RefGroup[] => [{
       page: "Sheet",
       kind: "page",
-      blocks: [{ id: "hit-root", raw: "TODO Query hit", collapsed: false, children: [] }],
+      blocks: [{ id: "hit-root", raw: "TODO Query hit", collapsed: false, children: [] }], ...readNow(),
     }];
     const runQuery = mockRun(freshResult);
 
@@ -1423,7 +1415,7 @@ describe("QueryMacro sheet integration", () => {
         kind: "page",
         blocks: rows.map(([text, properties], index) => ({
           id: `row-${index}`, raw: text, collapsed: false, children: [], properties,
-        })),
+        })), ...readNow(),
       },
     ];
     const rowsData: Array<[string, Array<[string, string]>]> = [
@@ -1536,7 +1528,7 @@ describe("QueryMacro through query_parse + query_run", () => {
       id: "page-property:Page:source", raw: header.trim(), collapsed: false, page_property: true, children: [],
     }, {
       id: "page-preamble:Page:source", raw: "Prose [[Target]]", collapsed: false, page_preamble: true, children: [],
-    }] }]);
+    }], ...readNow() }]);
     const { root, dispose } = mount(() => <Block id="query" />);
     try {
       const content = await vi.waitFor(() => {

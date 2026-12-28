@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 // One grammar for font stacks and line height, shared with the app (GH #760).
+import { acceptsThemeColor } from "../src/base/color.mjs";
 import { BLOCK_LINE_HEIGHT_MAX, BLOCK_LINE_HEIGHT_MIN, isBlockLineHeight, parseFontStack } from "../src/prefs/themes/fontStack.mjs";
 
 const TOKENS = new Set([
@@ -15,7 +16,6 @@ const TOKENS = new Set([
   "--ls-block-bullet-color", "--ls-selection-background-color", "--ls-a-chosen-bg",
   "--ls-page-inline-code-bg-color", "--ls-page-inline-code-color", "--ls-page-mark-bg-color", "--ls-page-mark-color",
 ]);
-const COLOR = /^(?:#[0-9A-Fa-f]{3,8}|transparent|(?:rgb|rgba|hsl|hsla)\([0-9.,%+\- /]+\))$/;
 const LICENSES = new Set(["0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "MPL-2.0", "GPL-2.0-only", "GPL-3.0-only", "AGPL-3.0-only", "Unlicense"]);
 const API_VERSIONS = new Set(["0.1", "0.2", "0.3"]);
 const ROOT_FIELDS = new Set([
@@ -82,7 +82,7 @@ export function checkTheme(file) {
       }
       for (const [token, color] of Object.entries(tokens)) {
         if (!TOKENS.has(token)) fail(report.errors, "theme.token", `${token} is not a host-whitelisted token`);
-        if (typeof color !== "string" || !COLOR.test(color)) fail(report.errors, "theme.color", `${mode}.${token} must be a literal color`);
+        if (!acceptsThemeColor(color)) fail(report.errors, "theme.color", `${mode}.${token} must be a literal color`);
       }
     }
   }

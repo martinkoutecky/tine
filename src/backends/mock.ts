@@ -7,7 +7,7 @@
 // store's write paths beyond one page's text are refused.
 import { filePref } from "../prefs";
 import { base64ToBytes, type Backend, type DiagnosticFrontendKind, type InstalledPluginRecord, type PluginRegistryCacheEnvelope } from "../interface";
-import type { Commands, Highlight } from "../interface/ipc.gen";
+import type { Commands, Highlight, KeptText } from "../interface/ipc.gen";
 import { ASSET_INGRESS_MAX_BYTES } from "../interface/wasm/lsdoc_wasm_bytes";
 import { graphIdentity, graphReads, graphStoreReads } from "./graphForwards";
 import { mockConflictApi } from "./mockConflicts";
@@ -39,6 +39,8 @@ let mockWorkspaces: string | null = null;
 let mockGuideAnnounced = false;
 const mockAssets: Record<string, Uint8Array> = {};
 const mockAppBools: Record<string, boolean> = {};
+/** The texts that wait, by graph. */
+const keptTexts = new Map<string | null, Map<string, KeptText>>();
 const mockAppStrings: Record<string, string> = {};
 
 // A tiny valid silent WAV (0.2s, 8kHz/8-bit mono) so the mock audio asset actually
@@ -73,7 +75,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async loadGraph() {
       const { meta, config_problem } = await graphIdentity(graph.read);
       return { kind: "loaded" as const, binding_generation: 1, config_problem,
-        meta: { ...meta, root: "/mock/graph", session_id: "mock-graph", guide_announced: mockGuideAnnounced } };
+        meta: { ...meta, root: "/mock/graph", key: "/mock/graph" as typeof meta.key, session_id: "mock-graph", guide_announced: mockGuideAnnounced } };
     },
     async listKnownGraphs() {
       return [{ path: "/mock/graph", name: "graph", display_path: "/mock/graph" }];
@@ -88,6 +90,9 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     async startupGraphPath() {
       return "/mock/graph";
+    },
+    async captureAnswers() {
+      return false;
     },
     async captureTarget() {
       return "main";
@@ -171,6 +176,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return { path: "/mock", in_app_storage: false };
     },
     async graphHome() { return { in_app_storage: false, removed_with_app: false, old_copy: null }; },
+    moveDestination: () => Promise.reject(new Error("The browser mock has no graph folder to move.")),
     moveGraph: () => Promise.reject(new Error("The browser mock has no graph folder to move.")),
     async deleteOldGraphCopy() { return false; },
     graphBindingGeneration: () => 1,
@@ -189,7 +195,7 @@ export function mockBackend(options: MockOptions = {}): Backend {
       return (globalThis as unknown as { __tineMockCustomCss?: string }).__tineMockCustomCss ?? "";
     },
     // Settings with no browser config edit stay no-ops: a change does not show in loadGraph.
-    async setFavorites() {},
+    async changeFavorites() { return (await import("../favorites")).favorites().map((favorite) => favorite.name); },
     async setDefaultHome() {},
     async setPreferredWorkflow() {},
     async setTimetrackingEnabled() {},
@@ -322,6 +328,9 @@ export function mockBackend(options: MockOptions = {}): Backend {
     async pickFile() {
       return null;
     },
+    async fileName(path) {
+      return path.slice(path.lastIndexOf("/") + 1);
+    },
     async capturePhoto() {
       return { status: "cancelled" as const };
     },
@@ -438,6 +447,20 @@ export function mockBackend(options: MockOptions = {}): Backend {
     },
     async setAppString(key, value) {
       if (value === null) delete mockAppStrings[key]; else mockAppStrings[key] = value;
+    },
+    async keptTexts(graph) { return { texts: [...keptTexts.get(graph ?? null)?.values() ?? []], unreadable: [] }; },
+    async keepText(graph = null, kept, was) {
+      const texts = keptTexts.get(graph) ?? new Map<string, typeof kept>();
+      const there = texts.get(kept.id)?.rev;
+      if (there !== undefined && there !== kept.rev && !was.includes(there)) return false;
+      keptTexts.set(graph, texts.set(kept.id, structuredClone(kept)));
+      return true;
+    },
+    async dropKeptText(graph = null, id, seen) {
+      const texts = keptTexts.get(graph), there = texts?.get(id)?.rev;
+      if (there !== undefined && !seen.includes(there)) return false;
+      texts?.delete(id);
+      return true;
     },
     async setUiLocale() { /* no native shell in the mock */ },
     async applySpellcheck() { /* no native webview in the mock */ },

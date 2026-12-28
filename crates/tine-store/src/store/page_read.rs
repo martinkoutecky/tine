@@ -134,7 +134,7 @@ impl Store {
     /// published, and no file on both sides answers `NotFound`, a fresh
     /// absence. On a mismatch it hands the key to the owner as a watcher
     /// notification does, releases the writer and waits at most
-    /// `OPERATION_WAIT` for that observation to be indexed, found unchanged
+    /// `OBSERVED_WAIT` for that observation to be indexed, found unchanged
     /// or fail, then answers the owner's published bytes; a failed
     /// observation answers its read error, never `NotFound`. At the bound,
     /// or once the host has ended, it reads again without asking. Before the
@@ -340,7 +340,7 @@ impl Store {
     /// `Store::page`'s writer from Ready, the cache generation it was taken
     /// at and the page's target. A held page whose file moved since its
     /// owner's last indexed observation first waits, without the writer, at
-    /// most `OPERATION_WAIT` for the owner to observe it (A-H1); the target
+    /// most `OBSERVED_WAIT` for the owner to observe it (A-H1); the target
     /// is then read again without asking twice. A failed observation is its
     /// read error.
     pub(super) fn ready_page_writer(
@@ -617,7 +617,9 @@ impl Store {
             let g = &self.graph;
             match (canonical, text) {
                 (true, Some(text)) => g.load_observed_content(entry, text, true).map(Some),
-                (false, Some(text)) => Ok(Some((g.dto_of(entry, text, None), entry.date_key))),
+                (false, Some(text)) => {
+                    Ok(Some((g.dto_of(entry, text, None, true), entry.date_key)))
+                }
                 (true, None) => g.load_observed_page(entry).map(Some),
                 (false, None) => g.load_by_validated_path(path),
             }

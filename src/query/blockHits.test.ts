@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -19,8 +20,8 @@ describe("dslBlockHits", () => {
     const b1 = makeBlock("b1", "TODO [#A] **Ship** it\nid:: b1\nsecond line");
     const b2 = makeBlock("b2", "plain line");
     const groups: RefGroup[] = [
-      { page: "Plan", kind: "page", format: "md", blocks: [b1] },
-      { page: "Notes", kind: "journal", path: "journals/2026_01_02.org", format: "org", blocks: [b2] },
+      { page: "Plan", kind: "page", format: "md", blocks: [b1], ...readNow() },
+      { page: "Notes", kind: "journal", path: "journals/2026_01_02.org", format: "org", blocks: [b2], ...readNow() },
     ];
 
     const macro = dslBlockHits(groups, "macro");
@@ -29,11 +30,11 @@ describe("dslBlockHits", () => {
     expect(macro).toHaveLength(2);
     expect(ws).toHaveLength(2);
 
-    expect(Object.keys(macro[0])).toEqual(["entity", "page", "kind", "stamp", "block", "display_text", "evidence"]);
+    expect(Object.keys(macro[0])).toEqual(["entity", "page", "kind", "readAt", "block", "display_text", "evidence"]);
     expect(Object.hasOwn(macro[0], "path")).toBe(false);
     expect(Object.hasOwn(macro[1], "path")).toBe(false);
 
-    expect(Object.keys(ws[0])).toEqual(["entity", "page", "kind", "path", "stamp", "block", "display_text", "evidence"]);
+    expect(Object.keys(ws[0])).toEqual(["entity", "page", "kind", "path", "readAt", "block", "display_text", "evidence"]);
     expect(Object.hasOwn(ws[0], "path")).toBe(true);
     expect(ws[0].entity === "block" && ws[0].path).toBeUndefined();
     expect(ws[1].entity === "block" && ws[1].path).toBe("journals/2026_01_02.org");
@@ -53,13 +54,13 @@ describe("dslBlockHits", () => {
     const raw = "TODO [#B] *Heading*\nkey:: value\nbody";
     const block = makeBlock("u1", raw);
 
-    const unknown = dslBlockHits([{ page: "", kind: "page", blocks: [block] }], "macro");
+    const unknown = dslBlockHits([{ page: "", kind: "page", blocks: [block], ...readNow() }], "macro");
     expect(unknown[0].display_text).toBe(raw);
 
     // Conflicting explicit format ("org") beats ".md" path extension.
     const orgBlock = makeBlock("c1", "line\n:PROPERTIES:\n:ID: x\n:END:\ntail");
     const explicitOrg = dslBlockHits(
-      [{ page: "Conflict", kind: "page", path: "pages/Conflict.md", format: "org", blocks: [orgBlock] }],
+      [{ page: "Conflict", kind: "page", path: "pages/Conflict.md", format: "org", blocks: [orgBlock], ...readNow() }],
       "workspace",
     );
     expect(explicitOrg[0].display_text).toBe("line tail");
@@ -75,8 +76,8 @@ describe("dslBlockHits", () => {
       sparseBlocks[0] = b0;
       sparseBlocks[2] = b2;
       const sparseGroups: RefGroup[] = [];
-      sparseGroups[0] = { page: "Empty", kind: "page", format: "md", blocks: [] };
-      sparseGroups[2] = { page: "Sparse", kind: "page", format: "md", blocks: sparseBlocks };
+      sparseGroups[0] = { page: "Empty", kind: "page", format: "md", blocks: [], ...readNow() };
+      sparseGroups[2] = { page: "Sparse", kind: "page", format: "md", blocks: sparseBlocks, ...readNow() };
 
       const out = dslBlockHits(sparseGroups, "macro");
       expect(out.map((h) => h.display_text)).toEqual(["first", "third"]);
@@ -102,7 +103,7 @@ describe("dslBlockHits", () => {
     const freshPrefix: QueryHit[] = [...retainedNative];
     const b = makeBlock("b1", "body");
 
-    const combined = dslBlockHits([{ page: "Alpha", kind: "page", format: "md", blocks: [b] }], "workspace", freshPrefix);
+    const combined = dslBlockHits([{ page: "Alpha", kind: "page", format: "md", blocks: [b], ...readNow() }], "workspace", freshPrefix);
     expect(combined).toBe(freshPrefix);
     expect(combined.map((h) => h.entity)).toEqual(["page", "block"]);
     expect(retainedNative).toHaveLength(1);

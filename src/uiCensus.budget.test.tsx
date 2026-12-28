@@ -87,7 +87,7 @@ async function measureSettings() {
 async function measureQueryMenu() {
   const noop = () => {};
   for (const [key, editable] of [["menu.query", true], ["menu.query.readonly", false]] as const) {
-    const { root, dispose } = mount(() => <QueryActions editable={editable} results edit={noop} copy={noop} search={noop} export={noop} share={noop} fold={noop} folded={false} />);
+    const { root, dispose } = mount(() => <QueryActions editable={editable} results edit={noop} copy={noop} search={noop} export={noop} share={noop} fold={{ offered: () => ({ collapse: true, expand: true }), run: noop }} />);
     try {
       const details = required(root.querySelector<HTMLDetailsElement>("details.qc-actions"), "the query actions disclosure");
       details.open = true;

@@ -17,8 +17,7 @@ const doc = vi.hoisted(() => ({
 }));
 vi.mock("../document", async (importOriginal) => ({
   ...await importOriginal<typeof import("../document")>(),
-  isDirty: () => doc.dirty,
-  isSaving: () => false,
+  hasUnsavedText: () => doc.dirty || doc.conflicted,
   isConflicted: () => doc.conflicted,
   applyGraphChange: doc.applyGraphChange,
   flushPage: doc.flushPage,

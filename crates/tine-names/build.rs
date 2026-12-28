@@ -5,7 +5,7 @@
 //   TypeScript policy imports the same file;
 // - the shared sanitizer and export scheme partition (`fixtures/html-sanitize-policy.json`,
 //   `schemes.web`, `schemes.contact` and `schemes.rawOnly`), read by
-//   `link::ExportUrl`, `link::html_schemes`, and `link::preview_resource`.
+//   `link::browser_href`, `link::html_schemes`, and `link::preview_resource`.
 fn main() {
     let refused = strings("../../src-tauri/external-link-schemes.json", &["refused"]);
     let policy = "../../fixtures/html-sanitize-policy.json";

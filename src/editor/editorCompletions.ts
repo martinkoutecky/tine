@@ -2,9 +2,9 @@ import { createEffect, createSignal, on, onCleanup, untrack } from "solid-js";
 import { backend } from "../interface";
 import { propertyCompletionSession } from "./propertyCompletionSession";
 import { acceptBlockRefPick, blockPickItems } from "./blockRefPick";
-import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
+import { applyCompletion, completionReplacementEnd, withRefCompletionSpace, detectTrigger, pageInsert, tagInsert, orderAcItems, COMMANDS, advancedBlockInsertion, filterAdvancedBlockCommands, commandScore, codeLanguageItems, fuzzyScore, asWritten, writtenForm, TYPED, aliasOfLabel, propertyKeyFold, type Trigger } from "./autocomplete";
 import { getTemplates, templateToOutline, type AcItem } from "./completionItems";
-import { node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
+import { answerRead, node, formatForBlock, insertEditorOutline, setHeading, withUndoUnit, type PendingEdit, editingId, editingOwner, editingSurface, startEditing, endEdit } from "../document";
 import { pinyinMatchingEnabled } from "../prefs/state";
 import { graphEpoch } from "../graphSession";
 import { graphOwner, latestOwner, ownedWhen, readOwned } from "../owned";
@@ -13,12 +13,12 @@ import { clock } from "./templateVars";
 import { isMobilePlatform } from "../nativeChrome";
 import { slashCommands } from "./hosts";
 import { linkAutocompletePolicy, spaceAfterRefCompletion } from "../prefs/state";
-import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO } from "../text";
+import { codeFences, setMarker, insertLink, setPriority, EMPTY_QUERY_MACRO, nameFolds } from "../text";
 import { runJournalSlash } from "../journalSlash";
 import { youtubeTimestampMacroFor } from "../youtubeTimestamp";
 import { openDatePicker, openPageProps, setQueryBuilderAutoOpen, searchRemoveAccents } from "../ui";
 import type { PageEntry } from "../types";
-import { isPermittedTabGesture, type EditorNavigationKey } from "../actions";
+import type { EditorNavigationKey } from "../actions";
 import { applySheetViewSlashAction } from "./sheetViewSlash";
 import type { editorAssets } from "./editorAssets";
 import { msg, t as translate } from "../i18n";
@@ -67,6 +67,7 @@ export function editorCompletions(props: CompletionAdapter) {
   const [acIndex, setAcIndex] = createSignal(0);
   const acVisible = () => !!ac() && (acItems().length > 0 || acBlockState() !== null);
   const propertyCompletion = propertyCompletionSession();
+  const listNames = nameFolds(); // the graph's and plugins' names, let go with this editor
   const pageReads = coalescedRead<import("../owned").Owned<PageEntry[]>>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pluginInvocation = 0;
@@ -111,12 +112,13 @@ export function editorCompletions(props: CompletionAdapter) {
   };
   const propertyValueItems = (key: string, query: string, used: readonly string[] = []): AcItem[] => {
     const values = propertyCompletion.values(key);
-    const q = query.trim(), excluded = new Set(used.map(value => value.toLocaleLowerCase()));
-    const ranked: AcItem[] = values.map((value, index) => ({ value, index, score: q ? fuzzyScore(q, value) : 1 }))
-      .filter(({ value, score }) => score > 0 && !excluded.has(value.toLocaleLowerCase()))
-      .sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 100)
-      .map(({ value }) => ({ label: value, propertyValue: value }));
-    if (q && !values.some(value => value.toLowerCase() === q.toLowerCase()))
+    const q = query.trim(), excluded = new Set(used.map(writtenForm));
+    const scored = values.map((value, index) => ({ value, index, score: q ? fuzzyScore(q, value, listNames) : 1 }))
+      // A value already in the line is offered again only when it is what is being typed.
+      .filter(({ value, score }) => score === TYPED || score > 0 && !excluded.has(writtenForm(value)))
+      .sort((a, b) => b.score - a.score || a.index - b.index);
+    const ranked: AcItem[] = scored.slice(0, 100).map(({ value }) => ({ label: value, propertyValue: value }));
+    if (q && scored[0]?.score !== TYPED)
       ranked.push({ get label() { return translate("editor-block-create", { name: String(q) }); }, propertyValue: q });
     return ranked;
   };
@@ -147,14 +149,14 @@ export function editorCompletions(props: CompletionAdapter) {
       }
       if (!keys || !requestOwner()) return;
       const q = t.query.trim();
-      const ranked = keys
-        .map((key, index) => ({ key, index, score: q ? fuzzyScore(q, key) : 1 }))
-        .filter(({ score }) => score > 0)
-        .sort((left, right) => right.score - left.score || left.index - right.index)
-        .slice(0, 100)
-        .map(({ key }) => ({ label: key, propertyName: key }));
       const created = t.query && propertyKeyFold(t.query); // `::` alone asks before the parser is ready
-      if (created && !keys.includes(created)) {
+      // Listed keys are in the key rule's form, so the typed key is the one equal to the typed text's form.
+      const scored = keys
+        .map((key, index) => ({ key, index, score: key === created ? TYPED : q ? fuzzyScore(q, key, listNames, false) : 1 }))
+        .filter(({ score }) => score > 0)
+        .sort((left, right) => right.score - left.score || left.index - right.index);
+      const ranked = scored.slice(0, 100).map(({ key }) => ({ label: key, propertyName: key }));
+      if (created && scored[0]?.score !== TYPED) {
         ranked.unshift({ get label() { return translate("editor-block-create", { name: String(created) }); }, propertyName: created });
       }
       setAcItems(ranked);
@@ -199,13 +201,15 @@ export function editorCompletions(props: CompletionAdapter) {
       COMMANDS.forEach((c) => {
         // /drawio launches an external editor — desktop only (GH #38).
         if (c.action === "drawio" && isMobilePlatform) return;
+        // A pipe table is Markdown, and only as a block's whole text: what neighbouring lines become is the parser's call.
+        if (c.action === "markdown-table" && (props.format() !== "md" || t.start > 0 || t.end < text().length)) return;
         const s = q ? commandScore(q, c) : 1;
         if (s > 0)
           scored.push({ item: { get label() { return c.label; }, insert: c.insert, caret: c.caret, action: c.action, taskMarker: c.taskMarker }, s, idx: q ? c.matchTieOrder : c.bareOrder });
       });
       const pluginSlash = slashCommands()?.list() ?? [];
       pluginSlash.forEach((entry, i) => {
-        const s = q ? fuzzyScore(q, entry.title) : 1;
+        const s = q ? fuzzyScore(q, entry.title, listNames) : 1;
         if (s > 0) {
           scored.push({
             item: {
@@ -220,7 +224,7 @@ export function editorCompletions(props: CompletionAdapter) {
       });
       if (q) {
         tmpls.forEach((tp, j) => {
-          const s = showAllTemplates ? 1 : fuzzyScore(q, tp.name);
+          const s = showAllTemplates && !asWritten(q, tp.name) ? 1 : fuzzyScore(q, tp.name, listNames);
           if (s > 0)
             scored.push({
               item: { get label() { return translate("editor-block-template", { name: String(tp.name) }); }, templateNodes: tp.blocks },
@@ -240,7 +244,7 @@ export function editorCompletions(props: CompletionAdapter) {
       setAcBlockState("pending");
       let result: import("../owned").Owned<import("../types").RefGroup[]>;
       try {
-        result = await readOwned(requestOwner, backend().search(t.query, 20, "block-picker"));
+        result = await readOwned(requestOwner, answerRead(() => backend().search(t.query, 20, "block-picker")));
       } catch (error) {
         if (requestOwner()) {
           dbg(`block-picker: ${String(error)}`);
@@ -501,7 +505,7 @@ export function editorCompletions(props: CompletionAdapter) {
     })));
     if (write) apply(raw, position);
   };
-  const keydown = (event: EditorNavigationKey, onCloseLanguage?: () => void): boolean => {
+  const keydown = (event: EditorNavigationKey, bareTab: boolean, onCloseLanguage?: () => void): boolean => {
     if (acVisible() && event.key === "Escape") {
       const language = ac()?.kind === "code-language";
       closeAc();
@@ -512,7 +516,7 @@ export function editorCompletions(props: CompletionAdapter) {
       const n = acItems().length;
       if (event.key === "ArrowDown") { setAcIndex((acIndex() + 1) % n); return true; }
       if (event.key === "ArrowUp") { setAcIndex((acIndex() - 1 + n) % n); return true; }
-      if (event.key === "Enter" || isPermittedTabGesture(event)) { selectAc(acItems()[acIndex()]); return true; }
+      if (event.key === "Enter" || bareTab) { selectAc(acItems()[acIndex()]); return true; }
       if (event.key === "Escape") { closeAc(); return true; }
     }
     return false;

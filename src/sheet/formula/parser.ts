@@ -1,4 +1,4 @@
-import { lexFormula, type FormulaParseError, type OperatorToken, type Token } from "./lexer";
+import { lexFormula, type FormulaParseError, type Token } from "./lexer";
 
 export type LiteralValue = string | number | boolean | null;
 
@@ -18,31 +18,22 @@ export type ParseResult = { ok: true; ast: Ast } | { ok: false; error: FormulaPa
 
 const MAX_PARSE_DEPTH = 1024;
 
-function binaryPrecedence(op: OperatorToken): number | null {
-  switch (op) {
-    case "||":
-      return 1;
-    case "&&":
-      return 2;
-    case "==":
-    case "!=":
-      return 3;
-    case "<":
-    case "<=":
-    case ">":
-    case ">=":
-      return 4;
-    case "+":
-    case "-":
-      return 5;
-    case "*":
-    case "/":
-    case "%":
-      return 6;
-    default:
-      return null;
-  }
-}
+/** Binding strength of each binary operator, for the parser and the printer. */
+export const BINARY_PRECEDENCE: Record<BinaryOp, number> = {
+  "||": 1,
+  "&&": 2,
+  "==": 3,
+  "!=": 3,
+  "<": 4,
+  "<=": 4,
+  ">": 4,
+  ">=": 4,
+  "+": 5,
+  "-": 5,
+  "*": 6,
+  "/": 6,
+  "%": 6,
+};
 
 class Parser {
   private pos = 0;
@@ -101,7 +92,7 @@ class Parser {
     while (true) {
       const token = this.current();
       if (token.kind !== "operator") break;
-      const precedence = binaryPrecedence(token.op);
+      const precedence = BINARY_PRECEDENCE[token.op as BinaryOp] ?? null;
       if (precedence == null || precedence < minPrecedence) break;
       this.advance();
       const right = this.parseExpression(precedence + 1, depth + 1);

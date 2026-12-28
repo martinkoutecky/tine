@@ -114,10 +114,7 @@ pub(super) fn index(
     writing: &tine_store::host_seam::Writing<'_>,
     publication: &Publication,
 ) -> Indexing {
-    let own = publication
-        .own
-        .as_ref()
-        .map(|(_, document)| document.as_deref());
+    let own = (publication.own.as_ref()).map(|(_, made)| made.as_deref());
     match writing.land_held(
         &publication.key,
         FileId::from(publication.spelling.clone()),
@@ -137,12 +134,13 @@ fn page_mail(store: &Store, key: PageKey, mail: Mail, facts: MailFacts) -> PageM
     let page = mail.page.map(|page| MailPage {
         version: page.version,
         conflict: page.conflict,
+        unremoved: (page.conflict && page.unremoved && matches!(page.obs, Some(Some(_))))
+            .then_some(true),
         risk: page.risk,
         disk: page.obs.as_ref().map(DiskToken::of),
         text: match &page.buf {
             _ if !facts.content => MailText::Unchanged {
                 rev: page.buf.as_deref().map(FileRev::from_bytes),
-                stamp: own.map(|doc| tine_index::model::PageDto::outline_stamp(&doc.roots)),
             },
             None => MailText::NoFile,
             Some(bytes) => match tine_base::bench_events::mail_parse(&facts.spelling, || {

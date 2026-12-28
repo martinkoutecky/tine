@@ -1,6 +1,7 @@
 // GH #793: `:ref/default-open-blocks-level` also governs query results (OG
 // `block-default-collapsed?` tests `:ref?` OR `:custom-query?`). The default 2 is
 // pinned by QueryExpandChildren.test.tsx; here the key moves it.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { Block } from "../render/BlockView";
@@ -53,8 +54,8 @@ beforeEach(() => {
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const settle = async () => { await tick(); await tick(); await tick(); };
-const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Tasks", children });
-const page = (roots: string[]): FeedPage => ({ name: "Tasks", kind: "page", title: "Tasks", preBlock: null, roots, format: "md", readOnly: false, guide: false });
+const node = (id: string, raw: string, parent: string | null, children: string[] = []): StoreNode => ({ id, raw, collapsed: false, parent, page: "Tasks", children, ...blockNow() });
+const page = (roots: string[]): FeedPage => ({ name: "Tasks", kind: "page", title: "Tasks", preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() });
 
 /** A query host (`query`) and its one result `todo`, which has a child `kid` that has a child `grand`. In a
  *  query's results the rows below the hit start folded (OG). */
@@ -73,7 +74,7 @@ function load(queryRaw: string) {
   const groups: RefGroup[] = [{ page: "Tasks", kind: "page", blocks: [{
     id: "todo", raw: "TODO Result row", marker: "TODO", collapsed: false,
     children: [{ id: "kid", raw: "Kid row", collapsed: false, children: [{ id: "grand", raw: "Grand row", collapsed: false, children: [] }] }],
-  }] }];
+  }], ...readNow() }];
   vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult(groups) }));
 }
 function mount() {

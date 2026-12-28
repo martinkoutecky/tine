@@ -8,6 +8,7 @@ import { effectiveTypeOf, registryRowFor } from "./index";
 import {
   QUERY_SORT_BUILTINS, queryColumnName, queryFieldEncodable, querySortFieldName, SHEET_BUILTIN_FIELDS,
 } from "../sheet";
+import { nameFilter } from "./searchQuery";
 
 export type VocabularyChoice =
   | { kind: "builtin"; leaf: BuilderLeafKind }
@@ -38,15 +39,13 @@ const phrase = (row: RegistryRow) => {
   const type = effectiveTypeOf(row);
   return type.cardinality === "many" ? `list of ${type.type}` : type.type;
 };
-const matches = (needle: string, text: string) => text.toLowerCase().includes(needle);
-
 /** Build condition options from one registry snapshot. Counts refer to the
  * chosen owner scope; builtins have no invented counts. O(keys log keys). */
-export function buildVocabulary(input: { anchor: Anchor; rows: RegistryRow[] | undefined; search?: string }): VocabularyEntry[] {
-  const needle = (input.search ?? "").trim().toLowerCase();
+export function buildVocabulary(input: { anchor: Anchor; rows: RegistryRow[] | undefined; search?: string; find?: ReturnType<typeof nameFilter> }): VocabularyEntry[] {
+  const matches = (input.find ?? nameFilter())(input.search ?? "");
   const entries: VocabularyEntry[] = [];
   const builtin = (items: [BuilderLeafKind, string][], section: VocabularyEntry["section"]) => {
-    for (const [leaf, label] of items) if (matches(needle, label)) entries.push({
+    for (const [leaf, label] of items) if (matches(label)) entries.push({
       id: `builtin:${leaf}`, section, label, choice: { kind: "builtin", leaf },
       unit: section === "Page" ? "pages" : input.anchor === "page" ? "pages" : "blocks",
     });
@@ -55,7 +54,7 @@ export function buildVocabulary(input: { anchor: Anchor; rows: RegistryRow[] | u
   const properties = (throughPage: boolean) => {
     const unit = input.anchor === "page" || throughPage ? "pages" : "blocks";
     const count = (row: RegistryRow) => unit === "pages" ? row.count_pages : row.count_blocks;
-    const rows = [...input.rows ?? []].filter((row) => count(row) > 0 && matches(needle, row.normalized_name))
+    const rows = [...input.rows ?? []].filter((row) => count(row) > 0 && matches(row.normalized_name))
       .sort((a, b) => count(b) - count(a) || a.normalized_name.localeCompare(b.normalized_name));
     for (const row of rows) entries.push({
       id: `${throughPage ? "page" : "own"}:${row.normalized_name}`,
@@ -88,12 +87,13 @@ export function buildVocabulary(input: { anchor: Anchor; rows: RegistryRow[] | u
 export type DisplaySlot = "group" | "sort" | "column" | "aggregate";
 /** Fields the parser can read in a given display slot. In particular Page is
  * a valid table column (GH #606). O(registry keys). */
-export function displayFieldEntries(input: { slot: DisplaySlot; rowKind: "page" | "block"; rows: RegistryRow[] | undefined; search: string; formulas?: readonly string[] }): VocabularyEntry[] {
+export function displayFieldEntries(input: { slot: DisplaySlot; rowKind: "page" | "block"; rows: RegistryRow[] | undefined; search: string; formulas?: readonly string[]; find?: ReturnType<typeof nameFilter> }): VocabularyEntry[] {
   const { slot, rowKind, rows } = input;
   const unit = rowKind === "page" ? "pages" : "blocks";
   const out: VocabularyEntry[] = [];
+  const matches = (input.find ?? nameFilter())(input.search);
   const add = (field: string, label: string, count?: number) => {
-    if (matches(input.search.trim().toLowerCase(), label)) out.push({
+    if (matches(label)) out.push({
       id: `field:${field}`, section: "Fields", label, choice: { kind: "field", field }, count, unit,
     });
   };
@@ -124,11 +124,12 @@ export function QueryVocabularyPicker(props: {
   id: string; anchor: Anchor; rows: Accessor<RegistryRow[] | undefined>;
   pending?: Accessor<boolean>; failure?: Accessor<Error | null>; onRetry?: () => void;
   current?: VocabularyChoice | null; placeholder?: string;
-  entries?: (search: string) => VocabularyEntry[];
+  entries?: (search: string, find: ReturnType<typeof nameFilter>) => VocabularyEntry[];
   onPick: (choice: VocabularyChoice) => void;
 }): JSX.Element {
   const [search, setSearch] = createSignal("");
-  const entries = createMemo(() => props.entries?.(search()) ?? buildVocabulary({ anchor: props.anchor, rows: props.rows(), search: search() }));
+  const find = nameFilter();
+  const entries = createMemo(() => props.entries?.(search(), find) ?? buildVocabulary({ anchor: props.anchor, rows: props.rows(), search: search(), find }));
   const map = createMemo(() => new Map(entries().map((entry) => [entry.id, entry])));
   const options = createMemo(() => {
     const out: ListboxOption[] = [];

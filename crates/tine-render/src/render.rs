@@ -10,12 +10,13 @@ use std::collections::{HashMap, HashSet};
 use std::{io, sync::Arc};
 use tine_base::format::Format;
 use tine_index::model::{BlockPreview, RefGroup};
-use tine_index::projection::{block_to_bounded_dto, subtree_node_count};
+use tine_index::projection::block_to_bounded_dto;
 use tine_index::{Corpus, CorpusPage};
-use tine_names::link::{AssetName, ExportUrl};
+use tine_names::link::{AssetName, Link};
 use tine_names::{PageId, PageKind, PublishedSet};
 use tine_query::{begin_query_payload, macro_dialect, FormFamily};
 use tine_store::{Area, Store, WholeGraph};
+use tine_text::authored::AuthoredId;
 use tine_text::block_regions::{block_id, embed_page};
 use tine_text::doc::{self, DocBlock};
 
@@ -45,6 +46,8 @@ pub(crate) struct RenderGraph<'a> {
     pub sheets: Option<&'a SheetIndex>,
     /// Selected-query exports suppress counts of rows outside the selection.
     pub query_export: bool,
+    /// The names the app shows as favorites; a site marks those it exports.
+    pub favorites: Vec<String>,
     lookups: lookups::Lookups,
     /// The graph's `:block-hidden-properties`, read once per export.
     hidden_props: Vec<String>,
@@ -64,6 +67,7 @@ impl<'a> RenderGraph<'a> {
             store,
             sheets,
             query_export: false,
+            favorites: crate::publication_snapshot::HomePage::favorites(whole),
             lookups: Default::default(),
             hidden_props: whole.config().config.block_hidden_properties.clone(),
         }
@@ -91,22 +95,16 @@ impl<'a> RenderGraph<'a> {
             return None;
         }
         let page = &hit.page;
-        let total = subtree_node_count(block);
-        let mut remaining_nodes = 10_000;
-        let mut remaining_bytes = 8 * 1024 * 1024;
-        let blocks = block_to_bounded_dto(block, &mut remaining_nodes, &mut remaining_bytes)
-            .into_iter()
-            .collect();
+        let (dto, truncated) = block_to_bounded_dto(block, &mut 10_000, &mut (8 * 1024 * 1024));
         let preview = BlockPreview {
             group: RefGroup {
                 page: page.name.clone(),
                 kind: page.kind,
                 format: Some(Format::from_path(page.id.as_str().as_ref())),
-                stamp: None,
-                blocks,
+                blocks: dto.into_iter().collect(),
                 evidence: Vec::new(),
             },
-            truncated: total.saturating_sub(10_000 - remaining_nodes),
+            truncated,
         };
         Some((preview, block.is_org(), comment))
     }
@@ -264,13 +262,35 @@ impl PrintAssetBudget {
     }
 }
 
-/// Read a local `assets/<file>` image referenced by an export `data-asset` path
-/// through [`AssetName::from_export_attr`] and return it as a self-contained
-/// `data:` URI for single-page print/PDF export.
-fn inline_print_asset_data_uri(ctx: &Ctx, src: &str) -> Option<String> {
+/// How an exported label that cannot open ends: the reason, and its span. The
+/// label itself follows `<span class="unexported">`.
+fn unexported_close(outside: bool) -> &'static str {
+    if outside {
+        " <small>(a file on the author’s computer)</small></span>"
+    } else {
+        " <small>(a file not included here)</small></span>"
+    }
+}
+
+/// A picture or recording the exported page cannot show: its label (else its
+/// file name) and the reason, or `unsafe_text` for a refused address.
+fn omitted_media(link: &Link, label: &str, unsafe_text: &str, out: &mut String) {
+    match link.exported_media().err().and_then(|why| why.outside()) {
+        Some(outside) => {
+            let name = link.file_label();
+            let label = if label.is_empty() { &name } else { label };
+            let close = unexported_close(outside);
+            out.push_str(&format!("<span class=\"unexported\">{}{close}", esc(label)));
+        }
+        None => out.push_str(&format!("<span class=\"unsafe-link\">{unsafe_text}</span>")),
+    }
+}
+
+/// Read an attached image and return it as a self-contained `data:` URI for
+/// single-page print/PDF export.
+fn inline_print_asset_data_uri(ctx: &Ctx, asset: &AssetName) -> Option<String> {
     let graph = ctx.graph?;
     let budget_cell = ctx.print_asset_budget?;
-    let asset = AssetName::from_export_attr(src)?;
     let mut budget = budget_cell.borrow_mut();
     let admission_limit = budget.per_asset.min(budget.remaining);
     let bytes = graph
@@ -461,13 +481,14 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             }
         }
         fn block_ref(&mut self, id: &str, label: Option<&str>, out: &mut String) {
-            match self.ctx.refs.get(id) {
+            let key = &AuthoredId::folded(id);
+            match self.ctx.refs.get(key) {
                 Some(t) => {
                     let text = label.map_or_else(|| esc(&t.text), esc);
                     out.push_str(&format!(
                         "<a class=\"ref block-ref\" href=\"{}.html#{}\">{text}</a>",
                         t.slug,
-                        fragment(id),
+                        fragment(key),
                     ));
                 }
                 None => {
@@ -484,8 +505,19 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
             out.push_str(&expand_macro(name, args, self.ctx, self.depth));
         }
         fn image(&mut self, dest: &str, alt: &str, _metadata: &str, out: &mut String) {
-            if self.ctx.inline_assets {
-                if let Some(inlined) = inline_print_asset_data_uri(self.ctx, dest) {
+            let link = Link::written(dest, true);
+            if link.pdf().is_some() {
+                // A PDF is a document, shown as its link; no browser draws it as a picture.
+                let close = self.external_link_open(dest, true, out);
+                let label = match alt.is_empty() {
+                    true => link.file_label(),
+                    false => alt.to_owned(),
+                };
+                out.push_str(&format!("\u{1F4C4} {}{close}", esc(&label)));
+            } else if self.ctx.inline_assets {
+                let inlined = (link.attachment())
+                    .and_then(|asset| inline_print_asset_data_uri(self.ctx, asset));
+                if let Some(inlined) = inlined {
                     out.push_str(&format!(
                         "<img class=\"inline-image\" src=\"{}\" alt=\"{}\">",
                         esc_attr(&inlined),
@@ -494,38 +526,48 @@ fn render_body_html(blocks: &[Block], org: bool, ctx: &Ctx, depth: u8) -> String
                 } else {
                     out.push_str("<span class=\"print-asset-omitted\">[Image omitted from PDF: unavailable or exceeds the print size limit]</span>");
                 }
-            } else if let Some(src) = ExportUrl::read(dest).and_then(ExportUrl::media) {
+            } else if let Ok(src) = link.exported_media() {
                 out.push_str(&format!(
                     "<img class=\"inline-image\" src=\"{}\" alt=\"{}\">",
-                    esc_attr(src),
+                    esc_attr(&src),
                     esc_attr(alt)
                 ));
             } else {
-                out.push_str("<span class=\"unsafe-link\">[Unsafe image URL omitted]</span>");
+                omitted_media(&link, alt, "[Unsafe image URL omitted]", out);
             }
         }
         fn media(&mut self, kind: &str, dest: &str, _metadata: &str, out: &mut String) {
-            if let Some(src) = ExportUrl::read(dest).and_then(ExportUrl::media) {
+            let link = Link::written(dest, true);
+            if let Ok(src) = link.exported_media() {
                 out.push_str(&format!(
                     "<{kind} class=\"media-embed\" controls src=\"{}\"></{kind}>",
-                    esc_attr(src)
+                    esc_attr(&src)
                 ));
             } else {
-                out.push_str("<span class=\"unsafe-link\">[Unsafe media URL omitted]</span>");
+                omitted_media(&link, "", "[Unsafe media URL omitted]", out);
             }
         }
         fn external_link_open(&mut self, href: &str, pdf: bool, out: &mut String) -> &'static str {
-            if ExportUrl::read(href).is_some() {
-                let cls = if pdf {
-                    "external-link pdf-link"
-                } else {
-                    "external-link"
-                };
-                out.push_str(&format!("<a class=\"{cls}\" href=\"{}\">", esc_attr(href)));
-                "</a>"
-            } else {
-                out.push_str("<span class=\"unsafe-link\">");
-                "</span>"
+            match Link::written(href, false).exported() {
+                Ok(url) => {
+                    let cls = if pdf {
+                        "external-link pdf-link"
+                    } else {
+                        "external-link"
+                    };
+                    out.push_str(&format!("<a class=\"{cls}\" href=\"{}\">", esc_attr(&url)));
+                    "</a>"
+                }
+                Err(why) => match why.outside() {
+                    Some(outside) => {
+                        out.push_str("<span class=\"unexported\">");
+                        unexported_close(outside)
+                    }
+                    None => {
+                        out.push_str("<span class=\"unsafe-link\">");
+                        "</span>"
+                    }
+                },
             }
         }
     }
@@ -572,26 +614,17 @@ fn push_written_destination(url: &Url, full: &str, out: &mut String) {
 /// Parse + property/planning-filter one block body the way `render_block` does — the
 /// shared front of the render and search-index paths (one lsdoc parse per call).
 fn body_blocks(raw: &str, org: bool) -> Vec<Block> {
-    body_blocks_with_queries(raw, org).0
+    std::mem::take(body_with_queries(raw, org).0.tree_mut())
 }
 
-fn body_blocks_with_queries(raw: &str, org: bool) -> (Vec<Block>, query_source::QuerySources) {
+fn body_with_queries(raw: &str, org: bool) -> (tine_text::BlockText, query_source::QuerySources) {
     let mut text = parsed_body(raw, org);
     let queries = query_source::restore(&mut text, raw);
-    (std::mem::take(text.tree_mut()), queries)
+    (text, queries)
 }
 
 pub(crate) fn parsed_body(raw: &str, org: bool) -> tine_text::BlockText {
-    let mut parsed = tine_text::render::parse_block(raw, org);
-    if !org {
-        // Metadata rows a final quote swallowed (GH #721): the editor hides them, so
-        // every native consumer of the body (HTML, print, search text) drops them too.
-        tine_text::block_regions::strip_swallowed_rows(raw, &mut parsed);
-    }
-    tine_text::doc::strip_planning_lines(&mut parsed, raw);
-    parsed
-        .tree_mut()
-        .retain(|b| !matches!(b, Block::Properties { .. }));
+    let mut parsed = tine_text::render::parse_body(raw, org);
     // lsdoc's `render_html_with` formats `Url::Complex { protocol: Some(p), link: Some(l) }`
     // as `{p}://{l}`, which would turn single-colon ambiguous drives like `[[/C:docs/note.txt][x]]`
     // into `/C://docs/note.txt` before `StaticHooks` sees them. Normalize them through the single
@@ -639,12 +672,13 @@ enum BeginQueryInspection {
     Unsupported,
 }
 
-/// Inspect raw authored text and use the parsed AST only as a confirmation that
-/// the whole container is the one custom/query node the frontend would dispatch.
-/// EDN is always sliced from `raw`; rendered/flattened AST text is never rebuilt.
-fn inspect_begin_query(raw: &str, blocks: &[Block]) -> Option<BeginQueryInspection> {
-    let payload = begin_query_payload(raw)?;
-    if !is_query_body(blocks) {
+/// Inspect raw authored text. The parsed AST says where the one custom/query
+/// node is that the frontend would dispatch. EDN is always sliced from `raw`;
+/// rendered/flattened AST text is never rebuilt.
+fn inspect_begin_query(raw: &str, body: &tine_text::BlockText) -> Option<BeginQueryInspection> {
+    let container = query_container(raw, body);
+    let payload = begin_query_payload(container.unwrap_or(raw))?;
+    if container.is_none() {
         return Some(BeginQueryInspection::Unsupported);
     }
     Some(match tine_query::query_edn::inspect_begin_query(payload) {
@@ -663,12 +697,28 @@ fn inspect_begin_query(raw: &str, blocks: &[Block]) -> Option<BeginQueryInspecti
     })
 }
 
-pub(crate) fn is_query_body(blocks: &[Block]) -> bool {
-    let body = match blocks {
-        [Block::Bullet { .. } | Block::Heading { .. }, rest @ ..] => rest,
-        _ => blocks,
-    };
-    matches!(body, [Block::Custom { name, .. }] if name.eq_ignore_ascii_case("query"))
+/// The source of the one `#+BEGIN_QUERY` container that is all the block's
+/// body (the window's `shownBody().queryContainer`). The block's own rows (task
+/// word, properties, drawers, planning) may stand on either side of it.
+fn query_container<'a>(raw: &'a str, text: &tine_text::BlockText) -> Option<&'a str> {
+    let mut body = text.tree().iter().filter(|block| match block {
+        Block::Drawer { .. } => false,
+        Block::Bullet { inline, .. }
+        | Block::Heading { inline, .. }
+        | Block::Paragraph { inline, .. } => !inline.is_empty(),
+        _ => true,
+    });
+    match (body.next(), body.next()) {
+        (
+            Some(Block::Custom {
+                name,
+                span: Some(span),
+                ..
+            }),
+            None,
+        ) if name.eq_ignore_ascii_case("query") => raw.get(text.positions().covers(*span)),
+        _ => None,
+    }
 }
 
 /// The first visible block's plain text — a `((block ref))`'s shown label when it has none.
@@ -880,14 +930,9 @@ fn render_query_with_title(
     ctx: &Ctx,
     depth: u8,
 ) -> String {
-    if !tine_query::query_source_within_limit(src) {
-        return format!(
-            "<div class=\"query query-too-large\">Query source exceeds the {} KiB publication limit.</div>",
-            tine_query::QUERY_SOURCE_MAX_BYTES / 1024
-        );
-    }
-    if !tine_query::query_nesting_within_limit(src) {
-        return "<div class=\"query query-too-large\">Query nesting is too deep to publish safely.</div>".to_string();
+    if let Err(refusal) = tine_query::admit_source(src) {
+        let message = refusal.published_message();
+        return format!("<div class=\"query query-too-large\">{message}</div>");
     }
     let is_advanced = tine_query::is_advanced(src);
     let dialect = family.into();
@@ -961,7 +1006,7 @@ fn render_query_with_title(
 /// Inline an `{{embed ((uuid))}}` or `{{embed [[Page]]}}`.
 fn render_embed(graph: &RenderGraph<'_>, arg: &str, ctx: &Ctx, depth: u8) -> String {
     if let Some(uuid) = arg.strip_prefix("((").and_then(|s| s.strip_suffix("))")) {
-        let uuid = uuid.trim();
+        let uuid = &AuthoredId::folded(uuid);
         if ctx.pages.is_some() && !ctx.refs.contains_key(uuid) {
             return "<div class=\"embed embed-missing\">Embedded content is not public.</div>"
                 .into();
@@ -1024,13 +1069,13 @@ fn render_video(url: &str) -> String {
             esc_attr(id)
         );
     }
-    match ExportUrl::read(url).and_then(ExportUrl::media) {
-        Some(url) => format!(
+    match Link::written(url, false).exported_media() {
+        Ok(src) => format!(
             "<div class=\"video-embed\"><a href=\"{}\">{}</a></div>",
-            esc_attr(url),
+            esc_attr(&src),
             esc(url)
         ),
-        None => format!("<div class=\"video-embed unsafe-link\">{}</div>", esc(url)),
+        Err(_) => format!("<div class=\"video-embed unsafe-link\">{}</div>", esc(url)),
     }
 }
 
@@ -1140,13 +1185,12 @@ fn render_block(
         out.push_str("</pre></li>");
         return;
     }
-    let blocks = body_blocks(b.raw(), b.is_org());
+    let (body, _) = body_with_queries(b.raw(), b.is_org());
+    let blocks = body.tree();
     // BEGIN_QUERY is a static-site feature. The print context deliberately has
     // no public-page capability (`pages: None`) and retains its prior rendering
     // and whole-graph query behavior.
-    let begin_query = ctx
-        .pages
-        .and_then(|_| inspect_begin_query(b.raw(), &blocks));
+    let begin_query = ctx.pages.and_then(|_| inspect_begin_query(b.raw(), &body));
 
     // Every block gets a stable anchor so a search hit can deep-link straight to it: its
     // `id::` value when present, else a generated per-page `b{n}` that skips all
@@ -1173,7 +1217,7 @@ fn render_block(
     let text = if begin_query.is_some() {
         String::new()
     } else {
-        ast_plain_text(&blocks)
+        ast_plain_text(blocks)
     };
     if !text.is_empty() {
         index.push(json!({"slug": slug, "title": title, "anchor": anchor, "text": text}));
@@ -1241,7 +1285,7 @@ fn render_block(
                 sheets::emit_query(b, at, found, &mut emit, out)
             });
             if sheet.is_none() {
-                out.push_str(&render_body_html(&blocks, b.is_org(), ctx, 0));
+                out.push_str(&render_body_html(blocks, b.is_org(), ctx, 0));
             }
         }
     }
@@ -1933,7 +1977,7 @@ pub(crate) fn publish_graph(
             .unwrap_or_else(|| slug(name))
     };
     let (welcome_slug, favorite_keys) =
-        crate::publication_snapshot::HomePage::static_site(&slugs, graph.whole);
+        crate::publication_snapshot::HomePage::static_site(&slugs, &graph.favorites, graph.whole);
     let home_file = welcome_slug
         .as_ref()
         .map(|slug| format!("{slug}.html"))
@@ -2158,6 +2202,10 @@ mod tests {
     /// Render a block body the way `render_block` does: one lsdoc parse → canonical
     /// skeleton (`render_html`) → export decoration. The unit the decorator tests drive.
     fn render_body(raw: &str, refs: &RefIndex) -> String {
+        render_body_as(raw, false, refs)
+    }
+
+    fn render_body_as(raw: &str, org: bool, refs: &RefIndex) -> String {
         // Graph-less context: the inline decorator under test; macros drop (no graph).
         let ctx = Ctx {
             current_page: None,
@@ -2171,7 +2219,7 @@ mod tests {
             pages: None,
             files: None,
         };
-        render_body_html(&body_blocks(raw, false), false, &ctx, 0)
+        render_body_html(&body_blocks(raw, org), org, &ctx, 0)
     }
     fn search_text(raw: &str) -> String {
         ast_plain_text(&body_blocks(raw, false))
@@ -2322,31 +2370,31 @@ mod tests {
 
     /// One link rule in export: a destination is navigable through a Markdown
     /// link, a raw-HTML anchor and a Hiccup anchor exactly when
-    /// `ExportUrl::read` accepts it, and an inert link keeps its text.
+    /// the table says so, and an inert link keeps its text.
     #[test]
     fn every_note_link_obeys_the_export_link_rule() {
         let destinations = [
-            "",
-            "\t",
-            "/\t/evil.example",
-            "/\n/evil.example",
-            "/\r/evil.example",
-            "//evil.example/x",
-            " //evil.example",
-            "\\\\evil.example",
-            "/\\evil.example",
-            "docs\\a.pdf",
-            "javascript:steal()",
-            "JaVaScRiPt:steal()",
-            "file:///etc/passwd",
-            "data:text/html,x",
-            "https://ok.example/a?b=1",
-            "mailto:someone@example.com",
-            "../assets/a.pdf",
-            "#b1",
+            ("", false),
+            ("\t", false),
+            ("/\t/evil.example", false),
+            ("/\n/evil.example", false),
+            ("/\r/evil.example", false),
+            ("//evil.example/x", false),
+            (" //evil.example", false),
+            ("\\\\evil.example", false),
+            ("/\\evil.example", false),
+            ("docs\\a.pdf", false),
+            ("javascript:steal()", false),
+            ("JaVaScRiPt:steal()", false),
+            ("file:///etc/passwd", false),
+            ("data:text/html,x", false),
+            ("https://ok.example/a?b=1", true),
+            ("mailto:someone@example.com", true),
+            ("../assets/a.pdf", true),
+            ("#b1", true),
         ];
         let mut wrong = Vec::new();
-        for dest in destinations {
+        for (dest, want) in destinations {
             let html_attr: String = dest
                 .chars()
                 .map(|c| match c {
@@ -2376,7 +2424,6 @@ mod tests {
                     format!("see [:a {{:href \"{edn}\"}} \"linktext\"] end"),
                 ),
             ];
-            let want = ExportUrl::read(dest).is_some();
             for (surface, raw) in surfaces {
                 let out = render_body(&raw, &no_refs());
                 if out.contains("href=") != want || !out.contains("linktext") {
@@ -2385,6 +2432,45 @@ mod tests {
             }
         }
         assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// The export's column of the shared link table: the URL a reader's browser
+    /// gets, or why the label stands alone.
+    #[test]
+    fn local_target_table_static_pages() {
+        let table: serde_json::Value =
+            serde_json::from_str(include_str!("../../../fixtures/local-target-cases.json"))
+                .unwrap();
+        let mut wrong = Vec::new();
+        let mut checked = 0;
+        for row in table["rows"].as_array().unwrap() {
+            let Some(want) = row["static"].as_str() else {
+                continue;
+            };
+            checked += 1;
+            let source = row["source"].as_str().unwrap();
+            let html = render_body_as(source, row["format"] == "org", &no_refs());
+            let attr = |name: &str| {
+                let (_, rest) = html.split_once(&format!("{name}=\""))?;
+                rest.split('"').next().map(str::to_owned)
+            };
+            let got = if let Some(src) = attr("src") {
+                format!("src:{src}")
+            } else if let Some(href) = attr("href") {
+                format!("href:{href}")
+            } else if html.contains("on the author’s computer") {
+                "outside".into()
+            } else if html.contains("not included here") {
+                "not-copied".into()
+            } else {
+                "text".into()
+            };
+            if got != want {
+                wrong.push(format!("{}: {got} != {want}: {html}", row["id"]));
+            }
+        }
+        assert!(checked >= 20, "{checked} rows");
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     #[test]

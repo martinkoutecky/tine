@@ -1,7 +1,7 @@
 import * as wasm from "../interface/wasm/lsdoc_wasm.js";
 import { describe, expect, it, vi } from "vitest";
 import { highlight } from "../names";
-import { areaHighlightPosition, assetKey, rectInPageSpace, rectWithSourceSpace } from "./pdf";
+import { areaHighlightPosition, assetKey, HL_COLOR_BG, rectInPageSpace, rectWithSourceSpace } from "./pdf";
 
 // These MUST match the Rust asset_key tests (crates/tine-ops/src/pdf.rs) so the
 // frontend's hls__ page name equals the page the backend reads/writes.
@@ -84,4 +84,15 @@ it("highlights sharing a filename reuse the native identity, including empty key
     expect(assetKey("cost-probe-Paper.pdf")).toBe("cost-probe-Paper");
     expect(read).toHaveBeenCalledTimes(131);
   } finally { read.mockRestore(); }
+});
+
+// The page and the note under it paint from this one table.
+it("paints the five highlight colours at the strength the page has", () => {
+  expect(HL_COLOR_BG).toEqual({
+    yellow: "rgba(255, 226, 86, 0.4)",
+    green: "rgba(116, 226, 130, 0.4)",
+    blue: "rgba(110, 176, 246, 0.4)",
+    red: "rgba(246, 130, 130, 0.4)",
+    purple: "rgba(190, 140, 246, 0.4)",
+  });
 });

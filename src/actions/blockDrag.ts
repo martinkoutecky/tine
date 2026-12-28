@@ -15,22 +15,30 @@ const CHROME = ".bullet-container, .comment-handle, .block-controls, .collapse-t
 const SHEET_INTERNAL =
   ".block-sheet-container, .sheet-grid, .sheet-table, .sheet-board, .sheet-cell, .sheet-board-card";
 
+/** The row of `el`. What an open editor draws of another block belongs to the editor's own row. */
+const rowOf = (el: Element | null) => (el?.closest('[data-block-editor="cm6"]') ?? el)?.closest("[data-block-id]") ?? null;
+
 function blockRowAt(doc: Document, x: number, y: number, paneId: string | null): Element | null {
   const el = doc.elementFromPoint(x, y);
   if (paneId) {
     const overPane = el?.closest("[data-pane-id]")?.getAttribute("data-pane-id") ?? null;
     if (overPane !== paneId) return null;
   }
-  return el?.closest("[data-block-id]") ?? null;
+  return rowOf(el);
 }
 
-export function installBlockSelectionDrag(): () => void {
-  let armed = false; // a potential drag started inside a block's content
+let armed = false; // a potential drag started inside a block's content
+let converting = false; // crossed a boundary → now in block-selection mode
+
+/** The editor's press ended before the button came up: something was typed or changed. The text may have moved under a
+ *  pointer that has not, so what is under it now says nothing. A drag that selects blocks already goes on. */
+export function endTextDrag(): void { if (!converting) armed = false; }
+
+function installBlockSelectionDrag(): void {
   let startId: string | null = null;
   let startRow: Element | null = null;
   let startPaneId: string | null = null;
   let startHome: HTMLElement | null = null;
-  let converting = false; // crossed a boundary → now in block-selection mode
   // Edge autoscroll (GH #731): only once converted. Until then the drag is a
   // native text selection and the browser scrolls it itself.
   let autoscroll: EdgeAutoscroll | null = null;
@@ -50,7 +58,7 @@ export function installBlockSelectionDrag(): () => void {
     const target = e.target as Element | null;
     if (!target || target.closest(CHROME)) return;
     if (target.closest(SHEET_INTERNAL)) return;
-    const block = target.closest("[data-block-id]");
+    const block = rowOf(target);
     if (!block) return; // not in the outline (sidebar, title, dialogs, …)
     startHome = scrollHome(target);
     startRow = block;
@@ -121,7 +129,7 @@ export function installBlockSelectionDrag(): () => void {
   };
 
   // Every Tine window (main and workspace popups) gets the gesture.
-  return onEachWindow((win) => {
+  onEachWindow((win) => {
     const doc = win.document;
     doc.addEventListener("mousedown", onMouseDown, true);
     doc.addEventListener("mousemove", onMouseMove, true);
@@ -134,3 +142,6 @@ export function installBlockSelectionDrag(): () => void {
     };
   });
 }
+
+// Every window that draws blocks loads this module with them (the app, quick capture, workspace windows).
+installBlockSelectionDrag();

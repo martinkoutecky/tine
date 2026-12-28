@@ -10,7 +10,7 @@ context-menu-child-view = { $active ->
        *[no] { "" }
     }{ $view ->
         [grid] شبکه
-        [table] جدول
+        [table] جدول Tine
        *[outline] طرح کلی
     }
 context-menu-delete-page-label =

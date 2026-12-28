@@ -6,6 +6,7 @@ use std::sync::{atomic::AtomicBool, Arc};
 use tine_owner::git_autocommit as autocommit;
 use tine_owner::git_status::GitStatus;
 use tine_owner::git_sync;
+use tine_owner::register::Folder;
 
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[derive(serde::Serialize)]
@@ -70,8 +71,10 @@ pub(crate) async fn git_clone_graph(
         }
         // A remembered policy for a folder previously removed must not enable
         // background writes in a newly cloned graph.
+        let folder = Folder::read(&root);
         crate::settings::update_settings(&app, |json| {
-            autocommit::settings_into_json(json, &root, autocommit::GitSettings::default())
+            let (graph, _) = folder.graph(json);
+            autocommit::settings_into_json(json, &graph, autocommit::GitSettings::default())
         })?;
         Ok(CloneResult::Cloned {
             root: root.display().to_string(),
@@ -100,7 +103,7 @@ pub(crate) async fn git_init_graph(
             autocommit::Policy::Off,
             autocommit::DEFAULT_INTERVAL_MINUTES,
         )?;
-        tine_owner::git_setup::init_graph(&slot.store, &slot.root_key, &data, &GIT)?;
+        tine_owner::git_setup::init_graph(&slot.store, &slot.root_key, &slot.key, &data, &GIT)?;
         if let Some(url) = remote_url {
             finish_setup(&app, &slot, &url)?;
         }

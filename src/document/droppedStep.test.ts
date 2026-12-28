@@ -6,12 +6,12 @@ import { backend } from "../interface/backend";
 import { copyBlockOutline } from "../actions/clipboard";
 import {
   buildClipboardPayload, carryUnfinished, clearClipboardPayload, cycleTasks, deleteBlock, deletePage, deleteRoots, ensurePageLoaded,
-  evictIfNeeded, flushAll, indentBlock, insertSiblingAfterSubtree, installHistoryRouteContextAdapter, loadFeed, loadedPage,
+  flushAll, indentBlock, insertSiblingAfterSubtree, installHistoryRouteContextAdapter, loadFeed, loadedPage,
   moveBlockFeed, moveBlocksRelative, moveDayBlocks, moveRoots, outdentBlock, pasteClipboardPayload, peekClipboardPayload,
   pinPageNearViewport, redo, resetStore, retireFeedPages, setBlockProperty, setHeadings, setRaw, toggleUndoRedoMode, undo, undoTopTag, withUndoUnit,
 } from "./index";
 import { historyPageOnlyMode, invalidateUndoForPage } from "./history";
-import { forgetPage, installPageContent, installPageIdentityNavigation, rekeyPageIdentityByPath, reloadPageIfStillSafe } from "./workingSet";
+import { evictIfNeeded, forgetPage, installPageContent, installPageIdentityNavigation, rekeyPageIdentityByPath, reloadPageIfStillSafe } from "./workingSet";
 import { setCollapsedTrees } from "./edits/properties";
 import { journalFeedDestination } from "./dayDestination";
 import { captureBinding } from "../binding";

@@ -27,8 +27,8 @@ const [ready, setReady] = createSignal(false);
 const [failed, setFailed] = createSignal(false);
 let initPromise: Promise<void> | null = null;
 
-/** Instantiate the wasm parser once (idempotent). Main awaits it before paint;
- *  Capture starts it before paint and defers structural reads until ready.
+/** Instantiate the wasm parser once (idempotent). Main and Capture await it
+ *  before they mount.
  *  Async (not `initSync`) so the vendored module compiles off the
  *  synchronous-compile size limit some engines enforce on the main thread. */
 export function initParser(): Promise<void> {
@@ -91,6 +91,7 @@ export interface RegionLiteralBlock {
 }
 /** The editor-state policy for a fence still being typed (named policy in `block_regions.rs`). */
 export interface RegionOpenFence { lang: string; start: number; open_end: number; delim_end: number }
+interface RegionPlanning { kind: string; line: ByteRange; timestamp: ByteRange; date: unknown }
 type FoldState = "absent" | "authored" | "expanded" | "collapsed";
 export interface BlockRegions {
   header: {
@@ -100,7 +101,11 @@ export interface BlockRegions {
   literals: ByteRange[];
   property_regions: ByteRange[];
   properties: RegionProperty[];
-  planning: { kind: string; line: ByteRange; timestamp: ByteRange; date: unknown }[];
+  planning: RegionPlanning[];
+  /** Where a first line holds its dates and nothing else: title text, not the block's dates (Rust `BlockRegions::title_dates`); absent when it does not. */
+  title_dates?: ByteRange;
+  /** The date a write may take from that line, if any. */
+  title_date?: RegionPlanning | null;
   drawers: { name: string; range: ByteRange; close: number; clocks: ByteRange[] }[];
   id: RegionProperty | null;
   quarantined: boolean;
@@ -353,11 +358,13 @@ export function pasteIds(nodes: readonly OutlineNode[], format: "md" | "org"): s
 export function pasteOutline(text: string, format: "sheet"): OutlineNode[] | null;
 export function pasteOutline(text: string, format?: "md" | "org"): OutlineNode[];
 export function pasteOutline(text: string, format: "md" | "org" | "sheet" = "md"): OutlineNode[] | null {
-  return (format === "sheet" || text.length <= 64 * 1024 * 1024) && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", format === "sheet" ? undefined : false)) : [];
+  return (format === "sheet" || text.length <= 64 * 1024 * 1024) && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", format === "sheet" ? "sheet" : "outline")) : [];
 }
-/** Plain-text clipboard admission + parse (`tine_text::paste_outline`). */
-export function pastedPlainBlocks(text: string, format: "md" | "org"): OutlineNode[] | null {
-  return text.length <= 64 * 1024 * 1024 && parserReady() ? JSON.parse(paste_outline_json(text, format === "org", true)) : null;
+/** The blocks of a pasted plain text, or null to insert it at the caret: those of a page with this text
+ *  (`tine_text::paste_outline`). The Quick Capture window (`capture`) reads it as its submit does. */
+export function pastedPlainBlocks(text: string, format: "md" | "org", capture = false): OutlineNode[] | null {
+  if (text.length > 64 * 1024 * 1024 || !parserReady()) return null;
+  return JSON.parse(paste_outline_json(text, format === "org", capture ? "capture" : "page"));
 }
 
 /** Sole visible macro from the native AST policy (standalone_macro::sole_macro).

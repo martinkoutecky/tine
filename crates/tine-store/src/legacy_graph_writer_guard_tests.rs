@@ -56,6 +56,21 @@ const ALLOWED_GRAPH_UNIT_CALLS: &[(&str, &str, &str)] = &[
         "invalidate_cache",
     ),
     (
+        "crates/tine-store/src/model/follow_ids_tests.rs",
+        "a_rebuilt_index_gives_no_key_to_two_blocks",
+        "transaction_publish_page",
+    ),
+    (
+        "crates/tine-store/src/model/follow_ids_tests.rs",
+        "a_rebuilt_index_gives_no_key_to_two_blocks",
+        "invalidate_cache",
+    ),
+    (
+        "crates/tine-store/src/model/one_key_tests.rs",
+        "random_sequences_hold_one_key_per_block_and_one_block_per_key",
+        "invalidate_cache",
+    ),
+    (
         "crates/tine-store/src/model.rs",
         "search_cache_isolates_one_page_projection_panic",
         "invalidate_cache",

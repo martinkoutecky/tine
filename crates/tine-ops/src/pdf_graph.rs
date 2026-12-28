@@ -15,7 +15,7 @@ use tine_names::{FileId, PageId, PageKind};
 use tine_pagehost::PageHost;
 use tine_store::{Area, FileRev, SaveBase, Store, StoreError};
 
-use tine_engine::io_error::commit_retry;
+use tine_engine::io_error::{commit_retry, tx_error};
 use tine_pagehost::host_write::{self, Attempt};
 use tine_store::io_error::after_partial;
 
@@ -132,7 +132,6 @@ fn dto(id: &PageId, name: &str, doc: &tine_text::doc::Document) -> PageDto {
             .iter()
             .map(tine_index::projection::block_to_dto)
             .collect(),
-        stamp: Some(PageDto::outline_stamp(&doc.roots)),
         rev: None,
         format: format(id),
         read_only: false,
@@ -210,8 +209,8 @@ fn area_image_target(
 }
 
 /// Write a crop under its stable `key/page_id_stamp.png` link. A repeat save
-/// replaces that file in place; concurrent external writes are retried four
-/// times. Each attempt reads the current crop; cost O(existing + input bytes).
+/// replaces that file in place; external writes before Tine's are retried four
+/// times, one found when Tine's is read back stays and is an error. Each attempt reads the current crop; cost O(existing + input bytes).
 pub fn write_pdf_area_image(
     store: &Store,
     pdf_name: &str,
@@ -232,7 +231,11 @@ pub fn write_pdf_area_image(
             Some(rev) => tx.replace(&file, rev, bytes.to_vec()),
             None => tx.create(&file, Content::Bytes(bytes.to_vec())),
         };
-        attempt.commit(tx)
+        // An image cannot be merged: what another program put there stays.
+        match tx.commit() {
+            outcome @ tine_engine::TxOutcome::Overtaken { .. } => tx_error(outcome).map(drop),
+            outcome => attempt.check(true, commit_retry(outcome)?),
+        }
     })?;
     Ok(rel)
 }

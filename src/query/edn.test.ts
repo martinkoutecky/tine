@@ -1,5 +1,5 @@
 import { beforeAll, describe, it, expect } from "vitest";
-import { quoteEdnString, unquoteEdnString, splitTrailingMap, editEdnTitle, readEdnOptions } from "../render/edn";
+import { quoteEdnString, readEdn, splitTrailingMap, editEdnTitle, readEdnOptions } from "../render/edn";
 import { setJournalFormats } from "../journal";
 
 import { initParser } from "../text/parse";
@@ -8,7 +8,7 @@ beforeAll(initParser);
 describe("edn helpers", () => {
   it("quote/unquote round-trips quotes and backslashes", () => {
     for (const s of ["plain", 'a "b" c', "back\\slash", 'mix "x"\\y']) {
-      expect(unquoteEdnString(quoteEdnString(s))).toBe(s);
+      expect(readEdn(`["${quoteEdnString(s)}"]`)?.items[0].string).toBe(s);
     }
   });
 

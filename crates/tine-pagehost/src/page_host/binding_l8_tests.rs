@@ -362,7 +362,7 @@ fn l8_02_control_open_refuses_a_name_already_claimed() {
     );
     let refused = live
         .host
-        .open(live.host.session(), 1, &PageId::from("pages/A.md"), "A");
+        .open(live.host.session(), 1, &PageId::from("pages/A.md"));
     eprintln!(
         "L8-02 control: open with claimant present -> {:?}",
         refused.as_ref().map(|o| &o.key)
@@ -405,4 +405,38 @@ fn l8_02_control_an_unrelated_unreadable_file_does_not_block() {
         exists,
         "A was blocked by an unrelated unreadable file: {report}"
     );
+}
+
+/// The page a new file would name is its written `title::`, not its file name:
+/// a first save whose title another page holds is refused naming that page, and
+/// a free title is created.
+#[test]
+fn first_save_with_a_title_another_page_holds_names_that_page() {
+    let owner = "title:: Taken\n\n- owner\n";
+    for (title, refused) in [("Taken", true), ("TAKEN", true), ("Free", false)] {
+        let live = Live::new(&[("pages/Owner.md", owner)]);
+        let (key, page) = live.open("pages/New.md");
+        let body = format!("title:: {title}\n\n- typed\n");
+        let id = live.submit(&key, &body, page.version, None).unwrap();
+        live.answer(&key, id);
+        let created = live.root.join("pages/New.md");
+        if refused {
+            live.wait(&key, "the save names the title's owner", |mail| {
+                mail.notice.twin.as_deref() == Some("pages/Owner.md") && mail.notice.save_error
+            });
+            assert!(!created.exists(), "a second file for {title}");
+            l8_retained(&live.host, &key, &body);
+        } else {
+            let deadline = Instant::now() + Duration::from_secs(20);
+            while !created.exists() {
+                assert!(Instant::now() < deadline, "{title} was not created");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        assert_eq!(
+            fs::read_to_string(live.root.join("pages/Owner.md")).unwrap(),
+            owner
+        );
+        live.host.stop();
+    }
 }

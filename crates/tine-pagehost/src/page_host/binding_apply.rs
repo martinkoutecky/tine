@@ -176,6 +176,7 @@ impl PageHost {
         let ended = || ApplyRefusal::Refused;
         let mut effects = BTreeMap::new();
         let mut spellings = BTreeMap::new();
+        let mut made = BTreeMap::new();
         for (page, effect, expected) in &op.pages {
             let (key, spelling, _, proved) = self.try_identify(page).ok_or_else(ended)?;
             // `open`'s invalid-target refusal: a path that is not a page file
@@ -200,6 +201,15 @@ impl PageHost {
                 Expected::Bytes(bytes) => Some(bytes.clone()),
                 Expected::Absent => None,
             };
+            // Its blocks get their keys here, from the text it was made from, and
+            // keep them whatever another program writes before it is saved.
+            if let (Some(new), Some(old)) = (&new, &old) {
+                let (seam, page) = (self.store.host_seam(), PageId::from(spelling.as_str()));
+                if let Some(document) = seam.rewritten_document(&page, old, new) {
+                    let handoff: &mut Handoff = made.entry(key.clone()).or_default();
+                    (handoff.bytes, handoff.document) = (Some(new.clone()), Arc::new(document));
+                }
+            }
             // Two spellings of one entry (a case-folding volume) are one page.
             if effects.insert(key.clone(), (new, old)).is_some() {
                 return Err(ApplyRefusal::Refused);
@@ -234,15 +244,15 @@ impl PageHost {
             .pages
             .iter()
             .filter_map(|(page, effect, expected)| {
-                if !matches!((effect, expected), (Effect::Write(_), Expected::Absent)) {
+                let (Effect::Write(bytes), Expected::Absent) = (effect, expected) else {
                     return None;
-                }
+                };
                 let check = op.creation_check(page);
-                let name = check.and_then(|(name, _)| name.map(str::to_owned));
+                let raw = check.is_none_or(|(raw, _)| raw);
                 // Slot rules belong to the original transaction step. Move
                 // ordering declared by a feature cannot replace a Save's rules.
                 let source = check.and_then(|(_, source)| source.cloned());
-                Some((page.file(), name, source))
+                Some((page.file(), (!raw).then(|| bytes.clone()), source))
             })
             .collect();
         let keys: BTreeSet<PageKey> = effects.keys().cloned().collect();
@@ -254,12 +264,12 @@ impl PageHost {
         let publications = op.publications.clone();
         let save_rules: Vec<_> = creations
             .iter()
-            .map(|(file, name, source)| {
+            .map(|(file, made, source)| {
                 let key = spellings[&PageId::from(file.as_str())].clone();
                 (
                     key.clone(),
                     effects[&key].0.clone(),
-                    name.clone(),
+                    made.is_none(),
                     source.clone(),
                 )
             })
@@ -276,6 +286,7 @@ impl PageHost {
         let slot = loop {
             let (effects, admission_keys, moved) = (effects.clone(), keys.clone(), moved.clone());
             let kinds = kinds.clone();
+            let made = made.clone();
             let shared = shared.clone();
             let store = store.clone();
             let creations = creations.clone();
@@ -353,9 +364,9 @@ impl PageHost {
                         if let Some((key, proposal)) = day_proposal {
                             host.fs.day_proposals.insert(key.clone(), proposal);
                         }
-                        for (key, bytes, name, source) in &save_rules {
+                        for (key, bytes, raw, source) in &save_rules {
                             host.fs
-                                .note_creation(key, bytes.clone(), name.clone(), source.clone());
+                                .note_creation(key, bytes.clone(), *raw, source.clone());
                         }
                     }
                     let reply = pending.then(|| host.register_reply()).flatten();
@@ -385,6 +396,7 @@ impl PageHost {
                         for kind in &kinds {
                             state.book.took(keys.iter().cloned(), *kind);
                         }
+                        state.book.made = made.clone();
                         Wait::Ready(Ok(Admitted::Slot(ReplySlot::new(shared.clone(), id))))
                     }
                     (Disposition::Waiting | Disposition::Pending, _) => {
@@ -474,20 +486,21 @@ impl PageHost {
 
 /// Binding C3: a creation whose name slot another file claims is refused.
 /// The real binding and lockstep conformance both call this one predicate
-/// before the inner host can draft or version an operation.
+/// before the inner host can draft or version an operation. Each creation
+/// has its bytes when it is a page made in Tine, none when it is raw.
 pub(in crate::page_host) fn creation_refusal(
     store: &tine_store::Store,
     creations: &[(
         tine_names::FileId,
-        Option<String>,
+        Option<Arc<[u8]>>,
         Option<tine_names::FileId>,
     )],
 ) -> Option<ApplyRefusal> {
     creations
         .iter()
-        .any(|(file, name, source)| {
-            tine_engine::check_admission(store, file, name.as_deref(), source.as_ref(), false)
-                .is_err()
+        .any(|(file, made, source)| {
+            let text = (made.as_deref()).map(|b| std::str::from_utf8(b).unwrap_or_default());
+            tine_engine::check_admission(store, file, text, source.as_ref(), false).is_err()
         })
         .then_some(ApplyRefusal::Changed)
 }

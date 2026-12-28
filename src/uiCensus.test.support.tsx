@@ -1,6 +1,7 @@
 // Shared helpers for the UI census budget tests (src/uiCensus*.budget.test.tsx).
 // Not a test file. The mobile test sets its platform in vi.hoisted, which runs
 // before this module (and every other app module) is evaluated.
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { ContextMenu } from "./actions/ContextMenu";
@@ -75,7 +76,7 @@ export function selectRenderedWords(blockId: string): () => void {
 }
 
 // ---- Context menus: the same measurement on both platforms ----------------
-const node = (id: string, raw: string, parent: string | null, children: string[]): StoreNode => ({ id, raw, collapsed: false, parent, page: "P", children });
+const node = (id: string, raw: string, parent: string | null, children: string[]): StoreNode => ({ id, raw, collapsed: false, parent, page: "P", children, ...blockNow() });
 function loadMenuFixtures(kind: "page" | "journal", readOnly = false) {
   const name = kind === "journal" ? "2000-01-01" : "P";
   setDoc({
@@ -88,7 +89,7 @@ function loadMenuFixtures(kind: "page" | "journal", readOnly = false) {
       full: node("full", "Hello world\ntemplate:: tpl\n| a | b |\n|---|---|\n| 1 | 2 |", null, ["kid"]),
       kid: node("kid", "Kid", "full", []),
     },
-    pages: [{ name, kind, title: name, preBlock: null, roots: ["leaf", "leaf2", "full"], format: "md", readOnly, guide: false }],
+    pages: [{ name, kind, title: name, preBlock: null, roots: ["leaf", "leaf2", "full"], format: "md", readOnly, guide: false, ...pageNow() }],
     feed: [name],
     loaded: true,
   });

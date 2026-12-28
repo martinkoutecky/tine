@@ -1,5 +1,5 @@
 // Block ids of the browser mock's fixture pages (ADR 0081), for scripts that
-// drive the dev server. The browser core gives a block a positional id (its
+// drive the dev server. The browser core gives a block a key made from its place (its
 // file and sibling path), not a name the fixture chose, so a script names a
 // block by its text and asks the core for the id, as the window reads it.
 

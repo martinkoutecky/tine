@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
@@ -124,7 +125,7 @@ beforeEach(() => {
             page: "P",
             kind: "page",
             format: "md",
-            blocks: [{ id: "block-1", raw: "TODO [#A] work\nowner:: team", marker: "TODO", collapsed: false, children: [] }],
+            blocks: [{ id: "block-1", raw: "TODO [#A] work\nowner:: team", marker: "TODO", collapsed: false, children: [] }], ...readNow(),
           }]),
         });
 });

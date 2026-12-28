@@ -40,19 +40,6 @@ impl Namespace {
     /// `root`'s artifacts, named by the fixed-width graph hash only.
     pub fn graph(&self, root: &Path) -> Result<GraphPaths, OwnerError> {
         let key = format!("{:016x}", crate::graph_hash(root));
-        self.key(&key)
-    }
-
-    /// Caller has validated the existing host graph id (L9-01 adoption).
-    pub fn graph_id(&self, id: &str) -> Result<GraphPaths, OwnerError> {
-        let key = id.rsplit_once('-').map(|(_, key)| key).unwrap_or("");
-        if key.len() != 16 || !key.bytes().all(|c| c.is_ascii_hexdigit()) {
-            return Err(OwnerError::Unsafe("invalid draft owner key".into()));
-        }
-        self.key(key)
-    }
-
-    fn key(&self, key: &str) -> Result<GraphPaths, OwnerError> {
         // Recheck at use, including an already-resolved namespace.
         check_private(&self.dir)?;
         let paths = GraphPaths {
@@ -60,7 +47,7 @@ impl Namespace {
             #[cfg(unix)]
             socket: self.dir.join(format!("{key}.sock")),
             #[cfg(windows)]
-            socket: crate::windows_security::pipe_name(key)?,
+            socket: crate::windows_security::pipe_name(&key)?,
             start_log: self.dir.join(format!("{key}.start.log")),
         };
         Ok(paths)

@@ -58,17 +58,74 @@ fn update(store: &Store, edit: impl Fn(&str) -> io::Result<String>) -> io::Resul
     })
 }
 
-/// Persist the favorites list to `:favorites [...]`, replacing the existing
-/// value whatever its shape (vector, `nil`, …) or inserting the key into the
-/// top-level map, preserving the rest of the file. `page`, when given, is
-/// recorded as `:tine/favorites-page "Name"` in the SAME guarded write, so
-/// membership and the arrangement page's name never land apart; `None` leaves
-/// that key untouched (it cannot clear it). Conflicts retry with fresh bytes
-/// up to four times, then `WouldBlock`; a missing config.edn is created. A file
-/// whose value or top-level form cannot be edited safely is refused
-/// (`InvalidData`) rather than written unparsable.
-pub fn set_favorites(store: &Store, names: &[String], page: Option<&str>) -> io::Result<()> {
-    update(store, |content| edit::set_favorites(content, names, page))
+/// One change to the favorites, as the user made it. The window never sends
+/// its list, so a favorite another program added meanwhile stays.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum FavoritesChange {
+    /// Add `name` at the end; a name already there stays where it is.
+    Add { name: String },
+    /// Remove every entry spelled as one of `names`.
+    Remove { names: Vec<String> },
+    /// Move the first `name` before the first `before`, or to the end.
+    Move {
+        name: String,
+        before: Option<String>,
+    },
+    /// Record `page` as the Favorites page. `:favorites` keeps its entries.
+    StartPage { page: String },
+    /// Copy the Favorites page's page names, in order, over `:favorites`.
+    CopyPage,
+}
+
+impl FavoritesChange {
+    /// Apply this change to `:favorites` (or `:tine/favorites-page`) as config.edn
+    /// holds it now, and return the list it then holds. The value is replaced
+    /// whatever its shape (vector, `nil`, …) or the key inserted into the
+    /// top-level map; the rest of the file is preserved. One guarded write, none
+    /// when nothing changes. Conflicts retry with fresh bytes up to four times,
+    /// then `WouldBlock`; a missing config.edn is created. A file whose value or
+    /// top-level form cannot be edited safely is refused (`InvalidData`).
+    pub fn apply(&self, store: &Store) -> io::Result<Vec<String>> {
+        let copied = match self {
+            Self::CopyPage => {
+                let page = store.config().config.favorites_page.clone();
+                let whole = store.whole_graph()?;
+                page.and_then(|page| whole.favorite_rows(&page))
+            }
+            _ => None,
+        };
+        let list = std::cell::RefCell::new(Vec::new());
+        update(store, |content| {
+            let before = tine_config::Config::parse(content).favorites;
+            let mut names = before.clone();
+            let mut page = None;
+            match self {
+                Self::Add { name } if names.contains(name) => {}
+                Self::Add { name } => names.push(name.clone()),
+                Self::Remove { names: gone } => names.retain(|name| !gone.contains(name)),
+                Self::Move { name, before } => {
+                    if let Some(from) = names.iter().position(|entry| entry == name) {
+                        let entry = names.remove(from);
+                        let to = (before.as_ref())
+                            .and_then(|before| names.iter().position(|entry| entry == before));
+                        names.insert(to.unwrap_or(names.len()), entry);
+                    }
+                }
+                Self::StartPage { page: name } => page = Some(name.as_str()),
+                Self::CopyPage => names = copied.clone().unwrap_or(names),
+            }
+            let next = if names == before && page.is_none() {
+                content.to_owned()
+            } else {
+                edit::set_favorites(content, &names, page)?
+            };
+            *list.borrow_mut() = names;
+            Ok(next)
+        })?;
+        Ok(list.into_inner())
+    }
 }
 
 /// Set or clear the graph's Logseq `:default-home {:page "Name"}` value.

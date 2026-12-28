@@ -36,7 +36,7 @@ describe("og campaign enforcement", () => {
   }, 30_000);
 
   it("pins persisted format count and low-level writer sites", () => {
-    expect(PINNED_FORMAT_COUNT).toBe(35);
+    expect(PINNED_FORMAT_COUNT).toBe(36);
     expect(PERSISTED_FORMATS).toEqual([
       "page-markdown", "page-org", "graph-config-edn", "graph-custom-css",
       "graph-assets", "asset-sidecar-edn", "asset-trash", "graph-trash",
@@ -55,6 +55,7 @@ describe("og campaign enforcement", () => {
       "quick-share-records-json", "quick-share-account-json",
       "git-credentials-json",
       "seen-git-json",
+      "kept-text-json",
     ]);
     expect(() => checkFormatCount()).not.toThrow();
     const { current, baseline } = writerCounts;
@@ -106,7 +107,7 @@ it("automatic Favorites saves share one flat-list decision", () => {
   const save = source.slice(source.indexOf("function persistArrangement("), source.indexOf("function writeFavoritesToConfig("));
   expect(save.match(/carriesArrangement\(/g)).toHaveLength(1);
   expect(save.match(/saveList\(/g)).toHaveLength(2);
-  expect(save.match(/backend\(\).setFavorites\(/g)).toHaveLength(2); // implicit list and first pointer
+  expect(save.match(/backend\(\).changeFavorites\(/g)).toHaveLength(2); // implicit list and first pointer
 });
 
 it("I-21: workspace resource ownership observes identity, not route replacement", () => {

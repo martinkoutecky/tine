@@ -12,6 +12,7 @@
 // static export. Every case first proves the zone really took effect and the
 // local and UTC dates differ (the UTC control excepted), so a pin that silently
 // failed cannot pass.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { createRoot } from "solid-js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetStore } from "../document";
@@ -77,8 +78,8 @@ afterAll(() => {
 /** Three rows, due yesterday, today and tomorrow, as live nodes of one sheet page. */
 function liveRows(c: ZoneCase) {
   const dues = [c.yesterday, c.today, c.tomorrow];
-  const nodes: Node[] = dues.map((due, i) => ({ id: `r${i}`, raw: `Row ${i}\ndue:: ${due}`, page: "Sheet", parent: null, children: [], collapsed: false }));
-  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: nodes.map((n) => n.id), format: "md", readOnly: false, guide: false };
+  const nodes: Node[] = dues.map((due, i) => ({ id: `r${i}`, raw: `Row ${i}\ndue:: ${due}`, page: "Sheet", parent: null, children: [], collapsed: false, ...blockNow() }));
+  const page: FeedPage = { name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: nodes.map((n) => n.id), format: "md", readOnly: false, guide: false, ...pageNow() };
   setDoc({ byId: Object.fromEntries(nodes.map((n) => [n.id, n])), pages: [page], feed: [page.name], loaded: true });
   return nodes.map((n) => ({ id: n.id, page: n.page, stamp: undefined }));
 }

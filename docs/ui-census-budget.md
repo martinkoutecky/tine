@@ -65,6 +65,10 @@ The alternatives to growing a surface are palette-only, config-only or cut.
 Run `UI_CENSUS_PRINT=1 npx vitest run --config vitest.render.config.ts src/uiCensus.budget.test.tsx`
 to print every count with the labels of the controls counted.
 
+- 2026-12-25, GH #1003: `menu.query` 8→9 and `menu.query.readonly` 5→6 for the decided separate
+  **Collapse all** and **Expand all** items, each enabled when it would change something, in
+  place of one item whose label flipped.
+- GH #1046: `slash.menu` 53→54 for **Markdown table** (beside Tine's own table).
 - 2026-11-15, D-20261115-ALF / GH #892 (Martin: "put it under fine tuning"): `settings.appearance.advanced`
   18→19 for the one **Author marks** Fine-tuning row (Tint or Thread). It stays behind Advanced; the
   alternative, a custom.css-only look, was declined because `custom.css` cannot add the window class.
@@ -241,3 +245,6 @@ journey (`scripts/e2e-*.mjs`), not here.
 - 2026-12-24, GH #1110: `commands.registry` 159→161 and `commands.registry.editor` 27→29 for the requested
   **Move cursor to the beginning / end of the block** editor commands, as in Logseq (Alt+A, Alt+E; no default
   key on macOS). Editor commands are not palette rows; no menu, topbar or Settings control is added.
+- 2026-12-26, GH #1041: `commands.registry` 161→162 and `commands.palette` 98→99 for **Unsaved work** (no default
+  key). Custom CSS that waits for its button brings no notice, so without a command
+  nothing would open the list that offers it. No menu, topbar or Settings control is added.

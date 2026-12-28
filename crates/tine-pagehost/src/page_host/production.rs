@@ -7,8 +7,7 @@
 use super::drafts::Dated;
 use super::driver::BindingIo;
 use super::io::{
-    DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase,
-    SourceWitness, Witness, WitnessStep,
+    DraftStatus, ErrorKind, HostIo, IoFailure, IoResult, MoveResult, PagePublished, Phase, Witness,
 };
 use super::Text;
 /// Why draft I/O is down (plan v3 §4).
@@ -33,8 +32,8 @@ mod guard;
 #[path = "production_read_back.rs"]
 mod read_back;
 use dates::{page_date, Date};
-pub use drafts_dir::drafts_dir_empty;
 use drafts_dir::list;
+pub use drafts_dir::{drafts_dir_empty, kept_drafts, KeptDraft, KeptDraftPage};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -44,9 +43,7 @@ use tine_files::atomic_file::{PreparedWrite, Published};
 use tine_files::directory_durability::{self as durability, DirectoryWitness};
 use tine_files::stamp::FileStamp;
 use tine_files::storage_diag::{StorageCounters, UncertainProof};
-use tine_store::host_seam::{
-    directory_identity, read_parse_open_file, DayProposal, Spellings, Stamp,
-};
+use tine_store::host_seam::{self, read_parse_open_file, DayProposal, Spellings, Stamp, Written};
 use tine_store::root_binding::BoundDirectory;
 use tine_store::{FileRev, Store};
 
@@ -86,16 +83,16 @@ pub(super) struct ProductionIo {
     paths: BTreeMap<String, PathBuf>,
     /// `BindingIo::take_stamp`'s stamps, per page key until taken.
     stamps: BTreeMap<String, Stamp>,
+    /// Each page's file as Tine last read or saved it: its modification time
+    /// and length, or no file. Other ones are another program's write, also of
+    /// the same text. Dropped with the page (`release_admission`).
+    seen: BTreeMap<String, Look>,
+    /// Pages found written by another program (`HostIo::rewritten`).
+    rewritten: std::collections::BTreeSet<String>,
     /// Publication metadata survives watcher stamp handoff until page_finish:
     /// the file as the publication read left it (GH #811), or why that read
     /// does not vouch for the save.
     publications: BTreeMap<String, Result<FileStamp, UncertainProof>>,
-    /// `HostIo::durable_page`: each page's file as this host's last own
-    /// publication left it once its directory sync succeeded (its post-read
-    /// stamp), kept past the save while the host needs it: only receivers of
-    /// unresolved pairs keep theirs (`HostIo::release_durable`). Lost at a
-    /// restart.
-    durable_pages: BTreeMap<String, FileStamp>,
     /// Each page key's current graph-relative spelling (STEP3 §2): a key
     /// resolved through a case alias at registration, or moved by the alias
     /// spelling move (Q4). The one table (B1); the store's held index reads
@@ -151,12 +148,6 @@ pub(super) struct ProductionIo {
 }
 
 impl ProductionIo {
-    /// The pages whose durability witness this adapter keeps (PC-9).
-    #[cfg(test)]
-    pub(super) fn witnessed(&self) -> Vec<&str> {
-        self.durable_pages.keys().map(String::as_str).collect()
-    }
-
     /// `trash` is the existing typed transaction-trash directory chosen by the
     /// store (pages/journals/conflicts). Step 3 supplies that classification.
     /// Graph/page keys and graph ID are already resolved by the store boundary.
@@ -191,8 +182,9 @@ impl ProductionIo {
             changes: vec![],
             paths: BTreeMap::new(),
             stamps: BTreeMap::new(),
+            seen: BTreeMap::new(),
+            rewritten: Default::default(),
             publications: BTreeMap::new(),
-            durable_pages: BTreeMap::new(),
             spellings: Default::default(),
             quarantines: BTreeMap::new(),
             directories: BTreeMap::new(),
@@ -309,93 +301,6 @@ impl ProductionIo {
         durability::sync_directory_witness(dir)
     }
 
-    /// Sync each of `dirs` once (root first: a `BTreeSet` orders a parent
-    /// before its children), with its evidence (`chain_evidence`). Each sync
-    /// counts as a host fsync (`cost_counters`).
-    fn sync_chain(
-        &self,
-        dirs: std::collections::BTreeSet<PathBuf>,
-    ) -> BTreeMap<PathBuf, ChainSync> {
-        (dirs.into_iter())
-            .map(|dir| {
-                let evidence = self.chain_evidence(&dir, true);
-                (dir, evidence)
-            })
-            .collect()
-    }
-
-    /// One witness-chain directory's evidence, the only place it is
-    /// computed: a directory that fails the containment check is not synced
-    /// (`None` result); otherwise its identity, then its sync. `count`: the
-    /// sync counts as a host fsync (`cost_counters`; the launch pass, which
-    /// the counters never included, passes false).
-    fn chain_evidence(&self, dir: &Path, count: bool) -> ChainSync {
-        if self.check_path(dir).is_err() {
-            return (None, None);
-        }
-        let id = directory_identity(dir);
-        #[cfg(feature = "test-faults")]
-        if count {
-            tine_base::cost_counters::fsync();
-        }
-        let _ = count;
-        (Some(self.sync_graph_directory(dir)), id)
-    }
-
-    /// The source witness's end (`HostIo::source_witnessed`), after its
-    /// file steps (`read`: the stamp after the reread) and its chain's syncs
-    /// (`synced`, with `now`: each directory's identity after them): every
-    /// directory of the file's chain synced (`Unsupported` gives the weak
-    /// witness), still the same directory, and the path still names the
-    /// same unchanged file. One `storage_diag` record per failure.
-    fn witness_end(
-        &self,
-        path: &Path,
-        read: Result<FileStamp, WitnessStep>,
-        synced: &BTreeMap<PathBuf, ChainSync>,
-        now: &mut BTreeMap<PathBuf, Option<u128>>,
-    ) -> SourceWitness {
-        let result = read.and_then(|read| {
-            let mut weak = cfg!(windows);
-            for dir in chain(self.bound.root(), path.parent().unwrap()) {
-                match synced.get(dir) {
-                    Some((Some(Ok(DirectoryWitness::Durable)), _)) => {}
-                    Some((Some(Ok(DirectoryWitness::Unsupported)), _)) => weak = true,
-                    Some((Some(Err(_)), _)) => return Err(WitnessStep::DirectorySync),
-                    Some((None, _)) | None => return Err(WitnessStep::Containment),
-                }
-                // An identity is evidence only when both lookups answered
-                // and agree: a failed lookup or a non-directory fails.
-                let id = synced[dir].1;
-                let after = *now
-                    .entry(dir.to_path_buf())
-                    .or_insert_with(|| directory_identity(dir));
-                if id.is_none() || id != after {
-                    return Err(WitnessStep::Replaced);
-                }
-            }
-            #[cfg(test)]
-            witness_hook(WitnessStep::Replaced);
-            read.still_at(path).map_err(|_| WitnessStep::Replaced)?;
-            Ok(if weak {
-                SourceWitness::Weak
-            } else {
-                SourceWitness::Durable
-            })
-        });
-        result.unwrap_or_else(|step| {
-            self.storage_diag.source_witness_failed(step.index());
-            SourceWitness::Failed(step)
-        })
-    }
-
-    /// A source witness's file steps, after its containment check.
-    fn witness_start(&self, path: &Path, bytes: &Text) -> Result<FileStamp, WitnessStep> {
-        self.check_path(path)
-            .map_err(|_| WitnessStep::Containment)?;
-        witness_file(path, bytes.as_deref().ok_or(WitnessStep::Changed)?)
-    }
-
     /// The page's file, through its key's current spelling.
     /// Record `page`'s latest pre-read stamp; none drops an older one.
     fn stamp(&mut self, page: &str, stamp: Option<Stamp>) {
@@ -403,6 +308,17 @@ impl ProductionIo {
             Some(stamp) => self.stamps.insert(page.into(), stamp),
             None => self.stamps.remove(page),
         };
+    }
+
+    /// A read found `page`'s file as `look`. A file that is gone is no text of
+    /// another program's.
+    fn look(&mut self, page: &str, look: Look) {
+        let before = self.seen.insert(page.into(), look);
+        if look.is_none() {
+            self.rewritten.remove(page);
+        } else if before.is_some_and(|before| before != look) {
+            self.rewritten.insert(page.into());
+        }
     }
 
     fn page_path(&self, key: &str) -> PathBuf {
@@ -555,91 +471,37 @@ fn failure(error: io::Error) -> IoFailure {
 /// Read `path` with the metadata of the read's own handle taken before the
 /// bytes, and their revision (GH #623; `transaction/publication.rs`). The
 /// store's bounded reader: a page over the I-22 parse cap is a read failure,
-/// never an allocation of its whole length (audit L6-02).
-fn read_observed(path: &Path) -> io::Result<(Vec<u8>, Option<Stamp>)> {
-    let (bytes, metadata) = read_parse_open_file(&mut fs::File::open(path)?)?;
+/// never an allocation of its whole length (audit L6-02). The file is read once
+/// more where its time or length moved in the read: another program wrote it, or
+/// the read itself moves times (Android, `read_back`). The look is of the bytes.
+fn read_observed(path: &Path) -> io::Result<(Vec<u8>, Option<Stamp>, Look)> {
+    let read = || {
+        let mut file = fs::File::open(path)?;
+        let (bytes, metadata) = read_parse_open_file(&mut file)?;
+        let moved = look_of(&file.metadata()?) != look_of(&metadata);
+        io::Result::Ok((bytes, metadata, moved))
+    };
+    let (mut bytes, mut metadata, moved) = read()?;
+    if moved {
+        (bytes, metadata, _) = read()?;
+    }
     let stamp = read_back::observed(&bytes, &metadata);
-    Ok((bytes, stamp))
+    Ok((bytes, stamp, look_of(&metadata)))
 }
 
-/// A source witness's file steps (`HostIo::source_witnessed`), on one
-/// handle: read and `fstat`, flush, reread and `fstat`. The bytes must be
-/// `bytes` both times and the two stamps equal (an in-place overwrite
-/// between them is detected; one in the same clock tick that restores the
-/// size is the accepted limit L1), and a file that is not as long as the
-/// bytes just read from it gives no stamp. Windows opens the handle for writing,
-/// which its flush needs. The reads compare bytes and stamps only: they
-/// use the bounded reader and compute no revision. Returns the file after
-/// the reread.
-fn witness_file(path: &Path, bytes: &[u8]) -> Result<FileStamp, WitnessStep> {
-    use std::io::Seek;
-    #[cfg(windows)]
-    let file = fs::OpenOptions::new().read(true).write(true).open(path);
-    #[cfg(not(windows))]
-    let file = fs::File::open(path);
-    let mut file = file.map_err(|_| WitnessStep::Open)?;
-    #[cfg(test)]
-    WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
-    let (first, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Read)?;
-    let read = FileStamp::of(&file, &first).ok_or(WitnessStep::Changed)?;
-    if first != bytes {
-        return Err(WitnessStep::Changed);
-    }
-    #[cfg(test)]
-    witness_hook(WitnessStep::FileSync);
-    tine_files::atomic_file::sync_file_handle(&file).map_err(|_| WitnessStep::FileSync)?;
-    file.rewind().map_err(|_| WitnessStep::Reread)?;
-    #[cfg(test)]
-    WITNESS_READS.with(|reads| reads.set(reads.get() + 1));
-    let (second, _) = read_parse_open_file(&mut file).map_err(|_| WitnessStep::Reread)?;
-    let reread = FileStamp::of(&file, &second).ok_or(WitnessStep::Changed)?;
-    if second != bytes || read.parts() != reread.parts() {
-        return Err(WitnessStep::Changed);
-    }
-    Ok(reread)
+/// A page's file as Tine saw it: modification time and length; `None`: no file.
+type Look = Option<(Option<SystemTime>, u64)>;
+
+fn look_of(metadata: &fs::Metadata) -> Look {
+    Some((metadata.modified().ok(), metadata.len()))
 }
 
 #[cfg(test)]
 thread_local! {
-    /// The source witness's file reads (two per witnessed file), for cost
-    /// tests.
-    pub(super) static WITNESS_READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// Graph directory syncs asked for (`sync_graph_directory`), for cost
     /// tests.
     pub(super) static DIR_SYNCS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    /// Run once after the publication read's last byte, before its handle is
-    /// asked what it read.
-    pub(super) static PUBLICATION_READ_HOOK: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
-        const { std::cell::RefCell::new(None) };
-    /// Run once just before the witness's step (another program acting
-    /// between two of its steps).
-    pub(super) static WITNESS_HOOK: std::cell::RefCell<Option<WitnessHook>> =
-        const { std::cell::RefCell::new(None) };
 }
-
-/// Another program's act, and the witness step it runs just before.
-#[cfg(test)]
-pub(super) type WitnessHook = (WitnessStep, Box<dyn FnOnce()>);
-
-#[cfg(test)]
-fn witness_hook(step: WitnessStep) {
-    let hook = WITNESS_HOOK.with(|hook| {
-        let mut hook = hook.borrow_mut();
-        if hook.as_ref().is_some_and(|(at, _)| *at == step) {
-            hook.take()
-        } else {
-            None
-        }
-    });
-    if let Some((_, run)) = hook {
-        run();
-    }
-}
-
-/// One directory's sync in a witness chain: its result and its identity
-/// when synced (`watch::directory_identity`). `None` result: the directory
-/// failed the containment check.
-type ChainSync = (Option<io::Result<DirectoryWitness>>, Option<u128>);
 
 /// A synced temporary file for `path`. The host's writes and syncs are
 /// counted where the transaction's are (`cost_counters`, I-25, Q-P2b-2), by
@@ -811,29 +673,13 @@ impl HostIo for ProductionIo {
         store.host_seam().sweep_launch_displaced(owned, &known);
     }
 
-    fn graph_launch(
-        &mut self,
-        pages: &std::collections::BTreeSet<String>,
-        sources: &[(String, Text)],
-    ) -> Vec<SourceWitness> {
+    fn graph_launch(&mut self, pages: &std::collections::BTreeSet<String>) {
         // Every existing ancestor up to the graph root: an interrupted nested
         // page-directory creation leaves entries no later leaf sync covers.
         // The same holds for the trash chain: a crash between a deletion's
         // mkdirs and their parent syncs loses the retained obligation, and the
         // next deletion's creation sees the entries and owes nothing
         // (REVIEW-2b-r2 R1). A trash directory that does not exist is skipped.
-        // The decided sources' witnesses share this pass: their file steps
-        // first, one handle at a time, then each directory synced once, then
-        // their final checks; the directory syncs stay the launch's own. Only
-        // the directories of those sources' chains keep evidence (identity and
-        // result): with no decided source the pass is the plain one above.
-        let reads: Vec<_> = (sources.iter())
-            .map(|(page, bytes)| {
-                let path = self.page_path(page);
-                let read = self.witness_start(&path, bytes);
-                (path, read)
-            })
-            .collect();
         let root = self.bound.root();
         let mut directories = std::collections::BTreeSet::from([root.to_path_buf()]);
         for page in pages {
@@ -852,24 +698,8 @@ impl HostIo for ProductionIo {
                     .map(Path::to_path_buf),
             );
         }
-        let mut witnessed = std::collections::BTreeSet::new();
-        for (path, _) in reads.iter().filter(|(_, read)| read.is_ok()) {
-            if self.check_path(path).is_ok() {
-                witnessed.extend(chain(root, path.parent().unwrap()).map(Path::to_path_buf));
-            }
-        }
-        directories.extend(witnessed.iter().cloned());
         self.launch_warnings.clear();
-        let mut synced: BTreeMap<PathBuf, ChainSync> = BTreeMap::new();
         for directory in directories {
-            if witnessed.contains(&directory) {
-                let evidence = self.chain_evidence(&directory, false);
-                if let (Some(Err(error)), _) = &evidence {
-                    self.launch_warnings.push((directory.clone(), error.kind()));
-                }
-                synced.insert(directory, evidence);
-                continue;
-            }
             if self.check_path(&directory).is_err() {
                 continue;
             }
@@ -877,10 +707,6 @@ impl HostIo for ProductionIo {
                 self.launch_warnings.push((directory, error.kind()));
             }
         }
-        let mut now = BTreeMap::new();
-        (reads.into_iter())
-            .map(|(path, read)| self.witness_end(&path, read, &synced, &mut now))
-            .collect()
     }
 
     fn page_finish(&mut self, page: &str) {
@@ -896,13 +722,21 @@ impl HostIo for ProductionIo {
         }
         self.check_path(&self.page_path(page))?;
         match read_observed(&self.page_path(page)) {
-            Ok((bytes, stamp)) => {
+            Ok((bytes, stamp, look)) => {
                 self.stamp(page, stamp);
+                self.look(page, look);
                 Ok(Some(bytes.into()))
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.look(page, None);
+                Ok(None)
+            }
             Err(error) => Err(failure(error)),
         }
+    }
+
+    fn rewritten(&mut self, page: &str) -> bool {
+        self.rewritten.remove(page)
     }
 
     fn page_temp(&mut self, page: &str, bytes: &Text, records: &[String]) -> IoResult<()> {
@@ -940,16 +774,27 @@ impl HostIo for ProductionIo {
             operation: None,
             os_error: None,
         })?;
-        // The containment check, immediately before the rename.
+        // The containment check and the look for another program's write of the
+        // same text, immediately before the rename.
         let mut refused = None;
+        let mut again = false;
         let published = prepared.publish_if(expected, || {
             if let Err(error) = self.check_target(&path) {
                 refused = Some(error);
                 return Err(io::Error::other("page path failed its check"));
             }
-            self.durable_pages.remove(page);
+            let now = fs::metadata(&path).ok().as_ref().and_then(look_of);
+            again = self.rewritten.contains(page)
+                || self.seen.get(page).is_some_and(|seen| *seen != now);
+            if again {
+                return Err(io::Error::other("another program wrote the page again"));
+            }
             Ok(())
         });
+        if again {
+            self.page_temps.insert(page.into(), (prepared, written));
+            return Ok(PagePublished::Changed);
+        }
         match published.map_err(|error| refused.unwrap_or_else(|| failure(error)))? {
             // `Kept`: the page holds the save; the version it displaced is a
             // conflict copy beside it.
@@ -964,9 +809,17 @@ impl HostIo for ProductionIo {
         // failed read leaves the watcher its own stamp.
         let written = written.as_deref().unwrap_or_default();
         let read = (self.check_path(&path).ok())
-            .and_then(|_| read_back::read_published(&path, written).ok());
-        let (before, after) = read.unwrap_or((None, Err(UncertainProof::PublicationUnread)));
+            .and_then(|_| host_seam::read_back(&path, Written::Page(written)).ok());
+        let (before, after) = read.map_or((None, Err(UncertainProof::PublicationUnread)), |read| {
+            (read.before, read.written)
+        });
         self.stamp(page, before);
+        // Another program's text read back keeps the older look, so the next
+        // read finds its write.
+        if let Ok(written) = &after {
+            let (modified, len, ..) = written.parts();
+            self.seen.insert(page.into(), Some((modified, len)));
+        }
         self.publications.insert(page.into(), after);
         Ok(PagePublished::Done)
     }
@@ -1003,9 +856,6 @@ impl HostIo for ProductionIo {
             Ok(witness) => {
                 self.creation_rules.remove(page);
                 self.day_proposals.remove(page);
-                if let Some(Ok(after)) = self.publications.get(page) {
-                    self.durable_pages.insert(page.into(), after.clone());
-                }
                 Ok(witness)
             }
             Err((error, proof)) => {
@@ -1015,41 +865,10 @@ impl HostIo for ProductionIo {
         }
     }
 
-    fn durable_page(&mut self, page: &str) -> bool {
-        // No file access without a publication (a launch has none): the file
-        // must be the one the own publication left, as for its directory sync.
-        let Some(published) = self.durable_pages.get(page) else {
-            return false;
-        };
-        published.still_at(&self.page_path(page)).is_ok()
-    }
-
-    fn source_witnessed(&mut self, page: &str, bytes: &Text) -> SourceWitness {
-        // One handle's read, flush and reread, then every directory from
-        // the page's up to the graph root synced now (a launch whose sync
-        // failed, or a nested directory newly visible after an interrupted
-        // publication, leaves an ancestor entry no later page save syncs),
-        // then the path checked to name the same file. A failed step keeps
-        // custody, so it is never dropped: the next decision witnesses again.
-        let path = self.page_path(page);
-        let read = self.witness_start(&path, bytes);
-        let synced = match read {
-            Ok(_) => self.sync_chain(
-                chain(self.bound.root(), path.parent().unwrap())
-                    .map(Path::to_path_buf)
-                    .collect(),
-            ),
-            Err(_) => BTreeMap::new(),
-        };
-        self.witness_end(&path, read, &synced, &mut BTreeMap::new())
-    }
-
-    fn release_durable(&mut self, page: &str) {
-        self.durable_pages.remove(page);
-    }
-
     fn release_admission(&mut self, page: &str) {
         self.day_proposals.remove(page);
+        self.seen.remove(page);
+        self.rewritten.remove(page);
     }
 
     fn page_twin(&mut self, page: &str) -> IoResult<Option<String>> {
@@ -1135,6 +954,7 @@ impl HostIo for ProductionIo {
                     ..failure(error)
                 }
             })?;
+            self.seen.insert(page.into(), None);
             // Read the actual moved bytes, including an R1 external replacement
             // between the guard and move; never claim the guard's stale bytes.
             fs::read(target)
@@ -1425,6 +1245,7 @@ impl HostIo for ProductionIo {
             }),
             unreadable: self.untouchable.iter().cloned().collect(),
             unsaved: vec![],
+            left: vec![],
         }
     }
 

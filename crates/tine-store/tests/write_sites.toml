@@ -304,16 +304,6 @@ mutations = "fs::create_dir_all=1"
 
 [[site]]
 file = "src-tauri/src/root_identity.rs"
-fn = "rename_namespaces"
-domain = "app"
-guard = ""
-test = "src-tauri/src/root_identity.rs#relocation_is_idempotent_and_preserves_sealed_bytes"
-oracle = false
-note = "Delete only the disposable old launch checkpoint; all other device state uses independent app-data renames before host attachment."
-mutations = "fs::remove_file=1"
-
-[[site]]
-file = "src-tauri/src/root_identity.rs"
 fn = "remove_skeleton"
 domain = "app"
 guard = ""
@@ -324,13 +314,13 @@ mutations = "fs::remove_dir=2"
 
 [[site]]
 file = "src-tauri/src/root_identity.rs"
-fn = "rename_empty_target_with_sync"
+fn = "adopt_drafts"
 domain = "app"
 guard = ""
-test = "src-tauri/src/root_identity.rs#relocation_never_merges_nonempty_namespaces"
+test = "src-tauri/src/root_identity.rs#adoption_requires_an_empty_target_and_moves_the_whole_census"
 oracle = false
 note = "App-data rename excludes bound/retiring namespaces under graph_load and the registry; recovery also holds desktop owner locks and the saved-stop barrier. The production wrapper supplies private-directory sync; a failed sync is distinguished from a failed move."
-mutations = "fs::remove_dir=1, no_replace::move_file_noreplace=1"
+mutations = "no_replace::move_file_noreplace=1"
 
 [[site]]
 file = "src-tauri/src/backup/old_locations.rs"
@@ -1030,18 +1020,8 @@ domain = "graph"
 guard = "crates/tine-pagehost/src/page_host/production_guard.rs#ProductionIo::check_path"
 test = "crates/tine-pagehost/src/page_host/production_guard_tests.rs#l8_01_actual_io_rechecks_after_admission_and_after_temp"
 oracle = false
-note = "The graph directory sync of graph_launch, graph_sync and source_witnessed (one helper, so tests can plant a per-directory fault); each caller checks the path first. Helper rows are reached by phases but are not themselves HostIo methods."
+note = "The graph directory sync of graph_launch and graph_sync (one helper, so tests can plant a per-directory fault); each caller checks the path first. Helper rows are reached by phases but are not themselves HostIo methods."
 mutations = "durability::sync_directory_witness=1"
-
-[[site]]
-file = "crates/tine-pagehost/src/page_host/production.rs"
-fn = "witness_file"
-domain = "graph"
-guard = "crates/tine-pagehost/src/page_host/production_guard.rs#ProductionIo::check_path"
-test = "crates/tine-pagehost/src/page_host/production_custody_witness_tests.rs#the_witness_fails_when_the_path_names_another_file_afterwards"
-oracle = false
-note = "The source witness's file steps (read, fsync, reread on one handle); writes no bytes. Windows opens the handle for write only because its flush needs it. Its one caller, witness_start, checks the path first."
-mutations = ".write=1, OpenOptions::new=1, atomic_file::sync_file_handle=1"
 
 [[site]]
 file = "crates/tine-pagehost/src/page_host/production.rs"
@@ -2393,3 +2373,53 @@ test = "crates/tine-store/src/model/write_target.rs#a_derived_target_stays_insid
 oracle = false
 note = "Takes a WriteTarget and creates its folder under the bound that target was checked under, with the graph's root witness. Target policy belongs to the check that made the target."
 mutations = "directory_durability::create_dir_all_durable=1"
+
+[[site]]
+file = "src-tauri/src/kept_text.rs"
+fn = "make"
+domain = "app"
+guard = ""
+test = "src-tauri/src/kept_text_tests.rs#a_folder_that_takes_no_writes_fails_the_write_and_harms_nothing"
+oracle = false
+note = "App-data folder of one graph's waiting texts, made with its first text; its parents are synced. No graph path."
+mutations = "fs::create_dir_all=1, sync_private_directory=1"
+
+[[site]]
+file = "src-tauri/src/kept_text.rs"
+fn = "put"
+domain = "app"
+guard = ""
+test = "src-tauri/src/kept_text_tests.rs#a_write_that_fails_leaves_the_older_text"
+oracle = false
+note = "One waiting text in app data, replaced whole. Its only caller, write, compares under the store's lock first. No graph path."
+mutations = "atomic_write_private=1"
+
+[[site]]
+file = "src-tauri/src/kept_text.rs"
+fn = "remove"
+domain = "app"
+guard = ""
+test = "src-tauri/src/kept_text_tests.rs#of_two_that_type_on_at_once_only_one_goes_on"
+oracle = false
+note = "A text that was sent, saved or thrown away: removed only while the file still holds the text shown, under the store's lock."
+mutations = "fs::remove_file=1, sync_private_directory=1"
+
+[[site]]
+file = "src-tauri/src/kept_text.rs"
+fn = "list"
+domain = "app"
+guard = ""
+test = "src-tauri/src/kept_text_tests.rs#only_a_leftover_write_of_yesterday_is_cleared"
+oracle = false
+note = "Clears only a temp file of this store that is a day old; an unreadable text is named and left in place."
+mutations = "fs::remove_file=1"
+
+[[site]]
+file = "src-tauri/src/kept_text.rs"
+fn = "hand_texts_to"
+domain = "app"
+guard = ""
+test = "src-tauri/src/root_identity.rs#a_graph_copied_to_another_disk_is_offered_its_unsaved_text"
+oracle = false
+note = "Recover into this graph: moves each text without replacing one, under the store's lock, then removes the emptied folder. What cannot move stays and is offered again."
+mutations = "fs::remove_dir=1, no_replace::move_file_noreplace=1, sync_private_directory=1"

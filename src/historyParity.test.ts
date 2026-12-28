@@ -25,6 +25,7 @@ type HistoryEditorTarget = {
   blockId: string;
   owner: string | null;
   surface: string;
+  element: () => Element;
   selection: () => { start: number; end: number };
   focused?: () => boolean;
 };
@@ -73,6 +74,7 @@ function editTarget(
     blockId,
     owner,
     surface,
+    element: () => new EventTarget() as Element, // registration listens for focus on it
     selection: () => selection,
     focused: () => true,
   }));

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { applyChangeSummary } from "./changeSummary";
-import { changed, changedAny, flushChangeKeys, fullChangeKeyFlushCount, installOwnPublication, noteOwnPublication, observeReleases, releaseOutsideChange, setRefreshEverything } from "./changeKeys";
+import { changed, changedAny, flushChangeKeys, fullChangeKeyFlushCount, installOwnPublication, noteOwnPublication, releaseOutsideChange, setRefreshEverything } from "./changeKeys";
 import { bumpGraphEpoch } from "./graphSession";
 import { invalidateBinding } from "./binding";
 import { resetRefreshReads, trackRefreshRead } from "./interface/refreshReads";
@@ -62,16 +62,11 @@ it("stages and unions exact keys until the publication gate drains them", () => 
   expect(changed("other:x")).toBe(before[4]);
 });
 
-it("an outside change asks for answers from its own pages, not from pages whose own saves are still staged", () => {
-  const asked: string[][] = [];
-  const stop = observeReleases({ outside: pages => { asked.push([...pages]); return []; } });
-  try {
-    const before = changed("page:own1");
-    for (const name of ["own1", "own2", "foreign"]) stage({ pages: [name] });
-    releaseOutsideChange(["foreign"]);
-    expect(asked).toEqual([["foreign"]]);
-    expect(changed("page:own1")).not.toBe(before);
-  } finally { stop(); }
+it("an outside change releases what is staged at once", () => {
+  const before = changed("page:own1");
+  for (const name of ["own1", "own2", "foreign"]) stage({ pages: [name] });
+  releaseOutsideChange(["foreign"]);
+  expect(changed("page:own1")).not.toBe(before);
 });
 
 it.each(["full", "gap", "epoch", "binding", "no summary", "missing expected summary", "debug"])("%s fires every key, including unknown kinds", reason => {

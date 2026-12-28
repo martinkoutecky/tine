@@ -11,6 +11,8 @@ use tine_base::format::Format;
 use tine_pagehost::sync_diff::{diff_blocks, diff_blocks_trimmed, DiffRow, PersistedIds};
 use tine_text::doc::{DocBlock, Document};
 
+use crate::register::GraphKey;
+
 pub mod last_changed;
 
 const COMMIT_LIMIT: usize = 200;
@@ -95,11 +97,11 @@ fn now() -> u64 {
         .as_secs()
 }
 
-fn record_path(data: &Path, root: &Path) -> PathBuf {
-    data.join("seen-git").join(crate::session_id(root))
+fn record_path(data: &Path, graph: &GraphKey) -> PathBuf {
+    data.join("seen-git").join(format!("{}.json", graph.id()))
 }
 
-fn outside_graph(data: &Path, root: &Path) -> Result<(), String> {
+fn outside_graph(data: &Path, graph: &GraphKey, root: &Path) -> Result<(), String> {
     // Resolve the existing ancestor too: app data need not have been created
     // yet, and a portable installation may place it next to a graph.
     fn resolved(path: &Path) -> std::io::Result<PathBuf> {
@@ -111,7 +113,7 @@ fn outside_graph(data: &Path, root: &Path) -> Result<(), String> {
             .ok_or_else(|| std::io::Error::other("no app-data ancestor"))?;
         Ok(resolved(parent)?.join(path.file_name().unwrap()))
     }
-    let data = resolved(&record_path(data, root)).map_err(|e| e.to_string())?;
+    let data = resolved(&record_path(data, graph)).map_err(|e| e.to_string())?;
     let root = root.canonicalize().map_err(|e| e.to_string())?;
     if data.starts_with(root) {
         return Err("Seen state needs an app-data directory outside the graph.".into());
@@ -197,19 +199,24 @@ fn fresh(commit: Option<Oid>) -> Record {
 
 /// Called at graph bind, before autocommit can move HEAD. Only this setup and
 /// explicit mark/forget operations write app data; get_page_changes never does.
-pub fn initialize(data: &Path, root: &Path) -> Result<(), String> {
-    outside_graph(data, root)?;
+pub fn initialize(data: &Path, graph: &GraphKey, root: &Path) -> Result<(), String> {
+    outside_graph(data, graph, root)?;
     let (repo, _) = open(root)?;
     let _guard = RECORD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let path = record_path(data, root);
+    let path = record_path(data, graph);
     if load(&path).is_none() {
         save(&path, &fresh(head(&repo)?))?;
     }
     Ok(())
 }
 
-pub fn mark(data: &Path, root: &Path, page: Option<(&str, &str)>) -> Result<(), String> {
-    outside_graph(data, root)?;
+pub fn mark(
+    data: &Path,
+    graph: &GraphKey,
+    root: &Path,
+    page: Option<(&str, &str)>,
+) -> Result<(), String> {
+    outside_graph(data, graph, root)?;
     if let Some((key, path)) = page {
         if key.is_empty() {
             return Err("seen needs a page key".into());
@@ -225,7 +232,7 @@ pub fn mark(data: &Path, root: &Path, page: Option<(&str, &str)>) -> Result<(), 
     }
     let (repo, _) = open(root)?;
     let _guard = RECORD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let path = record_path(data, root);
+    let path = record_path(data, graph);
     let tip = head(&repo)?;
     let loaded = load(&path);
     let existed = loaded.is_some();
@@ -265,13 +272,14 @@ pub fn mark(data: &Path, root: &Path, page: Option<(&str, &str)>) -> Result<(), 
 /// inherits the graph baseline again. Nothing to drop writes nothing.
 pub fn forget_page(
     data: &Path,
+    graph: &GraphKey,
     root: &Path,
     key: Option<&str>,
     path: Option<&str>,
 ) -> Result<(), String> {
-    outside_graph(data, root)?;
+    outside_graph(data, graph, root)?;
     let _guard = RECORD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let file = record_path(data, root);
+    let file = record_path(data, graph);
     let Some(mut record) = load(&file) else {
         return Ok(());
     };
@@ -285,10 +293,10 @@ pub fn forget_page(
     save(&file, &record)
 }
 
-pub fn forget(data: &Path, root: &Path) -> Result<(), String> {
-    outside_graph(data, root)?;
+pub fn forget(data: &Path, graph: &GraphKey, root: &Path) -> Result<(), String> {
+    outside_graph(data, graph, root)?;
     let _guard = RECORD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let path = record_path(data, root);
+    let path = record_path(data, graph);
     match std::fs::remove_file(&path) {
         Ok(()) => tine_files::directory_durability::sync_directory_entry(path.parent().unwrap())
             .map_err(|e| e.to_string()),
@@ -895,13 +903,14 @@ impl Walk {
 
 pub fn changes(
     data: &Path,
+    graph: &GraphKey,
     root: &Path,
     key: &str,
     path: &str,
     current_text: &str,
     name: &str,
 ) -> Result<SeenChanges, String> {
-    match changes_in(data, root, key, path, current_text, name) {
+    match changes_in(data, graph, root, key, path, current_text, name) {
         // Malformed input in history: this open has nothing to show, and
         // the command must not fail on every open of the page.
         Err(reason) if reason == NOT_UTF8 => Ok(SeenChanges::unavailable(NOT_UTF8)),
@@ -911,6 +920,7 @@ pub fn changes(
 
 fn changes_in(
     data: &Path,
+    graph: &GraphKey,
     root: &Path,
     key: &str,
     path: &str,
@@ -925,7 +935,7 @@ fn changes_in(
     let mut result = SeenChanges::available(current_text);
     let tip = head(&repo)?;
     result.head_commit = tip.map(|o| o.to_string());
-    let Some(record) = load(&record_path(data, root)) else {
+    let Some(record) = load(&record_path(data, graph)) else {
         return Ok(result);
     };
     let page = record.pages.get(key);

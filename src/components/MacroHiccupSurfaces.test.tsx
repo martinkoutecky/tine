@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -48,7 +49,7 @@ function expectRich(root: HTMLElement): void {
 describe("configured macro Hiccup on shared reference surfaces", () => {
   it("renders through an actual RefBlocks fallback", () => {
     setGraphMeta({ macros: { rich: '[:span.lane-rich "Rich macro"]' } } as never);
-    const { root, dispose } = mount(() => <RefBlocks blocks={[dto()]} page="Source" pageKind="page" />);
+    const { root, dispose } = mount(() => <RefBlocks readAt={readNow().readAt} blocks={[dto()]} page="Source" pageKind="page" />);
     try {
       expectRich(root);
     } finally {
@@ -61,7 +62,7 @@ describe("configured macro Hiccup on shared reference surfaces", () => {
     const block = dto();
     loadSingle(page(block));
     const { root, dispose } = mount(() => (
-      <LiveRefGroup page="Source" kind="page" blocks={[block]} surface="ref" />
+      <LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" blocks={[block]} surface="ref" />
     ));
     try {
       await expect.poll(() => root.querySelector(".lane-rich")?.textContent).toBe("Rich macro");

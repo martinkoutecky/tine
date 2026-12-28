@@ -126,6 +126,12 @@ mod page_op_walks;
 
 mod written_create;
 
+#[cfg(unix)]
+mod attack_proof;
+
+#[cfg(unix)]
+mod made_page_kill;
+
 #[path = "page_rename_identity.rs"]
 mod page_rename_identity;
 
@@ -161,3 +167,6 @@ mod onboarding_search;
 
 #[path = "query_guide.rs"]
 mod query_guide;
+
+#[path = "read_back_files.rs"]
+mod read_back_files;

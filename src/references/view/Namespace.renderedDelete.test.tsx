@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { Served } from "../../types";
@@ -46,8 +47,8 @@ for (const raw of CONSTRUCTS) {
   it(`Delete over the generated namespace tree keeps the source: ${JSON.stringify(raw)}`, async () => {
     await refreshPageIndex();
     setDoc({
-      byId: { x: { id: "x", raw, collapsed: false, parent: null, page: "P", children: [] } },
-      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["x"], format: "md", readOnly: false, guide: false }],
+      byId: { x: { id: "x", raw, collapsed: false, parent: null, page: "P", children: [], ...blockNow() } },
+      pages: [{ name: "P", kind: "page", title: "P", preBlock: null, roots: ["x"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["P"],
       loaded: true,
     });

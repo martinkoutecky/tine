@@ -3,7 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { commandDefaults, runGlobalCommand } from "./actions/keybindings";
 import { appendFeed, loadSingle } from "./document/workingSet";
 import { doc } from "./document/model";
-import { resetStore, undo, setCollapsedDeep, setCollapsedTrees } from "./document";
+import { resetStore, undo, setCollapsedTrees } from "./document";
 import * as wiring from "./document/host/wiring";
 import { current } from "./navigation";
 import { focusPane, layoutPaneIds, paneRouter, resetPaneLayoutToSingle, splitRootAtEdge } from "./navigation/panes";
@@ -44,7 +44,7 @@ it.each(["md", "org"] as const)("folds hidden subtree descendants, preserves unr
     ] }, { id: "other", raw: "Unrelated", collapsed: false, children: [] },
   ] });
   const dirty = vi.spyOn(wiring, "markDirty");
-  setCollapsedDeep("root", true);
+  setCollapsedTrees(["root"], true);
   expect(doc.byId.nested.collapsed).toBe(true);
   expect(doc.byId.root.raw).toContain(format === "md" ? "collapsed:: true" : ":collapsed: true");
   expect(doc.byId.root.raw).toContain("Avery");
@@ -55,7 +55,7 @@ it.each(["md", "org"] as const)("folds hidden subtree descendants, preserves unr
   expect(doc.byId.nested.collapsed).toBe(false);
   setCollapsedTrees(["root", "nested"], true); // overlapping selected roots
   expect(doc.byId.nested.collapsed).toBe(true);
-  setCollapsedDeep("root", false);
+  setCollapsedTrees(["root"], false);
   expect(doc.byId.nested.collapsed).toBe(false);
 });
 

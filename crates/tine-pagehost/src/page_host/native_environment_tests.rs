@@ -284,12 +284,12 @@ fn finish_pair(n: &mut Native, m: &mut Host<ModelFs>) {
     target_os = "ios",
     target_os = "android"
 ))]
-fn symlink(target: &std::path::Path, path: &std::path::Path) {
+pub(crate) fn symlink(target: &std::path::Path, path: &std::path::Path) {
     std::os::unix::fs::symlink(target, path).unwrap();
 }
 
 #[cfg(target_os = "windows")]
-fn symlink(target: &std::path::Path, path: &std::path::Path) {
+pub(crate) fn symlink(target: &std::path::Path, path: &std::path::Path) {
     junction(target, path);
 }
 

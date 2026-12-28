@@ -10,7 +10,9 @@ import { startWebdriverApplication, stopWebdriverApplication, tauriCapabilities,
 import { ensureMainWindow } from './lib/e2e-main-window.mjs';
 import { openJournals, openPageByName } from './lib/e2e-navigation.mjs';
 import { generateRealisticGraph } from './generate-realistic-graph.mjs';
+import { installDrawnFrames } from './lib/drawn-frames.mjs';
 import { installAgendaProbe, summarizeKeys } from './lib/gh944-probe.mjs';
+import { BLOCK_EDITOR, withEditor, withEditors } from './lib/e2e-block-editor.mjs';
 import { accountHomeFixture, assertAppLease } from './lib/e2e-account-home.mjs';
 import { ensurePrivateSessionBus } from './lib/e2e-session-bus.mjs';
 
@@ -72,6 +74,7 @@ try {
     connectionRetryTimeout: 60_000, capabilities: tauriCapabilities(app, 'default', process.platform, target.debuggerAddress)
   });
   await ensureMainWindow(browser);
+  await browser.execute(installDrawnFrames);
   try { await browser.setWindowRect(0, 0, 1280, 800); }
   catch (error) { results.windowRectError = String(error); }
   await browser.waitUntil(() => browser.execute(() => !!document.querySelector('.nav-item')), { timeout: 60_000 });
@@ -98,7 +101,7 @@ try {
     }, todayTitle), { timeout: 30_000, timeoutMsg: 'today did not open as an individual routed page' });
     const collapsed = phase.endsWith('collapsed');
     await browser.waitUntil(() => browser.execute(() => !!document.querySelector('.agenda-block .query-collapse')), { timeout: 30_000 });
-    await browser.execute(installAgendaProbe);
+    await browser.execute(installAgendaProbe, BLOCK_EDITOR);
     await browser.execute(collapsed => {
       const toggle = document.querySelector('.agenda-block .query-collapse');
       if (toggle.classList.contains('collapsed') !== collapsed) toggle.click();
@@ -136,10 +139,9 @@ try {
       { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 },
     ] }]);
     await browser.releaseActions();
-    await browser.waitUntil(() => browser.execute(needle => document.activeElement?.matches('textarea.block-editor')
-      && document.activeElement.value.includes(needle), needle), { timeout: 10_000 });
+    await browser.waitUntil(() => withEditor(browser, '', (editor, needle) => !!editor?.focused && editor.value.includes(needle), needle), { timeout: 10_000 });
     await browser.keys('End');
-    const setup = await browser.execute(installAgendaProbe);
+    const setup = await browser.execute(installAgendaProbe, BLOCK_EDITOR);
     const listed = await browser.execute(() => {
       const id = document.activeElement.closest('.ls-block').dataset.blockId;
       return [...document.querySelectorAll('.agenda-block .ls-block')].some(row => row.dataset.blockId === id);
@@ -189,8 +191,8 @@ try {
   try { results.failureState = await browser?.execute(() => ({ active: document.activeElement?.outerHTML.slice(0, 1000),
     agenda: document.querySelector('.agenda-block')?.outerHTML,
     probeFrames: window.__gh944?.frames,
-    editors: [...document.querySelectorAll('textarea.block-editor')].map(editor => editor.value),
-    dialogs: [...document.querySelectorAll('[role="dialog"]')].map(dialog => dialog.textContent.slice(0, 1000)) })); } catch {}
+    dialogs: [...document.querySelectorAll('[role="dialog"]')].map(dialog => dialog.textContent.slice(0, 1000)) }));
+    results.failureState.editors = await withEditors(browser, '', editors => editors.map(editor => editor.value)); } catch {}
   results.failure = { stage, journey: 'GH944 journal agenda typing', expected: 'section stays present while typing, every key and frame recorded',
     observed: String(error), classification: String(error).includes('Scheduled & Deadline disappeared') || results.phases.some(phase => phase.missingListFrames) ? 'product'
       : 'ambiguous (setup/input/infrastructure; inspect driver.log and screenshot)' };

@@ -36,12 +36,12 @@
 /* GH #375: Android/iOS already own the selection-adjacent region with their
    native Cut/Copy/Paste ActionMode. Tine's separate formatting actions form a
    second row immediately above the existing mobile keyboard toolbar instead of
-   competing for that region. MobileKeyboardToolbar publishes the measured lift
-   from the layout viewport, including the visible keyboard and safe-area. */
+   competing for that region. While the dock is up the page ends above it
+   (app.css), so this row's bottom edge is the dock's top. */
 .sel-toolbar-mobile {
   position: fixed;
   top: auto;
-  bottom: var(--mobile-kb-toolbar-lift, calc(64px + var(--system-inset-bottom)));
+  bottom: calc(64px + var(--system-inset-bottom));
   left: max(6px, var(--system-inset-left));
   right: max(6px, var(--system-inset-right));
   z-index: var(--layer-dock);
@@ -56,10 +56,11 @@
    screen, above the bottom navigation row when that row is shown, and above the
    keyboard dock if one is up. */
 .sel-toolbar-mobile.rendered-selection-toolbar {
-  bottom: max(
-    calc(var(--overlay-inset-bottom, 0px) + var(--mobile-navigation-height, 0px) + 8px),
-    var(--mobile-kb-toolbar-lift, 0px)
-  );
+  bottom: calc(var(--overlay-inset-bottom, 0px) + var(--mobile-navigation-height, 0px) + 8px);
+}
+
+:root[data-mobile-editing-dock] .sel-toolbar-mobile {
+  bottom: 0;
 }
 
 /* The dock is already above the keyboard, so its narrow-layout overflow opens

@@ -4,6 +4,7 @@ import { backend } from "../interface";
 import { graphOwner, latestOwner, readOwned } from "../owned";
 import { referenceKey, referenceRevision } from "../references";
 import type { RefGroup } from "../types";
+import { answerRead } from "../document";
 import { readOr } from "../interface";
 import { changed } from "../changeKeys";
 import { createGraphResource } from "../graphResource";
@@ -34,7 +35,7 @@ export function createTagTableResource(name: Accessor<string>, enabled: Accessor
       try {
         const reading = await readOwned(owner, backend().parseQuery(`(tag ${quoted})`, "macro_query"));
         if (reading.kind === "stale") return undefined;
-        const result = await readOwned(owner, backend().queryRun(reading.value.query, reading.value.view));
+        const result = await readOwned(owner, answerRead(() => backend().queryRun(reading.value.query, reading.value.view)));
         if (result.kind === "stale") return undefined;
         const { answer } = result.value;
         const diagnostic = (answer.diagnostics ?? []).find(item => !item.disabled);

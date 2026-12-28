@@ -81,7 +81,8 @@ function head(dest: string): string {
   return dest.length > prefixBytes ? dest.slice(0, prefixBytes) : dest;
 }
 
-export function mediaSource(route: LocalRoute): MediaSource {
+/** What a picture or player loads for `route`; null: nothing. */
+export function routeSource(route: LocalRoute): MediaSource {
   return route.kind === "attachment" ? { asset: route.name } : route.kind === "web" ? { web: route.url } : null;
 }
 
@@ -109,6 +110,11 @@ export function localTarget(destination: LocalDestination, origin: LocalTargetOr
   return answer;
 }
 
+/** What a picture or player loads for the written destination `text`; null: nothing. Pure, O(bytes). */
+export function mediaSource(text: string, origin: LocalTargetOrigin): MediaSource {
+  return routeSource(localTarget({ text }, origin).route);
+}
+
 /** Bind a parsed icon node to its physical owner. */
 export function iconName(url: Extract<Url, { type: "search" | "file" | "page_ref" }>, page: string): AssetName | null {
   const mode = url.type === "file" ? 8 : 7;
@@ -119,9 +125,17 @@ export function iconName(url: Extract<Url, { type: "search" | "file" | "page_ref
 
 /** The lowercased URL scheme for consent, reserving single letters for drives. */
 export function linkScheme(dest: string): string | null { return link_scheme_name(head(dest)) ?? null; }
-export function refusedLinkScheme(scheme: string): boolean { return link_refused_scheme(scheme); }
 export function rememberableLinkScheme(scheme: string): boolean { return linkScheme(`${scheme}:`) === scheme && anchorDecision(`${scheme}:`) === "defer" && !NATIVE_SCHEMES.includes(scheme); }
 installLinkSchemePolicy(rememberableLinkScheme);
+/** What opening the link `dest` takes: `file` asks about the file, `ask` needs consent for `scheme`, `open` goes straight
+ *  to the opener, `refused` is never opened (`scheme`: which code- or content-carrying one, null for no valid target). */
+export function linkOpening(dest: string): { kind: "file" | "open" } | { kind: "ask"; scheme: string } | { kind: "refused"; scheme: string | null } {
+  const decision = anchorDecision(dest), scheme = linkScheme(dest);
+  if (scheme && link_refused_scheme(scheme)) return { kind: "refused", scheme };
+  if (decision === "drop") return { kind: "refused", scheme: null };
+  if (scheme === "file") return { kind: "file" };
+  return scheme && rememberableLinkScheme(scheme) ? { kind: "ask", scheme } : { kind: "open" };
+}
 export function anchorDecision(dest: string): AnchorDecision { return ROUTES[link_anchor_route(head(dest))]; }
 export function isSchemeLess(decision: AnchorDecision): boolean { return decision === "relative" || decision === "drive"; }
 export function anchorKeepsHref(decision: AnchorDecision): boolean { return decision === "relative" || decision === "web" || decision === "mail"; }

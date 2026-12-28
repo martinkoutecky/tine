@@ -1,4 +1,5 @@
 // Real menu/reference components with bounded, read-only browser data.
+import { blockNow, pageNow } from "../../src/tests/shownNow.test.support";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import { backend } from "../../src/interface";
@@ -28,8 +29,8 @@ const [copied, setCopied] = createSignal("");
 const [folded, setFolded] = createSignal(false);
 backend().writeText = async text => { setCopied(text); };
 setDoc({ byId: Object.fromEntries(["Target", "Alpha", "Beta"].map(id => [id,
-  { id, raw: id === "Target" ? "A block" : "Planning [[Target]]", page: id, parent: null, collapsed: false, children: [] }])),
-  pages: ["Target", "Alpha", "Beta"].map(name => ({ name, kind: "page", title: name, roots: [name], preBlock: null, format: "md", readOnly: false, guide: false })),
+  { id, raw: id === "Target" ? "A block" : "Planning [[Target]]", page: id, parent: null, collapsed: false, children: [], ...blockNow() }])),
+  pages: ["Target", "Alpha", "Beta"].map(name => ({ name, kind: "page", title: name, roots: [name], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() })),
   feed: ["Target"], loaded: true });
 setSectionOverride("linked", "Target", false);
 setSectionOverride("unlinked", "Target", true);
@@ -41,7 +42,7 @@ render(() => <main style={{ padding: "24px", "max-width": "640px" }}>
   <LinkedReferences name="Target" />
   <UnlinkedReferences name="Target" />
   <div class="query-block"><div class="query-header">Query results
-    <QueryActions editable results folded={folded()} fold={setFolded} edit={() => {}} copy={() => {}} search={() => {}} export={() => {}} share={() => {}} />
+    <QueryActions editable results fold={{ offered: () => ({ collapse: !folded(), expand: folded() }), run: setFolded }} edit={() => {}} copy={() => {}} search={() => {}} export={() => {}} share={() => {}} />
   </div></div>
   <ContextMenu />
 </main>, document.getElementById("root")!);

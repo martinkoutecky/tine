@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { flushChangeKeys } from "../changeKeys";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -32,7 +33,7 @@ describe("block referrer panel durable identity (GH #154)", () => {
           collapsed: false,
           parent: null,
           page: "Target page",
-          children: [],
+          children: [], ...blockNow(),
         },
       },
       pages: [{
@@ -43,7 +44,7 @@ describe("block referrer panel durable identity (GH #154)", () => {
         roots: [transient],
         format: "md",
         readOnly: false,
-        guide: false,
+        guide: false, ...pageNow(),
       }],
       feed: ["Target page"],
       loaded: true,
@@ -83,7 +84,7 @@ describe("block referrer panel durable identity (GH #154)", () => {
           collapsed: false,
           parent: null,
           page: "hls__paper",
-          children: [],
+          children: [], ...blockNow(),
         },
       },
       pages: [{
@@ -94,7 +95,7 @@ describe("block referrer panel durable identity (GH #154)", () => {
         roots: [runtimeId],
         format: "md",
         readOnly: false,
-        guide: false,
+        guide: false, ...pageNow(),
       }],
       feed: ["hls__paper"],
       loaded: true,

@@ -31,6 +31,7 @@ export interface MessageArgs {
   "about-version-label": { "build": string | number; "product": string | number; "version": string | number };
   "about-website": {};
   "all-graphs-keyboard-help": {};
+  "all-graphs-missing-texts": { "count": string | number };
   "all-graphs-new-window-help": {};
   "annotation-body-open-in-pdf-p": { "pageNumber": string | number };
   "app-capture-couldn-t-be-saved-its-text": {};
@@ -183,6 +184,7 @@ export interface MessageArgs {
   "command-editor-collapse": {};
   "command-editor-collapse-all": {};
   "command-editor-collapse-children": {};
+  "command-editor-collapse-one-level": {};
   "command-editor-comment": {};
   "command-editor-copy-embed": {};
   "command-editor-cycle-todo": {};
@@ -300,6 +302,7 @@ export interface MessageArgs {
   "command-ui-toggle-right-sidebar": {};
   "command-ui-toggle-theme": {};
   "command-ui-toggle-wide-mode": {};
+  "command-ui-unsaved-work": {};
   "command-window-open-in-new-window": {};
   "command-workspace-new": {};
   "commands-at-the-start-of-a-block-merges": {};
@@ -397,6 +400,7 @@ export interface MessageArgs {
   "confirm-trash-asset-title": {};
   "confirm-uninstall": {};
   "conflict-bar-live-notice": { "name": string | number };
+  "conflict-bar-not-removed-notice": { "name": string | number };
   "conflict-bar-review": {};
   "conflict-bar-unsaved-notice": { "deleted": number; "name": string | number };
   "conflict-choice-keep-mine": {};
@@ -473,7 +477,6 @@ export interface MessageArgs {
   "conflicts-prose-both-edits-combined-offered-because-they-touch-different-parts-of": {};
   "conflicts-prose-conflict-copy": {};
   "conflicts-prose-copy-fallback": {};
-  "conflicts-prose-copy-month": { "month": number };
   "conflicts-prose-dated-copy": { "day": string | number; "month": string | number; "year": string | number };
   "conflicts-prose-day-files": { "count": string | number };
   "conflicts-prose-drop": {};
@@ -824,6 +827,7 @@ export interface MessageArgs {
   "editor-completion-lua": {};
   "editor-completion-makefile": {};
   "editor-completion-markdown": {};
+  "editor-completion-markdown-table": {};
   "editor-completion-math-block": {};
   "editor-completion-note": {};
   "editor-completion-now": {};
@@ -957,6 +961,7 @@ export interface MessageArgs {
   "favorites-block-action": {};
   "favorites-block-remove-action": {};
   "favorites-could-not-read-the-favorites-page": { "error": string | number; "page": string | number };
+  "favorites-group-is-no-longer-there": { "group": string | number; "name": string | number };
   "favorites-write-to-config-confirm": { "count": string | number };
   "favorites-written-to-config": { "count": string | number };
   "filedrop-couldn-t-insert-dropped-file": { "error": string | number };
@@ -1107,6 +1112,7 @@ export interface MessageArgs {
   "git-sync-last-failed": { "time": string | number };
   "git-sync-last-failed-since": { "ok": string | number; "time": string | number };
   "git-sync-last-pulled": { "time": string | number };
+  "git-sync-last-pulled-except": { "path": string | number; "time": string | number };
   "git-sync-last-pushed": { "time": string | number };
   "git-sync-last-up-to-date": { "time": string | number };
   "git-sync-line-endings-blocked": { "reason": string | number };
@@ -1194,7 +1200,8 @@ export interface MessageArgs {
   "graph-publish-include-every-page-not-marked-public-false": {};
   "graph-publish-open-another-graph": {};
   "graph-publish-publish": {};
-  "graph-recovered-unsaved-edits-on-page-s-tine": { "count": number; "pages": string | number };
+  "graph-recovered-unsaved-edits-on-page-s-tine": { "count": string | number; "more": number; "pages": string | number };
+  "graph-rename-left-pages": { "count": string | number; "more": number; "pages": string | number };
   "graph-restart-tine": {};
   "graph-retry": {};
   "graph-rewrite-config-skipped": { "page": string | number; "reason": string | number };
@@ -1216,6 +1223,8 @@ export interface MessageArgs {
   "graph-session-couldn-t-save-the-journal-template-setting": { "error": string | number };
   "graph-some-pages-couldn-t-be-saved-resolve": {};
   "graph-switch-refused-pages": { "more": number; "pages": string | number };
+  "graph-switch-refused-texts": { "places": string | number };
+  "graph-text-without-page": { "count": string | number; "more": number; "pages": string | number };
   "graph-this-graph-s-assets-folder-points-outside-the": { "assetsDirectory": string | number };
   "graph-tine-left-unreadable-crash-recovery-file-s-in-place": { "count": number; "files": string | number };
   "graph-tine-needs-a-folder-on-the-device-s": {};
@@ -1394,6 +1403,15 @@ export interface MessageArgs {
   "journals-prose-task-summary": { "progress": string | number; "tasks": string | number };
   "journals-prose-tasks-today": { "count": number };
   "journals-upcoming": {};
+  "kept-text-capture": { "named": number; "title": string | number };
+  "kept-text-copied": {};
+  "kept-text-list": { "count": number };
+  "kept-text-not-copied": {};
+  "kept-text-other": {};
+  "kept-text-place-gone": {};
+  "kept-text-throw-away-confirmation": { "name": string | number };
+  "kept-text-unreadable": { "count": number; "files": string | number };
+  "kept-text-waits": { "count": number; "places": string | number };
   "kernel-block-cant-be-indented-under-page-properties": {};
   "kernel-outline-edit-failed": { "detail": string | number };
   "kernel-page-properties-stay-at-the-top-of-the-page": {};
@@ -1766,6 +1784,7 @@ export interface MessageArgs {
   "plugins-signed-registry-automated-deterministic-and-no-tools": {};
   "plugins-signed-review-record": { "note": string | number };
   "plugins-source-derived-port": {};
+  "plugins-starting": {};
   "plugins-stored-on-this-device-only-plugin-settings": {};
   "plugins-the-audit-also-caught-that-an-earlier": {};
   "plugins-the-report-could-not-be-fetched-and": {};
@@ -1824,7 +1843,6 @@ export interface MessageArgs {
   "query-calm-edit-query": {};
   "query-calm-expand": {};
   "query-calm-export": {};
-  "query-calm-fold-failed": {};
   "query-calm-is-not-set": {};
   "query-calm-is-set": {};
   "query-calm-negated-operator": { "operator": string | number };
@@ -2607,9 +2625,9 @@ export interface MessageArgs {
   "root-moved-draft-error": {};
   "root-moved-notice": {};
   "root-recovery-current-unsaved": {};
-  "root-recovery-earlier-location": {};
   "root-recovery-failed": { "error": string | number };
   "root-recovery-lock-unavailable": {};
+  "root-recovery-look": {};
   "root-recovery-moved-durability-unwitnessed": {};
   "root-recovery-not-now": {};
   "root-recovery-notice": { "location": string | number };
@@ -3363,13 +3381,13 @@ export interface MessageArgs {
   "ui-failure-config-read": {};
   "ui-failure-config-read-after": { "done": string | number };
   "ui-failure-conflict-inventory": {};
-  "ui-failure-css-draft": {};
   "ui-failure-custom-css": {};
   "ui-failure-editor-load": {};
   "ui-failure-export-preview": {};
   "ui-failure-external-link": {};
   "ui-failure-graph-verification": {};
   "ui-failure-journal-feed": {};
+  "ui-failure-kept-text": {};
   "ui-failure-logbook": {};
   "ui-failure-marker-read": {};
   "ui-failure-page-header-read": {};
@@ -3398,6 +3416,15 @@ export interface MessageArgs {
   "ui-ui-could-not-load-display-preference": {};
   "ui-ui-could-not-save-journal-title-format": { "value1": string | number };
   "ui-ui-pdf-export-needs-the-desktop-app-a-mobile-webview-cannot": {};
+  "unsaved-elsewhere-deletion": {};
+  "unsaved-elsewhere-earlier": {};
+  "unsaved-elsewhere-failed": { "error": string | number };
+  "unsaved-elsewhere-graph": { "folder": string | number; "name": string | number };
+  "unsaved-elsewhere-help": {};
+  "unsaved-elsewhere-remind": {};
+  "unsaved-elsewhere-unnamed": {};
+  "unsaved-elsewhere-unnamed-help": {};
+  "unsaved-elsewhere-unreadable": { "file": string | number };
   "unsaved-recovery-copy-complete-recovery-data": {};
   "unsaved-recovery-copy-draft": {};
   "unsaved-recovery-host-unreachable": {};
@@ -3411,6 +3438,8 @@ export interface MessageArgs {
   "unsaved-recovery-saving": {};
   "unsaved-recovery-state": { "state": string | number };
   "unsaved-recovery-summary": { "count": number };
+  "unsaved-recovery-throw-away": {};
+  "unsaved-recovery-throw-away-confirmation": { "name": string | number };
   "unsaved-recovery-unsaved-changes": {};
   "update-couldn-t-restart-tine-quit-and-start": { "error": string | number };
   "update-diagnostics": {};
@@ -3471,6 +3500,7 @@ export interface MessageArgs {
   "workspace-window-shell-search-ctrl-k": {};
   "workspace-windows-at-most-extra-windows-can-be-open-at": { "windowLimit": string | number };
   "workspace-windows-couldn-t-open-a-new-window": {};
+  "workspaces-rename-not-saved": { "error": string | number };
   "workspaces-workspace-changes-are-visible-but-directory-sync-failed": {};
   "written-open-unavailable": {};
   "zoom-could-not-apply-interface-zoom": {};

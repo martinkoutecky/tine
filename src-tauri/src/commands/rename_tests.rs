@@ -430,8 +430,7 @@ fn a_merge_refusal_after_flush_saves_pending_edits_but_merges_nothing() {
             .as_u64()
             .unwrap();
         let target = tine_names::PageId::from("pages/target.md");
-        let opened =
-            serde_json::to_value(host.open(session, 1, &target, "target").unwrap()).unwrap();
+        let opened = serde_json::to_value(host.open(session, 1, &target).unwrap()).unwrap();
         let next = |id| loop {
             let mail = receive
                 .recv_timeout(std::time::Duration::from_secs(5))

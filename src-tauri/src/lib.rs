@@ -51,6 +51,7 @@ mod i18n_shell;
 mod identity_follow;
 #[cfg(target_os = "ios")]
 mod ios_folder_picker;
+mod kept_text;
 #[cfg(target_os = "linux")]
 mod linux_clipboard;
 #[cfg(target_os = "linux")]
@@ -90,11 +91,15 @@ mod search_workspace;
 mod seen;
 mod settings;
 mod share_inbox;
+mod shell_handoff;
 mod spellcheck;
 mod spotlight;
 #[cfg(test)]
 mod startup_window_order_tests;
 mod state;
+#[cfg(test)]
+#[path = "../../crates/test-support/temp_dir.rs"]
+mod test_support;
 mod tray;
 mod watcher;
 #[cfg(any(target_os = "windows", test))]
@@ -450,9 +455,9 @@ const CAPTURE_FOCUS_RETRY_DELAYS_MS: [u64; 5] = [40, 120, 260, 520, 900];
 fn present_capture(window: tauri::WebviewWindow, show: u64) -> Result<(), String> {
     let _ = window.set_size(tauri::LogicalSize::new(600.0, 92.0));
     if let Ok(Some(mon)) = window.current_monitor() {
-        let size = mon.size().to_logical::<f64>(mon.scale_factor());
-        let x = ((size.width - 600.0) / 2.0).max(0.0);
-        let y = size.height * 0.18;
+        let area = workspace_windows::work_area(&mon);
+        let x = area.x + ((area.width - 600.0) / 2.0).max(0.0);
+        let y = area.y + area.height * 0.18;
         let _ = window.set_position(tauri::LogicalPosition::new(x, y));
     } else {
         let _ = window.center();
@@ -473,6 +478,19 @@ fn present_capture(window: tauri::WebviewWindow, show: u64) -> Result<(), String
         },
     );
     Ok(())
+}
+
+/// Whether the Quick Capture page runs, and so can be asked what it could not keep.
+#[tine_interface::command]
+fn capture_answers(app: tauri::AppHandle) -> bool {
+    #[cfg(desktop)]
+    return app.get_webview_window("capture").is_some()
+        && app.state::<AppState>().capture().registered();
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        false
+    }
 }
 
 /// No number registers the listener and reconciles a missed event. An editor
@@ -685,6 +703,9 @@ tine_interface::commands! {
         data_home::take_data_home_fallback_notice => _,
         migrate_identifier::take_identifier_migration_notice => _,
         root_identity::orphan_drafts => _,
+        root_identity::elsewhere::kept_elsewhere => _,
+        root_identity::elsewhere::read_kept_elsewhere => _,
+        #[ordered] root_identity::elsewhere::remind_of_kept_elsewhere => _,
         owner_protection::owner_protection_status => _,
         owner_protection::retry_owner_protection => _,
         root_identity::recover_orphan_drafts => _,
@@ -697,6 +718,9 @@ tine_interface::commands! {
         backup::list_backups => _,
         backup::restore::restore_backup,
         drafts::legacy_drafts_file => _,
+        kept_text::kept_texts => _,
+        kept_text::keep_text => _,
+        kept_text::drop_kept_text => _,
         #[ordered] plugins::install_plugin,
         #[ordered] plugins::uninstall_plugin => _,
         plugins::list_installed_plugins => _,
@@ -726,16 +750,18 @@ tine_interface::commands! {
         graph::capture_target => _,
         capture_receipts::capture_receipt => _,
         graph::capture_graph_binding,
+        capture_answers => _,
         capture_frontend_ready,
         #[ordered] graph::create_graph => _,
         graph::suggest_graph_name => _,
         android_folder_picker::request_graph_parent => _,
         graph_move::graph_home => _,
+        graph_move::move_destination => _,
         graph_move::move_graph,
         graph_move::delete_old_graph_copy => _,
         commands::guide_pages => _,
         commands::copy_guide_into_graph,
-        #[ordered] settings::set_favorites,
+        #[ordered] settings::change_favorites => _,
         #[ordered] settings::set_default_home => _,
         #[ordered] commands::set_preferred_workflow => _,
         #[ordered] commands::set_timetracking_enabled => _,
@@ -1193,9 +1219,8 @@ pub fn run() {
                     // it to the wrong graph in a multi-window session.
                     if let Ok(slot) = state::slot_for_window(&state, label) {
                         if state.note_focused(label) {
-                            if settings::remember_graph(app, &slot.root_key.display().to_string())
-                                .is_err()
-                            {
+                            let folder = tine_owner::register::Folder::read(&slot.root_key);
+                            if settings::remember_graph(app, &folder).is_err() {
                                 // Refused (unparseable settings file) or I/O failure:
                                 // the known-graph list is stale until it is repaired.
                                 diag("remember-graph-refused");

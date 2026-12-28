@@ -1235,3 +1235,31 @@ fn restore_makes_the_recovery_tree_durable_before_publishing_replacements() {
     drop(store);
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Another program's version put over a file the restore just placed: every
+/// other file is restored, theirs stays, and the answer names it.
+#[test]
+fn a_restored_file_another_program_replaced_is_named_and_the_rest_finishes() {
+    let _integration_guard = crate::integration_lock();
+    let root = scratch("overtaken");
+    let store = graph(&root, None);
+    fs::write(root.join("pages/a.md"), "- live a\n").unwrap();
+    let files = [("a.md", "- backup a\n"), ("b.md", "- backup b\n")]
+        .map(|(rel, text)| RestoreFile {
+            area: Area::Pages,
+            rel: rel.into(),
+            bytes: text.into(),
+        })
+        .into();
+    tine_store::test_host_probes::RESTORED_FILE_HOOK.set(Some(Box::new(|path| {
+        assert!(path.ends_with("pages/a.md"));
+        fs::write(path, "- theirs\n").unwrap();
+    })));
+    let failed =
+        tine_pagehost::PageHost::restore(tine_store::EditKind::ReplacePage, &store, files, None)
+            .unwrap_err();
+    let kept: Vec<_> = (failed.done.kept_external.iter().map(|id| id.as_str())).collect();
+    assert_eq!(kept, ["pages/a.md"], "{failed:?}");
+    assert_eq!(fs::read(root.join("pages/a.md")).unwrap(), b"- theirs\n");
+    assert_eq!(fs::read(root.join("pages/b.md")).unwrap(), b"- backup b\n");
+}

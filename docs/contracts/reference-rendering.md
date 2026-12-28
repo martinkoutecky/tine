@@ -61,7 +61,7 @@ page of as many blocks, a new one. A new text there never continues a block that
 had an `id::`. Otherwise it closes; it never moves to another
 block. A row in Linked References, a block-reference panel or an embed keeps its
 editor while its block keeps its key; a moved block gets it back when the answer
-is read again (`keysIn`, `outlineKnown`).
+is read again.
 
 In-outline embeds and queries belong to Find's page scope. Find counts their
 loaded rendered content and discloses the number of hosts not searched yet,

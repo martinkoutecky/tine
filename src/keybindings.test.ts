@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { fromRow } from "./names";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -47,7 +48,7 @@ import { clearClipboardPayload, peekClipboardPayload } from "./document";
 import { CLIPBOARD_PAYLOAD_MAX_RAW_BYTES } from "./document/clipboardSlot";
 
 const pluginGraphMeta: GraphMeta = {
-  ...GRAPH_CONFIG_DEFAULTS, display_root: "/plugin-test", root: "/plugin-test", session_id: "plugin-test", preferred_workflow: "now",
+  ...GRAPH_CONFIG_DEFAULTS, display_root: "/plugin-test", root: "/plugin-test", key: "/plugin-test" as never, session_id: "plugin-test", preferred_workflow: "now",
   shortcuts: {}, start_of_week: 6, block_hidden_properties: [], linked_references_collapsed_threshold: 100, ref_default_open_blocks_level: 2, default_journal_template: null,
   favorites: [], journal_page_title_format: "MMM do, yyyy", journal_file_name_format: "yyyy_MM_dd",
   preferred_format: "md", macros: {}, enable_tooltip: true, file_name_format: "legacy", doc_mode_enter_for_new_block: false, logical_outdenting: false, enable_search_remove_accents: true, quick_capture_template_text: null, quick_capture_template_media: null, quick_capture_default_page: null, quick_capture_insert_today: false, quick_capture_redirect_page: false, enable_timetracking: true, show_brackets: true, logbook_with_second_support: true,
@@ -581,9 +582,9 @@ describe("plugin command context", () => {
     setGraphMeta(pluginGraphMeta);
     setDoc({
       byId: {
-        block: { id: "block", raw: "Heading me", collapsed: false, parent: null, page: "Page", children: [] },
+        block: { id: "block", raw: "Heading me", collapsed: false, parent: null, page: "Page", children: [], ...blockNow() },
       },
-      pages: [{ name: "Page", kind: "page", title: "Page", preBlock: null, roots: ["block"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "Page", kind: "page", title: "Page", preBlock: null, roots: ["block"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Page"],
       loaded: true,
     });
@@ -613,8 +614,8 @@ describe("plugin command context", () => {
   it("a palette command chosen with no edited block runs without one, whatever is edited since", async () => {
     setGraphMeta(pluginGraphMeta);
     setDoc({
-      byId: { block: { id: "block", raw: "Edited since", collapsed: false, parent: null, page: "Page", children: [] } },
-      pages: [{ name: "Page", kind: "page", title: "Page", preBlock: null, roots: ["block"], format: "md", readOnly: false, guide: false }],
+      byId: { block: { id: "block", raw: "Edited since", collapsed: false, parent: null, page: "Page", children: [], ...blockNow() } },
+      pages: [{ name: "Page", kind: "page", title: "Page", preBlock: null, roots: ["block"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Page"],
       loaded: true,
     });
@@ -633,9 +634,9 @@ describe("plugin command context", () => {
     setGraphMeta(pluginGraphMeta);
     setDoc({
       byId: {
-        query: { id: "query", raw: "{{query (todo TODO DONE)}}\ntine.view:: table", collapsed: false, parent: null, page: "Sheet", children: [] },
+        query: { id: "query", raw: "{{query (todo TODO DONE)}}\ntine.view:: table", collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() },
       },
-      pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["query"], format: "md", readOnly: false, guide: false }],
+      pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["query"], format: "md", readOnly: false, guide: false, ...pageNow() }],
       feed: ["Sheet"],
       loaded: true,
     });
@@ -918,7 +919,7 @@ describe("block-selection commands", () => {
       blocks: [{
         raw: "Parent\ncollapsed:: true\nid:: 11111111-1111-1111-1111-111111111111",
         sourceFormat: "md",
-        children: [{ raw: "Child\nid:: 22222222-2222-2222-2222-222222222222", sourceFormat: "md" }],
+        children: [{ raw: "Child\nid:: 22222222-2222-2222-2222-222222222222", sourceFormat: "md" }], marks: blockNow(),
       }],
     });
     dispose();

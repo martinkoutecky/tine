@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "../text/parse";
@@ -26,12 +27,12 @@ function page(roots: string[], opts: Partial<Pick<FeedPage, "format" | "readOnly
     roots,
     format: opts.format ?? "md",
     readOnly: opts.readOnly ?? false,
-    guide: false,
+    guide: false, ...pageNow(),
   };
 }
 
 function node(id: string, raw: string, parent: string | null = null, children: string[] = []): Node {
-  return { id, raw, collapsed: false, parent, page: "Sheet", children };
+  return { id, raw, collapsed: false, parent, page: "Sheet", children, ...blockNow() };
 }
 
 function loadRows() {
@@ -85,6 +86,44 @@ describe("sheet fields", () => {
     expect(readField("a", "priority")).toEqual({ text: "[#A]", raw: "A" });
     expect(readField("a", "tags")).toEqual({ text: "#sheets", raw: "sheets", items: ["sheets"] });
     expect(readField("a", "prop:owner")).toEqual({ text: "Martin", raw: "Martin" });
+  });
+
+  // GH #1012: a cell or a board column names a day, or no date at all.
+  describe.each(["md", "org"] as const)("a Scheduled or Deadline field (%s)", (format) => {
+    const written = (raw: string, field: "scheduled" | "deadline", value: string) => {
+      setDoc({ byId: { r: node("r", raw) }, pages: [page(["r"], { format })], feed: ["Sheet"], loaded: true });
+      expect(writeField("r", field, value)).toBe(true);
+      return doc.byId.r.raw;
+    };
+
+    it.each([
+      ["a date on the first line", "SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "\nSCHEDULED: <2026-12-01 Tue 09:00 .+1w>"],
+      ["a date below the title", "Call\nSCHEDULED: <2026-11-21 Sat 09:00 ++2d>", "Call\nSCHEDULED: <2026-12-01 Tue 09:00 ++2d>"],
+      ["a date with neither", "Call\nSCHEDULED: <2026-11-21 Sat>", "Call\nSCHEDULED: <2026-12-01 Tue>"],
+      ["no date", "Call", "Call\nSCHEDULED: <2026-12-01 Tue>"],
+    ])("another day keeps the time and the repeat of %s", (_name, raw, expected) => {
+      expect(written(raw, "scheduled", "2026-12-01")).toBe(expected);
+      const deadline = (text: string) => text.replace("SCHEDULED", "DEADLINE");
+      expect(written(deadline(raw), "deadline", "2026-12-01")).toBe(deadline(expected));
+    });
+
+    // It stays in the title, and the cell's day goes on the line below.
+    it.each(["SCHEDULED: <2026-11-21 09:00 .+1w>", "SCHEDULED: <2026-11-21 09:00-10:00>", "DEADLINE: <2026-11-20 Fri> SCHEDULED: <2026-11-21 Sat 09:00-10:00>"])(
+      "a day leaves a first-line date the picker did not write: %s", (raw) => {
+        expect(written(raw, "scheduled", "2026-12-01")).toBe(`${raw}\nSCHEDULED: <2026-12-01 Tue>`);
+      });
+
+    it("a time that is named takes the old one's place", () => {
+      expect(written("Call\nSCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "scheduled", "2026-12-01 14:30"))
+        .toBe("Call\nSCHEDULED: <2026-12-01 Tue 14:30 .+1w>");
+    });
+
+    it("no date clears a date the cell shows, and leaves a title that is only a date", () => {
+      expect(written("Call\nSCHEDULED: <2026-11-21 Sat 09:00 .+1w>\nmore", "scheduled", "")).toBe("Call\nmore");
+      for (const raw of ["SCHEDULED: <2026-11-21 Sat 09:00 .+1w>", "SCHEDULED: <2026-11-21>\nmore"]) {
+        expect(written(raw, "scheduled", "")).toBe(raw);
+      }
+    });
   });
 
   it("treats formula fields as read-only derived fields", () => {

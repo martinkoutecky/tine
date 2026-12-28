@@ -25,6 +25,10 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+#[path = "key_asis_tests.rs"]
+mod key_asis_tests;
+#[path = "one_key_tests.rs"]
+mod one_key_tests;
 #[path = "retirement_tests.rs"]
 mod retirement_tests;
 #[path = "runtime_id_own_save_tests.rs"]
@@ -71,7 +75,7 @@ impl Unit {
         let key = PageKey::from("a.md");
         let id = self.progress.host.last_admitted + 1;
         let handoff = Handoff {
-            session: self.book.session,
+            session: Some(self.book.session),
             bytes: text(bytes),
             exact: true,
             document: Arc::new(Document {
@@ -408,6 +412,20 @@ impl Live {
         }
     }
 
+    /// The version of the held text; 0 for a page not held.
+    fn version(&self, key: &str) -> u64 {
+        let key = key.to_owned();
+        (self.host.driver.shared).with_state_for_tests(move |state| {
+            (state.progress.host.pages.get(&key)).map_or(0, |page| page.version)
+        })
+    }
+
+    /// "Use disk" for the text the page holds now.
+    fn discard(&self, id: u64, key: &str) {
+        let (session, version) = (self.host.session(), self.version(key));
+        self.host.discard(session, id, key, version, None).unwrap();
+    }
+
     fn answer(&self, key: &str, id: u64) -> PageMail {
         self.wait(key, "answer", |mail| {
             mail.answer.as_ref().is_some_and(|a| a.id == id)
@@ -417,10 +435,9 @@ impl Live {
     fn open(&self, rel: &str) -> (PageKey, MailPage) {
         let id = self.id();
         let generation = self.host.session();
-        let name = rel.rsplit('/').next().unwrap().split('.').next().unwrap();
         let key = self
             .host
-            .open(generation, id, &PageId::from(rel), name)
+            .open(generation, id, &PageId::from(rel))
             .unwrap()
             .key;
         let mail = self.answer(&key, id);
@@ -914,16 +931,14 @@ fn q_p2b_3_the_save_failure_notice_names_the_platform_step_and_os_error() {
 fn f9_create_checks_run_at_open_of_a_page_with_no_file() {
     let live = Live::new(&[("pages/c.org", "* c\n")]);
     let generation = live.host.session();
-    let refused = live
-        .host
-        .open(generation, 1, &PageId::from("pages/c.md"), "c");
+    let refused = live.host.open(generation, 1, &PageId::from("pages/c.md"));
     assert!(
         matches!(&refused, Err(PageRefusal::Twin { existing }) if existing.ends_with("c.org")),
         "{refused:?}"
     );
     let refused = live
         .host
-        .open(generation, 2, &PageId::from("logseq/config.edn"), "config");
+        .open(generation, 2, &PageId::from("logseq/config.edn"));
     assert!(
         matches!(refused, Err(PageRefusal::InvalidTarget { .. })),
         "{refused:?}"
@@ -964,7 +979,7 @@ fn q1_trace(
             live.host.session(),
             &key,
             &dto,
-            Some(&(text(bytes), None)),
+            Some(&Source::EditedFrom(text(bytes), None)),
             &[],
         )
     };
@@ -1561,7 +1576,7 @@ fn an_external_write_after_the_hold_is_published_by_the_open_read() {
     let id = live.id();
     let opened = live
         .host
-        .open(live.host.session(), id, &PageId::from("pages/a.md"), "a")
+        .open(live.host.session(), id, &PageId::from("pages/a.md"))
         .unwrap();
     assert_eq!(
         live.indexed(&opened.key),
@@ -1941,6 +1956,8 @@ fn v5_a_restore_waits_for_a_collected_publication_in_flight() {
 
 #[path = "binding_stop_tests.rs"]
 mod stop_saved;
+#[path = "binding_writer_tests.rs"]
+mod writer;
 
 #[path = "binding_departure_tests.rs"]
 mod departure;
@@ -2267,7 +2284,7 @@ fn e101_every_host_instance_and_reload_draws_a_fresh_session() {
         ![first, reloaded.session].contains(&host.session()),
         "E101: a relaunched host draws a new session"
     );
-    let open = host.open(reloaded.session, 1 << 20, &PageId::from("pages/a.md"), "a");
+    let open = host.open(reloaded.session, 1 << 20, &PageId::from("pages/a.md"));
     assert_eq!(open, Err(PageRefusal::NotAdmitted));
     host.stop();
 }
@@ -2342,19 +2359,32 @@ fn f1_publication_queries_never_answer_for_another_session() {
     host.stop();
 }
 
-/// P7: a Discard carries no version. One sent after the page's version moved
-/// past the window's view still takes the current disk, and one from an
-/// earlier window session is not admitted.
+/// P7: a Discard names the text it gives up. One sent before the page's version
+/// moved past the window's view decides nothing, one for the held text takes
+/// the current disk, and one from an earlier window session is not admitted.
 #[test]
-fn a_discard_takes_the_current_disk_and_an_old_session_discard_is_not_admitted() {
+fn a_discard_gives_up_only_the_text_it_names_and_an_old_session_discard_is_not_admitted() {
     let live = Live::new(&[("pages/a.md", "- one\n")]);
     live.submits_wait();
     let (key, page) = live.open("pages/a.md");
     let id = live.submit(&key, "- typed\n", page.version, None).unwrap();
     let typed = live.answer(&key, id).page.unwrap().version;
     assert!(typed > page.version, "the submit moved the page's version");
+    let (id, session) = (live.id(), live.host.session());
+    (live.host.discard(session, id, &key, page.version, None)).unwrap();
+    let mail = live.answer(&key, id);
+    assert!(
+        matches!(
+            mail.answer.unwrap().outcome,
+            AnswerOutcome::Refused {
+                reason: Refusal::Stale
+            }
+        ),
+        "an answer for another text decides nothing"
+    );
+    assert_eq!(live.version(&key), typed);
     let id = live.id();
-    live.host.discard(live.host.session(), id, &key).unwrap();
+    live.discard(id, &key);
     let mail = live.answer(&key, id);
     assert_eq!(mail.answer.unwrap().outcome, AnswerOutcome::Applied);
     let MailText::Page { dto } = &mail.page.unwrap().text else {
@@ -2369,7 +2399,7 @@ fn a_discard_takes_the_current_disk_and_an_old_session_discard_is_not_admitted()
     let old = live.host.session();
     live.host.window_reloaded();
     assert_eq!(
-        live.host.discard(old, live.id(), &key),
+        live.host.discard(old, live.id(), &key, 1, None),
         Err(PageRefusal::NotAdmitted)
     );
     assert_eq!(live.disk(&key), "- one\n");
@@ -2401,7 +2431,7 @@ fn wait_published_reports_a_conflicted_text_only_when_keep_mine_wrote_it() {
             live.answer(&key, id.unwrap()).answer.unwrap().version
         } else {
             let id = live.id();
-            live.host.discard(live.host.session(), id, &key).unwrap();
+            live.discard(id, &key);
             live.answer(&key, id).page.unwrap().version
         };
         let (operation, written, _) = live.host.wait_published(
@@ -2897,9 +2927,11 @@ fn s9_draft_status_names_recovered_and_unsaved_pages() {
         vec![UnsavedPage {
             key: "pages/a.md".into(),
             path: "pages/a.md".into(),
+            version: live.version("pages/a.md"),
             recovered,
             conflict: false,
             failing,
+            page: None,
         }]
     };
     let session = live.host.window_reloaded().session;
@@ -3234,7 +3266,7 @@ fn the_driver_answers_while_another_thread_holds_the_store_writer() {
         let host = &live.host;
         scope.spawn(move || {
             let b = PageId::from("pages/b.md");
-            let _ = opened.send(host.open(session, 1_000, &b, "b").is_ok());
+            let _ = opened.send(host.open(session, 1_000, &b).is_ok());
         });
         std::thread::sleep(Duration::from_millis(50));
         scope.spawn(move || {
@@ -3279,7 +3311,7 @@ fn an_admission_deferred_on_the_writer_is_not_overtaken() {
     std::thread::scope(|scope| {
         let host = &live.host;
         let b = PageId::from("pages/b.md");
-        let opened = scope.spawn(move || host.open(session, open_id, &b, "b").map(|_| ()));
+        let opened = scope.spawn(move || host.open(session, open_id, &b).map(|_| ()));
         let deadline = Instant::now() + Duration::from_secs(20);
         while host.driver.shared.deferred.load(Ordering::SeqCst) == 0 {
             assert!(Instant::now() < deadline, "the open was never deferred");

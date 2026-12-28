@@ -788,7 +788,7 @@ fn run_once() -> Value {
             .as_u64()
             .unwrap();
         let id = PageId::from("pages/a.md");
-        let _opened = host.open(session, 1, &id, "a").unwrap();
+        let _opened = host.open(session, 1, &id).unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         let mut version = None;
         while std::time::Instant::now() < deadline {

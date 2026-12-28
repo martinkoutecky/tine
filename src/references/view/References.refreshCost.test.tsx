@@ -2,7 +2,7 @@ import { flushChangeKeys } from "../../changeKeys";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../../interface/backend";
-import type { RefGroup } from "../../types";
+import type { WireGroup } from "../../types";
 import { resetStore } from "../../document";
 import { endEdit } from "../../document/editorController";
 import { UnlinkedReferences } from "./UnlinkedReferences";
@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 // A fresh answer of equal content, as every refresh delivers it.
-function answer(groups = 40): RefGroup[] {
+function answer(groups = 40): WireGroup[] {
   return Array.from({ length: groups }, (_, g) => ({
     page: `Source ${g}`,
     kind: "page" as const,
@@ -78,9 +78,9 @@ it("refreshes unlinked and linked references without building the unused filter 
 });
 
 it("keeps shown unlinked rows in place, without Loading, while a refresh with the same content runs", async () => {
-  let finish: ((groups: RefGroup[]) => void) | undefined;
+  let finish: ((groups: WireGroup[]) => void) | undefined;
   vi.spyOn(backend(), "getUnlinkedRefs").mockImplementation(() => finish
-    ? new Promise<RefGroup[]>((resolve) => { finish = resolve; }).then(answer => ({ rev: "0", answer }))
+    ? new Promise<WireGroup[]>((resolve) => { finish = resolve; }).then(answer => ({ rev: "0", answer }))
     : Promise.resolve({ rev: "0", answer: answer(3) }));
   const { root, dispose } = mount(() => <UnlinkedReferences name="Target" />);
   try {

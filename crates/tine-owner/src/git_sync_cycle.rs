@@ -19,7 +19,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use crate::git_autocommit::{GitEnvironment, Unusable, WorkerBinding};
+use tine_store::Store;
+
+use crate::git_autocommit::{commit_now, MESSAGE, GitEnvironment, Unusable, WorkerBinding};
 use crate::git_pull::{self, Held, PullOutcome};
 use crate::git_sync::{line_endings, Operation, Outcome as Net, TransportOptions};
 use crate::git_way_out::{self, WayOut};
@@ -85,15 +87,33 @@ pub(crate) fn on_worker(
     background: bool,
     git: &'static GitEnvironment,
 ) -> Option<(Cycle, Option<LineEndingsProbe>)> {
-    let cycle = if background {
+    let id = || Store::read_link_identity_at(slot.root_key());
+    let known = id();
+    let mut done = if background {
         push_pending(slot, credentials, git)?
     } else {
         cycle(slot, credentials, git)
     };
+    let now = id();
+    if now != known && matches!(now, Ok(Some(_))) {
+        slot.identify();
+    }
+    // The graph's id is made only once this device has what the others pushed, and
+    // pushed at once: two that each committed one would have to be merged by hand.
+    // A folder that takes no file stays without one.
+    if !background
+        && done.class == Class::Ok
+        && done.path.is_none()
+        && now == Ok(None)
+        && slot.identify()
+        && commit_now(slot.root_key(), MESSAGE, git).is_ok()
+    {
+        done = cycle(slot, credentials, git);
+    }
     // Transport reports the conversion refusal in words, pull as a code.
-    let line_endings = (cycle.code == "conversion" || cycle.message.contains("conversion"))
+    let line_endings = (done.code == "conversion" || done.message.contains("conversion"))
         .then(|| line_endings::probe(slot.root_key(), git));
-    Some((cycle, line_endings))
+    Some((done, line_endings))
 }
 
 /// Fetch, fast-forward, push. The pull's own pre-pull autocommit (ADR §3)
@@ -119,14 +139,11 @@ pub fn cycle(
         Ok(other) | Err(other) => return network_outcome(other),
     };
     if behind > 0 {
-        match git_pull::pull(slot, git) {
-            PullOutcome::Landed { .. } | PullOutcome::UpToDate => {}
-            other => return pull_outcome(other),
-        }
+        let done = pull_outcome(git_pull::pull(slot, git));
         // A fetch that saw both sides move answers `Diverged`, so a branch
         // that was behind has nothing of its own to push.
-        if ahead == 0 {
-            return ok("pulled");
+        if done.class != Class::Ok || ahead == 0 {
+            return done;
         }
     }
     if ahead == 0 {
@@ -234,8 +251,12 @@ fn pull_outcome(outcome: PullOutcome) -> Cycle {
         path,
     };
     match outcome {
-        PullOutcome::Landed { .. } => ok("pulled"),
-        PullOutcome::UpToDate => ok(code),
+        // The path names what another program wrote as the pull did.
+        PullOutcome::Landed { overtaken, .. } => Cycle {
+            path: (!overtaken.is_empty()).then(|| overtaken.join(", ")),
+            ..ok("pulled")
+        },
+        PullOutcome::UpToDate => ok("pulled"),
         PullOutcome::Diverged(message) => cycle_of(Class::NeedsUser, code, message),
         PullOutcome::Held(Held::Unsaved(page)) => held("", Some(page)),
         PullOutcome::Held(Held::Changed(path)) => held("", Some(path).filter(|p| !p.is_empty())),

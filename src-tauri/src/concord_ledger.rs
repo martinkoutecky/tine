@@ -11,9 +11,7 @@ pub(crate) fn attach(app_data: Option<PathBuf>, slot: &Arc<GraphSlot>) {
     let Some(app_data) = app_data else {
         return;
     };
-    let dir = app_data
-        .join(LEDGER_DIR)
-        .join(crate::backup::root_backup_id(&slot.root_key));
+    let dir = app_data.join(LEDGER_DIR).join(slot.key.backups());
     let slot_ref = Arc::downgrade(slot);
     let with_store: WithStore = Arc::new(move |job| {
         if let Some(slot) = slot_ref.upgrade() {

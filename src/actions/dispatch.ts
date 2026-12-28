@@ -16,39 +16,16 @@ import { copyBlockOutline } from "./clipboard";
 import { cutBlocks } from "./cut";
 import { ctrlArrowAlias } from "./ctrlArrowAlias";
 import { documentOf, onEachWindow, queryAllWindows, selectionOf } from "../windowRealm";
+import { spendKey } from "./FloatingBox";
 import { boxOwnsInput, dismissTopTransient, modalOpenIn, type BoxLayer } from "./transientLayers";
 import { createOutlinePresses } from "./outlinePress";
 import { enterPaneSelect, exitPaneSelect, movePaneSelection, paneSel, previousPaneSelectionTarget, rememberBlockSelectionForPaneReturn, takeBlockSelectionForPaneReturn } from "./paneSelect";
 import { blankOutlineSelection, canExtendSelection, selectionClaim, hasSelection, moveSelection, cycleSelectionTasks, enterSelectionDocument, expandBlockSelection,
   moveSelectionItems, indentSelection, outdentSelection, deleteSelection, selectionMarkdown, clearSelection, selectedIds,
-  topSelected, releaseBlankSelection, paneSurface, selectBlock, selectionScope, singleSelectedId } from "./selection";
+  topSelected, releaseBlankSelection, paneSurface, selectBlock, selectionScope, singleSelectedId, selectionStands } from "./selection";
 import { cellSel } from "./cellSelection";
 import { commandAt, commandFor, eventToChord, hasTextCaret, hasTypingHistory, HISTORY_COMMANDS, isKeybindingsSuspended, isMac, isModifierKey,
   isPermittedTabGesture, isWebviewReloadChord, releaseSuperKey, textFieldOf, trackSuperKey, typingChord, type Chord, type Claim, type KeyContext } from "./keys";
-
-// The key that handed a rendered selection to its editor, while it is held:
-// its auto-repeat must not reach the editor that just opened and delete the
-// selection the user has not seen yet. Set only by a consumed handoff; cleared
-// by that key's keyup, a window blur, or a keydown of any other key.
-let heldHandoffKey: string | null = null;
-
-/** The global keydown handler's first step: true when `e` is the held handoff
- *  key's auto-repeat, which is then consumed and stopped before any editor. O(1). */
-function swallowHeldHandoffRepeat(e: KeyboardEvent): boolean {
-  if (heldHandoffKey === null) return false;
-  if (e.key === heldHandoffKey && e.repeat) {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    return true;
-  }
-  heldHandoffKey = null;
-  return false;
-}
-
-/** Window keyup (capture) and blur listener ending the hold. O(1). */
-export function releaseHeldHandoffKey(e: Event): void {
-  if (e.type !== "keyup" || (e as KeyboardEvent).key === heldHandoffKey) heldHandoffKey = null;
-}
 
 function focusedGridSurface(gridId: string): string | null {
   const paneId = focusedPaneId(), expected = paneSurface(paneId);
@@ -182,6 +159,7 @@ function isOutlineBlockEditorTarget(t: EventTarget | null): boolean {
 }
 
 function writeSelectionToClipboard(cut: boolean, blank: object | null = null): void {
+  if (cut && !selectionStands("tree")) return;
   const ids = selectedIds();
   // Nothing left to copy (its roots disappeared): an empty Cut must not remove a later selection.
   if (!ids.length) return void (blank && clearSelection());
@@ -235,16 +213,19 @@ function handleSelectionKey(e: KeyboardEvent, cmd: Claim | null): boolean {
   return false;
 }
 
+/** The command this chord completes, alone or as the last of a sequence; null while it may still begin one. */
+type Typed = (ctx: KeyContext, chord: Chord, one?: Claim | "prefix" | null) => Claim | null;
+
 /** A key pressed while `box` is on top: copying the chosen blocks, a command of the window (`overBoxes`), or one the box
  *  takes. In a text field a typed letter is no command, as everywhere. */
-function keyInBox(e: KeyboardEvent, box: BoxLayer): boolean {
+function keyInBox(e: KeyboardEvent, box: BoxLayer, typed: Typed): boolean {
   const chord = eventToChord(e), doc = documentOf(e), field = textFieldOf(e.target);
   if (chord.mod && chord.key === "c" && !chord.shift && !chord.alt && !field && !selectionOf(e)?.toString()) {
     enterSelectionDocument(doc);
     if (hasSelection()) return writeSelectionToClipboard(false), true;
   }
-  const claim = commandAt(field ? "editor" : "window", [chord]);
-  if (typeof claim !== "object" || !claim || claim.scope !== "global") return false;
+  const claim = typed(field ? "editor" : "window", chord);
+  if (!claim || claim.scope !== "global") return false;
   if (claim.overBoxes) return claim.run!(), true;
   return !!box.runs?.(claim.id, () => claim.run!());
 }
@@ -261,8 +242,18 @@ export function installDispatch(): () => void {
     seqTimer = null;
   };
 
+  const typed: Typed = (ctx, chord, one = commandAt(ctx, [chord])) => {
+    seq.push(chord);
+    if (seqTimer) clearTimeout(seqTimer);
+    seqTimer = setTimeout(resetSeq, 800);
+    const match = seq.length === 1 ? one : commandAt(ctx, seq);
+    if (match === "prefix") return null;
+    if (!match) { if (one === "prefix") seq = [chord]; else resetSeq(); return null; }
+    resetSeq();
+    return match;
+  };
+
   const handler = (e: KeyboardEvent) => {
-    if (swallowHeldHandoffRepeat(e)) return; // ahead of every editor
     // An open box has the keys, an input method's too; Escape goes to it below, through the layers.
     const box = e.key === "Escape" || isKeybindingsSuspended() ? undefined : boxOwnsInput(e);
     // IME composition owns Escape.  It must not fall through to a transient,
@@ -275,8 +266,7 @@ export function installDispatch(): () => void {
     // Ignore bare modifier presses (incl. Super/Windows).
     if (isModifierKey(e)) return;
     if (box) {
-      resetSeq();
-      if (keyInBox(e, box)) e.preventDefault();
+      if (keyInBox(e, box, typed)) e.preventDefault();
       return;
     }
     const chord = eventToChord(e);
@@ -429,7 +419,7 @@ export function installDispatch(): () => void {
     // block's editor with that range selected; without this the
     // keypress reaches no editor and dies silently.
     if (selectionKeys && (e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
-        && runCommand<boolean>("render/open-selection", () => { heldHandoffKey = e.key; })) {
+        && runCommand<boolean>("render/open-selection", () => spendKey(documentOf(e).defaultView!, e.key))) {
       e.preventDefault();
       resetSeq();
       return;
@@ -440,14 +430,8 @@ export function installDispatch(): () => void {
       resetSeq(); return;
     }
 
-    seq.push(chord);
-    if (seqTimer) clearTimeout(seqTimer);
-    seqTimer = setTimeout(resetSeq, 800);
-    const match = seq.length === 1 ? one : commandAt(ctx, seq);
-    if (match === "prefix") return;
-    if (!match) { if (one === "prefix") seq = [chord]; else resetSeq(); return; }
-    if (match.scope !== "global") return void resetSeq();
-    resetSeq();
+    const match = typed(ctx, chord, one);
+    if (!match || match.scope !== "global") return;
     if (match.id === "go/find-in-page" && currentRouter().route().kind === "pdf") return;
     e.preventDefault();
     match.run!();

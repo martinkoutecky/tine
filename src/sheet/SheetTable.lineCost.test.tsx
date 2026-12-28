@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { resetStore, setRaw } from "../document";
@@ -24,7 +25,7 @@ it.each(["eager", "deferred"])("keeps the %s WebAssembly call budget for a 1,000
   const ids = Array.from({ length: 1_000 }, (_, i) => `row-${i}`);
   const byId: Record<string, Node> = {};
   const node = (id: string, raw: string, parent: string | null, children: string[] = []): Node =>
-    ({ id, raw, parent, children, collapsed: false, page: "Probe" });
+    ({ id, raw, parent, children, collapsed: false, page: "Probe", ...blockNow() });
   byId.table = node("table", "Table\ntine.view:: table", null, ids);
   for (const [i, id] of ids.entries()) {
     const raw = `${raws[i % raws.length]} ${i}`;
@@ -33,7 +34,7 @@ it.each(["eager", "deferred"])("keeps the %s WebAssembly call budget for a 1,000
   }
   setDoc({
     byId, feed: ["Probe"], loaded: true,
-    pages: [{ name: "Probe", kind: "page", title: "Probe", preBlock: null, roots: ["table"], format: "md", readOnly: false, guide: false }],
+    pages: [{ name: "Probe", kind: "page", title: "Probe", preBlock: null, roots: ["table"], format: "md", readOnly: false, guide: false, ...pageNow() }],
   });
   clearParseCache();
   const counts = () => Object.entries(wasm).reduce((total, [name, value]) =>

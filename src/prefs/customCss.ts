@@ -65,3 +65,4 @@ export function setCustomCssDisabled(value: boolean): void {
   setKnobsSafeMode(value); // K4: the style knobs share this safe mode
   paint();
 }
+export const toggleCustomCssDisabled = (): void => setCustomCssDisabled(!disabled());

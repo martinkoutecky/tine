@@ -27,11 +27,11 @@ export function seedGraphSignal(key: string): void {
 
 /** Apply now and queue a graph-bound write. A graph switch rejects a queued
  * write with a toast but cannot cancel one in flight; active failures roll back.
- * Failure messages retain their catalog identity until rendered.
+ * `landed` is `writePreference`'s. Failure messages retain their catalog identity until rendered.
  * Return does not confirm persistence. O(1) plus queued backend work. */
 export function writeGraphSignal<T>(
   key: string, read: () => T, apply: (value: T) => void, value: T,
-  persist: (value: T) => Promise<unknown>, failure: Msg,
+  persist: (value: T, landed: (held: T) => void) => Promise<unknown>, failure: Msg,
 ): void {
   const activeScope = currentScope();
   if (activeScope !== scope) { readers.clear(); scope = activeScope; }
@@ -42,8 +42,8 @@ export function writeGraphSignal<T>(
   seedPreference(scopedRead);
   const bound = () => currentScope() === activeScope;
   writePreference(scopedRead, (next) => { if (bound()) apply(next); }, value,
-    (next) => bound()
-      ? persist(next)
+    (next, landed) => bound()
+      ? persist(next, landed)
       : Promise.reject(new Error("graph changed before preference write")),
     failure);
 }

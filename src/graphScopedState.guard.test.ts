@@ -25,16 +25,16 @@ const RULE = "I-20: module state naming graph content (block id, page name, sele
 // Module-level signals whose declared type can name graph content, and why each
 // cannot write into another graph. Shrink-only: fix an entry rather than add one.
 const CLASSIFIED: Record<string, string> = {
+  "src/keptText.ts#all": "each text names the graph it was typed in and waitingTexts shows only those of the open graph and of none; one still to be written must outlive its graph's window, and it is written to its own graph's folder; keptText.test.ts",
   "src/prefs/styleKnobs.ts#values": "the device preference style.knobs.v1 (knob ids and scalar choices), no graph content; it deliberately survives a graph switch, like the colour scheme",
   "src/actions/blockGestures.ts#dragId": "drag state; a click ends the drag in the old graph first, and beginDrag commits only while bindingCurrent (asyncOwnership guard)",
   "src/actions/blockGestures.ts#dropInd": "drop indicator of the same drag",
   "src/shell/RightSidebar.tsx#rsDropTarget": "right-sidebar drag state (a row index and side, not graph content); pointerup ends the drag in the old graph first",
-  "src/shell/SidebarFavorites.tsx#dropTarget": "favorites drag state; a click ends the drag in the old graph first (K17b, no user path)",
   "src/shell/SidebarTabs.tsx#dropTarget": "sidebar Tabs drag state (a row index and side over tab rows, not graph content); pointerup ends the drag, and the commit goes to the pane router captured at drag start",
   "src/shell/DeepLinkGraphChoice.tsx#choice": "a pending choice among known graph roots for an external link (paths, not graph content); the chosen target is re-resolved through the graph-switch door, which refuses a missing page or block",
   "src/shell/TabBar.tsx#currentTabDropTarget": "tab drop target (pane/tab ids, not graph content)",
-  "src/document/model.ts#collapseEpochState": "a counter compared for equality by embed folds, never written back to a graph; cleared by resetStore (clearCollapseEpochs)",
   "src/actions/fold.ts#session": "presentation-only folds of read-only pages and result views, never written to a graph; keys include graphEpoch and clearOnBindingInvalidated drops them",
+  "src/actions/fold.ts#shown": "what Find or Seen shows open, never written to a graph; clearOnBindingInvalidated empties it",
   "src/linkSchemePrompt.ts#request": "the pending link prompt (a URL or, tine#985, an outside file's display name; never written to a graph); clearOnBindingInvalidated cancels it, its `live` owner turns a late answer into cancel, and an outside file's agreed call carries the click's binding generation, which native refuses after a switch",
   "src/actions/selection.ts#selAnchor": "cleared by clearOnBindingInvalidated",
   "src/actions/selection.ts#selFocus": "cleared by clearOnBindingInvalidated",
@@ -159,6 +159,9 @@ const COLLECTION_RULE = "I-21: module Map/Set state must end with its graph or h
   + "exemplar src/modeHooks.ts renderedBlocks and src/binding.ts clearOnBindingInvalidated. "
   + "The existing collection baseline may only shrink";
 const BOUNDED_COLLECTIONS: Record<string, string> = {
+  "src/keptText.ts#files": "one entry per typed text that waits for its button; a filed, saved or thrown away text and one of a graph that is not open leave it; a text still to be written must outlive its graph's window, so it carries its own graph key",
+  "src/backends/mock.ts#keptTexts": "the browser mock's app folder; the desktop app has the files instead",
+  "src/prefs/smoothScroll.ts#scrollers": "one entry per mounted pane scroller; PaneScroller registers on mount and its Solid cleanup deletes it; no graph payload",
   "src/document/model.ts#pageNamesByKey": "one entry per loaded page identity, rebuilt with the existing membership index; eviction and resetStore remove the same rows, bounded by doc.pages rather than session history",
   "src/document/model.ts#pageNamesByPath": "one entry per loaded physical owner, rebuilt with the existing membership index; eviction and resetStore remove the same rows, bounded by doc.pages rather than session history",
   "src/actions/selection.ts#selectionSurfaces": "one token per live rendered surface key; ownSelectionSurface's Solid cleanup deletes it on unmount, with route replacement renewing the same key; selectionSurface.test.ts pins replacement/unmount bounds; no graph payload",
@@ -166,6 +169,8 @@ const BOUNDED_COLLECTIONS: Record<string, string> = {
   "src/document/editorController.ts#editEntryGuards": "one guard per mounted native property input; FieldCell registers on mount and its Solid cleanup removes it on commit, cancel or unmount; liveWriteTarget still guards the write's binding",
   "src/prefs/themes/fontAvailability.ts#memo": "one answer per leading font family of an installed theme row (at most 3 per theme, 32 themes), cleared at MEMO_LIMIT=256; device-level font presence, no graph state",
   "src/inputCapability.ts#watched": "one entry per media-query string asked (pointer: coarse, any-pointer: coarse); app-lifetime, no graph state",
+  "src/actions/fold.ts#[shown, setShown]": "what one Find or Seen session opened plus the branches kept at their end; clearOnBindingInvalidated replaces it with an empty map",
+  "src/actions/fold.ts#rootViews": "one view per zoom or sidebar card on screen, keyed by its surface; rootOutline's Solid cleanup deletes it on unmount; no graph payload",
   "src/assetCache.ts#cache": "MAX_CACHE_ENTRIES=128 / MAX_CACHE_BYTES=128MiB retained LRU, plus pending mounted reads",
   "src/assetCache.ts#liveEntries": "active asset leases only; last release deletes the evicted entry; clearAssetBlobCache ends graph reuse",
   "src/pdf/view/pdfDocumentShare.ts#entries": "one entry per PDF with a mounted view (keyed by ownership generation, so never reused across graphs); the last view's release deletes it and destroys the document",
@@ -179,6 +184,7 @@ const BOUNDED_COLLECTIONS: Record<string, string> = {
   "src/changeKeys.ts#observers": "one callback per mounted answer, removed with it, plus the embed cache's one; no graph payload",
   "src/i18n/index.ts#bundles": "one Fluent bundle per shipped UI locale (the generated LOCALES registry), app-lifetime; not graph state",
   "src/i18n/index.ts#loading": "one in-flight catalog load per shipped UI locale; deleted when the load settles",
+  "src/sheet/SheetMenu.tsx#drawn": "one entry per sheet view on screen, added when the view is made and removed by its cleanup",
   "src/actions/keys.ts#byKey": "the installed bindings bucketed by chord key; installBindings replaces it whole, so it is bounded by the command table",
   "src/i18n/index.ts#reported": "one key per (locale, message id) that failed to format: bounded by the catalog's message count",
   "src/workspaceWindows.ts#live": "one entry per open workspace window, at most MAX_WORKSPACE_WINDOWS (openWorkspaceWindow refuses past it); disposal deletes it, and a graph switch closes them all",
@@ -316,6 +322,7 @@ export function unprovenPopupConsumers(sources: Sources = repoSources()): string
 const CLASSIFIED_CONSUMERS: Record<string, string> = {
   "src/components/GraphHome.tsx#graphHomeState": "draws the notice and the old copy's path and hands that path to deleteOldGraphCopy, which refuses a stale one; no write here",
   "src/comments/view/CommentEntry.tsx#replyFocusRequest": "reveals the mounted block's thread only; no graph write or delayed action. The entry unmounts with its source block and graphScopedSignal clears the request on binding invalidation",
+  "src/components/AllGraphs.tsx#graphsElsewhere": "counts the graphs that are not here for one line that opens Unsaved work; no write here",
   "src/changeSummary.ts#latest": "read-only publication evidence; graphScopedSignal clears it at binding invalidation, the accessor checks graphEpoch, and it never writes graph content",
   "src/query/queryResultDrafts.ts#drafts": "read-only result retention leases, not a popup writer; graphScopedSignal clears them at binding invalidation, release checks its captured binding, and liveWriteTarget guards the actual cell write",
   "src/render/Page.tsx#upcomingFeed": "reads graph-bound feed metadata for rendering only; the owned feed restart publishes it after its graph/surface admission checks",

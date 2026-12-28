@@ -36,12 +36,12 @@ impl<'s> Landing<'s> {
 }
 
 impl Writing<'_> {
-    /// A holder's publication of its page: its bytes (none: no file), the
-    /// Document they were serialized from when it has one, and whether they
-    /// are its own save. The index says whether that is a change. Returns
-    /// the revision indexed; `Err` when the store has closed. At most one page
-    /// parse and one publication.
-    /// Land one held-page publication inside the caller's write section.
+    /// Land a holder's publication of its page in the caller's write section: its
+    /// bytes (none: no file), the Document they come with when it has one, and
+    /// whether they are its own save. Without a `writer_session` that Document is
+    /// the parse of the bytes. The index says whether that is a change. Returns the
+    /// revision indexed; `Err` when the store has closed. At most one page parse and
+    /// one publication.
     pub fn land_held(
         &self,
         key: &str,
@@ -77,8 +77,9 @@ impl Writing<'_> {
             (true, Some(_)) => Some(ChangeKind::Modified),
         };
         let document = own.flatten();
+        let made = document.map(|document| (document, writer_session.is_none()));
         // The owner's bytes and the derived row move in one critical section (G).
-        let owned = graph.publish_owned(key, bytes.clone(), document);
+        let owned = graph.publish_owned(key, bytes.clone(), made);
         let stamps = stamp.map(|stamp| (id.clone(), stamp)).into_iter().collect();
         // A known removal goes through the deferred publication. An
         // uncached absence has no change to publish but can retire a day.
@@ -149,19 +150,20 @@ impl<'s> Landing<'s> {
 
     /// A writer's final reading of one file it planned: the bytes before its
     /// writes and the bytes there now (equal: unchanged), and whose the final
-    /// bytes are. At most one page parse.
+    /// bytes are. A copied stream (no page) is only known by its revision, `Err`.
+    /// At most one page parse.
     pub fn observed(
         &mut self,
         id: &FileId,
         path: &Path,
         page: bool,
         before: Option<&[u8]>,
-        now: Option<&[u8]>,
+        now: Option<Result<&[u8], &FileRev>>,
         origin: Origin,
     ) {
         let graph = &self.store.graph;
         self.store.watch.settle_asset(path);
-        if before == now {
+        if before.map(Ok) == now {
             if page {
                 graph.transaction_clear_page_marker(path);
             }
@@ -172,7 +174,8 @@ impl<'s> Landing<'s> {
             (Some(_), None) => ChangeKind::Removed,
             _ => ChangeKind::Modified,
         };
-        let landed = (id.clone(), kind, now.map(FileRev::from_bytes));
+        let rev = now.map(|now| now.map_or_else(FileRev::clone, FileRev::from_bytes));
+        let landed = (id.clone(), kind, rev);
         let (files, observations) = match origin {
             Origin::Own => (&mut self.own, &mut self.observations),
             Origin::External => (&mut self.outside, &mut self.outside_observations),
@@ -181,6 +184,7 @@ impl<'s> Landing<'s> {
         if !page {
             return;
         }
+        let now = now.and_then(Result::ok);
         // A held page's row comes from its owner's bytes (G).
         let owned = graph
             .held_key(path)

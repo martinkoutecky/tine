@@ -4,7 +4,7 @@ import { useOwnerWindow } from "../windowRealm";
 import { imeOwnsKey } from "../base/shortcutKey";
 import { t } from "../i18n";
 import { DialogActions } from "./DialogActions";
-import { stepMonth } from "./primitives";
+import { monthTitle, stepMonth, weekdayNames } from "./primitives";
 import { For, Show, createMemo, createSignal, onMount, type JSX } from "solid-js";
 import { datePicker, closeDatePicker, firstDayOfWeek, type DatePickerTarget } from "../ui";
 import { setSchedule } from "../document";
@@ -17,14 +17,8 @@ import { captureBinding, bindingCurrent, refuseStaleWrite } from "../binding";
 import { parseRepeater, type RepMode } from "../text";
 import { journalClock, journalTitle, localCalendarDate } from "../journal";
 import { keepCaretThroughRewrite } from "../editor";
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-const DOW_BASE = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 // First day of week from the Tine display pref (see ui.firstDayOfWeek).
 const startOfWeek = () => firstDayOfWeek();
-const DOW = () => DOW_BASE.slice(startOfWeek()).concat(DOW_BASE.slice(0, startOfWeek()));
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const fieldDate = (y: number, m: number, d: number) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
 
@@ -165,12 +159,12 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
         <div class="dp-head">
           <button class="dp-nav" onClick={() => step(-1)} title={t("date-date-picker-previous-month")}>‹</button>
           <span class="dp-title">
-            {MONTHS[view().m]} {view().y} <span class="dp-which">· {label()}</span>
+            {monthTitle(view())} <span class="dp-which">· {label()}</span>
           </span>
           <button class="dp-nav" onClick={() => step(1)} title={t("date-date-picker-next-month")}>›</button>
         </div>
         <div class="dp-grid dp-dow">
-          <For each={DOW()}>{(d) => <span class="dp-dowcell">{d}</span>}</For>
+          <For each={weekdayNames(startOfWeek())}>{(d) => <span class="dp-dowcell">{d}</span>}</For>
         </div>
         <div class="dp-grid">
           <For each={grid()}>
@@ -201,7 +195,7 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
               }
             >
               <span class="dp-time-label">{t("date-date-picker-time")}</span>
-              <input
+              <input data-typed="none"
                 class="dp-time-input"
                 classList={{ invalid: !!time() && !/^\d{1,2}:\d{2}$/.test(time()!) }}
                 type="text"
@@ -230,7 +224,7 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
             </select>
             <Show when={repUnit()}>
               <span class="dp-rep-every">{t("date-date-picker-every")}</span>
-              <input
+              <input data-typed="none"
                 class="dp-rep-num"
                 type="number"
                 min="1"
@@ -259,8 +253,8 @@ function Picker(props: NonNullable<ReturnType<typeof datePicker>>): JSX.Element 
                 if (!bound()) return;
                 const bid = props.resolveWriteTarget?.();
                 if (!bid) return;
-                if (isScheduleTarget(props.which) && !writeFieldVisibly(bid, props.which, "")) return;
-                else if (typeof props.which === "object" && "field" in props.which && !writeFieldVisibly(bid, props.which.field, "")) return;
+                if (isScheduleTarget(props.which)) setSchedule(bid, props.which, null);
+                else if ("field" in props.which && !writeFieldVisibly(bid, props.which.field, "")) return;
                 close();
               }}
             >

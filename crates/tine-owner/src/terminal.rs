@@ -19,6 +19,7 @@ use crate::client::{self, Failure};
 use crate::serve::ServeFailure;
 use crate::verbs::{Verb, PREVIEW_NODES};
 use crate::wire::{CurrentPage, ErrorBody, NoCurrentPage, ReplyKind, SCHEMA};
+use crate::write::IN_THIS_GRAPH;
 
 /// How long a read keeps asking through a handover or a restart.
 const RETRY_FOR: Duration = Duration::from_secs(30);
@@ -46,7 +47,7 @@ pub fn run_verb(target: Target, verb: Verb, mut args: Value) -> i32 {
         args["author"] =
             serde_json::json!(crate::write::author_name(None).expect("default author"));
     }
-    let Some(root) = graph_root(target.graph) else {
+    let Some(root) = graph_root(target.graph.clone()) else {
         return EXIT_USAGE;
     };
     let deadline = Instant::now() + RETRY_FOR;
@@ -90,12 +91,27 @@ pub fn run_verb(target: Target, verb: Verb, mut args: Value) -> i32 {
                 }
             }
             Err(failure) => report_failure(
-                failure,
+                name_graph(failure, target.graph.as_deref()),
                 target.json,
                 if write { "uncertain" } else { "owner-start" },
             ),
         };
     }
+}
+
+/// A refused rename names the graph as `--graph` did, a word the owner does
+/// not know; without it the message keeps "this graph".
+fn name_graph(mut failure: Failure, named: Option<&Path>) -> Failure {
+    if let (Failure::Owner(body), Some(graph)) = (&mut failure, named) {
+        let detail = body.detail.as_ref();
+        let renames = detail.is_some_and(|d| d["reason"] == "renames-page");
+        // The last one: a page's name, which may hold the words, is before it.
+        let split = body.message.rsplit_once(IN_THIS_GRAPH);
+        if let Some((before, after)) = split.filter(|_| renames) {
+            body.message = format!("{before} in the graph {}{after}", graph.display());
+        }
+    }
+    failure
 }
 
 /// Print a failed call the one way and return its exit code.
@@ -713,7 +729,7 @@ fn block_properties(block: &Value) -> Vec<(String, String)> {
 }
 
 fn is_author_key(key: &str) -> bool {
-    tine_base::property_key::fold_property_key(key) == tine_text::tine_keys::AUTHOR
+    tine_base::property_key::normalized_property_key_eq(key, tine_text::tine_keys::AUTHOR)
 }
 
 /// What the DocBlock projection says a block body's properties are, for
@@ -809,5 +825,32 @@ fn outline(blocks: &[Value], prefix: &str, depth: usize, out: &mut String) {
             depth + 1,
             out,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A refused rename names the graph the request named, never in place of
+    /// the same words in a page's name; no other failure is touched.
+    #[test]
+    fn a_refused_rename_names_the_graph_the_request_named() {
+        let page = tine_names::PageId::from("pages/a.md");
+        let refused = |reason: &str, named: Option<&str>| {
+            let message = format!("\"Fun in this graph\" to \"B\"{IN_THIS_GRAPH}; nothing");
+            let body = crate::write::refused(reason, Some(&page), message);
+            match name_graph(Failure::Owner(body), named.map(Path::new)) {
+                Failure::Owner(body) => body.message,
+                other => panic!("{other}"),
+            }
+        };
+        assert_eq!(
+            refused("renames-page", Some("../B")),
+            "\"Fun in this graph\" to \"B\" in the graph ../B; nothing"
+        );
+        let unnamed = "\"Fun in this graph\" to \"B\" in this graph; nothing";
+        assert_eq!(refused("renames-page", None), unnamed);
+        assert_eq!(refused("store", Some("../B")), unnamed);
     }
 }

@@ -584,7 +584,7 @@ fn an_owner_publication_installs_its_bytes_not_a_foreign_document() {
         let bytes = Some(Arc::from(owner.as_bytes()));
         assert!(store
             .graph
-            .publish_owned("pages/a.md", bytes, Some(&foreign))
+            .publish_owned("pages/a.md", bytes, Some((&foreign, false)))
             .is_ok());
     }
     let installed: Vec<String> = bodies().into_iter().map(|(raw, _)| raw).collect();
@@ -602,7 +602,7 @@ fn an_owner_publication_installs_its_bytes_not_a_foreign_document() {
         let bytes = Some(Arc::from(saved_body.as_bytes()));
         assert!(store
             .graph
-            .publish_owned("pages/a.md", bytes, Some(&saved))
+            .publish_owned("pages/a.md", bytes, Some((&saved, false)))
             .is_ok());
     }
     let child = store.graph.with_cached(&path, |row| {
@@ -715,7 +715,7 @@ fn release_installed_pages_skip_retain_and_uninstalled_short_circuits() {
             .publish_owned(
                 "pages/a.md",
                 Some(Arc::from(shifted_body.as_bytes())),
-                Some(&saved),
+                Some((&saved, false)),
             )
             .unwrap();
     }
@@ -788,5 +788,45 @@ fn release_installed_pages_skip_retain_and_uninstalled_short_circuits() {
         visits, 1,
         "non_positional must stop at the first shifted block"
     );
+    store.close();
+}
+
+/// While no index is there, only what is a page's own text is followed, and it is let go when an index comes.
+#[test]
+fn a_store_without_an_index_follows_the_text_it_gave_and_no_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("graph");
+    fs::create_dir_all(root.join("pages")).unwrap();
+    let file = root.join("pages/P.md");
+    fs::write(&file, "- a\n- b\n").unwrap();
+    fs::write(root.join(".tine-test-pause-load"), "").unwrap();
+    let store = Store::open(&root, Default::default()).unwrap().0;
+    let page = PageId::from("pages/P.md");
+    let kept = || {
+        let gap = store.graph.derived.cold_moves.lock().unwrap();
+        gap.ids.pending.iter().count()
+    };
+    let key = |dto: &tine_index::model::PageDto, raw: &str| {
+        let block = dto.blocks.iter().find(|block| block.raw == raw);
+        block.unwrap().id.clone()
+    };
+    let first = store.page(&page).unwrap().doc;
+    // A caller names a page from its first lines alone, or asks about a text nobody saved.
+    store.page_of(&page, b"title:: P\n").unwrap();
+    let doc = tine_text::doc::parse("title:: P\n\n- z\n");
+    store.host_seam().page_dto_for_document(&page, doc);
+    fs::write(&file, "- new\n- a\n- b\n").unwrap();
+    let second = store.page(&page).unwrap().doc;
+    for raw in ["a", "b"] {
+        assert_eq!(key(&first, raw), key(&second, raw), "{raw}");
+    }
+    assert_eq!(kept(), 1);
+    fs::remove_file(root.join(".tine-test-pause-load")).unwrap();
+    store.whole_graph().unwrap();
+    let indexed = store.page(&page).unwrap().doc;
+    for raw in ["new", "a", "b"] {
+        assert_eq!(key(&second, raw), key(&indexed, raw), "{raw}");
+    }
+    assert_eq!(kept(), 0, "the index is there, the outlines stay");
     store.close();
 }

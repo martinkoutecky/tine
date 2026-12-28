@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { fromRow } from "../names";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -123,11 +124,11 @@ function middleDefaultPrevented(el: HTMLElement): boolean {
 }
 
 function page(name: string, roots: string[]): FeedPage {
-  return { name, kind: "page", title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false };
+  return { name, kind: "page", title: name, preBlock: null, roots, format: "md", readOnly: false, guide: false, ...pageNow() };
 }
 
 function node(id: string, raw: string, pageName: string, parent: string | null = null, children: string[] = []): StoreNode {
-  return { id, raw, collapsed: false, parent, page: pageName, children };
+  return { id, raw, collapsed: false, parent, page: pageName, children, ...blockNow() };
 }
 
 async function seedNamespaceInventory(names: string[]) {
@@ -451,7 +452,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Sheet",
       kind: "page",
-      blocks: [{ id: "b1", raw: "Body hit", collapsed: false, children: [] }],
+      blocks: [{ id: "b1", raw: "Body hit", collapsed: false, children: [] }], ...readNow(),
     }]) });
     const m = mount(() => <Block id="query" />);
     try {
@@ -553,7 +554,7 @@ describe("query search-presentation rows follow the gesture contract (GH #207)",
     vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{
       page: "Query Owner",
       kind: "page",
-      blocks: [{ id: "q1", raw: "TODO row", collapsed: false, children: [] }],
+      blocks: [{ id: "q1", raw: "TODO row", collapsed: false, children: [] }], ...readNow(),
     }]) });
     backendReadsQueries({
       "(task TODO) {:table-view? true}": { form: "(task TODO)", opts: "{:table-view? true}", legacy_table: true },

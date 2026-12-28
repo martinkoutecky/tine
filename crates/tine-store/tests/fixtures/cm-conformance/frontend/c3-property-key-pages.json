@@ -8,7 +8,7 @@
           {
             "children": [],
             "collapsed": false,
-            "id": "69d66905-2907-8817-88ca-81a527c4a247",
+            "id": "8939a095-a25f-8ae8-afd6-6d8fa15223ef",
             "raw": "second\ndone_at:: today\nbackground-color:: red",
             "tags": []
           }
@@ -38,7 +38,7 @@
           {
             "children": [],
             "collapsed": false,
-            "id": "8cc7d2ec-ee6f-870d-ad75-fd5a90d50f5e",
+            "id": "cbcc92e9-c325-8ccd-9030-63f753146fc4",
             "raw": "read it\nstatus:: done\ncollapsed:: true",
             "tags": []
           }
@@ -66,7 +66,7 @@
           {
             "children": [],
             "collapsed": false,
-            "id": "6d8c8c27-f537-8bab-b0a3-093cb8a7a6e3",
+            "id": "6bfa654c-27ee-8cbf-a0a3-438acad99e1a",
             "raw": "shelf\ntype:: shelf",
             "tags": []
           }

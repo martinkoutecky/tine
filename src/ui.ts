@@ -4,6 +4,7 @@ import { listenEvent, type BackupFailed, type JournalConflict, type ShortcutBind
 import { reportUiFailure, reportUnreadableFiles } from "./uiFailure";
 import { graphTransitioning, graphConfig, graphMeta, bumpGraphEpoch } from "./graphSession";
 import { pushToast } from "./toasts";
+import { acquireAssetBlob } from "./assetCache";
 import { isMobilePlatform, setFocusFullscreen } from "./nativeChrome";
 // Small global UI state: theme, left sidebar, and the quick-switcher modal.
 import { createEffect, createRoot, createSignal } from "solid-js";
@@ -507,52 +508,50 @@ export function removeDeletedFileFromNavigation(target: PageLocation, { pathless
   if (nextSidebar.length !== rightSidebar().length) setRightSidebar(nextSidebar);
 }
 
-/** Re-key one resolved page identity in Recent and the sidebar, deduplicating
- * destinations even if the source is absent. O(recents² + sidebar items). */
-export function renamePageInNavigation(from: PageLocation, to: PageLocation): void;
-export function renamePageInNavigation(from: string, to: string): void;
-export function renamePageInNavigation(fromOrName: PageLocation | string, toOrName: PageLocation | string) {
-  const from: PageLocation = typeof fromOrName === "string"
-    ? { name: fromOrName, pageKind: "page" }
-    : fromOrName;
-  const to: PageLocation = typeof toOrName === "string"
-    ? { name: toOrName, pageKind: from.pageKind }
-    : toOrName;
-  followPagesInNavigation((page) => page.pageKind === from.pageKind && page.name === from.name
-    && (from.path === undefined || page.path === from.path) ? to : null);
+/** Re-key a page's name in Recent and the sidebar. O(recents² + sidebar items). */
+export function renamePageInNavigation(from: string, to: string): void {
+  followPagesInNavigation((page) => page.pageKind === "page" && page.name === from ? { name: to, pageKind: "page" } : null);
+}
+
+/** Recent, shown or saved, after a rename: `rows` itself when it moved none. One row for a name (a merge makes two). */
+export function recentAfterRename(rows: readonly RecentItem[], follow: PageFollower): readonly RecentItem[] {
+  let moved = false;
+  const next = rows.map((item): RecentItem => {
+    const to = typeof item?.name === "string" ? follow({ name: item.name, pageKind: item.kind, path: item.path }) : null;
+    if (!to) return item;
+    moved = true;
+    return { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) };
+  });
+  return !moved ? rows : next.filter((row, i) => next.findIndex((seen) => seen?.kind === row?.kind && seen?.name === row?.name) === i);
+}
+
+/** The sidebar, shown or saved, after a rename: `cards` itself when it moved none. A moved card takes the place of another
+ * card with that name, as it may be the one being typed in. Cards the rename left alone, or this build cannot read, stay. */
+export function cardsAfterRename(cards: readonly SidebarItem[], follow: PageFollower): readonly SidebarItem[] {
+  const moved = new Map<string, SidebarItem>();
+  const next = cards.map((item): SidebarItem => {
+    if (!validSidebarItem(item) || (item.kind === "page" && item.written)) return item;
+    const to = follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
+    if (!to) return item;
+    const card = copyCard(item, item.kind === "page"
+      ? { kind: "page", collapsed: item.collapsed, name: to.name, pageKind: to.pageKind, path: to.path }
+      : { ...item, page: to.name, pageKind: to.pageKind, path: to.path });
+    if (!moved.has(sidebarItemKey(card))) moved.set(sidebarItemKey(card), card);
+    return card;
+  });
+  return !moved.size ? cards : next.filter((card) => !validSidebarItem(card) || (moved.get(sidebarItemKey(card)) ?? card) === card);
 }
 
 /** Re-key the recent and sidebar entries of every page `follow` moved (a
  * rename's `followRename` map). O(recents² + sidebar items). */
 export function followPagesInNavigation(follow: PageFollower): void {
-  const nextRecents = recentPages().reduce<RecentItem[]>((out, item) => {
-    const to = follow({ name: item.name, pageKind: item.kind, path: item.path });
-    const next = to
-      ? { name: to.name, kind: to.pageKind, ...(to.path ? { path: to.path } : {}) }
-      : item;
-    if (!out.some((seen) => seen.kind === next.kind && seen.name === next.name)) out.push(next);
-    return out;
-  }, []);
-  if (nextRecents.some((item, i) => item !== recentPages()[i]) || nextRecents.length !== recentPages().length) {
-    setRecentPages(nextRecents);
+  const recent = recentAfterRename(recentPages(), follow);
+  if (recent !== recentPages()) {
+    setRecentPages([...recent]);
     scheduleSessionSave();
   }
-
-  const seenSidebar = new Set<string>();
-  const nextSidebar: SidebarItem[] = [];
-  for (const item of rightSidebar()) {
-    const to = item.kind === "page" && item.written ? undefined : follow({ name: item.kind === "page" ? item.name : item.page, pageKind: item.pageKind, path: item.path });
-    const next: SidebarItem = !to ? item : item.kind === "page"
-      ? { kind: "page", collapsed: item.collapsed, name: to.name, pageKind: to.pageKind, path: to.path }
-      : { ...item, page: to.name, pageKind: to.pageKind, path: to.path };
-    const key = sidebarItemKey(next);
-    if (seenSidebar.has(key)) continue;
-    seenSidebar.add(key);
-    nextSidebar.push(next);
-  }
-  if (nextSidebar.some((item, i) => item !== rightSidebar()[i]) || nextSidebar.length !== rightSidebar().length) {
-    setRightSidebar(nextSidebar);
-  }
+  const cards = cardsAfterRename(rightSidebar(), follow);
+  if (cards !== rightSidebar()) setRightSidebar([...cards]);
 }
 // Recently-visited pages (navigation history), newest first. Unlike Favorites,
 // Recent is graph-scoped session state and may retain one exact physical owner.
@@ -730,12 +729,19 @@ interface HistorySidebarContext {
   items: SidebarItem[];
 }
 
-/** Mounted address for editing, focus and Find. Keep the spelling even if collection keys collide. */
-export function sidebarSurface(item: SidebarItem): `sidebar:${string}` {
-  if (item.kind === "block") return `sidebar:block:${item.uuid}`;
-  if (item.kind === "query") return item.scope === "graph"
-    ? "sidebar:query:graph" : `sidebar:query:${item.pageKind}:${item.page}`;
-  return item.written ? `sidebar:written:${item.name}` : `sidebar:page:${item.pageKind}:${item.name}`;
+const sidebarCards = new WeakMap<SidebarItem, number>();
+let sidebarCardCount = 0;
+/** A card's address for editing, focus and Find: its number. It says nothing about
+ * what the card shows, so it stays when the page gets another name (`sameCard`). */
+export function sidebarSurface(item: SidebarItem): `sidebar:${number}` {
+  if (!sidebarCards.has(item)) sidebarCards.set(item, ++sidebarCardCount);
+  return `sidebar:${sidebarCards.get(item)!}`;
+}
+/** `next` is the card `item` with other content. */
+function sameCard<T extends SidebarItem>(item: SidebarItem, next: T): T {
+  sidebarSurface(item);
+  sidebarCards.set(next, sidebarCards.get(item)!);
+  return next;
 }
 
 /** One slot per page (the names owner's key), as OG keeps one card per page (`state.cljs` `sidebar-add-block!`). */
@@ -794,7 +800,7 @@ function rankCards(items: SidebarItem[], restored = false) {
 }
 function copyCard(item: SidebarItem, copy: SidebarItem = { ...item }) {
   sidebarOrder.set(copy, sidebarOrder.get(item) ?? 0);
-  return copy;
+  return sameCard(item, copy);
 }
 const [rightSidebar, setRightSidebarRaw] = createSignal(rankCards(pref("rightSidebarItems").filter(validSidebarItem)));
 const [rightSidebarFocusRequest, setRightSidebarFocusRequest] = graphScopedSignal<{ surface: ReturnType<typeof sidebarSurface> }>();
@@ -845,8 +851,14 @@ function captureDrawerOpener(trigger?: HTMLElement | null) {
 }
 export function takeDrawerOpener() { const value = opener; opener = null; return value; }
 function clearDrawerOpener() { opener = null; }
+/** Give the keyboard to the page of the pane the user is in, never another's: a
+ * focus that lands in a pane moves the user there. A split marks that pane (one
+ * pane has no mark); a pane without a page scroller, a PDF, takes no focus. */
 export function focusMainContent() {
-  const main = mainWindow.document.querySelector<HTMLElement>(".pane-focused .main-content, .main-content");
+  const split = mainWindow.document.querySelector(".pane-focused");
+  const main = split
+    ? split.querySelector<HTMLElement>(".main-content")
+    : mainWindow.document.querySelector<HTMLElement>(".main-content");
   main?.focus?.();
 }
 export function restoreDrawerFocus(reason: DrawerDismissReason) {
@@ -1021,7 +1033,7 @@ export function completeActiveLeftNavigation(): boolean {
   return true;
 }
 export function setRightSidebarItemCollapsed(idx: number, collapsed: boolean) {
-  setRightSidebar(rightSidebar().map((item, i) => i === idx ? { ...item, collapsed } : item));
+  setRightSidebar(rightSidebar().map((item, i) => i === idx ? sameCard(item, { ...item, collapsed }) : item));
 }
 export function setAllRightSidebarItemsCollapsed(collapsed: boolean) {
   setRightSidebar(rightSidebar().map(item => copyCard(item, { ...item, collapsed })));
@@ -1035,7 +1047,7 @@ export function closeAllRightSidebarItems() {
 /** Keep only item `idx`, expanded (GH #462; og-1.0.0 state.cljs `sidebar-remove-rest!`). */
 export function closeOtherRightSidebarItems(idx: number) {
   const item = rightSidebar()[idx];
-  if (item) setRightSidebar([{ ...item, collapsed: false }]);
+  if (item) setRightSidebar([sameCard(item, { ...item, collapsed: false })]);
 }
 /** Collapse every item except `idx`, which is left as it is (GH #462; og-1.0.0
  *  state.cljs `sidebar-block-collapse-rest!`). */
@@ -1113,10 +1125,11 @@ export interface RefOccurrence {
 
 export type OwnedOccurrence = RefOccurrence & { owner: string | null };
 
-export type SheetCellRemoveCtx = { rowId?: string; gridId?: string; col?: number };
+/** What a cell's menu can delete: its row, and (`column`) the column the cell stands in. */
+export type SheetCellRemoveCtx = { rowId?: string; column?: boolean };
 
 export type CtxTarget =
-  | { kind: "block"; blockId: string }
+  | { kind: "block"; blockId: string; row?: object }
   | {
       kind: "page";
       name: string;
@@ -1133,15 +1146,20 @@ export type CtxTarget =
       kind: "sheet";
       ownerId: string;
       surface: "grid" | "table" | "board";
-      rowSource: "children" | "query";
-      groupBy?: string | null;
-      groupFields?: readonly FieldId[];
-      schemaPage?: string;
-      fields?: readonly string[];
-      formulas?: readonly [string, string][];
-      filter?: string | null;
+      /** The sheet as it is now, asked at each click; null once nothing shows it that way there. */
+      read: () => SheetMenuState | null;
     }
   | { kind: "action-menu"; items: readonly ContextMenuAction[] };
+/** What the sheet's menu offers its rows from. */
+interface SheetMenuState {
+  rowSource: "children" | "query";
+  groupBy?: string | null;
+  groupFields?: readonly FieldId[];
+  schemaPage?: string;
+  fields?: readonly string[];
+  formulas?: readonly [string, string][];
+  filter?: string | null;
+}
 export interface ContextMenuAction {
   label: string;
   run?: () => void;
@@ -1152,8 +1170,9 @@ export interface ContextMenuAction {
 export const [contextMenu, setContextMenu] = graphScopedSignal<
   { x: number; y: number } & CtxTarget
 >();
-export function openContextMenu(x: number, y: number, blockId: string) {
-  setContextMenu({ x, y, kind: "block", blockId });
+/** `row`: the drawn row the menu was opened on, for the menu alone to read. */
+export function openContextMenu(x: number, y: number, blockId: string, row?: object) {
+  setContextMenu({ x, y, kind: "block", blockId, row });
 }
 export function openWrittenContextMenu(x: number, y: number, name: string) {
   setContextMenu({ x, y, kind: "page", name, pageKind: "page", written: true, fileActions: false });
@@ -1207,11 +1226,9 @@ export function openSheetContextMenu(
   y: number,
   ownerId: string,
   surface: "grid" | "table" | "board",
-  rowSource: "children" | "query",
-  groupBy?: string | null,
-  opts: Omit<Extract<CtxTarget, { kind: "sheet" }>, "kind" | "ownerId" | "surface" | "rowSource" | "groupBy"> = {}
+  read: () => SheetMenuState | null
 ) {
-  setContextMenu({ x, y, kind: "sheet", ownerId, surface, rowSource, groupBy, ...opts });
+  setContextMenu({ x, y, kind: "sheet", ownerId, surface, read });
 }
 export function openActionContextMenu(x: number, y: number, items: readonly ContextMenuAction[]) {
   setContextMenu({ x, y, kind: "action-menu", items });
@@ -1271,11 +1288,26 @@ export const [lightbox, setLightbox] = createSignal<string | null>(null);
 // setLightbox(src) caller) the viewer shows just that image.
 export const [lightboxGallery, setLightboxGallery] = createSignal<string[]>([]);
 export const [lightboxIndex, setLightboxIndex] = createSignal(0);
-export function openLightbox(src: string, gallery?: string[]) {
+/** Show a picture full screen: a URL the caller holds, or a source as written, whose
+ *  attachment is read and held for as long as the viewer shows it. */
+export function openLightbox(src: string | { asset?: string; web?: string }, gallery?: string[]): void {
+  if (typeof src !== "string") {
+    if (src.asset) void showAttachment(src.asset);
+    else openLightbox(src.web!);
+    return;
+  }
   const list = gallery && gallery.length > 0 ? gallery : [src];
   setLightboxGallery(list);
   setLightboxIndex(0);
   setLightbox(src);
+}
+async function showAttachment(name: string): Promise<void> {
+  const read = await readOwned(graphOwner(), acquireAssetBlob(name));
+  if (read.kind === "stale") return;
+  const { url, release } = read.value;
+  if (!url) { release(); pushToast(msg("render-couldn-t-open", { label: name }), "error"); return; }
+  openLightbox(url);
+  createRoot((dispose) => createEffect(() => { if (lightbox() !== url) { release(); dispose(); } }));
 }
 
 // Expanded audio player overlay (the "Expand" button on an inline audio embed):

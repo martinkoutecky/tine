@@ -1,3 +1,4 @@
+import { readNow } from "../../tests/shownNow.test.support";
 import { fromRow } from "../../names";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
@@ -46,7 +47,7 @@ const sources = [
 const shallow = (value: BlockDto) => ({ ...value, children: [] });
 const groups: RefGroup[] = sources.map((source, index) => ({
   page: source.name, kind: source.kind, path: source.id,
-  blocks: [shallow([hit, coldHit, excludedHit][index]), ...(index === 0 ? [shallow(nestedHit)] : [])],
+  blocks: [shallow([hit, coldHit, excludedHit][index]), ...(index === 0 ? [shallow(nestedHit)] : [])], ...readNow(),
 }));
 
 const disposers: (() => void)[] = [];
@@ -551,7 +552,7 @@ it.each(["missing embed", "self embed", "folded embed", "collapsed reference", "
     ...target.blocks, block("missing-embed", "{{embed [[Missing]]}}"), block("self-embed", "{{embed [[Target]]}}"),
     { ...block("folded-embed", "{{embed [[Embedded]]}}"), collapsed: true },
   ] };
-  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ page: unlinked.name, path: unlinked.id, kind: unlinked.kind, blocks: [mention] }] });
+  vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ page: unlinked.name, path: unlinked.id, kind: unlinked.kind, blocks: [mention], ...readNow() }] });
   const { root, readByPath, writeRich } = await mountTarget([...sources, embedded, unlinked], groups, ["Alpha", "Unlinked"], routed);
   if (zone === "collapsed reference") root.querySelector<HTMLButtonElement>(".reference-group-disclosure")!.click();
   if (zone === "reference excerpt") root.querySelector<HTMLButtonElement>(".unlinked-references .references-header")!.click();
@@ -591,7 +592,7 @@ it.each(["Linked", "Unlinked"].flatMap(section => ["gap", "Shift-click", "Shift+
   const first = unlinked ? block("alpha-context", "First context", [block("alpha-mention", "A mention of Target")]) : hit;
   const second = unlinked ? block("beta-context", "Second context", [block("beta-mention", "Another mention of Target")]) : coldHit;
   const pages = [{ ...sources[0], blocks: [first] }, { ...sources[1], blocks: [second] }];
-  const hits = pages.map(({ name, kind, id, blocks }) => ({ page: name, kind, path: id, blocks: (unlinked ? blocks[0].children : blocks).map(shallow) }));
+  const hits = pages.map(({ name, kind, id, blocks }) => ({ page: name, kind, path: id, blocks: (unlinked ? blocks[0].children : blocks).map(shallow), ...readNow() }));
   if (unlinked) vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: hits });
   // The mount fixture uses the first Linked hit as its ready signal.
   const { root, writeRich } = await mountTarget(unlinked
@@ -700,7 +701,7 @@ it.each(blankSurfaces.flatMap(([surface, outline, id]) =>
   const mention = block("unlinked-child", "A plain mention of Target");
   const unlinked = page("Unlinked", [block("unlinked-root", "Unlinked context", [mention])]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{
-    page: unlinked.name, kind: unlinked.kind, path: unlinked.id, blocks: [shallow(mention)],
+    page: unlinked.name, kind: unlinked.kind, path: unlinked.id, blocks: [shallow(mention)], ...readNow(),
   }] });
   vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [groups[1]] });
   backendReadsQueries({ "(task TODO)": { form: "(task TODO)" } });
@@ -788,7 +789,7 @@ it.each(["plain", "full text", "live breadcrumb", "direct Delete"])("leaves Unli
   const parent = block("mention-parent", "Breadcrumb parent", [mention]);
   const unlinked = page("Unlinked", [parent, excerpt]);
   vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{
-    page: unlinked.name, kind: unlinked.kind, path: unlinked.id, blocks: [shallow(mention), shallow(excerpt)],
+    page: unlinked.name, kind: unlinked.kind, path: unlinked.id, blocks: [shallow(mention), shallow(excerpt)], ...readNow(),
   }] });
   const { root, liveRow, writeRich } = await mountTarget([...sources, unlinked], groups, ["Alpha", "Unlinked"]);
   root.querySelector<HTMLElement>(".unlinked-references .references-header")!.click();
@@ -862,7 +863,7 @@ onBothEditors(() => {
     const sibling = block("scope-sibling", "Another branch");
     const parent = block("scope-parent", "Source parent", [tree, sibling]);
     const source = page("Source", [parent]);
-    const result = { page: source.name, kind: source.kind, path: source.id, blocks: [shallow(tree)] };
+    const result = { page: source.name, kind: source.kind, path: source.id, blocks: [shallow(tree)], ...readNow() };
     const routed = { ...target, blocks: [...target.blocks] };
     if (surface === "nested zoom") routed.blocks.push(parent);
     if (surface === "nested block embed") {
@@ -871,7 +872,7 @@ onBothEditors(() => {
     }
     if (surface === "child-only block references") vi.spyOn(backend(), "getBlockReferrers").mockResolvedValue({ rev: "0", answer: [result] });
     if (surface === "child-only Unlinked References") {
-      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ ...result, blocks: [shallow(leaf)] }] });
+      vi.spyOn(backend(), "getUnlinkedRefs").mockResolvedValue({ rev: "0", answer: [{ ...result, blocks: [shallow(leaf)], ...readNow() }] });
     }
     if (surface === "child-only query results") {
       routed.blocks.push(block("query-host", "{{query (task TODO)}}"));
@@ -1084,7 +1085,7 @@ it.each(["keyboard", "Shift-click", "drag"])("keeps the full reference range aft
     pressRow(first.id);
     Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => liveRow("beta-tail") });
     try {
-      document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 30, clientY: 90 }));
+      document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1, clientX: 30, clientY: 90 }));
     } finally {
       document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
       Reflect.deleteProperty(document, "elementFromPoint");
@@ -1095,6 +1096,7 @@ it.each(["keyboard", "Shift-click", "drag"])("keeps the full reference range aft
     pressRow("beta-tail", true);
   }
   expect(selectedIds()).toEqual([first.id, coldHit.id, "beta-child", "beta-grandchild", "beta-tail"]);
+  await new Promise(done => setTimeout(done)); // the click that ends a drag is swallowed until then
   press("a", { ctrlKey: true });
   liveRow(coldHit.id)!.querySelector<HTMLElement>(".collapse-toggle.has-children")!.click();
   expect(liveRow("beta-child")).toBeNull();

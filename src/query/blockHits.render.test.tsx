@@ -1,10 +1,11 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
 import { Block } from "../render/BlockView";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
-import { resetStore, setRaw } from "../document";
+import { answerRead, resetStore, setRaw } from "../document";
 import { setDoc, type FeedPage, type Node as StoreNode } from "../document/model";
 import { bumpGraphEpoch } from "../graphSession";
 import { resetSharedQueryResultsForTests } from "./queryResultCache";
@@ -45,8 +46,8 @@ afterEach(() => {
 });
 
 function loadMacroBlock(raw: string) {
-  const node: StoreNode = { id: "qhost", raw, parent: null, children: [], collapsed: false, page: "Main" };
-  const page: FeedPage = { name: "Main", title: "Main", kind: "page", roots: ["qhost"], preBlock: null, format: "md", readOnly: false, guide: false };
+  const node: StoreNode = { id: "qhost", raw, parent: null, children: [], collapsed: false, page: "Main", ...blockNow() };
+  const page: FeedPage = { name: "Main", title: "Main", kind: "page", roots: ["qhost"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() };
   setDoc({ byId: { qhost: node }, pages: [page], feed: ["Main"], loaded: true });
 }
 
@@ -99,7 +100,7 @@ describe("DSL blockHits reactive selector & workspace ownership", () => {
         blocks: [
           { id: "t1", raw: "TODO [#A] **Alpha** task", properties: [], children: [], collapsed: false, breadcrumb: [] },
           { id: "t2", raw: "Beta item", properties: [], children: [], collapsed: false, breadcrumb: [] },
-        ],
+        ], ...readNow(),
       }],
       diagnostics: [],
       report: { ran: [], ignored: [], supported: true },
@@ -174,7 +175,7 @@ describe("DSL blockHits reactive selector & workspace ownership", () => {
         page: "Work",
         kind: "page",
         format: "md",
-        blocks: [{ id: "b1", raw: "TODO Ship", properties: [], children: [], collapsed: false, breadcrumb: [] }],
+        blocks: [{ id: "b1", raw: "TODO Ship", properties: [], children: [], collapsed: false, breadcrumb: [] }], ...readNow(),
       }],
       diagnostics: [],
       report: { ran: [], ignored: [], supported: true },
@@ -190,7 +191,7 @@ describe("DSL blockHits reactive selector & workspace ownership", () => {
       exceeded: false,
     };
     const bothDeps = makeWorkspaceDeps({
-      queryRun: vi.fn(async (q) => ({ rev: q.anchor === "page" ? "9" : "8", answer: q.anchor === "page" ? twinPageAnswer : blockAnswer })),
+      queryRun: vi.fn((q: Query) => answerRead(async () => ({ rev: q.anchor === "page" ? "9" : "8", answer: q.anchor === "page" ? twinPageAnswer : blockAnswer }))),
     });
     // bothFamilies re-anchors through backend().printQuery / parseQuery / queryRun.
     vi.spyOn(backend(), "printQuery").mockResolvedValue("@page");

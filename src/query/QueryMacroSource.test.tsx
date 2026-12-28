@@ -10,6 +10,7 @@
 //     query cannot rewrite its filter.
 //  3. A refused print writes nothing and says so. No catch-all turns a refusal
 //     into a silent no-op.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import type { JSX } from "solid-js";
@@ -50,17 +51,17 @@ async function settle(): Promise<void> {
 function page(roots: string[]): FeedPage {
   return {
     name: "Sheet", kind: "page", title: "Sheet", preBlock: null,
-    roots, format: "md", readOnly: false, guide: false,
+    roots, format: "md", readOnly: false, guide: false, ...pageNow(),
   };
 }
 function node(id: string, raw: string): StoreNode {
-  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [] };
+  return { id, raw, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() };
 }
 function groups(): RefGroup[] {
   return [{
     page: "Sheet",
     kind: "page",
-    blocks: [{ id: "hit", raw: "TODO A row", collapsed: false, children: [] }],
+    blocks: [{ id: "hit", raw: "TODO A row", collapsed: false, children: [] }], ...readNow(),
   }];
 }
 

@@ -99,6 +99,30 @@ pub(crate) fn snapshot_image(snapshot: &ReadSnapshot, probes: &[&str]) -> String
     image(snapshot, probes, true)
 }
 
+/// `out`, answers of `snapshot`, with each block that has no `id::` named by its
+/// place: a live block keeps its key where a cold load gives the key of its place,
+/// so two graphs of the same files compare by place. An `id::` stays as it is.
+#[cfg(any(test, feature = "test-faults"))]
+pub(crate) fn by_place(snapshot: &ReadSnapshot, mut out: String) -> String {
+    fn name(image: &mut String, blocks: &[DocBlock], prefix: &str) {
+        for (i, block) in blocks.iter().enumerate() {
+            let (path, key) = (format!("{prefix}/{i}"), block.uuid.text());
+            if !block.raw().contains(&*key) {
+                *image = image.replace(&*key, &format!("<block {path}>"));
+            }
+            name(image, &block.children, &path);
+        }
+    }
+    for (_, (entry, doc)) in snapshot.pages.slots() {
+        name(&mut out, &doc.roots, entry.rel_path_str());
+    }
+    // The owner lines come in the order of the keys.
+    let (mut owners, rest): (Vec<&str>, Vec<&str>) =
+        (out.lines()).partition(|line| line.starts_with("block owners "));
+    owners.sort_unstable();
+    [rest, owners].concat().join("\n") + "\n"
+}
+
 fn image(snapshot: &ReadSnapshot, probes: &[&str], include_layout: bool) -> String {
     let config = snapshot.config.clone();
     let mut out = String::new();

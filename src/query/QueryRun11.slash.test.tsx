@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { editorIn, maybeEditorIn } from "../tests/editorDriver";
 // GH #433 review run 11: the query editor's /Scheduled and /Deadline pickers
 // are deferred controls like the result date chips; they write only while the
@@ -7,7 +8,7 @@ import { render } from 'solid-js/web';
 import { initParser } from '../text/parse';
 import { resetStore } from '../document';
 import { doc, setDoc } from '../document/model';
-import { replacedOutside } from '../document/outside.test.support';
+import { nodeNow, replacedOutside } from '../document/outside.test.support';
 import { beginResultsChange, ResultsTicket } from '../document/queryResultsEpoch';
 import { endEdit } from '../document/editorController';
 import { LiveRefGroup } from '../references/view/LiveRefGroup';
@@ -22,13 +23,13 @@ afterEach(() => { endEdit('external-reload'); dispose?.(); closeDatePicker(); re
 const raw = 'TODO Selected\nSCHEDULED: <2026-10-14 Wed>\nDEADLINE: <2026-10-14 Wed>';
 async function mount() {
   setDoc({ byId: {
-    ancestor: { id: 'ancestor', raw, collapsed: false, parent: null, page: 'Source', children: ['hit'] },
-    hit: { id: 'hit', raw, collapsed: false, parent: 'ancestor', page: 'Source', children: [] },
-  }, pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: ['ancestor'], format: 'md', readOnly: false, guide: false }], feed: ['Source'], loaded: true });
+    ancestor: { id: 'ancestor', raw, collapsed: false, parent: null, page: 'Source', children: ['hit'], ...blockNow() },
+    hit: { id: 'hit', raw, collapsed: false, parent: 'ancestor', page: 'Source', children: [], ...blockNow() },
+  }, pages: [{ id: 'pages/Source.md', name: 'Source', kind: 'page', title: 'Source', preBlock: null, roots: ['ancestor'], format: 'md', readOnly: false, guide: false, ...pageNow() }], feed: ['Source'], loaded: true });
   const blocks: BlockDto[] = [{ id: 'hit', raw, collapsed: false, children: [] }];
   ResultsTicket.capture().adopt(blocks);
   const root = document.createElement('div'); document.body.append(root);
-  dispose = render(() => <><LiveRefGroup page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" showBreadcrumb eager /><DatePicker /></>, root);
+  dispose = render(() => <><LiveRefGroup readAt={readNow().readAt} page="Source" kind="page" path="pages/Source.md" blocks={blocks} surface="query" showBreadcrumb eager /><DatePicker /></>, root);
   await Promise.resolve();
   return root;
 }
@@ -51,9 +52,9 @@ async function slashPicker(which: string) {
 it.each(['Scheduled', 'Deadline'])('query editor slash %s refuses a same-ID result replacement', async which => {
   const { root, targetCaptured } = await slashPicker(which);
   const finish = beginResultsChange(); setDoc('byId', 'hit', { ...doc.byId.hit, raw: raw.replace('Selected', 'Replacement') }); finish(); replacedOutside(); await Promise.resolve();
-  const before = doc.byId.hit.raw; done(root);
+  const before = nodeNow("hit").raw; done(root);
   expect(targetCaptured).toBe(true);
-  expect(doc.byId.hit.raw).toBe(before); expect(datePicker()).not.toBeNull();
+  expect(nodeNow("hit").raw).toBe(before); expect(datePicker()).not.toBeNull();
 });
 it.each(['Scheduled', 'Deadline'])('query editor slash %s still writes when the results did not change', async which => {
   const { root } = await slashPicker(which);

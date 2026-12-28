@@ -237,6 +237,10 @@ unsaved-recovery-open-page = Open page
 
 unsaved-recovery-no-page-draft-is-available-in-this-window = No page draft is available in this window.
 
+unsaved-recovery-throw-away = Throw away
+
+unsaved-recovery-throw-away-confirmation = Throw away the text of “{ $name }”? The page has no file, so this is its only copy.
+
 unsaved-recovery-host-unreachable = Tine couldn't reach the save host to confirm all unsaved pages. Unsent edits and open pages in this window remain available below to copy.
 
 unsaved-recovery-loaded-fallback = Open pages in this window (copyable while the save host is unreachable)
@@ -312,6 +316,7 @@ unsaved-recovery-state =
     { $state ->
         [Saving] Saving
         [Conflict] Conflict
+        [NoFile] Has no file
        *[other] Not saved
     }
 unsaved-recovery-summary =
@@ -319,3 +324,33 @@ unsaved-recovery-summary =
         [one] { NUMBER($count, useGrouping: 0) } affected page. Review or copy your drafts before closing. Copying does not save the graph.
        *[other] { NUMBER($count, useGrouping: 0) } affected pages. Review or copy your drafts before closing. Copying does not save the graph.
     }
+kept-text-capture = { $named ->
+    [0] Quick Capture
+   *[other] Quick Capture “{ $title }”
+    }
+kept-text-other = Text from a newer version of Tine
+kept-text-list = { $count ->
+    [one] { NUMBER($count, useGrouping: 0) } text you have not sent or saved
+   *[other] { NUMBER($count, useGrouping: 0) } texts you have not sent or saved
+    }
+kept-text-place-gone = Tine can't tell where this belongs any more, so it waits only here. Copy it to use it.
+kept-text-throw-away-confirmation = Throw away “{ $name }”? This is the only copy of the text.
+kept-text-copied = Copied.
+kept-text-not-copied = Could not copy. Select the text and copy it yourself.
+kept-text-waits = { $count ->
+    [one] A text you typed is waiting: { $places }.
+   *[other] { NUMBER($count, useGrouping: 0) } texts you typed are waiting: { $places }.
+    }
+kept-text-unreadable = { $count ->
+    [one] A file with text you typed can't be read, and was left in place: { $files }
+   *[other] { NUMBER($count, useGrouping: 0) } files with text you typed can't be read, and were left in place: { $files }
+    }
+unsaved-elsewhere-graph = { $name } — { $folder }
+unsaved-elsewhere-unnamed = A graph Tine cannot name
+unsaved-elsewhere-unnamed-help = Tine does not know which folder this graph is in. If you still have the folder, open it as a graph instead: its texts are with it then.
+unsaved-elsewhere-help = These unsaved texts are not this graph's. Copy what you need. They stay on this device, and are with their graph when you open it again.
+unsaved-elsewhere-remind = Remind me about these texts when Tine starts
+unsaved-elsewhere-earlier = An earlier text of the same page.
+unsaved-elsewhere-deletion = A deletion that was not finished.
+unsaved-elsewhere-unreadable = Tine can't read this file or folder: { $file }
+unsaved-elsewhere-failed = Could not get at these unsaved texts: { $error }

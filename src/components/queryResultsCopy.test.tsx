@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { backend } from "../interface/backend";
 import { closeExportModal, exportModal } from "../ui";
@@ -21,7 +22,7 @@ it.each(["md", "org"] as const)("copies the %s preamble itself before and after 
   for (const loaded of [false, true]) {
     if (loaded) ensurePageLoaded(source);
     const groups: RefGroup[] = [{ page: "Copy", kind: "page", path: source.id,
-      blocks: [{ ...block("page-preamble:Page:copy", "Prose [[Target]]"), page_preamble: true }] }];
+      blocks: [{ ...block("page-preamble:Page:copy", "Prose [[Target]]"), page_preamble: true }], ...readNow() }];
     ResultsTicket.capture().adopt(groups);
     await openQueryResultsCopy(groups);
     const modal = exportModal();
@@ -35,7 +36,7 @@ it("copies duplicate matched descendants only once under the journal date title"
   const child = block("c", "Child");
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ id: "journals/2026_10_13.md", name: "Oct 13th, 2026", title: "Oct 13th, 2026", kind: "journal", pre_block: null,
     blocks: [block("p", "Parent", [child])] });
-  const groups: RefGroup[] = [{ page: "Oct 13th, 2026", kind: "journal", path: "journals/2026_10_13.md", blocks: [block("p", "Parent", [child]), child] }];
+  const groups: RefGroup[] = [{ page: "Oct 13th, 2026", kind: "journal", path: "journals/2026_10_13.md", blocks: [block("p", "Parent", [child]), child], ...readNow() }];
   ResultsTicket.capture().adopt(groups);
   await openQueryResultsCopy(groups);
   const modal = exportModal();
@@ -63,14 +64,14 @@ it.each([64, 128])("reads each child list once across 50 chains of depth %s", de
   expect(deduped.map(row => row.id)).toEqual(roots.map(row => row.id));
 });
 
-it.each(["same", "later"])("resolves every selected row of an unloaded page from one walk of it (page outline: %s)", async stamp => {
+it("resolves every selected row of an unloaded page from one walk of it", async () => {
   const visits = async (count: number) => {
     let reads = 0;
     const id = (i: number) => `4e719cb2-ec4b-4ff7-9fd9-${String(i).padStart(12, "0")}`;
     const rows = Array.from({ length: count }, (_, i) => block(`b${i}`, `Row ${i}\nid:: ${id(i)}`));
-    vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ id: "pages/Copy.md", name: "Copy", title: "Copy", kind: "page", pre_block: null, stamp,
+    vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ id: "pages/Copy.md", name: "Copy", title: "Copy", kind: "page", pre_block: null,
       blocks: rows.map(row => ({ ...row, get children() { reads++; return []; } })) });
-    const groups: RefGroup[] = [{ page: "Copy", kind: "page", path: "pages/Copy.md", stamp: "same", blocks: rows }];
+    const groups: RefGroup[] = [{ page: "Copy", kind: "page", path: "pages/Copy.md", blocks: rows, ...readNow() }];
     for (const copy of [() => openQueryResultsCopy(groups), () => openReferenceResultsCopy(groups, () => true)]) {
       await copy();
       const modal = exportModal();
@@ -90,7 +91,7 @@ it("reads each source page once however its rows interleave", async () => {
   });
   const groups: RefGroup[] = Array.from({ length: 1000 }, (_, i) => {
     const name = i % 2 ? "B" : "A";
-    return { page: name, kind: "page", path: `pages/${name}.md`, blocks: [block(id(name, i >> 1), `${name} ${i >> 1}`)] };
+    return { page: name, kind: "page", path: `pages/${name}.md`, blocks: [block(id(name, i >> 1), `${name} ${i >> 1}`)], ...readNow() };
   });
   ResultsTicket.capture().adopt(groups);
   await openQueryResultsCopy(groups);
@@ -105,7 +106,7 @@ it("reads each source page once however its rows interleave", async () => {
 it("hydrates the selected source subtree without copying unrelated roots", async () => {
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue({ id: "pages/Copy.md", name: "Copy", title: "Copy", kind: "page", pre_block: null,
     blocks: [block("p", "Parent", [block("c", "Child")]), block("x", "Unrelated")] });
-  const groups: RefGroup[] = [{ page: "Copy", kind: "page", path: "pages/Copy.md", blocks: [block("p", "Parent")] }];
+  const groups: RefGroup[] = [{ page: "Copy", kind: "page", path: "pages/Copy.md", blocks: [block("p", "Parent")], ...readNow() }];
   ResultsTicket.capture().adopt(groups);
   await openQueryResultsCopy(groups);
   const modal = exportModal();
@@ -116,7 +117,7 @@ it("hydrates the selected source subtree without copying unrelated roots", async
 it("does not open a copy modal after switching graph during source hydration", async () => {
   let finish!: (value: null) => void;
   vi.spyOn(backend(), "getPageByPath").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-  const pending = openQueryResultsCopy([{ page: "Copy", kind: "page", path: "pages/Copy.md", blocks: [block("p", "Parent")] }]);
+  const pending = openQueryResultsCopy([{ page: "Copy", kind: "page", path: "pages/Copy.md", blocks: [block("p", "Parent")], ...readNow() }]);
   bumpGraphEpoch(); finish(null); await pending;
   expect(exportModal()).toBeNull();
 });
@@ -135,7 +136,7 @@ it.each([["unloaded"], ["loaded"], ["loaded, header open"]] as const)("copies th
   const groups: RefGroup[] = [{ page: "Groups", kind: "page", path: source.id, blocks: [
     { ...block("page-property:Page:groups", header), page_property: true },
     { ...block("page-preamble:Page:groups", opening), page_preamble: true },
-  ] }];
+  ], ...readNow() }];
   // The user opens the source's header editor; the query's answer is adopted
   // once that settles, as a rerun adopts it.
   if (state === "loaded, header open") {

@@ -1,10 +1,11 @@
 import { msg } from "./i18n";
 import { createSignal } from "solid-js";
 import { backend } from "./interface";
+import type { PageFollower } from "./document";
 import { bindingOwner, readOwned, serializeDurable, writeOwned, type Owned, type WriteOwner } from "./owned";
 import { pushToast } from "./toasts";
 import { defaultWorkspaceSession } from "./workspaceDefault";
-import { applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, installWorkspacePersistence, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId, type PersistedSession } from "./navigation";
+import { applyParsedSession, buildPersistedSession, followPagesInSession, installWorkspacePersistence, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId, type PersistedSession } from "./navigation";
 
 const { flush: flushSession, schedule: scheduleSessionSave } = installWorkspacePersistence();
 
@@ -29,6 +30,8 @@ let operationQueue = {};
  * sync-delivered schema change). They are carried through every registry write
  * verbatim rather than dropped (I-9); never shown or activatable. */
 let foreignWorkspaces: unknown[] = [];
+/** The registry an operation is writing and has not installed yet. */
+let installing: WorkspaceRegistry | null = null;
 
 interface WorkspaceOperation {
   assert: () => void;
@@ -105,6 +108,7 @@ function registry(): WorkspaceRegistry {
 
 async function persist(next: WorkspaceRegistry, scope: WorkspaceOperation): Promise<void> {
   scope.assert();
+  installing = next;
   let outcome: "durable" | "published-unsynced";
   try {
     outcome = await scope.after(writeOwned(scope.owner, backend().saveWorkspaces(
@@ -135,6 +139,7 @@ function installLoaded(loaded: WorkspaceRegistry & { foreign: unknown[] }) {
 }
 
 function install(next: WorkspaceRegistry) {
+  installing = null;
   setWorkspaceList(next.workspaces);
   setActiveId(next.activeId);
   setSessionWorkspaceId(next.activeId);
@@ -277,7 +282,27 @@ export function deleteWorkspace(id: string): Promise<void> {
     };
     await persist(next, scope);
     install(next);
-    if (deletingActive) applyWorkspace(remaining[0]);
+    if (deletingActive) applyWorkspace(next.workspaces[0]);
+  });
+}
+
+/** Every saved workspace follows a rename's map at once, once, also in the registry a switch is writing; the registry
+ * is then written after that switch. None names the page: no write. A failed write is told, and the rename stands. */
+export function followPagesInWorkspaces(follow: PageFollower): void {
+  let followed = false;
+  const follows = (list: Workspace[]) => list.map((workspace) => {
+    const blob = followPagesInSession(workspace.blob, follow);
+    if (blob === workspace.blob) return workspace;
+    followed = true;
+    return { ...workspace, blob };
+  });
+  const list = follows(workspaceList());
+  if (installing) installing.workspaces = follows(installing.workspaces);
+  if (!followed) return;
+  setWorkspaceList(list);
+  const owner = bindingOwner();
+  void enqueue((scope) => persist(registry(), scope).then(() => { installing = null; })).catch((error) => {
+    if (owner()) pushToast(msg("workspaces-rename-not-saved", { error: String(error) }), "error");
   });
 }
 
@@ -291,11 +316,11 @@ export function workspaceDisplayName(workspace: Pick<Workspace, "name">): string
  * operations fail until reinitialization. Does not cancel an in-flight load.
  * O(1), synchronous, no disk I/O. */
 export function clearWorkspaces() {
+  installing = null;
   foreignWorkspaces = [];
   setWorkspaceList([]);
   setActiveId("");
   setSessionWorkspaceId(null);
-  discardWorkspaceRestoreEvidence();
 }
 
 export function resetWorkspacesForTest() {

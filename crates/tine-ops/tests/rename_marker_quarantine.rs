@@ -77,7 +77,7 @@ fn single_rename_refuses_a_held_marked_org_referrer_that_does_not_round_trip() {
         let session = serde_json::to_value(host.window_reloaded()).unwrap()["session"]
             .as_u64()
             .unwrap();
-        host.open(session, 1, &tine_names::PageId::from("pages/r.org"), "r")
+        host.open(session, 1, &tine_names::PageId::from("pages/r.org"))
             .unwrap();
         pages::rename_or_merge_page(&store, host, "Old", "New", None, None, &[], None)
     })

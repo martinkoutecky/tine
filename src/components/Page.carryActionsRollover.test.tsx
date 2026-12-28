@@ -1,3 +1,4 @@
+import { pageNow } from "../tests/shownNow.test.support";
 import { afterEach, expect, it } from "vitest";
 import { render } from "solid-js/web";
 import { resetStore, type FeedPage } from "../document";
@@ -13,7 +14,7 @@ afterEach(() => {
 it("swaps a mounted journal's carry buttons when the local day changes", () => {
   const name = journalTitle(new Date());
   const day = journalClock.shown();
-  const page: FeedPage = { name, day, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false };
+  const page: FeedPage = { name, day, kind: "journal", title: name, preBlock: null, roots: [], format: "md", readOnly: false, guide: false, ...pageNow() };
   const host = document.createElement("div");
   document.body.append(host);
   const dispose = render(() => <CarryActions page={page} />, host);

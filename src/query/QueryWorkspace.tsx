@@ -73,7 +73,7 @@ import { QueryPageResults, type QueryPageHit } from "./QueryPageResults";
 import { QueryResultSections, type ResultFamily } from "./QueryResultSections";
 import { bumpPageInventoryRev } from "../graphSession";
 import { authored, fromRow } from "../names";
-import { createPage, CreatePageRefusal, formatOfFile, queryWorkspacePage } from "../document";
+import { answerRead, createPage, CreatePageRefusal, queryWorkspacePage } from "../document";
 import { dslBlockHits } from "./blockHits";
 import { searchResultsOpenInThisTab } from "../prefs/state";
 import { steppedResultIndex } from "./resultNavigation";
@@ -129,7 +129,7 @@ export interface QueryWorkspaceDependencies extends MaterializeQueryDependencies
   /** Close this surface's two native cancellation lanes; O(1), no graph write. */
   closeSearchWorkspace?(workspace: string, bindingGeneration: number): Promise<void>;
   parseQuery(source: string, dialect: QueryTextDialect): Promise<ParsedQuery>;
-  queryRun(query: Query, view: ViewSettings, context: ExecutionContext): Promise<Served<QueryResult>>;
+  queryRun(query: Query, view: ViewSettings, context: ExecutionContext): ReturnType<typeof answerRead<Served<QueryResult>>>;
   queryExplainEmpty(query: Query, view: ViewSettings, context: ExecutionContext): Promise<ExplainEmptyResult>;
 }
 
@@ -285,7 +285,7 @@ export async function materializeQueryWorkspace(
     if (serialized.kind === "stale") return { ok: false, kind: "error", message: t("query-save-graph-changed") };
     if (!isCurrent()) return superseded();
     const { query, properties } = serialized.value;
-    const page = queryWorkspacePage(name, query, properties, formatOfFile(resolved.id));
+    const page = queryWorkspacePage(name, query, properties, resolved.id);
     const saved = await writeOwned(owner, deps.createPage(page, binding.backendGeneration));
     if (saved.kind === "stale") return { ok: false, kind: "error", message: t("query-save-graph-changed") };
     const rev = saved.value;
@@ -334,9 +334,9 @@ function defaultDependencies(): QueryWorkspaceDependencies {
     resolvePage: (name, kind) => api.resolvePage(name, kind),
     createPage: async (page, bindingGeneration) => (await createPage(page.name, page, { bindingGeneration })).rev,
     runGraphSearch: (source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views) =>
-      api.runGraphSearch(source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views, pinyinMatchingEnabled()),
+      answerRead(() => api.runGraphSearch(source, pageLimit, blockLimit, lane, explain, scope, pageMatchScope, views, pinyinMatchingEnabled())),
     parseQuery: (source, dialect) => api.parseQuery(source, dialect),
-    queryRun: (query, view, context) => api.queryRun(query, view, context),
+    queryRun: (query, view, context) => answerRead(() => api.queryRun(query, view, context)),
     queryExplainEmpty: (query, view, context) => api.queryExplainEmpty(query, view, context),
   };
 }
@@ -627,7 +627,7 @@ function AdvancedModal(props: {
             <div class="query-friendly-raw">
               <p>{t("query-query-workspace-this-search-uses-a-combination-that-cannot-be-split-into")}</p>
               <label>
-                {t("query-query-workspace-friendly-search-syntax")}<textarea
+                {t("query-query-workspace-friendly-search-syntax")}<textarea data-typed="none"
                   ref={(element) => { firstField = element; }}
                   rows={4}
                   value={rawFriendly()}
@@ -641,19 +641,19 @@ function AdvancedModal(props: {
           }>
           <div class="query-friendly-fields">
             <label>
-              {t("query-query-workspace-all-of-these-words")}<input ref={(element) => { firstField = element; }} value={all()} onInput={(event) => { setAll(event.currentTarget.value); setFriendlyDirty(true); }} />
+              {t("query-query-workspace-all-of-these-words")}<input data-typed="none" ref={(element) => { firstField = element; }} value={all()} onInput={(event) => { setAll(event.currentTarget.value); setFriendlyDirty(true); }} />
             </label>
             <label>
-              {t("query-query-workspace-any-of-these-words")}<input value={any()} onInput={(event) => { setAny(event.currentTarget.value); setFriendlyDirty(true); }} />
+              {t("query-query-workspace-any-of-these-words")}<input data-typed="none" value={any()} onInput={(event) => { setAny(event.currentTarget.value); setFriendlyDirty(true); }} />
             </label>
             <label>
-              {t("query-query-workspace-this-exact-phrase")}<input value={exact()} onInput={(event) => { setExact(event.currentTarget.value); setFriendlyDirty(true); }} />
+              {t("query-query-workspace-this-exact-phrase")}<input data-typed="none" value={exact()} onInput={(event) => { setExact(event.currentTarget.value); setFriendlyDirty(true); }} />
             </label>
             <label>
-              {t("query-query-workspace-exclude-these-words")}<input value={exclude()} onInput={(event) => { setExclude(event.currentTarget.value); setFriendlyDirty(true); }} />
+              {t("query-query-workspace-exclude-these-words")}<input data-typed="none" value={exclude()} onInput={(event) => { setExclude(event.currentTarget.value); setFriendlyDirty(true); }} />
             </label>
             <label>
-              {t("query-query-workspace-case-sensitive-regular-expression")}<input value={regex()} onInput={(event) => { setRegex(event.currentTarget.value); setFriendlyDirty(true); }} placeholder={t("query-query-workspace-pattern-without")} />
+              {t("query-query-workspace-case-sensitive-regular-expression")}<input data-typed="none" value={regex()} onInput={(event) => { setRegex(event.currentTarget.value); setFriendlyDirty(true); }} placeholder={t("query-query-workspace-pattern-without")} />
             </label>
             <button type="button" class="query-switch-to-dsl" onClick={switchToDsl}>
               {t("query-query-workspace-edit-as-visual-query")}</button>
@@ -772,8 +772,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
     if (props.route.resultKinds === PAGES_AND_BLOCKS) return { kind: "full" };
     const dsl = queryWorkspaceDsl(source().trim());
     return { kind: "source", source: dsl.argument, dialect: dsl.dialect };
-  }, answerDay.day, () => !source().trim() || sourceKind() === "search" ? [] : [questionKey(), `ir-twin\0${questionKey()}`],
-    () => (executed()?.hits ?? []).flatMap(hit => hit.entity === "block" ? [hit] : []));
+  }, answerDay.day, () => !source().trim() || sourceKind() === "search" ? [] : [questionKey(), `ir-twin\0${questionKey()}`]);
   const [execution] = createMembershipResource(
     () => ({
       id: props.route.id,
@@ -1181,7 +1180,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
         <div class="query-workspace-search-row">
           <label class="query-workspace-source-label">
             <span class="sr-only">{sourceKind() === "search" ? t("query-query-workspace-search") : t("query-query-workspace-query-dsl")}</span>
-            <input
+            <input data-typed="none"
               ref={sourceInput}
               class="query-workspace-source"
               type="search"
@@ -1247,7 +1246,7 @@ export function QueryWorkspace(props: QueryWorkspaceProps): JSX.Element {
         <form class="query-workspace-save" onSubmit={save}>
           <label>
             <span class="sr-only">{t("query-query-workspace-page-title")}</span>
-            <input
+            <input data-typed="none"
               value={title()}
               onInput={(event) => { setTitle(event.currentTarget.value); setSaveError(null); setSaveNotice(null); }}
               placeholder={t("query-query-workspace-name-this-search-to-save-it-as-a-page")}

@@ -67,6 +67,7 @@ use tine_text::doc::Document;
 
 #[cfg(test)]
 use crate::write_door::FaultPoint;
+use crate::write_door::TypedOn;
 use crate::write_door::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, content_refusal,
     move_file_noreplace, remove_graph_file, replace_if, trash_file, trash_stamp, Door, Withdrawal,
@@ -221,8 +222,8 @@ pub struct Rollback {
 /// A committed set of steps or a refusal with its undo result.
 #[derive(Debug)]
 pub enum TxOutcome {
-    /// All steps completed. A changed transaction normally publishes a view
-    /// of its final state. After a failed initial load, its writes stand but
+    /// All steps completed, and the written file holds what was written. A
+    /// changed transaction normally publishes a view of its final state. After a failed initial load, its writes stand but
     /// publication waits for successful `refresh()` recovery.
     Committed {
         /// Results in input order.
@@ -247,6 +248,16 @@ pub enum TxOutcome {
         files: Vec<(FileId, IoError)>,
         /// Last successfully published graph generation.
         graph_rev: GraphRev,
+    },
+    /// The change was put in place, but read back the file holds another
+    /// program's version (or is gone), so what Tine wrote is not in it. That
+    /// version is untouched, published as `Origin::External`, and is what a new
+    /// attempt starts from. Nothing is undone.
+    Overtaken {
+        /// The file.
+        file: FileId,
+        /// What it holds now; `None` when it is gone.
+        disk: Option<FileRev>,
     },
     /// The transaction did not commit. Preflight checks every step before any
     /// write; an apply failure attempts undo of prior steps and the failed
@@ -582,11 +593,6 @@ impl OneChange<'_> {
     }
 }
 
-enum ClaimStage {
-    Transaction { absent: bool },
-    HostSave,
-}
-
 impl<'a> PagePlan<'a> {
     /// The door into this plan's store.
     fn door(&self) -> Door<'a> {
@@ -916,33 +922,30 @@ impl<'a> PagePlan<'a> {
 
     fn twin(&self, file: &FileId, source: Option<&FileId>, absent: bool) -> Result<(), Why> {
         self.disk_twin(file, source)?;
-        self.check_page_claim(file, None, source, ClaimStage::Transaction { absent })
+        self.check_page_claim(file, absent.then_some(""), source, source.is_some())
     }
 
-    /// The one name/day claim guard. An absent destination claims its filename; a move
-    /// exempts its source; a create also checks unreadable owners. Only a non-move
-    /// transaction create uses live discovery when its name memo is cold. At most one
-    /// preamble read per unindexed held key.
+    /// The one name/day claim guard. `text` names the file as a read of it would (its
+    /// `title::`, else its file name); `Some("")` claims the file name, and `None` reads
+    /// the file that is there. A move exempts its source; a create also checks unreadable
+    /// owners. Without `indexed`, a cold name memo is answered by live discovery. The
+    /// claim leaves no memo: a refused text names nothing. At most one preamble read
+    /// per unindexed held key.
     fn check_page_claim(
         &self,
         file: &FileId,
-        name: Option<&str>,
+        text: Option<&str>,
         source: Option<&FileId>,
-        stage: ClaimStage,
+        indexed: bool,
     ) -> Result<(), Why> {
-        if matches!(stage, ClaimStage::Transaction { .. }) && !self.page(file) {
+        if !self.page(file) {
             return Ok(());
         }
         let _ = self.path(file)?;
         let door = self.door();
-        let text = match stage {
-            ClaimStage::Transaction { absent: false } => None,
-            _ => Some(""),
-        };
-        let Some(entry) = door.claimed_entry(file, text) else {
+        let Some(entry) = door.page_entry(file, text) else {
             return Ok(());
         };
-        let indexed = !matches!(stage, ClaimStage::Transaction { .. } if source.is_none());
         let twin = door
             .claimant(&entry.name, entry.kind, indexed)
             .filter(|existing| existing != file && source != Some(existing))
@@ -953,7 +956,7 @@ impl<'a> PagePlan<'a> {
             }));
         }
         if source.is_none() && entry.kind == tine_names::PageKind::Page {
-            self.unreadable_owner(file, &entry.name, name)?;
+            self.unreadable_owner(file, &entry.name)?;
         }
         Ok(())
     }
@@ -965,23 +968,12 @@ impl<'a> PagePlan<'a> {
     /// a name it could carry gives that name two files once the bad file is
     /// repaired. Only the names that file could be are refused
     /// (`Graph::unreadable_page_could_own`), and the refusal names the file;
-    /// every other creation proceeds. Check the filename and, for a page
-    /// save, the proposed name.
+    /// every other creation proceeds.
     /// Cost: O(unreadable rows) metadata checks, each at most one bounded read.
-    fn unreadable_owner(
-        &self,
-        file: &FileId,
-        filename: &str,
-        name: Option<&str>,
-    ) -> Result<(), Why> {
+    fn unreadable_owner(&self, file: &FileId, name: &str) -> Result<(), Why> {
         let keys = || {
-            let mut keys: Vec<String> = std::iter::once(filename)
-                .chain(name)
-                .map(|s| tine_names::page_key(s).into_string())
-                .filter(|key| !key.is_empty())
-                .collect();
-            keys.dedup();
-            keys
+            let key = tine_names::page_key(name).into_string();
+            Vec::from_iter((!key.is_empty()).then_some(key))
         };
         match self.door().unreadable_owner(file, keys) {
             Some(file) => Err(Why::Refused(Refusal::UnreadableOwner { file })),
@@ -1204,6 +1196,7 @@ impl<'a> PagePlan<'a> {
                 let new = plan.new.as_ref().expect("prepared write");
                 let old = plan.old.as_deref();
                 self.verify(&plan.src, old, index)?;
+                undo.new = Some(Expected::Bytes(new.clone()));
                 if old == Some(new.as_slice()) {
                     // Equal bytes are reported as a success, so make them durable
                     // first: they may be another program's unsynced write.
@@ -1214,7 +1207,6 @@ impl<'a> PagePlan<'a> {
                     });
                 }
                 self.door().create_folder_of(&src).map_err(failed)?;
-                undo.new = Some(Expected::Bytes(new.clone()));
                 if old.is_none() {
                     self.fault_collision(&src);
                 }
@@ -1742,6 +1734,7 @@ impl<'a> PagePlan<'a> {
         let publication::FilePublication {
             spelling_moves,
             publication_errors,
+            overtaken,
         } = self.publish_final_files(
             &plans,
             &done,
@@ -1816,10 +1809,13 @@ impl<'a> PagePlan<'a> {
                 files: publication_errors,
                 graph_rev: published_rev,
             },
-            None => TxOutcome::Committed {
-                steps: results,
-                change,
-                graph_rev: published_rev,
+            None => match overtaken {
+                Some((file, disk)) => TxOutcome::Overtaken { file, disk },
+                None => TxOutcome::Committed {
+                    steps: results,
+                    change,
+                    graph_rev: published_rev,
+                },
             },
         }
     }
@@ -2089,7 +2085,7 @@ mod day_index_tests {
             .unwrap()
             .is_err());
         assert_eq!(
-            crate::check_creating_owner(&store, &id, None, Some(&proposal), None, None).unwrap(),
+            crate::check_creating_owner(&store, &id, None, Some(&proposal), false, None).unwrap(),
             Some(DATE.to_owned())
         );
         assert!(probes::first_view_pending(&store));

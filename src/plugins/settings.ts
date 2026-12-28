@@ -1,7 +1,7 @@
 import { schemaGuards } from "../schemaGuards";
-import { acceptsPluginColor } from "./color.mjs";
+import { acceptsPluginColor } from "../base/color.mjs";
 import type { ManagedPlugin } from "../interface";
-export { acceptsPluginColor } from "./color.mjs";
+export { acceptsPluginColor } from "../base/color.mjs";
 export type PluginSettings = ManagedPlugin["settings"];
 export type PluginSettingValue = PluginSettings[string];
 export type PluginSettingDefinition = NonNullable<ManagedPlugin["manifest"]["settings"]>[number];

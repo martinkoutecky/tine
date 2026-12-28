@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { blockRegions, initParser } from "../text/parse";
@@ -113,16 +114,16 @@ describe("fold and read-only freshness across graph-rewrite freeze and anchor mo
 
   it("moving page A's first anchor block to writable page C does not stale-cache A's remaining rows when A turns read-only (F1 sibling)", () => {
     const byId: Record<string, StoreNode> = {
-      a1: { id: "a1", raw: "A1", collapsed: false, parent: null, page: "A", children: [] },
-      a2: { id: "a2", raw: "A2", collapsed: false, parent: null, page: "A", children: ["ak2"] },
-      ak2: { id: "ak2", raw: "AK2", collapsed: false, parent: "a2", page: "A", children: [] },
-      a3: { id: "a3", raw: "A3", collapsed: false, parent: null, page: "A", children: ["ak3"] },
-      ak3: { id: "ak3", raw: "AK3", collapsed: false, parent: "a3", page: "A", children: [] },
-      c1: { id: "c1", raw: "C1", collapsed: false, parent: null, page: "C", children: [] },
+      a1: { id: "a1", raw: "A1", collapsed: false, parent: null, page: "A", children: [], ...blockNow() },
+      a2: { id: "a2", raw: "A2", collapsed: false, parent: null, page: "A", children: ["ak2"], ...blockNow() },
+      ak2: { id: "ak2", raw: "AK2", collapsed: false, parent: "a2", page: "A", children: [], ...blockNow() },
+      a3: { id: "a3", raw: "A3", collapsed: false, parent: null, page: "A", children: ["ak3"], ...blockNow() },
+      ak3: { id: "ak3", raw: "AK3", collapsed: false, parent: "a3", page: "A", children: [], ...blockNow() },
+      c1: { id: "c1", raw: "C1", collapsed: false, parent: null, page: "C", children: [], ...blockNow() },
     };
     const pages: FeedPage[] = [
-      { name: "A", kind: "page", title: "A", preBlock: null, roots: ["a1", "a2", "a3"], format: "md", readOnly: false, guide: false },
-      { name: "C", kind: "page", title: "C", preBlock: null, roots: ["c1"], format: "md", readOnly: false, guide: false },
+      { name: "A", kind: "page", title: "A", preBlock: null, roots: ["a1", "a2", "a3"], format: "md", readOnly: false, guide: false, ...pageNow() },
+      { name: "C", kind: "page", title: "C", preBlock: null, roots: ["c1"], format: "md", readOnly: false, guide: false, ...pageNow() },
     ];
     setDoc({ byId, pages, feed: ["A"], loaded: true });
     const host = document.createElement("div");
@@ -147,12 +148,12 @@ describe("fold and read-only freshness across graph-rewrite freeze and anchor mo
 
   it("deleting page A's first anchor block re-anchors A's remaining rows so A turning read-only still propagates (F1 sibling)", () => {
     const byId: Record<string, StoreNode> = {
-      a1: { id: "a1", raw: "A1", collapsed: false, parent: null, page: "A", children: [] },
-      a2: { id: "a2", raw: "A2", collapsed: false, parent: null, page: "A", children: ["ak2"] },
-      ak2: { id: "ak2", raw: "AK2", collapsed: false, parent: "a2", page: "A", children: [] },
+      a1: { id: "a1", raw: "A1", collapsed: false, parent: null, page: "A", children: [], ...blockNow() },
+      a2: { id: "a2", raw: "A2", collapsed: false, parent: null, page: "A", children: ["ak2"], ...blockNow() },
+      ak2: { id: "ak2", raw: "AK2", collapsed: false, parent: "a2", page: "A", children: [], ...blockNow() },
     };
     const pages: FeedPage[] = [
-      { name: "A", kind: "page", title: "A", preBlock: null, roots: ["a1", "a2"], format: "md", readOnly: false, guide: false },
+      { name: "A", kind: "page", title: "A", preBlock: null, roots: ["a1", "a2"], format: "md", readOnly: false, guide: false, ...pageNow() },
     ];
     setDoc({ byId, pages, feed: ["A"], loaded: true });
     const host = document.createElement("div");

@@ -1,17 +1,10 @@
 import type { BlockDto, Format } from "../types";
 import { blockRegions } from "../text/parse";
-import { resolveResultRow, type Node, type ResultRow } from "../document";
+import type { ResultRow } from "../document";
 
 /** The row `dto` of an answer group (or of a hit, which carries the same fields). */
-export function resultRow({ page, kind, path, stamp }: Pick<ResultRow, "page" | "kind" | "path"> & { stamp?: string }, dto: BlockDto): ResultRow & { dto: BlockDto } {
-  return { id: dto.id, page, kind, path, stamp, dto };
-}
-
-/** `resolveResultRow` for a surface that finds its rows by their answer key: a
- * block that moved under another key stays on its answer's copy until reread. */
-export function liveResultRow(row: ResultRow): Node | null {
-  const live = resolveResultRow(row);
-  return live?.id === row.id ? live as Node : null;
+export function resultRow({ page, kind, path, readAt }: Pick<ResultRow, "page" | "kind" | "path"> & { readAt: number }, dto: BlockDto): ResultRow & { dto: BlockDto; readAt: number } {
+  return { id: dto.id, page, kind, path, dto, readAt };
 }
 
 /** Page-property hits are synthetic read-only rows. Validate their parser-owned

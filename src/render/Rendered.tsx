@@ -1,7 +1,7 @@
 import { graphConfig } from "../graphSession";
 import { t } from "../i18n";
 import { Show, Switch, Match, type JSX } from "solid-js";
-import { formatForBlock, blockPageReadOnly, blockExternalId, type OutlineScope, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
+import { blockPageReadOnly, blockExternalId, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
 import { authoredBlockLine } from "./block";
 import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
@@ -16,7 +16,8 @@ import { AnnotationBody } from "./AnnotationBody";
 import { takeTextPress, flashTaskToggle, beginEditGesture } from "../actions";
 import { blockBackgroundColor } from "../blockColors";
 import { isQuarantined, parseBlock, parserReady, soleBlockMacro } from "../text/parse";
-import { renderedClickOffset } from "./renderedSelection";
+import { builtin_macro } from "../interface/wasm/lsdoc_wasm.js";
+import { drawingOf } from "./pressedPlace";
 import { CalGlyph, ClockBadge, toggleBlockMarkerLabel, toggleBlockCheckbox } from "./blockParts";
 import { slots } from "./slots";
 import type { Span } from "../text/ast";
@@ -42,7 +43,7 @@ export function detectMacro(raw: string, format: "md" | "org" = "md"): { kind: "
     const sourceExtent = queryMacroExtent(raw) ?? undefined;
     return sourceExtent ? { kind: "query", inner: `${sourceExtent.name} ${sourceExtent.argument}`, sourceExtent } : null;
   }
-  return macro.name === "embed" ? { kind: "embed", inner: `${macro.name} ${macro.args.join(", ")}`, span: macro.span } : null;
+  return builtin_macro(macro.name) === "embed" ? { kind: "embed", inner: `${macro.name} ${macro.args.join(", ")}`, span: macro.span } : null;
 }
 
 // `Block` already keeps the node, page format, header facets, heading level and
@@ -63,11 +64,12 @@ function RenderedContent(props: {
   headingLevel: () => number | null;
   macro: () => ReturnType<typeof detectMacro>;
   owner?: string;
+  /** The part of the block's source its body draws, when that is not all of it (GH #1135). */
+  drawn?: () => string;
   // Leading right floats (author, then optional reference count). Keep them
   // before the body: a float attaches to the current line box, so emitting it
   // after the text parked the badge on a wrapped block's LAST line (GH #454).
   refCountBadge?: JSX.Element;
-  outlineScope?: OutlineScope | null;
   // A host that owns the click (a sheet cell: select on press, edit on double-click or
   // through its own caret mapping) shows the body with the block's chips and properties
   // but starts no edit gesture of its own.
@@ -100,13 +102,8 @@ function RenderedContent(props: {
   // AnnotationBody.
   const annotation = () => annotationInfo(facets().properties);
 
-  // Click edits the block, placing the caret WHERE you clicked when lsdoc span
-  // data can map the rendered leaf back through source bytes and hidden props.
-  // Anything without trustworthy span data (chips, macro hosts, parser fallback)
-  // keeps the old end-of-block behavior.
+  // Not set for a block that is one macro: its press names no character (render/pressedPlace.ts).
   let contentRef: HTMLDivElement | undefined;
-  const clickOffset = (e: MouseEvent): number | null =>
-    contentRef ? renderedClickOffset(contentRef, node().raw, formatForBlock(node().id), e) : null;
   // For annotation blocks the editor shows only the highlight text (metadata
   // stays hidden); the colored prefix still jumps to the PDF.
   //
@@ -120,9 +117,9 @@ function RenderedContent(props: {
     beginEditGesture(
       e,
       props.id,
-      e.shiftKey ? 0 : clickOffset(e) ?? node().raw.length,
+      contentRef && !e.shiftKey ? drawingOf(contentRef, node().raw, fmt(), undefined, 0, drawn().length).press(e) : null,
       props.owner ?? null,
-      props.outlineScope ?? null,
+      !macro(),
     );
   };
 
@@ -131,8 +128,9 @@ function RenderedContent(props: {
     return blockBackgroundColor(facets().properties);
   };
 
+  const drawn = () => props.drawn?.() ?? node().raw;
   const body = () => (
-    <Show when={annotation()} fallback={<AstBody raw={node().raw} blockId={props.id} format={fmt()} headingLevel={headingLevel()} codeEditAction={() => readOnly() || props.inertBody ? undefined : byte => {
+    <Show when={annotation()} fallback={<AstBody raw={drawn()} blockId={props.id} format={fmt()} headingLevel={headingLevel()} codeEditAction={() => readOnly() || props.inertBody ? undefined : byte => {
       if (readOnly()) return;
       const raw = node().raw;
       const caret = codeSourceCaret(raw, fmt(), byte);
@@ -144,7 +142,7 @@ function RenderedContent(props: {
         hlPage={annotation()!.hlPage}
         line={authoredBlockLine(node().raw, fmt(), "")}
         page={node().page}
-        areaStamp={annotation()!.areaStamp}
+        areaImage={annotation()!.areaImage}
       />
     </Show>
   );

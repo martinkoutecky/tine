@@ -1,5 +1,6 @@
 // og c3w W6 (L13): three edit paths that could leave the working copy in a state
 // the save path will not persist as shown. Each case drives the real entry point.
+import { blockNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { initParser } from "../text/parse";
 import { backend } from "../interface/backend";
@@ -31,8 +32,8 @@ function chainDto(levels: number, base: number): BlockDto {
 }
 
 function chainClipboard(levels: number): ClipboardBlock[] {
-  let node: ClipboardBlock = { raw: `leaf ${levels}`, children: [], sourceFormat: "md" };
-  for (let level = levels - 1; level >= 1; level--) node = { raw: `node ${level}`, children: [node], sourceFormat: "md" };
+  let node: ClipboardBlock = { raw: `leaf ${levels}`, children: [], sourceFormat: "md", marks: blockNow() };
+  for (let level = levels - 1; level >= 1; level--) node = { raw: `node ${level}`, children: [node], sourceFormat: "md", marks: blockNow() };
   return [node];
 }
 

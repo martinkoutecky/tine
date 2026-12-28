@@ -37,8 +37,10 @@ top rung, not just a two-pane toggle.
   the satellite path (`ensurePageLoaded`, as RightSidebar does — never
   `loadSingle`/`loadFeed`, so they don't clobber the feed or `endEdit` other
   panes). Opening journals in a second pane focuses the pane already showing
-  them (dedup), it does not create a second feed. Full feed decoupling = v2
-  if ever wanted.
+  them (dedup), it does not create a second feed. Reopen closed tab and moving a
+  tab do the same (the tab arrives unselected). A pane that has to move onto the
+  feed (Back, Forward, or losing what it showed) shows the day's page in that
+  entry instead, as a split does. Full feed decoupling = v2 if ever wanted.
 - **Editing singleton unchanged:** one caret app-wide (`editorController.ts`).
   Pane surfaces mint `SurfaceContext = "pane:{paneId}"`; the feed pane keeps
   `"main"`. Revisit the `ref:`-based "primary surface" rule (`Block.tsx:268-276`)

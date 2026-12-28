@@ -107,16 +107,16 @@ async function updatePackaging(): Promise<UpdatePackaging> {
   }
 }
 
-/** Whether a package manager owns this copy's updates (`TINE_PACKAGED_BY`,
- * tine#187), for the About tab: the packager's name, "none", or "unknown" when
- * the probe cannot answer (the controls then stay as they were). Reads
- * `updatePackaging` semantics from the same `gpu_env()` answer. */
-export async function packagedBy(): Promise<{ name: string } | "none" | "unknown"> {
+/** Who updates this copy instead of Tine, for the About tab: its package manager
+ * by name (tine#187), the Microsoft Store, "none", or "unknown" when the probe
+ * cannot answer (the controls then stay as they were). One `gpu_env()` read. */
+export async function updatesComeFrom(): Promise<{ name: string } | "store" | "none" | "unknown"> {
   try {
     const env = await readOwned(ownedWhen(), backend().gpuEnv());
     if (env.kind !== "current") return "unknown";
-    const name = env.value.packaged_by;
-    return resolveUpdatePackaging(env.value) === "package-manager" && typeof name === "string" ? { name } : "none";
+    const packaging = resolveUpdatePackaging(env.value), name = env.value.packaged_by;
+    if (packaging === "package-manager" && typeof name === "string") return { name };
+    return packaging === "msix" ? "store" : packaging === "unknown" ? "unknown" : "none";
   } catch (error) {
     dbg(`update packager probe failed: ${String(error)}`);
     return "unknown";
@@ -144,17 +144,6 @@ async function updateMode(installer = false): Promise<UpdateMode> {
   return packaging === "flatpak" || packaging === "portable" ? "manual" : "self";
 }
 
-/** Whether this build has MSIX package identity (the About tab). */
-export async function isMsixPackaged(): Promise<boolean | "unknown"> {
-  try {
-    const env = await readOwned(ownedWhen(), backend().gpuEnv());
-    return env.kind === "current" && typeof env.value.packaged === "boolean" ? env.value.packaged : "unknown";
-  } catch (error) {
-    dbg(`update package identity probe failed: ${String(error)}`);
-    return "unknown";
-  }
-}
-
 import type { UpdaterFailureCause, UpdaterFailureStage } from "./interface/ipc.gen";
 export type { UpdaterFailureCause, UpdaterFailureStage };
 type UpdaterFailurePhase = "check" | "apply" | "install" | "relaunch";
@@ -180,7 +169,7 @@ function errorText(error: unknown): string {
 
 /** Reduce an updater plugin failure to fixed stage/cause tokens before it
  * enters the always-on diagnostic report; the raw text never does. `phase` is
- * the call that failed (`check()`, `downloadAndInstall()`, `relaunch()`).
+ * the call that failed (`check()`, `download()` as "apply", `install()`, `relaunch()`).
  * Pure; O(length of the error's message chain, at most four links). */
 export function classifyUpdaterFailure(phase: UpdaterFailurePhase, error: unknown): UpdaterFailure {
   const text = errorText(error).toLowerCase();
@@ -202,12 +191,7 @@ export function classifyUpdaterFailure(phase: UpdaterFailurePhase, error: unknow
   if (/request|network|download|connect|connection|dns|tls|certificate|proxy|timed? ?out/.test(text)) {
     return { stage: "download", cause: "network" };
   }
-  if (/install|package|authentication|permission|access denied|binary|archive|rename/.test(text)) {
-    return { stage: "install", cause: "install_failed" };
-  }
-  // `downloadAndInstall` is one upstream call; with no classifiable cause, do
-  // not pretend to know which internal sub-step failed.
-  return { stage: "install", cause: "unknown" };
+  return { stage: "download", cause: "unknown" };
 }
 
 /** The error chain with URLs, credentials and paths replaced, bounded to 800

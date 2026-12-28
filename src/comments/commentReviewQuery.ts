@@ -7,7 +7,7 @@
 // no graph write, no persisted record beyond the sidebar item.
 
 import { rightSidebar, setRightSidebar, setRightSidebarOpen, sidebarItemKey, focusOpenedSidebarItem, type SidebarQuery } from "../ui";
-import { pageTargetFromRoute, current as currentRouter } from "../navigation";
+import { routedPage } from "../navigation";
 import type { PageKind } from "../types";
 
 const quote = (text: string): string => `"${text.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
@@ -48,8 +48,8 @@ export function openCommentReviewInSidebar(
 
 /** The focused pane's page, if it shows one. */
 export function openCommentReviewForFocusedPage(): void {
-  const target = pageTargetFromRoute(currentRouter().route());
-  openCommentReviewInSidebar(target ? "page" : "graph", target ?? undefined);
+  const page = routedPage();
+  openCommentReviewInSidebar(page ? "page" : "graph", page);
 }
 
 /** Set or clear (empty / whitespace) a review item's author filter, in place. */

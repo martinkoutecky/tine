@@ -6,6 +6,10 @@ ordinary companion-pane reader. This follows OG 6e7afa8eb `block.cljs`
 `show-link?` / `media-link`. Plain Markdown links keep the system opener. iOS and
 Android keep their existing outside-link behavior and cannot call this reader.
 
+A full path written without `file://` (`/home/u/a.pdf`, `C:/docs/a.pdf`) is the same
+file: it opens the same reader from the same positions, after the same question,
+which shows the full path. The follow-link key opens what the click opens.
+
 A relative file link to a PDF opens the same reader from the same Markdown `!` or
 Org position: `file:../x.pdf`, `../x.pdf`, `..\x.pdf`, `docs/x.pdf`, `./x.pdf` and
 `file:x.pdf`. It resolves with the one file-link owner (`tine-names`
@@ -15,8 +19,7 @@ no filesystem probe), and the reader receives the resulting absolute `file://` U
 unchanged. Spellings of one file share one reader tab. These keep their existing
 opener: an `assets/` link and a bare `x.pdf` (the graph-asset reader, with
 annotations), any path that resolves into the graph's `assets/` (so
-`file:assets/x.pdf` keeps the file opener), a plain Markdown link, an absolute path
-without `file://`, any non-PDF link, a link with `#`/`?` after the name, and a link
+`file:assets/x.pdf` keeps the file opener), a plain Markdown link, any non-PDF link, a link with `#`/`?` after the name, and a link
 on a graph whose root is unknown. OG 6e7afa8eb resolves a relative PDF under the graph's `assets/` after
 stripping leading dots (`resolve-asset-real-path-url`) and has no graph-root form;
 Tine keeps its #457 graph-root rule, so `../x.pdf` names the file above the graph.

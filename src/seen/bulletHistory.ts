@@ -1,5 +1,5 @@
 import { createSignal, onCleanup } from "solid-js";
-import { t } from "../i18n";
+import { formatWhen, t } from "../i18n";
 import { backend } from "../interface";
 import { node, seenPageSnapshot } from "../document";
 import { touchPrimary } from "../inputCapability";
@@ -66,7 +66,7 @@ export function createBulletHistory(id: () => string | null, help: () => string)
   const text = () => {
     const date = changed?.[0]();
     if (!date || date.kind === "unknown") return help();
-    const info = date.kind === "committed" ? t("block-last-changed-date", { date: new Date(date.time * 1000).toLocaleString() })
+    const info = date.kind === "committed" ? t("block-last-changed-date", { date: formatWhen(date.time * 1000) })
       : date.kind === "uncommitted" ? t("block-last-changed-uncommitted") : t("block-last-changed-limit");
     return `${info}\n${help()}`;
   };

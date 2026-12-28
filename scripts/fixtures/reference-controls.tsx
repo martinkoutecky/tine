@@ -1,4 +1,5 @@
 // Browser observation boundary: real components and shipped styles, bounded DTO fixture.
+import { blockNow, pageNow } from "../../src/tests/shownNow.test.support";
 import { render } from "solid-js/web";
 import { backend } from "../../src/interface";
 import { initParser } from "../../src/text/parse";
@@ -18,8 +19,8 @@ const groups = [{ page: "Source", kind: "page" as const,
   blocks: [{ id: "mention", raw: "Target", collapsed: false, children: [] }] }];
 backend().getBacklinks = async () => ({ rev: "0", answer: groups });
 backend().getUnlinkedRefs = async () => ({ rev: "0", answer: groups });
-setDoc({ byId: { task: { id: "task", raw: "TODO Calendar fixture", page: "Source", parent: null, collapsed: false, children: [] } },
-  pages: [{ name: "Source", kind: "page", title: "Source", roots: ["task"], preBlock: null, format: "md", readOnly: false, guide: false }], feed: [], loaded: true });
+setDoc({ byId: { task: { id: "task", raw: "TODO Calendar fixture", page: "Source", parent: null, collapsed: false, children: [], ...blockNow() } },
+  pages: [{ name: "Source", kind: "page", title: "Source", roots: ["task"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }], feed: [], loaded: true });
 setSectionOverride("linked", "Target", true);
 setSectionOverride("unlinked", "Target", false);
 render(() => <main style={{ padding: "40px", width: "640px" }}>

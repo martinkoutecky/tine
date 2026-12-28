@@ -8,10 +8,10 @@ import { APP_PRODUCT_NAME } from "../appIdentity";
 import { writeClipboardTextStrict } from "../actions";
 import { isTauri } from "../interface";
 import { platformKind } from "../platform";
-import { checkForUpdateNow, openReleasesPage, isMsixPackaged, packagedBy } from "../update";
+import { checkForUpdateNow, openReleasesPage, updatesComeFrom } from "../update";
 import { checkForUpdatesAutomatically, setCheckForUpdatesAutomatically, initUpdateSettings } from "../prefs/state";
 import { openExternal } from "../components/primitives";
-import { t, msg, render, type Msg } from "../i18n";
+import { formatWhen, t, msg, render, type Msg } from "../i18n";
 
 const WEBSITE = "https://tine.page";
 const REPO = "https://github.com/martinkoutecky/tine";
@@ -25,7 +25,7 @@ const SUPPORT_EMAIL = "mailto:support@tine.page";
 // checkout — the commit row is hidden then.
 function buildStamp(): string {
   try {
-    return new Date(__BUILD_TIME__).toLocaleString();
+    return formatWhen(new Date(__BUILD_TIME__));
   } catch {
     return __BUILD_TIME__;
   }
@@ -50,10 +50,9 @@ export function AboutTab(): JSX.Element {
   onCleanup(() => { alive = false; });
   const owner = ownedWhen(() => alive);
   const [checking, setChecking] = createSignal(false);
-  const [storeManaged, setStoreManaged] = createSignal(false);
-  // The package manager that built this copy (TINE_PACKAGED_BY, tine#187).
-  const [packager, setPackager] = createSignal<string | null>(null);
-  const updatesManaged = () => storeManaged() || packager() !== null;
+  const [updater, setUpdater] = createSignal<Awaited<ReturnType<typeof updatesComeFrom>>>("unknown");
+  const packager = () => { const from = updater(); return typeof from === "object" ? from.name : null; };
+  const updatesManaged = () => updater() === "store" || packager() !== null;
   const [nativePlatform, setNativePlatform] = createSignal<"loading" | AppPlatform | "unavailable">(
     isTauri() ? "loading" : "unavailable"
   );
@@ -66,14 +65,10 @@ export function AboutTab(): JSX.Element {
       const platform = await platformKind();
       if (!owner()) return;
       const onDesktop = platform === "desktop";
-      const packaged = onDesktop && await isMsixPackaged() === true;
+      const from = onDesktop ? await updatesComeFrom() : "unknown";
       if (!owner()) return;
-      const byPackager = onDesktop && !packaged ? await packagedBy() : "none";
-      if (!owner()) return;
-      const packagerName = typeof byPackager === "object" ? byPackager.name : null;
-      setStoreManaged(packaged);
-      setPackager(packagerName);
-      if (onDesktop && !packaged && packagerName === null) await initUpdateSettings();
+      setUpdater(from);
+      if (onDesktop && !updatesManaged()) await initUpdateSettings();
       if (!owner()) return;
       setNativePlatform(platform);
     } catch {
@@ -140,7 +135,7 @@ export function AboutTab(): JSX.Element {
           </button>
         </div><div class="settings-hint">{t("about-applies-to-this-device-manual-checks-remain")}</div>
       </Show>
-      <Show when={storeManaged()}>
+      <Show when={updater() === "store"}>
         <div class="settings-hint about-status">{t("settings-about-store-updates")}</div>
       </Show>
       <Show when={desktop() && packager()}>

@@ -28,18 +28,9 @@ impl PersistedIds {
         memo.insert(block.raw().to_string(), id.clone());
         id
     }
-    /// Exactly [`anchor_fingerprint`], through the memo.
+    /// [`anchor_fingerprint`], with each id read through the memo.
     pub(super) fn fingerprint(&mut self, block: &DocBlock) -> u64 {
-        use tine_base::hash::{fnv1a64_extend, FNV1A64_OFFSET_BASIS};
-
-        if let Some(id) = self.of(block) {
-            return fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 1, id.as_bytes());
-        }
-        let mut hash = fnv1a64_extend(FNV1A64_OFFSET_BASIS ^ 2, block.raw().as_bytes());
-        for child in &block.children {
-            hash = fnv1a64_extend(hash, &self.fingerprint(child).to_le_bytes());
-        }
-        hash
+        anchor_fingerprint(block, &mut |b| self.of(b))
     }
 }
 
@@ -114,16 +105,9 @@ pub fn diff_blocks_trimmed(
     let end = (0..tail).find(|&b| cut(fm[n - tail + b])).unwrap_or(tail);
     let (rm, rt) = (start..n - tail + end, start..m - tail + end);
     if n.saturating_mul(m) <= MAX_LCS_COMPARISONS {
-        let im: Vec<Option<String>> = mine[rm.clone()].iter().map(|b| ids.of(b)).collect();
-        let it: Vec<Option<String>> = theirs[rt.clone()].iter().map(|b| ids.of(b)).collect();
-        // Exactly anchor_eq (equal anchors have equal fingerprints).
-        let eq = |i: usize, j: usize| {
-            fm[start + i] == ft[start + j]
-                && match (&im[i], &it[j]) {
-                    (Some(a), Some(b)) => a == b,
-                    _ => mine[start + i] == theirs[start + j],
-                }
-        };
+        let am = Anchor::memo(&mine[rm.clone()], &fm[rm.clone()], ids);
+        let at = Anchor::memo(&theirs[rt.clone()], &ft[rt.clone()], ids);
+        let eq = |i: usize, j: usize| am[i].eq(&at[j]);
         // The region's longest pairing has the length of the window's plus
         // its own head and tail (the common prefix and suffix lemma), so a
         // unique one pairs those in place and is the window's unique one.
@@ -133,7 +117,8 @@ pub fn diff_blocks_trimmed(
         // The window's own diff_blocks, whose L1 is Hirschberg (the window is
         // within the budget too), with each anchor's id read through the memo.
         let (wm, wt) = (&mine[head..n - tail], &theirs[head..m - tail]);
-        let (am, at) = (Anchor::memo(wm, ids), Anchor::memo(wt, ids));
+        let am = Anchor::memo(wm, &fm[head..n - tail], ids);
+        let at = Anchor::memo(wt, &ft[head..m - tail], ids);
         let mut matched = Vec::new();
         hirschberg_pairs(&am, &at, 0, 0, &mut matched);
         return Some(TrimmedDiff {

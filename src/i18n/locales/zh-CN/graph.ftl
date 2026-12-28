@@ -24,9 +24,19 @@ graph-a-rename-is-still-running-switch = 重命名仍在进行，请等待完成
 
 graph-waiting-for-tine-to-finish-saving = 正在等待 Tine 保存“{ $saving }”，完成后将打开此图谱…
 
-graph-recovered-unsaved-edits-on-page-s-tine = { $count ->
-    [one] 已恢复 { $count } 个页面的未保存编辑，Tine 正在保存：{ $pages }。
-   *[other] 已恢复 { $count } 个页面的未保存编辑，Tine 正在保存：{ $pages }。
+graph-recovered-unsaved-edits-on-page-s-tine = { $more ->
+    [0] 已恢复 { $count } 个页面的未保存编辑，Tine 正在保存：{ $pages }。
+   *[other] 已恢复 { $count } 个页面的未保存编辑，Tine 正在保存：{ $pages }，以及另外 { $more } 个页面。
+    }
+
+graph-text-without-page = { $more ->
+    [0] { $count } 个页面的文本从未保存到文件，或文件已不存在：{ $pages }。请将其保留为页面或丢弃。
+   *[other] { $count } 个页面的文本从未保存到文件，或文件已不存在：{ $pages }，以及另外 { $more } 个页面。请将其保留为页面或丢弃。
+    }
+
+graph-rename-left-pages = { $more ->
+    [0] Tine 在重命名或合并时中断，{ $count } 个旧名称的页面仍然保留：{ $pages }。请检查是否仍然需要。
+   *[other] Tine 在重命名或合并时中断，{ $count } 个旧名称的页面仍然保留：{ $pages }，以及另外 { $more } 个页面。请检查是否仍然需要。
     }
 
 graph-page-s-still-have-edits-that-are = { $count ->
@@ -86,7 +96,6 @@ graph-created-the-graph-at-it-is = 已在 { $root } 创建图谱。它已打开�
 
 graph-created-and-opened-the-graph-at = 已在 { $root } 创建并打开图谱。
 root-recovery-notice = 来自 { $location } 的未保存编辑仍保留在此设备上。该图谱可能已移动或暂时不可用（例如，所在驱动器已断开连接）。仅当这些编辑属于当前图谱时才恢复。
-root-recovery-earlier-location = 未知的图谱位置
 # D-20261027-OF: new protection/recovery translations need native-speaker review.
 owner-protection-title = 单写入者保护和命令行暂不可用
 owner-protection-editable = 您可以继续编辑。另一个 Tine 进程也可能写入此图谱。Tine 每隔几秒会重试启用保护。
@@ -151,3 +160,5 @@ graph-move-refused = { $reason ->
     [not-opened] 图谱未移动：Tine 无法切换到副本，副本保留在 { $detail }。
    *[failed] 图谱未移动。（{ $detail }）
     }
+graph-switch-refused-texts = 您输入的文本无法保存到 Tine 的应用文件夹，因此未切换图谱：{ $places }。请复制文本，或释放一些磁盘空间。
+root-recovery-look = 查看文字

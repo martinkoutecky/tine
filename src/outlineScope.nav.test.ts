@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mergeWithPrev, nextVisible, loadedPage, prevVisible, resetStore, type OutlineScope } from "./document";
 import { doc, setDoc } from "./document/model";
@@ -18,11 +19,11 @@ const navScope: OutlineScope = { roots: ["rootA", "rootB"], navOnly: true };
 function installSourcePage() {
   setDoc({
     byId: {
-      rootB: { id: "rootB", raw: "Root B", collapsed: false, parent: null, page: "Source", children: ["b1"] },
-      b1: { id: "b1", raw: "Thing B", collapsed: false, parent: "rootB", page: "Source", children: [] },
-      rootA: { id: "rootA", raw: "Root A", collapsed: false, parent: null, page: "Source", children: ["a1", "a2"] },
-      a1: { id: "a1", raw: "Thing 1", collapsed: false, parent: "rootA", page: "Source", children: [] },
-      a2: { id: "a2", raw: "Thing 2", collapsed: false, parent: "rootA", page: "Source", children: [] },
+      rootB: { id: "rootB", raw: "Root B", collapsed: false, parent: null, page: "Source", children: ["b1"], ...blockNow() },
+      b1: { id: "b1", raw: "Thing B", collapsed: false, parent: "rootB", page: "Source", children: [], ...blockNow() },
+      rootA: { id: "rootA", raw: "Root A", collapsed: false, parent: null, page: "Source", children: ["a1", "a2"], ...blockNow() },
+      a1: { id: "a1", raw: "Thing 1", collapsed: false, parent: "rootA", page: "Source", children: [], ...blockNow() },
+      a2: { id: "a2", raw: "Thing 2", collapsed: false, parent: "rootA", page: "Source", children: [], ...blockNow() },
     },
     pages: [{
       name: "Source",
@@ -32,7 +33,7 @@ function installSourcePage() {
       roots: ["rootB", "rootA"],
       format: "md" as const,
       readOnly: false,
-      guide: false,
+      guide: false, ...pageNow(),
     }],
     feed: [],
     loaded: true,

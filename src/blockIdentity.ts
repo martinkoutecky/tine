@@ -1,8 +1,8 @@
 import type { Format } from "./types";
 import type { Inline } from "./text/ast";
 import { is_block_id, parse_inline_json } from "./interface/wasm/lsdoc_wasm.js";
-import { blockRegions, parserReady, type BlockIdentityFacts } from "./text/parse";
-import { knownIdentityAbsent } from "./text";
+import { parserReady, type BlockIdentityFacts } from "./text/parse";
+import { authoredIdOf } from "./text";
 
 /** Whether a reference can name a block by `id`: the core's one shape (`AuthoredId::parse`). */
 export { is_block_id as isBlockRefUuid } from "./interface/wasm/lsdoc_wasm.js";
@@ -26,6 +26,5 @@ export function existingBlockId(raw: string, format: Format, facts?: BlockIdenti
     if (facts.raw !== raw || facts.format !== format) throw new Error("Identity facts belong to a different buffer");
     return facts.value;
   }
-  if (knownIdentityAbsent(raw, format)) return null;
-  return blockRegions(raw, format).id?.value ?? null;
+  return authoredIdOf(raw, format);
 }

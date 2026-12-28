@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { formatWhen, t } from "../i18n";
 // The block-diff row renderer (og family 8c).
 //
 // ONE renderer for the ONE resolution surface: the in-page resolver
@@ -124,15 +124,14 @@ export function differsOnlyInBlanks(mine: string, theirs: string): boolean {
   return mine !== theirs && text(mine) === text(theirs);
 }
 
-/** Human wording for a sync tool's conflict-copy tag: "Sync copy · Jul 5"
- *  instead of the raw tag, which stays available as the tooltip. */
+/** Human wording for a conflict copy's tag: "Sync copy · Jul 5" instead of the
+ *  raw tag, which stays available as the tooltip. Ask it only for a file the
+ *  core already listed as a sync copy; a tag without a date stays as it is. */
 export function humanizeSideLabel(label: string, now: Date = journalClock.now()): { text: string; title?: string } {
-  const syncthing = label.match(/^sync-conflict-(\d{4})(\d{2})(\d{2})-\d{6}-[A-Za-z0-9]+$/);
-  const dropbox = label.match(/conflicted copy (\d{4})-(\d{2})-(\d{2})/i);
-  const m = syncthing ?? dropbox;
+  const m = label.match(/\b(\d{4})-?(\d{2})-?(\d{2})\b/);
   if (!m) return { text: label };
   const [, y, mo, d] = m;
-  const month = t("conflicts-prose-copy-month", { month: Number(mo) });
+  const month = formatWhen(Date.UTC(2000, Number(mo) - 1, 1), "date", { calendar: "gregory", month: "short", timeZone: "UTC" });
   const year = now.getFullYear() === Number(y) ? "current" : y;
   return { text: t("conflicts-prose-dated-copy", { month, day: Number(d), year }), title: label };
 }

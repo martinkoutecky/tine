@@ -1,5 +1,5 @@
 export { linkAuxClick, linkMouseDown, open, routedPage, whereOf, type OpenTarget, type Where } from "./open";
-export { admitWrittenRoute, adoptPageRead, followChangedIdentity } from "./writtenAdmission";
+export { admitWrittenRoute, adoptPageRead, followChangedIdentity, followFileInViews } from "./writtenAdmission";
 export { createPinnedPathRecovery, refusedPageOpen, type PinnedPathRefusal } from "./pinnedPathRecovery";
 /** The focused pane's router: the current window's, or `windowId`'s. */
 export { focusedRouter as current } from "./panes";
@@ -14,8 +14,8 @@ export { installSessionActivity } from "./sessionActivity";
 export { createSafeCloseCoordinator } from "./safeClose";
 export { subscribeCurrentPage } from "./currentPage";
 export {
-  applyParsedSession, buildPersistedSession, discardWorkspaceRestoreEvidence, hasRestoredSession,
-  installWorkspacePersistence, installWorkspaceWindowSession, parsePersistedSession, prepareWorkspaceRecovery, setSessionWorkspaceId,
+  applyParsedSession, buildPersistedSession, followPagesInSession, hasRestoredSession,
+  installWorkspacePersistence, installWorkspaceWindowSession, parsePersistedSession, prepareWorkspaceRecovery, rewritePagesAcrossPanes, setSessionWorkspaceId,
   type ParsedWindow, type PersistedSession, type WorkspaceWindowSession,
 } from "./session";
 export { configuredHomePage, goHome, openConfiguredHomePage } from "./homePage";
@@ -26,7 +26,7 @@ export { PageLoadError } from "./PageLoadError";
 
 /** What the rest of the window reads from the router and the pane layout: routes, tabs, panes and their verbs. */
 export { type PaneRouter, type PaneSnapshot, type Tab, flushSession, makeQueryRoute, pageTargetFromFeedPage, pageTargetFromRoute, resetTabsToJournals, resolveRouteBlock, restoreSession, routeTitle, sameRoute } from "./router";
-export { type LayoutNode, adjustPaneSize, allPaneIds, canCloseTab, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, moveTab, openPdf, openPdfNotes, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, rewritePageTargetAcrossPanes, rewritePagesAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, tabsOf, togglePaneMaximize, visibleLayoutNode } from "./panes";
+export { type LayoutNode, adjustPaneSize, allPaneIds, canCloseTab, closePane, createWindowLayout, currentLayoutWindowId, dropWindowLayout, firstPaneId, focusPane, focusedPaneId, installWorkspaceWindowCloser, layoutHasMultiplePanes, layoutPaneIds, layoutRoot, moveActiveTabInDirection, moveTab, openPdf, openPdfNotes, paneRouter, removePageTargetAcrossPanes, resetPaneLayoutToSingle, restorePaneLayout, rewritePageTargetAcrossPanes, setSplitRatio, splitPane, splitPaneAtSeam, splitRootAtEdge, tabsOf, togglePaneMaximize, visibleLayoutNode } from "./panes";
 export { holdReadingPlace } from "./readingPlace";
 export { focusedSurfaceOwner } from "./focusedSurface";
 export { pdfNavigationIntent } from "./pdfNavigation";
@@ -34,4 +34,5 @@ export { isHomeRouteName } from "./homePage";
 export { parseExternalLink } from "./deepLinks";
 export { withFileConsent } from "./fileConsent";
 export { openOutboundLink, reportLinkOpenFailure } from "./outboundLink";
+export { openWrittenLink } from "./writtenLink";
 export { computePaneGeometry, inDirection, nearestPaneInDirection, type PaneDirection, type PaneEdgeSide } from "./paneGeometry";

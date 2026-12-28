@@ -3,6 +3,7 @@
 // to the drop target (og-1.0.0 frontend/components/block.cljs
 // bullet-drag-start / block-drop -> frontend/handler/dnd.cljs move-blocks).
 // The query host block must neither move, nor enter its editor, nor be copied.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { For } from "solid-js";
 import { render } from "solid-js/web";
@@ -28,7 +29,7 @@ beforeEach(() => {
   vi.spyOn(backend(), "queryOgExpressible").mockResolvedValue(false);
   vi.spyOn(backend(), "queryRun").mockImplementation(async () => ({ rev: "0", answer: blockRunResult([{ page: "Src", kind: "page", blocks: [
     { id: "hit", raw: "TODO result block", collapsed: false, children: [], marker: "TODO" },
-  ] }]) }));
+  ], ...readNow() }]) }));
 });
 afterEach(() => {
   clearTransientLayersForTest();
@@ -58,14 +59,14 @@ it.each([
   });
   setDoc({
     byId: {
-      query: { id: "query", raw: "{{tine-query @block}}", parent: null, children: [], page: "Host", collapsed: false },
-      target: { id: "target", raw: "Drop here", parent: null, children: [], page: "Host", collapsed: false },
-      before: { id: "before", raw: "Sibling", parent: null, children: [], page: "Src", collapsed: false },
-      hit: { id: "hit", raw: "TODO result block", parent: null, children: [], page: "Src", collapsed: false },
+      query: { id: "query", raw: "{{tine-query @block}}", parent: null, children: [], page: "Host", collapsed: false, ...blockNow() },
+      target: { id: "target", raw: "Drop here", parent: null, children: [], page: "Host", collapsed: false, ...blockNow() },
+      before: { id: "before", raw: "Sibling", parent: null, children: [], page: "Src", collapsed: false, ...blockNow() },
+      hit: { id: "hit", raw: "TODO result block", parent: null, children: [], page: "Src", collapsed: false, ...blockNow() },
     },
     pages: [
-      { name: "Host", title: "Host", kind: "page", roots: ["query", "target"], preBlock: null, format: "md", readOnly: false, guide: false },
-      { name: "Src", title: "Src", kind: "page", roots: ["before", "hit"], preBlock: null, format: "md", readOnly: false, guide: false },
+      { name: "Host", title: "Host", kind: "page", roots: ["query", "target"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() },
+      { name: "Src", title: "Src", kind: "page", roots: ["before", "hit"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() },
     ],
     feed: ["Host"], loaded: true,
   });

@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createSignal, For, Show } from "solid-js";
 import { loadSingle } from "./document/workingSet";
@@ -37,9 +38,9 @@ function load(own: boolean) {
   const note = { ...blk("a", raw), properties: facetsOf(raw, "md").properties };
   if (own) return loadSingle(page("Notes", [blk("top", "first cat"), note, blk("end", "last cat")]));
   setDoc({ loaded: true, feed: [], pages: [["Notes", "host"], ["Source", "a"]].map(([name, root]) =>
-    ({ name, kind: "page" as const, title: name, preBlock: null, roots: [root], format: "md" as const, readOnly: false, guide: false })), byId: {
-    host: { id: "host", raw: "{{embed [[Source]]}}", collapsed: false, parent: null, page: "Notes", children: [] },
-    a: { id: "a", raw, collapsed: false, parent: null, page: "Source", children: [] } } });
+    ({ name, kind: "page" as const, title: name, preBlock: null, roots: [root], format: "md" as const, readOnly: false, guide: false, ...pageNow() })), byId: {
+    host: { id: "host", raw: "{{embed [[Source]]}}", collapsed: false, parent: null, page: "Notes", children: [], ...blockNow() },
+    a: { id: "a", raw, collapsed: false, parent: null, page: "Source", children: [], ...blockNow() } } });
 }
 async function find(word: string) { openInPageFind(); setInPageFindQuery(word); await settled(); }
 const ids = () => inPageFindMatches().map(match => match.blockId);

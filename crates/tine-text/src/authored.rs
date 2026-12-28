@@ -9,8 +9,8 @@
 use crate::block_regions::{at_head, parse, BlockRegions, Property};
 use crate::DocBlock;
 
-/// Typed lookup operand distinguishing exact authored/runtime spelling from
-/// ASCII-insensitive authored-only handle lookup.
+/// Typed lookup operand: an authored `id::`, however it is spelled, and for an
+/// `exact` one a runtime block UUID too.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IdOperand {
     exact: bool,
@@ -18,7 +18,7 @@ pub struct IdOperand {
 }
 
 impl IdOperand {
-    /// Exact spelling lookup (authored or runtime, case-sensitive).
+    /// Authored `id::`, or the runtime UUID with this very spelling.
     pub fn exact(raw: impl Into<String>) -> Self {
         Self {
             exact: true,
@@ -26,7 +26,7 @@ impl IdOperand {
         }
     }
 
-    /// CLI/write handle lookup: trimmed ASCII-insensitive, authored `id::` only.
+    /// CLI/write handle lookup: authored `id::` only.
     /// A runtime block UUID alone never satisfies a handle operand.
     pub fn handle(raw: impl Into<String>) -> Self {
         Self {
@@ -42,12 +42,7 @@ impl IdOperand {
 
     /// Folded index probe key: trimmed ASCII lowercase.
     pub fn folded_key(&self) -> String {
-        self.raw.trim().to_ascii_lowercase()
-    }
-
-    /// Whether candidate lookup scans the folded case-insensitive range.
-    pub fn is_case_insensitive(&self) -> bool {
-        !self.exact
+        AuthoredId::folded(&self.raw)
     }
 
     /// Whether a runtime block UUID may satisfy this operand.
@@ -57,11 +52,7 @@ impl IdOperand {
 
     /// Whether `authored` satisfies this operand's authored-ID relation.
     pub fn matches_authored(&self, authored: &str) -> bool {
-        if self.exact {
-            authored == self.raw
-        } else {
-            authored.trim().eq_ignore_ascii_case(self.raw.trim())
-        }
+        authored.trim().eq_ignore_ascii_case(self.raw.trim())
     }
 }
 
@@ -70,6 +61,12 @@ impl IdOperand {
 pub struct AuthoredId<'a>(&'a str);
 
 impl<'a> AuthoredId<'a> {
+    /// An id as every projection gives it. OG reads one as a UUID, so its case
+    /// does not count; here is the one place that says so.
+    pub fn folded(id: &str) -> String {
+        id.trim().to_ascii_lowercase()
+    }
+
     /// Borrow the parser's chosen ID, including legacy property drawers.
     pub fn of_doc_block(block: &'a DocBlock) -> Option<Self> {
         Self::of_regions(&block.projection().regions)
@@ -82,8 +79,10 @@ impl<'a> AuthoredId<'a> {
 
     /// The authored ID of a block's projected fields, a flat `[key0, val0, ...]` slice:
     /// the last `id` ([`crate::block_text::visit_block_properties`]), unless it is blank.
+    /// It is read as the block's text is: trimmed the way Logseq trims a value.
     pub fn of_flat_properties(entries: &'a [String]) -> Option<Self> {
-        let id = entries.chunks_exact(2).rfind(|pair| is_id(&pair[0]))?[1].trim();
+        let id = &entries.chunks_exact(2).rfind(|pair| is_id(&pair[0]))?[1];
+        let id = crate::editor_text::js_trim(id).trim();
         (!id.is_empty()).then_some(Self(id))
     }
 
@@ -107,7 +106,7 @@ impl<'a> AuthoredId<'a> {
 
     /// Folded index key: trimmed ASCII lowercase.
     pub fn folded_key(&self) -> String {
-        self.0.trim().to_ascii_lowercase()
+        Self::folded(self.0)
     }
 
     /// Whether this authored ID satisfies `needle`.
@@ -139,7 +138,7 @@ pub(crate) fn hash_row(p: &Property, org: bool) -> bool {
 impl BlockRegions {
     pub(crate) fn chosen_id(&self, raw: &str, org: bool) -> Option<Box<Property>> {
         let mut row = self.id_rows(raw, org).find(|p| filled(p))?.clone();
-        row.value = row.value.trim().to_owned();
+        row.value = AuthoredId::folded(&row.value);
         Some(Box::new(row))
     }
 
@@ -207,9 +206,10 @@ impl BlockRegions {
             return raw.to_string();
         };
         let value = winner.value.as_str();
-        self.remove_properties(raw, org, &|p| {
-            p.sheet_field && p.primary && is_id(&p.key) && p.value.trim() == value
-        })
+        let out = self.remove_properties(raw, org, &|p| {
+            p.sheet_field && p.primary && is_id(&p.key) && AuthoredId::folded(&p.value) == value
+        });
+        self.keep_dated(raw, org, out)
     }
 
     /// First mismatch in an ordinary body replacement. Compare the final
@@ -272,8 +272,8 @@ mod tests {
             let mut doc = DocBlock::new(raw.clone());
             doc.set_org(org);
             let r = parse(&raw, org);
-            assert_eq!(doc.property_value("ID"), Some("U"));
-            assert_eq!(AuthoredId::of_regions(&r).unwrap().as_str(), "U");
+            assert_eq!(doc.property_value("ID"), Some("u"));
+            assert_eq!(AuthoredId::of_regions(&r).unwrap().as_str(), "u");
             let same = raw.replace("one", "two");
             assert!(r.id_change(&raw, &same, org).is_none());
             for other in [
@@ -284,6 +284,36 @@ mod tests {
                 same.replace("U", "u"),
             ] {
                 assert!(r.id_change(&raw, &other, org).is_some(), "{other}");
+            }
+        }
+    }
+
+    /// A row carries a block's property list to the window; both readings of
+    /// its id must give one answer, wherever an invisible U+FEFF stands.
+    #[test]
+    fn a_property_list_gives_the_id_the_block_text_gives() {
+        const BOM: &str = "\u{feff}";
+        for written in [
+            LOWER.to_string(),
+            format!("{BOM}{LOWER}"),
+            format!("{LOWER}{BOM}"),
+            format!("{BOM}{UPPER}{BOM}"),
+            BOM.to_string(),
+        ] {
+            for (org, raw) in [
+                (false, format!("one\nid:: {written}")),
+                (true, format!("one\n:PROPERTIES:\n:ID: {written}\n:END:")),
+            ] {
+                let mut doc = DocBlock::new(raw.clone());
+                doc.set_org(org);
+                let flat: Vec<String> = doc
+                    .properties()
+                    .into_iter()
+                    .flat_map(|(key, value)| [key, value])
+                    .collect();
+                let row = AuthoredId::of_flat_properties(&flat).map(|id| id.folded_key());
+                assert_eq!(row, crate::block_regions::block_id(&raw, org), "{raw:?}");
+                assert_eq!(row.is_none(), written == BOM, "{raw:?}");
             }
         }
     }
@@ -312,7 +342,7 @@ mod tests {
     fn operands_keep_exact_handle_and_runtime_rules_separate() {
         let id = AuthoredId(UPPER);
         assert!(id.matches(&IdOperand::exact(UPPER)));
-        assert!(!id.matches(&IdOperand::exact(LOWER)));
+        assert!(id.matches(&IdOperand::exact(LOWER)));
         assert!(id.matches(&IdOperand::handle(LOWER)));
         assert!(id.matches(&IdOperand::handle(format!("  {LOWER}  "))));
         assert!(!IdOperand::handle(LOWER).allows_runtime());
@@ -342,6 +372,7 @@ mod tests {
         let v = "750e8400-e29b-41d4-a716-446655440000";
         for (org, raw, want) in [
             (false, format!("one\nid:: {u}"), "one".to_string()),
+            (false, format!("one\nid:: {UPPER}"), "one".to_string()),
             (
                 false,
                 format!("one\nid:: \nid:: {u}\nid:: {v}"),

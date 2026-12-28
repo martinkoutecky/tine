@@ -1,18 +1,18 @@
+import { builtin_macro } from "../../interface/wasm/lsdoc_wasm.js";
+import { embedPageTarget } from "../../embedTarget";
+import { fileFold } from "../../modeHooks";
 import { graphConfig, graphEpoch } from "../../graphSession";
 import { msg, type Msg } from "../../i18n";
 import { blockWritable, pageWritable, writeFoldBatch } from "./properties";
 import { doc, editPages, loadedHolders, formatForBlock, setDoc, freshId, loadedPage, type SlotName } from "../model";
 
-/** Reveal a search result without creating an edit, undo entry, or save. */
-export function revealNode(id: string): void {
-  if (doc.byId[id]?.collapsed) setDoc("byId", id, "collapsed", false);
-}
 import { applyMarkerTransition } from "../../logbook";
 import { sidebar } from "../sidebar";
-import { pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
+import { newMarks } from "../convert";
+import { captureRawSteps, pushRawUndo, undo, undoTopTag, withUndoUnit } from "../history";
 import { markDirty, noteTitleIdentityIntent } from "../host/wiring";
 import { applyOutlineChange, commitOutlineChange, markOutlineDirty, noteOutlineRefusal, outlineChange, type OutlineChange, type OutlineHostRule, type OutlinePlace } from "../kernel";
-import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent } from "../../text";
+import { type OutlineNode, fitsUnderDepthCap, BUILTIN_HIDE, hideKeys, isPropertiesOnly, readPropertyValue, splitProps, visibleOffsetToRawByte, type HidePolicy, queryMacroExtent, shownBody } from "../../text";
 import { captureEditIntent, admitEditing, editingId, admitExit, type EditorSelection } from "../editorController";
 import { batch } from "solid-js";
 import { isBlockMoving, setBlockMoving } from "./moves";
@@ -65,7 +65,7 @@ function importedOutlineChange(anchor: string, nodes: OutlineNode[], place: Outl
   return outlineChange({ verb: "insert_outline", place, blocks: nodes, live_ids, host }, [doc.byId[anchor].page], edited);
 }
 
-type SetRawOptions = { timetracking?: boolean; markerBaseline?: string };
+type SetRawOptions = { timetracking?: boolean; markerBaseline?: string; step?: Parameters<typeof pushRawUndo>[2] };
 
 /** What `setRaw(id, raw, opts)` stores: `raw` with the marker transition (the
  *  clock) applied. Pure; one parser call when time tracking is on. A caller
@@ -116,9 +116,19 @@ export function setRaw(id: string, raw: string, opts?: SetRawOptions) {
   }
   const next = rawToWrite(id, raw, opts);
   if (next !== prev && editingId() === id) typingRevision++;
-  pushRawUndo(id, prev);
+  pushRawUndo(id, prev, opts?.step);
   setDoc("byId", id, "raw", next);
   markDirty(doc.byId[id].page, "save-block");
+}
+
+/** Begins an edit of `id` that the returned function cancels: the text of now is back, and Undo no longer knows the edit. */
+export function beginCancelableEdit(id: string): () => void {
+  const { raw } = doc.byId[id], dropSteps = captureRawSteps(id);
+  return () => {
+    if (!blockWritable(id)) return;
+    const step = dropSteps() ? "none" : "typing";
+    if (doc.byId[id].raw !== raw) setRaw(id, raw, { timetracking: false, step });
+  };
 }
 
 export function insertEmptyChildBlock(parentId: string, at: number): string | null {
@@ -209,7 +219,7 @@ export function splitBlock(
     key: id,
     raw_offset: visibleOffsetToRawByte(live ?? raw, offset, live === undefined ? hiddenProperties : hideKeys([]), format),
     force_child: forceChild,
-    children_visible: node.children.length > 0 && !(occurrenceCollapsed ?? node.collapsed),
+    children_visible: node.children.length > 0 && !(occurrenceCollapsed ?? fileFold.drawn(id, node.collapsed)),
     keep_start_in_scope: keepStartInScope, intent, editor_text: live,
   }, [node.page], pending && { id, raw: pending.raw }, hiddenProperties);
   if ("refused" in change) {
@@ -491,7 +501,7 @@ export function ensureEmptyBlock(pageName: SlotName, opts: { afterProperties?: b
   if (page.roots.length && !onlyPropertyRoot) return null;
   const id = freshId();
   editPages([pageName], (s) => {
-    s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [] };
+    s.byId[id] = { id, raw: "", collapsed: false, parent: null, page: pageName, children: [], ...newMarks() };
     s.pages[s.pages.findIndex((p) => p.name === pageName)].roots.push(id);
   });
   return id;
@@ -503,8 +513,7 @@ export function blockHasPageEmbed(id: string): boolean {
   const n = doc.byId[id];
   if (!n) return false;
   const macro = soleBlockMacro(n.raw, formatForBlock(id));
-  const target = macro?.args.join(", ").trim() ?? "";
-  return macro?.name === "embed" && target.startsWith("[[") && target.endsWith("]]");
+  return !!macro && builtin_macro(macro.name) === "embed" && embedPageTarget(macro.args.join(", ")) !== null;
 }
 
 /** A block whose body folds with its outline bullet even without children: a
@@ -514,13 +523,14 @@ export function blockHasPageEmbed(id: string): boolean {
 export function blockHasFoldableBody(id: string): boolean {
   const n = doc.byId[id];
   if (!n) return false;
-  return n.children.length > 0 || blockHasPageEmbed(id) || blockHasQueryBody(id);
+  return n.children.length > 0 || blockHasPageEmbed(id) || blockHasQueryBody(id) || shownBody(n.raw, formatForBlock(id)).title !== null;
 }
 
-/** A query macro host: its results are the body a fold hides (OG `custom-query*`). */
+/** A query host, `{{query}}` or `#+BEGIN_QUERY`: its results are the body a fold hides (OG `custom-query*`). */
 export function blockHasQueryBody(id: string): boolean {
   const n = doc.byId[id];
-  return !!n && parserReady() && n.raw.includes("{{") && queryMacroExtent(n.raw) !== null;
+  if (!n || !parserReady()) return false;
+  return n.raw.includes("{{") && queryMacroExtent(n.raw) !== null || shownBody(n.raw, formatForBlock(id)).queryContainer !== null;
 }
 
 /** Explicitly collapse or expand a block (no-op if it has no foldable body or is

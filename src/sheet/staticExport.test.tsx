@@ -3,6 +3,7 @@
 // SheetGrid components and also fed to `computeSheetExport` as detached DTOs; the two
 // observations agree cell for cell; query export totals use exported rows. A sheet feature the
 // export cannot see (or renders differently) fails here, not in a user's published site.
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -62,17 +63,17 @@ const disposers: (() => void)[] = [];
 function mountLive(fx: Fixture): HTMLElement {
   const byId: Record<string, any> = {};
   const rowIds = fx.rows.map((_, i) => `r${i}`);
-  byId.tbl = { id: "tbl", raw: fx.owner, collapsed: false, parent: null, page: "Sheet", children: rowIds };
+  byId.tbl = { id: "tbl", raw: fx.owner, collapsed: false, parent: null, page: "Sheet", children: rowIds, ...blockNow() };
   fx.rows.forEach((r, i) => {
     const kids = (r.kids ?? []).map((_, c) => `r${i}c${c}`);
-    byId[`r${i}`] = { id: `r${i}`, raw: r.raw, collapsed: false, parent: "tbl", page: "Sheet", children: kids };
+    byId[`r${i}`] = { id: `r${i}`, raw: r.raw, collapsed: false, parent: "tbl", page: "Sheet", children: kids, ...blockNow() };
     (r.kids ?? []).forEach((k, c) => {
-      byId[`r${i}c${c}`] = { id: `r${i}c${c}`, raw: k, collapsed: false, parent: `r${i}`, page: "Sheet", children: [] };
+      byId[`r${i}c${c}`] = { id: `r${i}c${c}`, raw: k, collapsed: false, parent: `r${i}`, page: "Sheet", children: [], ...blockNow() };
     });
   });
   setDoc({
     byId,
-    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["tbl"], format: "md", readOnly: false, guide: false }],
+    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["tbl"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Sheet"],
     loaded: true,
   } as any);
@@ -229,8 +230,8 @@ function queryInputOf(fx: QueryFixture): SheetInput {
 /** Mount the LIVE query face: the same component + props Macro.tsx gives its results. */
 function mountLiveQuery(fx: QueryFixture, face: "table" | "board", groupBy?: string, statistics?: import("../query/queryIr").QueryStatistics): HTMLElement {
   setDoc({
-    byId: { tbl: { id: "tbl", raw: fx.owner, collapsed: false, parent: null, page: "Sheet", children: [] } },
-    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["tbl"], format: "md", readOnly: false, guide: false }],
+    byId: { tbl: { id: "tbl", raw: fx.owner, collapsed: false, parent: null, page: "Sheet", children: [], ...blockNow() } },
+    pages: [{ name: "Sheet", kind: "page", title: "Sheet", preBlock: null, roots: ["tbl"], format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Sheet"],
     loaded: true,
   } as any);
@@ -239,7 +240,7 @@ function mountLiveQuery(fx: QueryFixture, face: "table" | "board", groupBy?: str
     const block = { ...dto(r.raw), id: `q${i}` };
     byPage.set(r.page, [...(byPage.get(r.page) ?? []), block]);
   });
-  const groups = [...byPage].map(([page, blocks]) => ({ page, kind: "page" as const, format: "md" as const, blocks }));
+  const groups = [...byPage].map(([page, blocks]) => ({ page, kind: "page" as const, format: "md" as const, blocks, ...readNow() }));
   const root = document.createElement("div");
   document.body.appendChild(root);
   disposers.push(

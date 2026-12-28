@@ -155,11 +155,11 @@ export function GraphVerification(): JSX.Element {
               {t("graph-verification-summary", { complete: current().complete ? 1 : 0, files: String(current().totalFiles), bytes: String(current().totalBytes) })}</p>
             <label class="diagnostics-preview">
               <span>{t("graph-verification-preview-file", { file: current().suggestedFileName })}</span>
-              <textarea readonly spellcheck={false} value={current().text} />
+              <textarea data-typed="none" readonly spellcheck={false} value={current().text} />
             </label>
             <label class="diagnostics-preview">
               <span>{t("graph-verification-report-from-the-other-device")}</span>
-              <textarea
+              <textarea data-typed="none"
                 spellcheck={false}
                 value={other()}
                 onInput={(event) => setOther(event.currentTarget.value)}

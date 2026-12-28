@@ -4,6 +4,7 @@
 // Zoom, Ctrl-K, sidebar, new tab, pane open and session restart must write no byte;
 // a zoom that must survive a restart is saved by position path and restored from it.
 // Exemplar for a zero-write navigation test: this file.
+import { blockNow, pageNow } from "./tests/shownNow.test.support";
 import { fromRow } from "./names";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -26,15 +27,15 @@ function loadNotes(prefix: string, opts: { withBeta?: boolean; betaRaw?: string 
   const withBeta = opts.withBeta ?? true;
   setDoc({
     byId: {
-      [a]: { id: a, raw: RAW.a, collapsed: false, parent: null, page: "Notes", children: [] },
+      [a]: { id: a, raw: RAW.a, collapsed: false, parent: null, page: "Notes", children: [], ...blockNow() },
       ...(withBeta ? {
-        [b]: { id: b, raw: opts.betaRaw ?? RAW.b, collapsed: false, parent: null, page: "Notes", children: [c] },
-        [c]: { id: c, raw: RAW.c, collapsed: false, parent: b, page: "Notes", children: [] },
+        [b]: { id: b, raw: opts.betaRaw ?? RAW.b, collapsed: false, parent: null, page: "Notes", children: [c], ...blockNow() },
+        [c]: { id: c, raw: RAW.c, collapsed: false, parent: b, page: "Notes", children: [], ...blockNow() },
       } : {}),
     },
     pages: [{
       name: "Notes", kind: "page", title: "Notes", preBlock: null,
-      roots: withBeta ? [a, b] : [a], format: "md", readOnly: false, guide: false, id: "pages/Notes.md",
+      roots: withBeta ? [a, b] : [a], format: "md", readOnly: false, guide: false, id: "pages/Notes.md", ...pageNow(),
     }],
     feed: ["Notes"],
     loaded: true,

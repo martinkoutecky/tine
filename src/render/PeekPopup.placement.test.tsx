@@ -1,3 +1,4 @@
+import { readNow } from "../tests/shownNow.test.support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
@@ -25,7 +26,7 @@ describe("GH #750: preview placement", () => {
       const anchor = document.createElement("a");
       host.append(anchor); document.body.append(host);
       anchor.getBoundingClientRect = () => ({ top: y, bottom: y + 20, left: 1200, right: 1250 }) as DOMRect;
-      const dispose = render(() => <PeekPopup anchor={() => anchor} blocks={() => []}
+      const dispose = render(() => <PeekPopup readAt={readNow().readAt} anchor={() => anchor} blocks={() => []}
         onPointerEnter={() => {}} onPointerLeave={() => {}} onDismiss={() => {}} />, host);
       try {
         await Promise.resolve();
@@ -48,7 +49,7 @@ describe("GH #750: preview placement", () => {
     let height = 120;
     laidOut(() => height);
     const [blocks, setBlocks] = createSignal<BlockDto[]>([]);
-    const dispose = render(() => <PeekPopup anchor={() => anchor} blocks={blocks}
+    const dispose = render(() => <PeekPopup readAt={readNow().readAt} anchor={() => anchor} blocks={blocks}
       onPointerEnter={() => {}} onPointerLeave={() => {}} onDismiss={() => {}} />, host);
     try {
       await Promise.resolve();
@@ -69,7 +70,7 @@ describe("GH #750: preview placement", () => {
     const anchor = document.createElement("a"); host.append(anchor);
     anchor.getBoundingClientRect = () => ({ top: 650, bottom: 670, left: 100 }) as DOMRect;
     const [blocks, setBlocks] = createSignal<BlockDto[]>([]);
-    const dispose = render(() => <PeekPopup anchor={() => anchor} blocks={blocks}
+    const dispose = render(() => <PeekPopup readAt={readNow().readAt} anchor={() => anchor} blocks={blocks}
       onPointerEnter={() => {}} onPointerLeave={() => {}} onDismiss={() => {}} />, host);
     try {
       await Promise.resolve();
@@ -94,7 +95,7 @@ describe("GH #750: preview placement", () => {
     const host = document.createElement("div"); document.body.append(host);
     const anchor = document.createElement("a"); host.append(anchor);
     anchor.getBoundingClientRect = () => ({ top: y, bottom: y + 20, left: 100 }) as DOMRect;
-    const dispose = render(() => <PeekPopup anchor={() => anchor} blocks={() => []}
+    const dispose = render(() => <PeekPopup readAt={readNow().readAt} anchor={() => anchor} blocks={() => []}
       onPointerEnter={() => {}} onPointerLeave={() => {}} onDismiss={() => {}} />, host);
     try {
       await Promise.resolve();

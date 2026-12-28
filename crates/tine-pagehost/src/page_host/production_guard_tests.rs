@@ -97,11 +97,27 @@ fn windows_junction_at_mkdir_recheck_keeps_cold_draft_then_retries() {
         assert_eq!(fs::read_dir(&outside).unwrap().count(), planted);
         assert!(!outside.join("pages/sub").exists() && !outside.join("sub").exists());
         // Remove only the junction, restore the original directory, then bind
-        // a fresh adapter to that restored directory before retrying the input.
+        // a fresh adapter to that restored directory and start again.
         fs::remove_dir(&swap).unwrap();
         fs::rename(&detached, &swap).unwrap();
         f = f.cold_reopen();
         f.host.fs.spell("c.md", "pages/sub/c.md");
+        // The page was never written, and a start cannot tell that from one
+        // deleted elsewhere: the save writes nothing and the page asks.
+        let events = f.host.events.len();
+        assert_eq!(f.host.start_save("c.md"), Disposition::Pending);
+        while f.host.job.is_some() {
+            f.host.advance_save();
+        }
+        assert!(!f.host.events[events..]
+            .iter()
+            .any(|event| matches!(event, Event::Published { .. })));
+        assert!(f.host.pages["c.md"].conflict && f.host.pages["c.md"].risk);
+        assert_eq!(f.host.pages["c.md"].buf, text(input));
+        assert!(!f.graph.join("pages/sub/c.md").exists());
+        // "Keep it": the listed text becomes the page.
+        let version = f.host.pages["c.md"].version;
+        f.send("c.md", RequestKind::Discard(version, Some(true)));
         assert_eq!(f.save("c.md"), Outcome::Published);
         assert_eq!(
             fs::read(f.graph.join("pages/sub/c.md")).unwrap(),
@@ -312,7 +328,7 @@ fn l8_02_raw_creation_rules_survive_failure_and_new_input_revokes_them() {
     );
     f.host.fs.store = Arc::downgrade(&store);
     let raw = text("title:: Hidden\n\n- raw\n");
-    f.host.fs.note_creation("c.md", raw.clone(), None, None);
+    f.host.fs.note_creation("c.md", raw.clone(), true, None);
     f.host
         .fs
         .faults

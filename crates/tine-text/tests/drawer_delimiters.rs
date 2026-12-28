@@ -321,6 +321,10 @@ fn property_frame_lines_keep_their_answers_for_every_consumer() {
     }
 }
 
+/// The refusal of an Org drawer with text behind `:END:`.
+const OWN_LINE: &str =
+    "This block has text after :END:. Put :END: on its own line, then try again.";
+
 /// Add inserts before the first own-region line whose trimmed text is a
 /// closer, padding kept; a closer with text after it is no insertion point.
 #[test]
@@ -347,7 +351,7 @@ fn org_add_finds_its_closer_through_the_owner() {
                 "Title\n:PROPERTIES:\n:ready: false\n:END: rest\nafter",
                 "new",
                 n,
-                "ERR Properties drawer has no parser-owned closer",
+                &format!("ERR {OWN_LINE}"),
             ),
         ],
         true,
@@ -372,5 +376,34 @@ fn sequential_ready_and_properties_toggles_keep_the_frame() {
             }
             assert_eq!(raw, start, "{key} {eol:?}");
         }
+    }
+}
+
+/// What the block-regions contract says of a drawer with text behind `:END:`:
+/// nothing is added to it, a value changes in place, removing the last row
+/// leaves the frame, and a page header with rows does not show the text.
+#[test]
+fn an_org_drawer_with_text_after_its_closer_is_kept_and_not_added_to() {
+    let refused = format!("ERR {OWN_LINE}");
+    for closer in [":END: x", ":END:x", ":end: x"] {
+        let raw = format!("T\n:PROPERTIES:\n:a: 1\n{closer}\nbody");
+        let set = raw.replace(":a: 1", ":a: N");
+        let empty = raw.replace(":a: 1\n", "");
+        check_writes(
+            &[
+                (true, &raw, "b", Some("N"), &refused),
+                (true, &raw, "a", Some("N"), &set),
+                (true, &raw, "a", None, &empty),
+            ],
+            true,
+        );
+        let shown = |part: &str| {
+            tine_text::page_preamble::preamble_content_range(part, true)
+                .map(|r| part[r.0..r.1].to_string())
+        };
+        let header = format!(":PROPERTIES:\n:a: 1\n{closer}");
+        assert_eq!(shown(&header), None, "{header:?}");
+        let own_line = header.replace(closer, ":END:\nx");
+        assert_eq!(shown(&own_line).as_deref(), Some("x"), "{own_line:?}");
     }
 }

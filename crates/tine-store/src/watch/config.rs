@@ -1,7 +1,10 @@
 //! Live config under the writer. Only external reads can reject a baseline.
 use super::*;
-use crate::model::{memory_graph::CONFIG_FILE, read_config_at, FileSource};
+use crate::model::{config_of_read, memory_graph::CONFIG_FILE, read_config_file};
+use std::{borrow::Cow, io};
 
+/// `last` is the stamp of the last reading taken in. One reading
+/// (`read_config_file`) gives what is remembered, announced and installed.
 pub(super) struct Observation {
     last: Option<Stamp>,
     from_file: bool,
@@ -13,14 +16,19 @@ pub(super) struct Change {
 }
 
 impl Observation {
-    pub(super) fn start(root: &Path) -> Mutex<Self> {
-        let last = stamp(&root.join(CONFIG_FILE));
+    /// From the reading the graph opened with.
+    pub(super) fn start(last: Option<Stamp>) -> Mutex<Self> {
         let from_file = last.is_some();
         Mutex::new(Self { last, from_file })
     }
 
-    fn install(&mut self, core: &Core, path: &Path) -> Result<bool, LoadError> {
-        let read = read_config_at(&FileSource::Disk, path, self.from_file);
+    fn install(
+        &mut self,
+        core: &Core,
+        path: &Path,
+        text: io::Result<Cow<str>>,
+    ) -> Result<bool, LoadError> {
+        let read = config_of_read(&core.graph.source, path, text, self.from_file);
         let Some((config, problem, source)) = read else {
             return Ok(false);
         };
@@ -42,33 +50,55 @@ impl Core {
         stamp(&path).map(|s| (path, s))
     }
 
-    pub(super) fn restore_config(&self, path: &Path) -> bool {
+    pub(super) fn restore_config(&self, path: &Path, rev: Option<&FileRev>) -> bool {
         if path != self.graph.root.join(CONFIG_FILE) {
             return false;
         }
-        self.commit_config(path, || stamp(path));
+        self.commit_config(path, rev);
         true
     }
 
-    // Restore stamps after installation. Own writes already checked their stamp.
-    pub(super) fn commit_config(&self, path: &Path, observed: impl FnOnce() -> Option<Stamp>) {
+    /// Take in the file whose revision `rev` the caller announces. `false`: the
+    /// file is another one by now, and is left for the next check to announce.
+    pub(super) fn commit_config(&self, path: &Path, rev: Option<&FileRev>) -> bool {
         let mut state = self.observation.lock().unwrap();
-        let _ = state.install(self, path);
-        state.last = observed();
+        let (current, text) = read_config_file(&self.graph.source, path);
+        if current.as_ref().and_then(Stamp::rev) != rev {
+            return false;
+        }
+        let _ = state.install(self, path, text);
+        state.last = current;
+        true
     }
 
-    pub(super) fn check_config(&self, scan: bool) -> Result<Option<Change>, LoadError> {
+    pub(super) fn check_config(&self, trigger: DiffTrigger) -> Result<Option<Change>, LoadError> {
         let path = self.graph.root.join(CONFIG_FILE);
         let mut state = self.observation.lock().unwrap();
         let old = state.last.as_ref();
-        let current = checked_stamp(&path, old);
+        let (mut current, mut text) = read_config_file(&self.graph.source, &path);
+        // Another program may be replacing the file: look once more.
+        if old.is_some() && current.as_ref().and_then(Stamp::rev).is_none() {
+            (current, text) = read_config_file(&self.graph.source, &path);
+        }
         let Some((kind, rev)) = byte_change(old, current.as_ref()) else {
             state.last = current;
             return Ok(None);
         };
-        let build_changed = match state.install(self, &path) {
+        let build_changed = match state.install(self, &path, text) {
             Ok(changed) => changed,
-            Err(e) if scan => return Err(e),
+            // A caller that asked is told; a background cycle keeps the config
+            // it has and goes on.
+            Err(e)
+                if matches!(
+                    trigger,
+                    DiffTrigger::Rescan
+                        | DiffTrigger::Recovery
+                        | DiffTrigger::Rebuild
+                        | DiffTrigger::Bytes
+                ) =>
+            {
+                return Err(e)
+            }
             Err(_) => return Ok(None),
         };
         state.last = current;
@@ -159,7 +189,7 @@ mod tests {
     }
 
     #[test]
-    fn commit_config_reuses_own_stamp_and_restore_stamps_after_install() {
+    fn commit_config_and_restore_remember_what_they_read() {
         let root = fs::canonicalize(temp_graph("commit")).unwrap();
         let config_path = root.join(CONFIG_FILE);
         fs::write(&config_path, "{:favorites [\"A\"]}\n").unwrap();
@@ -174,43 +204,42 @@ mod tests {
         )
         .unwrap();
         store.whole_graph().unwrap();
+        // The test writes the file in place, which the poller may read half-written.
+        store.watch.stop_background_for_test();
         let core = &store.watch.core;
 
-        // Own commit with a pre-checked stamp takes zero extra hashes or path stats.
+        // An own commit reads the file once and stamps nothing by path.
         let new_bytes = b"{:favorites [\"B\"]}\n";
         fs::write(&config_path, new_bytes).unwrap();
-        let supplied = stamp(&config_path);
+        let supplied = FileRev::from_bytes(new_bytes);
+        let remembered = || {
+            let state = core.observation.lock().unwrap();
+            state.last.as_ref().and_then(Stamp::rev).cloned()
+        };
         let hashes_before = STAMP_HASHES.with(|c| c.get());
         let stats_before = STAMPS_BY_PATH.with(|c| c.get());
-        core.commit_config(&config_path, || supplied.clone());
+        assert!(core.commit_config(&config_path, Some(&supplied)));
         assert_eq!(STAMP_HASHES.with(|c| c.get()) - hashes_before, 0);
         assert_eq!(STAMPS_BY_PATH.with(|c| c.get()) - stats_before, 0);
         assert_eq!(store.config().favorites, ["B"]);
-        assert_eq!(core.observation.lock().unwrap().last, supplied);
+        assert_eq!(remembered(), Some(supplied));
 
-        // Even on layout refusal, commit_config still records the supplied stamp.
-        fs::write(&config_path, "{:pages-directory \"blocker/sub\"}\n").unwrap();
-        let refused_stamp = stamp(&config_path);
-        core.commit_config(&config_path, || refused_stamp.clone());
+        // Even on layout refusal, commit_config still remembers what it read.
+        let refused = "{:pages-directory \"blocker/sub\"}\n";
+        fs::write(&config_path, refused).unwrap();
+        let refused = FileRev::from_bytes(refused.as_bytes());
+        assert!(core.commit_config(&config_path, Some(&refused)));
         assert_eq!(store.config().favorites, ["B"]);
-        assert_eq!(core.observation.lock().unwrap().last, refused_stamp);
+        assert_eq!(remembered(), Some(refused));
 
-        // restore_config ignores non-config paths and stamps lazily after install for config.
-        assert!(!core.restore_config(&root.join("pages/Other.md")));
-        fs::write(&config_path, "{:favorites [\"C\"]}\n").unwrap();
-        let hashes_before = STAMP_HASHES.with(|c| c.get());
-        assert!(core.restore_config(&config_path));
-        assert_eq!(STAMP_HASHES.with(|c| c.get()) - hashes_before, 1);
+        // restore_config ignores non-config paths and takes the restored file in.
+        assert!(!core.restore_config(&root.join("pages/Other.md"), None));
+        let restored = "{:favorites [\"C\"]}\n";
+        fs::write(&config_path, restored).unwrap();
+        let restored = FileRev::from_bytes(restored.as_bytes());
+        assert!(core.restore_config(&config_path, Some(&restored)));
         assert_eq!(store.config().favorites, ["C"]);
-        assert_eq!(
-            core.observation
-                .lock()
-                .unwrap()
-                .last
-                .as_ref()
-                .and_then(Stamp::rev),
-            Some(&FileRev::from_bytes(b"{:favorites [\"C\"]}\n"))
-        );
+        assert_eq!(remembered(), Some(restored));
 
         // Own mismatch enters the raced branch without advancing the config observation.
         let id = FileId::from(CONFIG_FILE.to_owned());
@@ -218,6 +247,115 @@ mod tests {
         let raced = core.note_own(&[(id, Some(stale_rev))], &HashMap::new());
         assert!(raced.contains(&config_path));
 
+        store.close();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A settings file written by another program while a restore takes the
+    /// restored one in is in force after the next check.
+    #[test]
+    fn a_config_written_while_a_restore_reads_it_is_not_missed() {
+        let root = fs::canonicalize(temp_graph("restore-race")).unwrap();
+        let path = root.join(CONFIG_FILE);
+        fs::write(&path, "{:favorites [\"A\"]}\n").unwrap();
+        let (store, _, _) = Store::open(&root, OpenOptions::default()).unwrap();
+        store.whole_graph().unwrap();
+        store.watch.stop_background_for_test();
+        let core = &store.watch.core;
+        fs::write(&path, "{:favorites [\"B\"]}\n").unwrap();
+        let restored = FileRev::from_bytes(b"{:favorites [\"B\"]}\n");
+        std::thread::scope(|scope| {
+            // Holds the restore between its read of the file and its end.
+            let served = core.config.read().unwrap();
+            scope.spawn(|| core.restore_config(&path, Some(&restored)));
+            while core.graph.current_config().favorites != ["B"] {
+                std::thread::yield_now();
+            }
+            fs::write(&path, "{:favorites [\"C\"]}\n").unwrap();
+            drop(served);
+        });
+        store.refresh(crate::Depth::Stamps).unwrap();
+        assert_eq!(store.config().favorites, ["C"]);
+        store.close();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Another program writes the file, in place, while Tine reads it next.
+    fn write_during_next_read(path: &Path, text: &'static str) {
+        let path = path.to_owned();
+        crate::model::READ_PARSE_BYTES_HOOK.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move || fs::write(path, text).unwrap()));
+        });
+    }
+
+    fn open_without_watcher(root: &Path) -> Store {
+        let (store, _, _) = Store::open(root, OpenOptions::default()).unwrap();
+        store.whole_graph().unwrap();
+        store.watch.stop_background_for_test();
+        store
+    }
+
+    /// What is announced and remembered is what was read: a file written while
+    /// Tine looks, and then put back, is in force as it is in the end.
+    #[test]
+    fn a_config_written_while_a_check_reads_it_is_announced_as_read() {
+        let root = fs::canonicalize(temp_graph("check-race")).unwrap();
+        let path = root.join(CONFIG_FILE);
+        let (b, c) = ("{:favorites [\"B\"]}\n", "{:favorites [\"C\"]}\n");
+        fs::write(&path, "{:favorites [\"A\"]}\n").unwrap();
+        let store = open_without_watcher(&root);
+        let subscription = store.subscribe();
+        fs::write(&path, b).unwrap();
+        write_during_next_read(&path, c);
+        store.refresh(crate::Depth::Stamps).unwrap();
+        assert_eq!(store.config().favorites, ["C"]);
+        let announced = subscription.try_recv().unwrap().unwrap().files;
+        fs::write(&path, b).unwrap();
+        store.refresh(crate::Depth::Stamps).unwrap();
+        assert_eq!(store.config().favorites, ["B"]);
+        assert_eq!(announced[0].2, Some(FileRev::from_bytes(c.as_bytes())));
+        store.close();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The same around Tine's own write: the saved setting stays in force.
+    #[test]
+    fn a_config_written_while_a_save_reads_it_back_does_not_stay_in_force() {
+        let root = fs::canonicalize(temp_graph("own-race")).unwrap();
+        let path = root.join(CONFIG_FILE);
+        let saved = "{:favorites [\"B\"]}\n";
+        fs::write(&path, "{:favorites [\"A\"]}\n").unwrap();
+        let store = open_without_watcher(&root);
+        fs::write(&path, saved).unwrap();
+        write_during_next_read(&path, "{:favorites [\"C\"]}\n");
+        let own = [(
+            FileId::from(CONFIG_FILE.to_owned()),
+            Some(FileRev::from_bytes(saved.as_bytes())),
+        )];
+        let raced = store.watch.core.note_own(&own, &HashMap::new());
+        fs::write(&path, saved).unwrap();
+        store.refresh(crate::Depth::Stamps).unwrap();
+        assert_eq!(store.config().favorites, ["B"]);
+        assert!(
+            raced.contains(&path),
+            "the other program's text is looked at"
+        );
+        store.close();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// A file delivered between the open's reading and the watcher's start.
+    #[test]
+    fn a_config_written_while_the_graph_opens_is_not_missed() {
+        let root = fs::canonicalize(temp_graph("open-race")).unwrap();
+        let path = root.join(CONFIG_FILE);
+        fs::write(&path, "{:favorites [\"A\"]}\n").unwrap();
+        let graph = Arc::new(crate::model::Graph::open(&root));
+        fs::write(&path, "{:favorites [\"B\"]}\n").unwrap();
+        let store = Store::from_graph_for_tests(graph);
+        store.watch.stop_background_for_test();
+        store.refresh(crate::Depth::Stamps).unwrap();
+        assert_eq!(store.config().favorites, ["B"]);
         store.close();
         fs::remove_dir_all(root).unwrap();
     }

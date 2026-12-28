@@ -3,7 +3,7 @@
 //! `set_favorites` (20d986e67), and read back through GraphMeta.
 use std::fs;
 use tine_base::format::Format;
-use tine_ops::config;
+use tine_ops::config::{self, FavoritesChange};
 use tine_store::Store;
 
 fn graph(label: &str, config_edn: Option<&str>) -> (std::path::PathBuf, Store) {
@@ -17,6 +17,26 @@ fn graph(label: &str, config_edn: Option<&str>) -> (std::path::PathBuf, Store) {
     (root, store)
 }
 
+/// The changes that lead from the favorites on disk to exactly `names`, with
+/// `page` recorded as the Favorites page first when one is given.
+pub(crate) fn replace_favorites(
+    store: &Store,
+    names: &[String],
+    page: Option<&str>,
+) -> std::io::Result<()> {
+    if let Some(page) = page {
+        let page = page.to_owned();
+        FavoritesChange::StartPage { page }.apply(store)?;
+    }
+    // Removing nothing answers the list on disk.
+    let remove = |names| FavoritesChange::Remove { names }.apply(store);
+    remove(remove(Vec::new())?)?;
+    for name in names.iter().cloned() {
+        FavoritesChange::Add { name }.apply(store)?;
+    }
+    Ok(())
+}
+
 fn written(root: &std::path::Path) -> String {
     fs::read_to_string(root.join("logseq/config.edn")).unwrap()
 }
@@ -27,7 +47,7 @@ fn favorites_page_key_is_written_with_membership_like_master() {
     // Master's two writes on `{}`: the page key inserted after `{`, then the
     // membership vector inserted after `{` in front of it.
     let (root, store) = graph("empty", Some("{}\n"));
-    config::set_favorites(&store, &["A".into()], Some("Favorites")).unwrap();
+    replace_favorites(&store, &["A".into()], Some("Favorites")).unwrap();
     assert_eq!(
         written(&root),
         "{\n :favorites [\"A\"]\n\n :tine/favorites-page \"Favorites\"\n}\n"
@@ -39,7 +59,7 @@ fn favorites_page_key_is_written_with_membership_like_master() {
     assert_eq!(meta.favorites_page.as_deref(), Some("Favorites"));
 
     // Replacing keeps one key, the rest of the file, and escapes the name.
-    config::set_favorites(&store, &["A".into(), "B".into()], Some("od\"d")).unwrap();
+    replace_favorites(&store, &["A".into(), "B".into()], Some("od\"d")).unwrap();
     let text = written(&root);
     assert_eq!(
         text,
@@ -52,7 +72,7 @@ fn favorites_page_key_is_written_with_membership_like_master() {
     );
 
     // Membership-only writes leave the page key alone.
-    config::set_favorites(&store, &[], None).unwrap();
+    replace_favorites(&store, &[], None).unwrap();
     assert_eq!(
         written(&root),
         "{\n :favorites []\n\n :tine/favorites-page \"od\\\"d\"\n}\n"
@@ -65,7 +85,7 @@ fn favorites_page_key_preserves_unknown_keys_and_comments() {
     let _integration_guard = crate::integration_lock();
     let input = "{ ; keep me\n :favorites [\"Old\"]\n :unrelated 42}\n";
     let (root, store) = graph("typical", Some(input));
-    config::set_favorites(&store, &["New".into()], Some("Favorites")).unwrap();
+    replace_favorites(&store, &["New".into()], Some("Favorites")).unwrap();
     assert_eq!(
         written(&root),
         "{\n :tine/favorites-page \"Favorites\"\n ; keep me\n :favorites [\"New\"]\n :unrelated 42}\n"
@@ -197,7 +217,7 @@ fn any_existing_value_shape_is_replaced_whole_and_the_file_stays_parsable() {
         ("comments-only", "; nothing but a comment {"),
     ] {
         let (root, store) = graph(label, Some(input));
-        config::set_favorites(&store, &["A".into(), "B \"q\"".into()], Some("Favs")).unwrap();
+        replace_favorites(&store, &["A".into(), "B \"q\"".into()], Some("Favs")).unwrap();
         let text = written(&root);
         let forms = strict_top_map(&text).unwrap_or_else(|e| panic!("{label}: {e}\n{text}"));
         assert_eq!(
@@ -233,7 +253,7 @@ fn a_config_it_cannot_edit_safely_is_refused_unchanged() {
         ("unterminated", "{:favorites [\"A\"\n"),
     ] {
         let (root, store) = graph(label, Some(input));
-        let error = config::set_favorites(&store, &["A".into()], Some("Favs")).unwrap_err();
+        let error = replace_favorites(&store, &["A".into()], Some("Favs")).unwrap_err();
         assert_eq!(
             error.kind(),
             std::io::ErrorKind::InvalidData,
@@ -270,5 +290,34 @@ fn every_config_writer_inserts_into_the_map_not_a_brace_in_a_comment() {
         assert!(value_of(&forms, key).is_some(), "{key} missing\n{text}");
     }
     assert!(text.starts_with("; a { in a comment\n"), "{text}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A change is applied to the list on disk, so a favorite another program
+/// added since the window read it is kept, and a removed one stays removed.
+#[test]
+fn a_favorites_change_keeps_what_another_program_wrote_meanwhile() {
+    let _integration_guard = crate::integration_lock();
+    let (root, store) = graph("outside", Some("{:favorites [\"A\" \"B\"]}\n"));
+    let outside = |names: &str| {
+        let text = format!("{{:favorites [{names}]}}\n");
+        fs::write(root.join("logseq/config.edn"), text).unwrap();
+    };
+    let change = |change: FavoritesChange| change.apply(&store).unwrap();
+    let name = |name: &str| name.to_owned();
+    outside("\"A\" \"B\" \"Outside\"");
+    let list = change(FavoritesChange::Add { name: name("C") });
+    assert_eq!(list, ["A", "B", "Outside", "C"]);
+    outside("\"A\" \"Outside\" \"C\"");
+    let names = vec![name("A")];
+    assert_eq!(change(FavoritesChange::Remove { names }), ["Outside", "C"]);
+    outside("\"Outside\" \"C\" \"D\"");
+    let before = Some(name("Outside"));
+    let list = change(FavoritesChange::Move {
+        name: name("D"),
+        before,
+    });
+    assert_eq!(list, ["D", "Outside", "C"]);
+    assert_eq!(written(&root), "{:favorites [\"D\" \"Outside\" \"C\"]}\n");
     fs::remove_dir_all(root).unwrap();
 }

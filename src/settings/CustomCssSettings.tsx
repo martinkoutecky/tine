@@ -1,7 +1,7 @@
 import { settings } from "../prefs/settingsForm";
 import { settingHint } from "../prefs/settingsForm";
 import { Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { customCssDisabled, setCustomCssDisabled } from "../prefs/themes";
+import { customCssDisabled, toggleCustomCssDisabled } from "../prefs/themes";
 import { ownedWhen, readOwned } from "../owned";
 import { openCssEditor, openCssInDefaultApp } from "../prefs/cssEditor";
 import { t } from "../i18n";
@@ -49,7 +49,7 @@ export function CustomCssSettings(): JSX.Element {
         setting={settings["settings-search-disable-custom-css"]}
 
       >
-        <Toggle on={customCssDisabled()} onClick={() => setCustomCssDisabled(!customCssDisabled())} />
+        <Toggle on={customCssDisabled()} onClick={toggleCustomCssDisabled} />
       </Field>
       <Show when={desktop()}>
         <Field

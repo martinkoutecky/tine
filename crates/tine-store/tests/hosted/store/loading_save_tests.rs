@@ -225,7 +225,6 @@ fn ready_diagnostics_include_timings_before_deferred_publication() {
 
 fn doc(name: &str, text: &str) -> PageDto {
     PageDto {
-        stamp: None,
         name: name.into(),
         kind: PageKind::Page,
         title: name.into(),
@@ -671,7 +670,7 @@ fn a_page_held_unindexed_through_the_launch_install_still_refuses_a_twin() {
             .as_u64()
             .unwrap();
         let id = PageId::from(id);
-        let opened_res = writer.open(session, 1, &id, name).unwrap();
+        let opened_res = writer.open(session, 1, &id).unwrap();
         let key = serde_json::to_value(&opened_res).unwrap()["key"]
             .as_str()
             .unwrap()

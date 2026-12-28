@@ -272,96 +272,81 @@ fn static_scheme_partition_is_the_checked_in_one() {
     assert!(policy["schemes"].is_object());
 }
 
-/// Golden answers of the static export rule: (input, anchor, media), where
-/// `None` refuses and `Some` is the exact borrowed text emitted.
+/// Golden answers of the browser-address rule: `None` refuses and `Some` is the
+/// exact borrowed text emitted.
 #[test]
-fn export_url_golden_answers() {
+fn browser_href_golden_answers() {
     let padded = " https://ok.test ";
-    let cases: &[(&str, Option<&str>, Option<&str>)] = &[
+    let cases: &[(&str, Option<&str>)] = &[
         // Relative paths and fragments, colons after the first `/ ? #`.
-        ("#part", Some("#part"), Some("#part")),
-        ("/a", Some("/a"), Some("/a")),
-        (
-            "../assets/x.png",
-            Some("../assets/x.png"),
-            Some("../assets/x.png"),
-        ),
-        ("docs/a:b", Some("docs/a:b"), Some("docs/a:b")),
-        ("?q=a:b", Some("?q=a:b"), Some("?q=a:b")),
-        ("foo%3Abar", Some("foo%3Abar"), Some("foo%3Abar")),
-        ("a%3Ab", None, None),
-        ("C%3Adocs/note.txt", None, None),
-        ("/C:docs/note.txt", None, None),
-        ("%2FC:docs/note.txt", None, None),
-        ("//C:docs/note.txt", None, None),
-        ("\\C:docs\\note.txt", None, None),
-        (
-            "assets/x%ZZ.png",
-            Some("assets/x%ZZ.png"),
-            Some("assets/x%ZZ.png"),
-        ),
+        ("#part", Some("#part")),
+        ("/a", Some("/a")),
+        ("../assets/x.png", Some("../assets/x.png")),
+        ("docs/a:b", Some("docs/a:b")),
+        ("?q=a:b", Some("?q=a:b")),
+        ("foo%3Abar", Some("foo%3Abar")),
+        ("a%3Ab", None),
+        ("C%3Adocs/note.txt", None),
+        ("/C:docs/note.txt", None),
+        ("%2FC:docs/note.txt", None),
+        ("//C:docs/note.txt", None),
+        ("\\C:docs\\note.txt", None),
+        ("assets/x%ZZ.png", Some("assets/x%ZZ.png")),
         // Web schemes in any ASCII case, with or without a host.
         (
             "https://ok.test/a?b=1&x=2",
             Some("https://ok.test/a?b=1&x=2"),
-            Some("https://ok.test/a?b=1&x=2"),
         ),
-        (
-            "HTTPS://ok.test",
-            Some("HTTPS://ok.test"),
-            Some("HTTPS://ok.test"),
-        ),
-        (padded, Some("https://ok.test"), Some("https://ok.test")),
-        ("https:#part", Some("https:#part"), Some("https:#part")),
-        ("http:", Some("http:"), Some("http:")),
-        ("http://[", Some("http://["), Some("http://[")),
-        // Contact schemes link but are never media.
-        ("mailto:a@b.c", Some("mailto:a@b.c"), None),
-        ("MAILTO:x", Some("MAILTO:x"), None),
-        ("tel:123", Some("tel:123"), None),
-        ("TeL:42", Some("TeL:42"), None),
-        ("\u{85}tel:123\u{85}", Some("tel:123"), None),
+        ("HTTPS://ok.test", Some("HTTPS://ok.test")),
+        (padded, Some("https://ok.test")),
+        ("https:#part", Some("https:#part")),
+        ("http:", Some("http:")),
+        ("http://[", Some("http://[")),
+        // Contact schemes.
+        ("mailto:a@b.c", Some("mailto:a@b.c")),
+        ("MAILTO:x", Some("MAILTO:x")),
+        ("tel:123", Some("tel:123")),
+        ("TeL:42", Some("TeL:42")),
+        ("\u{85}tel:123\u{85}", Some("tel:123")),
         // Empty, network paths, backslashes and ASCII controls.
-        ("", None, None),
-        ("   ", None, None),
-        ("//host/x", None, None),
-        (" //host", None, None),
-        ("a\\b", None, None),
-        ("/\\host", None, None),
-        ("\u{0}x", None, None),
-        ("a\u{7f}b", None, None),
-        ("h\tttps://ok.test", None, None),
-        ("\u{feff}tel:123", None, None),
+        ("", None),
+        ("   ", None),
+        ("//host/x", None),
+        (" //host", None),
+        ("a\\b", None),
+        ("/\\host", None),
+        ("\u{0}x", None),
+        ("a\u{7f}b", None),
+        ("h\tttps://ok.test", None),
+        ("\u{feff}tel:123", None),
         // Malformed or empty names and every other scheme.
-        (":x", None, None),
-        ("1:x", None, None),
-        ("a b:c", None, None),
-        ("a:b", None, None),
-        ("C:/docs/a.pdf", None, None),
-        ("https :x", None, None),
-        ("sms:1", None, None),
-        ("ftp://host/x", None, None),
-        ("file:///tmp/x", None, None),
-        ("tine:foo", None, None),
-        ("data:image/png;base64,QQ==", None, None),
-        ("javascript:x", None, None),
-        ("vbscript:x", None, None),
-        ("httpss:x", None, None),
-        ("mail:x", None, None),
+        (":x", None),
+        ("1:x", None),
+        ("a b:c", None),
+        ("a:b", None),
+        ("C:/docs/a.pdf", None),
+        ("https :x", None),
+        ("sms:1", None),
+        ("ftp://host/x", None),
+        ("file:///tmp/x", None),
+        ("tine:foo", None),
+        ("data:image/png;base64,QQ==", None),
+        ("javascript:x", None),
+        ("vbscript:x", None),
+        ("httpss:x", None),
+        ("mail:x", None),
     ];
-    for &(input, anchor, media) in cases {
-        let read = ExportUrl::read(input);
-        assert_eq!(read.as_ref().map(|u| u.url), anchor, "anchor {input:?}");
-        assert_eq!(read.and_then(ExportUrl::media), media, "media {input:?}");
+    for &(input, want) in cases {
+        assert_eq!(browser_href(input), want, "{input:?}");
     }
     // The answer borrows the caller's text: no copy, no case change.
-    let got = ExportUrl::read(padded).and_then(ExportUrl::media).unwrap();
+    let got = browser_href(padded).unwrap();
     assert!(std::ptr::eq(got.as_ptr(), padded[1..].as_ptr()));
     // The whole string is read: a control byte past the interactive bound
     // still refuses, and a long relative path is still a path.
     let long = "a".repeat(4096);
-    assert!(ExportUrl::read(&long).is_some());
-    assert!(ExportUrl::read(&format!("{long}\u{1}")).is_none());
+    assert!(browser_href(&long).is_some());
+    assert!(browser_href(&format!("{long}\u{1}")).is_none());
 }
 
 #[test]

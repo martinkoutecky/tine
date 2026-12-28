@@ -2,7 +2,8 @@
  * The margin and compact views read its groups; commands and visible controls
  * walk that same order. A step scans at most the page's threads, reveals only
  * the target's ancestor path/window, and requests the existing live composer.
- * No graph reads or writes, except the ordinary persisted ancestor expansion.
+ * No graph reads or writes, except the step command's ordinary persisted
+ * ancestor expansion; showing a thread for a reveal writes nothing.
  * Mounted scopes register their host and release it on unmount. */
 import { createContext, createMemo, createSignal, useContext, type Accessor } from "solid-js";
 import type { CommentIndex } from "./commentIndex";
@@ -21,7 +22,8 @@ export interface CommentReview {
   order(): readonly string[];
   canMove(step: 1 | -1, from?: string): boolean;
   move(step: 1 | -1, from?: string): void;
-  /** Bring thread `id`'s passage on screen; the surface that shows its block, if one does. */
+  /** Bring thread `id`'s passage on screen where its block is drawn open (it writes nothing); the surface
+   *  that shows it, if one does. */
   show(id: string): string | undefined;
   focus(id: string): void;
   registerRow(parent: string, row: HTMLElement, surface: string): () => void;
@@ -58,6 +60,8 @@ export function createCommentReview(index: CommentIndex, shown: Accessor<boolean
       if (!id || !host) return;
       endEdit("page-navigation");
       if (editingId() !== null) return;
+      const parent = node(id)?.parent;
+      if (parent) expandAncestors(parent);
       const surface = review.show(id);
       if (surface !== undefined) focusCommentReply(id, surface, true);
     },
@@ -65,7 +69,6 @@ export function createCommentReview(index: CommentIndex, shown: Accessor<boolean
       const parent = node(id)?.parent;
       if (!parent || !host || !parents().has(parent)) return;
       revealCommentMargin();
-      expandAncestors(parent);
       revealOutlineBlock(parent, host);
       setCurrent(id);
       const entry = rows.get(parent), row = entry?.row;

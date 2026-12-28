@@ -35,8 +35,10 @@ export interface AssetMarkdownOptions {
 
 /** Asset target relative to the file that owns the edited block, matching
  * Logseq's file-graph insertion behavior. New/unresolved pages retain the
- * conventional pages/ fallback (`../assets/`). */
-export function assetRelativeTarget(name: string, pagePath?: string): string {
+ * conventional pages/ fallback (`../assets/`). A `%` is written as `%25`, as the
+ * native writer does (`asset_destination`): the reader decodes the name once. */
+export function assetRelativeTarget(stored: string, pagePath?: string): string {
+  const name = stored.replace(/%/g, "%25");
   if (!pagePath) return `../assets/${name}`;
   const parts = pagePath
     .replace(/\\/g, "/")

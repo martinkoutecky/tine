@@ -54,8 +54,10 @@ function load(name: string, mine: string[]) {
 describe("an external change declined mid-edit is replayed (GH #337)", () => {
   let version = 5000;
   /** The host's push of P's new disk text, as the native host mails it. */
+  /** The core keeps the key of a block rewritten in its place. */
   const pushed = (raws: string[]) => {
     const dto = page("P", raws);
+    loadedPage("P")!.roots.forEach((id, at) => { dto.blocks[at].id = id; });
     host.deliver({ key: dto.id, answer: null, page: mailPage(++version, dto) });
   };
   /** P open in the host for the editor (its Open answered). */

@@ -3,7 +3,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { backend } from "../interface/backend";
-import type { BlockDto, RefGroup } from "../types";
+import type { BlockDto, WireGroup } from "../types";
 import { ReferenceSection } from "../references/view/LinkedReferences";
 import { StaleReferenceCount } from "../references/view/StaleReferenceCount";
 import { resetReferenceSectionState } from "../references/referenceSectionState";
@@ -15,7 +15,7 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); resetReferenceSectionState(); vi.restoreAllMocks(); });
 
 it("puts Collapse all in the header row, left of the copy and filter buttons", async () => {
-  const groups: RefGroup[] = ["A", "B"].map((page) => ({ page, kind: "page", blocks: [block(page)] }));
+  const groups: WireGroup[] = ["A", "B"].map((page) => ({ page, kind: "page", blocks: [block(page)] }));
   vi.spyOn(backend(), "getBacklinks").mockResolvedValue({ rev: "0", answer: groups });
   const root = document.body.appendChild(document.createElement("div"));
   const dispose = render(() => <ReferenceSection name="Target" unlinked={false} />, root);

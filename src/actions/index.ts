@@ -29,8 +29,9 @@
  * The writes (`cycleSelectionTasks`, `indentSelection`, `outdentSelection`,
  * `deleteSelection`, `mergeSelection`, `setSelectionHeading`,
  * `moveSelectionItems`) read the selection here and hand the blocks to the
- * document's verbs; `commandTargetIds(false, pointerId)` names the blocks a heading
- * command acts on.
+ * document's verbs; `writeTargetIds(top, reach, pointerId)` names the blocks for a command that writes, as `commandTargetIds`.
+ * Each asks first whether another program changed them since they were chosen: then nothing is written, a notice says
+ * so and the selection ends.
  *
  * The cell selection: `cellSel(gridId?)` is the selected cells (a cell, range or seam) or null; with a grid id it
  * wakes only that grid's readers. `selectCells(sel)` installs one: the block selection is cleared and the edit ends
@@ -46,7 +47,7 @@
  * Which command a key names: `installBindings(commands, overrides)` builds the one ranked binding table;
  * `commandFor(e, ctx)` and `editorCommandFor(e)` resolve a single chord against it,
  * `eventToBindingString` names an event as a binding, `shortcutBindingsConflict` compares two bindings, and
- * `isTabLikeEvent`, `isPermittedTabGesture` and `isWebviewReloadChord` classify an event.
+ * `isPermittedTabGesture` says whether an event is a bare Tab; `editorKey(e)` reads a key once for a block editor.
  * `textFieldOf(target)` finds a form field or editing host in O(DOM depth); `hasTextCaret(target)`
  * checks for a text caret at the target, with an O(DOM depth) attribute fallback.
  *
@@ -61,13 +62,13 @@ export { ownSelectionSurface, selectionScope, selectedIds, singleSelectedId, isS
   extendSelectionTo, hasSelection, blankOutlineSelection, moveSelection, selectBlockSubtree,
   expandBlockSelection, topSelected, selectionMarkdown } from "./selection";
 export { cycleSelectionTasks, indentSelection, outdentSelection, deleteSelection, mergeSelection, moveSelectionItems,
-  setSelectionHeading, commandTargetIds, paneSurface, surfacePane, selectCells, clearCellSelection } from "./selection";
+  setSelectionHeading, commandTargetIds, writeTargetIds, paneSurface, surfacePane, selectCells, clearCellSelection } from "./selection";
 export { cellSel, replaceCellSelection, type CellSel, type ColSeamSel, type RangeSel, type RowSeamSel, type SheetCellCtx, type SheetPoint, type SheetSel } from "./cellSelection";
 export { cellOwner, cellIsSelected, cellIsInLegacyRange, cellIsInRange } from "./cellSelection";
 export { sheetSurfaceKey, querySurfaceKey, editingInSheet, enclosingSheetSurface } from "./cellSelection";
-export { commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict, isTabLikeEvent,
-  isPermittedTabGesture, isWebviewReloadChord, setKeybindingsSuspended, textFieldOf, hasTextCaret } from "./keys";
-export { primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takeTextPress } from "./press";
+export { commandFor, editorCommandFor, eventToBindingString, shortcutBindingsConflict,
+  isPermittedTabGesture, setKeybindingsSuspended, textFieldOf, hasTextCaret } from "./keys";
+export { movedPastOutlinePress, primaryPress, sheetControlAt, sidebarControlAt, takeBulletPress, takeTextPress } from "./press";
 export { bindLiveOutlineSelection, bindOutlineSelection, createOutlineOwner, OutlineBlankOwner, registerOutlineBlankZone } from "./outlinePress";
 export { installMiddleClickPasteGuard } from "./middleClickPaste";
 export { dropSelection, setDragSelectionSuppressed } from "./dragSelectionGuard";
@@ -79,16 +80,16 @@ export { paneSel, samePaneTarget, exitPaneSelect, takeBlockSelectionForPaneRetur
 export { installEdgeSwipe } from "./edgeSwipe";
 export { createCollapsedRevision } from "./collapsedRevision";
 export { bindingAlternatives, shortcutValue } from "./shortcutBindings";
-export { clearResultFolds, copiesIn, copyIn, embedView, fileView, folded, resultView, setFolds, type FoldCopy, type FoldView } from "./fold";
+export { clearResultFolds, shownFolds, copiesIn, copyIn, embedView, fileView, folded, resultView, setFolds, type FoldCopy, type FoldView } from "./fold";
 export { focusPageTrailing } from "./pageTrailing";
 export { beginRowReorderDrag, rowReorderClickSuppressed, type RowDropTarget } from "./rowReorder";
 export { beginDrag, beginEditGesture, bulletDragMoved, dragId, dropInd } from "./blockGestures";
 export { followBlockSwipe } from "./blockSwipeWiring";
 export { LONG_PRESS_DELAY, createLongPress, isLongPressContextMenu } from "./longPress";
 export { bindRowHost, bindRowPosition, rowPosition, rowPositionOf, selectAtPosition, type RowHost } from "./embedRowHost";
-export { installBlockSelectionDrag } from "./blockDrag";
+export { endTextDrag } from "./blockDrag";
 export { copyRich, normalizeClipboardText, readClipboardText, writeClipboardAssetFile, writeClipboardImage, writeClipboardText, writeClipboardTextStrict } from "./clipboard";
-export { bindCollapseCommandSurface, collapseCommandRow, queryResultFolds, queryResultLists, registerQueryResultFold, registerQueryResultList, type QueryResultList } from "./collapseCommandSurface";
+export { bindCollapseCommandSurface, collapseCommandRow, createQueryResultList, queryResultFolds, queryResultLists, registerQueryResultFold, registerQueryResultList, type QueryResultList } from "./collapseCommandSurface";
 export { opensRowContextMenu, shouldOpenBlockContextMenu, shouldOpenTextContextMenu } from "./contextMenuPolicy";
 export { ctrlArrowAlias, editorKey, type EditorNavigationKey, type EditorOriginalKey } from "./ctrlArrowAlias";
 export { blurFocusedEditor, dispatchFocusedEditorCommand, focusedEditorCommandBridge, registerFocusedEditorCommandBridge, type MobileEditorCommandId } from "./editorCommandBridge";

@@ -185,10 +185,6 @@ pub enum QueryHit {
         /// names are not unique enough to recover it after a duplicate-name hit.
         #[cfg_attr(feature = "ts", ts(type = "string"))]
         path: PageId,
-        /// The source page's outline stamp, as on a result group.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        #[cfg_attr(feature = "ts", ts(optional))]
-        stamp: Option<String>,
         /// Matched block.
         block: BlockDto,
         /// Margin-comment thread membership, including unquoted replies.

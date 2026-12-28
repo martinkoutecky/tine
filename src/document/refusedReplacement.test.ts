@@ -166,6 +166,7 @@ describe("the PDF-notes refresh never drops a highlight write it declined", () =
     install(file(notes, "pages/hls__paper.md", ["old note"], "page"));
     await editing(notes);
     const disk = file(notes, "pages/hls__paper.md", ["old note", "new highlight"], "page");
+    disk.blocks[0].id = loadedPage(notes)!.roots[0]; // the note is still there, so it has its key
     const read = vi.spyOn(backend(), "getPageByPath");
     await publishOwnPage(notes);
     expect(read).not.toHaveBeenCalled();

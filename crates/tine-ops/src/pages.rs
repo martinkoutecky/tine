@@ -1291,9 +1291,7 @@ fn merged_survivor(
     let (dst_text, dst_rev) = store.read_text(&dst.file())?;
     let format = Format::from_path(src.as_str().as_ref());
     for (id, text) in [(src, &src_text), (dst, &dst_text)] {
-        if tine_text::vcs_markers::has_vcs_anchor(text.as_bytes())
-            && !tine_text::vcs_markers::vcs_conflict_markers(text, format).is_empty()
-        {
+        if !tine_text::vcs_markers::vcs_conflict_markers(text, format).is_empty() {
             return Err(RewriteBlocked::MergeConflictMarkers {
                 file: id.as_str().into(),
             }

@@ -64,6 +64,7 @@ export const PUBLISHED_ANSWERED_METHODS = [
 ] as const;
 
 export const PUBLISHED_CONSTANT_METHODS = [
+  "fileName",
   "graphBindingGeneration",
   "appPlatform",
   "localClock",
@@ -80,6 +81,9 @@ export const PUBLISHED_CONSTANT_METHODS = [
   "setAppBool",
   "getAppString",
   "setAppString",
+  "keptTexts",
+  "keepText",
+  "dropKeptText",
   "loadSession",
   "saveSession",
   "loadWorkspaces",
@@ -125,6 +129,7 @@ export const PUBLISHED_CONSTANT_METHODS = [
   "closeGraphWindow",
   "trayApply",
   "openDevtools",
+  "captureAnswers",
   "captureTarget",
   "bindCaptureGraph",
   "captureReceipt",
@@ -210,8 +215,7 @@ export const PUBLISHED_REFUSED_METHODS = [
   "runQuery",
   "exportQuerySubtrees",
   "runAdvancedQuery",
-  "setFavorites",
-  "setFavoritesPage",
+  "changeFavorites",
   "setDefaultHome",
   "setPreferredWorkflow",
   "setTimetrackingEnabled",
@@ -270,6 +274,7 @@ export const PUBLISHED_REFUSED_METHODS = [
   "setGitAutocommit",
   "gitInitGraph",
   "graphHome",
+  "moveDestination",
   "moveGraph",
   "deleteOldGraphCopy",
   "gitFinishSetup",

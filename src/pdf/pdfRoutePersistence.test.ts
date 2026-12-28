@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { parsePersistedSession } from "../navigation/session";
+import { makePdfRoute } from "../navigation/router";
 
 it("restores a PDF as an ordinary pane tab with its own page and zoom", () => {
   const pdf = { kind: "pdf", viewId: "pdf-1", filename: "paper.pdf", label: "Paper", page: 7, scale: 1.75 };
@@ -34,4 +35,18 @@ it("gives restored duplicate PDF tabs separate view identities", () => {
   expect(first?.kind).toBe("pdf");
   expect(second?.kind).toBe("pdf");
   if (first?.kind === "pdf" && second?.kind === "pdf") expect(first.viewId).not.toBe(second.viewId);
+});
+
+it.each([
+  ["a page no view can show is left out", { page: 5001, scale: 1.5 }, { scale: 1.5 }],
+  ["the last page a view can show stays", { page: 5000 }, { page: 5000 }],
+  ["a zoom outside the viewer's range is brought into it", { page: 2, scale: 0.1 }, { page: 2, scale: 0.2 }],
+])("restores a PDF tab: %s", (_name, saved, shown) => {
+  const tab = { kind: "pdf", viewId: "v", filename: "book.pdf", label: "Book" };
+  const raw = JSON.stringify({ tabs: [{ history: [{ ...tab, ...saved }], pos: 0, pinned: false }], activeIndex: 0 });
+  expect(parsePersistedSession(raw)?.snapshots.get("main")?.tabs[0].history[0]).toEqual({ ...tab, ...shown });
+});
+
+it("never gives a tab a page it could not restore", () => {
+  expect(makePdfRoute("book.pdf", "Book", { page: 20000, viewId: "v" })).not.toHaveProperty("page");
 });

@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -34,7 +35,7 @@ function engine(sorted = false, kind: "og" | "tql" | "advanced" = "advanced") {
   });
   vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([{ page: "Tasks", kind: "page", blocks: [
     { id: "hit", raw: "TODO buy apples", children: [], collapsed: false, breadcrumb: ["Shopping parent"] },
-  ] }], { ran: ["task"], ignored: [], supported: true }) });
+  ], ...readNow() }], { ran: ["task"], ignored: [], supported: true }) });
 }
 
 it.each([false, true, undefined, null])("advanced grouped list honors breadcrumb %s and keeps its page heading", async (value) => {
@@ -123,8 +124,8 @@ it("ignores advanced breadcrumb syntax on simple queries", async () => {
 
 it.each([false, true])("simple list View switch hides context, persists and undoes (sorted=%s)", async sorted => {
   engine(sorted, "og");
-  setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}", page: "Queries", parent: null, children: [], collapsed: false } },
-    pages: [{ name: "Queries", title: "Queries", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }],
+  setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}", page: "Queries", parent: null, children: [], collapsed: false, ...blockNow() } },
+    pages: [{ name: "Queries", title: "Queries", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Queries"], loaded: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QueryMacro body="query (task TODO)" blockId="query" />, root);
@@ -162,8 +163,8 @@ it("does not offer a breadcrumb switch on a legacy table query", async () => {
   // query-table:: true / a trailing `table` select the legacy table with no tine.view (review F2, GH #881).
   const parsed = vi.mocked(backend().parseQuery).getMockImplementation()!;
   vi.mocked(backend().parseQuery).mockImplementation(async (...args) => ({ ...(await parsed(...args)), legacy_table: true }));
-  setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}\nquery-table:: true", page: "Queries", parent: null, children: [], collapsed: false } },
-    pages: [{ name: "Queries", title: "Queries", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false }],
+  setDoc({ byId: { query: { id: "query", raw: "{{query (task TODO)}}\nquery-table:: true", page: "Queries", parent: null, children: [], collapsed: false, ...blockNow() } },
+    pages: [{ name: "Queries", title: "Queries", kind: "page", roots: ["query"], preBlock: null, format: "md", readOnly: false, guide: false, ...pageNow() }],
     feed: ["Queries"], loaded: true });
   const root = document.createElement("div"); document.body.append(root);
   const dispose = render(() => <QueryMacro body="query (task TODO)" blockId="query" />, root);

@@ -28,7 +28,7 @@ it.each([
   {
     format: "org", kind: "malformed drawer after an accepted row",
     before: tableOrg("day") + "** Friday\n*** First\n*** " + malformed,
-    error: "Properties drawer has no parser-owned closer",
+    error: "This block has text after :END:. Put :END: on its own line, then try again.",
   },
   {
     format: "org", kind: "malformed drawer with a space-named key",

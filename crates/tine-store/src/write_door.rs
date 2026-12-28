@@ -36,10 +36,11 @@ pub use crate::store::page_read::DayPath;
 pub use crate::store::writing::{PageLocks, Writing};
 // What a guarded write answers when it does not write, and the one page serializer.
 pub use crate::page_save::{
-    config_write_failure, content_refusal, page_save_target, Guarantee, Refusal, Why,
+    config_write_failure, content_refusal, page_save_target, Guarantee, Refusal, TypedOn, Why,
 };
 // Stateless rules, as they are (homes: tine-files E1, tine-text and tine-names E2).
 pub use crate::launch_diag::SaveTiming;
+pub use crate::model::read_back::{read_back, Written};
 pub use crate::model::unchanged_save::unchanged_save;
 pub use crate::model::write_rules::{
     atomic_copy_file_new, atomic_copy_new, atomic_write, atomic_write_new, is_trash_rel,
@@ -243,13 +244,6 @@ impl<'a> Door<'a> {
         (self.0.graph).page_entry_in(&self.0.graph.root.join(file.as_str()), text)
     }
 
-    /// [`Self::page_entry`], noted for the name claims a later lookup reads
-    /// (not when `text` is `Some("")`: a path named from its file name alone).
-    /// The note is the memo every page read leaves; it is no publication.
-    pub fn claimed_entry(self, file: &FileId, text: Option<&str>) -> Option<PageEntry> {
-        (self.0.graph).entry_for_path_in(&self.0.graph.root.join(file.as_str()), text)
-    }
-
     /// The file that holds `name` as a `kind`: from the published names when
     /// `indexed`, else by live discovery. The caller decides which.
     pub fn claimant(self, name: &str, kind: PageKind, indexed: bool) -> Option<FileId> {
@@ -343,11 +337,11 @@ impl<'a> Door<'a> {
         file: &FileId,
         doc: &PageDto,
         old: Option<&[u8]>,
-        base: Option<&Document>,
+        typed_on: TypedOn<'_>,
         resolving: bool,
     ) -> Result<(Vec<u8>, (Document, bool)), Why> {
         let path = self.0.graph.root.join(file.as_str());
-        crate::page_save::serialize_page_at(&self.0.graph, &path, doc, old, base, resolving)
+        crate::page_save::serialize_page_at(&self.0.graph, &path, doc, old, typed_on, resolving)
     }
 
     /// Record one commit's timing in the launch diagnostics.

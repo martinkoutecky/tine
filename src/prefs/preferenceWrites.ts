@@ -17,12 +17,14 @@ const states = new WeakMap<Function, State<unknown>>();
 /** Apply now and queue persistence by read-callback identity. The callback is
  * invoked only on first write for this key. Latest failure rolls back; every
  * failure toasts the unresolved catalog message. Return does not confirm
- * persistence. O(1) plus backend write. */
+ * persistence. `persist` calls `landed` when the store answers that it holds
+ * another value than the one written: that is what a failure then rolls back
+ * to, and it is shown unless a newer write waits. O(1) plus backend write. */
 export function writePreference<T>(
   read: () => T,
   apply: (value: T) => void,
   value: T,
-  persist: (value: T) => Promise<unknown>,
+  persist: (value: T, landed: (held: T) => void) => Promise<unknown>,
   failure: Msg,
 ): void {
   let state = states.get(read) as State<T> | undefined;
@@ -30,15 +32,19 @@ export function writePreference<T>(
     state = { committed: read(), pending: 0, queue: Promise.resolve() };
     states.set(read, state as State<unknown>);
   }
-  const revision = advanceRevision(read);
+  const newest = revisionOwner(read, advanceRevision(read));
   state.pending++;
   apply(value);
   state.queue = state.queue.then(async () => {
+    let held = value;
     try {
-      await persist(value);
-      state.committed = value;
+      await persist(value, (now) => {
+        state.committed = held = now;
+        if (newest()) apply(now);
+      });
+      state.committed = held;
     } catch {
-      if (revisionOwner(read, revision)()) apply(state.committed);
+      if (newest()) apply(state.committed);
       pushToast(failure, "error");
     } finally {
       if (--state.pending === 0 && state.reconcile) {

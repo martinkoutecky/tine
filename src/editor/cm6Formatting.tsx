@@ -8,6 +8,7 @@ import { CaptureCtx } from "../render";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { selectionToolbarPlacement } from "./selectionToolbarPlacement";
 import { touchPrimary } from "../inputCapability";
+import { pressIsDown } from "./cm6Press";
 
 /** The selection toolbar and the formatting edit path. CM owns the selection,
  * including its active end; no DOM draft or second undo stack. */
@@ -55,10 +56,11 @@ export function cm6Formatting(ctx: {
     return true;
   };
   const changed = (update: ViewUpdate) => {
-    const hasSelection = !update.state.selection.main.empty;
+    // Not under a pointer that is still selecting: it would cover the text the drag is passing over.
+    const hasSelection = !update.state.selection.main.empty && !pressIsDown(update.state);
     setSelected(hasSelection);
     if (!hasSelection) setOverflow(false);
-    if (update.selectionSet || update.docChanged) queueMicrotask(placement.position);
+    if (hasSelection) queueMicrotask(placement.position);
   };
   const Toolbar = () => (
     <SelectionToolbar

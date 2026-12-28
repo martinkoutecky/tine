@@ -1,3 +1,4 @@
+import { fileFold } from "../modeHooks";
 import { doc, blockIsOpaqueSheetView, mainPages, formatForBlock } from "./model";
 import { createRoot, createMemo, createComputed, createSignal, mapArray, untrack } from "solid-js";
 import { isEditorEmpty, BUILTIN_HIDE } from "../text";
@@ -16,13 +17,13 @@ export function rootsOf(id: string): string[] {
 }
 
 /** Whether the block's children are hidden in the view `scope` describes: folded (the
- * scope's fold override, a zoom's force-expanded root, else the durable flag) or shown
+ * scope's fold override, else never for a force-expanded root, else the durable flag) or shown
  * as an opaque Sheet view (grid/table/board) instead of as rows. The one answer visible
  * traversals share. O(1); the Sheet answer is read only for an unfolded parent. */
-export function hidesChildrenInView(id: string, scope?: OutlineScope | null): boolean {
+function hidesChildrenInView(id: string, scope?: OutlineScope | null): boolean {
   const node = doc.byId[id];
   if (!node?.children.length) return false;
-  const folded = id !== scope?.forceExpandedRoot && (scope?.collapsed?.(id, node.collapsed) ?? node.collapsed);
+  const folded = scope?.collapsed?.(id, node.collapsed) ?? (id !== scope?.forceExpandedRoot && fileFold.drawn(id, node.collapsed));
   return folded || blockIsOpaqueSheetView(id);
 }
 
@@ -82,7 +83,7 @@ export function visibleOrder(outline?: string | OutlineScope, revealId?: string)
   if (!revealId) return collect(roots);
   const ancestors = new Set<string>();
   for (let at = doc.byId[revealId]?.parent; at && !ancestors.has(at); at = doc.byId[at]?.parent) ancestors.add(at);
-  return collect(roots, { roots, collapsed: (id, stored) => !ancestors.has(id) && stored });
+  return collect(roots, { roots, collapsed: (id, stored) => !ancestors.has(id) && fileFold.drawn(id, stored) });
 }
 
 /** Model-only description of the outline currently rendered around a block.
@@ -102,6 +103,8 @@ export interface OutlineScope {
   navOnly?: boolean;
   /** O(1) result-root membership for child splits (OG editor.cljs outliner-insert-block!); head placement stays kernel-owned. */
   splitAsChild?: (id: string) => boolean;
+  /** A child was put under `id`: opens it where this outline holds that fold itself (a zoom's or a card's top block). */
+  showChildOf?: (id: string) => void;
 }
 
 type Shown = { order: string[]; at?: number };

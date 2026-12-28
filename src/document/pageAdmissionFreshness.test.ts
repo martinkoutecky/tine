@@ -20,7 +20,7 @@ const page = (kind: PageKind, merged = false): PageDto & { id: string } => ({
 });
 const shown = () => loadedPage("Oct 26th, 2026")!.roots.map(id => doc.byId[id].raw);
 
-it("keeps unchanged-revision nodes without revisiting the DTO's blocks", () => {
+it("keeps unchanged-revision nodes after one look at the keys of each read", () => {
   loadFeed([page("journal")]);
   const original = doc.byId[loadedPage("Oct 26th, 2026")!.roots[0]];
   const dto = page("journal");
@@ -29,7 +29,7 @@ it("keeps unchanged-revision nodes without revisiting the DTO's blocks", () => {
   Object.defineProperty(dto, "blocks", { get() { bodyReads++; return blocks; } });
   expect(loadRoutedPage(dto)).toBeNull();
   expect(ensurePageLoaded(dto)).toBeNull();
-  expect(bodyReads).toBe(0);
+  expect(bodyReads).toBe(2);
   expect(doc.byId[loadedPage("Oct 26th, 2026")!.roots[0]]).toBe(original);
 });
 

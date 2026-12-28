@@ -231,6 +231,10 @@ unsaved-recovery-open-page = 打开页面
 
 unsaved-recovery-no-page-draft-is-available-in-this-window = 此窗口没有可用的页面草稿。
 
+unsaved-recovery-throw-away = 丢弃
+
+unsaved-recovery-throw-away-confirmation = 丢弃“{ $name }”的文本？此页面没有文件，这是唯一的副本。
+
 unsaved-recovery-host-unreachable = Tine 无法联系保存主机以确认所有未保存的页面。此窗口中未发送的编辑和已打开的页面仍可在下方复制。
 
 unsaved-recovery-loaded-fallback = 此窗口中已打开的页面（保存主机不可达时可复制）
@@ -306,6 +310,7 @@ backup-restore-confirmation = 恢复 { $when } 的快照吗？{ "\u000A\u000A" }
 unsaved-recovery-state = { $state ->
     [Saving] 正在保存
     [Conflict] 冲突
+    [NoFile] 没有文件
    *[other] 未保存
     }
 
@@ -313,3 +318,24 @@ unsaved-recovery-summary = { $count ->
     [one] { NUMBER($count, useGrouping: 0) } 个页面受影响。关闭前请检查或复制草稿。复制不会保存图谱。
    *[other] { NUMBER($count, useGrouping: 0) } 个页面受影响。关闭前请检查或复制草稿。复制不会保存图谱。
     }
+kept-text-capture = { $named ->
+    [0] 快速捕获
+   *[other] 快速捕获“{ $title }”
+    }
+kept-text-other = 来自较新版本 Tine 的文本
+kept-text-list = { NUMBER($count, useGrouping: 0) } 段尚未发送或保存的文本
+kept-text-place-gone = Tine 已无法确定这段文本属于哪里，因此它只保留在此处。请复制后使用。
+kept-text-throw-away-confirmation = 要丢弃“{ $name }”吗？这是该文本的唯一副本。
+kept-text-copied = 已复制。
+kept-text-not-copied = 无法复制。请选中文本并自行复制。
+kept-text-waits = 有 { NUMBER($count, useGrouping: 0) } 段您输入的文本在等待处理：{ $places }。
+kept-text-unreadable = 有 { NUMBER($count, useGrouping: 0) } 个保存您输入文本的文件无法读取，已原样保留：{ $files }
+unsaved-elsewhere-graph = { $name } — { $folder }
+unsaved-elsewhere-unnamed = Tine 无法确定名称的图谱
+unsaved-elsewhere-unnamed-help = Tine 不知道此图谱在哪个文件夹中。如果您仍有该文件夹，请改为将其作为图谱打开：这些文字随后会回到其中。
+unsaved-elsewhere-help = 这些未保存的文字不属于当前图谱。请复制需要的内容。它们会留在此设备上，再次打开其图谱时会回到其中。
+unsaved-elsewhere-remind = Tine 启动时提醒我这些文字
+unsaved-elsewhere-earlier = 同一页面的较早文字。
+unsaved-elsewhere-deletion = 一次未完成的删除。
+unsaved-elsewhere-unreadable = Tine 无法读取此文件或文件夹：{ $file }
+unsaved-elsewhere-failed = 无法处理这些未保存的文字：{ $error }

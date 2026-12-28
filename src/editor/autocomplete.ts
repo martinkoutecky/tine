@@ -5,8 +5,9 @@ import { activeLocale, msg, render, t, type Msg } from "../i18n";
 import { TEMPLATE_VARS } from "./templateVars";
 import { tagRef } from "../tags";
 import { propertyKeyNorm } from "../propertyKey";
-import { EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence, type PropFormat as Format, searchFold } from "../text";
+import { EMPTY_QUERY_MACRO, EMPTY_QUERY_MACRO_CARET, isEditablePropertyKey, propertyValuePosition, codeFences, lineStartsInFence, type PropFormat as Format, nameFolds } from "../text";
 import { pageIdentityKey } from "../pageIdentity";
+import { searchRemoveAccents } from "../ui";
 import { referenceCompletion } from "./referenceCompletion";
 import type { ObjectiveMatchClass } from "../interface/ipc.gen";
 
@@ -52,6 +53,7 @@ const UI_MESSAGES = {
   "editor-completion-grid": msg("editor-completion-grid"),
   "editor-completion-table": msg("editor-completion-table"),
   "editor-completion-board": msg("editor-completion-board"),
+  "editor-completion-markdown-table": msg("editor-completion-markdown-table"),
   "editor-completion-heading-auto": msg("editor-completion-heading-auto"),
   "editor-completion-heading-1": msg("editor-completion-heading-1"),
   "editor-completion-heading-2": msg("editor-completion-heading-2"),
@@ -412,7 +414,7 @@ export function orderAcItems<T>(
   // `/Foo` or ` Foo ` typed with page Foo existing defaults to Foo.
   const query = pageIdentityKey(opts.query);
   const removeAccents = opts.removeAccents !== false;
-  const foldedQuery = searchFold(opts.query.trim(), removeAccents);
+  const [foldedQuery, fold] = nameFolds()(opts.query.trim(), removeAccents);
   // Keep the existing Create policy entirely inside the native band. Both
   // inline completion and Capture pass the backend's explicit expansion class.
   const expansions = matches.filter((match) => match.matchClass === "transliteration");
@@ -425,8 +427,8 @@ export function orderAcItems<T>(
     ? matches.filter((match) => pageIdentityKey(match.name) !== query)
     : matches;
 
-  const prefix = remaining.filter((match) => searchFold(match.name, removeAccents).startsWith(foldedQuery)).sort(canonicalCompare);
-  const fuzzy = remaining.filter((match) => !searchFold(match.name, removeAccents).startsWith(foldedQuery)).sort(canonicalCompare);
+  const prefix = remaining.filter((match) => fold(match.name).startsWith(foldedQuery)).sort(canonicalCompare);
+  const fuzzy = remaining.filter((match) => !fold(match.name).startsWith(foldedQuery)).sort(canonicalCompare);
   const ordered = [...prefix, ...fuzzy];
   // An existing exact page is always the default and makes Create redundant,
   // but it must not hide other valid page matches (GH #186).
@@ -459,6 +461,7 @@ export type CommandAction =
   | "sheet-grid"
   | "sheet-table"
   | "sheet-board"
+  | "markdown-table"
   | "priority-a"
   | "priority-b"
   | "priority-c"
@@ -513,7 +516,9 @@ const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   { matchLabel: "Scheduled", labelMessage: UI_MESSAGES["editor-completion-scheduled"], action: "scheduled" },
   { matchLabel: "Deadline", labelMessage: UI_MESSAGES["editor-completion-deadline"], action: "deadline" },
   { matchLabel: "Grid", labelMessage: UI_MESSAGES["editor-completion-grid"], action: "sheet-grid" },
-  { matchLabel: "Table", labelMessage: UI_MESSAGES["editor-completion-table"], action: "sheet-table" },
+  // "Table" alias: /table still ranks Tine's table first, as it did under that name.
+  { matchLabel: "Tine table", labelMessage: UI_MESSAGES["editor-completion-table"], action: "sheet-table", key: "Table" },
+  { matchLabel: "Markdown table", labelMessage: UI_MESSAGES["editor-completion-markdown-table"], action: "markdown-table", insert: "|  |  |\n| --- | --- |\n|  |  |", caret: 2 },
   // "Kanban" alias: the fuzzy matcher scores label + key, so /kanban (and /kan)
   // surfaces the Board command even though its display name stays "Board".
   { matchLabel: "Board", labelMessage: UI_MESSAGES["editor-completion-board"], action: "sheet-board", key: "Kanban" },
@@ -572,7 +577,7 @@ const BARE_ORDER = new Map<string, number>([
   "Today", "Tomorrow", "Yesterday", "Date picker", "That day", "Current time",
   "TODO", "DOING", "LATER", "NOW", "DONE", "WAITING", "WAIT", "IN-PROGRESS", "CANCELED", "Scheduled", "Deadline",
   "Priority A", "Priority B", "Priority C",
-  "Grid", "Table", "Board",
+  "Grid", "Tine table", "Markdown table", "Board",
   "Code block", "Calculator", "Quote",
   "Admonition: note", "Admonition: tip", "Admonition: important", "Admonition: warning", "Admonition: caution",
   "Divider", "Query", "Embed", "Embed Youtube timestamp", "Math block", "Page properties",
@@ -606,23 +611,40 @@ export const COMMANDS: readonly Command[] = Object.freeze(COMMAND_DEFINITIONS.ma
 const MAX = 1000;
 
 function cleanStr(s: string): string {
-  // Lowercase and drop the same punctuation OG ignores when matching.
-  return s.toLowerCase().replace(/[[\]\\/_ ()]+/g, "");
+  // Drop the same punctuation OG ignores when matching.
+  return s.replace(/[[\]\\/_ ()]+/g, "");
 }
 
 function strLenDistance(a: string, b: string): number {
-  const maxed = Math.max(a.length, b.length);
+  const [x, y] = [a, b].map((text) => cleanStr(text.normalize("NFC")).length); // as written: the fold spells "…" as "..."
+  const maxed = Math.max(x, y);
   if (maxed === 0) return 1;
-  const mined = Math.min(a.length, b.length);
+  const mined = Math.min(x, y);
   return 1 - (maxed - mined) / maxed;
 }
 
-/** OG's fuzzy score for `query` against `str` (case-insensitive). */
-export function fuzzyScore(query: string, str: string): number {
-  const oq = query.toLowerCase();
-  const os = str.toLowerCase();
+/** A name as written, however its accents are stored: two names with the same form are one name. */
+export const writtenForm = (name: string): string => name.normalize("NFC");
+
+/** How closely `name` is written as `typed`: 2 exactly, 1 but for case, 0 when it only reads the same. */
+export function asWritten(typed: string, name: string): number {
+  const [a, b] = [writtenForm(typed), writtenForm(name)];
+  return a === b ? 2 : a.toLowerCase() === b.toLowerCase() ? 1 : 0;
+}
+
+/** The score of the name that was typed: above every other, and whether or not it would match by score. */
+export const TYPED = Number.MAX_VALUE;
+
+const builtIn = nameFolds();
+/** OG's fuzzy score, reading case and accents as search does; the typed name scores `TYPED`, then a name in the typed case wins.
+ *  Pass `folds` for a list whose names change, and `typed` where the list does not take names as written for the same. */
+export function fuzzyScore(query: string, str: string, folds = builtIn, typed = asWritten(query, str) === 2): number {
+  if (typed && query) return TYPED;
+  const [oq, fold] = folds(query, searchRemoveAccents()), os = fold(str);
   const q = cleanStr(oq);
   const s = cleanStr(os);
+  // A sign that leaves nothing to match (a bracket, an accent alone) is looked for as written.
+  if (!q && query) return str.normalize("NFC").includes(query.normalize("NFC")) ? MAX + strLenDistance(query, str) : 0;
   let qi = 0;
   let si = 0;
   let mult = 1;
@@ -630,9 +652,9 @@ export function fuzzyScore(query: string, str: string): number {
   for (;;) {
     if (qi >= q.length) {
       // All query chars matched (as a subsequence). Add the length-distance tie-
-      // breaker and the exact-substring boost (on the un-cleaned lowercased text,
+      // breaker and the exact-substring boost (on the un-cleaned folded text,
       // like OG).
-      return score + strLenDistance(q, s) + (os.includes(oq) ? MAX : 0);
+      return score + strLenDistance(query, str) + (os.includes(oq) ? MAX : 0) + asWritten(query, str);
     }
     if (si >= s.length) return 0; // query left over, string exhausted → no match
     if (q[qi] === s[si]) {
@@ -670,7 +692,7 @@ export function codeLanguageItems(query: string): CodeLanguageItem[] {
 /** Fuzzy score for a command against `query`: the best of its label and its
  *  optional short `key` (so a one-letter query can surface it first). */
 export function commandScore(query: string, c: Command): number {
-  return Math.max(commandLabelScore(query, c), c.key ? fuzzyScore(query, c.key) : 0);
+  return Math.max(commandLabelScore(query, c), c.key ? fuzzyScore(query, c.key, builtIn, false) : 0); // an alias is not its name
 }
 
 // Keep the established English-keyword scores for ASCII input; also search

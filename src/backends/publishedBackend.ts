@@ -74,7 +74,7 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return {
         kind: "loaded",
         binding_generation: 1,
-        meta: { ...meta, root: name, display_root: name, session_id: name || "published" },
+        meta: { ...meta, root: name, key: name as typeof meta.key, display_root: name, session_id: name || "published" },
         config_problem,
       };
     },
@@ -120,6 +120,8 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
 
   const constant = {
     graphBindingGeneration: () => 1,
+    // A published graph's root is its name, not a path.
+    fileName: async (path: string) => path,
     async appPlatform() {
       return "desktop";
     },
@@ -160,6 +162,10 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       if (value === null) appStrings.delete(key);
       else appStrings.set(key, value);
     },
+    // Nothing typed on a published site is ever saved.
+    async keptTexts() { return { texts: [], unreadable: [] }; },
+    async keepText() { return true; },
+    async dropKeptText() { return true; },
     async setUiLocale() {},
     async loadSession() {
       return session;
@@ -279,6 +285,9 @@ export function publishedBackend(load: () => Promise<{ name: string; read: Graph
       return { supported: false, active: false, problem: null };
     },
     async openDevtools() {},
+    async captureAnswers() {
+      return false;
+    },
     async captureTarget() {
       return "main";
     },

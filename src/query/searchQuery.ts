@@ -1,4 +1,6 @@
 import { msg, render, t } from "../i18n/index";
+import { nameFolds } from "../text";
+import { searchRemoveAccents } from "../ui";
 // Friendly search metadata, membership and evidence come from tine-query::search_query via wasm.
 // Initialize the app parser before calling this synchronous door. Parsing costs
 // O(query bytes + bounded compilation); membership O(text × terms); evidence
@@ -115,4 +117,16 @@ export function savedDslToFriendlySearch(dsl: string): string | null {
     } else out += char;
   }
   return out;
+}
+
+/** Which names a typed filter finds, as search does. Keep one per list, as `nameFolds`. */
+export function nameFilter() {
+  const folds = nameFolds();
+  return (typed: string): ((name: string) => boolean) => {
+    const written = typed.trim().normalize("NFC");
+    if (!written) return () => true;
+    const [needle, fold] = folds(written, searchRemoveAccents());
+    // A sign the fold leaves nothing of (an accent alone) is looked for as written.
+    return needle.trim() ? (name) => fold(name).includes(needle) : (name) => name.normalize("NFC").includes(written);
+  };
 }

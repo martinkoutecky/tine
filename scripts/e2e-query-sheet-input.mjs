@@ -115,7 +115,7 @@ try {
 
   // 1. The query menu's Edit action opens its inline sheet, and no block editor opens.
   await press(".page-blocks .query-block .qc-actions > summary");
-  await press("//*[@class='qc-menu']//button[normalize-space()='Edit']");
+  await press("//*[contains(concat(' ',@class,' '),' qc-menu ')]//button[normalize-space()='Edit']");
   await browser.$(".qs-sheet").waitForExist({ timeout: 10_000 });
   await expectState("after opening the sheet", { sheet: true, editing: false, chooser: false });
   const place = await browser.execute(() => {

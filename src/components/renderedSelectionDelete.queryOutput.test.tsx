@@ -4,6 +4,7 @@
 // inside a heading, quote or callout was deleted from its block: the selection
 // end sat in output that carries no source offsets, so the Delete handler
 // snapped it to an edge of the construct around the query.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -41,9 +42,9 @@ async function mountQueryBlock(
 ): Promise<{ dispose: () => void; output: HTMLElement }> {
   const page: FeedPage = {
     name: "Host", kind: "page", title: "Host", preBlock: null,
-    roots: ["host"], format: "md", readOnly: false, guide: false,
+    roots: ["host"], format: "md", readOnly: false, guide: false, ...pageNow(),
   };
-  const node: StoreNode = { id: "host", raw, collapsed: false, parent: null, page: "Host", children: [] };
+  const node: StoreNode = { id: "host", raw, collapsed: false, parent: null, page: "Host", children: [], ...blockNow() };
   setDoc({ byId: { host: node }, pages: [page], feed: ["Host"], loaded: true });
   vi.spyOn(backend(), "queryRun").mockResolvedValue({ rev: "0", answer: blockRunResult([]) });
   if (notice?.fail) {

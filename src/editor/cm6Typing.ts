@@ -3,10 +3,17 @@ import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { historyReplaying, makeOwnNumberedList, node, pinPageWhileDrafting } from "../document";
 import { autoPairing, typographyMode } from "../ui";
 import { cm6InputData } from "./cm6InputIntent";
+import type { UndoStep } from "./commitExit";
 import { codeLanguageChange, codeLanguageInput, editOnTypedChar, fullWidthOnCompositionEnd, typedCharEdit } from "./typingRules";
 
 const ownNumbered = StateEffect.define<null>();
 const fenceScaffold = StateEffect.define<null>();
+
+const WHOLE = ["input.paste", "input.drop", "move.drop", "delete.cut"];
+const undoStep = ({ transactions }: ViewUpdate): UndoStep => {
+  const is = (event: string) => transactions.some(tr => tr.isUserEvent(event));
+  return WHOLE.some(is) ? "own" : is("input.normalize") ? "join" : "typing";
+};
 
 /** Apply the textarea's post-input edits before CM publishes the transaction.
  * Paste, commands, deletions and IME preedit never enter single-key transforms.
@@ -16,7 +23,7 @@ const fenceScaffold = StateEffect.define<null>();
 export function cm6Typing(ctx: {
   id: string; format: "md" | "org"; sheet: boolean;
   current(): boolean; view(): EditorView | undefined;
-  commit(text: string): void; /** Bring the view to the store's text; `ended` even if CM still counts a composition. */ sync(ended: true): void; refresh(): void; pauseCompletion(): void;
+  commit(text: string, step?: UndoStep): void; /** Bring the view to the store's text; `ended` even if CM still counts a composition. */ sync(ended: true): void; refresh(): void; pauseCompletion(): void;
   literal(): boolean; scaffold(): void; /** A composition has ended. */ composed(): void;
   projection: AnnotationType<boolean>;
 }) {
@@ -77,18 +84,18 @@ export function cm6Typing(ctx: {
       if (ended && !update.view.compositionStarted) end();
       else begin();
     }
-    const text = update.docChanged ? update.state.doc.toString() : undefined;
+    const text = update.docChanged ? update.state.doc.toString() : undefined, step = undoStep(update);
     if (composing || ending || update.view.compositionStarted) {
       // Three texts can be on screen and not stored: one whose commit was refused (reported with its text), one in
       // an editor that is no longer writable, and a DOM change of the frame in which CM holds an Android Enter or
       // Backspace back while the editor closes.
-      if (text !== undefined) ctx.commit(text);
+      if (text !== undefined) ctx.commit(text, step);
       return false;
     }
     if (endValue !== undefined && update.transactions.some(tr => tr.isUserEvent("input") || tr.isUserEvent("delete"))) {
       const duplicate = endValue === (text ?? update.state.doc.toString());
       endValue = undefined;
-      if (duplicate) { if (text !== undefined) ctx.commit(text); return false; } // no write when it is stored already
+      if (duplicate) { if (text !== undefined) ctx.commit(text, step); return false; } // no write when it is stored already
     }
     if (update.transactions.some(tr => tr.effects.some(effect => effect.is(ownNumbered)))) {
       makeOwnNumberedList(ctx.id, "");
@@ -98,7 +105,7 @@ export function cm6Typing(ctx: {
       // Hold the raw scaffold before committing, so the reactive projection
       // cannot hide its opener while the picker is being installed.
       if (update.transactions.some(tr => tr.effects.some(effect => effect.is(fenceScaffold)))) ctx.scaffold();
-      ctx.commit(text);
+      ctx.commit(text, step);
     }
     return true;
   };

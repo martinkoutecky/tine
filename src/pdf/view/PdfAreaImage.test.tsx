@@ -25,7 +25,7 @@ it.each(["book%20one", "part#2", "a%23b", "100%"])("a missing crop of %s stays q
     static createObjectURL() { return "blob:arrived-area"; }
     static revokeObjectURL() {}
   });
-  dispose = render(() => <PdfAreaImage page={`hls__${key}`} highlightId="area-id" hlPage={3} stamp="123" />, host);
+  dispose = render(() => <PdfAreaImage page={`hls__${key}`} image="3_area-id_123.png" />, host);
   const path = `${key}/3_area-id_123.png`;
   await vi.waitFor(() => expect(read).toHaveBeenCalledWith(path, 32 * 1024 * 1024));
   expect(host.querySelector(".inline-image-missing")).toBeTruthy();

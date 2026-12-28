@@ -478,6 +478,7 @@
 }
 
 .pdf-scroll {
+  position: relative; /* a page's offsetTop is its place in this scroller */
   flex: 1;
   overflow: auto;
   padding: 16px;
@@ -650,8 +651,6 @@
   inset: 0;
   z-index: var(--layer-cover);
   display: flex;
-  align-items: center;
-  justify-content: center;
   box-sizing: border-box;
   padding: calc(var(--overlay-inset-top) + 24px)
     calc(var(--overlay-inset-right) + 24px)
@@ -661,6 +660,7 @@
   overflow: auto;
 }
 .welcome-card {
+  margin: auto; /* centred; a card taller than the window starts at the top */
   width: 100%;
   max-width: 560px;
   display: flex;

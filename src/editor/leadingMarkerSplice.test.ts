@@ -1,6 +1,7 @@
 // C3 L14 (og c3s F3): a task marker after leading whitespace (a file line
 // `-  TODO buy milk` keeps the extra space in the block raw) must be rewritten
 // at its recognized offsets by every marker edit, never sliced from index 0.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { initParser } from "../text/parse";
 import { node as docNode, resetStore } from "../document";
@@ -22,9 +23,9 @@ afterEach(() => {
 function load(raw: string) {
   const page: FeedPage = {
     name: "P", kind: "page", title: "P", preBlock: null, roots: ["a"],
-    format: "md", readOnly: false, guide: false,
+    format: "md", readOnly: false, guide: false, ...pageNow(),
   };
-  const n: Node = { id: "a", raw, collapsed: false, parent: null, page: "P", children: [] };
+  const n: Node = { id: "a", raw, collapsed: false, parent: null, page: "P", children: [], ...blockNow() };
   setWorkflow("todo");
   setDoc({ byId: { a: n }, pages: [page], feed: ["P"], loaded: true });
 }

@@ -4,6 +4,13 @@ import { clearOnBindingInvalidated } from "./binding";
 export let revealEditingBlock: ((id: string) => void) | undefined;
 export function installEditReveal(reveal: NonNullable<typeof revealEditingBlock>) { revealEditingBlock = reveal; }
 
+// The file fold where no view has its own, for code below actions/fold.ts, which owns it and fills this in:
+// `drawn` is `collapsed::` unless Find or Seen shows the row open; a written fold choice (`chosen`) ends that.
+export const fileFold = {
+  drawn: (_id: string, stored: boolean): boolean => stored,
+  chosen: (_ids: readonly string[]): void => {},
+};
+
 // "This block id has rendered its body at least once." A block's body is parsed
 // and rendered the first time it comes near the viewport; thereafter it stays
 // rendered (render-once-keep — see AstBody and docs/adr). So a remount — edit→blur,

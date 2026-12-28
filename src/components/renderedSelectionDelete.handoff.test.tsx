@@ -4,6 +4,7 @@
 // below wrote unselected bytes (or did nothing) when the key spliced the source
 // from the rendered range: a link destination, a delimiter, an escape, inline
 // HTML around a partial selection, a medium or a comment beside the text.
+import { blockNow, pageNow } from "../tests/shownNow.test.support";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { initParser } from "../text/parse";
@@ -40,8 +41,8 @@ afterEach(() => {
 function mount(blocks: Record<string, string>, format: "md" | "org" = "md", surfaces = ["main"]) {
   const ids = Object.keys(blocks);
   const byId: Record<string, StoreNode> = {};
-  for (const id of ids) byId[id] = { id, raw: blocks[id], collapsed: false, parent: null, page: PAGE, children: [] };
-  const page: FeedPage = { name: PAGE, kind: "page", title: PAGE, preBlock: null, roots: ids, format, readOnly: false, guide: false };
+  for (const id of ids) byId[id] = { id, raw: blocks[id], collapsed: false, parent: null, page: PAGE, children: [], ...blockNow() };
+  const page: FeedPage = { name: PAGE, kind: "page", title: PAGE, preBlock: null, roots: ids, format, readOnly: false, guide: false, ...pageNow() };
   setDoc({ byId, pages: [page], feed: [PAGE], loaded: true });
   const hosts = surfaces.map(surface => {
     const host = document.createElement("div");
@@ -264,11 +265,11 @@ describe.each<EditorKind>(["textarea", "cm6"])("%s editor", kind => {
       expect(reached).toHaveLength(1);
     });
 
-    it("another key ends the hold", () => {
+    it("another key pressed meanwhile does not end the hold", () => {
       const { editor, reached } = openOnB("Delete");
       editor.keydown({ key: "ArrowLeft" });
       editor.keydown({ key: "Delete", repeat: true });
-      expect(reached.map(e => e.key)).toEqual(["ArrowLeft", "Delete"]);
+      expect(reached.map(e => e.key)).toEqual(["ArrowLeft"]);
     });
   });
 });

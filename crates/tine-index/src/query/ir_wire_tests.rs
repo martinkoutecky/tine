@@ -423,7 +423,6 @@ fn the_query_result_wire_format_is_tagged_by_anchor() {
             rows: QueryRows::Block {
                 groups: vec![RefGroup {
                     format: None,
-                    stamp: None,
                     page: "Home".to_string(),
                     kind: PageKind::Page,
                     blocks: vec![BlockDto {

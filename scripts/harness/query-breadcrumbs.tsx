@@ -1,3 +1,4 @@
+import { blockNow, pageNow } from "../../src/tests/shownNow.test.support";
 import { fromRow } from "../../src/names";
 import "../../src/styles/inter.css";
 import "../../src/styles/theme.css";
@@ -19,15 +20,15 @@ const task = { id: "task", raw: "TODO Buy apples", children: [], collapsed: fals
 const next = { ...task, id: "next", raw: "TODO Buy pears" };
 const other = { ...task, id: "other", raw: "TODO Buy bread" };
 setDoc({ byId: {
-  query: { id: "query", raw: "{{query (task TODO)}}", page: "Shopping", parent: null, children: [], collapsed: false },
-  parent: { id: "parent", raw: "Weekly groceries", page: "Shopping", parent: null, children: ["task", "next"], collapsed: false },
-  task: { ...task, page: "Shopping", parent: "parent" },
-  next: { ...next, page: "Shopping", parent: "parent" },
-  other: { ...other, page: "Bakery", parent: null },
+  query: { id: "query", raw: "{{query (task TODO)}}", page: "Shopping", parent: null, children: [], collapsed: false, ...blockNow() },
+  parent: { id: "parent", raw: "Weekly groceries", page: "Shopping", parent: null, children: ["task", "next"], collapsed: false, ...blockNow() },
+  task: { ...task, page: "Shopping", parent: "parent", ...blockNow() },
+  next: { ...next, page: "Shopping", parent: "parent", ...blockNow() },
+  other: { ...other, page: "Bakery", parent: null, ...blockNow() },
 }, pages: [{ name: "Shopping", title: "Shopping", kind: "page", roots: ["query", "parent"], preBlock: null,
-  format: "md", readOnly: false, guide: false },
+  format: "md", readOnly: false, guide: false, ...pageNow() },
 { name: "Bakery", title: "Bakery", kind: "page", roots: ["other"], preBlock: null,
-  format: "md", readOnly: false, guide: false }], feed: ["Shopping"], loaded: true });
+  format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Shopping"], loaded: true });
 current().openPageTarget(fromRow({ name: "Shopping", pageKind: "page" }));
 const b = backend();
 b.parseQuery = async (_text, _name, properties = []): Promise<ParsedQuery> => ({

@@ -45,7 +45,7 @@ export function HomePageSetting(): JSX.Element {
         <div class="settings-field-control">
           <Show when={graphMeta()?.default_home && !picking()} fallback={
             <div>
-              <input class="settings-input" aria-label={t("home-page-setting-search-home-pages")} placeholder={t("home-page-setting-search-pages")}
+              <input data-typed="none" class="settings-input" aria-label={t("home-page-setting-search-home-pages")} placeholder={t("home-page-setting-search-pages")}
                 value={query()} onInput={(event) => setQuery(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && matches()?.[0]) void commit(matches()![0].name);

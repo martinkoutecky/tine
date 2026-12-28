@@ -149,10 +149,11 @@ mock-conflicts-this-device = 本设备
 conflict-bar-live-notice = <strong>你编辑“{ $name }”时，磁盘上的文件发生了更改。</strong>你的编辑仍保留，请在页面上与磁盘版本对比。
 
 conflict-bar-unsaved-notice = { $deleted ->
-    [1] <strong>磁盘上的“{ $name }”已删除</strong>。未保存的更改尚未写入。
+    [1] <strong>磁盘上没有“{ $name }”的文件</strong>。未保存的更改尚未写入。
    *[other] <strong>磁盘上的“{ $name }”发生了更改</strong>。未保存的更改尚未写入。
     }
 
+conflict-bar-not-removed-notice = <strong>已删除的页面“{ $name }”未能移入回收站。</strong>之后在该页面输入的内容尚未保存。“保留我的版本”会保存它并将删除的文本移入回收站；“使用磁盘版本”会恢复已删除的页面并丢弃这些内容。
 conflict-overview-orphan-source = 同步副本 · { $tag } · 原页面已不存在
 
 conflict-overview-discard-confirmation = 丢弃冲突副本“{ $name }”吗？{ "\u000A\u000A" }副本将移入 logseq/.recycle（可恢复）。当前的“{ $page }”保持原样。
@@ -204,7 +205,6 @@ conflicts-prose-block-count = { $count } 个块
 conflicts-prose-copy-fallback = 冲突副本
 conflicts-prose-local-fallback = 本地
 conflicts-prose-incoming-fallback = 合入
-conflicts-prose-copy-month = { $month }月
 conflicts-prose-dated-copy = 同步副本 · { $year ->
         [current] { "" }
        *[other] { $year }年

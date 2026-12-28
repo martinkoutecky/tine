@@ -241,3 +241,25 @@ export function moveCaretRow(ta: HTMLTextAreaElement, dir: -1 | 1): void {
   const to = caretRowTarget(points, ta.selectionStart, dir);
   ta.setSelectionRange(to, to);
 }
+
+/** The old text box's drag from the press that opened it: from its caret to the offset nearest the pointer, until the
+ *  release or until the text box goes (a drag into another block). */
+export function textareaDrag(ta: HTMLTextAreaElement, press: MouseEvent): void {
+  const doc = ta.ownerDocument, anchor = ta.selectionStart, text = ta.value;
+  let points: ReturnType<typeof textareaCaretPoints> | undefined;
+  const stop = () => { doc.removeEventListener("mousemove", move, true); doc.removeEventListener("mouseup", stop, true); };
+  const move = (ev: MouseEvent) => {
+    if (!(ev.buttons & 1) || !ta.isConnected || ta.value !== text) return stop();
+    if (points === undefined && Math.abs(ev.clientX - press.clientX) <= 4 && Math.abs(ev.clientY - press.clientY) <= 4) return;
+    points ??= textareaCaretPoints(ta);
+    if (!points?.length) return;
+    const rect = ta.getBoundingClientRect(), x = ev.clientX - rect.left + ta.scrollLeft, y = ev.clientY - rect.top + ta.scrollTop;
+    const middle = (parseFloat(getComputedStyle(ta).lineHeight) || 26) / 2;
+    // The right visual row first, then the nearest caret stop on it.
+    const far = (p: { x: number; y: number }) => Math.abs(p.y + middle - y) * 10_000 + Math.abs(p.x - x);
+    const head = points.reduce((best, p, i) => far(p) < far(points![best]) ? i : best, 0);
+    ta.setSelectionRange(Math.min(anchor, head), Math.max(anchor, head), head < anchor ? "backward" : "forward");
+  };
+  doc.addEventListener("mousemove", move, true);
+  doc.addEventListener("mouseup", stop, true);
+}

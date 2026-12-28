@@ -9,7 +9,7 @@ import { loadedPage, resetStore } from "../document";
 import { loadSingle } from "../document/workingSet";
 import { setToasts, toasts } from "../toasts";
 import { current } from "../navigation";
-import type { BlockDto, PageDto, RefGroup } from "../types";
+import type { BlockDto, PageDto, WireGroup } from "../types";
 import { Block } from "./BlockView";
 import { installKeybindings } from "../actions/keybindings";
 import { useEditorKind } from "../tests/editorKind";
@@ -66,7 +66,7 @@ function loadFixture() {
     blocks: [leaf("above", "plain above"), leaf("host", "{{embed ((target))}}"), leaf("below", "plain below")] };
   const pageHost: PageDto = { name: "PageHost", kind: "page", title: "PageHost", pre_block: null,
     blocks: [leaf("phost", "{{embed [[Src]]}}")] };
-  const group: RefGroup = { page: "Src", kind: "page", blocks: [{ ...target, children: [] }] };
+  const group: WireGroup = { page: "Src", kind: "page", blocks: [{ ...target, children: [] }] };
   vi.spyOn(backend(), "resolveBlocks").mockImplementation(async (ids) => ids.map((id) => (id === "target" ? group : null)));
   vi.spyOn(backend(), "getPage").mockResolvedValue(src as never);
   vi.spyOn(backend(), "getPageByPath").mockResolvedValue(src as never);

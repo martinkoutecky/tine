@@ -1,3 +1,4 @@
+import { blockNow, pageNow, readNow } from "../tests/shownNow.test.support";
 import { editorIn } from "../tests/editorDriver";
 import { openCalmQuery } from "../tests/calmQueryActions";
 // GH #615 current-base verification. The shared Rust printer's anchor round-trip
@@ -50,7 +51,7 @@ beforeEach(() => {
   vi.spyOn(backend(), "queryRun").mockImplementation(async (query) => query.anchor === "block"
     ? { rev: "0", answer: blockRunResult([{ page: "Sheet", kind: "page", blocks: [
       { id: "witness", raw: "Block result witness", collapsed: false, children: [] },
-    ] }]) }
+    ], ...readNow() }]) }
     : { rev: "0", answer: { anchor: "page", pages: [{ name: "Page result witness", kind: "page", path: "pages/Witness.md", properties: [] }],
       total: 1, exceeded: false, diagnostics: [], report: { supported: true, ran: [], ignored: [] } } });
 });
@@ -66,9 +67,9 @@ for (const entry of ["slash command", "existing OG query", "existing TQL query"]
   it(`GH #615: ${entry} switches pages to blocks and back, saving and rerendering the chosen unit`, async () => {
     setDoc({ byId: {
       query: { id: "query", raw: entry === "slash command" ? "/query" : entry === "existing OG query" ? "{{query }}" : "{{tine-query @page}}",
-        parent: null, children: [], page: "Sheet", collapsed: false },
+        parent: null, children: [], page: "Sheet", collapsed: false, ...blockNow() },
     }, pages: [{ name: "Sheet", title: "Sheet", kind: "page", roots: ["query"], preBlock: null,
-      format: "md", readOnly: false, guide: false }], feed: ["Sheet"], loaded: true });
+      format: "md", readOnly: false, guide: false, ...pageNow() }], feed: ["Sheet"], loaded: true });
     if (entry === "slash command") startEditing("query", 6);
     const host = document.createElement("div");
     document.body.append(host);
