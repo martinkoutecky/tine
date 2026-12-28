@@ -170,6 +170,7 @@ const BOUNDED_COLLECTIONS: Record<string, string> = {
   "src/prefs/themes/fontAvailability.ts#memo": "one answer per leading font family of an installed theme row (at most 3 per theme, 32 themes), cleared at MEMO_LIMIT=256; device-level font presence, no graph state",
   "src/inputCapability.ts#watched": "one entry per media-query string asked (pointer: coarse, any-pointer: coarse); app-lifetime, no graph state",
   "src/actions/fold.ts#[shown, setShown]": "what one Find or Seen session opened plus the branches kept at their end; clearOnBindingInvalidated replaces it with an empty map",
+  "src/actions/fold.ts#rootViews": "one view per zoom or sidebar card on screen, keyed by its surface; rootOutline's Solid cleanup deletes it on unmount; no graph payload",
   "src/assetCache.ts#cache": "MAX_CACHE_ENTRIES=128 / MAX_CACHE_BYTES=128MiB retained LRU, plus pending mounted reads",
   "src/assetCache.ts#liveEntries": "active asset leases only; last release deletes the evicted entry; clearAssetBlobCache ends graph reuse",
   "src/pdf/view/pdfDocumentShare.ts#entries": "one entry per PDF with a mounted view (keyed by ownership generation, so never reused across graphs); the last view's release deletes it and destroys the document",

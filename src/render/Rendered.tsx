@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import { Show, Switch, Match, type JSX } from "solid-js";
 import { blockPageReadOnly, blockExternalId, type Node as ReadonlyNode, startEditing, annotationInfo } from "../document";
 import { authoredBlockLine } from "./block";
-import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, shownBody, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
+import { renderedProperties, type Facets, codeSourceCaret, markerLabelClickable, queryMacroExtent, type MacroExtent, isQueryMacroName, HIDE_ALL, splitProps, BUILTIN_HIDE, rawOffsetToVisibleOffset } from "../text";
 import { blockDirAttr } from "../text";
 import { AstBody } from "./body";
 import { DeferredStandaloneMacro } from "./DeferredStandaloneMacro";
@@ -64,8 +64,8 @@ function RenderedContent(props: {
   headingLevel: () => number | null;
   macro: () => ReturnType<typeof detectMacro>;
   owner?: string;
-  /** Whether this row is folded: then a graph with title folding draws the first line only (GH #1135). */
-  folded?: () => boolean;
+  /** The part of the block's source its body draws, when that is not all of it (GH #1135). */
+  drawn?: () => string;
   // Leading right floats (author, then optional reference count). Keep them
   // before the body: a float attaches to the current line box, so emitting it
   // after the text parked the badge on a wrapped block's LAST line (GH #454).
@@ -117,7 +117,7 @@ function RenderedContent(props: {
     beginEditGesture(
       e,
       props.id,
-      contentRef && !e.shiftKey ? drawingOf(contentRef, node().raw, fmt()).press(e) : null,
+      contentRef && !e.shiftKey ? drawingOf(contentRef, node().raw, fmt(), undefined, 0, drawn().length).press(e) : null,
       props.owner ?? null,
       !macro(),
     );
@@ -128,11 +128,7 @@ function RenderedContent(props: {
     return blockBackgroundColor(facets().properties);
   };
 
-  // The title first: only a block that has one follows whether the row is folded.
-  const drawn = () => {
-    const { raw } = node(), { title } = shownBody(raw, fmt());
-    return title !== null && props.folded?.() ? title : raw;
-  };
+  const drawn = () => props.drawn?.() ?? node().raw;
   const body = () => (
     <Show when={annotation()} fallback={<AstBody raw={drawn()} blockId={props.id} format={fmt()} headingLevel={headingLevel()} codeEditAction={() => readOnly() || props.inertBody ? undefined : byte => {
       if (readOnly()) return;

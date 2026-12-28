@@ -2,6 +2,7 @@
 import { graphConfig } from "../graphSession";
 import type { Format } from "./ast";
 import { headerTokens } from "../markers";
+import { parseBody, stripPlanningLines } from "./facets";
 import { blockRegions, parseBlock, parserReady, type BlockRegions } from "./parse";
 import { queryMacroExtent } from "./queryMacro";
 import { utf8ByteToUtf16Offset } from "./utf16Cursor";
@@ -44,6 +45,16 @@ function titleOf(raw: string, format: Format): string | null {
   return end < 0 || (queryMacroExtent(raw) && !queryMacroExtent(title)) ? null : title;
 }
 
+/** The source of the one `#+BEGIN_QUERY` container that is all the block's body, or null. The block's own rows (task
+ *  word, properties, drawers, planning) may stand on either side of it; the parser says which lines are those. */
+function queryContainerOf(raw: string, format: Format): string | null {
+  if (!raw.includes("#+") || !parserReady()) return null;
+  const [own, more] = stripPlanningLines(parseBody(raw, format), raw).filter((block) =>
+    !(block.kind === "properties" || block.kind === "drawer" || ("inline" in block && !block.inline.length)));
+  if (more || own?.kind !== "custom" || own.name.toLowerCase() !== "query" || !own.span) return null;
+  return raw.slice(utf8ByteToUtf16Offset(raw, own.span[0]), utf8ByteToUtf16Offset(raw, own.span[1]));
+}
+
 /** What block text `raw` shows, each part read when asked for: at most one parse of the block, retained. */
 export const shownBody = (raw: string, format: Format) => ({
   /** The body lines, inline markup kept; the text's own lines before the parser is ready. */
@@ -52,6 +63,8 @@ export const shownBody = (raw: string, format: Format) => ({
   get blankCrumb() { return authoredBody(raw, format)[1]; },
   /** Where the first line begins (UTF-8 bytes); null when it is no one run of the text. */
   get firstLineStart() { return authoredBody(raw, format)[2]; },
+  /** The source of the BEGIN_QUERY container that is its whole body, or null. */
+  get queryContainer(): string | null { return queryContainerOf(raw, format); },
   /** The source a folded block still draws (GH #1135), or null when a fold hides none of its text, as in every graph
    *  without `:outliner/block-title-collapse-enabled?`. */
   get title(): string | null { return graphConfig().block_title_collapse ? titleOf(raw, format) : null; },

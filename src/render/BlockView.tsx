@@ -115,6 +115,12 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
   const groupedQuote = quoteInGroup(props.id);
   const hasChildren = () => outlineChildren().length > 0;
   const hasFoldableBody = () => hasChildren() || blockHasPageEmbed(props.id) || blockHasQueryBody(props.id) || shownBody(node().raw, fmt()).title !== null; // a query host folds its results (OG; GH #619), a title its body (#1135)
+  // The part of the source this row draws: a folded block with a title only that (GH #1135). The title is asked first, so
+  // only a block that has one follows whether the row is folded.
+  const drawn = () => {
+    const { raw } = node(), { title } = shownBody(raw, fmt());
+    return title !== null && collapsed() ? title : raw;
+  };
   // The children-source sheet this block owns (a query block's table/board is the macro's).
   const sheet = createMemo(() => childrenSheetConfig(blockFacets().properties, node().raw));
   // Bulletless comments keep their own presentation instead of outline threading.
@@ -253,7 +259,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
             // Mousedown anywhere in the row (not on a link/chip) arms the same
             // click-or-drag gesture as block content. Read-only org pages don't edit.
             if (!editing() && !readOnly() && takeTextPress(e, "row-padding"))
-              beginEditGesture(e, props.id, macro() ? null : drawingOf(e.currentTarget.querySelector(".block-content")!, node().raw, fmt()).press(e), instanceId, !macro());
+              beginEditGesture(e, props.id, macro() ? null : drawingOf(e.currentTarget.querySelector(".block-content")!, node().raw, fmt(), undefined, 0, drawn().length).press(e), instanceId, !macro());
           }}
         >
           <Show
@@ -267,7 +273,7 @@ export function Block(props: { id: string; hideRefCount?: boolean; forceExpanded
                   facets={blockFacets}
                   headingLevel={headingLevel}
                   macro={macro}
-                  folded={collapsed}
+                  drawn={drawn}
                   owner={instanceId}
                   refCountBadge={[
                     authorChip(),

@@ -20,7 +20,7 @@ export function createOutlineOwner(of: { surface: string; root: () => string }):
 export function createOutlineOwner(boundary?: OutlineBoundary): OutlineOwner;
 export function createOutlineOwner(of?: OutlineBoundary | { surface: string; root: () => string }): OutlineOwner {
   if (!of || !("root" in of)) return { boundary: of };
-  const outline = rootOutline(of.root);
+  const outline = rootOutline(of.root, of.surface);
   return { ...outline, boundary: { surface: of.surface, scope: outline.scope } };
 }
 

@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/); versions use
 - The top block of a zoom or of a right-sidebar card now folds there: its arrow, Mod+Up and Mod+Down, Set depth and the fold commands act in that view only and write nothing to your files (it used to fold the block on its page, unseen) (#1089).
 - With `:outliner/block-title-collapse-enabled? true` in `config.edn`, a folded block shows its first line only, as in Logseq (#1135).
 - Folding a section under today's journal now folds its block on the Journal sections page, so it stays folded tomorrow and after a restart, and `config.edn` default queries no longer forget their fold each day (#957).
+- A `#+BEGIN_QUERY` block stays a query when the block has rows of its own: a fold, an `id::` or another property, a date or a task word, before or after the query. It used to show the query's source, here and in the published site. Its bullet has a fold arrow, as a `{{query}}` block's has (#957).
 - A new **Collapse (one level)** command folds the deepest open level under the block you are in; the command of that name before is now **Collapse children** and keeps its keys (#1022).
 - A block whose `id::` starts with an invisible character can now be opened from a reference or a search result.
 - Quick Capture now shows its text box only once Tine can read a block, so text typed into it right after a start, `[[` included, no longer meets a half-started window. If the block renderer cannot be loaded, Quick Capture now says so, as the main window does.

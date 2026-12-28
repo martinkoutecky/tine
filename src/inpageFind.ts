@@ -1,4 +1,4 @@
-import { shownFolds, registerCommands, hasTextCaret } from "./actions";
+import { shownFolds, registerCommands, hasTextCaret, paneSurface } from "./actions";
 import { revealOutlineBlock } from "./navigation/leaf";
 import { revealFindSheetBlock } from "./sheet";
 import { batch, createMemo, createRoot, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
@@ -148,14 +148,14 @@ const state = createRoot(() => {
   };
 });
 
-/** The blocks pane `scopeId` draws beside its outline, each at the place that draws most of it; of the outline's own (`listed`) those drawn whole. */
+/** The blocks pane `scopeId` draws beside its outline, each at the place that draws most of it; of the outline's own (`listed`) those drawn whole. `folded`: only what its fold leaves is drawn. */
 function drawnBlocks(scopeId: string, listed: (id: string) => boolean) {
-  const out = new Map<string, { root: HTMLElement; whole: boolean }>();
+  const out = new Map<string, { root: HTMLElement; whole: boolean; folded: boolean }>();
   for (const row of findScopeElement(scopeId)?.querySelectorAll<HTMLElement>(FIND_BLOCK_SELECTOR) ?? []) {
-    const id = row.dataset.blockId, whole = drawsWhole(row), had = id && out.get(id);
-    if (!id || (whole ? had && had.whole : had || listed(id))) continue;
+    const id = row.dataset.blockId, whole = drawsWhole(row), folded = !whole && row.hasAttribute("data-find-folded"), had = id ? out.get(id) : undefined;
+    if (!id || (whole ? had?.whole : had && (folded || !had.folded) || listed(id))) continue;
     const root = findContentRoot(row, "display");
-    if (root) out.set(id, { root, whole });
+    if (root) out.set(id, { root, whole, folded });
   }
   return out;
 }
@@ -242,11 +242,13 @@ function createLiveMatches(query: Accessor<string>, surfaceRevision: Accessor<nu
       // GH #876: embeds and query tables display blocks outside the page's own
       // tree. Add each displayed block this pane's outline does not have, once.
       // Sheet cells share the block identity, not a second synthetic surface.
-      for (const [id, { root, whole }] of blocks) {
+      for (const [id, { root, whole, folded }] of blocks) {
         if (listed(scope.id, id)) continue;
         if (docNode(id)) {
           displayed?.add(id);
-          out.push(...readBlock(id, scope.id, whole, index.q, index.accents, true));
+          const hits = readBlock(id, scope.id, whole, index.q, index.accents, true);
+          // A result's or an embed's fold stays, so what it hides is not counted (title folding, GH #1135).
+          out.push(...folded ? hits.filter(hit => hit.start < blockFindModel(id)!.foldedLength) : hits);
           continue;
         }
         findTextOccurrences(findParts(root).text, index.q, index.accents).forEach((match, ordinalInBlock) => {
@@ -406,7 +408,7 @@ export function inPageFindOpenPaneId(): string | null {
 /** Visible layout order, then mounted sidebar stack order;
  * outlines retain lazy/collapsed descendants so Find can reveal them. */
 function findScopes(): { id: string; roots: readonly string[]; format: Format }[] {
-  const scopes: { id: string; roots: readonly string[]; format: Format }[] = [];
+  const scopes: ReturnType<typeof findScopes> = [];
   for (const id of layoutPaneIds(visibleLayoutNode())) {
     const r = paneRouter(id).route();
     const pages = r.kind === "journals" ? mainPages() : r.kind === "page" ? [loadedPage(r.name)].filter((p) => !!p) : [];
@@ -684,7 +686,8 @@ export async function revealInPageFindMatch(match: InPageFindMatch): Promise<boo
     renderedBlocks.add(match.blockId);
     // GH #1135: a hit past the first line of a title-folded block needs that block's own fold open too.
     const hidden = match.start >= (blockFindModel(match.blockId)?.foldedLength ?? Infinity);
-    findFolds.openAbove(match.blockId, findScopes().filter(s => s.id === scopeId).flatMap(s => s.roots), hidden);
+    const roots = findScopes().filter(s => s.id === scopeId).flatMap(s => s.roots);
+    findFolds.openAbove(match.blockId, { surface: scopeId.startsWith("sidebar:") ? scopeId : paneSurface(scopeId), roots }, hidden);
   }
   for (let i = 0; i < 20; i++) {
     await animationFrame();

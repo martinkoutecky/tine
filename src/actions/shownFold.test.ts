@@ -27,9 +27,9 @@ it("shows a row open in memory only, keeps the stopped branch, and yields to a f
   expect(isFolded()).toBe(true);
 
   // Under an outline's own root only.
-  find.openAbove("kid", ["elsewhere"]);
+  find.openAbove("kid", { surface: "main", roots: ["elsewhere"] });
   expect(isFolded()).toBe(true);
-  find.openAbove("kid", ["root"]);
+  find.openAbove("kid", { surface: "main", roots: ["root"] });
   find.end("kid");
   expect(isFolded()).toBe(false);
 

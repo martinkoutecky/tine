@@ -12,6 +12,8 @@ import { setGraphMeta } from "../graphSession";
 import { GRAPH_CONFIG_DEFAULTS } from "../graphConfigDefaults.gen";
 import type { GraphMeta, PageDto } from "../types";
 import { Block } from "./BlockView";
+import { endEdit } from "../document/editorController";
+import { editorIn } from "../tests/editorDriver";
 
 beforeAll(async () => { await initParser(); });
 afterEach(() => { setGraphMeta(null); resetStore(); document.body.innerHTML = ""; });
@@ -19,7 +21,7 @@ afterEach(() => { setGraphMeta(null); resetStore(); document.body.innerHTML = ""
 const option = (on: boolean) => setGraphMeta({ ...GRAPH_CONFIG_DEFAULTS, block_title_collapse: on } as GraphMeta);
 function draw(raw: string, format: "md" | "org" = "md") {
   loadSingle({ name: "Title", kind: "page", title: "Title", pre_block: null, format,
-    blocks: [{ id: "t", raw, collapsed: false, children: [] }] } as PageDto);
+    blocks: [{ id: "t", raw, collapsed: raw.includes("collapsed"), children: [] }] } as PageDto);
   const root = document.createElement("div");
   document.body.appendChild(root);
   const dispose = render(() => <Block id="t" />, root);
@@ -105,6 +107,53 @@ describe("title folding (:outliner/block-title-collapse-enabled?)", () => {
       expect(root.textContent).not.toContain("hidden needle");
     } finally { dispose(); resetTabsToJournals(); vi.restoreAllMocks(); }
   });
+
+  // jsdom draws nothing: here every line of text is 20 high and each character 10 wide, a property row below the title.
+  function layOut(root: HTMLElement) {
+    const leaves = () => {
+      const all: Text[] = [], walker = document.createTreeWalker(root.querySelector(".block-content")!, 4);
+      while (walker.nextNode()) if (walker.currentNode.textContent!.trim()) all.push(walker.currentNode as Text);
+      return all;
+    };
+    const lineOf = (el: Node) => (el.parentElement!.closest("[data-property]") ? 1 : 0);
+    vi.spyOn(root.querySelector(".block-content")!, "getBoundingClientRect").mockImplementation(() =>
+      new DOMRect(0, 0, 1000, 20 * (1 + Math.max(...leaves().map(lineOf)))));
+    vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (this: Range) {
+      const rects: DOMRect[] = [];
+      for (const leaf of leaves()) {
+        if (!this.intersectsNode(leaf)) continue;
+        const from = this.startContainer === leaf ? this.startOffset : 0, to = this.endContainer === leaf ? this.endOffset : leaf.length;
+        const before = leaves().filter(l => lineOf(l) === lineOf(leaf)).slice(0, leaves().filter(l => lineOf(l) === lineOf(leaf)).indexOf(leaf)).reduce((n, l) => n + l.length, 0);
+        rects.push(new DOMRect((before + from) * 10, lineOf(leaf) * 20, (to - from) * 10, 20));
+      }
+      return rects as unknown as DOMRectList;
+    });
+  }
+  for (const [format, raw, y, want] of [
+    ["md", "first line\ncollapsed:: true\nhidden body\nmore", 10, "first line"],
+    ["md", "first line\ncollapsed:: true\nhidden body\nmore", 200, "first line"],
+    ["org", "first line\n:PROPERTIES:\n:collapsed: true\n:END:\nhidden body", 10, "first line"],
+    ["md", "first line\ncolour:: red\ncollapsed:: true\nhidden body", 10, "first line"],
+    ["md", "first line\ncolour:: red\ncollapsed:: true\nhidden body", 30, "first line\ncolour:: red"],
+  ] as const) for (const on of [".block-content", ".block-content-wrapper"]) {
+    it(`a press beside or below a folded title is at the end of what is drawn (${format}, ${on}, ${y}: ${raw.split("\n")[1]})`, async () => {
+      option(true);
+      const view = draw(raw, format);
+      Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+      try {
+        node("t").collapsed || view.arrow()!.click();
+        expect(view.text()).not.toContain("hidden body");
+        layOut(view.root);
+        const at = { bubbles: true, cancelable: true, button: 0, clientX: 900, clientY: y };
+        view.root.querySelector(on)!.dispatchEvent(new MouseEvent("mousedown", at));
+        window.dispatchEvent(new MouseEvent("mouseup", at));
+        vi.restoreAllMocks();
+        const editor = editorIn(view.root);
+        expect(editor.value()).toContain("hidden body");
+        expect(editor.value().slice(0, editor.selection()[0])).toBe(want);
+      } finally { vi.restoreAllMocks(); endEdit("page-navigation"); view.dispose(); }
+    });
+  }
 
   it("changes nothing with the option off", () => {
     option(false);

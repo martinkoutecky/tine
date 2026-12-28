@@ -516,10 +516,11 @@ export function blockHasFoldableBody(id: string): boolean {
   return n.children.length > 0 || blockHasPageEmbed(id) || blockHasQueryBody(id) || shownBody(n.raw, formatForBlock(id)).title !== null;
 }
 
-/** A query macro host: its results are the body a fold hides (OG `custom-query*`). */
+/** A query host, `{{query}}` or `#+BEGIN_QUERY`: its results are the body a fold hides (OG `custom-query*`). */
 export function blockHasQueryBody(id: string): boolean {
   const n = doc.byId[id];
-  return !!n && parserReady() && n.raw.includes("{{") && queryMacroExtent(n.raw) !== null;
+  if (!n || !parserReady()) return false;
+  return n.raw.includes("{{") && queryMacroExtent(n.raw) !== null || shownBody(n.raw, formatForBlock(id)).queryContainer !== null;
 }
 
 /** Explicitly collapse or expand a block (no-op if it has no foldable body or is
