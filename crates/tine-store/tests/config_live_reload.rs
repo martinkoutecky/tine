@@ -36,8 +36,10 @@ fn open(root: &Path, mode: WatchMode) -> (Store, Subscription) {
     .0;
     store.whole_graph().unwrap();
     let subscription = store.subscribe();
-    // Let the watcher install its OS subscription before the outside write.
-    std::thread::sleep(Duration::from_millis(200));
+    if matches!(mode, WatchMode::Notify) {
+        // Let the watcher install its OS subscription before the outside write.
+        std::thread::sleep(Duration::from_millis(200));
+    }
     (store, subscription)
 }
 
@@ -533,7 +535,8 @@ fn check_watch_config_boundary(
             issues.insert("key twin");
         }
         if name != "config.rs"
-            && (flat.contains("read_config_at(")
+            && (flat.contains("read_config_file(")
+                || flat.contains("config_of_read(")
                 || flat.contains("reload_config(")
                 || flat.contains("observation.lock("))
         {
@@ -545,17 +548,19 @@ fn check_watch_config_boundary(
             issues.insert("caller path");
         }
         if name == "config.rs" {
-            if flat.matches("read_config_at(").count() != 1
+            if flat.matches("config_of_read(").count() != 1
                 || flat.matches(".reload_config(").count() != 1
             {
                 issues.insert("duplicate read");
             }
-            if !flat.contains("self.commit_config(path,stamp(path))")
+            if !flat.contains("self.commit_config(path,rev)")
                 || flat.matches("state.install(").count() != 2
             {
                 issues.insert("commit split");
             }
-            if flat.matches("checked_stamp(").count() != 1
+            // The one stamp by path is the restore baseline's (`config_entry`).
+            if flat.contains("checked_stamp(")
+                || flat.matches("stamp(").count() != 1
                 || flat.matches("byte_change(").count() != 1
             {
                 issues.insert("config bytes");
@@ -563,7 +568,7 @@ fn check_watch_config_boundary(
         }
         if name == "restore.rs"
             && (!flat.contains("byte_change(")
-                || !flat.contains("restore_config(&path)")
+                || !flat.contains("restore_config(&path,rev.as_ref())")
                 || flat.contains("old.and_then("))
         {
             issues.insert("restore");
@@ -577,7 +582,7 @@ fn check_watch_config_boundary(
         {
             issues.insert("css");
         }
-        if name == "watch.rs" && !flat.contains("commit_config(&path,current)") {
+        if name == "watch.rs" && !flat.contains("commit_config(&path,expected.as_ref())") {
             issues.insert("own");
         }
     }
@@ -624,11 +629,12 @@ fn live_config_observation_stays_behind_watch_config() {
         "live config boundary violated"
     );
 
-    // Self-check against all eight planted violations.
+    // Self-check against all planted violations.
     let append_mutations = [
         ("watch.rs", "self.observation.lock()"),
         ("config.rs", "config.build_key()"),
         ("restore.rs", "let _ = stamp(CONFIG_FILE);"),
+        ("config.rs", "let current = stamp(&path);"),
         ("custom_css.rs", "stamp(&path)"),
         ("reconcile.rs", "self.reload_config(config)"),
     ];
@@ -644,14 +650,14 @@ fn live_config_observation_stays_behind_watch_config() {
     let replace_mutations = [
         (
             "config.rs",
-            "self.commit_config(path, stamp(path))",
-            "state.install(self, path)",
+            "self.commit_config(path, rev)",
+            "state.install(self, path, text)",
         ),
         ("config.rs", "byte_change(", "local_delta("),
         (
             "watch.rs",
-            "commit_config(&path, current)",
-            "commit_config(&path, stamp(&path))",
+            "commit_config(&path, expected.as_ref())",
+            "commit_config(&path, None)",
         ),
     ];
     for (file, old, new) in replace_mutations {

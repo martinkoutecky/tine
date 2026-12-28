@@ -918,7 +918,9 @@ impl Core {
                 snapshot.remove(&path);
             }
             if id.as_str() == crate::model::memory_graph::CONFIG_FILE {
-                self.commit_config(&path, current);
+                if !self.commit_config(&path, expected.as_ref()) {
+                    raced.insert(path);
+                }
             } else if id.as_str() == "logseq/custom.css" {
                 *self.custom_css_stamp.lock().unwrap() = current;
             }
@@ -1019,6 +1021,7 @@ impl WatchHandle {
             Baseline::FromLoad => HashMap::new(),
         };
         let graph_root = graph.root.clone();
+        let config_seen = graph.config_seen.clone();
         let core = Arc::new(Core {
             graph,
             writer,
@@ -1031,7 +1034,7 @@ impl WatchHandle {
             forward: Mutex::new(None),
             racy: Mutex::new(HashSet::new()),
             follow_up: Mutex::new(None),
-            observation: config::Observation::start(&graph_root),
+            observation: config::Observation::start(config_seen),
             custom_css_stamp: Mutex::new(stamp(&graph_root.join("logseq/custom.css"))),
             #[cfg(test)]
             full_walk_locked_files: std::sync::atomic::AtomicUsize::new(0),

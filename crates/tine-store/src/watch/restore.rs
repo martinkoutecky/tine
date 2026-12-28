@@ -57,7 +57,7 @@ impl WatchHandle {
             let Some((kind, rev)) = byte_change(before.get(&path), now.get(&path)) else {
                 continue;
             };
-            config_changed |= self.core.restore_config(&path);
+            config_changed |= self.core.restore_config(&path, rev.as_ref());
             if let Some(id) = self.core.file_id(&path) {
                 if id.as_str().starts_with("assets/") {
                     self.core.assets.note_own(&path);
