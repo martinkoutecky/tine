@@ -20,5 +20,5 @@
 .shortcut kbd.lost { text-decoration: line-through; color: var(--quiet); }
 .shortcuts, .record { overflow-wrap: anywhere; }
 .shortcuts .warning, .record .warning { color: var(--harm); font-size: var(--small); }
-.record > button { width: 100%; padding: 16px; background: var(--raised); border-radius: var(--round); color: var(--accent); }
+.record > button { width: 100%; padding: 16px; background: var(--raised); border-radius: var(--round); color: var(--press); }
 .record kbd { font-size: inherit; }

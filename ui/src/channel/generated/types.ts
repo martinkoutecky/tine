@@ -879,7 +879,7 @@ size: number, };
 /**
  * One of them. In the file each stands in a line of its own: `{"Look":"Dark"}`.
  */
-export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Accent": number | null } | { "Style": Style } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Workspaces": boolean } | { "Size": number };
+export type DeviceSetting = { "Look": Look } | { "Colours": Theme } | { "Accent": number | null } | { "OwnAccent": string } | { "Style": Style } | { "TextFont": string | null } | { "TitleFont": string | null } | { "CodeFont": string | null } | { "Width": number } | { "WideWidth": number | null } | { "Wide": boolean } | { "OneGuide": boolean } | { "Thread": Thread } | { "ThreadWidth": number } | { "ThreadColour": ThreadColour } | { "EmbedsShaded": boolean } | { "EmbedSources": boolean } | { "WebLinks": WebLinks } | { "MissingLinks": MissingLinks } | { "Authors": AuthorMarks } | { "Language": Spoken } | { "OutlineFromRight": boolean | null } | { "Habits": boolean } | { "VideoPaste": boolean } | { "Pinyin": boolean } | { "Backups": number } | { "ClosesPairs": boolean } | { "OwnWordsFirst": boolean } | { "BlankBehindLink": boolean } | { "ReferenceZooms": boolean } | { "Arrows": Arrows } | { "WrapsCode": boolean } | { "PinsParents": boolean } | { "DocumentMode": boolean } | { "UndoesHere": boolean } | { "CarriesFrom": number } | { "CarriesOutline": boolean } | { "CarriesHeading": boolean } | { "OffersToCarry": boolean } | { "FileNames": string } | { "ShortNames": boolean } | { "CaptureEnterFiles": boolean } | { "CaptureReady": boolean } | { "CaptureKey": string } | { "PdfTone": PdfTone } | { "HelpButton": boolean } | { "Workspaces": boolean } | { "Size": number };
 
 export type Direction = "LeftToRight" | "RightToLeft";
 
@@ -903,6 +903,10 @@ export type Dress = { look: Look, colours: Theme,
  * as those have it.
  */
 accent: number | null, 
+/**
+ * Instead of it: any colour, `#rrggbb`, taken as it is.
+ */
+own_accent: string | null, 
 /**
  * How titles and headings stand out.
  */
@@ -1900,11 +1904,20 @@ file: string | null,
 /**
  * What its file will be as long as it has none.
  */
-will_be: Kind, row: Array<Block>, 
+will_be: Kind, 
+/**
+ * Each change of the page copies this list, not what is in it: 19 of the 22 µs that a letter takes on 4,000 blocks. It would
+ * matter at some 40,000 (0.2 ms); then a list in parts of 64, with an index by id, ends it.
+ */
+row: Array<Block>, 
 /**
  * Stamps that were given and not used, and where they lead (C4).
  */
-leads: Array<[Run, Spot]>, };
+leads: Array<[Run, Spot]>, 
+/**
+ * Only these are held, with all under them and what they stand under, and the head; `None`: all is.
+ */
+pieces: Array<BlockId> | null, };
 
 /**
  * A page; it has one from its first mention on, file or not.
@@ -3000,7 +3013,7 @@ export type Stamped = { readonly "only near makes one": never, readonly section:
 /**
  * Blocks that are taken away are remembered in their place (R3).
  */
-export type Standing = "Here" | "Removed" | { "Moved": PageId };
+export type Standing = "Here" | "Removed" | { "Moved": PageId } | "Beyond";
 
 export type Stands = "Here" | "Open" | "Closed" | { "Missing": string };
 
@@ -3137,7 +3150,7 @@ private: Array<string>, };
  */
 export type ToReader = { "Load": { address: string, name: string, outside: boolean, page: number | null, kept: string | null, search: string | null, tone: PdfTone, dress: Dress, language: InLanguage, size: number, } } | { "Jump": { page: number, } } | { "Dress": { tone: PdfTone, dress: Dress, language: InLanguage, size: number, } } | { "Command": ReaderCommand } | "Focus";
 
-export type ToWindow = { "Git": GitStatus } | "BoxShown" | { "CaptureKey": CaptureKey } | { "DeviceResult": { ticket: number, result: "Invalid" | "TooLarge" | { "Copy": { stable: boolean, text: string, } } | { "Differences": { here: boolean, there: boolean, only_here: Array<string>, only_there: Array<string>, different: Array<string>, } }, } } | { "Inspected": [number, string, boolean, boolean] | null } | { "Saved": boolean | null } | { "Printed": { ticket: number, outcome: PrintOutcome, } } | { "NearPage": { page: PageId, news: string, } } | { "Near": string } | { "News": News } | { "YourLast": { request: number, sign: number, } } | { "LastChanges": Array<[PageId, number | null]> } | "AllRead" | { "Workspaces": Workspaces } | { "Woken": Woken } | "NotWoken" | { "Recent": Array<PageName> } | { "WordsWent": Array<PageName> } | { "Device": Device } | { "OwnStyles": OwnStyles } | { "DeviceNotSet": string } | { "AskFirst": string } | { "AskFirstPdf": { address: string, shown: string, how: OpenHow, } } | { "OpenPdf": { file: PdfFile, page: number | null, how: OpenHow, } } | { "OutsidePdf": { path: string, address: string | null, } } | { "NotOpened": string } | { "OpenedAsBefore": PageName } | { "NoFile": PageName } | { "Answer": { number: number, answer: Answer | null, } } | { "AnswersStand": number } | { "File": { file: string, version: string | null, } } | { "Dropped": { x: number, y: number, files: Array<Offered>, } } | { "Attachments": Outside | null } | { "CloseWithoutFiles": number } | { "NotAdded": [string, string] } | { "WaitsFor": Array<string> } | { "NeverCame": Array<NeverCame> } | { "Plugins": Array<PluginShown> } | { "PluginFailed": [string, PluginFailed] } | { "Presses": Press } | "CameBack" | "Gone" | { "Closing": number } | { "Go": [Show, BlockId | null] } | { "OfLink": { says: string, link: string | null, } } | { "StillUnsaved": { graph: string, pages: Array<string>, } };
+export type ToWindow = { "Git": GitStatus } | "BoxShown" | { "CaptureKey": CaptureKey } | { "DeviceResult": { ticket: number, result: "Invalid" | "TooLarge" | { "Copy": { stable: boolean, text: string, } } | { "Differences": { here: boolean, there: boolean, only_here: Array<string>, only_there: Array<string>, different: Array<string>, } }, } } | { "Inspected": [number, string, boolean, boolean] | null } | { "Saved": boolean | null } | { "Printed": { ticket: number, outcome: PrintOutcome, } } | { "NearPage": { page: PageId, news: string, } } | { "Near": string } | { "News": News } | { "YourLast": { request: number, sign: number, } } | { "LastChanges": Array<[PageId, number | null]> } | "AllRead" | { "Workspaces": Workspaces } | { "Woken": Woken } | "NotWoken" | { "Recent": Array<PageName> } | { "WordsWent": Array<PageName> } | { "Device": Device } | { "OwnStyles": OwnStyles } | { "DeviceNotSet": string } | { "AskFirst": string } | { "AskFirstPdf": { address: string, shown: string, how: OpenHow, } } | { "OpenPdf": { file: PdfFile, page: number | null, how: OpenHow, } } | { "OutsidePdf": { path: string, address: string | null, } } | { "NotOpened": string } | { "OpenedAsBefore": PageName } | { "NoFile": PageName } | { "Answer": { number: number, answer: Answer | null, } } | { "AnswersStand": number } | { "File": { file: string, version: string | null, } } | { "Dropped": { x: number, y: number, files: Array<Offered>, } } | { "Attachments": Outside | null } | { "CloseWithoutFiles": number } | { "NotAdded": [string, string] } | { "WaitsFor": Array<string> } | { "NeverCame": Array<NeverCame> } | { "Plugins": Array<PluginShown> } | { "PluginFailed": [string, PluginFailed] } | "CameBack" | "Gone" | { "Closing": number } | { "Go": [Show, BlockId | null] } | { "OfLink": { says: string, link: string | null, } } | { "StillUnsaved": { graph: string, pages: Array<string>, } };
 
 export type TodaySection = { 
 /**

@@ -672,3 +672,23 @@ fn a_block_stays_what_it_is_without_its_comment() {
     assert!(page.contains(&format!("id=\"{ID}\"")) && page.contains(&format!("#{ID}\"")), "{page}");
     assert!(page.contains("print-heading") && leaks(&files, "kanarek").is_empty(), "{page}");
 }
+
+/// Nor in a line that the page hides, nor as a title, which then is none.
+#[test]
+fn a_remark_goes_from_where_nobody_looks() {
+    let hidden = "public:: true\n\n- hi\n  tine.author:: Alice <!-- kanarek -->";
+    let org = "#+public: true\n\n* hi\n:PROPERTIES:\n:tine.author: Alice <!-- kanarek -->\n:END:";
+    let untitled = "public:: true\ntitle:: <!-- kanarek -->\n\n- two";
+    let small = Small::of(&[
+        ("pages/Hidden.md", hidden),
+        ("pages/Org.org", org),
+        ("pages/a/Hello.md", "public:: true\n\n- one"),
+        ("pages/kanarek/Hello.md", untitled),
+    ]);
+    for comments in [true, false] {
+        let publication = of(&small.graph, &Selected::AsMarked, comments).unwrap();
+        let (files, _) = drawn(&publication, &[]);
+        assert!(leaks(&files, "kanarek").is_empty(), "{:?}", leaks(&files, "kanarek"));
+        assert_eq!(files.keys().filter(|way| way.contains("Hello")).count(), 2, "{:?}", files.keys());
+    }
+}

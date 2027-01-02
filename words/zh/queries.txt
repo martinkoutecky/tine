@@ -259,8 +259,8 @@ seek.pages.other = {n} 个页面
 seek.blocks.one = 1 个块
 # en: {n} blocks
 seek.blocks.other = {n} 个块
-# en: Enter opens in a new tab, Alt+Enter in this one, Ctrl+Enter in a tab behind.
-seek.keys = Enter 在新标签页打开，Alt+Enter 在当前页打开，Ctrl+Enter 在后台打开。
+# en: Enter opens in a new tab, {here} in this one, {behind} in a tab behind.
+seek.keys = Enter 在新标签页打开，{here} 在当前页打开，{behind} 在后台打开。
 # en: Due
 field.Due = 到期
 

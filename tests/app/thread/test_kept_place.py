@@ -264,6 +264,7 @@ def test_a_title_that_is_being_written(apps):
     app.wait(lambda: "WIPmore" in app.read(JOURNAL), "his is saved")
 
 
+@pytest.mark.many()
 @pytest.mark.parametrize("seed", SEEDS)
 def test_random_what_waits(apps, seed):
     """something is pasted, late, over what is selected or beside it; meanwhile the other window writes into it or splits the row, and here

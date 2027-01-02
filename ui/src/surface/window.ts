@@ -1,5 +1,5 @@
 // One for each window: holds `near`, sends the wishes, gives each column what is to be drawn in it (W1, T2).
-import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, OldText, OldTextSeen, OwnStyles, PageId, PageName, PluginFailed, Press, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
+import type { Woken, Workspaces, Outside, Attach, BlockId, Seen, BackupId, BackupList, Begun, Bringing, CaptureKey, Caret, Compared, Core, DateKind, Device, Done, Embed, Expects, FromWindow, GitStatus, GivenId, Heard, Holding, InTrash, Incoming, KeptText, Lacks, Moment, NeverCame, News, OldText, OldTextSeen, OwnStyles, PageId, PageName, PluginFailed, PluginShown, ReadOnly, Reason, RestoreCut, Row, SectionPage, Settings, Shelf, Show, Shown, Stamped, Step, Told, Unsaved, Waiting, Waypoint, What, WouldDelete, WouldRestore, Zoomed, WhyThere } from "../channel";
 import { alone, each } from "../channel";
 import type { Aim } from "./act";
 import { Clipboard } from "./clipboard";
@@ -92,8 +92,8 @@ export interface Around {
   stillUnsaved(of: { readonly graph: string; readonly pages: readonly string[] }): void;
   /** Of the plugin with this name: why nothing came of what he chose, or why it was ended. */
   pluginFailed(name: string, why: PluginFailed): void;
-  /** Only from a test: this command of a plugin is chosen where he is. */
-  presses(press: Press): void;
+  /** All that plugins add, whenever it has changed. */
+  plugins(all: readonly PluginShown[]): void;
   /** The window says its last words. */
   leaves(): void;
   /** How the user wants to write, now; when that changes, `Window.anew` is to be called. */
@@ -720,7 +720,7 @@ export class Window {
     else if ("OfLink" in message) this.around.ofLink(message.OfLink.says, message.OfLink.link);
     else if ("StillUnsaved" in message) this.around.stillUnsaved(message.StillUnsaved);
     else if ("PluginFailed" in message) this.around.pluginFailed(...message.PluginFailed);
-    else if ("Presses" in message) this.around.presses(message.Presses);
+    else if ("Plugins" in message) this.around.plugins(message.Plugins);
     else if ("Git" in message) this.around.history(message.Git);
     else if ("Recent" in message) this.around.recent(message.Recent);
     else if ("Workspaces" in message) this.around.workspaces(message.Workspaces);

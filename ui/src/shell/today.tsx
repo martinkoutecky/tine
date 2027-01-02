@@ -257,8 +257,8 @@ const FIRST = 30;
 const [isOpen, open] = createSignal(false);
 
 /** In the place of `{{upcoming}}`: the days after today with notes or mentions, the nearest first. */
-export function drawUpcoming(frame: Frame, core: Core, box: HTMLElement, isHigh: (pixels: number) => void): () => void {
-  return inText(box, isHigh, Object.assign(document.createElement("span"), { className: "names-under upcoming" }), () => {
+export function drawUpcoming(frame: Frame, core: Core, box: HTMLElement): () => void {
+  return inText(box, Object.assign(document.createElement("span"), { className: "names-under upcoming" }), () => {
     const [day, turns] = createSignal(today());
     const undo = onNewDay(turns);
     const [most, setMost] = createSignal(FIRST);

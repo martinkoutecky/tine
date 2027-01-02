@@ -121,10 +121,15 @@ pub fn has_public_unmarked(page: &Page) -> bool {
 /// A first block that is read as the head from the file, and what of its text would stand there: whoever typed it says something
 /// of the page when he leaves it (chapter 05). Its text with all that it hides.
 pub fn head_to_be(page: &Page) -> Option<(BlockId, Range<usize>)> {
-    let mut blocks = page.blocks().take(2);
+    if page.begins_beyond() {
+        return None; // who doesn't hold the first block leaves it to the core; the empty row above it is out of his sight as well
+    }
+    let mut blocks = page.blocks();
     let first = blocks.next().filter(|_| page.head().text().trim().is_empty())?;
-    let has_children = blocks.next().is_some_and(|below| below.depth > first.depth);
-    let words = head_in_first(&first.whole_text(), page.kind()).filter(|_| !has_children)?;
+    let words = head_in_first(&first.whole_text(), page.kind())?;
+    if blocks.next().is_some_and(|below| below.depth > first.depth) {
+        return None;
+    }
     Some((first.id, words))
 }
 

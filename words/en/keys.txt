@@ -17,6 +17,7 @@ keys.fixed = Fixed key
 keys.types = With Option, this key types a character. Try another combination.
 keys.invalid = Invalid shortcut
 keys.duplicate = Repeated command
+keys.gone = Its plugin does not offer it now
 keys.unknown = Also in the file, for Logseq or a plugin, and left as it is: {ids}
 keys.close = Close
 keys.taken = {key} belongs to {command}.

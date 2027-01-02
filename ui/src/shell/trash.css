@@ -1,4 +1,4 @@
 .trash { list-style: none; margin: 0 0 1em; padding: 0; max-height: 50vh; overflow: auto; }
 .trash li { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: 0.3em 0; }
 .trash span { overflow-wrap: anywhere; }
-.trash button { flex: none; color: var(--accent); }
+.trash button { flex: none; color: var(--press); }

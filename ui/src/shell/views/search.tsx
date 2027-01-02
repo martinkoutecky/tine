@@ -7,6 +7,7 @@ import { looksWith, pageName, said, searchFor, searchText } from "../../surface"
 import { type Found, found, FoundView, type Goal, howFrom, openGoal } from "../found";
 import type { Frame } from "../frame";
 import type { Pressed } from "../how";
+import { readable } from "../keys";
 import { once } from "../leading";
 import { Action, Buttons, checkedAction, openDialog, TextField } from "../parts";
 import { isSameReason } from "../queries";
@@ -333,7 +334,7 @@ function KeptSearch(props: On): JSX.Element {
             {(of) => <FoundView frame={frame} of={of} id={idOf(of)} marked={markedIn(of)} pick={(at, by) => open(of.goals()[at]!, by)} />}
           </For>
           <When when={goals().length}>
-            <p class="none">{say("seek.keys")}</p>
+            <p class="none">{say("seek.keys", { here: readable("alt+enter"), behind: readable("mod+enter") })}</p>
           </When>
         </When>
       </div>

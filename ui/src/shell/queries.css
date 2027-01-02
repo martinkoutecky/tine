@@ -18,7 +18,7 @@
 .excerpt .page:of(entries) { color: var(--link); }
 .query > .problem { flex-basis: 100%; margin: 2px 0; font-size: var(--small); }
 .query > .ways-out > button { margin-inline-end: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--round-chip); }
-.query > .ways-out > button:hover { color: var(--accent); }
+.query > .ways-out > button:hover { color: var(--press); }
 .pages { margin: 0; padding: 0; list-style: none; }
 .pages .page:of(entries) { padding: 2px 0; color: var(--link); }
 /* there is more room in one under a block than in one under a page */

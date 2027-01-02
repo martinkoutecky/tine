@@ -2,4 +2,4 @@
 .backups li { display: flex; flex-wrap: wrap; gap: 0 1em; padding: 6px 0; border-top: 1px solid var(--line); }
 .backups span + span { color: var(--quiet); }
 .backups .harm { color: var(--harm); }
-.backups li > button { margin-inline-start: auto; color: var(--accent); }
+.backups li > button { margin-inline-start: auto; color: var(--press); }

@@ -10,8 +10,8 @@ setting.captureEnter.block = 新建块
 setting.captureEnter.file = 立即记入
 # en: Key for a capture from any program
 setting.captureKey = 在任何程序中快速记录的快捷键
-# en: For example Ctrl+Shift+N. Your system may ask you first.
-setting.captureKey.about = 例如 Ctrl+Shift+N。系统可能会先询问您。
+# en: For example Alt+Shift+N. Your system may ask you first.
+setting.captureKey.about = 例如 Alt+Shift+N。系统可能会先询问您。
 # en: Keep the box for captures ready
 setting.captureReady = 让快速记录框随时待命
 # en: It then opens at once, and Tine needs more memory.
@@ -316,14 +316,16 @@ setting.workspaces.about = 左侧边栏顶部，已命名的标签页、分栏�
 settings.group.themes = 主题
 # en: Accent colour
 setting.accent = 强调色
-# en: For links, and for what is chosen or can be pressed. How light it is follows from the theme, so that it can be read.
-setting.accent.about = 用于链接，以及已选中或可点击的内容。明暗由主题决定，始终清晰可读。
+# en: For links, and for what is chosen or can be pressed. How light it is follows from the theme, so that it can be read; only a colour of your own is taken as it is.
+setting.accent.about = 用于链接，以及已选中或可点击的内容。明暗由主题决定，始终清晰可读；只有您自选的颜色会原样使用。
 # en: Blue
 setting.accent.blue = 蓝色
 # en: Green
 setting.accent.green = 绿色
 # en: Orange
 setting.accent.orange = 橙色
+# en: Any other colour…
+setting.accent.own = 其他任意颜色…
 # en: Pink
 setting.accent.pink = 粉色
 # en: Purple

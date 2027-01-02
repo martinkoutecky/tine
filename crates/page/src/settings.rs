@@ -192,7 +192,7 @@ impl Setting {
             Setting::DaysAhead(days) => edn::with(config, "scheduled/future-days", Some(&days.to_string()))?,
             Setting::FirstWeekday(day) => edn::with(config, "start-of-week", Some(&day.to_string()))?,
             Setting::Shortcut { command, keys } => {
-                if !command.contains('/') || !command.chars().all(|c| c.is_alphanumeric() || "-_./?!".contains(c)) {
+                if !can_have_keys(command) {
                     return None;
                 }
                 let old = shortcuts(&edn::read(config)?)?;
@@ -250,6 +250,15 @@ impl Setting {
         }
         changes
     }
+}
+
+/// The name of a command stands in the file as a keyword, and Logseq, which reads the same file, takes none with a second `/` or
+/// with a digit behind the first: it then reads nothing of the file (`parse-symbol` in clojure/tools.reader).
+pub fn can_have_keys(command: &str) -> bool {
+    let fits = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || "-_.?!".contains(c));
+    command
+        .split_once('/')
+        .is_some_and(|(of, name)| fits(of) && fits(name) && !name.starts_with(|c: char| c.is_numeric()))
 }
 
 fn word(yes: bool) -> &'static str {

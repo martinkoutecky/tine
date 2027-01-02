@@ -68,6 +68,7 @@ export class Aims {
     const { near } = this.window;
     return {
       seen: (section, blocks) => (aim ? [...aim.seen] : near.seen(section, [...blocks])),
+      pageSeen: this.pageSeen,
       hides: (section, blocks) => this.hides(section, blocks),
       undoes: (on) => this.undoes(on),
       signed: (section, blocks) => near.signed(section, [...blocks]),

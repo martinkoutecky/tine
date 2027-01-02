@@ -35,7 +35,7 @@ export function drawReference(quoter: Quoter, id: GivenId, box: HTMLElement, by:
   let undo = (): void => {};
   let now: Quoting;
   const goesOn = around.length < DEEP && !around.includes(id);
-  const nested: DrawSlot = (what, box, isHigh, by) => ("Reference" in what ? drawReference(quoter, what.Reference, box, by, [...around, id]) : quoter.others(what, box, isHigh, by));
+  const nested: DrawSlot = (what, box, by) => ("Reference" in what ? drawReference(quoter, what.Reference, box, by, [...around, id]) : quoter.others(what, box, by));
   const show = (): void => {
     undo();
     undo = () => {};

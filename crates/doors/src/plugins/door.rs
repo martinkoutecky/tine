@@ -612,6 +612,12 @@ fn commands(entries: Vec<Entry>) -> Result<Vec<Command>, String> {
         if !is_label(&name) || !is_label(&label) {
             return Err(format!("a command needs a name and a label of 1 to {} letters", limits::LABEL));
         }
+        // so he can give it a key
+        if !page::can_have_keys(&format!("plugin/{name}")) {
+            return Err(format!(
+                "“{name}” is no name of a command: only letters, digits and -_.?!, and no digit first"
+            ));
+        }
         Ok(Command { name, label })
     });
     let all = all.collect::<Result<Vec<_>, _>>()?;

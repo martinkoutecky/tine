@@ -491,6 +491,8 @@ command.window/quit = 退出 Tine
 
 # en: This needs the cursor in a block or on a link.
 command.nothingHere = 需要将光标放在块或链接上。
+# en: No plugin offers “{name}” now.
+command.gone = 现在没有插件提供“{name}”。
 # en: There is nothing here to do that with.
 command.notHere = 此处没有可执行此操作的对象。
 # en: {key} waits for a second key.

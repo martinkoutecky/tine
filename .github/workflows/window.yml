@@ -50,9 +50,10 @@ jobs:
         run: |
           apt-get -qq update
           apt-get -qq install -y git curl ca-certificates debian-archive-keyring python3 python3-pip libwebkit2gtk-4.1-0 openbox xvfb xauth x11-utils x11-xkb-utils xdotool dbus dbus-user-session dbus-x11 \
-            strace procps util-linux psmisc poppler-utils ffmpeg imagemagick fonts-dejavu-core fonts-liberation fontconfig gstreamer1.0-plugins-base gstreamer1.0-plugins-good at-spi2-core >/dev/null
+            strace gdb file procps util-linux psmisc poppler-utils ffmpeg imagemagick fonts-dejavu-core fonts-liberation fontconfig gstreamer1.0-plugins-base gstreamer1.0-plugins-good at-spi2-core >/dev/null
           sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           useradd -m tester
+          mkdir -m 1777 /tmp/cores; echo '/tmp/cores/%e.%p' > /proc/sys/kernel/core_pattern  # a process that falls leaves its core in a file, quickly
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with: { name: tine-next, path: out }
@@ -64,7 +65,7 @@ jobs:
           sed -i 's/^LANES = 3/LANES = 2/' tests/app/lanes.py  # four processors here
           chmod +x out/tine-next; chown -R tester .
           cat > /tmp/go.sh <<'GO'
-          set -e -o pipefail
+          set -e -o pipefail; ulimit -c unlimited
           export HOME=/home/tester TINE_BIN="$PWD/out/tine-next" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8 BUILD_RUN_ID=runner
           git config --global --add safe.directory '*'
           tests/app/webkit make; echo "with WebKitGTK $(tests/app/webkit which)"
@@ -79,3 +80,13 @@ jobs:
           exit $end
           GO
           setpriv --reuid=tester --regid=tester --init-groups bash /tmp/go.sh ${{ matrix.part }}
+      - name: what has fallen
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          root=$(dirname "$(find .toolchain -maxdepth 2 -name whole | head -1)"); export DEBUGINFOD_URLS=https://debuginfod.debian.net
+          for c in $(ls -S /tmp/cores | head -3); do
+            echo "===== CORE $c"; p=$(file -b /tmp/cores/$c 2>/dev/null | grep -o "execfn: '[^']*'" | cut -d"'" -f2); echo "$p"
+            timeout 300 gdb -batch -iex 'set debuginfod enabled on' -iex "set sysroot $root" -ex "file $root$p" -ex "core-file /tmp/cores/$c" -ex 'info threads' -ex 'bt 40' -ex 'x/4i $pc' -ex 'info registers' 2>&1 | grep -v '^Downloading\|^\[New LWP' | cut -c1-240 | head -150
+          done
+          ls -l /tmp/cores | tail -20

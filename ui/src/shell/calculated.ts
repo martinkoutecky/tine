@@ -20,7 +20,7 @@ const SEEN = 1500;
 /** As long as a line is read. */
 const READ = 6000;
 
-export function drawCalculated({ beside }: { readonly beside: Beside }, box: HTMLElement, isHigh: (pixels: number) => void): () => void {
+export function drawCalculated({ beside }: { readonly beside: Beside }, box: HTMLElement): () => void {
   if (beside === "Nothing") return () => {}; // none is told for such a line
   box.classList.add("calculated");
   const words = document.createElement("span");
@@ -60,7 +60,5 @@ export function drawCalculated({ beside }: { readonly beside: Beside }, box: HTM
     e.stopPropagation();
   });
   box.append(words);
-  const seen = new ResizeObserver(() => words.offsetHeight && isHigh(words.offsetHeight));
-  seen.observe(words);
-  return () => (stop(), clearTimeout(done), seen.disconnect());
+  return () => (stop(), clearTimeout(done));
 }

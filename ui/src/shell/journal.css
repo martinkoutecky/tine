@@ -1,2 +1,2 @@
 .journal-says { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 2; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--round-full); background: var(--over); font-size: var(--small); box-shadow: 0 2px 8px var(--shadow); }
-button.journal-says { color: var(--accent); }
+button.journal-says { color: var(--press); }

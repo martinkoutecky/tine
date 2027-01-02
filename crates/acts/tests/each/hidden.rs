@@ -2,7 +2,7 @@
 //! words are the same letters in both, and each hidden line is whole and in its order.
 use super::law::{Chance, Made};
 use super::small::Graph;
-use acts::{Back, Cursor, Fold, What};
+use acts::{Back, Cursor, Fold, Outcome, What};
 use page::{Kind, closing, meaning, on_page, opened, read};
 use rules::{
     Block, BlockId, Change, Edit, Fate, Fresh, Letters, Page, PageId, Pages, Place, Run, Spot, Stamp, Stamps, apply,
@@ -164,5 +164,37 @@ fn with_the_cursor_at_the_beginning_hidden_lines_stay_unseen() {
         g.takes(&wish);
         assert_eq!(block(&g).text(), words, "{:?}", block(&g).whole_text());
         assert!(block(&g).whole_text().contains("collapsed:: true"));
+    }
+}
+
+/// Who presses Enter before a block whose first line is hidden, and writes on letter by letter, tears that line nowhere.
+#[test]
+fn enter_before_a_hidden_first_line() {
+    const ID: &str = "id:: 64f1c1a2-0000-4000-8000-000000000001";
+    let sources = [
+        ("pages/6.md", "- plain\n- HIDDEN\n- tail\n", "- plain\n-\n- be\n  HIDDEN\n- tail\n"),
+        ("pages/6.md", "- top\n- HIDDEN\n  the words\n- tail\n", "- top\n-\n- HIDDEN\n  bethe words\n- tail\n"),
+    ];
+    for (path, source, wanted) in sources {
+        for hidden in [ID, "created-at:: 17"] {
+            let mut g = Graph::at(path, &source.replace("HIDDEN", hidden));
+            let block = g.pages.get(PAGE).unwrap().row()[2].id;
+            let mut spot = Spot { page: PAGE, block, behind: None };
+            for step in ["Enter", "b", "e"] {
+                let mut wish = g.wish(match step {
+                    "Enter" => What::Enter(acts::Enter { spot }),
+                    _ => What::Type(acts::Type { spot, text: step.into(), instead_of: None }),
+                });
+                wish.given.cursor = Cursor::At(spot);
+                let Outcome::Edited(edited) = g.outcome(&wish) else { panic!("{step}") };
+                g.make(edited);
+                if let Cursor::At(at) = g.cursor.clone() {
+                    spot = at;
+                }
+                let seen: Vec<_> = g.pages.get(PAGE).unwrap().blocks().map(|b| b.text().to_owned()).collect();
+                assert!(seen.iter().all(|text| !text.contains("::")), "{step}: {seen:?}");
+            }
+            assert_eq!(g.text(), wanted.replace("HIDDEN", hidden));
+        }
     }
 }

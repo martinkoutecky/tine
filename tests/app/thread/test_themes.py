@@ -45,6 +45,36 @@ def test_a_theme_and_an_accent_hold_in_every_window_and_after_a_start(apps):
     assert [app.main.js(WORN), app.main.js(GROUND)] == [["Dark", "Nord", "355"], NORD[1]]
 
 
+def test_any_colour_as_the_accent_is_taken_as_it_is(apps):
+    """also one that can hardly be read; what is written on it can. Of the hues none is chosen then, and one of them takes its place"""
+    graph, home = apps.graph({JOURNAL: "- one [[Oak]] and ==bright==\n- two\n", "pages/Oak.md": "- there\n"}), apps.home()
+    app = boot(apps, graph, home)
+    w = app.main
+    app.wait(lambda: rows(w), "today")
+    w.click(".split .tabs")
+    w.press("Escape", "t", "i")
+    app.wait(lambda: w.js("document.activeElement.closest('.theme-cards') !== null"), "the themes, by their command")
+    press(w, "Colours", "Soft")
+    mark = "(({ color, backgroundColor }) => [color, backgroundColor])(getComputedStyle(document.querySelector('.mark.Highlight')))"
+    for look, colours in (("Light", ["rgb(38, 37, 28)", "rgb(214, 193, 129)"]), ("Dark", ["rgb(255, 240, 191)", "rgb(116, 96, 46)"])):
+        set_by(w, "Appearance", Light_or_dark=look)
+        expect(app, lambda: w.js(mark), colours, f"the highlight of Soft, {look}")
+    w.js("""(() => { const own = document.querySelector('.hues > input'); own.value = '#ffee00'; own.dispatchEvent(new Event('change', { bubbles: true })); })()""")
+    link, chosen = "getComputedStyle(document.querySelector('.mark.PageLink')).color", "[...document.querySelectorAll('.hues > [aria-checked=true]')].map((e) => e.localName)"
+    expect(app, lambda: [w.js(link), w.js(chosen)], ["rgb(255, 238, 0)", ["input"]], "just that yellow")
+    app.close()
+    app = boot(apps, graph, home)
+    w = app.main
+    app.wait(lambda: len(rows(w)) == 2, "today again")
+    expect(app, lambda: w.js(link), "rgb(255, 238, 0)", "after a start, too")
+    w.click(".split .tabs")
+    w.press("Escape", "t", "i")
+    app.wait(lambda: w.js("document.activeElement.closest('.theme-cards') !== null"), "the themes again")
+    w.click(".settings aside button", text="Appearance")
+    w.click(".hues [title=Green]")
+    expect(app, lambda: [w.js(WORN), w.js(chosen)], [["Dark", "Soft", "145"], ["button"]], "green")
+
+
 def bright(app):
     """how much of the screen is brighter than any of these grounds, of a hundred"""
     w, h, step, bgrx = app.screen._seen()
@@ -127,12 +157,10 @@ def test_the_width_of_the_text_and_wide_mode(apps):
     full = w.js("document.querySelector('.cm-scroller').clientWidth - 96")
     for window in (w, other):
         app.wait(lambda: wide(window) == full > 800, "all the room")
-    app.settle()
-    assert eye(w)[0] == before[0], (before, eye(w))
+    expect(app, lambda: eye(w)[0], before[0], "what he looked at")
     w.press("t", "w")
     app.wait(lambda: wide(other) == 714 == wide(w), "and back")
-    app.settle()
-    assert eye(w)[0] == before[0], (before, eye(w))
+    expect(app, lambda: eye(w)[0], before[0], "what he looked at")
     show(app, w)
     set_by(w, "Appearance", Width_of_the_text="560")
     app.wait(lambda: wide(other) == 560 == wide(w), "narrower")
@@ -160,8 +188,7 @@ def test_fonts_and_styles(apps):
     set_by(w, "Themes", Text="DejaVu Serif", Code="DejaVu Sans Mono")
     for window in (w, other):
         app.wait(lambda: "DejaVu Serif" in font(window, ".cm-content .row"), "the text")
-    app.settle()
-    assert eye(w)[0] == before[0], (before, eye(w))
+    expect(app, lambda: eye(w)[0], before[0], "what he looked at")
     assert "DejaVu" not in font(w, ".side.left") and "DejaVu" not in font(w, ".settings"), "the frame keeps its own"
     # a row is held for a moment after each change, which a wheel would end, and this doesn't: so again until the title is there
     title = lambda of="fontFamily": other.js(f"document.querySelector('.cm-scroller').scrollTop = 0, (e => e && getComputedStyle(e).{of}.split(',')[0])(document.querySelector('.title.day'))") or ""

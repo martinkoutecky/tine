@@ -31,7 +31,7 @@ function counting(tell: () => void): () => void {
   return () => clearInterval(timer);
 }
 
-export function drawWorked(spans: readonly Worked[], box: HTMLElement, isHigh: (pixels: number) => void): () => void {
+export function drawWorked(spans: readonly Worked[], box: HTMLElement): () => void {
   const words = document.createElement("span");
   const runs = spans.some((s) => s.runs);
   words.className = runs ? "worked runs" : "worked";
@@ -44,10 +44,8 @@ export function drawWorked(spans: readonly Worked[], box: HTMLElement, isHigh: (
     return end;
   });
   box.append(words);
-  const seen = new ResizeObserver(() => words.offsetHeight && isHigh(words.offsetHeight));
-  seen.observe(words);
   const end = runs ? counting(tell) : (): void => {};
-  return () => (stop(), end(), seen.disconnect());
+  return () => (stop(), end());
 }
 
 /** `2026-07-07 14:30:05` */

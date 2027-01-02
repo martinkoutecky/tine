@@ -6,14 +6,24 @@ import type { BlockId, Quoted, Slot, SlotKind } from "../../channel";
 import { type LineLook, looksAs, wear } from "./dress";
 import { ours, writtenRow } from "./focus";
 import { heldStill } from "./still";
+import { Heights, isBare } from "./heights";
 import { type Asks, drawQuoted, wearReference } from "./words";
 import { holdsPicture } from "./picture";
 
-/** Draws into the box, says how high that is, now or later and whenever it changes, and answers with what undoes it.
+/** Draws into the box, now or later, and answers with what undoes it. How high that is, the box finds out itself.
  *  `box.dataset.source`, in a row: the text in whose place it stands. When it shows something else, it is drawn into again, with
  *  what was drawn before still in it. */
-export type DrawBox = (box: HTMLElement, isHigh: (pixels: number) => void) => () => void;
-export type DrawSlot = (what: SlotKind, ...args: [...Parameters<DrawBox>, by: InSlot]) => () => void;
+export interface DrawBox {
+  (box: HTMLElement): () => void;
+  /** About so many pixels high, for who knows it beforehand: until it is drawn, so that nothing leaps. */
+  readonly guess?: number;
+}
+type NameIn<Kinds> = Kinds extends Kinds ? keyof Kinds : never;
+type Told<Kinds, Name extends PropertyKey> = Kinds extends Record<Name, infer What> ? What : never;
+export type NameOfSlot = NameIn<SlotKind>;
+/** What is told of a kind of box. */
+export type SlotOf<Name extends NameOfSlot> = Told<SlotKind, Name>;
+export type DrawSlot = (what: SlotKind, box: HTMLElement, by: InSlot) => () => void;
 
 /** What a box among the words is given. */
 export interface InSlot {
@@ -26,7 +36,7 @@ export interface InSlot {
 /** Boxes have another height than before, or may stand again where a word was composed. */
 export const boxesAnew: ReturnType<typeof StateEffect.define<null>> = StateEffect.define<null>();
 
-/** Of a box that has never said how high it is: a line. */
+/** Of a box of which nobody knows how high it is: a line. */
 const UNKNOWN = 26;
 
 /** Which box: of two of one kind in a row, the first or the second. */
@@ -44,11 +54,13 @@ export const isBeside = (target: EventTarget | null): target is HTMLElement =>
   target instanceof HTMLElement && (target.matches(".above") || target.parentElement?.matches(".above") === true);
 
 /** As `DrawBox`, in this editor. */
-type Drawn = (...args: [...Parameters<DrawBox>, view: EditorView]) => () => void;
+type Drawn = (box: HTMLElement, view: EditorView) => () => void;
 
 class Box extends WidgetType {
   private readonly boxes: Boxes;
   readonly name: string;
+  /** Of a box among the words: what kind of thing. */
+  readonly kind: string | null;
   readonly draw: Drawn;
   /** What it shows, as far as its name doesn't say: when this is another, it is drawn anew in its element. */
   readonly shows: string;
@@ -58,10 +70,11 @@ class Box extends WidgetType {
   /** Of the row that it stands under, or in the place of; null: it stands above a section. */
   private readonly line: LineLook | null;
 
-  constructor(boxes: Boxes, name: string, draw: Drawn, shows: string, source: string | null, height: number, line: LineLook | null) {
+  constructor(boxes: Boxes, name: string, kind: string | null, draw: Drawn, shows: string, source: string | null, height: number, line: LineLook | null) {
     super();
     this.boxes = boxes;
     this.name = name;
+    this.kind = kind;
     this.draw = draw;
     this.shows = shows;
     this.source = source;
@@ -90,7 +103,7 @@ class Box extends WidgetType {
 
   private fit(box: HTMLElement): void {
     if (this.line) wear(box, this.line, "above");
-    box.style.height = `${this.height}px`;
+    box.style.height = isBare(box) ? "" : `${this.height}px`;
     if (this.source !== null) box.dataset["source"] = this.source; // `readRightly` puts it back into the line
   }
 
@@ -121,14 +134,26 @@ export function wearWords(element: HTMLElement, [first, last]: readonly [number,
 }
 
 /** What a box is, apart from what it shows: the result beside a line of a calculator changes as one types, and the box stays
- *  the same, also behind a word that is being composed; a picture gets another size. A kind without a line here is all that it holds: when any of it
- *  changes the box is another one, and a word that is being composed beside it ends. */
-const nameOf = (what: SlotKind): string => Object.keys(what)[0]!;
+ *  the same, also behind a word that is being composed; a picture gets another size. */
+type Identity = { [Name in NameOfSlot]: SlotOf<Name> }[NameOfSlot] | string | null;
+const KINDS: { readonly [Name in NameOfSlot]: (what: SlotOf<Name>) => Identity } = {
+  Calculated: ({ line }) => line,
+  Code: () => null, // one in a row
+  Formula: (all) => all,
+  Media: ({ file }) => file,
+  Moment: (seconds) => seconds,
+  Picture: ({ file }) => file,
+  Player: (all) => all,
+  Reference: (id) => id,
+  Referred: (id) => id,
+  Tree: (page) => page,
+  Upcoming: () => null,
+  Worked: () => null, // one in a row
+};
+const nameOf = (what: SlotKind): NameOfSlot => Object.keys(what)[0] as NameOfSlot; // a kind is told as one field, of its name
 export function kindOf(what: SlotKind): string {
-  if ("Calculated" in what) return `Calculated ${what.Calculated.line}`;
-  if ("Media" in what) return "Media " + what.Media.file;
-  if ("Code" in what) return "Code";
-  return "Picture" in what ? `Picture ${what.Picture.file}` : JSON.stringify(what);
+  const name = nameOf(what);
+  return `${name} ${JSON.stringify((KINDS[name] as (what: never) => Identity)((what as Record<typeof name, never>)[name]))}`;
 }
 
 /** For the name of each of a row's boxes: of those that are alike, the first or the second (`Named.nth`). */
@@ -148,7 +173,10 @@ const HEIGHTS = 5000;
 export class Boxes {
   /** A row that comes back to the screen has at once the height it had. */
   private readonly high = new Map<string, number>();
-  private readonly told = new Map<string, number>();
+  private readonly told = new Map<Box, number>();
+  private readonly heights = new Heights();
+  /** Of each kind among the words, the last that was no higher than a line: so high will be the next, and nothing changes when it is. */
+  private readonly small = new Map<string, number>();
   /** Those that stand somewhere. `places`: how many of the editor's boxes hold the element; for a moment it can be two. */
   private readonly drawn = new Map<string, { readonly element: HTMLElement; places: number; shows: string; undo: () => void }>();
   private readonly drawSlot: DrawSlot;
@@ -163,21 +191,21 @@ export class Boxes {
 
   /** `source`: the text in whose place it stands. */
   inRow(named: Named, source: string): WidgetType {
-    const draw = (box: HTMLElement, isHigh: (pixels: number) => void, view: EditorView): (() => void) => {
+    const draw: Drawn = (box, view) => {
       if ("Formula" in named.what) wordsOfBox.set(box, wordsIn(named.what, source));
       holdsPicture(box, named.what, 0, source);
       if (!source) box.dataset["what"] = nameOf(named.what);
-      return this.drawIn({ from: 0, what: named.what }, box, isHigh, (change) => this.still(view, change));
+      return this.drawIn({ from: 0, what: named.what }, box, (change) => this.still(view, change));
     };
     const { what } = named;
-    return this.box(JSON.stringify({ ...named, what: kindOf(what) }), draw, JSON.stringify(what), source);
+    const kind = nameOf(what);
+    const name = JSON.stringify({ ...named, what: kindOf(what) });
+    return new Box(this, name, kind, draw, JSON.stringify(what), source, this.high.get(name) ?? this.small.get(kind) ?? UNKNOWN, null);
   }
   /** As long as it stands, one of the same name is the same, whoever would draw it. */
   above(name: string, draw: DrawBox, line: LineLook | null = null): WidgetType {
-    return this.box(`above ${name}`, draw, "", null, line);
-  }
-  private box(name: string, draw: Drawn, shows: string, source: string | null, line: LineLook | null = null): WidgetType {
-    return new Box(this, name, draw, shows, source, this.high.get(name) ?? UNKNOWN, line);
+    const key = `above ${name}`;
+    return new Box(this, key, null, draw, "", null, this.high.get(key) ?? draw.guess ?? UNKNOWN, line);
   }
 
   standing(name: string): HTMLElement | null {
@@ -191,22 +219,25 @@ export class Boxes {
     element.dataset["source"] = source;
     if ("Formula" in slot.what) wearWords(element, wordsIn(slot.what, source), slot.from);
     holdsPicture(element, slot.what, slot.from, source);
-    return { element, undo: this.drawIn(slot, element, changed, (change) => (change(), changed())) };
+    const undo = this.drawIn(slot, element, (change) => (change(), changed()));
+    const unwatch = this.heights.watch(element, changed);
+    return { element, undo: () => (unwatch(), undo()) };
   }
 
   /** `from`: where it stands in the text of its cell. */
-  private drawIn({ from, what }: Pick<Slot, "from" | "what">, element: HTMLElement, isHigh: (pixels: number) => void, still: InSlot["still"], draws = this.drawSlot): () => void {
+  private drawIn({ from, what }: Pick<Slot, "from" | "what">, element: HTMLElement, still: InSlot["still"], draws = this.drawSlot): () => void {
     wearReference(element, what, from);
     const write: InSlot["write"] = (into, says, draws) => {
       const undo: (() => void)[] = [];
       drawQuoted(into, says, this.asks, (box, slot) => {
         const inner = box.appendChild(document.createElement("span"));
         inner.className = "slot";
-        undo.push(this.drawIn({ ...slot, from }, inner, () => still(() => {}), still, draws));
+        undo.push(this.drawIn({ ...slot, from }, inner, still, draws));
+        undo.push(this.heights.watch(inner, () => still(() => {})));
       });
       return () => undo.forEach((u) => u());
     };
-    return draws(what, element, isHigh, { still, write });
+    return draws(what, element, { still, write });
   }
 
   private still(view: EditorView, change: () => void): void {
@@ -249,11 +280,13 @@ export class Boxes {
     drawn.undo = this.draw(box, drawn.element, view);
   }
 
-  private draw({ name, draw }: Box, element: HTMLElement, view: EditorView): () => void {
-    return draw(element, (pixels) => {
+  private draw(box: Box, element: HTMLElement, view: EditorView): () => void {
+    const undo = box.draw(element, view);
+    const unwatch = this.heights.watch(element, (pixels) => {
       if (!this.told.size) queueMicrotask(() => this.change(view));
-      this.told.set(name, Math.round(pixels));
-    }, view);
+      this.told.set(box, Math.round(pixels));
+    });
+    return () => (unwatch(), undo());
   }
 
   giveBack(name: string): void {
@@ -263,11 +296,15 @@ export class Boxes {
     box.undo();
   }
 
-  /** All that was told in one task goes in one change, for each costs the web view a layout. */
+  /** All that was told in one task goes in one change, for each costs the web view a layout; none, if all are as high as they stand. */
   private change(view: EditorView): void {
-    const others = [...this.told].filter(([name, pixels]) => this.high.get(name) !== pixels);
+    const told = [...this.told];
     this.told.clear();
-    for (const [name, pixels] of others) this.high.set(name, pixels);
+    const others = told.filter(([{ name }, pixels]) => (this.drawn.get(name)?.element.style.height ?? "") !== `${pixels}px`);
+    for (const [{ name, kind }, pixels] of told) {
+      this.high.set(name, pixels);
+      if (kind && pixels <= UNKNOWN) this.small.set(kind, pixels);
+    }
     for (const name of this.high.keys()) if (this.high.size > HEIGHTS) this.high.delete(name); // the oldest
     if (others.length) heldStill(view, [writtenRow(view.state)], 0, false, null, () => view.dispatch({ effects: boxesAnew.of(null), annotations: ours.of(true) }));
   }

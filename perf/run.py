@@ -49,6 +49,8 @@ ROWS = {
     "start-complete": (10000, FRAME, "start: the app says that search, references and queries are complete"),
     "link": (200, FRAME, "click a link to an ordinary page"),
     "long": (1000, FRAME, "open a page of 2,000 blocks"),
+    "beside": (1000, FRAME, "open a page of 2,000 blocks with a small thing beside each, the time spent"),
+    "scroll": (None, 0, "the same page scrolls steadily, a tenth of a screen each frame: the main thread per frame, the mean of 14 (no budget)"),
     "end": (200, FRAME, "Ctrl+End on a page of 2,000 blocks"),
     "names": (100, FRAME, "a letter after [[ : matching names"),
     "names-search": (100, FRAME, "a letter of a page name in the search box"),
@@ -366,17 +368,42 @@ def operation(row, there, back, after, before):
 ORIGINAL = r"^- perf above\n- perf operand[a-z]*\n(  .*\n)*\t- perf child one"
 
 
-def row_link(app, n, out, row="link", name="perf ordinary", sign="perf ordinary first"):
+def row_link(app, n, out, row="link", name="perf ordinary", sign="perf ordinary first", quiet=0.5):
     v = []
     for _ in range(n):
         app.today()
         r = app.wait(name, inside=".column")
-        v.append(timed(app, lambda: app.s.click(r[0] + r[2] / 2, r[1] + r[3] / 2), lambda: app.wait(sign), "the click on " + name))
+        v.append(timed(app, lambda: app.s.click(r[0] + r[2] / 2, r[1] + r[3] / 2), lambda: app.wait(sign), "the click on " + name, quiet))
     out(row, v)
 
 
 def row_long(app, n, out):
     row_link(app, n, out, "long", "perf long", "perf long first")
+
+
+def row_beside(app, n, out):
+    row_link(app, n, out, "beside", "perf beside", "perf beside first", 1.5)  # nothing is seen for long while it is read
+
+
+SCROLL = """const box = document.querySelector('.column .cm-scroller'), took = [], step = box.clientHeight / 10; window.__took = null;
+const channel = new MessageChannel; let start; channel.port1.onmessage = () => { took.push(performance.now() - start); if (took.length < 150) requestAnimationFrame(frame); else window.__took = took };
+const frame = () => { start = performance.now(); box.scrollTop += step; channel.port2.postMessage(0) }; requestAnimationFrame(frame)"""
+
+
+def row_scroll(app, n, out):
+    """from the beginning of a frame's work to the first task behind its picture; each run scrolls 15 screens"""
+    v = []
+    for _ in range(min(n, 3)):
+        app.open("perf beside", "perf beside first")
+        app.js(SCROLL)
+        end = now() + 30
+        while not (took := app.js("return window.__took")):
+            if now() > end:
+                raise NotThere("it never ended scrolling")
+            time.sleep(0.2)
+        v += [sum(took[i:i + 14]) / 14 for i in range(10, 150, 14)]  # one frame in some draws all the rows that come; the first ones begin it
+        app.today()
+    out("scroll", v)
 
 
 def row_end(app, n, out):
@@ -549,7 +576,7 @@ DRIVEN = {
     "fold": operation("fold", "ctrl+Up", "ctrl+Down", r"^- perf operand.*\n  collapsed:: true", ORIGINAL),
     "undo": operation("undo", "Tab", "ctrl+z", r"^- perf above\n\t- perf operand", ORIGINAL),
     "task": operation("task", "ctrl+Enter", "ctrl+z", r"^- (TODO|LATER) perf operand", ORIGINAL),
-    "link": row_link, "long": row_long, "end": row_end, "refs-page": row_refs, "names": row_names,
+    "link": row_link, "long": row_long, "beside": row_beside, "scroll": row_scroll, "end": row_end, "refs-page": row_refs, "names": row_names,
     "names-search": in_search_box("names-search", "Quok", "k", "Quokka ledger"), "search": in_search_box("search", "zanzibarqu", "e", "hit 00"),
     "find": row_find, "save": row_save, "rename": row_rename, "memory": row_memory,
 }

@@ -3,18 +3,20 @@ For the second computer, where a run has six cores; the tests wait much and comp
 told at once (a run that is cut off has named what was red till then), what it said when its lane is through."""
 import os, re, subprocess, sys, threading
 
+import pytest
+
 LANES = 3
 RESULT = re.compile(r"(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)\b.*\[ *\d+%\]$")
 
 
+@pytest.hookimpl(wrapper=True)
 def pytest_collection_modifyitems(config, items):
-    """As a plugin of pytest, in each lane: after all that chooses tests (-k and the like)."""
+    """As a plugin of pytest, in each lane: after all that chooses tests (-k, fewer.py and the like)."""
+    yield
     nth = int(os.environ["LANE"])
     config.hook.pytest_deselected(items=[x for i, x in enumerate(items) if i % LANES != nth])
     items[:] = items[nth::LANES]
 
-
-pytest_collection_modifyitems.trylast = True
 
 
 def main(args):

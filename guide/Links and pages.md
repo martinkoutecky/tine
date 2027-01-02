@@ -24,4 +24,6 @@ icon:: 🔗
 	- Click a page's title or run **Rename page…** to rename it; links, tags, embeds, aliases, namespaces, favorites, your home page, and page names in queries follow, and one Undo (`Ctrl+Z`) takes it back. Renaming onto an existing page of the same format offers to merge them.
 	- Deleting a page moves its file to `logseq/.recycle`. Restore it with `Ctrl+Z` or **Deleted pages and files…**.
 	- Under every page, **Linked references** lists blocks on other pages that link to it, editable in place and filterable.
+	- Below them, **Unlinked References** lists where the page's name stands as mere words; one press makes such words a link.
+	- **Copy page link for other programs** and **Copy link to block** give a `tine://` link. This version does not yet make your system open such links by itself; `tine-next "tine://…"` does.
 - Back to [[Guide]].

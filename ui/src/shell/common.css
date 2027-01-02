@@ -14,7 +14,7 @@ kbd { font: inherit; font-size: var(--less); color: var(--quiet); }
 .folds::before { content: ""; flex: none; width: 12px; height: 12px; background: var(--faint); -webkit-mask: var(--triangle) center / contain no-repeat; mask: var(--triangle) center / contain no-repeat; transition: rotate 0.1s; }
 .folds[aria-expanded="false"]::before { rotate: -90deg; }
 .quiet { color: var(--quiet); font-size: var(--small); }
-.quiet:hover { color: var(--accent); }
+.quiet:hover { color: var(--press); }
 
 /* 1 to the right, -1 in a mirrored window */
 :root { --way: 1; }
@@ -23,7 +23,7 @@ html[dir=rtl] { --way: -1; }
 .dialog h2 { margin: 0 0 0.5em; font-size: var(--large); }
 .dialog input.wide { display: block; box-sizing: border-box; width: 100%; margin: 0 0 1em; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--round); background: none; }
 .dialog p { margin: 0 0 1em; }
-.dialog p button { color: var(--accent); }
+.dialog p button { color: var(--press); }
 .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 1.25em; }
 .buttons > button { min-height: 34px; padding: 0 14px; border-radius: var(--round); background: var(--raised); }
 .buttons > .yes { background: var(--accent); color: var(--on-accent); }
@@ -34,6 +34,6 @@ html[dir=rtl] :is(.fold, .folds)[aria-expanded="false"]::before { rotate: 90deg;
 html[dir=rtl] :is(input[type="text"], input[type="search"], textarea) { unicode-bidi: plaintext; text-align: right; } /* at the left stands the sign that empties it */
 html[dir=rtl] :is(kbd, pre, code) { direction: ltr; unicode-bidi: isolate; }
 /* instead of a part, or of the text, that could not be drawn */
-.drawing-failed button { color: var(--accent); }
+.drawing-failed button { color: var(--press); }
 .drawing-failed { padding: 1em; }
 main > .drawing-failed { position: absolute; box-sizing: border-box; margin: 0; }

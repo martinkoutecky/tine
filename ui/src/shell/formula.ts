@@ -25,7 +25,7 @@ function library(): Promise<Katex> {
 }
 
 /** `box.dataset.source`: the formula as it is written, with its signs; shown until the library is there, and if it can't be typeset. */
-export function formula({ tex, display }: Formula, box: HTMLElement, isHigh: (pixels: number) => void): () => void {
+export function formula({ tex, display }: Formula, box: HTMLElement): () => void {
   const written = box.dataset["source"] ?? tex;
   const frame = document.createElement("span");
   const body = document.createElement("span");
@@ -42,7 +42,6 @@ export function formula({ tex, display }: Formula, box: HTMLElement, isHigh: (pi
     const isWide = body.scrollWidth > body.clientWidth + 3;
     body.classList.toggle("wide", isWide);
     body.classList.toggle("sideways", isWide);
-    if (frame.offsetHeight) isHigh(frame.offsetHeight);
   });
   let isGone = false;
   let stopTitle = (): void => {};

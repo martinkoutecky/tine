@@ -5,8 +5,14 @@ import pytest
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from app import Session, webkit
+from fewer import Fewer
 
 _session = pytest.StashKey()
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "many(usual): of its variants only the usual one runs, unless all are asked for (fewer.py)")
+    config.pluginmanager.register(Fewer(config))
 
 
 def pytest_terminal_summary(terminalreporter):

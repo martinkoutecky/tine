@@ -24,6 +24,9 @@ pub enum Standing {
     Removed,
     /// Only the place where it stood; the block is on that page, or was and has gone on from there.
     Moved(PageId),
+    /// Here stand blocks that whoever holds this page doesn't hold, at least one; the first is at most as deep as this says it
+    /// is. What is held has all that it stands under held too, so none of these is over any block that is held.
+    Beyond,
 }
 
 /// Letters that stand together and have stamps in a row.
@@ -131,7 +134,21 @@ impl Block {
 
     pub fn is_here(&self) -> bool {
         counts(|l| l.blocks += 1); // whoever goes along a row asks each block
+        if self.is_gap() {
+            crate::beyond::reaches();
+        }
+        self.stands()
+    }
+    /// The same for whoever knows what to do where the page isn't held.
+    pub(crate) fn stands(&self) -> bool {
         self.standing == Standing::Here
+    }
+    pub fn is_gap(&self) -> bool {
+        self.standing == Standing::Beyond
+    }
+    pub(crate) fn beyond(depth: u16) -> Self {
+        let nobody = BlockId(Stamp::new(0, 0));
+        Block { standing: Standing::Beyond, ..Block::new(nobody, depth, String::new(), nobody.0) }
     }
     /// It stands before the first block of its page. What its text says is another matter there, and `page::meaning` knows it.
     pub fn is_head(&self) -> bool {

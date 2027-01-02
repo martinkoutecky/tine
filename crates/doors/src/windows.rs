@@ -16,8 +16,7 @@ use crate::styles::{OwnStyles, Styles};
 use crate::workspaces::{Woken, WorkspaceWish, Workspaces};
 use crate::{File, NoFile, Piece, Stretch, guide, places, trial, words};
 use authority::{
-    Answers, BackupId, BlockId, Connection, Hello, KeptId, News, OldText, PageId, Press, Running, SLIP, Sender, What,
-    Wish,
+    Answers, BackupId, BlockId, Connection, Hello, KeptId, News, OldText, PageId, Running, SLIP, Sender, What, Wish,
 };
 use facts::{AddressKind, Answer, Liking, Question, address_kind};
 use page::{GivenId, Moment};
@@ -295,8 +294,6 @@ pub enum ToWindow {
     Plugins(Vec<Shown>),
     /// Of the plugin with this name.
     PluginFailed(String, Failed),
-    /// Only from a test (`trial`): this command is chosen here.
-    Presses(Press),
     /// The process of this window's page had died, and this is the page loaded again.
     CameBack,
     /// The core has broken down: nothing is saved any more, and nothing will come.
@@ -805,13 +802,7 @@ impl Windows {
             }
         };
         let plugins = Arc::new(Door::of(Arc::new(Plugins::of_a_graph(engine)), graph.clone(), tells));
-        let all = open.clone();
-        trial::is_at_the_door(&plugins, move |of, command| {
-            let open = lock(&all);
-            let its = open.plugins.iter().find(|one| one.name == of && one.commands.iter().any(|c| c.name == command));
-            let press = its.map(|one| Press { plugin: one.sender, command: command.into(), page: None, block: None });
-            press.is_some_and(|press| open.front_hears(ToWindow::Presses(press)))
-        });
+        trial::is_at_the_door(&plugins);
         let coming = Coming::of(graph.own().clone());
         let attachments = Attachments::of(folder.to_path_buf(), graph.clone());
         let all = open.clone();

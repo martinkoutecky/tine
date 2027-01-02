@@ -1,7 +1,9 @@
 //! The rules one by one, each through `apply`.
 mod small;
 use rules::Change::{Erase, Hide, Lead, Move, Put, Remove, Show, Take, Type, Wake};
-use rules::{BlockId, Fresh, Letters, PageId, Place, Run, Spot, Stamp};
+use rules::{
+    BlockId, Change, Edit, Fresh, Letters, Page, PageId, Pages, Place, Run, Spot, Stamp, Stand, Standing, apply,
+};
 use small::*;
 use std::sync::Arc;
 
@@ -290,4 +292,49 @@ fn nothing_hidden_is_left_under_the_old_name() {
     let page = rules::Page::of(PAGE, "a".into(), "a.md", row);
     assert!(!page.says_nothing());
     assert!(page.left_behind(rules::PageId(mine(60)), "old".into()).says_nothing());
+}
+
+/// `...` is a gap, with the depth that the first of those left out has at most.
+fn held(page: &Page) -> String {
+    let line = |b: &Arc<rules::Block>| {
+        let said = if b.is_gap() { "..." } else { b.text() };
+        format!("{}{said}\n", "  ".repeat(b.depth.into()))
+    };
+    page.row()[1..].iter().filter(|b| b.is_gap() || b.standing == Standing::Here).map(line).collect()
+}
+
+#[test]
+fn a_piece_is_a_block_with_all_under_it_and_what_it_stands_under() {
+    let all = pages("a\n  b\n  c\n    d\n      e\n    f\n  g\nh\ni\n");
+    let cut = |texts: &[&str]| {
+        let pieces: Vec<BlockId> = texts.iter().map(|t| id(&all, t)).collect();
+        held(&all.get(PAGE).unwrap().cut(&pieces))
+    };
+    assert_eq!(cut(&["d"]), "a\n  ...\n  c\n    d\n      e\n    ...\n");
+    assert_eq!(cut(&["c", "e", "i"]), "a\n  ...\n  c\n    d\n      e\n    f\n  ...\ni\n");
+    assert_eq!(cut(&["a", "h", "i"]), held(all.get(PAGE).unwrap()));
+    assert_eq!(cut(&[]), "...\n");
+}
+
+#[test]
+fn whoever_comes_to_a_gap_is_told() {
+    let all = pages("a\n  b\n  c\n    d\n  e\nf\n");
+    let page = all.get(PAGE).unwrap().cut(&[id(&all, "c")]);
+    let mut some = Pages::default();
+    some.put(Arc::new(page.clone()));
+    let at = |text: &str| page.position(id(&all, text)).unwrap();
+    let is_told = |what: &dyn Fn()| rules::watched(what).1;
+    // what a block stands under is known, and all under it; its sisters aren't
+    assert!(!is_told(&|| _ = page.parent(at("c"))));
+    assert!(!is_told(&|| _ = page.end_of(at("c"))));
+    assert!(is_told(&|| _ = page.sister_above(at("c"))));
+    assert!(is_told(&|| _ = page.sister_below(at("c"))));
+    assert!(is_told(&|| _ = page.blocks().count()));
+    // "not held" is no "isn't there", also for who passes it over
+    assert_eq!(some.find(PAGE, id(&all, "b")), Stand::NotHeld(PAGE));
+    assert!(is_told(&|| _ = some.find(PAGE, id(&all, "b"))));
+    // and so it is with what an edit would do beyond the piece
+    let removes = |text: &str| Edit(vec![Change::Remove { page: PAGE, blocks: vec![id(&all, text)] }]);
+    assert!(!is_told(&|| _ = apply(&some, &removes("d"))));
+    assert!(is_told(&|| _ = apply(&some, &removes("a"))));
 }

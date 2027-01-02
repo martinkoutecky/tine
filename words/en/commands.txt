@@ -294,6 +294,7 @@ command.window/quit = Quit Tine
 
 command.nothingHere = This needs the cursor in a block or on a link.
 command.notHere = There is nothing here to do that with.
+command.gone = No plugin offers “{name}” now.
 command.secondKey = {key} waits for a second key.
 command.noReference = This needs the cursor at a reference to a block.
 command.noPage = This needs a page. Go to one first.

@@ -15,7 +15,7 @@ export { BOXES } from "./box-name";
 export { noClick } from "./dragging";
 export { writesIn } from "./fallen";
 export { holdsHand, listensToHand, takesKeys } from "./hand";
-export { afterPaint, type DrawBox, type DrawSlot, type InSlot, isHeld, isLetter, nameOf, timeOf, titleAt, type WaitingKey, wordsOf } from "./glass";
+export { afterPaint, type DrawBox, type DrawSlot, type InSlot, type NameOfSlot, type SlotOf, isHeld, isLetter, nameOf, timeOf, titleAt, type WaitingKey, wordsOf } from "./glass";
 /** Whether two names are one, and whether a text fits what was typed: the core's own rules. */
 export { begins, dayTitle, fits, holds, nameKey, pageName, propertyName, said } from "./near/near.js";
 /** The `id::` of a block: made from what stands in a page, and as it is written there. */

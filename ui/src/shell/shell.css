@@ -2,5 +2,5 @@
 .shell { display: flex; height: 100%; }
 .shell > main { position: relative; flex: 1; min-width: 0; }
 .help-button { position: absolute; inset-inline-end: 16px; bottom: 16px; z-index: 4; display: grid; place-items: center; box-sizing: border-box; width: var(--help); height: var(--help); border: 1px solid var(--line); border-radius: 50%; background: var(--back); font-size: var(--large); font-weight: 700; line-height: 1; box-shadow: 0 8px 24px var(--shadow); }
-.help-button:hover { border-color: var(--accent); color: var(--accent); }
+.help-button:hover { border-color: var(--accent); color: var(--press); }
 .beside { position: fixed; inset: 0; background: var(--shadow); }

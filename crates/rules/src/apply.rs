@@ -7,8 +7,12 @@ use std::sync::Arc;
 
 /// Makes the edit. It never fails and never asks: what an edit names and nobody knows stays without effect (R7), and so
 /// does what concerns a page that is not among these; a block that moves to such a page is gone from here.
+/// On pages that are held in pieces it is right as far as `watched` says so.
 pub fn apply(pages: &Pages, edit: &Edit) -> Pages {
-    let mut pages = pages.clone();
+    crate::watched(|| apply_here(pages, edit)).0
+}
+fn apply_here(before: &Pages, edit: &Edit) -> Pages {
+    let mut pages = before.clone();
     for change in &edit.0 {
         match change {
             Change::Type { spot, first, text } => type_letters(&mut pages, *spot, *first, text),
@@ -41,6 +45,7 @@ pub fn apply(pages: &Pages, edit: &Edit) -> Pages {
             }
         }
     }
+    pages.recut(before);
     pages
 }
 
@@ -78,6 +83,9 @@ fn type_letters(pages: &mut Pages, spot: Spot, first: Stamp, text: &str) {
     let id = block.id;
     if !block.is_here() {
         block.standing = Standing::Here; // R5
+        if there.is_at_a_gap(position) {
+            crate::beyond::misses();
+        }
         there.settle();
     }
     // Whoever has not heard of all joins and splits names the new letters by one of the blocks on the way.
@@ -162,7 +170,7 @@ fn put(pages: &mut Pages, place: Place, blocks: &[Fresh]) {
         (here.standing, here.depth) = (Standing::Here, fresh.depth);
         coming.push(block);
     }
-    let (at, depth) = page.find_place(place);
+    let Some((at, depth)) = page.find_place(place) else { return };
     for block in &mut coming {
         Arc::make_mut(block).depth += depth;
     }
@@ -189,7 +197,10 @@ fn move_blocks(pages: &mut Pages, seen: PageId, roots: &[BlockId], place: Place)
             continue; // gone to a page that is not among these
         };
         page.forget_marks(&part);
-        let (at, depth) = page.find_place(place);
+        let Some((at, depth)) = page.find_place(place) else {
+            pages.change(from).expect("just found").settle();
+            continue;
+        };
         let old = part[0].depth;
         for block in &mut part {
             let new = (block.depth + depth).saturating_sub(old);
@@ -211,12 +222,16 @@ fn stand_as(pages: &mut Pages, seen: PageId, blocks: &[BlockId], standing: Stand
     for stand in pages.find_all(seen, blocks) {
         let Stand::At { page, position, .. } = stand else { continue };
         if position > 0 {
-            pages.change(page).expect("just found").change(position).standing = standing;
-            changed.push(page);
+            let there = pages.change(page).expect("just found");
+            there.change(position).standing = standing;
+            changed.push((page, position));
         }
     }
-    changed.dedup();
-    for page in changed {
+    if changed.iter().any(|(page, at)| pages.get(*page).is_some_and(|p| p.is_at_a_gap(*at))) {
+        crate::beyond::misses();
+    }
+    changed.dedup_by_key(|(page, _)| *page);
+    for (page, _) in changed {
         pages.change(page).expect("just found").settle();
     }
 }

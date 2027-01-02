@@ -3,7 +3,7 @@ import { createMemo, createRoot, type Accessor } from "solid-js";
 import type { Begun, Core, PageName } from "../channel";
 import { type Aim, type Column, type Reference, isHeld, isLetter, type Link, nameKey, nameOf, type WaitingKey, whyReadOnly } from "../surface";
 import { say } from "../speech";
-import { type Answer, type Command, commands, type CommandName, type Now, type OnThing, type Things, things } from "./commands";
+import { ADDED, type Answer, type AnyCommand, type AnyName, type CommandName, commands, type Now, type OnThing, type Things, things, wordsOf } from "./commands";
 import type { Frame, Hand, Here, How } from "./frame";
 import { isMac, isPlain, Keys, readable, written } from "./keys";
 import type { ShownQuery } from "./look";
@@ -52,30 +52,30 @@ const OF_BUTTONS = /^(shift\+)?(enter|space|tab|backspace|delete|up|down|left|ri
 /** What a command is given: where the user is, or that of it on which a menu was opened, as it was then. */
 export type Target = Partial<Here & Things> & { readonly aim?: Aim; readonly query?: ShownQuery; readonly reference?: Reference };
 
-/** Those with keys, and in the lists. */
-const keyed: ReadonlyMap<string, Command> = new Map(commands.map((c) => [c.name, c]));
-const named: ReadonlyMap<string, Command | OnThing> = new Map([...commands, ...things].map((c) => [c.name, c]));
+const ofThings: ReadonlyMap<string, OnThing> = new Map(things.map((c) => [c.name, c]));
+/** Undefined: what had it is gone, with its plugin. */
+const named = (name: AnyName): AnyCommand | OnThing | undefined => commands().get(name) ?? ofThings.get(name);
 /** It is for the text of a column, not for the window. */
-const isOfText = (c: Command | OnThing): boolean => "act" in c || "move" in c || "opens" in c || "reference" in c || "result" in c;
+const isOfText = (c: AnyCommand | OnThing): boolean => "act" in c || "move" in c || "opens" in c || "reference" in c || "result" in c;
 /** It is for what can be written. */
-const writes = (c: Command | OnThing): boolean => "act" in c || "opens" in c || (("move" in c || "reference" in c) && c.writes === true);
+const writes = (c: AnyCommand | OnThing): boolean => "act" in c || "opens" in c || (("move" in c || "reference" in c) && c.writes === true);
 
 /** After so long, in ms, one who knows the second key would have pressed it. */
 const UNSURE = 700;
 
 /** What takes something away; it stands last, and red. */
-const HARMS: ReadonlySet<CommandName> = new Set<CommandName>(["page/delete", "editor/delete-selection", "workspace/delete"]);
+const HARMS: ReadonlySet<AnyName> = new Set<CommandName>(["page/delete", "editor/delete-selection", "workspace/delete"]);
 /** By what two presses of one command are for the same. */
 type Subject = Target[keyof Target] | Here | Frame | Here["tab"]["tab"] | Things["row"]["goal"] | PageName | string | (() => void);
 export class Do {
-  private readonly press = presses<Command | OnThing, Subject>();
+  private readonly press = presses<AnyCommand | OnThing, Subject>();
   readonly frame: Frame;
   private readonly hand: Hand;
   /** In the box for captures: what a command does that is none for the text; null: nothing. */
-  ofBox: ((name: CommandName) => (() => void) | null) | null = null;
+  ofBox: ((name: AnyName) => (() => void) | null) | null = null;
   readonly keys: Accessor<Keys>;
 
-  changeKeys(name: CommandName, keys: readonly string[] | null): Promise<boolean> {
+  changeKeys(name: AnyName, keys: readonly string[] | null): Promise<boolean> {
     return this.frame.set({ Shortcut: { command: name, keys: keys && keys.map(written) } });
   }
   private waiting = 0;
@@ -88,7 +88,7 @@ export class Do {
     this.notices = notices;
     const tell = (what: string, passes: Passes): void => notices.put("command", what, { passes });
     this.frame = frame;
-    this.keys = createRoot(() => createMemo(() => new Keys(keyed, frame.settings.shortcuts)));
+    this.keys = createRoot(() => createMemo<Keys>((before) => new Keys(commands(), frame.settings.shortcuts, before)));
     this.kept = kept;
     this.hand = hand;
     keepsSteps();
@@ -135,12 +135,12 @@ export class Do {
     if (this.run(wanted.name, column.ofCell ? { ...here, column, byKey: true } : { ...here, byKey: true }) !== false) return true;
     const saysWhy = "act" in wanted && (wanted.act.nowhere || (wanted.act.ofWhole && /^(mod|meta|alt)\+/.test(name)));
     if (isOfText(wanted) && !saysWhy && !(writes(wanted) && column.aims.readOnly !== null) && wanted.keys.includes(name)) return false;
-    this.notHere(wanted, here);
+    this.notHere(wanted.name, here);
     return true;
   }
 
   /** A field keeps what types, selects or edits text, also in Find and over a dialog. */
-  fromField(e: KeyboardEvent, name: string = nameOf(e)): Command | undefined {
+  fromField(e: KeyboardEvent, name: string = nameOf(e)): AnyCommand | undefined {
     if (isLetter(e) || !OF_WINDOW.test(name) || OF_FIELDS.has(name)) return undefined;
     return this.keys().single(name);
   }
@@ -178,12 +178,13 @@ export class Do {
    * The one way into a command, for a key, a menu, a button, the list of all commands and the menu at `/`. Without a target it is
    * for where the user is. `sign`: what was typed to find it goes, in the same step as an act. False: it is not here.
    */
-  run(name: CommandName, target: Target = this.hand.here(), sign?: Begun["sign"]): boolean | Promise<boolean> {
-    const answer = this.answer(named.get(name)!, target, sign);
+  run(name: AnyName, target: Target = this.hand.here(), sign?: Begun["sign"]): boolean | Promise<boolean> {
+    const command = named(name);
+    const answer = command !== undefined && this.answer(command, target, sign);
     document.dispatchEvent(new CustomEvent("command", { detail: { name, answer } })); // for tests: nobody in the program hears it
     return answer;
   }
-  private answer(command: Command | OnThing, target: Target, sign: Begun["sign"] | undefined): boolean | Promise<boolean> {
+  private answer(command: AnyCommand | OnThing, target: Target, sign: Begun["sign"] | undefined): boolean | Promise<boolean> {
     if (sign !== undefined && "act" in command) return target.column!.actInstead(sign, command.act);
     if (sign !== undefined && "opens" in command) {
       const aim = target.column!.aimInstead(sign);
@@ -201,14 +202,14 @@ export class Do {
   }
 
   /** Finds in what was given what the command is for; null: it is not here. */
-  private find(c: Command | OnThing, target: Target): { readonly now: NonNullable<Now>; readonly subject: Subject; readonly does: () => Answer } | null {
+  private find(c: AnyCommand | OnThing, target: Target): { readonly now: NonNullable<Now>; readonly subject: Subject; readonly does: () => Answer } | null {
     const { frame } = this;
     const { column, aim } = target;
     const one = <T extends Subject>(it: T | null | undefined, now: ((frame: Frame, it: T) => Now) | undefined, does: (it: T) => Answer, subject: Subject = it): ReturnType<Do["find"]> => {
       const stands = it === null || it === undefined ? null : now ? now(frame, it) : {};
       return stands && { now: stands, subject, does: () => does(it!) };
     };
-    if (this.ofBox && !isOfText(c) && keyed.has(c.name)) return one(this.ofBox(c.name), undefined, (does) => does());
+    if (this.ofBox && !isOfText(c) && commands().has(c.name)) return one(this.ofBox(c.name), undefined, (does) => does());
     if (aim && column && isOfText(c) && !column.aims.hasStill(aim)) return null; // the block of the menu is gone
     if ("act" in c) return one(column, "now" in c ? (_, it) => c.now!(frame, it.aims.onFor(c.act, aim)) : undefined, (it) => it.act(c.act, aim));
     if ("move" in c) return one(column, undefined, (it) => c.move(it, aim));
@@ -239,24 +240,24 @@ export class Do {
   }
 
   /** Not here is only what says so itself: other commands are listed, and tell it when they are chosen. */
-  isHere(name: CommandName, target: Target): boolean {
-    const command = named.get(name)!;
-    return !("now" in command && command.now) || this.find(command, target) !== null;
+  isHere(name: AnyName, target: Target): boolean {
+    const command = named(name);
+    return command !== undefined && (!("now" in command && command.now) || this.find(command, target) !== null);
   }
 
   /**
    * From a menu, a button or a list: it says if there was nothing to do, and the keys go on where they went. What was aimed at
    * with the mouse may stand elsewhere, in the side bar or in another split: he goes on writing where he wrote.
    */
-  choose(name: CommandName, target?: Target, sign?: Begun["sign"]): void {
+  choose(name: AnyName, target?: Target, sign?: Begun["sign"]): void {
     this.chosen(name, target, sign);
   }
 
-  private chosen(name: CommandName, target?: Target, sign?: Begun["sign"]): boolean | Promise<boolean> {
-    const command = named.get(name)!;
+  private chosen(name: AnyName, target?: Target, sign?: Begun["sign"]): boolean | Promise<boolean> {
+    const command = named(name);
     const result = this.run(name, target, sign);
-    if (result === false) this.notHere(command, target);
-    if (sign === undefined && ("act" in command || "move" in command)) this.frame.focus(target?.aim ? undefined : target?.column);
+    if (result === false) this.notHere(name, target);
+    if (sign === undefined && command && ("act" in command || "move" in command)) this.frame.focus(target?.aim ? undefined : target?.column);
     return result;
   }
 
@@ -264,8 +265,9 @@ export class Do {
   menu(which: keyof Menus, label: string, target: Target, at: Box): void {
     if (!openOn((name, on) => this.found(name, on), which, label, target, at)) this.tell(say("command.notHere"), "soon");
   }
-  private found(name: CommandName, target: Target): readonly Found[] {
-    const command = named.get(name)!;
+  private found(name: AnyName, target: Target): readonly Found[] {
+    const command = named(name);
+    if (!command) return [];
     if ("clause" in command && command.each && target.clause && !target.clause.into) return command.each(target.clause).flatMap((clause) => this.found(name, { ...target, clause }));
     const found = this.find(command, target);
     const isMeant = !("act" in command) || !target.aim || target.column!.aims.means(command.act, target.aim);
@@ -273,7 +275,7 @@ export class Do {
     const { now } = found;
     // what a command says of itself depends on what it is on, and is asked again then
     const words = (): string | undefined => now.words && (this.find(command, target)?.now.words ?? now.words);
-    return [{ now, words, entry: this.entry(name, target), ...(HARMS.has(name) ? { harms: true } : {}) }];
+    return [{ now, words, entry: this.entry(command, target), ...(HARMS.has(name) ? { harms: true } : {}) }];
   }
 
   /** Keys pressed before a small window went, and meant for what comes after it. */
@@ -293,12 +295,14 @@ export class Do {
   }
 
   /** The one place that says why a command does nothing. */
-  private notHere(command: Command | OnThing, target: Target = this.hand.here()): void {
+  private notHere(name: AnyName, target: Target = this.hand.here()): void {
+    const command = named(name);
+    if (!command) return this.tell(say("command.gone", { name: name.slice(ADDED.length) }), "soon");
     const { column, aim } = target;
     const not = this.find(command, target)?.now.not;
     if (not !== undefined) return this.tell(not, "soon");
     const why = writes(command) && !aim?.on ? column?.aims.readOnly : null;
-    const isGone = aim?.on || !keyed.has(command.name) || "tab" in command || "place" in command || "query" in command || ("act" in command && "now" in command);
+    const isGone = aim?.on || !commands().has(name) || "tab" in command || "place" in command || "query" in command || ("act" in command && "now" in command);
     if ("act" in command && command.act.nowhere) return this.tell(command.act.nowhere(), "soon");
     if (!why && "reference" in command) return this.tell(say("command.noReference"), "soon");
     this.tell(why ? whyReadOnly(why) : say(isGone ? "command.notHere" : "page" in command ? "command.noPage" : "command.nothingHere"), "soon");
@@ -309,7 +313,8 @@ export class Do {
     return { words: say(`command.${name}`), keys: this.keys().label(name), does: () => this.choose(name, target) };
   }
   /** Its line in a menu. */
-  entry(name: CommandName, on?: Target): Choice {
-    return choiceOf(() => say(`command.${name}`), { keys: () => this.keys().short(name), does: () => this.chosen(name, on) });
+  entry(command: AnyCommand | OnThing, on?: Target): Choice {
+    const { name } = command;
+    return choiceOf(() => wordsOf(command), { keys: () => this.keys().short(name), does: () => this.chosen(name, on) });
   }
 }

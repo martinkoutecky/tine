@@ -4,7 +4,7 @@ import type { JSX } from "solid-js";
 import type { Begun, Chosen, Found, Hit, Name, Opens, PageName, Placeholder, Question, Used } from "../channel";
 import { inEnglish, type Key, say } from "../speech";
 import { begins, BOXES, fits, givenId, holds, nameKey, pageName, propertyName, said } from "../surface";
-import type { CommandName } from "./commands";
+import type { AnyName } from "./commands";
 import { type Named, named, NameLine } from "./name-line";
 import { isOnlyShown, isSamePage } from "./names";
 import { slashLines } from "./slash";
@@ -16,7 +16,7 @@ export interface Offer {
   /** What is read aloud when it is marked. */
   readonly words: string;
   /** What is written in place of the words, or what is done. */
-  readonly into: Chosen | { readonly command: CommandName };
+  readonly into: Chosen | { readonly command: AnyName };
   /** The words as they are typed. */
   readonly isOwn: boolean;
   readonly line: () => JSX.Element;

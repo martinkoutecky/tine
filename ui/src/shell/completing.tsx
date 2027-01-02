@@ -3,7 +3,7 @@
 import { type Accessor, createEffect, createSignal, type JSX, onCleanup, onMount, Show } from "solid-js";
 import type { Asking, Begun, Core, Device, Found, PageName } from "../channel";
 import { afterPaint, begins, type Column, nameKey, pageName } from "../surface";
-import type { CommandName } from "./commands";
+import type { AnyName } from "./commands";
 import { say } from "../speech";
 import { kinds, type Known, type Offer } from "./offers";
 import { type Box, cameUp, layers, List, over, placeAt, type Spot } from "./parts";
@@ -30,7 +30,7 @@ export class Completing {
   private readonly recent: Accessor<readonly PageName[]>;
   private readonly device: Device;
   /** Does a command in place of what was begun with this sign. */
-  private readonly does: (name: CommandName, column: Column, sign: Begun["sign"]) => void;
+  private readonly does: (name: AnyName, column: Column, sign: Begun["sign"]) => void;
   private asking: Asking | null = null;
   private found: Found | null = null;
   /** The answer from which the list on the screen was made. */

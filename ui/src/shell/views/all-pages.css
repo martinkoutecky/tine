@@ -13,7 +13,7 @@
 .all-pages .entry { display: grid; grid-template-columns: var(--columns); column-gap: 12px; align-items: center; height: 32px; box-sizing: border-box; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 32px; }
 .all-pages .entry > .words { display: flex; align-items: center; gap: 4px; min-width: 0; padding-inline-start: calc(var(--depth, 0) * 1.5em); }
 .all-pages .entry[aria-selected="true"] { background: var(--chosen); border-radius: var(--round); }
-.all-pages .entry .place { min-width: 0; min-height: 24px; padding: 0; gap: 4px; width: auto; font-size: var(--text-size); line-height: 24px; color: var(--accent); }
+.all-pages .entry .place { min-width: 0; min-height: 24px; padding: 0; gap: 4px; width: auto; font-size: var(--text-size); line-height: 24px; color: var(--press); }
 .all-pages .entry .place:hover { background: none; text-decoration: underline; }
 .all-pages .entry .twist { flex: none; width: 1.5em; color: var(--faint); }
 .all-pages .count { flex: none; color: var(--quiet); font-size: 0.875em; }

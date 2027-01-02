@@ -7,7 +7,7 @@ export { fallenTurn, hasWaited, isAsideKey, isHeld, isLetter, nameOf, oneMoreTur
 export type { Bar, Landing, RowOf } from "./landing";
 export { difference } from "./redraw";
 export { titleAt } from "./look";
-export type { DrawBox, DrawSlot, InSlot } from "./slots";
+export type { DrawBox, DrawSlot, InSlot, NameOfSlot, SlotOf } from "./slots";
 export type { FoundPart } from "./found";
 export { type Drawing, Glass, type Habits, type Hands, type InBlock, type Point, type Pressed, type Sees, type SelectedText, type Target } from "./glass";
 export type { Kin } from "./layout";

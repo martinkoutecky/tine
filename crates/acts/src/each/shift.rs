@@ -25,8 +25,11 @@ impl Act for Shift {
     fn act(&self, draft: &mut Draft) -> Done {
         let roots = draft.roots(self.page, &self.blocks)?;
         let (Some(first), Some(last)) = (roots.first(), roots.last()) else { return Ok(()) };
+        if roots.iter().any(|r| draft.is_root(r)) {
+            return Err(CANNOT);
+        }
         let (page, parent) = (first.page.id, first.parent());
-        if last.parent() != parent || roots.iter().any(|r| draft.is_root(r)) {
+        if last.parent() != parent {
             return Err(CANNOT);
         }
         let is_edge = if self.down { last.sister_below().is_none() } else { first.sister_above().is_none() };

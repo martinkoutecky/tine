@@ -134,16 +134,27 @@ function join(): Drawing {
   return drawing([changed(i - 1, 2, [upper])]);
 }
 
-/** Those who wait to say how high what they drew is. */
-const boxes = new Set<(pixels: number) => void>();
+/** What is drawn from now on is so high. */
+let newHigh: number | null = null;
+/** What was drawn into boxes, by who knows nothing of heights. */
+const boxes = new Set<HTMLElement>();
 /** The same above the sections. */
-const above = new Set<(pixels: number) => void>();
+const above = new Set<HTMLElement>();
+function drawInto(all: Set<HTMLElement>, box: HTMLElement, words: string): () => void {
+  const drawn = document.createElement("span");
+  drawn.textContent = words;
+  box.replaceChildren(drawn);
+  if (newHigh !== null) areHigh(new Set([drawn]), newHigh);
+  all.add(drawn);
+  return () => void all.delete(drawn);
+}
+function areHigh(all: ReadonlySet<HTMLElement>, pixels: number): void {
+  for (const drawn of all) Object.assign(drawn.style, { display: "inline-block", height: `${pixels}px` });
+}
 function drawAbove(name: string): DrawBox {
-  return (box, isHigh) => {
+  return (box) => {
     drawnAbove.set(name, (drawnAbove.get(name) ?? 0) + 1);
-    box.textContent = `BOX ${name}`;
-    above.add(isHigh);
-    return () => void above.delete(isHigh);
+    return drawInto(above, box, `BOX ${name}`);
   };
 }
 
@@ -282,11 +293,7 @@ const hands: Hands = {
     else note("ERROR", "nothing for this here");
   },
   seen() {},
-  drawSlot(_, box, isHigh) {
-    box.append("PICTURE"); // nobody may take it for typed
-    boxes.add(isHigh);
-    return () => void boxes.delete(isHigh);
-  },
+  drawSlot: (_, box) => drawInto(boxes, box, "PICTURE"), // nobody may take it for typed
 };
 
 /** Time spent in the stand-in, which is no part of what is measured. */
@@ -529,7 +536,7 @@ const T = {
   /** Everything in boxes is so high from now on. How far that moves the cursor's line. */
   async high(pixels: number): Promise<number> {
     const before = cursorTop();
-    for (const isHigh of boxes) isHigh(pixels);
+    areHigh(boxes, pixels);
     await frame();
     await frame();
     return (cursorTop() ?? NaN) - (before ?? NaN);
@@ -590,10 +597,44 @@ const T = {
     const now = lines().find((l) => textOfLine(l) === words);
     return { moved: (now?.getBoundingClientRect().top ?? NaN) - top, above: scrollDOM.scrollTop };
   },
+  /** A small thing in each row, by who knows nothing of heights, and then the page scrolls: how high the boxes are, and how often one
+   *  that stood already got another height. */
+  async smallThings(pixels: number): Promise<{ heights: string[]; seen: number; anew: number }> {
+    blocks.forEach((b) => text(b, b.letters.length, b.letters.length, " ![b](b.png)"));
+    glass!.draw(drawing([changed(0, blocks.length, blocks)]));
+    await frame();
+    areHigh(boxes, pixels);
+    await frame();
+    await frame();
+    const heights = new Set<string>();
+    const all = new Set<Element>();
+    const anew = new Map<Element, string>();
+    let times = 0;
+    const look = (): void => {
+      for (const box of document.querySelectorAll<HTMLElement>(".slot")) {
+        const { height } = box.style;
+        if (anew.has(box) && anew.get(box) !== height) times++;
+        anew.set(box, height);
+        all.add(box);
+        heights.add(height);
+      }
+    };
+    const eye = new MutationObserver(look);
+    eye.observe(document.querySelector(".cm-content")!, { subtree: true, childList: true, attributeFilter: ["style"] });
+    const scrollDOM = document.querySelector(".cm-scroller")!;
+    newHigh = pixels;
+    for (let i = 0; i < 40; i++) {
+      scrollDOM.scrollTop += 90;
+      await frame();
+    }
+    newHigh = null;
+    eye.disconnect();
+    return { heights: [...heights], seen: all.size, anew: times };
+  },
   /** Every box above a section is so high from now on; the answer as before. */
   async highAbove(pixels: number): Promise<number> {
     const top = cursorTop();
-    for (const isHigh of above) isHigh(pixels);
+    areHigh(above, pixels);
     await frame();
     await frame();
     return (cursorTop() ?? NaN) - (top ?? NaN);

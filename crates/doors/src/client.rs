@@ -104,7 +104,10 @@ fn ask_if_there(graph: &Path, call: &Call) -> Result<Option<Answer>, Failure> {
 /// Answers when it listens, or has found that somebody else has the graph.
 fn start_serve(graph: &Path) -> Result<(), Failure> {
     let failed = |e: std::io::Error| Failure::new(Code::NotReached, format!("tine serve: {e}"));
-    let mut serve = process::Command::new(std::env::current_exe().map_err(failed)?);
+    let mut serve = process::Command::new(match std::env::var_os("TINE_STARTED_AS").filter(|file| !file.is_empty()) {
+        Some(file) => file.into(), // the single file for Linux: what lies in it is there only as long as this start (tools/package/AppRun)
+        None => std::env::current_exe().map_err(failed)?,
+    });
     serve.arg("serve").arg(graph).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut serve, 0); // Ctrl+C ends the command, not `serve`

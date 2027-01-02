@@ -66,7 +66,7 @@ function Level(props: { readonly frame: Frame; readonly nodes: readonly Node[] }
 const MOST = 300;
 
 /** In the place of `{{namespace Name}}`. */
-export function drawTree(frame: Frame, core: Core, under: Page, box: HTMLElement, isHigh: (pixels: number) => void): () => void {
+export function drawTree(frame: Frame, core: Core, under: Page, box: HTMLElement): () => void {
   const view = (): JSX.Element => {
     const answer = answerTo(core, () => ({ asks: { Pages: { under } }, most: MOST }));
     const names = (): readonly Name[] => {
@@ -84,5 +84,5 @@ export function drawTree(frame: Frame, core: Core, under: Page, box: HTMLElement
       </>
     );
   };
-  return inText(box, isHigh, Object.assign(document.createElement("span"), { className: "names-under" }), view);
+  return inText(box, Object.assign(document.createElement("span"), { className: "names-under" }), view);
 }

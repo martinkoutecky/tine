@@ -162,6 +162,8 @@ pub enum DeviceSetting {
     Look(Look),
     Colours(Theme),
     Accent(Option<u16>),
+    /// `#rrggbb`.
+    OwnAccent(String),
     Style(Style),
     TextFont(Option<String>),
     TitleFont(Option<String>),
@@ -225,6 +227,8 @@ pub struct Dress {
     /// Of what is chosen or can be pressed: only its hue in degrees, as how light it is follows from the colours round it. `None`:
     /// as those have it.
     pub accent: Option<u16>,
+    /// Instead of it: any colour, `#rrggbb`, taken as it is.
+    pub own_accent: Option<String>,
     /// How titles and headings stand out.
     pub style: Style,
     /// Fonts of this device for the text, for titles and headings, and for code. `None`: as the style has them.
@@ -258,6 +262,7 @@ impl Default for Dress {
             look: Look::default(),
             colours: Theme::default(),
             accent: None,
+            own_accent: None,
             style: Style::default(),
             text_font: None,
             title_font: None,
@@ -410,6 +415,11 @@ pub enum Arrows {
     LeftAlone,
 }
 
+/// As the system's field for colours gives them.
+fn is_colour(text: &str) -> bool {
+    text.strip_prefix('#').is_some_and(|digits| digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 impl Device {
     pub fn spoken(&self) -> InLanguage {
         InLanguage::of(self.language)
@@ -419,7 +429,13 @@ impl Device {
         match setting {
             DeviceSetting::Look(look) => self.dress.look = look,
             DeviceSetting::Colours(colours) => self.dress.colours = colours,
-            DeviceSetting::Accent(hue) => self.dress.accent = hue.map(|hue| hue % 360),
+            DeviceSetting::Accent(hue) => {
+                (self.dress.accent, self.dress.own_accent) = (hue.map(|hue| hue % 360), None);
+            }
+            DeviceSetting::OwnAccent(colour) if is_colour(&colour) => {
+                (self.dress.accent, self.dress.own_accent) = (None, Some(colour));
+            }
+            DeviceSetting::OwnAccent(_) => {}
             DeviceSetting::Style(style) => self.dress.style = style,
             DeviceSetting::TextFont(font) => self.dress.text_font = font,
             DeviceSetting::TitleFont(font) => self.dress.title_font = font,

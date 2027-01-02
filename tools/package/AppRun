@@ -1,0 +1,26 @@
+#!/bin/sh
+# The start of the single file for Linux (tools/package/package.ts). It brings the program alone and uses the system's WebKitGTK, so that
+# input methods, sound and the graphics driver are the system's own. What is missing is said here: without it the program can't even say so.
+here=$(dirname "$(readlink -f "$0")")
+# by this name the program starts itself again beside (`serve`): its own place is gone when this start ends
+TINE_STARTED_AS=$APPIMAGE
+export TINE_STARTED_AS
+if ! why=$("$here/usr/bin/tine-next" --version 2>&1); then
+  about="Tine Next can't start on this system:
+$why
+
+It needs WebKitGTK 4.1 and glibc @GLIBC@ or newer. In a terminal, one of these installs WebKitGTK:
+Debian, Ubuntu, Mint: sudo apt install libwebkit2gtk-4.1-0
+Fedora: sudo dnf install webkit2gtk4.1
+openSUSE: sudo zypper install libwebkit2gtk-4_1-0
+Arch: sudo pacman -S webkit2gtk-4.1"
+  printf '%s\n' "$about" >&2
+  if [ ! -t 2 ]; then
+    if command -v kdialog >/dev/null; then kdialog --title "Tine Next" --error "$about"
+    elif command -v zenity >/dev/null; then zenity --error --no-markup --title="Tine Next" --text="$about"
+    elif command -v xmessage >/dev/null; then xmessage "$about"
+    fi
+  fi
+  exit 1
+fi
+exec "$here/usr/bin/tine-next" "$@"

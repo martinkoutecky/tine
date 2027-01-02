@@ -1,7 +1,7 @@
 //! Where Enter adds a line to the block and does not begin another one (chapter 02, Typing). For lists see `lists`.
 use crate::code_lines::blanks;
 use crate::meaning::{Standing, standing};
-use crate::{Kind, PropertyName, meaning};
+use crate::{Kind, Property, PropertyName, meaning};
 use lsdoc::Thing;
 use rules::Block;
 use std::ops::Range;
@@ -56,7 +56,9 @@ pub fn on_enter(block: &Block, kind: Kind, at: usize) -> Option<OnEnter> {
         let is_last = quote.len() == line.len() && !goes_on && has_begun;
         return Some(if is_last { leaves(from, to) } else { OnEnter::Line(quote.to_owned()) });
     }
-    if said.properties.iter().any(|p| p.line.start <= at && at <= p.line.end) {
+    // at the beginning of the block nobody writes in a line that isn't seen: one stands before the words there
+    let is_written = |p: &Property| at > 0 || !p.name.is_bookkeeping();
+    if said.properties.iter().any(|p| p.line.start <= at && at <= p.line.end && is_written(p)) {
         return Some(OnEnter::Line(String::new()));
     }
     if let Some(inside) =

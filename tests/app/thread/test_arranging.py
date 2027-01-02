@@ -41,8 +41,8 @@ def test_several_become_one(apps):
     app = start(apps, before)
     end_of(app.main, "a")
     app.press("Escape", "shift+Down", "shift+Down", "ctrl+shift+j")
-    joined = f"- a{folded}  b\n  c\n\t- under a\n\t- under b\n- {{{{query (task TODO)}}}}\n"
-    file_is(app, joined, "one line each, and what was under them, in order")
+    joined = "- a\n  b\n  c\n\t- under a\n\t- under b\n- {{query (task TODO)}}\n"
+    file_is(app, joined, "one line each, and what was under them, in order, where one sees it")
     app.press("ctrl+z")
     file_is(app, before, "one step back")
     end_of(app.main, "c")

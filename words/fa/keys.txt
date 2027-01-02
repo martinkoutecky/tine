@@ -36,6 +36,8 @@ keys.types = این کلید با Option نویسه می‌نویسد. ترکی�
 keys.invalid = میانبر نامعتبر
 # en: Repeated command
 keys.duplicate = دستور تکراری
+# en: Its plugin does not offer it now
+keys.gone = افزونهٔ آن اکنون این فرمان را ارائه نمی‌دهد
 # en: Also in the file, for Logseq or a plugin, and left as it is: {ids}
 keys.unknown = در فایل این‌ها هم هست، برای Logseq یا یک افزونه، و دست‌نخورده می‌ماند: {ids}
 # en: Close

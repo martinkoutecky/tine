@@ -1,14 +1,14 @@
 // The answer in force for a window (H2). Only the command list knows the defaults.
 import type { Settings } from "../channel";
 import type { Column } from "../surface";
-import type { Command, CommandName } from "./commands";
+import { type Added, type AnyCommand, type AnyName, isAdded } from "./commands";
 
 export const isMac: boolean = /Mac|iPhone|iPad/.test(navigator.platform);
 type Shortcuts = NonNullable<Settings["shortcuts"]>;
 type Fault = "keys.invalid" | "keys.types" | "keys.fixed";
 export interface Binding {
   readonly text: string;
-  readonly command: Command;
+  readonly command: AnyCommand;
   readonly fault?: Fault;
   lostTo?: Binding;
   readonly wins: Binding[];
@@ -59,12 +59,14 @@ function named(text: string): string | null {
 }
 
 export class Keys {
-  private readonly commands: ReadonlyMap<string, Command>;
+  private readonly commands: ReadonlyMap<string, AnyCommand>;
   private readonly root = new Step();
-  private readonly rows = new Map<CommandName, Row>();
+  private readonly rows = new Map<AnyName, Row>();
   /** What in the file is not done as it says; `key`: only this one of its keys. */
-  readonly problems: { command: Command; key?: string; why: "keys.duplicate" | Fault }[] = [];
-  /** Ids of Logseq or of a plugin that nobody here has. */
+  readonly problems: { command: AnyCommand; key?: string; why: "keys.duplicate" | Fault }[] = [];
+  /** Plugins' commands that aren't there now, but have keys of his own: they stay theirs, and say so when they are pressed. */
+  readonly gone: Added[] = [];
+  /** Ids of Logseq or of its plugins that nobody here has. */
   readonly unknown: string[] = [];
   private readonly entries: Shortcuts;
   readonly unreadable: boolean;
@@ -73,7 +75,7 @@ export class Keys {
   private writes = false;
   private before = "";
 
-  constructor(commands: ReadonlyMap<string, Command>, entries: Shortcuts | null) {
+  constructor(commands: ReadonlyMap<string, AnyCommand>, entries: Shortcuts | null, before?: Keys) {
     this.commands = commands;
     this.unreadable = entries === null;
     this.entries = entries ?? [];
@@ -81,7 +83,7 @@ export class Keys {
     const times = new Map<string, number>();
     for (const [id] of this.entries) times.set(id, (times.get(id) ?? 0) + 1);
     const unsafe = new Set(this.entries.filter(([id, keys]) => !keys || times.get(id)! > 1).map(([id]) => id));
-    const add = (command: Command, texts: readonly string[], own: boolean): void => {
+    const add = (command: AnyCommand, texts: readonly string[], own: boolean): void => {
       const row: Row = { own, bindings: [], blocked: this.unreadable || command.fixed === true || unsafe.has(command.name) };
       this.rows.set(command.name, row);
       for (const text of texts) {
@@ -106,8 +108,8 @@ export class Keys {
     }
     const seen = new Set<string>();
     for (const [id, keys] of this.entries) {
-      const c = commands.get(id);
       const isAgain = seen.has(id);
+      const c = commands.get(id) ?? (isAdded(id) ? this.asGone(id) : undefined);
       seen.add(id);
       if (!c) {
         if (!isAgain) this.unknown.push(id);
@@ -117,6 +119,22 @@ export class Keys {
       else add(c, keys, true);
     }
     for (const c of commands.values()) if (!this.rows.has(c.name)) add(c, c.keys, false);
+    if (before) this.goesOnFrom(before);
+  }
+
+  private asGone(name: Added["name"]): Added {
+    const had = this.gone.find((c) => c.name === name);
+    const c = had ?? { name, words: name.slice(name.indexOf(".") + 1), keys: [], act: { what: () => null } };
+    if (!had) this.gone.push(c);
+    return c;
+  }
+
+  /** Between two keys that belong together a plugin may come or go, or a setting change. */
+  private goesOnFrom({ before, target, writes }: Keys): void {
+    let at: Step | undefined = this.root;
+    for (const key of before.split(" ")) at = at?.next.get(key);
+    if (at && !at.end) [this.waiting, this.before] = [at, before];
+    if (at || !before) [this.target, this.writes] = [target, writes];
   }
 
   private claim(binding: Binding): void {
@@ -135,33 +153,33 @@ export class Keys {
   }
 
   /** Same resolution for a proposed change, retaining the command's position in the file. */
-  with(name: CommandName, keys: string[]): Keys {
+  with(name: AnyName, keys: string[]): Keys {
     const entries = this.entries.slice();
     const i = entries.findIndex(([id]) => id === name);
     entries[i < 0 ? entries.length : i] = [name, keys];
     return new Keys(this.commands, entries);
   }
 
-  row(name: CommandName): Row {
+  row(name: AnyName): Row {
     return this.rows.get(name)!;
   }
 
   /** Those that do it now: none of what only a menu can give. */
-  of(name: CommandName): readonly string[] {
+  of(name: AnyName): readonly string[] {
     return (this.rows.get(name)?.bindings ?? []).filter((b) => !b.lostTo && !b.fault).map((b) => b.text);
   }
 
-  label(name: CommandName): string | undefined {
+  label(name: AnyName): string | undefined {
     return this.of(name).map(readable).join(" · ") || undefined;
   }
   /** For a menu, which is not to be wide: one that does it. All are in the help and the settings. */
-  short(name: CommandName): string | undefined {
+  short(name: AnyName): string | undefined {
     const [key] = this.of(name);
     return key === undefined ? undefined : readable(key);
   }
 
   /** A key used inside a field or a dialog, without starting a sequence behind it. */
-  single(name: string): Command | undefined {
+  single(name: string): AnyCommand | undefined {
     return this.root.next.get(name)?.end?.command;
   }
 
@@ -182,7 +200,7 @@ export class Keys {
   }
 
   /** Q45. A letter that missed is part of a word. A non-letter still gets its ordinary meaning. */
-  press(name: string, target: Column): Command | "begins" | "writes" | undefined {
+  press(name: string, target: Column): AnyCommand | "begins" | "writes" | undefined {
     if (this.target !== target) this.anew();
     const text = isPlain(name);
     if (text && this.writes) return "writes";

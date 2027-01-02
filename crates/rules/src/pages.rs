@@ -70,7 +70,7 @@ impl Pages {
     /// gone, a removed block that now stands on another page, or something hidden that was there.
     pub fn rewritten(&self, before: &Pages) -> Vec<PageId> {
         fn standing(page: &Page) -> impl Iterator<Item = (BlockId, u16, Cow<'_, str>)> {
-            page.row().iter().filter(|b| b.is_here()).map(|b| (b.id, b.depth, b.whole_text()))
+            page.row().iter().filter(|b| b.stands()).map(|b| (b.id, b.depth, b.whole_text()))
         }
         let is_same = |page: &PageId| match (self.get(*page), before.get(*page)) {
             (Some(now), Some(was)) => {
@@ -79,6 +79,23 @@ impl Pages {
             _ => false,
         };
         self.differing(before).into_iter().filter(|p| !is_same(p)).collect()
+    }
+
+    /// Of a page that is held in pieces, only these after a change.
+    pub(crate) fn recut(&mut self, before: &Pages) {
+        for page in self.differing(before) {
+            let cut = self.get(page).and_then(|p| p.pieces().map(|pieces| p.cut(pieces)));
+            if let (Some(cut), Some(page)) = (cut, self.change(page)) {
+                *page = cut;
+            }
+        }
+    }
+    /// "Not held" may be taken for "not there" by whoever hears it, so it is noted as well.
+    fn noted(&self, stand: Stand) -> Stand {
+        if matches!(stand, Stand::NotHeld(page) if self.get(page).is_some()) {
+            crate::beyond::misses();
+        }
+        stand
     }
 
     pub(crate) fn change(&mut self, page: PageId) -> Option<&mut Page> {
@@ -90,12 +107,21 @@ impl Pages {
     /// Finds a block that was seen on `page`, wherever it has gone since; also one that is only remembered. And one that was
     /// wished for there and has begun where the block beside it was by then (C4).
     pub fn find(&self, page: PageId, block: BlockId) -> Stand {
+        self.noted(self.seek(page, block))
+    }
+    fn seek(&self, page: PageId, block: BlockId) -> Stand {
         let mut page = page;
+        let mut asked = vec![];
         loop {
             let Some(p) = self.get(page) else { return Stand::NotHeld(page) };
+            if asked.contains(&page) {
+                return Stand::NotHeld(page); // what is held here in pieces can't say it
+            }
+            asked.push(page);
             let Some(position) = p.remembered_position(block) else {
                 match p.began_on(block) {
                     Some(to) => page = to,
+                    None if p.pieces().is_some_and(|asked| !asked.contains(&block)) => return Stand::NotHeld(page),
                     None => return Stand::Never,
                 }
                 continue;
@@ -119,7 +145,8 @@ impl Pages {
         let mut open: Vec<(PageId, Vec<usize>)> = vec![(page, (0..blocks.len()).collect())];
         while let Some((page, these)) = open.pop() {
             asked.push(page);
-            let Some(p) = self.get(page) else {
+            let is_in_a_circle = asked.iter().filter(|p| **p == page).count() > blocks.len();
+            let Some(p) = self.get(page).filter(|_| !is_in_a_circle) else {
                 these.into_iter().for_each(|i| found[i] = Stand::NotHeld(page));
                 continue;
             };
@@ -133,6 +160,10 @@ impl Pages {
                     }
                     None => match p.began_on(blocks[i]) {
                         Some(to) => to,
+                        None if p.pieces().is_some_and(|asked| !asked.contains(&blocks[i])) => {
+                            found[i] = self.noted(Stand::NotHeld(page));
+                            continue;
+                        }
                         None => continue,
                     },
                 };
@@ -171,13 +202,16 @@ impl Pages {
 
     /// Where a spot is now (R2). Behind a letter that nobody knows any more is the end of its block.
     pub fn stand(&self, spot: Spot) -> Stand {
+        self.noted(self.follow(spot))
+    }
+    fn follow(&self, spot: Spot) -> Stand {
         let Some(home) = self.get(spot.page) else { return Stand::NotHeld(spot.page) };
-        let mut stand = self.find(spot.page, spot.block);
+        let mut stand = self.seek(spot.page, spot.block);
         let mut lead = None;
-        if stand == Stand::Never {
+        if stand == Stand::Never || matches!(stand, Stand::NotHeld(page) if page == home.id) {
             lead = home.lead(spot.block.0);
-            let Some(to) = lead else { return Stand::Never };
-            stand = self.stand(to);
+            let Some(to) = lead else { return stand };
+            stand = self.follow(to);
         }
         let Some(letter) = spot.behind else { return stand };
         let led = stand.clone();
@@ -185,10 +219,10 @@ impl Pages {
             let block = &self.get(page).expect("just found").row()[position];
             match block.find(letter) {
                 Some(Found::Here(at)) => return Stand::At { page, position, at },
-                Some(Found::Taken(to)) => stand = self.find(to.page, to.block),
+                Some(Found::Taken(to)) => stand = self.seek(to.page, to.block),
                 None if lead.is_some() => return led,
                 None => match home.lead(letter) {
-                    Some(to) => return self.stand(to),
+                    Some(to) => return self.follow(to),
                     None => return Stand::At { page, position, at: block.text().len() },
                 },
             }

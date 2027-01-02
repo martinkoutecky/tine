@@ -2,6 +2,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod ask;
+mod cannot;
 mod capture_key;
 mod graphs;
 #[cfg(target_os = "linux")]
@@ -20,8 +21,8 @@ mod views;
 
 use ask::{Answer, Means, Question, Questions};
 use doors::{
-    Begin, Closing, Died, File, ForTheApp, FromWindow, Given, Graphs, LinkTo, NoFile, NotYet, OnClipboard, Opening,
-    Piece, Planned, Size, Start, ToWindow, Turns, Windows,
+    Begin, Cannot, Closing, Died, File, ForTheApp, FromWindow, Given, Graphs, LinkTo, NoFile, NotYet, OnClipboard,
+    Opening, Piece, Planned, Size, Start, ToWindow, Turns, Windows,
 };
 use graphs::{Own, graphs, of};
 use std::path::Path;
@@ -965,6 +966,11 @@ fn main() -> ExitCode {
         Start::Done(code) => return code,
         Start::App(all, first) => (all, first),
     };
+    if let Some(why) = cannot::engine() {
+        cannot::says(&all, &why);
+        all.close();
+        return ExitCode::FAILURE;
+    }
     let turns = Arc::new(Turns::default());
     let views = Arc::new(Views::default());
     let seen = views.clone();
@@ -1061,7 +1067,12 @@ fn main() -> ExitCode {
         .setup(move |app| {
             #[cfg(target_os = "linux")]
             hand::begin();
-            graphs::begins(app.handle(), first)?;
+            if let Err(e) = graphs::begins(app.handle(), first) {
+                let all = graphs(app.handle());
+                cannot::says(&all, &Cannot::Window(e.to_string()));
+                all.close();
+                std::process::exit(1); // given back, tauri would make a panic of it
+            }
             capture_key::holds(app.handle());
             let plugins = plugins::Plugins::new(app.handle());
             app.manage(plugins.clone());
@@ -1072,7 +1083,7 @@ fn main() -> ExitCode {
     let app = match app {
         Ok(app) => app,
         Err(e) => {
-            eprintln!("tine: no window can be opened: {e}");
+            cannot::says(&all, &Cannot::Window(e.to_string()));
             all.close();
             return ExitCode::FAILURE;
         }

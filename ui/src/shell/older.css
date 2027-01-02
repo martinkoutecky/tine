@@ -20,10 +20,10 @@
 .compared > .then mark { background: color-mix(in srgb, var(--harm) 26%, transparent); }
 .compared > .then > .other { box-shadow: inset 3px 0 var(--harm); }
 .compared > .now > .other { box-shadow: inset 3px 0 var(--accent); }
-.compared .copy { grid-column: 2; align-self: start; color: var(--accent); }
+.compared .copy { grid-column: 2; align-self: start; color: var(--press); }
 .compared .same { grid-column: 1 / -1; padding: 4px; color: var(--quiet); }
 .leads { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.leads > button { color: var(--accent); }
+.leads > button { color: var(--press); }
 .narrow:of(shell) .older-beside { flex-direction: column; height: 64vh; }
 .narrow:of(shell) .older { width: auto; max-height: 30%; }
 html[dir=rtl] .compared .line, html[dir=rtl] .compared .line * { direction: ltr; unicode-bidi: isolate; }

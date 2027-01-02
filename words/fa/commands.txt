@@ -491,6 +491,8 @@ command.window/quit = خروج از Tine
 
 # en: This needs the cursor in a block or on a link.
 command.nothingHere = مکان‌نما باید در یک بلوک یا روی یک پیوند باشد.
+# en: No plugin offers “{name}” now.
+command.gone = اکنون هیچ افزونه‌ای «{name}» را ارائه نمی‌دهد.
 # en: There is nothing here to do that with.
 command.notHere = اینجا چیزی برای انجام این کار وجود ندارد.
 # en: {key} waits for a second key.

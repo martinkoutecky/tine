@@ -10,8 +10,8 @@ setting.captureEnter.block = بلوک تازه
 setting.captureEnter.file = ثبت فوری
 # en: Key for a capture from any program
 setting.captureKey = کلید یادداشت سریع از هر برنامه‌ای
-# en: For example Ctrl+Shift+N. Your system may ask you first.
-setting.captureKey.about = برای نمونه Ctrl+Shift+N. ممکن است سیستم ابتدا از شما بپرسد.
+# en: For example Alt+Shift+N. Your system may ask you first.
+setting.captureKey.about = برای نمونه Alt+Shift+N. ممکن است سیستم ابتدا از شما بپرسد.
 # en: Keep the box for captures ready
 setting.captureReady = کادر یادداشت سریع همیشه آماده باشد
 # en: It then opens at once, and Tine needs more memory.
@@ -316,14 +316,16 @@ setting.workspaces.about = چیدمان‌های نام‌دار زبانه‌ه
 settings.group.themes = پوسته‌ها
 # en: Accent colour
 setting.accent = رنگ تأکید
-# en: For links, and for what is chosen or can be pressed. How light it is follows from the theme, so that it can be read.
-setting.accent.about = برای پیوندها و آنچه انتخاب شده یا می‌توان فشرد. روشنی آن از پوسته می‌آید تا خوانا بماند.
+# en: For links, and for what is chosen or can be pressed. How light it is follows from the theme, so that it can be read; only a colour of your own is taken as it is.
+setting.accent.about = برای پیوندها و آنچه انتخاب شده یا می‌توان فشرد. روشنی آن از پوسته می‌آید تا خوانا بماند؛ تنها رنگ دلخواه خودتان همان‌گونه که هست به کار می‌رود.
 # en: Blue
 setting.accent.blue = آبی
 # en: Green
 setting.accent.green = سبز
 # en: Orange
 setting.accent.orange = نارنجی
+# en: Any other colour…
+setting.accent.own = هر رنگ دیگر…
 # en: Pink
 setting.accent.pink = صورتی
 # en: Purple

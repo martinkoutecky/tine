@@ -27,7 +27,7 @@
   --screen: #19212c; --on-screen: white; --wave: #4a8fdc;
   /* words, and lines between things */
   --text: light-dark(#0f1419, #ecedf0); --quiet: light-dark(#5c5c5c, #a0a2a8); --faint: light-dark(#9b9b9b, #7a7c82); --line: light-dark(#e2e2e2, #34363c);
-  --link: light-dark(#1f6fd0, #6cb0ff); --accent: var(--link); --on-accent: var(--back); --accent-light: 0.49; --accent-dark: 0.73; --weak-link: light-dark(#3a669c, #83aad8); --tag: light-dark(#8a45c4, #cf92ec); --bracket: light-dark(#c8c8c8, #4f5055); --harm: light-dark(#b3261e, #ff8a80); --star: #ffac33; --star-on: #f5c518;
+  --link: light-dark(#1f6fd0, #6cb0ff); --accent: var(--link); --on-accent: var(--back); --press: var(--link); --accent-light: 0.49; --accent-dark: 0.73; --weak-link: light-dark(#3a669c, #83aad8); --tag: light-dark(#8a45c4, #cf92ec); --bracket: light-dark(#c8c8c8, #4f5055); --harm: light-dark(#b3261e, #ff8a80); --star: #ffac33; --star-on: #f5c518;
   /* the words of tasks, on a ground of their own colour, 15 of 100 of it (`-soft`); the box before one has its colour too. They are today's Tine's, and in the light look some have less than 4.5 to 1 */
   --soft: 15%; --todo: #e05252; --todo-soft: color-mix(in srgb, var(--todo) var(--soft), transparent); --doing: #e0901f; --doing-soft: color-mix(in srgb, var(--doing) var(--soft), transparent); --now: #3b82f6; --now-soft: color-mix(in srgb, var(--now) var(--soft), transparent); --later: #9b6fd4; --later-soft: color-mix(in srgb, var(--later) var(--soft), transparent);
   --waiting: #c08bd0; --waiting-soft: color-mix(in srgb, var(--waiting) var(--soft), transparent); --done: #5fa37a; --done-soft: color-mix(in srgb, var(--done) var(--soft), transparent); --canceled: light-dark(#b8b8b8, #6f7177); --canceled-soft: color-mix(in srgb, var(--canceled) var(--soft), transparent);
@@ -39,7 +39,8 @@
   /* letters on a ground that the text itself chose */
   --on-light: #0f1419; --on-dark: #f0f0ee; --link-on-light: #1959a6; --link-on-dark: #9ecbff; --weak-link-on-light: #345c8c; --weak-link-on-dark: #b2cbe8; --tag-on-light: #753ba7; --tag-on-dark: #e1bbf4;
   --link-on-colour: light-dark(var(--link-on-light), var(--link-on-dark)); --weak-link-on-colour: light-dark(var(--weak-link-on-light), var(--weak-link-on-dark)); --tag-on-colour: light-dark(var(--tag-on-light), var(--tag-on-dark));
-  --highlight: light-dark(#fef3ac, #5b5320);
+  --highlight: light-dark(#fef3ac, #5b5320); --highlight-text: currentcolor;
+  --any-colour: conic-gradient(red, yellow, lime, aqua, blue, magenta, red);
   --found: light-dark(#ffe08a, #6b5200); --found-now: light-dark(#ff9f43, #c96a00); --found-text: light-dark(#24262b, #fff);
   /* over the page while one searches */
   --shade: #00000047;

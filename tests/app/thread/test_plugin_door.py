@@ -38,11 +38,21 @@ def switch_on(door, of, program, reads="Block", changes="Block"):
     door._wishes("SwitchOn", of, program=program, reads=reads, changes=changes)
 
 
-def chooses(app, door, of):
-    """its command, where he is"""
-    before = len(door.all(of, "pressed"))
-    door._wishes("Press", of, command="go")
-    app.wait(lambda: len(door.all(of, "pressed")) > before, "the window has the command")
+def chooses(app, w, label="Go"):
+    """its command, where he is, from the list of all commands"""
+
+    def looks():
+        w.press("ctrl+shift+p")
+        app.wait(lambda: w.js("!!document.activeElement.closest('.picker')"), "the list")
+        w.type(label)
+        app.wait(lambda: w.js("document.activeElement.value") == label, "typed")
+        if w.js("document.querySelector('[role=option][aria-selected=true] span')?.textContent") == label:
+            return True
+        w.press("Escape")  # once: a second one leaves the text
+        return False
+
+    app.wait(looks, "the window has the command")
+    w.press("Return")
 
 
 def test_note_the_date_it_was_done(apps):
@@ -52,7 +62,7 @@ def test_note_the_date_it_was_done(apps):
     w = app.main
     end_of(w, "first")
     app.type("!")
-    chooses(app, door, "Dates")
+    chooses(app, w, "Note the date it was done")
     dated = re.compile(r"- DONE first!\n  finished:: \[\[[^\]\n]+\]\]\n- second\n- third\n")
     app.wait(lambda: dated.fullmatch(app.read(JOURNAL)), "the date stands in the file")
     app.press("ctrl+z")
@@ -60,11 +70,11 @@ def test_note_the_date_it_was_done(apps):
     one = set(web_processes(app))
     other = second_window(app)
     end_of(other, "first!")
-    chooses(app, door, "Dates")
+    chooses(app, other, "Note the date it was done")
     app.wait(lambda: dated.fullmatch(app.read(JOURNAL)), "also from the other window")
     assert len(set(web_processes(app)) - one) == 1, "the window's; the plugin runs once"
     end_of(other, "second")
-    chooses(app, door, "Dates")
+    chooses(app, other, "Note the date it was done")
     app.wait(lambda: "The plugin “Dates” found nothing to change here." in other.text(), "he is told, where he chose it")
 
 
@@ -73,7 +83,7 @@ def test_what_it_may_not_it_cannot(apps):
     switch_on(door, "Reads", LIBRARY + 'adds("Go", (press) => set(press, "x", press.on.says?.text ?? "nothing").catch(() => {}));', "Nothing", "Nothing")
     end_of(app.main, "second")
     app.type("x")
-    chooses(app, door, "Reads")
+    chooses(app, app.main)
     app.wait(lambda: "wanted to change something that you have not allowed it to" in app.main.text(), "he is told")
     app.wait(lambda: app.read(JOURNAL) == TEXT.replace("second", "secondx"), "nothing else has changed")
 
@@ -98,7 +108,7 @@ def test_he_types_on_beside_it(apps, what):
         others = [subprocess.Popen([sys.executable, "-Ic", LOOPS]) for _ in range(3)] if side == "outside" else []
         if side == "plugin":
             end_of(w, "first")
-            chooses(app, door, what)
+            chooses(app, w)
         end_of(w, "second" + typed)
         w.js("void (window.__keys.length = 0)")
         for n in range(60):
@@ -123,9 +133,9 @@ def test_closing_over_one_that_loops(apps):
     app, door = with_door(apps, TEXT)
     switch_on(door, "Loops", LIBRARY + 'adds("Go", (press) => { set(press, "x", "y"); for (;;); });')
     end_of(app.main, "second")
-    chooses(app, door, "Loops")
+    chooses(app, app.main)
     app.wait(lambda: "- second\n  x:: y\n" in app.read(JOURNAL), "the change before the loop is done")
-    chooses(app, door, "Loops")  # waits behind the first
+    chooses(app, app.main)  # waits behind the first
     app.type("typed")
     app.close()  # waits less long than the door lets a plugin loop
     assert app.read(JOURNAL) == "- DONE first\n- secondtyped\n  x:: y\n- third\n"
@@ -135,7 +145,7 @@ def test_one_that_loops_is_ended(apps):
     app, door = with_door(apps, TEXT, TINE_TEST_PLUGINS_TIME_MS="2000")
     switch_on(door, "Loops", LIBRARY + 'adds("Go", () => { for (;;); });')
     end_of(app.main, "second")
-    chooses(app, door, "Loops")
+    chooses(app, app.main)
     app.wait(lambda: "The plugin “Loops” did not come to an end" in app.main.text(), "he is told")
     app.type("x")
     app.wait(lambda: app.read(JOURNAL) == TEXT.replace("second", "secondx"), "he goes on")

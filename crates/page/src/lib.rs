@@ -153,7 +153,7 @@ pub use repeat::{Again, NoNextTime, finish_repeat};
 pub use rules::Kind;
 pub use said::{Said, said_by_page, said_in};
 pub use search::{Refined, Search, SearchFor, search_pieces};
-pub use settings::{NEW_SETTINGS, PropertyLinks, Publishing, Setting, Settings};
+pub use settings::{NEW_SETTINGS, PropertyLinks, Publishing, Setting, Settings, can_have_keys};
 pub use sight::{Sight, Sighted, Sought, sight};
 pub use slots::file_type;
 pub use slots::{

@@ -36,6 +36,8 @@ keys.types = 按住 Option 时，此键用于输入字符。请换一个组合�
 keys.invalid = 无效的快捷键
 # en: Repeated command
 keys.duplicate = 命令重复
+# en: Its plugin does not offer it now
+keys.gone = 其插件目前不提供此命令
 # en: Also in the file, for Logseq or a plugin, and left as it is: {ids}
 keys.unknown = 文件中还有以下条目，供 Logseq 或插件使用，保持原样：{ids}
 # en: Close

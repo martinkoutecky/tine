@@ -17,7 +17,7 @@ type Translated = Exclude<Language, "en">;
 const TRANSLATED: readonly Translated[] = ["zh", "fa"];
 
 /** What the app itself says in the active language. */
-const OF_APP = /^(closing|adding|device|diagnostic|graph|link|plainStart|publish\.why)\.|^capture\.name$/;
+const OF_APP = /^(closing|adding|cannot|device|diagnostic|graph|link|plainStart|publish\.why)\.|^capture\.name$/;
 /** What the command line says (English). */
 const OF_CLI = /^(refused|readOnly|queries|publish\.cli)\./;
 /** What stands in a website beside the notes, in the active language, found by its key. */

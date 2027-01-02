@@ -11,5 +11,5 @@ exec bin/build --limit "${LIMIT:-600}" --wait-limit 7200 --out debug/probe \
     [ -x "$APP_PROBE" ] || { echo "no probe at $APP_PROBE (CARGO_TARGET_DIR=$CARGO_TARGET_DIR)"; exit 1; }
     for i in $(seq 1 "${REPEAT:-1}"); do
       [ "${REPEAT:-1}" = 1 ] || echo "== run $i"
-      python3 -m pytest -p no:cacheprovider tests/app/test_driver.py "$@" || exit 1
+      python3 -m pytest -p no:cacheprovider tests/app/test_driver.py tests/app/test_fewer.py "$@" || exit 1
     done' run "$@"

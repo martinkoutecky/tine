@@ -23,7 +23,14 @@ const FILES: &[(&str, &str)] = &[
 /// For a Guide in this folder: `{guide}` in a page is the folder, as one types it in a terminal.
 fn pages(folder: &Path) -> Vec<(&'static str, String)> {
     let typed = format!("'{}'", folder.display().to_string().replace('\'', r"'\''"));
-    FILES.iter().map(|(way, text)| (*way, text.replace("{guide}", &typed))).collect()
+    let keys = |text: &str| if cfg!(target_os = "macos") { for_mac(text) } else { text.to_owned() };
+    FILES.iter().map(|(way, text)| (*way, keys(text).replace("{guide}", &typed))).collect()
+}
+
+/// The pages name the keys as Linux and Windows have them. A Mac has Cmd and Option there, and no Alt+Left to go back.
+fn for_mac(text: &str) -> String {
+    let back = text.replace("`Alt+Left` (or `Ctrl+[`, or ", "`Cmd+[` (or ").replace("`Alt+Left` / `Ctrl+[`", "`Cmd+[`");
+    back.replace("Ctrl+", "Cmd+").replace("Alt+", "Option+")
 }
 
 /// Whether this folder is that of a Guide, the newest or another: they stand beside the drawers.
@@ -45,6 +52,16 @@ mod tests {
     use facts::{AskedQuery, Clock, Found, Lists, Question, ask};
     use page::{Answer as DirAnswer, Kind, SlotKind, queries, slots};
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_mac_reads_its_own_keys() {
+        for (way, text) in FILES {
+            let read = for_mac(text);
+            for other in ["Ctrl", "Alt+", "Option+Left", "Cmd+Left"] {
+                assert!(!read.contains(other), "{way} says {other}");
+            }
+        }
+    }
 
     #[test]
     fn guide_graph_opens_and_every_live_example_answers_without_starting_a_clock() {

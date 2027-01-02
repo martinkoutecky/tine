@@ -10,4 +10,4 @@
 .find-bar button[aria-disabled="true"] { color: var(--faint); cursor: default; }
 .find-bar label { display: flex; align-items: center; gap: 6px; padding: 1px 2px 0; }
 .find-bar p { margin: 6px 2px 0; color: var(--quiet); }
-.find-bar p button { color: var(--accent); text-decoration: underline; }
+.find-bar p button { color: var(--press); text-decoration: underline; }

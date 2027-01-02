@@ -467,7 +467,10 @@ export class Glass {
   private update(trs: readonly Transaction[]): void {
     const hand = trs.filter((tr) => !tr.annotation(ours));
     const drawings = hand.flatMap((tr) => this.tell(tr));
+    const [first, last] = [this.view.viewport.from, this.view.viewport.to].map((at) => trs.reduce((at, { changes }) => changes.mapPos(at), at));
     this.view.update(trs);
+    const { head } = this.view.state.selection.main;
+    const goesFar = trs.some((tr) => tr.scrollIntoView) && (head < first! || head > last!);
     if (hand.some((tr) => tr.docChanged)) this.clicked = null;
     for (const { changes } of trs) this.moved &&= { from: withItsRow(changes, this.moved.from), to: withItsRow(changes, this.moved.to) };
     for (const { changes } of trs) this.clicked &&= { home: withItsRow(changes, this.clicked.home), end: withItsRow(changes, this.clicked.end) };
@@ -481,6 +484,7 @@ export class Glass {
     }
     this.leaveReadOnly();
     this.cutAnew();
+    if (goesFar) this.view.lineBlockAtHeight(0); // CodeMirror scrolls now: else what it has drawn there costs a whole frame before it is seen
   }
 
   private tell(tr: Transaction): Drawing[] {

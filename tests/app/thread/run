@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # tests/app/thread/run [1|2|3|4|5|6|7|8] [pytest arguments]: builds the app and runs the thread's tests in it, the compositions under
-# real input methods, through the build service. In seven parts of at most three minutes, which may run side by side, and 8: every command in every place (half an hour). By file (tests/app/thread/test_crash.py) or by situation (-k s001) for less. FULL=1: every variant and seed.
+# real input methods, through the build service. In seven parts of at most three minutes, which may run side by side, and 8: every command in every place (half an hour: in fifths, EVERYWHERE_PART=1/5 and so on). By file (tests/app/thread/test_crash.py) or by situation (-k s001) for less. FULL=1: every variant and seed.
+# What was green today with the same program and tests isn't run again (AGAIN=1), of many variants only the usual one (VARIANTS=all), and
+# a run near its limit ends by itself: tests/app/fewer.py. The same command again goes on there.
 # TINE_BIN=/path/to/a/built/tine-next runs that program instead of building one.
 set -eu
 here="$(dirname "$(readlink -f "$0")")"
@@ -17,13 +19,13 @@ case "${1:-}" in
   5) shift; set -- $t/test_frame.py "$@" ;;
   6) shift; set -- $(rest 1) "$@" ;;
   7) shift; set -- $(rest 2) "$@" ;;
-  8) shift; set -- $t/test_everywhere.py -s "$@"; LIMIT="${LIMIT:-2400}" ;;
+  8) shift; set -- $t/test_everywhere.py -s "$@" ;;
   *) [[ " $* " == *" tests/"* ]] || set -- $t --ignore=$t/test_everywhere.py "$@" ;;
 esac
 before=(--before 'bin/make app' --out debug/tine-next)
 [ -z "${TINE_BIN:-}" ] || before=()
 pass=""
-for v in ROUNDS GAPS SEED TINE_BIN TINE_RELEASE PICTURES FULL COMPOSED TEST_LIMIT SEEDS STEPS KILL_SEEDS STRESS_SECONDS ONLY SHORTEN TIMES APP_WEBKIT APP_SCREEN HAND; do [ -z "${!v:-}" ] || pass="$pass $v=$(printf %q "${!v}")"; done
+for v in ROUNDS GAPS SEED TINE_BIN TINE_RELEASE PICTURES FULL COMPOSED TEST_LIMIT SEEDS STEPS KILL_SEEDS STRESS_SECONDS ONLY SHORTEN TIMES APP_WEBKIT APP_SCREEN HAND VARIANTS AGAIN EVERYWHERE EVERYWHERE_PART; do [ -z "${!v:-}" ] || pass="$pass $v=$(printf %q "${!v}")"; done
 exec bin/build --limit "${LIMIT:-600}" --wait-limit 7200 "${before[@]}" test -- bash -c "$pass"'
     export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 LANG=C.UTF-8 LC_ALL=C.UTF-8
     export TINE_BIN="${TINE_BIN:-$CARGO_TARGET_DIR/debug/tine-next}"

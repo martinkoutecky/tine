@@ -95,38 +95,13 @@ pub(crate) fn plugins_time() -> Option<Duration> {
 /// What a test sends at the door of plugins, with the name of a plugin. With the first `Begin` the test itself is the door.
 #[derive(Deserialize)]
 enum Played {
-    Begin {
-        of: String,
-        program: String,
-    },
-    Say {
-        of: String,
-        line: String,
-    },
-    Needs {
-        of: String,
-        is_needed: bool,
-    },
-    End {
-        of: String,
-    },
-    OnAgain {
-        of: String,
-    },
-    SwitchOn {
-        of: String,
-        program: String,
-        reads: Reach,
-        changes: Reach,
-    },
-    SwitchOff {
-        of: String,
-    },
-    /// This command of its is chosen in the window in front, as soon as the window has it.
-    Press {
-        of: String,
-        command: String,
-    },
+    Begin { of: String, program: String },
+    Say { of: String, line: String },
+    Needs { of: String, is_needed: bool },
+    End { of: String },
+    OnAgain { of: String },
+    SwitchOn { of: String, program: String, reads: Reach, changes: Reach },
+    SwitchOff { of: String },
 }
 
 /// What it gets: what a plugin has said, or how a wish for it went.
@@ -139,7 +114,7 @@ struct Back {
 
 /// `TINE_TEST_PLUGINS=port`: for each graph that is opened the app goes to this port, where a test is at the door of plugins.
 /// Each `Played` and each `Back` is a line of JSON.
-pub(crate) fn is_at_the_door(door: &Arc<Door>, presses: impl Fn(&str, &str) -> bool + Send + 'static) {
+pub(crate) fn is_at_the_door(door: &Arc<Door>) {
     let port = if cfg!(debug_assertions) { std::env::var("TINE_TEST_PLUGINS").ok() } else { None };
     let Some(port) = port.and_then(|port| port.parse::<u16>().ok()) else { return };
     let door = Arc::downgrade(door);
@@ -194,12 +169,6 @@ pub(crate) fn is_at_the_door(door: &Arc<Door>, presses: impl Fn(&str, &str) -> b
                     door.switch_on(SwitchedOn { name: of, program, allowed: Allowed { reads, changes } });
                 }
                 Played::SwitchOff { of } => door.switch_off(&of),
-                Played::Press { of, command } => {
-                    while !presses(&of, &command) {
-                        std::thread::sleep(Duration::from_millis(10));
-                    }
-                    went(of, "pressed", command);
-                }
             }
         }
     });

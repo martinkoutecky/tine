@@ -109,10 +109,10 @@ impl Act for Enter {
             draft.patch(&found, set_property(found.block(), found.kind(), &PropertyName::NUMBERED, None));
             return ends_in(draft, self, page, block, &[new.0, line_break]);
         }
-        let (under, children, is_root) = (found.parent(), found.children(), draft.is_root(&found));
-        if text.is_empty() && children.is_empty() && found.sister_below().is_none() && draft.parent(&found).is_some() {
+        let (children, is_root) = (found.children(), draft.is_root(&found));
+        if text.is_empty() && children.is_empty() && draft.parent(&found).is_some() && found.sister_below().is_none() {
             // an empty last child moves out, as in Logseq
-            let place = Place { page, under: found.grandparent(), after: under };
+            let place = Place { page, under: found.grandparent(), after: found.parent() };
             draft.make(Change::Move { page, roots: vec![block], place });
             return ends_in(draft, self, page, block, &[new.0, line_break]);
         }
@@ -122,7 +122,7 @@ impl Act for Enter {
             return ends_in(draft, self, page, new, &[line_break]); // the words stay (C15)
         }
         if at == 0 && !text.is_empty() {
-            let after = found.sister_above().map(|s| s.id());
+            let (under, after) = (found.parent(), found.sister_above().map(|s| s.id()));
             draft.puts(self.spot.page, Place { page, under, after }, new);
             if is_numbered {
                 number(draft, page, new)?;
@@ -155,9 +155,8 @@ fn place_behind(draft: &Draft, found: &Found) -> (Place, bool) {
         return (Place { page, under: None, after: None }, false);
     }
     let is_beside = !draft.is_root(found) && (found.children().is_empty() || found.meaning().folded());
-    let beside = Place { page, under: found.parent(), after: Some(found.id()) };
-    let first_child = Place { page, under: Some(found.id()), after: None };
-    (if is_beside { beside } else { first_child }, is_beside)
+    let (under, after) = if is_beside { (found.parent(), Some(found.id())) } else { (Some(found.id()), None) };
+    (Place { page, under, after }, is_beside)
 }
 
 /// An empty block comes next.

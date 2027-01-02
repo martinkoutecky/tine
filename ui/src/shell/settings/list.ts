@@ -131,7 +131,7 @@ export const settings: readonly Line[] = [
   listed("looks", "language", languages, (now) => now.device.language, (language) => ({ device: { Language: language } })),
   choice("looks", "look", looks, (now) => now.device.dress.look, (look) => ({ device: { Look: look } })),
   listed("looks", "size", sizes, (now) => now.device.size, (size) => ({ device: { Size: size } }), (n) => `${sayNumber(n)}%`),
-  choice<number | null>("looks", "accent", accents, (now) => now.device.dress.accent, (hue) => ({ device: { Accent: hue } })),
+  choice<number | null | undefined>("looks", "accent", accents, ({ device: { dress } }) => (dress.own_accent === null ? dress.accent : undefined), (hue) => ({ device: { Accent: hue ?? null } })),
   listed("looks", "width", widths, (now) => now.device.dress.width, (width) => ({ device: { Width: width } }), (width) => say("setting.width.pixels", { n: width })),
   onOff("looks", "wide", (now) => now.device.dress.wide, (on) => ({ device: { Wide: on } })),
   listed("looks", "wideWidth", wideWidths, (now) => now.device.dress.wide_width, (width) => ({ device: { WideWidth: width } }), (width) => say("setting.width.pixels", { n: width ?? 0 })),

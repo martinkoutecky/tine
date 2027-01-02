@@ -22,7 +22,7 @@ impl Act for Indent {
         for sisters in roots.chunk_by(|a, b| b.sister_above().is_some_and(|s| s.position == a.position)) {
             let Some(first) = draft.find(self.page, sisters[0].id())? else { continue };
             let is_free = !sisters.iter().any(|s| draft.is_root(s));
-            let above = first.sister_above().filter(|_| is_free).ok_or(CANNOT)?;
+            let above = Some(&first).filter(|_| is_free).and_then(Found::sister_above).ok_or(CANNOT)?;
             put_under(draft, first.page.id, sisters.iter().map(Found::id).collect(), &above)?;
         }
         Ok(())

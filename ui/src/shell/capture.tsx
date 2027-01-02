@@ -5,7 +5,7 @@ import type { Core, PageName, Settings } from "../channel";
 import { say } from "../speech";
 import { pageName, said } from "../surface";
 import { type Completing, CompletingMenu } from "./completing";
-import type { CommandName } from "./commands";
+import type { AnyName } from "./commands";
 import { onNewDay } from "./days";
 import type { Do } from "./do";
 import type { Frame, Hand } from "./frame";
@@ -63,7 +63,7 @@ export class Capture {
     return true;
   }
   /** Of the commands that are none for the text only these have a meaning here. */
-  does(name: CommandName): (() => void) | null {
+  does(name: AnyName): (() => void) | null {
     if (name === "go/search") return this.pick;
     if (name === "ui/zoom-in") return () => this.frame.resize(1);
     if (name === "ui/zoom-out") return () => this.frame.resize(-1);

@@ -2,7 +2,7 @@
 .way > button { max-width: min(24em, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .way.to-block { padding-block: 10px 4px; padding-inline: 0 28px; }
 .way > .none { flex-basis: 100%; }
-.way > button:hover { color: var(--accent); }
+.way > button:hover { color: var(--press); }
 .way > button + button::before, .way > .went:of(went) + button::before { content: "\203A"; margin: 0 0.4em; color: var(--faint); }
 .way .went:of(went) > button { margin-inline-start: 1.2em; }
-.way .sign:of(went) { color: var(--accent); }
+.way .sign:of(went) { color: var(--press); }

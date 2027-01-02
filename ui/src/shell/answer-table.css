@@ -15,7 +15,7 @@
 .answer-table th > .picture:of(parts/icon) { position: absolute; inset-block-start: 0.35em; inset-inline-end: 0.1em; display: grid; width: 1.3em; height: 1.3em; background: var(--raised); border-radius: var(--round-chip); } /* over the end of a long name: it takes no room of a narrow column */
 @media (hover: hover) { .answer-table th:not(:hover, :focus-within) > .picture:of(parts/icon) { opacity: 0; } }
 .answer-table > .more-rows { display: flex; gap: 1em; margin: 0.3em 0 0; }
-.answer-table > .more-rows > button:hover { color: var(--accent); }
+.answer-table > .more-rows > button:hover { color: var(--press); }
 .answer-table th[aria-sort="ascending"] > button:first-child::after { content: " ↑"; color: var(--quiet); }
 .answer-table th[aria-sort="descending"] > button:first-child::after { content: " ↓"; color: var(--quiet); }
 .answer-table th[scope="rowgroup"] { max-width: none; background: var(--under); font-weight: 600; }
@@ -27,5 +27,5 @@
 /* where one writes in it, it stands beside the words */
 .answer-table tr[data-row] { height: var(--table-row); } /* also one in which nothing stands yet */
 .answer-table tr[data-row] .goes { margin-inline-start: 0.4em; color: var(--faint); }
-.answer-table tr[data-row]:hover .goes { color: var(--accent); }
+.answer-table tr[data-row]:hover .goes { color: var(--press); }
 .answer-table .goes:hover { text-decoration: underline; }

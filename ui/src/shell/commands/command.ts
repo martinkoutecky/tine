@@ -108,4 +108,18 @@ export interface OnReference extends Named {
 export interface OnResult extends Named {
   readonly result: (frame: Frame, text: string) => Answer;
 }
+/** What a plugin has added. It comes and goes while Tine runs, and its name begins as none of Tine's own does. */
+export interface Added extends Omit<Named, "name"> {
+  /** Also in `logseq/config.edn`, if he gives it a key, and there Logseq has to read it: with a second `/` it would refuse the whole
+   *  file. `plugin.ID/…` is what Logseq's own plugins are called there. */
+  readonly name: `${typeof ADDED}${string}/${string}`;
+  readonly words: string;
+  readonly act: Act;
+}
+export const ADDED = "tine-plugin.";
+export const isAdded = (name: string): name is Added["name"] => name.startsWith(ADDED) && name.includes("/");
+
 export type Command = OnResult | OnReference | OnPage | OnPlace | OnTab | OnQuery | OnText | OnBlocks | OnColumn | OnFrame | OnHidden | Opens;
+/** Tine's own, or a plugin's. */
+export type AnyCommand = Command | Added;
+export type AnyName = AnyCommand["name"];

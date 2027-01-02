@@ -1221,6 +1221,86 @@ fn stamps_never_run_out() {
     assert!(ahead > 0 && ["Enter", "Paste", "Type"].iter().all(|n| short.contains_key(n)), "{short:?}");
 }
 
+/// On a page that is held in pieces an act does what it does on the whole one, or says that it isn't all here; and the pieces
+/// say then what the whole page has there. So nobody who writes an act has to think of them: this finds what he forgot.
+#[test]
+fn on_pieces_of_a_page_it_is_the_same_or_not_here() {
+    let rounds = std::env::var("ROUNDS").map_or(3000, |n| n.parse().unwrap());
+    let (mut same, mut faults) = (BTreeMap::<&str, usize>::new(), BTreeMap::<String, (usize, String)>::new());
+    for round in 1..=rounds {
+        let mut made =
+            Made { chance: Chance(0x9e37_79b9_7f4a_7c15 ^ round), kind: Kind::Markdown, count: 0, ids: vec![] };
+        let kind = *made.chance.of(&[Kind::Markdown, Kind::Org]);
+        let first = made.page(kind);
+        let folder = if round.is_multiple_of(3) { "journals/2026_07_0" } else { "pages/" };
+        let mut g = Graph::at(&format!("{folder}6.{}", if kind == Kind::Org { "org" } else { "md" }), &first);
+        g.and(OTHER, &format!("{folder}7.md"), "- there\n\t- under\n- and there\n");
+        g.and(DAY, "journals/2026_08_01.md", "");
+        g.and(TEMPLATES.0, TEMPLATES.1, TEMPLATES.2);
+        let mut chance = made.chance;
+        // first something happens there: blocks go, letters stand elsewhere
+        let before = ["Join", "Delete", "Enter", "Move", "Outdent"];
+        let ways: Vec<_> = EVERY.iter().filter(|n| !NOT_TRIED.contains(n)).collect();
+        let mut names: Vec<&str> = (0..chance.below(4)).map(|_| *chance.of(&before)).collect();
+        names.push(**chance.of(&ways));
+        let mut last = None;
+        while let Some((name, left)) = names.split_first() {
+            last = None;
+            if g.pages.get(PAGE).unwrap().blocks().next().is_none() {
+                break;
+            }
+            let Some((what, _)) = (Hand { g: &g, chance: &mut chance }).does(name) else { break };
+            let wish = g.wish(what);
+            if left.is_empty() {
+                last = Some((*name, wish));
+            } else if let Outcome::Edited(done) = done(&g.pages, &g.directory, &g.settings, &wish) {
+                g.pages = apply(&g.pages, &done.edit);
+            }
+            names = left.to_vec();
+        }
+        let Some((name, wish)) = last else { continue };
+        let window = |pages: &Pages| {
+            let (none, settings) = (None, &g.settings);
+            act(
+                World { pages, directory: none, settings, stamps: None, uses: None, gone: None, shut: &[], home: None },
+                &wish,
+            )
+        };
+        let whole = window(&g.pages);
+        for _ in 0..6 {
+            let mut held = Pages::default();
+            for page in g.pages.iter() {
+                let many = 1 + chance.below(3);
+                let any = |_| page.row()[chance.below(page.row().len())].id;
+                let pieces: Vec<BlockId> = (0..many).map(any).collect();
+                held.put(std::sync::Arc::new(page.cut(&pieces)));
+            }
+            let here = window(&held);
+            let is_right = |done: &Edited| {
+                let (by_edit, after) = (apply(&held, &done.edit), apply(&g.pages, &done.edit));
+                by_edit.iter().all(|p| **p == p.as_cut(after.get(p.id).unwrap()))
+            };
+            let law = match &here {
+                Outcome::NotHere => continue,
+                _ if here != whole => "another outcome",
+                Outcome::Edited(done) if !is_right(done) => "other rows",
+                _ => {
+                    *same.entry(name).or_default() += 1;
+                    continue;
+                }
+            };
+            let text =
+                || format!("round {round}, {:?}\n{first}\nheld {held:?}\nwhole {whole:?}\nhere {here:?}", wish.what);
+            faults.entry(format!("{name}: {law}")).or_insert_with(|| (0, text())).0 += 1;
+        }
+    }
+    println!("{same:?}");
+    faults.iter().for_each(|(kind, (n, text))| println!("\n==== {kind}: {n} times; {text}"));
+    assert!(faults.is_empty(), "{:?}", faults.keys().collect::<Vec<_>>());
+    // most of what one does in a row is done on pieces too
+    assert!(["Enter", "Type", "Format", "Move"].iter().all(|n| same.contains_key(n)), "{same:?}");
+}
+
 /// C11: what was wished before its sender heard of a cut, and is done after it, brings no part of what was cut back.
 #[test]
 fn what_comes_after_a_cut_wakes_nothing() {

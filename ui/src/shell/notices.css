@@ -1,5 +1,5 @@
 .notices { position: absolute; inset-inline-end: 8px; bottom: 8px; z-index: 1; max-width: 26em; }
 .helped:of(shell) .notices { bottom: calc(24px + var(--help)); } /* above the button for help, which can always be pressed */
 .notices p { overflow-wrap: anywhere; margin: 0.5em 0 0; padding: 0.6em 0.9em; border-radius: var(--round); background: var(--raised); box-shadow: 0 2px 10px var(--shadow); }
-.notices button, .kept:of(kept) button { color: var(--accent); }
+.notices button, .kept:of(kept) button { color: var(--press); }
 .notices button + button { margin-inline-start: 0.7em; }

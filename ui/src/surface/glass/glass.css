@@ -234,7 +234,7 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .mark.Cloze { border-bottom: 1px dashed var(--faint); }
 .mark.Cloze:not(.written, .open) { cursor: pointer; color: transparent; background: var(--raised); border-radius: var(--round-least); }
 .mark.Cloze:not(.written, .open) * { color: transparent; }
-.mark.Highlight { padding: 0 2px; border-radius: var(--round-word); background: var(--highlight); }
+.mark.Highlight { padding: 0 2px; border-radius: var(--round-word); background: var(--highlight); color: var(--highlight-text); }
 /* the letters of one arrow stay together where a line ends; not `nowrap`: a blank typed there would be a hard one */
 .mark.Typed { white-space: pre; }
 /* what was sought and found on the page */
@@ -310,6 +310,8 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 
 /* a box among the words; its height is the editor's */
 .slot { display: inline-block; max-width: 100%; overflow: hidden; vertical-align: top; cursor: default; }
+/* or nobody could measure it */
+:where(.slot:not(.reference) > *) { display: inline-block; }
 /* a reference is words among others, and wraps like them */
 .slot.reference { display: inline; overflow: visible; vertical-align: baseline; cursor: pointer; }
 /* one above a section */
@@ -342,7 +344,7 @@ html:not(.outline-right) .cm-content .row[dir="rtl"], .outline-right .cm-content
 .title > .offer::before { content: attr(aria-label); }
 .title > .offer:hover { color: var(--text); background: var(--raised); }
 .title > .of-title:not([aria-pressed="true"]):hover { background: var(--quiet); }
-.title > .sign { border-radius: 1em; color: var(--accent); background: var(--raised); flex: none; }
+.title > .sign { border-radius: 1em; color: var(--press); background: var(--raised); flex: none; }
 .only-read { padding: 0.6em 0 0; color: var(--quiet); }
 
 /* behind code or an address one points at */

@@ -9,5 +9,20 @@
       "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: tine-file: http://tine-file.localhost; font-src 'self' data:; frame-src https: http://127.0.0.1:* tine-plugin: http://tine-plugin.localhost; media-src http://127.0.0.1:* tine-file: http://tine-file.localhost; connect-src 'self' ipc: http://ipc.localhost tine-file: http://tine-file.localhost"
     }
   },
-  "bundle": { "active": false }
+  "bundle": {
+    "active": false,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
+    "publisher": "Tine Next",
+    "category": "Productivity",
+    "shortDescription": "Notes as an outline, over your own Markdown and Org files",
+    "linux": {
+      "deb": { "section": "text", "depends": ["libwebkit2gtk-4.1-0 (>= 2.44)"], "recommends": ["gstreamer1.0-plugins-good"] },
+      "rpm": { "recommends": ["gstreamer-plugins-good"] }
+    },
+    "macOS": { "minimumSystemVersion": "14.4" },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "installMode": "currentUser" }
+    }
+  }
 }

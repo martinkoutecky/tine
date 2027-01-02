@@ -142,4 +142,4 @@ seek.pages.one = 1 page
 seek.pages.other = {n} pages
 seek.blocks.one = 1 block
 seek.blocks.other = {n} blocks
-seek.keys = Enter opens in a new tab, Alt+Enter in this one, Ctrl+Enter in a tab behind.
+seek.keys = Enter opens in a new tab, {here} in this one, {behind} in a tab behind.

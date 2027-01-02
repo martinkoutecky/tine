@@ -322,7 +322,10 @@ impl<'a> Draft<'a> {
     }
     /// The parent as the wish may see it: what stands right under the root of its section stands as if on the top level.
     pub(crate) fn parent(&self, block: &Found) -> Option<BlockId> {
-        block.parent().filter(|p| self.wish.given.within != Some(*p) && !self.is_root(block))
+        if self.is_root(block) {
+            return None;
+        }
+        block.parent().filter(|p| self.wish.given.within != Some(*p))
     }
 
     /// Those of the blocks that are not under another of them, in the order of the page; all on one page, as they were

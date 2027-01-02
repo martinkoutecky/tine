@@ -5,4 +5,4 @@
 .cm-content .row:has(> .slot.referred) { display: flow-root; }
 .slot.referred .count { display: block; margin: 0; min-width: 20px; padding: 0 5px; border-radius: var(--round-full); color: var(--faint); font-size: var(--tiny); line-height: 18px; font-weight: 600; box-sizing: border-box; }
 .slot .count { display: inline-block; min-width: 1.1em; margin-inline-start: 0.6em; padding: 0 0.35em; border-radius: 0.7em; background: var(--raised); color: var(--quiet); font-size: var(--small); line-height: 1.4; text-align: center; cursor: pointer; }
-.slot .count:hover { color: var(--accent); }
+.slot .count:hover { color: var(--press); }

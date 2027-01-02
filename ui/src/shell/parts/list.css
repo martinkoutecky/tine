@@ -4,4 +4,4 @@
 .list > [aria-selected="true"] { background: var(--chosen); }
 .list .missing:of(name-line) { color: var(--quiet); }
 .list .note:of(name-line, offers, hits) { margin-inline-start: 8px; color: var(--quiet); font-size: var(--small); }
-.list mark { border-radius: var(--round-word); background: var(--highlight); color: inherit; }
+.list mark { border-radius: var(--round-word); background: var(--highlight); color: var(--highlight-text); }

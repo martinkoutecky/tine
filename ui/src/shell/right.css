@@ -4,7 +4,7 @@ header + .parked { margin-top: 8px; }
 .parked.folded > header { border-bottom: 0; }
 .parked-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .parked-name:has(+ .way) { flex-shrink: 0; max-width: 55%; padding-inline-end: 0; } /* the way gives first */
-.parked-name { flex: 0 1 auto; gap: 5px; min-width: 0; padding: 4px 8px; font-size: var(--small); font-weight: 600; color: var(--accent); }
+.parked-name { flex: 0 1 auto; gap: 5px; min-width: 0; padding: 4px 8px; font-size: var(--small); font-weight: 600; color: var(--press); }
 .parked > header .icon:of(parts/icon) { --icon: var(--icon-small); }
 .parked > header > .way { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; padding: 0; overflow: hidden; }
 .parked > header > .way > button:first-child::before { content: "\203A"; margin: 0 0.4em; color: var(--faint); }

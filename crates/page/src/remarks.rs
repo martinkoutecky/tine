@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 /// The block without them; `None`: it has none. What stands in code is no comment but what the code says.
 pub fn without_remarks(block: &Arc<Block>, kind: Kind) -> Option<Block> {
-    let text = block.text();
-    if !text.contains("<!--") && !text.contains('#') {
+    let all = block.whole_text();
+    if !all.contains("<!--") && !all.contains('#') {
         return None;
     }
     // what it hides stays hidden, but for the remarks there
@@ -126,6 +126,7 @@ mod tests {
             ("a\n<!-- x\n\ny -->\nb", "a\nb"),
             ("a\n<!-- x -->", "a"),
             ("a <!-- x", "a "),
+            ("a\ntine.author:: b <!-- x -->", "a\ntine.author:: b "),
             ("a <!-- x -->\nheading:: true\nid:: 1", "a \nheading:: true\nid:: 1"),
             ("p:: a <!-- x -->\nq:: b", "p:: a \nq:: b"),
             ("{{m a <!-- x -->}}", "{{m a }}"),

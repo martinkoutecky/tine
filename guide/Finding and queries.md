@@ -23,4 +23,5 @@ icon:: 🔎
 	           :where (task ?b #{"DONE"})]}
 	  #+END_QUERY
 	- Click a query's menu button to switch between List, Table, and Excerpts, or to sort, group, total, sample, or copy results.
+	- **Formulas and filter…** in the same menu adds columns that are worked out from others, and leaves out rows. **Publish as a website…** there makes a website of the pages on which the query finds something.
 - Back to [[Guide]].

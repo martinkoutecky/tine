@@ -55,7 +55,7 @@ pub use devices::DeviceResult;
 pub use diagnostics::{Activity, Inspection};
 pub use files::{File, NoFile, Stretch, decoded};
 pub use git::{GitAction, GitStatus, GitStop};
-pub use graphs::{Choice, First, Graphs, Led, Listed, Opened, Stands};
+pub use graphs::{Cannot, Choice, First, Graphs, Led, Listed, Opened, Stands};
 pub use holder::{Held, LastQuestion, Wanted, Wants};
 pub use links::TineLink;
 pub use pdf::{FromReader, OpenHow, PdfFile, PdfPlace, ReaderBounds, ReaderCommand, ReaderEvent, ToReader};

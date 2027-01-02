@@ -115,6 +115,11 @@ pub fn act_and_count(world: World, wish: &Wish) -> (Outcome, u32) {
 }
 
 fn act_counted(world: World, wish: &Wish) -> (Outcome, u32) {
+    let ((done, taken), is_beyond) = rules::watched(|| act_here(world, wish));
+    (if is_beyond { Outcome::NotHere } else { done }, taken)
+}
+
+fn act_here(world: World, wish: &Wish) -> (Outcome, u32) {
     let wish = &*overtaken::as_meant(world.pages, wish);
     let (done, row, taken) = act_on(world, wish);
     let is_over = match &done {

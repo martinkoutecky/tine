@@ -1,6 +1,6 @@
 // What a menu on a thing holds, and the one place that opens it (22, O3): a name of `menus.ts`, and what it was opened on.
 import { say } from "../speech";
-import type { CommandName, Now } from "./commands";
+import type { AnyName, Now } from "./commands";
 import type { Target } from "./do";
 import { inMenu, type Menus, menus } from "./menus";
 import { type Box, type Choice, choiceOf, type Entry } from "./parts";
@@ -16,10 +16,10 @@ export interface Found {
   readonly harms?: true;
 }
 /** Finds in a target what a command is for, mostly once; not at all: it is not here. */
-export type Finds = (name: CommandName, target: Target) => readonly Found[];
+export type Finds = (name: AnyName, target: Target) => readonly Found[];
 
 /** What a colour or a heading shows of itself in a row of them: how it ends, and a heading of a level its number. */
-const signOf = (name: CommandName): string => {
+const signOf = (name: AnyName): string => {
   const last = name.slice(name.lastIndexOf("-") + 1);
   if (last === "none") return "";
   if (last === "auto") return say("menu.auto");
@@ -41,9 +41,9 @@ function entriesOf(finds: Finds, which: keyof Menus, target: Target, at: Box): r
     }
     const short = inMenu[which]?.[name];
     return finds(name, target).map(({ now, words: own, entry, harms }) => {
-      const { words: _, ...of } = entry;
+      const { words: _, ...of } = entry; // asked again whenever it is read
       const { words: __, ...stands } = now;
-      return choiceOf(() => own() ?? say(short ? `menu.${short}` : `command.${name}`), { ...of, ...stands, ...(harms ? { harms } : {}) });
+      return choiceOf(() => own() ?? (short ? say(`menu.${short}`) : entry.words), { ...of, ...stands, ...(harms ? { harms } : {}) });
     });
   });
   const divides = (i: number): boolean => all.slice(0, i).some((e) => e !== "line") && all[i + 1] !== undefined && all[i + 1] !== "line";

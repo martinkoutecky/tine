@@ -27,15 +27,6 @@ interface Place {
 }
 const places: Place[] = [];
 
-/** Says how high it is, now and whenever that changes. */
-export function follow(panel: HTMLElement, isHigh: (pixels: number) => void): () => void {
-  const watch = new ResizeObserver(() => {
-    if (panel.offsetHeight) isHigh(panel.offsetHeight);
-  });
-  watch.observe(panel);
-  return () => watch.disconnect();
-}
-
 /** Beside the text: a press on it takes no cursor out of the note and puts none in, and what one types next goes into the note: a
  *  recording that had the keyboard would stop at the first blank. Prevented, the press would not move its slider either. */
 export function panel(): HTMLElement {
@@ -57,7 +48,7 @@ export function panel(): HTMLElement {
 
 /** The player for this box: the one that stood there, or else one of the same that plays on, or else a new one. `what`: two of one name
  *  show the same. */
-export function stands<P extends Player>(what: string, box: HTMLElement, isHigh: (pixels: number) => void, makes: () => P): readonly [P, () => void] {
+export function stands<P extends Player>(what: string, box: HTMLElement, makes: () => P): readonly [P, () => void] {
   const same = places.filter((p) => !p.stands && p.what === what);
   let place = same.find((p) => p.box === box) ?? same[0];
   if (!place) places.push((place = { what, player: makes(), box, stands: true }));
@@ -66,14 +57,12 @@ export function stands<P extends Player>(what: string, box: HTMLElement, isHigh:
   for (const other of [...box.childNodes]) if (other !== player.panel) other.remove();
   [here.box, here.stands] = [box, true];
   if (!here.line) goesHome(here);
-  const unfollow = follow(player.panel, (pixels) => player.panel.parentElement === box && isHigh(pixels));
   const sight = new IntersectionObserver((seen) => {
     if (seen.at(-1)!.isIntersecting) goesHome(here);
     else if (player.plays()) goesToTheFoot(here);
   });
   sight.observe(box);
   return [player as P, () => {
-    unfollow();
     sight.disconnect();
     here.stands = false;
     // the same box may be drawn anew at once

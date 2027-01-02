@@ -27,7 +27,7 @@ def today_file():
 
 
 def today_text():
-    links = ["perf ordinary", "perf long", "perf find", "perf popular", "perf renamed"]
+    links = ["perf ordinary", "perf long", "perf find", "perf popular", "perf renamed", "perf beside"]
     return "- perf today first\n- perf today second\n- perf scribble\n" + "".join(f"- [[{l}]]\n" for l in links) + "- {{query (task TODO DOING)}}\n"
 
 
@@ -67,6 +67,9 @@ def fresh_copy(original, to):
     """a working copy with today's page of the real date"""
     shutil.rmtree(to, ignore_errors=True)
     shutil.copytree(original, to)
+    spent = "  :LOGBOOK:\n  CLOCK: [2026-07-07 Tue 14:30:05]--[2026-07-07 Tue 15:15:05] =>  00:45:00\n  :END:\n"
+    beside = "".join(f"- {'perf beside first' if i == 0 else f'DONE beside {i}'}\n{spent if i else ''}" for i in range(2000))
+    (pathlib.Path(to) / "pages/perf beside.md").write_text(beside, encoding="utf-8")
     path = pathlib.Path(to) / today_file()
     path.write_text(today_text(), encoding="utf-8")
     return pathlib.Path(to)

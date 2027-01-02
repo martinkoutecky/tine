@@ -259,8 +259,8 @@ seek.pages.other = {n} صفحه
 seek.blocks.one = ۱ بلوک
 # en: {n} blocks
 seek.blocks.other = {n} بلوک
-# en: Enter opens in a new tab, Alt+Enter in this one, Ctrl+Enter in a tab behind.
-seek.keys = Enter در زبانهٔ جدید، Alt+Enter در همین زبانه، و Ctrl+Enter در زبانهٔ پس‌زمینه باز می‌کند.
+# en: Enter opens in a new tab, {here} in this one, {behind} in a tab behind.
+seek.keys = Enter در زبانهٔ جدید، {here} در همین زبانه، و {behind} در زبانهٔ پس‌زمینه باز می‌کند.
 # en: Due
 field.Due = سررسید
 

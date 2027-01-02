@@ -27,6 +27,8 @@ export interface On {
 /** What a command may ask `near`. */
 export interface Seeing {
   seen(section: number, blocks: readonly BlockId[]): Seen[];
+  /** For one who has no cursor: the topmost page on the screen. */
+  pageSeen(): PageId | null;
   /** Are some of them folded away there? */
   hides(section: number, blocks: readonly Seen[]): boolean;
   /** What Undo and Redo take there. null: they are held to a page, and one is on none. */

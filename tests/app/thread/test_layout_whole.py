@@ -104,6 +104,7 @@ def test_a_letter_reaches_the_columns_behind_the_one_that_fails(apps):
     app.wait(lambda: "line 000 abcd" in shown_in(w, 1), "and the second, once it can")
 
 
+@pytest.mark.many()
 @pytest.mark.parametrize("seed", range(int(FIRST), int(LAST or int(FIRST) + 1)))
 def test_random_splits(apps, seed):
     """Many splits of one long page, one of them very narrow, each somewhere else in it; letters, and one that fills the window."""

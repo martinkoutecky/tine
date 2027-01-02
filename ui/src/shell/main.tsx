@@ -37,6 +37,7 @@ import { clear, closeMenus, escape, handsOver, layers, onEscape, losesPlace, poi
 import { openLarge } from "./pictures";
 import { openPlaces } from "./places";
 import { runPrintSheet } from "./print-sheet";
+import { takePlugins } from "./plugins";
 import { openSettings } from "./settings";
 import { openPriority } from "./priority";
 import { Quotes } from "./quotes";
@@ -170,11 +171,7 @@ const around: Around = {
     const [kind, why] = typeof failed === "string" ? [failed, ""] : "Fault" in failed ? (["Fault", failed.Fault] as const) : (["NotBegun", failed.NotBegun] as const);
     notices.put(`plugin ${name}`, say(`notice.plugin${kind}`, { name, why }));
   },
-  presses(press) {
-    const { column } = hand.here();
-    const [block, ...more] = column.selected;
-    column.wish({ OfCore: { Press: { ...press, page: column.pageSeen(), block: more.length ? null : (block ?? null) } } });
-  },
+  plugins: takePlugins,
   stillUnsaved: ({ graph, pages }) => notices.put(`graph ${graph}`, say("graphs.stillUnsaved", { graph, pages: some(pages.map(pageName)) })),
   leaves: () => frame.flushArrangement(),
   asVideo: (text) => device.video_paste ? asVideo(text) : null,
@@ -274,7 +271,7 @@ const around: Around = {
   },
   // where one writes, Tab never leaves the text, also when it means nothing: the next letters would be lost
   key: (name, column) => all.key(name, column) || (/^(shift\+)?tab$/.test(name) && !!column.cursorNow),
-  drawSlot: slots(core, (under, box, isHigh) => drawTree(frame, core, under, box, isHigh), (_, box, isHigh) => drawUpcoming(frame, core, box, isHigh), {
+  drawSlot: slots(core, (under, box) => drawTree(frame, core, under, box), (_, box) => drawUpcoming(frame, core, box), {
     quotes,
     act: (what, { page, block, print }) => void window.wish(what, { Words: { page, blocks: [{ block, print }] } }, null, null),
   }),

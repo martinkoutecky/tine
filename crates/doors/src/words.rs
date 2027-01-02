@@ -16,6 +16,63 @@ pub(crate) fn adding_not_allowed(language: InLanguage) -> String {
     }
     .into()
 }
+pub(crate) fn cannot_get_web_kit(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => "Install the package of WebKitGTK 4.1 of your distribution and start Tine again.",
+        InLanguage::Chinese => "请安装你的发行版提供的 WebKitGTK 4.1 软件包，然后重新启动 Tine。",
+        InLanguage::Persian => "بستهٔ WebKitGTK 4.1 را از توزیع خود نصب کنید و Tine را دوباره باز کنید.",
+    }
+    .into()
+}
+pub(crate) fn cannot_get_web_view(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => {
+            "Install the “WebView2 Runtime” from Microsoft (free, at https://go.microsoft.com/fwlink/p/?LinkId=2124703) and start Tine again. The installer of Tine does this by itself."
+        }
+        InLanguage::Chinese => {
+            "请从 Microsoft 安装“WebView2 Runtime”（免费，网址：https://go.microsoft.com/fwlink/p/?LinkId=2124703），然后重新启动 Tine。Tine 的安装程序会自动安装它。"
+        }
+        InLanguage::Persian => {
+            "«WebView2 Runtime» را از Microsoft نصب کنید (رایگان است: https://go.microsoft.com/fwlink/p/?LinkId=2124703) و Tine را دوباره باز کنید. نصب‌کنندهٔ Tine آن را خودش نصب می‌کند."
+        }
+    }
+    .into()
+}
+pub(crate) fn cannot_newer_system(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => "Update your system and start Tine again.",
+        InLanguage::Chinese => "请更新你的系统，然后重新启动 Tine。",
+        InLanguage::Persian => "سیستم خود را به‌روز کنید و Tine را دوباره باز کنید.",
+    }
+    .into()
+}
+pub(crate) fn cannot_no_engine(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => "Tine can’t start: what draws its pages is missing on this system.",
+        InLanguage::Chinese => "Tine 无法启动：此系统缺少显示页面所需的组件。",
+        InLanguage::Persian => "Tine باز نمی‌شود: چیزی که صفحه‌هایش را نشان می‌دهد در این سیستم نیست.",
+    }
+    .into()
+}
+pub(crate) fn cannot_old_engine(language: InLanguage, needs: &str, has: &str) -> String {
+    match language {
+        InLanguage::English => format!(
+            "Tine can’t start: it needs WebKitGTK {needs} or newer, and this system has {has}."
+        ),
+        InLanguage::Chinese => format!("Tine 无法启动：它需要 WebKitGTK {needs} 或更高版本，而此系统的版本是 {has}。"),
+        InLanguage::Persian => format!(
+            "Tine باز نمی‌شود: به WebKitGTK نسخهٔ {needs} یا تازه‌تر نیاز دارد و نسخهٔ این سیستم {has} است."
+        ),
+    }
+}
+pub(crate) fn cannot_window(language: InLanguage) -> String {
+    match language {
+        InLanguage::English => "Tine couldn’t open a window.",
+        InLanguage::Chinese => "Tine 无法打开窗口。",
+        InLanguage::Persian => "Tine نتوانست پنجره‌ای باز کند.",
+    }
+    .into()
+}
 pub(crate) fn capture_name(language: InLanguage) -> String {
     match language {
         InLanguage::English => "Quick capture",

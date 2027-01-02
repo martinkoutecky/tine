@@ -236,6 +236,12 @@ function seenAs(wanted: Wanted, name: string): JSX.ButtonHTMLAttributes<HTMLButt
   return "Accent" in wanted.device ? { title: name, ...(wanted.device.Accent === null ? {} : { class: "of-hue", style: { "--own-accent": wanted.device.Accent } }) } : {};
 }
 
+/** Any colour, from the field that the system has for that. */
+function OwnAccent(props: { readonly now: string | null; readonly want: (colour: string) => void }): JSX.Element {
+  const name = (): string => say("setting.accent.own");
+  return <input type="color" role="radio" aria-checked={props.now !== null} aria-label={name()} title={name()} value={props.now ?? undefined} onChange={(e) => props.want(e.currentTarget.value)} />;
+}
+
 function ControlOf(props: { readonly frame: Frame; readonly line: Line; readonly now: InForce; readonly want: (wanted: Wanted) => void; readonly id: string }): JSX.Element {
   const { line, frame, id } = props;
   if ("choices" in line && line.other) {
@@ -256,6 +262,9 @@ function ControlOf(props: { readonly frame: Frame; readonly line: Line; readonly
             </button>
           )}
         </For>
+        <When when={line.name === "accent"}>
+          <OwnAccent now={props.now.device.dress.own_accent} want={(colour) => props.want({ device: { OwnAccent: colour } })} />
+        </When>
       </div>
     );
   }

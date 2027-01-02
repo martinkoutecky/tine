@@ -272,8 +272,12 @@ fn view(graph: &Snapshot, chosen: &[&Arc<Page>], comments: bool) -> View {
 /// Each with its name and its file. Where several are called the same, all but the first are told apart by their files (chapter
 /// 04), and in which folder they lie is not the readers' business: there each file is a number.
 fn with_their_names<'a>(graph: &Snapshot, chosen: &[&'a Arc<Page>]) -> Vec<(&'a Page, String, FileOf)> {
-    let called = |page: &Page| graph.directory.own_name_of(page.id).unwrap_or(&page.name).to_owned();
-    let called = |page: &Page| text_without_remarks(&called(page)).trim().to_owned();
+    // a title that is all remark is none: then it is called by its file, and so are others perhaps
+    let called = |page: &Page| {
+        let names = [graph.directory.own_name_of(page.id).unwrap_or(&page.name), &page.name];
+        let plain = names.iter().map(|name| text_without_remarks(name).trim().to_owned());
+        plain.into_iter().find(|name| !name.is_empty()).unwrap_or_default()
+    };
     let mut by_name: BTreeMap<String, Vec<&Page>> = BTreeMap::new();
     for page in chosen {
         by_name.entry(name_key(&called(page))).or_default().push(page);

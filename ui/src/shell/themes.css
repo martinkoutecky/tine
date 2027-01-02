@@ -27,7 +27,8 @@
 [data-colours="Soft"] {
   --back: light-dark(#cbc9c3, #4c4e53); --side: light-dark(#c1beb6, #43464c); --raised: light-dark(#b7b3aa, #55585e); --chosen: light-dark(#b1b5b5, #55595f);
   --text: light-dark(#20221e, #f0f1ed); --quiet: light-dark(#3a3d36, #dce0dd); --faint: light-dark(#63645e, #a5a9a9); --line: light-dark(#ada9a0, #656971);
-  --link: light-dark(#123b5e, #cdecff); --weak-link: light-dark(#223c4e, #d3e7f1); --tag: light-dark(#48275b, #f0e3fa); --bullet: light-dark(#52584f, #afb4b9); --highlight: light-dark(#ebd695, #634f1c);
+  --link: light-dark(#123b5e, #cdecff); --weak-link: light-dark(#223c4e, #d3e7f1); --tag: light-dark(#48275b, #f0e3fa); --bullet: light-dark(#52584f, #afb4b9); --highlight: light-dark(#d6c181, #74602e); --highlight-text: light-dark(#26251c, #fff0bf);
+  --link-on-light: #123b5e; --link-on-dark: #cdecff; --weak-link-on-light: #223c4e; --weak-link-on-dark: #d3e7f1; --tag-on-light: #48275b; --tag-on-dark: #f0e3fa;
   --accent-light: 0.35; --accent-dark: 0.92; --sign-light: 0.365; --sign-dark: 0.92;
 }
 /* what follows from these in each of them */
@@ -62,11 +63,19 @@
 :root[data-web_links="Plain"] { --address-line: 0 none; }
 :root[data-missing_links="Dashed"] { --missing-line: underline dashed; }
 :root[data-missing_links="Alike"] .mark { --missing: var(--link); } /* not of the root: a block with a ground of its own has other colours for links */
-/* An accent of one's own: its hue from the settings, how light it is from the theme. */
+/* An accent from the settings: a hue, and how light it is from the theme. */
 :root[data-accent], .of-hue {
   --accent: light-dark(oklch(var(--accent-light) 0.13 var(--own-accent)), oklch(var(--accent-dark) 0.11 var(--own-accent)));
 }
-:root[data-accent] {
+:root:is([data-accent], [data-own_accent]) {
   --link: var(--accent); --weak-link: color-mix(in oklab, var(--accent) 45%, var(--quiet)); --chosen: color-mix(in oklab, var(--accent) 14%, var(--back)); --pdf-accent: var(--accent);
-  --link-on-light: oklch(0.44 0.13 var(--own-accent)); --link-on-dark: oklch(0.86 0.08 var(--own-accent)); --weak-link-on-light: oklch(0.45 0.07 var(--own-accent)); --weak-link-on-dark: oklch(0.86 0.04 var(--own-accent));
+}
+:root[data-accent] {
+  --link-on-light: oklch(min(0.44, var(--accent-light)) 0.13 var(--own-accent)); --link-on-dark: oklch(max(0.86, var(--accent-dark)) 0.06 var(--own-accent));
+  --weak-link-on-light: oklch(min(0.45, var(--accent-light) + 0.03) 0.07 var(--own-accent)); --weak-link-on-dark: oklch(max(0.86, var(--accent-dark)) 0.04 var(--own-accent));
+}
+/* Any colour of one's own, taken as it is, light and dark; only what is written on it goes by how light it is. */
+:root[data-own_accent] {
+  --accent: var(--own-own_accent); --on-accent: oklch(from var(--accent) clamp(0, (0.68 - l) * 1000, 1) 0 0);
+  --link-on-light: var(--accent); --link-on-dark: var(--accent); --weak-link-on-light: var(--weak-link); --weak-link-on-dark: var(--weak-link);
 }

@@ -1,10 +1,10 @@
 // Help (chapter 18): searchable commands with current keys, fixed keys, Guide graph, release notes, first-run screen, and About.
-import { createMemo, createSignal, For, type JSX, Match, Show as When, Switch } from "solid-js";
+import { createMemo, createSignal, For, type JSX, Match, Show as When, Switch, untrack } from "solid-js";
 import { graphs } from "../channel";
-import { compareWords, inEnglish, type Plain, say } from "../speech";
+import { compareWords, type Plain, say } from "../speech";
 import { holds } from "../surface";
 import { About } from "./about";
-import { type Command, type CommandName, commands } from "./commands";
+import { type AnyName, commands, englishOf, isAdded, wordsOf } from "./commands";
 import type { Do } from "./do";
 import type { Frame, Here } from "./frame";
 import { modKey, needsEscape, readable } from "./keys";
@@ -59,7 +59,7 @@ export function openHelp(frame: Frame, all: Do, at: Here, initial: HelpTab = "ke
 
 interface ShownKey { readonly text: string; readonly afterEscape: boolean; }
 interface Row {
-  readonly name: CommandName; readonly words: string; readonly english: string;
+  readonly name: AnyName; readonly words: string; readonly english: string;
   readonly keys: readonly ShownKey[]; readonly fixed: boolean; readonly here: boolean; readonly found: string;
 }
 
@@ -70,25 +70,18 @@ function HelpScreen(props: { readonly frame: Frame; readonly do: Do; readonly at
   const [typed, setTyped] = createSignal("");
 
   const on = { ...props.at, aim: props.at.column.aims.now() };
-  const seen = new Set<CommandName>();
-  const all: readonly Command[] = commands
-    .filter((c) => {
-      if (seen.has(c.name) || (c.unlisted && c.keys.length === 0)) return false;
-      seen.add(c.name);
-      return true;
-    });
-  const isHere = new Set(all.filter((c) => props.do.isHere(c.name, on)).map((c) => c.name));
+  const all = createMemo(() => [...commands().values()].filter((c) => !c.unlisted || c.keys.length > 0));
+  const isHere = new Set(untrack(all).filter((c) => props.do.isHere(c.name, on)).map((c) => c.name));
   /** It follows the keys, as he may set them meanwhile. */
-  const rows = createMemo((): readonly Row[] => all
+  const rows = createMemo((): readonly Row[] => all()
     .map((c) => {
-      const words = say(`command.${c.name}`);
-      const english = inEnglish(`command.${c.name}`);
+      const [words, english] = [wordsOf(c), englishOf(c)];
       const rawKeys = c.name === "editor/paste" ? ["mod+v"] : props.do.keys().of(c.name);
       const keys: readonly ShownKey[] = rawKeys.map((k) => ({ text: readable(k), afterEscape: needsEscape(k) }));
       const rawSearch = rawKeys.map((k) => k.replace(/\bmod\b/g, "Ctrl"));
       const escHint = keys.some((k) => k.afterEscape) ? "escape" : "";
       const found = [commandWords(c), ...keys.map((k) => k.text), ...rawSearch, escHint].join(" ");
-      return { name: c.name, words, english, keys, fixed: c.fixed === true, here: isHere.has(c.name), found };
+      return { name: c.name, words, english, keys, fixed: c.fixed === true, here: isAdded(c.name) || isHere.has(c.name), found };
     })
     .sort((a, b) => Number(b.here) - Number(a.here) || commandRank(a.name) - commandRank(b.name) || compareWords(a.words, b.words)));
 
@@ -130,7 +123,7 @@ function HelpScreen(props: { readonly frame: Frame; readonly do: Do; readonly at
   });
   const submit = submission(props.close);
   const goGuide = (page: string | null): void => submit(() => openGuide(frame, page));
-  const run = (name: CommandName): void => {
+  const run = (name: AnyName): void => {
     if (props.overModal) return;
     props.close();
     rememberUsed(name);

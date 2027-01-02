@@ -2,6 +2,6 @@
 .mentions { display: flex; align-items: baseline; gap: 8px; padding: 2px 0 2px 20px; line-height: 1.5; }
 .mentions > .words { flex: 1; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .mentions > .whole { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: var(--small); }
-.mentions .mention { display: inline; width: auto; padding: 0 2px; border-radius: var(--round-word); background: var(--highlight); color: inherit; font: inherit; }
+.mentions .mention { display: inline; width: auto; padding: 0 2px; border-radius: var(--round-word); background: var(--highlight); color: var(--highlight-text); font: inherit; }
 .mentions > .link { flex: none; color: var(--quiet); font-size: var(--tiny); font-weight: 600; }
-.mentions > .link:hover { color: var(--accent); }
+.mentions > .link:hover { color: var(--press); }

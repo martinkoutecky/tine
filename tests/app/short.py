@@ -68,6 +68,7 @@ BY = {
     "places": ((GLASS,) + NEAR, ("test_enter_in_code_and_out_of_it", "test_deleting_by_word_stops_at_the_blocks_edge")),
     # the locked ways out and all floods, with every change to what runs a plugin
     "plugins": (("app/src/plugins", "app/capabilities/", "app/permissions/", "app/tauri.conf", "crates/doors/src/plugins/", "ui/plugin.html", "ui/src/shell/plugin/", "ui/src/channel/plugin"), ("test_ways_out[locked]", "test_a_flood_waits_with_the_plugin", "test_who_ate_stays_off_and_he_is_told", "test_two_windows_have_one", "test_it_rests_and_comes_back")),
+    "plugin_commands": ((SHELL + "commands/index", SHELL + "commands/words", SHELL + "keys", SHELL + "plugins", SHELL + "slash", SHELL + "settings/shortcuts"), ("test_an_open_list_and_a_command_that_goes", "test_a_key_of_his_own_over_going_and_coming_and_a_restart")),
     "plugin_door": (("app/src/plugins", "crates/doors/src/plugins/"), ("test_note_the_date_it_was_done", "test_closing_over_one_that_loops")),
     "queries": ((SHELL + "queries",) + NEAR, ("test_very_many_results",)),
     "references": ((SHELL + "references", SHELL + "filters"), ("test_written_where_it_is_shown", "test_folded_it_still_counts")),

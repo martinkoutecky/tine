@@ -618,9 +618,13 @@ def _state(pid):
 
 
 def _doing(pid):
-    """its state, the seconds of processor it has had, what it waits for in the kernel"""
+    """its state, the seconds of processor it has had, what it waits for in the kernel; and whether it has crashed and its
+    memory is being written out, which looks from outside like a page that stands still"""
     of = _stat(pid).rsplit(")", 1)[1].split()
-    return f"{of[0]}, {(int(of[11]) + int(of[12])) / os.sysconf('SC_CLK_TCK'):.1f} s, {pathlib.Path(f'/proc/{pid}/wchan').read_text()}"
+    doing = f"{of[0]}, {(int(of[11]) + int(of[12])) / os.sysconf('SC_CLK_TCK'):.1f} s, {pathlib.Path(f'/proc/{pid}/wchan').read_text()}"
+    if "CoreDumping:\t1" in pathlib.Path(f"/proc/{pid}/status").read_text():
+        doing += f", CRASHED: dumping core to {pathlib.Path('/proc/sys/kernel/core_pattern').read_text().strip()!r}"
+    return doing
 
 
 def _name(pid):

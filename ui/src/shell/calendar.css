@@ -7,7 +7,7 @@
 .calendar td > button { width: 34px; height: 32px; border-radius: var(--round); }
 .calendar td > button:hover { background: var(--under); }
 .calendar td > .other { color: var(--faint); }
-.calendar td > .today { font-weight: 700; color: var(--accent); }
+.calendar td > .today { font-weight: 700; color: var(--press); }
 /* each on its own: WebKit drops a text-decoration that says more than the line */
 .calendar td > .noted { text-decoration-line: underline; text-decoration-color: var(--weak-link); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .calendar td > .mentioned { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--weak-link); text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -17,5 +17,5 @@
 .calendar input.every { width: 2.2em; }
 .calendar .chosen { padding: 4px 8px; border-radius: var(--round); background: var(--raised); }
 .calendar > .ways { display: flex; justify-content: space-between; gap: 8px; }
-.calendar > .ways > button { padding: 4px 8px; border-radius: var(--round); color: var(--accent); }
+.calendar > .ways > button { padding: 4px 8px; border-radius: var(--round); color: var(--press); }
 .calendar .buttons { margin-top: 0; }

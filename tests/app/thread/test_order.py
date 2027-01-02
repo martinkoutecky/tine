@@ -38,6 +38,7 @@ def leaves_clicks_alone(app):
     return app
 
 
+@pytest.mark.many("0.03-30-words")
 @pytest.mark.parametrize("composing", ["plain", "words"])
 @pytest.mark.parametrize("busy", [0, 30, 200])
 @pytest.mark.parametrize("refuses_after", [0, 0.03])
@@ -99,6 +100,7 @@ def test_clicks_and_keys(apps, composing, busy, refuses_after):
     assert not why, why
 
 
+@pytest.mark.many()
 @pytest.mark.parametrize("busy", [30, 200])
 def test_the_page_waits_long_enough_for_the_mouse(apps, busy):
     """the count of pictures in `hand.mouse` (ui/src/surface/hand.ts) is WebKitGTK's of today: red if another one needs more"""
@@ -155,6 +157,7 @@ def test_closed_right_behind_the_last_letter(apps, composing, n):
     app.wait(lambda: last() == "- abcdefghijklmnopqrstuvwxyz", "all is saved")
 
 
+@pytest.mark.many("q-30")
 @pytest.mark.parametrize("busy", [0, 30, 100])
 @pytest.mark.parametrize("key", ["q", "Return"])
 def test_one_key_behind_a_click(apps, key, busy):
@@ -316,6 +319,7 @@ def held(app, start, end, keys, gap):
     time.sleep(gap)
 
 
+@pytest.mark.many("over rows-30")
 @pytest.mark.parametrize("busy", [0, 30, 200])
 @pytest.mark.parametrize("to", ["in the row", "over rows"])
 def test_keys_while_one_drags(apps, busy, to):
@@ -395,6 +399,7 @@ def beside_a_pdf(apps, **env):
 
 
 # not here: another program, brought to the front within milliseconds of a word being composed. Half of these runs end wrong (G28)
+@pytest.mark.many("a PDF-words-0.03-200")
 @pytest.mark.parametrize("busy", [0, 200])
 @pytest.mark.parametrize("elsewhere, composing, refuses_after", [("another program", "plain", 0), ("a PDF", "plain", 0), ("a PDF", "words", 0), ("a PDF", "words", 0.03)])
 def test_typed_and_away_and_back_by_a_click(apps, elsewhere, busy, composing, refuses_after):
@@ -439,6 +444,7 @@ def test_typed_and_away_and_back_by_a_click(apps, elsewhere, busy, composing, re
     app.wait(lambda: app.proc.poll() is not None, "it closes at once", 10)
 
 
+@pytest.mark.many("30")
 @pytest.mark.parametrize("busy", [0, 30, 200])
 def test_f6_to_a_pdf_and_back_loses_no_letter(apps, busy):
     app, reader = beside_a_pdf(apps)

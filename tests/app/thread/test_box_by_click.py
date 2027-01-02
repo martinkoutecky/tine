@@ -12,6 +12,7 @@ BUSY = "window.__busy = setInterval(() => { const end = performance.now() + 120;
 ROUNDS = 12
 
 
+@pytest.mark.many("300-busy")
 @pytest.mark.parametrize("busy", [False, True], ids=["quiet", "busy"])
 @pytest.mark.parametrize("ms", [0, 300])
 def test_a_name_typed_right_behind_the_click_on_the_title(apps, ms, busy):

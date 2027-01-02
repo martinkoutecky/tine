@@ -58,6 +58,18 @@ pub struct Led {
     pub says: String,
 }
 
+/// Why Tine can't begin on this system.
+pub enum Cannot {
+    /// What draws our pages is not there: WebView2, WebKitGTK.
+    NoEngine,
+    OldEngine {
+        has: String,
+        needs: String,
+    },
+    /// No window could be made; what the system said.
+    Window(String),
+}
+
 /// What the app begins with.
 pub enum First {
     Graph(Opened),
@@ -233,6 +245,19 @@ impl Graphs {
             let (without, with) = (words::plain_start_without(lang), words::plain_start_with(lang));
             [words::plain_start_ask(lang), words::plain_start_about(lang), without, with]
         })
+    }
+
+    /// What he is told, and what he can do.
+    pub fn says_cannot(&self, why: &Cannot) -> [String; 2] {
+        let lang = self.of_all.device.now().spoken();
+        match why {
+            Cannot::NoEngine if cfg!(windows) => [words::cannot_no_engine(lang), words::cannot_get_web_view(lang)],
+            Cannot::NoEngine => [words::cannot_no_engine(lang), words::cannot_get_web_kit(lang)],
+            Cannot::OldEngine { has, needs } => {
+                [words::cannot_old_engine(lang, needs, has), words::cannot_newer_system(lang)]
+            }
+            Cannot::Window(why) => [words::cannot_window(lang), why.clone()],
+        }
     }
 
     /// The windows that are asked for from outside; to be taken once.

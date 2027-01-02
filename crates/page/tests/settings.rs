@@ -265,3 +265,13 @@ fn a_folder_has_pages_unless_it_is_hidden_or_a_tools() {
     assert!(settings.has_pages("pages") && settings.has_pages("pages/b"));
     assert!(!["priv", "pages/a", "assets", "assets/x", ".git"].iter().any(|folder| settings.has_pages(folder)));
 }
+
+/// Logseq reads nothing of a file with such a keyword in it.
+#[test]
+fn no_shortcut_by_a_name_that_logseq_cannot_read() {
+    let set = |name: &str| Setting::Shortcut { command: name.into(), keys: Some(vec!["mod+j".into()]) }.put_into("{}");
+    assert_eq!(set("tine-plugin.Habits/mark").as_deref(), Some(r#"{:shortcuts {:tine-plugin.Habits/mark "mod+j"}}"#));
+    for name in ["plugin/habits/mark", "habits/1st", "habits/", "/mark", "habits", "my habits/mark", "habits/a:b"] {
+        assert_eq!(set(name), None, "{name}");
+    }
+}

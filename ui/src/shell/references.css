@@ -4,7 +4,7 @@
 /* number and signs beside the head of a list, as today's Tine has them */
 .references .chip { margin-inline-start: -2px; padding: 0 7px; border-radius: var(--round-box); background: var(--raised); color: var(--count); font-size: var(--tiny); line-height: 18px; }
 .references > .quiet { color: var(--faint); font-size: var(--tiny); font-weight: 600; }
-.references > .quiet:hover { color: var(--accent); }
+.references > .quiet:hover { color: var(--press); }
 .references > .open-all { margin-inline-start: auto; }
 .references > .take { order: 1; }
 .references > .narrow { order: 2; }

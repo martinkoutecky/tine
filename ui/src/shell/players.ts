@@ -4,7 +4,7 @@ import { say } from "../speech";
 import { isUnder } from "./parts";
 import { measure, whenMoved } from "./placement";
 import { button } from "./media";
-import { follow, panel as newPanel, type Player } from "./playing";
+import { panel as newPanel, type Player } from "./playing";
 import "./media.css";
 
 interface Site {
@@ -79,7 +79,7 @@ export function asVideo(text: string): string | null {
 let last: { playing: Playing; seconds: number } | null = null;
 export function moment(): number | null { return last?.seconds ?? null; }
 
-export function drawMoment(seconds: number, box: HTMLElement, isHigh: (pixels: number) => void): () => void {
+export function drawMoment(seconds: number, box: HTMLElement): () => void {
   const panel = newPanel();
   panel.classList.add("moment");
   const clock = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map((n) => String(n).padStart(2, "0"));
@@ -89,7 +89,7 @@ export function drawMoment(seconds: number, box: HTMLElement, isHigh: (pixels: n
   });
   panel.append(jump);
   box.replaceChildren(panel);
-  return follow(panel, isHigh);
+  return () => {};
 }
 
 /** A player of another site, `source` in its text. Until it is pressed only the site's name stands there, and nothing is fetched. */

@@ -318,7 +318,7 @@ def test_back_into_the_references_of_a_page(apps):
     before = brought_up(app, w, "seen 11")
     for _ in range(4):  # what stands there until the references come must not push along when they are there
         w.press("ctrl+t")
-        app.wait(lambda: top_of(w, "of today") is not None, "a new tab")
+        app.wait(lambda: (w.js(TOP) or [""])[0].startswith("of today"), "a new tab")  # the row itself: the references of Oslo have it, too
         w.press("ctrl+w")
         is_back(app, w, before)
 

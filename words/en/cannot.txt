@@ -1,0 +1,6 @@
+cannot.getWebKit = Install the package of WebKitGTK 4.1 of your distribution and start Tine again.
+cannot.getWebView = Install the “WebView2 Runtime” from Microsoft (free, at https://go.microsoft.com/fwlink/p/?LinkId=2124703) and start Tine again. The installer of Tine does this by itself.
+cannot.newerSystem = Update your system and start Tine again.
+cannot.noEngine = Tine can’t start: what draws its pages is missing on this system.
+cannot.oldEngine = Tine can’t start: it needs WebKitGTK {needs} or newer, and this system has {has}.
+cannot.window = Tine couldn’t open a window.

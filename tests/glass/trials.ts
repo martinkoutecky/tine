@@ -538,6 +538,15 @@ export function* trials(languages: readonly Language[]): Generator<Trial> {
     },
   };
   yield {
+    name: "small things at all rows cost no change of heights while the page scrolls",
+    async run(h) {
+      await h.language("none");
+      await h.call("setup", { text: "trip", at: 0 });
+      const { heights, seen, anew }: { heights: string[]; seen: number; anew: number } = await h.call("smallThings", 17);
+      return [seen < 100 && `only ${seen} were seen`, say(heights) !== say(["17px"]) && `heights ${say(heights)}`, anew !== 0 && `${anew} got another height`].filter((wrong) => wrong !== false).join("; ");
+    },
+  };
+  yield {
     name: "a click on a picture puts the cursor at it",
     async run(h) {
       await h.language("none");

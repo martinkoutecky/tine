@@ -1,5 +1,5 @@
 .player { display: block; max-width: 100%; font-size: var(--small); white-space: normal; }
-.player button, .player select { padding: .35em .6em; color: var(--accent); }
+.player button, .player select { padding: .35em .6em; color: var(--press); }
 .player button:hover { text-decoration: underline; }
 .player audio { display: block; width: 320px; max-width: 100%; }
 .player.expanded { width: 580px; }

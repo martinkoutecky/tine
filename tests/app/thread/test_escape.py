@@ -85,6 +85,7 @@ PARTS = 6
 LISTED = [name for name in NAMES if name in WORDS and not LEAVES.search(name)]
 
 
+@pytest.mark.many()  # who changes how boxes open and close: VARIANTS=all
 @pytest.mark.parametrize("part", range(PARTS))
 def test_escape_leads_back_from_all_that_a_command_opens(apps, part):
     wrong, opened = goes_through(apps, LISTED[part::PARTS])

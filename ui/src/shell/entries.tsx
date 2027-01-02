@@ -11,34 +11,30 @@ import { Retry } from "./parts/retry";
 import "./entries.css";
 import "./way.css";
 
-/** For a box among the rows of a column. `high`: so many pixels at first, until it is drawn and measured, so that nothing leaps. */
-export const boxed =
-  (high: number, view: () => JSX.Element): DrawBox =>
-  (box, isHigh) => {
+/** For a box among the rows of a column. `guess`: so many pixels at first, until it is drawn and measured, so that nothing leaps. */
+export const boxed = (guess: number, view: () => JSX.Element): DrawBox => {
+  const draw = (box: HTMLElement): (() => void) => {
     const element = document.createElement("div");
     element.style.display = "flow-root"; // its height with the margins of what is in it
     element.style.contain = "inline-size"; // it takes the width the page has, and never widens it
     const undo = render(() => <Retry>{view()}</Retry>, element);
-    const watch = new ResizeObserver(() => element.offsetHeight && isHigh(element.offsetHeight));
     box.append(element);
-    isHigh(element.offsetHeight || high);
-    watch.observe(element);
-    return () => (watch.disconnect(), undo());
+    return undo;
   };
+  return Object.assign(draw, { guess });
+};
 
 /** In the place of a sign in a text, in all its width. A press on a button goes there; one beside them puts the cursor into the text. */
-export function inText(box: HTMLElement, isHigh: (pixels: number) => void, element: HTMLElement, view: () => JSX.Element): () => void {
+export function inText(box: HTMLElement, element: HTMLElement, view: () => JSX.Element): () => void {
   element.addEventListener("mousedown", (e) => {
     if (!(e.target instanceof Element && e.target.closest("button"))) return;
     e.preventDefault();
     e.stopPropagation();
   });
   const undo = render(view, element);
-  const watch = new ResizeObserver(() => element.offsetHeight && isHigh(element.offsetHeight));
   box.classList.add("whole");
   box.append(element);
-  watch.observe(element);
-  return () => (watch.disconnect(), undo());
+  return undo;
 }
 
 export const sectionsOf = (answer: Answer | null): readonly Section[] => (answer && "Blocks" in answer.rows ? answer.rows.Blocks : []);
@@ -83,12 +79,11 @@ export function GroupHead(props: { readonly isFirst?: boolean; readonly frame: F
 }
 
 /** In a box under a page. */
-export const underPage =
-  (draw: DrawBox, isPlain = false): DrawBox =>
-  (box, isHigh) => {
+export const underPage = (draw: DrawBox, isPlain = false): DrawBox =>
+  Object.assign((box: HTMLElement) => {
     box.classList.add("under-page", ...(isPlain ? ["lineless"] : []));
-    return draw(box, isHigh);
-  };
+    return draw(box);
+  }, draw.guess === undefined ? {} : { guess: draw.guess });
 
 /** What an entry stands under; a click opens that in its place, to see more of what is round it. */
 export function Way(props: { readonly hit: Hit | undefined; readonly open: (above: BlockId) => void }): JSX.Element {

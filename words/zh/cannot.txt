@@ -1,0 +1,12 @@
+# en: Install the package of WebKitGTK 4.1 of your distribution and start Tine again.
+cannot.getWebKit = 请安装你的发行版提供的 WebKitGTK 4.1 软件包，然后重新启动 Tine。
+# en: Install the “WebView2 Runtime” from Microsoft (free, at https://go.microsoft.com/fwlink/p/?LinkId=2124703) and start Tine again. The installer of Tine does this by itself.
+cannot.getWebView = 请从 Microsoft 安装“WebView2 Runtime”（免费，网址：https://go.microsoft.com/fwlink/p/?LinkId=2124703），然后重新启动 Tine。Tine 的安装程序会自动安装它。
+# en: Update your system and start Tine again.
+cannot.newerSystem = 请更新你的系统，然后重新启动 Tine。
+# en: Tine can’t start: what draws its pages is missing on this system.
+cannot.noEngine = Tine 无法启动：此系统缺少显示页面所需的组件。
+# en: Tine can’t start: it needs WebKitGTK {needs} or newer, and this system has {has}.
+cannot.oldEngine = Tine 无法启动：它需要 WebKitGTK {needs} 或更高版本，而此系统的版本是 {has}。
+# en: Tine couldn’t open a window.
+cannot.window = Tine 无法打开窗口。

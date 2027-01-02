@@ -743,6 +743,9 @@ export class Column implements Hands, Ground {
     if (on && this.folds.isForLooking(what, on.section)) {
       this.wish({ Erase: { letters: part.letters } });
       this.folds.folds(what, on.section);
+    } else if ("OfCore" in what) { // `Instead` can't hold it
+      this.wish({ Erase: { letters: part.letters } });
+      this.wish(what, on?.section);
     } else this.draw(this.part(this.wished({ Instead: { letters: part.letters, then: what } }, expects, on?.section ?? null)), "cursor");
     this.glass.focus();
     this.begins.changed(true);

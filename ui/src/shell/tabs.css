@@ -10,7 +10,7 @@ html[dir=rtl] .tabs > .tab.front { position: relative; } /* `TabRow` */
 .tab > .close { position: absolute; inset-inline-end: 4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--round-chip); background: inherit; opacity: 0; }
 .tab > .close .icon:of(parts/icon) { --icon: var(--icon-tiny); }
 .tab:hover > .close, .tab.front > .close, .tab > .close:focus-visible { opacity: 1; }
-.tab > .close:hover { color: var(--accent); }
+.tab > .close:hover { color: var(--press); }
 
 .tab > .pin { margin-inline-start: 8px; }
 .tab > .pin + [role="tab"] { padding-inline-start: 5px; }
